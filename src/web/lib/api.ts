@@ -165,7 +165,7 @@ export const api = {
 export async function sharedNote(token: string): Promise<SharedNote> {
   let res: Response;
   try {
-    res = await fetch(`/api/shared/${token}`);
+    res = await fetch(`/api/shared/${encodeURIComponent(token)}`);
   } catch {
     throw new Offline();
   }

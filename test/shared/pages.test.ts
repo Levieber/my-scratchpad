@@ -25,8 +25,13 @@ describe("shareTokenOf", () => {
   test("reads the token of a shared note's address, and nothing else", () => {
     expect(shareTokenOf(sharePath(token))).toBe(token);
     expect(shareTokenOf(`${sharePath(token)}/`)).toBe(token);
-    for (const path of ["/", "/settings", "/s/", "/s/short", `/s/${token}/more`, `/x/${token}`])
+    for (const path of ["/", "/settings", "/s/", `/s/${token}/more`, `/x/${token}`])
       expect([path, shareTokenOf(path)]).toEqual([path, null]);
+  });
+
+  test("a link cut short or mistyped is still a share page: the server says it leads nowhere", () => {
+    expect(shareTokenOf("/s/short")).toBe("short");
+    expect(shareTokenOf(sharePath(token.slice(0, -3)))).toBe(token.slice(0, -3));
   });
 
   test("a shared note's address is no page of the app", () => {
