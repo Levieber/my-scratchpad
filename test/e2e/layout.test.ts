@@ -39,13 +39,26 @@ describeE2E("layout", () => {
       await page.getByPlaceholder("Title").waitFor();
       screens.editor = await violations(page);
 
-      await page.getByRole("button", { name: "Delete" }).click();
+      // On a phone the editor's actions are in one menu, so the title keeps the row.
+      const action = async (name: string) => {
+        if (width >= 721) return page.getByRole("button", { name, exact: true }).click();
+        await page.getByRole("button", { name: "More actions" }).click();
+        await page.getByRole("menu").getByText(name, { exact: true }).click();
+      };
+      if (width < 721) {
+        await page.getByRole("button", { name: "More actions" }).click();
+        await page.getByRole("menu").waitFor();
+        screens["editor menu"] = await violations(page);
+        await page.keyboard.press("Escape");
+      }
+
+      await action("Delete");
       await page.getByRole("alertdialog").waitFor();
       screens["delete dialog"] = await violations(page);
       await page.getByRole("button", { name: "Cancel" }).click();
       await page.getByRole("alertdialog").waitFor({ state: "detached" });
 
-      await page.getByRole("button", { name: "History" }).click();
+      await action("History");
       await page.getByRole("region", { name: "History" }).waitFor();
       screens.history = await violations(page);
 
@@ -59,11 +72,47 @@ describeE2E("layout", () => {
         "naming a view": [],
         menu: [],
         editor: [],
+        ...(width < 721 && { "editor menu": [] }),
         "delete dialog": [],
         history: [],
         settings: [],
       });
     });
+
+  test("on a phone the title keeps the toolbar's one row, and the actions work from its menu", async () => {
+    const note = await app.api.create({ title: "Toolbar on a phone" });
+    const page = await app.open(320, `/?note=${note.id}`);
+    const title = page.getByPlaceholder("Title");
+    const back = page.getByRole("button", { name: "Back to list" });
+    const more = page.getByRole("button", { name: "More actions" });
+    // One row: their middles line up, give or take a pixel or two of the input's own height.
+    const middle = async (l: typeof title) => {
+      const box = (await l.boundingBox())!;
+      return box.y + box.height / 2;
+    };
+    for (const control of [title, more])
+      expect(Math.abs((await middle(control)) - (await middle(back)))).toBeLessThan(4);
+    expect((await title.boundingBox())!.width).toBeGreaterThan(150);
+    for (const name of ["Reference", "Pin", "History", "Delete"])
+      expect(await page.getByRole("button", { name, exact: true }).count()).toBe(0);
+
+    await more.click();
+    // Each time as a person's next tap would come: after the menu has closed. Reopened during its
+    // closing animation, Base UI's menu can be left half closed, which no finger is fast enough for.
+    const closed = () => page.getByRole("menu").waitFor({ state: "detached" });
+    await page.getByRole("menuitem", { name: "Pin" }).click();
+    await closed();
+    await more.click();
+    await page.getByRole("menuitem", { name: "Unpin" }).waitFor();
+    await page.keyboard.press("Escape");
+    await closed();
+    await more.click();
+    await page.getByRole("menuitemcheckbox", { name: "Reference" }).click();
+    await eventually(
+      async () => expect((await app.api.get(note.id)).kind).toBe("reference"),
+      8_000,
+    );
+  }, 20_000);
 
   test("keyboard only: from the list to the editor, then delete the note", async () => {
     const note = await app.api.create({ body: "keyboard only" });
