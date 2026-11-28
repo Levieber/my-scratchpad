@@ -20,17 +20,9 @@ function git(args: string[], input?: string) {
   return run.stdout.toString().trim();
 }
 
-const tryGit = (args: string[]) => {
-  try {
-    return git(args);
-  } catch {
-    return null;
-  }
-};
-
-/** `owner/repo` of the GitHub remote `origin`. */
+/** `owner/repo` of the GitHub remote `origin`, as configured (an `insteadOf` doesn't change it). */
 function repository() {
-  const url = git(["remote", "get-url", "origin"]);
+  const url = git(["config", "--get", "remote.origin.url"]);
   const m = /github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?$/.exec(url);
   if (!m) throw new Error(`origin is not a GitHub repository: ${url}`);
   return m[1]!;
@@ -54,8 +46,20 @@ function parse(argv: string[]) {
  * kept as it is; this one is replaced whole), pushes it, and answers the commit.
  */
 function upload(files: string[], folder: string) {
-  tryGit(["fetch", "--quiet", "origin", `${BRANCH}:refs/remotes/origin/${BRANCH}`]);
-  const parent = tryGit(["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${BRANCH}`]);
+  // Whether the branch exists is asked apart from fetching it, so a fetch that fails stops here
+  // rather than starting the branch again. Qualified and without pruning: with `fetch.prune` on,
+  // a short refspec prunes the very ref it fetches.
+  const head =
+    git(["ls-remote", "--heads", "origin", `refs/heads/${BRANCH}`]).split(/\s/)[0] || null;
+  if (head)
+    git([
+      "fetch",
+      "--quiet",
+      "--no-prune",
+      "origin",
+      `+refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}`,
+    ]);
+  const parent = head;
   const entries = files.map(
     (file) => `100644 blob ${git(["hash-object", "-w", file])}\t${basename(file)}`,
   );
@@ -83,8 +87,9 @@ if (import.meta.main) {
     console.error("Usage: bun run pr:assets [--folder <name>] <file.png>...");
     process.exit(2);
   }
+  const repo = repository();
   const commit = upload(files, folder);
-  const base = `https://raw.githubusercontent.com/${repository()}/${commit}/${folder}`;
+  const base = `https://raw.githubusercontent.com/${repo}/${commit}/${folder}`;
   for (const file of files) {
     const name = basename(file);
     console.log(
