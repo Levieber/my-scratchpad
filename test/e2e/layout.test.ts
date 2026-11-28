@@ -77,7 +77,8 @@ describeE2E("layout", () => {
         history: [],
         settings: [],
       });
-    });
+      // Every screen of the app, one after the other: past the default 5 s on a CI runner.
+    }, 20_000);
 
   test("on a phone the title keeps the toolbar's one row, and the actions work from its menu", async () => {
     const note = await app.api.create({ title: "Toolbar on a phone" });
