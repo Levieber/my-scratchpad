@@ -2,6 +2,17 @@
 
 An API-first scratchpad shared by you and your AI agents. One HTTP API is the source of truth; the React PWA, the `pad` CLI and the MCP server (for Claude Code, and as a connector for Claude on the web, desktop and phone) are thin clients of it, so people and agents read and write the same notes with the same ease. Every change is kept with its author and can be diffed or restored, and the PWA keeps working offline, merging its edits when it reconnects.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/app-dark.png">
+  <img src="docs/images/app.png" alt="The PWA: the notes beside an open page with its checklist, an embedded view of the tasks in progress, and notes written by agents">
+</picture>
+
+| On a phone                                                                 | A search as a board                                                                             | A note shared by link                                                                                 |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| <img src="docs/images/phone.png" width="220" alt="A note open on a phone"> | <img src="docs/images/board.png" width="380" alt="Launch tasks in columns by their status tag"> | <img src="docs/images/shared.png" width="220" alt="A shared note as someone without access reads it"> |
+
+<sub>Made by `bun run build:screenshots` from made-up notes; see [docs/screenshots.md](docs/screenshots.md).</sub>
+
 ```
                 ┌──────────── Bun server (src/server.ts) ────────────┐
  PWA (React) ──▶│ /api/notes …   /openapi.json   /llms.txt           │──▶ SQLite + FTS5
@@ -42,6 +53,7 @@ API summary for agents: `GET /llms.txt`; full contract: `GET /openapi.json`.
 - [docs/export-format.md](docs/export-format.md) — the export archive: its format, versions and what an import does with it.
 - [docs/effect.md](docs/effect.md) — why everything but the PWA is written with Effect, the decisions behind it, and what it cost.
 - [docs/claude-code.md](docs/claude-code.md) — `bun run setup:claude` and what it installs.
+- [docs/screenshots.md](docs/screenshots.md) — the README's screenshots, and how a pull request shows its own (the `assets` branch).
 - [docs/claude-ai.md](docs/claude-ai.md) — the scratchpad as a custom connector in Claude (web, desktop, mobile): the MCP server over HTTP and its OAuth.
 
 ## Contributing and license

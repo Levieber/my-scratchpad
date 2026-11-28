@@ -19,6 +19,8 @@ bun test && bun run lint && bun run typecheck
 
 `bun run lint:fix` fixes formatting and what oxlint can fix itself. Fix findings rather than disabling rules.
 
+A pull request that changes what the PWA shows carries screenshots in its description: see [docs/screenshots.md](docs/screenshots.md).
+
 ## Rules that apply to every change
 
 - **API first.** Clients (PWA, CLI, MCP) talk to the HTTP API and never import `db.ts`, `migrations.ts` or `server.ts` at runtime. A new capability lands as a route, an `openapi.ts` entry and a test, and only then in the clients. `test/architecture.test.ts` enforces the boundaries.
