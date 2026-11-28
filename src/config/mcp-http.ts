@@ -3,28 +3,8 @@
 import * as Config from "effect/Config";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
-import * as Schema from "effect/Schema";
 
-import { bindHost, optional } from "./env";
-
-// The issuer and the resource are this origin: OAuth compares them as strings, so a path or a
-// trailing slash would make every token's audience disagree with the metadata.
-const isOrigin = (value: string) => {
-  try {
-    const url = new URL(value);
-    return (
-      (["https:", "http:"].includes(url.protocol) &&
-        url.pathname === "/" &&
-        !url.search &&
-        !url.hash) ||
-      "must be an origin, like https://mcp.example.com (no path)"
-    );
-  } catch {
-    return "must be an origin, like https://mcp.example.com (no path)";
-  }
-};
-
-const Origin = Schema.String.pipe(Schema.check(Schema.makeFilter(isOrigin)));
+import { bindHost, optional, publicOrigin } from "./env";
 
 export const DEFAULT_MCP_PORT = 7778;
 
@@ -43,11 +23,9 @@ export const McpHttpConfig = Config.all({
     ),
   ),
   // The address claude.ai reaches this server at. Railway names it in RAILWAY_PUBLIC_DOMAIN once
-  // the service has a domain.
-  publicUrl: Config.option(
-    Config.schema(Schema.Union([Schema.Literal(""), Origin]), "PAD_MCP_URL"),
-  ).pipe(Config.map(Option.filter((v) => v !== ""))),
-  railwayDomain: optional("RAILWAY_PUBLIC_DOMAIN"),
+  // the service has a domain. The issuer and the resource are this origin: OAuth compares them as
+  // strings, so a path or a trailing slash would make every token's audience disagree.
+  publicUrl: publicOrigin("PAD_MCP_URL"),
   // Signs the connectors' tokens. Unset, it is derived from PAD_TOKEN; set it to sign every
   // connector out without changing PAD_TOKEN.
   oauthSecret: Config.map(optional("PAD_OAUTH_SECRET"), Option.map(Redacted.make)),
@@ -57,14 +35,8 @@ export const McpHttpConfig = Config.all({
   ),
   production: Config.map(optional("NODE_ENV"), (env) => Option.getOrNull(env) === "production"),
 }).pipe(
-  Config.map(({ publicUrl, railwayDomain, ...config }) => ({
+  Config.map(({ publicUrl, ...config }) => ({
     ...config,
-    publicUrl: Option.getOrElse(
-      Option.orElse(
-        Option.map(publicUrl, (url) => new URL(url).origin),
-        () => Option.map(railwayDomain, (domain) => `https://${domain}`),
-      ),
-      () => `http://127.0.0.1:${config.port}`,
-    ),
+    publicUrl: Option.getOrElse(publicUrl, () => `http://127.0.0.1:${config.port}`),
   })),
 );

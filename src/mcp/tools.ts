@@ -133,6 +133,37 @@ const Delete = tool(
   .annotate(Tool.Title, "Delete note")
   .annotate(Tool.Destructive, true);
 
+const Share = tool(
+  "scratchpad_share",
+  "Make a public, read-only link to a note (the same link if it has one): anyone holding it can read the note as it is now, without the token, but not its tags, author or history. Only do this when the user asks, and give them the `url`.",
+  {
+    id,
+    embeds: Schema.optional(
+      described(
+        Schema.Boolean,
+        "Also share the notes its embedded views (pad-view blocks) show; otherwise a visitor sees those views only with the notes already shared",
+      ),
+    ),
+    links: Schema.optional(
+      described(
+        Schema.Boolean,
+        "Also share the notes it links to with [[…]]; otherwise only links to notes already shared can be followed",
+      ),
+    ),
+  },
+)
+  .annotate(Tool.Title, "Share note")
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, true);
+
+const Unshare = tool(
+  "scratchpad_unshare",
+  "Revoke a note's link, and the links it brought in with `embeds` or `links`. Only do this when the user asks.",
+  { id },
+)
+  .annotate(Tool.Title, "Unshare note")
+  .annotate(Tool.Idempotent, true);
+
 // Tool.make's default parameters: an empty Struct doesn't encode to the object schema MCP needs.
 const Views = Tool.make("scratchpad_views", {
   description:
@@ -161,6 +192,15 @@ const SaveView = tool(
   },
 ).annotate(Tool.Title, "Save view");
 
+const Shares = Tool.make("scratchpad_shares", {
+  description:
+    "The notes shared by public link: each one's title, `url` and, for a note shared with another's embedded views, `via` (that note's id).",
+  success: Schema.Unknown,
+  failure: ApiError,
+})
+  .annotate(Tool.Title, "Shared notes")
+  .annotate(Tool.Readonly, true);
+
 /** Everything about notes and views: what every MCP client gets, claude.ai's connectors too. */
 export const Notes = Toolkit.make(
   Search,
@@ -173,4 +213,7 @@ export const Notes = Toolkit.make(
   Delete,
   Views,
   SaveView,
+  Share,
+  Unshare,
+  Shares,
 );

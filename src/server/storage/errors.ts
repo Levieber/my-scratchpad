@@ -39,3 +39,5 @@ export class InvalidViewOptions extends Schema.TaggedError<InvalidViewOptions>()
 export class PinLimit extends Schema.TaggedError<PinLimit>()("PinLimit", {
   max: Schema.Number,
 }) {}
+/** No note is shared under this token: revoked, deleted, or never minted. */
+export class ShareNotFound extends Schema.TaggedError<ShareNotFound>()("ShareNotFound", {}) {}

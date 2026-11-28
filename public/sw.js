@@ -38,6 +38,8 @@ self.addEventListener("fetch", (e) => {
   // An export is every note, made to be saved, never to be read back from here: a copy kept in the
   // cache would sit there as a second dump of the notes, and offline it would pass for a fresh one.
   if (url.pathname === "/api/export") return;
+  // A shared note is read as it is now or not at all: a copy kept here would outlive its link.
+  if (url.pathname.startsWith("/api/shared/")) return;
 
   if (req.mode === "navigate") {
     e.respondWith(

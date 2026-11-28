@@ -1,0 +1,249 @@
+import { afterEach, describe, expect, test } from "bun:test";
+
+import { type TestServer, testServer } from "@test/support";
+
+import type { Note, Share, SharedNote, SharePreview, ShareResult } from "@/shared/domain";
+
+let server: TestServer | undefined;
+
+afterEach(async () => {
+  await server?.stop();
+  server = undefined;
+});
+
+const TOKEN = "s3cret";
+const auth = { authorization: `Bearer ${TOKEN}` };
+
+/** Calls the API as its owner (with the token), unless `headers` says otherwise. */
+async function call(
+  method: string,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = auth,
+) {
+  server ??= await testServer({ token: TOKEN });
+  const init: RequestInit = { method, headers };
+  if (body !== undefined) {
+    init.body = JSON.stringify(body);
+    init.headers = { ...headers, "content-type": "application/json" };
+  }
+  const res = await fetch(new URL(path, server.url), init);
+  const text = await res.text();
+  return { status: res.status, headers: res.headers, data: text ? JSON.parse(text) : null };
+}
+
+/** What anyone with the link gets, without the token. */
+const visit = (path: string) =>
+  call("GET", `/api/shared/${path.replace(/^\/s\//, "")}`, undefined, {});
+
+const post = async (body: string, tags: string[] = []) =>
+  (await call("POST", "/api/notes", { body, tags })).data as Note;
+
+const share = async (id: string, body?: unknown) => {
+  const res = await call("POST", `/api/notes/${id}/share`, body);
+  return { status: res.status, ...(res.data as ShareResult) };
+};
+
+describe("share links", () => {
+  test("one link per note, readable without the token, showing the note as it is now", async () => {
+    const note = await post("# Trip plan\nDay 1: museum", ["private"]);
+    const first = await share(note.id);
+    expect(first.status).toBe(201);
+    expect(first.share.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(first.share.path).toBe(`/s/${first.share.token}`);
+    expect(first.share.url).toBe(new URL(first.share.path, server!.url).href);
+    expect(first.share).toMatchObject({ note_id: note.id, title: "Trip plan", via: null });
+
+    const again = await share(note.id);
+    expect([again.status, again.share.token]).toEqual([200, first.share.token]);
+
+    const seen = await visit(first.share.path);
+    expect(seen.status).toBe(200);
+    expect(seen.headers.get("cache-control")).toBe("no-store");
+    // The note and nothing else: no id, tags, author, kind or history.
+    expect(seen.data as SharedNote).toEqual({
+      title: "Trip plan",
+      body: "# Trip plan\nDay 1: museum",
+      updated_at: note.updated_at,
+      embeds: [],
+      links: [],
+    });
+
+    await call("PATCH", `/api/notes/${note.id}`, { body: "# Trip plan\nDay 1: park" });
+    expect((await visit(first.share.path)).data.body).toBe("# Trip plan\nDay 1: park");
+  });
+
+  test("everything but reading a link needs the token", async () => {
+    const note = await post("# Mine");
+    const { share: s } = await share(note.id);
+    for (const [method, path] of [
+      ["GET", "/api/shares"],
+      ["GET", `/api/notes/${note.id}/share`],
+      ["POST", `/api/notes/${note.id}/share`],
+      ["DELETE", `/api/notes/${note.id}/share`],
+    ] as const) {
+      const res = await call(method, path, undefined, {});
+      expect([method, path, res.status, res.data.error]).toEqual([
+        method,
+        path,
+        401,
+        "unauthorized",
+      ]);
+    }
+    expect((await visit(s.path)).status).toBe(200);
+  });
+
+  test("revoking a link, or deleting its note, ends it; sharing again makes a new one", async () => {
+    const note = await post("# Draft");
+    const { share: s } = await share(note.id);
+    expect((await call("DELETE", `/api/notes/${note.id}/share`)).status).toBe(204);
+    expect((await call("DELETE", `/api/notes/${note.id}/share`)).status).toBe(204);
+    const gone = await visit(s.path);
+    expect([gone.status, gone.data.error]).toEqual([404, "shareNotFound"]);
+
+    const { share: renewed } = await share(note.id);
+    expect(renewed.token).not.toBe(s.token);
+    await call("DELETE", `/api/notes/${note.id}`);
+    expect((await visit(renewed.path)).status).toBe(404);
+    expect((await call("GET", "/api/shares")).data).toEqual([]);
+  });
+
+  test("an address that can't be a link, and a note that doesn't exist, are refused", async () => {
+    for (const token of ["short", "a".repeat(43), "a".repeat(44)]) {
+      const res = await visit(token);
+      expect([token, res.status, res.data.error]).toEqual([token, 404, "shareNotFound"]);
+    }
+    expect((await share("missing-0001")).status).toBe(404);
+    expect((await call("DELETE", "/api/notes/missing-0001/share")).status).toBe(404);
+    for (const body of [{ embeds: "yes" }, { links: 1 }, [true]]) {
+      const bad = await call("POST", `/api/notes/${(await post("# x")).id}/share`, body);
+      expect([bad.status, bad.data.error]).toEqual([400, "invalidBody"]);
+    }
+  });
+
+  test("the list names each shared note, in the order shared", async () => {
+    const a = await post("# Alpha");
+    const b = await post("# Beta");
+    await share(b.id);
+    await share(a.id);
+    const list = (await call("GET", "/api/shares")).data as Share[];
+    expect(list.map((s) => [s.title, s.via])).toEqual([
+      ["Beta", null],
+      ["Alpha", null],
+    ]);
+  });
+
+  test("a note's embedded views: left out unless shared too, and shared as a set in one call", async () => {
+    const one = await post("# Recipe one", ["recipes"]);
+    const two = await post("# Recipe two", ["recipes"]);
+    const own = await post("# Recipe three", ["recipes"]);
+    await post("# Not a recipe");
+    await call("POST", "/api/views", { name: "Cooking", query: "#recipes" });
+    const book = await post(
+      "# Cookbook\n\n```pad-view\nquery: #recipes\n```\n\n- ```pad-view\n  view: cooking\n  limit: 2\n  ```",
+    );
+    const { share: ownShare } = await share(own.id);
+
+    const preview = (await call("GET", `/api/notes/${book.id}/share`)).data as SharePreview;
+    expect(preview.share).toBeNull();
+    const byTitle = <T extends { title: string }>(a: T, b: T) => a.title.localeCompare(b.title);
+    expect(preview.embedded.toSorted(byTitle).map((n) => [n.title, n.shared])).toEqual([
+      ["Recipe one", false],
+      ["Recipe three", true],
+      ["Recipe two", false],
+    ]);
+
+    // Shared alone, a view shows only the notes shared already.
+    const alone = await share(book.id);
+    expect(alone.embedded).toEqual([]);
+    const titles = async () =>
+      ((await visit(alone.share.path)).data as SharedNote).embeds.map((e) =>
+        e.notes.map((n) => n.title).sort(),
+      );
+    expect(await titles()).toEqual([["Recipe three"], ["Recipe three"]]);
+
+    const set = await share(book.id, { embeds: true });
+    expect(set.status).toBe(200);
+    expect(set.embedded.toSorted(byTitle).map((s) => [s.title, s.via])).toEqual([
+      ["Recipe one", book.id],
+      ["Recipe three", null],
+      ["Recipe two", book.id],
+    ]);
+    // The saved view shows its two latest: the third, then the second.
+    expect(await titles()).toEqual([
+      ["Recipe one", "Recipe three", "Recipe two"],
+      ["Recipe three", "Recipe two"],
+    ]);
+    const linked = ((await visit(alone.share.path)).data as SharedNote).embeds[0]!.notes;
+    for (const n of linked) expect((await visit(n.path)).status).toBe(200);
+
+    // Revoking the set's note revokes what it brought in, not a note shared on its own.
+    await call("DELETE", `/api/notes/${book.id}/share`);
+    const left = (await call("GET", "/api/shares")).data as Share[];
+    expect(left.map((s) => s.note_id)).toEqual([own.id]);
+    expect((await visit(ownShare.path)).status).toBe(200);
+    expect([one.id, two.id].every(Boolean)).toBe(true);
+  });
+
+  test("a note's links: followed only to shared notes, and shared as a set in one call", async () => {
+    const packing = await post("# Packing list");
+    const hotel = await post("# Hotel booking");
+    await post("# Hotel booking\nthe older one is not what a title link names");
+    const trip = await post(
+      `# Lisbon\nCheck [[packing LIST]], [[Hotel booking|the hotel]], [[${hotel.id}]], [[Nowhere]] and \`[[Code]]\`.`,
+    );
+    const { share: own } = await share(packing.id);
+
+    const preview = (await call("GET", `/api/notes/${trip.id}/share`)).data as SharePreview;
+    const latestHotel = preview.linked.find(
+      (n) => n.title === "Hotel booking" && n.id !== hotel.id,
+    );
+    const pairs = (a: unknown[], b: unknown[]) => String(a).localeCompare(String(b));
+    expect(preview.linked.map((n) => [n.title, n.shared]).toSorted(pairs)).toEqual([
+      ["Hotel booking", false],
+      ["Hotel booking", false],
+      ["Packing list", true],
+    ]);
+
+    // Shared alone, only the links naming a shared note lead anywhere; a visitor can't tell the
+    // others (not shared, or no such note) apart.
+    const alone = await share(trip.id);
+    const links = async () => ((await visit(alone.share.path)).data as SharedNote).links;
+    expect(await links()).toEqual([{ target: "packing LIST", path: own.path }]);
+
+    const set = await share(trip.id, { links: true });
+    expect(set.embedded).toEqual([]);
+    expect(set.linked.map((s) => [s.note_id, s.via]).toSorted(pairs)).toEqual(
+      [
+        [packing.id, null],
+        [hotel.id, trip.id],
+        [latestHotel!.id, trip.id],
+      ].toSorted(pairs),
+    );
+    const text = (a: string, b: string) => a.localeCompare(b);
+    expect((await links()).map((l) => l.target).toSorted(text)).toEqual(
+      ["Hotel booking", "packing LIST", hotel.id].toSorted(text),
+    );
+
+    await call("DELETE", `/api/notes/${trip.id}/share`);
+    const left = (await call("GET", "/api/shares")).data as Share[];
+    expect(left.map((s) => s.note_id)).toEqual([packing.id]);
+  });
+
+  test("links are on the configured public origin when there is one", async () => {
+    server = await testServer({ token: TOKEN, publicUrl: "https://pad.example.com" });
+    const { share: s } = await share((await post("# Public")).id);
+    expect(s.url).toBe(`https://pad.example.com/s/${s.token}`);
+  });
+
+  test("the contract documents every share route and the new error", async () => {
+    const doc = (await call("GET", "/openapi.json")).data;
+    for (const path of ["/api/shares", "/api/notes/{id}/share", "/api/shared/{token}"])
+      expect(Object.keys(doc.paths)).toContain(path);
+    expect(doc.paths["/api/shared/{token}"].get.security).toEqual([{}]);
+    expect(doc.components.schemas.Error.properties.error.enum).toContain("shareNotFound");
+    expect(doc.components.schemas.SharedNote.required).toContain("links");
+    const body = doc.paths["/api/notes/{id}/share"].post.requestBody.content["application/json"];
+    expect(Object.keys(body.schema.properties)).toEqual(["embeds", "links"]);
+  });
+});

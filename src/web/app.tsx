@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 
 import { DeleteDialog } from "@/web/components/editor/delete-dialog";
+import { ShareDialog } from "@/web/components/notes/share-dialog";
 import { Shell } from "@/web/components/shell/shell";
 import { TokenDialog } from "@/web/components/shell/token-dialog";
 import { Toaster } from "@/web/components/ui/sonner";
@@ -26,6 +27,7 @@ export function App() {
         <Shell />
         <TokenDialog />
         <DeleteDialog />
+        <ShareDialog />
         {/* Above the home indicator and beside a notch, wherever the phone puts them. */}
         {/* The toasts follow the theme chosen here, which may not be the device's. */}
         <Toaster

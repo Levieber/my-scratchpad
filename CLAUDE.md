@@ -12,6 +12,8 @@ bun run typecheck
 bun run setup:claude # user-scope Claude Code wiring (integrations/claude-code/)
 bun run build:pad    # recompile dist/pad (= ~/.local/bin/pad and the hooks) after changing code
 bun run build:icons  # re-render the PWA icons (public/*.png) from the SVGs; needs Chrome
+bun run build:screenshots  # re-render the README's screenshots (docs/images/); needs Chrome
+bun run pr:assets <png>... # put a PR's screenshots on the `assets` branch, print their Markdown
 ```
 
 Use Bun for everything: `bun`, `bun test`, `bun install`, `bunx`. No Node, npm, Jest, Vite, dotenv, express or better-sqlite3.
@@ -33,6 +35,7 @@ Area-specific guidance lives in project skills (`.claude/skills/`). Each condens
 | -------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | `architecture` | adding endpoints/commands/tools, errors, migrations, writing Effect code, lint, a boundary fails, PWA styling | `docs/architecture.md`, `docs/effect.md`, `docs/design-system.md` |
 | `deployment`   | env vars, config, start/build scripts, Railway                                                                | `docs/deployment.md`                                              |
+| `screenshots`  | a PR changes what the PWA shows (screenshots in its description), or the README's screenshots need redoing    | `docs/screenshots.md`                                             |
 
 The Claude Code integration itself is described in `docs/claude-code.md`; Claude's connectors (the MCP server over HTTP, `src/mcp-http.ts`, and its OAuth) in `docs/claude-ai.md`. `README.md` is a short index for people; put detail in `docs/`.
 

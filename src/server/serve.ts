@@ -27,6 +27,8 @@ type ServerOptions = {
   prebuilt?: string;
   /** The most bytes one import may send; see DEFAULT_MAX_IMPORT_BYTES. */
   maxImportBytes?: number;
+  /** The origin share links are on; without it, the one each request came to. */
+  publicUrl?: string;
 };
 
 /** The API and PWA served by Bun, on whatever Store is provided. Port 0 picks a free one. */
@@ -37,8 +39,9 @@ export const serverLayer = ({
   development = false,
   prebuilt,
   maxImportBytes,
+  publicUrl,
 }: ServerOptions) =>
-  HttpRouter.serve(Layer.merge(routes(token, maxImportBytes), requestLogging), {
+  HttpRouter.serve(Layer.merge(routes(token, maxImportBytes, publicUrl), requestLogging), {
     disableLogger: true,
     disableListenLog: true,
   }).pipe(
@@ -102,6 +105,7 @@ export const main = Effect.gen(function* () {
     development: !config.production,
     prebuilt,
     maxImportBytes: config.maxImportBytes,
+    publicUrl: Option.getOrUndefined(config.publicUrl),
   }).pipe(Layer.provide(Store.layer(config.db)));
   return yield* Layer.launch(
     Layer.effectDiscard(

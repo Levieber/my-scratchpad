@@ -1,0 +1,15 @@
+---
+name: screenshots
+description: Screenshots of the PWA for a pull request's description or the README. Use when a PR changes what the PWA shows, when the user asks for screenshots or to "show" a change, or when the README's screenshots need redoing after a visual change.
+---
+
+# Screenshots
+
+The detail is in `docs/screenshots.md`. Update it in the same change when something here moves.
+
+- A scenario (default export: `{ seed(api), shots }`, typed in `scripts/screenshots.ts`) seeds made-up notes through the API on an in-memory server; `bun scripts/screenshots.ts <scenario.ts> <out>` shoots it in the system Chrome at 2×. No imports needed, so a PR's scenario lives outside the repo or in `dist/`, never committed.
+- Each shot: `name`, `path` (or a function, for one known only after an earlier `before`), optional `width`/`height` (1280×800), `dark`, `scale`, `before(api)` (change data first), `act(page)` (open or click, then **wait for the element the shot is about**, never a fixed time).
+- Cover the states that matter (before/after, empty, error, owner vs visitor), a phone (390×844) and a desktop, dark when colors change. Short viewports for small things. Never real data.
+- **Look at every PNG** before using it.
+- A PR's: `bun run pr:assets <png>...` → the `assets` branch (orphan, one folder per branch, links pinned to the commit), prints `<img>` lines for the description; put them in tables, a line saying what each shows. It pushes: only when the user asked for the PR or the screenshots.
+- The README's: `bun run build:screenshots` (`scripts/readme-screenshots.ts`) → `docs/images/`; commit them with the visual change that caused them.

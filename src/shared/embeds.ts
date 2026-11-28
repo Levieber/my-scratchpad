@@ -61,3 +61,11 @@ export function readEmbed(code: string, meta?: string): Embed | null {
         : EMBED_LIMITS.default,
   };
 }
+
+/**
+ * One string per thing an embed asks for, so what the server found for a block can be matched
+ * to the block as the renderer reads it (a shared note's embeds). Two blocks asking for the same
+ * show the same notes, so they may share a key.
+ */
+export const embedKey = (embed: Pick<Embed, "query" | "view" | "limit">) =>
+  JSON.stringify([embed.view ?? null, embed.query ?? null, embed.limit]);

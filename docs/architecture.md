@@ -23,7 +23,7 @@ src/
     links.ts      Links between notes (`[[title]]`, `[[id]]`): how a body is read for them, by the server's backlinks and the PWA alike.
     diff/         lines.ts (Myers line diff, stats), unified.ts (`git diff` text), merge.ts (three-way merge).
     ids.ts, title.ts   Note ids (the PWA mints them too, for notes written offline) and the title derived from a body.
-    pages.ts      The PWA's pages and their addresses: the server serves the app at each, the app reads which one it is on.
+    pages.ts      The PWA's pages and their addresses: the server serves the app at each, the app reads which one it is on; and a shared note's page (`/s/:token`), which is none of them.
     layouts.ts    How a view shows its notes (list, grid, table…), declared once, additive only; the fallback for a layout a client doesn't know, and the merge patch a view's options are edited with. Each layout's options schema is `LAYOUT_OPTIONS` in domain.ts.
   server/       The HTTP API and the only code that touches the database.
     serve.ts      serverLayer and `main`: config, loopback/token check, BunHttpServer, JSON logs in production.
@@ -32,13 +32,14 @@ src/
     http.ts       Reading a request (body, If-Match, query, paging) and writing a response or a refusal.
     note-diff.ts  What `GET /api/notes/:id/diff` computes.
     transfer.ts   `GET /api/export` and `POST /api/import` over HTTP: the size limit, the filename, the refusals.
+    shares.ts     Share links as answered: each link's address, the notes a note's embedded views show and its links name (to share with it, or to lead to from its page), the note as a visitor sees it.
     pwa.ts        The PWA files that live at the site root (service worker, manifest, the icons).
-    pages.ts      The PWA's pages, served under the Content-Security-Policy.
+    pages.ts      The PWA's pages, and a shared note's, served under the Content-Security-Policy.
     observability.ts  A request id on every request and response, one log line per request, the JSON logger.
     docs/         openapi.ts (the contract at /openapi.json), llms.ts (the agent quick-start at /llms.txt).
     storage/      SQLite + FTS5 through effect/sql; knows nothing about HTTP.
-      store.ts      The `Store` service and its layers: composes the four below, plus the health `ping`.
-      notes.ts, revisions.ts, views.ts, pins.ts   The queries, one file per area.
+      store.ts      The `Store` service and its layers: composes the files below, plus the health `ping`.
+      notes.ts, revisions.ts, views.ts, pins.ts, shares.ts   The queries, one file per area.
       transfer.ts   Both ends of the archive: everything out in one read, a note with its revisions in (a transaction each); views and pins come in through their own files.
       errors.ts     What the store fails with besides a defect (NoteNotFound, NoteChanged, …).
       rows.ts       A row of SQLite → the API's shapes.
@@ -55,7 +56,7 @@ src/
   cli/          `pad` (effect/cli); cli.ts wires it.
     root.ts       The root command, `out`, `reported` (API errors → one line, exit 1), the author.
     flags.ts, format.ts   Shared flags; how a note is printed for a person.
-    commands/     notes.ts, find.ts (search, tags, saved views), pins.ts (pin, unpin, pins), history.ts, transfer.ts, connection.ts (status, login, serve…).
+    commands/     notes.ts, find.ts (search, tags, saved views), pins.ts (pin, unpin, pins), shares.ts (share, unshare, shares), history.ts, transfer.ts, connection.ts (status, login, serve…).
   mcp/          tools.ts (names, descriptions, shapes: `Notes`, the same over stdio and HTTP), handlers.ts (what each does), server.ts (protocol, instructions, the stdio layer); mcp.ts wires it.
     http.ts       The same server over Streamable HTTP for claude.ai's connectors: /mcp behind OAuth, /health, request logs; mcp-http.ts wires it. See docs/claude-ai.md.
     oauth/        The OAuth 2.1 authorization server in front of /mcp: routes.ts (metadata, registration, approval, token, the bearer check), tokens.ts (signed client ids and tokens, PKCE), consent.ts (the approval page).
@@ -63,7 +64,7 @@ src/
     index.css     The only stylesheet: Tailwind, the palette (light and dark), the breakpoint, base rules.
     lib/          Plain logic, tested without React: api.ts (the API from a browser), outbox.ts (edits the server doesn't have yet, in localStorage), sync.ts (sending them, merging), pending.ts (what the outbox means for the lists), editor-session.ts (the open note: autosave through the outbox, what the server answers, Read or Write), note-markdown.ts + autolinks.ts (a body read for the Read view), checklist-edit.ts (a tick), text-edit.ts (the Write view's helpers), editor-prefs.ts (the mode and font this device prefers), layout-prefs.ts (the layout this device prefers), board.ts (a board's columns, and a note's tags once moved), retag.ts (tags changed from outside the form), routes.ts (the notes' address: `?q=…&layout=…&note=…`), queries.ts (the read cache: TanStack Query's client, its keys, how a landed write settles into it), session.ts (the app's one session, wired to the cache; the token), store.ts (a value React can follow), failures.ts (what no component words itself: the token dialog, toasts, logging), listing.ts, draft.ts, pins.ts (when a note can be pinned), transfer.ts (what an export asks for, what is checked before a file is sent, the answer in sentences), download.ts (saving a file), storage.ts (localStorage), utils.ts (shadcn's `cn`).
     hooks/        `<name>.hook.ts`: how components read data and act (useNotes, usePins, usePinToggle, useEditor, useOnline, usePending…, useExport/useImport in `transfer.hook.ts`); focus.ts holds the search and body refs.
-    components/   By feature: shell/ (the frame, the splitter, the token dialog, Hint), notes/ (sidebar, the layout picker, `notes.tsx` choosing the layout, list and grid, rows and cards, the table, the board and its columns' picker, a note's menu and details, filters, tags, footer), views/ (saved searches), editor/ (the form, its toolbar, the body's editor in Read and Write (`note-editor.tsx`, `note-markdown.tsx`, `write-view.tsx`), history, the delete dialog), settings/ (at /settings: the theme, and Data: export and import, shown only when the server offers `GET /api/import`).
+    components/   By feature: shell/ (the frame, the splitter, the token dialog, Hint), notes/ (sidebar, the layout picker, `notes.tsx` choosing the layout, list and grid, rows and cards, the table, the board and its columns' picker, a note's menu and details, filters, tags, footer), views/ (saved searches), editor/ (the form, its toolbar, the body's editor in Read and Write (`note-editor.tsx`, `note-markdown.tsx`, `write-view.tsx`), history, the delete dialog), share/ (a shared note's page, for a visitor: the note and its shared embeds, nothing of the app), settings/ (at /settings: the theme, the shared notes, and Data: export and import, shown only when the server offers `GET /api/import`).
       ui/           shadcn components, as `bunx shadcn add <name>` writes them (components.json).
     app.tsx       The providers around the shell; main.tsx mounts it. Which page is open follows the address (shared/pages.ts, hooks/route.hook.ts).
 public/           Files that must live at the site root: service worker, manifest, icon.
@@ -100,7 +101,7 @@ Type-only imports are always fine: sharing `Note` couples nothing at runtime.
 Every non-2xx body is `{ "error": "<code>", "message": "<english>" }`. The code (from `shared/errors.ts`, also an enum in `/openapi.json`) is the contract; the message is for people and agents reading raw responses.
 
 - A handler refuses a request with `yield* refuse(code, status, detail?)`, an `HttpError`.
-- The store fails with tagged errors (`NoteNotFound`, `NoteExists`, `NoteChanged`, `RevisionNotFound`, `ViewNotFound`, `ViewExists`, `PinLimit`, and `DatabaseUnavailable`, which only `ping` raises); `guard` maps each to its code and status, and the `Failure` type lists everything a handler may fail with.
+- The store fails with tagged errors (`NoteNotFound`, `NoteExists`, `NoteChanged`, `RevisionNotFound`, `ViewNotFound`, `ViewExists`, `PinLimit`, `ShareNotFound`, and `DatabaseUnavailable`, which only `ping` raises); `guard` maps each to its code and status, and the `Failure` type lists everything a handler may fail with.
 - A defect (a bug, a broken database) is logged and answered with `500 internal`.
 
 Clients get `ApiError` (`client/client.ts`) carrying the status and code.
@@ -111,6 +112,7 @@ Clients get `ApiError` (`client/client.ts`) carrying the status and code.
 - **One log line per request**: `request` with `requestId`, `method`, `path`, `status` and `durationMs` (level `ERROR` for a 5xx). The query string is never logged (it holds what the user searched for), nor is the Authorization header, and a healthy health check stays out. Everything logged while handling the request, a defect's cause included, carries the same `requestId`.
 - **JSON in production.** With `NODE_ENV=production` the logger writes one JSON object per line (`message`, `level`, `timestamp`, `annotations`, and `cause` for failures); locally it stays human-readable. Read it with `railway logs --json | jq 'select(.annotations.requestId == "…")'`.
 - **Health.** `GET /api/health` needs no token and reads a row of `notes` (`Store.ping`): `200 {"ok":true}`, or `503 unavailable` while the database can't answer, with the driver's error (`SQLITE_*` code and all) in the log, never in the body. Railway waits for it on every deploy.
+- **Share links.** `GET /api/shared/:token` needs no token either: a 256-bit token (`shares` table, one per note) is the whole of the access, answered with `Cache-Control: no-store` and never cached by the service worker, so revoking it ends it everywhere at once. It answers the note's title, body and `updated_at`, nothing else; an embedded view lists only the notes it shows that are shared too, and only the `[[links]]` naming a shared note lead anywhere (to its page), resolved as backlinks are. The page draws the others as text with a lock (`LinkTargets` in `markdown-elements.tsx`), and says once under the note that some aren't shared and whom to ask; a note that isn't shared and one that doesn't exist look the same. Everything else about shares (`/api/notes/:id/share`, `/api/shares`) needs the token. The link is on `PAD_PUBLIC_URL` (else Railway's domain, else the request's own address), since a client on loopback, like the MCP server beside the API, can't know it. Its page `/s/:token` is the PWA's document under the same policy, plus `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex`; `web/main.tsx` shows the note alone there, with no manifest and no service worker. Sharing a note with `embeds` or `links` shares the notes its views show or it links to as members (`via`), revoked with it by a cascade.
 
 Tests read what the server logs through `testServer().logs` instead of printing it.
 

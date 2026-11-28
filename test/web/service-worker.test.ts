@@ -52,6 +52,11 @@ describe("service worker", () => {
     expect(takes("/api/export?q=zebra&history=false")).toBe(false);
   });
 
+  test("leaves a shared note to the network: a copy kept would outlive its link", () => {
+    expect(takes(`/api/shared/${"a".repeat(43)}`)).toBe(false);
+    expect(takes("/api/shares")).toBe(true);
+  });
+
   test("leaves writes alone", () => {
     expect(takes("/api/import", "POST")).toBe(false);
   });

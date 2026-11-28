@@ -9,7 +9,7 @@ import * as Effect from "effect/Effect";
 
 import { contentSecurityPolicy } from "@/server/pages";
 import { buildPwa } from "@/server/pwa-build";
-import { PAGES } from "@/shared/pages";
+import { PAGES, sharePath } from "@/shared/pages";
 
 let server: TestServer;
 beforeAll(async () => {
@@ -120,6 +120,16 @@ describe("PWA pages", () => {
     ]);
     expect(await settings.text()).toBe(home);
   });
+
+  test("a shared note's address serves the app too, telling no other site or search engine of it", async () => {
+    const home = await (await get("/")).text();
+    const res = await get(sharePath("a".repeat(43)));
+    expect([res.status, await res.text()]).toEqual([200, home]);
+    expect(res.headers.get("content-security-policy")).toBe(contentSecurityPolicy(false));
+    expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    expect((await get("/")).headers.get("referrer-policy")).toBeNull();
+  });
 });
 
 describe("PWA Content-Security-Policy", () => {
@@ -217,6 +227,10 @@ describe("a prebuilt PWA", () => {
       // The page names hashed files; the page itself is what changes with a deploy.
       expect(res.headers.get("cache-control")).toBe("no-cache");
     }
+    const shared = await fetchPrebuilt(sharePath("a".repeat(43)));
+    expect([shared.status, await shared.text()]).toEqual([200, page]);
+    expect(shared.headers.get("content-security-policy")).toBe(contentSecurityPolicy(false));
+    expect(shared.headers.get("referrer-policy")).toBe("no-referrer");
   });
 
   test("what the page names is served for good, under its hashed name", async () => {

@@ -208,9 +208,30 @@ export const makeNotes = (
       }),
     );
 
+  /**
+   * The note each `[[target]]` names, by id: an id first, else the latest note with that title,
+   * as backlinks and the PWA read a link. Targets that name no note are left out.
+   */
+  const resolveLinks = (targets: readonly string[]) =>
+    run(
+      Effect.gen(function* () {
+        const found = new Map<string, string>();
+        if (!targets.length) return found;
+        const notes = yield* sql<{ id: string; title: string }>`
+          SELECT id, title FROM notes ORDER BY updated_at DESC, rowid DESC`;
+        const ids = new Set(notes.map((n) => n.id));
+        for (const target of targets) {
+          const id = ids.has(target) ? target : notes.find((n) => sameTitle(n.title, target))?.id;
+          if (id) found.set(target, id);
+        }
+        return found;
+      }),
+    );
+
   return {
     list,
     backlinks,
+    resolveLinks,
     checkParent,
     get: (id: string) => run(getNote(id)),
     create,

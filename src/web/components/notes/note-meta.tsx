@@ -1,7 +1,8 @@
-import { PinIcon } from "lucide-react";
+import { Link2Icon, PinIcon } from "lucide-react";
 
 import { MetaBadge } from "@/web/components/shell/meta-badge";
 import { usePinOf } from "@/web/hooks/pins.hook";
+import { useShareOf } from "@/web/hooks/shares.hook";
 import type { Note } from "@/web/lib/api";
 import { ago } from "@/web/lib/listing";
 import { cn } from "@/web/lib/utils";
@@ -24,11 +25,18 @@ export function Progress({ note: n }: { note: Note }) {
   );
 }
 
-/** Pinned, as an icon. */
+/** Pinned and shared by link, as icons. */
 export function NoteMarks({ note: n, inPinned }: { note: Note; inPinned: boolean }) {
-  const pin = usePinOf()(n.id);
-  if (!pin.pinned || inPinned) return null;
-  return <PinIcon className="mr-1 inline size-3 align-[-1px]" aria-label="Pinned" />;
+  const pinned = usePinOf()(n.id).pinned && !inPinned;
+  const shared = useShareOf()(n.id) !== undefined;
+  return (
+    <>
+      {pinned && <PinIcon className="mr-1 inline size-3 align-[-1px]" aria-label="Pinned" />}
+      {shared && (
+        <Link2Icon className="mr-1 inline size-3 align-[-1px]" aria-label="Shared by link" />
+      )}
+    </>
+  );
 }
 
 /** The line under a note's title: progress, marks, when, kind, author and tags. */

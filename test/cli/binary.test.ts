@@ -80,6 +80,23 @@ describe("compiled pad", () => {
     expect((await run(["views", "add", "Bad", "x", "--layout", "calendar"])).code).not.toBe(0);
   });
 
+  test("shares a note by link, lists it, and revokes it", async () => {
+    const id = (await run(["add", "Shared from pad"])).out;
+    const shared = await run(["share", id]);
+    expect([shared.code, shared.out]).toEqual([0, expect.stringMatching(/\/s\/[\w-]{43}$/)]);
+    expect((await run(["share", id])).out).toBe(shared.out);
+    expect((await run(["shares"])).out).toBe(`${shared.out}  Shared from pad`);
+    const linking = (await run(["add", `Links to [[${id}]]`])).out;
+    const set = await run(["share", linking, "--links"]);
+    expect(set.out.split("\n")).toEqual([
+      expect.stringMatching(/\/s\/[\w-]{43}$/),
+      `  ${shared.out}  Shared from pad`,
+    ]);
+    await run(["unshare", linking]);
+    expect((await run(["unshare", id])).out).toBe(`unshared ${id}`);
+    expect((await run(["shares"])).out).toBe("(no shared notes)");
+  });
+
   test("files a note under a page, lists what is under it, and moves it to the top", async () => {
     const page = (await run(["add", "Project page"])).out;
     const sub = (await run(["add", "A subpage", "--parent", page])).out;

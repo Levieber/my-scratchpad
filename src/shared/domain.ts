@@ -155,3 +155,48 @@ export type NoteDiff = {
   changes: Partial<Record<"title" | "tags" | "kind", { from: unknown; to: unknown }>>;
   diff: string;
 };
+
+/**
+ * A note readable by anyone holding its link (`path`, or `url` on the server's public origin).
+ * `via` is the note whose share brought this one in with it (its embedded views showed it): revoking
+ * that share revokes this one too. Null for a note shared on its own.
+ */
+export type Share = {
+  note_id: string;
+  title: string;
+  token: string;
+  path: string;
+  url: string;
+  created_at: string;
+  via: string | null;
+};
+
+/**
+ * `POST /api/notes/:id/share`: the note's share, and, if asked, those of the notes its embedded
+ * views show and the notes it links to.
+ */
+export type ShareResult = { share: Share; embedded: Share[]; linked: Share[] };
+
+/** A note sharing would bring along, and whether it is shared already. */
+export type ShareCandidate = { id: string; title: string; shared: boolean };
+
+/** `GET /api/notes/:id/share`: its share, if any, and the notes its views show and it links to. */
+export type SharePreview = {
+  share: Share | null;
+  embedded: ShareCandidate[];
+  linked: ShareCandidate[];
+};
+
+/**
+ * `GET /api/shared/:token`, what a visitor sees: the note as it is now, without its tags, author or
+ * history. Each embedded view (by `embedKey`, shared/embeds.ts) lists only the notes it shows that
+ * are shared themselves, and `links` holds only the `[[targets]]` that name a shared note, each
+ * with its page: a visitor can't tell a note that isn't shared from one that doesn't exist.
+ */
+export type SharedNote = {
+  title: string;
+  body: string;
+  updated_at: string;
+  embeds: { key: string; notes: { title: string; path: string }[] }[];
+  links: { target: string; path: string }[];
+};

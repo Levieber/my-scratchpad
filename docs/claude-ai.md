@@ -23,7 +23,7 @@ railway variables --service web --set "PAD_MCP_URL=https://<that domain>" \
 
 Then, in Claude: **Settings → Connectors → Add custom connector**, name it Scratchpad and give it `https://<the mcp domain>/mcp`. Leave the advanced OAuth fields empty: Claude registers itself. On Team and Enterprise plans an owner adds it for the organization first. **Connect** opens this server's page, which asks for your `PAD_TOKEN`; **Allow** sends you back to Claude, connected. A connector added on the web is there on the desktop and the phone too.
 
-In the connector's settings, each tool can be allowed always or asked about each time. Leave `scratchpad_delete` and `scratchpad_save_view` on asking, as Claude Code's permissions do.
+In the connector's settings, each tool can be allowed always or asked about each time. Leave `scratchpad_delete`, `scratchpad_save_view`, `scratchpad_share` and `scratchpad_unshare` on asking, as Claude Code's permissions do: sharing makes a note public to whoever holds its link.
 
 ## How it signs in
 

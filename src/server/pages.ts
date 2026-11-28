@@ -15,7 +15,7 @@ import { dirname, join } from "node:path";
 
 import type { Server } from "bun";
 
-import { PAGES } from "@/shared/pages";
+import { PAGES, SHARE_PAGE } from "@/shared/pages";
 import homepage from "@/web/index.html";
 
 const POLICY = {
@@ -49,6 +49,10 @@ export const contentSecurityPolicy = (development: boolean) =>
     .join("; ");
 
 const HASHED = { "cache-control": "public, max-age=31536000, immutable" };
+
+// A shared note's page carries its token in its address: no link on it tells another site where
+// it came from, and no search engine lists it, whoever posted the link where.
+const SHARED = { "referrer-policy": "no-referrer", "x-robots-tag": "noindex, nofollow" };
 
 /** The app as Bun built it ahead of time, when this is an executable (`files` exists only then). */
 const EMBEDDED = homepage.files ? dirname(homepage.index) : undefined;
@@ -95,14 +99,17 @@ function builtRoutes(dir: string, html: string, csp: string) {
   const { served, lazy } = builtFiles(dir, html);
   const prefetch = lazy.map((name) => `<link rel="prefetch" crossorigin href="/${name}">`).join("");
   const body = html.replace("</head>", `${prefetch}</head>`);
-  const page = () =>
-    new Response(body, {
-      headers: {
-        "content-type": "text/html;charset=utf-8",
-        "content-security-policy": csp,
-        "cache-control": "no-cache",
-      },
-    });
+  const page =
+    (extra: Record<string, string> = {}) =>
+    () =>
+      new Response(body, {
+        headers: {
+          "content-type": "text/html;charset=utf-8",
+          "content-security-policy": csp,
+          "cache-control": "no-cache",
+          ...extra,
+        },
+      });
   return {
     ...Object.fromEntries(
       served.map((name) => [
@@ -110,14 +117,15 @@ function builtRoutes(dir: string, html: string, csp: string) {
         () => new Response(Bun.file(join(dir, name)), { headers: HASHED }),
       ]),
     ),
-    ...Object.fromEntries(Object.values(PAGES).map((path) => [path, page])),
+    ...Object.fromEntries(Object.values(PAGES).map((path) => [path, page()])),
+    [SHARE_PAGE]: page(SHARED),
   };
 }
 
 /**
  * Bun's `routes`: with `prebuilt` (the folder of a build), its files; in an executable, the files
  * it carries; otherwise the bundle at its own address, and each page's address serving it with
- * the policy.
+ * the policy. A shared note's page (shared/pages.ts) is the same document, which shows only it.
  */
 export function pageRoutes(development: boolean, prebuilt?: string) {
   const csp = contentSecurityPolicy(development);
@@ -126,14 +134,18 @@ export function pageRoutes(development: boolean, prebuilt?: string) {
   if (EMBEDDED) return builtRoutes(EMBEDDED, readFileSync(homepage.index, "utf8"), csp);
   const bundle = `/_app/${crypto.randomUUID()}`;
   // Only the server's address is read, so any Bun server will do.
-  const page = async (_: Request, server: Pick<Server<unknown>, "url">) => {
-    const res = await fetch(new URL(bundle, server.url));
-    const headers = new Headers(res.headers);
-    headers.set("content-security-policy", csp);
-    return new Response(res.body, { status: res.status, headers });
-  };
+  const page =
+    (extra: Record<string, string> = {}) =>
+    async (_: Request, server: Pick<Server<unknown>, "url">) => {
+      const res = await fetch(new URL(bundle, server.url));
+      const headers = new Headers(res.headers);
+      headers.set("content-security-policy", csp);
+      for (const [name, value] of Object.entries(extra)) headers.set(name, value);
+      return new Response(res.body, { status: res.status, headers });
+    };
   return {
     [bundle]: homepage,
-    ...Object.fromEntries(Object.values(PAGES).map((path) => [path, page])),
+    ...Object.fromEntries(Object.values(PAGES).map((path) => [path, page()])),
+    [SHARE_PAGE]: page(SHARED),
   };
 }

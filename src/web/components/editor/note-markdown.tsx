@@ -10,6 +10,7 @@ import {
   elements,
   EmbedRenderer,
   LinkActions,
+  LinkTargets,
   TaskActions,
 } from "@/web/components/editor/markdown-elements";
 import { highlight } from "@/web/lib/highlight";
@@ -19,6 +20,7 @@ export function NoteMarkdown({
   body,
   onToggle,
   onOpenLink,
+  linkTo,
   renderEmbed,
 }: {
   body: string;
@@ -26,6 +28,8 @@ export function NoteMarkdown({
   onToggle?: (n: number) => void;
   /** Follows a link to another note; absent, links are only shown. */
   onOpenLink?: (target: string) => void;
+  /** Where a link to another note leads instead, as an address; null for nowhere (lib's LinkTargets). */
+  linkTo?: (target: string) => string | null;
   /** Shows an embedded view live; absent, it is shown as the block it is written as. */
   renderEmbed?: (embed: Embed) => ReactNode;
 }) {
@@ -37,11 +41,13 @@ export function NoteMarkdown({
   return (
     <TaskActions.Provider value={actions}>
       <LinkActions.Provider value={onOpenLink ?? null}>
-        <EmbedRenderer.Provider value={renderEmbed ?? null}>
-          <Markdown components={elements} highlighter={highlight}>
-            {document}
-          </Markdown>
-        </EmbedRenderer.Provider>
+        <LinkTargets.Provider value={linkTo ?? null}>
+          <EmbedRenderer.Provider value={renderEmbed ?? null}>
+            <Markdown components={elements} highlighter={highlight}>
+              {document}
+            </Markdown>
+          </EmbedRenderer.Provider>
+        </LinkTargets.Provider>
       </LinkActions.Provider>
     </TaskActions.Provider>
   );

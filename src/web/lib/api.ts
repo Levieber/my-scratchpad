@@ -7,13 +7,29 @@ import type {
   NoteInput,
   NewView,
   Revision,
+  Share,
+  SharedNote,
+  SharePreview,
+  ShareResult,
   View,
   ViewPatch,
 } from "@/shared/domain";
 import { readError } from "@/shared/errors";
 import { exportPath } from "@/web/lib/transfer";
 
-export type { FullRevision, NewView, Note, NoteDiff, NoteInput, Revision, View, ViewPatch };
+export type {
+  FullRevision,
+  NewView,
+  Note,
+  NoteDiff,
+  NoteInput,
+  Revision,
+  Share,
+  SharedNote,
+  SharePreview,
+  View,
+  ViewPatch,
+};
 export type Tag = { tag: string; count: number };
 
 export class Unauthorized extends Error {}
@@ -122,6 +138,16 @@ export const api = {
   pins: () => req<Note[]>("GET", "/api/pins"),
   pin: (id: string) => req<void>("PUT", `/api/pins/${id}`),
   unpin: (id: string) => req<void>("DELETE", `/api/pins/${id}`),
+  shares: () => req<Share[]>("GET", "/api/shares"),
+  sharePreview: (id: string) => req<SharePreview>("GET", `/api/notes/${id}/share`),
+  /** The same link if it has one; `embeds` and `links` also share what its views show and links name. */
+  share: (id: string, with_: { embeds: boolean; links: boolean }) =>
+    req<ShareResult>(
+      "POST",
+      `/api/notes/${id}/share`,
+      with_.embeds || with_.links ? with_ : undefined,
+    ),
+  unshare: (id: string) => req<void>("DELETE", `/api/notes/${id}/share`),
   revisions: (id: string) => req<Revision[]>("GET", `/api/notes/${id}/revisions?limit=100`),
   revision: (id: string, rev: number) =>
     req<FullRevision>("GET", `/api/notes/${id}/revisions/${rev}`),
@@ -131,3 +157,22 @@ export const api = {
   importLimits: () => req<ImportLimits>("GET", "/api/import"),
   importArchive: (archive: unknown) => req<ImportResult>("POST", "/api/import", archive),
 };
+
+/**
+ * A shared note, as anyone holding its link reads it: no token, no author, nothing to report
+ * about the connection, since the page that asks shows no app (components/share/shared-page.tsx).
+ */
+export async function sharedNote(token: string): Promise<SharedNote> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/shared/${token}`);
+  } catch {
+    throw new Offline();
+  }
+  const data: unknown = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const { code, message } = readError(data);
+    throw new ApiError(res.status, code, message ?? code ?? res.statusText);
+  }
+  return data as SharedNote;
+}

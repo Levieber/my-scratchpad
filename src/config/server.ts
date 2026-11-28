@@ -8,7 +8,7 @@ import * as Redacted from "effect/Redacted";
 
 import { DEFAULT_MAX_IMPORT_BYTES } from "@/shared/archive";
 
-import { bindHost, optional, port, xdg } from "./env";
+import { bindHost, optional, port, publicOrigin, xdg } from "./env";
 
 export const ServerConfig = Config.all({
   host: bindHost,
@@ -22,5 +22,8 @@ export const ServerConfig = Config.all({
   maxImportBytes: Config.Int("PAD_MAX_IMPORT_BYTES").pipe(
     Config.withDefault(DEFAULT_MAX_IMPORT_BYTES),
   ),
+  // Where people reach this server, for the share links it hands out; unset, a link is on the
+  // address its request came to, which behind a proxy may not be one anyone else can open.
+  publicUrl: publicOrigin("PAD_PUBLIC_URL"),
   production: Config.map(optional("NODE_ENV"), (env) => Option.getOrNull(env) === "production"),
 });

@@ -1,0 +1,69 @@
+import { describe, expect, test } from "bun:test";
+
+import type { SharedNote, SharePreview } from "@/shared/domain";
+import { shareSet } from "@/web/lib/share-set";
+import { leavesOut, linkPaths } from "@/web/lib/shared-note";
+
+const preview = (over: Partial<SharePreview>): SharePreview => ({
+  share: null,
+  embedded: [],
+  linked: [],
+  ...over,
+});
+
+describe("what sharing a note brings along", () => {
+  test("counts each note not shared yet once, and asks only for what brings something", () => {
+    const set = shareSet(
+      preview({
+        linked: [
+          { id: "a", title: "A", shared: false },
+          { id: "b", title: "B", shared: true },
+        ],
+        embedded: [
+          { id: "a", title: "A", shared: false },
+          { id: "c", title: "C", shared: false },
+        ],
+      }),
+    );
+    expect(set).toEqual({
+      count: 2,
+      flags: { embeds: true, links: true },
+      from: "it links to or its embedded views show",
+    });
+  });
+
+  test("names only where they come from", () => {
+    expect(shareSet(preview({ linked: [{ id: "a", title: "A", shared: false }] }))).toMatchObject({
+      count: 1,
+      flags: { embeds: false, links: true },
+      from: "it links to",
+    });
+    expect(shareSet(undefined).count).toBe(0);
+  });
+});
+
+describe("a shared note's page", () => {
+  const note = (over: Partial<SharedNote>): SharedNote => ({
+    title: "T",
+    body: "",
+    updated_at: "2026-01-01T00:00:00Z",
+    embeds: [],
+    links: [],
+    ...over,
+  });
+
+  test("leaves something out when a link leads nowhere or a view shows nothing", () => {
+    const linked = note({
+      body: "See [[A]] and `[[code]]`.",
+      links: [{ target: "A", path: "/s/x" }],
+    });
+    expect(linkPaths(linked).get("A")).toBe("/s/x");
+    expect(leavesOut(linked)).toBe(false);
+    expect(leavesOut(note({ body: "See [[A]] and [[B|b]]." }))).toBe(true);
+    expect(leavesOut(note({ embeds: [{ key: "k", notes: [] }] }))).toBe(true);
+    // A view showing some notes says nothing of how many others there were.
+    expect(leavesOut(note({ embeds: [{ key: "k", notes: [{ title: "A", path: "/s/x" }] }] }))).toBe(
+      false,
+    );
+  });
+});

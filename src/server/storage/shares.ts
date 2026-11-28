@@ -1,0 +1,117 @@
+// Share links: a note readable by anyone holding its token, without the API's.
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import type * as SqlClient from "effect/sql/SqlClient";
+
+import type { Note } from "@/shared/domain";
+import { SHARE_TOKEN } from "@/shared/ids";
+
+import { NoteNotFound, ShareNotFound } from "./errors";
+import { decodeNote, NOTE_COLUMNS } from "./rows";
+import { nowIso, run } from "./sql";
+
+/** A share as stored, with its note's title; the server adds where it is read (server/shares.ts). */
+export type ShareRow = {
+  note_id: string;
+  title: string;
+  token: string;
+  created_at: string;
+  via: string | null;
+};
+
+// 256 bits: a link can't be guessed, only handed over.
+const mintToken = () =>
+  Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
+
+const SHARE_COLUMNS = "s.note_id, n.title, s.token, s.created_at, s.via";
+
+export const makeShares = (sql: SqlClient.SqlClient) => {
+  const shareRow = (id: string) =>
+    Effect.map(
+      sql<ShareRow>`SELECT ${sql.literal(SHARE_COLUMNS)} FROM shares s JOIN notes n ON n.id = s.note_id
+                    WHERE s.note_id = ${id}`,
+      (rows) => Option.fromNullishOr(rows[0]),
+    );
+
+  const exists = (id: string) =>
+    Effect.map(sql`SELECT 1 FROM notes WHERE id = ${id}`, (rows) => rows.length > 0);
+
+  const insert = (id: string, via: string | null) =>
+    Effect.gen(function* () {
+      yield* sql`INSERT INTO shares ${sql.insert({ note_id: id, token: mintToken(), created_at: yield* nowIso, via })}`;
+    });
+
+  return {
+    // The row id breaks a tie between shares made at the same moment, as a set is made.
+    shares: run(
+      Effect.map(
+        sql<ShareRow>`SELECT ${sql.literal(SHARE_COLUMNS)} FROM shares s JOIN notes n ON n.id = s.note_id
+                      ORDER BY s.created_at, s.rowid`,
+        (rows) => [...rows],
+      ),
+    ),
+
+    /** The note's share, if it has one; fails when there is no such note. */
+    shareOf: (id: string) =>
+      run(
+        Effect.gen(function* () {
+          if (!(yield* exists(id))) return yield* new NoteNotFound({ id });
+          return yield* shareRow(id);
+        }),
+      ),
+
+    /**
+     * Shares the note, unless it is already (its link stays the same), and with it each of
+     * `members` that exists and isn't shared yet, as brought in by it. A note shared on its own
+     * stays that way. Answers each member's share by its id, and whether the note's own is new.
+     */
+    share: (id: string, members: readonly string[] = []) =>
+      run(
+        Effect.gen(function* () {
+          if (!(yield* exists(id))) return yield* new NoteNotFound({ id });
+          const before = yield* shareRow(id);
+          if (Option.isNone(before)) yield* insert(id, null);
+          const shared = new Map<string, ShareRow>();
+          for (const member of new Set(members)) {
+            if (member === id || !(yield* exists(member))) continue;
+            if (Option.isNone(yield* shareRow(member))) yield* insert(member, id);
+            shared.set(member, Option.getOrThrow(yield* shareRow(member)));
+          }
+          const share = Option.getOrThrow(yield* shareRow(id));
+          return { share, members: shared, created: Option.isNone(before) };
+        }).pipe(sql.withTransaction),
+      ),
+
+    /** Revokes the note's link, and those it brought in. Succeeds when it had none. */
+    unshare: (id: string) =>
+      run(
+        Effect.gen(function* () {
+          if (!(yield* exists(id))) return yield* new NoteNotFound({ id });
+          yield* sql`DELETE FROM shares WHERE note_id = ${id}`;
+        }),
+      ),
+
+    /** The note shared under `token`, as it is now. */
+    sharedNote: (token: string) =>
+      run(
+        Effect.gen(function* () {
+          if (!SHARE_TOKEN.test(token)) return yield* new ShareNotFound();
+          const rows = yield* sql`SELECT ${sql.literal(NOTE_COLUMNS)} FROM shares s
+                                  JOIN notes n ON n.id = s.note_id WHERE s.token = ${token}`;
+          if (!rows[0]) return yield* new ShareNotFound();
+          return yield* decodeNote(rows[0]);
+        }),
+      ),
+
+    /** The tokens of those of `notes` that are shared, by note id. */
+    tokensOf: (notes: readonly Pick<Note, "id">[]) =>
+      run(
+        Effect.gen(function* () {
+          if (!notes.length) return new Map<string, string>();
+          const rows = yield* sql<{ note_id: string; token: string }>`
+            SELECT note_id, token FROM shares WHERE note_id IN ${sql.in(notes.map((n) => n.id))}`;
+          return new Map(rows.map((r) => [r.note_id, r.token]));
+        }),
+      ),
+  };
+};

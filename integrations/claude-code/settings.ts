@@ -9,12 +9,18 @@ export type Settings = {
 };
 
 export const ALLOW = [
-  ...["search", "get", "create", "append", "update", "history", "diff", "views"].map(
+  ...["search", "get", "create", "append", "update", "history", "diff", "views", "shares"].map(
     (t) => `mcp__scratchpad__scratchpad_${t}`,
   ),
-  ...["pad ls:*", "pad show:*", "pad history:*", "pad diff:*", "pad tags", "pad status"].map(
-    (c) => `Bash(${c})`,
-  ),
+  ...[
+    "pad ls:*",
+    "pad show:*",
+    "pad history:*",
+    "pad diff:*",
+    "pad tags",
+    "pad shares",
+    "pad status",
+  ].map((c) => `Bash(${c})`),
 ];
 
 // Permissions earlier installs added for the agent hooks, which are gone: removed on every run.

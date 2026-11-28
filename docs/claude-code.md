@@ -6,7 +6,7 @@ bun run setup:claude                  # --no-service: skip the local server · -
 
 Run it from the main checkout: it records the paths of the folder it runs in. It is idempotent and backs up `~/.claude/settings.json` to `settings.json.bak-scratchpad`. It installs, at user scope:
 
-- **MCP server** `scratchpad` (`src/mcp.ts`) → tools `scratchpad_search|get|create|append|update|history|diff|delete`, attributed as `claude-code`; `scratchpad_views`, read-only: the saved searches and the layout each is shown in, and `scratchpad_save_view`, which saves one only when you ask.
+- **MCP server** `scratchpad` (`src/mcp.ts`) → tools `scratchpad_search|get|create|append|update|history|diff|delete`, attributed as `claude-code`; `scratchpad_views`, read-only: the saved searches and the layout each is shown in, and `scratchpad_save_view`, which saves one only when you ask; `scratchpad_shares`, read-only, the notes shared by link, and `scratchpad_share`/`scratchpad_unshare`, which make or revoke a public read-only link only when you ask (they are left out of the allowlist, so Claude Code asks first).
 - **Skill** `~/.claude/skills/scratchpad` → symlink to `integrations/claude-code/skill/`: when to use the scratchpad, kinds, tagging and logging conventions.
 - **Permissions** → the non-destructive MCP tools and read-only `pad` commands run without prompts; delete still asks, and so does saving a view (it changes what the app shows you). Which settings entries are ours is in `settings.ts`.
 - **`~/.claude/CLAUDE.md`** → a managed block (`integrations/claude-code/CLAUDE.snippet.md`) between `<!-- scratchpad:start/end -->` markers.

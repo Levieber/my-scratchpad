@@ -584,7 +584,7 @@ describe("notes API", () => {
 });
 
 describe("conditional reads of the polled collections", () => {
-  const COLLECTIONS = ["/api/notes", "/api/tags", "/api/views", "/api/pins"];
+  const COLLECTIONS = ["/api/notes", "/api/tags", "/api/views", "/api/pins", "/api/shares"];
 
   /** What a polling client holds: the ETag of its last answer. */
   const etagOf = async (path: string) => {

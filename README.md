@@ -2,6 +2,21 @@
 
 An API-first scratchpad shared by you and your AI agents. One HTTP API is the source of truth; the React PWA, the `pad` CLI and the MCP server (for Claude Code, and as a connector for Claude on the web, desktop and phone) are thin clients of it, so people and agents read and write the same notes with the same ease. Every change is kept with its author and can be diffed or restored, and the PWA keeps working offline, merging its edits when it reconnects.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/app-dark.png">
+  <img src="docs/images/app.png" alt="The PWA: the notes beside an open page with its checklist, an embedded view of the tasks in progress, and notes written by agents">
+</picture>
+
+| Pages under pages                                                                                                          | Links between notes, both ways                                                                                       |
+| -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| <img src="docs/images/pages.png" alt="The pages as a tree beside an open subpage, with the page above it as a breadcrumb"> | <img src="docs/images/links.png" alt="A note reached through a [[link]], with the notes that link to it underneath"> |
+| **History, by who wrote it**                                                                                               | **A search as a board**                                                                                              |
+| <img src="docs/images/history.png" alt="An agent's change to a checklist, as a diff beside the note's revisions">          | <img src="docs/images/board.png" alt="Launch tasks in columns by their status tag">                                  |
+| **On a phone**                                                                                                             | **A note shared by link**                                                                                            |
+| <img src="docs/images/phone.png" width="260" alt="A note open on a phone, its actions in one menu">                        | <img src="docs/images/shared.png" width="260" alt="A shared note as someone without access reads it">                |
+
+<sub>Made by `bun run build:screenshots` from made-up notes; see [docs/screenshots.md](docs/screenshots.md).</sub>
+
 ```
                 ┌──────────── Bun server (src/server.ts) ────────────┐
  PWA (React) ──▶│ /api/notes …   /openapi.json   /llms.txt           │──▶ SQLite + FTS5
@@ -26,6 +41,7 @@ pad add "idea: …" --tag ideas        # or: echo … | pad add
 pad ls [query] [--tag x]... [--kind reference] [--author agent] [--json]   # query: words, kind:reference, author:agent, '#tag', @view
 pad history <id> · pad diff <id> [--since <time>]   # who changed a note, and what
 pad show <id> · pad append <id> "…" · pad edit <id> · pad set <id> --kind reference · pad rm <id>
+pad share <id> [--embeds] [--links] · pad unshare <id> · pad shares   # a read-only link anyone can open without the token
 pad export [file] [--tag x] [--kind k] [--no-history] · pad import [file]   # an archive as JSON: notes with their history, views, pins; import skips ids that already exist
 pad status · pad login <url> <token> · pad logout
 ```
@@ -41,6 +57,7 @@ API summary for agents: `GET /llms.txt`; full contract: `GET /openapi.json`.
 - [docs/export-format.md](docs/export-format.md) — the export archive: its format, versions and what an import does with it.
 - [docs/effect.md](docs/effect.md) — why everything but the PWA is written with Effect, the decisions behind it, and what it cost.
 - [docs/claude-code.md](docs/claude-code.md) — `bun run setup:claude` and what it installs.
+- [docs/screenshots.md](docs/screenshots.md) — the README's screenshots, and how a pull request shows its own (the `assets` branch).
 - [docs/claude-ai.md](docs/claude-ai.md) — the scratchpad as a custom connector in Claude (web, desktop, mobile): the MCP server over HTTP and its OAuth.
 
 ## Contributing and license

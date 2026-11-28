@@ -58,6 +58,9 @@ describe("MCP server", () => {
         "scratchpad_history",
         "scratchpad_save_view",
         "scratchpad_search",
+        "scratchpad_share",
+        "scratchpad_shares",
+        "scratchpad_unshare",
         "scratchpad_update",
         "scratchpad_views",
       ].toSorted(),
@@ -106,6 +109,22 @@ describe("MCP server", () => {
     expect(views.data.map((v: { name: string }) => v.name)).toContain("MCP table");
     const unknown = await call("scratchpad_save_view", { name: "x", query: "x", layout: "nope" });
     expect(unknown.isError).toBe(true);
+  });
+
+  test("shares a note only as asked, lists it, and revokes it", async () => {
+    const note = await call("scratchpad_create", { body: "# MCP shared\nfor a friend" });
+    const shared = await call("scratchpad_share", { id: note.data.id });
+    expect(shared.data.share).toMatchObject({ note_id: note.data.id, via: null });
+    expect(shared.data.share.url).toBe(`${server.url.origin}${shared.data.share.path}`);
+    const list = await call("scratchpad_shares", {});
+    expect(list.data.map((s: { note_id: string }) => s.note_id)).toContain(note.data.id);
+    expect((await call("scratchpad_unshare", { id: note.data.id })).data).toEqual({
+      unshared: note.data.id,
+    });
+    const { tools } = await mcp.listTools();
+    const share = tools.find((t) => t.name === "scratchpad_share");
+    expect(share?.description).toContain("Only do this when the user asks");
+    expect(tools.find((t) => t.name === "scratchpad_shares")?.annotations?.readOnlyHint).toBe(true);
   });
 
   test("an API error comes back as a tool error with its message", async () => {
