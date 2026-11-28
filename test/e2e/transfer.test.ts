@@ -110,7 +110,7 @@ describeE2E("export and import", () => {
         : route.fallback(),
     );
     await page.goto("/settings");
-    await page.getByRole("heading", { name: "Agents" }).waitFor();
+    await page.getByRole("heading", { name: "Appearance" }).waitFor();
     await Bun.sleep(300);
     expect(await page.getByRole("heading", { name: "Data" }).count()).toBe(0);
     expect(await page.getByRole("button", { name: /Export/ }).count()).toBe(0);
@@ -130,8 +130,8 @@ describeE2E("export and import", () => {
     ]);
     const archive = await saved(download);
     expect(archive.notes.map((n) => n.id)).toEqual([zebra.id]);
-    // A subset: the user's views and hook choices are not part of it.
-    expect([archive.views, archive.hook_selections]).toEqual([[], []]);
+    // A subset: the user's views are not part of it.
+    expect(archive.views).toEqual([]);
   });
 
   test("when the server can't be reached the buttons are disabled, with the reason", async () => {

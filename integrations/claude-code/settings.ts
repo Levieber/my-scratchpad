@@ -1,6 +1,5 @@
-// The part of ~/.claude/settings.json the installer owns: our hooks and permissions, added and
-// removed without touching anything else there. Pure, so it can be tested without a real HOME.
-import type { HookName } from "./hooks";
+// The part of ~/.claude/settings.json the installer owns: our permissions, added and removed
+// without touching anything else there. Pure, so it can be tested without a real HOME.
 
 type Hook = { type: string; command: string; timeout?: number };
 export type Settings = {
@@ -9,45 +8,27 @@ export type Settings = {
   [k: string]: unknown;
 };
 
-/** Every hook the installer adds, by event: `pad hook <name>`. */
-export const HOOKS = {
-  SessionStart: { name: "session-start", timeout: 5 },
-  PostToolUse: {
-    name: "record-edit",
-    timeout: 5,
-    matcher: "Edit|Write|MultiEdit|NotebookEdit",
-  },
-  Stop: { name: "review", timeout: 10 },
-} as const satisfies Record<string, { name: HookName; timeout: number; matcher?: string }>;
-
 export const ALLOW = [
-  ...["search", "get", "create", "append", "update", "history", "diff", "views", "hooks"].map(
+  ...["search", "get", "create", "append", "update", "history", "diff", "views"].map(
     (t) => `mcp__scratchpad__scratchpad_${t}`,
   ),
-  ...[
-    "pad ls:*",
-    "pad show:*",
-    "pad history:*",
-    "pad diff:*",
-    "pad tags",
-    "pad status",
-    "pad hooks",
-    "pad hooks preview:*",
-  ].map((c) => `Bash(${c})`),
+  ...["pad ls:*", "pad show:*", "pad history:*", "pad diff:*", "pad tags", "pad status"].map(
+    (c) => `Bash(${c})`,
+  ),
 ];
 
-export const hookCommand = (pad: string, name: HookName) => `${pad} hook ${name}`;
+// Permissions earlier installs added for the agent hooks, which are gone: removed on every run.
+const RETIRED_ALLOW = [
+  "mcp__scratchpad__scratchpad_hooks",
+  "Bash(pad hooks)",
+  "Bash(pad hooks preview:*)",
+];
 
-// Older installs ran each hook as its own script (`bun …/integrations/claude-code/<script>.ts`).
+// Earlier installs added Claude Code hooks: first as scripts (`bun …/integrations/claude-code/
+// <script>.ts`), then as `pad hook <name>`. Matched by shape rather than by path, so entries from
+// any pad or bun path are found; the installer adds none any more, only removes these.
 const SCRIPTS = /integrations\/claude-code\/(session-start|record-edit|review-hook)\.ts$/;
-
-// Matched by shape rather than by path, so entries from an older install (another pad or bun
-// path, or the scripts) are found too.
-const PAD_HOOK = new RegExp(
-  `(^|/)pad hook (${Object.values(HOOKS)
-    .map((h) => h.name)
-    .join("|")})$`,
-);
+const PAD_HOOK = /(^|\/)pad hook (session-start|record-edit|review)$/;
 
 const isOurs = (h: Hook) => SCRIPTS.test(h.command) || PAD_HOOK.test(h.command);
 
@@ -62,38 +43,23 @@ export function withoutOurs(s: Settings): Settings {
         .filter((g) => g.hooks.length);
       if (kept.length) hooks[event] = kept;
     }
-    next.hooks = hooks;
+    // A `hooks` key left holding only what we added goes with it.
+    if (Object.keys(hooks).length || !Object.keys(s.hooks).length) next.hooks = hooks;
+    else delete next.hooks;
   }
   if (s.permissions?.allow)
     next.permissions = {
       ...s.permissions,
-      allow: s.permissions.allow.filter((p) => !ALLOW.includes(p)),
+      allow: s.permissions.allow.filter((p) => !ALLOW.includes(p) && !RETIRED_ALLOW.includes(p)),
     };
   return next;
 }
 
-/** The settings with our current hooks and permissions, replacing any earlier ones. */
-export function withOurs(s: Settings, pad: string): Settings {
+/** The settings with our current permissions, replacing anything an earlier install added. */
+export function withOurs(s: Settings): Settings {
   const next = withoutOurs(s);
-  const hooks = { ...next.hooks };
-  for (const [event, hook] of Object.entries(HOOKS)) {
-    hooks[event] = [
-      ...(hooks[event] ?? []),
-      {
-        ...("matcher" in hook && { matcher: hook.matcher }),
-        hooks: [
-          {
-            type: "command",
-            command: hookCommand(pad, hook.name),
-            timeout: hook.timeout,
-          },
-        ],
-      },
-    ];
-  }
   return {
     ...next,
-    hooks,
     permissions: { ...next.permissions, allow: [...(next.permissions?.allow ?? []), ...ALLOW] },
   };
 }

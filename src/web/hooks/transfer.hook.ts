@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, isApiError } from "@/web/lib/api";
 import { saveFile } from "@/web/lib/download";
 import { handle } from "@/web/lib/failures";
-import { keys, queryClient, refetchNotes } from "@/web/lib/queries";
+import { keys, refetchNotes } from "@/web/lib/queries";
 import { exportFilename } from "@/web/lib/transfer";
 
 /**
@@ -43,13 +43,12 @@ export function useExport() {
 /**
  * Sends a file's JSON to the server. It resolves with the server's account of what it did, and
  * rejects with its refusal, for the form to word. What it changed is then asked for again: the
- * notes, their tags, views and pins, and the hook choices.
+ * notes, their tags, views and pins.
  */
 export function useImport() {
   const { mutateAsync, isPending } = useMutation({
     mutationFn: (archive: unknown) => api.importArchive(archive),
-    onSuccess: () =>
-      Promise.all([refetchNotes(), queryClient.invalidateQueries({ queryKey: keys.hooks })]),
+    onSuccess: () => refetchNotes(),
   });
   return { importing: isPending, importArchive: mutateAsync };
 }

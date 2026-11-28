@@ -1,6 +1,6 @@
 // Moving everything out of the database and into another: the export archive's two ends
-// (shared/archive.ts). Notes are written here, history included; views, pins and hook selections
-// go through their own areas.
+// (shared/archive.ts). Notes are written here, history included; views and pins go through their
+// own areas.
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
 
@@ -13,13 +13,11 @@ import type {
   ImportTally,
 } from "@/shared/archive";
 import { diffStats } from "@/shared/diff/lines";
-import { isHookName, normalizeScope } from "@/shared/hooks";
 import { newId } from "@/shared/ids";
 import { MAX_PINS } from "@/shared/pins";
 import { deriveTitle } from "@/shared/title";
 
-import { HookLimit, NoteNotFound, PinLimit } from "./errors";
-import type { makeHooks } from "./hooks";
+import type { NoteNotFound, PinLimit } from "./errors";
 import { type ListQuery, makeNotes, normTags } from "./notes";
 import type { makePins } from "./pins";
 import { decodeRevision } from "./rows";
@@ -35,11 +33,9 @@ type Parts = {
   list: ReturnType<typeof makeNotes>["list"];
   checkParent: ReturnType<typeof makeNotes>["checkParent"];
   views: ReturnType<typeof makeViews>["views"];
-  hookSelections: ReturnType<typeof makeHooks>["hookSelections"];
   pinRows: ReturnType<typeof makePins>["pinRows"];
   importView: ReturnType<typeof makeViews>["importView"];
   importPin: ReturnType<typeof makePins>["importPin"];
-  importHookSelection: ReturnType<typeof makeHooks>["importHookSelection"];
 };
 
 const isFiltered = (q: ExportQuery) =>
@@ -63,8 +59,8 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
 
   /**
    * The notes `query` matches, all of them, with their history unless `history` is off, in one
-   * read so the pages agree. Views and hook selections are the user's own setup and go only in a
-   * whole export; pins go with the notes they pin.
+   * read so the pages agree. Views are the user's own setup and go only in a whole export; pins go
+   * with the notes they pin.
    */
   const exportData = (query: ExportQuery, { history }: { history: boolean }) =>
     run(
@@ -87,7 +83,6 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
           ),
           views: whole ? yield* parts.views : [],
           pins: (yield* parts.pinRows).filter((p) => whole || ids.has(p.note_id)),
-          hook_selections: whole ? yield* parts.hookSelections : [],
         };
       }).pipe(sql.withTransaction),
     );
@@ -147,8 +142,8 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
 
   /**
    * Imports what `parseArchive` read, as `importer`. Each note is its own transaction, so one
-   * that fails costs only itself; pins and hook selections apply only to notes this import
-   * created, since a note that already existed is left exactly as it was.
+   * that fails costs only itself; pins apply only to notes this import created, since a note
+   * that already existed is left exactly as it was.
    */
   const importArchive = (archive: Archive, importer: string) =>
     run(
@@ -157,7 +152,6 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
           ...tally(),
           views: tally(),
           pins: tally(),
-          hook_selections: tally(),
           failed: [...archive.rejected],
         };
         const imported = new Set<string>();
@@ -207,24 +201,6 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
           );
         }
 
-        for (const selection of archive.hook_selections) {
-          const item = `hook selection ${selection.hook}${selection.scope ? ` ${selection.scope}` : ""}`;
-          const { hook } = selection;
-          const scope = normalizeScope(selection.scope);
-          if (!isHookName(hook) || scope === undefined) {
-            result.failed.push({
-              item,
-              message: isHookName(hook) ? "Not a valid scope" : `No such hook: ${hook}`,
-            });
-            continue;
-          }
-          yield* parts.importHookSelection({ ...selection, hook, scope }).pipe(
-            Effect.match({
-              onSuccess: (outcome) => count(result.hook_selections, outcome),
-              onFailure: (e: HookLimit) => void result.failed.push({ item, message: e.reason }),
-            }),
-          );
-        }
         return result;
       }),
     );

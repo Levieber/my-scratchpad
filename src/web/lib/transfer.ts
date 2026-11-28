@@ -56,7 +56,6 @@ export function importSummary(result: ImportResult) {
     ),
     ...line(result.views, "saved search", "saved searches"),
     ...line(result.pins, "pin", "pins"),
-    ...line(result.hook_selections, "hook choice", "hook choices"),
   ];
   return lines.length ? lines : ["Nothing to import."];
 }

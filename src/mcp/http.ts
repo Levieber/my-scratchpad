@@ -22,7 +22,7 @@ import { ClientConfig } from "@/config/client";
 import { McpHttpConfig } from "@/config/mcp-http";
 import { ERROR_MESSAGES } from "@/shared/errors";
 
-import { NoteHandlers } from "./handlers";
+import { Handlers } from "./handlers";
 import { MCP_PATH, makeOAuth } from "./oauth/routes";
 import { serverOptions } from "./server";
 import { Notes } from "./tools";
@@ -91,7 +91,7 @@ export const mcpHttpLayer = ({
     secret: Redacted.value(oauthSecret ?? api.token),
   });
   const mcp = McpServer.toolkit(Notes).pipe(
-    Layer.provide(NoteHandlers),
+    Layer.provide(Handlers),
     Layer.provide(Client.layerWith({ url: api.url, author, token: Option.some(api.token) })),
     Layer.provide(
       McpServer.layerHttp({

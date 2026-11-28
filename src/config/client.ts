@@ -1,4 +1,4 @@
-// Client-side settings written by `pad login`, so the CLI, MCP server and hooks can point at a
+// Client-side settings written by `pad login`, so the CLI and MCP server can point at a
 // local or a deployed (Railway) server without juggling env vars.
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";

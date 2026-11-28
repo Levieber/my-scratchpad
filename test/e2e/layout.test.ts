@@ -51,7 +51,7 @@ describeE2E("layout", () => {
 
       await page.goto("/settings");
       await page.getByRole("heading", { name: "Settings" }).waitFor();
-      await page.getByText("What agents see").first().waitFor();
+      await page.getByRole("heading", { name: "Data" }).waitFor();
       screens.settings = await violations(page);
 
       expect(screens).toEqual({

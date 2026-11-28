@@ -151,6 +151,12 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX notes_parent ON notes(parent_id)",
     ],
   },
+  {
+    // The agent hooks are gone, and with them the choice of which notes they show. Archives that
+    // still carry `hook_selections` import with that part ignored (shared/archive.ts).
+    id: "0012.drop_hook_selections",
+    statements: ["DROP TABLE hook_selections"],
+  },
 ];
 
 /**

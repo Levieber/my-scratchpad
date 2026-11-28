@@ -15,7 +15,7 @@ Every variable is read in `src/config/` (`env.ts` has what the configs share), a
 | `PAD_AUTHOR`           | `human` / `claude-code` / `claude` | attribution on writes (`claude` for the MCP server over HTTP)            |
 | `NODE_ENV`             | –                                  | `production` disables HMR and builds the PWA at start (see below)        |
 
-Clients (CLI, MCP server, SessionStart hook) prefer `pad login <url> <token>`, which writes `~/.config/scratchpad/config.json` (mode 600). Env vars override it.
+Clients (CLI, MCP server) prefer `pad login <url> <token>`, which writes `~/.config/scratchpad/config.json` (mode 600). Env vars override it.
 
 The MCP server over HTTP (`src/mcp-http.ts`, for claude.ai's connectors, see [claude-ai.md](claude-ai.md)) is a client too: `PAD_URL` and `PAD_TOKEN` (required) say which API it calls. It also reads:
 
@@ -127,7 +127,7 @@ railway config apply                             # changes the live project — 
 TOKEN=$(openssl rand -hex 32); echo "$TOKEN"     # first deploy only; keep it, it's your login
 railway variables --service web --set "PAD_TOKEN=$TOKEN"
 railway domain --service web
-pad login https://<domain> "$TOKEN"              # CLI, MCP and hook now use Railway
+pad login https://<domain> "$TOKEN"              # CLI and MCP now use Railway
 
 # claude.ai's connectors, once: a second domain, targeting port 7778. The CLI generates one
 # Railway domain per service, so this one comes from the dashboard: web → Settings → Networking →

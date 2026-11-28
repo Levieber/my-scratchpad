@@ -11,14 +11,13 @@ import * as Logger from "effect/Logger";
 
 import { Client } from "@/client/client";
 import { ClientConfig } from "@/config/client";
-import { HookConfig } from "@/config/hooks";
 import { Handlers } from "@/mcp/handlers";
 import { Server } from "@/mcp/server";
-import { Scratchpad } from "@/mcp/tools";
+import { Notes } from "@/mcp/tools";
 
 const Author = Config.String("PAD_AUTHOR").pipe(Config.withDefault("claude-code"));
 
-McpServer.toolkit(Scratchpad).pipe(
+McpServer.toolkit(Notes).pipe(
   Layer.provide(Handlers),
   Layer.provide(
     Layer.unwrap(
@@ -28,7 +27,7 @@ McpServer.toolkit(Scratchpad).pipe(
       }),
     ),
   ),
-  Layer.provide([ClientConfig.layer, HookConfig.layer, BunStdio.layer]),
+  Layer.provide([ClientConfig.layer, BunStdio.layer]),
   // stdout is the protocol; anything logged goes to stderr.
   Layer.provide(Layer.succeed(Logger.LogToStderr, true)),
   Layer.launch,

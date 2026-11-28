@@ -8,7 +8,6 @@ import * as Schema from "effect/Schema";
 
 import type {
   DatabaseUnavailable,
-  HookLimit,
   InvalidParent,
   InvalidViewOptions,
   NoteChanged,
@@ -48,7 +47,6 @@ export type Failure =
   | InvalidParent
   | InvalidViewOptions
   | PinLimit
-  | HookLimit
   | DatabaseUnavailable;
 
 export const refuse = (code: ErrorCode, status: number, detail?: string) =>

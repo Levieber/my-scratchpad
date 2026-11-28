@@ -2,9 +2,6 @@
 import type { ExportArchive, ImportLimits, ImportResult } from "@/shared/archive";
 import type {
   FullRevision,
-  HookNotes,
-  HookSelection,
-  HooksInfo,
   Note,
   NoteDiff,
   NoteInput,
@@ -14,21 +11,9 @@ import type {
   ViewPatch,
 } from "@/shared/domain";
 import { readError } from "@/shared/errors";
-import type { Location } from "@/shared/hooks";
 import { exportPath } from "@/web/lib/transfer";
 
-export type {
-  FullRevision,
-  HookSelection,
-  HooksInfo,
-  NewView,
-  Note,
-  NoteDiff,
-  NoteInput,
-  Revision,
-  View,
-  ViewPatch,
-};
+export type { FullRevision, NewView, Note, NoteDiff, NoteInput, Revision, View, ViewPatch };
 export type Tag = { tag: string; count: number };
 
 export class Unauthorized extends Error {}
@@ -145,20 +130,4 @@ export const api = {
   exportArchive: (q: string, history: boolean) => req<ExportArchive>("GET", exportPath(q, history)),
   importLimits: () => req<ImportLimits>("GET", "/api/import"),
   importArchive: (archive: unknown) => req<ImportResult>("POST", "/api/import", archive),
-  hooks: () => req<HooksInfo>("GET", "/api/hooks"),
-  hookNotes: (hook: string, at: Location) => {
-    const p = new URLSearchParams();
-    for (const [k, v] of Object.entries(at)) if (v) p.set(k, v);
-    return req<HookNotes>("GET", `/api/hooks/${hook}/notes?${p}`);
-  },
-  saveHookSelection: (
-    hook: string,
-    selection: { scope: string; query?: string | null; limit?: number },
-  ) => req<HookSelection>("PUT", `/api/hooks/${hook}`, selection),
-  deleteHookSelection: (hook: string, scope: string) =>
-    req<void>("DELETE", `/api/hooks/${hook}?${new URLSearchParams({ scope })}`),
-  pickHookNote: (hook: string, id: string, scope = "") =>
-    req<void>("PUT", `/api/hooks/${hook}/include/${id}?${new URLSearchParams({ scope })}`),
-  unpickHookNote: (hook: string, id: string, scope = "") =>
-    req<void>("DELETE", `/api/hooks/${hook}/include/${id}?${new URLSearchParams({ scope })}`),
 };

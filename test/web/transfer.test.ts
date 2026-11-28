@@ -14,7 +14,6 @@ const result = (over: Partial<ImportResult> = {}): ImportResult => ({
   skipped: 0,
   views: { created: 0, skipped: 0 },
   pins: { created: 0, skipped: 0 },
-  hook_selections: { created: 0, skipped: 0 },
   failed: [],
   ...over,
 });
@@ -63,14 +62,12 @@ describe("what is imported", () => {
           created: 1,
           views: { created: 2, skipped: 0 },
           pins: { created: 1, skipped: 1 },
-          hook_selections: { created: 0, skipped: 1 },
         }),
       ),
     ).toEqual([
       "1 note imported.",
       "2 saved searches imported.",
       "1 pin imported, 1 already here.",
-      "1 hook choice already here.",
     ]);
   });
 

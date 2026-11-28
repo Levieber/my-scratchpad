@@ -1,4 +1,4 @@
-// What the three configs (server, client, hooks) read the same way: environment variables, the XDG
+// What the configs (server, client, MCP over HTTP) read the same way: environment variables, the XDG
 // folders and the JSON files under ~/.config/scratchpad. Every config is Effect `Config`, so a value
 // that is set but malformed (PAD_PORT=abc) fails at startup instead of becoming NaN.
 import { readFileSync } from "node:fs";

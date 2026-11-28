@@ -42,7 +42,7 @@ async function boot(options: { token?: string; maxImportBytes?: number } = {}) {
 
 const fixture = (name: string) => Bun.file(join(ROOT, "test/fixtures", name)).text();
 
-/** A note with a history of three revisions by two authors, a view, a pin and a hook selection. */
+/** A note with a history of three revisions by two authors, a view and a pin. */
 async function seed(call: Awaited<ReturnType<typeof boot>>["call"]) {
   const a = (
     await call(
@@ -75,7 +75,6 @@ async function seed(call: Awaited<ReturnType<typeof boot>>["call"]) {
   await call("POST", "/api/views", { name: "Plans", query: "#plan" });
   await call("PUT", `/api/pins/${b.id}`);
   await call("PUT", `/api/pins/${a.id}`);
-  await call("PUT", "/api/hooks/review", { include: [b.id], limit: 40 });
   return { a, b };
 }
 
@@ -94,7 +93,7 @@ const history = async (call: Awaited<ReturnType<typeof boot>>["call"], id: strin
 };
 
 describe("GET /api/export", () => {
-  test("writes an archive of every note with its history, views, pins and hook selections", async () => {
+  test("writes an archive of every note with its history, views and pins", async () => {
     const { call } = await boot();
     const { a, b } = await seed(call);
 
@@ -115,9 +114,7 @@ describe("GET /api/export", () => {
     expect(exported?.revisions).toEqual(await history(call, a.id).then((h) => h.reverse()));
     expect(res.data.views.map((v: { name: string }) => v.name)).toEqual(["Plans"]);
     expect(res.data.pins.map((p: { note_id: string }) => p.note_id)).toEqual([b.id, a.id]);
-    expect(res.data.hook_selections).toMatchObject([
-      { hook: "review", include: [b.id], limit: 40 },
-    ]);
+    expect(res.data).not.toHaveProperty("hook_selections");
   });
 
   test("history=false leaves the revisions out", async () => {
@@ -128,13 +125,12 @@ describe("GET /api/export", () => {
     for (const note of data.notes) expect(note).not.toHaveProperty("revisions");
   });
 
-  test("filters pick the notes; views and hook selections stay out and pins follow the notes", async () => {
+  test("filters pick the notes; views stay out and pins follow the notes", async () => {
     const { call } = await boot();
     const { a } = await seed(call);
     const { data } = await call("GET", "/api/export?tag=plan");
     expect(data.notes.map((n: Note) => n.id)).toEqual([a.id]);
     expect(data.views).toEqual([]);
-    expect(data.hook_selections).toEqual([]);
     expect(data.pins.map((p: { note_id: string }) => p.note_id)).toEqual([a.id]);
     expect((await call("GET", "/api/export?kind=diary")).data.error).toBe("invalidKind");
   });
@@ -159,7 +155,7 @@ describe("GET /api/export", () => {
 });
 
 describe("POST /api/import", () => {
-  test("an export imported into another server keeps history, authors, dates, pins, views and hook selections", async () => {
+  test("an export imported into another server keeps history, authors, dates, pins and views", async () => {
     const source = await boot();
     const { a, b } = await seed(source.call);
     const archive = (await source.call("GET", "/api/export")).data;
@@ -173,7 +169,6 @@ describe("POST /api/import", () => {
       failed: [],
       views: { created: 1, skipped: 0 },
       pins: { created: 2, skipped: 0 },
-      hook_selections: { created: 1, skipped: 0 },
     });
 
     for (const original of [a, b]) {
@@ -198,11 +193,6 @@ describe("POST /api/import", () => {
     expect(
       (await target.call("GET", "/api/views")).data.map((v: { name: string }) => v.name),
     ).toEqual(["Plans"]);
-    expect(
-      (await target.call("GET", "/api/hooks")).data.hooks.find(
-        (h: { name: string }) => h.name === "review",
-      ).selections,
-    ).toMatchObject([{ include: [b.id], limit: 40 }]);
   });
 
   test("imported notes are found by search and appear to a client that was polling", async () => {
@@ -239,7 +229,7 @@ describe("POST /api/import", () => {
     ]);
   });
 
-  test("the version 2 fixture imports whole, and what its version left out of an item is ignored", async () => {
+  test("the version 2 fixture imports whole, ignoring its hook selections and what its version left out of an item", async () => {
     const { call } = await boot();
     const result = await call("POST", "/api/import", JSON.parse(await fixture("export-v2.json")));
     expect(result.data).toMatchObject({
@@ -248,8 +238,9 @@ describe("POST /api/import", () => {
       failed: [],
       views: { created: 1 },
       pins: { created: 2 },
-      hook_selections: { created: 1 },
     });
+    // The agent hooks are gone: an archive from when they existed still imports everything else.
+    expect(result.data).not.toHaveProperty("hook_selections");
     expect(
       (await history(call, "archive-note-0001")).map((r) => [
         r.author,
@@ -265,15 +256,6 @@ describe("POST /api/import", () => {
       "archive-note-0002",
       "archive-note-0001",
     ]);
-    const [selection] = (await call("GET", "/api/hooks")).data.hooks.find(
-      (h: { name: string }) => h.name === "review",
-    ).selections;
-    // A hand-picked note that is not here is dropped, as when a picked note is deleted.
-    expect(selection).toMatchObject({
-      include: ["archive-note-0002"],
-      limit: 50,
-      updated_by: "human",
-    });
     expect((await call("GET", "/api/views")).data[0]).toMatchObject({
       id: "archive-view-0001",
       created_at: "2026-09-05T08:00:00.000Z",
@@ -388,7 +370,6 @@ describe("POST /api/import", () => {
       failed: [],
       views: { created: 0, skipped: 1 },
       pins: { created: 0, skipped: 2 },
-      hook_selections: { created: 0, skipped: 1 },
     });
     const after = await call("GET", "/api/export");
     expect({ ...after.data, exported_at: 0 }).toEqual({ ...before.data, exported_at: 0 });
@@ -402,13 +383,12 @@ describe("POST /api/import", () => {
       call("POST", "/api/import", archive),
     ]);
     expect([one.status, two.status]).toEqual([200, 200]);
-    // Each note, view, pin and selection has one winner; the other import finds it taken.
+    // Each note, view and pin has one winner; the other import finds it taken.
     const created = (part: (r: typeof one.data) => { created: number }) =>
       part(one.data).created + part(two.data).created;
     expect(created((r) => r)).toBe(2);
     expect(created((r) => r.views)).toBe(1);
     expect(created((r) => r.pins)).toBe(2);
-    expect(created((r) => r.hook_selections)).toBe(1);
     expect([one.data.failed, two.data.failed]).toEqual([[], []]);
     expect((await history(call, "archive-note-0001")).length).toBe(3);
   });
@@ -499,15 +479,6 @@ describe("POST /api/import", () => {
     expect(res.data.failed).toMatchObject([
       { item: `pin pinned-note-${MAX_PINS}000`, message: expect.stringContaining("pinned") },
     ]);
-  });
-
-  test("a hook selection for a hook this server does not have fails alone", async () => {
-    const { call } = await boot();
-    const archive = JSON.parse(await fixture("export-v2.json"));
-    archive.hook_selections.push({ ...archive.hook_selections[0], hook: "from-the-future" });
-    const res = await call("POST", "/api/import", archive);
-    expect(res.data.hook_selections.created).toBe(1);
-    expect(res.data.failed).toMatchObject([{ item: "hook selection from-the-future" }]);
   });
 
   test("a body over the operator's limit is payloadTooLarge, and nothing is imported", async () => {
