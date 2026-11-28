@@ -140,9 +140,13 @@ export const api = {
   unpin: (id: string) => req<void>("DELETE", `/api/pins/${id}`),
   shares: () => req<Share[]>("GET", "/api/shares"),
   sharePreview: (id: string) => req<SharePreview>("GET", `/api/notes/${id}/share`),
-  /** The same link if it has one; `embeds` also shares what its embedded views show. */
-  share: (id: string, embeds: boolean) =>
-    req<ShareResult>("POST", `/api/notes/${id}/share`, embeds ? { embeds } : undefined),
+  /** The same link if it has one; `embeds` and `links` also share what its views show and links name. */
+  share: (id: string, with_: { embeds: boolean; links: boolean }) =>
+    req<ShareResult>(
+      "POST",
+      `/api/notes/${id}/share`,
+      with_.embeds || with_.links ? with_ : undefined,
+    ),
   unshare: (id: string) => req<void>("DELETE", `/api/notes/${id}/share`),
   revisions: (id: string) => req<Revision[]>("GET", `/api/notes/${id}/revisions?limit=100`),
   revision: (id: string, rev: number) =>

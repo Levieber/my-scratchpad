@@ -1,3 +1,5 @@
+import { LockIcon } from "lucide-react";
+
 import { type Embed, embedKey } from "@/shared/embeds";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { QuietLink } from "@/web/components/shell/quiet";
@@ -17,7 +19,10 @@ export function SharedEmbed({ embed, found }: { embed: Embed; found: SharedNote[
       className="my-3 rounded-lg border border-border p-2 text-base/normal"
     >
       {notes.length === 0 ? (
-        <ListMessage className="p-1">An embedded view: its notes aren't shared.</ListMessage>
+        <ListMessage className="flex items-center gap-1.5 p-1">
+          <LockIcon className="size-3.5 shrink-0" aria-hidden />
+          This view's notes aren't shared.
+        </ListMessage>
       ) : (
         <ul className="flex flex-col gap-0.5 p-1">
           {notes.map((n) => (

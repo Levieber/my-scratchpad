@@ -27,11 +27,17 @@ export const share = Command.make(
       Flag.withDescription("Also share the notes its embedded views show"),
       Flag.withDefault(false),
     ),
+    links: Flag.Boolean("links").pipe(
+      Flag.withDescription("Also share the notes it links to with [[…]]"),
+      Flag.withDefault(false),
+    ),
   },
   Effect.fn(function* (a) {
-    const result = yield* (yield* Client).share(a.id, { embeds: a.embeds });
+    const result = yield* (yield* Client).share(a.id, { embeds: a.embeds, links: a.links });
+    // A note both linked and shown by a view is listed once.
+    const members = new Map([...result.embedded, ...result.linked].map((s) => [s.note_id, s]));
     yield* out(result, () =>
-      [result.share.url, ...result.embedded.map((s) => `  ${shareLine(s)}`)].join("\n"),
+      [result.share.url, ...[...members.values()].map((s) => `  ${shareLine(s)}`)].join("\n"),
     );
   }, reported),
 ).pipe(
@@ -47,4 +53,6 @@ export const unshare = Command.make(
     yield* (yield* Client).unshare(a.id);
     yield* out({ unshared: a.id }, () => `unshared ${a.id}`);
   }, reported),
-).pipe(Command.withDescription("Revoke a note's link, and those it brought in with --embeds"));
+).pipe(
+  Command.withDescription("Revoke a note's link, and those it brought in with --embeds or --links"),
+);

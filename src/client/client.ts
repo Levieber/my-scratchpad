@@ -120,11 +120,18 @@ const make = Effect.fnUntraced(function* ({
     unpin: (id: string) => req<void>("DELETE", `/api/pins/${encodeURIComponent(id)}`),
     /** Every note shared by link, in the order shared. */
     shares: () => req<Share[]>("GET", "/api/shares"),
-    /** The note's link, if any, and the notes its embedded views show now. */
+    /** The note's link, if any, and the notes its embedded views show and it links to now. */
     sharePreview: (id: string) => req<SharePreview>("GET", `${note(id)}/share`),
-    /** A read-only link to the note (the same one if it has one); `embeds` shares what they show. */
-    share: (id: string, { embeds = false } = {}) =>
-      req<ShareResult>("POST", `${note(id)}/share`, embeds ? { embeds } : undefined),
+    /**
+     * A read-only link to the note (the same one if it has one); `embeds` also shares what its
+     * embedded views show, `links` the notes it links to.
+     */
+    share: (id: string, { embeds = false, links = false } = {}) =>
+      req<ShareResult>(
+        "POST",
+        `${note(id)}/share`,
+        embeds || links ? { embeds, links } : undefined,
+      ),
     /** Revokes its link, and those it brought in. */
     unshare: (id: string) => req<void>("DELETE", `${note(id)}/share`),
     /** The whole archive (version 2): every note the filters match, with history unless off. */

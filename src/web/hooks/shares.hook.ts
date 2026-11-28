@@ -35,7 +35,8 @@ const settled = () => queryClient.invalidateQueries({ queryKey: keys.shares });
 /** Making and revoking links: never optimistic, since a link is only real once the server has it. */
 export function useShareActions() {
   const share = useMutation({
-    mutationFn: ({ id, embeds }: { id: string; embeds: boolean }) => api.share(id, embeds),
+    mutationFn: ({ id, with_ }: { id: string; with_: { embeds: boolean; links: boolean } }) =>
+      api.share(id, with_),
     onError: handle,
     onSettled: settled,
   });
@@ -45,7 +46,9 @@ export function useShareActions() {
     onSettled: settled,
   });
   return {
-    share: (id: string, embeds: boolean) => share.mutateAsync({ id, embeds }).catch(() => null),
+    /** `with_`: also share what its embedded views show, and the notes it links to. */
+    share: (id: string, with_ = { embeds: false, links: false }) =>
+      share.mutateAsync({ id, with_ }).catch(() => null),
     unshare: (id: string) => unshare.mutate(id),
     busy: share.isPending || unshare.isPending,
   };

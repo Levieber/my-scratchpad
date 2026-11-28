@@ -144,6 +144,12 @@ const Share = tool(
         "Also share the notes its embedded views (pad-view blocks) show; otherwise a visitor sees those views only with the notes already shared",
       ),
     ),
+    links: Schema.optional(
+      described(
+        Schema.Boolean,
+        "Also share the notes it links to with [[…]]; otherwise only links to notes already shared can be followed",
+      ),
+    ),
   },
 )
   .annotate(Tool.Title, "Share note")
@@ -152,7 +158,7 @@ const Share = tool(
 
 const Unshare = tool(
   "scratchpad_unshare",
-  "Revoke a note's link, and the links it brought in with `embeds`. Only do this when the user asks.",
+  "Revoke a note's link, and the links it brought in with `embeds` or `links`. Only do this when the user asks.",
   { id },
 )
   .annotate(Tool.Title, "Unshare note")

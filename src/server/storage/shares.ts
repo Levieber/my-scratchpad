@@ -63,7 +63,7 @@ export const makeShares = (sql: SqlClient.SqlClient) => {
     /**
      * Shares the note, unless it is already (its link stays the same), and with it each of
      * `members` that exists and isn't shared yet, as brought in by it. A note shared on its own
-     * stays that way. Says whether the note's own share is new.
+     * stays that way. Answers each member's share by its id, and whether the note's own is new.
      */
     share: (id: string, members: readonly string[] = []) =>
       run(
@@ -71,14 +71,14 @@ export const makeShares = (sql: SqlClient.SqlClient) => {
           if (!(yield* exists(id))) return yield* new NoteNotFound({ id });
           const before = yield* shareRow(id);
           if (Option.isNone(before)) yield* insert(id, null);
-          const embedded: ShareRow[] = [];
+          const shared = new Map<string, ShareRow>();
           for (const member of new Set(members)) {
             if (member === id || !(yield* exists(member))) continue;
             if (Option.isNone(yield* shareRow(member))) yield* insert(member, id);
-            embedded.push(Option.getOrThrow(yield* shareRow(member)));
+            shared.set(member, Option.getOrThrow(yield* shareRow(member)));
           }
           const share = Option.getOrThrow(yield* shareRow(id));
-          return { share, embedded, created: Option.isNone(before) };
+          return { share, members: shared, created: Option.isNone(before) };
         }).pipe(sql.withTransaction),
       ),
 

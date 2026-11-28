@@ -1,9 +1,11 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useMemo } from "react";
 
 import { ListMessage } from "@/web/components/shell/list-message";
 import { useSharedNote } from "@/web/hooks/shares.hook";
 import { ago } from "@/web/lib/listing";
+import { leavesOut, linkPaths } from "@/web/lib/shared-note";
 
+import { LeftOut } from "./left-out";
 import { SharedEmbed } from "./shared-embed";
 
 // The renderer is a chunk of its own, as in the app's Read view (note-markdown.tsx).
@@ -13,11 +15,12 @@ const NoteMarkdown = lazy(() =>
 
 /**
  * A shared note, for whoever holds its link: the note and nothing of the app around it (no list,
- * no token, no service worker, web/main.tsx). Links to other notes are shown, not followed; an
- * embedded view lists only the notes it shows that are shared too.
+ * no token, no service worker, web/main.tsx). A link to another note, and an embedded view's
+ * notes, lead to their own pages when those are shared too; what isn't is said once, under it.
  */
 export function SharedPage({ token }: { token: string }) {
   const { note, problem } = useSharedNote(token);
+  const paths = useMemo(() => (note ? linkPaths(note) : new Map<string, string>()), [note]);
   useEffect(() => {
     if (note) document.title = note.title || "Shared note";
   }, [note]);
@@ -33,10 +36,12 @@ export function SharedPage({ token }: { token: string }) {
             <Suspense fallback={<ListMessage className="p-0">Loading…</ListMessage>}>
               <NoteMarkdown
                 body={note.body}
+                linkTo={(target) => paths.get(target) ?? null}
                 renderEmbed={(embed) => <SharedEmbed embed={embed} found={note.embeds} />}
               />
             </Suspense>
           </div>
+          {leavesOut(note) && <LeftOut />}
         </article>
       ) : problem ? (
         <section className="flex flex-col gap-2 pt-[20vh] text-center">

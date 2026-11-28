@@ -171,23 +171,32 @@ export type Share = {
   via: string | null;
 };
 
-/** `POST /api/notes/:id/share`: the note's share, and those of the notes its embeds show, if asked. */
-export type ShareResult = { share: Share; embedded: Share[] };
+/**
+ * `POST /api/notes/:id/share`: the note's share, and, if asked, those of the notes its embedded
+ * views show and the notes it links to.
+ */
+export type ShareResult = { share: Share; embedded: Share[]; linked: Share[] };
 
-/** `GET /api/notes/:id/share`: its share, if any, and the notes its embedded views show now. */
+/** A note sharing would bring along, and whether it is shared already. */
+export type ShareCandidate = { id: string; title: string; shared: boolean };
+
+/** `GET /api/notes/:id/share`: its share, if any, and the notes its views show and it links to. */
 export type SharePreview = {
   share: Share | null;
-  embedded: { id: string; title: string; shared: boolean }[];
+  embedded: ShareCandidate[];
+  linked: ShareCandidate[];
 };
 
 /**
  * `GET /api/shared/:token`, what a visitor sees: the note as it is now, without its tags, author or
  * history. Each embedded view (by `embedKey`, shared/embeds.ts) lists only the notes it shows that
- * are shared themselves, as links to their own pages.
+ * are shared themselves, and `links` holds only the `[[targets]]` that name a shared note, each
+ * with its page: a visitor can't tell a note that isn't shared from one that doesn't exist.
  */
 export type SharedNote = {
   title: string;
   body: string;
   updated_at: string;
   embeds: { key: string; notes: { title: string; path: string }[] }[];
+  links: { target: string; path: string }[];
 };

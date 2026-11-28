@@ -49,7 +49,7 @@ describeE2E("share links", () => {
     expect(await shown.getByText("Secret bread").count()).toBe(0);
     await visitor
       .getByRole("region", { name: "Embedded view: #nothing-here" })
-      .getByText("its notes aren't shared")
+      .getByText("This view's notes aren't shared.")
       .waitFor();
     expect(await violations(visitor)).toEqual([]);
     expect(await visitor.evaluate(() => document.querySelector('link[rel="manifest"]'))).toBeNull();
@@ -57,6 +57,30 @@ describeE2E("share links", () => {
     await shown.getByRole("link", { name: "Lemon cake" }).click();
     await visitor.getByRole("heading", { name: "Lemon cake" }).waitFor();
     expect(failures).toEqual([]);
+  }, 25_000);
+
+  test("a link to a shared note leads to its page; one to a note that isn't shared is text, and said once", async () => {
+    const packing = await app.api.create({ title: "Packing list", body: "# Packing list\nSocks." });
+    await app.api.create({ title: "Hotel booking", body: "# Hotel booking" });
+    const trip = await app.api.create({
+      title: "Lisbon",
+      body: "# Lisbon\nCheck [[Packing list]] and [[Hotel booking|the hotel]].",
+    });
+    await share(packing.id);
+    const { share: s } = await share(trip.id);
+
+    const visitor = await (await app.context(390)).newPage();
+    await visitor.goto(s.path);
+    await visitor.getByRole("heading", { name: "Lisbon" }).waitFor();
+    expect(await visitor.getByRole("link", { name: "the hotel" }).count()).toBe(0);
+    await visitor.getByText("the hotel (not shared)").waitFor();
+    await visitor.getByText("Ask whoever sent you this link to share them too.").waitFor();
+    expect(await violations(visitor)).toEqual([]);
+
+    await visitor.getByRole("link", { name: "Packing list" }).click();
+    await visitor.getByText("Socks.").waitFor();
+    // Everything on this page is shared: nothing to ask for.
+    expect(await visitor.getByText("Ask whoever sent you this link").count()).toBe(0);
   }, 25_000);
 
   test("a revoked link says it doesn't work", async () => {

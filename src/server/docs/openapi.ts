@@ -373,8 +373,8 @@ const Share = {
 const SharedNote = {
   type: "object",
   description:
-    "A shared note as a visitor sees it: no id, tags, author, kind or history. Embedded views list only the notes they show that are shared too",
-  required: ["title", "body", "updated_at", "embeds"],
+    "A shared note as a visitor sees it: no id, tags, author, kind or history. Embedded views list only the notes they show that are shared too, and `links` only the `[[targets]]` that name a shared note: a visitor can't tell a note that isn't shared from one that doesn't exist",
+  required: ["title", "body", "updated_at", "embeds", "links"],
   properties: {
     title: { type: "string" },
     body: { type: "string", description: DIALECT },
@@ -400,6 +400,33 @@ const SharedNote = {
         },
       },
     },
+    links: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["target", "path"],
+        properties: {
+          target: {
+            type: "string",
+            description: "As written between `[[` and `]]` (or `|`), trimmed",
+          },
+          path: { type: "string", description: "The linked note's own page" },
+        },
+      },
+    },
+  },
+};
+
+const shareCandidates = {
+  type: "array",
+  items: {
+    type: "object",
+    required: ["id", "title", "shared"],
+    properties: {
+      id: { type: "string" },
+      title: { type: "string" },
+      shared: { type: "boolean" },
+    },
   },
 };
 
@@ -407,12 +434,17 @@ const shareResult = (description: string) => ({
   description,
   ...json({
     type: "object",
-    required: ["share", "embedded"],
+    required: ["share", "embedded", "linked"],
     properties: {
       share: { $ref: "#/components/schemas/Share" },
       embedded: {
         type: "array",
         description: "With `embeds`: the share of each note its embedded views show",
+        items: { $ref: "#/components/schemas/Share" },
+      },
+      linked: {
+        type: "array",
+        description: "With `links`: the share of each note it links to",
         items: { $ref: "#/components/schemas/Share" },
       },
     },
@@ -745,28 +777,19 @@ export const openapi = {
       parameters: [idParam],
       get: {
         operationId: "sharePreview",
-        summary: "The note's share link, if any, and the notes its embedded views show now",
+        summary:
+          "The note's share link, if any, and the notes its embedded views show and it links to now",
         responses: {
           200: {
             description:
-              "Its link (null when not shared), and what sharing with `embeds` would add",
+              "Its link (null when not shared), and what sharing with `embeds` and `links` would add",
             ...json({
               type: "object",
-              required: ["share", "embedded"],
+              required: ["share", "embedded", "linked"],
               properties: {
                 share: { oneOf: [{ $ref: "#/components/schemas/Share" }, { type: "null" }] },
-                embedded: {
-                  type: "array",
-                  items: {
-                    type: "object",
-                    required: ["id", "title", "shared"],
-                    properties: {
-                      id: { type: "string" },
-                      title: { type: "string" },
-                      shared: { type: "boolean" },
-                    },
-                  },
-                },
+                embedded: shareCandidates,
+                linked: shareCandidates,
               },
             }),
           },
@@ -778,7 +801,7 @@ export const openapi = {
         summary:
           "Make a read-only link anyone can open without the token. Ask the user first: the note becomes public to whoever has the link",
         description:
-          "One link per note: sharing again answers the same one. With `embeds: true`, each note its embedded views (`pad-view`) show now is shared too, brought in by this one (`via`), unless it is shared already. The link shows the note as it is now, until it is revoked or the note deleted. Doesn't change the note.",
+          "One link per note: sharing again answers the same one. With `embeds: true`, each note its embedded views (`pad-view`) show now is shared too, and with `links: true` each note it links to (`[[…]]`), brought in by this one (`via`), unless it is shared already. The link shows the note as it is now, until it is revoked or the note deleted. Doesn't change the note.",
         requestBody: {
           required: false,
           content: {
@@ -790,6 +813,11 @@ export const openapi = {
                     type: "boolean",
                     default: false,
                     description: "Also share the notes its embedded views show",
+                  },
+                  links: {
+                    type: "boolean",
+                    default: false,
+                    description: "Also share the notes it links to with `[[…]]`",
                   },
                 },
               },

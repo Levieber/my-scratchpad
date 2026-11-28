@@ -66,6 +66,7 @@ describe("share links", () => {
       body: "# Trip plan\nDay 1: museum",
       updated_at: note.updated_at,
       embeds: [],
+      links: [],
     });
 
     await call("PATCH", `/api/notes/${note.id}`, { body: "# Trip plan\nDay 1: park" });
@@ -114,8 +115,10 @@ describe("share links", () => {
     }
     expect((await share("missing-0001")).status).toBe(404);
     expect((await call("DELETE", "/api/notes/missing-0001/share")).status).toBe(404);
-    const bad = await call("POST", `/api/notes/${(await post("# x")).id}/share`, { embeds: "yes" });
-    expect([bad.status, bad.data.error]).toEqual([400, "invalidBody"]);
+    for (const body of [{ embeds: "yes" }, { links: 1 }, [true]]) {
+      const bad = await call("POST", `/api/notes/${(await post("# x")).id}/share`, body);
+      expect([bad.status, bad.data.error]).toEqual([400, "invalidBody"]);
+    }
   });
 
   test("the list names each shared note, in the order shared", async () => {
@@ -182,6 +185,51 @@ describe("share links", () => {
     expect([one.id, two.id].every(Boolean)).toBe(true);
   });
 
+  test("a note's links: followed only to shared notes, and shared as a set in one call", async () => {
+    const packing = await post("# Packing list");
+    const hotel = await post("# Hotel booking");
+    await post("# Hotel booking\nthe older one is not what a title link names");
+    const trip = await post(
+      `# Lisbon\nCheck [[packing LIST]], [[Hotel booking|the hotel]], [[${hotel.id}]], [[Nowhere]] and \`[[Code]]\`.`,
+    );
+    const { share: own } = await share(packing.id);
+
+    const preview = (await call("GET", `/api/notes/${trip.id}/share`)).data as SharePreview;
+    const latestHotel = preview.linked.find(
+      (n) => n.title === "Hotel booking" && n.id !== hotel.id,
+    );
+    const pairs = (a: unknown[], b: unknown[]) => String(a).localeCompare(String(b));
+    expect(preview.linked.map((n) => [n.title, n.shared]).toSorted(pairs)).toEqual([
+      ["Hotel booking", false],
+      ["Hotel booking", false],
+      ["Packing list", true],
+    ]);
+
+    // Shared alone, only the links naming a shared note lead anywhere; a visitor can't tell the
+    // others (not shared, or no such note) apart.
+    const alone = await share(trip.id);
+    const links = async () => ((await visit(alone.share.path)).data as SharedNote).links;
+    expect(await links()).toEqual([{ target: "packing LIST", path: own.path }]);
+
+    const set = await share(trip.id, { links: true });
+    expect(set.embedded).toEqual([]);
+    expect(set.linked.map((s) => [s.note_id, s.via]).toSorted(pairs)).toEqual(
+      [
+        [packing.id, null],
+        [hotel.id, trip.id],
+        [latestHotel!.id, trip.id],
+      ].toSorted(pairs),
+    );
+    const text = (a: string, b: string) => a.localeCompare(b);
+    expect((await links()).map((l) => l.target).toSorted(text)).toEqual(
+      ["Hotel booking", "packing LIST", hotel.id].toSorted(text),
+    );
+
+    await call("DELETE", `/api/notes/${trip.id}/share`);
+    const left = (await call("GET", "/api/shares")).data as Share[];
+    expect(left.map((s) => s.note_id)).toEqual([packing.id]);
+  });
+
   test("links are on the configured public origin when there is one", async () => {
     server = await testServer({ token: TOKEN, publicUrl: "https://pad.example.com" });
     const { share: s } = await share((await post("# Public")).id);
@@ -194,5 +242,8 @@ describe("share links", () => {
       expect(Object.keys(doc.paths)).toContain(path);
     expect(doc.paths["/api/shared/{token}"].get.security).toEqual([{}]);
     expect(doc.components.schemas.Error.properties.error.enum).toContain("shareNotFound");
+    expect(doc.components.schemas.SharedNote.required).toContain("links");
+    const body = doc.paths["/api/notes/{id}/share"].post.requestBody.content["application/json"];
+    expect(Object.keys(body.schema.properties)).toEqual(["embeds", "links"]);
   });
 });

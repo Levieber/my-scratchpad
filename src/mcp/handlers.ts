@@ -38,7 +38,7 @@ export const Handlers = Notes.toLayer(
       scratchpad_delete: ({ id }) => Effect.as(client.delete(id), { deleted: id }),
       scratchpad_views: () => client.views(),
       scratchpad_save_view: (view) => client.createView(view),
-      scratchpad_share: ({ id, embeds }) => client.share(id, { embeds }),
+      scratchpad_share: ({ id, embeds, links }) => client.share(id, { embeds, links }),
       scratchpad_unshare: ({ id }) => Effect.as(client.unshare(id), { unshared: id }),
       scratchpad_shares: () => client.shares(),
     }),

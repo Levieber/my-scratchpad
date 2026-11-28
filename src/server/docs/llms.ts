@@ -30,7 +30,7 @@ Attribution: send \`X-Pad-Author: <agent-name>\` on writes.
 - GET    /api/export?q=&kind=&author=&tag=&history=   the user's notes with their history, views and pins, as one JSON archive (a backup; how to move between deployments)
 - POST   /api/import   an archive from /api/export (or a bare array of notes); notes whose id exists are skipped, so importing twice is safe. GET says how large it may be
 - GET    /api/pins, PUT /api/pins/{id}, DELETE /api/pins/{id}   the user's pinned notes (at most ${MAX_PINS}): what matters most right now
-- GET    /api/shares, GET|POST|DELETE /api/notes/{id}/share {embeds?}   read-only links anyone can open without the token (\`url\`). Only share or revoke when the user asks: a shared note is public to whoever holds its link. \`embeds: true\` also shares the notes its embedded views show
+- GET    /api/shares, GET|POST|DELETE /api/notes/{id}/share {embeds?, links?}   read-only links anyone can open without the token (\`url\`). Only share or revoke when the user asks: a shared note is public to whoever holds its link. \`embeds: true\` also shares the notes its embedded views show, \`links: true\` the notes it links to
 
 Every note carries \`progress: {done, total}\`, counted from its markdown checkboxes (outside code fences; an empty \`- [ ]\` is a placeholder, not a task).
 Notes nest as pages: \`parent_id\` is the page a note is under (null at the top) and \`subpages\` how many are under it. To file notes under a project page, create them with its \`parent_id\`.

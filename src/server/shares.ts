@@ -1,5 +1,6 @@
-// Share links as the API answers them: where each is read, what the notes a note's embedded views
-// show are (to share with it, or to list on its page), and the note as a visitor sees it.
+// Share links as the API answers them: where each is read, the notes a note's embedded views show
+// and its links name (to share with it, or to link to from its page), and the note as a visitor
+// sees it.
 import type { BlockNode } from "@tanstack/markdown";
 import { parseMarkdown } from "@tanstack/markdown/parser";
 import * as Effect from "effect/Effect";
@@ -8,7 +9,7 @@ import type { ShareRow } from "@/server/storage/shares";
 import type { Store } from "@/server/storage/store";
 import type { Note, Share, SharedNote, SharePreview } from "@/shared/domain";
 import { type Embed, EMBED_LANG, embedKey, readEmbed } from "@/shared/embeds";
-import { sameTitle } from "@/shared/links";
+import { noteLinks, sameTitle } from "@/shared/links";
 import { sharePath } from "@/shared/pages";
 
 import { readListQuery } from "./http";
@@ -82,28 +83,52 @@ export const embeddedNotes = (store: Shares, id: string) =>
     distinct,
   );
 
-/** `GET /api/notes/:id/share`: its link, if any, and what sharing its embeds would share. */
+/** The `[[targets]]` written in a body, once each, as the renderer reads them. */
+const targetsIn = (body: string) => [...new Set(noteLinks(body).map((l) => l.target))];
+
+/** The notes a note links to that exist, one each, the note itself left out. */
+export const linkedNotes = (store: Shares, id: string) =>
+  Effect.gen(function* () {
+    const note = yield* store.get(id);
+    const resolved = yield* store.resolveLinks(targetsIn(note.body));
+    const ids = [...new Set(resolved.values())].filter((n) => n !== id);
+    return yield* Effect.forEach(ids, store.get);
+  });
+
+const candidates = (store: Shares, notes: readonly Note[]) =>
+  Effect.map(store.tokensOf(notes), (tokens) =>
+    notes.map((n) => ({ id: n.id, title: n.title, shared: tokens.has(n.id) })),
+  );
+
+/** `GET /api/notes/:id/share`: its link, if any, and what sharing its embeds and links would add. */
 export const sharePreview = (store: Shares, id: string, origin: string) =>
   Effect.gen(function* () {
     const share = yield* store.shareOf(id);
-    const notes = yield* embeddedNotes(store, id);
-    const tokens = yield* store.tokensOf(notes);
     return {
       share: share._tag === "Some" ? shareOf(share.value, origin) : null,
-      embedded: notes.map((n) => ({ id: n.id, title: n.title, shared: tokens.has(n.id) })),
+      embedded: yield* candidates(store, yield* embeddedNotes(store, id)),
+      linked: yield* candidates(store, yield* linkedNotes(store, id)),
     } satisfies SharePreview;
   });
 
 /**
- * `GET /api/shared/:token`: the note, and for each embedded view the notes it shows that are
- * shared too. The rest stay out: a visitor learns nothing of a note nobody shared, not even that
- * it is there.
+ * `GET /api/shared/:token`: the note, the notes each embedded view shows that are shared too, and
+ * the links that name a shared note. The rest stay out: a visitor learns nothing of a note nobody
+ * shared, not even that it is there.
  */
 export const sharedNote = (store: Shares, token: string) =>
   Effect.gen(function* () {
     const note = yield* store.sharedNote(token);
     const lists = yield* embedded(store, note);
-    const tokens = yield* store.tokensOf(distinct(lists));
+    const resolved = yield* store.resolveLinks(targetsIn(note.body));
+    const tokens = yield* store.tokensOf([
+      ...distinct(lists),
+      ...[...resolved.values()].map((id) => ({ id })),
+    ]);
+    const pathOf = (id: string) => {
+      const t = tokens.get(id);
+      return t ? sharePath(t) : undefined;
+    };
     return {
       title: note.title,
       body: note.body,
@@ -111,9 +136,13 @@ export const sharedNote = (store: Shares, token: string) =>
       embeds: lists.map(({ key, notes }) => ({
         key,
         notes: notes.flatMap((n) => {
-          const t = tokens.get(n.id);
-          return t ? [{ title: n.title, path: sharePath(t) }] : [];
+          const path = pathOf(n.id);
+          return path ? [{ title: n.title, path }] : [];
         }),
       })),
+      links: [...resolved].flatMap(([target, id]) => {
+        const path = pathOf(id);
+        return path ? [{ target, path }] : [];
+      }),
     } satisfies SharedNote;
   });

@@ -1,4 +1,5 @@
 import type { MarkdownComponents } from "@tanstack/markdown/react";
+import { LockIcon } from "lucide-react";
 import {
   type ComponentProps,
   createContext,
@@ -18,6 +19,12 @@ export const TaskActions = createContext<{ toggle: (n: number) => void } | null>
 
 /** Following a link to another note; null where links are only shown (a card's glimpse). */
 export const LinkActions = createContext<((target: string) => void) | null>(null);
+
+/**
+ * Where a link to another note leads as an address (a shared note's page leads to the pages of
+ * the notes shared too), or null when it leads nowhere; absent, links open notes in the app.
+ */
+export const LinkTargets = createContext<((target: string) => string | null) | null>(null);
 
 /** Showing an embedded view live; null where it is shown as the block it is written as. */
 export const EmbedRenderer = createContext<((embed: Embed) => ReactNode) | null>(null);
@@ -75,7 +82,26 @@ function NoteLink({
   children?: ReactNode;
 }) {
   const open = useContext(LinkActions);
+  const linkTo = useContext(LinkTargets);
   const look = "rounded-sm text-primary underline decoration-dotted underline-offset-2 focus-ring";
+  if (linkTo) {
+    const href = linkTo(target);
+    // A tap target of its own height, as the app's small links are.
+    if (href)
+      return (
+        <a href={href} className={`${look} inline-block min-h-6`}>
+          {children}
+        </a>
+      );
+    // Not shared, or no such note: the same to a reader, who learns nothing of either.
+    return (
+      <span className="text-muted-foreground">
+        {children}
+        <LockIcon className="ml-0.5 inline size-3 align-[-1px]" aria-hidden />
+        <span className="sr-only"> (not shared)</span>
+      </span>
+    );
+  }
   if (!open) return <span className={look}>{children}</span>;
   return (
     <button type="button" className={`${look} cursor-pointer`} onClick={() => open(target)}>

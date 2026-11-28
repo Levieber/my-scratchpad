@@ -86,6 +86,13 @@ describe("compiled pad", () => {
     expect([shared.code, shared.out]).toEqual([0, expect.stringMatching(/\/s\/[\w-]{43}$/)]);
     expect((await run(["share", id])).out).toBe(shared.out);
     expect((await run(["shares"])).out).toBe(`${shared.out}  Shared from pad`);
+    const linking = (await run(["add", `Links to [[${id}]]`])).out;
+    const set = await run(["share", linking, "--links"]);
+    expect(set.out.split("\n")).toEqual([
+      expect.stringMatching(/\/s\/[\w-]{43}$/),
+      `  ${shared.out}  Shared from pad`,
+    ]);
+    await run(["unshare", linking]);
     expect((await run(["unshare", id])).out).toBe(`unshared ${id}`);
     expect((await run(["shares"])).out).toBe("(no shared notes)");
   });

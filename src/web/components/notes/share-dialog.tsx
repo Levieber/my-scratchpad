@@ -24,8 +24,7 @@ import {
 } from "@/web/hooks/shares.hook";
 import { useStore } from "@/web/hooks/store.hook";
 import type { Note } from "@/web/lib/api";
-
-const notes = (n: number) => (n === 1 ? "1 note" : `${n} notes`);
+import { notesCount, shareSet } from "@/web/lib/share-set";
 
 /**
  * A note's read-only link: made, copied, revoked. Making one is a choice the person makes here,
@@ -48,8 +47,8 @@ function ShareBody({ note }: { note: Note }) {
   const share = useShareOf()(note.id) ?? preview?.share ?? null;
   const { share: makeLink, unshare, busy } = useShareActions();
   const online = useOnline();
-  const [withEmbeds, setWithEmbeds] = useState(true);
-  const unshared = preview?.embedded.filter((n) => !n.shared) ?? [];
+  const [along, setAlong] = useState(true);
+  const set = shareSet(preview);
   const disabled = !online || busy || !preview;
 
   return (
@@ -76,31 +75,29 @@ function ShareBody({ note }: { note: Note }) {
         </div>
       )}
 
-      {unshared.length > 0 && !share && (
+      {set.count > 0 && !share && (
         <Field.Root>
           <Field.Label className="flex items-start gap-2 text-sm">
-            <Checkbox
-              className="mt-0.5 size-5"
-              checked={withEmbeds}
-              onCheckedChange={setWithEmbeds}
-            />
+            <Checkbox className="mt-0.5 size-5" checked={along} onCheckedChange={setAlong} />
             <span>
-              Also share the {notes(unshared.length)} its embedded views show
+              Also share the {notesCount(set.count)} {set.from}
               <span className="block text-xs text-muted-foreground">
-                Otherwise those views show only notes that are shared already.
+                Otherwise only notes shared already can be opened from it; the page says the rest
+                aren't shared.
               </span>
             </span>
           </Field.Label>
         </Field.Root>
       )}
-      {unshared.length > 0 && share && (
+      {set.count > 0 && share && (
         <p className="text-sm text-muted-foreground">
-          Its embedded views show {notes(unshared.length)} that aren't shared, left out of the page.{" "}
+          {notesCount(set.count)} {set.from} {set.count === 1 ? "isn't" : "aren't"} shared, so the
+          page leaves {set.count === 1 ? "it" : "them"} out.{" "}
           <Button
             variant="link"
             className="h-auto p-0"
             disabled={disabled}
-            onClick={() => void makeLink(note.id, true)}
+            onClick={() => void makeLink(note.id, set.flags)}
           >
             Share them too
           </Button>
@@ -123,7 +120,9 @@ function ShareBody({ note }: { note: Note }) {
         ) : (
           <Button
             disabled={disabled}
-            onClick={() => void makeLink(note.id, withEmbeds && unshared.length > 0)}
+            onClick={() =>
+              void makeLink(note.id, along ? set.flags : { embeds: false, links: false })
+            }
           >
             Create link
           </Button>

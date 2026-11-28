@@ -33,7 +33,7 @@ import {
 import { noteDiff } from "./note-diff";
 import { pwaRoutes } from "./pwa";
 import { resourceWith } from "./resource";
-import { embeddedNotes, sharedNote, shareOf, sharePreview } from "./shares";
+import { embeddedNotes, linkedNotes, sharedNote, shareOf, sharePreview } from "./shares";
 import { exportArchive, importArchive, importLimits } from "./transfer";
 import { readView } from "./views";
 
@@ -134,8 +134,8 @@ export const routes = (
           }),
         }),
 
-        // One link per note: POST again answers the same one (and shares embedded notes it
-        // didn't before), DELETE succeeds when there is none. Both on the note, so a client
+        // One link per note: POST again answers the same one (and shares the embedded and linked
+        // notes it didn't before), DELETE succeeds when there is none. Both on the note, so a client
         // retries either blindly.
         resource("/api/notes/:id/share", {
           GET: Effect.gen(function* () {
@@ -143,17 +143,24 @@ export const routes = (
           }),
           POST: Effect.gen(function* () {
             const id = yield* routeId;
-            const { embeds } = yield* readShareInput(yield* request);
-            const members = embeds ? yield* embeddedNotes(store, id) : [];
+            const asked = yield* readShareInput(yield* request);
+            const embedded = asked.embeds ? yield* embeddedNotes(store, id) : [];
+            const linked = asked.links ? yield* linkedNotes(store, id) : [];
             const result = yield* store.share(
               id,
-              members.map((n) => n.id),
+              [...embedded, ...linked].map((n) => n.id),
             );
             const at = yield* origin;
+            const membersOf = (notes: readonly { id: string }[]) =>
+              notes.flatMap((n) => {
+                const row = result.members.get(n.id);
+                return row ? [shareOf(row, at)] : [];
+              });
             return json(
               {
                 share: shareOf(result.share, at),
-                embedded: result.embedded.map((row) => shareOf(row, at)),
+                embedded: membersOf(embedded),
+                linked: membersOf(linked),
               } satisfies ShareResult,
               result.created ? 201 : 200,
             );
