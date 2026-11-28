@@ -83,6 +83,14 @@ describeE2E("share links", () => {
     expect(await visitor.getByText("Ask whoever sent you this link").count()).toBe(0);
   }, 25_000);
 
+  test("a link cut short says it doesn't work, rather than asking a visitor for a token", async () => {
+    const { share: s } = await share((await app.api.create({ title: "Cut short" })).id);
+    const visitor = await (await app.context(390)).newPage();
+    await visitor.goto(s.path.slice(0, -5));
+    await visitor.getByRole("heading", { name: "This link doesn't work" }).waitFor();
+    expect(await visitor.getByRole("dialog").count()).toBe(0);
+  });
+
   test("a revoked link says it doesn't work", async () => {
     const note = await app.api.create({ title: "Short lived", body: "# Short lived" });
     const { share: s } = await share(note.id);
