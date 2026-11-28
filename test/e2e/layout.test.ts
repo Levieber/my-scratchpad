@@ -50,6 +50,8 @@ describeE2E("layout", () => {
         await page.getByRole("menu").waitFor();
         screens["editor menu"] = await violations(page);
         await page.keyboard.press("Escape");
+        // Reopened during its closing animation, Base UI's menu can be left half closed.
+        await page.getByRole("menu").waitFor({ state: "detached" });
       }
 
       await action("Delete");
