@@ -157,6 +157,21 @@ export const MIGRATIONS: Migration[] = [
     id: "0012.drop_hook_selections",
     statements: ["DROP TABLE hook_selections"],
   },
+  {
+    // Read-only links to a note, one per note. `via` is the share that brought this one in (the
+    // note's embedded views showed it): revoking that one revokes these with it, and deleting a
+    // note revokes its link. Never in an export: a link is a secret, and an archive a backup.
+    id: "0013.shares",
+    statements: [
+      `CREATE TABLE shares (
+         note_id TEXT PRIMARY KEY REFERENCES notes(id) ON DELETE CASCADE,
+         token TEXT NOT NULL UNIQUE,
+         created_at TEXT NOT NULL,
+         via TEXT REFERENCES shares(note_id) ON DELETE CASCADE
+       )`,
+      "CREATE INDEX shares_via ON shares(via)",
+    ],
+  },
 ];
 
 /**

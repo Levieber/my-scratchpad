@@ -12,6 +12,7 @@ import { ls, tags, views } from "@/cli/commands/find";
 import { diff, history } from "@/cli/commands/history";
 import { add, append, edit, rm, set, show } from "@/cli/commands/notes";
 import { pin, pins, unpin } from "@/cli/commands/pins";
+import { share, shares, unshare } from "@/cli/commands/shares";
 import { exportCmd, importCmd } from "@/cli/commands/transfer";
 import { Author, pad } from "@/cli/root";
 import { Client } from "@/client/client";
@@ -28,6 +29,9 @@ const commands = [
   pin,
   unpin,
   pins,
+  share,
+  unshare,
+  shares,
   history,
   diff,
   exportCmd,

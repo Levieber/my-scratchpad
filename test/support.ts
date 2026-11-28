@@ -41,7 +41,8 @@ export async function testServer({
   token,
   prebuilt,
   maxImportBytes,
-}: { token?: string; prebuilt?: string; maxImportBytes?: number } = {}) {
+  publicUrl,
+}: { token?: string; prebuilt?: string; maxImportBytes?: number; publicUrl?: string } = {}) {
   const logs: LogEntry[] = [];
   const sink = Logger.map(Logger.formatStructured, (entry) => void logs.push(entry));
   const runtime = ManagedRuntime.make(
@@ -49,6 +50,7 @@ export async function testServer({
       token: token === undefined ? undefined : Redacted.make(token),
       prebuilt,
       maxImportBytes,
+      publicUrl,
     }).pipe(Layer.provideMerge(Store.layer(":memory:")), Layer.provide(Logger.layer([sink]))),
   );
   const run = runner(runtime);

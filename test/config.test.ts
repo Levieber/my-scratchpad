@@ -53,6 +53,21 @@ describe("server config", () => {
     expect(Exit.isFailure(exit)).toBe(true);
   });
 
+  test("share links are on PAD_PUBLIC_URL, else Railway's domain, else no origin is set", async () => {
+    expect(Option.isNone((await server()).publicUrl)).toBe(true);
+    expect((await server({ RAILWAY_PUBLIC_DOMAIN: "pad.up.railway.app" })).publicUrl).toEqual(
+      Option.some("https://pad.up.railway.app"),
+    );
+    expect(
+      (await server({ PAD_PUBLIC_URL: "https://pad.example.com/", RAILWAY_PUBLIC_DOMAIN: "x" }))
+        .publicUrl,
+    ).toEqual(Option.some("https://pad.example.com"));
+    const exit = await Effect.runPromiseExit(
+      ServerConfig.parse(env({ PAD_PUBLIC_URL: "https://pad.example.com/s" })),
+    );
+    expect(Exit.isFailure(exit)).toBe(true);
+  });
+
   test("the token is redacted, and an empty one is no token", async () => {
     const { token } = await server({ PAD_TOKEN: "s3cret" });
     expect(Option.map(token, Redacted.value)).toEqual(Option.some("s3cret"));

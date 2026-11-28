@@ -15,6 +15,7 @@ import type {
   NoteNotFound,
   PinLimit,
   RevisionNotFound,
+  ShareNotFound,
   ViewExists,
   ViewNotFound,
 } from "@/server/storage/errors";
@@ -47,6 +48,7 @@ export type Failure =
   | InvalidParent
   | InvalidViewOptions
   | PinLimit
+  | ShareNotFound
   | DatabaseUnavailable;
 
 export const refuse = (code: ErrorCode, status: number, detail?: string) =>
@@ -95,6 +97,23 @@ export const readAppendText = (req: Request) =>
     if (text !== undefined && typeof text !== "string")
       return yield* refuse("invalidBody", 400, "text must be a string");
     return text ?? "";
+  });
+
+/** `POST /api/notes/:id/share`: nothing, or `{ "embeds": true }` to share what its views show. */
+export const readShareInput = (req: Request) =>
+  Effect.gen(function* () {
+    const text = yield* Effect.orDie(req.text);
+    if (!text.trim()) return { embeds: false };
+    const body: unknown = yield* Effect.try({
+      try: () => JSON.parse(text),
+      catch: () => refuse("invalidJson", 400),
+    });
+    if (!body || typeof body !== "object" || Array.isArray(body))
+      return yield* refuse("invalidBody", 400, "send an object, or nothing");
+    const embeds = "embeds" in body ? body.embeds : undefined;
+    if (embeds !== undefined && typeof embeds !== "boolean")
+      return yield* refuse("invalidBody", 400, "embeds must be a boolean");
+    return { embeds: embeds === true };
   });
 
 // The tags of an If-Match or If-None-Match header, as bare strings: weak ones compare by their

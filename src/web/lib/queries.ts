@@ -29,6 +29,11 @@ export const keys = {
   tags: [server, "tags"] as const,
   views: [server, "views"] as const,
   pins: [server, "pins"] as const,
+  shares: [server, "shares"] as const,
+  /** A note's link and what its embedded views would share with it. */
+  sharePreview: (id: string) => [server, "shares", "preview", id] as const,
+  /** A shared note as a visitor reads it. */
+  shared: (token: string) => [server, "shared", token] as const,
   /** What an import may send; absent from a server that can't import. */
   importLimits: [server, "import"] as const,
 };

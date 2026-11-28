@@ -47,6 +47,7 @@ export const resourceWith = (token: Redacted.Redacted | undefined) => {
         InvalidViewOptions: (e) =>
           Effect.succeed(errorJson("invalidViewOptions", 400, `options: ${e.reason}`)),
         PinLimit: () => Effect.succeed(errorJson("pinLimit", 409)),
+        ShareNotFound: () => Effect.succeed(errorJson("shareNotFound", 404)),
         // The driver's error is the diagnosis (a locked, missing or corrupt file), so it is logged.
         DatabaseUnavailable: (e) =>
           Effect.as(

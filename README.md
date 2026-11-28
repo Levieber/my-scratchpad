@@ -26,6 +26,7 @@ pad add "idea: …" --tag ideas        # or: echo … | pad add
 pad ls [query] [--tag x]... [--kind reference] [--author agent] [--json]   # query: words, kind:reference, author:agent, '#tag', @view
 pad history <id> · pad diff <id> [--since <time>]   # who changed a note, and what
 pad show <id> · pad append <id> "…" · pad edit <id> · pad set <id> --kind reference · pad rm <id>
+pad share <id> [--embeds] · pad unshare <id> · pad shares   # a read-only link anyone can open without the token
 pad export [file] [--tag x] [--kind k] [--no-history] · pad import [file]   # an archive as JSON: notes with their history, views, pins; import skips ids that already exist
 pad status · pad login <url> <token> · pad logout
 ```

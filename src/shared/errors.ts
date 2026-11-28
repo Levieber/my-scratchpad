@@ -24,6 +24,7 @@ export const ERROR_MESSAGES = {
   invalidLayout: "Unknown layout",
   invalidViewOptions: "A view's options have the wrong shape",
   pinLimit: `At most ${MAX_PINS} notes can be pinned; unpin one first`,
+  shareNotFound: "Nothing is shared at this link: it was revoked, or the note was deleted",
   invalidImport: "The file is not an export archive, or a part of it has the wrong shape",
   unsupportedFormat: "The archive is from a newer version than this server reads",
   payloadTooLarge: "The import is larger than this server accepts",

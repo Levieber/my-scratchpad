@@ -8,6 +8,7 @@ import { DatabaseUnavailable } from "./errors";
 import { makeNotes } from "./notes";
 import { makePins } from "./pins";
 import { makeRevisions } from "./revisions";
+import { makeShares } from "./shares";
 import { sqlite } from "./sqlite";
 import { makeTransfer } from "./transfer";
 import { makeVersion } from "./version";
@@ -25,6 +26,7 @@ const make = Effect.gen(function* () {
     ...history,
     ...views,
     ...pins,
+    ...makeShares(sql),
     ...makeVersion(sql),
     ...makeTransfer(sql, { ...notes, ...views, ...pins }),
 
@@ -39,7 +41,7 @@ const make = Effect.gen(function* () {
   };
 });
 
-/** Notes, saved views and pins in SQLite + FTS5. Only the server uses it. */
+/** Notes, saved views, pins and share links in SQLite + FTS5. Only the server uses it. */
 export class Store extends Context.Service<Store, Effect.Success<typeof make>>()("pad/Store") {
   /** On whatever SqlClient is provided; the database must already be migrated. */
   static readonly layerNoDeps = Layer.effect(Store, make);

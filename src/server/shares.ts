@@ -1,0 +1,119 @@
+// Share links as the API answers them: where each is read, what the notes a note's embedded views
+// show are (to share with it, or to list on its page), and the note as a visitor sees it.
+import type { BlockNode } from "@tanstack/markdown";
+import { parseMarkdown } from "@tanstack/markdown/parser";
+import * as Effect from "effect/Effect";
+
+import type { ShareRow } from "@/server/storage/shares";
+import type { Store } from "@/server/storage/store";
+import type { Note, Share, SharedNote, SharePreview } from "@/shared/domain";
+import { type Embed, EMBED_LANG, embedKey, readEmbed } from "@/shared/embeds";
+import { sameTitle } from "@/shared/links";
+import { sharePath } from "@/shared/pages";
+
+import { readListQuery } from "./http";
+
+type Shares = Store["Service"];
+
+/** A stored share with its address: on `origin`, the server's public one or the request's. */
+export const shareOf = (row: ShareRow, origin: string): Share => {
+  const path = sharePath(row.token);
+  return { ...row, path, url: origin + path };
+};
+
+/**
+ * The `pad-view` blocks of a body this server can read, as the PWA finds them
+ * (web/lib/note-markdown.ts): wherever a block can hold another, but not inside code.
+ */
+export function embedsIn(body: string): Embed[] {
+  const found: Embed[] = [];
+  const walk = (blocks: BlockNode[]) => {
+    for (const block of blocks) {
+      if (block.type === "code" && block.lang === EMBED_LANG) {
+        const embed = readEmbed(block.value, block.meta);
+        if (embed) found.push(embed);
+      } else if (block.type === "list") for (const item of block.items) walk(item.children);
+      else if (
+        block.type === "blockquote" ||
+        block.type === "callout" ||
+        block.type === "component"
+      )
+        walk(block.children);
+    }
+  };
+  walk(parseMarkdown(body).children);
+  return found;
+}
+
+/**
+ * The notes each of the note's embedded views shows now, by its key: the search the PWA runs for
+ * it (web/components/notes/embedded-view.tsx), a saved view's by name. The note itself is left
+ * out, as is a view that no longer exists.
+ */
+const embedded = (store: Shares, note: Note) =>
+  Effect.gen(function* () {
+    const embeds = embedsIn(note.body);
+    if (!embeds.length) return [];
+    const views = embeds.some((e) => e.view) ? yield* store.views : [];
+    return yield* Effect.forEach(embeds, (embed) =>
+      Effect.gen(function* () {
+        const query = embed.query ?? views.find((v) => sameTitle(v.name, embed.view!))?.query;
+        const key = embedKey(embed);
+        if (query === undefined) return { key, notes: [] as Note[] };
+        const search = new URLSearchParams({ q: query, limit: String(embed.limit) });
+        // A query the PWA would show nothing for (a kind it doesn't know) shows nothing here.
+        const listed = yield* Effect.orElseSucceed(
+          Effect.flatMap(readListQuery(search), store.list),
+          () => [] as Note[],
+        );
+        return { key, notes: listed.filter((n) => n.id !== note.id) };
+      }),
+    );
+  });
+
+const distinct = (lists: { notes: Note[] }[]) => [
+  ...new Map(lists.flatMap((l) => l.notes).map((n) => [n.id, n])).values(),
+];
+
+/** The notes its embedded views show now, one each, to share along with it. */
+export const embeddedNotes = (store: Shares, id: string) =>
+  Effect.map(
+    Effect.flatMap(store.get(id), (note) => embedded(store, note)),
+    distinct,
+  );
+
+/** `GET /api/notes/:id/share`: its link, if any, and what sharing its embeds would share. */
+export const sharePreview = (store: Shares, id: string, origin: string) =>
+  Effect.gen(function* () {
+    const share = yield* store.shareOf(id);
+    const notes = yield* embeddedNotes(store, id);
+    const tokens = yield* store.tokensOf(notes);
+    return {
+      share: share._tag === "Some" ? shareOf(share.value, origin) : null,
+      embedded: notes.map((n) => ({ id: n.id, title: n.title, shared: tokens.has(n.id) })),
+    } satisfies SharePreview;
+  });
+
+/**
+ * `GET /api/shared/:token`: the note, and for each embedded view the notes it shows that are
+ * shared too. The rest stay out: a visitor learns nothing of a note nobody shared, not even that
+ * it is there.
+ */
+export const sharedNote = (store: Shares, token: string) =>
+  Effect.gen(function* () {
+    const note = yield* store.sharedNote(token);
+    const lists = yield* embedded(store, note);
+    const tokens = yield* store.tokensOf(distinct(lists));
+    return {
+      title: note.title,
+      body: note.body,
+      updated_at: note.updated_at,
+      embeds: lists.map(({ key, notes }) => ({
+        key,
+        notes: notes.flatMap((n) => {
+          const t = tokens.get(n.id);
+          return t ? [{ title: n.title, path: sharePath(t) }] : [];
+        }),
+      })),
+    } satisfies SharedNote;
+  });

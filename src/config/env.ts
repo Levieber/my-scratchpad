@@ -8,6 +8,7 @@ import { join } from "node:path";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 
 // Empty counts as unset: `PAD_TOKEN= pad ls` is how a shell clears one for a command.
 export const optional = (name: string) =>
@@ -49,3 +50,40 @@ export const readJsonFile = (path: string) =>
       return {};
     }
   });
+
+const isOrigin = (value: string) => {
+  try {
+    const url = new URL(value);
+    return (
+      (["https:", "http:"].includes(url.protocol) &&
+        url.pathname === "/" &&
+        !url.search &&
+        !url.hash) ||
+      "must be an origin, like https://pad.example.com (no path)"
+    );
+  } catch {
+    return "must be an origin, like https://pad.example.com (no path)";
+  }
+};
+
+/** An address with no path, query or fragment: `https://pad.example.com`. */
+const Origin = Schema.String.pipe(Schema.check(Schema.makeFilter(isOrigin)));
+
+/**
+ * `name` as an origin, else `https://$RAILWAY_PUBLIC_DOMAIN`: the address people reach a server at
+ * when that isn't where it listens (behind a proxy, on a platform). None when neither is set.
+ */
+export const publicOrigin = (name: string) =>
+  Config.all([
+    Config.option(Config.schema(Schema.Union([Schema.Literal(""), Origin]), name)).pipe(
+      Config.map(Option.filter((v) => v !== "")),
+    ),
+    optional("RAILWAY_PUBLIC_DOMAIN"),
+  ]).pipe(
+    Config.map(([own, domain]) =>
+      Option.orElse(
+        Option.map(own, (url) => new URL(url).origin),
+        () => Option.map(domain, (d) => `https://${d}`),
+      ),
+    ),
+  );

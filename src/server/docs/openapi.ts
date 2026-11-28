@@ -1,6 +1,6 @@
 import { ARCHIVE_FORMAT, ARCHIVE_VERSION } from "@/shared/archive";
 import { ERROR_CODES } from "@/shared/errors";
-import { NOTE_ID } from "@/shared/ids";
+import { NOTE_ID, SHARE_TOKEN } from "@/shared/ids";
 import { KIND_NAMES, KINDS } from "@/shared/kinds";
 import { LAYOUT_KEYS, LAYOUTS_VERSION, TABLE_COLUMNS } from "@/shared/layouts";
 import { DIALECT } from "@/shared/markdown";
@@ -347,6 +347,78 @@ const listFilters = [
   },
 ];
 
+const Share = {
+  type: "object",
+  required: ["note_id", "title", "token", "path", "url", "created_at", "via"],
+  properties: {
+    note_id: { type: "string" },
+    title: { type: "string" },
+    token: { type: "string", pattern: SHARE_TOKEN.source, description: "The secret in the link" },
+    path: { type: "string", description: "The page anyone holding the link reads: `/s/<token>`" },
+    url: {
+      type: "string",
+      format: "uri",
+      description:
+        "The whole link, on the server's public origin (PAD_PUBLIC_URL, else the one the request came to)",
+    },
+    created_at: { type: "string", format: "date-time" },
+    via: {
+      type: ["string", "null"],
+      description:
+        "The note whose share brought this one in, since its embedded views show it: revoking that share revokes this one too. Null when shared on its own",
+    },
+  },
+};
+
+const SharedNote = {
+  type: "object",
+  description:
+    "A shared note as a visitor sees it: no id, tags, author, kind or history. Embedded views list only the notes they show that are shared too",
+  required: ["title", "body", "updated_at", "embeds"],
+  properties: {
+    title: { type: "string" },
+    body: { type: "string", description: DIALECT },
+    updated_at: { type: "string", format: "date-time" },
+    embeds: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["key", "notes"],
+        properties: {
+          key: {
+            type: "string",
+            description: "The embed's view, query and limit, as a JSON array: [view, query, limit]",
+          },
+          notes: {
+            type: "array",
+            items: {
+              type: "object",
+              required: ["title", "path"],
+              properties: { title: { type: "string" }, path: { type: "string" } },
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
+const shareResult = (description: string) => ({
+  description,
+  ...json({
+    type: "object",
+    required: ["share", "embedded"],
+    properties: {
+      share: { $ref: "#/components/schemas/Share" },
+      embedded: {
+        type: "array",
+        description: "With `embeds`: the share of each note its embedded views show",
+        items: { $ref: "#/components/schemas/Share" },
+      },
+    },
+  }),
+});
+
 export const openapi = {
   openapi: "3.1.0",
   info: {
@@ -367,6 +439,8 @@ export const openapi = {
       View,
       ExportArchive,
       ImportResult,
+      Share,
+      SharedNote,
       Error: {
         type: "object",
         required: ["error", "message"],
@@ -665,6 +739,103 @@ export const openapi = {
         operationId: "unpinNote",
         summary: "Unpin a note",
         responses: { 204: { description: "Unpinned (or wasn't pinned)" }, 404: notFound },
+      },
+    },
+    "/api/notes/{id}/share": {
+      parameters: [idParam],
+      get: {
+        operationId: "sharePreview",
+        summary: "The note's share link, if any, and the notes its embedded views show now",
+        responses: {
+          200: {
+            description:
+              "Its link (null when not shared), and what sharing with `embeds` would add",
+            ...json({
+              type: "object",
+              required: ["share", "embedded"],
+              properties: {
+                share: { oneOf: [{ $ref: "#/components/schemas/Share" }, { type: "null" }] },
+                embedded: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    required: ["id", "title", "shared"],
+                    properties: {
+                      id: { type: "string" },
+                      title: { type: "string" },
+                      shared: { type: "boolean" },
+                    },
+                  },
+                },
+              },
+            }),
+          },
+          404: notFound,
+        },
+      },
+      post: {
+        operationId: "shareNote",
+        summary:
+          "Make a read-only link anyone can open without the token. Ask the user first: the note becomes public to whoever has the link",
+        description:
+          "One link per note: sharing again answers the same one. With `embeds: true`, each note its embedded views (`pad-view`) show now is shared too, brought in by this one (`via`), unless it is shared already. The link shows the note as it is now, until it is revoked or the note deleted. Doesn't change the note.",
+        requestBody: {
+          required: false,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  embeds: {
+                    type: "boolean",
+                    default: false,
+                    description: "Also share the notes its embedded views show",
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: shareResult("Already shared: the same link"),
+          201: shareResult("Shared: a new link"),
+          400: error("invalidJson or invalidBody"),
+          404: notFound,
+        },
+      },
+      delete: {
+        operationId: "unshareNote",
+        summary:
+          "Revoke the note's link, and those it brought in (`via`). Re-sharing makes a new link",
+        responses: { 204: { description: "Revoked (or wasn't shared)" }, 404: notFound },
+      },
+    },
+    "/api/shares": {
+      get: {
+        operationId: "listShares",
+        summary: "Every shared note's link, in the order shared",
+        parameters: [ifNoneMatch],
+        responses: polledResponses("Shares", {
+          type: "array",
+          items: { $ref: "#/components/schemas/Share" },
+        }),
+      },
+    },
+    "/api/shared/{token}": {
+      get: {
+        operationId: "readShared",
+        summary: "A shared note, for anyone holding its link: no token needed",
+        description:
+          "What the page `/s/<token>` shows. Answered with `Cache-Control: no-store`, so a revoked link stops working everywhere at once.",
+        security: [{}],
+        parameters: [{ name: "token", in: "path", required: true, schema: { type: "string" } }],
+        responses: {
+          200: {
+            description: "The note as it is now",
+            ...json({ $ref: "#/components/schemas/SharedNote" }),
+          },
+          404: error("shareNotFound: revoked, the note deleted, or never a link"),
+        },
       },
     },
     "/api/export": {

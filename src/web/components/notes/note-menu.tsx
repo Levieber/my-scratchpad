@@ -1,4 +1,4 @@
-import { EllipsisIcon, PinIcon, PinOffIcon, Trash2Icon } from "lucide-react";
+import { EllipsisIcon, Link2Icon, PinIcon, PinOffIcon, Trash2Icon } from "lucide-react";
 
 import { Button } from "@/web/components/ui/button";
 import {
@@ -8,12 +8,14 @@ import {
   DropdownMenuTrigger,
 } from "@/web/components/ui/dropdown-menu";
 import { removeNote } from "@/web/hooks/editor.hook";
+import { useUnsyncedIds } from "@/web/hooks/pending.hook";
 import { usePinOf, usePinToggle } from "@/web/hooks/pins.hook";
+import { shareNote, useShareOf } from "@/web/hooks/shares.hook";
 import type { Note } from "@/web/lib/api";
 import { cn } from "@/web/lib/utils";
 
 /**
- * A note's menu: pin, delete. Its trigger is always visible, as on a phone; hidden until its
+ * A note's menu: pin, share, delete. Its trigger is always visible, as on a phone; hidden until its
  * `group/row` is hovered only on a wide screen with a mouse (desktop-mouse, index.css).
  */
 export function NoteMenu({
@@ -28,6 +30,9 @@ export function NoteMenu({
 }) {
   const togglePin = usePinToggle();
   const pin = usePinOf()(n.id);
+  const shared = useShareOf()(n.id) !== undefined;
+  // A link is the server's to make, so a note it hasn't seen yet can't have one.
+  const unsynced = useUnsyncedIds().has(n.id);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -54,6 +59,10 @@ export function NoteMenu({
               <span className="block text-xs text-muted-foreground">{pin.hint}</span>
             )}
           </span>
+        </DropdownMenuItem>
+        <DropdownMenuItem disabled={unsynced} onClick={() => shareNote(n)}>
+          <Link2Icon />
+          {shared ? "Shared link…" : "Share…"}
         </DropdownMenuItem>
         {children}
         <DropdownMenuItem variant="destructive" onClick={() => removeNote(n)}>

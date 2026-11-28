@@ -9,6 +9,7 @@ import type * as Redacted from "effect/Redacted";
 import { RevisionNotFound } from "@/server/storage/errors";
 import { Store } from "@/server/storage/store";
 import { DEFAULT_MAX_IMPORT_BYTES } from "@/shared/archive";
+import type { ShareResult } from "@/shared/domain";
 
 import { llmsTxt } from "./docs/llms";
 import { openapi } from "./docs/openapi";
@@ -24,6 +25,7 @@ import {
   readAppendText,
   readInput,
   readListQuery,
+  readShareInput,
   refuse,
   routeId,
   searchParams,
@@ -31,16 +33,19 @@ import {
 import { noteDiff } from "./note-diff";
 import { pwaRoutes } from "./pwa";
 import { resourceWith } from "./resource";
+import { embeddedNotes, sharedNote, shareOf, sharePreview } from "./shares";
 import { exportArchive, importArchive, importLimits } from "./transfer";
 import { readView } from "./views";
 
 /**
- * The API's routes, on the Store. With `token`, every route but the health check needs it;
- * `maxImportBytes` is the most one import may send.
+ * The API's routes, on the Store. With `token`, every route but the health check and a shared
+ * note's needs it; `maxImportBytes` is the most one import may send; share links are on
+ * `publicUrl`, else on the address each request came to.
  */
 export const routes = (
   token: Redacted.Redacted | undefined,
   maxImportBytes = DEFAULT_MAX_IMPORT_BYTES,
+  publicUrl?: string,
 ) =>
   HttpRouter.addAll(
     Effect.gen(function* () {
@@ -49,6 +54,8 @@ export const routes = (
       const resource = resourceWith(token);
 
       const request = HttpServerRequest.HttpServerRequest;
+
+      const origin = Effect.map(request, (req) => publicUrl ?? new URL(req.originalUrl).origin);
 
       // Annotated: inferred from a mixed list, the requirements would widen to any.
       const all: ReadonlyArray<HttpRouter.Route<never, HttpPlatform.HttpPlatform>> = [
@@ -126,6 +133,58 @@ export const routes = (
             return json(yield* noteDiff(store, yield* routeId, searchParams(yield* request)));
           }),
         }),
+
+        // One link per note: POST again answers the same one (and shares embedded notes it
+        // didn't before), DELETE succeeds when there is none. Both on the note, so a client
+        // retries either blindly.
+        resource("/api/notes/:id/share", {
+          GET: Effect.gen(function* () {
+            return json(yield* sharePreview(store, yield* routeId, yield* origin));
+          }),
+          POST: Effect.gen(function* () {
+            const id = yield* routeId;
+            const { embeds } = yield* readShareInput(yield* request);
+            const members = embeds ? yield* embeddedNotes(store, id) : [];
+            const result = yield* store.share(
+              id,
+              members.map((n) => n.id),
+            );
+            const at = yield* origin;
+            return json(
+              {
+                share: shareOf(result.share, at),
+                embedded: result.embedded.map((row) => shareOf(row, at)),
+              } satisfies ShareResult,
+              result.created ? 201 : 200,
+            );
+          }),
+          DELETE: Effect.as(Effect.flatMap(routeId, store.unshare), noContent),
+        }),
+
+        resource("/api/shares", {
+          GET: polled(
+            store.version,
+            Effect.gen(function* () {
+              const at = yield* origin;
+              return (yield* store.shares).map((row) => shareOf(row, at));
+            }),
+          ),
+        }),
+
+        // Open to anyone holding a link: what a visitor reads, never kept anywhere on the way,
+        // so revoking a link ends it everywhere at once.
+        resource(
+          "/api/shared/:token",
+          {
+            GET: Effect.gen(function* () {
+              const { token: shared = "" } = yield* HttpRouter.params;
+              return HttpServerResponse.jsonUnsafe(yield* sharedNote(store, shared), {
+                headers: { "cache-control": "no-store" },
+              });
+            }),
+          },
+          { auth: false },
+        ),
 
         resource("/api/tags", { GET: polled(store.version, store.tags) }),
 

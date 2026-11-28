@@ -155,3 +155,39 @@ export type NoteDiff = {
   changes: Partial<Record<"title" | "tags" | "kind", { from: unknown; to: unknown }>>;
   diff: string;
 };
+
+/**
+ * A note readable by anyone holding its link (`path`, or `url` on the server's public origin).
+ * `via` is the note whose share brought this one in with it (its embedded views showed it): revoking
+ * that share revokes this one too. Null for a note shared on its own.
+ */
+export type Share = {
+  note_id: string;
+  title: string;
+  token: string;
+  path: string;
+  url: string;
+  created_at: string;
+  via: string | null;
+};
+
+/** `POST /api/notes/:id/share`: the note's share, and those of the notes its embeds show, if asked. */
+export type ShareResult = { share: Share; embedded: Share[] };
+
+/** `GET /api/notes/:id/share`: its share, if any, and the notes its embedded views show now. */
+export type SharePreview = {
+  share: Share | null;
+  embedded: { id: string; title: string; shared: boolean }[];
+};
+
+/**
+ * `GET /api/shared/:token`, what a visitor sees: the note as it is now, without its tags, author or
+ * history. Each embedded view (by `embedKey`, shared/embeds.ts) lists only the notes it shows that
+ * are shared themselves, as links to their own pages.
+ */
+export type SharedNote = {
+  title: string;
+  body: string;
+  updated_at: string;
+  embeds: { key: string; notes: { title: string; path: string }[] }[];
+};

@@ -1,5 +1,6 @@
 import {
   ArrowLeftIcon,
+  Link2Icon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
   PinIcon,
@@ -14,6 +15,7 @@ import { Toggle } from "@/web/components/ui/toggle";
 import { removeNote, useEditor } from "@/web/hooks/editor.hook";
 import { useUnsyncedIds } from "@/web/hooks/pending.hook";
 import { usePinOf, usePinToggle } from "@/web/hooks/pins.hook";
+import { shareNote, useShareOf } from "@/web/hooks/shares.hook";
 import { session } from "@/web/lib/session";
 
 /** The editor's top row: back, the list, the title, and what can be done to the note. */
@@ -31,6 +33,7 @@ export function EditorToolbar({
   const unsyncedIds = useUnsyncedIds();
   const unsynced = current ? unsyncedIds.has(current.id) : false;
   const noHistory = !current || unsynced;
+  const shared = useShareOf()(current?.id) !== undefined;
 
   return (
     <header className="flex flex-wrap items-center gap-1">
@@ -75,6 +78,28 @@ export function EditorToolbar({
         >
           <PinIcon />
         </Toggle>
+      </Hint>
+      <Hint
+        label={
+          unsynced
+            ? "A link can be made once the note has synced"
+            : shared
+              ? "Shared: anyone with the link can read it"
+              : "Share a read-only link"
+        }
+        disabled={noHistory}
+      >
+        <Button
+          variant="ghost"
+          size={shared ? "default" : "icon"}
+          className={shared ? "gap-1 px-2 text-caption" : undefined}
+          aria-label={shared ? "Shared link" : "Share"}
+          disabled={noHistory}
+          onClick={() => current && shareNote(current)}
+        >
+          <Link2Icon />
+          {shared && "Shared"}
+        </Button>
       </Hint>
       <Hint
         label={unsynced ? "History starts once the note has synced" : "What changed, and when"}
