@@ -122,7 +122,7 @@ const RULES: Rule[] = [
       {
         specifier: /^(effect|effect\/[a-z-]+|@effect\/[a-z-]+)$/,
         because:
-          "a barrel loads every module it re-exports (Bun doesn't tree-shake at runtime), ~30 ms on each `pad` and hook run; import the module, e.g. effect/Effect",
+          "a barrel loads every module it re-exports (Bun doesn't tree-shake at runtime), ~30 ms on each `pad` run; import the module, e.g. effect/Effect",
       },
     ],
   },

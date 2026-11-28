@@ -8,7 +8,7 @@ Claude Code starts the MCP server as a process on your machine (`src/mcp.ts`, se
                              Streamable HTTP, its own OAuth   like pad and the PWA
 ```
 
-It offers the same tools as Claude Code's server (search, get, create, append, update, history, diff, delete, views, save view) except `scratchpad_hooks`, which describes what the hooks show in a folder of your machine. Writes are attributed to `claude` (`PAD_AUTHOR`), so the PWA and `pad history` tell them apart from Claude Code's.
+It offers the same tools as Claude Code's server (search, get, create, append, update, history, diff, delete, views, save view). Writes are attributed to `claude` (`PAD_AUTHOR`), so the PWA and `pad history` tell them apart from Claude Code's.
 
 ## Setting it up on Railway
 
@@ -62,7 +62,7 @@ Claude Code also loads the connectors of the claude.ai account it is signed in w
 
 ## The skill and the instructions
 
-The server sends its instructions (what the scratchpad is for, the kinds, tags) on every connection, as the stdio server does. The `scratchpad` skill (`integrations/claude-code/skill/`) can be uploaded in **Settings → Capabilities → Skills** as a zip of that folder, but it talks about `pad` and the hooks too, which a connector doesn't have.
+The server sends its instructions (what the scratchpad is for, the kinds, tags) on every connection, as the stdio server does. The `scratchpad` skill (`integrations/claude-code/skill/`) can be uploaded in **Settings → Capabilities → Skills** as a zip of that folder, but it talks about `pad` too, which a connector doesn't have.
 
 ## Logs
 

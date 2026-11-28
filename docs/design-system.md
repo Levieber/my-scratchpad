@@ -36,7 +36,7 @@ One `--radius` (0.625rem, 10 px), scaled in `@theme inline`. shadcn's components
 | `rounded-sm`   | 6 px  | small marks: inline code, a menu item                     |
 | `rounded-md`   | 8 px  | controls: buttons, fields, toggles, the Read view's box   |
 | `rounded-lg`   | 10 px | surfaces: list rows, cards, board columns, embedded views |
-| `rounded-xl`   | 14 px | dialogs, shadcn's `Card` (a hook in Settings)             |
+| `rounded-xl`   | 14 px | dialogs                                                   |
 | `rounded-full` |       | chips and pills, dots                                     |
 
 No `rounded-[…]` or radius of a component's own. (shadcn's Checkbox keeps its own 4 px: `ui/` is copied whole.)
@@ -101,7 +101,7 @@ A list's scroll area spans the window, not just the column it shows. Its content
 - **Badges in a line of text**: `MetaBadge`, a size down from `Badge` (reference, an agent's name, the current revision); an outline one is muted.
 - **Section labels**: `SectionLabel` (`text-label`, semibold, uppercase, wide tracking, muted): the list's "Pinned" and "Today", the board's columns.
 - **Rows to pick from**: `Row`, flat until hovered, a card's surface while it is the one open (`current`): a note in the list, a page in the tree, a revision in History. The table's rows stay table rows (a border on a `<tr>` needs another border model).
-- **Cards that open something**: `ClickableCard` with a `CoverButton`, whose `::after` stretches over the card (and over a table row: the table's title is one too), so a click anywhere opens it. Something else clickable inside sits above it (`relative z-10`). A card that is a panel rather than a link is shadcn's `Card` (a hook in Settings).
+- **Cards that open something**: `ClickableCard` with a `CoverButton`, whose `::after` stretches over the card (and over a table row: the table's title is one too), so a click anywhere opens it. Something else clickable inside sits above it (`relative z-10`).
 - **A list's own words**: `ListMessage` for what a list says in place of its items, or after them ("No matches.", "The 200 most recently changed…").
 - **Showing and hiding**: `DisclosureButton`, a ghost `Button` with `aria-expanded` but without the expanded background shadcn gives a menu trigger, which would look held down for as long as the thing is shown: the note list beside the editor, the pages under a page. Its icon says the state.
 - **Shortcuts**: `Hint`'s `keys` (`"Mod+B"`), drawn as shadcn's `Kbd` in the tooltip; `Mod` is ⌘ on a Mac and Ctrl elsewhere (`lib/keys.ts`, which also writes the search's placeholder).

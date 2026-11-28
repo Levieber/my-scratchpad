@@ -1,12 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import {
-  ALLOW,
-  HOOKS,
-  type Settings,
-  withOurs,
-  withoutOurs,
-} from "@integrations/claude-code/settings";
+import { ALLOW, type Settings, withOurs, withoutOurs } from "@integrations/claude-code/settings";
 
 const mine: Settings = {
   model: "opus",
@@ -21,32 +15,65 @@ const commands = (s: Settings) =>
     ),
   );
 
+// What the last install with hooks wrote: `pad hook <name>` per event, and their permissions.
+const hookInstall = (pad: string): Settings => ({
+  hooks: {
+    Stop: [
+      { hooks: [{ type: "command", command: "notify-send done" }] },
+      { hooks: [{ type: "command", command: `${pad} hook review`, timeout: 10 }] },
+    ],
+    SessionStart: [{ hooks: [{ type: "command", command: `${pad} hook session-start` }] }],
+    PostToolUse: [
+      {
+        matcher: "Edit|Write|MultiEdit|NotebookEdit",
+        hooks: [{ type: "command", command: `${pad} hook record-edit` }],
+      },
+    ],
+  },
+  permissions: {
+    allow: ["Bash(ls:*)", "mcp__scratchpad__scratchpad_hooks", "Bash(pad hooks)", ...ALLOW],
+  },
+});
+
 describe("installer settings", () => {
-  test("installing adds one entry per hook and keeps the user's own settings", () => {
-    const s = withOurs(mine, "/home/u/.local/bin/pad");
-    expect(commands(s)).toEqual([
-      "Stop notify-send done",
-      "Stop /home/u/.local/bin/pad hook review",
-      "SessionStart /home/u/.local/bin/pad hook session-start",
-      "PostToolUse Edit|Write|MultiEdit|NotebookEdit /home/u/.local/bin/pad hook record-edit",
-    ]);
+  test("installing adds the permissions, no hooks, and keeps the user's own settings", () => {
+    const s = withOurs(mine);
+    expect(commands(s)).toEqual(["Stop notify-send done"]);
     expect(s.model).toBe("opus");
     expect(s.permissions?.allow).toEqual(["Bash(ls:*)", ...ALLOW]);
   });
 
-  test("installing twice, or from another pad path, leaves one copy", () => {
-    const twice = withOurs(withOurs(mine, "/old/pad"), "/bin/pad");
-    expect(commands(twice)).toHaveLength(1 + Object.keys(HOOKS).length);
-    expect(commands(twice).join("\n")).not.toContain("/old/pad");
-    expect(twice.permissions?.allow).toEqual(["Bash(ls:*)", ...ALLOW]);
+  test("installing twice leaves one copy", () => {
+    expect(withOurs(withOurs(mine))).toEqual(withOurs(mine));
   });
 
   test("uninstalling restores the user's settings", () => {
-    expect(withoutOurs(withOurs(mine, "/bin/pad"))).toEqual(mine);
+    expect(withoutOurs(withOurs(mine))).toEqual(mine);
   });
 
-  test("an earlier install with only the SessionStart hook is upgraded cleanly", () => {
-    const old: Settings = {
+  test("re-installing over an install with hooks removes every hook entry", () => {
+    const s = withOurs(hookInstall("/home/u/.local/bin/pad"));
+    expect(commands(s)).toEqual(["Stop notify-send done"]);
+    expect(s.permissions?.allow).toEqual(["Bash(ls:*)", ...ALLOW]);
+  });
+
+  test("uninstalling an install with hooks leaves only the user's settings", () => {
+    const s = withoutOurs(hookInstall("/old/pad"));
+    expect(commands(s)).toEqual(["Stop notify-send done"]);
+    expect(s.permissions?.allow).toEqual(["Bash(ls:*)"]);
+  });
+
+  test("a hooks key holding only our entries is removed", () => {
+    const only: Settings = {
+      hooks: {
+        SessionStart: [{ hooks: [{ type: "command", command: "pad hook session-start" }] }],
+      },
+    };
+    expect(withoutOurs(only)).toEqual({});
+  });
+
+  test("an install that ran each hook as a script is cleaned up", () => {
+    const scripts: Settings = {
       hooks: {
         SessionStart: [
           {
@@ -55,14 +82,6 @@ describe("installer settings", () => {
             ],
           },
         ],
-      },
-    };
-    expect(commands(withoutOurs(old))).toEqual([]);
-  });
-
-  test("an install that ran each hook as a script is replaced by the pad hooks", () => {
-    const scripts: Settings = {
-      hooks: {
         Stop: [
           {
             hooks: [
@@ -80,8 +99,7 @@ describe("installer settings", () => {
         ],
       },
     };
-    expect(commands(withOurs(scripts, "/bin/pad")).join("\n")).not.toContain("integrations/");
-    expect(commands(withOurs(scripts, "/bin/pad"))).toHaveLength(Object.keys(HOOKS).length);
+    expect(commands(withOurs(scripts))).toEqual([]);
   });
 
   test("the user's own hooks that merely mention pad are left alone", () => {

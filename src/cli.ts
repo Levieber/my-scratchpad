@@ -10,14 +10,12 @@ import * as Layer from "effect/Layer";
 import { login, logout, open, serve, status } from "@/cli/commands/connection";
 import { ls, tags, views } from "@/cli/commands/find";
 import { diff, history } from "@/cli/commands/history";
-import { hook, hooks } from "@/cli/commands/hooks";
 import { add, append, edit, rm, set, show } from "@/cli/commands/notes";
 import { pin, pins, unpin } from "@/cli/commands/pins";
 import { exportCmd, importCmd } from "@/cli/commands/transfer";
 import { Author, pad } from "@/cli/root";
 import { Client } from "@/client/client";
 import { ClientConfig } from "@/config/client";
-import { HookConfig } from "@/config/hooks";
 
 const commands = [
   add,
@@ -36,13 +34,11 @@ const commands = [
   importCmd,
   tags,
   views,
-  hooks,
   status,
   login,
   logout,
   serve,
   open,
-  hook,
 ] as const;
 
 pad.pipe(
@@ -56,7 +52,6 @@ pad.pipe(
         }),
       ),
       ClientConfig.layer,
-      HookConfig.layer,
       BunServices.layer,
     ),
   ),

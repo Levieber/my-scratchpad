@@ -1,12 +1,4 @@
-import {
-  BotIcon,
-  BotOffIcon,
-  ClipboardCheckIcon,
-  EllipsisIcon,
-  PinIcon,
-  PinOffIcon,
-  Trash2Icon,
-} from "lucide-react";
+import { EllipsisIcon, PinIcon, PinOffIcon, Trash2Icon } from "lucide-react";
 
 import { Button } from "@/web/components/ui/button";
 import {
@@ -16,41 +8,13 @@ import {
   DropdownMenuTrigger,
 } from "@/web/components/ui/dropdown-menu";
 import { removeNote } from "@/web/hooks/editor.hook";
-import { useHookPicks } from "@/web/hooks/hooks-info.hook";
 import { usePinOf, usePinToggle } from "@/web/hooks/pins.hook";
 import type { Note } from "@/web/lib/api";
-import type { PickState } from "@/web/lib/hooks";
 import { cn } from "@/web/lib/utils";
 
-/** A menu entry hand-picking a note for a hook, for everywhere; why it's refused, if it is. */
-function PickItem({
-  state,
-  icon,
-  pick,
-  unpick,
-  onToggle,
-}: {
-  state: PickState;
-  icon: React.ReactNode;
-  pick: string;
-  unpick: string;
-  onToggle: () => void;
-}) {
-  return (
-    <DropdownMenuItem disabled={state.disabled} onClick={onToggle}>
-      {state.picked ? <BotOffIcon /> : icon}
-      <span>
-        {state.picked ? unpick : pick}
-        <span className="block text-xs text-muted-foreground">{state.hint}</span>
-      </span>
-    </DropdownMenuItem>
-  );
-}
-
 /**
- * A note's menu: pin, hand-pick for the agent hooks, delete. Its trigger is always visible, as on
- * a phone; hidden until its `group/row` is hovered only on a wide screen with a mouse
- * (desktop-mouse, index.css).
+ * A note's menu: pin, delete. Its trigger is always visible, as on a phone; hidden until its
+ * `group/row` is hovered only on a wide screen with a mouse (desktop-mouse, index.css).
  */
 export function NoteMenu({
   note: n,
@@ -63,11 +27,7 @@ export function NoteMenu({
   children?: React.ReactNode;
 }) {
   const togglePin = usePinToggle();
-  const picks = useHookPicks();
   const pin = usePinOf()(n.id);
-  const session = picks.pickOf?.(n.id, "session-start");
-  // A reference is what a review checks edits against; offered for those only.
-  const review = n.kind === "reference" ? picks.pickOf?.(n.id, "review") : undefined;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -95,24 +55,6 @@ export function NoteMenu({
             )}
           </span>
         </DropdownMenuItem>
-        {session && (
-          <PickItem
-            state={session}
-            icon={<BotIcon />}
-            pick="Show at session start"
-            unpick="Stop showing at session start"
-            onToggle={() => picks.toggle(n, "session-start")}
-          />
-        )}
-        {review && (
-          <PickItem
-            state={review}
-            icon={<ClipboardCheckIcon />}
-            pick="Use in reviews"
-            unpick="Stop using in reviews"
-            onToggle={() => picks.toggle(n, "review")}
-          />
-        )}
         {children}
         <DropdownMenuItem variant="destructive" onClick={() => removeNote(n)}>
           <Trash2Icon />

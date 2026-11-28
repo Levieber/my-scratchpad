@@ -61,7 +61,6 @@ const describe = (result: ImportResult) =>
   `created ${result.created}, skipped ${result.skipped} existing` +
   tally("views", result.views) +
   tally("pins", result.pins) +
-  tally("hook selections", result.hook_selections) +
   result.failed.map((f) => `\n${f.item}: ${f.message}`).join("") +
   (result.failed.length ? `\nfailed ${result.failed.length}` : "");
 

@@ -1,7 +1,6 @@
-import { BotIcon, PinIcon } from "lucide-react";
+import { PinIcon } from "lucide-react";
 
 import { MetaBadge } from "@/web/components/shell/meta-badge";
-import { useHookPicks } from "@/web/hooks/hooks-info.hook";
 import { usePinOf } from "@/web/hooks/pins.hook";
 import type { Note } from "@/web/lib/api";
 import { ago } from "@/web/lib/listing";
@@ -25,20 +24,11 @@ export function Progress({ note: n }: { note: Note }) {
   );
 }
 
-/** Pinned, and shown to agents at session start, as icons. */
+/** Pinned, as an icon. */
 export function NoteMarks({ note: n, inPinned }: { note: Note; inPinned: boolean }) {
   const pin = usePinOf()(n.id);
-  const session = useHookPicks().pickOf?.(n.id, "session-start");
-  return (
-    <>
-      {pin.pinned && !inPinned && (
-        <PinIcon className="mr-1 inline size-3 align-[-1px]" aria-label="Pinned" />
-      )}
-      {session?.picked && (
-        <BotIcon className="mr-1 inline size-3 align-[-1px]" aria-label="Shown at session start" />
-      )}
-    </>
-  );
+  if (!pin.pinned || inPinned) return null;
+  return <PinIcon className="mr-1 inline size-3 align-[-1px]" aria-label="Pinned" />;
 }
 
 /** The line under a note's title: progress, marks, when, kind, author and tags. */

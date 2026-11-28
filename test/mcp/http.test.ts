@@ -248,12 +248,11 @@ describe("a connector, end to end", () => {
 
   afterAll(() => mcp.close());
 
-  test("lists the note tools, without the hooks, which only mean something in Claude Code", async () => {
+  test("lists the note tools", async () => {
     const { tools } = await mcp.listTools();
     const names = tools.map((t) => t.name);
     expect(names).toContain("scratchpad_search");
     expect(names).toContain("scratchpad_save_view");
-    expect(names).not.toContain("scratchpad_hooks");
     expect(mcp.getInstructions()).toContain('attributed as "claude"');
   });
 

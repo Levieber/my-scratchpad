@@ -49,7 +49,9 @@ describeE2E("scrolling", () => {
     test(`at ${width} px Settings scrolls in one place, its column, never the page`, async () => {
       await seed();
       const page = await app.open(width, "/settings");
-      await page.getByText("What agents see").first().waitFor();
+      // Short enough that Settings can't fit, so there is something to scroll.
+      await page.setViewportSize({ width, height: 240 });
+      await page.getByRole("heading", { name: "Data" }).waitFor();
       await eventually(async () =>
         expect((await scrollers(page)).map((s) => s.name)).toEqual(["main"]),
       );

@@ -38,10 +38,10 @@ describe("parseArchive", () => {
     const parsed = ok([{ ...note(), progress: { done: 0, total: 1 } }]);
     expect(parsed.version).toBe(1);
     expect(parsed.notes).toEqual([note()]);
-    expect([parsed.views, parsed.pins, parsed.hook_selections]).toEqual([[], [], []]);
+    expect([parsed.views, parsed.pins]).toEqual([[], []]);
   });
 
-  test("reads a version 2 archive with history, views, pins and hook selections", () => {
+  test("reads a version 2 archive with history, views and pins, ignoring hook selections", () => {
     const revision = {
       title: "Rules",
       body: "- [ ] one",
@@ -75,7 +75,8 @@ describe("parseArchive", () => {
     expect(parsed.notes[0]?.revisions).toEqual([revision]);
     expect(parsed.views).toEqual([view]);
     expect(parsed.pins).toEqual([pin]);
-    expect(parsed.hook_selections).toEqual([selection]);
+    // Archives from when the agent hooks existed still carry them: left out, like any unknown field.
+    expect(parsed).not.toHaveProperty("hook_selections");
     expect(parsed.rejected).toEqual([]);
   });
 

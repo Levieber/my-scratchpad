@@ -142,6 +142,25 @@ describe("migrations", () => {
     expect(rows).toEqual([{ layout: null, options: "{}" }]);
   });
 
+  test("0012 drops the hook selections a database kept, and nothing else", async () => {
+    const [tables, notes] = await onFreshDb((sql) =>
+      Effect.gen(function* () {
+        yield* before("0012");
+        yield* sql`INSERT INTO notes (id, title, body, created_at, updated_at)
+                   VALUES ('a', 'Rules', 'x', '2026-01-01', '2026-01-01')`;
+        yield* sql`INSERT INTO hook_selections (hook, scope, query, include, note_limit, updated_at, updated_by)
+                   VALUES ('review', '', NULL, '["a"]', 100, '2026-01-01', 'human')`;
+        yield* migrate;
+        const tables = yield* sql<{
+          name: string;
+        }>`SELECT name FROM sqlite_master WHERE type = 'table'`;
+        return [tables.map((t) => t.name), yield* sql`SELECT id FROM notes`] as const;
+      }),
+    );
+    expect(tables).not.toContain("hook_selections");
+    expect(notes).toEqual([{ id: "a" }]);
+  });
+
   test("a failing migration rolls back the whole batch", async () => {
     const broken = [
       ...MIGRATIONS,

@@ -72,7 +72,7 @@ The HTTP contract did not change: the API tests pass with only their setup rewri
   | `bun build --target=bun --minify`               | ~27 ms | 140 KB |
   | `bun build --compile --minify --bytecode` (exe) | ~15 ms | ~84 MB |
 
-  Bytecode without `--compile` needs CommonJS, which a dependency's `import.meta` rules out. So `bun run setup:claude` compiles `pad` (`bun run build:pad`, the hooks being `pad hook <name>`): a hook or `pad status` takes ~25 ms (median of 15), ~10 ms more than a hook-only executable because the whole CLI loads. The catch is that the executable must be rebuilt after a code change ([claude-code.md](claude-code.md)).
+  Bytecode without `--compile` needs CommonJS, which a dependency's `import.meta` rules out. So `bun run setup:claude` compiles `pad` (`bun run build:pad`; the hooks were `pad hook <name>` then): a hook or `pad status` took ~25 ms (median of 15), ~10 ms more than a hook-only executable because the whole CLI loads. The catch is that the executable must be rebuilt after a code change ([claude-code.md](claude-code.md)).
 
 - **Size.** `effect` is 54 MB installed (sources, maps and types). Nothing ships to the browser.
 - **A new release.** 4.0.0 was published on 2026-10-01; early bugs are likely, and some modules (`http`, `cli`, `ai`) are marked unstable. Versions are pinned exactly.

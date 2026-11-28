@@ -78,7 +78,6 @@ const importNotesOneByOne = Effect.fnUntraced(function* (data: unknown) {
     skipped: 0,
     views: { created: 0, skipped: 0 },
     pins: { created: 0, skipped: 0 },
-    hook_selections: { created: 0, skipped: 0 },
     failed: [...parsed.archive.rejected],
   };
   for (const [i, note] of parsed.archive.notes.entries()) {

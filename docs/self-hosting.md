@@ -59,7 +59,7 @@ The repo declares its Railway service in `.railway/railway.ts`. Before applying 
 ## Connect your clients
 
 ```sh
-pad login https://pad.example.com <token>    # CLI, MCP server and Claude Code hooks use it from now on
+pad login https://pad.example.com <token>    # CLI and MCP server use it from now on
 bun run setup:claude                         # optional: wire up Claude Code (see claude-code.md)
 ```
 
@@ -70,7 +70,7 @@ Agents attribute their writes with `X-Pad-Author: <name>`; the PWA asks for the 
 ## Back up, or move to another server
 
 ```sh
-pad export backup.json         # every note with its history, saved searches, pins and hook choices
+pad export backup.json         # every note with its history, saved searches and pins
 pad import backup.json         # into whichever server `pad login` points at; notes that exist are left as they are
 ```
 

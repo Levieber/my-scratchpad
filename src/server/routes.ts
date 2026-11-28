@@ -12,7 +12,6 @@ import { DEFAULT_MAX_IMPORT_BYTES } from "@/shared/archive";
 
 import { llmsTxt } from "./docs/llms";
 import { openapi } from "./docs/openapi";
-import { hookNotes, hooksInfo, readScope, readSelection, routeHook } from "./hook-notes";
 import {
   authorOf,
   errorJson,
@@ -163,47 +162,6 @@ export const routes = (
         resource("/api/import", {
           GET: Effect.succeed(importLimits(maxImportBytes)),
           POST: Effect.flatMap(request, (req) => importArchive(store, req, maxImportBytes)),
-        }),
-
-        resource("/api/hooks", { GET: Effect.map(hooksInfo(store), (info) => json(info)) }),
-
-        resource("/api/hooks/:name", {
-          PUT: Effect.gen(function* () {
-            const req = yield* request;
-            const hook = yield* routeHook;
-            const { scope, patch } = yield* readSelection(req);
-            return json(yield* store.saveHookSelection(hook, scope, patch, authorOf(req)));
-          }),
-          DELETE: Effect.gen(function* () {
-            const hook = yield* routeHook;
-            const scope = yield* readScope(searchParams(yield* request).get("scope"));
-            return yield* Effect.as(store.deleteHookSelection(hook, scope), noContent);
-          }),
-        }),
-
-        resource("/api/hooks/:name/notes", {
-          GET: Effect.gen(function* () {
-            const hook = yield* routeHook;
-            return json(yield* hookNotes(store, hook, searchParams(yield* request)));
-          }),
-        }),
-
-        // Like pins: PUT and DELETE are idempotent, so a client can retry either blindly.
-        resource("/api/hooks/:name/include/:id", {
-          PUT: Effect.gen(function* () {
-            const req = yield* request;
-            const hook = yield* routeHook;
-            const scope = yield* readScope(searchParams(req).get("scope"));
-            yield* store.pickHookNote(hook, scope, yield* routeId, authorOf(req));
-            return noContent;
-          }),
-          DELETE: Effect.gen(function* () {
-            const req = yield* request;
-            const hook = yield* routeHook;
-            const scope = yield* readScope(searchParams(req).get("scope"));
-            yield* store.unpickHookNote(hook, scope, yield* routeId, authorOf(req));
-            return noContent;
-          }),
         }),
 
         HttpRouter.route("GET", "/openapi.json", json(openapi)),

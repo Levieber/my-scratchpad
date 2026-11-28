@@ -25,7 +25,7 @@ export const web = (outdir: string) =>
  * One executable with bytecode, the PWA it serves bundled in. Bundled and minified, the server
  * holds ~10 MB less than it does running from source (docs/deployment.md), and starts in ~40 ms.
  * `split` chunks the PWA, at the cost of the server's own code being chunked too (a larger file,
- * not more memory); `pad` stays one piece, since its hooks run on every session, edit and turn.
+ * not more memory); `pad` stays one piece, since it starts on every command.
  */
 export const executable = (entry: string, outfile: string, { split = false } = {}) =>
   ({

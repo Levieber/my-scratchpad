@@ -4,7 +4,7 @@
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
-import { HookSelection, Kind, type Note, NoteId, type View } from "./domain";
+import { Kind, type Note, NoteId, type View } from "./domain";
 import { KIND_NAMES } from "./kinds";
 import { failedField, inputProblem } from "./validation";
 
@@ -95,7 +95,6 @@ export type ExportArchive = {
   notes: ExportedNote[];
   views: View[];
   pins: { note_id: string; pinned_at: string }[];
-  hook_selections: HookSelection[];
 };
 
 /** `GET /api/import`: what a client may send, and that this server imports at all. */
@@ -112,7 +111,6 @@ export type ImportTally = { created: number; skipped: number };
 export type ImportResult = ImportTally & {
   views: ImportTally;
   pins: ImportTally;
-  hook_selections: ImportTally;
   failed: { item: string; message: string }[];
 };
 
@@ -122,7 +120,6 @@ export type Archive = {
   notes: ArchiveNote[];
   views: ArchiveView[];
   pins: ArchivePin[];
-  hook_selections: HookSelection[];
   /** Items that could not be read, each by its position ("note 3"): a bad one costs only itself. */
   rejected: { item: string; message: string }[];
 };
@@ -171,11 +168,6 @@ const parts = {
     decode: Schema.decodeUnknownResult(ArchivePin),
     explain: () => "note_id must be a string",
   } satisfies Part<ArchivePin>,
-  selection: {
-    label: "hook selection",
-    decode: Schema.decodeUnknownResult(HookSelection),
-    explain: () => "not a hook selection",
-  } satisfies Part<HookSelection>,
 };
 
 /** Reads `list` item by item: the ones that decode, and the rest into `rejected`. */
@@ -202,16 +194,14 @@ function readItems<A>(part: Part<A>, list: unknown, rejected: Archive["rejected"
  * A whole file is refused only when no part of it can be trusted (not an archive, or from a newer
  * version, which may mean things this code would misread); otherwise a bad item is rejected alone.
  * Unknown fields, in the archive or in an item, are left out, so a newer deployment's extra data
- * doesn't stop an older one from importing the rest.
+ * doesn't stop an older one from importing the rest. That is also how `hook_selections`, which
+ * archives written while the agent hooks existed carry, is ignored.
  */
 export function parseArchive(data: unknown): ParsedArchive {
   const rejected: Archive["rejected"] = [];
   if (Array.isArray(data)) {
     const notes = readItems(parts.note, data, rejected);
-    return {
-      ok: true,
-      archive: { version: 1, notes, views: [], pins: [], hook_selections: [], rejected },
-    };
+    return { ok: true, archive: { version: 1, notes, views: [], pins: [], rejected } };
   }
   if (!isObject(data))
     return refuse("invalidImport", "Expected a file made by `pad export`: an archive or an array.");
@@ -237,7 +227,6 @@ export function parseArchive(data: unknown): ParsedArchive {
       notes: readItems(parts.note, data.notes, rejected),
       views: readItems(parts.view, data.views, rejected),
       pins: readItems(parts.pin, data.pins, rejected),
-      hook_selections: readItems(parts.selection, data.hook_selections, rejected),
       rejected,
     },
   };

@@ -90,12 +90,6 @@ describe("compiled pad", () => {
     expect((await run(["ls", "--parent", page])).out).toBe("(no notes)");
   });
 
-  test("runs the SessionStart hook", async () => {
-    const { code, out } = await run(["hook", "session-start"], JSON.stringify({ session_id: "s" }));
-    expect(code).toBe(0);
-    expect(JSON.parse(out).hookSpecificOutput.additionalContext).toContain("Binary note");
-  });
-
   test("serves the PWA and its root files from inside the executable", async () => {
     const port = "7796";
     const proc = Bun.spawn([pad, "serve"], {
