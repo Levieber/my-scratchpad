@@ -71,4 +71,4 @@ The `assets` branch shares no history with `main`, so it can't be merged by acci
 
 ## The README's
 
-`bun run build:screenshots` runs `scripts/readme-screenshots.ts`, the README's scenario, into `docs/images/`. Run it again when the PWA's look changes, look at what changed, and commit the PNGs with the change that caused them. The README shows `app.png` (with `app-dark.png` for a reader in dark mode, through `<picture>`), `phone.png`, `board.png` and `shared.png`.
+`bun run build:screenshots` runs `scripts/readme-screenshots.ts`, the README's scenario, into `docs/images/`. Run it again when the PWA's look changes, look at what changed, and commit the PNGs with the change that caused them. The README shows `app.png` (with `app-dark.png` for a reader in dark mode, through `<picture>`), then a gallery: `pages.png`, `links.png`, `history.png`, `board.png`, `phone.png` and `shared.png`. The gallery's are shot at `scale: 1`: shown about 420 px wide, twice the pixels would only make the repository heavier.

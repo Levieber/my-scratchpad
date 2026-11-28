@@ -7,9 +7,13 @@ An API-first scratchpad shared by you and your AI agents. One HTTP API is the so
   <img src="docs/images/app.png" alt="The PWA: the notes beside an open page with its checklist, an embedded view of the tasks in progress, and notes written by agents">
 </picture>
 
-| On a phone                                                                 | A search as a board                                                                             | A note shared by link                                                                                 |
-| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| <img src="docs/images/phone.png" width="220" alt="A note open on a phone"> | <img src="docs/images/board.png" width="380" alt="Launch tasks in columns by their status tag"> | <img src="docs/images/shared.png" width="220" alt="A shared note as someone without access reads it"> |
+| Pages under pages                                                                                                          | Links between notes, both ways                                                                                       |
+| -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| <img src="docs/images/pages.png" alt="The pages as a tree beside an open subpage, with the page above it as a breadcrumb"> | <img src="docs/images/links.png" alt="A note reached through a [[link]], with the notes that link to it underneath"> |
+| **History, by who wrote it**                                                                                               | **A search as a board**                                                                                              |
+| <img src="docs/images/history.png" alt="An agent's change to a checklist, as a diff beside the note's revisions">          | <img src="docs/images/board.png" alt="Launch tasks in columns by their status tag">                                  |
+| **On a phone**                                                                                                             | **A note shared by link**                                                                                            |
+| <img src="docs/images/phone.png" width="260" alt="A note open on a phone, its actions in one menu">                        | <img src="docs/images/shared.png" width="260" alt="A shared note as someone without access reads it">                |
 
 <sub>Made by `bun run build:screenshots` from made-up notes; see [docs/screenshots.md](docs/screenshots.md).</sub>
 
