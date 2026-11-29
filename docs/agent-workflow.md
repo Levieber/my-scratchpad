@@ -53,7 +53,7 @@ A run spans many turns and may pause on usage limits; it picks up when they rese
 
 ## What the repository needs
 
-Set once on GitHub (Settings), since an agent's token can't change them:
+GitHub settings the workflow relies on, set on 2026-11-29 (an agent's token can't change them, so check them here if the workflow misbehaves):
 
-- **Allow auto-merge** (General › Pull Requests).
-- **Protect `main`** (Branches, or Rules › Rulesets): require a pull request is optional, but require the status check `check` to pass, and block force pushes and deletion.
+- **Allow auto-merge** (Settings › General › Pull Requests).
+- **`main` is protected** (Settings › Branches): the status check `check` must pass before merging; force pushes and deletion are blocked; admins can still bypass, so the maintainer can push `main` directly.
