@@ -59,6 +59,7 @@ API summary for agents: `GET /llms.txt`; full contract: `GET /openapi.json`.
 - [docs/claude-code.md](docs/claude-code.md) — `bun run setup:claude` and what it installs.
 - [docs/screenshots.md](docs/screenshots.md) — the README's screenshots, and how a pull request shows its own (the `assets` branch).
 - [docs/claude-ai.md](docs/claude-ai.md) — the scratchpad as a custom connector in Claude (web, desktop, mobile): the MCP server over HTTP and its OAuth.
+- [docs/agent-workflow.md](docs/agent-workflow.md) — how an agent works through `agent-ready` issues: one PR each, auto-merged by CI, with rules that keep data safe.
 
 ## Contributing and license
 
