@@ -5,6 +5,7 @@ How an agent (Claude Code, usually under `/goal`) works through the issue backlo
 ## The queue
 
 - **Which issues:** open issues labelled `agent-ready` and not `needs-decision`, in the build order the series lists at the bottom of each issue (lowest first when there's no list).
+- **Backups first:** while the scheduled backups (#22) aren't running, take #22 before any issue that needs a migration.
 - **Dependencies:** an issue that names another as a dependency ("depends on #23", "do this before …") waits until that one is merged. Skip it and take the next.
 - **Done:** the queue is empty when no open `agent-ready` issue is left without `needs-decision`.
 
