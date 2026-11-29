@@ -16,7 +16,7 @@ How an agent (Claude Code, usually under `/goal`) works through the issue backlo
 3. Turn each done criterion into a test first (unit, API or `test/e2e/`), watch it fail, then implement until it passes. A criterion that can't be tested is said so in the pull request.
 4. Before pushing: `bun test`, `bun run lint` and `bun run typecheck` all pass locally.
 5. Open the pull request with `Closes #<number>`, the done criteria ticked (or the ones left open, and why), and screenshots for anything the PWA shows (the `screenshots` skill).
-6. Turn on auto-merge. GitHub merges it once CI (`check`) passes; the agent doesn't merge by hand and never pushes `main`.
+6. Turn on auto-merge with the **squash** method (`gh pr merge --auto --squash`), so each issue lands on `main` as one commit carrying the PR's title and `Closes #<number>`, and a revert undoes exactly one issue. GitHub merges it once CI (`check`) passes; the agent doesn't merge by hand and never pushes `main`.
 7. If CI fails, fix it on the same branch. After the merge, check the deploy is healthy (`/api/status` answers 200); if it isn't, open a pull request that reverts the change, with auto-merge on.
 8. Tick the done criteria in the issue and move to the next one.
 
@@ -56,4 +56,5 @@ A run spans many turns and may pause on usage limits; it picks up when they rese
 GitHub settings the workflow relies on, set on 2026-11-29 (an agent's token can't change them, so check them here if the workflow misbehaves):
 
 - **Allow auto-merge** (Settings › General › Pull Requests).
+- **Squash merging allowed, its default message "Pull request title and description"**, beside merge commits for the maintainer's own curated pull requests; rebase merging stays off (it drops commit signatures).
 - **`main` is protected** (Settings › Branches): the status check `check` must pass before merging; force pushes and deletion are blocked; admins can still bypass, so the maintainer can push `main` directly.
