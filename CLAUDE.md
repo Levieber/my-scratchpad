@@ -25,7 +25,7 @@ Use Bun for everything: `bun`, `bun test`, `bun install`, `bunx`. No Node, npm, 
 - Schema changes append a migration to `src/server/storage/migrations.ts`. Never edit one that has shipped.
 - Import by alias, never `../`: `@/` is `src/`, `@integrations/` is `integrations/`, `@test/` is `test/`; `./` only for a sibling in the same folder. Effect modules by path (`effect/Effect`, not `effect`). Both are checked by `test/architecture.test.ts`.
 - Comments explain a decision; don't narrate the code.
-- Never `git push` or open a PR unless the user asks — pushing `main` deploys to Railway.
+- Never push `main`: it deploys to Railway. Push a branch or open a PR only when the user asks, or when working through issues under [docs/agent-workflow.md](docs/agent-workflow.md), which also sets the rules that keep data safe (migrations only add; none ships without backups).
 
 ## Skills
 
@@ -37,7 +37,7 @@ Area-specific guidance lives in project skills (`.claude/skills/`). Each condens
 | `deployment`   | env vars, config, start/build scripts, Railway                                                                | `docs/deployment.md`                                              |
 | `screenshots`  | a PR changes what the PWA shows (screenshots in its description), or the README's screenshots need redoing    | `docs/screenshots.md`                                             |
 
-The Claude Code integration itself is described in `docs/claude-code.md`; Claude's connectors (the MCP server over HTTP, `src/mcp-http.ts`, and its OAuth) in `docs/claude-ai.md`. `README.md` is a short index for people; put detail in `docs/`.
+The Claude Code integration itself is described in `docs/claude-code.md`; Claude's connectors (the MCP server over HTTP, `src/mcp-http.ts`, and its OAuth) in `docs/claude-ai.md`. How an agent works through `agent-ready` issues on its own, from branch to auto-merged PR, is in `docs/agent-workflow.md`. `README.md` is a short index for people; put detail in `docs/`.
 
 ## Vendored Repositories
 
