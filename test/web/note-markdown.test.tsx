@@ -152,6 +152,19 @@ describe("rendering is a trust boundary", () => {
     expect(html).toContain('href="https://b.example/y"');
     expect(html).toContain('rel="noopener noreferrer"');
   });
+
+  test("an address keeps its own parentheses and drops the sentence's", () => {
+    const html = render("See https://en.wikipedia.org/wiki/Foo_(bar), or (https://c.example/z).");
+    expect(html).toContain('href="https://en.wikipedia.org/wiki/Foo_(bar)"');
+    expect(html).toContain('href="https://c.example/z"');
+  });
+
+  test("only http(s) addresses, and not inside a word or code", () => {
+    const html = render(
+      "HTTPS://D.EXAMPLE/ ftp://e.example xhttps://f.example `https://g.example`",
+    );
+    expect([...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1])).toEqual(["HTTPS://D.EXAMPLE/"]);
+  });
 });
 
 describe("fenced code", () => {

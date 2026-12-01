@@ -3,11 +3,13 @@
 // The renderer gives no source positions, so the Nth rendered box is mapped to the Nth task line
 // (shared/checklist.ts); when the two readings disagree, the boxes stay read-only.
 import type { BlockNode, InlineNode, MarkdownDocument } from "@tanstack/markdown";
+// `<https://…>` (CommonMark's autolink) and a bare `https://…` (GFM's), which the core parser
+// leaves as text. Only http(s), so nothing executable is linked.
+import { autolinksExtension } from "@tanstack/markdown/extensions/autolinks";
 import { parseMarkdown } from "@tanstack/markdown/parser";
 
 import { tasks } from "@/shared/checklist";
 import { EMBED_LANG, readEmbed } from "@/shared/embeds";
-import { autolinks } from "@/web/lib/autolinks";
 import { noteLinks } from "@/web/lib/note-links";
 
 /** The element the document asks for in place of a task's checkbox. */
@@ -96,6 +98,8 @@ function numberTasks(blocks: BlockNode[], found: boolean[]) {
       numberTasks(block.children, found);
   }
 }
+
+const autolinks = autolinksExtension();
 
 export function readNote(body: string): ReadNote {
   const document = parseMarkdown(body, { extensions: [autolinks, noteLinks] });
