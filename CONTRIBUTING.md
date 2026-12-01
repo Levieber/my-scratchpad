@@ -9,7 +9,7 @@ bun install
 bun run dev          # http://127.0.0.1:7777 with HMR
 ```
 
-Bun is the only toolchain: no Node, npm, Jest, Vite or Express.
+Bun is the only toolchain: no Node, npm, Jest, Vite or Express. Use the version `packageManager` in `package.json` names, or a newer patch. Adding or upgrading a dependency: see [docs/dependencies.md](docs/dependencies.md).
 
 ## Before opening a pull request
 

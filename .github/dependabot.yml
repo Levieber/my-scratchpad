@@ -1,0 +1,92 @@
+# Finds what's outdated across everything this repo pins, and opens pull requests that CI then checks.
+# See docs/dependencies.md.
+#
+# Minor and patch updates are grouped into one pull request per ecosystem (and per directory), so a
+# month of releases is one review. Major updates stay one per pull request, since each can break things
+# on its own. A dependency joins the first group it matches, so the order of the groups matters.
+#
+# The cooldown is longer than the release age bunfig.toml requires (`minimumReleaseAge`, one day),
+# so `bun install` accepts what Dependabot proposes. Security updates skip it.
+version: 2
+
+updates:
+  # Exact pins stay exact: Dependabot keeps the style a manifest already uses.
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 3
+    groups:
+      bun-minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+      # Families released in lockstep, so a major update moves the whole family in one pull request.
+      # Bumped alone, a member either breaks a peer range or installs a second copy of the family's
+      # shared core; test/dependencies.test.ts fails on that second copy. See docs/dependencies.md.
+      effect:
+        patterns:
+          - effect
+          - "@effect/*"
+      react:
+        patterns:
+          - react
+          - react-dom
+          - "@types/react"
+          - "@types/react-dom"
+      tanstack:
+        patterns:
+          - "@tanstack/*"
+      # @tailwindcss/node depends on tailwindcss at one exact version, and scripts/tailwind.ts
+      # drives both it and @tailwindcss/oxide.
+      tailwind:
+        patterns:
+          - tailwindcss
+          - "@tailwindcss/*"
+      # oxlint's type-aware rules run through oxlint-tsgolint, which it declares as a peer.
+      oxlint:
+        patterns:
+          - oxlint
+          - oxlint-tsgolint
+
+  # The Railway IaC DSL, a mini-project with its own lockfile.
+  - package-ecosystem: bun
+    directory: /.railway
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 3
+    groups:
+      railway-minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 3
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+
+  # The Bun that builds the image. Its version must equal `packageManager` in package.json, which
+  # CI installs: test/dependencies.test.ts fails until that is bumped too, on the same branch.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 3
+    groups:
+      docker-images:
+        patterns:
+          - "*"
