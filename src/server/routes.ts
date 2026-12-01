@@ -200,7 +200,8 @@ export const routes = (
         }),
 
         // Open to anyone holding a link: what a visitor reads, never kept anywhere on the way,
-        // so revoking a link ends it everywhere at once.
+        // so revoking a link ends it everywhere at once. The token is the link's only secret, so
+        // it stays out of the request log.
         resource(
           "/api/shared/:token",
           {
@@ -211,7 +212,7 @@ export const routes = (
               });
             }),
           },
-          { auth: false },
+          { auth: false, redactedParams: ["token"] },
         ),
 
         resource("/api/tags", { GET: polled(store.version, store.tags) }),

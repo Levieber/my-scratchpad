@@ -66,6 +66,40 @@ describe("request logs", () => {
     expect(text).not.toContain("s3cret");
   });
 
+  test("a share link's token is logged as REDACTED, whatever the answer", async () => {
+    const owner = { authorization: "Bearer s3cret", "content-type": "application/json" };
+    server = await testServer({ token: "s3cret" });
+    const created = await fetch(new URL("/api/notes", server.url), {
+      method: "POST",
+      headers: owner,
+      body: JSON.stringify({ body: "# Shared" }),
+    });
+    const { id } = (await created.json()) as { id: string };
+    const shared = await fetch(new URL(`/api/notes/${id}/share`, server.url), {
+      method: "POST",
+      headers: owner,
+    });
+    const { share } = (await shared.json()) as { share: { token: string } };
+
+    const before = server.logs.length;
+    const unknown = "x".repeat(43);
+    expect((await get(`/api/shared/${share.token}`)).status).toBe(200);
+    expect((await get(`/api/shared/${unknown}`)).status).toBe(404);
+    expect(
+      (await fetch(new URL(`/api/shared/${share.token}`, server.url), { method: "PUT" })).status,
+    ).toBe(405);
+
+    const lines = requestLines().slice(-3);
+    expect(lines.map((l) => [l.annotations.path, l.annotations.status])).toEqual([
+      ["/api/shared/REDACTED", 200],
+      ["/api/shared/REDACTED", 404],
+      ["/api/shared/REDACTED", 405],
+    ]);
+    const text = JSON.stringify(server.logs.slice(before));
+    expect(text).not.toContain(share.token);
+    expect(text).not.toContain(unknown);
+  });
+
   test("a refused request is logged with its status", async () => {
     await get("/api/notes");
     expect(requestLines()[0]?.annotations).toMatchObject({ status: 401 });

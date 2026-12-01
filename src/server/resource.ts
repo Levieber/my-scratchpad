@@ -7,6 +7,7 @@ import type * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Redacted from "effect/Redacted";
 
 import { errorJson, type Failure, refuse } from "./http";
+import { redactPath } from "./observability";
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 
@@ -65,14 +66,25 @@ export const resourceWith = (token: Redacted.Redacted | undefined) => {
   return (
     path: HttpRouter.PathInput,
     handlers: Partial<Record<Method, Handler>>,
-    options?: { auth?: boolean },
+    options?: {
+      auth?: boolean;
+      /** Path params that are secrets: the request log shows `REDACTED` in their place. */
+      redactedParams?: ReadonlyArray<string>;
+    },
   ) => {
     const allow = Object.keys(handlers).join(", ");
-    return HttpRouter.route("*", path, (req) => {
-      const handler = handlers[req.method as Method];
-      return handler
-        ? guard(handler, options)
-        : Effect.succeed(errorJson("methodNotAllowed", 405, undefined, { allow }));
-    });
+    const redacts = (options?.redactedParams?.length ?? 0) > 0;
+    return HttpRouter.route(
+      "*",
+      path,
+      (req) => {
+        const handler = handlers[req.method as Method];
+        const response = handler
+          ? guard(handler, options)
+          : Effect.succeed(errorJson("methodNotAllowed", 405, undefined, { allow }));
+        return redacts ? Effect.andThen(redactPath, response) : response;
+      },
+      { redactedParams: options?.redactedParams },
+    );
   };
 };

@@ -21,7 +21,7 @@ The HTTP API is the only way in. Each folder of `src/` is one responsibility: `s
 
 1. A shape in `src/shared/domain.ts` (Schema; the type derives from it).
 2. Storage in `src/server/storage/`: a method in the file of its area (`notes.ts`, `revisions.ts`, `views.ts`; `store.ts` composes them); a domain outcome is a `Schema.TaggedError` in `errors.ts`, SQL failures stay defects (`run` in `sql.ts`). Check-then-write goes in `sql.withTransaction`.
-3. Route in `server/routes.ts` via `resource(path, { GET, POST, … })` (`resource.ts`): it adds the bearer check, `guard`'s error mapping and 405 + `Allow`. Reading a request and answering are helpers in `server/http.ts`. Refuse with `yield* refuse(code, status, detail?)`; map a new store error in `guard` (and the `Failure` type in `http.ts`).
+3. Route in `server/routes.ts` via `resource(path, { GET, POST, … })` (`resource.ts`): it adds the bearer check, `guard`'s error mapping and 405 + `Allow`; a secret in the path goes in `redactedParams` so the request log shows `REDACTED`. Reading a request and answering are helpers in `server/http.ts`. Refuse with `yield* refuse(code, status, detail?)`; map a new store error in `guard` (and the `Failure` type in `http.ts`).
 4. Schema in `server/docs/openapi.ts`; mention in `docs/llms.ts` if agents should use it.
 5. Test in `test/server/api.test.ts` (`testServer()` from `@test/support`: the real server on port 0; `server.run` reaches the Store and SQL).
 6. Then clients: `client/client.ts` (a method on the `Client` service) → a command in `cli/commands/` (`effect/cli`) / a tool in `mcp/tools.ts` with its handler in `mcp/handlers.ts`, and `web/lib/api.ts`.
