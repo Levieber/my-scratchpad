@@ -1,5 +1,6 @@
 // What the server tells whoever runs it: a request id on every request and response, one log line
 // per request carrying it, and JSON logs in production so the platform can index them.
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
@@ -29,9 +30,36 @@ const pathOf = (url: string) => {
 };
 
 /**
+ * The path a request line shows when the route that answered declares path params as secrets
+ * (`redactedParams`, as Effect's own logger and tracer read it). The middleware below wraps the
+ * router rather than a route, so it can't see which route matched: the route fills this in.
+ */
+class LoggedPath extends Context.Service<LoggedPath, { path: string | undefined }>()(
+  "pad/LoggedPath",
+) {}
+
+/** Run by a route with secret params: its path, those params' values replaced by `REDACTED`. */
+export const redactPath = Effect.gen(function* () {
+  const { route } = yield* HttpRouter.RouteContext;
+  const logged = yield* Effect.serviceOption(LoggedPath);
+  const secret = route.redactedParams ?? [];
+  if (logged._tag === "None" || secret.length === 0) return;
+  const req = yield* HttpServerRequest.HttpServerRequest;
+  const template = route.path.split("/");
+  const sent = pathOf(req.originalUrl).split("/");
+  const isSecret = (part = "") => part.startsWith(":") && secret.includes(part.slice(1));
+  // A path whose segments don't line up with the template (a wildcard) logs the template itself.
+  logged.value.path =
+    sent.length === template.length
+      ? sent.map((part, i) => (isSecret(template[i]) ? "REDACTED" : part)).join("/")
+      : route.path;
+});
+
+/**
  * Wraps every route (the fallbacks too). Logs written while handling the request carry its id; one
- * line per request says what was asked and how it went. Only the path is logged: a query string
- * holds what the user searched for, and the Authorization header never leaves the request.
+ * line per request says what was asked and how it went. Only the path is logged, without the
+ * secrets a route names (redactPath): a query string holds what the user searched for, and the
+ * Authorization header never leaves the request.
  */
 export const requestLogging = HttpRouter.middleware(
   (handler) =>
@@ -39,9 +67,13 @@ export const requestLogging = HttpRouter.middleware(
       const req = yield* HttpServerRequest.HttpServerRequest;
       const requestId = requestIdOf(req.headers);
       const started = performance.now();
-      const response = yield* Effect.annotateLogs(handler, { requestId });
+      const logged: LoggedPath["Service"] = { path: undefined };
+      const response = yield* handler.pipe(
+        Effect.annotateLogs({ requestId }),
+        Effect.provideService(LoggedPath, logged),
+      );
       const { status } = response;
-      const path = pathOf(req.originalUrl);
+      const path = logged.path ?? pathOf(req.originalUrl);
       // A health check runs every few seconds on some platforms: it would drown the rest.
       if (path !== "/api/health" || status >= 400)
         yield* Effect.annotateLogs(

@@ -2,13 +2,13 @@ import type { KnipConfig } from "knip";
 
 const knipConfig = {
   // Entries knip can't find from package.json scripts: the PWA (reached through an HTML import:
-  // its script and its stylesheet), the service worker (registered by URL), the servers (built
-  // by scripts/build.ts and started by scripts/start.sh or the Dockerfile), and the Claude Code installer.
+  // its script and its stylesheet), the service worker (registered by URL), the MCP server over
+  // HTTP and the services entry (built by scripts/build.ts and started by scripts/start.sh or the
+  // Dockerfile), and the Claude Code installer. src/server.ts is found from `bun run dev`.
   entry: [
     "src/web/main.tsx",
     "src/web/index.css",
     "public/sw.js",
-    "src/server.ts",
     "src/mcp-http.ts",
     "src/services.ts",
     "integrations/claude-code/*.ts",
