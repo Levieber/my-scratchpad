@@ -10,6 +10,7 @@ import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Redacted from "effect/Redacted";
 import * as TestClock from "effect/testing/TestClock";
 
+import type { Bucket } from "@/server/backups";
 import { serverLayer } from "@/server/serve";
 import { Store } from "@/server/storage/store";
 
@@ -42,7 +43,14 @@ export async function testServer({
   prebuilt,
   maxImportBytes,
   publicUrl,
-}: { token?: string; prebuilt?: string; maxImportBytes?: number; publicUrl?: string } = {}) {
+  bucket,
+}: {
+  token?: string;
+  prebuilt?: string;
+  maxImportBytes?: number;
+  publicUrl?: string;
+  bucket?: Bucket;
+} = {}) {
   const logs: LogEntry[] = [];
   const sink = Logger.map(Logger.formatStructured, (entry) => void logs.push(entry));
   const runtime = ManagedRuntime.make(
@@ -51,6 +59,7 @@ export async function testServer({
       prebuilt,
       maxImportBytes,
       publicUrl,
+      bucket,
     }).pipe(Layer.provideMerge(Store.layer(":memory:")), Layer.provide(Logger.layer([sink]))),
   );
   const run = runner(runtime);
@@ -66,3 +75,33 @@ type LogEntry = {
 };
 
 export type TestServer = Awaited<ReturnType<typeof testServer>>;
+
+/** A bucket in memory, for backups: `objects` is what it holds, `down` makes every call fail. */
+export function memoryBucket() {
+  const objects = new Map<string, Uint8Array>();
+  const state = { down: false };
+  const check = () => {
+    if (state.down) throw new Error("bucket down");
+  };
+  const bucket: Bucket = {
+    list: async (prefix) => {
+      check();
+      return [...objects]
+        .filter(([key]) => key.startsWith(prefix))
+        .map(([key, data]) => ({ key, size: data.byteLength }));
+    },
+    write: async (key, data) => {
+      check();
+      objects.set(key, data);
+    },
+    read: async (key) => {
+      check();
+      return objects.get(key);
+    },
+    remove: async (key) => {
+      check();
+      objects.delete(key);
+    },
+  };
+  return { bucket, objects, state };
+}

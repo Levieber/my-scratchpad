@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import type { Store } from "@/server/storage/store";
+import type { ExportQuery } from "@/server/storage/transfer";
 import {
   ARCHIVE_FORMAT,
   ARCHIVE_VERSION,
@@ -24,22 +25,32 @@ const readHistory = (p: URLSearchParams) =>
     return Effect.fail(refuse("invalidParam", 400, "history must be true or false"));
   });
 
+/** The archive of what `query` matches, as of now: what the export downloads and a backup keeps. */
+export const buildArchive = (
+  store: Store["Service"],
+  query: ExportQuery,
+  options: { history: boolean },
+) =>
+  Effect.gen(function* () {
+    const archive: ExportArchive = {
+      format: ARCHIVE_FORMAT,
+      version: ARCHIVE_VERSION,
+      exported_at: new Date(yield* Clock.currentTimeMillis).toISOString(),
+      source: { app_version: openapi.info.version },
+      ...(yield* store.exportData(query, options)),
+    };
+    return archive;
+  });
+
 /** Every note the list's filters match (not a page of them), as a download. */
 export const exportArchive = (store: Store["Service"], req: Request) =>
   Effect.gen(function* () {
     const p = searchParams(req);
     const { limit: _, offset: __, ...query } = yield* readListQuery(p);
-    const exportedAt = new Date(yield* Clock.currentTimeMillis).toISOString();
-    const archive: ExportArchive = {
-      format: ARCHIVE_FORMAT,
-      version: ARCHIVE_VERSION,
-      exported_at: exportedAt,
-      source: { app_version: openapi.info.version },
-      ...(yield* store.exportData(query, { history: yield* readHistory(p) })),
-    };
+    const archive = yield* buildArchive(store, query, { history: yield* readHistory(p) });
     return HttpServerResponse.jsonUnsafe(archive, {
       headers: {
-        "content-disposition": `attachment; filename="pad-export-${exportedAt.slice(0, 10)}.json"`,
+        "content-disposition": `attachment; filename="pad-export-${archive.exported_at.slice(0, 10)}.json"`,
         "cache-control": "no-store",
       },
     });

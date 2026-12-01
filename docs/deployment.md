@@ -12,6 +12,7 @@ Every variable is read in `src/config/` (`env.ts` has what the configs share), a
 | `PAD_TOKEN`            | –                                                             | server: required when not on loopback; clients: the token to send        |
 | `PAD_MAX_IMPORT_BYTES` | 67108864 (64 MiB)                                             | server: the most one import may send (`POST /api/import`, over it `413`) |
 | `PAD_PUBLIC_URL`       | `https://$RAILWAY_PUBLIC_DOMAIN`, else each request's address | server: the origin share links are on (no path)                          |
+| `PAD_BACKUP_*`         | – (no backups)                                                | server: the bucket backups go to; see [backups.md](backups.md)           |
 | `PAD_URL`              | from `pad login`, else local                                  | clients only                                                             |
 | `PAD_AUTHOR`           | `human` / `claude-code` / `claude`                            | attribution on writes (`claude` for the MCP server over HTTP)            |
 | `NODE_ENV`             | –                                                             | `production` disables HMR and builds the PWA at start (see below)        |
@@ -117,6 +118,7 @@ It declares one service, `web`, deployed from `github.com/Levieber/my-scratchpad
 - a 1 GB volume at `/data` holding the SQLite file — that volume _is_ the database, so exactly one replica;
 - a `/api/health` healthcheck, which reads the database: a deploy whose volume can't be queried never goes live (see [Observability](architecture.md#observability));
 - `PAD_TOKEN` via `preserve()`: set once in Railway, never in the repo. The server refuses to start publicly without it;
+- a storage bucket, `storage` (region `iad`, beside the volume), that the server backs the database up to every 6 hours under `backups/` ([backups.md](backups.md)). The `PAD_BACKUP_*` variables are references to the bucket's own, so its keys are never copied by hand. The volume's region is written in too: left out, a plan reads it as a change to the volume;
 - for the MCP server, `PAD_MCP_URL` (its domain's https origin, its OAuth issuer) and `PAD_OAUTH_SECRET` via `preserve()`. The one replica holds its authorization codes in memory too. It calls the API over loopback: no egress, and no private network needed. The healthcheck is the API's; the MCP server failing to start ends the process, so a deploy fails with it.
 
 ```sh

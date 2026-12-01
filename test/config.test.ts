@@ -68,6 +68,24 @@ describe("server config", () => {
     expect(Exit.isFailure(exit)).toBe(true);
   });
 
+  test("backups need a bucket, and with one its endpoint and keys; the secret is redacted", async () => {
+    expect(Option.isNone((await server()).backupBucket)).toBe(true);
+    const bucket = {
+      PAD_BACKUP_BUCKET: "pad-backups-x1",
+      PAD_BACKUP_ENDPOINT: "https://t3.storageapi.dev",
+      PAD_BACKUP_ACCESS_KEY_ID: "key",
+      PAD_BACKUP_SECRET_ACCESS_KEY: "s3cret",
+    };
+    const config = Option.getOrThrow((await server(bucket)).backupBucket);
+    expect(config).toMatchObject({ bucket: "pad-backups-x1", region: "auto", urlStyle: "virtual" });
+    expect(Redacted.value(config.secretAccessKey)).toBe("s3cret");
+    expect(Bun.inspect(config)).not.toContain("s3cret");
+    const half = await Effect.runPromiseExit(
+      ServerConfig.parse(env({ PAD_BACKUP_BUCKET: "pad-backups-x1" })),
+    );
+    expect(Exit.isFailure(half)).toBe(true);
+  });
+
   test("the token is redacted, and an empty one is no token", async () => {
     const { token } = await server({ PAD_TOKEN: "s3cret" });
     expect(Option.map(token, Redacted.value)).toEqual(Option.some("s3cret"));

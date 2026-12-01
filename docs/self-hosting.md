@@ -75,3 +75,5 @@ pad import backup.json         # into whichever server `pad login` points at; no
 ```
 
 Settings → Data in the app does the same. The file is the same whichever way a server is run, so it is also how you move between a self-hosted server and a hosted one, in either direction. [export-format.md](export-format.md) specifies it.
+
+A server can also back itself up every 6 hours to any S3 bucket (MinIO, R2, Railway's…): set `PAD_BACKUP_BUCKET` and the rest in [backups.md](backups.md), which also has how to restore one.
