@@ -28,15 +28,23 @@ export function useImportLimits() {
 /** Saves the notes a search lists (all of them for none), as a file. Failures are worded by `handle`. */
 export function useExport() {
   const { mutate, isPending } = useMutation({
-    mutationFn: async ({ q, history }: { q: string; history: boolean }) => {
-      const archive = await api.exportArchive(q, history);
+    mutationFn: async ({
+      q,
+      history,
+      deleted,
+    }: {
+      q: string;
+      history: boolean;
+      deleted: boolean;
+    }) => {
+      const archive = await api.exportArchive(q, history, deleted);
       saveFile(exportFilename(archive.exported_at), JSON.stringify(archive, null, 2) + "\n");
     },
     onError: handle,
   });
   return {
     exporting: isPending,
-    exportNotes: (q: string, history: boolean) => mutate({ q, history }),
+    exportNotes: (q: string, history: boolean, deleted = false) => mutate({ q, history, deleted }),
   };
 }
 

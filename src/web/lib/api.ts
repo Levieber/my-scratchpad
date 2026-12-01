@@ -15,6 +15,7 @@ import type {
   ViewPatch,
 } from "@/shared/domain";
 import { readError } from "@/shared/errors";
+import type { Trash } from "@/shared/trash";
 import { exportPath } from "@/web/lib/transfer";
 
 export type {
@@ -27,6 +28,7 @@ export type {
   Share,
   SharedNote,
   SharePreview,
+  Trash,
   View,
   ViewPatch,
 };
@@ -128,13 +130,20 @@ export const api = {
   /** With `ifMatch` (the updated_at the edit started from), refused if the note changed since. */
   update: (id: string, patch: NoteInput, ifMatch?: string) =>
     req<Note>("PATCH", `/api/notes/${id}`, patch, ifMatch ? { "if-match": `"${ifMatch}"` } : {}),
+  /** To Recently deleted, for TRASH_DAYS; `restore` brings it back. */
   delete: (id: string) => req<void>("DELETE", `/api/notes/${id}`),
+  restore: (id: string) => req<Note>("POST", `/api/notes/${id}/restore`),
   tags: () => req<Tag[]>("GET", "/api/tags"),
   views: () => req<View[]>("GET", "/api/views"),
   createView: (view: NewView) => req<View>("POST", "/api/views", view),
   /** Send only what changed: options merge into the view's, so others' survive. */
   updateView: (id: string, patch: ViewPatch) => req<View>("PATCH", `/api/views/${id}`, patch),
   deleteView: (id: string) => req<void>("DELETE", `/api/views/${id}`),
+  restoreView: (id: string) => req<View>("POST", `/api/views/${id}/restore`),
+  trash: () => req<Trash>("GET", "/api/trash"),
+  /** Ends a note or view in Recently deleted; it stays in the server's backups until they expire. */
+  purge: (id: string) => req<void>("DELETE", `/api/trash/notes/${id}`),
+  purgeView: (id: string) => req<void>("DELETE", `/api/trash/views/${id}`),
   pins: () => req<Note[]>("GET", "/api/pins"),
   pin: (id: string) => req<void>("PUT", `/api/pins/${id}`),
   unpin: (id: string) => req<void>("DELETE", `/api/pins/${id}`),
@@ -152,8 +161,9 @@ export const api = {
   revision: (id: string, rev: number) =>
     req<FullRevision>("GET", `/api/notes/${id}/revisions/${rev}`),
   diff: (id: string, to: number) => req<NoteDiff>("GET", `/api/notes/${id}/diff?to=${to}`),
-  /** Every note a search lists (all, for none), with their history unless off. */
-  exportArchive: (q: string, history: boolean) => req<ExportArchive>("GET", exportPath(q, history)),
+  /** Every note a search lists (all, for none), with their history unless off, the trash if asked. */
+  exportArchive: (q: string, history: boolean, deleted = false) =>
+    req<ExportArchive>("GET", exportPath(q, history, deleted)),
   importLimits: () => req<ImportLimits>("GET", "/api/import"),
   importArchive: (archive: unknown) => req<ImportResult>("POST", "/api/import", archive),
 };

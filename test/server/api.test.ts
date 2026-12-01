@@ -504,13 +504,16 @@ describe("notes API", () => {
     }
   });
 
-  test("deleting a note deletes its history", async () => {
+  test("a deleted note keeps its history in the trash; deleting it for good takes it", async () => {
     const { data: n } = await call("POST", "/api/notes", { body: "x" });
+    const revisions = () =>
+      server!.run(
+        Effect.flatMap(SqlClient.SqlClient, (sql) => sql`SELECT COUNT(*) AS n FROM note_revisions`),
+      );
     await call("DELETE", `/api/notes/${n.id}`);
-    const rows = await server!.run(
-      Effect.flatMap(SqlClient.SqlClient, (sql) => sql`SELECT COUNT(*) AS n FROM note_revisions`),
-    );
-    expect(rows).toEqual([{ n: 0 }]);
+    expect(await revisions()).toEqual([{ n: 1 }]);
+    await call("DELETE", `/api/trash/notes/${n.id}`);
+    expect(await revisions()).toEqual([{ n: 0 }]);
   });
 
   test("If-Match: a write based on an old version is refused", async () => {

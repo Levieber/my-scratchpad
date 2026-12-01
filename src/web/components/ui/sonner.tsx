@@ -33,6 +33,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
       toastOptions={{
         classNames: {
           toast: "cn-toast",
+          // Undo and the like: the toast's one action, in the primary color. Sonner's own colors
+          // for it lose to the base layer's transparent buttons, which left it white on white.
+          actionButton: "bg-primary! font-medium text-primary-foreground!",
         },
       }}
       {...props}

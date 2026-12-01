@@ -1,16 +1,14 @@
-import { XIcon } from "lucide-react";
-
 import { Hint } from "@/web/components/shell/hint";
 import { Button } from "@/web/components/ui/button";
+import { ViewMenu } from "@/web/components/views/view-menu";
 import { useSearch } from "@/web/hooks/search.hook";
-import { useActiveView, useViewMutations } from "@/web/hooks/views.hook";
+import { useActiveView } from "@/web/hooks/views.hook";
 import type { View } from "@/web/lib/api";
 import { cn } from "@/web/lib/utils";
 
-/** A saved view: pressed while its search is in force, and its delete button. */
+/** A saved view: pressed while its search is in force, and its menu (rename, layout, delete). */
 export function ViewChip({ view: v }: { view: View }) {
   const { filter } = useSearch();
-  const { remove } = useViewMutations();
   const active = useActiveView()?.id === v.id;
   return (
     <span
@@ -33,17 +31,7 @@ export function ViewChip({ view: v }: { view: View }) {
           {v.name}
         </Button>
       </Hint>
-      <Hint label="Delete this view">
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          className="rounded-full text-muted-foreground"
-          aria-label={`Delete view ${v.name}`}
-          onClick={() => remove(v)}
-        >
-          <XIcon />
-        </Button>
-      </Hint>
+      <ViewMenu view={v} active={active} />
     </span>
   );
 }

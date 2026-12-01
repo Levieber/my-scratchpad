@@ -10,6 +10,7 @@ import { id, kind, parent, tag, title, words } from "@/cli/flags";
 import { full, line } from "@/cli/format";
 import { out, reported, textArg, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
+import { TRASH_DAYS } from "@/shared/trash";
 
 // No --tag means "leave the tags alone", not "no tags".
 const tagsOrUndefined = (tags: readonly string[]) => (tags.length ? [...tags] : undefined);
@@ -100,6 +101,13 @@ export const rm = Command.make(
   { id },
   Effect.fn(function* (a) {
     yield* (yield* Client).delete(a.id);
-    yield* out({ deleted: a.id }, () => `deleted ${a.id}`);
+    yield* out(
+      { deleted: a.id, trash: true },
+      () =>
+        `moved ${a.id} to Recently deleted for ${TRASH_DAYS} days (pad trash restore ${a.id} brings it back)`,
+    );
   }, reported),
-).pipe(Command.withAlias("delete"), Command.withDescription("Delete a note"));
+).pipe(
+  Command.withAlias("delete"),
+  Command.withDescription(`Delete a note: to Recently deleted for ${TRASH_DAYS} days (pad trash)`),
+);

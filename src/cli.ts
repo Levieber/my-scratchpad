@@ -14,6 +14,7 @@ import { add, append, edit, rm, set, show } from "@/cli/commands/notes";
 import { pin, pins, unpin } from "@/cli/commands/pins";
 import { share, shares, unshare } from "@/cli/commands/shares";
 import { exportCmd, importCmd } from "@/cli/commands/transfer";
+import { trash } from "@/cli/commands/trash";
 import { Author, pad } from "@/cli/root";
 import { Client } from "@/client/client";
 import { ClientConfig } from "@/config/client";
@@ -26,6 +27,7 @@ const commands = [
   edit,
   set,
   rm,
+  trash,
   pin,
   unpin,
   pins,

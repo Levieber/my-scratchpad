@@ -4,6 +4,7 @@ import { ERROR_CODES } from "@/shared/errors";
 import { KIND_NAMES, KINDS } from "@/shared/kinds";
 import { DIALECT } from "@/shared/markdown";
 import { MAX_PINS } from "@/shared/pins";
+import { TRASH_DAYS } from "@/shared/trash";
 
 export const llmsTxt = (base: string) => `# Scratchpad
 
@@ -20,13 +21,14 @@ Attribution: send \`X-Pad-Author: <agent-name>\` on writes.
 - GET    /api/notes/{id}
 - PATCH  /api/notes/{id}       {title?, body?, tags?, kind?, parent_id?}  (parent_id null: to the top)
 - POST   /api/notes/{id}/append {text}  (or text/plain)
-- DELETE /api/notes/{id}
+- DELETE /api/notes/{id}       to Recently deleted for ${TRASH_DAYS} days (only when the user asks); POST /api/notes/{id}/restore brings it back
 - GET    /api/notes/{id}/backlinks         the notes that link to it with [[its title]] or [[its id]]
 - GET    /api/notes/{id}/revisions         history, newest first (who changed it, lines +/-)
 - GET    /api/notes/{id}/revisions/{rev}   one revision with its body
 - GET    /api/notes/{id}/diff?from=&to=&since=   unified diff; default the latest change
 - GET    /api/tags
-- GET    /api/views, POST /api/views {name, query, layout?}, PATCH /api/views/{id}, DELETE /api/views/{id}   saved searches and how the app shows them
+- GET    /api/views, POST /api/views {name, query, layout?}, PATCH /api/views/{id}, DELETE /api/views/{id}, POST /api/views/{id}/restore   saved searches and how the app shows them; a name another view has (one deleted too) is refused, never overwritten
+- GET    /api/trash   Recently deleted notes and views; DELETE /api/trash/notes/{id} or /api/trash/views/{id} ends one for good (only when the user asks)
 - GET    /api/export?q=&kind=&author=&tag=&history=   the user's notes with their history, views and pins, as one JSON archive (a backup; how to move between deployments)
 - POST   /api/import   an archive from /api/export (or a bare array of notes); notes whose id exists are skipped, so importing twice is safe. GET says how large it may be
 - GET    /api/backups, GET /api/backups/{name}   the server's scheduled backups (export archives, gzipped), newest first; read-only

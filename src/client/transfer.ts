@@ -39,10 +39,10 @@ const listAll = Effect.fnUntraced(function* (filter: Filter) {
 /** The server's archive of the notes matching `filter`; the notes alone from a server without one. */
 export const exportNotes = Effect.fnUntraced(function* (
   filter: Filter = {},
-  { history = true }: { history?: boolean } = {},
+  { history = true, deleted = false }: { history?: boolean; deleted?: boolean } = {},
 ) {
   const client = yield* Client;
-  return yield* client.exportArchive(filter, history).pipe(
+  return yield* client.exportArchive(filter, history, deleted).pipe(
     Effect.map((data): Exported => ({ data, notes: data.notes.length, history, fallback: false })),
     Effect.catchIf(isMissing, () =>
       Effect.map(listAll(filter), (data): Exported => ({

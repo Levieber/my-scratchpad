@@ -97,12 +97,13 @@ export const prunable = (backups: readonly Backup[], now: number) => {
 };
 
 /**
- * Writes a backup of everything now: every note with its history, the views and the pins, as the
- * export writes them (`pad export`), gzipped.
+ * Writes a backup of everything now: every note with its history, the views and the pins, the
+ * trash with when each went there (so a restore keeps its 30 days), as the export writes them
+ * (`pad export --deleted`), gzipped.
  */
 export const takeBackup = (store: Store["Service"], bucket: Bucket) =>
   Effect.gen(function* () {
-    const archive = yield* buildArchive(store, {}, { history: true });
+    const archive = yield* buildArchive(store, {}, { history: true, deleted: true });
     const data = Bun.gzipSync(JSON.stringify(archive));
     const name = backupName(archive.exported_at);
     yield* call(() => bucket.write(PREFIX + name, data));

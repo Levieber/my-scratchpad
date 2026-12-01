@@ -34,7 +34,10 @@ export const makeShares = (sql: SqlClient.SqlClient) => {
     );
 
   const exists = (id: string) =>
-    Effect.map(sql`SELECT 1 FROM notes WHERE id = ${id}`, (rows) => rows.length > 0);
+    Effect.map(
+      sql`SELECT 1 FROM notes WHERE id = ${id} AND deleted_at IS NULL`,
+      (rows) => rows.length > 0,
+    );
 
   const insert = (id: string, via: string | null) =>
     Effect.gen(function* () {

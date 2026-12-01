@@ -25,6 +25,10 @@ export const exportCmd = Command.make(
       Flag.withDescription("Leave each note's revisions out (a smaller file)"),
       Flag.withDefault(false),
     ),
+    deleted: Flag.Boolean("deleted").pipe(
+      Flag.withDescription("Include the notes and views in Recently deleted (`pad trash`)"),
+      Flag.withDefault(false),
+    ),
   },
   Effect.fn(function* (a) {
     const exported = yield* exportNotes(
@@ -33,7 +37,7 @@ export const exportCmd = Command.make(
         kind: Option.getOrUndefined(a.kind),
         author: Option.getOrUndefined(a.author),
       },
-      { history: !a.noHistory },
+      { history: !a.noHistory, deleted: a.deleted },
     );
     // On stderr, so what goes to a pipe or a file is still only the JSON.
     if (exported.fallback) yield* Console.error(`pad: ${OLDER_SERVER}.`);

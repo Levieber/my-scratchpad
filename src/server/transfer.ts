@@ -16,20 +16,20 @@ import {
 import { openapi } from "./docs/openapi";
 import { authorOf, json, readListQuery, refuse, type Request, searchParams } from "./http";
 
-/** `history=false` leaves each note's revisions out; anything but true or false is a mistake. */
-const readHistory = (p: URLSearchParams) =>
+/** A true-or-false parameter, `fallback` when absent; anything else is a mistake. */
+const readFlag = (p: URLSearchParams, name: string, fallback: boolean) =>
   Effect.suspend(() => {
-    const value = p.get("history");
-    if (value === null || value === "true") return Effect.succeed(true);
-    if (value === "false") return Effect.succeed(false);
-    return Effect.fail(refuse("invalidParam", 400, "history must be true or false"));
+    const value = p.get(name);
+    if (value === null) return Effect.succeed(fallback);
+    if (value === "true" || value === "false") return Effect.succeed(value === "true");
+    return Effect.fail(refuse("invalidParam", 400, `${name} must be true or false`));
   });
 
 /** The archive of what `query` matches, as of now: what the export downloads and a backup keeps. */
 export const buildArchive = (
   store: Store["Service"],
   query: ExportQuery,
-  options: { history: boolean },
+  options: { history: boolean; deleted?: boolean },
 ) =>
   Effect.gen(function* () {
     const archive: ExportArchive = {
@@ -47,7 +47,11 @@ export const exportArchive = (store: Store["Service"], req: Request) =>
   Effect.gen(function* () {
     const p = searchParams(req);
     const { limit: _, offset: __, ...query } = yield* readListQuery(p);
-    const archive = yield* buildArchive(store, query, { history: yield* readHistory(p) });
+    // `history=false` leaves the revisions out; `deleted=true` puts the trash in.
+    const archive = yield* buildArchive(store, query, {
+      history: yield* readFlag(p, "history", true),
+      deleted: yield* readFlag(p, "deleted", false),
+    });
     return HttpServerResponse.jsonUnsafe(archive, {
       headers: {
         "content-disposition": `attachment; filename="pad-export-${archive.exported_at.slice(0, 10)}.json"`,

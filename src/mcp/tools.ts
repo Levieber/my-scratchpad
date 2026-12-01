@@ -7,6 +7,7 @@ import * as Schema from "effect/Schema";
 import { ApiError } from "@/client/client";
 import { Kind } from "@/shared/domain";
 import { LAYOUT_KEYS } from "@/shared/layouts";
+import { TRASH_DAYS } from "@/shared/trash";
 
 const described = <S extends Schema.Top>(schema: S, description: string) =>
   schema.annotate({ description });
@@ -127,11 +128,25 @@ const Diff = tool(
 
 const Delete = tool(
   "scratchpad_delete",
-  "Permanently delete a scratchpad note. Only do this when the user asks.",
+  `Delete a scratchpad note: it goes to Recently deleted, with its history, for ${TRASH_DAYS} days, where scratchpad_restore brings it back. Only do this when the user asks.`,
   { id },
 )
   .annotate(Tool.Title, "Delete note")
   .annotate(Tool.Destructive, true);
+
+const Restore = tool(
+  "scratchpad_restore",
+  "Bring a deleted note back from Recently deleted (scratchpad_trash lists it), as it was: history, pin and page.",
+  { id },
+).annotate(Tool.Title, "Restore note");
+
+const Trash = Tool.make("scratchpad_trash", {
+  description: `Recently deleted: the notes (by id) and views (by name) deleted in the last ${TRASH_DAYS} days, each with when it goes for good.`,
+  success: Schema.Unknown,
+  failure: ApiError,
+})
+  .annotate(Tool.Title, "Recently deleted")
+  .annotate(Tool.Readonly, true);
 
 const Share = tool(
   "scratchpad_share",
@@ -176,7 +191,7 @@ const Views = Tool.make("scratchpad_views", {
 
 const SaveView = tool(
   "scratchpad_save_view",
-  "Save a search as a named view in the user's app. Only do this when the user asks.",
+  "Save a search as a named view in the user's app. Only do this when the user asks. A name another view has (one in Recently deleted too) is refused, never overwritten.",
   {
     name: described(Schema.String, "Unique, ignoring case"),
     query: described(
@@ -191,6 +206,22 @@ const SaveView = tool(
     ),
   },
 ).annotate(Tool.Title, "Save view");
+
+const viewName = described(Schema.String, "The view's name, as scratchpad_views lists it");
+
+const DeleteView = tool(
+  "scratchpad_delete_view",
+  `Delete a saved view: it goes to Recently deleted for ${TRASH_DAYS} days and keeps its name there; the notes it shows stay. Only do this when the user asks.`,
+  { name: viewName },
+)
+  .annotate(Tool.Title, "Delete view")
+  .annotate(Tool.Destructive, true);
+
+const RestoreView = tool(
+  "scratchpad_restore_view",
+  "Bring a deleted view back from Recently deleted, by its name, as it was.",
+  { name: described(Schema.String, "The view's name, as scratchpad_trash lists it") },
+).annotate(Tool.Title, "Restore view");
 
 const Shares = Tool.make("scratchpad_shares", {
   description:
@@ -211,8 +242,12 @@ export const Notes = Toolkit.make(
   History,
   Diff,
   Delete,
+  Restore,
+  Trash,
   Views,
   SaveView,
+  DeleteView,
+  RestoreView,
   Share,
   Unshare,
   Shares,

@@ -12,7 +12,7 @@ import { deriveTitle } from "@/shared/title";
 
 import { InvalidParent, NoteChanged, NoteExists, NoteNotFound } from "./errors";
 import { type makeRevisions, sameContent } from "./revisions";
-import { decodeNote, NOTE_COLUMNS } from "./rows";
+import { ALIVE, decodeNote, NOTE_COLUMNS } from "./rows";
 import { nowIso, run } from "./sql";
 
 export type ListQuery = {
@@ -27,6 +27,8 @@ export type ListQuery = {
   parent?: string;
   limit?: number;
   offset?: number;
+  /** The notes in the trash too, as an export that includes them reads them. */
+  trash?: boolean;
 };
 
 export const normTags = (tags: unknown): string[] =>
@@ -38,9 +40,10 @@ export const makeNotes = (
   sql: SqlClient.SqlClient,
   record: ReturnType<typeof makeRevisions>["record"],
 ) => {
+  // A note in the trash is not found: only restoring it, or deleting it for good, reaches it.
   const findNote = (id: string) =>
     Effect.flatMap(
-      sql`SELECT ${sql.literal(NOTE_COLUMNS)} FROM notes n WHERE n.id = ${id}`,
+      sql`SELECT ${sql.literal(NOTE_COLUMNS)} FROM notes n WHERE n.id = ${id} AND ${sql.literal(ALIVE)}`,
       (rows) =>
         rows[0] ? Effect.map(decodeNote(rows[0]), Option.some) : Effect.succeed(Option.none()),
     );
@@ -52,13 +55,15 @@ export const makeNotes = (
 
   /**
    * Fails with InvalidParent unless `parent` exists and is neither `id` nor a page under it,
-   * which would make a loop no tree could show.
+   * which would make a loop no tree could show. A page in the trash doesn't exist, but for an
+   * import (`trash`), which puts back what was under a page it also puts back in the trash.
    */
-  const checkParent = (id: string, parent: string) =>
+  const checkParent = (id: string, parent: string, { trash = false } = {}) =>
     Effect.gen(function* () {
       if (parent === id)
         return yield* new InvalidParent({ reason: "A note can't be under itself" });
-      if (!(yield* sql`SELECT 1 FROM notes WHERE id = ${parent}`).length)
+      const alive = trash ? sql.literal("") : sql.literal("AND deleted_at IS NULL");
+      if (!(yield* sql`SELECT 1 FROM notes WHERE id = ${parent} ${alive}`).length)
         return yield* new InvalidParent({ reason: `No note has the id ${parent}` });
       const above = yield* sql`
         WITH RECURSIVE up(id) AS (
@@ -70,8 +75,17 @@ export const makeNotes = (
         return yield* new InvalidParent({ reason: "That page is under this note already" });
     });
 
-  const list = ({ q, kind, author, tags = [], parent, limit = 50, offset = 0 }: ListQuery = {}) => {
-    const where = [];
+  const list = ({
+    q,
+    kind,
+    author,
+    tags = [],
+    parent,
+    limit = 50,
+    offset = 0,
+    trash = false,
+  }: ListQuery = {}) => {
+    const where = trash ? [] : [sql.literal(ALIVE)];
     let from = sql.literal("notes n");
     if (q?.trim()) {
       from = sql.literal("notes n JOIN notes_fts f ON f.rowid = n.rowid");
@@ -90,8 +104,14 @@ export const makeNotes = (
     }
     for (const tag of tags)
       where.push(sql`EXISTS (SELECT 1 FROM json_each(n.tags) WHERE value = ${tag.toLowerCase()})`);
+    // At the top: no page, or a page in the trash (NOTE_COLUMNS reads its parent as none).
     if (parent)
-      where.push(parent === "none" ? sql`n.parent_id IS NULL` : sql`n.parent_id = ${parent}`);
+      where.push(
+        parent === "none"
+          ? sql`(n.parent_id IS NULL OR NOT EXISTS (
+                  SELECT 1 FROM notes p WHERE p.id = n.parent_id AND p.deleted_at IS NULL))`
+          : sql`n.parent_id = ${parent}`,
+      );
     const filter = where.length ? sql`WHERE ${sql.and(where)}` : sql.literal("");
     return run(
       Effect.flatMap(
@@ -120,8 +140,10 @@ export const makeNotes = (
           parent_id: input.parent_id ?? null,
           subpages: 0,
         };
-        // A client retrying a create whose response it never got learns it already succeeded.
-        if (Option.isSome(yield* findNote(note.id))) return yield* new NoteExists({ id: note.id });
+        // A client retrying a create whose response it never got learns it already succeeded. An
+        // id in the trash is taken too: restoring that note must not collide.
+        if ((yield* sql`SELECT 1 FROM notes WHERE id = ${note.id}`).length)
+          return yield* new NoteExists({ id: note.id });
         if (note.parent_id) yield* checkParent(note.id, note.parent_id);
         const { progress: _, subpages: __, ...row } = note;
         yield* sql`INSERT INTO notes ${sql.insert({ ...row, tags: JSON.stringify(note.tags) })}`;
@@ -158,12 +180,14 @@ export const makeNotes = (
           progress: progress(patch.body ?? cur.body),
           parent_id: patch.parent_id !== undefined ? patch.parent_id : cur.parent_id,
         };
+        // The parent only when asked: under a page in the trash, `cur` reads none, and writing
+        // that back would keep the note from going back under the page when it is restored.
         yield* sql`UPDATE notes SET ${sql.update({
           title: next.title,
           body: next.body,
           tags: JSON.stringify(next.tags),
           kind: next.kind,
-          parent_id: next.parent_id,
+          ...(patch.parent_id !== undefined && { parent_id: next.parent_id }),
           updated_at: next.updated_at,
         })} WHERE id = ${id}`;
         if (!sameContent(cur, next)) yield* record(next, author);
@@ -193,11 +217,11 @@ export const makeNotes = (
         // Titles are compared as the PWA does (sameTitle), not by SQLite's NOCASE, which folds
         // ASCII only: "Ção" and "ção" are one title to a link.
         const titles = yield* sql<{ id: string; title: string }>`
-          SELECT id, title FROM notes ORDER BY updated_at DESC, rowid DESC`;
+          SELECT id, title FROM notes WHERE deleted_at IS NULL ORDER BY updated_at DESC, rowid DESC`;
         const byTitle = titles.find((t) => sameTitle(t.title, note.title))?.id === id;
         const rows = yield* sql`
           SELECT ${sql.literal(NOTE_COLUMNS)} FROM notes n
-          WHERE n.id != ${id} AND instr(n.body, '[[') > 0
+          WHERE n.id != ${id} AND instr(n.body, '[[') > 0 AND ${sql.literal(ALIVE)}
           ORDER BY n.updated_at DESC, n.rowid DESC`;
         const linking = yield* Effect.forEach(rows, decodeNote);
         return linking.filter((n) =>
@@ -218,7 +242,7 @@ export const makeNotes = (
         const found = new Map<string, string>();
         if (!targets.length) return found;
         const notes = yield* sql<{ id: string; title: string }>`
-          SELECT id, title FROM notes ORDER BY updated_at DESC, rowid DESC`;
+          SELECT id, title FROM notes WHERE deleted_at IS NULL ORDER BY updated_at DESC, rowid DESC`;
         const ids = new Set(notes.map((n) => n.id));
         for (const target of targets) {
           const id = ids.has(target) ? target : notes.find((n) => sameTitle(n.title, target))?.id;
@@ -238,15 +262,47 @@ export const makeNotes = (
     update,
     append,
 
+    /**
+     * Moves the note to the trash, history, pin and place kept. Its link is revoked, as before:
+     * restoring a note never makes it public again behind the person's back.
+     */
     delete: (id: string) =>
       run(
-        Effect.flatMap(sql`DELETE FROM notes WHERE id = ${id} RETURNING id`, (rows) =>
-          rows.length ? Effect.void : Effect.fail(new NoteNotFound({ id })),
+        Effect.gen(function* () {
+          const now = yield* nowIso;
+          const rows = yield* sql`UPDATE notes SET deleted_at = ${now}
+                                  WHERE id = ${id} AND deleted_at IS NULL RETURNING id`;
+          if (!rows.length) return yield* new NoteNotFound({ id });
+          yield* sql`DELETE FROM shares WHERE note_id = ${id}`;
+        }).pipe(sql.withTransaction),
+      ),
+
+    /** Takes the note out of the trash, as it was. Fails unless it is in the trash. */
+    restore: (id: string) =>
+      run(
+        Effect.gen(function* () {
+          const rows = yield* sql`UPDATE notes SET deleted_at = NULL
+                                  WHERE id = ${id} AND deleted_at IS NOT NULL RETURNING id`;
+          if (!rows.length) return yield* new NoteNotFound({ id });
+          return yield* getNote(id);
+        }).pipe(sql.withTransaction),
+      ),
+
+    /**
+     * Deletes a note in the trash for good, with its history. Only from the trash: nothing else
+     * deletes a note. What was under it stays, at the top.
+     */
+    purge: (id: string) =>
+      run(
+        Effect.flatMap(
+          sql`DELETE FROM notes WHERE id = ${id} AND deleted_at IS NOT NULL RETURNING id`,
+          (rows) => (rows.length ? Effect.void : Effect.fail(new NoteNotFound({ id }))),
         ),
       ),
 
     tags: run(
       sql<Tag>`SELECT value AS tag, COUNT(*) AS count FROM notes, json_each(notes.tags)
+               WHERE notes.deleted_at IS NULL
                GROUP BY value ORDER BY count DESC, tag`,
     ).pipe(Effect.map((rows) => [...rows])),
   };

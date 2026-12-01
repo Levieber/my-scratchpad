@@ -58,6 +58,8 @@ export const ArchiveNote = Schema.Struct({
   revisions: Schema.optionalKey(Schema.Array(ArchiveRevision)),
   /** The page it was under, by its id in the same archive. */
   parent_id: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  /** When it went to the trash; left out (or null) while it isn't there. */
+  deleted_at: Schema.optionalKey(Schema.NullOr(Timestamp)),
 });
 export type ArchiveNote = typeof ArchiveNote.Type;
 
@@ -70,6 +72,8 @@ export const ArchiveView = Schema.Struct({
   /** Its layouts' options, kept as written. */
   options: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
   created_at: Schema.optionalKey(Timestamp),
+  /** When it went to the trash; left out (or null) while it isn't there. */
+  deleted_at: Schema.optionalKey(Schema.NullOr(Timestamp)),
 });
 export type ArchiveView = typeof ArchiveView.Type;
 
@@ -83,7 +87,12 @@ export type ArchivePin = typeof ArchivePin.Type;
 /** A note as `GET /api/export` writes it: all of the note but what is derived on each read. */
 export type ExportedNote = Omit<Note, "progress" | "subpages"> & {
   revisions?: ArchiveRevision[];
+  /** Only on a note in the trash, written only when the export asks for those (`deleted=true`). */
+  deleted_at?: string;
 };
+
+/** A view as `GET /api/export` writes it: `deleted_at` as on a note. */
+export type ExportedView = View & { deleted_at?: string };
 
 /** `GET /api/export`: what the importers above read back. */
 export type ExportArchive = {
@@ -93,7 +102,7 @@ export type ExportArchive = {
   /** Where it came from; for people, never read back. */
   source: { app_version: string };
   notes: ExportedNote[];
-  views: View[];
+  views: ExportedView[];
   pins: { note_id: string; pinned_at: string }[];
 };
 

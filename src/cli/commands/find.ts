@@ -11,6 +11,7 @@ import { out, reported } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
 import type { View } from "@/shared/domain";
 import { LAYOUT_KEYS } from "@/shared/layouts";
+import { TRASH_DAYS } from "@/shared/trash";
 
 const findView = Effect.fn(function* (name: string) {
   const views = yield* (yield* Client).views();
@@ -70,7 +71,7 @@ export const views = Command.make(
     yield* out(all, () => all.map(viewLine).join("\n") || "(no views)");
   }, reported),
 ).pipe(
-  Command.withDescription("List, save or delete saved searches"),
+  Command.withDescription("List, save, rename or delete saved searches"),
   Command.withSubcommands([
     Command.make(
       "add",
@@ -94,8 +95,24 @@ export const views = Command.make(
       Effect.fn(function* (a) {
         const view = yield* findView(a.name);
         yield* (yield* Client).deleteView(view.id);
-        yield* out({ deleted: view.name }, () => `deleted ${view.name}`);
+        yield* out(
+          { deleted: view.name, trash: true },
+          () =>
+            `moved ${view.name} to Recently deleted for ${TRASH_DAYS} days (pad trash restore "${view.name}" brings it back)`,
+        );
       }, reported),
-    ).pipe(Command.withAlias("delete"), Command.withDescription("Delete a saved search")),
+    ).pipe(
+      Command.withAlias("delete"),
+      Command.withDescription(`Delete a saved search: to Recently deleted for ${TRASH_DAYS} days`),
+    ),
+    Command.make(
+      "rename",
+      { name: Argument.String("name"), to: Argument.String("new-name") },
+      Effect.fn(function* (a) {
+        const view = yield* findView(a.name);
+        const renamed = yield* (yield* Client).updateView(view.id, { name: a.to });
+        yield* out(renamed, () => `renamed ${view.name} to ${renamed.name}`);
+      }, reported),
+    ).pipe(Command.withDescription("Rename a saved search; a name another view has is refused")),
   ]),
 );

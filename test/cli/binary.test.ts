@@ -107,6 +107,37 @@ describe("compiled pad", () => {
     expect((await run(["ls", "--parent", page])).out).toBe("(no notes)");
   });
 
+  test("deletes to Recently deleted, renames views, and restores or purges from pad trash", async () => {
+    const id = (await run(["add", "Trashed from pad"])).out;
+    const rm = await run(["rm", id]);
+    expect([rm.code, rm.out]).toEqual([
+      0,
+      `moved ${id} to Recently deleted for 30 days (pad trash restore ${id} brings it back)`,
+    ]);
+    await run(["views", "add", "Old name", "#old"]);
+    const renamed = await run(["views", "rename", "old name", "Gone view"]);
+    expect(renamed.out).toBe("renamed Old name to Gone view");
+    expect((await run(["views", "rm", "Gone view"])).out).toContain(
+      "moved Gone view to Recently deleted",
+    );
+    expect((await run(["views", "add", "gone view", "x"])).code).toBe(1);
+
+    const listed = (await run(["trash"])).out.split("\n");
+    expect(listed).toEqual([
+      expect.stringMatching(
+        new RegExp(`^${id}  Trashed from pad  \\(deleted [\\d-]+, gone [\\d-]+\\)$`),
+      ),
+      expect.stringMatching(/^@Gone view {2}#old {2}\(view, deleted/),
+    ]);
+    expect((await run(["trash", "restore", id])).out).toBe("restored Trashed from pad");
+    expect((await run(["ls", "Trashed"])).out).toContain("Trashed from pad");
+    expect((await run(["trash", "purge", "@gone view"])).out).toBe(
+      "deleted Gone view permanently (it stays in backups until they expire)",
+    );
+    expect((await run(["trash"])).out).toBe("(Recently deleted is empty)");
+    expect((await run(["trash", "restore", "nothing"])).code).toBe(1);
+  });
+
   test("serves the PWA and its root files from inside the executable", async () => {
     const port = "7796";
     const proc = Bun.spawn([pad, "serve"], {

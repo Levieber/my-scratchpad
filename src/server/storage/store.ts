@@ -11,6 +11,7 @@ import { makeRevisions } from "./revisions";
 import { makeShares } from "./shares";
 import { sqlite } from "./sqlite";
 import { makeTransfer } from "./transfer";
+import { makeTrash } from "./trash";
 import { makeVersion } from "./version";
 import { makeViews } from "./views";
 
@@ -29,6 +30,7 @@ const make = Effect.gen(function* () {
     ...makeShares(sql),
     ...makeVersion(sql),
     ...makeTransfer(sql, { ...notes, ...views, ...pins }),
+    ...makeTrash(sql),
 
     /**
      * Reads a row of the notes table: fails when the file can't be read at all, not just when a

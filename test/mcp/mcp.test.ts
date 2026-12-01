@@ -53,13 +53,17 @@ describe("MCP server", () => {
         "scratchpad_append",
         "scratchpad_create",
         "scratchpad_delete",
+        "scratchpad_delete_view",
         "scratchpad_diff",
         "scratchpad_get",
         "scratchpad_history",
+        "scratchpad_restore",
+        "scratchpad_restore_view",
         "scratchpad_save_view",
         "scratchpad_search",
         "scratchpad_share",
         "scratchpad_shares",
+        "scratchpad_trash",
         "scratchpad_unshare",
         "scratchpad_update",
         "scratchpad_views",
@@ -125,6 +129,42 @@ describe("MCP server", () => {
     const share = tools.find((t) => t.name === "scratchpad_share");
     expect(share?.description).toContain("Only do this when the user asks");
     expect(tools.find((t) => t.name === "scratchpad_shares")?.annotations?.readOnlyHint).toBe(true);
+  });
+
+  test("deletes go to Recently deleted, are restored from there, and are marked destructive", async () => {
+    const note = await call("scratchpad_create", { body: "# MCP trash\nbye" });
+    expect((await call("scratchpad_delete", { id: note.data.id })).data).toEqual({
+      deleted: note.data.id,
+      restorable_for_days: 30,
+    });
+    expect((await call("scratchpad_get", { id: note.data.id })).isError).toBe(true);
+    await call("scratchpad_save_view", { name: "MCP gone", query: "#gone", layout: "board" });
+    expect((await call("scratchpad_delete_view", { name: "mcp gone" })).data.deleted).toBe(
+      "MCP gone",
+    );
+    const taken = await call("scratchpad_save_view", { name: "MCP gone", query: "x" });
+    expect([taken.isError, taken.text]).toEqual([
+      true,
+      expect.stringContaining("Recently deleted"),
+    ]);
+
+    const trash = (await call("scratchpad_trash", {})).data;
+    expect(trash.notes.map((n: { id: string }) => n.id)).toContain(note.data.id);
+    expect(trash.views.map((v: { name: string }) => v.name)).toContain("MCP gone");
+
+    const back = await call("scratchpad_restore", { id: note.data.id });
+    expect(back.data).toMatchObject({ id: note.data.id, body: "# MCP trash\nbye" });
+    const view = await call("scratchpad_restore_view", { name: "MCP gone" });
+    expect(view.data).toMatchObject({ name: "MCP gone", query: "#gone", layout: "board" });
+    expect((await call("scratchpad_restore_view", { name: "MCP gone" })).isError).toBe(true);
+
+    const { tools } = await mcp.listTools();
+    for (const name of ["scratchpad_delete", "scratchpad_delete_view"]) {
+      const tool = tools.find((t) => t.name === name);
+      expect([name, tool?.annotations?.destructiveHint]).toEqual([name, true]);
+      expect(tool?.description).toContain("Only do this when the user asks");
+    }
+    expect(tools.find((t) => t.name === "scratchpad_trash")?.annotations?.readOnlyHint).toBe(true);
   });
 
   test("an API error comes back as a tool error with its message", async () => {

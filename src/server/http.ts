@@ -17,6 +17,7 @@ import type {
   RevisionNotFound,
   ShareNotFound,
   ViewExists,
+  ViewInTrash,
   ViewNotFound,
 } from "@/server/storage/errors";
 import type { ListQuery } from "@/server/storage/notes";
@@ -45,6 +46,7 @@ export type Failure =
   | RevisionNotFound
   | ViewNotFound
   | ViewExists
+  | ViewInTrash
   | InvalidParent
   | InvalidViewOptions
   | PinLimit

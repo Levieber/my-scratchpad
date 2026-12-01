@@ -27,12 +27,13 @@ import type { makeViews } from "./views";
 // Notes are read a page at a time, as `list` caps a page.
 const PAGE = 500;
 
-export type ExportQuery = Omit<ListQuery, "limit" | "offset">;
+export type ExportQuery = Omit<ListQuery, "limit" | "offset" | "trash">;
 
 type Parts = {
   list: ReturnType<typeof makeNotes>["list"];
   checkParent: ReturnType<typeof makeNotes>["checkParent"];
   views: ReturnType<typeof makeViews>["views"];
+  viewsWithTrash: ReturnType<typeof makeViews>["viewsWithTrash"];
   pinRows: ReturnType<typeof makePins>["pinRows"];
   importView: ReturnType<typeof makeViews>["importView"];
   importPin: ReturnType<typeof makePins>["importPin"];
@@ -58,19 +59,47 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
     });
 
   /**
+   * Of each of `ids`, the page it is under as stored (a note reads a page in the trash as none,
+   * and an archive with the trash must put it back under it) and when it went to the trash.
+   */
+  const storedOf = (ids: readonly string[]) =>
+    Effect.map(
+      ids.length
+        ? sql<{ id: string; parent_id: string | null; deleted_at: string | null }>`
+            SELECT id, parent_id, deleted_at FROM notes WHERE id IN ${sql.in(ids)}`
+        : Effect.succeed([]),
+      (rows) => new Map(rows.map((r) => [r.id, r])),
+    );
+
+  /**
    * The notes `query` matches, all of them, with their history unless `history` is off, in one
    * read so the pages agree. Views are the user's own setup and go only in a whole export; pins go
-   * with the notes they pin.
+   * with the notes they pin. The trash is left out unless `deleted`; with it, each note and view
+   * in it carries `deleted_at`, and every note its page as stored.
    */
-  const exportData = (query: ExportQuery, { history }: { history: boolean }) =>
+  const exportData = (
+    query: ExportQuery,
+    { history, deleted = false }: { history: boolean; deleted?: boolean },
+  ) =>
     run(
       Effect.gen(function* () {
         const notes: ExportedNote[] = [];
         for (let offset = 0; ; offset += PAGE) {
-          const page = yield* parts.list({ ...query, limit: PAGE, offset });
-          const revisions = history ? yield* revisionsOf(page.map((n) => n.id)) : undefined;
-          for (const { progress: _, subpages: __, ...note } of page)
+          const page = yield* parts.list({ ...query, limit: PAGE, offset, trash: deleted });
+          const ids = page.map((n) => n.id);
+          const revisions = history ? yield* revisionsOf(ids) : undefined;
+          const stored = deleted ? yield* storedOf(ids) : undefined;
+          for (const { progress: _, subpages: __, ...read } of page) {
+            const row = stored?.get(read.id);
+            const note: ExportedNote = row
+              ? {
+                  ...read,
+                  parent_id: row.parent_id,
+                  ...(row.deleted_at && { deleted_at: row.deleted_at }),
+                }
+              : read;
             notes.push(revisions ? { ...note, revisions: revisions.get(note.id) ?? [] } : note);
+          }
           if (page.length < PAGE) break;
         }
         const whole = !isFiltered(query);
@@ -81,8 +110,8 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
           notes: notes.map((n) =>
             n.parent_id && !ids.has(n.parent_id) ? { ...n, parent_id: null } : n,
           ),
-          views: whole ? yield* parts.views : [],
-          pins: (yield* parts.pinRows).filter((p) => whole || ids.has(p.note_id)),
+          views: whole ? yield* deleted ? parts.viewsWithTrash : parts.views : [],
+          pins: (yield* parts.pinRows).filter((p) => ids.has(p.note_id)),
         };
       }).pipe(sql.withTransaction),
     );
@@ -108,7 +137,12 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
         created_at: note.created_at ?? note.updated_at ?? now,
         updated_at: note.updated_at ?? note.created_at ?? now,
       };
-      yield* sql`INSERT INTO notes ${sql.insert({ ...row, tags: JSON.stringify(row.tags) })}`;
+      // A note the archive had in the trash goes back there, its 30 days counted from then.
+      yield* sql`INSERT INTO notes ${sql.insert({
+        ...row,
+        tags: JSON.stringify(row.tags),
+        deleted_at: note.deleted_at ?? null,
+      })}`;
       const history: readonly ArchiveRevision[] = note.revisions?.length
         ? note.revisions
         : [
@@ -167,7 +201,7 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
         for (const note of archive.notes) {
           const id = note.id;
           if (!id || !note.parent_id || !imported.has(id)) continue;
-          yield* parts.checkParent(id, note.parent_id).pipe(
+          yield* parts.checkParent(id, note.parent_id, { trash: true }).pipe(
             Effect.andThen(sql`UPDATE notes SET parent_id = ${note.parent_id} WHERE id = ${id}`),
             Effect.catchTag("InvalidParent", (e) =>
               Effect.sync(
