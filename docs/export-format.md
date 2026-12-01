@@ -2,7 +2,7 @@
 
 The archive is how a user takes their notes out of one deployment and into another (self-hosted to cloud, or back), and it is their backup. A file written today must still import years from now, into any deployment. So it has a written format and a version, and it is not "whatever `pad ls --json` prints".
 
-`GET /api/export` writes it, `POST /api/import` reads it. `pad export` / `pad import` and the PWA's Settings → Data use those two. Code: `src/shared/archive.ts` (the shape and `parseArchive`, pure), `src/server/storage/transfer.ts` (both ends on SQLite), `src/server/transfer.ts` (HTTP).
+`GET /api/export` writes it, `POST /api/import` reads it, and the server's scheduled backups are copies of it ([backups.md](backups.md)). `pad export` / `pad import` and the PWA's Settings → Data use those two. Code: `src/shared/archive.ts` (the shape and `parseArchive`, pure), `src/server/storage/transfer.ts` (both ends on SQLite), `src/server/transfer.ts` (HTTP).
 
 ## Version 2 (current)
 

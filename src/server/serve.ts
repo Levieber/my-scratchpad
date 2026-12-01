@@ -13,6 +13,7 @@ import type * as Runtime from "effect/Runtime";
 import { ServerConfig } from "@/config/server";
 import { Store } from "@/server/storage/store";
 
+import { backupLoop, type Bucket, s3Bucket } from "./backups";
 import { logsLayer, requestLogging } from "./observability";
 import { embeddedPwa, pageRoutes } from "./pages";
 import { buildPwa } from "./pwa-build";
@@ -29,6 +30,8 @@ type ServerOptions = {
   maxImportBytes?: number;
   /** The origin share links are on; without it, the one each request came to. */
   publicUrl?: string;
+  /** Where backups are (server/backups.ts); without it, `GET /api/backups` says there are none. */
+  bucket?: Bucket;
 };
 
 /** The API and PWA served by Bun, on whatever Store is provided. Port 0 picks a free one. */
@@ -40,8 +43,9 @@ export const serverLayer = ({
   prebuilt,
   maxImportBytes,
   publicUrl,
+  bucket,
 }: ServerOptions) =>
-  HttpRouter.serve(Layer.merge(routes(token, maxImportBytes, publicUrl), requestLogging), {
+  HttpRouter.serve(Layer.merge(routes(token, maxImportBytes, publicUrl, bucket), requestLogging), {
     disableLogger: true,
     disableListenLog: true,
   }).pipe(
@@ -98,6 +102,15 @@ export const main = Effect.gen(function* () {
       : prebuilt
         ? Effect.log("PWA built ahead of time")
         : Effect.logWarning("PWA not prebuilt: Bun will bundle it on the first request");
+  const bucket = Option.getOrUndefined(Option.map(config.backupBucket, s3Bucket));
+  // Beside the server for as long as it runs; it logs its own failures and never ends it.
+  const backups = bucket
+    ? Layer.effectDiscard(
+        Effect.gen(function* () {
+          yield* Effect.forkScoped(backupLoop(yield* Store, bucket));
+        }),
+      )
+    : Layer.empty;
   const live = serverLayer({
     token,
     hostname: config.host,
@@ -106,12 +119,13 @@ export const main = Effect.gen(function* () {
     prebuilt,
     maxImportBytes: config.maxImportBytes,
     publicUrl: Option.getOrUndefined(config.publicUrl),
-  }).pipe(Layer.provide(Store.layer(config.db)));
+    bucket,
+  }).pipe(Layer.merge(backups), Layer.provide(Store.layer(config.db)));
   return yield* Layer.launch(
     Layer.effectDiscard(
       HttpServer.addressFormattedWith((url) =>
         Effect.log(
-          `scratchpad listening on ${url} (db: ${config.db}${token ? ", token auth on" : ""})`,
+          `scratchpad listening on ${url} (db: ${config.db}${token ? ", token auth on" : ""}${bucket ? ", backups on" : ""})`,
         ),
       ),
     ).pipe(Layer.provideMerge(live), Layer.provide(logsLayer(config.production))),

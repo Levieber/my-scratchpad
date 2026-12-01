@@ -936,6 +936,56 @@ export const openapi = {
         },
       },
     },
+    "/api/backups": {
+      get: {
+        operationId: "listBackups",
+        summary: "The backups in the server's bucket, newest first, and the rule they are kept by",
+        description:
+          "With a bucket configured (`PAD_BACKUP_BUCKET`), the server writes the whole export (`GET /api/export`, history included) to it every `every_hours`, gzipped, and deletes what `keep` no longer keeps. Read-only: backups are never taken or deleted by a request. Restore one by importing it into any deployment (docs/backups.md).",
+        responses: {
+          200: {
+            description: "Backups",
+            ...json({
+              type: "object",
+              required: ["enabled", "every_hours", "keep", "backups"],
+              properties: {
+                enabled: { type: "boolean", description: "false: no bucket, so no backups" },
+                every_hours: { type: "number" },
+                keep: { type: "string", description: "The retention rule, in words" },
+                backups: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    required: ["name", "taken_at", "bytes"],
+                    properties: {
+                      name: { type: "string", example: "pad-2026-12-01T03-00-00-000Z.json.gz" },
+                      taken_at: { type: "string", format: "date-time" },
+                      bytes: { type: "integer", description: "Gzipped" },
+                    },
+                  },
+                },
+              },
+            }),
+          },
+          502: error("backupsUnavailable: the bucket didn't answer"),
+        },
+      },
+    },
+    "/api/backups/{name}": {
+      get: {
+        operationId: "getBackup",
+        summary: "Download one backup: the export archive, gzipped",
+        parameters: [{ name: "name", in: "path", required: true, schema: { type: "string" } }],
+        responses: {
+          200: {
+            description: "The archive, gzipped; `gunzip` it and `pad import` it",
+            content: { "application/gzip": { schema: { type: "string", format: "binary" } } },
+          },
+          404: error("backupNotFound"),
+          502: error("backupsUnavailable: the bucket didn't answer"),
+        },
+      },
+    },
     "/api/health": {
       get: {
         operationId: "health",

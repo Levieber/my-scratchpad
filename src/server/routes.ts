@@ -6,6 +6,14 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import type * as Redacted from "effect/Redacted";
 
+import {
+  BACKUP_EVERY,
+  type Bucket,
+  type BucketError,
+  KEEP_RULE,
+  listBackups,
+  readBackup,
+} from "@/server/backups";
 import { RevisionNotFound } from "@/server/storage/errors";
 import { Store } from "@/server/storage/store";
 import { DEFAULT_MAX_IMPORT_BYTES } from "@/shared/archive";
@@ -37,15 +45,22 @@ import { embeddedNotes, linkedNotes, sharedNote, shareOf, sharePreview } from ".
 import { exportArchive, importArchive, importLimits } from "./transfer";
 import { readView } from "./views";
 
+// The bucket's own error is for the log; a client learns only that backups can't be reached now.
+const bucketDown = (e: BucketError) =>
+  Effect.logError("backup bucket unreachable", e.cause).pipe(
+    Effect.andThen(Effect.fail(refuse("backupsUnavailable", 502))),
+  );
+
 /**
  * The API's routes, on the Store. With `token`, every route but the health check and a shared
  * note's needs it; `maxImportBytes` is the most one import may send; share links are on
- * `publicUrl`, else on the address each request came to.
+ * `publicUrl`, else on the address each request came to; backups are in `bucket`, if any.
  */
 export const routes = (
   token: Redacted.Redacted | undefined,
   maxImportBytes = DEFAULT_MAX_IMPORT_BYTES,
   publicUrl?: string,
+  bucket?: Bucket,
 ) =>
   HttpRouter.addAll(
     Effect.gen(function* () {
@@ -228,6 +243,38 @@ export const routes = (
         resource("/api/import", {
           GET: Effect.succeed(importLimits(maxImportBytes)),
           POST: Effect.flatMap(request, (req) => importArchive(store, req, maxImportBytes)),
+        }),
+
+        // Read-only: backups are taken on a schedule and pruned by a rule, never by a request.
+        resource("/api/backups", {
+          GET: Effect.gen(function* () {
+            const backups = bucket
+              ? yield* Effect.catchTag(listBackups(bucket), "BucketError", bucketDown)
+              : [];
+            return json({
+              enabled: bucket !== undefined,
+              every_hours: BACKUP_EVERY / 3_600_000,
+              keep: KEEP_RULE,
+              backups,
+            });
+          }),
+        }),
+
+        resource("/api/backups/:name", {
+          GET: Effect.gen(function* () {
+            const { name = "" } = yield* HttpRouter.params;
+            const data = bucket
+              ? yield* Effect.catchTag(readBackup(bucket, name), "BucketError", bucketDown)
+              : undefined;
+            if (!data) return yield* refuse("backupNotFound", 404);
+            return HttpServerResponse.uint8Array(data, {
+              contentType: "application/gzip",
+              headers: {
+                "content-disposition": `attachment; filename="${name}"`,
+                "cache-control": "no-store",
+              },
+            });
+          }),
         }),
 
         HttpRouter.route("GET", "/openapi.json", json(openapi)),

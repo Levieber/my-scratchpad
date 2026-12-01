@@ -28,6 +28,8 @@ export const ERROR_MESSAGES = {
   invalidImport: "The file is not an export archive, or a part of it has the wrong shape",
   unsupportedFormat: "The archive is from a newer version than this server reads",
   payloadTooLarge: "The import is larger than this server accepts",
+  backupNotFound: "No backup has this name",
+  backupsUnavailable: "The backup bucket can't be reached right now",
   notFound: "No such endpoint",
   methodNotAllowed: "Method not allowed",
   internal: "Internal error",

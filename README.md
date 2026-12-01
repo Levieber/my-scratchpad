@@ -55,6 +55,7 @@ API summary for agents: `GET /llms.txt`; full contract: `GET /openapi.json`.
 - [docs/design-system.md](docs/design-system.md) — the PWA's tokens, components and patterns: colors and the theme, radius and type scales, focus, scrollbars, chips, long lists, limits.
 - [docs/deployment.md](docs/deployment.md) — configuration, running, Railway (IaC + the Dockerfile).
 - [docs/export-format.md](docs/export-format.md) — the export archive: its format, versions and what an import does with it.
+- [docs/backups.md](docs/backups.md) — the scheduled backups to a bucket, how long they are kept, and how to restore one.
 - [docs/effect.md](docs/effect.md) — why everything but the PWA is written with Effect, the decisions behind it, and what it cost.
 - [docs/claude-code.md](docs/claude-code.md) — `bun run setup:claude` and what it installs.
 - [docs/screenshots.md](docs/screenshots.md) — the README's screenshots, and how a pull request shows its own (the `assets` branch).

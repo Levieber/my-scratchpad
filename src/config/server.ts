@@ -6,9 +6,27 @@ import * as Config from "effect/Config";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 
+import type { BucketConfig } from "@/server/backups";
 import { DEFAULT_MAX_IMPORT_BYTES } from "@/shared/archive";
 
 import { bindHost, optional, port, publicOrigin, xdg } from "./env";
+
+// The bucket backups go to (server/backups.ts): none without PAD_BACKUP_BUCKET, and with it the
+// rest is required, so a half-set one stops startup instead of failing every six hours.
+const backupBucket = Config.flatMap(optional("PAD_BACKUP_BUCKET"), (bucket) =>
+  Option.isNone(bucket)
+    ? Config.succeed(Option.none<BucketConfig>())
+    : Config.all({
+        bucket: Config.succeed(bucket.value),
+        endpoint: Config.String("PAD_BACKUP_ENDPOINT"),
+        accessKeyId: Config.String("PAD_BACKUP_ACCESS_KEY_ID"),
+        secretAccessKey: Config.Redacted("PAD_BACKUP_SECRET_ACCESS_KEY"),
+        region: Config.String("PAD_BACKUP_REGION").pipe(Config.withDefault("auto")),
+        urlStyle: Config.Literals(["virtual", "path"], "PAD_BACKUP_URL_STYLE").pipe(
+          Config.withDefault("virtual" as const),
+        ),
+      }).pipe(Config.map((config): Option.Option<BucketConfig> => Option.some(config))),
+);
 
 export const ServerConfig = Config.all({
   host: bindHost,
@@ -25,5 +43,6 @@ export const ServerConfig = Config.all({
   // Where people reach this server, for the share links it hands out; unset, a link is on the
   // address its request came to, which behind a proxy may not be one anyone else can open.
   publicUrl: publicOrigin("PAD_PUBLIC_URL"),
+  backupBucket,
   production: Config.map(optional("NODE_ENV"), (env) => Option.getOrNull(env) === "production"),
 });
