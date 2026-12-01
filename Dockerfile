@@ -12,7 +12,7 @@
 #     -e PAD_MCP_URL=<the MCP server's https origin> scratchpad /app/pad-services
 
 # The Bun this project is developed and tested with.
-FROM oven/bun:1.4.4 AS build
+FROM oven/bun:1.4.5 AS build
 WORKDIR /src
 COPY package.json bun.lock bunfig.toml ./
 RUN bun install --frozen-lockfile
@@ -24,7 +24,7 @@ RUN bun scripts/build.ts server && bun scripts/build.ts services
 
 # The same Debian the build stage is, so the executables find the C library they were linked
 # against. A shell stays, for a platform that runs the start command through one.
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates \
   && rm -rf /var/lib/apt/lists/*

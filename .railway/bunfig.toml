@@ -1,0 +1,4 @@
+# The same supply-chain rules as the root bunfig.toml, which `bun install --cwd .railway` doesn't read.
+[install]
+exact = true
+minimumReleaseAge = 86400 # 1 day in seconds

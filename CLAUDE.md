@@ -36,6 +36,7 @@ Area-specific guidance lives in project skills (`.claude/skills/`). Each condens
 | `architecture` | adding endpoints/commands/tools, errors, migrations, writing Effect code, lint, a boundary fails, PWA styling | `docs/architecture.md`, `docs/effect.md`, `docs/design-system.md` |
 | `deployment`   | env vars, config, start/build scripts, Railway                                                                | `docs/deployment.md`                                              |
 | `screenshots`  | a PR changes what the PWA shows (screenshots in its description), or the README's screenshots need redoing    | `docs/screenshots.md`                                             |
+| `dependencies` | adding, removing or upgrading a dependency, reviewing a Dependabot PR, bumping Bun                            | `docs/dependencies.md`                                            |
 
 The Claude Code integration itself is described in `docs/claude-code.md`; Claude's connectors (the MCP server over HTTP, `src/mcp-http.ts`, and its OAuth) in `docs/claude-ai.md`. How an agent works through `agent-ready` issues on its own, from branch to auto-merged PR, is in `docs/agent-workflow.md`. `README.md` is a short index for people; put detail in `docs/`.
 

@@ -1,0 +1,64 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+/**
+ * How dependencies are held, checked where a Dependabot pull request or a hand-made upgrade runs
+ * into them. Each rule's reason is in docs/dependencies.md.
+ */
+const ROOT = join(import.meta.dir, "..");
+
+type Manifest = {
+  packageManager?: string;
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
+};
+
+type LockEntry = [
+  id: string,
+  registry: string,
+  info: { peerDependencies?: Record<string, string>; bundled?: boolean },
+];
+
+const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
+const manifest = (dir: string): Manifest => JSON.parse(read(join(dir, "package.json")));
+const lockfile = (dir: string): { packages: Record<string, LockEntry> } =>
+  Bun.JSONC.parse(read(join(dir, "bun.lock"))) as { packages: Record<string, LockEntry> };
+
+const declared = (pkg: Manifest) => ({ ...pkg.dependencies, ...pkg.devDependencies });
+
+/** "@scope/name@1.2.3" → "@scope/name". */
+const nameOf = (id: string) => id.slice(0, id.lastIndexOf("@"));
+
+describe.each([".", ".railway"])("%s", (dir) => {
+  test("every dependency is pinned to an exact version", () => {
+    const ranged = Object.entries(declared(manifest(dir)))
+      .filter(([, version]) => !/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(version))
+      .map(([name, version]) => `${name}@${version}`);
+    expect(ranged).toEqual([]);
+  });
+
+  // A family member bumped alone leaves a second copy of what the family shares, nested under the
+  // member that asked for it. Two copies of effect or react split state and types between them;
+  // the type error that follows lands far from the cause. A key holding a "/" past the package's
+  // own scope is such a nested copy.
+  test("the lockfile holds one copy of each dependency and each shared peer", () => {
+    const { packages } = lockfile(dir);
+    const entries = Object.entries(packages);
+    const peers = entries.flatMap(([, [, , info]]) => Object.keys(info?.peerDependencies ?? {}));
+    const shared = new Set([...Object.keys(declared(manifest(dir))), ...peers]);
+
+    const duplicated = entries
+      .filter(([key, [id, , info]]) => key !== nameOf(id) && !info?.bundled)
+      .filter(([, [id]]) => shared.has(nameOf(id)))
+      .map(([key, [id]]) => `${key} → ${id}`);
+    expect(duplicated).toEqual([]);
+  });
+});
+
+test("CI and the image run the same Bun", () => {
+  const pinned = manifest(".").packageManager?.match(/^bun@(.+)$/)?.[1];
+  const built = read("Dockerfile").match(/^FROM oven\/bun:(\S+)/m)?.[1];
+  expect(pinned).toBeDefined();
+  expect(built).toBe(pinned);
+});
