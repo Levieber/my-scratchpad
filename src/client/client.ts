@@ -27,6 +27,7 @@ import type {
   ViewPatch,
 } from "@/shared/domain";
 import { readError } from "@/shared/errors";
+import type { Trash } from "@/shared/trash";
 
 /** `GET /api/notes` parameters. `q` may carry `kind:x`, `author:x` and `#tag` operators. */
 export type ListParams = {
@@ -106,14 +107,23 @@ const make = Effect.fnUntraced(function* ({
     create: (input: NoteInput) => req<Note>("POST", "/api/notes", input),
     update: (id: string, patch: NoteInput) => req<Note>("PATCH", note(id), patch),
     append: (id: string, text: string) => req<Note>("POST", `${note(id)}/append`, { text }),
+    /** To the trash, for TRASH_DAYS; `restore` brings it back. */
     delete: (id: string) => req<void>("DELETE", note(id)),
+    restore: (id: string) => req<Note>("POST", `${note(id)}/restore`),
     tags: () => req<Tag[]>("GET", "/api/tags"),
     views: () => req<View[]>("GET", "/api/views"),
     createView: (view: NewView) => req<View>("POST", "/api/views", view),
     /** Send only what changed: options merge into the view's, so others' survive. */
     updateView: (id: string, patch: ViewPatch) =>
       req<View>("PATCH", `/api/views/${encodeURIComponent(id)}`, patch),
+    /** To the trash; it keeps its name there. */
     deleteView: (id: string) => req<void>("DELETE", `/api/views/${encodeURIComponent(id)}`),
+    restoreView: (id: string) => req<View>("POST", `/api/views/${encodeURIComponent(id)}/restore`),
+    /** What is in the trash, the latest deleted first. */
+    trash: () => req<Trash>("GET", "/api/trash"),
+    /** Deletes a note in the trash for good (it stays in backups until they expire). */
+    purge: (id: string) => req<void>("DELETE", `/api/trash/notes/${encodeURIComponent(id)}`),
+    purgeView: (id: string) => req<void>("DELETE", `/api/trash/views/${encodeURIComponent(id)}`),
     /** The pinned notes, in the order they were pinned. */
     pins: () => req<Note[]>("GET", "/api/pins"),
     pin: (id: string) => req<void>("PUT", `/api/pins/${encodeURIComponent(id)}`),
@@ -134,11 +144,18 @@ const make = Effect.fnUntraced(function* ({
       ),
     /** Revokes its link, and those it brought in. */
     unshare: (id: string) => req<void>("DELETE", `${note(id)}/share`),
-    /** The whole archive (version 2): every note the filters match, with history unless off. */
-    exportArchive: (q: Omit<ListParams, "limit" | "offset"> = {}, history = true) =>
+    /**
+     * The whole archive (version 2): every note the filters match, with history unless off, and
+     * the trash too with `deleted`.
+     */
+    exportArchive: (
+      q: Omit<ListParams, "limit" | "offset"> = {},
+      history = true,
+      deleted = false,
+    ) =>
       req<ExportArchive>(
         "GET",
-        `/api/export${query({ ...q, history: history ? undefined : false })}`,
+        `/api/export${query({ ...q, history: history ? undefined : false, deleted: deleted || undefined })}`,
       ),
     /** An archive, or an array of notes (version 1), as parsed JSON; the server reads it. */
     importArchive: (archive: unknown) => req<ImportResult>("POST", "/api/import", archive),

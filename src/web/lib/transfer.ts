@@ -4,11 +4,15 @@ import type { ImportResult, ImportTally } from "@/shared/archive";
 
 const MIB = 1024 * 1024;
 
-/** The address of an export: everything, or what a search lists; without history on request. */
-export function exportPath(q: string, history: boolean) {
+/**
+ * The address of an export: everything, or what a search lists; without history, or with
+ * Recently deleted, on request.
+ */
+export function exportPath(q: string, history: boolean, deleted = false) {
   const params = new URLSearchParams();
   if (q.trim()) params.set("q", q.trim());
   if (!history) params.set("history", "false");
+  if (deleted) params.set("deleted", "true");
   const query = params.toString();
   return query ? `/api/export?${query}` : "/api/export";
 }

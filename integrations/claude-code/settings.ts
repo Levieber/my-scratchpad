@@ -9,9 +9,18 @@ export type Settings = {
 };
 
 export const ALLOW = [
-  ...["search", "get", "create", "append", "update", "history", "diff", "views", "shares"].map(
-    (t) => `mcp__scratchpad__scratchpad_${t}`,
-  ),
+  ...[
+    "search",
+    "get",
+    "create",
+    "append",
+    "update",
+    "history",
+    "diff",
+    "views",
+    "shares",
+    "trash",
+  ].map((t) => `mcp__scratchpad__scratchpad_${t}`),
   ...[
     "pad ls:*",
     "pad show:*",
@@ -19,6 +28,7 @@ export const ALLOW = [
     "pad diff:*",
     "pad tags",
     "pad shares",
+    "pad trash",
     "pad status",
   ].map((c) => `Bash(${c})`),
 ];

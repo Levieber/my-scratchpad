@@ -8,7 +8,7 @@ import { KnownViewOptions, type NewView, View, type ViewPatch } from "@/shared/d
 import { newId } from "@/shared/ids";
 import { isObject, mergePatch } from "@/shared/layouts";
 
-import { InvalidViewOptions, ViewExists, ViewNotFound } from "./errors";
+import { InvalidViewOptions, ViewExists, ViewInTrash, ViewNotFound } from "./errors";
 import { nowIso, run } from "./sql";
 
 // Options are a JSON object in one column; the rest of a row is already the API's shape.
@@ -17,6 +17,9 @@ const ViewRow = Schema.Struct({
   options: Schema.fromJsonString(View.fields.options),
 });
 const decodeView = (row: unknown) => Effect.orDie(Schema.decodeUnknownEffect(ViewRow)(row));
+
+/** A view as the trash lists it: as it was, and when it went there. */
+export type TrashedViewRow = View & { deleted_at: string };
 
 const checkKnown = Schema.decodeUnknownEffect(KnownViewOptions);
 
@@ -46,20 +49,62 @@ const readableOptions = (options: Record<string, unknown>) =>
   ).pipe(Effect.map(Object.fromEntries<unknown>));
 
 export const makeViews = (sql: SqlClient.SqlClient) => {
+  // Ignoring case, as the column's collation compares. A view in the trash keeps its name.
   const nameTaken = (name: string, except = "") =>
     Effect.map(
-      sql`SELECT 1 FROM views WHERE name = ${name} AND id != ${except}`,
-      (rows) => rows.length > 0,
+      sql<{ deleted_at: string | null }>`
+        SELECT deleted_at FROM views WHERE name = ${name} AND id != ${except}`,
+      (rows) => (rows[0] ? (rows[0].deleted_at ? "trash" : "alive") : null),
+    );
+
+  /** Fails with ViewExists or ViewInTrash when another view has `name`. */
+  const checkName = (name: string, except = "") =>
+    Effect.flatMap(
+      nameTaken(name, except),
+      (taken): Effect.Effect<void, ViewExists | ViewInTrash> =>
+        taken === "alive"
+          ? Effect.fail(new ViewExists({ name }))
+          : taken === "trash"
+            ? Effect.fail(new ViewInTrash({ name }))
+            : Effect.void,
+    );
+
+  // Each view as decoded, beside when it went to the trash (null: it isn't there).
+  const listViews = (where: string) =>
+    Effect.flatMap(sql`SELECT * FROM views WHERE ${sql.literal(where)} ORDER BY name`, (rows) =>
+      Effect.forEach(rows, (row) =>
+        Effect.map(decodeView(row), (view) => ({
+          view,
+          deleted_at: (row as { deleted_at: string | null }).deleted_at,
+        })),
+      ),
     );
 
   return {
     views: run(
-      Effect.flatMap(sql`SELECT * FROM views ORDER BY name`, (rows) =>
-        Effect.forEach(rows, decodeView),
+      Effect.map(listViews("deleted_at IS NULL"), (rows) => rows.map((r): View => r.view)),
+    ),
+
+    /** The views in the trash, the latest deleted first. */
+    trashedViews: run(
+      Effect.map(listViews("deleted_at IS NOT NULL"), (rows) =>
+        rows
+          .map((r): TrashedViewRow => ({ ...r.view, deleted_at: r.deleted_at ?? "" }))
+          .toSorted((a, b) => b.deleted_at.localeCompare(a.deleted_at)),
       ),
     ),
 
-    /** Fails with ViewExists when a view with this name (ignoring case) exists already. */
+    /** Every view, those in the trash with when they went there, as an export with them reads them. */
+    viewsWithTrash: run(
+      Effect.map(listViews("1"), (rows) =>
+        rows.map((r) => (r.deleted_at ? { ...r.view, deleted_at: r.deleted_at } : r.view)),
+      ),
+    ),
+
+    /**
+     * Fails with ViewExists when a view with this name (ignoring case) exists already, and with
+     * ViewInTrash when it is a view in the trash's: never overwritten.
+     */
     createView: (input: NewView) =>
       run(
         Effect.gen(function* () {
@@ -71,7 +116,7 @@ export const makeViews = (sql: SqlClient.SqlClient) => {
             options: yield* mergeOptions({}, input.options ?? {}),
             created_at: yield* nowIso,
           };
-          if (yield* nameTaken(view.name)) return yield* new ViewExists({ name: view.name });
+          yield* checkName(view.name);
           yield* sql`INSERT INTO views ${sql.insert({ ...view, options: JSON.stringify(view.options) })}`;
           return view;
         }).pipe(sql.withTransaction),
@@ -81,7 +126,7 @@ export const makeViews = (sql: SqlClient.SqlClient) => {
     updateView: (id: string, patch: ViewPatch) =>
       run(
         Effect.gen(function* () {
-          const [row] = yield* sql`SELECT * FROM views WHERE id = ${id}`;
+          const [row] = yield* sql`SELECT * FROM views WHERE id = ${id} AND deleted_at IS NULL`;
           if (!row) return yield* new ViewNotFound({ id });
           const current = yield* decodeView(row);
           const view: View = {
@@ -91,8 +136,7 @@ export const makeViews = (sql: SqlClient.SqlClient) => {
             ...(patch.layout !== undefined && { layout: patch.layout }),
             options: yield* mergeOptions(current.options, patch.options ?? {}),
           };
-          if (view.name !== current.name && (yield* nameTaken(view.name, id)))
-            return yield* new ViewExists({ name: view.name });
+          if (view.name !== current.name) yield* checkName(view.name, id);
           yield* sql`UPDATE views SET ${sql.update({
             name: view.name,
             query: view.query,
@@ -104,9 +148,10 @@ export const makeViews = (sql: SqlClient.SqlClient) => {
       ),
 
     /**
-     * A view from an export, with the id and date it had. A name already taken is left alone
-     * ("skipped"); an id already taken by another view is replaced by a new one. A layout this
-     * server doesn't know is kept, as a newer one wrote it: clients show it as the list.
+     * A view from an export, with the id and date it had, in the trash if it was. A name already
+     * taken (in the trash too) is left alone ("skipped"); an id already taken by another view is
+     * replaced by a new one. A layout this server doesn't know is kept, as a newer one wrote it:
+     * clients show it as the list.
      */
     importView: (view: ArchiveView) =>
       run(
@@ -124,15 +169,43 @@ export const makeViews = (sql: SqlClient.SqlClient) => {
             options: yield* readableOptions(view.options ?? {}),
             created_at: view.created_at ?? (yield* nowIso),
           };
-          yield* sql`INSERT INTO views ${sql.insert({ ...row, options: JSON.stringify(row.options) })}`;
+          yield* sql`INSERT INTO views ${sql.insert({
+            ...row,
+            options: JSON.stringify(row.options),
+            deleted_at: view.deleted_at ?? null,
+          })}`;
           return "created";
         }).pipe(sql.withTransaction),
       ),
 
+    /** Moves the view to the trash; it keeps its name there. */
     deleteView: (id: string) =>
       run(
-        Effect.flatMap(sql`DELETE FROM views WHERE id = ${id} RETURNING id`, (rows) =>
-          rows.length ? Effect.void : Effect.fail(new ViewNotFound({ id })),
+        Effect.gen(function* () {
+          const now = yield* nowIso;
+          const rows = yield* sql`UPDATE views SET deleted_at = ${now}
+                                  WHERE id = ${id} AND deleted_at IS NULL RETURNING id`;
+          if (!rows.length) return yield* new ViewNotFound({ id });
+        }),
+      ),
+
+    /** Takes the view out of the trash, as it was. Fails unless it is in the trash. */
+    restoreView: (id: string) =>
+      run(
+        Effect.gen(function* () {
+          const [row] = yield* sql`UPDATE views SET deleted_at = NULL
+                                   WHERE id = ${id} AND deleted_at IS NOT NULL RETURNING *`;
+          if (!row) return yield* new ViewNotFound({ id });
+          return yield* decodeView(row);
+        }),
+      ),
+
+    /** Deletes a view in the trash for good, which frees its name. Only from the trash. */
+    purgeView: (id: string) =>
+      run(
+        Effect.flatMap(
+          sql`DELETE FROM views WHERE id = ${id} AND deleted_at IS NOT NULL RETURNING id`,
+          (rows) => (rows.length ? Effect.void : Effect.fail(new ViewNotFound({ id }))),
         ),
       ),
   };

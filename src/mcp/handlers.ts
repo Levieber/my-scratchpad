@@ -1,8 +1,9 @@
 // What each tool does: a call to the HTTP API, through the same Client the CLI uses.
 import * as Effect from "effect/Effect";
 
-import { Client } from "@/client/client";
+import { ApiError, Client } from "@/client/client";
 import type { Note } from "@/shared/domain";
+import { TRASH_DAYS } from "@/shared/trash";
 
 import { Notes } from "./tools";
 
@@ -20,6 +21,16 @@ const summary = (n: Note) => ({
   preview: n.body.length > 200 ? n.body.slice(0, 200) + "…" : n.body,
 });
 
+const byName = <V extends { name: string }>(views: readonly V[], name: string) =>
+  views.find((v) => v.name.toLowerCase() === name.trim().toLowerCase());
+
+const noView = (name: string, where: string) =>
+  new ApiError({
+    status: 404,
+    code: "viewNotFound",
+    message: `No view named "${name}" (${where} lists them).`,
+  });
+
 /** The note tools, the same over stdio and over HTTP (claude.ai's connectors). */
 export const Handlers = Notes.toLayer(
   Effect.map(Client, (client) =>
@@ -35,9 +46,25 @@ export const Handlers = Notes.toLayer(
       scratchpad_update: ({ id, ...patch }) => client.update(id, patch),
       scratchpad_history: ({ id, limit }) => client.revisions(id, { limit: limit ?? 20 }),
       scratchpad_diff: ({ id, ...q }) => client.diff(id, q),
-      scratchpad_delete: ({ id }) => Effect.as(client.delete(id), { deleted: id }),
+      scratchpad_delete: ({ id }) =>
+        Effect.as(client.delete(id), { deleted: id, restorable_for_days: TRASH_DAYS }),
+      scratchpad_restore: ({ id }) => client.restore(id),
+      scratchpad_trash: () => client.trash(),
       scratchpad_views: () => client.views(),
       scratchpad_save_view: (view) => client.createView(view),
+      scratchpad_delete_view: ({ name }) =>
+        Effect.gen(function* () {
+          const view = byName(yield* client.views(), name);
+          if (!view) return yield* noView(name, "scratchpad_views");
+          yield* client.deleteView(view.id);
+          return { deleted: view.name, restorable_for_days: TRASH_DAYS };
+        }),
+      scratchpad_restore_view: ({ name }) =>
+        Effect.gen(function* () {
+          const view = byName((yield* client.trash()).views, name);
+          if (!view) return yield* noView(name, "scratchpad_trash");
+          return yield* client.restoreView(view.id);
+        }),
       scratchpad_share: ({ id, embeds, links }) => client.share(id, { embeds, links }),
       scratchpad_unshare: ({ id }) => Effect.as(client.unshare(id), { unshared: id }),
       scratchpad_shares: () => client.shares(),

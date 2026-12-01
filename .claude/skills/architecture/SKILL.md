@@ -42,6 +42,10 @@ The details are in "State in the PWA" and "Styling the PWA" in `docs/architectur
 
 Codes live in `src/shared/errors.ts` (add new ones there); bodies are `{ error: code, message }`. Clients fail with `ApiError` (status, code, message) from `src/client/client.ts`; the PWA reads bodies with `readError()`.
 
+## Deletes
+
+Soft: a delete stamps `deleted_at`, and only `DELETE /api/trash/{notes,views}/:id` or 30 days removes the row (`storage/trash.ts`). Every storage read of notes or views filters `deleted_at IS NULL` (`ALIVE` in `storage/rows.ts`); new queries must too. See "The trash" in `docs/architecture.md`.
+
 ## Schema changes
 
 Append a `{ id: "000N.name", statements }` to `MIGRATIONS` in `src/server/storage/migrations.ts`. Never edit, rename or reorder a shipped one. Don't use `IF NOT EXISTS` in new ones. Add a test in `test/server/migrations.test.ts` if it transforms data (`onFreshDb` + `migrateWith`).

@@ -4,12 +4,16 @@ import { useEffect, useRef } from "react";
 import { DataSection } from "@/web/components/settings/data-section";
 import { SettingsSection } from "@/web/components/settings/settings-section";
 import { SharesSection } from "@/web/components/settings/shares-section";
+import { TrashSection } from "@/web/components/settings/trash-section";
 import { Hint } from "@/web/components/shell/hint";
 import { ThemeSwitcher } from "@/web/components/shell/theme-switcher";
 import { Button } from "@/web/components/ui/button";
 import { go } from "@/web/hooks/route.hook";
 
-/** The settings page: this device's theme, the notes shared by link, and taking the notes out or in. */
+/**
+ * The settings page: this device's theme, the notes shared by link, what was deleted lately, and
+ * taking the notes out or in.
+ */
 export function Settings() {
   // A page of its own: its title names it, and focus lands on its heading, so a screen reader
   // announces where the person arrived.
@@ -51,6 +55,8 @@ export function Settings() {
       </SettingsSection>
 
       <SharesSection />
+
+      <TrashSection />
 
       <DataSection />
     </main>

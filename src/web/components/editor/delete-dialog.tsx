@@ -12,8 +12,8 @@ import {
 } from "@/web/components/ui/alert-dialog";
 import { deleting } from "@/web/hooks/editor.hook";
 import { useStore } from "@/web/hooks/store.hook";
+import { deleteNote } from "@/web/hooks/trash.hook";
 import type { Note } from "@/web/lib/api";
-import { session } from "@/web/lib/session";
 
 /** Asks before a note is deleted. A dialog of the page, so it works in an installed PWA and on iOS. */
 export function DeleteDialog() {
@@ -26,14 +26,16 @@ export function DeleteDialog() {
       <AlertDialogContent size="sm">
         <AlertDialogHeader>
           <AlertDialogTitle className="wrap-anywhere">Delete "{named?.title}"?</AlertDialogTitle>
-          <AlertDialogDescription>Its history goes with it.</AlertDialogDescription>
+          <AlertDialogDescription>
+            It goes to Recently deleted with its history, where you can restore it for 30 days.
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
             onClick={() => {
-              if (note) session.remove(note);
+              if (note) deleteNote(note);
               deleting.set(null);
             }}
           >

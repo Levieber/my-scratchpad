@@ -18,6 +18,7 @@ import { RevisionNotFound } from "@/server/storage/errors";
 import { Store } from "@/server/storage/store";
 import { DEFAULT_MAX_IMPORT_BYTES } from "@/shared/archive";
 import type { ShareResult } from "@/shared/domain";
+import { purgeAt, type Trash, TRASH_DAYS } from "@/shared/trash";
 
 import { llmsTxt } from "./docs/llms";
 import { openapi } from "./docs/openapi";
@@ -109,7 +110,12 @@ export const routes = (
             );
             return noteJson(note);
           }),
+          // To the trash: `POST …/restore` brings it back, `DELETE /api/trash/notes/:id` ends it.
           DELETE: Effect.as(Effect.flatMap(routeId, store.delete), noContent),
+        }),
+
+        resource("/api/notes/:id/restore", {
+          POST: Effect.map(Effect.flatMap(routeId, store.restore), (note) => noteJson(note)),
         }),
 
         resource("/api/notes/:id/append", {
@@ -224,6 +230,35 @@ export const routes = (
             return json(yield* store.updateView(yield* routeId, patch));
           }),
           DELETE: Effect.as(Effect.flatMap(routeId, store.deleteView), noContent),
+        }),
+
+        resource("/api/views/:id/restore", {
+          POST: Effect.map(Effect.flatMap(routeId, store.restoreView), (view) => json(view)),
+        }),
+
+        // "Recently deleted": what a delete moved there, and the only way to delete for good.
+        resource("/api/trash", {
+          GET: polled(
+            store.version,
+            Effect.gen(function* () {
+              return {
+                days: TRASH_DAYS,
+                notes: yield* store.trashedNotes,
+                views: (yield* store.trashedViews).map((v) => ({
+                  ...v,
+                  purge_at: purgeAt(v.deleted_at),
+                })),
+              } satisfies Trash;
+            }),
+          ),
+        }),
+
+        resource("/api/trash/notes/:id", {
+          DELETE: Effect.as(Effect.flatMap(routeId, store.purge), noContent),
+        }),
+
+        resource("/api/trash/views/:id", {
+          DELETE: Effect.as(Effect.flatMap(routeId, store.purgeView), noContent),
         }),
 
         resource("/api/pins", { GET: polled(store.version, store.pins) }),

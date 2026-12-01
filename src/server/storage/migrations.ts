@@ -172,6 +172,16 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX shares_via ON shares(via)",
     ],
   },
+  {
+    // The trash: deleting a note or a view stamps it, and only a permanent delete (or 30 days)
+    // removes the row. Null is alive, which every row already is.
+    id: "0014.trash",
+    statements: [
+      "ALTER TABLE notes ADD COLUMN deleted_at TEXT",
+      "ALTER TABLE views ADD COLUMN deleted_at TEXT",
+      "CREATE INDEX notes_deleted ON notes(deleted_at) WHERE deleted_at IS NOT NULL",
+    ],
+  },
 ];
 
 /**

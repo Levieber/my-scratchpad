@@ -5,6 +5,7 @@ import { KIND_NAMES, KINDS } from "@/shared/kinds";
 import { LAYOUT_KEYS, LAYOUTS_VERSION, TABLE_COLUMNS } from "@/shared/layouts";
 import { DIALECT } from "@/shared/markdown";
 import { MAX_PINS } from "@/shared/pins";
+import { TRASH_DAYS } from "@/shared/trash";
 
 const kind = {
   type: "string",
@@ -216,6 +217,13 @@ const ExportedRevision = {
   },
 };
 
+const inTrash = {
+  type: "string",
+  format: "date-time",
+  description:
+    "Only on an item in the trash, exported with deleted=true: when it was deleted. An import puts it back in the trash, its 30 days counted from then",
+};
+
 // A note as exported: the note without what is derived on each read (so never written), and its
 // history.
 const { progress: _progress, subpages: _subpages, ...exportedProperties } = Note.properties;
@@ -229,6 +237,7 @@ const ExportedNote = {
       items: ExportedRevision,
       description: "Oldest first; left out when exported with history=false",
     },
+    deleted_at: inTrash,
   },
 };
 
@@ -247,7 +256,15 @@ const ExportArchive = {
       properties: { app_version: { type: "string" } },
     },
     notes: { type: "array", items: ExportedNote },
-    views: { type: "array", items: { $ref: "#/components/schemas/View" } },
+    views: {
+      type: "array",
+      items: {
+        allOf: [
+          { $ref: "#/components/schemas/View" },
+          { type: "object", properties: { deleted_at: inTrash } },
+        ],
+      },
+    },
     pins: {
       type: "array",
       description: "In the order they were pinned",
@@ -545,8 +562,18 @@ export const openapi = {
       },
       delete: {
         operationId: "deleteNote",
-        summary: "Delete a note",
-        responses: { 204: { description: "Deleted" }, 404: notFound },
+        summary: `Move a note to the trash ("Recently deleted") for ${TRASH_DAYS} days`,
+        description:
+          "Its history, pin and place are kept for a restore; its share link is revoked. Then it is gone from every list, search and read (404) until restored (`POST …/restore`) or deleted for good (`DELETE /api/trash/notes/{id}`, or the days running out).",
+        responses: { 204: { description: "In the trash" }, 404: notFound },
+      },
+    },
+    "/api/notes/{id}/restore": {
+      parameters: [idParam],
+      post: {
+        operationId: "restoreNote",
+        summary: "Take a note out of the trash, as it was",
+        responses: { 200: noteResponse("The note"), 404: error("noteNotFound: not in the trash") },
       },
     },
     "/api/notes/{id}/append": {
@@ -698,7 +725,9 @@ export const openapi = {
         responses: {
           201: { description: "Created", ...json({ $ref: "#/components/schemas/View" }) },
           400: error("Missing name or query, an unknown layout, or options of the wrong shape"),
-          409: error("A view with this name exists"),
+          409: error(
+            "viewExists: a view has this name; viewNameInTrash: a view in the trash has it. Never overwritten",
+          ),
         },
       },
     },
@@ -734,14 +763,89 @@ export const openapi = {
           },
           400: error("An empty name or query, an unknown layout, or options of the wrong shape"),
           404: notFound,
-          409: error("Another view has this name"),
+          409: error("viewExists or viewNameInTrash: another view has this name"),
         },
       },
       delete: {
         operationId: "deleteView",
-        summary: "Delete a saved search",
+        summary: `Move a saved search to the trash for ${TRASH_DAYS} days; it keeps its name there`,
         parameters: [idParam],
-        responses: { 204: { description: "Deleted" }, 404: notFound },
+        responses: { 204: { description: "In the trash" }, 404: notFound },
+      },
+    },
+    "/api/views/{id}/restore": {
+      parameters: [idParam],
+      post: {
+        operationId: "restoreView",
+        summary: "Take a saved search out of the trash, as it was",
+        responses: {
+          200: { description: "The view", ...json({ $ref: "#/components/schemas/View" }) },
+          404: error("viewNotFound: not in the trash"),
+        },
+      },
+    },
+    "/api/trash": {
+      get: {
+        operationId: "listTrash",
+        summary: "Recently deleted: the notes and views in the trash, the latest deleted first",
+        description: `Each goes for good at \`purge_at\`, ${TRASH_DAYS} days after it was deleted.`,
+        parameters: [ifNoneMatch],
+        responses: polledResponses("The trash", {
+          type: "object",
+          required: ["days", "notes", "views"],
+          properties: {
+            days: { type: "integer" },
+            notes: {
+              type: "array",
+              items: {
+                type: "object",
+                required: ["id", "title", "kind", "tags", "updated_at", "deleted_at", "purge_at"],
+                properties: {
+                  id: { type: "string" },
+                  title: { type: "string" },
+                  kind: Note.properties.kind,
+                  tags: { type: "array", items: { type: "string" } },
+                  updated_at: { type: "string", format: "date-time" },
+                  deleted_at: { type: "string", format: "date-time" },
+                  purge_at: { type: "string", format: "date-time" },
+                },
+              },
+            },
+            views: {
+              type: "array",
+              items: {
+                allOf: [
+                  { $ref: "#/components/schemas/View" },
+                  {
+                    type: "object",
+                    required: ["deleted_at", "purge_at"],
+                    properties: {
+                      deleted_at: { type: "string", format: "date-time" },
+                      purge_at: { type: "string", format: "date-time" },
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        }),
+      },
+    },
+    "/api/trash/notes/{id}": {
+      parameters: [idParam],
+      delete: {
+        operationId: "purgeNote",
+        summary:
+          "Delete a note in the trash for good, with its history. It stays in the server's backups until they expire",
+        responses: { 204: { description: "Gone" }, 404: error("noteNotFound: not in the trash") },
+      },
+    },
+    "/api/trash/views/{id}": {
+      parameters: [idParam],
+      delete: {
+        operationId: "purgeView",
+        summary: "Delete a view in the trash for good, which frees its name",
+        responses: { 204: { description: "Gone" }, 404: error("viewNotFound: not in the trash") },
       },
     },
     "/api/pins": {
@@ -880,6 +984,13 @@ export const openapi = {
             in: "query",
             schema: { type: "boolean", default: true },
             description: "`false` leaves each note's revisions out, for a smaller file",
+          },
+          {
+            name: "deleted",
+            in: "query",
+            schema: { type: "boolean", default: false },
+            description:
+              "`true` adds the trash: each note and view in it with `deleted_at`, and every note under its page as stored",
           },
         ],
         responses: {

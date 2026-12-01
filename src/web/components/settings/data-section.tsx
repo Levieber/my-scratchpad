@@ -22,6 +22,7 @@ export function DataSection() {
   const { exporting, exportNotes } = useExport();
   const { importing, importArchive } = useImport();
   const [history, setHistory] = useState(true);
+  const [deleted, setDeleted] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   if (!limits) return null;
@@ -53,7 +54,7 @@ export function DataSection() {
         <Button
           variant="outline"
           disabled={!online || exporting}
-          onClick={() => exportNotes("", history)}
+          onClick={() => exportNotes("", history, deleted)}
         >
           Export all
         </Button>
@@ -61,6 +62,12 @@ export function DataSection() {
           <Field.Label className="flex items-center gap-2 text-sm">
             <Checkbox className="size-6" checked={history} onCheckedChange={setHistory} />
             Include history
+          </Field.Label>
+        </Field.Root>
+        <Field.Root>
+          <Field.Label className="flex items-center gap-2 text-sm">
+            <Checkbox className="size-6" checked={deleted} onCheckedChange={setDeleted} />
+            Include recently deleted
           </Field.Label>
         </Field.Root>
       </div>

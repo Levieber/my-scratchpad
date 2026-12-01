@@ -21,9 +21,18 @@ const NoteRow = Schema.Struct({
 });
 const RevisionRow = Schema.Struct({ ...FullRevision.fields, tags: StoredTags });
 
-/** A note's columns from `notes n`, with what is derived from other rows. */
-export const NOTE_COLUMNS =
-  "n.*, (SELECT COUNT(*) FROM notes c WHERE c.parent_id = n.id) AS subpages";
+/**
+ * A note's columns from `notes n`, with what is derived from other rows. A page in the trash isn't
+ * one: what is under it reads as at the top, and its subpages count only what isn't in the trash.
+ * The stored parent stays, so restoring the page puts them back under it.
+ */
+export const NOTE_COLUMNS = `n.id, n.title, n.body, n.tags, n.kind, n.author, n.created_at, n.updated_at,
+  CASE WHEN EXISTS (SELECT 1 FROM notes p WHERE p.id = n.parent_id AND p.deleted_at IS NULL)
+    THEN n.parent_id END AS parent_id,
+  (SELECT COUNT(*) FROM notes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL) AS subpages`;
+
+/** The condition a note (`n`) meets while it isn't in the trash. */
+export const ALIVE = "n.deleted_at IS NULL";
 
 // A row that doesn't decode means the database is corrupt, not that the caller erred.
 export const decodeNote = (row: unknown): Effect.Effect<Note> =>

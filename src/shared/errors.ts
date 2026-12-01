@@ -19,6 +19,8 @@ export const ERROR_MESSAGES = {
   revisionNotFound: "Revision not found",
   viewNotFound: "View not found",
   viewExists: "A view with this name already exists",
+  viewNameInTrash:
+    "A view in Recently deleted has this name: restore it, or delete it permanently to use the name",
   invalidParent:
     "The parent must be an existing note, and neither the note itself nor a page under it",
   invalidLayout: "Unknown layout",

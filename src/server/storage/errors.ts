@@ -26,6 +26,10 @@ export class ViewNotFound extends Schema.TaggedError<ViewNotFound>()("ViewNotFou
 export class ViewExists extends Schema.TaggedError<ViewExists>()("ViewExists", {
   name: Schema.String,
 }) {}
+/** The name belongs to a view in the trash: it keeps it until restored or deleted for good. */
+export class ViewInTrash extends Schema.TaggedError<ViewInTrash>()("ViewInTrash", {
+  name: Schema.String,
+}) {}
 /** A parent that doesn't exist, or would put a note under itself. */
 export class InvalidParent extends Schema.TaggedError<InvalidParent>()("InvalidParent", {
   reason: Schema.String,

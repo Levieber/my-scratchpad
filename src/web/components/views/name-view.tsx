@@ -5,8 +5,9 @@ import { FormField } from "@/web/components/shell/form-field";
 import { Button } from "@/web/components/ui/button";
 import { Input } from "@/web/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/ui/popover";
+import { refusedName } from "@/web/components/views/view-dialogs";
 import { usePickedFor } from "@/web/hooks/layout.hook";
-import { useViewMutations } from "@/web/hooks/views.hook";
+import { type NameRefusal, useViewMutations } from "@/web/hooks/views.hook";
 
 /**
  * Names the search in force. A name already taken is the one failure the person can fix, so the
@@ -17,7 +18,7 @@ export function NameView() {
   const how = usePickedFor();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
-  const [taken, setTaken] = useState(false);
+  const [refusal, setRefusal] = useState<NameRefusal | null>(null);
 
   return (
     <Popover
@@ -25,7 +26,7 @@ export function NameView() {
       onOpenChange={(next) => {
         setOpen(next);
         setName("");
-        setTaken(false);
+        setRefusal(null);
       }}
     >
       <PopoverTrigger render={<ChipButton />}>Save this search</PopoverTrigger>
@@ -37,18 +38,15 @@ export function NameView() {
             if (!name.trim()) return;
             const result = await save(name.trim(), how);
             if (result === "saved") setOpen(false);
-            else if (result === "taken") setTaken(true);
+            else if (result === "taken" || result === "inTrash") setRefusal(result);
           }}
         >
-          <FormField
-            label="View name"
-            error={taken ? "A view with this name already exists" : undefined}
-          >
+          <FormField label="View name" error={refusedName(refusal)}>
             <Input
               placeholder="Name this view"
               value={name}
               onChange={(e) => {
-                setTaken(false);
+                setRefusal(null);
                 setName(e.target.value);
               }}
             />

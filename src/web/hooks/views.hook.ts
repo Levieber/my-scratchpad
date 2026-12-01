@@ -6,8 +6,30 @@ import { useSearch } from "@/web/hooks/search.hook";
 import { api, isApiError, type NewView, type View, type ViewPatch } from "@/web/lib/api";
 import { handle } from "@/web/lib/failures";
 import { keys, queryClient } from "@/web/lib/queries";
+import { Store } from "@/web/lib/store";
+
+import { offerUndo } from "./trash.hook";
 
 const SAVING = "saving:";
+
+/** The view being renamed, and the one waiting for the person to confirm its delete. */
+export const renamingView = new Store<View | null>(null);
+export const deletingView = new Store<View | null>(null);
+
+/** Why a name can't be had: another view has it, or one in Recently deleted does. */
+export type NameRefusal = "taken" | "inTrash";
+
+const refusalOf = (e: unknown): NameRefusal | null =>
+  isApiError(e, "viewExists") ? "taken" : isApiError(e, "viewNameInTrash") ? "inTrash" : null;
+
+/** "Plans copy", else "Plans copy 2", … : the first name no view has, ignoring case. */
+export function copyName(name: string, views: readonly View[]) {
+  const taken = new Set(views.map((v) => v.name.toLowerCase()));
+  for (let n = 1; ; n++) {
+    const candidate = n === 1 ? `${name} copy` : `${name} copy ${n}`;
+    if (!taken.has(candidate.toLowerCase())) return candidate;
+  }
+}
 
 /** A view shown before the server has it: it may yet be refused (a name already taken). */
 export const isSaving = (view: View) => view.id.startsWith(SAVING);
@@ -83,20 +105,55 @@ export function useViewMutations() {
     },
     onSettled: refetch,
   });
+  // A name refused is the person's to fix in the form, so it isn't reported as a failure here.
+  const rename = useMutation({
+    mutationFn: ({ view, name }: { view: View; name: string }) => api.updateView(view.id, { name }),
+    onMutate: ({ view, name }) =>
+      optimistic((v) => v.map((x) => (x.id === view.id ? { ...x, name } : x))),
+    onError: rollback,
+    onSettled: refetch,
+  });
+  /** Saves a view, saying why a name was refused: the one failure the person can fix. */
+  const saveAs = async (view: NewView) => {
+    try {
+      await create.mutateAsync(view);
+      return "saved" as const;
+    } catch (e) {
+      const refusal = refusalOf(e);
+      if (refusal) return refusal;
+      handle(e);
+      return "failed" as const;
+    }
+  };
   return {
-    /** Says whether the name was taken, the one failure the person can fix. */
-    save: async (name: string, how: Pick<NewView, "layout" | "options"> = {}) => {
+    save: (name: string, how: Pick<NewView, "layout" | "options"> = {}) =>
+      saveAs({ name, query: q.trim(), ...how }),
+    /** The view as it is, under the first free "… copy" name. */
+    duplicate: (view: View, views: readonly View[]) =>
+      saveAs({
+        name: copyName(view.name, views),
+        query: view.query,
+        layout: view.layout as NewView["layout"],
+        options: view.options,
+      }),
+    /** Send only what changed, so what another client set survives. */
+    update: (view: View, patch: ViewPatch) => update.mutate({ view, patch }),
+    /** The same view (same id) under a new name, unless another has it. */
+    rename: async (view: View, name: string) => {
       try {
-        await create.mutateAsync({ name, query: q.trim(), ...how });
-        return "saved" as const;
+        await rename.mutateAsync({ view, name });
+        return "renamed" as const;
       } catch (e) {
-        if (isApiError(e, "viewExists")) return "taken" as const;
+        const refusal = refusalOf(e);
+        if (refusal) return refusal;
         handle(e);
         return "failed" as const;
       }
     },
-    /** Send only what changed, so what another client set survives. */
-    update: (view: View, patch: ViewPatch) => update.mutate({ view, patch }),
-    remove: (view: View) => remove.mutate(view),
+    /** To Recently deleted, with Undo offered for a few seconds. */
+    remove: (view: View) =>
+      offerUndo(`Deleted the view "${view.name}"`, remove.mutateAsync(view), () =>
+        api.restoreView(view.id),
+      ),
   };
 }

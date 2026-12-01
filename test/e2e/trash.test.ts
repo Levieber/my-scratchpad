@@ -1,0 +1,165 @@
+// Deleting in the app (#21): a view's delete asks first and lives in its menu, every delete offers
+// Undo, and Settings › Recently deleted restores or ends what was deleted.
+import { expect, test } from "bun:test";
+
+import { describeE2E, eventually, openNote, row, useApp, violations } from "@test/e2e/support";
+import type { Page } from "playwright-core";
+
+import type { View } from "@/shared/domain";
+import type { Trash } from "@/shared/trash";
+
+describeE2E("recently deleted", () => {
+  const app = useApp();
+
+  const api = async <T>(method: string, path: string, body?: unknown) => {
+    const res = await fetch(new URL(path, app.server.url), {
+      method,
+      headers: { "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return (res.status === 204 ? null : await res.json()) as T;
+  };
+  const views = () => api<View[]>("GET", "/api/views");
+  const trash = () => api<Trash>("GET", "/api/trash");
+
+  const views_ = (page: Page) => page.getByRole("group", { name: "Saved views" });
+  const menuOf = (page: Page, name: string) =>
+    page.getByRole("button", { name: `Options for the view "${name}"` });
+
+  test("a view's chip has no one-click delete: its menu asks first, naming the search and layout, then offers Undo", async () => {
+    await api("POST", "/api/views", {
+      name: "Checklists",
+      query: "#home kind:reference",
+      layout: "grid",
+    });
+    const page = await app.open(1280);
+    await views_(page).getByRole("button", { name: "Checklists", exact: true }).waitFor();
+    expect(await page.getByRole("button", { name: /^Delete view/ }).count()).toBe(0);
+
+    await menuOf(page, "Checklists").click();
+    const menu = page.getByRole("menu");
+    for (const item of ["Rename…", "Layout: grid", "Duplicate", "Delete view…"])
+      await menu.getByRole("menuitem", { name: item }).waitFor();
+    await menu.getByRole("menuitem", { name: "Delete view…" }).click();
+
+    const dialog = page.getByRole("alertdialog");
+    await dialog.getByText('Delete the view "Checklists"?').waitFor();
+    const said = await dialog.textContent();
+    expect(said).toContain("#home kind:reference");
+    expect(said).toContain("as a grid");
+    expect(said).toContain("Your notes stay");
+    await dialog.getByRole("button", { name: "Delete view" }).click();
+
+    await views_(page)
+      .getByRole("button", { name: "Checklists", exact: true })
+      .waitFor({ state: "detached" });
+    const toast = page.getByText('Deleted the view "Checklists"');
+    await toast.waitFor();
+    await eventually(async () =>
+      expect((await trash()).views.map((v) => v.name)).toEqual(["Checklists"]),
+    );
+    await page.getByRole("button", { name: "Undo" }).click();
+    await views_(page).getByRole("button", { name: "Checklists", exact: true }).waitFor();
+    expect((await views()).find((v) => v.name === "Checklists")).toMatchObject({ layout: "grid" });
+    expect((await trash()).views).toEqual([]);
+  }, 20_000);
+
+  test("a rename keeps the view; a name another view has, or one in the trash, is refused and said why", async () => {
+    const kept = await api<View>("POST", "/api/views", { name: "Inbox", query: "#inbox" });
+    await api("POST", "/api/views", { name: "Today", query: "#today" });
+    const gone = await api<View>("POST", "/api/views", { name: "Someday", query: "#someday" });
+    await api("DELETE", `/api/views/${gone.id}`);
+    const page = await app.open(1280);
+
+    await menuOf(page, "Inbox").click();
+    await page.getByRole("menuitem", { name: "Rename…" }).click();
+    const field = page.getByRole("textbox", { name: "View name" });
+    await field.fill("Today");
+    await page.getByRole("button", { name: "Rename", exact: true }).click();
+    await page.getByText("A view with this name already exists").waitFor();
+    await field.fill("Someday");
+    await page.getByRole("button", { name: "Rename", exact: true }).click();
+    await page.getByText("A view in Recently deleted has this name").waitFor();
+    await field.fill("Mail");
+    await page.getByRole("button", { name: "Rename", exact: true }).click();
+    await views_(page).getByRole("button", { name: "Mail", exact: true }).waitFor();
+    expect((await views()).find((v) => v.id === kept.id)?.name).toBe("Mail");
+
+    // Saving the search in force under the trashed view's name is refused the same way.
+    await page.getByRole("searchbox").fill("#elsewhere");
+    await page.getByRole("button", { name: "Save this search" }).click();
+    await page.getByRole("textbox", { name: "View name" }).fill("someday");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByText("A view in Recently deleted has this name").waitFor();
+  }, 20_000);
+
+  test("Duplicate saves the view again under a free name", async () => {
+    await api("POST", "/api/views", { name: "Reading", query: "#read", layout: "table" });
+    const page = await app.open(1280);
+    await menuOf(page, "Reading").click();
+    await page.getByRole("menuitem", { name: "Duplicate" }).click();
+    await eventually(async () =>
+      expect((await views()).find((v) => v.name === "Reading copy")).toMatchObject({
+        query: "#read",
+        layout: "table",
+      }),
+    );
+  });
+
+  test("a deleted note goes to Recently deleted, and Undo brings it back open", async () => {
+    await app.api.create({ title: "Undo me", body: "kept" });
+    const page = await app.open(1280);
+    await openNote(page, "Undo me");
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    const dialog = page.getByRole("alertdialog");
+    expect(await dialog.textContent()).toContain("Recently deleted");
+    await dialog.getByRole("button", { name: "Delete" }).click();
+    await row(page, "Undo me").waitFor({ state: "detached" });
+    await page.getByText('Deleted "Undo me"').waitFor();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await row(page, "Undo me").waitFor();
+    expect(await page.getByPlaceholder("Title").inputValue()).toBe("Undo me");
+  }, 20_000);
+
+  test("Settings › Recently deleted restores a note, and deletes a view permanently after saying backups keep it", async () => {
+    const note = await app.api.create({ title: "Restore me", body: "x" });
+    await api("DELETE", `/api/notes/${note.id}`);
+    const view = await api<View>("POST", "/api/views", { name: "End me", query: "#end" });
+    await api("DELETE", `/api/views/${view.id}`);
+
+    const page = await app.open(320, "/settings");
+    const section = page.getByRole("region", { name: "Recently deleted" });
+    await section.getByText("Restore me").waitFor();
+    await section.getByText("End me").waitFor();
+    expect(await violations(page)).toEqual([]);
+
+    await section.getByRole("button", { name: 'Restore "Restore me"' }).click();
+    await section.getByText("Restore me").waitFor({ state: "detached" });
+    expect((await app.api.get(note.id)).title).toBe("Restore me");
+
+    await section.getByRole("button", { name: 'Delete "End me" permanently' }).click();
+    const dialog = page.getByRole("alertdialog");
+    expect(await dialog.textContent()).toContain("stays in the server's backups until they expire");
+    expect(await violations(page)).toEqual([]);
+    await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+    await section.getByText("End me").waitFor({ state: "detached" });
+    expect((await trash()).views.map((v) => v.name)).not.toContain("End me");
+    // Its name is free again.
+    expect((await api<View>("POST", "/api/views", { name: "End me", query: "#end" })).name).toBe(
+      "End me",
+    );
+  }, 20_000);
+
+  test("a phone shows a view's menu and its dialogs within the screen", async () => {
+    await api("POST", "/api/views", { name: "Phone view", query: "#phone" });
+    const page = await app.open(320);
+    // A phone shows three chips, the view in force always among them.
+    await page.getByRole("searchbox").fill("#phone");
+    await menuOf(page, "Phone view").click();
+    await page.getByRole("menu").waitFor();
+    expect(await violations(page)).toEqual([]);
+    await page.getByRole("menuitem", { name: "Delete view…" }).click();
+    await page.getByRole("alertdialog").waitFor();
+    expect(await violations(page)).toEqual([]);
+  }, 20_000);
+});

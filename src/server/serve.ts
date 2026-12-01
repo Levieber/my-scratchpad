@@ -9,6 +9,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import type * as Redacted from "effect/Redacted";
 import type * as Runtime from "effect/Runtime";
+import * as Schedule from "effect/Schedule";
 
 import { ServerConfig } from "@/config/server";
 import { Store } from "@/server/storage/store";
@@ -111,6 +112,22 @@ export const main = Effect.gen(function* () {
         }),
       )
     : Layer.empty;
+  // Empties what has been in the trash past its days: at start, then every hour. A failure is a
+  // defect of the database, logged; the next hour tries again.
+  const trash = Layer.effectDiscard(
+    Effect.gen(function* () {
+      const store = yield* Store;
+      const sweep = store.purgeExpired.pipe(
+        Effect.tap(({ notes, views }) =>
+          notes || views
+            ? Effect.log("trash emptied").pipe(Effect.annotateLogs({ notes, views }))
+            : Effect.void,
+        ),
+        Effect.catchCause((cause) => Effect.logError("emptying the trash failed", cause)),
+      );
+      yield* Effect.forkScoped(Effect.repeat(sweep, Schedule.spaced("1 hour")));
+    }),
+  );
   const live = serverLayer({
     token,
     hostname: config.host,
@@ -120,7 +137,7 @@ export const main = Effect.gen(function* () {
     maxImportBytes: config.maxImportBytes,
     publicUrl: Option.getOrUndefined(config.publicUrl),
     bucket,
-  }).pipe(Layer.merge(backups), Layer.provide(Store.layer(config.db)));
+  }).pipe(Layer.merge(backups), Layer.merge(trash), Layer.provide(Store.layer(config.db)));
   return yield* Layer.launch(
     Layer.effectDiscard(
       HttpServer.addressFormattedWith((url) =>

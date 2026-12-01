@@ -23,8 +23,11 @@ describeE2E("export and import", () => {
     return page;
   };
 
-  const remove = (id: string) =>
-    fetch(new URL(`/api/notes/${id}`, app.server.url), { method: "DELETE" });
+  // Deleted for good: a note only in the trash keeps its id, so an import would leave it there.
+  const remove = async (id: string) => {
+    await fetch(new URL(`/api/notes/${id}`, app.server.url), { method: "DELETE" });
+    await fetch(new URL(`/api/trash/notes/${id}`, app.server.url), { method: "DELETE" });
+  };
 
   const importFile = (
     page: Page,
