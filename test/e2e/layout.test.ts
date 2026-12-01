@@ -25,6 +25,9 @@ describeE2E("layout", () => {
       await page.getByRole("button", { name: "Save this search" }).click();
       screens["naming a view"] = await violations(page);
       await page.keyboard.press("Escape");
+      // Each next step once what it opened has closed: a popover or menu still animating out can
+      // take the next click, and the step then waits for a target it never reaches.
+      await page.getByRole("textbox", { name: "View name" }).waitFor({ state: "detached" });
       await page.getByRole("searchbox").fill("");
 
       await page
@@ -34,6 +37,7 @@ describeE2E("layout", () => {
       await page.getByRole("menu").waitFor();
       screens.menu = await violations(page);
       await page.keyboard.press("Escape");
+      await page.getByRole("menu").waitFor({ state: "detached" });
 
       await openNote(page, `A long title that has to wrap somewhere on a phone ${width}`);
       await page.getByPlaceholder("Title").waitFor();

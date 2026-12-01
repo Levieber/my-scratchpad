@@ -91,6 +91,10 @@ export function useApp({ prebuilt }: { prebuilt?: () => Promise<string> } = {}):
       // The service worker caches the app and the API; these tests are about the app itself.
       serviceWorkers: "block",
     });
+    // Under the timeout of the tests that take longest (20 s): a step that can't happen fails
+    // naming its locator, and the browser stays up for the next test, instead of bun killing it
+    // with the test and failing every test after it in the file.
+    context.setDefaultTimeout(10_000);
     contexts.push(context);
     return context;
   };
