@@ -24,7 +24,7 @@ describeE2E("a slow network", () => {
     const first = await holdNext(page);
     await page.goto("/");
     await first.started;
-    await page.getByRole("searchbox").fill("zeta");
+    await page.getByRole("combobox", { name: "Search" }).fill("zeta");
     await row(page, "zeta two").waitFor();
 
     await first.release();

@@ -86,7 +86,7 @@ describeE2E("recently deleted", () => {
     expect((await views()).find((v) => v.id === kept.id)?.name).toBe("Mail");
 
     // Saving the search in force under the trashed view's name is refused the same way.
-    await page.getByRole("searchbox").fill("#elsewhere");
+    await page.getByRole("combobox", { name: "Search" }).fill("#elsewhere");
     await page.getByRole("button", { name: "Save this search" }).click();
     await page.getByRole("textbox", { name: "View name" }).fill("someday");
     await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -154,7 +154,7 @@ describeE2E("recently deleted", () => {
     await api("POST", "/api/views", { name: "Phone view", query: "#phone" });
     const page = await app.open(320);
     // A phone shows three chips, the view in force always among them.
-    await page.getByRole("searchbox").fill("#phone");
+    await page.getByRole("combobox", { name: "Search" }).fill("#phone");
     await menuOf(page, "Phone view").click();
     await page.getByRole("menu").waitFor();
     expect(await violations(page)).toEqual([]);

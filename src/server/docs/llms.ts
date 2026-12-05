@@ -49,7 +49,7 @@ List, tags, views, pins and shares carry a weak \`ETag\`; a client that polls se
 
 ## Kinds and search
 ${KIND_NAMES.map((k) => `- ${k}: ${KINDS[k]}`).join("\n")}
-A use case is a tag, not a kind. \`q\` takes operators: \`kind:reference #checklist #launch\` finds launch checklists; repeat \`tag=\` to require several tags. \`author:human\`, \`author:agent\` (anyone who isn't the human) or \`author:<name>\` narrows by who created the note.
+A use case is a tag, not a kind. \`q\` takes operators: \`kind:reference #checklist #launch\` finds launch checklists; repeat \`tag=\` to require several tags. \`author:human\`, \`author:agent\` (anyone who isn't the human) or \`author:<name>\` narrows by who created the note. \`#status:*\` is any value of a tag prefix, \`#a|#b\` either tag, \`in:<page id or title>\` the notes under a page at any depth (\`in:"Two words"\`; a title names the latest updated note with it), and a leading \`-\` excludes: \`-#log\`, \`-kind:reference\`, \`-author:human\`.
 
 ## Errors
 Non-2xx responses are \`{ "error": "<code>", "message": "<english>" }\`. Branch on the code:

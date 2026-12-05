@@ -23,6 +23,15 @@ export type ListQuery = {
   author?: string;
   /** Notes must carry every one of these. */
   tags?: readonly string[];
+  /** Notes must carry one tag of each group; a pattern ending in `*` is a prefix (`status:*`). */
+  anyTags?: readonly (readonly string[])[];
+  /** Tags (or prefixes, as in anyTags) the notes must not carry. */
+  notTags?: readonly string[];
+  notKinds?: readonly string[];
+  /** As author, each one excluded. */
+  notAuthors?: readonly string[];
+  /** Only the notes under this page at any depth: an id, or a title as a link reads it. */
+  under?: string;
   /** Only the notes under this page; `none` for those at the top. */
   parent?: string;
   limit?: number;
@@ -75,16 +84,47 @@ export const makeNotes = (
         return yield* new InvalidParent({ reason: "That page is under this note already" });
     });
 
-  const list = ({
-    q,
-    kind,
-    author,
-    tags = [],
-    parent,
-    limit = 50,
-    offset = 0,
-    trash = false,
-  }: ListQuery = {}) => {
+  // Tags are stored lowercased.
+  const tagIs = (tag: string) =>
+    sql`EXISTS (SELECT 1 FROM json_each(n.tags) WHERE value = ${tag.toLowerCase()})`;
+  // A pattern ending in `*` is a prefix: `status:*` is any status.
+  const hasTag = (pattern: string) =>
+    pattern.endsWith("*")
+      ? sql`EXISTS (SELECT 1 FROM json_each(n.tags)
+              WHERE instr(value, ${pattern.slice(0, -1).toLowerCase()}) = 1)`
+      : tagIs(pattern);
+
+  const authorIs = (author: string) =>
+    author.toLowerCase() === "agent"
+      ? sql`n.author <> 'human'`
+      : sql`lower(n.author) = ${author.toLowerCase()}`;
+
+  // The page is read as a link reads its target, so `in:` and `[[...]]` never disagree; a title
+  // that names no note finds nothing, as a mistyped `kind:` does.
+  const list = (query: ListQuery = {}): Effect.Effect<Note[]> =>
+    Effect.gen(function* () {
+      if (query.under === undefined) return yield* listWhere(query);
+      const page = (yield* resolveLinks([query.under])).get(query.under);
+      return page ? yield* listWhere(query, page) : [];
+    });
+
+  const listWhere = (
+    {
+      q,
+      kind,
+      author,
+      tags = [],
+      anyTags = [],
+      notTags = [],
+      notKinds = [],
+      notAuthors = [],
+      parent,
+      limit = 50,
+      offset = 0,
+      trash = false,
+    }: ListQuery,
+    page?: string,
+  ) => {
     const where = trash ? [] : [sql.literal(ALIVE)];
     let from = sql.literal("notes n");
     if (q?.trim()) {
@@ -98,12 +138,22 @@ export const makeNotes = (
       where.push(sql`notes_fts MATCH ${terms.join(" ")}`);
     }
     if (kind) where.push(sql`n.kind = ${kind}`);
-    if (author) {
-      if (author.toLowerCase() === "agent") where.push(sql`n.author <> 'human'`);
-      else where.push(sql`lower(n.author) = ${author.toLowerCase()}`);
-    }
-    for (const tag of tags)
-      where.push(sql`EXISTS (SELECT 1 FROM json_each(n.tags) WHERE value = ${tag.toLowerCase()})`);
+    for (const k of notKinds) where.push(sql`n.kind <> ${k}`);
+    if (author) where.push(authorIs(author));
+    for (const a of notAuthors) where.push(sql`NOT (${authorIs(a)})`);
+    for (const tag of tags) where.push(tagIs(tag));
+    for (const group of anyTags) where.push(sql.or(group.map(hasTag)));
+    for (const tag of notTags) where.push(sql`NOT ${hasTag(tag)}`);
+    // Down from the page, not through one in the trash: NOTE_COLUMNS reads its children as at
+    // the top, so they are no longer under the page.
+    if (page)
+      where.push(sql`n.id IN (
+        WITH RECURSIVE under(id) AS (
+          SELECT id FROM notes WHERE parent_id = ${page} AND deleted_at IS NULL
+          UNION SELECT c.id FROM notes c JOIN under u ON c.parent_id = u.id
+          WHERE c.deleted_at IS NULL
+        )
+        SELECT id FROM under)`);
     // At the top: no page, or a page in the trash (NOTE_COLUMNS reads its parent as none).
     if (parent)
       where.push(

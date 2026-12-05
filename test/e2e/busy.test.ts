@@ -69,7 +69,7 @@ describeE2E("a busy scratchpad", () => {
     await found.filter({ hasText: "#tail-25" }).click();
 
     await eventually(async () =>
-      expect(await page.getByRole("searchbox", { name: "Search" }).inputValue()).toBe("#tail-25"),
+      expect(await page.getByRole("combobox", { name: "Search" }).inputValue()).toBe("#tail-25"),
     );
     // A selected tag stays in sight once the picker is closed.
     await page.keyboard.press("Escape");
@@ -87,7 +87,7 @@ describeE2E("a busy scratchpad", () => {
     await more.getByRole("button", { name: "Busy view 9", exact: true }).click();
 
     await eventually(async () =>
-      expect(await page.getByRole("searchbox", { name: "Search" }).inputValue()).toBe("#busy-9"),
+      expect(await page.getByRole("combobox", { name: "Search" }).inputValue()).toBe("#busy-9"),
     );
     await page.keyboard.press("Escape");
     expect(

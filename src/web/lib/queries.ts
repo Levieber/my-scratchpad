@@ -21,6 +21,10 @@ export const keys = {
   children: (parent: string) => [server, "notes", "children", parent] as const,
   /** The notes linking to a note. */
   backlinks: (id: string) => [server, "notes", "backlinks", id] as const,
+  /** The pages whose words start with `text`, for `in:` in the search box. */
+  pageChoices: (text: string) => [server, "notes", "pages", text] as const,
+  /** A note's title, or null for an id no note has: what an `in:` chip shows. */
+  title: (id: string) => [server, "notes", "title", id] as const,
   /** The pages above a note under `parent`, from the top down. */
   path: (id: string, parent: string) => [server, "notes", "path", id, parent] as const,
   revisions: (id: string) => [server, "revisions", id] as const,

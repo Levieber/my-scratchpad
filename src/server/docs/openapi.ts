@@ -339,7 +339,7 @@ const listFilters = [
     in: "query",
     schema: { type: "string" },
     description:
-      "Full-text search. `kind:<kind>`, `author:<who>` and `#<tag>` narrow it, e.g. `kind:reference #launch seo` or `author:agent`",
+      "Full-text search. `kind:<kind>`, `author:<who>` and `#<tag>` narrow it, e.g. `kind:reference #launch seo` or `author:agent`. `#status:*` is any value of a tag prefix, `#a|#b` either tag, `in:<page id or title>` the notes under a page at any depth (a title names the latest updated note with it; quote one with spaces), and a leading `-` excludes: `-#log`, `-kind:reference`, `-author:human`",
   },
   { name: "kind", in: "query", schema: { type: "string", enum: KIND_NAMES } },
   {

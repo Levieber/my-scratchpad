@@ -55,7 +55,7 @@ const Search = tool(
     query: Schema.optional(
       described(
         Schema.String,
-        "Full-text search terms; omit to list recent notes. Also takes `kind:reference`, `author:agent` and `#tag` operators",
+        "Full-text search terms; omit to list recent notes. Also takes `kind:reference`, `author:agent` and `#tag` operators, `#status:*` (any value of a tag prefix), `#a|#b` (either tag), `in:<page id or title>` (under a page, at any depth) and a leading `-` to exclude (`-#log`, `-kind:reference`, `-author:human`)",
       ),
     ),
     tags: Schema.optional(described(Schema.Array(Schema.String), "Notes must carry all of these")),
@@ -196,7 +196,7 @@ const SaveView = tool(
     name: described(Schema.String, "Unique, ignoring case"),
     query: described(
       Schema.String,
-      "What goes in the search box: words plus `kind:`, `author:` and `#tag` operators",
+      "What goes in the search box: words plus `kind:`, `author:`, `#tag`, `#prefix:*`, `#a|#b`, `in:<page>` and `-` (exclude) operators",
     ),
     layout: Schema.optional(
       described(

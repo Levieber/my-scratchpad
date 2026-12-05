@@ -1,0 +1,28 @@
+import { describe, expect, test } from "bun:test";
+
+import { operatorChips } from "@/web/lib/query-chips";
+
+describe("operatorChips", () => {
+  test("one chip per operator the filter and tag chips can't show", () => {
+    expect(
+      operatorChips('seo #launch kind:note #status:* -#log -kind:reference in:"Home renovation"'),
+    ).toEqual([
+      { token: "#status:*", label: "any status", excluded: false },
+      { token: "-#log", label: "#log", excluded: true },
+      { token: "-kind:reference", label: "reference", excluded: true },
+      {
+        token: 'in:"Home renovation"',
+        label: "in Home renovation",
+        excluded: false,
+        page: "Home renovation",
+      },
+    ]);
+  });
+
+  test("either tag, an excluded author, and nothing for half-typed operators", () => {
+    expect(operatorChips("#a|#b -author:human -# in: #")).toEqual([
+      { token: "#a|#b", label: "#a or #b", excluded: false },
+      { token: "-author:human", label: "by human", excluded: true },
+    ]);
+  });
+});
