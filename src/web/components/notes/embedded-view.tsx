@@ -7,7 +7,7 @@ import { QuietButton } from "@/web/components/shell/quiet";
 import { useEmbedListed } from "@/web/hooks/listed.hook";
 import { useViews } from "@/web/hooks/notes.hook";
 import { useSearch } from "@/web/hooks/search.hook";
-import { useViewOptions } from "@/web/hooks/view-option.hook";
+import { useEmbedOptions } from "@/web/hooks/view-option.hook";
 import { useWide } from "@/web/hooks/wide.hook";
 import type { View } from "@/web/lib/api";
 import { session } from "@/web/lib/session";
@@ -57,7 +57,7 @@ function Shown({
   limit: number;
 }) {
   const listed = useEmbedListed(query, limit);
-  const options = useViewOptions(query, view);
+  const options = useEmbedOptions(view);
   const { filter } = useSearch();
   const wide = useWide();
   return (

@@ -130,12 +130,26 @@ describeE2E("embedded views", () => {
     await eventually(async () =>
       expect(await titles.allInnerTexts()).toEqual(["a embtable", "b embtable"]),
     );
+    // A search's embed keeps its order to itself: the main list's table of that search isn't sorted.
+    await page.getByRole("button", { name: "Back to list" }).click();
+    await page.getByRole("searchbox").fill("#embtable");
+    await page
+      .getByRole("group", { name: "Layout" })
+      .getByRole("button", { name: "Table" })
+      .click();
+    const header = page
+      .getByRole("navigation", { name: "Notes" })
+      .getByRole("columnheader", { name: "Title" });
+    await header.waitFor();
+    expect(await header.getAttribute("aria-sort")).toBeNull();
 
-    const pages = page.getByRole("region", { name: "Embedded view: #embpages" });
+    const other = await app.open(1280);
+    await openNote(other, "Embed layouts home");
+    const pages = other.getByRole("region", { name: "Embedded view: #embpages" });
     await pages.getByRole("button", { name: /the pages under "Embed parent"/ }).click();
     await pages.getByRole("button", { name: "Embed child", exact: true }).click();
     await eventually(async () =>
-      expect(await page.getByPlaceholder("Title").inputValue()).toBe("Embed child"),
+      expect(await other.getByPlaceholder("Title").inputValue()).toBe("Embed child"),
     );
   }, 30_000);
 });

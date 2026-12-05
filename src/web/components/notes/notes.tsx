@@ -2,9 +2,7 @@ import { TABLE_COLUMNS } from "@/shared/layouts";
 import { NoteLayout, useShownLayout } from "@/web/components/notes/note-layout";
 import { useLayout } from "@/web/hooks/layout.hook";
 import { useListed } from "@/web/hooks/listed.hook";
-import { useSearch } from "@/web/hooks/search.hook";
-import { useViewOptions } from "@/web/hooks/view-option.hook";
-import { useActiveView } from "@/web/hooks/views.hook";
+import { useListOptions } from "@/web/hooks/view-option.hook";
 
 /** The notes of the search in force, in the layout chosen for it. */
 export function Notes({
@@ -15,7 +13,7 @@ export function Notes({
   const listed = useListed();
   const { layout, unknown } = useLayout();
   const shown = useShownLayout(layout, beside);
-  const options = useViewOptions(useSearch().q, useActiveView());
+  const options = useListOptions();
   return (
     <nav className="min-h-0 flex-1 scroll-column" aria-label="Notes" data-layout={shown}>
       {unknown && !beside && (

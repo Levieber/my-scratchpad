@@ -4,15 +4,13 @@ import { replacing } from "@/shared/layouts";
 import type { LayoutOptions } from "@/web/components/notes/layout-settings";
 import { useSearch } from "@/web/hooks/search.hook";
 import { useStore } from "@/web/hooks/store.hook";
-import { useViewMutations } from "@/web/hooks/views.hook";
+import { sameQuery, useActiveView, useViewMutations } from "@/web/hooks/views.hook";
 import type { NewView, View } from "@/web/lib/api";
 import { Store } from "@/web/lib/store";
 
-// Options set on this page for a search (the main list's, an embed's), by the search as views
-// compare them: they show at once, even offline, over the view's.
-const picked = new Store<Readonly<Record<string, Record<string, unknown>>>>({});
-
-const searchKey = (q: string) => q.trim().toLowerCase();
+// Options set on this page for the main list's search: they show at once, even offline, over the
+// view's.
+const picked = new Store<{ q: string; values: Record<string, unknown> } | null>(null);
 
 /**
  * The options set for the search in force while it has no view, for a view saved now to keep:
@@ -20,35 +18,62 @@ const searchKey = (q: string) => q.trim().toLowerCase();
  */
 export function usePickedOptions(): Pick<NewView, "options"> {
   const { q } = useSearch();
-  const set = Object.entries(useStore(picked)[searchKey(q)] ?? {}).filter(
+  const pick = useStore(picked);
+  const set = Object.entries(pick && sameQuery(pick.q, q) ? pick.values : {}).filter(
     ([, value]) => value !== null,
   );
   return set.length ? { options: Object.fromEntries(set) } : {};
 }
 
+/** The change to `view` that sets option `name` to `next`: only that option is sent. */
+const optionPatch = (view: View, name: string, next: unknown, whole: boolean) => ({
+  options: { [name]: whole ? replacing(view.options[name], next) : next },
+});
+
 /**
- * The layout options of the search `q`, and setting them: kept by `view`, the view showing it, if
- * there is one (the search in force's, or the one an embed names). Only the option set is sent,
- * so the view's others, known here or not, stay as they are.
+ * The main list's layout options, for the search in force: kept by its view, if it has one. Only
+ * the option set is sent, so the view's others, known here or not, stay as they are.
  */
-export function useViewOptions(q: string, view: View | undefined): LayoutOptions {
+export function useListOptions(): LayoutOptions {
+  const { q } = useSearch();
+  const view = useActiveView();
   const { update } = useViewMutations();
-  const mine = useStore(picked)[searchKey(q)] ?? {};
+  const pick = useStore(picked);
+  const mine = pick && sameQuery(pick.q, q) ? pick.values : {};
   return {
     get: (name) => (name in mine ? mine[name] : view?.options[name]),
     set: (name, next, whole) => {
-      picked.set({ ...picked.get(), [searchKey(q)]: { ...mine, [name]: next } });
-      if (view)
-        update(view, { options: { [name]: whole ? replacing(view.options[name], next) : next } });
+      picked.set({ q, values: { ...mine, [name]: next } });
+      if (view) update(view, optionPatch(view, name, next, whole));
     },
   };
 }
 
-/** Options from `initial`, changed on this page only and never sent: a shared note's views. */
-export function useLocalOptions(initial: Record<string, unknown>): LayoutOptions {
-  const [values, setValues] = useState(initial);
+/**
+ * Options from `base`, changed on this page only and never sent: what a shared note's views show,
+ * and what an embed shows over its view's. What is set here wins while the page is open; the rest
+ * follows `base` as it changes.
+ */
+export function usePageOptions(base: Record<string, unknown>): LayoutOptions {
+  const [mine, setMine] = useState<Record<string, unknown>>({});
   return {
-    get: (name) => values[name],
-    set: (name, next) => setValues((v) => ({ ...v, [name]: next })),
+    get: (name) => (name in mine ? mine[name] : base[name]),
+    set: (name, next) => setMine((m) => ({ ...m, [name]: next })),
+  };
+}
+
+/**
+ * An embedded view's options: the view it names keeps them, as the main list's view does; a
+ * search's own (`query:`) are this page's alone, apart from the main list's.
+ */
+export function useEmbedOptions(view: View | undefined): LayoutOptions {
+  const { update } = useViewMutations();
+  const page = usePageOptions(view?.options ?? {});
+  return {
+    get: page.get,
+    set: (name, next, whole) => {
+      page.set(name, next, whole);
+      if (view) update(view, optionPatch(view, name, next, whole));
+    },
   };
 }

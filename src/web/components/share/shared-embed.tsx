@@ -4,7 +4,7 @@ import { type Embed, embedKey } from "@/shared/embeds";
 import { shownLayout, TABLE_COLUMNS } from "@/shared/layouts";
 import { NoteLayout } from "@/web/components/notes/note-layout";
 import { ListMessage } from "@/web/components/shell/list-message";
-import { useLocalOptions } from "@/web/hooks/view-option.hook";
+import { usePageOptions } from "@/web/hooks/view-option.hook";
 import type { SharedNote } from "@/web/lib/api";
 import { sharedListed } from "@/web/lib/shared-note";
 
@@ -21,7 +21,7 @@ const NONE: SharedNote["embeds"][number] = { key: "", layout: null, options: {},
 export function SharedEmbed({ embed, found }: { embed: Embed; found: SharedNote["embeds"] }) {
   const key = embedKey(embed);
   const shown = found.find((e) => e.key === key) ?? NONE;
-  const options = useLocalOptions(shown.options);
+  const options = usePageOptions(shown.options);
   const label = embed.view ?? embed.query ?? "";
   return (
     <section

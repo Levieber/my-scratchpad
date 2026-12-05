@@ -16,7 +16,8 @@ import type { Note } from "@/web/lib/api";
 import { Store } from "@/web/lib/store";
 import { cn } from "@/web/lib/utils";
 
-// Which pages are open, kept while the app is: switching layout or opening a note keeps them.
+// Which pages are open, kept while the app is: switching layout or opening a note keeps them, and
+// a page opened in one tree (the main list, an embed) is open in the others too.
 const expanded = new Store<ReadonlySet<string>>(new Set());
 
 const toggle = (id: string) => {
