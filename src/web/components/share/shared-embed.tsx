@@ -1,6 +1,6 @@
 import { LockIcon } from "lucide-react";
 
-import { type Embed, embedKey } from "@/shared/embeds";
+import { type Embed, embedKey, embedOptions } from "@/shared/embeds";
 import { shownLayout, TABLE_COLUMNS } from "@/shared/layouts";
 import { NoteLayout } from "@/web/components/notes/note-layout";
 import { ListMessage } from "@/web/components/shell/list-message";
@@ -21,7 +21,8 @@ const NONE: SharedNote["embeds"][number] = { key: "", layout: null, options: {},
 export function SharedEmbed({ embed, found }: { embed: Embed; found: SharedNote["embeds"] }) {
   const key = embedKey(embed);
   const shown = found.find((e) => e.key === key) ?? NONE;
-  const options = usePageOptions(shown.options);
+  // What the block sets itself wins over its view's, which is all the server sends.
+  const options = usePageOptions({ ...shown.options, ...embedOptions(embed) });
   const label = embed.view ?? embed.query ?? "";
   return (
     <section

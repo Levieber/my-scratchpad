@@ -82,7 +82,7 @@ export function columnsOf(notes: readonly Note[], g: GroupBy): Column[] {
   const tagOf = (value: string) => (g.by === "prefix" ? g.prefix + value : value);
   const columns: Column[] = values.map((value) => ({
     key: value,
-    label: value,
+    label: labelOf(value),
     notes: [],
     tag: tagOf(value),
   }));
@@ -92,6 +92,10 @@ export function columnsOf(notes: readonly Note[], g: GroupBy): Column[] {
 }
 
 const unique = (values: readonly string[]) => [...new Set(values)];
+
+// A column says its tag's value as a heading does, first letter up (`todo` is "Todo"), like the
+// columns pad names itself ("No status", "Under way"); the tag stays as it is written.
+const labelOf = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 
 const noneLabel = (g: GroupBy) =>
   g.by === "prefix" ? `No ${g.prefix.replace(/[:/=-]+$/, "")}` : "None of these";

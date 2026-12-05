@@ -64,7 +64,7 @@ describeE2E("embedded views", () => {
     await other.getByText("No saved view is named “Nobody's view”.").waitFor();
   }, 25_000);
 
-  test("an embedded board moves notes by Move to and by dragging, and keeps its columns in its view", async () => {
+  test("an embedded board moves notes by Move to and by dragging, keeps its columns in its view, and groups as its block says", async () => {
     const moved = await app.api.create({
       title: "Embed move",
       body: "x",
@@ -76,15 +76,25 @@ describeE2E("embedded views", () => {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ name: "Embedded board", query: "#embboard", layout: "board" }),
     });
-    await app.api.create({ title: "Embed board home", body: block("view: embedded board") });
+    // Tagged as its views' notes are: a note isn't among its own embeds' notes.
+    await app.api.create({
+      title: "Embed board home",
+      body: `${block("view: embedded board")}\n\n${block("query: #embboard\nlayout: board\ngroup: checklist")}`,
+      tags: ["embboard"],
+    });
     const page = await app.open(1280);
     await openNote(page, "Embed board home");
     const embedded = page.getByRole("region", { name: "Embedded view: embedded board" });
     const todo = embedded.getByRole("region", { name: "todo" });
     await todo.getByRole("button", { name: "Embed move", exact: true }).waitFor();
+    expect(await embedded.getByRole("button", { name: "Embed board home" }).count()).toBe(0);
+    // A block's own group: wins over its view's.
+    const checklist = page.getByRole("region", { name: "Embedded view: #embboard" });
+    await checklist.getByRole("region", { name: "No tasks" }).getByText("Embed move").waitFor();
 
     await todo.getByRole("button", { name: 'Options for "Embed move"' }).click();
-    await page.getByRole("menuitemradio", { name: "doing" }).click();
+    await page.getByRole("menuitem", { name: "Move to" }).click();
+    await page.getByRole("menuitemradio", { name: "Doing" }).click();
     await eventually(async () =>
       expect((await app.api.get(moved.id)).tags).toEqual(["embboard", "status:doing"]),
     );

@@ -96,6 +96,9 @@ describeE2E("share links", () => {
     // Its tags show, but those its column says; nothing of the note that isn't shared.
     expect(await board.getByText("#chores").count()).toBe(2);
     expect(await visitor.getByText("Unshared chore").count()).toBe(0);
+    // An empty column is somewhere to move a note to: a visitor moves none, so it isn't shown.
+    expect(await board.getByRole("region", { name: "Doing" }).count()).toBe(0);
+    expect(await board.getByRole("region", { name: "No status" }).count()).toBe(0);
     // Read-only: no menus, nothing to drag, no columns picker.
     expect(await visitor.getByRole("button", { name: /^Options for/ }).count()).toBe(0);
     expect(await visitor.locator("[draggable=true]").count()).toBe(0);

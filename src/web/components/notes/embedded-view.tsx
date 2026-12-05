@@ -1,5 +1,5 @@
-import type { Embed } from "@/shared/embeds";
-import { type Layout, shownLayout, TABLE_COLUMNS } from "@/shared/layouts";
+import { type Embed, embedOptions } from "@/shared/embeds";
+import { shownLayout, TABLE_COLUMNS } from "@/shared/layouts";
 import { sameTitle } from "@/shared/links";
 import { NoteLayout } from "@/web/components/notes/note-layout";
 import { ListMessage } from "@/web/components/shell/list-message";
@@ -15,7 +15,9 @@ import { session } from "@/web/lib/session";
 /**
  * A `pad-view` block (shared/embeds.ts) shown live in the Read view: its search's notes, in its
  * layout, doing all the main list does with them. Options set here (a board's columns, a table's
- * order) are kept by the view it names, as the main list keeps them for the search in force.
+ * order) are kept by the view it names, as the main list keeps them for the search in force;
+ * what its block sets (`group:`, `columns:`) wins over the view's. The note it is in isn't among
+ * its notes.
  */
 export function EmbeddedView({ embed }: { embed: Embed }) {
   const views = useViews();
@@ -30,34 +32,25 @@ export function EmbeddedView({ embed }: { embed: Embed }) {
       {query === undefined ? (
         <ListMessage className="p-1">No saved view is named “{embed.view}”.</ListMessage>
       ) : (
-        <Shown
-          query={query}
-          label={label}
-          view={view}
-          layout={shownLayout(embed.layout ?? view?.layout ?? null).layout}
-          limit={embed.limit}
-        />
+        <Shown embed={embed} query={query} view={view} />
       )}
     </section>
   );
 }
 
 function Shown({
+  embed,
   query,
-  label,
   view,
-  layout,
-  limit,
 }: {
+  embed: Embed;
   query: string;
-  label: string;
   /** The view it names, which keeps its options. */
   view: View | undefined;
-  layout: Layout;
-  limit: number;
 }) {
-  const listed = useEmbedListed(query, limit);
-  const options = useEmbedOptions(view);
+  const label = embed.view ?? embed.query ?? "";
+  const listed = useEmbedListed(query, embed.limit);
+  const options = useEmbedOptions(view, embedOptions(embed));
   const { filter } = useSearch();
   const wide = useWide();
   return (
@@ -77,7 +70,7 @@ function Shown({
         </QuietButton>
       </header>
       <NoteLayout
-        layout={layout}
+        layout={shownLayout(embed.layout ?? view?.layout ?? null).layout}
         listed={listed}
         settings={{
           editable: true,

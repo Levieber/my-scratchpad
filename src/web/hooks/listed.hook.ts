@@ -44,17 +44,21 @@ export function useListed(): Listed {
 
 const nothing = () => {};
 
-/** What an embedded view shows: the first `limit` notes of its search, nothing pinned first. */
+/**
+ * What an embedded view shows: the first `limit` notes of its search, nothing pinned first, and
+ * not the note it is in (the one open), as a shared note's page leaves it out too (server/shares.ts).
+ */
 export function useEmbedListed(query: string, limit: number): Listed {
   const { notes, loading } = useNotes(query, limit);
+  const currentId = useEditor().current?.id;
   return {
     top: [],
-    rest: notes,
+    rest: notes.filter((n) => n.id !== currentId),
     searching: true,
     canLoadMore: false,
     loadMore: nothing,
     loading,
-    currentId: useEditor().current?.id,
+    currentId,
     kind: operatorValue(query, "kind"),
   };
 }

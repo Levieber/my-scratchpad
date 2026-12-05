@@ -63,17 +63,22 @@ export function usePageOptions(base: Record<string, unknown>): LayoutOptions {
 }
 
 /**
- * An embedded view's options: the view it names keeps them, as the main list's view does; a
- * search's own (`query:`) are this page's alone, apart from the main list's.
+ * An embedded view's options: what its block sets (`own`, shared/embeds.ts embedOptions) over what
+ * the view it names keeps. A change is kept by that view, as the main list's view keeps it, unless
+ * the block sets that option, which the view couldn't change; a search's own (`query:`) are this
+ * page's alone, apart from the main list's.
  */
-export function useEmbedOptions(view: View | undefined): LayoutOptions {
+export function useEmbedOptions(
+  view: View | undefined,
+  own: Record<string, unknown>,
+): LayoutOptions {
   const { update } = useViewMutations();
-  const page = usePageOptions(view?.options ?? {});
+  const page = usePageOptions({ ...view?.options, ...own });
   return {
     get: page.get,
     set: (name, next, whole) => {
       page.set(name, next, whole);
-      if (view) update(view, optionPatch(view, name, next, whole));
+      if (view && !(name in own)) update(view, optionPatch(view, name, next, whole));
     },
   };
 }

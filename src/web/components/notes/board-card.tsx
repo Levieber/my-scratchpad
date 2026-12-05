@@ -1,14 +1,16 @@
+import { ArrowRightLeftIcon } from "lucide-react";
+
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { NoteMenu } from "@/web/components/notes/note-menu";
 import { NoteMeta } from "@/web/components/notes/note-meta";
 import { NoteOpen } from "@/web/components/notes/note-open";
 import { ClickableCard, CoverButton } from "@/web/components/shell/clickable-card";
 import {
-  DropdownMenuGroup,
-  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
 } from "@/web/components/ui/dropdown-menu";
 import type { Note } from "@/web/lib/api";
 import type { Column } from "@/web/lib/board";
@@ -19,8 +21,8 @@ export const DRAGGED = "application/x-pad-note";
 
 /**
  * One note on a board: its title (opens it), its details and, among your own, its menu. With
- * somewhere to move it, it can be dragged to a column, or moved with the menu's "Move to", which a
- * keyboard and a finger can use too.
+ * somewhere to move it, it can be dragged to a column, or moved with the menu's "Move to" submenu,
+ * which a keyboard and a finger can use too.
  */
 export function BoardCard({
   note: n,
@@ -63,9 +65,13 @@ export function BoardCard({
         {editable && (
           <NoteMenu note={n} className="relative z-10 -mt-1.5 -mr-1.5">
             {movable && (
-              <>
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel>Move to</DropdownMenuLabel>
+              // A submenu, so the card's menu stays its size however many columns there are.
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <ArrowRightLeftIcon />
+                  Move to
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent className="max-h-80 overflow-y-auto">
                   <DropdownMenuRadioGroup
                     value={column.key}
                     onValueChange={(key) => {
@@ -79,9 +85,8 @@ export function BoardCard({
                       </DropdownMenuRadioItem>
                     ))}
                   </DropdownMenuRadioGroup>
-                </DropdownMenuGroup>
-                <DropdownMenuSeparator />
-              </>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
             )}
           </NoteMenu>
         )}

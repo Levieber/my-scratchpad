@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { EMBED_LIMITS, embedVersion, readEmbed } from "@/shared/embeds";
+import { EMBED_LIMITS, embedOptions, embedVersion, readEmbed } from "@/shared/embeds";
 
 describe("readEmbed", () => {
   test("reads a search or a saved view, with a layout and a limit", () => {
@@ -16,7 +16,7 @@ describe("readEmbed", () => {
   });
 
   test("keys it doesn't know are left out; a limit is a positive whole number, capped", () => {
-    expect(readEmbed("query: x\ncolumns: 3\nlimit: 0")).toEqual({ query: "x", limit: 10 });
+    expect(readEmbed("query: x\nwidth: 3\nlimit: 0")).toEqual({ query: "x", limit: 10 });
     expect(readEmbed("query: x\nlimit: 500")?.limit).toBe(EMBED_LIMITS.most);
   });
 
@@ -30,5 +30,37 @@ describe("readEmbed", () => {
   test("the version is on the fence: none is 1", () => {
     expect([embedVersion(undefined), embedVersion(" "), embedVersion("v3")]).toEqual([1, 1, 3]);
     expect(embedVersion("3")).toBeNaN();
+  });
+
+  test("reads how a board groups: group: and its columns:, comma separated, tags without #", () => {
+    expect(readEmbed("query: x\ngroup: Status:\ncolumns: todo, #Doing ,, done")).toEqual({
+      query: "x",
+      limit: 10,
+      group: "status:",
+      columns: ["todo", "doing", "done"],
+    });
+    expect(readEmbed("query: x\ngroup:\ncolumns:")).toEqual({ query: "x", limit: 10 });
+  });
+});
+
+describe("embedOptions", () => {
+  test("a block's group: and columns: as the board's groupBy, over its view's", () => {
+    expect(embedOptions({ group: "checklist" })).toEqual({ groupBy: { by: "checklist" } });
+    expect(embedOptions({ group: "tags", columns: ["urgent", "later"] })).toEqual({
+      groupBy: { by: "tags", tags: ["urgent", "later"] },
+    });
+    // A prefix gets its separator when it has none, so `status` is the status: tags.
+    expect(embedOptions({ group: "status", columns: ["todo"] })).toEqual({
+      groupBy: { by: "prefix", prefix: "status:", columns: ["todo"] },
+    });
+    expect(embedOptions({ group: "area/" })).toEqual({
+      groupBy: { by: "prefix", prefix: "area/" },
+    });
+  });
+
+  test("nothing it can show is no option: tags without columns, columns without a group", () => {
+    expect(embedOptions({ group: "tags" })).toEqual({});
+    expect(embedOptions({ columns: ["todo"] })).toEqual({});
+    expect(embedOptions({})).toEqual({});
   });
 });

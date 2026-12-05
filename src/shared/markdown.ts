@@ -18,9 +18,15 @@ export const PAD_EXTENSIONS: readonly { since: number; syntax: string; meaning: 
     meaning:
       "a fenced block that shows a search's notes live: `query: <search>` or `view: <saved view's name>`, then optionally `layout: list|grid` and `limit: <n>` (default 10, at most 50), one `key: value` per line; versioned on the fence (`pad-view v2`); elsewhere it is a code block",
   },
+  {
+    since: 4,
+    syntax: "```pad-view group: columns:",
+    meaning:
+      "in a `pad-view` block, `layout:` takes every layout (list, grid, table, board, pages), shown as the app's own; a board's columns come from `group: <tag prefix>` (such as `status:`), `group: tags` or `group: checklist`, with `columns: a, b, c` naming the prefix's values or the tags, in order, over the saved view's; the note holding the block is never among its notes",
+  },
 ];
 
-export const DIALECT_VERSION = 3;
+export const DIALECT_VERSION = 4;
 
 export const DIALECT = [
   `Markdown, dialect v${DIALECT_VERSION}: CommonMark, plus GFM task lists (\`- [ ]\`, \`- [x]\`), tables, strikethrough and autolinks.`,

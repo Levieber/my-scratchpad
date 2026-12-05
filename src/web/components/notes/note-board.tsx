@@ -24,14 +24,18 @@ import { cn } from "@/web/lib/utils";
 /**
  * The notes in columns by tag (`options.groupBy`, status:todo / doing / done by default). Moving
  * a note changes its tags through the outbox, so it works offline and shows in its history. On a
- * phone the columns stack. Where the notes aren't yours to change (a shared note's page), the
- * columns are only shown: no picker, no drag, no "Move to".
+ * phone the columns stack, and inside a note they wrap. Where the notes aren't yours to change (a
+ * shared note's page), the columns that hold notes are only shown: no picker, no drag, no "Move
+ * to".
  */
 export function NoteBoard({ listed }: { listed: Listed }) {
   const { top, rest, currentId, kind } = listed;
-  const { editable } = useLayoutSettings();
+  const { editable, compact } = useLayoutSettings();
   const [groupBy, setGroupBy] = useLayoutOption("groupBy", readGroupBy, { whole: true });
-  const columns = columnsOf([...top, ...rest], groupBy);
+  // An empty column is somewhere to move a note to; where nothing moves, it says nothing.
+  const columns = columnsOf([...top, ...rest], groupBy).filter(
+    (c) => editable || c.notes.length > 0,
+  );
   const targets = editable && movable(groupBy) ? columns : [];
   const [over, setOver] = useState<string | null>(null);
   const [said, setSaid] = useState("");
@@ -49,7 +53,14 @@ export function NoteBoard({ listed }: { listed: Listed }) {
           <output className="sr-only">{said}</output>
         </div>
       )}
-      <div className="flex flex-col gap-3 wide:grid wide:auto-cols-[minmax(15rem,1fr)] wide:grid-flow-col wide:overflow-x-auto wide:pb-2">
+      <div
+        className={cn(
+          compact
+            ? // Inside a note, which can't scroll sideways without hiding a column: they wrap.
+              "grid grid-cols-[repeat(auto-fill,minmax(min(13rem,100%),1fr))] gap-3"
+            : "flex flex-col gap-3 wide:grid wide:auto-cols-[minmax(15rem,1fr)] wide:grid-flow-col wide:overflow-x-auto wide:pb-2",
+        )}
+      >
         {columns.map((c) => (
           <section
             key={c.key}
