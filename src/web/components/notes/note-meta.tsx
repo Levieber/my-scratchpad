@@ -1,5 +1,6 @@
 import { Link2Icon, PinIcon } from "lucide-react";
 
+import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
 import { usePinOf } from "@/web/hooks/pins.hook";
 import { useShareOf } from "@/web/hooks/shares.hook";
@@ -25,8 +26,15 @@ export function Progress({ note: n }: { note: Note }) {
   );
 }
 
-/** Pinned and shared by link, as icons. */
-export function NoteMarks({ note: n, inPinned }: { note: Note; inPinned: boolean }) {
+/**
+ * Pinned and shared by link, as icons: among your own notes only, since a visitor can't know
+ * either (and asking would be refused).
+ */
+export function NoteMarks(props: { note: Note; inPinned: boolean }) {
+  return useLayoutSettings().editable ? <OwnMarks {...props} /> : null;
+}
+
+function OwnMarks({ note: n, inPinned }: { note: Note; inPinned: boolean }) {
   const pinned = usePinOf()(n.id).pinned && !inPinned;
   const shared = useShareOf()(n.id) !== undefined;
   return (
@@ -39,7 +47,10 @@ export function NoteMarks({ note: n, inPinned }: { note: Note; inPinned: boolean
   );
 }
 
-/** The line under a note's title: progress, marks, when, kind, author and tags. */
+/**
+ * The line under a note's title: progress, marks (among your own notes), when, kind, author (when
+ * known) and tags.
+ */
 export function NoteMeta({
   note: n,
   inPinned,
@@ -71,7 +82,7 @@ export function NoteMeta({
           reference
         </MetaBadge>
       )}
-      {n.author !== "human" && (
+      {n.author && n.author !== "human" && (
         <MetaBadge variant="secondary" className="ml-1.5">
           {n.author}
         </MetaBadge>

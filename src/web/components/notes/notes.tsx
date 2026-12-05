@@ -1,22 +1,12 @@
-import { lazy, Suspense } from "react";
-
-import { NoteBoard } from "@/web/components/notes/note-board";
-import { NoteList } from "@/web/components/notes/note-list";
-import { PageTree } from "@/web/components/notes/page-tree";
+import { TABLE_COLUMNS } from "@/shared/layouts";
+import { NoteLayout, useShownLayout } from "@/web/components/notes/note-layout";
 import { useLayout } from "@/web/hooks/layout.hook";
 import { useListed } from "@/web/hooks/listed.hook";
-import { useWide } from "@/web/hooks/wide.hook";
+import { useSearch } from "@/web/hooks/search.hook";
+import { useViewOptions } from "@/web/hooks/view-option.hook";
+import { useActiveView } from "@/web/hooks/views.hook";
 
-// TanStack Table comes with the table alone: a chunk of its own, loaded when it is first shown.
-const NoteTable = lazy(() =>
-  import("@/web/components/notes/note-table").then((m) => ({ default: m.NoteTable })),
-);
-
-/**
- * The notes in the layout chosen for the search. Beside an open note the column is for moving
- * between notes, so it is the list, or the pages' tree, which is made for that; a phone's screen
- * shows the list in place of the table, which needs the room.
- */
+/** The notes of the search in force, in the layout chosen for it. */
 export function Notes({
   beside,
 }: {
@@ -24,8 +14,8 @@ export function Notes({
 }) {
   const listed = useListed();
   const { layout, unknown } = useLayout();
-  const wide = useWide();
-  const shown = (beside && layout !== "pages") || (layout === "table" && !wide) ? "list" : layout;
+  const shown = useShownLayout(layout, beside);
+  const options = useViewOptions(useSearch().q, useActiveView());
   return (
     <nav className="min-h-0 flex-1 scroll-column" aria-label="Notes" data-layout={shown}>
       {unknown && !beside && (
@@ -34,17 +24,19 @@ export function Notes({
           is a list.
         </p>
       )}
-      {shown === "pages" ? (
-        <PageTree listed={listed} />
-      ) : shown === "board" ? (
-        <NoteBoard listed={listed} />
-      ) : shown === "table" ? (
-        <Suspense>
-          <NoteTable listed={listed} />
-        </Suspense>
-      ) : (
-        <NoteList listed={listed} grid={shown === "grid"} roomy={!beside} />
-      )}
+      <NoteLayout
+        layout={layout}
+        listed={listed}
+        beside={beside}
+        settings={{
+          editable: true,
+          sections: true,
+          roomy: !beside,
+          compact: false,
+          columns: TABLE_COLUMNS,
+          options,
+        }}
+      />
     </nav>
   );
 }

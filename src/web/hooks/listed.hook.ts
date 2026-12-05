@@ -2,12 +2,27 @@ import { operatorValue } from "@/shared/query";
 import { useEditor } from "@/web/hooks/editor.hook";
 import { useNotes, usePins } from "@/web/hooks/notes.hook";
 import { useSearch } from "@/web/hooks/search.hook";
+import type { Note } from "@/web/lib/api";
 
 /**
- * What every layout shows for the search in force. Unless searching, the pinned notes come
- * first (`top`) and aren't in `rest` again.
+ * What a layout shows. Unless searching, the pinned notes come first (`top`) and aren't in `rest`
+ * again.
  */
-export function useListed() {
+export type Listed = {
+  top: Note[];
+  rest: Note[];
+  searching: boolean;
+  canLoadMore: boolean;
+  loadMore: () => void;
+  /** A new search, or the next page of this one, is on its way. */
+  loading: boolean;
+  currentId: string | undefined;
+  /** The kind filter in force, so it isn't repeated on every note. */
+  kind: string;
+};
+
+/** What the main list shows: the search in force, page by page. */
+export function useListed(): Listed {
   const { q, asked, limit, loadMore } = useSearch();
   const { notes, canLoadMore, loading } = useNotes(asked, limit);
   const pinned = usePins();
@@ -21,12 +36,25 @@ export function useListed() {
     searching,
     canLoadMore,
     loadMore,
-    /** A new search, or the next page of this one, is on its way. */
     loading,
     currentId,
-    /** The kind filter in force, so it isn't repeated on every note. */
     kind: operatorValue(q, "kind"),
   };
 }
 
-export type Listed = ReturnType<typeof useListed>;
+const nothing = () => {};
+
+/** What an embedded view shows: the first `limit` notes of its search, nothing pinned first. */
+export function useEmbedListed(query: string, limit: number): Listed {
+  const { notes, loading } = useNotes(query, limit);
+  return {
+    top: [],
+    rest: notes,
+    searching: true,
+    canLoadMore: false,
+    loadMore: nothing,
+    loading,
+    currentId: useEditor().current?.id,
+    kind: operatorValue(query, "kind"),
+  };
+}

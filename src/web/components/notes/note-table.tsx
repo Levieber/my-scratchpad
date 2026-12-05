@@ -13,16 +13,14 @@ import { useMemo } from "react";
 
 import type { KnownViewOptions } from "@/shared/domain";
 import { isObject, TABLE_COLUMNS, type TableColumn } from "@/shared/layouts";
+import { useLayoutOption, useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { ListEnd } from "@/web/components/notes/list-end";
 import { NoteMenu } from "@/web/components/notes/note-menu";
-import { NoteMarks, Progress } from "@/web/components/notes/note-meta";
-import { CoverButton } from "@/web/components/shell/clickable-card";
+import { Cell } from "@/web/components/notes/note-table-cell";
 import { Button } from "@/web/components/ui/button";
-import { openNote } from "@/web/hooks/editor.hook";
 import type { Listed } from "@/web/hooks/listed.hook";
-import { useViewOption } from "@/web/hooks/view-option.hook";
 import type { Note } from "@/web/lib/api";
-import { ago, tableValue } from "@/web/lib/listing";
+import { tableValue } from "@/web/lib/listing";
 import { cn } from "@/web/lib/utils";
 
 const features = tableFeatures({
@@ -41,7 +39,7 @@ const LABELS: Record<TableColumn, string> = {
   updated: "Updated",
 };
 
-const columns = helper.columns(
+const allColumns = helper.columns(
   TABLE_COLUMNS.map((c) =>
     helper.accessor((n) => tableValue(n, c), {
       id: c,
@@ -55,52 +53,37 @@ const columns = helper.columns(
 
 type TableSort = NonNullable<KnownViewOptions["sort"]>;
 
-/** A view's `options.sort`, if it is one this app can read (a newer app may have written it). */
-const readSort = (value: unknown): TableSort | null =>
-  isObject(value) && TABLE_COLUMNS.some((c) => c === value.by)
-    ? { by: value.by as TableColumn, desc: value.desc === true }
-    : null;
+/**
+ * A view's `options.sort`, if it is one this app can read (a newer app may have written it) by a
+ * column shown here.
+ */
+const sortReader =
+  (shown: readonly TableColumn[]) =>
+  (value: unknown): TableSort | null =>
+    isObject(value) && shown.some((c) => c === value.by)
+      ? { by: value.by as TableColumn, desc: value.desc === true }
+      : null;
 
 const toSorting = (sort: TableSort | null): SortingState =>
   sort ? [{ id: sort.by, desc: sort.desc ?? false }] : [];
 
-/** A note's value in `column`, as the table shows it. */
-function Cell({
-  note: n,
-  column,
-  inPinned,
-}: {
-  note: Note;
-  column: TableColumn;
-  inPinned: boolean;
-}) {
-  switch (column) {
-    case "title":
-      return (
-        <CoverButton className="after:rounded-none" onClick={() => void openNote(n.id)}>
-          <NoteMarks note={n} inPinned={inPinned} />
-          {n.title}
-        </CoverButton>
-      );
-    case "tags":
-      return n.tags.length ? `#${n.tags.join(" #")}` : null;
-    case "progress":
-      return <Progress note={n} />;
-    case "updated":
-      return ago(n.updated_at);
-    default:
-      return n[column];
-  }
-}
-
 /**
  * The notes as a table, sorted by a column header (kept in the view's `options.sort`). Sorts
- * what is loaded; the server's order (latest first, pinned on top) until a column is chosen.
+ * what is loaded; the server's order (latest first, pinned on top) until a column is chosen. Shows
+ * the columns its settings name, and a menu on each row among your own notes.
  */
 export function NoteTable({ listed }: { listed: Listed }) {
   const { top, rest, currentId } = listed;
+  const { editable, columns: shown } = useLayoutSettings();
   const data = useMemo(() => [...top, ...rest], [top, rest]);
-  const [sort, setSort] = useViewOption("sort", readSort);
+  const columns = useMemo(
+    () => allColumns.filter((c) => shown.includes(c.id as TableColumn)),
+    [shown],
+  );
+  const [sort, setSort] = useLayoutOption(
+    "sort",
+    useMemo(() => sortReader(shown), [shown]),
+  );
   const sorting = toSorting(sort);
   const table = useTable({
     features,
@@ -142,9 +125,11 @@ export function NoteTable({ listed }: { listed: Listed }) {
                 </th>
               );
             })}
-            <th className="border-b border-border">
-              <span className="sr-only">Options</span>
-            </th>
+            {editable && (
+              <th className="border-b border-border">
+                <span className="sr-only">Options</span>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -170,9 +155,11 @@ export function NoteTable({ listed }: { listed: Listed }) {
                   />
                 </td>
               ))}
-              <td className="w-0 border-b border-border py-0.5 pr-1 align-top">
-                <NoteMenu note={row.original} className="relative z-10" />
-              </td>
+              {editable && (
+                <td className="w-0 border-b border-border py-0.5 pr-1 align-top">
+                  <NoteMenu note={row.original} className="relative z-10" />
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

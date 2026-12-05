@@ -1,12 +1,18 @@
+import { useState } from "react";
+
 import { replacing } from "@/shared/layouts";
+import type { LayoutOptions } from "@/web/components/notes/layout-settings";
 import { useSearch } from "@/web/hooks/search.hook";
 import { useStore } from "@/web/hooks/store.hook";
-import { sameQuery, useActiveView, useViewMutations } from "@/web/hooks/views.hook";
-import type { NewView } from "@/web/lib/api";
+import { useViewMutations } from "@/web/hooks/views.hook";
+import type { NewView, View } from "@/web/lib/api";
 import { Store } from "@/web/lib/store";
 
-// Options set on this page for a search: they show at once, even offline, over the view's.
-const picked = new Store<{ q: string; values: Record<string, unknown> } | null>(null);
+// Options set on this page for a search (the main list's, an embed's), by the search as views
+// compare them: they show at once, even offline, over the view's.
+const picked = new Store<Readonly<Record<string, Record<string, unknown>>>>({});
+
+const searchKey = (q: string) => q.trim().toLowerCase();
 
 /**
  * The options set for the search in force while it has no view, for a view saved now to keep:
@@ -14,37 +20,35 @@ const picked = new Store<{ q: string; values: Record<string, unknown> } | null>(
  */
 export function usePickedOptions(): Pick<NewView, "options"> {
   const { q } = useSearch();
-  const pick = useStore(picked);
-  const set = Object.entries(pick && sameQuery(pick.q, q) ? pick.values : {}).filter(
+  const set = Object.entries(useStore(picked)[searchKey(q)] ?? {}).filter(
     ([, value]) => value !== null,
   );
   return set.length ? { options: Object.fromEntries(set) } : {};
 }
 
 /**
- * One of a layout's options (shared/domain.ts LAYOUT_OPTIONS) for the search in force, and
- * setting it: kept by the search's view, if it has one. `read` turns what is stored (by any
- * version of the app) into what this one shows. Only this option is sent, so the view's others,
- * known here or not, stay as they are; `whole` replaces it rather than merging into it, for an
- * option whose shapes differ.
+ * The layout options of the search `q`, and setting them: kept by `view`, the view showing it, if
+ * there is one (the search in force's, or the one an embed names). Only the option set is sent,
+ * so the view's others, known here or not, stay as they are.
  */
-export function useViewOption<T>(
-  name: string,
-  read: (stored: unknown) => T,
-  { whole = false } = {},
-) {
-  const { q } = useSearch();
-  const view = useActiveView();
+export function useViewOptions(q: string, view: View | undefined): LayoutOptions {
   const { update } = useViewMutations();
-  const pick = useStore(picked);
-  const mine = pick && sameQuery(pick.q, q) ? pick.values : {};
-  const value = read(name in mine ? mine[name] : view?.options[name]);
-  const set = (next: T | null) => {
-    picked.set({ q, values: { ...mine, [name]: next } });
-    if (view) {
-      const sent = whole ? replacing(view.options[name], next) : next;
-      update(view, { options: { [name]: sent } });
-    }
+  const mine = useStore(picked)[searchKey(q)] ?? {};
+  return {
+    get: (name) => (name in mine ? mine[name] : view?.options[name]),
+    set: (name, next, whole) => {
+      picked.set({ ...picked.get(), [searchKey(q)]: { ...mine, [name]: next } });
+      if (view)
+        update(view, { options: { [name]: whole ? replacing(view.options[name], next) : next } });
+    },
   };
-  return [value, set] as const;
+}
+
+/** Options from `initial`, changed on this page only and never sent: a shared note's views. */
+export function useLocalOptions(initial: Record<string, unknown>): LayoutOptions {
+  const [values, setValues] = useState(initial);
+  return {
+    get: (name) => values[name],
+    set: (name, next) => setValues((v) => ({ ...v, [name]: next })),
+  };
 }

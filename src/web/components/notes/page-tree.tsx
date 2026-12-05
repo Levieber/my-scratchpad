@@ -1,13 +1,14 @@
 import { ChevronRightIcon } from "lucide-react";
 
+import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { ListEnd } from "@/web/components/notes/list-end";
 import { NoteMenu } from "@/web/components/notes/note-menu";
 import { NoteMarks } from "@/web/components/notes/note-meta";
+import { NoteOpen } from "@/web/components/notes/note-open";
 import { DisclosureButton } from "@/web/components/shell/disclosure-button";
 import { Hint } from "@/web/components/shell/hint";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { Row } from "@/web/components/shell/row";
-import { openNote } from "@/web/hooks/editor.hook";
 import type { Listed } from "@/web/hooks/listed.hook";
 import { MOST, useSubpages } from "@/web/hooks/pages.hook";
 import { useStore } from "@/web/hooks/store.hook";
@@ -26,7 +27,8 @@ const toggle = (id: string) => {
 
 /**
  * The notes as pages under pages. Without a search, from the pages at the top; with one, its
- * results, each opening onto what is under it. A page's notes load when it is opened.
+ * results, each opening onto what is under it. A page's notes load when it is opened, among your
+ * own notes: a shared note's page can't ask for them, so it shows its results alone.
  */
 export function PageTree({ listed }: { listed: Listed }) {
   const { searching, top, rest, currentId } = listed;
@@ -82,7 +84,8 @@ function PageNode({
   depth: number;
   currentId: string | undefined;
 }) {
-  const open = useStore(expanded).has(n.id);
+  const { editable } = useLayoutSettings();
+  const open = useStore(expanded).has(n.id) && editable;
   const current = currentId === n.id;
   return (
     <li>
@@ -92,7 +95,7 @@ function PageNode({
         style={{ "--depth": Math.min(depth, 6) } as React.CSSProperties}
         className="flex items-center gap-0.5 pl-[calc(var(--depth)*1.25rem)]"
       >
-        {n.subpages > 0 ? (
+        {editable && n.subpages > 0 ? (
           <Hint label={open ? "Hide the pages under it" : "Show the pages under it"}>
             <DisclosureButton
               size="icon-sm"
@@ -105,12 +108,13 @@ function PageNode({
             </DisclosureButton>
           </Hint>
         ) : (
-          <span className="size-8 flex-none" />
+          // Lined up with the pages that can open; a shared note's open none.
+          editable && <span className="size-8 flex-none" />
         )}
-        <button
+        <NoteOpen
+          note={n}
           className="min-w-0 flex-1 rounded-md px-1.5 py-1.5 text-left text-sm wrap-anywhere focus-ring-inset"
           aria-current={current}
-          onClick={() => void openNote(n.id)}
         >
           <NoteMarks note={n} inPinned={false} />
           <span className={cn(current && "font-semibold")}>{n.title}</span>
@@ -120,8 +124,8 @@ function PageNode({
               {n.subpages}
             </span>
           )}
-        </button>
-        <NoteMenu note={n} className="mr-0.5" />
+        </NoteOpen>
+        {editable && <NoteMenu note={n} className="mr-0.5" />}
       </Row>
       {open && (
         <ul>
