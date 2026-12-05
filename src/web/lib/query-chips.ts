@@ -30,6 +30,8 @@ export function operatorChips(q: string): OperatorChip[] {
   const chips: OperatorChip[] = [];
   for (const token of tokens(q)) {
     const lower = token.toLowerCase();
+    // One chip for a token typed twice: removing it takes out both.
+    if (chips.some((c) => c.token.toLowerCase() === lower)) continue;
     const add = (label: string, excluded: boolean) => {
       if (label) chips.push({ token, label, excluded });
     };
@@ -39,7 +41,7 @@ export function operatorChips(q: string): OperatorChip[] {
     } else if (token.startsWith("#")) {
       // One plain tag is the Tags row's to show.
       const patterns = tagPatterns(token);
-      if (patterns.length > 1 || patterns[0]?.endsWith("*")) add(tagLabel(patterns), false);
+      if (/[|*]/.test(token)) add(tagLabel(patterns), false);
     } else if (token.startsWith("-#")) add(tagLabel(tagPatterns(token.slice(1))), true);
     else if (lower.startsWith("-kind:")) add(lower.slice(6), true);
     else if (lower.startsWith("-author:") && lower.length > 8) add(`by ${lower.slice(8)}`, true);

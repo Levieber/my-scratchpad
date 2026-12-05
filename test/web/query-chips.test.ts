@@ -19,6 +19,10 @@ describe("operatorChips", () => {
     ]);
   });
 
+  test("a token typed twice is one chip", () => {
+    expect(operatorChips("-#log seo -#LOG").map((c) => c.token)).toEqual(["-#log"]);
+  });
+
   test("either tag, an excluded author, and nothing for half-typed operators", () => {
     expect(operatorChips("#a|#b -author:human -# in: #")).toEqual([
       { token: "#a|#b", label: "#a or #b", excluded: false },

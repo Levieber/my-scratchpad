@@ -116,10 +116,9 @@ describe("operators for views (#24)", () => {
   });
 
   test("half-typed operators are neither filters nor search words", () => {
-    expect(parseQuery("- -# in: #| #a| -kind: seo")).toEqual({
-      text: "seo",
-      tags: ["a"],
-    });
+    expect(parseQuery("- -# in: #| -kind: seo")).toEqual({ text: "seo", tags: [] });
+    // A group being typed already narrows, but isn't the plain tag a chip toggles.
+    expect(parseQuery("#a|")).toEqual({ text: "", tags: [], anyTags: [["a"]] });
   });
 
   test("a word with a dash is still a word", () => {
@@ -128,7 +127,10 @@ describe("operators for views (#24)", () => {
 
   test("tokens keep a quoted value whole", () => {
     expect(tokens('a in:"Two words" b')).toEqual(["a", 'in:"Two words"', "b"]);
+    // An open quote holds the rest only while a title is typed after in:.
     expect(tokens('in:"open ended')).toEqual(['in:"open ended']);
+    expect(tokens('27" monitor #buy -#done')).toEqual(['27"', "monitor", "#buy", "-#done"]);
+    expect(parseQuery('27" monitor #buy').tags).toEqual(["buy"]);
   });
 
   test("removeToken drops one operator and keeps the rest", () => {

@@ -169,9 +169,19 @@ describe("notes API", () => {
     // By id it's exact.
     expect(await titles(`in:${room.id}`)).toEqual(["Paint the wall", "Screws", "Shelf"]);
 
-    // A page in the trash breaks the tree, as it does for parent_id.
+    // A page in the trash breaks the tree, as it does for parent_id...
     await call("DELETE", `/api/notes/${shelf.id}`);
     expect(await titles(`in:${room.id}`)).toEqual(["Paint the wall"]);
+    // ...except for an export that includes the trash.
+    const res = await call(
+      "GET",
+      `/api/export?q=${encodeURIComponent(`in:${room.id}`)}&deleted=true`,
+    );
+    expect((res.data.notes as Note[]).map((n) => n.title).toSorted()).toEqual([
+      "Paint the wall",
+      "Screws",
+      "Shelf",
+    ]);
   });
 
   test("search operators: tag prefixes, either tag, and exclusions", async () => {

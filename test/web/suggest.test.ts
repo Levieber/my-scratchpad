@@ -21,6 +21,7 @@ describe("tokenAt", () => {
     expect(tokenAt("seo #sta", 8)).toEqual({ start: 4, end: 8, text: "#sta" });
     expect(tokenAt("#sta seo", 2)).toEqual({ start: 0, end: 4, text: "#sta" });
     expect(tokenAt("seo ", 4)).toEqual({ start: 4, end: 4, text: "" });
+    expect(tokenAt('in:"Home reno', 13)).toEqual({ start: 0, end: 13, text: 'in:"Home reno' });
   });
 });
 
@@ -56,6 +57,10 @@ describe("suggest", () => {
       expect.objectContaining({ label: "Home renovation", next: "in:p1 ", detail: "page" }),
     ]);
     expect(at("-in:hom")).toEqual([]);
+    // A title with a space, quoted, is still one word.
+    expect(at('seo in:"home ren')).toEqual([
+      expect.objectContaining({ label: "Home renovation", next: "seo in:p1 " }),
+    ]);
   });
 
   test("kind: and author: values, excluded or not", () => {

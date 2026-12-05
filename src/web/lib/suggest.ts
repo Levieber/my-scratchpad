@@ -1,4 +1,5 @@
 import { KIND_NAMES } from "@/shared/kinds";
+import { tokenSpans } from "@/shared/query";
 
 import type { Tag } from "./api";
 import { matchTags } from "./listing";
@@ -21,13 +22,16 @@ export type Suggestion = {
 
 const LIMIT = 8;
 
-/** The word the caret is in or just after, and where it starts and ends in `q`. */
-export function tokenAt(q: string, caret: number) {
-  const start = q.slice(0, caret).search(/\S*$/);
-  const after = q.slice(caret).search(/\s|$/);
-  const end = caret + after;
-  return { start, end, text: q.slice(start, end) };
-}
+/**
+ * The word the caret is in or just after, and where it starts and ends in `q`, read as the
+ * search reads words (`in:"Two words"` is one); an empty one at the caret between words.
+ */
+export const tokenAt = (q: string, caret: number) =>
+  tokenSpans(q).find((t) => t.start <= caret && caret <= t.end) ?? {
+    start: caret,
+    end: caret,
+    text: "",
+  };
 
 /** Each tag prefix (`status:`) and its values, most used first, as the API sorts tags. */
 export function tagPrefixes(tags: Tag[]): Map<string, Tag[]> {

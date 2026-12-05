@@ -26,8 +26,16 @@ export type ParsedQuery = {
   notAuthors?: string[];
 };
 
-/** Splits on spaces, keeping a quoted stretch (`in:"Two words"`) in its token. */
-export const tokens = (q: string) => q.match(/(?:[^\s"]+|"[^"]*"?)+/g) ?? [];
+// A word, in which a closed quote keeps its spaces (`in:"Two words"`). An open one does only
+// after `in:`, where a title is being typed; anywhere else (`27" monitor #buy`) it is a
+// character, so it can't swallow the operators after it.
+const TOKEN = /(?:[^\s"]+|"[^"]*"|(?<=(?:^|\s)in:)"[^"]*$|")+/gi;
+
+/** Each word of `q` and where it starts and ends. */
+export const tokenSpans = (q: string) =>
+  [...q.matchAll(TOKEN)].map((m) => ({ start: m.index, end: m.index + m[0].length, text: m[0] }));
+
+export const tokens = (q: string) => tokenSpans(q).map((t) => t.text);
 
 const unquote = (value: string) => value.replace(/"/g, "");
 
@@ -59,7 +67,9 @@ export function parseQuery(q: string): ParsedQuery {
     else if (lower.startsWith("in:")) page = unquote(token.slice(3)) || page;
     else if (token.startsWith("#")) {
       const patterns = tagPatterns(token);
-      if (patterns.length === 1 && !isPrefix(patterns[0]!)) tags.push(patterns[0]!);
+      // `#a|` is a group still being typed, not the plain tag a tag chip would toggle.
+      if (patterns.length === 1 && !isPrefix(patterns[0]!) && !token.includes("|"))
+        tags.push(patterns[0]!);
       else if (patterns.length) anyTags.push(patterns);
     } else if (lower.startsWith("-kind:")) {
       if (lower.length > 6) notKinds.push(lower.slice(6));

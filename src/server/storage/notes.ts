@@ -103,8 +103,11 @@ export const makeNotes = (
   // that names no note finds nothing, as a mistyped `kind:` does.
   const list = (query: ListQuery = {}): Effect.Effect<Note[]> =>
     Effect.gen(function* () {
-      if (query.under === undefined) return yield* listWhere(query);
-      const page = (yield* resolveLinks([query.under])).get(query.under);
+      const { under } = query;
+      if (under === undefined) return yield* listWhere(query);
+      // An id is asked for directly; only a title needs the scan a link's target does.
+      const byId = yield* run(sql`SELECT 1 FROM notes WHERE id = ${under} AND deleted_at IS NULL`);
+      const page = byId.length ? under : (yield* resolveLinks([under])).get(under);
       return page ? yield* listWhere(query, page) : [];
     });
 
@@ -144,14 +147,14 @@ export const makeNotes = (
     for (const tag of tags) where.push(tagIs(tag));
     for (const group of anyTags) where.push(sql.or(group.map(hasTag)));
     for (const tag of notTags) where.push(sql`NOT ${hasTag(tag)}`);
-    // Down from the page, not through one in the trash: NOTE_COLUMNS reads its children as at
-    // the top, so they are no longer under the page.
+    // Down from the page, not through one in the trash (NOTE_COLUMNS reads its children as at
+    // the top, so they are no longer under the page), unless the trash is asked for too.
+    const alive = trash ? sql.literal("") : sql.literal("AND deleted_at IS NULL");
     if (page)
       where.push(sql`n.id IN (
         WITH RECURSIVE under(id) AS (
-          SELECT id FROM notes WHERE parent_id = ${page} AND deleted_at IS NULL
-          UNION SELECT c.id FROM notes c JOIN under u ON c.parent_id = u.id
-          WHERE c.deleted_at IS NULL
+          SELECT id FROM notes WHERE parent_id = ${page} ${alive}
+          UNION SELECT c.id FROM notes c JOIN under u ON c.parent_id = u.id WHERE 1 ${alive}
         )
         SELECT id FROM under)`);
     // At the top: no page, or a page in the trash (NOTE_COLUMNS reads its parent as none).
