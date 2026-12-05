@@ -35,7 +35,8 @@ export function SharedEmbed({ embed, found }: { embed: Embed; found: SharedNote[
         </ListMessage>
       ) : (
         <NoteLayout
-          layout={shownLayout(shown.layout).layout}
+          // Blocks asking for the same notes share a key, so the block's own layout comes first.
+          layout={shownLayout(embed.layout ?? shown.layout).layout}
           listed={sharedListed(shown.notes)}
           settings={{
             editable: false,

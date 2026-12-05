@@ -59,6 +59,56 @@ describeE2E("share links", () => {
     expect(failures).toEqual([]);
   }, 25_000);
 
+  test("a shared note's embeds use the app's layouts, read-only", async () => {
+    const todo = await app.api.create({
+      title: "Shared todo",
+      body: "# Shared todo\nWash the dishes.",
+      tags: ["chores", "status:todo"],
+    });
+    const done = await app.api.create({
+      title: "Shared done",
+      body: "# Shared done\nDried.",
+      tags: ["chores", "status:done"],
+    });
+    await app.api.create({ title: "Unshared chore", body: "x", tags: ["chores", "status:todo"] });
+    const home = await app.api.create({
+      title: "Home",
+      body: `# Home\n\n${block("query: #chores\nlayout: board")}\n\n${block("query: #chores\nlayout: grid")}`,
+    });
+    await share(todo.id);
+    await share(done.id);
+    const { share: s } = await share(home.id);
+
+    const visitor = await (await app.context(1280)).newPage();
+    const failures: string[] = [];
+    visitor.on("console", (m) => m.type() === "error" && failures.push(m.text()));
+    await visitor.goto(s.path);
+    const embedded = visitor.getByRole("region", { name: "Embedded view: #chores" });
+    const [board, grid] = [embedded.nth(0), embedded.nth(1)];
+    await board
+      .getByRole("region", { name: "todo" })
+      .getByRole("link", { name: "Shared todo" })
+      .waitFor();
+    await board
+      .getByRole("region", { name: "done" })
+      .getByRole("link", { name: "Shared done" })
+      .waitFor();
+    // Its tags show, but those its column says; nothing of the note that isn't shared.
+    expect(await board.getByText("#chores").count()).toBe(2);
+    expect(await visitor.getByText("Unshared chore").count()).toBe(0);
+    // Read-only: no menus, nothing to drag, no columns picker.
+    expect(await visitor.getByRole("button", { name: /^Options for/ }).count()).toBe(0);
+    expect(await visitor.locator("[draggable=true]").count()).toBe(0);
+    expect(await visitor.locator("button[aria-haspopup]", { hasText: /^Columns/ }).count()).toBe(0);
+    await grid.getByText("Wash the dishes.").waitFor();
+    expect(await visitor.getByRole("dialog").count()).toBe(0);
+    expect(await violations(visitor)).toEqual([]);
+
+    await grid.getByRole("link", { name: "Shared done" }).click();
+    await visitor.getByRole("heading", { name: "Shared done" }).waitFor();
+    expect(failures).toEqual([]);
+  }, 25_000);
+
   test("a link to a shared note leads to its page; one to a note that isn't shared is text, and said once", async () => {
     const packing = await app.api.create({ title: "Packing list", body: "# Packing list\nSocks." });
     await app.api.create({ title: "Hotel booking", body: "# Hotel booking" });
