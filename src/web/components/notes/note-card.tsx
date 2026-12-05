@@ -1,9 +1,10 @@
 import { lazy, Suspense } from "react";
 
+import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { NoteMenu } from "@/web/components/notes/note-menu";
 import { NoteMeta } from "@/web/components/notes/note-meta";
+import { NoteOpen } from "@/web/components/notes/note-open";
 import { ClickableCard, CoverButton } from "@/web/components/shell/clickable-card";
-import { openNote } from "@/web/hooks/editor.hook";
 import type { Note } from "@/web/lib/api";
 import { cardBody, preview } from "@/web/lib/listing";
 
@@ -12,7 +13,10 @@ const NoteMarkdown = lazy(() =>
   import("@/web/components/editor/note-markdown").then((m) => ({ default: m.NoteMarkdown })),
 );
 
-/** One note in the grid: its title (opens it), the start of its body rendered, and its menu. */
+/**
+ * One note in the grid: its title (opens it), the start of its body rendered, and, among your own,
+ * its menu.
+ */
 export function NoteCard({
   note: n,
   inPinned,
@@ -24,14 +28,15 @@ export function NoteCard({
   current: boolean;
   kind: string;
 }) {
+  const { editable } = useLayoutSettings();
   const body = cardBody(n);
   return (
     <ClickableCard render={<li />} current={current} className="min-h-36 p-3">
       <div className="flex items-start gap-1">
-        <CoverButton aria-current={current} onClick={() => void openNote(n.id)}>
+        <CoverButton render={<NoteOpen note={n} />} aria-current={current}>
           <span className="line-clamp-2">{n.title}</span>
         </CoverButton>
-        <NoteMenu note={n} className="relative z-10 -mt-1.5 -mr-1.5" />
+        {editable && <NoteMenu note={n} className="relative z-10 -mt-1.5 -mr-1.5" />}
       </div>
       {body && (
         // A glimpse, not the note: nothing in it is focusable or clickable (a link, a box), so

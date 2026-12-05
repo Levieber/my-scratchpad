@@ -1,6 +1,8 @@
-// A shared note as its page shows it: where each link leads, and whether anything is left out.
-import type { SharedNote } from "@/shared/domain";
+// A shared note as its page shows it: where each link leads, whether anything is left out, and
+// its embedded views' notes as the layouts take them.
+import type { SharedListedNote, SharedNote } from "@/shared/domain";
 import { noteLinks } from "@/shared/links";
+import type { Listed } from "@/web/hooks/listed.hook";
 
 /** The page each `[[target]]` leads to; a target that isn't here leads nowhere. */
 export const linkPaths = (note: SharedNote) =>
@@ -18,3 +20,25 @@ export function leavesOut(note: SharedNote) {
     note.embeds.some((e) => e.notes.length === 0)
   );
 }
+
+/**
+ * What a shared note's embedded view shows, as the layouts take it: its notes as notes, each known
+ * by its page (`id`), with no author or place, and nothing more to load.
+ */
+export const sharedListed = (notes: readonly SharedListedNote[]): Listed => ({
+  top: [],
+  rest: notes.map(({ path, ...n }) => ({
+    ...n,
+    id: path,
+    author: "",
+    created_at: n.updated_at,
+    parent_id: null,
+    subpages: 0,
+  })),
+  searching: true,
+  canLoadMore: false,
+  loadMore: () => {},
+  loading: false,
+  currentId: undefined,
+  kind: "",
+});

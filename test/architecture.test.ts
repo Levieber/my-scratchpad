@@ -137,6 +137,17 @@ const RULES: Rule[] = [
     ],
   },
   {
+    files: ["src/web/**/*.{ts,tsx}"],
+    mayNotImport: [
+      {
+        specifier: /^@\/web\/components\/notes\/(note-list|note-board|note-table|page-tree)$/,
+        because:
+          "a layout is one component in every place (the main list, an embed, a shared note): show it through NoteLayout with the place's LayoutSettings, never a copy or a switch of your own",
+        except: ["src/web/components/notes/note-layout.tsx"],
+      },
+    ],
+  },
+  {
     files: ["src/**/*.{ts,tsx}", "integrations/**/*.ts", "test/**/*.ts"],
     withTests: true,
     mayNotImport: [

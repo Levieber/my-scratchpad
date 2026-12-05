@@ -148,7 +148,7 @@ describeE2E("layouts", () => {
     );
   }, 20_000);
 
-  test("board: the keyboard moves a note with Move to, which lands in its history", async () => {
+  test("board: the keyboard moves a note with the Move to submenu, which lands in its history", async () => {
     const note = await app.api.create({
       title: "Board keys",
       body: "x",
@@ -161,13 +161,15 @@ describeE2E("layouts", () => {
 
     await todo.getByRole("button", { name: 'Options for "Board keys"' }).focus();
     await page.keyboard.press("Enter");
-    await page.getByRole("menuitemradio", { name: "todo" }).waitFor();
-    // From the checked column, the next radio down is doing.
-    for (let i = 0; i < 8; i++) {
-      const focused = await page.evaluate(() => document.activeElement?.textContent ?? "");
-      if (focused === "doing") break;
+    // Down to the "Move to" submenu, then into it: its checked column first.
+    const focused = () => page.evaluate(() => document.activeElement?.textContent ?? "");
+    await page.getByRole("menuitem", { name: "Move to" }).waitFor();
+    for (let i = 0; i < 8 && (await focused()) !== "Move to"; i++)
       await page.keyboard.press("ArrowDown");
-    }
+    await page.keyboard.press("ArrowRight");
+    await page.getByRole("menuitemradio", { name: "Todo" }).waitFor();
+    for (let i = 0; i < 8 && (await focused()) !== "Doing"; i++)
+      await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
 
     await page
@@ -192,7 +194,8 @@ describeE2E("layouts", () => {
     await card.waitFor();
     await page.context().setOffline(true);
     await page.getByRole("button", { name: 'Options for "Board offline"' }).click();
-    await page.getByRole("menuitemradio", { name: "done" }).click();
+    await page.getByRole("menuitem", { name: "Move to" }).click();
+    await page.getByRole("menuitemradio", { name: "Done" }).click();
     await page
       .getByRole("region", { name: "done" })
       .getByRole("button", { name: "Board offline", exact: true })

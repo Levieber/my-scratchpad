@@ -390,7 +390,7 @@ const Share = {
 const SharedNote = {
   type: "object",
   description:
-    "A shared note as a visitor sees it: no id, tags, author, kind or history. Embedded views list only the notes they show that are shared too, and `links` only the `[[targets]]` that name a shared note: a visitor can't tell a note that isn't shared from one that doesn't exist",
+    "A shared note as a visitor sees it: no id, tags, author, kind or history. Embedded views carry their layout and options and list only the notes they show that are shared too (with what a layout shows of them, but never their id or author), and `links` only the `[[targets]]` that name a shared note: a visitor can't tell a note that isn't shared from one that doesn't exist",
   required: ["title", "body", "updated_at", "embeds", "links"],
   properties: {
     title: { type: "string" },
@@ -400,18 +400,36 @@ const SharedNote = {
       type: "array",
       items: {
         type: "object",
-        required: ["key", "notes"],
+        required: ["key", "layout", "options", "notes"],
         properties: {
           key: {
             type: "string",
             description: "The embed's view, query and limit, as a JSON array: [view, query, limit]",
           },
+          layout: {
+            type: ["string", "null"],
+            description:
+              "The block's layout, else its saved view's; null when neither chose one. A layout a client doesn't know shows as the list",
+          },
+          options: {
+            ...viewOptions,
+            description:
+              "Its saved view's layout options, those the layouts declare; empty for a search",
+          },
           notes: {
             type: "array",
             items: {
               type: "object",
-              required: ["title", "path"],
-              properties: { title: { type: "string" }, path: { type: "string" } },
+              required: ["path", "title", "body", "tags", "kind", "progress", "updated_at"],
+              properties: {
+                path: { type: "string", description: "The note's own shared page" },
+                title: { type: "string" },
+                body: { type: "string", description: DIALECT },
+                tags: Note.properties.tags,
+                kind,
+                progress: Note.properties.progress,
+                updated_at: { type: "string", format: "date-time" },
+              },
             },
           },
         },

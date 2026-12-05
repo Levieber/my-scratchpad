@@ -22,7 +22,7 @@ const shape = (g: GroupBy, notes: Note[]) =>
   columnsOf(notes, g).map((c) => [c.label, c.notes.map((n) => n.id)]);
 
 describe("columnsOf", () => {
-  test("by prefix: declared columns first, even empty, then values in use, then none", () => {
+  test("by prefix: declared columns first, even empty, then values in use, then none; each a heading", () => {
     const notes = [
       note("a", ["status:doing", "work"]),
       note("b", ["status:blocked"]),
@@ -30,25 +30,25 @@ describe("columnsOf", () => {
       note("d", ["status:todo"]),
     ];
     expect(shape(DEFAULT_GROUP_BY, notes)).toEqual([
-      ["todo", ["d"]],
-      ["doing", ["a"]],
-      ["done", []],
-      ["blocked", ["b"]],
+      ["Todo", ["d"]],
+      ["Doing", ["a"]],
+      ["Done", []],
+      ["Blocked", ["b"]],
       ["No status", ["c"]],
     ]);
   });
 
   test("a note with two values shows once, in the first column", () => {
     const columns = columnsOf([note("a", ["status:done", "status:todo"])], DEFAULT_GROUP_BY);
-    expect(columns.flatMap((c) => c.notes.map((n) => [c.label, n.id]))).toEqual([["todo", "a"]]);
+    expect(columns.flatMap((c) => c.notes.map((n) => [c.label, n.id]))).toEqual([["Todo", "a"]]);
   });
 
   test("by tags: a column per tag, in the order chosen", () => {
     const g: GroupBy = { by: "tags", tags: ["urgent", "later"] };
     expect(shape(g, [note("a", ["later"]), note("b", ["urgent", "later"]), note("c", [])])).toEqual(
       [
-        ["urgent", ["b"]],
-        ["later", ["a"]],
+        ["Urgent", ["b"]],
+        ["Later", ["a"]],
         ["None of these", ["c"]],
       ],
     );

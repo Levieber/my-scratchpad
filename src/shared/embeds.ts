@@ -4,12 +4,18 @@
 //
 //   ```pad-view
 //   query: #todo kind:note
-//   layout: grid
+//   layout: board
+//   group: status:
+//   columns: todo, doing, done
 //   limit: 10
 //   ```
 //
 // Versioned on the fence (`pad-view` is version 1, `pad-view v2` the next): a reader shows a
-// version it doesn't know as text. Keys it doesn't know are left out, so a version only grows.
+// version it doesn't know as text. Keys it doesn't know are left out, so a version only grows:
+// `group:` and `columns:` came later to version 1 (dialect v4, shared/markdown.ts), and a reader
+// without them shows the board its view groups.
+
+import type { GroupBy } from "./layouts";
 
 export const EMBED_LANG = "pad-view";
 
@@ -26,6 +32,10 @@ export type Embed = {
   view?: string;
   layout?: string;
   limit: number;
+  /** How a board groups (`embedOptions`): a tag prefix, `tags` or `checklist`. */
+  group?: string;
+  /** The board's columns in order: the prefix's values, or the tags. */
+  columns?: string[];
 };
 
 /**
@@ -51,6 +61,11 @@ export function readEmbed(code: string, meta?: string): Embed | null {
   const view = fields.get("view") || undefined;
   if (!query && !view) return null;
   const limit = Number(fields.get("limit"));
+  const group = fields.get("group")?.toLowerCase();
+  const columns = (fields.get("columns") ?? "")
+    .split(",")
+    .map((c) => c.trim().replace(/^#/, "").toLowerCase())
+    .filter(Boolean);
   return {
     ...(query && { query }),
     ...(view && { view }),
@@ -59,7 +74,24 @@ export function readEmbed(code: string, meta?: string): Embed | null {
       Number.isInteger(limit) && limit > 0
         ? Math.min(limit, EMBED_LIMITS.most)
         : EMBED_LIMITS.default,
+    ...(group && { group }),
+    ...(columns.length && { columns }),
   };
+}
+
+/**
+ * The layout options (shared/domain.ts LAYOUT_OPTIONS) a block sets itself, which win over its
+ * view's: `group:` and `columns:` as the board's `groupBy`. A prefix without a separator gets one
+ * (`status` groups by the `status:` tags); `tags` needs its columns. Nothing it can show is none.
+ */
+export function embedOptions({ group, columns }: Pick<Embed, "group" | "columns">): {
+  groupBy?: GroupBy;
+} {
+  if (!group) return {};
+  if (group === "checklist") return { groupBy: { by: "checklist" } };
+  if (group === "tags") return columns?.length ? { groupBy: { by: "tags", tags: columns } } : {};
+  const prefix = /[:/=-]$/.test(group) ? group : `${group}:`;
+  return { groupBy: { by: "prefix", prefix, ...(columns?.length && { columns }) } };
 }
 
 /**

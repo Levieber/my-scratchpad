@@ -1,11 +1,15 @@
+import { useState } from "react";
+
 import { replacing } from "@/shared/layouts";
+import type { LayoutOptions } from "@/web/components/notes/layout-settings";
 import { useSearch } from "@/web/hooks/search.hook";
 import { useStore } from "@/web/hooks/store.hook";
 import { sameQuery, useActiveView, useViewMutations } from "@/web/hooks/views.hook";
-import type { NewView } from "@/web/lib/api";
+import type { NewView, View } from "@/web/lib/api";
 import { Store } from "@/web/lib/store";
 
-// Options set on this page for a search: they show at once, even offline, over the view's.
+// Options set on this page for the main list's search: they show at once, even offline, over the
+// view's.
 const picked = new Store<{ q: string; values: Record<string, unknown> } | null>(null);
 
 /**
@@ -21,30 +25,60 @@ export function usePickedOptions(): Pick<NewView, "options"> {
   return set.length ? { options: Object.fromEntries(set) } : {};
 }
 
+/** The change to `view` that sets option `name` to `next`: only that option is sent. */
+const optionPatch = (view: View, name: string, next: unknown, whole: boolean) => ({
+  options: { [name]: whole ? replacing(view.options[name], next) : next },
+});
+
 /**
- * One of a layout's options (shared/domain.ts LAYOUT_OPTIONS) for the search in force, and
- * setting it: kept by the search's view, if it has one. `read` turns what is stored (by any
- * version of the app) into what this one shows. Only this option is sent, so the view's others,
- * known here or not, stay as they are; `whole` replaces it rather than merging into it, for an
- * option whose shapes differ.
+ * The main list's layout options, for the search in force: kept by its view, if it has one. Only
+ * the option set is sent, so the view's others, known here or not, stay as they are.
  */
-export function useViewOption<T>(
-  name: string,
-  read: (stored: unknown) => T,
-  { whole = false } = {},
-) {
+export function useListOptions(): LayoutOptions {
   const { q } = useSearch();
   const view = useActiveView();
   const { update } = useViewMutations();
   const pick = useStore(picked);
   const mine = pick && sameQuery(pick.q, q) ? pick.values : {};
-  const value = read(name in mine ? mine[name] : view?.options[name]);
-  const set = (next: T | null) => {
-    picked.set({ q, values: { ...mine, [name]: next } });
-    if (view) {
-      const sent = whole ? replacing(view.options[name], next) : next;
-      update(view, { options: { [name]: sent } });
-    }
+  return {
+    get: (name) => (name in mine ? mine[name] : view?.options[name]),
+    set: (name, next, whole) => {
+      picked.set({ q, values: { ...mine, [name]: next } });
+      if (view) update(view, optionPatch(view, name, next, whole));
+    },
   };
-  return [value, set] as const;
+}
+
+/**
+ * Options from `base`, changed on this page only and never sent: what a shared note's views show,
+ * and what an embed shows over its view's. What is set here wins while the page is open; the rest
+ * follows `base` as it changes.
+ */
+export function usePageOptions(base: Record<string, unknown>): LayoutOptions {
+  const [mine, setMine] = useState<Record<string, unknown>>({});
+  return {
+    get: (name) => (name in mine ? mine[name] : base[name]),
+    set: (name, next) => setMine((m) => ({ ...m, [name]: next })),
+  };
+}
+
+/**
+ * An embedded view's options: what its block sets (`own`, shared/embeds.ts embedOptions) over what
+ * the view it names keeps. A change is kept by that view, as the main list's view keeps it, unless
+ * the block sets that option, which the view couldn't change; a search's own (`query:`) are this
+ * page's alone, apart from the main list's.
+ */
+export function useEmbedOptions(
+  view: View | undefined,
+  own: Record<string, unknown>,
+): LayoutOptions {
+  const { update } = useViewMutations();
+  const page = usePageOptions({ ...view?.options, ...own });
+  return {
+    get: page.get,
+    set: (name, next, whole) => {
+      page.set(name, next, whole);
+      if (view && !(name in own)) update(view, optionPatch(view, name, next, whole));
+    },
+  };
 }

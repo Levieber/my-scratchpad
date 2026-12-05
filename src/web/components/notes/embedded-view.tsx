@@ -1,21 +1,23 @@
-import type { Embed } from "@/shared/embeds";
-import { shownLayout } from "@/shared/layouts";
+import { type Embed, embedOptions } from "@/shared/embeds";
+import { shownLayout, TABLE_COLUMNS } from "@/shared/layouts";
 import { sameTitle } from "@/shared/links";
-import { NoteCard } from "@/web/components/notes/note-card";
-import { NoteRow } from "@/web/components/notes/note-row";
+import { NoteLayout } from "@/web/components/notes/note-layout";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { QuietButton } from "@/web/components/shell/quiet";
-import { useEditor } from "@/web/hooks/editor.hook";
-import { useNotes, useViews } from "@/web/hooks/notes.hook";
+import { useEmbedListed } from "@/web/hooks/listed.hook";
+import { useViews } from "@/web/hooks/notes.hook";
 import { useSearch } from "@/web/hooks/search.hook";
+import { useEmbedOptions } from "@/web/hooks/view-option.hook";
 import { useWide } from "@/web/hooks/wide.hook";
+import type { View } from "@/web/lib/api";
 import { session } from "@/web/lib/session";
-import { cn } from "@/web/lib/utils";
 
 /**
- * A `pad-view` block (shared/embeds.ts) shown live in the Read view: its search's notes, as a
- * list or a grid. Layouts that follow the search in force (table, board, pages) show as the
- * list here, as a layout this app doesn't know would.
+ * A `pad-view` block (shared/embeds.ts) shown live in the Read view: its search's notes, in its
+ * layout, doing all the main list does with them. Options set here (a board's columns, a table's
+ * order) are kept by the view it names, as the main list keeps them for the search in force;
+ * what its block sets (`group:`, `columns:`) wins over the view's. The note it is in isn't among
+ * its notes.
  */
 export function EmbeddedView({ embed }: { embed: Embed }) {
   const views = useViews();
@@ -30,33 +32,27 @@ export function EmbeddedView({ embed }: { embed: Embed }) {
       {query === undefined ? (
         <ListMessage className="p-1">No saved view is named “{embed.view}”.</ListMessage>
       ) : (
-        <Shown
-          query={query}
-          label={label}
-          layout={shownLayout(embed.layout ?? view?.layout ?? null).layout}
-          limit={embed.limit}
-        />
+        <Shown embed={embed} query={query} view={view} />
       )}
     </section>
   );
 }
 
 function Shown({
+  embed,
   query,
-  label,
-  layout,
-  limit,
+  view,
 }: {
+  embed: Embed;
   query: string;
-  label: string;
-  layout: string;
-  limit: number;
+  /** The view it names, which keeps its options. */
+  view: View | undefined;
 }) {
-  const { notes } = useNotes(query, limit);
-  const currentId = useEditor().current?.id;
+  const label = embed.view ?? embed.query ?? "";
+  const listed = useEmbedListed(query, embed.limit);
+  const options = useEmbedOptions(view, embedOptions(embed));
   const { filter } = useSearch();
   const wide = useWide();
-  const grid = layout === "grid";
   return (
     <>
       <header className="mb-1 flex items-center gap-2 px-1">
@@ -73,24 +69,18 @@ function Shown({
           Open as search
         </QuietButton>
       </header>
-      {notes.length === 0 ? (
-        <ListMessage className="p-1">No notes match.</ListMessage>
-      ) : (
-        <ul
-          className={cn(
-            grid && "grid grid-cols-[repeat(auto-fill,minmax(min(14rem,100%),1fr))] gap-2",
-          )}
-        >
-          {notes.map((n) => {
-            const props = { note: n, inPinned: false, current: currentId === n.id, kind: "" };
-            return grid ? (
-              <NoteCard key={n.id} {...props} />
-            ) : (
-              <NoteRow key={n.id} {...props} roomy={false} />
-            );
-          })}
-        </ul>
-      )}
+      <NoteLayout
+        layout={shownLayout(embed.layout ?? view?.layout ?? null).layout}
+        listed={listed}
+        settings={{
+          editable: true,
+          sections: false,
+          roomy: false,
+          compact: true,
+          columns: TABLE_COLUMNS,
+          options,
+        }}
+      />
     </>
   );
 }

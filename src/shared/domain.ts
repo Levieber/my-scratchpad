@@ -188,15 +188,33 @@ export type SharePreview = {
 };
 
 /**
+ * A note an embedded view shows on a shared note's page, as its layout needs it: no id, author or
+ * history; `path` is its own page.
+ */
+export type SharedListedNote = Pick<
+  Note,
+  "title" | "body" | "tags" | "kind" | "progress" | "updated_at"
+> & { path: string };
+
+/**
  * `GET /api/shared/:token`, what a visitor sees: the note as it is now, without its tags, author or
- * history. Each embedded view (by `embedKey`, shared/embeds.ts) lists only the notes it shows that
- * are shared themselves, and `links` holds only the `[[targets]]` that name a shared note, each
- * with its page: a visitor can't tell a note that isn't shared from one that doesn't exist.
+ * history. Each embedded view (by `embedKey`, shared/embeds.ts) carries its layout and options (a
+ * saved view's) and lists only the notes it shows that are shared themselves, with their tags, so
+ * a board can sort them into columns; `links` holds only the `[[targets]]` that name a shared
+ * note, each with its page: a visitor can't tell a note that isn't shared from one that doesn't
+ * exist.
  */
 export type SharedNote = {
   title: string;
   body: string;
   updated_at: string;
-  embeds: { key: string; notes: { title: string; path: string }[] }[];
+  embeds: {
+    key: string;
+    /** The block's layout, else its view's; null when neither chose one. */
+    layout: string | null;
+    /** Its view's layout options (LAYOUT_OPTIONS), none for a search. */
+    options: Record<string, unknown>;
+    notes: SharedListedNote[];
+  }[];
   links: { target: string; path: string }[];
 };

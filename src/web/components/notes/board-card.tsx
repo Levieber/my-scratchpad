@@ -1,14 +1,17 @@
+import { ArrowRightLeftIcon } from "lucide-react";
+
+import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { NoteMenu } from "@/web/components/notes/note-menu";
 import { NoteMeta } from "@/web/components/notes/note-meta";
+import { NoteOpen } from "@/web/components/notes/note-open";
 import { ClickableCard, CoverButton } from "@/web/components/shell/clickable-card";
 import {
-  DropdownMenuGroup,
-  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
 } from "@/web/components/ui/dropdown-menu";
-import { openNote } from "@/web/hooks/editor.hook";
 import type { Note } from "@/web/lib/api";
 import type { Column } from "@/web/lib/board";
 import { cn } from "@/web/lib/utils";
@@ -17,9 +20,9 @@ import { cn } from "@/web/lib/utils";
 export const DRAGGED = "application/x-pad-note";
 
 /**
- * One note on a board: its title (opens it), its details and its menu. With somewhere to move
- * it, it can be dragged to a column, or moved with the menu's "Move to", which a keyboard and a
- * finger can use too.
+ * One note on a board: its title (opens it), its details and, among your own, its menu. With
+ * somewhere to move it, it can be dragged to a column, or moved with the menu's "Move to" submenu,
+ * which a keyboard and a finger can use too.
  */
 export function BoardCard({
   note: n,
@@ -40,46 +43,53 @@ export function BoardCard({
   tags: readonly string[];
   onMove: (note: Note, to: Column) => void;
 }) {
+  const { editable } = useLayoutSettings();
   const movable = columns.length > 0;
   return (
     <ClickableCard render={<li />} current={current} className="p-2.5">
       <div className="flex items-start gap-1">
         {/* Covering the card, a drag from anywhere moves it too. */}
         <CoverButton
+          render={<NoteOpen note={n} />}
           draggable={movable}
           onDragStart={(e) => {
             e.dataTransfer.setData(DRAGGED, n.id);
             e.dataTransfer.effectAllowed = "move";
           }}
-          className={cn("text-sm", movable && "cursor-grab active:cursor-grabbing")}
+          // At least a target's height even on one line: the cover is the card, the title the button.
+          className={cn("min-h-6 text-sm", movable && "cursor-grab active:cursor-grabbing")}
           aria-current={current}
-          onClick={() => void openNote(n.id)}
         >
           <span className="line-clamp-3">{n.title}</span>
         </CoverButton>
-        <NoteMenu note={n} className="relative z-10 -mt-1.5 -mr-1.5">
-          {movable && (
-            <>
-              <DropdownMenuGroup>
-                <DropdownMenuLabel>Move to</DropdownMenuLabel>
-                <DropdownMenuRadioGroup
-                  value={column.key}
-                  onValueChange={(key) => {
-                    const to = columns.find((c) => c.key === key);
-                    if (to && to !== column) onMove(n, to);
-                  }}
-                >
-                  {columns.map((c) => (
-                    <DropdownMenuRadioItem key={c.key} value={c.key}>
-                      {c.label}
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuGroup>
-              <DropdownMenuSeparator />
-            </>
-          )}
-        </NoteMenu>
+        {editable && (
+          <NoteMenu note={n} className="relative z-10 -mt-1.5 -mr-1.5">
+            {movable && (
+              // A submenu, so the card's menu stays its size however many columns there are.
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <ArrowRightLeftIcon />
+                  Move to
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent className="max-h-80 overflow-y-auto">
+                  <DropdownMenuRadioGroup
+                    value={column.key}
+                    onValueChange={(key) => {
+                      const to = columns.find((c) => c.key === key);
+                      if (to && to !== column) onMove(n, to);
+                    }}
+                  >
+                    {columns.map((c) => (
+                      <DropdownMenuRadioItem key={c.key} value={c.key}>
+                        {c.label}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+            )}
+          </NoteMenu>
+        )}
       </div>
       <NoteMeta note={n} inPinned={false} kind={kind} tags={tags} className="mt-1" />
     </ClickableCard>

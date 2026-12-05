@@ -7,7 +7,14 @@ import * as Effect from "effect/Effect";
 
 import type { ShareRow } from "@/server/storage/shares";
 import type { Store } from "@/server/storage/store";
-import type { Note, Share, SharedNote, SharePreview } from "@/shared/domain";
+import {
+  LAYOUT_OPTIONS,
+  type Note,
+  type Share,
+  type SharedNote,
+  type SharePreview,
+  type View,
+} from "@/shared/domain";
 import { type Embed, EMBED_LANG, embedKey, readEmbed } from "@/shared/embeds";
 import { noteLinks, sameTitle } from "@/shared/links";
 import { sharePath } from "@/shared/pages";
@@ -46,10 +53,18 @@ export function embedsIn(body: string): Embed[] {
   return found;
 }
 
+// Every option a layout declares: what a shared embed passes on of its view's options, so what
+// else a view keeps (a newer app's) stays the owner's.
+const OPTION_NAMES = new Set(Object.values(LAYOUT_OPTIONS).flatMap((o) => Object.keys(o)));
+
+const layoutOptions = (view: View | undefined) =>
+  Object.fromEntries(Object.entries(view?.options ?? {}).filter(([k]) => OPTION_NAMES.has(k)));
+
 /**
- * The notes each of the note's embedded views shows now, by its key: the search the PWA runs for
- * it (web/components/notes/embedded-view.tsx), a saved view's by name. The note itself is left
- * out, as is a view that no longer exists.
+ * The notes each of the note's embedded views shows now, by its key, and how it shows them: the
+ * search the PWA runs for it (web/components/notes/embedded-view.tsx), a saved view's by name,
+ * with the block's layout or the view's. The note itself is left out, as is a view that no longer
+ * exists.
  */
 const embedded = (store: Shares, note: Note) =>
   Effect.gen(function* () {
@@ -58,16 +73,21 @@ const embedded = (store: Shares, note: Note) =>
     const views = embeds.some((e) => e.view) ? yield* store.views : [];
     return yield* Effect.forEach(embeds, (embed) =>
       Effect.gen(function* () {
-        const query = embed.query ?? views.find((v) => sameTitle(v.name, embed.view!))?.query;
-        const key = embedKey(embed);
-        if (query === undefined) return { key, notes: [] as Note[] };
+        const view = embed.view ? views.find((v) => sameTitle(v.name, embed.view!)) : undefined;
+        const query = embed.query ?? view?.query;
+        const shown = {
+          key: embedKey(embed),
+          layout: embed.layout ?? view?.layout ?? null,
+          options: layoutOptions(view),
+        };
+        if (query === undefined) return { ...shown, notes: [] as Note[] };
         const search = new URLSearchParams({ q: query, limit: String(embed.limit) });
         // A query the PWA would show nothing for (a kind it doesn't know) shows nothing here.
         const listed = yield* Effect.orElseSucceed(
           Effect.flatMap(readListQuery(search), store.list),
           () => [] as Note[],
         );
-        return { key, notes: listed.filter((n) => n.id !== note.id) };
+        return { ...shown, notes: listed.filter((n) => n.id !== note.id) };
       }),
     );
   });
@@ -133,11 +153,13 @@ export const sharedNote = (store: Shares, token: string) =>
       title: note.title,
       body: note.body,
       updated_at: note.updated_at,
-      embeds: lists.map(({ key, notes }) => ({
-        key,
+      embeds: lists.map(({ notes, ...shown }) => ({
+        ...shown,
         notes: notes.flatMap((n) => {
           const path = pathOf(n.id);
-          return path ? [{ title: n.title, path }] : [];
+          if (!path) return [];
+          const { title, body, tags, kind, progress, updated_at } = n;
+          return [{ path, title, body, tags, kind, progress, updated_at }];
         }),
       })),
       links: [...resolved].flatMap(([target, id]) => {
