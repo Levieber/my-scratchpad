@@ -185,6 +185,41 @@ describe("share links", () => {
     expect([one.id, two.id].every(Boolean)).toBe(true);
   });
 
+  test("a shared note's embedded views carry their layout, options and what the layouts show", async () => {
+    const task = await post("# Bake\n- [x] flour\n- [ ] oven", ["chores", "status:doing"]);
+    await post("# Hidden chore", ["chores"]);
+    const groupBy = { by: "prefix", prefix: "status:", columns: ["todo", "doing"] };
+    await call("POST", "/api/views", {
+      name: "Chores",
+      query: "#chores",
+      layout: "board",
+      options: { groupBy, unknownToLayouts: true },
+    });
+    const board = await post(
+      "# Home\n\n```pad-view\nview: chores\n```\n\n```pad-view\nquery: #chores\nlayout: table\n```",
+    );
+    const { share: own } = await share(task.id);
+    const { share: s } = await share(board.id);
+
+    const { embeds } = (await visit(s.path)).data as SharedNote;
+    expect(embeds.map((e) => [e.layout, e.options])).toEqual([
+      ["board", { groupBy }],
+      ["table", {}],
+    ]);
+    // Only the shared note, with what a layout shows: no author, no id.
+    expect(embeds[0]!.notes).toEqual([
+      {
+        path: own.path,
+        title: "Bake",
+        body: "# Bake\n- [x] flour\n- [ ] oven",
+        tags: ["chores", "status:doing"],
+        kind: "note",
+        progress: { done: 1, total: 2 },
+        updated_at: task.updated_at,
+      },
+    ]);
+  });
+
   test("a note's links: followed only to shared notes, and shared as a set in one call", async () => {
     const packing = await post("# Packing list");
     const hotel = await post("# Hotel booking");
