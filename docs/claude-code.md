@@ -12,11 +12,11 @@ Run it from the main checkout: it records the paths of the folder it runs in. It
 - **`~/.claude/CLAUDE.md`** → a managed block (`integrations/claude-code/CLAUDE.snippet.md`) between `<!-- scratchpad:start/end -->` markers.
 - **`pad`** on the PATH (`~/.local/bin/pad` → `dist/pad`, built by `bun run build:pad`) and, unless `--no-service`, a `scratchpad.service` systemd user unit on `127.0.0.1:7777`.
 
-It adds no Claude Code hooks. Earlier installs added three (SessionStart, PostToolUse and Stop, run as `pad hook <name>`) and a `pad-review` skill; a re-run or `--uninstall` removes them, and the permissions they came with, leaving your own entries as they are.
+It adds no Claude Code hooks; a re-run or `--uninstall` removes any an older install left, leaving your own entries as they are.
 
 ## `pad` is compiled
 
-`bun run build:pad` compiles `src/cli.ts` with bytecode into `dist/pad` (~86 MB, Bun's runtime included). A `pad` run takes ~25 ms that way, against ~100 ms from source (see [effect.md](effect.md)). The PWA and the files `pad serve` needs are inside it too; `test/binary.test.ts` builds it and checks that.
+`bun run build:pad` compiles `src/cli.ts` with bytecode into `dist/pad` (Bun's runtime included), several times faster to start than running from source ([effect.md](effect.md)). The PWA and the files `pad serve` needs are inside it too; `test/binary.test.ts` builds it and checks that.
 
 The executable doesn't follow the source: **after changing or pulling code, run `bun run build:pad`** (the `~/.local/bin/pad` link picks the new one up), or `pad` keeps running the old code. `bun src/cli.ts …` always runs the source. The MCP server runs from source, and the systemd service builds its own executable each time it starts (`scripts/start.sh`), so neither needs a rebuild: restart the service (`systemctl --user restart scratchpad`) to serve pulled code.
 

@@ -73,16 +73,12 @@ No `focus-visible:outline-*` of a component's own. A focusable region shows the 
 
 ## Scrollbars and scroll areas
 
-Scrollbars are thin and take the palette's `scrollbar` color, light and dark: Tailwind's `scrollbar-thin scrollbar-thumb-scrollbar scrollbar-track-transparent` on every element, in the base layer. The platform's default (arrows and a white track on Linux and Windows) was the loudest thing on the page.
+Scrollbars are thin and take the palette's `scrollbar` color, light and dark: Tailwind's `scrollbar-thin scrollbar-thumb-scrollbar scrollbar-track-transparent` on every element, in the base layer.
 
 The page itself never scrolls (the shell is one row, the screen's height). What is taller scrolls in its own column, and its scrollbar sits at that column's edge, beside what it scrolls:
 
 - `scroll-column` (`index.css`): a `content-column` that scrolls, with a stable scrollbar gutter (`scrollbar-gutter-stable`), so nothing shifts when the list grows past the screen. It is positioned, so an `sr-only` label inside can't stretch the page. The list (`notes.tsx`) and Settings' page are each one.
 - `aligned-column`: a column above or below a scroll column (the search, the footer). It keeps the same gutter, so its edges line up with the list's. Only a scroll container keeps a gutter, so it is `overflow-hidden` (and `flex-none`).
-
-The wheel turned over the window's margins no longer scrolls the list: that came with a scroll area as wide as the window, whose scrollbar sat at the window's edge, far from the notes.
-
-A list's scroll area spans the window, not just the column it shows. Its contents keep to `content-column` (centred, as wide as `--column` allows, with `--gutter` on either side). So the scrollbar sits at the window's edge, and a wheel turned over the margins scrolls the list. With the list as the whole screen, the scroll area reserves a gutter on both sides (`scrollbar-gutter: stable both-edges`), so the notes stay aligned under the search above them.
 
 ## Icons
 

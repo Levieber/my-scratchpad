@@ -70,9 +70,3 @@ A restore is an import into a fresh deployment. Into the live one it would only 
    ```
 
    (`PAD_TOKEN` too, when the server has one.) Notes come back with their ids, history, dates, authors and pages; views and pins with them.
-
-### Restores done
-
-| Date       | Backup                                 | Into                                                    | Result                                                                                                                                            |
-| ---------- | -------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-01 | `pad-2026-12-01T13-31-35-164Z.json.gz` | a server from source on an empty database (steps above) | 35 notes, 247 revisions, 5 pins, 30 under pages; the export after the import is identical to the backup in notes, history, views and pins (`cmp`) |
