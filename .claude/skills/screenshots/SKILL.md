@@ -11,5 +11,5 @@ The detail is in `docs/screenshots.md`. Update it in the same change when someth
 - Each shot: `name`, `path` (or a function, for one known only after an earlier `before`), optional `width`/`height` (1280×800), `dark`, `scale`, `before(api)` (change data first), `act(page)` (open or click, then **wait for the element the shot is about**, never a fixed time).
 - Cover the states that matter (before/after, empty, error, owner vs visitor), a phone (390×844) and a desktop, dark when colors change. Short viewports for small things. Never real data.
 - **Look at every PNG** before using it.
-- A PR's: `bun run pr:assets <png>...` → the `assets` branch (orphan, one folder per branch, links pinned to the commit), prints `<img>` lines for the description; put them in tables, a line saying what each shows. It pushes: only when the user asked for the PR or the screenshots.
+- A PR's: `bun run pr:assets <png>...` → the `assets` branch (orphan, one folder per branch, links pinned to the commit), prints `<img>` lines for the description; put them in tables, a line saying what each shows. It pushes: only when the user asked for the PR or the screenshots, or under the `implement-issue` / `create-issue` workflow.
 - The README's: `bun run build:screenshots` (`scripts/readme-screenshots.ts`) → `docs/images/`; commit them with the visual change that caused them.

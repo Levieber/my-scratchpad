@@ -57,11 +57,13 @@ API summary for agents: `GET /llms.txt`; full contract: `GET /openapi.json`.
 - [docs/deployment.md](docs/deployment.md) — configuration, running, Railway (IaC + the Dockerfile).
 - [docs/export-format.md](docs/export-format.md) — the export archive: its format, versions and what an import does with it.
 - [docs/backups.md](docs/backups.md) — the scheduled backups to a bucket, how long they are kept, and how to restore one.
-- [docs/effect.md](docs/effect.md) — why everything but the PWA is written with Effect, the decisions behind it, and what it cost.
+- [docs/effect.md](docs/effect.md) — why everything but the PWA is written with Effect, and the decisions behind it.
 - [docs/claude-code.md](docs/claude-code.md) — `bun run setup:claude` and what it installs.
 - [docs/screenshots.md](docs/screenshots.md) — the README's screenshots, and how a pull request shows its own (the `assets` branch).
 - [docs/claude-ai.md](docs/claude-ai.md) — the scratchpad as a custom connector in Claude (web, desktop, mobile): the MCP server over HTTP and its OAuth.
-- [docs/agent-workflow.md](docs/agent-workflow.md) — how an agent works through `agent-ready` issues: one PR each, auto-merged by CI, with rules that keep data safe.
+- [docs/issues.md](docs/issues.md) — how an issue is written: objective, done criteria, decisions, prototype.
+- [docs/implementing.md](docs/implementing.md) — taking an issue to a merged pull request, by a person or an agent: tests first, review, a Conventional Commits title, squash.
+- [docs/risky-changes.md](docs/risky-changes.md) — changes that could lose data or break the deploy: a fresh export, a revert plan, a manual merge.
 
 ## Contributing and license
 

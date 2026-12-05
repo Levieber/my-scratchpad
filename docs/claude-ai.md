@@ -15,8 +15,8 @@ It offers the same tools as Claude Code's server (search, get, create, append, u
 On Railway it runs in the `web` service's process, beside the API (`/app/pad-services`, `src/services.ts`): its own port (`PAD_MCP_PORT`, 7778) behind its own domain, the API's `PAD_TOKEN`, and calls to the API over loopback. One process because Railway counts Bun's runtime once per container ([deployment.md](deployment.md#per-container-as-railway-counts-it)); it stays a client all the same, reaching the API only over HTTP. From a clone, alone, `bun run start:mcp`. Once the IaC is applied (see [deployment.md](deployment.md#railway)):
 
 ```sh
-# its public https address: web → Settings → Networking → Generate Domain, port 7778, in the
-# dashboard (the CLI generates one Railway domain per service, and we
+# its public https address: in the dashboard, web → Settings → Networking → Generate Domain,
+# port 7778 (the CLI generates one Railway domain per service, which the API has)
 railway variables --service web --set "PAD_MCP_URL=https://<that domain>" \
   --set "PAD_OAUTH_SECRET=$(openssl rand -hex 32)"              # its origin; signs the connectors' tokens
 ```
@@ -66,7 +66,7 @@ The server sends its instructions (what the scratchpad is for, the kinds, tags) 
 
 ## Logs
 
-The service logs a line per request (method, path, status, duration; never a query string or a header), and `oauth client registered`, `oauth approval granted`, `oauth approval denied` and `oauth approval refused: wrong token`, each with the client's name. On Railway: `railway logs --service mcp`.
+The service logs a line per request (method, path, status, duration; never a query string or a header), and `oauth client registered`, `oauth approval granted`, `oauth approval denied` and `oauth approval refused: wrong token`, each with the client's name. On Railway: `railway logs --service web` (it shares the API's process).
 
 ## Limits
 

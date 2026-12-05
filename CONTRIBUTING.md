@@ -23,12 +23,14 @@ A pull request that changes what the PWA shows carries screenshots in its descri
 
 ## Rules that apply to every change
 
-- **API first.** Clients (PWA, CLI, MCP) talk to the HTTP API and never import `db.ts`, `migrations.ts` or `server.ts` at runtime. A new capability lands as a route, an `openapi.ts` entry and a test, and only then in the clients. `test/architecture.test.ts` enforces the boundaries.
-- **Imports by alias.** Never `../`: `@/` is `src/`, `@integrations/` is `integrations/`, `./` is for a sibling. Effect modules by path (`effect/Effect`), never a barrel. See [docs/effect.md](docs/effect.md) for how Effect is used here.
-- **Errors are codes.** Responses are `{ error: <code from src/errors.ts>, message }`; add a code rather than inventing a string.
-- **Migrations are append-only.** A schema change adds a migration to `src/migrations.ts`; never edit one that has shipped.
+- **API first.** Clients (PWA, CLI, MCP) talk to the HTTP API and never import anything under `src/server/` at runtime. A new capability lands as a route, an `openapi.ts` entry and a test, and only then in the clients. `test/architecture.test.ts` enforces the boundaries.
+- **Imports by alias.** Never `../`: `@/` is `src/`, `@integrations/` is `integrations/`, `@test/` is `test/`, `./` is for a sibling. Effect modules by path (`effect/Effect`), never a barrel. See [docs/effect.md](docs/effect.md) for how Effect is used here.
+- **Errors are codes.** Responses are `{ error: <code from src/shared/errors.ts>, message }`; add a code rather than inventing a string.
+- **Migrations are append-only.** A schema change adds a migration to `src/server/storage/migrations.ts`; never edit one that has shipped or remove data ([docs/risky-changes.md](docs/risky-changes.md)).
 - **Comments explain a decision.** Don't narrate the code.
-- **Docs move with the code.** [docs/architecture.md](docs/architecture.md) explains the structure; when a change alters it, update it in the same pull request.
+- **Docs move with the code.** When a change makes a doc in `docs/` or a skill in `.claude/skills/` wrong, update it in the same pull request. Docs hold rules, contracts and decisions; measurements and the story of a change belong in its pull request.
+
+Issues follow [docs/issues.md](docs/issues.md); taking one to a merged pull request, [docs/implementing.md](docs/implementing.md).
 
 ## Reporting a problem
 

@@ -1,0 +1,81 @@
+# Implementing an issue
+
+How an issue becomes a commit on `main`, the same for a person and for an agent: one issue, one branch, one pull request, squashed into one commit. Merging to `main` deploys to Railway. Writing an issue is [issues.md](issues.md); a change that could lose data or break the deploy also follows [risky-changes.md](risky-changes.md).
+
+## Labels
+
+What an issue's labels say about whether it can be taken:
+
+| Label                   | Means                                                                                                             |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `ready`                 | Nothing is left to decide: anyone may take it.                                                                    |
+| `in progress`           | Someone has taken it. Don't start it too.                                                                         |
+| `needs-decision`        | A choice is open; the maintainer answers in the issue or its draft pull request. Not takeable until it's removed. |
+| `blocked`               | Waits on another issue ("Depends on #N") or on access nobody working on it has.                                   |
+| `P1`, `P2`, `P3`        | Priority: `P1` first. An issue without one comes after those with one.                                            |
+| `enhancement`, `bug`, … | The kind of work, not whether it can be taken.                                                                    |
+
+## Picking the next one
+
+The next issue is the open one labelled `ready`, without `in progress`, `needs-decision` or `blocked`, with the highest priority; within a priority, the build order of its series, then the lowest number.
+
+```sh
+gh issue list --label ready --search '-label:"in progress" -label:needs-decision -label:blocked' --json number,title,labels
+```
+
+Taking it: add `in progress` (`gh issue edit <n> --add-label "in progress"`) before anything else, so nobody else starts it.
+
+## Steps
+
+1. **Branch** `issue-<n>-<short-slug>` from the latest `origin/main`, in the checkout or in a worktree of its own (`git worktree add .claude/worktrees/issue-<n>-<slug> -b issue-<n>-<slug> origin/main`, then `bun install` there), which leaves the checkout and its dev server alone.
+2. **Read the issue.** Done when is the contract, Decisions are not reopened, a Prototype shows the intended screen (layout and content, not pixels). If it is a risky change, read [risky-changes.md](risky-changes.md) now.
+3. **Tests first.** Each done criterion becomes a test (unit, API in `test/server/`, browser in `test/e2e/`): watch it fail, then implement until it passes. A criterion that can't be tested is said so in the pull request.
+4. **Docs move with the code.** Update the docs and skills the change makes wrong, on the same branch.
+5. **Check**: `bun test && bun run lint && bun run typecheck`.
+6. **Review** the branch's diff: in Claude Code, `/code-review high --fix` (bugs) and `/simplify` (reuse, quality); keep the real fixes and check again. Note what the review changed for the description.
+7. **Screenshots** for anything the PWA shows differently ([screenshots.md](screenshots.md)).
+8. **Pull request**, titled and written as below.
+9. **Merge** with squash once CI (`check`) passes: `gh pr merge --auto --squash` turns that on. A risky change is the exception: the maintainer reviews and merges it. Nobody pushes `main`.
+10. **After the merge**: `GET /api/health` answers 200 and the done criteria are ticked in the issue (it closes itself through `Closes #<n>`). If the deploy is unhealthy, open a pull request reverting the commit (`git revert <sha>`) at once.
+
+## The pull request
+
+Its title becomes the squashed commit's title on `main`, so it follows [Conventional Commits](https://www.conventionalcommits.org):
+
+```text
+<type>(<scope>): <what it does, lower case, no period>
+```
+
+- **type**: `feat` (something a person can do that they couldn't), `fix`, `refactor`, `perf`, `test`, `docs`, `build`, `ci`, `chore`.
+- **scope**: the area, named after its folder where there is one (`web`, `server`, `cli`, `mcp`, `shared`), or `deploy`, `deps`, `e2e`; left out when the change spans several.
+- GitHub appends ` (#<pr>)` when it squashes: `feat(web): due dates on rows and cards (#52)`.
+
+Its description becomes the commit's body:
+
+```markdown
+Closes #<issue>
+
+<What changed and why, for someone reading `git log` a year from now.>
+
+## Done when
+
+- [x] <each criterion from the issue, ticked, or left open with the reason>
+
+## Screenshots
+
+<tables from `bun run pr:assets`, for what the PWA shows>
+
+## Notes
+
+<anything a reviewer would ask: a decision taken while building, a known limit, what the review fixed>
+```
+
+## When work can't go on
+
+When the issue leaves a choice open that changes what the person gets, a decision in it can't be built as written, a migration would have to remove or rewrite data, the work needs access the taker doesn't have, or the same CI failure survives three fixes:
+
+1. Push what exists and open it as a **draft pull request** (`gh pr create --draft`), so the work isn't lost.
+2. In it, say what is done, what blocks, and the options seen, so the maintainer can answer in one reply.
+3. On the issue, replace `in progress` with `needs-decision` (a choice) or `blocked` (access, another issue), and link the draft.
+
+Whoever takes it up after the answer continues from the draft pull request.

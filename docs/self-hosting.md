@@ -12,8 +12,6 @@ Scratchpad is one process and one SQLite file. Running it yourself means you own
 | A server you control (VPS) | reaching it from phone and laptop   | Docker or a clone, behind HTTPS with `PAD_TOKEN` set; see below   |
 | Railway                    | the same, without managing a server | the repo's IaC in `.railway/`; see [deployment.md](deployment.md) |
 
-A hosted version run by the maintainer is not available yet. If it appears, it will be the same software behind the same API, so the clients only need `pad login <url> <token>` to use either.
-
 ## On your machine
 
 ```sh
@@ -24,7 +22,7 @@ bun run start        # http://127.0.0.1:7777; the database is ~/.local/share/scr
 
 ## With Docker
 
-The `Dockerfile` builds an image holding two executables: the server alone (`/app/pad-server`, the default, about 50 MB of memory once running), and the server with the MCP server over HTTP in the same process (`/app/pad-services`). It listens on every interface, so it needs a token, and keeps the database on `/data`:
+The `Dockerfile` builds an image holding two executables: the server alone (`/app/pad-server`, the default), and the server with the MCP server over HTTP in the same process (`/app/pad-services`). It listens on every interface, so it needs a token, and keeps the database on `/data`:
 
 ```sh
 docker build -t scratchpad .
@@ -44,13 +42,13 @@ Put HTTPS in front of it as below. For Claude's connectors too, run `/app/pad-se
    ```
 
 4. Put a reverse proxy with HTTPS (Caddy, nginx, Cloudflare Tunnel) in front. The token travels in a header, so never expose the plain HTTP port.
-5. Keep it running with your service manager. A systemd unit is enough: `ExecStart=/bin/sh <the clone>/scripts/start.sh server`, `WorkingDirectory=<the clone>`, a `PATH` that finds `bun`, and the variables above in `Environment=` or an `EnvironmentFile=`. The script builds the server into one executable and becomes it; `bun run start` does the same but stays resident above it, ~10 MB for nothing ([deployment.md](deployment.md#running)).
+5. Keep it running with your service manager. A systemd unit is enough: `ExecStart=/bin/sh <the clone>/scripts/start.sh server`, `WorkingDirectory=<the clone>`, a `PATH` that finds `bun`, and the variables above in `Environment=` or an `EnvironmentFile=`. The script builds the server into one executable and becomes it; `bun run start` does the same but stays resident above it ([deployment.md](deployment.md#running)).
 
 Back up by copying `pad.db` (with its `-wal` file, or after stopping the server). Schema changes ship as migrations that run on startup, so updating is `git pull && bun install` and a restart.
 
 ## On a small machine
 
-One process: about 67 MB at start and 96 MB with a thousand notes served to a browser (see [Memory and egress](deployment.md#memory-and-egress)). Starting builds the PWA for about half a second in a separate process, which needs the clone to be writable at `dist/web`; if it isn't, the server logs a warning and works, using ~80 MB more. Polling tabs cost almost no traffic: unchanged collections answer `304`.
+It is one process, and starting builds the server into an executable first ([deployment.md](deployment.md#running)), which needs the clone to be writable; if it isn't, the server logs a warning and runs from source, holding more memory. Polling tabs cost almost no traffic: unchanged collections answer `304` ([Memory and egress](deployment.md#memory-and-egress)).
 
 ## On Railway
 

@@ -10,7 +10,7 @@ bun test             # API, migrations and architecture tests
 bun run lint         # oxlint + oxfmt + knip   (bun run lint:fix to fix)
 bun run typecheck
 bun run setup:claude # user-scope Claude Code wiring (integrations/claude-code/)
-bun run build:pad    # recompile dist/pad (= ~/.local/bin/pad and the hooks) after changing code
+bun run build:pad    # recompile dist/pad (= ~/.local/bin/pad) after changing code
 bun run build:icons  # re-render the PWA icons (public/*.png) from the SVGs; needs Chrome
 bun run build:screenshots  # re-render the README's screenshots (docs/images/); needs Chrome
 bun run pr:assets <png>... # put a PR's screenshots on the `assets` branch, print their Markdown
@@ -25,20 +25,25 @@ Use Bun for everything: `bun`, `bun test`, `bun install`, `bunx`. No Node, npm, 
 - Schema changes append a migration to `src/server/storage/migrations.ts`. Never edit one that has shipped.
 - Import by alias, never `../`: `@/` is `src/`, `@integrations/` is `integrations/`, `@test/` is `test/`; `./` only for a sibling in the same folder. Effect modules by path (`effect/Effect`, not `effect`). Both are checked by `test/architecture.test.ts`.
 - Comments explain a decision; don't narrate the code.
-- Never push `main`: it deploys to Railway. Push a branch or open a PR only when the user asks, or when working through issues under [docs/agent-workflow.md](docs/agent-workflow.md), which also sets the rules that keep data safe (migrations only add; none ships without backups).
+- Never push `main`: it deploys to Railway. Push a branch or open a PR only when the user asks, or when implementing an issue under [docs/implementing.md](docs/implementing.md).
+- Changes that could lose data or break the deploy (migrations, deletes, the export, access, the deploy itself) follow [docs/risky-changes.md](docs/risky-changes.md): migrations only add, a fresh export first, the maintainer merges.
+- Docs and skills hold what every session needs: rules, contracts, decisions. Measurements and the story of a change go in its PR, its issue or the scratchpad.
 
 ## Skills
 
 Area-specific guidance lives in project skills (`.claude/skills/`). Each condenses a document in `docs/`; when a change alters what a skill says, update both.
 
-| Skill          | Use it when                                                                                                   | Source document                                                   |
-| -------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `architecture` | adding endpoints/commands/tools, errors, migrations, writing Effect code, lint, a boundary fails, PWA styling | `docs/architecture.md`, `docs/effect.md`, `docs/design-system.md` |
-| `deployment`   | env vars, config, start/build scripts, Railway                                                                | `docs/deployment.md`                                              |
-| `screenshots`  | a PR changes what the PWA shows (screenshots in its description), or the README's screenshots need redoing    | `docs/screenshots.md`                                             |
-| `dependencies` | adding, removing or upgrading a dependency, reviewing a Dependabot PR, bumping Bun                            | `docs/dependencies.md`                                            |
+| Skill             | Use it when                                                                                                   | Source document                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `architecture`    | adding endpoints/commands/tools, errors, migrations, writing Effect code, lint, a boundary fails, PWA styling | `docs/architecture.md`, `docs/effect.md`, `docs/design-system.md` |
+| `deployment`      | env vars, config, start/build scripts, Railway                                                                | `docs/deployment.md`                                              |
+| `screenshots`     | a PR changes what the PWA shows (screenshots in its description), or the README's screenshots need redoing    | `docs/screenshots.md`                                             |
+| `create-issue`    | writing or filing an issue, or splitting work into a series                                                   | `docs/issues.md`                                                  |
+| `implement-issue` | taking an issue (or the next `ready` one) from branch to merged PR                                            | `docs/implementing.md`                                            |
+| `risky-change`    | a migration, deletes, the export, access, or the deploy                                                       | `docs/risky-changes.md`                                           |
+| `dependencies`    | adding, removing or upgrading a dependency, reviewing a Dependabot PR, bumping Bun                            | `docs/dependencies.md`                                            |
 
-The Claude Code integration itself is described in `docs/claude-code.md`; Claude's connectors (the MCP server over HTTP, `src/mcp-http.ts`, and its OAuth) in `docs/claude-ai.md`. How an agent works through `agent-ready` issues on its own, from branch to auto-merged PR, is in `docs/agent-workflow.md`. `README.md` is a short index for people; put detail in `docs/`.
+The Claude Code integration itself is described in `docs/claude-code.md`; Claude's connectors (the MCP server over HTTP, `src/mcp-http.ts`, and its OAuth) in `docs/claude-ai.md`. `README.md` is a short index for people; put detail in `docs/`.
 
 ## Vendored Repositories
 

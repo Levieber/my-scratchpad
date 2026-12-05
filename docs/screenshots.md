@@ -67,7 +67,7 @@ What makes a good set:
 
 The `assets` branch shares no history with `main`, so it can't be merged by accident. Each upload is a new commit on top of the branch as the remote has it: another PR's folder is kept, this one's is replaced whole. Every link names the commit it was written in, so uploading again never changes what an earlier description shows. Nothing is deleted when a PR merges: old pictures cost little, and an old description keeps them.
 
-`pr:assets` writes with git's plumbing (`hash-object`, `mktree`, `commit-tree`), so the working tree and the checked-out branch are untouched. It pushes, so run it only when the user has asked for the PR or its screenshots.
+`pr:assets` writes with git's plumbing (`hash-object`, `mktree`, `commit-tree`), so the working tree and the checked-out branch are untouched. It pushes, so run it only when the user has asked for the PR or its screenshots, or while implementing or filing an issue ([implementing.md](implementing.md), [issues.md](issues.md)).
 
 ## The README's
 
