@@ -1,5 +1,5 @@
 import { cva, type VariantProps } from "class-variance-authority";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon, XIcon } from "lucide-react";
 
 import { Button } from "@/web/components/ui/button";
 import { ToggleGroupItem } from "@/web/components/ui/toggle-group";
@@ -65,6 +65,24 @@ export function ChipSelect({
       {label}
       <span className="min-w-0 truncate text-foreground">{children}</span>
       <ChevronDownIcon />
+    </Button>
+  );
+}
+
+/**
+ * A chip for part of the search that a press takes out (an operator typed in the box): solid, as
+ * it is in force, and the cross says what a press does.
+ */
+export function ChipRemove({ className, children, ...props }: React.ComponentProps<typeof Button>) {
+  return (
+    <Button
+      variant="outline"
+      size="xs"
+      className={cn(chipVariants({ size: "sm" }), "max-w-full", className)}
+      {...props}
+    >
+      <span className="min-w-0 truncate">{children}</span>
+      <XIcon className="text-muted-foreground" />
     </Button>
   );
 }

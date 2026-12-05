@@ -1,4 +1,4 @@
-import { skipToken, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
 import { useCallback } from "react";
 
 import { NOTE_ID } from "@/shared/ids";
@@ -33,6 +33,43 @@ export function useSubpages(parent: string | null, enabled = true) {
     select,
   });
   return data ?? EMPTY;
+}
+
+const pagesOnly = (list: Note[]) => list.filter((n) => n.subpages > 0);
+
+/**
+ * The pages (notes with notes under them) a search for `text` finds, most recently updated
+ * first, for `in:` in the search box; none asked for while `text` is null.
+ */
+export function usePageChoices(text: string | null) {
+  const { data } = useQuery({
+    queryKey: keys.pageChoices(text ?? ""),
+    queryFn: text === null ? skipToken : () => api.list({ q: text, limit: 100 }),
+    placeholderData: keepPreviousData,
+    select: pagesOnly,
+  });
+  return data ?? EMPTY;
+}
+
+// A title can look like an id (`in:renovation`): no note with it is an answer, not an error.
+const titleOf = (id: string) =>
+  api.get(id).then(
+    (note) => note.title,
+    (e: unknown) => {
+      if (e instanceof ApiError && e.status === 404) return null;
+      throw e;
+    },
+  );
+
+/** The title of the page `in:` names: by id, once read; a title is its own. */
+export function usePageTitle(page: string) {
+  const id = NOTE_ID.test(page) ? page : null;
+  const { data } = useQuery({
+    queryKey: keys.title(id ?? ""),
+    queryFn: id ? () => titleOf(id) : skipToken,
+    staleTime: POLL_MS,
+  });
+  return data ?? page;
 }
 
 // A loop is refused by the server; this only stops a walk through data that predates that.

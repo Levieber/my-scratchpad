@@ -21,14 +21,14 @@ describeE2E("layout", () => {
       const screens: Record<string, string[]> = {};
       screens.list = await violations(page);
 
-      await page.getByRole("searchbox").fill("long title");
+      await page.getByRole("combobox", { name: "Search" }).fill("long title");
       await page.getByRole("button", { name: "Save this search" }).click();
       screens["naming a view"] = await violations(page);
       await page.keyboard.press("Escape");
       // Each next step once what it opened has closed: a popover or menu still animating out can
       // take the next click, and the step then waits for a target it never reaches.
       await page.getByRole("textbox", { name: "View name" }).waitFor({ state: "detached" });
-      await page.getByRole("searchbox").fill("");
+      await page.getByRole("combobox", { name: "Search" }).fill("");
 
       await page
         .getByRole("button", { name: /^Options for/ })

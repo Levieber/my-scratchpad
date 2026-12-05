@@ -26,7 +26,7 @@ export const pad = Command.make("pad").pipe(
     `pad — scratchpad CLI.
 
 Import keeps ids, authors, dates and history, so re-importing skips notes that exist and changes nothing.
-Kinds: ${KIND_NAMES.join(", ")}. Search operators: pad ls kind:reference author:agent '#launch' seo (author: human, agent, or a name)
+Kinds: ${KIND_NAMES.join(", ")}. Search operators: pad ls kind:reference author:agent '#launch' seo (author: human, agent, or a name); '#status:*' any value of a prefix, '#a|#b' either tag, in:<page id> or 'in:"Page title"' under a page, and a leading - excludes, after -- so it isn't read as a flag: pad ls -- -#log -kind:reference -author:human
 Env (overrides \`pad login\`): PAD_URL, PAD_TOKEN, PAD_AUTHOR.`,
   ),
 );

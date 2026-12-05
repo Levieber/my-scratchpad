@@ -203,6 +203,11 @@ export const readListQuery = (p: URLSearchParams) =>
       kind: kind ?? parsed.kind,
       author: p.get("author") ?? parsed.author,
       tags: [...p.getAll("tag"), ...parsed.tags],
+      anyTags: parsed.anyTags,
+      notTags: parsed.notTags,
+      notKinds: parsed.notKinds,
+      notAuthors: parsed.notAuthors,
+      ...(parsed.in !== undefined && { under: parsed.in }),
       ...(parent !== null && { parent }),
       ...page(p),
     });

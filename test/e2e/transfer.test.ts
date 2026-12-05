@@ -123,7 +123,7 @@ describeE2E("export and import", () => {
     const zebra = await app.api.create({ title: "Zebra crossing", body: "stripes" });
     await app.api.create({ title: "Unrelated thing", body: "plain" });
     const page = await app.open();
-    await page.getByRole("searchbox").fill("zebra");
+    await page.getByRole("combobox", { name: "Search" }).fill("zebra");
     await row(page, "Zebra crossing").waitFor();
     await eventually(async () => expect(await row(page, "Unrelated thing").count()).toBe(0));
 

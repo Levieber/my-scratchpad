@@ -43,7 +43,7 @@ describeE2E("layouts", () => {
   test("keyboard only: from the search to the picker, arrows, and Space", async () => {
     await app.api.create({ body: "keyboard layouts" });
     const page = await app.open();
-    await page.getByRole("searchbox").focus();
+    await page.getByRole("combobox", { name: "Search" }).focus();
     await page.keyboard.press("Tab");
     expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe(
       "List",
@@ -72,7 +72,7 @@ describeE2E("layouts", () => {
   test("an address reopens the same search, layout and note somewhere else", async () => {
     await app.api.create({ title: "Linked", body: "found by its link", tags: ["linked"] });
     const page = await app.open();
-    await page.getByRole("searchbox").fill("#linked");
+    await page.getByRole("combobox", { name: "Search" }).fill("#linked");
     await pick(page, "Table");
     await shownAs(page, "table");
     await page.getByRole("table").getByRole("button", { name: "Linked", exact: true }).click();
@@ -90,14 +90,14 @@ describeE2E("layouts", () => {
     await eventually(async () =>
       expect(await other.getByPlaceholder("Title").inputValue()).toBe("Linked"),
     );
-    expect(await other.getByRole("searchbox").inputValue()).toBe("#linked");
+    expect(await other.getByRole("combobox", { name: "Search" }).inputValue()).toBe("#linked");
   }, 20_000);
 
   test("a view keeps its layout and its table's order", async () => {
     await app.api.create({ title: "b sorted", body: "x", tags: ["sorted"] });
     await app.api.create({ title: "a sorted", body: "y", tags: ["sorted"] });
     const page = await app.open();
-    await page.getByRole("searchbox").fill("#sorted");
+    await page.getByRole("combobox", { name: "Search" }).fill("#sorted");
     await pick(page, "Table");
     await page.getByRole("button", { name: "Save this search" }).click();
     await page.getByPlaceholder("Name this view").fill("Sorted");

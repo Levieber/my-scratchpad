@@ -38,7 +38,7 @@ bun run build:pad  # compile `pad` after changing code
 
 ```sh
 pad add "idea: …" --tag ideas        # or: echo … | pad add
-pad ls [query] [--tag x]... [--kind reference] [--author agent] [--json]   # query: words, kind:reference, author:agent, '#tag', @view
+pad ls [query] [--tag x]... [--kind reference] [--author agent] [--json]   # query: words, kind:reference, author:agent, '#tag', '#status:*', '#a|#b', in:<page>, @view; exclusions after --: pad ls -- -#log
 pad history <id> · pad diff <id> [--since <time>]   # who changed a note, and what
 pad show <id> · pad append <id> "…" · pad edit <id> · pad set <id> --kind reference · pad rm <id>
 pad trash · pad trash restore <id|view> · pad trash purge <id|view>   # Recently deleted: pad rm and pad views rm keep things there 30 days

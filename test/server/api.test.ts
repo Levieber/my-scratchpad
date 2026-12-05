@@ -144,6 +144,73 @@ describe("notes API", () => {
     expect(await bodies(`q=${encodeURIComponent("author:agent claude")}`)).toEqual(["from claude"]);
   });
 
+  test("search operators: in: finds notes under a page at any depth, by id or title", async () => {
+    const post = async (body: unknown) => (await call("POST", "/api/notes", body)).data as Note;
+    const home = await post({ body: "# Home" });
+    const room = await post({ body: "# Kitchen", parent_id: home.id });
+    await post({ body: "# Paint the wall", parent_id: room.id });
+    const shelf = await post({ body: "# Shelf", parent_id: room.id });
+    await post({ body: "# Screws", parent_id: shelf.id });
+    await post({ body: "# Elsewhere" });
+    const titles = async (q: string) =>
+      ((await call("GET", `/api/notes?q=${encodeURIComponent(q)}`)).data as Note[])
+        .map((n) => n.title)
+        .toSorted();
+
+    expect(await titles(`in:${home.id}`)).toEqual(["Kitchen", "Paint the wall", "Screws", "Shelf"]);
+    expect(await titles(`in:${room.id} paint`)).toEqual(["Paint the wall"]);
+    expect(await titles("in:home")).toEqual(["Kitchen", "Paint the wall", "Screws", "Shelf"]);
+    expect(await titles("in:nothing-like-this")).toEqual([]);
+
+    // By title, the latest updated note with it wins, as a link with that title would open.
+    const other = await post({ body: "# Kitchen" });
+    await post({ body: "# Toaster", parent_id: other.id });
+    expect(await titles('in:"kitchen"')).toEqual(["Toaster"]);
+    // By id it's exact.
+    expect(await titles(`in:${room.id}`)).toEqual(["Paint the wall", "Screws", "Shelf"]);
+
+    // A page in the trash breaks the tree, as it does for parent_id...
+    await call("DELETE", `/api/notes/${shelf.id}`);
+    expect(await titles(`in:${room.id}`)).toEqual(["Paint the wall"]);
+    // ...except for an export that includes the trash.
+    const res = await call(
+      "GET",
+      `/api/export?q=${encodeURIComponent(`in:${room.id}`)}&deleted=true`,
+    );
+    expect((res.data.notes as Note[]).map((n) => n.title).toSorted()).toEqual([
+      "Paint the wall",
+      "Screws",
+      "Shelf",
+    ]);
+  });
+
+  test("search operators: tag prefixes, either tag, and exclusions", async () => {
+    const note = (body: string, tags: string[], kind = "note", author?: string) =>
+      call("POST", "/api/notes", { body, tags, kind }, author ? { "x-pad-author": author } : {});
+    await note("Renew insurance", ["status:todo", "home"]);
+    await note("Email testers", ["status:doing", "launch"], "note", "claude-code");
+    await note("Daily log", ["log", "launch"]);
+    await note("Launch checklist", ["launch", "checklist"], "reference");
+    await note("Status page", ["statuspage"]);
+    const titles = async (q: string) =>
+      ((await call("GET", `/api/notes?q=${encodeURIComponent(q)}`)).data as Note[])
+        .map((n) => n.title)
+        .toSorted();
+
+    expect(await titles("#status:*")).toEqual(["Email testers", "Renew insurance"]);
+    expect(await titles("#home|#log")).toEqual(["Daily log", "Renew insurance"]);
+    expect(await titles("#launch -#log")).toEqual(["Email testers", "Launch checklist"]);
+    expect(await titles("#launch -kind:reference")).toEqual(["Daily log", "Email testers"]);
+    expect(await titles("#launch -author:human")).toEqual(["Email testers"]);
+    expect(await titles("#launch -author:agent")).toEqual(["Daily log", "Launch checklist"]);
+    expect(await titles("#launch -author:claude-code -#log")).toEqual(["Launch checklist"]);
+    expect(await titles("-#status:* -#launch")).toEqual(["Status page"]);
+    expect(await titles("#status:*|#checklist -#home")).toEqual([
+      "Email testers",
+      "Launch checklist",
+    ]);
+  });
+
   test("pages: notes under notes, listed by parent, counted, moved, and left at the top by a delete", async () => {
     const post = async (body: unknown) => (await call("POST", "/api/notes", body)).data as Note;
     const project = await post({ body: "# Project" });

@@ -1,0 +1,73 @@
+// The search box's operators (#24): typing suggests them, a tag prefix with its values and counts,
+// a page for `in:` by its title, and what was typed shows as chips a press takes out.
+import { expect, test } from "bun:test";
+
+import { describeE2E, eventually, row, useApp } from "@test/e2e/support";
+import type { Page } from "playwright-core";
+
+const box = (page: Page) => page.getByRole("combobox", { name: "Search" });
+const suggestions = (page: Page) => page.getByRole("option");
+const operators = (page: Page) => page.getByRole("group", { name: "Operators" });
+
+describeE2E("search operators", () => {
+  const app = useApp();
+
+  test("a tag prefix is suggested with its values, picked by keyboard, and shown as a chip", async () => {
+    await app.api.create({ title: "Renew insurance", tags: ["status:todo"] });
+    await app.api.create({ title: "Email testers", tags: ["status:doing"] });
+    await app.api.create({ title: "Unsorted", tags: ["inbox"] });
+    const page = await app.open(1280);
+
+    await box(page).click();
+    await box(page).pressSequentially("#sta");
+    await eventually(async () =>
+      expect(await suggestions(page).first().textContent()).toContain("#status:*"),
+    );
+    expect(await suggestions(page).first().textContent()).toContain("2 values");
+
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    expect(await box(page).inputValue()).toBe("#status:* ");
+    await eventually(async () => expect(await row(page, "Unsorted").count()).toBe(0));
+    expect(await row(page, "Renew insurance").count()).toBe(1);
+
+    const chip = operators(page).getByRole("button", { name: "Remove: any status" });
+    await chip.click();
+    expect(await box(page).inputValue()).toBe("");
+    expect(await operators(page).count()).toBe(0);
+  }, 20_000);
+
+  test("in: finds a page by title, writes its id, and lists what is under it at any depth", async () => {
+    const home = await app.api.create({ title: "Home renovation" });
+    const kitchen = await app.api.create({ title: "Kitchen", parent_id: home.id });
+    await app.api.create({ title: "Paint the wall", parent_id: kitchen.id });
+    await app.api.create({ title: "Not under it" });
+    const page = await app.open(1280);
+
+    await box(page).click();
+    await box(page).pressSequentially("in:reno");
+    const option = suggestions(page).filter({ hasText: "Home renovation" });
+    await eventually(async () => expect(await option.count()).toBe(1));
+    await option.click();
+    expect(await box(page).inputValue()).toBe(`in:${home.id} `);
+
+    await eventually(async () => expect(await row(page, "Not under it").count()).toBe(0));
+    expect(await row(page, "Paint the wall").count()).toBe(1);
+    expect(await row(page, "Kitchen").count()).toBe(1);
+    await eventually(async () =>
+      expect(
+        await operators(page).getByRole("button", { name: "Remove: in Home renovation" }).count(),
+      ).toBe(1),
+    );
+  }, 20_000);
+
+  test("an exclusion typed in the box is a struck-through chip", async () => {
+    const page = await app.open(1280, `/?q=${encodeURIComponent("-#log -kind:reference")}`);
+    const chips = operators(page).getByRole("button");
+    await eventually(async () =>
+      expect(
+        await chips.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label"))),
+      ).toEqual(["Remove: without #log", "Remove: without reference"]),
+    );
+  });
+});

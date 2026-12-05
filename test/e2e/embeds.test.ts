@@ -32,7 +32,7 @@ describeE2E("embedded views", () => {
     });
 
     await embedded.getByRole("button", { name: "Open as search" }).click();
-    expect(await page.getByRole("searchbox").inputValue()).toBe("#embedded");
+    expect(await page.getByRole("combobox", { name: "Search" }).inputValue()).toBe("#embedded");
     await embedded.getByRole("button", { name: "Embed one", exact: true }).click();
     await eventually(async () =>
       expect(await page.getByPlaceholder("Title").inputValue()).toBe("Embed one"),
@@ -142,7 +142,7 @@ describeE2E("embedded views", () => {
     );
     // A search's embed keeps its order to itself: the main list's table of that search isn't sorted.
     await page.getByRole("button", { name: "Back to list" }).click();
-    await page.getByRole("searchbox").fill("#embtable");
+    await page.getByRole("combobox", { name: "Search" }).fill("#embtable");
     await page
       .getByRole("group", { name: "Layout" })
       .getByRole("button", { name: "Table" })

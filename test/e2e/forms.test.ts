@@ -27,11 +27,11 @@ describeE2E("forms", () => {
       return field;
     };
 
-    await page.getByRole("searchbox").fill("#work");
+    await page.getByRole("combobox", { name: "Search" }).fill("#work");
     await (await save("Work")).waitFor({ state: "detached" });
     await page.getByRole("button", { name: "Work", exact: true }).waitFor();
 
-    await page.getByRole("searchbox").fill("#work kind:note");
+    await page.getByRole("combobox", { name: "Search" }).fill("#work kind:note");
     const field = await save("Work");
     await page.getByText("A view with this name already exists").waitFor();
     expect(await field.getAttribute("aria-invalid")).toBe("true");
