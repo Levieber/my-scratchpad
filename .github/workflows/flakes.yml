@@ -1,0 +1,79 @@
+name: Flake check
+
+on:
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+    inputs:
+      rerun_each:
+        description: Times to re-run each test file
+        required: false
+        default: "5"
+        type: string
+  pull_request:
+
+permissions:
+  contents: read
+  issues: write
+
+env:
+  RERUN_EACH: ${{ inputs.rerun_each || '5' }}
+
+jobs:
+  verify_board_flake:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun test --rerun-each 50 test/e2e/layouts.test.ts -t "Move to submenu"
+
+  unit:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: set -o pipefail && bun run test:unit --rerun-each="$RERUN_EACH" 2>&1 | tee unit.log
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: flake-log-unit
+          path: unit.log
+
+  e2e:
+    if: github.event_name != 'pull_request'
+    name: e2e (${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: set -o pipefail && bun run test:e2e --shard=${{ matrix.shard }}/4 --rerun-each="$RERUN_EACH" 2>&1 | tee "e2e-${{ matrix.shard }}.log"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: flake-log-e2e-${{ matrix.shard }}
+          path: e2e-${{ matrix.shard }}.log
+
+  report:
+    needs: [unit, e2e]
+    if: failure() && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: flake-log-*
+          merge-multiple: true
+          path: flake-logs
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun scripts/report-flakes.ts --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" --runs "$RERUN_EACH" flake-logs/*.log

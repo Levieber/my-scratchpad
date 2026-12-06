@@ -32,6 +32,8 @@ Taking it: add `in progress` (`gh issue edit <n> --add-label "in progress"`) bef
 3. **Tests first.** Each done criterion becomes a test (unit, API in `test/server/`, browser in `test/e2e/`): watch it fail, then implement until it passes. A criterion that can't be tested is said so in the pull request.
 4. **Docs move with the code.** Update the docs and skills the change makes wrong, on the same branch.
 5. **Check**: `bun run test:unit` for the quick local loop, `bun run test:e2e` for browser tests, and `bun test && bun run lint && bun run typecheck` before opening a pull request.
+   - A flaky test is a bug: fix it at its cause or file an issue — never retry it (`test/no-retries.test.ts` forbids retry options and flags).
+   - The non-e2e coverage floor (`scripts/check-coverage.ts`, enforced in CI) only goes up. A pull request that lowers it explains why in its description.
 6. **Review** the branch's diff, first for bugs, then for reuse and quality. Use the agent's review commands where it has them (in Claude Code, `/code-review high --fix`, then `/simplify`); otherwise read the diff for both. Keep the real fixes and check again. Note what the review changed for the description.
 7. **Screenshots** for anything the PWA shows differently ([screenshots.md](screenshots.md)).
 8. **Pull request**, titled and written as below.
