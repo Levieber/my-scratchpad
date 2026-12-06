@@ -51,9 +51,15 @@ describeE2E("search operators", () => {
     await option.click();
     expect(await box(page).inputValue()).toBe(`in:${home.id} `);
 
-    await eventually(async () => expect(await row(page, "Not under it").count()).toBe(0));
-    expect(await row(page, "Paint the wall").count()).toBe(1);
-    expect(await row(page, "Kitchen").count()).toBe(1);
+    // One wait for the whole filtered list: an empty list, between the old one and the new, also
+    // has no "Not under it".
+    await eventually(async () =>
+      expect({
+        outside: await row(page, "Not under it").count(),
+        under: await row(page, "Paint the wall").count(),
+        page: await row(page, "Kitchen").count(),
+      }).toEqual({ outside: 0, under: 1, page: 1 }),
+    );
     await eventually(async () =>
       expect(
         await operators(page).getByRole("button", { name: "Remove: in Home renovation" }).count(),
