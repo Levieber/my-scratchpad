@@ -16,7 +16,7 @@ const anything = fc.oneof(steering, fc.string({ unit: "binary", maxLength: 30 })
 
 law("tokenSpans: the words of a query slice back out of it", {
   statement:
-    "For any string, tokenSpans and parseQuery don't throw; each span is the exact substring it claims, the spans come in order without overlapping, only whitespace lies between them, a span holds whitespace only between closed quotes or in a page title still being typed, and tokens are the spans' texts.",
+    "For any string, tokenSpans and parseQuery don't throw; each span is the exact, non-empty substring it claims, the spans come in order with whitespace, and only whitespace, between them, a span holds whitespace only between closed quotes or in a page title still being typed, and tokens are the spans' texts.",
   authority: "#81; src/shared/query.ts",
   limits: "Up to 30 characters.",
   inputs: anything,
@@ -32,21 +32,25 @@ law("tokenSpans: the words of a query slice back out of it", {
     const spans = tokenSpans(q);
     const texts = spans.map((s) => s.text);
     expect(spans.map((s) => q.slice(s.start, s.end))).toEqual(texts);
-    spans.forEach((s, i) => expect(s.start).toBeGreaterThanOrEqual(spans[i - 1]?.end ?? 0));
+    spans.forEach((s, i) => {
+      expect(s.end).toBeGreaterThan(s.start);
+      // Spans that touch would be one word split in two, say at a quote.
+      if (i > 0) expect(s.start).toBeGreaterThan(spans[i - 1]!.end);
+    });
     let rest = q;
     for (const s of spans.toReversed()) rest = rest.slice(0, s.start) + rest.slice(s.end);
     expect(rest).toMatch(/^\s*$/);
     expect(tokens(q)).toEqual(texts);
-    // Whitespace stays inside a word only between closed quotes, or in a page title still open.
+    // The tokenizer reads `in:` in any case, as parseQuery does.
     for (const t of texts)
-      expect(t.replace(/"[^"]*"/g, "").replace(/(?:^|\s)in:"[^"]*$/, "")).not.toMatch(/\s/);
+      expect(t.replace(/"[^"]*"/g, "").replace(/^in:"[^"]*$/i, "")).not.toMatch(/\s/);
     parseQuery(q);
 
     if (!spans.length) reach("empty");
     for (const t of texts) {
-      if (/^in:".*"$/s.test(t)) reach("quoted-in");
-      else if (/^in:"[^"]*$/s.test(t)) reach("unclosed-in");
-      else if (t.includes('"')) reach("stray-quote");
+      if (/^in:".*"$/is.test(t)) reach("quoted-in");
+      else if (/^in:"[^"]*$/i.test(t)) reach("unclosed-in");
+      else if (t.split('"').length % 2 === 0) reach("stray-quote");
     }
   },
 });
@@ -104,15 +108,15 @@ type Query = { clauses: Clause[]; gaps: string[]; open: boolean };
 
 /** How a clause is written. A group's later tags drop their `#` half the time (`#a|b`). */
 const written = (c: Clause): string => {
-  if (c.op === "word" || c.op === "half-typed") return c.value;
-  if (c.op === "tag") return `#${c.value}`;
-  if (c.op === "not-tag") return `-#${c.value}`;
-  if (c.op === "group" || c.op === "not-group")
+  if ("values" in c)
     return (
       (c.op === "not-group" ? "-" : "") + c.values.map((v, i) => (i % 2 ? v : `#${v}`)).join("|")
     );
+  if (c.op === "word" || c.op === "half-typed") return c.value;
+  if (c.op === "tag") return `#${c.value}`;
+  if (c.op === "not-tag") return `-#${c.value}`;
   if (c.op === "in") return c.quoted ? `in:"${c.value}"` : `in:${c.value}`;
-  return "value" in c ? `${c.op.replace("not-", "-")}:${c.value}` : "";
+  return `${c.op.replace("not-", "-")}:${c.value}`;
 };
 
 /** The query: clauses between whitespace; `open` leaves a last quoted page title unclosed. */

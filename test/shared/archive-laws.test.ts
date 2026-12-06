@@ -29,24 +29,23 @@ const revision = fc.record(
   { requiredKeys: ["title", "body", "tags", "kind", "author", "updated_at"] },
 );
 
-// Every field is optional but a body or a title with text in it.
-const note = fc
-  .record(
-    {
-      id: fc.constantFrom("note-0001", "note-0002", "n_abcdefgh"),
-      title: text,
-      tags,
-      kind,
-      author: fc.constantFrom("human", "codex"),
-      created_at: timestamp,
-      updated_at: timestamp,
-      revisions: fc.array(revision, { maxLength: 2 }),
-      parent_id: fc.option(fc.constant("note-0001"), { nil: null }),
-      deleted_at: fc.option(timestamp, { nil: null }),
-    },
-    { requiredKeys: [] },
-  )
-  .chain((n) => filled.map((body) => ({ ...n, body })));
+// Every field is optional but a body or a title with text in it: here, the body.
+const note = fc.record(
+  {
+    id: fc.constantFrom("note-0001", "note-0002", "n_abcdefgh"),
+    title: text,
+    body: filled,
+    tags,
+    kind,
+    author: fc.constantFrom("human", "codex"),
+    created_at: timestamp,
+    updated_at: timestamp,
+    revisions: fc.array(revision, { maxLength: 2 }),
+    parent_id: fc.option(fc.constant("note-0001"), { nil: null }),
+    deleted_at: fc.option(timestamp, { nil: null }),
+  },
+  { requiredKeys: ["body"] },
+);
 
 const view = fc.record(
   {
@@ -273,7 +272,11 @@ law("parseArchive: a good archive reads back whole, and a bad item costs only it
     if (form.form === "array" || form.form === "object") {
       if (all.some((i) => "bad" in i) && all.some((i) => "good" in i)) reach("mixed");
       if (all.some((i) => "good" in i && i.extra)) reach("unknown-fields");
-      if (notes.some((i) => "good" in i && "revisions" in i.good)) reach("revisions");
+      const history = (i: Item) =>
+        "good" in i && "revisions" in i.good && Array.isArray(i.good.revisions)
+          ? i.good.revisions.length
+          : 0;
+      if (notes.some((i) => history(i) > 0)) reach("revisions");
     }
     const parsed = parseArchive(data(input));
     if (!parsed.ok) return { ok: false, code: parsed.code };
@@ -305,10 +308,11 @@ law("parseArchive: any JSON is read or refused, never thrown", {
       return;
     }
     const { notes, views, pins, rejected } = parsed.archive;
-    const listed = (part: string) =>
-      Array.isArray(value) ? (part === "notes" ? value : undefined) : (value as never)[part];
+    const fields: Record<string, unknown> = Array.isArray(value)
+      ? { notes: value }
+      : Object.fromEntries(Object.entries(value ?? {}));
     const sizes = ["notes", "views", "pins"].map((part) => {
-      const list: unknown = listed(part);
+      const list = fields[part];
       return Array.isArray(list) ? list.length : 0;
     });
     const whole = rejected.filter((r) => !/ \d+$/.test(r.item)).length;

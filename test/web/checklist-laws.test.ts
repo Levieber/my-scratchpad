@@ -32,7 +32,16 @@ const anyRow: fc.Arbitrary<Row> = fc.oneof(
   }),
   fc.record({
     kind: fc.constant("text" as const),
-    text: fc.constantFrom("", "plain", "-[ ] no space", "[ ] bare", "- not a task", "x ``` y"),
+    // A backtick fence's info string can't hold a backtick, so "```a`b" opens nothing.
+    text: fc.constantFrom(
+      "",
+      "plain",
+      "-[ ] no space",
+      "[ ] bare",
+      "- not a task",
+      "x ``` y",
+      "```a`b",
+    ),
   }),
   {
     weight: 2,
@@ -52,17 +61,34 @@ const line = (r: Row) =>
       ? r.char.repeat(r.length) + r.info
       : r.text;
 
+type State =
+  | "fenced-task"
+  | "tilde-fence"
+  | "shorter-fence-inside"
+  | "unclosed-fence"
+  | "placeholder"
+  | "upper-x";
+
 /** The tasks, by line, as a reader of the markdown sees them: none inside a fence. */
-function model(rows: Row[]) {
+function expectedTasks(rows: Row[], reach: (state: State) => void = () => {}) {
   let open: { char: string; length: number } | null = null;
   const found: { line: number; done: boolean; row: Row & { kind: "task" } }[] = [];
   rows.forEach((r, i) => {
+    if (r.kind === "fence" && r.char === "~") reach("tilde-fence");
     if (open) {
-      if (r.kind === "fence" && !r.info && r.char === open.char && r.length >= open.length)
-        open = null;
+      if (r.kind === "task") reach("fenced-task");
+      if (r.kind === "fence" && !r.info && r.char === open.char) {
+        if (r.length < open.length) reach("shorter-fence-inside");
+        else open = null;
+      }
     } else if (r.kind === "fence") open = { char: r.char, length: r.length };
-    else if (r.kind === "task") found.push({ line: i, done: r.box !== " ", row: r });
+    else if (r.kind === "placeholder") reach("placeholder");
+    else if (r.kind === "task") {
+      if (r.box === "X") reach("upper-x");
+      found.push({ line: i, done: r.box !== " ", row: r });
+    }
   });
+  if (open) reach("unclosed-fence");
   return found;
 }
 
@@ -123,7 +149,7 @@ law("checklists: the tasks are the checkboxes outside code, and a tick changes o
     },
   ],
   model: (rows) => {
-    const found = model(rows);
+    const found = expectedTasks(rows);
     const done = found.filter((t) => t.done).length;
     const withLine = (i: number, text: string) =>
       rows.map((r, j) => (j === i ? text : line(r))).join("\n");
@@ -139,28 +165,15 @@ law("checklists: the tasks are the checkboxes outside code, and a tick changes o
     };
   },
   run: (rows, reach) => {
+    expectedTasks(rows, reach);
     const body = rows.map(line).join("\n");
-    let open: (Row & { kind: "fence" }) | null = null;
-    rows.forEach((r) => {
-      if (r.kind === "fence" && r.char === "~") reach("tilde-fence");
-      if (open) {
-        if (r.kind === "task") reach("fenced-task");
-        if (r.kind === "fence" && r.char === open.char && !r.info) {
-          if (r.length < open.length) reach("shorter-fence-inside");
-          else open = null;
-        }
-      } else if (r.kind === "fence") open = r;
-      else if (r.kind === "placeholder") reach("placeholder");
-      else if (r.kind === "task" && r.box === "X") reach("upper-x");
-    });
-    if (open) reach("unclosed-fence");
-
     const found = tasks(body);
     return {
       tasks: found,
       progress: progress(body),
       toggles: found.map((_, n) => {
-        const once = toggleTask(body, n)!;
+        const once = toggleTask(body, n);
+        if (once === null) return { body: once };
         return { body: once, done: progress(once).done, twice: toggleTask(once, n) };
       }),
       beyond: [toggleTask(body, found.length), toggleTask(body, -1)],
