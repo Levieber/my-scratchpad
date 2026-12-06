@@ -6,14 +6,14 @@ How an issue becomes a commit on `main`, the same for a person and for an agent:
 
 What an issue's labels say about whether it can be taken:
 
-| Label                   | Means                                                                                                             |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `ready`                 | Nothing is left to decide: anyone may take it.                                                                    |
-| `in progress`           | Someone has taken it. Don't start it too.                                                                         |
-| `needs-decision`        | A choice is open; the maintainer answers in the issue or its draft pull request. Not takeable until it's removed. |
-| `blocked`               | Waits on another issue ("Depends on #N") or on access nobody working on it has.                                   |
-| `P1`, `P2`, `P3`        | Priority: `P1` first. An issue without one comes after those with one.                                            |
-| `enhancement`, `bug`, … | The kind of work, not whether it can be taken.                                                                    |
+| Label                   | Means                                                                                                                                                |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ready`                 | Nothing is left to decide: anyone may take it.                                                                                                       |
+| `in progress`           | Someone has taken it. Don't start it too.                                                                                                            |
+| `needs-decision`        | A choice is open; the maintainer answers in the issue or its draft pull request. Not takeable until it's removed.                                    |
+| `blocked`               | Waits on another issue ("Depends on #N") or on access nobody working on it has. Once #N has a pull request, it can be stacked on it instead (below). |
+| `P1`, `P2`, `P3`        | Priority: `P1` first. An issue without one comes after those with one.                                                                               |
+| `enhancement`, `bug`, … | The kind of work, not whether it can be taken.                                                                                                       |
 
 ## Picking the next one
 
@@ -27,7 +27,7 @@ Taking it: add `in progress` (`gh issue edit <n> --add-label "in progress"`) bef
 
 ## Steps
 
-1. **Branch** `issue-<n>-<short-slug>` from the latest `origin/main`, in the checkout or in a worktree of its own (`git worktree add .worktrees/issue-<n>-<slug> -b issue-<n>-<slug> origin/main`, then `bun install` there), which leaves the checkout and its dev server alone.
+1. **Branch** `issue-<n>-<short-slug>` from the latest `origin/main`, in the checkout or in a worktree of its own (`git worktree add .worktrees/issue-<n>-<slug> -b issue-<n>-<slug> origin/main`, then `bun install` there), which leaves the checkout and its dev server alone. An issue that builds on one whose pull request isn't merged yet branches from that pull request's branch instead ([Stacked pull requests](#stacked-pull-requests)).
 2. **Read the issue.** Done when is the contract, Decisions are not reopened, a Prototype shows the intended screen (layout and content, not pixels). If it is a risky change, read [risky-changes.md](risky-changes.md) now.
 3. **Tests first.** Each done criterion becomes a test (unit, API in `test/server/`, browser in `test/e2e/`): watch it fail, then implement until it passes. A criterion that can't be tested is said so in the pull request.
 4. **Docs move with the code.** Update the docs and skills the change makes wrong, on the same branch.
@@ -69,6 +69,16 @@ Closes #<issue>
 
 <anything a reviewer would ask: a decision taken while building, a known limit, what the review fixed>
 ```
+
+## Stacked pull requests
+
+A series is built in order, and an earlier issue's pull request may still be open when the next one starts: CI is running, or it is a risky change waiting for the maintainer. Rather than wait, or branch from `main` and conflict with it later, the next issue is stacked on it with GitHub's [stacked pull requests](https://docs.github.com/en/pull-requests/get-started/about-stacked-prs) (public preview; `gh extension install github/gh-stack` once):
+
+1. Branch from the open pull request's branch: `git worktree add .worktrees/issue-<n>-<slug> -b issue-<n>-<slug> <its branch>`.
+2. Open the pull request against it (`gh pr create --base <its branch>`), saying in the description what it is stacked on. Each pull request shows only its own diff, gets its own review, and runs CI (`ci.yml` runs on every pull request, whatever its base).
+3. Link them, bottom first: `gh stack link <lower pr> <this pr>` makes the stack; `gh stack link <stack number> <this pr>` adds to the top of one. It needs no local tracking, so it works with worktrees.
+
+Merging goes from the bottom up. Merging a pull request in a stack also merges every one below it, and those above are retargeted to `main` and rebased by GitHub. `gh pr merge --auto` isn't documented for stacks, so auto-merge is turned on for a pull request only once its base is `main`, after the ones below it have merged. A risky change in a stack is still the maintainer's to merge, and everything above it waits for it. If GitHub can't rebase one above (a conflict), rebase its branch on `main` yourself and push with `--force-with-lease`.
 
 ## When work can't go on
 

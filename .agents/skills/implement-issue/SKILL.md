@@ -9,7 +9,7 @@ The detail is in `docs/implementing.md`. Update it in the same change when somet
 
 1. **Pick**: the issue the user named, else the next one labelled `ready` without `in progress`, `needs-decision` or `blocked`: highest priority (`P1` → `P3` → none), then its series' build order, then the lowest number.
 2. **Claim** it: `gh issue edit <n> --add-label "in progress"`.
-3. **Ask where**: a worktree (`.worktrees/issue-<n>-<slug>`, then `bun install`) or a branch in the checkout. Either way `issue-<n>-<slug>` from the latest `origin/main`.
+3. **Ask where**: a worktree (`.worktrees/issue-<n>-<slug>`, then `bun install`) or a branch in the checkout. Either way `issue-<n>-<slug>` from the latest `origin/main`, or, when it builds on an issue whose pull request is still open, from that branch: a **stacked pull request** (below).
 4. **Read** `gh issue view <n>`: Done when is the contract, Decisions aren't reopened, a Prototype is layout and content, not pixels. If it touches migrations, stored data, deletes, the export, access or the deploy, load the `risky-change` skill now.
 5. **Tests first** for each criterion (unit, `test/server/`, `test/e2e/`); see them fail, then implement. Load the `architecture` skill for the code.
 6. **Docs and skills** the change makes wrong, on the same branch.
@@ -21,3 +21,5 @@ The detail is in `docs/implementing.md`. Update it in the same change when somet
 12. **After the merge**: `GET /api/health` is 200 and the issue's criteria are ticked; an unhealthy deploy gets a revert PR at once.
 
 **Blocked** (an open choice that changes what the person gets, a decision that can't be built as written, a migration that would remove or rewrite data, missing access, the same CI failure after three fixes): push what exists as a draft PR (`gh pr create --draft`) saying what's done, what blocks and the options; on the issue, swap `in progress` for `needs-decision` (a choice) or `blocked` (access, another issue) and link the draft.
+
+**Stacked** (an issue built on an open pull request, such as the next in a series, or one above a risky change): branch from that pull request's branch, `gh pr create --base <its branch>`, then `gh stack link <lower pr> <this pr>` (or `gh stack link <stack number> <this pr>`; needs `gh extension install github/gh-stack`). Merging one merges everything below it; those above retarget to `main`. Turn on `--auto` only once its base is `main`; a risky one below is merged by the maintainer first.
