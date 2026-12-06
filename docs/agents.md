@@ -5,7 +5,7 @@ bun run setup --agent claude-code [--agent codex …]   # --no-service: skip the
 bun run setup --uninstall --agent codex              # that agent's wiring only; without --agent, everything
 ```
 
-Run it from the main checkout: it records the paths of the folder it runs in. Known agents: `claude-code`, `codex`, `opencode`, `antigravity`; an unknown name lists them. It installs `pad` and the local service once, then each named agent's wiring. Re-running changes nothing. Each file it edits is backed up first (`<file>.bak-scratchpad`) and keeps what you wrote there; an uninstall puts it back as it was when nothing changed since. A file it can't safely edit (JSON with comments, a TOML table written inline) is left alone, with a message saying what to add by hand.
+Run it from the main checkout: it records the paths of the folder it runs in. Known agents: `claude-code`, `codex`, `opencode`, `antigravity`; an unknown name lists them. It installs `pad` and the local service once, then each named agent's wiring. Re-running changes nothing. Each file it edits is backed up first (`<file>.bak-scratchpad`) and keeps what you wrote there, except the few keys it owns: a value you set yourself in one of those is replaced ([When you already set it yourself](#when-you-already-set-it-yourself)). An uninstall puts a file back as it was when nothing changed since. A file it can't safely edit (JSON with comments, a TOML table written inline) is left alone, with a message saying what to add by hand.
 
 ## What the scratchpad needs from an agent
 
@@ -29,6 +29,41 @@ Each is an entry in `integrations/agents/adapters.ts`: supporting another agent 
 | `antigravity` | `mcpServers.scratchpad` in `~/.gemini/config/mcp_config.json`; skill in `~/.gemini/config/skills` (read by its CLI, `agy`, and its app); block in `~/.gemini/GEMINI.md`.                                                       | No setting for its shell's environment, so `pad` writes as `human` there. No allowlist written.                                                                                                                                                                                                | [MCP](https://antigravity.google/docs/mcp/), [skills](https://antigravity.google/docs/skills/), [rules](https://antigravity.google/docs/rules/), [CLI](https://antigravity.google/docs/cli/reference/)                                                              |
 
 Antigravity CLI replaced Gemini CLI on 2026-06-18, so there is no `gemini-cli` adapter. Cursor has none yet: its documentation couldn't be checked when the adapters were written (its docs addresses redirected off its site). Wire either by hand from the list above.
+
+## When you already set it yourself
+
+The installer owns a few keys outright. It doesn't tell your value from the one it writes, so if you set one of them yourself before installing, **the install replaces your value and the uninstall deletes it**. It says nothing when it does. In a file, your value isn't lost: it stays in `<file>.bak-scratchpad`, which the uninstall leaves in place. Claude Code's MCP server is the exception (below).
+
+| Agent         | Key it owns                                                                  | If you had set it yourself                                                                                                                 |
+| ------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `claude-code` | `env.PAD_AUTHOR` in `settings.json`                                          | Becomes `claude-code`; removed on uninstall. Your other `env` entries stay.                                                                |
+| `claude-code` | the user-scope MCP server `scratchpad` (`claude mcp add`)                    | Replaced by `<bun> <repo>/src/mcp.ts`; removed on uninstall. **No backup**: it goes through `claude mcp`, not a file the installer copies. |
+| `opencode`    | `mcp.servers.scratchpad` in `opencode.json`                                  | Replaced; removed on uninstall (and the file with it, if nothing else is left in it).                                                      |
+| `antigravity` | `mcpServers.scratchpad` in `mcp_config.json`                                 | Same as `opencode`.                                                                                                                        |
+| `codex`       | `[mcp_servers.scratchpad]`, `PAD_AUTHOR` in `[shell_environment_policy.set]` | Not replaced: TOML can't hold a key twice, so the install refuses that agent and says to add it by hand. Your file is untouched.           |
+
+Everything else is merged, not replaced. The permissions add ours to your `allow` list and remove only ours. The instructions block lives between its own markers. A skill folder named `scratchpad` that isn't the installer's link makes the install refuse.
+
+So, for a different author or server than the installer's:
+
+- **A different author for an agent's MCP writes:** don't edit the installer's entry. Set `PAD_AUTHOR` in the MCP server's environment by hand, and don't run `bun run setup` for that agent again: it would put its own entry back.
+- **A different author for `pad` in Claude Code:** the same applies to `env.PAD_AUTHOR`. Re-running the install sets it back to `claude-code`.
+- **After an uninstall took your value:** copy it back from `<file>.bak-scratchpad`, or re-add your Claude Code server with `claude mcp add`.
+
+Making the installer keep your value would need it to record what it wrote, and to refuse, rather than replace, a value it didn't write. That's the change to ask for if this gets in the way.
+
+## Who a note's author is
+
+When a note's author isn't what you expected, the first rule that applies decides:
+
+| Written through                              | Author                                                                                                                                                                              |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the MCP server over stdio (`src/mcp.ts`)     | `PAD_AUTHOR` in the server's environment, else the client's handshake name normalized (`Codex CLI` → `codex-cli`), else `agent`.                                                    |
+| the MCP server over HTTP (`src/mcp-http.ts`) | `PAD_AUTHOR` on the server, else the name the client registered with, else `agent`. A token from before names were recorded writes as `agent` until it refreshes (at most an hour). |
+| `pad`                                        | `PAD_AUTHOR` in its environment, else `human`: an agent with no setting for its shell's environment (OpenCode, Antigravity) writes as `human` through `pad`.                        |
+| the PWA                                      | `human`.                                                                                                                                                                            |
+
+`author:agent` in a search finds everything not written as `human`.
 
 ## `pad` is compiled
 

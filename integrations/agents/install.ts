@@ -4,6 +4,8 @@
 //   bun run setup --agent codex --no-service           without the local systemd server (Railway-only)
 //   bun run setup --uninstall --agent codex            that agent's wiring only
 //   bun run setup --uninstall                          everything this script added
+// The few keys it owns (an MCP entry named scratchpad, Claude Code's env.PAD_AUTHOR) replace a
+// value set by hand, and an uninstall deletes it: docs/agents.md, "When you already set it yourself".
 import {
   chmodSync,
   existsSync,
