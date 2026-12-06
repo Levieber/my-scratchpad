@@ -41,6 +41,18 @@ export const resourceWith = (token: Redacted.Redacted | undefined) => {
         NoteNotFound: () => Effect.succeed(errorJson("noteNotFound", 404)),
         NoteExists: () => Effect.succeed(errorJson("noteExists", 409)),
         NoteChanged: () => Effect.succeed(errorJson("noteChanged", 412)),
+        MatchNotFound: (e) =>
+          Effect.succeed(
+            errorJson("matchNotFound", 409, `edits[${e.index}]: its old text isn't in the note`),
+          ),
+        AmbiguousMatch: (e) =>
+          Effect.succeed(
+            errorJson(
+              "ambiguousMatch",
+              409,
+              `edits[${e.index}]: its old text is in the note ${e.count} times`,
+            ),
+          ),
         RevisionNotFound: () => Effect.succeed(errorJson("revisionNotFound", 404)),
         ViewNotFound: () => Effect.succeed(errorJson("viewNotFound", 404)),
         ViewExists: () => Effect.succeed(errorJson("viewExists", 409)),

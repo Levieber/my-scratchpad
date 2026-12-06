@@ -16,6 +16,9 @@ export const ERROR_MESSAGES = {
   noteNotFound: "Note not found",
   noteExists: "A note with this id already exists",
   noteChanged: "The note changed since the version in If-Match; fetch it and merge",
+  matchNotFound: "An edit's old text isn't in the note; nothing was changed",
+  ambiguousMatch:
+    "An edit's old text is in the note more than once; add context to it, or send replace_all: true",
   revisionNotFound: "Revision not found",
   viewNotFound: "View not found",
   viewExists: "A view with this name already exists",

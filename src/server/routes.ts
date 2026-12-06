@@ -32,6 +32,7 @@ import {
   page,
   polled,
   readAppendText,
+  readEdits,
   readInput,
   readListQuery,
   readShareInput,
@@ -124,6 +125,18 @@ export const routes = (
             const text = yield* readAppendText(req);
             if (!text) return yield* refuse("emptyAppend", 400);
             return noteJson(yield* store.append(yield* routeId, text, authorOf(req)));
+          }),
+        }),
+
+        resource("/api/notes/:id/replace", {
+          POST: Effect.gen(function* () {
+            const req = yield* request;
+            const edits = yield* readEdits(req);
+            const ifMatch = req.headers["if-match"];
+            const note = yield* store.replace(yield* routeId, edits, authorOf(req), (current) =>
+              matches(ifMatch, current),
+            );
+            return noteJson(note);
           }),
         }),
 

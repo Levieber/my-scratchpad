@@ -4,6 +4,10 @@ Every client reaches the scratchpad through the HTTP API, and each has the same 
 
 A client that deliberately can't do something says so here, in its cell: **No**, then why. A difference that isn't in these tables is a bug. `test/clients.test.ts` reads them: every view endpoint in `openapi.json` has a row, each `pad` command and MCP tool named exists, and every view option has a row whose `pad-view` key sets it.
 
+## Notes
+
+Replacing text in a note (`POST /api/notes/{id}/replace`: `pad replace`, MCP `scratchpad_replace`) has no control of its own in the PWA, deliberately: there a person edits the body itself, which makes the same change, and the editor's own merge (`src/shared/diff/merge.ts`) keeps another device's edit. `If-Match` (a note's `updated_at`) guards these writes: the PWA's saves, `if_match` on `scratchpad_update` and `scratchpad_replace`, and `pad replace --if-match`.
+
 ## Views
 
 | Feature                                         | API                            | PWA                                                                        | `pad`                               | MCP                                                                       | `pad-view` block                                                                  |

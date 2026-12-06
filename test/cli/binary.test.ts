@@ -163,6 +163,31 @@ describe("compiled pad", () => {
     expect((await run(["views", "copy", "Nope"])).code).toBe(1);
   });
 
+  test("replaces exact text in a note, all or none, and --if-match guards it", async () => {
+    const id = (await run(["add", "# Plan\n- [ ] draft\n- [ ] ship"])).out;
+    // `--` ends the flags, so a checklist line (it starts with a dash) is text.
+    const done = await run(["replace", id, "--", "- [ ] draft", "- [x] draft"]);
+    expect([done.code, done.out]).toEqual([0, id]);
+    const shown = JSON.parse((await run(["show", id, "--json"])).out) as {
+      body: string;
+      updated_at: string;
+    };
+    expect(shown.body).toBe("# Plan\n- [x] draft\n- [ ] ship");
+
+    expect((await run(["replace", id, "nowhere", "x"])).code).toBe(1);
+    expect((await run(["replace", id, "--", "- [", "* ["])).code).toBe(1);
+    const all = await run(["replace", id, "--all", "--json", "--", "- [", "* ["]);
+    expect(JSON.parse(all.out).body).toBe("# Plan\n* [x] draft\n* [ ] ship");
+
+    // Based on a version that is gone: refused, and the note stays as it was.
+    expect((await run(["replace", id, "Plan", "Plans", "--if-match", shown.updated_at])).code).toBe(
+      1,
+    );
+    const current = JSON.parse(all.out).updated_at as string;
+    const ok = await run(["replace", id, "Plan", "Plans", "--if-match", current]);
+    expect([ok.code, ok.out]).toEqual([0, id]);
+  });
+
   test("shares a note by link, lists it, and revokes it", async () => {
     const id = (await run(["add", "Shared from pad"])).out;
     const shared = await run(["share", id]);

@@ -12,6 +12,15 @@ export class NoteExists extends Schema.TaggedError<NoteExists>()("NoteExists", {
 export class NoteChanged extends Schema.TaggedError<NoteChanged>()("NoteChanged", {
   id: Schema.String,
 }) {}
+/** An edit's old text isn't in the note (`index`: its place in the edits). */
+export class MatchNotFound extends Schema.TaggedError<MatchNotFound>()("MatchNotFound", {
+  index: Schema.Number,
+}) {}
+/** An edit's old text is in the note `count` times, and it didn't ask to replace them all. */
+export class AmbiguousMatch extends Schema.TaggedError<AmbiguousMatch>()("AmbiguousMatch", {
+  index: Schema.Number,
+  count: Schema.Number,
+}) {}
 export class RevisionNotFound extends Schema.TaggedError<RevisionNotFound>()("RevisionNotFound", {
   id: Schema.Number,
 }) {}

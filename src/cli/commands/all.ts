@@ -3,7 +3,7 @@
 import { login, logout, open, serve, status } from "./connection";
 import { ls, tags, views } from "./find";
 import { diff, history } from "./history";
-import { add, append, edit, rm, set, show } from "./notes";
+import { add, append, edit, replace, rm, set, show } from "./notes";
 import { pin, pins, unpin } from "./pins";
 import { share, shares, unshare } from "./shares";
 import { exportCmd, importCmd } from "./transfer";
@@ -14,6 +14,7 @@ export const commands = [
   ls,
   show,
   append,
+  replace,
   edit,
   set,
   rm,

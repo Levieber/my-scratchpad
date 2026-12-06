@@ -47,7 +47,14 @@ export const Handlers = Notes.toLayer(
       scratchpad_get: ({ id }) => client.get(id),
       scratchpad_create: (input) => client.create(input),
       scratchpad_append: ({ id, text }) => client.append(id, text),
-      scratchpad_update: ({ id, ...patch }) => client.update(id, patch),
+      scratchpad_update: ({ id, if_match, ...patch }) =>
+        client.update(id, patch, { ifMatch: if_match }),
+      scratchpad_replace: ({ id, edits, if_match }) =>
+        client.replace(
+          id,
+          edits.map(({ replace_all, ...e }) => (replace_all ? { ...e, replace_all } : e)),
+          { ifMatch: if_match },
+        ),
       scratchpad_history: ({ id, limit }) => client.revisions(id, { limit: limit ?? 20 }),
       scratchpad_diff: ({ id, ...q }) => client.diff(id, q),
       scratchpad_delete: ({ id }) =>

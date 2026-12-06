@@ -16,6 +16,7 @@ export const ALLOW = [
     "create",
     "append",
     "update",
+    "replace",
     "history",
     "diff",
     "views",

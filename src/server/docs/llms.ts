@@ -21,6 +21,7 @@ Attribution: send \`X-Pad-Author: <agent-name>\` on writes.
 - GET    /api/notes/{id}
 - PATCH  /api/notes/{id}       {title?, body?, tags?, kind?, parent_id?}  (parent_id null: to the top)
 - POST   /api/notes/{id}/append {text}  (or text/plain)
+- POST   /api/notes/{id}/replace {edits: [{old, new, replace_all?}]}   exact-text edits in order, all or none: change a few lines of a long note without sending it whole (409 matchNotFound / ambiguousMatch name the edit)
 - DELETE /api/notes/{id}       to Recently deleted for ${TRASH_DAYS} days (only when the user asks); POST /api/notes/{id}/restore brings it back
 - GET    /api/notes/{id}/backlinks         the notes that link to it with [[its title]] or [[its id]]
 - GET    /api/notes/{id}/revisions         history, newest first (who changed it, lines +/-)
@@ -44,7 +45,7 @@ The user reads notes rendered and ticks checkboxes there: a tick changes only th
 
 ## History and concurrent edits
 Every change is kept as a revision; saves by one author within 5 minutes are one revision. To see what the user changed since you last read a note, \`GET /api/notes/{id}/diff?since=<the updated_at you read>\`.
-Note responses carry \`ETag: "<updated_at>"\`. Send it back as \`If-Match\` on PATCH to refuse overwriting a change made meanwhile (412 noteChanged: fetch, merge, retry). Prefer append for logs: it never conflicts.
+Note responses carry \`ETag: "<updated_at>"\`. Send it back as \`If-Match\` on PATCH or replace to refuse overwriting a change made meanwhile (412 noteChanged: fetch, merge, retry). Prefer append for logs: it never conflicts.
 List, tags, views, pins and shares carry a weak \`ETag\`; a client that polls sends it back as \`If-None-Match\` and gets \`304\` with no body while nothing was written.
 
 ## Kinds and search
