@@ -71,29 +71,18 @@ export function mergePatch(target: unknown, patch: unknown): unknown {
 }
 
 /**
- * The merge patch that turns `current` into `next` as a whole, removing what `next` lacks, for an
- * option whose shapes differ (one GroupBy for another), which merging would mix.
+ * A view's options with `patch` applied, as the server stores them and every client shows them:
+ * RFC 7396 (mergePatch), but a `groupBy` that names its `by` keeps only the keys it sends, as
+ * Kubernetes' `retainKeys` does. A grouping takes one of several shapes (GroupBy), which a plain
+ * merge would mix: the old shape's `prefix`, `columns` or `hideNone` would survive into the new.
+ * One without `by` (`{ groupBy: { hideNone: true } }`) merges like anything else.
  */
-export function replacing(current: unknown, next: unknown): unknown {
-  if (!isObject(current) || !isObject(next)) return next;
-  const patch: Record<string, unknown> = {};
-  for (const key of Object.keys(current)) if (!(key in next)) patch[key] = null;
-  for (const [key, value] of Object.entries(next)) patch[key] = replacing(current[key], value);
-  return patch;
-}
-
-/**
- * An options patch from an agent or the CLI for a view whose options are `current`: a `groupBy`
- * that names its `by` is a new grouping and replaces the view's whole, as the app's picker does,
- * so the old one's columns or `hideNone` don't carry over into it. One without `by` merges.
- */
-export function wholeGroupBy(
-  current: Record<string, unknown>,
-  patch: Record<string, unknown>,
-): Record<string, unknown> {
-  const next = patch["groupBy"];
-  if (!isObject(next) || !("by" in next)) return patch;
-  return { ...patch, groupBy: replacing(current["groupBy"], next) };
+export function mergeViewOptions(current: unknown, patch: unknown): unknown {
+  const merged = mergePatch(current, patch);
+  const grouping = isObject(patch) ? patch["groupBy"] : undefined;
+  if (isObject(merged) && isObject(grouping) && typeof grouping["by"] === "string")
+    merged["groupBy"] = mergePatch({}, grouping);
+  return merged;
 }
 
 export const isObject = (value: unknown): value is Record<string, unknown> =>

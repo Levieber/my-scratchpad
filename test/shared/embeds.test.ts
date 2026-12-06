@@ -41,6 +41,22 @@ describe("readEmbed", () => {
     });
     expect(readEmbed("query: x\ngroup:\ncolumns:")).toEqual({ query: "x", limit: 10 });
   });
+
+  test("reads none: (hide or show) and sort: (a column, then desc), ignoring what it can't use", () => {
+    expect(readEmbed("query: x\nnone: Hide\nsort: Title DESC")).toEqual({
+      query: "x",
+      limit: 10,
+      none: "hide",
+      sort: { by: "title", desc: true },
+    });
+    expect(readEmbed("query: x\nnone: show\nsort: updated")).toEqual({
+      query: "x",
+      limit: 10,
+      none: "show",
+      sort: { by: "updated" },
+    });
+    expect(readEmbed("query: x\nnone: maybe\nsort: colour")).toEqual({ query: "x", limit: 10 });
+  });
 });
 
 describe("embedOptions", () => {
@@ -56,6 +72,29 @@ describe("embedOptions", () => {
     expect(embedOptions({ group: "area/" })).toEqual({
       groupBy: { by: "prefix", prefix: "area/" },
     });
+  });
+
+  test("none: as the grouping's hideNone: with group:, part of it; without, a patch over the view's", () => {
+    expect(embedOptions({ group: "status", none: "hide" })).toEqual({
+      groupBy: { by: "prefix", prefix: "status:", hideNone: true },
+    });
+    expect(embedOptions({ group: "tags", columns: ["a"], none: "show" })).toEqual({
+      groupBy: { by: "tags", tags: ["a"] },
+    });
+    // No by: it merges into whatever the view groups by (shared/layouts.ts mergeViewOptions).
+    expect(embedOptions({ none: "hide" })).toEqual({ groupBy: { hideNone: true } });
+    expect(embedOptions({ none: "show" })).toEqual({ groupBy: { hideNone: null } });
+    // The checklist has no column for notes in none of the others.
+    expect(embedOptions({ group: "checklist", none: "hide" })).toEqual({
+      groupBy: { by: "checklist" },
+    });
+  });
+
+  test("sort: as the table's sort, over its view's", () => {
+    expect(embedOptions({ sort: { by: "title", desc: true } })).toEqual({
+      sort: { by: "title", desc: true },
+    });
+    expect(embedOptions({ sort: { by: "updated" } })).toEqual({ sort: { by: "updated" } });
   });
 
   test("nothing it can show is no option: tags without columns, columns without a group", () => {

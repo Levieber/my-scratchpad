@@ -140,6 +140,9 @@ export const api = {
   updateView: (id: string, patch: ViewPatch) => req<View>("PATCH", `/api/views/${id}`, patch),
   deleteView: (id: string) => req<void>("DELETE", `/api/views/${id}`),
   restoreView: (id: string) => req<View>("POST", `/api/views/${id}/restore`),
+  /** The view again under `name`, or the first free "<name> copy" the server picks. */
+  copyView: (id: string, name?: string) =>
+    req<View>("POST", `/api/views/${id}/copy`, name ? { name } : undefined),
   trash: () => req<Trash>("GET", "/api/trash"),
   /** Ends a note or view in Recently deleted; it stays in the server's backups until they expire. */
   purge: (id: string) => req<void>("DELETE", `/api/trash/notes/${id}`),

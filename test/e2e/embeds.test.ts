@@ -120,6 +120,26 @@ describeE2E("embedded views", () => {
     });
   }, 30_000);
 
+  test("a block's none: hides the board's leftover column and its sort: orders a table", async () => {
+    await app.api.create({ title: "a embsort", body: "x", tags: ["embsort", "status:todo"] });
+    await app.api.create({ title: "b embsort", body: "y", tags: ["embsort"] });
+    await app.api.create({
+      title: "Embed none home",
+      body: `${block("query: #embsort\nlayout: board\ngroup: status\nnone: hide")}\n\n${block("query: #embsort\nlayout: table\nsort: title")}`,
+    });
+    const page = await app.open(1280);
+    await openNote(page, "Embed none home");
+    const board = page.getByRole("region", { name: "Embedded view: #embsort" }).first();
+    await board.getByRole("region", { name: "Todo" }).getByText("a embsort").waitFor();
+    expect(await board.getByRole("region", { name: "No status" }).count()).toBe(0);
+    const table = page.getByRole("region", { name: "Embedded view: #embsort" }).nth(1);
+    const titles = table.getByRole("row").locator("td:first-child");
+    await eventually(async () =>
+      // Newest first unless sorted: "b embsort" is newer, so this order is the block's sort.
+      expect(await titles.allInnerTexts()).toEqual(["a embsort", "b embsort"]),
+    );
+  }, 20_000);
+
   test("an embedded table sorts by a header, and embedded pages open onto what is under them", async () => {
     await app.api.create({ title: "a embtable", body: "x", tags: ["embtable"] });
     await app.api.create({ title: "b embtable", body: "y", tags: ["embtable"] });

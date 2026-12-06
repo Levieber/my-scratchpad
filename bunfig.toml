@@ -7,8 +7,16 @@ minimumReleaseAge = 86400 # 1 day in seconds
 [test]
 # Only our tests: repos/ vendors upstream projects whose suites run under their own tooling.
 root = "test"
-# Browser code is covered by test/e2e/, not by the non-e2e coverage floor.
-coveragePathIgnorePatterns = ["src/web/**", "test/**", "scripts/**"]
+# Browser code is covered by test/e2e/, not by the non-e2e coverage floor; pad's commands (and
+# their format.ts) by test/cli/binary.test.ts, which runs them compiled, out of this process:
+# test/clients.test.ts loads them only to read their names.
+coveragePathIgnorePatterns = [
+  "src/web/**",
+  "src/cli/commands/**",
+  "src/cli/format.ts",
+  "test/**",
+  "scripts/**",
+]
 
 [serve.static]
 # Compiles Tailwind (scripts/tailwind.ts) in the CSS of the PWA's HTML import (src/web/index.css), in dev and at startup.

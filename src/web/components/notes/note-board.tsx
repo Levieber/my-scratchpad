@@ -31,7 +31,7 @@ import { cn } from "@/web/lib/utils";
 export function NoteBoard({ listed }: { listed: Listed }) {
   const { top, rest, currentId, kind } = listed;
   const { editable, compact } = useLayoutSettings();
-  const [groupBy, setGroupBy] = useLayoutOption("groupBy", readGroupBy, { whole: true });
+  const [groupBy, setGroupBy] = useLayoutOption("groupBy", readGroupBy);
   // An empty column is somewhere to move a note to; where nothing moves, it says nothing.
   const columns = columnsOf([...top, ...rest], groupBy).filter(
     (c) => editable || c.notes.length > 0,

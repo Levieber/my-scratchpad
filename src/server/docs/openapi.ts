@@ -133,7 +133,7 @@ const layout = {
 const viewOptions = {
   type: "object",
   description:
-    "Each layout's options, in one object so a view keeps them while it shows another layout. Options this server doesn't know are kept as sent; known ones are checked",
+    "Each layout's options, in one object so a view keeps them while it shows another layout. Options this server doesn't know are kept as sent; known ones are checked. Changed as a JSON Merge Patch (RFC 7396), with one exception, as Kubernetes' retainKeys: a `groupBy` that names its `by` keeps only the keys it sends, so a new grouping never mixes with the old",
   properties: {
     sort: {
       type: "object",
@@ -772,7 +772,7 @@ export const openapi = {
                   options: {
                     ...viewOptions,
                     description:
-                      "A JSON Merge Patch (RFC 7396) on the view's options: keys merge, null removes one. Send only what changed, so options another client set survive",
+                      'A JSON Merge Patch (RFC 7396) on the view\'s options: keys merge, null removes one. Send only what changed, so options another client set survive. The one exception (retainKeys): a `groupBy` that names its `by` replaces the view\'s whole, keeping only the keys sent; one without `by` (`{"groupBy":{"hideNone":true}}`) merges',
                   },
                 },
               },
@@ -794,6 +794,29 @@ export const openapi = {
         summary: `Move a saved search to the trash for ${TRASH_DAYS} days; it keeps its name there`,
         parameters: [idParam],
         responses: { 204: { description: "In the trash" }, 404: notFound },
+      },
+    },
+    "/api/views/{id}/copy": {
+      parameters: [idParam],
+      post: {
+        operationId: "copyView",
+        summary: "Save a view again: the same search, layout and options under another name",
+        description:
+          'Without a `name`, the first free one of "<name> copy", "<name> copy 2", …, ignoring case, the trash\'s names included.',
+        requestBody: {
+          required: false,
+          content: {
+            "application/json": {
+              schema: { type: "object", properties: { name: { type: "string" } } },
+            },
+          },
+        },
+        responses: {
+          201: { description: "The new view", ...json({ $ref: "#/components/schemas/View" }) },
+          400: error("An empty name"),
+          404: error("viewNotFound: no such view, or it is in the trash"),
+          409: error("viewExists or viewNameInTrash: another view has this name"),
+        },
       },
     },
     "/api/views/{id}/restore": {

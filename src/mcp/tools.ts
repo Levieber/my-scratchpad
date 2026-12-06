@@ -242,6 +242,20 @@ const UpdateView = tool(
   },
 ).annotate(Tool.Title, "Update view");
 
+const DuplicateView = tool(
+  "scratchpad_duplicate_view",
+  "Save a view again, by its name: the same search, layout and options under another name. Only do this when the user asks.",
+  {
+    name: viewName,
+    new_name: Schema.optional(
+      described(
+        Schema.String,
+        'The copy\'s name; default: the first free "<name> copy". A name another view has is refused',
+      ),
+    ),
+  },
+).annotate(Tool.Title, "Duplicate view");
+
 const DeleteView = tool(
   "scratchpad_delete_view",
   `Delete a saved view: it goes to Recently deleted for ${TRASH_DAYS} days and keeps its name there; the notes it shows stay. Only do this when the user asks.`,
@@ -280,6 +294,7 @@ export const Notes = Toolkit.make(
   Views,
   SaveView,
   UpdateView,
+  DuplicateView,
   DeleteView,
   RestoreView,
   Share,

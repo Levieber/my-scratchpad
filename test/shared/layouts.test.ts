@@ -9,9 +9,8 @@ import {
   LAYOUTS,
   LAYOUTS_VERSION,
   mergePatch,
-  replacing,
+  mergeViewOptions,
   shownLayout,
-  wholeGroupBy,
 } from "@/shared/layouts";
 
 describe("layouts", () => {
@@ -72,30 +71,44 @@ describe("KnownViewOptions", () => {
   });
 });
 
-describe("replacing", () => {
-  test("is the merge patch that turns one value into another as a whole", () => {
-    const current = { by: "prefix", prefix: "status:", columns: ["todo"] };
-    const next = { by: "tags", tags: ["urgent"] };
-    const patch = replacing(current, next);
-    expect(patch).toEqual({ by: "tags", tags: ["urgent"], prefix: null, columns: null });
-    expect(mergePatch(current, patch)).toEqual(next);
-    expect(replacing(undefined, next)).toEqual(next);
-  });
-});
+describe("mergeViewOptions", () => {
+  const current = {
+    groupBy: { by: "prefix", prefix: "status:", columns: ["todo"], hideNone: true },
+    sort: { by: "title", desc: true },
+    swimlanes: "status:",
+  };
 
-describe("wholeGroupBy", () => {
-  test("a groupBy naming its by replaces the view's; one without merges", () => {
-    const current = {
-      groupBy: { by: "prefix", prefix: "status:", columns: ["todo"], hideNone: true },
-      sort: { by: "title" },
-    };
-    const tags = wholeGroupBy(current, { groupBy: { by: "tags", tags: ["a"] } });
-    expect(mergePatch(current, tags)).toEqual({
+  test("a groupBy naming its by keeps only the keys it sends: the old grouping's go", () => {
+    expect(mergeViewOptions(current, { groupBy: { by: "tags", tags: ["a"] } })).toEqual({
       groupBy: { by: "tags", tags: ["a"] },
-      sort: { by: "title" },
+      sort: { by: "title", desc: true },
+      swimlanes: "status:",
     });
-    const shown = { groupBy: { hideNone: null } };
-    expect(wholeGroupBy(current, shown)).toBe(shown);
-    expect(wholeGroupBy(current, { sort: null })).toEqual({ sort: null });
+    // Nulls in it remove nothing that is left, and aren't stored.
+    expect(
+      mergeViewOptions(current, { groupBy: { by: "checklist", hideNone: null } }),
+    ).toMatchObject({ groupBy: { by: "checklist" } });
+  });
+
+  test("a groupBy without by, and every other option, merge per RFC 7396", () => {
+    expect(
+      mergeViewOptions(current, { groupBy: { hideNone: null }, sort: { desc: null } }),
+    ).toEqual({
+      groupBy: { by: "prefix", prefix: "status:", columns: ["todo"] },
+      sort: { by: "title" },
+      swimlanes: "status:",
+    });
+    expect(mergeViewOptions(current, { groupBy: null, swimlanes: null })).toEqual({
+      sort: { by: "title", desc: true },
+    });
+    expect(mergeViewOptions({}, { groupBy: { hideNone: true } })).toEqual({
+      groupBy: { hideNone: true },
+    });
+  });
+
+  test("leaves its arguments as they were", () => {
+    const before = structuredClone(current);
+    mergeViewOptions(current, { groupBy: { by: "tags", tags: ["a"] } });
+    expect(current).toEqual(before);
   });
 });

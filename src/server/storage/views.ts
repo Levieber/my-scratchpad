@@ -6,7 +6,7 @@ import type * as SqlClient from "effect/sql/SqlClient";
 import type { ArchiveView } from "@/shared/archive";
 import { KnownViewOptions, type NewView, View, type ViewPatch } from "@/shared/domain";
 import { newId } from "@/shared/ids";
-import { isObject, mergePatch } from "@/shared/layouts";
+import { isObject, mergeViewOptions } from "@/shared/layouts";
 
 import { InvalidViewOptions, ViewExists, ViewInTrash, ViewNotFound } from "./errors";
 import { nowIso, run } from "./sql";
@@ -24,12 +24,13 @@ export type TrashedViewRow = View & { deleted_at: string };
 const checkKnown = Schema.decodeUnknownEffect(KnownViewOptions);
 
 /**
- * `options` with `patch` merged in, when the options it touches read right. Only those: one a
- * newer app wrote in a way this version can't read mustn't stop an edit of anything else.
+ * `options` with `patch` merged in (mergeViewOptions, the rule every client shows), when the
+ * options it touches read right. Only those: one a newer app wrote in a way this version can't
+ * read mustn't stop an edit of anything else.
  */
 const mergeOptions = (options: Record<string, unknown>, patch: Record<string, unknown>) =>
   Effect.gen(function* () {
-    const merged = mergePatch(options, patch);
+    const merged = mergeViewOptions(options, patch);
     if (!isObject(merged)) return yield* new InvalidViewOptions({ reason: "Expected an object" });
     const touched = Object.fromEntries(
       Object.keys(patch).flatMap((key) => (key in merged ? [[key, merged[key]]] : [])),
@@ -47,6 +48,16 @@ const readableOptions = (options: Record<string, unknown>) =>
   Effect.filter(Object.entries(options), ([key, value]) =>
     Effect.isSuccess(checkKnown({ [key]: value })),
   ).pipe(Effect.map(Object.fromEntries<unknown>));
+
+/** "Plans copy", else "Plans copy 2", …: the first of them not in `taken` (lowercase names). */
+const freeCopyName = (name: string, taken: ReadonlySet<string>) => {
+  for (let n = 1; ; n++) {
+    const suffix = n === 1 ? " copy" : ` copy ${n}`;
+    // The name is cut, not the suffix, so a name at the 64-character limit still gets one.
+    const candidate = name.slice(0, 64 - suffix.length) + suffix;
+    if (!taken.has(candidate.toLowerCase())) return candidate;
+  }
+};
 
 export const makeViews = (sql: SqlClient.SqlClient) => {
   // Ignoring case, as the column's collation compares. A view in the trash keeps its name.
@@ -122,7 +133,33 @@ export const makeViews = (sql: SqlClient.SqlClient) => {
         }).pipe(sql.withTransaction),
       ),
 
-    /** Changes only the fields in `patch`; its options merge into the view's (mergePatch). */
+    /**
+     * The view again, as a new one: its search, layout and options under `name`, or else the first
+     * name no view has ("Plans copy", "Plans copy 2", …), ignoring case, Recently deleted's
+     * included. A name given that another view has is refused, as on create.
+     */
+    copyView: (id: string, name?: string) =>
+      run(
+        Effect.gen(function* () {
+          const [row] = yield* sql`SELECT * FROM views WHERE id = ${id} AND deleted_at IS NULL`;
+          if (!row) return yield* new ViewNotFound({ id });
+          const source = yield* decodeView(row);
+          const taken = new Set(
+            (yield* sql<{ name: string }>`SELECT name FROM views`).map((r) => r.name.toLowerCase()),
+          );
+          const view: View = {
+            ...source,
+            id: newId(),
+            name: name ?? freeCopyName(source.name, taken),
+            created_at: yield* nowIso,
+          };
+          yield* checkName(view.name);
+          yield* sql`INSERT INTO views ${sql.insert({ ...view, options: JSON.stringify(view.options) })}`;
+          return view;
+        }).pipe(sql.withTransaction),
+      ),
+
+    /** Changes only the fields in `patch`; its options merge into the view's (mergeViewOptions). */
     updateView: (id: string, patch: ViewPatch) =>
       run(
         Effect.gen(function* () {

@@ -6,7 +6,11 @@ import { Shell } from "@/web/components/shell/shell";
 import { TokenDialog } from "@/web/components/shell/token-dialog";
 import { Toaster } from "@/web/components/ui/sonner";
 import { TooltipProvider } from "@/web/components/ui/tooltip";
-import { DeleteViewDialog, RenameViewDialog } from "@/web/components/views/view-dialogs";
+import {
+  ChangeSearchDialog,
+  DeleteViewDialog,
+  RenameViewDialog,
+} from "@/web/components/views/view-dialogs";
 import { SearchProvider } from "@/web/hooks/search.hook";
 import { useStore } from "@/web/hooks/store.hook";
 import { theme } from "@/web/lib/theme";
@@ -30,6 +34,7 @@ export function App() {
         <DeleteDialog />
         <ShareDialog />
         <RenameViewDialog />
+        <ChangeSearchDialog />
         <DeleteViewDialog />
         {/* Above the home indicator and beside a notch, wherever the phone puts them. */}
         {/* The toasts follow the theme chosen here, which may not be the device's. */}

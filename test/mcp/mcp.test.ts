@@ -70,6 +70,7 @@ describe("MCP server", () => {
         "scratchpad_restore_view",
         "scratchpad_save_view",
         "scratchpad_update_view",
+        "scratchpad_duplicate_view",
         "scratchpad_search",
         "scratchpad_share",
         "scratchpad_shares",
@@ -198,6 +199,23 @@ describe("MCP server", () => {
     expect([bad.isError, bad.text]).toEqual([true, expect.stringContaining("options")]);
     const missing = await call("scratchpad_update_view", { name: "nope", layout: "list" });
     expect([missing.isError, missing.text]).toEqual([true, expect.stringContaining("nope")]);
+
+    const device = await call("scratchpad_update_view", { name: "MCP sorted", layout: null });
+    expect(device.data.layout).toBeNull();
+  });
+
+  test("duplicates a view under a free name, or the one given", async () => {
+    await call("scratchpad_save_view", { name: "MCP dup", query: "#dup", layout: "grid" });
+    const copy = await call("scratchpad_duplicate_view", { name: "mcp dup" });
+    expect(copy.data).toMatchObject({ name: "MCP dup copy", query: "#dup", layout: "grid" });
+    const named = await call("scratchpad_duplicate_view", {
+      name: "MCP dup",
+      new_name: "MCP dup 2",
+    });
+    expect(named.data.name).toBe("MCP dup 2");
+    const taken = await call("scratchpad_duplicate_view", { name: "MCP dup", new_name: "mcp dup" });
+    expect([taken.isError, taken.text]).toEqual([true, expect.stringContaining("already exists")]);
+    expect((await call("scratchpad_duplicate_view", { name: "nope" })).isError).toBe(true);
   });
 
   test("shares a note only as asked, lists it, and revokes it", async () => {

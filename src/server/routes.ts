@@ -44,7 +44,7 @@ import { pwaRoutes } from "./pwa";
 import { resourceWith } from "./resource";
 import { embeddedNotes, linkedNotes, sharedNote, shareOf, sharePreview } from "./shares";
 import { exportArchive, importArchive, importLimits } from "./transfer";
-import { readView } from "./views";
+import { readCopy, readView } from "./views";
 
 // The bucket's own error is for the log; a client learns only that backups can't be reached now.
 const bucketDown = (e: BucketError) =>
@@ -231,6 +231,13 @@ export const routes = (
             return json(yield* store.updateView(yield* routeId, patch));
           }),
           DELETE: Effect.as(Effect.flatMap(routeId, store.deleteView), noContent),
+        }),
+
+        resource("/api/views/:id/copy", {
+          POST: Effect.gen(function* () {
+            const { name } = yield* readCopy(yield* request);
+            return json(yield* store.copyView(yield* routeId, name), 201);
+          }),
         }),
 
         resource("/api/views/:id/restore", {

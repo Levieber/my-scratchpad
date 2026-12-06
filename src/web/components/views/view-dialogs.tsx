@@ -17,6 +17,7 @@ import { Input } from "@/web/components/ui/input";
 import { layoutLabel } from "@/web/components/views/view-menu";
 import { useStore } from "@/web/hooks/store.hook";
 import {
+  changingSearch,
   deletingView,
   type NameRefusal,
   renamingView,
@@ -87,6 +88,46 @@ export function RenameViewDialog() {
           </FormField>
           <Button type="submit" className="self-end">
             Rename
+          </Button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Changes the search a view runs; it keeps its name, layout and options. */
+export function ChangeSearchDialog() {
+  const { view, shown } = useShown(changingSearch);
+  const { update } = useViewMutations();
+  const [query, setQuery] = useState("");
+  const [editing, setEditing] = useState<View | null>(null);
+  if (view !== editing) {
+    setEditing(view);
+    setQuery(view?.query ?? "");
+  }
+  return (
+    <Dialog open={view !== null} onOpenChange={(open) => !open && changingSearch.set(null)}>
+      <DialogContent className="sm:max-w-md">
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const next = query.trim();
+            if (!view || !next) return;
+            if (next !== view.query) update(view, { query: next });
+            changingSearch.set(null);
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle className="wrap-anywhere">
+              Change the search of "{shown?.name}"
+            </DialogTitle>
+          </DialogHeader>
+          <FormField label="Search">
+            <Input value={query} className="font-mono" onChange={(e) => setQuery(e.target.value)} />
+          </FormField>
+          <Button type="submit" className="self-end" disabled={!query.trim()}>
+            Save
           </Button>
         </form>
       </DialogContent>

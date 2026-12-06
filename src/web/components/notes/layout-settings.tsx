@@ -5,12 +5,11 @@ import type { Note } from "@/web/lib/api";
 
 /**
  * A layout's options (shared/domain.ts LAYOUT_OPTIONS) where it is shown: what is stored for it,
- * and setting one. `whole` replaces the option rather than merging into it, for one whose shapes
- * differ.
+ * and setting one. A view keeps what is set as the server merges it (mergeViewOptions).
  */
 export type LayoutOptions = {
   get: (name: string) => unknown;
-  set: (name: string, next: unknown, whole: boolean) => void;
+  set: (name: string, next: unknown) => void;
 };
 
 /**
@@ -52,11 +51,7 @@ export function useLayoutSettings() {
  * One of the layout's options, and setting it. `read` turns what is stored (by any version of the
  * app) into what this one shows.
  */
-export function useLayoutOption<T>(
-  name: string,
-  read: (stored: unknown) => T,
-  { whole = false } = {},
-) {
+export function useLayoutOption<T>(name: string, read: (stored: unknown) => T) {
   const { options } = useLayoutSettings();
-  return [read(options.get(name)), (next: T | null) => options.set(name, next, whole)] as const;
+  return [read(options.get(name)), (next: T | null) => options.set(name, next)] as const;
 }

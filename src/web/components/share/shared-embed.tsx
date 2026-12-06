@@ -1,7 +1,7 @@
 import { LockIcon } from "lucide-react";
 
 import { type Embed, embedKey, embedOptions } from "@/shared/embeds";
-import { shownLayout, TABLE_COLUMNS } from "@/shared/layouts";
+import { mergeViewOptions, shownLayout, TABLE_COLUMNS } from "@/shared/layouts";
 import { NoteLayout } from "@/web/components/notes/note-layout";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { usePageOptions } from "@/web/hooks/view-option.hook";
@@ -22,7 +22,9 @@ export function SharedEmbed({ embed, found }: { embed: Embed; found: SharedNote[
   const key = embedKey(embed);
   const shown = found.find((e) => e.key === key) ?? NONE;
   // What the block sets itself wins over its view's, which is all the server sends.
-  const options = usePageOptions({ ...shown.options, ...embedOptions(embed) });
+  const options = usePageOptions(
+    mergeViewOptions(shown.options, embedOptions(embed)) as Record<string, unknown>,
+  );
   const label = embed.view ?? embed.query ?? "";
   return (
     <section

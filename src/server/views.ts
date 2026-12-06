@@ -38,3 +38,20 @@ export const readView = <Create extends boolean>(req: Request, { create }: { cre
     };
     return view as Create extends true ? NewView : ViewPatch;
   });
+
+/** `POST /api/views/:id/copy`: nothing, or `{ name }` for the copy's name. */
+export const readCopy = (req: Request) =>
+  Effect.gen(function* () {
+    const text = yield* Effect.orDie(req.text);
+    if (!text.trim()) return {};
+    const body: unknown = yield* Effect.try({
+      try: () => JSON.parse(text),
+      catch: () => refuse("invalidJson", 400),
+    });
+    if (!isObject(body)) return yield* refuse("invalidBody", 400, "send an object, or nothing");
+    const { name } = body;
+    if (name === undefined) return {};
+    if (!nonEmpty(name))
+      return yield* refuse("invalidBody", 400, "name must be a non-empty string");
+    return { name: name.trim().slice(0, 64) };
+  });

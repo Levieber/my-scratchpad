@@ -32,17 +32,18 @@ export function useLayout() {
 
 /**
  * Picking a layout: it shows at once, and is kept by the search's view if it has one, or else
- * as this device's preference.
+ * as this device's preference. Null, for a view, leaves it to each device again: the pick is
+ * forgotten, so this device's preference shows.
  */
 export function useChooseLayout() {
   const { q } = useSearch();
   const view = useActiveView();
   const { update } = useViewMutations();
-  return (layout: Layout) => {
-    picked.set({ q, layout });
+  return (layout: Layout | null) => {
+    picked.set(layout ? { q, layout } : null);
     if (view) {
       if (view.layout !== layout) update(view, { layout });
-    } else preferredLayout.set(layout);
+    } else if (layout) preferredLayout.set(layout);
   };
 }
 
