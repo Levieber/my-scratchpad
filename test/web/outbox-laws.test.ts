@@ -1,8 +1,8 @@
-import { law } from "@test/laws";
-import { fakeServer, fields, memoryStorage } from "@test/web/fake-server";
 // The outbox's promises (#67, #79) as laws: generated histories of edits, deletes, dropped
 // connections, agents' writes and closed tabs, run through Outbox and Syncer, and checked against
 // models below that know nothing of how either works.
+import { law } from "@test/laws";
+import { fakeServer, fields, memoryStorage } from "@test/web/fake-server";
 import * as fc from "fast-check";
 
 import type { Note } from "@/shared/domain";

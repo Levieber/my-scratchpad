@@ -88,16 +88,14 @@ describe("Outbox", () => {
       expect(queued).toMatchObject({ op: "save", base: { updated_at: "t1" } });
     });
 
-    test("a save settled with no note keeps the base of the edit typed meanwhile", () => {
+    // The one save the Syncer settles with no note: a new note left empty, dropped unsent.
+    test("a new note dropped as empty leaves the edit typed meanwhile still to be created", () => {
       const outbox = new Outbox(null);
-      outbox.save("n1", fields({ body: "" }), base);
+      outbox.save("n1", fields({ body: "" }), null);
       const sent = outbox.get("n1")!;
       outbox.save("n1", fields({ body: "typed meanwhile" }), null);
       outbox.settle(sent, null, false);
-      expect(outbox.get("n1")).toMatchObject({
-        fields: { body: "typed meanwhile" },
-        base: { updated_at: "t1" },
-      });
+      expect(outbox.get("n1")).toMatchObject({ fields: { body: "typed meanwhile" }, base: null });
     });
   });
 });

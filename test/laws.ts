@@ -34,11 +34,17 @@ export type Law<H, O, S extends string> = Statement & {
 
 /** `PROPERTY_SEED` (and `PROPERTY_PATH`, to jump to the shrunk case) replay a random campaign. */
 const replay = () => {
-  const seed = Number(process.env["PROPERTY_SEED"]);
+  // An empty PROPERTY_SEED would read as seed 0 and quietly pin the random campaign.
+  const raw = process.env["PROPERTY_SEED"]?.trim();
+  const seed = raw ? Number(raw) : Number.NaN;
   return Number.isInteger(seed)
     ? { seed, path: process.env["PROPERTY_PATH"] }
     : { seed: Math.floor(Math.random() * 2 ** 31), path: undefined };
 };
+
+// `bun test -t` reads a regex, and the replay line is pasted into a shell inside double quotes.
+const testPattern = (name: string) =>
+  name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/[\\"$`]/g, "\\$&");
 
 /** Registers a law: its constructed histories, its fixed-seed campaigns and one random campaign. */
 export function law<H, O, S extends string>(name: string, spec: Law<H, O, S>) {
@@ -53,7 +59,7 @@ export function law<H, O, S extends string>(name: string, spec: Law<H, O, S>) {
       { seed, numRuns: spec.runs ?? 100, ...(path && { path }) },
     );
     if (!details.failed) return;
-    const hint = `PROPERTY_SEED=${details.seed} PROPERTY_PATH=${details.counterexamplePath} bun test -t "${name}"`;
+    const hint = `PROPERTY_SEED=${details.seed} PROPERTY_PATH=${details.counterexamplePath} bun test -t "${testPattern(name)}"`;
     const cause = details.errorInstance;
     throw new Error(
       `Law broken: ${spec.statement}\nAuthority: ${spec.authority}\nReplay: ${hint}\n\n` +
