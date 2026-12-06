@@ -20,7 +20,7 @@ It adds no Claude Code hooks; a re-run or `--uninstall` removes any an older ins
 
 The executable doesn't follow the source: **after changing or pulling code, run `bun run build:pad`** (the `~/.local/bin/pad` link picks the new one up), or `pad` keeps running the old code. `bun src/cli.ts …` always runs the source. The MCP server runs from source, and the systemd service builds its own executable each time it starts (`scripts/start.sh`), so neither needs a rebuild: restart the service (`systemctl --user restart scratchpad`) to serve pulled code.
 
-Claude on the web, desktop and phone reaches the scratchpad through a connector instead: the same tools over HTTP, see [claude-ai.md](claude-ai.md).
+Claude on the web, desktop and phone, and other hosted clients, reach the scratchpad over HTTP instead: the same tools, see [remote-mcp.md](remote-mcp.md).
 
 The MCP server and CLI read the same client config, so `pad login <url> <token>` switches both between the local server and Railway with no reinstall.
 

@@ -31,7 +31,7 @@ const noView = (name: string, where: string) =>
     message: `No view named "${name}" (${where} lists them).`,
   });
 
-/** The note tools, the same over stdio and over HTTP (claude.ai's connectors). */
+/** The note tools, the same over stdio and over HTTP. */
 export const Handlers = Notes.toLayer(
   Effect.map(Client, (client) =>
     Notes.of({

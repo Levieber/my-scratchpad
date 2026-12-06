@@ -14,7 +14,7 @@ The detail is in `docs/deployment.md`. Update it in the same change when somethi
 ## Railway
 
 - IaC in `.railway/railway.ts` (its own mini-project; typecheck with `node_modules/.bin/tsc -p .railway`). No `railway.json`/`railway.toml`.
-- One service, `web`: `/app/pad-services`, the API on Railway's `PORT` and the MCP server for claude.ai's connectors on `PAD_MCP_PORT` (7778, its own domain). The MCP half calls the API over loopback.
-- The 1 GB volume at `/data` is the whole database: one replica only. Backups go to the `storage` bucket every 6 hours (`docs/backups.md`); `PAD_BACKUP_*` are `ref(storage, …)`. `PAD_TOKEN`, `PAD_MCP_URL` and `PAD_OAUTH_SECRET` use `preserve()` and never go in the repo.
+- One service, `web`: `/app/pad-services`, the API on Railway's `PORT` and the MCP server over HTTP for hosted MCP clients on `PAD_MCP_PORT` (7778, its own domain). The MCP half calls the API over loopback.
+- The 1 GB volume at `/data` is the whole database: one replica only. Backups go to the `storage` bucket every 6 hours (`docs/backups.md`); `PAD_BACKUP_*` are `ref(storage, …)`. `PAD_TOKEN`, `PAD_MCP_URL` and `PAD_OAUTH_SECRET` use `preserve()` and never go in the repo. `PAD_OAUTH_REDIRECTS` is unset there (Claude's callbacks); setting it, to let in another MCP client, replaces that list.
 - Pushing `main` deploys. **Never push `main`.**
 - `railway config plan` changes nothing; `railway config apply` changes the live project: show the user the plan and get their confirmation first.

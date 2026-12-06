@@ -10,7 +10,7 @@ Each folder of `src/` is one responsibility, and what it may import is enforced 
 
 ```
 src/
-  server.ts, cli.ts, mcp.ts, mcp-http.ts   The API, `pad`, the MCP server over stdio (Claude Code) and over HTTP (claude.ai's connectors).
+  server.ts, cli.ts, mcp.ts, mcp-http.ts   The API, `pad`, the MCP server over stdio (coding agents) and over HTTP (hosted clients).
   services.ts   The API and the MCP server over HTTP in one process, the latter calling the API over loopback: what Railway runs.
   shared/       Pure code every process uses, the PWA included: the API's shapes as Schemas (domain.ts), error codes (errors.ts),
                 the export archive (archive.ts), the search language (query.ts), the markdown dialect (markdown.ts), checklists,

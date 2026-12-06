@@ -29,7 +29,7 @@ docker build -t scratchpad .
 docker run -d -p 7777:7777 -v scratchpad:/data -e PAD_TOKEN=<token> scratchpad
 ```
 
-Put HTTPS in front of it as below. For Claude's connectors too, run `/app/pad-services` instead and give the MCP server a domain of its own: `docker run -d -p 7777:7777 -p 7778:7778 -v scratchpad:/data -e PAD_TOKEN=<token> -e PAD_MCP_URL=https://<its domain> scratchpad /app/pad-services`.
+Put HTTPS in front of it as below. For remote MCP clients too (Claude's connectors, ChatGPT…), run `/app/pad-services` instead and give the MCP server a domain of its own: `docker run -d -p 7777:7777 -p 7778:7778 -v scratchpad:/data -e PAD_TOKEN=<token> -e PAD_MCP_URL=https://<its domain> scratchpad /app/pad-services`.
 
 ## On a server
 
@@ -61,7 +61,7 @@ pad login https://pad.example.com <token>    # CLI and MCP server use it from no
 bun run setup:claude                         # optional: wire up Claude Code (see claude-code.md)
 ```
 
-Claude on the web, desktop and phone connects through a custom connector: `bun run start:mcp` beside the server, behind HTTPS (see [claude-ai.md](claude-ai.md)).
+Hosted MCP clients (Claude on the web, desktop and phone, ChatGPT…) connect to the MCP server over HTTP: `bun run start:mcp` beside the server, behind HTTPS. Only Claude's callbacks may receive a code until you list another client's redirect URI in `PAD_OAUTH_REDIRECTS` (see [remote-mcp.md](remote-mcp.md)).
 
 Agents attribute their writes with `X-Pad-Author: <name>`; the PWA asks for the token the first time it gets a 401.
 

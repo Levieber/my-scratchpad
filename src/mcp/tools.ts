@@ -232,7 +232,7 @@ const Shares = Tool.make("scratchpad_shares", {
   .annotate(Tool.Title, "Shared notes")
   .annotate(Tool.Readonly, true);
 
-/** Everything about notes and views: what every MCP client gets, claude.ai's connectors too. */
+/** Everything about notes and views: what every MCP client gets, over stdio or HTTP. */
 export const Notes = Toolkit.make(
   Search,
   Get,

@@ -36,6 +36,8 @@ export type Grant = {
    * before it was added have none until their next refresh.
    */
   name?: string;
+  /** The redirect the owner approved, checked again on refresh. Older grants have none. */
+  redirect_uri?: string;
 };
 
 type Payloads = { client: ClientInfo; access: Grant; refresh: Grant };

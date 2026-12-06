@@ -1,5 +1,5 @@
 // The MCP server itself: the protocol versions it speaks and the instructions Claude shows for it,
-// the same over stdio (Claude Code) and over HTTP (claude.ai's connectors).
+// the same over stdio (coding agents) and over HTTP (hosted clients).
 import * as McpProtocol from "effect/ai/McpProtocol";
 import * as McpServer from "effect/ai/McpServer";
 import * as Effect from "effect/Effect";

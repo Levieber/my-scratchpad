@@ -9,9 +9,10 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
+import { isLoopbackRedirect } from "@/config/mcp-http";
 import { ERROR_MESSAGES } from "@/shared/errors";
 
-import { consentHeaders, consentPage, errorPage } from "./consent";
+import { consentHeaders, consentPage, destination, errorPage } from "./consent";
 import {
   ACCESS_TTL_S,
   AUTH_METHODS,
@@ -28,25 +29,6 @@ import {
 } from "./tokens";
 
 export const MCP_PATH = "/mcp";
-
-// Where claude.ai (web, desktop and mobile alike) sends the person back to. Loopback addresses are
-// how a client on the person's own machine (Claude Code, the MCP Inspector) receives the code; a
-// page elsewhere can never receive one, even with a phished approval.
-const CLAUDE_CALLBACKS = [
-  "https://claude.ai/api/mcp/auth_callback",
-  "https://claude.com/api/mcp/auth_callback",
-];
-const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
-
-export const allowedRedirect = (uri: string) => {
-  if (CLAUDE_CALLBACKS.includes(uri)) return true;
-  try {
-    const url = new URL(uri);
-    return url.protocol === "http:" && LOOPBACK_HOSTS.has(url.hostname) && !url.hash;
-  } catch {
-    return false;
-  }
-};
 
 // RFC 7636: 43 to 128 unreserved characters, for the verifier and (base64url of a SHA-256) the
 // challenge alike.
@@ -113,14 +95,21 @@ export const makeOAuth = ({
   publicUrl,
   ownerToken,
   secret,
+  redirects,
 }: {
   /** This server's origin: the issuer, and the resource is `/mcp` on it. */
   publicUrl: string;
+  /** PAD_OAUTH_REDIRECTS: the only places, besides loopback, a code may be sent. */
+  redirects: readonly string[];
   /** PAD_TOKEN: what the owner types to approve a connector. */
   ownerToken: string;
   secret: string;
 }) => {
   const signer = makeSigner(secret);
+  // Exact matches only: a pattern would let a code reach a path nobody checked. A page elsewhere
+  // can never receive one, even with a phished approval. Checked again at every step, not only at
+  // registration, so removing an entry locks out the clients registered with it.
+  const allowedRedirect = (uri: string) => redirects.includes(uri) || isLoopbackRedirect(uri);
   const resource = `${publicUrl}${MCP_PATH}`;
   const resourceMetadataUrl = `${publicUrl}/.well-known/oauth-protected-resource${MCP_PATH}`;
   // Codes live a few minutes and are spent once, so memory is enough: a redeploy in between costs
@@ -178,13 +167,20 @@ export const makeOAuth = ({
         "invalid_redirect_uri",
         `redirect_uris must be a list of 1 to ${MAX_REDIRECTS} URLs`,
       );
+    const name =
+      typeof body.client_name === "string" ? body.client_name.trim().slice(0, 100) : undefined;
     const refused = uris.find((u) => !allowedRedirect(u));
-    if (refused !== undefined)
+    // Logged so the owner can read the exact URI a client uses, and allow it if they trust it.
+    if (refused !== undefined) {
+      yield* Effect.logWarning("oauth registration refused").pipe(
+        Effect.annotateLogs({ client: name ?? "unnamed", redirectUri: refused }),
+      );
       return oauthError(
         400,
         "invalid_redirect_uri",
-        `${refused} is not allowed: this server sends codes only to claude.ai and to loopback addresses`,
+        `${refused} is not allowed: this server sends codes only to the redirect URIs its owner allowed and to loopback addresses`,
       );
+    }
     // RFC 7591's default is client_secret_basic.
     const auth = body.token_endpoint_auth_method ?? "client_secret_basic";
     if (!AUTH_METHODS.includes(auth as AuthMethod))
@@ -193,8 +189,6 @@ export const makeOAuth = ({
         "invalid_client_metadata",
         `token_endpoint_auth_method must be one of ${AUTH_METHODS.join(", ")}`,
       );
-    const name =
-      typeof body.client_name === "string" ? body.client_name.trim().slice(0, 100) : undefined;
     const iat = Math.floor((yield* Clock.currentTimeMillis) / 1000);
     const info: ClientInfo = {
       redirect_uris: uris,
@@ -259,6 +253,12 @@ export const makeOAuth = ({
       return {
         _tag: "Page",
         message: "The app asked to be sent back to an address it didn't register.",
+      };
+    if (!allowedRedirect(redirectUri))
+      return {
+        _tag: "Page",
+        message:
+          "This server no longer sends codes to the address the app registered. Its owner can allow it again.",
       };
     const state = q.get("state") ?? undefined;
     const back = (error: string, description: string): Checked => ({
@@ -368,14 +368,21 @@ export const makeOAuth = ({
       expiresAt: now + CODE_TTL_MS,
     });
     yield* Effect.logInfo("oauth approval granted").pipe(
-      Effect.annotateLogs({ client: who, redirectHost: new URL(checked.redirectUri).host }),
+      Effect.annotateLogs({ client: who, redirectHost: destination(checked.redirectUri) }),
     );
     return redirectTo(checked.redirectUri, { code, state: checked.state });
   });
 
   // The name comes from the client id each time, so a refresh carries it even for a token signed
   // without one.
-  const tokens = (cid: string, client: ClientInfo, now: number) => {
+  // The redirect the owner approved goes into the grant too, so a refresh is refused once it is no
+  // longer allowed, even for a client that also registered one that still is (loopback).
+  const tokens = (
+    cid: string,
+    client: ClientInfo,
+    redirectUri: string | undefined,
+    now: number,
+  ) => {
     const seconds = Math.floor(now / 1000);
     const grant = (ttl: number): Grant => ({
       cid,
@@ -384,6 +391,7 @@ export const makeOAuth = ({
       exp: seconds + ttl,
       jti: randomToken(16),
       ...(client.name !== undefined && { name: client.name }),
+      ...(redirectUri !== undefined && { redirect_uri: redirectUri }),
     });
     return HttpServerResponse.jsonUnsafe(
       {
@@ -435,7 +443,7 @@ export const makeOAuth = ({
           !sameSecret(s256(verifier), entry.challenge)
         )
           return oauthError(400, "invalid_grant", "The code is unknown, expired or not yours");
-        return tokens(cid, client, now);
+        return tokens(cid, client, entry.redirectUri, now);
       }
       case "refresh_token": {
         const grant = signer.verify("refresh", form.get("refresh_token") ?? "");
@@ -445,7 +453,17 @@ export const makeOAuth = ({
             "invalid_grant",
             "The refresh token is unknown, expired or not yours",
           );
-        return tokens(cid, client, now);
+        // A grant signed before it carried its redirect may have been approved for any the client
+        // registered, so it needs every one still allowed: a loopback one can't keep a removed
+        // entry's client in (it never gains a redirect, since the code that named one is gone).
+        const approved = grant.redirect_uri ? [grant.redirect_uri] : client.redirect_uris;
+        if (!approved.every(allowedRedirect))
+          return oauthError(
+            400,
+            "unauthorized_client",
+            "This server no longer sends codes to this client's redirect URI: connect again",
+          );
+        return tokens(cid, client, grant.redirect_uri, now);
       }
       default:
         return oauthError(

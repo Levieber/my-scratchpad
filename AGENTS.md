@@ -45,7 +45,7 @@ Area-specific guidance lives in project skills (`.agents/skills/`; `.claude/skil
 | `risky-change`    | a migration, deletes, the export, access, or the deploy                                                       | `docs/risky-changes.md`                                           |
 | `dependencies`    | adding, removing or upgrading a dependency, reviewing a Dependabot PR, bumping Bun                            | `docs/dependencies.md`                                            |
 
-The Claude Code integration itself is described in `docs/claude-code.md`; Claude's connectors (the MCP server over HTTP, `src/mcp-http.ts`, and its OAuth) in `docs/claude-ai.md`. `README.md` is a short index for people; put detail in `docs/`.
+The Claude Code integration itself is described in `docs/claude-code.md`; remote MCP clients (the MCP server over HTTP, `src/mcp-http.ts`, its OAuth and `PAD_OAUTH_REDIRECTS`) in `docs/remote-mcp.md`. `README.md` is a short index for people; put detail in `docs/`.
 
 ## Vendored Repositories
 
