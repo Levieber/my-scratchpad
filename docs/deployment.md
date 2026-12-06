@@ -14,7 +14,7 @@ Every variable is read in `src/config/` (`env.ts` has what the configs share), a
 | `PAD_PUBLIC_URL`       | `https://$RAILWAY_PUBLIC_DOMAIN`, else each request's address | server: the origin share links are on (no path)                          |
 | `PAD_BACKUP_*`         | – (no backups)                                                | server: the bucket backups go to; see [backups.md](backups.md)           |
 | `PAD_URL`              | from `pad login`, else local                                  | clients only                                                             |
-| `PAD_AUTHOR`           | `human` / `claude-code` / `claude`                            | attribution on writes (`claude` for the MCP server over HTTP)            |
+| `PAD_AUTHOR`           | `pad`: `human` / `claude-code`; MCP: the client's own name    | attribution on writes; set, it wins over the MCP client's name           |
 | `NODE_ENV`             | –                                                             | `production` disables HMR and builds the PWA at start (see below)        |
 
 Clients (CLI, MCP server) prefer `pad login <url> <token>`, which writes `~/.config/scratchpad/config.json` (mode 600). Env vars override it.

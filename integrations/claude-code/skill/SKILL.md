@@ -13,6 +13,8 @@ An API-first scratchpad the user reads and writes from a PWA and the `pad` CLI; 
 2. **CLI** via Bash when MCP is unavailable: `pad ls [query] --json`, `pad show <id> --json`, `pad add "text" --tag x`, `echo "text" | pad append <id>`, `pad set <id> --kind reference`. Writes from Claude Code are attributed as `claude-code` automatically.
 3. **HTTP** as a last resort: see `pad status` for the base URL, `GET <url>/llms.txt` for the API summary.
 
+MCP writes are recorded under the name your client gives itself, normalized (`claude-code`, `codex-cli`), unless the server sets `PAD_AUTHOR`; `author:agent` finds every agent's notes, `author:<name>` one agent's.
+
 ## Conventions
 
 - **Search before creating.** If a relevant note exists, `append` or `update` it instead of making a duplicate.

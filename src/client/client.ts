@@ -53,6 +53,14 @@ export class ApiError extends Schema.TaggedError<ApiError>()("ApiError", {
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
+/**
+ * Who a request writes as, when not the client's own author: the MCP server serves many agents with
+ * one Client, and sets this per tool call to the agent calling.
+ */
+export const WritingAs = Context.Reference<string | undefined>("pad/Client/WritingAs", {
+  defaultValue: () => undefined,
+});
+
 function query(q: Record<string, string | number | boolean | readonly string[] | undefined>) {
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(q))
@@ -82,7 +90,7 @@ const make = Effect.fnUntraced(function* ({
   const req = <T>(method: Method, path: string, body?: unknown) =>
     Effect.gen(function* () {
       let request = HttpClientRequest.make(method)(url + path).pipe(
-        HttpClientRequest.setHeader("x-pad-author", author),
+        HttpClientRequest.setHeader("x-pad-author", (yield* WritingAs) ?? author),
       );
       if (Option.isSome(token))
         request = HttpClientRequest.bearerToken(request, Redacted.value(token.value));

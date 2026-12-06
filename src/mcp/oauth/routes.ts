@@ -373,7 +373,9 @@ export const makeOAuth = ({
     return redirectTo(checked.redirectUri, { code, state: checked.state });
   });
 
-  const tokens = (cid: string, now: number) => {
+  // The name comes from the client id each time, so a refresh carries it even for a token signed
+  // without one.
+  const tokens = (cid: string, client: ClientInfo, now: number) => {
     const seconds = Math.floor(now / 1000);
     const grant = (ttl: number): Grant => ({
       cid,
@@ -381,6 +383,7 @@ export const makeOAuth = ({
       scope: SCOPE,
       exp: seconds + ttl,
       jti: randomToken(16),
+      ...(client.name !== undefined && { name: client.name }),
     });
     return HttpServerResponse.jsonUnsafe(
       {
@@ -432,7 +435,7 @@ export const makeOAuth = ({
           !sameSecret(s256(verifier), entry.challenge)
         )
           return oauthError(400, "invalid_grant", "The code is unknown, expired or not yours");
-        return tokens(cid, now);
+        return tokens(cid, client, now);
       }
       case "refresh_token": {
         const grant = signer.verify("refresh", form.get("refresh_token") ?? "");
@@ -442,7 +445,7 @@ export const makeOAuth = ({
             "invalid_grant",
             "The refresh token is unknown, expired or not yours",
           );
-        return tokens(cid, now);
+        return tokens(cid, client, now);
       }
       default:
         return oauthError(
@@ -474,6 +477,9 @@ export const makeOAuth = ({
         : []),
     ].join(", ");
 
+  const bearer = (authorization: string | undefined) =>
+    /^Bearer\s+(\S+)$/i.exec(authorization ?? "")?.[1];
+
   /**
    * Wraps the MCP endpoint: a request without a valid access token for this resource is answered
    * 401 with the challenge that starts a client's discovery (RFC 9728 §5.1).
@@ -481,17 +487,26 @@ export const makeOAuth = ({
   const requireToken = HttpRouter.middleware((handler) =>
     Effect.gen(function* () {
       const req = yield* HttpServerRequest.HttpServerRequest;
-      const match = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization ?? "");
-      const grant = match?.[1] ? signer.verify("access", match[1]) : undefined;
+      const token = bearer(req.headers.authorization);
+      const grant = token ? signer.verify("access", token) : undefined;
       const now = yield* Clock.currentTimeMillis;
       if (!grant || grant.exp * 1000 <= now || grant.aud !== resource)
         return HttpServerResponse.jsonUnsafe(
           { error: "unauthorized", message: ERROR_MESSAGES.unauthorized },
-          { status: 401, headers: { "www-authenticate": challengeFor(match !== null) } },
+          { status: 401, headers: { "www-authenticate": challengeFor(token !== undefined) } },
         );
       return yield* handler;
     }),
   ).layer;
 
-  return { routes, requireToken };
+  /**
+   * The name the client registered with, from the access token of an MCP request: requireToken
+   * has let only valid ones through.
+   */
+  const clientName = (authorization: string | undefined) => {
+    const token = bearer(authorization);
+    return token ? signer.verify("access", token)?.name : undefined;
+  };
+
+  return { routes, requireToken, clientName };
 };

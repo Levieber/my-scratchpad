@@ -29,10 +29,8 @@ export const McpHttpConfig = Config.all({
   // Signs the connectors' tokens. Unset, it is derived from PAD_TOKEN; set it to sign every
   // connector out without changing PAD_TOKEN.
   oauthSecret: Config.map(optional("PAD_OAUTH_SECRET"), Option.map(Redacted.make)),
-  author: Config.map(
-    optional("PAD_AUTHOR"),
-    Option.getOrElse(() => "claude"),
-  ),
+  // Unset, each connector writes as the client_name it registered with.
+  author: optional("PAD_AUTHOR"),
   production: Config.map(optional("NODE_ENV"), (env) => Option.getOrNull(env) === "production"),
 }).pipe(
   Config.map(({ publicUrl, ...config }) => ({

@@ -31,6 +31,11 @@ export type Grant = {
   /** Epoch seconds. */
   exp: number;
   jti: string;
+  /**
+   * The `client_name` the client registered with, which the MCP server writes as. Tokens signed
+   * before it was added have none until their next refresh.
+   */
+  name?: string;
 };
 
 type Payloads = { client: ClientInfo; access: Grant; refresh: Grant };

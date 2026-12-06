@@ -10,10 +10,10 @@ import { ROOT, type TestServer, testServer } from "@test/support";
 let server: TestServer;
 let mcp: McpClient;
 
-beforeAll(async () => {
-  server = await testServer();
-  mcp = new McpClient({ name: "test", version: "0" });
-  await mcp.connect(
+/** A client that calls itself `name`, on a server process of its own. */
+const connect = async (name: string, env: Record<string, string> = {}) => {
+  const client = new McpClient({ name, version: "0" });
+  await client.connect(
     new StdioClientTransport({
       command: "bun",
       args: [join(ROOT, "src", "mcp.ts")],
@@ -23,9 +23,16 @@ beforeAll(async () => {
         PAD_TOKEN: "",
         PAD_AUTHOR: "",
         XDG_CONFIG_HOME: "/nonexistent",
+        ...env,
       },
     }),
   );
+  return client;
+};
+
+beforeAll(async () => {
+  server = await testServer();
+  mcp = await connect("claude-code");
 });
 
 afterAll(async () => {
@@ -34,16 +41,20 @@ afterAll(async () => {
 });
 
 type Text = { content: { type: string; text: string }[]; isError?: boolean };
-const call = async (name: string, args: Record<string, unknown>) => {
-  const result = (await mcp.callTool({ name, arguments: args })) as Text;
+const callWith = async (client: McpClient, name: string, args: Record<string, unknown>) => {
+  const result = (await client.callTool({ name, arguments: args })) as Text;
   const text = result.content[0]?.text ?? "";
   return { isError: result.isError ?? false, text, data: result.isError ? null : JSON.parse(text) };
 };
+const call = (name: string, args: Record<string, unknown>) => callWith(mcp, name, args);
 
 describe("MCP server", () => {
   test("tells the agent what the scratchpad is for", () => {
     expect(mcp.getInstructions()).toContain("kind reference + tags checklist, launch");
     expect(mcp.getInstructions()).toContain(server.url.origin);
+    expect(mcp.getInstructions()).toContain("your client's own name");
+    expect(mcp.getInstructions()).toContain("`author:agent`");
+    expect(mcp.getInstructions()).not.toContain("claude-code");
   });
 
   test("lists every tool with its hints", async () => {
@@ -78,7 +89,7 @@ describe("MCP server", () => {
     expect(byName.scratchpad_search?.inputSchema.properties).toHaveProperty("query");
   });
 
-  test("writes are attributed to claude-code and found again by search", async () => {
+  test("writes are attributed to the client's own name and found again by search", async () => {
     const created = await call("scratchpad_create", { body: "# MCP note\nhello", tags: ["mcp"] });
     expect(created.data).toMatchObject({ title: "MCP note", author: "claude-code", tags: ["mcp"] });
     await call("scratchpad_append", { id: created.data.id, text: "- [ ] more" });
@@ -90,6 +101,31 @@ describe("MCP server", () => {
 
     const history = await call("scratchpad_history", { id: created.data.id });
     expect(history.data.map((r: { author: string }) => r.author)).toEqual(["claude-code"]);
+  });
+
+  test("another client writes under its own name, normalized", async () => {
+    const codex = await connect("Codex CLI");
+    try {
+      const created = await callWith(codex, "scratchpad_create", { body: "# From Codex" });
+      expect(created.data.author).toBe("codex-cli");
+      const appended = await callWith(codex, "scratchpad_append", {
+        id: created.data.id,
+        text: "more",
+      });
+      expect(appended.data.author).toBe("codex-cli");
+    } finally {
+      await codex.close();
+    }
+  });
+
+  test("PAD_AUTHOR, when set, wins over the client's name", async () => {
+    const ops = await connect("Codex CLI", { PAD_AUTHOR: "ops-bot" });
+    try {
+      const created = await callWith(ops, "scratchpad_create", { body: "# From ops" });
+      expect(created.data.author).toBe("ops-bot");
+    } finally {
+      await ops.close();
+    }
   });
 
   test("files a note under a page and finds it by the page", async () => {
