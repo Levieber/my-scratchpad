@@ -5,7 +5,7 @@
 // Additive only, like the markdown dialect: a new layout, or a new option for one, gets the next
 // LAYOUTS_VERSION. Renaming a layout or changing what an option means is a breaking change.
 
-export const LAYOUTS_VERSION = 1;
+export const LAYOUTS_VERSION = 2;
 
 /** Every layout, in the order a picker shows them. `since` is the LAYOUTS_VERSION that added it. */
 export const LAYOUTS = [
@@ -44,12 +44,15 @@ export const TABLE_COLUMNS = ["title", "kind", "tags", "author", "progress", "up
 
 export type TableColumn = (typeof TABLE_COLUMNS)[number];
 
-/** How a board makes its columns (`options.groupBy`); see web/lib/board.ts. */
+/**
+ * How a board makes its columns (`options.groupBy`); see web/lib/board.ts. `hideNone` (since v2)
+ * leaves out the column for notes in none of the others: they still match the view's search.
+ */
 export type GroupBy =
   /** A column per value of the tags starting with `prefix` (`status:todo`), `columns` first. */
-  | { by: "prefix"; prefix: string; columns?: readonly string[] }
+  | { by: "prefix"; prefix: string; columns?: readonly string[]; hideNone?: boolean }
   /** A column per tag, in this order. */
-  | { by: "tags"; tags: readonly string[] }
+  | { by: "tags"; tags: readonly string[]; hideNone?: boolean }
   /** By the note's checklist: no tasks, to do, under way, done. Read from the body, so fixed. */
   | { by: "checklist" };
 
@@ -77,6 +80,20 @@ export function replacing(current: unknown, next: unknown): unknown {
   for (const key of Object.keys(current)) if (!(key in next)) patch[key] = null;
   for (const [key, value] of Object.entries(next)) patch[key] = replacing(current[key], value);
   return patch;
+}
+
+/**
+ * An options patch from an agent or the CLI for a view whose options are `current`: a `groupBy`
+ * that names its `by` is a new grouping and replaces the view's whole, as the app's picker does,
+ * so the old one's columns or `hideNone` don't carry over into it. One without `by` merges.
+ */
+export function wholeGroupBy(
+  current: Record<string, unknown>,
+  patch: Record<string, unknown>,
+): Record<string, unknown> {
+  const next = patch["groupBy"];
+  if (!isObject(next) || !("by" in next)) return patch;
+  return { ...patch, groupBy: replacing(current["groupBy"], next) };
 }
 
 export const isObject = (value: unknown): value is Record<string, unknown> =>

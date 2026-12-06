@@ -17,7 +17,7 @@ import {
   type Route,
 } from "playwright-core";
 
-import type { Note, NoteInput } from "@/shared/domain";
+import type { NewView, Note, NoteInput, View } from "@/shared/domain";
 
 const CANDIDATES = ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"];
 
@@ -46,6 +46,7 @@ export type App = {
     create: (input: NoteInput) => Promise<Note>;
     get: (id: string) => Promise<Note>;
     append: (id: string, text: string) => Promise<Note>;
+    saveView: (view: NewView) => Promise<View>;
   };
 };
 
@@ -98,6 +99,7 @@ export function useApp({ prebuilt }: { prebuilt?: () => Promise<string> } = {}):
     create: (input) => call("POST", "/api/notes", input),
     get: (id) => call("GET", `/api/notes/${id}`),
     append: (id, text) => call("POST", `/api/notes/${id}/append`, { text }),
+    saveView: (view) => call("POST", "/api/views", view),
   };
 
   app.context = async (width = 1280) => {

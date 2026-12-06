@@ -1,13 +1,15 @@
+import { Field } from "@base-ui/react/field";
 import { useState } from "react";
 
 import type { GroupBy } from "@/shared/layouts";
 import { ChipSelect } from "@/web/components/shell/chip";
 import { FormField } from "@/web/components/shell/form-field";
 import { Button } from "@/web/components/ui/button";
+import { Checkbox } from "@/web/components/ui/checkbox";
 import { Input } from "@/web/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/ui/popover";
 import { ToggleGroup, ToggleGroupItem } from "@/web/components/ui/toggle-group";
-import { DEFAULT_GROUP_BY } from "@/web/lib/board";
+import { DEFAULT_GROUP_BY, noneLabel } from "@/web/lib/board";
 
 const MODES = [
   ["prefix", "Tag prefix"],
@@ -27,7 +29,10 @@ const list = (text: string) => [
 export const describeGroupBy = (g: GroupBy) =>
   g.by === "prefix" ? `${g.prefix}…` : g.by === "tags" ? g.tags.join(", ") : "checklist";
 
-/** Choosing a board's columns: a tag prefix and its first columns, a list of tags, or the checklist. */
+/**
+ * Choosing a board's columns: a tag prefix and its first columns, a list of tags, or the checklist;
+ * and, but for the checklist, whether to show the column for notes in none of them.
+ */
 export function GroupByPicker({
   value,
   onChange,
@@ -42,12 +47,16 @@ export function GroupByPicker({
   const [prefix, setPrefix] = useState(start.prefix);
   const [columns, setColumns] = useState((start.columns ?? []).join(", "));
   const [tags, setTags] = useState(value.by === "tags" ? value.tags.join(", ") : "");
+  const [showNone, setShowNone] = useState(value.by === "checklist" || !value.hideNone);
+  const hidden = !showNone && { hideNone: true };
   const next = (): GroupBy | null => {
     if (mode === "checklist") return { by: "checklist" };
-    if (mode === "tags") return list(tags).length ? { by: "tags", tags: list(tags) } : null;
+    if (mode === "tags")
+      return list(tags).length ? { by: "tags", tags: list(tags), ...hidden } : null;
     const p = prefix.trim().toLowerCase();
-    return p ? { by: "prefix", prefix: p, columns: list(columns) } : null;
+    return p ? { by: "prefix", prefix: p, columns: list(columns), ...hidden } : null;
   };
+  const chosen = next();
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -59,7 +68,6 @@ export function GroupByPicker({
           className="flex flex-col gap-2.5"
           onSubmit={(e) => {
             e.preventDefault();
-            const chosen = next();
             if (!chosen) return;
             onChange(chosen);
             setOpen(false);
@@ -105,13 +113,21 @@ export function GroupByPicker({
               />
             </FormField>
           )}
+          {chosen && chosen.by !== "checklist" && (
+            <Field.Root>
+              <Field.Label className="flex items-center gap-2 text-sm">
+                <Checkbox className="size-5" checked={showNone} onCheckedChange={setShowNone} />
+                Show “{noneLabel(chosen)}”
+              </Field.Label>
+            </Field.Root>
+          )}
           {mode === "checklist" && (
             <p className="text-xs text-muted-foreground">
               No tasks, to do, under way, done: read from each note's checkboxes, so notes move by
               ticking them.
             </p>
           )}
-          <Button type="submit" size="sm" className="self-end" disabled={!next()}>
+          <Button type="submit" size="sm" className="self-end" disabled={!chosen}>
             Show
           </Button>
         </form>

@@ -11,6 +11,7 @@ import {
   mergePatch,
   replacing,
   shownLayout,
+  wholeGroupBy,
 } from "@/shared/layouts";
 
 describe("layouts", () => {
@@ -79,5 +80,22 @@ describe("replacing", () => {
     expect(patch).toEqual({ by: "tags", tags: ["urgent"], prefix: null, columns: null });
     expect(mergePatch(current, patch)).toEqual(next);
     expect(replacing(undefined, next)).toEqual(next);
+  });
+});
+
+describe("wholeGroupBy", () => {
+  test("a groupBy naming its by replaces the view's; one without merges", () => {
+    const current = {
+      groupBy: { by: "prefix", prefix: "status:", columns: ["todo"], hideNone: true },
+      sort: { by: "title" },
+    };
+    const tags = wholeGroupBy(current, { groupBy: { by: "tags", tags: ["a"] } });
+    expect(mergePatch(current, tags)).toEqual({
+      groupBy: { by: "tags", tags: ["a"] },
+      sort: { by: "title" },
+    });
+    const shown = { groupBy: { hideNone: null } };
+    expect(wholeGroupBy(current, shown)).toBe(shown);
+    expect(wholeGroupBy(current, { sort: null })).toEqual({ sort: null });
   });
 });

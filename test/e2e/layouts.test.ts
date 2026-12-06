@@ -148,6 +148,60 @@ describeE2E("layouts", () => {
     );
   }, 20_000);
 
+  test("a view's chip shows its layout's icon, the picker's, and none without a layout", async () => {
+    await app.api.saveView({ name: "Iconed", query: "#iconed", layout: "board" });
+    await app.api.saveView({ name: "Plain", query: "#plain" });
+    const page = await app.open(1280);
+    const chips = page.getByRole("group", { name: "Saved views" });
+    const icon = (name: string) =>
+      chips.getByRole("button", { name, exact: true }).locator("svg").getAttribute("class");
+    const board = await page
+      .getByRole("group", { name: "Layout" })
+      .getByRole("button", { name: "Board" })
+      .locator("svg")
+      .getAttribute("class");
+    expect(await icon("Iconed")).toBe(board);
+    expect(
+      await chips.getByRole("button", { name: "Plain", exact: true }).locator("svg").count(),
+    ).toBe(0);
+  }, 20_000);
+
+  test("board: status columns by default, and No status hidden from the view's options", async () => {
+    await app.api.create({ title: "Unsorted", body: "x", tags: ["hidenone"] });
+    await app.api.saveView({ name: "Hide none", query: "#hidenone", layout: "board" });
+    const page = await app.open(1280);
+    await page
+      .getByRole("group", { name: "Saved views" })
+      .getByRole("button", { name: "Hide none", exact: true })
+      .click();
+    await shownAs(page, "board");
+    const headings = page.locator("nav[aria-label=Notes] section[aria-label]");
+    await eventually(async () =>
+      expect(await headings.evaluateAll((s) => s.map((e) => e.getAttribute("aria-label")))).toEqual(
+        ["Todo", "Doing", "Later", "Done", "No status"],
+      ),
+    );
+
+    await page.locator("button[aria-haspopup]", { hasText: /^Columns/ }).click();
+    await page.getByRole("checkbox", { name: "Show “No status”" }).click();
+    await page.getByRole("button", { name: "Show" }).click();
+    await page.getByRole("region", { name: "No status" }).waitFor({ state: "detached" });
+    await eventually(async () =>
+      expect((await views()).find((v) => v.name === "Hide none")?.options).toEqual({
+        groupBy: {
+          by: "prefix",
+          prefix: "status:",
+          columns: ["todo", "doing", "later", "done"],
+          hideNone: true,
+        },
+      }),
+    );
+    // Hidden from the board, not from the search: the list still shows the note.
+    await pick(page, "List");
+    await shownAs(page, "list");
+    await page.locator("nav[aria-label=Notes]").getByText("Unsorted", { exact: true }).waitFor();
+  }, 20_000);
+
   test("board: the keyboard moves a note with the Move to submenu, which lands in its history", async () => {
     const note = await app.api.create({
       title: "Board keys",

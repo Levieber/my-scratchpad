@@ -22,7 +22,7 @@ import { outbox } from "@/web/lib/storage";
 import { cn } from "@/web/lib/utils";
 
 /**
- * The notes in columns by tag (`options.groupBy`, status:todo / doing / done by default). Moving
+ * The notes in columns by tag (`options.groupBy`, status:todo / doing / later / done by default). Moving
  * a note changes its tags through the outbox, so it works offline and shows in its history. On a
  * phone the columns stack, and inside a note they wrap. Where the notes aren't yours to change (a
  * shared note's page), the columns that hold notes are only shown: no picker, no drag, no "Move

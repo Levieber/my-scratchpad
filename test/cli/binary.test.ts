@@ -106,6 +106,49 @@ describe("compiled pad", () => {
     expect((await run(["views", "add", "Bad", "x", "--layout", "calendar"])).code).not.toBe(0);
   });
 
+  test("sets a view's layout options as a merge patch", async () => {
+    const options = (name: string) =>
+      run(["views", "--json"]).then(
+        (r) =>
+          (JSON.parse(r.out) as { name: string; options: unknown }[]).find((v) => v.name === name)
+            ?.options,
+      );
+    const groupBy = '{"groupBy":{"by":"prefix","prefix":"stage:","columns":["idea","built"]}}';
+    const added = await run([
+      "views",
+      "add",
+      "Stages",
+      "#stage:*",
+      "--layout",
+      "board",
+      "--options",
+      groupBy,
+    ]);
+    expect([added.code, added.out]).toEqual([0, "saved Stages: #stage:*  [board]"]);
+
+    const set = await run(["views", "set", "stages", "--options", '{"groupBy":{"hideNone":true}}']);
+    expect([set.code, set.out]).toEqual([0, "saved Stages: #stage:*  [board]"]);
+    expect(await options("Stages")).toEqual({
+      groupBy: { by: "prefix", prefix: "stage:", columns: ["idea", "built"], hideNone: true },
+    });
+    const table = await run([
+      "views",
+      "set",
+      "Stages",
+      "--layout",
+      "table",
+      "--query",
+      "#stage:built",
+    ]);
+    expect(table.out).toBe("saved Stages: #stage:built  [table]");
+
+    const bad = await run(["views", "set", "Stages", "--options", '{"groupBy":{"by":"assignee"}}']);
+    expect(bad.code).not.toBe(0);
+    expect((await run(["views", "set", "Stages", "--options", "not json"])).code).not.toBe(0);
+    expect((await run(["views", "set", "Stages", "--options", "[]"])).code).not.toBe(0);
+    expect((await run(["views", "set", "Stages"])).code).not.toBe(0);
+  });
+
   test("shares a note by link, lists it, and revokes it", async () => {
     const id = (await run(["add", "Shared from pad"])).out;
     const shared = await run(["share", id]);

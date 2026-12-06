@@ -372,6 +372,25 @@ describe("notes API", () => {
     expect(cleared.data.options).not.toHaveProperty("extra");
   });
 
+  test("a board's view can hide the column for notes in none of its columns", async () => {
+    const groupBy = { by: "prefix", prefix: "status:", columns: ["todo"], hideNone: true };
+    const made = await call("POST", "/api/views", {
+      name: "Hidden none",
+      query: "#x",
+      layout: "board",
+      options: { groupBy },
+    });
+    expect([made.status, made.data.options]).toEqual([201, { groupBy }]);
+    const shown = await call("PATCH", `/api/views/${made.data.id}`, {
+      options: { groupBy: { hideNone: null } },
+    });
+    expect(shown.data.options.groupBy).toEqual({
+      by: "prefix",
+      prefix: "status:",
+      columns: ["todo"],
+    });
+  });
+
   test("view edits refuse what no layout can show", async () => {
     const { data: work } = await call("POST", "/api/views", { name: "Work", query: "#work" });
     await call("POST", "/api/views", { name: "Home", query: "#home" });
@@ -390,6 +409,13 @@ describe("notes API", () => {
       ["PATCH", path, { options: { sort: "title" } }, 400, "invalidViewOptions"],
       ["PATCH", path, { options: { groupBy: { by: "prefix" } } }, 400, "invalidViewOptions"],
       ["PATCH", path, { options: { groupBy: { by: "assignee" } } }, 400, "invalidViewOptions"],
+      [
+        "PATCH",
+        path,
+        { options: { groupBy: { by: "tags", tags: ["a"], hideNone: "yes" } } },
+        400,
+        "invalidViewOptions",
+      ],
       ["PATCH", path, { name: " " }, 400, "invalidBody"],
       ["PATCH", path, { query: "" }, 400, "invalidBody"],
       ["PATCH", path, [], 400, "invalidBody"],

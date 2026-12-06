@@ -7,10 +7,10 @@ import * as Option from "effect/Option";
 
 import { author, kind, limit, parent, tag, words } from "@/cli/flags";
 import { line } from "@/cli/format";
-import { out, reported } from "@/cli/root";
+import { out, reported, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
 import type { View } from "@/shared/domain";
-import { LAYOUT_KEYS } from "@/shared/layouts";
+import { isObject, LAYOUT_KEYS, wholeGroupBy } from "@/shared/layouts";
 import { TRASH_DAYS } from "@/shared/trash";
 
 const findView = Effect.fn(function* (name: string) {
@@ -57,11 +57,31 @@ export const tags = Command.make(
 // The terminal shows every view as a list (`pad ls @name`); the layout is said, not drawn.
 const shownAs = (v: View) => (v.layout ? `  [${v.layout}]` : "");
 const viewLine = (v: View) => `@${v.name}  ${v.query}${shownAs(v)}`;
+const savedLine = (v: View) => `saved ${v.name}: ${v.query}${shownAs(v)}`;
 
 const layout = Flag.Literals("layout", LAYOUT_KEYS).pipe(
   Flag.withDescription("How the app shows it; default: each device's own choice"),
   Flag.optional,
 );
+
+const options = Flag.String("options").pipe(
+  Flag.withDescription(
+    `Its layouts' options as JSON, merged into the view's (RFC 7396: null removes a key; a groupBy with its "by" replaces the view's), e.g. '{"groupBy":{"hideNone":true}}'`,
+  ),
+  Flag.optional,
+);
+
+/** `--options` as the object the API merges, or a usage error; the API checks what is in it. */
+const readOptions = (text: Option.Option<string>) =>
+  Effect.gen(function* () {
+    if (Option.isNone(text)) return undefined;
+    const parsed: unknown = yield* Effect.try({
+      try: () => JSON.parse(text.value),
+      catch: () => usage(`--options is not JSON: ${text.value}`),
+    });
+    if (!isObject(parsed)) return yield* usage("--options must be a JSON object");
+    return parsed;
+  });
 
 export const views = Command.make(
   "views",
@@ -79,16 +99,43 @@ export const views = Command.make(
         name: Argument.String("name"),
         query: Argument.String("query").pipe(Argument.atLeast(1)),
         layout,
+        options,
       },
       Effect.fn(function* (a) {
         const v = yield* (yield* Client).createView({
           name: a.name,
           query: a.query.join(" "),
           layout: Option.getOrUndefined(a.layout),
+          options: yield* readOptions(a.options),
         });
-        yield* out(v, () => `saved ${v.name}: ${v.query}${shownAs(v)}`);
+        yield* out(v, () => savedLine(v));
       }, reported),
     ).pipe(Command.withDescription("Save a search")),
+    Command.make(
+      "set",
+      {
+        name: Argument.String("name"),
+        query: Flag.String("query").pipe(Flag.withDescription("Its new search"), Flag.optional),
+        layout,
+        options,
+      },
+      Effect.fn(function* (a) {
+        const patch = yield* readOptions(a.options);
+        if (Option.isNone(a.query) && Option.isNone(a.layout) && !patch)
+          yield* usage("Nothing to change: give --query, --layout or --options");
+        const view = yield* findView(a.name);
+        const v = yield* (yield* Client).updateView(view.id, {
+          query: Option.getOrUndefined(a.query),
+          layout: Option.getOrUndefined(a.layout),
+          options: patch && wholeGroupBy(view.options, patch),
+        });
+        yield* out(v, () => savedLine(v));
+      }, reported),
+    ).pipe(
+      Command.withDescription(
+        "Change a saved search's query, layout or layout options; only what is given changes",
+      ),
+    ),
     Command.make(
       "rm",
       { name: Argument.String("name") },

@@ -69,6 +69,7 @@ describe("MCP server", () => {
         "scratchpad_restore",
         "scratchpad_restore_view",
         "scratchpad_save_view",
+        "scratchpad_update_view",
         "scratchpad_search",
         "scratchpad_share",
         "scratchpad_shares",
@@ -147,6 +148,56 @@ describe("MCP server", () => {
     expect(views.data.map((v: { name: string }) => v.name)).toContain("MCP table");
     const unknown = await call("scratchpad_save_view", { name: "x", query: "x", layout: "nope" });
     expect(unknown.isError).toBe(true);
+  });
+
+  test("sets a view's layout options, merged as the app merges them", async () => {
+    const groupBy = { by: "prefix", prefix: "status:", columns: ["todo", "done"] };
+    const saved = await call("scratchpad_save_view", {
+      name: "MCP board",
+      query: "#mcp",
+      layout: "board",
+      options: { groupBy },
+    });
+    expect(saved.data).toMatchObject({ layout: "board", options: { groupBy } });
+
+    const hidden = await call("scratchpad_update_view", {
+      name: "mcp board",
+      options: { groupBy: { hideNone: true }, sort: { by: "title" } },
+    });
+    expect(hidden.data).toMatchObject({
+      name: "MCP board",
+      query: "#mcp",
+      layout: "board",
+      options: { groupBy: { ...groupBy, hideNone: true }, sort: { by: "title" } },
+    });
+    const edited = await call("scratchpad_update_view", {
+      name: "MCP board",
+      new_name: "MCP sorted",
+      query: "#mcp -#done",
+      layout: "table",
+      options: { sort: null },
+    });
+    expect(edited.data).toMatchObject({
+      name: "MCP sorted",
+      query: "#mcp -#done",
+      layout: "table",
+      options: { groupBy: { ...groupBy, hideNone: true } },
+    });
+    expect(edited.data.options).not.toHaveProperty("sort");
+    // A new grouping replaces the old: its columns and hideNone don't carry over.
+    const regrouped = await call("scratchpad_update_view", {
+      name: "MCP sorted",
+      options: { groupBy: { by: "tags", tags: ["urgent"] } },
+    });
+    expect(regrouped.data.options).toEqual({ groupBy: { by: "tags", tags: ["urgent"] } });
+
+    const bad = await call("scratchpad_update_view", {
+      name: "MCP sorted",
+      options: { groupBy: { by: "assignee" } },
+    });
+    expect([bad.isError, bad.text]).toEqual([true, expect.stringContaining("options")]);
+    const missing = await call("scratchpad_update_view", { name: "nope", layout: "list" });
+    expect([missing.isError, missing.text]).toEqual([true, expect.stringContaining("nope")]);
   });
 
   test("shares a note only as asked, lists it, and revokes it", async () => {
