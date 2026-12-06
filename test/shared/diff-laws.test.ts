@@ -6,7 +6,7 @@ import { law } from "@test/laws";
 import * as fc from "fast-check";
 
 import { diffLines, diffStats, lines } from "@/shared/diff/lines";
-import { CONFLICT_MARKERS, merge3 } from "@/shared/diff/merge";
+import { merge3 } from "@/shared/diff/merge";
 import { unifiedDiff } from "@/shared/diff/unified";
 
 /** A text's lines, as the models see it: the empty text has none, a trailing newline ends in "". */
@@ -29,37 +29,39 @@ function lcs(a: readonly string[], b: readonly string[]): number {
 const line = fc.constantFrom("a", "b", "c", "", "- x", "+ y", "@@ -1,1 +1,1 @@", "--- before");
 const text = fc.array(line, { maxLength: 12 }).map((ls) => ls.join("\n"));
 
-/** Texts related the way edits relate them: the same, one grown or shrunk, or unrelated. */
-const pair = text.chain((a) =>
+/**
+ * `a` as a side might edit it: unchanged, lines deleted, inserted or replaced in one spot, or
+ * rewritten.
+ */
+const edit = (a: string): fc.Arbitrary<string> =>
   fc.oneof(
-    fc.constant({ a, b: a }),
+    fc.constant(a),
     fc
-      .tuple(fc.nat(rows(a).length), fc.array(line, { minLength: 1, maxLength: 4 }))
-      .map(([at, ls]) => ({
-        a,
-        b: [...rows(a).slice(0, at), ...ls, ...rows(a).slice(at)].join("\n"),
-      })),
-    fc.tuple(fc.nat(rows(a).length), fc.nat(4)).map(([at, n]) => ({
-      a,
-      b: [...rows(a).slice(0, at), ...rows(a).slice(at + n)].join("\n"),
-    })),
-    text.map((b) => ({ a, b })),
-  ),
-);
+      .tuple(fc.nat(rows(a).length), fc.nat(4), fc.array(line, { maxLength: 4 }))
+      .map(([at, n, ls]) => [...rows(a).slice(0, at), ...ls, ...rows(a).slice(at + n)].join("\n")),
+    text,
+  );
 
-// Past diff/lines.ts's MAX_EDITS (1000) the diff gives up on being minimal: two long, unrelated
-// middles between a shared head and tail.
+const pair = text.chain((a) => edit(a).map((b) => ({ a, b })));
+
+/**
+ * Long texts around diff/lines.ts's MAX_EDITS (1000), past which the diff keeps only the common head
+ * and tail. Every seventh middle line is on both sides, so a diff that stayed minimal past the limit
+ * would keep more equal lines than the model says.
+ */
+const long = (name: string, head: number, middle: number, tail: number) =>
+  [
+    ...Array.from({ length: head }, (_, i) => `head ${i}`),
+    ...Array.from({ length: middle }, (_, i) => (i % 7 === 6 ? `shared ${i}` : `${name} ${i}`)),
+    ...Array.from({ length: tail }, (_, i) => `tail ${i}`),
+  ].join("\n");
+
 const large = fc
   .record({ head: fc.nat(3), middle: fc.integer({ min: 450, max: 650 }), tail: fc.nat(3) })
-  .map(({ head, middle, tail }) => {
-    const side = (name: string) =>
-      [
-        ...Array.from({ length: head }, (_, i) => `head ${i}`),
-        ...Array.from({ length: middle }, (_, i) => `${name} ${i}`),
-        ...Array.from({ length: tail }, (_, i) => `tail ${i}`),
-      ].join("\n");
-    return { a: side("old"), b: side("new") };
-  });
+  .map(({ head, middle, tail }) => ({
+    a: long("old", head, middle, tail),
+    b: long("new", head, middle, tail),
+  }));
 
 law("diffLines: replaying the diff turns a into b, with the fewest edits", {
   statement:
@@ -81,10 +83,7 @@ law("diffLines: replaying the diff turns a into b, with the fewest edits", {
     {
       name: "past the edit limit",
       enters: ["fallback"],
-      input: {
-        a: Array.from({ length: 600 }, (_, i) => `old ${i}`).join("\n"),
-        b: Array.from({ length: 600 }, (_, i) => `new ${i}`).join("\n"),
-      },
+      input: { a: long("old", 0, 600, 0), b: long("new", 0, 600, 0) },
     },
   ],
   model: ({ a, b }) => {
@@ -110,8 +109,8 @@ law("diffLines: replaying the diff turns a into b, with the fewest edits", {
     };
   },
   run: ({ a, b }, reach) => {
-    const ops = diffLines(lines(a), lines(b));
     const src = lines(a);
+    const ops = diffLines(src, lines(b));
     const out: string[] = [];
     let i = 0;
     for (const op of ops) {
@@ -131,15 +130,14 @@ law("diffLines: replaying the diff turns a into b, with the fewest edits", {
 
 // ── merge3 on arbitrary edits ───────────────────────────────────────────────────────────────────
 
-const MARKERS: string[] = Object.values(CONFLICT_MARKERS);
+// Written out rather than imported, so the models below don't take merge.ts's word for them.
+const CONFLICT = { mine: "<<<<<<< your edit", split: "=======", theirs: ">>>>>>> saved elsewhere" };
+const MARKERS = Object.values(CONFLICT);
 
-/** Base and two sides, each an edit of base, or base itself, or the other side. */
-const triple = pair.chain(({ a: base, b: mine }) =>
-  fc.oneof(
-    pair.map(({ b: theirs }) => ({ base, mine, theirs })),
-    fc.constant({ base, mine, theirs: base }),
-    fc.constant({ base, mine, theirs: mine }),
-    fc.constant({ base, mine: base, theirs: mine }),
+/** Base and two sides, each an edit of base (base itself included), or theirs the same as mine. */
+const triple = text.chain((base) =>
+  edit(base).chain((mine) =>
+    fc.oneof(edit(base), fc.constant(mine)).map((theirs) => ({ base, mine, theirs })),
   ),
 );
 
@@ -169,7 +167,7 @@ law("merge3: nothing either side added is lost", {
       input: { base: "a\nb\nc", mine: "- x\nb\nc", theirs: "a\nb\n+ y" },
     },
     {
-      // Found by a random campaign: the merge is one empty line, the empty text.
+      // The merge is one empty line, which is the empty text.
       name: "a line emptied beside a line deleted",
       enters: ["both-changed"],
       input: { base: "+ y\n@@ -1,1 +1,1 @@", mine: "+ y", theirs: "\n@@ -1,1 +1,1 @@" },
@@ -227,7 +225,7 @@ type Site = {
 type Placed = { base: number; sites: Site[] };
 
 const width = { insert: 0, replace: 1, overlap: 3 } as const;
-const count = fc.option(fc.integer({ min: 0, max: 2 }), { nil: null });
+const written = fc.option(fc.integer({ min: 0, max: 2 }), { nil: null });
 
 // Each site starts at least one untouched line after the one before it ends.
 const placed: fc.Arbitrary<Placed> = fc
@@ -237,8 +235,8 @@ const placed: fc.Arbitrary<Placed> = fc
       fc.record({
         skip: fc.nat(2),
         kind: fc.constantFrom("insert" as const, "replace" as const, "overlap" as const),
-        mine: count,
-        theirs: count,
+        mine: written,
+        theirs: written,
       }),
       { maxLength: 5 },
     ),
@@ -351,7 +349,7 @@ law("merge3: edits apart are kept, edits to the same lines are marked", {
     let conflict = false;
     const marked = (m: string[], t: string[]) => {
       conflict = true;
-      out.push(CONFLICT_MARKERS.mine, ...m, CONFLICT_MARKERS.split, ...t, CONFLICT_MARKERS.theirs);
+      out.push(CONFLICT.mine, ...m, CONFLICT.split, ...t, CONFLICT.theirs);
     };
     let i = 0;
     for (const s of sites) {
@@ -391,7 +389,7 @@ law("merge3: edits apart are kept, edits to the same lines are marked", {
 
 // ── Unified diffs ───────────────────────────────────────────────────────────────────────────────
 
-/** Applies a unified diff the way `patch` would, refusing one whose headers or context are off. */
+/** A hunk's stretch [from, to) of `a`, and how many context lines lead and trail its changes. */
 type Hunk = { from: number; to: number; lead: number; trail: number };
 
 /**
@@ -441,7 +439,9 @@ function patch(a: string, diff: string): { text: string; hunks: Hunk[] } {
         seenB++;
       } else if (sign !== "-") throw new Error(`bad line: ${row}`);
     }
+    if (seenA !== aCount || seenB !== bCount) throw new Error("hunk longer than its header says");
     const lead = signs.findIndex((x) => x !== " ");
+    if (lead === -1) throw new Error("hunk without a change");
     const trail = signs.toReversed().findIndex((x) => x !== " ");
     hunks.push({ from, to: pos, lead, trail });
   }
