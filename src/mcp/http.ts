@@ -77,14 +77,14 @@ export type McpHttpOptions = {
   /** The origin clients reach this server at. */
   publicUrl: string;
   /** Signs the connectors' tokens; PAD_TOKEN when unset. */
-  oauthSecret?: Redacted.Redacted;
+  oauthSecret?: Redacted.Redacted | undefined;
   /** PAD_OAUTH_REDIRECTS: claude.ai's callbacks when unset. */
-  oauthRedirects?: readonly string[];
+  oauthRedirects?: readonly string[] | undefined;
   /** PAD_AUTHOR: every write's author. Unset, each client writes as the name it registered with. */
-  author?: string;
-  hostname?: string;
+  author?: string | undefined;
+  hostname?: string | undefined;
   /** 0 picks a free one. */
-  port?: number;
+  port?: number | undefined;
 };
 
 /** The MCP endpoint, its authorization server and a health check, on Bun. */
@@ -106,7 +106,7 @@ export const mcpHttpLayer = ({
   const mcp = McpServer.toolkit(Notes).pipe(
     Layer.provide([
       Handlers,
-      authorMiddleware(author, ({ headers }) => oauth.clientName(headers.authorization)),
+      authorMiddleware(author, ({ headers }) => oauth.clientName(headers["authorization"])),
     ]),
     // Its own author is the fallback: the middleware sets each call's.
     Layer.provide(
@@ -120,7 +120,7 @@ export const mcpHttpLayer = ({
       }).pipe(Layer.provide(oauth.requireToken)),
     ),
   );
-  const pages: ReadonlyArray<HttpRouter.Route<never, never>> = [
+  const pages: ReadonlyArray<HttpRouter.Route> = [
     // Open, so the platform can tell the process is up; it says nothing about the API.
     HttpRouter.route("GET", "/health", HttpServerResponse.jsonUnsafe({ ok: true })),
     HttpRouter.route(

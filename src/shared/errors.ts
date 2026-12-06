@@ -47,8 +47,10 @@ export const ERROR_CODES = Object.keys(ERROR_MESSAGES);
 /** Reads an error response of unknown shape (older servers sent only `{ error: <sentence> }`). */
 export function readError(data: unknown): { code?: string; message?: string } {
   if (!data || typeof data !== "object") return {};
+  const code = "error" in data && typeof data.error === "string" ? data.error : undefined;
+  const message = "message" in data && typeof data.message === "string" ? data.message : undefined;
   return {
-    code: "error" in data && typeof data.error === "string" ? data.error : undefined,
-    message: "message" in data && typeof data.message === "string" ? data.message : undefined,
+    ...(code !== undefined && { code }),
+    ...(message !== undefined && { message }),
   };
 }

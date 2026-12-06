@@ -185,7 +185,7 @@ export const makeViews = (sql: SqlClient.SqlClient) => {
           const now = yield* nowIso;
           const rows = yield* sql`UPDATE views SET deleted_at = ${now}
                                   WHERE id = ${id} AND deleted_at IS NULL RETURNING id`;
-          if (!rows.length) return yield* new ViewNotFound({ id });
+          if (!rows.length) yield* new ViewNotFound({ id });
         }),
       ),
 

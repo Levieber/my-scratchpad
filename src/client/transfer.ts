@@ -84,7 +84,9 @@ const importNotesOneByOne = Effect.fnUntraced(function* (data: unknown) {
     const { id, title, body, tags, kind } = note;
     yield* client.create({ id, title, body, tags, kind }).pipe(
       Effect.match({
-        onSuccess: () => void result.created++,
+        onSuccess: () => {
+          result.created++;
+        },
         onFailure: (e) => {
           if (e.code === "noteExists") result.skipped++;
           else result.failed.push({ item: `note ${note.id ?? i + 1}`, message: e.message });

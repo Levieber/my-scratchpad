@@ -18,7 +18,6 @@ import type {
   NoteDiff,
   NoteInput,
   Revision,
-  NewView,
   Share,
   SharePreview,
   ShareResult,
@@ -31,17 +30,19 @@ import type { Trash } from "@/shared/trash";
 
 /** `GET /api/notes` parameters. `q` may carry `kind:x`, `author:x` and `#tag` operators. */
 export type ListParams = {
-  q?: string;
-  kind?: string;
+  q?: string | undefined;
+  kind?: string | undefined;
   /** `human`, `agent` (anyone else), or an author's name. */
-  author?: string;
+  author?: string | undefined;
   /** Notes must carry every one of these. */
-  tag?: readonly string[];
+  tag?: readonly string[] | undefined;
   /** Only the notes under this page; `none` for those at the top. */
-  parent?: string;
-  limit?: number;
-  offset?: number;
+  parent?: string | undefined;
+  limit?: number | undefined;
+  offset?: number | undefined;
 };
+
+type OptionalUndefined<T> = { [K in keyof T]?: T[K] | undefined };
 
 export class ApiError extends Schema.TaggedError<ApiError>()("ApiError", {
   /** The HTTP status; 0 when the server couldn't be reached. */
@@ -69,6 +70,8 @@ function query(q: Record<string, string | number | boolean | readonly string[] |
   const qs = params.toString();
   return qs ? "?" + qs : "";
 }
+
+const note = (id: string) => `/api/notes/${encodeURIComponent(id)}`;
 
 const make = Effect.fnUntraced(function* ({
   url,
@@ -105,24 +108,24 @@ const make = Effect.fnUntraced(function* ({
       return data as T;
     });
 
-  const note = (id: string) => `/api/notes/${encodeURIComponent(id)}`;
-
   return {
     list: (q: ListParams = {}) => req<Note[]>("GET", `/api/notes${query(q)}`),
     get: (id: string) => req<Note>("GET", note(id)),
     /** The notes linking to it with `[[its title]]` or `[[its id]]`. */
     backlinks: (id: string) => req<Note[]>("GET", `${note(id)}/backlinks`),
-    create: (input: NoteInput) => req<Note>("POST", "/api/notes", input),
-    update: (id: string, patch: NoteInput) => req<Note>("PATCH", note(id), patch),
+    create: (input: OptionalUndefined<NoteInput>) => req<Note>("POST", "/api/notes", input),
+    update: (id: string, patch: OptionalUndefined<NoteInput>) =>
+      req<Note>("PATCH", note(id), patch),
     append: (id: string, text: string) => req<Note>("POST", `${note(id)}/append`, { text }),
     /** To the trash, for TRASH_DAYS; `restore` brings it back. */
     delete: (id: string) => req<void>("DELETE", note(id)),
     restore: (id: string) => req<Note>("POST", `${note(id)}/restore`),
     tags: () => req<Tag[]>("GET", "/api/tags"),
     views: () => req<View[]>("GET", "/api/views"),
-    createView: (view: NewView) => req<View>("POST", "/api/views", view),
+    createView: (view: OptionalUndefined<ViewPatch> & { name: string; query: string }) =>
+      req<View>("POST", "/api/views", view),
     /** Send only what changed: options merge into the view's, so others' survive. */
-    updateView: (id: string, patch: ViewPatch) =>
+    updateView: (id: string, patch: OptionalUndefined<ViewPatch>) =>
       req<View>("PATCH", `/api/views/${encodeURIComponent(id)}`, patch),
     /** To the trash; it keeps its name there. */
     deleteView: (id: string) => req<void>("DELETE", `/api/views/${encodeURIComponent(id)}`),
@@ -169,12 +172,14 @@ const make = Effect.fnUntraced(function* ({
     importArchive: (archive: unknown) => req<ImportResult>("POST", "/api/import", archive),
     health: () => req<{ ok: boolean }>("GET", "/api/health"),
     /** A note's history, newest first. */
-    revisions: (id: string, q: { limit?: number; offset?: number } = {}) =>
+    revisions: (id: string, q: { limit?: number | undefined; offset?: number | undefined } = {}) =>
       req<Revision[]>("GET", `${note(id)}/revisions${query(q)}`),
     revision: (id: string, rev: number) => req<FullRevision>("GET", `${note(id)}/revisions/${rev}`),
     /** The latest change by default; `since` (ISO time) for everything changed after it. */
-    diff: (id: string, q: { from?: number; to?: number; since?: string } = {}) =>
-      req<NoteDiff>("GET", `${note(id)}/diff${query(q)}`),
+    diff: (
+      id: string,
+      q: { from?: number | undefined; to?: number | undefined; since?: string | undefined } = {},
+    ) => req<NoteDiff>("GET", `${note(id)}/diff${query(q)}`),
   };
 });
 

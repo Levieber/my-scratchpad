@@ -59,7 +59,7 @@ export function merge3(
   const tagged = [
     ...hunks(b, lines(mine)).map((h) => ({ ...h, mine: true })),
     ...hunks(b, lines(theirs)).map((h) => ({ ...h, mine: false })),
-  ].sort((x, y) => x.start - y.start || x.end - y.end);
+  ].toSorted((x, y) => x.start - y.start || x.end - y.end);
 
   const out: string[] = [];
   let conflict = false;

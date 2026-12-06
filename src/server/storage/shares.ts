@@ -89,8 +89,8 @@ export const makeShares = (sql: SqlClient.SqlClient) => {
     unshare: (id: string) =>
       run(
         Effect.gen(function* () {
-          if (!(yield* exists(id))) return yield* new NoteNotFound({ id });
-          yield* sql`DELETE FROM shares WHERE note_id = ${id}`;
+          if (!(yield* exists(id))) yield* new NoteNotFound({ id });
+          else yield* sql`DELETE FROM shares WHERE note_id = ${id}`;
         }),
       ),
 

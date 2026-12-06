@@ -6,8 +6,8 @@ import { Glob } from "bun";
 
 const ROOT = join(import.meta.dir, "..");
 const FLAKE_WORKFLOW = ".github/workflows/flakes.yml";
-const RETRY_FLAG = `--${"retry"}`;
-const RERUN_FLAG = `--${"rerun"}-each`;
+const RETRY_FLAG = ["--", "retry"].join("");
+const RERUN_FLAG = ["--rerun", "each"].join("-");
 
 /** Strips line/block comments and quoted strings so prose or regex literals don't trip the scan. */
 function stripCommentsAndStrings(source: string): string {
@@ -36,7 +36,7 @@ const scan = (patterns: string[]) => {
   const found = new Set<string>();
   for (const pattern of patterns)
     for (const file of new Glob(pattern).scanSync({ cwd: ROOT })) found.add(file);
-  return [...found].sort();
+  return [...found].toSorted();
 };
 
 describe("no retries", () => {

@@ -21,18 +21,18 @@ import { buildPwa } from "./pwa-build";
 import { routes } from "./routes";
 
 type ServerOptions = {
-  token?: Redacted.Redacted;
-  hostname?: string;
-  port?: number;
-  development?: boolean;
+  token?: Redacted.Redacted | undefined;
+  hostname?: string | undefined;
+  port?: number | undefined;
+  development?: boolean | undefined;
   /** The folder of a built PWA to serve (pwa-build.ts); without it, Bun bundles it on demand. */
-  prebuilt?: string;
+  prebuilt?: string | undefined;
   /** The most bytes one import may send; see DEFAULT_MAX_IMPORT_BYTES. */
-  maxImportBytes?: number;
+  maxImportBytes?: number | undefined;
   /** The origin share links are on; without it, the one each request came to. */
-  publicUrl?: string;
+  publicUrl?: string | undefined;
   /** Where backups are (server/backups.ts); without it, `GET /api/backups` says there are none. */
-  bucket?: Bucket;
+  bucket?: Bucket | undefined;
 };
 
 /** The API and PWA served by Bun, on whatever Store is provided. Port 0 picks a free one. */

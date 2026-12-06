@@ -13,7 +13,7 @@ export function ListEnd({ listed }: { listed: Listed }) {
   const more = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const el = more.current;
-    if (!canLoadMore || !el) return;
+    if (!canLoadMore || !el) return undefined;
     // The list scrolls inside its own area; the page itself doesn't.
     const root = el.closest("nav");
     const seen = new IntersectionObserver(

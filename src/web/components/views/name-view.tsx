@@ -33,12 +33,14 @@ export function NameView() {
       <PopoverContent align="start" className="w-64">
         <form
           className="flex flex-col gap-2"
-          onSubmit={async (e) => {
+          onSubmit={(e) => {
             e.preventDefault();
             if (!name.trim()) return;
-            const result = await save(name.trim(), how);
-            if (result === "saved") setOpen(false);
-            else if (result === "taken" || result === "inTrash") setRefusal(result);
+            void (async () => {
+              const result = await save(name.trim(), how);
+              if (result === "saved") setOpen(false);
+              else if (result === "taken" || result === "inTrash") setRefusal(result);
+            })();
           }}
         >
           <FormField label="View name" error={refusedName(refusal)}>

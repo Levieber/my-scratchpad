@@ -22,6 +22,11 @@ export const sameContent = (a: Content, b: Content) =>
   a.kind === b.kind &&
   JSON.stringify(a.tags) === JSON.stringify(b.tags);
 
+const revisionRows = (rows: readonly unknown[]) =>
+  Effect.map(Effect.forEach(rows, decodeRevision), (all) => all.map(withoutBody));
+const firstRevision = (rows: readonly unknown[]) =>
+  rows[0] ? Effect.map(decodeRevision(rows[0]), Option.some) : Effect.succeed(Option.none());
+
 export const makeRevisions = (sql: SqlClient.SqlClient) => {
   /**
    * Adds `note`'s content to its history, or folds it into the latest revision when the same
@@ -52,11 +57,6 @@ export const makeRevisions = (sql: SqlClient.SqlClient) => {
     else
       yield* sql`INSERT INTO note_revisions ${sql.insert({ ...content, note_id: note.id, author })}`;
   });
-
-  const revisionRows = (rows: readonly unknown[]) =>
-    Effect.map(Effect.forEach(rows, decodeRevision), (all) => all.map(withoutBody));
-  const firstRevision = (rows: readonly unknown[]) =>
-    rows[0] ? Effect.map(decodeRevision(rows[0]), Option.some) : Effect.succeed(Option.none());
 
   return {
     record,

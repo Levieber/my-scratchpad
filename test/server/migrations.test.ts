@@ -117,12 +117,12 @@ describe("migrations", () => {
         yield* sql`INSERT INTO notes (id, title, body, pinned, created_at, updated_at)
                    VALUES ('b', 'Newer', 'y', 0, '2026-01-02', '2026-01-02')`;
         yield* migrate;
-        const columns = yield* sql<{ name: string }>`PRAGMA table_info(notes)`;
-        const order = yield* sql`SELECT id FROM notes ORDER BY updated_at DESC`;
+        const columnRows = yield* sql<{ name: string }>`PRAGMA table_info(notes)`;
+        const noteOrder = yield* sql`SELECT id FROM notes ORDER BY updated_at DESC`;
         // The search index still follows writes after the table was altered.
         yield* sql`UPDATE notes SET body = 'findme' WHERE id = 'a'`;
-        const found = yield* sql`SELECT rowid FROM notes_fts WHERE notes_fts MATCH 'findme'`;
-        return [columns.map((c) => c.name), order, found] as const;
+        const matches = yield* sql`SELECT rowid FROM notes_fts WHERE notes_fts MATCH 'findme'`;
+        return [columnRows.map((c) => c.name), noteOrder, matches] as const;
       }),
     );
     expect(columns).not.toContain("pinned");
@@ -151,10 +151,10 @@ describe("migrations", () => {
         yield* sql`INSERT INTO hook_selections (hook, scope, query, include, note_limit, updated_at, updated_by)
                    VALUES ('review', '', NULL, '["a"]', 100, '2026-01-01', 'human')`;
         yield* migrate;
-        const tables = yield* sql<{
+        const tableRows = yield* sql<{
           name: string;
         }>`SELECT name FROM sqlite_master WHERE type = 'table'`;
-        return [tables.map((t) => t.name), yield* sql`SELECT id FROM notes`] as const;
+        return [tableRows.map((t) => t.name), yield* sql`SELECT id FROM notes`] as const;
       }),
     );
     expect(tables).not.toContain("hook_selections");

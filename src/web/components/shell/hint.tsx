@@ -17,7 +17,7 @@ export function Hint({
   children,
 }: {
   label: string;
-  keys?: string;
+  keys?: string | undefined;
   disabled?: boolean;
   children: ReactElement;
 }) {

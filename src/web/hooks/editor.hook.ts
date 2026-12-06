@@ -70,6 +70,7 @@ export function useLiveOpenNote() {
   });
   // Every answer, not only a changed one: one skipped while the person typed applies after.
   useEffect(() => {
-    if (data && document.activeElement !== bodyRef.current) session.receive(data);
+    if (dataUpdatedAt > 0 && data && document.activeElement !== bodyRef.current)
+      session.receive(data);
   }, [data, dataUpdatedAt]);
 }

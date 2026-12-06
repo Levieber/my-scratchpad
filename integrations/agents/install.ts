@@ -33,7 +33,7 @@ const PAD_LINK = join(HOME, ".local", "bin", "pad");
 // `bun run build:pad` writes it; the link follows every rebuild.
 const PAD_BINARY = join(REPO, "dist", "pad");
 const UNIT = join(
-  process.env.XDG_CONFIG_HOME ?? join(HOME, ".config"),
+  process.env["XDG_CONFIG_HOME"] ?? join(HOME, ".config"),
   "systemd",
   "user",
   "scratchpad.service",

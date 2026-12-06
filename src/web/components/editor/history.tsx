@@ -15,13 +15,13 @@ const diffRows = (diff: string) =>
     .filter((line, i) => line && !(i < 2 && /^(---|\+\+\+) /.test(line)))
     .map((line) => ({
       line,
-      kind: (line.startsWith("@@")
-        ? "hunk"
+      kind: line.startsWith("@@")
+        ? ("hunk" as const)
         : line[0] === "+"
-          ? "add"
+          ? ("add" as const)
           : line[0] === "-"
-            ? "del"
-            : "ctx") as keyof typeof ROW,
+            ? ("del" as const)
+            : ("ctx" as const),
     }));
 
 const ROW = {

@@ -79,8 +79,11 @@ export function tableValue(n: Note, column: TableColumn): string | number {
       return n.progress.total ? n.progress.done / n.progress.total : -1;
     case "updated":
       return n.updated_at;
-    default:
+    case "author":
+    case "kind":
       return n[column];
+    default:
+      return column satisfies never;
   }
 }
 

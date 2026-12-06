@@ -25,7 +25,7 @@ export function NoteMarkdown({
 }: {
   body: string;
   /** Ticks or unticks the `n`th task; absent, the boxes are read-only. */
-  onToggle?: (n: number) => void;
+  onToggle?: ((n: number) => void) | undefined;
   /** Follows a link to another note; absent, links are only shown. */
   onOpenLink?: (target: string) => void;
   /** Where a link to another note leads instead, as an address; null for nowhere (lib's LinkTargets). */

@@ -10,6 +10,7 @@ export const lines = (text: string): string[] => (text === "" ? [] : text.split(
 // Past this many edits Myers' trace (quadratic in the edit count) costs more than it's worth; two
 // bodies that different are shown as one replacement.
 const MAX_EDITS = 1000;
+const equal = (line: string): Op => ({ type: "equal", line });
 
 /** The shortest line-by-line edit turning `a` into `b` (Myers' O(ND) algorithm). */
 export function diffLines(a: string[], b: string[]): Op[] {
@@ -23,7 +24,6 @@ export function diffLines(a: string[], b: string[]): Op[] {
     a[a.length - 1 - suf] === b[b.length - 1 - suf]
   )
     suf++;
-  const equal = (line: string): Op => ({ type: "equal", line });
   return [
     ...a.slice(0, pre).map(equal),
     ...myers(a.slice(pre, a.length - suf), b.slice(pre, b.length - suf)),
@@ -92,7 +92,7 @@ function backtrack(trace: Int32Array[], a: string[], b: string[]): Op[] {
     y--;
     ops.push({ type: "equal", line: a[x]! });
   }
-  return ops.reverse();
+  return ops.toReversed();
 }
 
 /** Lines added and removed going from `a` to `b`. */

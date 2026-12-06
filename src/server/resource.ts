@@ -26,7 +26,7 @@ export type Handler = Effect.Effect<
  */
 export const resourceWith = (token: Redacted.Redacted | undefined) => {
   const authorized = (req: HttpServerRequest.HttpServerRequest) =>
-    !token || req.headers.authorization === `Bearer ${Redacted.value(token)}`;
+    !token || req.headers["authorization"] === `Bearer ${Redacted.value(token)}`;
 
   // Turns refusals and the store's typed failures into error responses. Defects are bugs:
   // logged in full, answered with `internal`.

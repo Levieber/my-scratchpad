@@ -16,11 +16,11 @@ export type Format<Op> = {
 export class Refused extends Error {}
 
 const tidy = (text: string) => (text.trim() === "" ? "" : text.trimEnd() + "\n");
+const escapePattern = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** A block of ours between two marker lines, wherever it is in the file. */
 const marked = (start: string, end: string) => {
-  const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const pattern = new RegExp(`\\n*${escape(start)}[\\s\\S]*?${escape(end)}\\n?`, "g");
+  const pattern = new RegExp(`\\n*${escapePattern(start)}[\\s\\S]*?${escapePattern(end)}\\n?`, "g");
   return {
     has: (text: string) => text.includes(start),
     strip: (text: string) => text.replace(pattern, "\n"),

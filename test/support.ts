@@ -45,11 +45,11 @@ export async function testServer({
   publicUrl,
   bucket,
 }: {
-  token?: string;
-  prebuilt?: string;
-  maxImportBytes?: number;
-  publicUrl?: string;
-  bucket?: Bucket;
+  token?: string | undefined;
+  prebuilt?: string | undefined;
+  maxImportBytes?: number | undefined;
+  publicUrl?: string | undefined;
+  bucket?: Bucket | undefined;
 } = {}) {
   const logs: LogEntry[] = [];
   const sink = Logger.map(Logger.formatStructured, (entry) => void logs.push(entry));

@@ -46,11 +46,11 @@ updates:
         patterns:
           - tailwindcss
           - "@tailwindcss/*"
-      # oxlint's type-aware rules run through oxlint-tsgolint, which it declares as a peer.
+      # oxlint's type-aware rules run through tsrs, which it detects at runtime.
       oxlint:
         patterns:
           - oxlint
-          - oxlint-tsgolint
+          - tsrs
 
   # The Railway IaC DSL, a mini-project with its own lockfile.
   - package-ecosystem: bun

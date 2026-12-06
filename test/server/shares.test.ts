@@ -158,7 +158,7 @@ describe("share links", () => {
     expect(alone.embedded).toEqual([]);
     const titles = async () =>
       ((await visit(alone.share.path)).data as SharedNote).embeds.map((e) =>
-        e.notes.map((n) => n.title).sort(),
+        e.notes.map((n) => n.title).toSorted(),
       );
     expect(await titles()).toEqual([["Recipe three"], ["Recipe three"]]);
 

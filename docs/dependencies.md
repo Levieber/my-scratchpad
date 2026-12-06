@@ -39,7 +39,7 @@ the code uses.
 
 Some packages are released together and only work together: `effect` and `@effect/*`; `react`,
 `react-dom` and their types; `@tanstack/*`; `tailwindcss` and `@tailwindcss/*`; `oxlint` and
-`oxlint-tsgolint`. Bumping one member alone fails in one of two ways:
+`tsrs`. Bumping one member alone fails in one of two ways:
 
 1. **A peer or pinned range breaks.** One member declares another with an exact version, or a range
    narrower than the next release (`@tailwindcss/node` depends on `tailwindcss` exactly;

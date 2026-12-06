@@ -61,6 +61,7 @@ export function readEmbed(code: string, meta?: string): Embed | null {
   const view = fields.get("view") || undefined;
   if (!query && !view) return null;
   const limit = Number(fields.get("limit"));
+  const layout = fields.get("layout");
   const group = fields.get("group")?.toLowerCase();
   const columns = (fields.get("columns") ?? "")
     .split(",")
@@ -69,7 +70,7 @@ export function readEmbed(code: string, meta?: string): Embed | null {
   return {
     ...(query && { query }),
     ...(view && { view }),
-    ...(fields.get("layout") && { layout: fields.get("layout") }),
+    ...(layout && { layout }),
     limit:
       Number.isInteger(limit) && limit > 0
         ? Math.min(limit, EMBED_LIMITS.most)

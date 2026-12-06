@@ -62,6 +62,11 @@ const html = (body: string, status: number, headers: Record<string, string>) =>
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+const decodeFormPart = (part: string) => decodeURIComponent(part.replace(/\+/g, " "));
+
+const bearer = (authorization: string | undefined) =>
+  /^Bearer\s+(\S+)$/i.exec(authorization ?? "")?.[1];
+
 /** `client_id:client_secret` from HTTP Basic, each form-encoded as RFC 6749 §2.3.1 asks. */
 const basicCredentials = (header: string | undefined) => {
   const match = /^Basic\s+(\S+)$/i.exec(header ?? "");
@@ -70,8 +75,10 @@ const basicCredentials = (header: string | undefined) => {
   const colon = decoded.indexOf(":");
   if (colon < 0) return undefined;
   try {
-    const decode = (part: string) => decodeURIComponent(part.replace(/\+/g, " "));
-    return { id: decode(decoded.slice(0, colon)), secret: decode(decoded.slice(colon + 1)) };
+    return {
+      id: decodeFormPart(decoded.slice(0, colon)),
+      secret: decodeFormPart(decoded.slice(colon + 1)),
+    };
   } catch {
     return undefined;
   }
@@ -154,7 +161,7 @@ export const makeOAuth = ({
     }
     if (!isObject(body))
       return oauthError(400, "invalid_client_metadata", "The body must be a JSON object");
-    const uris = body.redirect_uris;
+    const uris = body["redirect_uris"];
     // Registration is open to anyone, and the client id carries the list: keep it short.
     if (
       !Array.isArray(uris) ||
@@ -168,7 +175,9 @@ export const makeOAuth = ({
         `redirect_uris must be a list of 1 to ${MAX_REDIRECTS} URLs`,
       );
     const name =
-      typeof body.client_name === "string" ? body.client_name.trim().slice(0, 100) : undefined;
+      typeof body["client_name"] === "string"
+        ? body["client_name"].trim().slice(0, 100)
+        : undefined;
     const refused = uris.find((u) => !allowedRedirect(u));
     // Logged so the owner can read the exact URI a client uses, and allow it if they trust it.
     if (refused !== undefined) {
@@ -182,7 +191,7 @@ export const makeOAuth = ({
       );
     }
     // RFC 7591's default is client_secret_basic.
-    const auth = body.token_endpoint_auth_method ?? "client_secret_basic";
+    const auth = body["token_endpoint_auth_method"] ?? "client_secret_basic";
     if (!AUTH_METHODS.includes(auth as AuthMethod))
       return oauthError(
         400,
@@ -282,9 +291,9 @@ export const makeOAuth = ({
       code_challenge: challenge,
       code_challenge_method: "S256",
     };
-    if (state !== undefined) params.state = state;
+    if (state !== undefined) params["state"] = state;
     const asResource = q.get("resource");
-    if (asResource !== null) params.resource = asResource;
+    if (asResource !== null) params["resource"] = asResource;
     return {
       _tag: "Ok",
       clientId,
@@ -408,7 +417,7 @@ export const makeOAuth = ({
   const token = Effect.gen(function* () {
     const req = yield* HttpServerRequest.HttpServerRequest;
     const form = new URLSearchParams(yield* req.text);
-    const basic = basicCredentials(req.headers.authorization);
+    const basic = basicCredentials(req.headers["authorization"]);
     const challenge = basic ? { "www-authenticate": 'Basic realm="scratchpad"' } : undefined;
     if (basic && form.has("client_id") && form.get("client_id") !== basic.id)
       return oauthError(400, "invalid_request", "Two different client ids");
@@ -417,8 +426,8 @@ export const makeOAuth = ({
     if (!client)
       return oauthError(401, "invalid_client", "Unknown client: connect again", challenge);
     if (client.auth !== "none") {
-      const secret = basic?.secret ?? form.get("client_secret") ?? "";
-      if (!sameSecret(secret, signer.clientSecret(clientId)))
+      const clientSecret = basic?.secret ?? form.get("client_secret") ?? "";
+      if (!sameSecret(clientSecret, signer.clientSecret(clientId)))
         return oauthError(401, "invalid_client", "Wrong client secret", challenge);
     }
     const cid = fingerprint(clientId);
@@ -465,6 +474,7 @@ export const makeOAuth = ({
           );
         return tokens(cid, client, grant.redirect_uri, now);
       }
+      case null:
       default:
         return oauthError(
           400,
@@ -475,7 +485,7 @@ export const makeOAuth = ({
   });
 
   // Annotated: inferred from a mixed list, the requirements would widen to any.
-  const all: ReadonlyArray<HttpRouter.Route<never, never>> = [
+  const all: ReadonlyArray<HttpRouter.Route> = [
     HttpRouter.route("GET", "/.well-known/oauth-protected-resource", protectedResource),
     HttpRouter.route("GET", `/.well-known/oauth-protected-resource${MCP_PATH}`, protectedResource),
     HttpRouter.route("GET", "/.well-known/oauth-authorization-server", authorizationServer),
@@ -495,9 +505,6 @@ export const makeOAuth = ({
         : []),
     ].join(", ");
 
-  const bearer = (authorization: string | undefined) =>
-    /^Bearer\s+(\S+)$/i.exec(authorization ?? "")?.[1];
-
   /**
    * Wraps the MCP endpoint: a request without a valid access token for this resource is answered
    * 401 with the challenge that starts a client's discovery (RFC 9728 §5.1).
@@ -505,13 +512,16 @@ export const makeOAuth = ({
   const requireToken = HttpRouter.middleware((handler) =>
     Effect.gen(function* () {
       const req = yield* HttpServerRequest.HttpServerRequest;
-      const token = bearer(req.headers.authorization);
-      const grant = token ? signer.verify("access", token) : undefined;
+      const accessToken = bearer(req.headers["authorization"]);
+      const grant = accessToken ? signer.verify("access", accessToken) : undefined;
       const now = yield* Clock.currentTimeMillis;
       if (!grant || grant.exp * 1000 <= now || grant.aud !== resource)
         return HttpServerResponse.jsonUnsafe(
           { error: "unauthorized", message: ERROR_MESSAGES.unauthorized },
-          { status: 401, headers: { "www-authenticate": challengeFor(token !== undefined) } },
+          {
+            status: 401,
+            headers: { "www-authenticate": challengeFor(accessToken !== undefined) },
+          },
         );
       return yield* handler;
     }),
@@ -522,8 +532,8 @@ export const makeOAuth = ({
    * has let only valid ones through.
    */
   const clientName = (authorization: string | undefined) => {
-    const token = bearer(authorization);
-    return token ? signer.verify("access", token)?.name : undefined;
+    const accessToken = bearer(authorization);
+    return accessToken ? signer.verify("access", accessToken)?.name : undefined;
   };
 
   return { routes, requireToken, clientName };

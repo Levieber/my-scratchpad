@@ -193,7 +193,7 @@ function filesFor(globs: string[], withTests = false): string[] {
   const out = new Set<string>();
   for (const pattern of globs)
     for (const file of new Glob(pattern).scanSync({ cwd: ROOT })) out.add(file);
-  return [...out].filter((f) => withTests || !f.endsWith(".test.ts")).sort();
+  return [...out].filter((f) => withTests || !f.endsWith(".test.ts")).toSorted();
 }
 
 describe("architecture", () => {

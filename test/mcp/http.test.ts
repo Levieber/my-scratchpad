@@ -118,7 +118,7 @@ const publicClient = async (redirect = CALLBACK) =>
       redirect_uris: [redirect],
       token_endpoint_auth_method: "none",
     })
-  ).body.client_id as string;
+  ).body["client_id"] as string;
 
 const authorizeQuery = (clientId: string, extra: Record<string, string> = {}) =>
   new URLSearchParams({
@@ -288,7 +288,7 @@ describe("a connector, end to end", () => {
   test("a refresh token gets a new pair, and the new access token works", async () => {
     const metadata = await discoverAuthorizationServerMetadata(base);
     const refreshed = await refreshAuthorization(base, {
-      metadata,
+      ...(metadata !== undefined && { metadata }),
       clientInformation: provider.client as OAuthClientInformationMixed,
       refreshToken: provider.saved?.refresh_token ?? "",
       resource: new URL(`${base}/mcp`),
@@ -323,26 +323,26 @@ describe("registration", () => {
       "not a url",
     ]) {
       const refused = await register({ redirect_uris: [CALLBACK, uri] });
-      expect([refused.status, refused.body.error]).toEqual([400, "invalid_redirect_uri"]);
+      expect([refused.status, refused.body["error"]]).toEqual([400, "invalid_redirect_uri"]);
     }
-    expect((await register({ client_name: "no redirects" })).body.error).toBe(
+    expect((await register({ client_name: "no redirects" })).body["error"]).toBe(
       "invalid_redirect_uri",
     );
     const many = Array.from({ length: 11 }, (_, i) => `http://localhost:${4000 + i}/cb`);
-    expect((await register({ redirect_uris: many })).body.error).toBe("invalid_redirect_uri");
+    expect((await register({ redirect_uris: many })).body["error"]).toBe("invalid_redirect_uri");
   });
 
   test("a confidential client gets a secret, a public one doesn't", async () => {
     const confidential = await register({ redirect_uris: [CALLBACK] });
     expect(confidential.body).toMatchObject({ token_endpoint_auth_method: "client_secret_basic" });
-    expect(confidential.body.client_secret).toBeString();
+    expect(confidential.body["client_secret"]).toBeString();
     const pub = await register({ redirect_uris: [CALLBACK], token_endpoint_auth_method: "none" });
-    expect(pub.body.client_secret).toBeUndefined();
+    expect(pub.body["client_secret"]).toBeUndefined();
     const odd = await register({
       redirect_uris: [CALLBACK],
       token_endpoint_auth_method: "private_key_jwt",
     });
-    expect([odd.status, odd.body.error]).toEqual([400, "invalid_client_metadata"]);
+    expect([odd.status, odd.body["error"]]).toEqual([400, "invalid_client_metadata"]);
   });
 
   test("a body that isn't a JSON object is refused", async () => {
@@ -361,7 +361,7 @@ describe("the consent page", () => {
       redirect_uris: [CALLBACK],
       token_endpoint_auth_method: "none",
     });
-    const res = await fetch(`${base}/authorize?${authorizeQuery(body.client_id ?? "")}`);
+    const res = await fetch(`${base}/authorize?${authorizeQuery(body["client_id"] ?? "")}`);
     const html = await res.text();
     expect(html).not.toContain("<script>");
     expect(html).toContain("&lt;script&gt;");
@@ -463,8 +463,8 @@ describe("the token endpoint", () => {
 
   test("a confidential client must prove its secret, by Basic or in the body", async () => {
     const { body } = await register({ redirect_uris: [CALLBACK] });
-    const id = body.client_id ?? "";
-    const secret = body.client_secret ?? "";
+    const id = body["client_id"] ?? "";
+    const secret = body["client_secret"] ?? "";
     const basic = (s: string) => ({
       authorization: `Basic ${btoa(`${encodeURIComponent(id)}:${encodeURIComponent(s)}`)}`,
     });
@@ -577,7 +577,7 @@ describe("authors", () => {
         redirect_uris: [CALLBACK],
         token_endpoint_auth_method: "none",
       })
-    ).body.client_id as string;
+    ).body["client_id"] as string;
   const accessFor = async (clientId: string) => (await tokensFor(clientId)).access_token;
 
   test("two clients of the same server each write under their own name", async () => {
@@ -635,8 +635,9 @@ describe("allowed redirects (PAD_OAUTH_REDIRECTS)", () => {
   const CURSOR = "cursor://anysphere.cursor-retrieval/oauth/user-callback";
 
   const clientAt = async (url: string, redirects: string[]) =>
-    (await register({ redirect_uris: redirects, token_endpoint_auth_method: "none" }, url)).body
-      .client_id ?? "";
+    (await register({ redirect_uris: redirects, token_endpoint_auth_method: "none" }, url)).body[
+      "client_id"
+    ] ?? "";
   const queryAt = (issuer: string, clientId: string, redirect: string) =>
     authorizeQuery(clientId, { redirect_uri: redirect, resource: `${issuer}/mcp` });
   const tokensAt = async (url: string, clientId: string, code: string, redirect: string) =>
@@ -662,8 +663,8 @@ describe("allowed redirects (PAD_OAUTH_REDIRECTS)", () => {
 
   test("the default list is claude.ai's callbacks; its message names no client", async () => {
     const refused = await register({ redirect_uris: ["https://chatgpt.com/cb"] });
-    expect([refused.status, refused.body.error]).toEqual([400, "invalid_redirect_uri"]);
-    expect(refused.body.error_description).not.toContain("claude");
+    expect([refused.status, refused.body["error"]]).toEqual([400, "invalid_redirect_uri"]);
+    expect(refused.body["error_description"]).not.toContain("claude");
     // The log names the refused redirect, so the owner can allow it.
     expect(logs).toContainEqual(
       expect.objectContaining({
@@ -708,7 +709,7 @@ describe("allowed redirects (PAD_OAUTH_REDIRECTS)", () => {
     const server = await startServer({ oauthRedirects: [CHATGPT] });
     try {
       const refused = await register({ redirect_uris: [CALLBACK] }, server.url);
-      expect([refused.status, refused.body.error]).toEqual([400, "invalid_redirect_uri"]);
+      expect([refused.status, refused.body["error"]]).toEqual([400, "invalid_redirect_uri"]);
     } finally {
       await server.stop();
     }

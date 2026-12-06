@@ -220,11 +220,13 @@ export class EditorSession {
   };
 
   toggleHistory = async () => {
-    if (this.ui.showHistory) return this.set({ showHistory: false });
-    // So the latest revision is what's on screen.
-    this.commit();
-    await this.sync();
-    this.set({ showHistory: true });
+    if (this.ui.showHistory) this.set({ showHistory: false });
+    else {
+      // So the latest revision is what's on screen.
+      this.commit();
+      await this.sync();
+      this.set({ showHistory: true });
+    }
   };
 
   restore = (r: FullRevision) => {
