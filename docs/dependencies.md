@@ -13,7 +13,7 @@ the rules below that a file can show.
   publish has time to be pulled first. Dependabot waits longer (its `cooldown`), so what it proposes
   installs.
 - **Few runtime dependencies.** A new one has to earn its place: `effect` replaced a stack of them
-- **One test runner.** Everything runs under `bun test`; property tests use `fast-check` directly. A tool that brings its own runner (Vitest, Vite, Node) or its own TypeScript, like `@tanstack/oracles` (#67), stays out.
+- **One test runner.** Everything runs under `bun test`. A test tool that needs another runner (Vitest, Vite, Node) or bundles its own TypeScript stays out; property tests use `fast-check` directly.
   (`docs/effect.md`). knip (`bun run lint`) fails on one nothing imports.
 - **No install scripts.** Bun runs a dependency's lifecycle scripts only when `trustedDependencies` in
   `package.json` names it; nothing does today (`bun pm untrusted` lists the candidates). Trusting one

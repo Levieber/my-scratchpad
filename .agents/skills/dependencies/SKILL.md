@@ -9,7 +9,7 @@ The detail is in `docs/dependencies.md`. Update it in the same change when somet
 
 - Exact versions only (`bunfig.toml` `exact = true`; the test fails on a range). Releases younger than a day are refused (`minimumReleaseAge`); Dependabot's `cooldown` is longer, so its updates install. `.railway/` has its own `bunfig.toml` and lockfile.
 - A new dependency has to earn its place, runtime ones most of all. Don't add `trustedDependencies` without saying why in the PR.
-- One test runner, `bun test`: no Vitest, Vite or Node, nor a tool bundling its own TypeScript (`@tanstack/oracles` was left out for that, #67). Property tests use `fast-check` directly.
+- One test runner, `bun test`: no test tool that needs Vitest, Vite or Node or bundles its own TypeScript. Property tests use `fast-check` directly.
 - Families move together, every member to the same release: `effect` + `@effect/*`; `react`, `react-dom` + their types; `@tanstack/*`; `tailwindcss` + `@tailwindcss/*`; `oxlint` + `tsrs`. A new package that shares a scope and a core with a family joins its group in `.github/dependabot.yml` (`bun why <package>` shows the links).
 - `bun test` fails when `bun.lock` holds a second copy of a direct dependency or of a peer (`<member>/<package> → …`): bump the rest of the family on the same branch, then `bun install`.
 - One Bun: `packageManager` in `package.json` (CI reads it) equals the `Dockerfile`'s `oven/bun` tag; bump `@types/bun` with them. The image's runtime stage is the Debian release `oven/bun` is built on; move it when that moves.

@@ -1,4 +1,4 @@
-// The outbox's promises (#67, #79) as laws: generated histories of edits, deletes, dropped
+// The outbox's promises as laws: generated histories of edits, deletes, dropped
 // connections, agents' writes and closed tabs, run through Outbox and Syncer, and checked against
 // models below that know nothing of how either works.
 import { law } from "@test/laws";
