@@ -159,17 +159,27 @@ describeE2E("layouts", () => {
     const todo = page.getByRole("region", { name: "todo" });
     await todo.getByRole("button", { name: "Board keys", exact: true }).waitFor();
 
+    const activeRole = () =>
+      page.evaluate(() => document.activeElement?.getAttribute("role") ?? "");
+    const focused = () => page.evaluate(() => document.activeElement?.textContent ?? "");
+
     await todo.getByRole("button", { name: 'Options for "Board keys"' }).focus();
     await page.keyboard.press("Enter");
-    // Down to the "Move to" submenu, then into it: its checked column first.
-    const focused = () => page.evaluate(() => document.activeElement?.textContent ?? "");
+    // Base UI mounts the menu before moving DOM focus into it; wait for focus before arrowing.
     await page.getByRole("menuitem", { name: "Move to" }).waitFor();
+    await eventually(async () => expect(await activeRole()).toBe("menuitem"));
     for (let i = 0; i < 8 && (await focused()) !== "Move to"; i++)
       await page.keyboard.press("ArrowDown");
+    expect(await focused()).toBe("Move to");
+
     await page.keyboard.press("ArrowRight");
+    // Same for the submenu: pressing ArrowDown while focus is still on "Move to" moves in the
+    // parent menu and closes the submenu.
     await page.getByRole("menuitemradio", { name: "Todo" }).waitFor();
+    await eventually(async () => expect(await activeRole()).toBe("menuitemradio"));
     for (let i = 0; i < 8 && (await focused()) !== "Doing"; i++)
       await page.keyboard.press("ArrowDown");
+    expect(await focused()).toBe("Doing");
     await page.keyboard.press("Enter");
 
     await page

@@ -7,6 +7,8 @@ minimumReleaseAge = 86400 # 1 day in seconds
 [test]
 # Only our tests: repos/ vendors upstream projects whose suites run under their own tooling.
 root = "test"
+# Browser code is covered by test/e2e/, not by the non-e2e coverage floor.
+coveragePathIgnorePatterns = ["src/web/**", "test/**", "scripts/**"]
 
 [serve.static]
 # Compiles Tailwind (scripts/tailwind.ts) in the CSS of the PWA's HTML import (src/web/index.css), in dev and at startup.
