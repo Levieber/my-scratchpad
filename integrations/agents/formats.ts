@@ -1,0 +1,197 @@
+// How the installer edits each kind of file an agent keeps its configuration in: JSON, TOML and a
+// Markdown instructions file. Each takes a file's text (undefined when it doesn't exist) and gives
+// the text with our part added or removed, leaving everything else as the person wrote it. Pure,
+// so they are tested without a real HOME; engine.ts does the reading and writing.
+import { isObject } from "@/shared/layouts";
+
+/** Text with our part removed; "" means nothing of the person's is left, so the file can go. */
+export type Format<Op> = {
+  name: "json" | "toml" | "markdown";
+  has: (text: string, ops: readonly Op[]) => boolean;
+  add: (text: string | undefined, ops: readonly Op[]) => string;
+  remove: (text: string, ops: readonly Op[]) => string;
+};
+
+/** Why an agent was skipped: something the person does themselves, which the message says. */
+export class Refused extends Error {}
+
+const tidy = (text: string) => (text.trim() === "" ? "" : text.trimEnd() + "\n");
+
+/** A block of ours between two marker lines, wherever it is in the file. */
+const marked = (start: string, end: string) => {
+  const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(`\\n*${escape(start)}[\\s\\S]*?${escape(end)}\\n?`, "g");
+  return {
+    has: (text: string) => text.includes(start),
+    strip: (text: string) => text.replace(pattern, "\n"),
+    wrap: (body: string) => `${start}\n${body.trim()}\n${end}\n`,
+  };
+};
+
+// ── JSON ─────────────────────────────────────────────────────────────────────────────────────────
+
+type Json = Record<string, unknown>;
+
+const lookup = (doc: unknown, path: readonly string[]) =>
+  path.reduce<unknown>((here, key) => (isObject(here) ? here[key] : undefined), doc);
+
+/** One thing we own in a JSON document. */
+export type JsonOp = {
+  has: (doc: Json) => boolean;
+  add: (doc: Json) => void;
+  remove: (doc: Json) => void;
+};
+
+/** `value` at `path`; removing it also removes the objects it leaves empty on the way up. */
+export const atPath = (path: readonly string[], value: unknown): JsonOp => {
+  const parents = (doc: Json, create: boolean) => {
+    const chain: Json[] = [doc];
+    for (const key of path.slice(0, -1)) {
+      const here = chain.at(-1) as Json;
+      if (!isObject(here[key])) {
+        if (!create) return undefined;
+        here[key] = {};
+      }
+      chain.push(here[key] as Json);
+    }
+    return chain;
+  };
+  const last = path.at(-1) as string;
+  return {
+    has: (doc) => lookup(doc, path) !== undefined,
+    add: (doc) => {
+      (parents(doc, true) as Json[]).at(-1)![last] = structuredClone(value);
+    },
+    remove: (doc) => {
+      const chain = parents(doc, false);
+      if (!chain || chain.at(-1)![last] === undefined) return;
+      delete chain.at(-1)![last];
+      for (let i = chain.length - 1; i > 0; i--) {
+        if (Object.keys(chain[i]!).length > 0) break;
+        delete chain[i - 1]![path[i - 1]!];
+      }
+    },
+  };
+};
+
+// The person's indentation, so a file they format their own way stays readable.
+const indentOf = (text: string | undefined) => /\n([ \t]+)"/.exec(text ?? "")?.[1] ?? "  ";
+
+const parseJson = (text: string): Json => {
+  let doc: unknown;
+  try {
+    doc = JSON.parse(text);
+  } catch {
+    throw new Refused("isn't plain JSON (comments?)");
+  }
+  if (!isObject(doc)) throw new Refused("isn't a JSON object");
+  return doc;
+};
+
+export const json: Format<JsonOp> = {
+  name: "json",
+  has: (text, ops) => {
+    const doc = parseJson(text);
+    return ops.some((op) => op.has(doc));
+  },
+  add: (text, ops) => {
+    const doc = text === undefined || text.trim() === "" ? {} : parseJson(text);
+    for (const op of ops) op.add(doc);
+    return JSON.stringify(doc, null, indentOf(text)) + "\n";
+  },
+  remove: (text, ops) => {
+    const doc = parseJson(text);
+    for (const op of ops) op.remove(doc);
+    return Object.keys(doc).length ? JSON.stringify(doc, null, indentOf(text)) + "\n" : "";
+  },
+};
+
+// ── TOML ─────────────────────────────────────────────────────────────────────────────────────────
+
+/** Keys we own in one table, e.g. `[mcp_servers.scratchpad]`. */
+export type TomlOp = { table: readonly string[]; values: Record<string, string | string[]> };
+
+// TOML can't open a table twice, so our tables go in one marked block at the end, and keys for a
+// table the person already has go under its header, each line marked.
+const BLOCK = marked("# scratchpad:start", "# scratchpad:end");
+const MARK = " # scratchpad";
+// Anchored at the line's end, as `has` reads it: a line of the person's merely mentioning
+// ` # scratchpad` is theirs.
+const MARKED = new RegExp(`^.*${MARK}$\\n?`, "gm");
+
+const tomlValue = (value: string | string[]) =>
+  Array.isArray(value)
+    ? `[${value.map((v) => JSON.stringify(v)).join(", ")}]`
+    : JSON.stringify(value);
+
+const header = (table: readonly string[]) => `[${table.join(".")}]`;
+
+const stripToml = (text: string) => BLOCK.strip(text).replace(MARKED, "");
+
+export const toml: Format<TomlOp> = {
+  name: "toml",
+  has: (text) => BLOCK.has(text) || text.split("\n").some((line) => line.endsWith(MARK)),
+  add: (text, ops) => {
+    const lines = tidy(stripToml(text ?? "")).split("\n");
+    const tables: string[] = [];
+    for (const op of ops) {
+      const entries = Object.entries(op.values).map(([k, v]) => `${k} = ${tomlValue(v)}`);
+      const at = lines.findIndex((line) => line.trim() === header(op.table));
+      if (at >= 0) lines.splice(at + 1, 0, ...entries.map((e) => e + MARK));
+      else tables.push([header(op.table), ...entries].join("\n"));
+    }
+    const rest = tidy(lines.join("\n"));
+    const block = tables.length ? BLOCK.wrap(tables.join("\n\n")) : "";
+    const next = rest && block ? `${rest}\n${block}` : rest + block;
+    // A table of the person's that TOML reads differently (an inline `set = {…}`) shows up here.
+    let doc: unknown;
+    try {
+      doc = Bun.TOML.parse(next);
+    } catch {
+      throw new Refused("couldn't take our tables without breaking it");
+    }
+    for (const op of ops)
+      for (const [key, value] of Object.entries(op.values))
+        if (JSON.stringify(lookup(doc, [...op.table, key])) !== JSON.stringify(value))
+          throw new Refused(`already sets ${header(op.table)} in a way we can't add to`);
+    return next;
+  },
+  remove: (text) => tidy(stripToml(text)),
+};
+
+// ── Markdown ─────────────────────────────────────────────────────────────────────────────────────
+
+/** The instructions block, markers included (`<!-- scratchpad:start -->` … `end -->`). */
+export type MarkdownOp = { block: string };
+
+const MD_BLOCK = marked("<!-- scratchpad:start -->", "<!-- scratchpad:end -->");
+
+export const markdown: Format<MarkdownOp> = {
+  name: "markdown",
+  has: MD_BLOCK.has,
+  add: (text, ops) => {
+    const rest = tidy(MD_BLOCK.strip(text ?? ""));
+    const blocks = ops.map((op) => op.block.trim() + "\n").join("\n");
+    return rest ? `${rest}\n${blocks}` : blocks;
+  },
+  remove: (text) => tidy(MD_BLOCK.strip(text)),
+};
+
+// ── Edits ────────────────────────────────────────────────────────────────────────────────────────
+
+/** One thing an adapter puts in one file; engine.ts groups them by file. */
+export type Edit = { path: string; format: Format<never>; op: unknown };
+
+export const jsonEdit = (path: string, op: JsonOp): Edit => ({ path, format: json, op });
+export const jsonAt = (path: string, keys: readonly string[], value: unknown) =>
+  jsonEdit(path, atPath(keys, value));
+export const tomlIn = (path: string, table: readonly string[], values: TomlOp["values"]): Edit => ({
+  path,
+  format: toml,
+  op: { table, values } satisfies TomlOp,
+});
+export const markdownBlock = (path: string, block: string): Edit => ({
+  path,
+  format: markdown,
+  op: { block } satisfies MarkdownOp,
+});

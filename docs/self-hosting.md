@@ -58,7 +58,7 @@ The repo declares its Railway service in `.railway/railway.ts`. Before applying 
 
 ```sh
 pad login https://pad.example.com <token>    # CLI and MCP server use it from now on
-bun run setup:claude                         # optional: wire up Claude Code (see claude-code.md)
+bun run setup --agent claude-code            # optional: wire up a coding agent (see agents.md)
 ```
 
 Hosted MCP clients (Claude on the web, desktop and phone, ChatGPT…) connect to the MCP server over HTTP: `bun run start:mcp` beside the server, behind HTTPS. Only Claude's callbacks may receive a code until you list another client's redirect URI in `PAD_OAUTH_REDIRECTS` (see [remote-mcp.md](remote-mcp.md)).

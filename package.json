@@ -28,7 +28,7 @@
     "lint:fix:quality": "oxlint --disable-nested-config --fix",
     "lint:fix:styles": "oxfmt",
     "test": "bun test",
-    "setup:claude": "bun integrations/claude-code/install.ts"
+    "setup": "bun integrations/agents/install.ts"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",

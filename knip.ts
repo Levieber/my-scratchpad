@@ -4,14 +4,14 @@ const knipConfig = {
   // Entries knip can't find from package.json scripts: the PWA (reached through an HTML import:
   // its script and its stylesheet), the service worker (registered by URL), the MCP server over
   // HTTP and the services entry (built by scripts/build.ts and started by scripts/start.sh or the
-  // Dockerfile), and the Claude Code installer. src/server.ts is found from `bun run dev`.
+  // Dockerfile). src/server.ts and the agents' installer are found from `bun run dev` and `bun run
+  // setup`.
   entry: [
     "src/web/main.tsx",
     "src/web/index.css",
     "public/sw.js",
     "src/mcp-http.ts",
     "src/services.ts",
-    "integrations/claude-code/*.ts",
   ],
   // A module's own vocabulary is exported for readers; only what nothing at all uses is dead.
   ignoreExportsUsedInFile: true,

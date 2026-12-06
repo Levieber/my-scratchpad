@@ -11,7 +11,7 @@ bun run dev          # server + PWA with HMR on :7777
 bun test             # API, migrations and architecture tests
 bun run lint         # oxlint + oxfmt + knip   (bun run lint:fix to fix)
 bun run typecheck
-bun run setup:claude # user-scope Claude Code wiring (integrations/claude-code/)
+bun run setup --agent <name>  # user-scope wiring for a coding agent (integrations/agents/)
 bun run build:pad    # recompile dist/pad (= ~/.local/bin/pad) after changing code
 bun run build:icons  # re-render the PWA icons (public/*.png) from the SVGs; needs Chrome
 bun run build:screenshots  # re-render the README's screenshots (docs/images/); needs Chrome
@@ -45,7 +45,7 @@ Area-specific guidance lives in project skills (`.agents/skills/`; `.claude/skil
 | `risky-change`    | a migration, deletes, the export, access, or the deploy                                                       | `docs/risky-changes.md`                                           |
 | `dependencies`    | adding, removing or upgrading a dependency, reviewing a Dependabot PR, bumping Bun                            | `docs/dependencies.md`                                            |
 
-The Claude Code integration itself is described in `docs/claude-code.md`; remote MCP clients (the MCP server over HTTP, `src/mcp-http.ts`, its OAuth and `PAD_OAUTH_REDIRECTS`) in `docs/remote-mcp.md`. `README.md` is a short index for people; put detail in `docs/`.
+The coding agents' integration (`bun run setup`, its adapters, what any agent needs) is described in `docs/agents.md`; remote MCP clients (the MCP server over HTTP, `src/mcp-http.ts`, its OAuth and `PAD_OAUTH_REDIRECTS`) in `docs/remote-mcp.md`. `README.md` is a short index for people; put detail in `docs/`.
 
 ## Vendored Repositories
 

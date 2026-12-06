@@ -38,7 +38,7 @@ It also replaced a stack of runtime dependencies (the MCP SDK and zod among them
 
 ## Living with it
 
-- **Startup.** Run from source, Bun transpiles every module on each run, which a tight loop of `pad` calls feels. So `pad` is compiled with bytecode (`bun run build:pad`), and must be rebuilt after a code change ([claude-code.md](claude-code.md)).
+- **Startup.** Run from source, Bun transpiles every module on each run, which a tight loop of `pad` calls feels. So `pad` is compiled with bytecode (`bun run build:pad`), and must be rebuilt after a code change ([agents.md](agents.md)).
 - **A young major.** Some modules (`http`, `cli`, `ai`) are marked unstable; versions are pinned exactly, and `repos/effect` follows the release in use ([dependencies.md](dependencies.md)).
 - **The CLI's parser.** Text starting with `-` needs `--` (`pad append <id> -- "- [ ] item"`, `pad ls -- -#log`). `pad --help` lists Effect's own flags too.
 

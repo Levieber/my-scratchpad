@@ -2,7 +2,7 @@
 
 ## Scratchpad
 
-I keep a personal scratchpad shared between me and my agents (PWA + `pad` CLI + API; repo: ~/software-development/my-scratchpad).
+I keep a personal scratchpad shared between me and my agents (PWA + `pad` CLI + API; repo: <repo>).
 
 - Use the `scratchpad_*` MCP tools (fallback: `pad` CLI) — see the `scratchpad` skill for conventions.
 - Search it before asking me to repeat context. When I say "remember"/"note this", save it there and tell me the note title.

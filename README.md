@@ -58,7 +58,7 @@ API summary for agents: `GET /llms.txt`; full contract: `GET /openapi.json`.
 - [docs/export-format.md](docs/export-format.md) — the export archive: its format, versions and what an import does with it.
 - [docs/backups.md](docs/backups.md) — the scheduled backups to a bucket, how long they are kept, and how to restore one.
 - [docs/effect.md](docs/effect.md) — why everything but the PWA is written with Effect, and the decisions behind it.
-- [docs/claude-code.md](docs/claude-code.md) — `bun run setup:claude` and what it installs.
+- [docs/agents.md](docs/agents.md) — `bun run setup --agent <name>` for Claude Code, Codex, OpenCode or Antigravity, what it installs, and what any agent needs.
 - [docs/screenshots.md](docs/screenshots.md) — the README's screenshots, and how a pull request shows its own (the `assets` branch).
 - [docs/remote-mcp.md](docs/remote-mcp.md) — the MCP server over HTTP for hosted clients (Claude's connectors, ChatGPT…): what a client needs, `PAD_OAUTH_REDIRECTS`, and its OAuth.
 - [docs/issues.md](docs/issues.md) — how an issue is written: objective, done criteria, decisions, prototype.

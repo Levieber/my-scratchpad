@@ -9,6 +9,7 @@ import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 
+import { Author } from "@/cli/root";
 import { ClientConfig } from "@/config/client";
 import { McpHttpConfig } from "@/config/mcp-http";
 import { ServerConfig } from "@/config/server";
@@ -223,5 +224,14 @@ describe("MCP over HTTP config", () => {
     const { oauthSecret } = await mcp({ PAD_OAUTH_SECRET: "rotate-me" });
     expect(Option.map(oauthSecret, Redacted.value)).toEqual(Option.some("rotate-me"));
     expect(Bun.inspect({ oauthSecret })).not.toContain("rotate-me");
+  });
+});
+
+describe("who pad writes as", () => {
+  test("PAD_AUTHOR, else the human, whichever agent runs it", async () => {
+    const author = (vars: Record<string, string>) => Effect.runPromise(Author.parse(env(vars)));
+    expect(await author({ PAD_AUTHOR: "codex" })).toBe("codex");
+    expect(await author({})).toBe("human");
+    expect(await author({ CLAUDECODE: "1" })).toBe("human");
   });
 });

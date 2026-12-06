@@ -10,7 +10,7 @@ import * as Effect from "effect/Effect";
 
 import { Store } from "@/server/storage/store";
 
-// `pad` as `bun run setup:claude` installs it: one executable with bytecode. What only breaks once
+// `pad` as `bun run setup` installs it: one executable with bytecode. What only breaks once
 // compiled (files read from disk, lazy imports, bytecode) breaks here.
 const dir = mkdtempSync(join(tmpdir(), "pad-binary-"));
 const pad = join(dir, "pad");
