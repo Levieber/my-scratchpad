@@ -174,6 +174,50 @@ describe("MCP over HTTP config", () => {
     expect((await mcp({ PAD_AUTHOR: "ops-bot" })).author).toEqual(Option.some("ops-bot"));
   });
 
+  test("PAD_OAUTH_REDIRECTS: unset, claude.ai's callbacks; set, exactly the listed URIs", async () => {
+    const claude = [
+      "https://claude.ai/api/mcp/auth_callback",
+      "https://claude.com/api/mcp/auth_callback",
+    ];
+    expect((await mcp()).oauthRedirects).toEqual(claude);
+    expect((await mcp({ PAD_OAUTH_REDIRECTS: "" })).oauthRedirects).toEqual(claude);
+    expect(
+      (
+        await mcp({
+          PAD_OAUTH_REDIRECTS:
+            " https://chatgpt.com/connector_platform_oauth_redirect ,cursor://anysphere.cursor-retrieval/oauth/user-callback,,http://localhost:3000/cb",
+        })
+      ).oauthRedirects,
+    ).toEqual([
+      "https://chatgpt.com/connector_platform_oauth_redirect",
+      "cursor://anysphere.cursor-retrieval/oauth/user-callback",
+      "http://localhost:3000/cb",
+    ]);
+  });
+
+  test("a bad PAD_OAUTH_REDIRECTS entry stops startup, named, with no fallback", async () => {
+    for (const bad of [
+      "/relative/callback",
+      "not a uri",
+      "https://app.example/cb#frag",
+      "http://app.example/cb",
+      "javascript:alert(1)",
+      "data:text/plain;hi",
+    ]) {
+      const exit = await Effect.runPromiseExit(
+        McpHttpConfig.parse(
+          env({ PAD_OAUTH_REDIRECTS: `https://claude.ai/api/mcp/auth_callback,${bad}` }),
+        ),
+      );
+      expect([bad, Exit.isFailure(exit)]).toEqual([bad, true]);
+      expect(String(Exit.isFailure(exit) && exit.cause)).toContain(bad);
+    }
+    const blank = await Effect.runPromiseExit(
+      McpHttpConfig.parse(env({ PAD_OAUTH_REDIRECTS: " , " })),
+    );
+    expect(Exit.isFailure(blank)).toBe(true);
+  });
+
   test("the signing secret is optional and redacted", async () => {
     expect(Option.isNone((await mcp()).oauthSecret)).toBe(true);
     const { oauthSecret } = await mcp({ PAD_OAUTH_SECRET: "rotate-me" });

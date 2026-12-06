@@ -1,5 +1,5 @@
-// The MCP server over Streamable HTTP, for claude.ai's connectors (web, desktop and mobile), which
-// can't start a process the way Claude Code does. It is a client like the stdio server: its tools
+// The MCP server over Streamable HTTP, for hosted MCP clients (Claude's connectors, ChatGPT…),
+// which can't start a process the way a coding agent does. It is a client like the stdio server: its tools
 // call the API with PAD_TOKEN, and it signs in whoever connects with OAuth (oauth/).
 import * as BunHttpServer from "@effect/platform-bun/BunHttpServer";
 import * as McpServer from "effect/ai/McpServer";
@@ -19,7 +19,7 @@ import type * as Runtime from "effect/Runtime";
 
 import { Client } from "@/client/client";
 import { ClientConfig } from "@/config/client";
-import { McpHttpConfig } from "@/config/mcp-http";
+import { DEFAULT_OAUTH_REDIRECTS, McpHttpConfig } from "@/config/mcp-http";
 import { ERROR_MESSAGES } from "@/shared/errors";
 
 import { authorMiddleware } from "./author";
@@ -28,9 +28,16 @@ import { MCP_PATH, makeOAuth } from "./oauth/routes";
 import { serverOptions } from "./server";
 import { Notes } from "./tools";
 
-// A browser sending an Origin is refused unless it is one of these (DNS rebinding); claude.ai
-// calls from its servers, which may name it.
-const ALLOWED_ORIGINS = ["https://claude.ai", "https://claude.com"];
+// A browser sending an Origin is refused unless it is one of these (DNS rebinding). A hosted
+// client calls from its servers, which may name its own origin: the one it receives codes at.
+const allowedOrigins = (redirects: readonly string[]) => [
+  ...new Set(
+    redirects
+      .map((uri) => new URL(uri))
+      .filter((url) => url.protocol === "https:")
+      .map((url) => url.origin),
+  ),
+];
 
 const pathOf = (url: string) => {
   try {
@@ -67,10 +74,12 @@ const requestLogging = HttpRouter.middleware(
 export type McpHttpOptions = {
   /** The API the tools call, and the token they call it with (PAD_TOKEN). */
   api: { url: string; token: Redacted.Redacted };
-  /** The origin claude.ai reaches this server at. */
+  /** The origin clients reach this server at. */
   publicUrl: string;
   /** Signs the connectors' tokens; PAD_TOKEN when unset. */
   oauthSecret?: Redacted.Redacted;
+  /** PAD_OAUTH_REDIRECTS: claude.ai's callbacks when unset. */
+  oauthRedirects?: readonly string[];
   /** PAD_AUTHOR: every write's author. Unset, each client writes as the name it registered with. */
   author?: string;
   hostname?: string;
@@ -83,6 +92,7 @@ export const mcpHttpLayer = ({
   api,
   publicUrl,
   oauthSecret,
+  oauthRedirects = DEFAULT_OAUTH_REDIRECTS,
   author,
   hostname = "127.0.0.1",
   port = 0,
@@ -91,6 +101,7 @@ export const mcpHttpLayer = ({
     publicUrl,
     ownerToken: Redacted.value(api.token),
     secret: Redacted.value(oauthSecret ?? api.token),
+    redirects: oauthRedirects,
   });
   const mcp = McpServer.toolkit(Notes).pipe(
     Layer.provide([
@@ -105,7 +116,7 @@ export const mcpHttpLayer = ({
       McpServer.layerHttp({
         ...serverOptions({ url: api.url }),
         path: MCP_PATH,
-        allowedOrigins: ALLOWED_ORIGINS,
+        allowedOrigins: allowedOrigins(oauthRedirects),
       }).pipe(Layer.provide(oauth.requireToken)),
     ),
   );
@@ -116,7 +127,7 @@ export const mcpHttpLayer = ({
       "GET",
       "/",
       HttpServerResponse.text(
-        `Scratchpad's MCP server. Add ${publicUrl}${MCP_PATH} as a custom connector in Claude (Settings → Connectors).\n`,
+        `Scratchpad's MCP server. Give ${publicUrl}${MCP_PATH} to your MCP client as a remote server; it signs in with OAuth.\n`,
       ),
     ),
     HttpRouter.route(
@@ -148,12 +159,13 @@ export const main = Effect.gen(function* () {
   if (Option.isNone(client.token)) return yield* new MissingToken();
   if (!config.publicUrl.startsWith("https://") && config.production)
     yield* Effect.logWarning(
-      `${config.publicUrl} is not https: claude.ai only connects to https servers. Set PAD_MCP_URL.`,
+      `${config.publicUrl} is not https: hosted MCP clients only connect to https servers. Set PAD_MCP_URL.`,
     );
   const live = mcpHttpLayer({
     api: { url: client.url, token: client.token.value },
     publicUrl: config.publicUrl,
     oauthSecret: Option.getOrUndefined(config.oauthSecret),
+    oauthRedirects: config.oauthRedirects,
     author: Option.getOrUndefined(config.author),
     hostname: config.host,
     port: config.port,

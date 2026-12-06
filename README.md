@@ -60,7 +60,7 @@ API summary for agents: `GET /llms.txt`; full contract: `GET /openapi.json`.
 - [docs/effect.md](docs/effect.md) — why everything but the PWA is written with Effect, and the decisions behind it.
 - [docs/claude-code.md](docs/claude-code.md) — `bun run setup:claude` and what it installs.
 - [docs/screenshots.md](docs/screenshots.md) — the README's screenshots, and how a pull request shows its own (the `assets` branch).
-- [docs/claude-ai.md](docs/claude-ai.md) — the scratchpad as a custom connector in Claude (web, desktop, mobile): the MCP server over HTTP and its OAuth.
+- [docs/remote-mcp.md](docs/remote-mcp.md) — the MCP server over HTTP for hosted clients (Claude's connectors, ChatGPT…): what a client needs, `PAD_OAUTH_REDIRECTS`, and its OAuth.
 - [docs/issues.md](docs/issues.md) — how an issue is written: objective, done criteria, decisions, prototype.
 - [docs/implementing.md](docs/implementing.md) — taking an issue to a merged pull request, by a person or an agent: tests first, review, a Conventional Commits title, squash.
 - [docs/risky-changes.md](docs/risky-changes.md) — changes that could lose data or break the deploy: a fresh export, a revert plan, a manual merge.

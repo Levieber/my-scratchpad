@@ -19,13 +19,14 @@ Every variable is read in `src/config/` (`env.ts` has what the configs share), a
 
 Clients (CLI, MCP server) prefer `pad login <url> <token>`, which writes `~/.config/scratchpad/config.json` (mode 600). Env vars override it.
 
-The MCP server over HTTP (`src/mcp-http.ts`, for claude.ai's connectors, see [claude-ai.md](claude-ai.md)) is a client too: `PAD_URL` and `PAD_TOKEN` (required) say which API it calls. It also reads:
+The MCP server over HTTP (`src/mcp-http.ts`, for hosted MCP clients such as Claude's connectors, see [remote-mcp.md](remote-mcp.md)) is a client too: `PAD_URL` and `PAD_TOKEN` (required) say which API it calls. It also reads:
 
-| Var                     | Default                                         |                                                                             |
-| ----------------------- | ----------------------------------------------- | --------------------------------------------------------------------------- |
-| `PORT` / `PAD_MCP_PORT` | 7778                                            | `PORT` first (the platform's), and it binds `0.0.0.0`; `PAD_HOST` overrides |
-| `PAD_MCP_URL`           | `https://$RAILWAY_PUBLIC_DOMAIN`, else loopback | the origin claude.ai reaches it at (no path): the OAuth issuer and resource |
-| `PAD_OAUTH_SECRET`      | derived from `PAD_TOKEN`                        | signs the connectors' tokens; a new one signs every connector out           |
+| Var                     | Default                                         |                                                                                                                                                          |
+| ----------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT` / `PAD_MCP_PORT` | 7778                                            | `PORT` first (the platform's), and it binds `0.0.0.0`; `PAD_HOST` overrides                                                                              |
+| `PAD_MCP_URL`           | `https://$RAILWAY_PUBLIC_DOMAIN`, else loopback | the origin clients reach it at (no path): the OAuth issuer and resource                                                                                  |
+| `PAD_OAUTH_SECRET`      | derived from `PAD_TOKEN`                        | signs the clients' tokens; a new one signs every client out                                                                                              |
+| `PAD_OAUTH_REDIRECTS`   | Claude's two callbacks                          | the exact redirect URIs codes may go to, comma-separated; set, it replaces the default (loopback `http://` is always allowed); a bad entry stops startup |
 
 In one process with the API (`src/services.ts`, `/app/pad-services`) it never sees `PORT` or `RAILWAY_PUBLIC_DOMAIN`, which are the API's: it listens on `PAD_MCP_PORT` (else 7778), needs `PAD_MCP_URL` for its own https origin, and calls the API at `http://127.0.0.1:<the API's port>` whatever `PAD_URL` says.
 
@@ -65,7 +66,7 @@ Railway bills memory held and traffic out, so these choices stand until a measur
 
 Infrastructure as Code in `.railway/railway.ts`; `.railway/package.json` pins the `railway/iac` DSL and `.railway/` is its own mini-project (own tsconfig, ignored by the root tsconfig and knip). Don't add `railway.json`/`railway.toml`: Railway no longer reads them. The service is built from the `Dockerfile`: a build stage with Bun (pinned there, the version `packageManager` names and CI tests with; `docs/dependencies.md` says how to move it), the dependencies and the source compiles `dist/pad-server` and `dist/pad-services` (`scripts/builds.ts`), and the image keeps only those two on Debian slim. So a deploy starts the executable itself, the compile's memory never reaches the running container, and a build that fails fails the deploy. `.dockerignore` lets in only what the build stage copies.
 
-It declares one service, `web`, deployed from `github.com/Levieber/my-scratchpad` on every push to `main`: the image's `/app/pad-services`, the API and the PWA on the `PORT` Railway gives it, and the MCP server over HTTP for claude.ai's connectors ([claude-ai.md](claude-ai.md)) on `PAD_MCP_PORT` (7778), each behind a domain of its own. One process rather than a service each, because Railway counts Bun's runtime once per container ([Memory and egress](#memory-and-egress)). It has:
+It declares one service, `web`, deployed from `github.com/Levieber/my-scratchpad` on every push to `main`: the image's `/app/pad-services`, the API and the PWA on the `PORT` Railway gives it, and the MCP server over HTTP for hosted MCP clients ([remote-mcp.md](remote-mcp.md)) on `PAD_MCP_PORT` (7778), each behind a domain of its own. One process rather than a service each, because Railway counts Bun's runtime once per container ([Memory and egress](#memory-and-egress)). It has:
 
 - a 1 GB volume at `/data` holding the SQLite file — that volume _is_ the database, so exactly one replica;
 - a `/api/health` healthcheck, which reads the database: a deploy whose volume can't be queried never goes live (see [Observability](architecture.md#observability));
@@ -84,12 +85,12 @@ railway variables --service web --set "PAD_TOKEN=$TOKEN"
 railway domain --service web
 pad login https://<domain> "$TOKEN"              # CLI and MCP now use Railway
 
-# claude.ai's connectors, once: a second domain, targeting port 7778. The CLI generates one
+# remote MCP clients, once: a second domain, targeting port 7778. The CLI generates one
 # Railway domain per service, so this one comes from the dashboard: web → Settings → Networking →
 # Generate Domain, port 7778.
 railway domain update <that domain> --service web --domain <name>
 railway variables --service web --set "PAD_MCP_URL=https://<that domain>" \
-  --set "PAD_OAUTH_SECRET=$(openssl rand -hex 32)"  # then add https://<that domain>/mcp in Claude
+  --set "PAD_OAUTH_SECRET=$(openssl rand -hex 32)"  # then give https://<that domain>/mcp to the client
 ```
 
 `railway config plan` never changes anything. `railway config apply` does, so read the plan first.

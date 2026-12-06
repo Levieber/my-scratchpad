@@ -7,13 +7,23 @@ const escape = (text: string) =>
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c,
   );
 
+// An app's own scheme (`cursor://…`, `com.example.app:/cb`) has no origin: `new URL().origin` is
+// "null", which CSP reads as a host named null, so the scheme itself is the source to allow.
+const formTarget = (url: URL) => (url.origin === "null" ? url.protocol : url.origin);
+
+/** Where the person is sent back to, as the page and the logs name it: an app has no host. */
+export const destination = (redirectUri: string) => {
+  const url = new URL(redirectUri);
+  return url.host || url.protocol.slice(0, -1);
+};
+
 /** The page's headers: nothing loads, nothing frames it, the form posts here and to the client. */
 export const consentHeaders = (redirectUri: string) => ({
   "content-security-policy": [
     "default-src 'none'",
     "style-src 'unsafe-inline'",
     // Browsers check form-action against the redirect that answers the form, too.
-    `form-action 'self' ${new URL(redirectUri).origin}`,
+    `form-action 'self' ${formTarget(new URL(redirectUri))}`,
     "frame-ancestors 'none'",
     "base-uri 'none'",
   ].join("; "),
@@ -36,7 +46,7 @@ export const consentPage = ({
   error?: string;
 }) => {
   const who = escape(clientName?.trim() || "An MCP client");
-  const where = escape(new URL(redirectUri).host);
+  const where = escape(destination(redirectUri));
   const hidden = Object.entries(params)
     .map(([name, value]) => `<input type="hidden" name="${escape(name)}" value="${escape(value)}">`)
     .join("\n      ");

@@ -20,7 +20,7 @@ import * as Logger from "effect/Logger";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Redacted from "effect/Redacted";
 
-import { mcpHttpLayer } from "@/mcp/http";
+import { mcpHttpLayer, type McpHttpOptions } from "@/mcp/http";
 import { fingerprint, makeSigner, s256 } from "@/mcp/oauth/tokens";
 
 // The MCP server as claude.ai reaches it: over HTTP, behind OAuth, in front of a real API. The
@@ -44,22 +44,35 @@ let base: string;
 let logs: Log[];
 let stop: () => Promise<void>;
 
-beforeAll(async () => {
-  api = await testServer({ token: TOKEN });
+/** A server in front of the test API, on a port of its own; `publicUrl` defaults to its address. */
+const startServer = async (
+  options: Partial<Pick<McpHttpOptions, "publicUrl" | "author" | "oauthRedirects">> = {},
+  sink: Logger.Logger<unknown, void> = Logger.map(Logger.formatStructured, () => undefined),
+) => {
   const port = freePort();
-  base = `http://127.0.0.1:${port}`;
-  logs = [];
-  const sink = Logger.map(Logger.formatStructured, (entry) => void logs.push(entry));
+  const url = `http://127.0.0.1:${port}`;
   const runtime = ManagedRuntime.make(
     mcpHttpLayer({
       api: { url: api.url.origin, token: Redacted.make(TOKEN) },
-      publicUrl: base,
+      publicUrl: url,
+      ...options,
       port,
     }).pipe(Layer.provide(Logger.layer([sink]))),
   );
   // Building the runtime starts the server.
   await runtime.runPromise(Effect.void);
-  stop = () => runtime.dispose();
+  return { url, issuer: options.publicUrl ?? url, stop: () => runtime.dispose() };
+};
+
+beforeAll(async () => {
+  api = await testServer({ token: TOKEN });
+  logs = [];
+  const server = await startServer(
+    {},
+    Logger.map(Logger.formatStructured, (entry) => void logs.push(entry)),
+  );
+  base = server.url;
+  stop = server.stop;
 });
 
 afterAll(async () => {
@@ -89,8 +102,8 @@ const postMcp = (headers: Record<string, string> = {}) =>
     body: JSON.stringify(initialize),
   });
 
-const register = async (body: Record<string, unknown>) => {
-  const res = await fetch(`${base}/register`, {
+const register = async (body: Record<string, unknown>, url = base) => {
+  const res = await fetch(`${url}/register`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
@@ -120,20 +133,23 @@ const authorizeQuery = (clientId: string, extra: Record<string, string> = {}) =>
   });
 
 /** POSTs the consent form as the owner would, without following the redirect. */
-const answer = (query: URLSearchParams, decision: string, token = TOKEN) =>
-  fetch(`${base}/authorize`, {
+const answer = (query: URLSearchParams, decision: string, token = TOKEN, url = base) =>
+  fetch(`${url}/authorize`, {
     method: "POST",
     redirect: "manual",
     body: new URLSearchParams([...query, ["decision", decision], ["token", token]]),
   });
 
-const codeFor = async (clientId: string) => {
-  const res = await answer(authorizeQuery(clientId), "allow");
-  return new URL(res.headers.get("location") ?? "").searchParams.get("code") ?? "";
-};
+const codeOf = (res: Response) =>
+  new URL(res.headers.get("location") ?? "").searchParams.get("code") ?? "";
 
-const tokenRequest = (params: Record<string, string>, headers: Record<string, string> = {}) =>
-  fetch(`${base}/token`, { method: "POST", headers, body: new URLSearchParams(params) });
+const codeFor = async (clientId: string) => codeOf(await answer(authorizeQuery(clientId), "allow"));
+
+const tokenRequest = (
+  params: Record<string, string>,
+  headers: Record<string, string> = {},
+  url = base,
+) => fetch(`${url}/token`, { method: "POST", headers, body: new URLSearchParams(params) });
 
 const tokensFor = async (clientId: string) => {
   const res = await tokenRequest({
@@ -597,18 +613,8 @@ describe("authors", () => {
   });
 
   test("PAD_AUTHOR, when set, wins over the client's name", async () => {
-    const port = freePort();
-    const url = `http://127.0.0.1:${port}`;
-    const runtime = ManagedRuntime.make(
-      mcpHttpLayer({
-        api: { url: api.url.origin, token: Redacted.make(TOKEN) },
-        publicUrl: url,
-        author: "ops-bot",
-        port,
-      }).pipe(Layer.provide(Logger.layer([]))),
-    );
+    const { url, stop: stopIt } = await startServer({ author: "ops-bot" });
     try {
-      await runtime.runPromise(Effect.void);
       const access = makeSigner(TOKEN).sign("access", {
         cid: fingerprint("someone"),
         aud: `${url}/mcp`,
@@ -619,7 +625,169 @@ describe("authors", () => {
       });
       expect(await authorOfWrite(access, url)).toBe("ops-bot");
     } finally {
-      await runtime.dispose();
+      await stopIt();
+    }
+  });
+});
+
+describe("allowed redirects (PAD_OAUTH_REDIRECTS)", () => {
+  const CHATGPT = "https://chatgpt.com/connector_platform_oauth_redirect";
+  const CURSOR = "cursor://anysphere.cursor-retrieval/oauth/user-callback";
+
+  const clientAt = async (url: string, redirects: string[]) =>
+    (await register({ redirect_uris: redirects, token_endpoint_auth_method: "none" }, url)).body
+      .client_id ?? "";
+  const queryAt = (issuer: string, clientId: string, redirect: string) =>
+    authorizeQuery(clientId, { redirect_uri: redirect, resource: `${issuer}/mcp` });
+  const tokensAt = async (url: string, clientId: string, code: string, redirect: string) =>
+    (await (
+      await tokenRequest(
+        {
+          grant_type: "authorization_code",
+          code,
+          client_id: clientId,
+          code_verifier: verifier,
+          redirect_uri: redirect,
+        },
+        {},
+        url,
+      )
+    ).json()) as OAuthTokens;
+  const refreshAt = (url: string, clientId: string, refreshToken: string) =>
+    tokenRequest(
+      { grant_type: "refresh_token", refresh_token: refreshToken, client_id: clientId },
+      {},
+      url,
+    );
+
+  test("the default list is claude.ai's callbacks; its message names no client", async () => {
+    const refused = await register({ redirect_uris: ["https://chatgpt.com/cb"] });
+    expect([refused.status, refused.body.error]).toEqual([400, "invalid_redirect_uri"]);
+    expect(refused.body.error_description).not.toContain("claude");
+    // The log names the refused redirect, so the owner can allow it.
+    expect(logs).toContainEqual(
+      expect.objectContaining({
+        message: "oauth registration refused",
+        annotations: expect.objectContaining({ redirectUri: "https://chatgpt.com/cb" }),
+      }),
+    );
+  });
+
+  test("a listed https client and a custom-scheme client both register and authorize", async () => {
+    const server = await startServer({ oauthRedirects: [CHATGPT, CURSOR] });
+    try {
+      for (const [redirect, formAction, shown] of [
+        [CHATGPT, "https://chatgpt.com", "chatgpt.com"],
+        [CURSOR, "cursor:", "anysphere.cursor-retrieval"],
+      ] as const) {
+        const clientId = await clientAt(server.url, [redirect]);
+        const q = queryAt(server.issuer, clientId, redirect);
+        const page = await fetch(`${server.url}/authorize?${q}`);
+        expect([redirect, page.status]).toEqual([redirect, 200]);
+        // The browser applies form-action to the redirect that answers the form.
+        expect(page.headers.get("content-security-policy")).toContain(
+          `form-action 'self' ${formAction};`,
+        );
+        expect(await page.text()).toContain(`<strong>${shown}</strong>`);
+        const approved = await answer(q, "allow", TOKEN, server.url);
+        expect(approved.status).toBe(303);
+        const back = new URL(approved.headers.get("location") ?? "");
+        expect(`${back.protocol}//${back.host}${back.pathname}`).toBe(redirect);
+        const tokens = await tokensAt(server.url, clientId, codeOf(approved), redirect);
+        expect(tokens.access_token).toBeString();
+      }
+      expect(
+        (await register({ redirect_uris: ["http://127.0.0.1:6274/cb"] }, server.url)).status,
+      ).toBe(201);
+    } finally {
+      await server.stop();
+    }
+  });
+
+  test("claude.ai is refused once the list leaves it out", async () => {
+    const server = await startServer({ oauthRedirects: [CHATGPT] });
+    try {
+      const refused = await register({ redirect_uris: [CALLBACK] }, server.url);
+      expect([refused.status, refused.body.error]).toEqual([400, "invalid_redirect_uri"]);
+    } finally {
+      await server.stop();
+    }
+  });
+
+  // The same issuer and secret, restarted with another list.
+  const restarted = async (redirects: string[]) => {
+    const before = await startServer({ oauthRedirects: [CHATGPT, CURSOR] });
+    const after = await startServer({ oauthRedirects: [CURSOR], publicUrl: before.issuer });
+    const clientId = await clientAt(before.url, redirects);
+    const q = queryAt(before.issuer, clientId, CHATGPT);
+    const approved = await answer(q, "allow", TOKEN, before.url);
+    const tokens = await tokensAt(before.url, clientId, codeOf(approved), CHATGPT);
+    return {
+      before,
+      after,
+      clientId,
+      q,
+      tokens,
+      stop: async () => {
+        await before.stop();
+        await after.stop();
+      },
+    };
+  };
+
+  test("a client is locked out once its entry is removed", async () => {
+    const { before, after, clientId, q, tokens, stop: stopBoth } = await restarted([CHATGPT]);
+    try {
+      expect(tokens.refresh_token).toBeString();
+      const page = await fetch(`${after.url}/authorize?${q}`, { redirect: "manual" });
+      expect(page.status).toBe(400);
+      expect(page.headers.get("location")).toBeNull();
+      expect((await answer(q, "allow", TOKEN, after.url)).status).toBe(400);
+      expect((await refreshAt(before.url, clientId, tokens.refresh_token ?? "")).status).toBe(200);
+      const refused = await refreshAt(after.url, clientId, tokens.refresh_token ?? "");
+      expect([refused.status, ((await refused.json()) as { error: string }).error]).toEqual([
+        400,
+        "unauthorized_client",
+      ]);
+    } finally {
+      await stopBoth();
+    }
+  });
+
+  test("a client that also registered a loopback redirect is locked out all the same", async () => {
+    const {
+      after,
+      clientId,
+      tokens,
+      stop: stopBoth,
+    } = await restarted([CHATGPT, "http://localhost:9/cb"]);
+    try {
+      expect((await refreshAt(after.url, clientId, tokens.refresh_token ?? "")).status).toBe(400);
+    } finally {
+      await stopBoth();
+    }
+  });
+
+  test("the Origin check follows the list's https entries", async () => {
+    const server = await startServer({ oauthRedirects: [CHATGPT, CURSOR] });
+    try {
+      const access = makeSigner(TOKEN).sign("access", {
+        cid: fingerprint("someone"),
+        aud: `${server.issuer}/mcp`,
+        scope: "scratchpad",
+        exp: Math.floor(Date.now() / 1000) + 60,
+        jti: "j",
+      });
+      const post = (origin: string) =>
+        fetch(`${server.url}/mcp`, {
+          method: "POST",
+          headers: { ...mcpHeaders, authorization: `Bearer ${access}`, origin },
+          body: JSON.stringify(initialize),
+        });
+      expect((await post("https://chatgpt.com")).status).toBe(200);
+      expect((await post("https://claude.ai")).status).toBe(403);
+    } finally {
+      await server.stop();
     }
   });
 });
