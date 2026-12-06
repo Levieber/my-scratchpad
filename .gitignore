@@ -2,5 +2,6 @@ node_modules
 dist
 *.db*
 .env*
+.worktrees/
 .claude/worktrees/
 !.env.example

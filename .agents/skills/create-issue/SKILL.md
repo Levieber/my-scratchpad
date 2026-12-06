@@ -8,7 +8,7 @@ description: Write a GitHub issue for my-scratchpad in the repository's format (
 The detail is in `docs/issues.md`. Update it in the same change when something here moves.
 
 1. **Search** `gh issue list --state all --search "<words>"` and read the code the issue touches.
-2. **Ask, don't assume.** Every choice that changes what the person gets (behaviour, data, what is left out, scope) is a question to the user (AskUserQuestion), before drafting. What stays open after that makes the issue `needs-decision`.
+2. **Ask, don't assume.** Every choice that changes what the person gets (behaviour, data, what is left out, scope) is a question to the user, before drafting. What stays open after that makes the issue `needs-decision`.
 3. **Size**: one issue, one pull request. Bigger work is a series, each issue shippable alone, with `Part of a planned series, in build order: #a → #b` after a `---`.
 4. **Draft** in a file outside the repository:
    - Title: the outcome in plain words, no prefix.

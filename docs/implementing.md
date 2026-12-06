@@ -27,12 +27,12 @@ Taking it: add `in progress` (`gh issue edit <n> --add-label "in progress"`) bef
 
 ## Steps
 
-1. **Branch** `issue-<n>-<short-slug>` from the latest `origin/main`, in the checkout or in a worktree of its own (`git worktree add .claude/worktrees/issue-<n>-<slug> -b issue-<n>-<slug> origin/main`, then `bun install` there), which leaves the checkout and its dev server alone.
+1. **Branch** `issue-<n>-<short-slug>` from the latest `origin/main`, in the checkout or in a worktree of its own (`git worktree add .worktrees/issue-<n>-<slug> -b issue-<n>-<slug> origin/main`, then `bun install` there), which leaves the checkout and its dev server alone.
 2. **Read the issue.** Done when is the contract, Decisions are not reopened, a Prototype shows the intended screen (layout and content, not pixels). If it is a risky change, read [risky-changes.md](risky-changes.md) now.
 3. **Tests first.** Each done criterion becomes a test (unit, API in `test/server/`, browser in `test/e2e/`): watch it fail, then implement until it passes. A criterion that can't be tested is said so in the pull request.
 4. **Docs move with the code.** Update the docs and skills the change makes wrong, on the same branch.
 5. **Check**: `bun test && bun run lint && bun run typecheck`.
-6. **Review** the branch's diff: in Claude Code, `/code-review high --fix` (bugs) and `/simplify` (reuse, quality); keep the real fixes and check again. Note what the review changed for the description.
+6. **Review** the branch's diff, first for bugs, then for reuse and quality. Use the agent's review commands where it has them (in Claude Code, `/code-review high --fix`, then `/simplify`); otherwise read the diff for both. Keep the real fixes and check again. Note what the review changed for the description.
 7. **Screenshots** for anything the PWA shows differently ([screenshots.md](screenshots.md)).
 8. **Pull request**, titled and written as below.
 9. **Merge** with squash once CI (`check`) passes: `gh pr merge --auto --squash` turns that on. A risky change is the exception: the maintainer reviews and merges it. Nobody pushes `main`.

@@ -9,12 +9,12 @@ The detail is in `docs/implementing.md`. Update it in the same change when somet
 
 1. **Pick**: the issue the user named, else the next one labelled `ready` without `in progress`, `needs-decision` or `blocked`: highest priority (`P1` → `P3` → none), then its series' build order, then the lowest number.
 2. **Claim** it: `gh issue edit <n> --add-label "in progress"`.
-3. **Ask where**: a worktree (`.claude/worktrees/issue-<n>-<slug>`, then `bun install`) or a branch in the checkout. Either way `issue-<n>-<slug>` from the latest `origin/main`.
+3. **Ask where**: a worktree (`.worktrees/issue-<n>-<slug>`, then `bun install`) or a branch in the checkout. Either way `issue-<n>-<slug>` from the latest `origin/main`.
 4. **Read** `gh issue view <n>`: Done when is the contract, Decisions aren't reopened, a Prototype is layout and content, not pixels. If it touches migrations, stored data, deletes, the export, access or the deploy, load the `risky-change` skill now.
 5. **Tests first** for each criterion (unit, `test/server/`, `test/e2e/`); see them fail, then implement. Load the `architecture` skill for the code.
 6. **Docs and skills** the change makes wrong, on the same branch.
 7. `bun test && bun run lint && bun run typecheck`.
-8. **Review**: `/code-review high --fix`, then `/simplify`; keep the real fixes, check again.
+8. **Review** the diff for bugs, then for reuse and quality, with the agent's review commands if it has them (in Claude Code, `/code-review high --fix`, then `/simplify`); keep the real fixes, check again.
 9. **Screenshots** for what the PWA shows differently (the `screenshots` skill).
 10. **Pull request**: title `<type>(<scope>): <summary>` (types `feat fix refactor perf test docs build ci chore`; scope a `src/` folder like `web`, `server`, `cli`, `mcp`, `shared`, or `deploy`, `deps`, `e2e`; none if it spans several). Body: `Closes #<n>`, what changed and why, `## Done when` ticked (or why not), `## Screenshots`, `## Notes` (decisions taken, limits, what the review fixed).
 11. **Merge**: `gh pr merge --auto --squash`, except a risky change (the user merges it). Never push `main`, never merge by hand. CI red: fix on the branch.
