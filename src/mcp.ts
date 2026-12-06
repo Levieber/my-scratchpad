@@ -28,13 +28,29 @@ const Author = Layer.unwrap(
   }),
 );
 
-McpServer.toolkit(Notes).pipe(
+// `Layer.launch` sits on `Effect.never` even after stdin closes, so wait on stdin EOF instead
+// and let the scope tear down cleanly when the client disconnects.
+const stdinClosed = Effect.callback<void>((resume) => {
+  if (process.stdin.readableEnded || process.stdin.destroyed) {
+    resume(Effect.void);
+    return;
+  }
+  const done = () => resume(Effect.void);
+  process.stdin.once("end", done);
+  process.stdin.once("close", done);
+  return Effect.sync(() => {
+    process.stdin.off("end", done);
+    process.stdin.off("close", done);
+  });
+});
+
+const mcpLayer = McpServer.toolkit(Notes).pipe(
   Layer.provide([Handlers, Author]),
   // Its own author is the fallback: Author sets each call's.
   Layer.provide([Client.layer("agent"), Server]),
   Layer.provide([ClientConfig.layer, BunStdio.layer]),
   // stdout is the protocol; anything logged goes to stderr.
   Layer.provide(Layer.succeed(Logger.LogToStderr, true)),
-  Layer.launch,
-  BunRuntime.runMain,
 );
+
+Effect.scoped(Layer.build(mcpLayer).pipe(Effect.andThen(stdinClosed))).pipe(BunRuntime.runMain);

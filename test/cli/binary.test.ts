@@ -16,14 +16,41 @@ const dir = mkdtempSync(join(tmpdir(), "pad-binary-"));
 const pad = join(dir, "pad");
 let server: TestServer;
 
+const buildTarget = async (target: string, outfile: string) => {
+  const proc = Bun.spawn(["bun", "scripts/build.ts", target, `--outfile=${outfile}`], {
+    cwd: ROOT,
+    stdout: "ignore",
+    stderr: "pipe",
+  });
+  const [code, err] = await Promise.all([proc.exited, new Response(proc.stderr).text()]);
+  if (code !== 0) throw new Error(`build ${target} failed (${code}): ${err}`);
+};
+
 beforeAll(async () => {
-  const build = Bun.spawnSync(["bun", "run", "build:pad", `--outfile=${pad}`], { cwd: ROOT });
-  expect(build.exitCode).toBe(0);
+  await Promise.all([
+    buildTarget("pad", pad),
+    buildTarget("server", join(dir, "pad-server")),
+    buildTarget("mcp", join(dir, "pad-mcp")),
+    buildTarget("services", join(dir, "pad-services")),
+  ]);
   server = await testServer();
   await server.run(
     Effect.flatMap(Effect.service(Store), (s) => s.create({ title: "Binary note" })),
   );
 }, 60_000);
+
+const upAt = async (url: string) => {
+  for (let i = 0; i < 250; i++) {
+    if (
+      await fetch(url).then(
+        (r) => r.ok,
+        () => false,
+      )
+    )
+      return;
+    await Bun.sleep(20);
+  }
+};
 
 afterAll(async () => {
   await server.stop();
@@ -153,16 +180,7 @@ describe("compiled pad", () => {
     });
     try {
       const base = `http://127.0.0.1:${port}`;
-      for (let i = 0; i < 50; i++) {
-        if (
-          await fetch(`${base}/api/health`).then(
-            (r) => r.ok,
-            () => false,
-          )
-        )
-          break;
-        await Bun.sleep(100);
-      }
+      await upAt(`${base}/api/health`);
       const page = await (await fetch(base)).text();
       const script = /src="([^"]+\.js)"/.exec(page)?.[1] ?? "(no script in the page)";
       const statuses = await Promise.all(
@@ -187,28 +205,9 @@ describe("compiled pad", () => {
   });
 });
 
-const upAt = async (url: string) => {
-  for (let i = 0; i < 50; i++) {
-    if (
-      await fetch(url).then(
-        (r) => r.ok,
-        () => false,
-      )
-    )
-      return;
-    await Bun.sleep(100);
-  }
-};
-
 // What production runs (scripts/start.sh): each server built into an executable of its own.
 describe("the servers as executables", () => {
-  const build = (target: string) =>
-    Bun.spawnSync(["bun", "scripts/build.ts", target, `--outfile=${join(dir, `pad-${target}`)}`], {
-      cwd: ROOT,
-    }).exitCode;
-
   test("the API serves the PWA it carries, its lazy chunks prefetched and served", async () => {
-    expect(build("server")).toBe(0);
     const port = "7797";
     const proc = Bun.spawn([join(dir, "pad-server")], {
       env: {
@@ -241,7 +240,6 @@ describe("the servers as executables", () => {
   }, 60_000);
 
   test("the MCP server over HTTP starts and answers its health check", async () => {
-    expect(build("mcp")).toBe(0);
     const port = "7798";
     const proc = Bun.spawn([join(dir, "pad-mcp")], {
       env: {
@@ -267,7 +265,6 @@ describe("the servers as executables", () => {
   // What Railway runs: both in one process. The platform's PORT must go to the API alone, and the
   // MCP server's calls must reach the API beside it, whatever PAD_URL says.
   test("both servers in one process: each on its port, MCP's tools calling the API beside it", async () => {
-    expect(build("services")).toBe(0);
     const [apiPort, mcpPort] = ["7799", "7800"];
     const token = "services-token";
     const mcpBase = `http://127.0.0.1:${mcpPort}`;

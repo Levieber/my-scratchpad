@@ -10,6 +10,7 @@ import {
   openNote,
   poll,
   row,
+  settled,
   useApp,
 } from "@test/e2e/support";
 
@@ -27,8 +28,12 @@ describeE2E("a slow network", () => {
     await page.getByRole("combobox", { name: "Search" }).fill("zeta");
     await row(page, "zeta two").waitFor();
 
+    const delivered = page.waitForResponse(
+      (r) => LIST.test(r.url()) && r.request().method() === "GET",
+    );
     await first.release();
-    await Bun.sleep(400);
+    await delivered;
+    await settled(page);
     expect(await row(page, "alpha one").count()).toBe(0);
     expect(await row(page, "zeta two").count()).toBe(1);
   });
@@ -42,8 +47,9 @@ describeE2E("a slow network", () => {
     expect(await body.inputValue()).toBe("first draft");
 
     // A refresh starts, and its answers (the note as it was) are slow to arrive.
+    const noteUrl = new RegExp(`/api/notes/${note.id}$`);
     const staleList = await holdNext(page);
-    const staleNote = await holdNext(page, new RegExp(`/api/notes/${note.id}$`));
+    const staleNote = await holdNext(page, noteUrl);
     await poll(page);
     await Promise.all([staleList.started, staleNote.started]);
 
@@ -52,8 +58,14 @@ describeE2E("a slow network", () => {
     await eventually(async () => expect((await app.api.get(note.id)).body).toBe("second draft"));
     await page.getByRole("status").filter({ hasText: "saved" }).waitFor();
 
-    await Promise.all([staleList.release(), staleNote.release()]);
-    await Bun.sleep(400);
+    const listDone = page.waitForResponse(
+      (r) => LIST.test(r.url()) && r.request().method() === "GET",
+    );
+    const noteDone = page.waitForResponse(
+      (r) => noteUrl.test(r.url()) && r.request().method() === "GET",
+    );
+    await Promise.all([staleList.release(), staleNote.release(), listDone, noteDone]);
+    await settled(page);
     expect(await body.inputValue()).toBe("second draft");
   });
 
@@ -78,19 +90,31 @@ describeE2E("a slow network", () => {
       });
     });
 
-    // Every list answer takes 700 ms to arrive, and holds what the server had when asked.
-    await page.route(LIST, async (route) => {
-      const response = await route.fetch();
-      await Bun.sleep(700);
-      await route.fulfill({ response });
-    });
+    // Hold a stale 0/2 list answer across the tick so it arrives only after the server has 1/2.
+    const stale = await holdNext(page);
+    await poll(page);
+    await stale.started;
+
     await openNote(page, "Chores");
+    const saved = page.waitForResponse(
+      (r) => /\/api\/notes\//.test(r.url()) && r.request().method() === "PATCH",
+    );
     await page.getByRole("checkbox", { name: "dishes" }).click();
-    for (let i = 0; i < 4; i++) {
-      await Bun.sleep(500);
-      await poll(page);
-    }
-    await Bun.sleep(1_000);
+    await counter.getByText("1/2").waitFor();
+    await saved;
+
+    const staleDone = page.waitForResponse(
+      (r) => LIST.test(r.url()) && r.request().method() === "GET",
+    );
+    await Promise.all([stale.release(), staleDone]);
+    await settled(page);
+
+    const freshDone = page.waitForResponse(
+      (r) => LIST.test(r.url()) && r.request().method() === "GET",
+    );
+    await poll(page);
+    await freshDone;
+    await settled(page);
 
     const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
     expect(seen).toEqual(["0/2", "1/2"]);
