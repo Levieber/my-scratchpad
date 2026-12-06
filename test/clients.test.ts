@@ -5,11 +5,12 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { ROOT, testServer } from "@test/support";
+import { ROOT } from "@test/support";
 import type * as Command from "effect/cli/Command";
 
 import { commands } from "@/cli/commands/all";
 import { Notes } from "@/mcp/tools";
+import { openapi } from "@/server/docs/openapi";
 import { GROUP_BY_SHAPES, KnownViewOptions, SortOption } from "@/shared/domain";
 import { embedOptions, readEmbed } from "@/shared/embeds";
 
@@ -55,25 +56,17 @@ function isPadCommand(line: string) {
 describe("docs/clients.md: views", () => {
   const rows = table("Views");
 
-  test("every view endpoint has a row", async () => {
-    const server = await testServer();
-    try {
-      const openapi = (await (await fetch(new URL("/openapi.json", server.url))).json()) as {
-        paths: Record<string, Record<string, unknown>>;
-      };
-      const endpoints = Object.entries(openapi.paths)
-        .filter(([path]) => path.includes("/views"))
-        .flatMap(([path, ops]) =>
-          Object.keys(ops)
-            .filter((method) => method !== "parameters")
-            .map((method) => `${method.toUpperCase()} ${path}`),
-        );
-      expect(
-        rows.map(([, api]) => quoted(api!)[0]).toSorted((a, b) => a!.localeCompare(b!)),
-      ).toEqual(endpoints.toSorted((a, b) => a.localeCompare(b)));
-    } finally {
-      await server.stop();
-    }
+  test("every view endpoint has a row", () => {
+    const endpoints = Object.entries(openapi.paths)
+      .filter(([path]) => path.includes("/views"))
+      .flatMap(([path, ops]) =>
+        Object.keys(ops)
+          .filter((method) => method !== "parameters")
+          .map((method) => `${method.toUpperCase()} ${path}`),
+      );
+    expect(rows.map(([, api]) => quoted(api!)[0]).toSorted((a, b) => a!.localeCompare(b!))).toEqual(
+      endpoints.toSorted((a, b) => a.localeCompare(b)),
+    );
   });
 
   test("each row names a pad command and an MCP tool that exist, or says why not", () => {
@@ -113,15 +106,15 @@ function optionFields() {
   });
 }
 
-/** A block that sets each option field, with the key the doc says sets it. */
-const BLOCKS: Record<string, { key: string; block: string }> = {
-  "sort.by": { key: "sort:", block: "sort: title" },
-  "sort.desc": { key: "sort:", block: "sort: title desc" },
-  "groupBy.by": { key: "group:", block: "group: checklist" },
-  "groupBy.prefix": { key: "group:", block: "group: stage" },
-  "groupBy.columns": { key: "columns:", block: "group: status\ncolumns: todo" },
-  "groupBy.tags": { key: "columns:", block: "group: tags\ncolumns: urgent" },
-  "groupBy.hideNone": { key: "none:", block: "group: status\nnone: hide" },
+/** A block that sets each option field; its last line's key is the one the doc must name. */
+const BLOCKS: Record<string, string> = {
+  "sort.by": "sort: title",
+  "sort.desc": "sort: title desc",
+  "groupBy.by": "group: checklist",
+  "groupBy.prefix": "group: stage",
+  "groupBy.columns": "group: status\ncolumns: todo",
+  "groupBy.tags": "group: tags\ncolumns: urgent",
+  "groupBy.hideNone": "group: status\nnone: hide",
 };
 
 describe("docs/clients.md: view options", () => {
@@ -137,9 +130,10 @@ describe("docs/clients.md: view options", () => {
     for (const [option, , cell] of rows) {
       const field = quoted(option!)[0]!;
       if (refusal(cell!)) continue;
-      const example = BLOCKS[field];
-      expect([field, example?.key]).toEqual([field, quoted(cell!)[0]]);
-      const embed = readEmbed(`query: x\n${example!.block}`)!;
+      const block = BLOCKS[field] ?? "";
+      const blockKey = `${block.split("\n").at(-1)?.split(":")[0]}:`;
+      expect([field, blockKey]).toEqual([field, quoted(cell!)[0] ?? "no key"]);
+      const embed = readEmbed(`query: x\n${block}`)!;
       const [name, key] = field.split(".") as [string, string];
       const set = (embedOptions(embed) as Record<string, Record<string, unknown> | undefined>)[
         name

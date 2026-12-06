@@ -74,9 +74,7 @@ export function useEmbedOptions(
   own: Record<string, unknown>,
 ): LayoutOptions {
   const { update } = useViewMutations();
-  const page = usePageOptions(
-    mergeViewOptions(view?.options ?? {}, own) as Record<string, unknown>,
-  );
+  const page = usePageOptions(mergeViewOptions(view?.options ?? {}, own));
   return {
     get: page.get,
     set: (name, next) => {

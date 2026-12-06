@@ -46,7 +46,7 @@ export function useActiveView() {
 const patched = (view: View, { options, ...fields }: ViewPatch): View => ({
   ...view,
   ...fields,
-  options: options ? (mergeViewOptions(view.options, options) as View["options"]) : view.options,
+  options: options ? mergeViewOptions(view.options, options) : view.options,
 });
 
 /** Puts `change` in the views at once; what it returns undoes it. */

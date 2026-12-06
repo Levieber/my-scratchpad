@@ -1,20 +1,10 @@
 // How a board makes its columns from notes, and what moving a note to one does to its tags. Pure,
 // so tested without React; the columns are tags (or the checklist), never fields of their own, so
 // notes, the API and an export stay as they are.
-import { type GroupBy, isObject } from "@/shared/layouts";
+import { DEFAULT_GROUP_BY, type GroupBy, isObject } from "@/shared/layouts";
 import type { Note } from "@/web/lib/api";
 
 const STATUS = "status:";
-
-/**
- * What a board shows when its view chose nothing: status by tag. A `status:` board that names no
- * columns of its own (a pad-view block's `group: status`) gets these too.
- */
-export const DEFAULT_GROUP_BY = {
-  by: "prefix",
-  prefix: STATUS,
-  columns: ["todo", "doing", "later", "done"],
-} as const satisfies GroupBy;
 
 export type Column = {
   key: string;
@@ -39,9 +29,6 @@ export function readGroupBy(value: unknown): GroupBy {
   }
   if (value["by"] === "tags" && tags) return { by: "tags", tags, ...hidden };
   if (value["by"] === "checklist") return { by: "checklist" };
-  // No `by`: a hideNone merged over a view that groups by nothing (a block's `none:`), so the
-  // default grouping, hiding its leftover column as asked.
-  if (value["by"] === undefined && hidden) return { ...DEFAULT_GROUP_BY, ...hidden };
   return DEFAULT_GROUP_BY;
 }
 

@@ -22,9 +22,7 @@ export function SharedEmbed({ embed, found }: { embed: Embed; found: SharedNote[
   const key = embedKey(embed);
   const shown = found.find((e) => e.key === key) ?? NONE;
   // What the block sets itself wins over its view's, which is all the server sends.
-  const options = usePageOptions(
-    mergeViewOptions(shown.options, embedOptions(embed)) as Record<string, unknown>,
-  );
+  const options = usePageOptions(mergeViewOptions(shown.options, embedOptions(embed)));
   const label = embed.view ?? embed.query ?? "";
   return (
     <section

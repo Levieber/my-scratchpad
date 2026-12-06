@@ -1,7 +1,7 @@
 import { Field } from "@base-ui/react/field";
 import { useState } from "react";
 
-import type { GroupBy } from "@/shared/layouts";
+import { DEFAULT_GROUP_BY, type GroupBy } from "@/shared/layouts";
 import { ChipSelect } from "@/web/components/shell/chip";
 import { FormField } from "@/web/components/shell/form-field";
 import { Button } from "@/web/components/ui/button";
@@ -9,7 +9,7 @@ import { Checkbox } from "@/web/components/ui/checkbox";
 import { Input } from "@/web/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/ui/popover";
 import { ToggleGroup, ToggleGroupItem } from "@/web/components/ui/toggle-group";
-import { DEFAULT_GROUP_BY, noneLabel } from "@/web/lib/board";
+import { noneLabel } from "@/web/lib/board";
 
 const MODES = [
   ["prefix", "Tag prefix"],

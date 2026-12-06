@@ -101,22 +101,28 @@ export const readAppendText = (req: Request) =>
     return text ?? "";
   });
 
-/**
- * `POST /api/notes/:id/share`: nothing, or `embeds: true` to share what its views show and
- * `links: true` the notes it links to.
- */
-export const readShareInput = (req: Request) =>
+/** A body that may be left out (an empty object then), or else must be a JSON object. */
+export const readOptionalObject = (req: Request) =>
   Effect.gen(function* () {
     const text = yield* Effect.orDie(req.text);
-    if (!text.trim()) return { embeds: false, links: false };
+    if (!text.trim()) return {};
     const body: unknown = yield* Effect.try({
       try: () => JSON.parse(text),
       catch: () => refuse("invalidJson", 400),
     });
     if (!body || typeof body !== "object" || Array.isArray(body))
       return yield* refuse("invalidBody", 400, "send an object, or nothing");
-    const flag = (name: "embeds" | "links") =>
-      name in body ? (body as Record<string, unknown>)[name] : undefined;
+    return body as Record<string, unknown>;
+  });
+
+/**
+ * `POST /api/notes/:id/share`: nothing, or `embeds: true` to share what its views show and
+ * `links: true` the notes it links to.
+ */
+export const readShareInput = (req: Request) =>
+  Effect.gen(function* () {
+    const body = yield* readOptionalObject(req);
+    const flag = (name: "embeds" | "links") => (name in body ? body[name] : undefined);
     for (const name of ["embeds", "links"] as const)
       if (flag(name) !== undefined && typeof flag(name) !== "boolean")
         return yield* refuse("invalidBody", 400, `${name} must be a boolean`);

@@ -53,7 +53,7 @@ describe("readEmbed", () => {
       query: "x",
       limit: 10,
       none: "show",
-      sort: { by: "updated" },
+      sort: { by: "updated", desc: false },
     });
     expect(readEmbed("query: x\nnone: maybe\nsort: colour")).toEqual({ query: "x", limit: 10 });
   });
@@ -97,7 +97,7 @@ describe("embedOptions", () => {
       sort: { by: "title", desc: true },
     });
     // desc: false, so an ascending sort: doesn't keep the desc of a view sorted backwards.
-    expect(embedOptions({ sort: { by: "updated" } })).toEqual({
+    expect(embedOptions({ sort: { by: "updated", desc: false } })).toEqual({
       sort: { by: "updated", desc: false },
     });
   });

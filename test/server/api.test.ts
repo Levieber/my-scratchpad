@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import type { Note } from "@/shared/domain";
-import { LAYOUT_KEYS } from "@/shared/layouts";
+import { DEFAULT_GROUP_BY, LAYOUT_KEYS } from "@/shared/layouts";
 import { DIALECT, DIALECT_VERSION } from "@/shared/markdown";
 
 let server: TestServer | undefined;
@@ -397,19 +397,30 @@ describe("notes API", () => {
       query: "#x",
       options: {
         groupBy: { by: "prefix", prefix: "status:", columns: ["todo"], hideNone: true },
-        sort: { by: "title" },
+        sort: { by: "title", desc: true },
       },
     });
     const path = `/api/views/${made.data.id}`;
     const tags = await call("PATCH", path, { options: { groupBy: { by: "tags", tags: ["a"] } } });
     expect(tags.data.options).toEqual({
       groupBy: { by: "tags", tags: ["a"] },
-      sort: { by: "title" },
+      sort: { by: "title", desc: true },
     });
     const hidden = await call("PATCH", path, { options: { groupBy: { hideNone: true } } });
     expect(hidden.data.options.groupBy).toEqual({ by: "tags", tags: ["a"], hideNone: true });
     const listed = (await call("GET", "/api/views")).data as { id: string }[];
     expect(listed.find((v) => v.id === made.data.id)).toEqual(hidden.data);
+  });
+
+  test("a hideNone sent to a view that groups by nothing hides the default board's column", async () => {
+    const made = await call("POST", "/api/views", { name: "Ungrouped", query: "#x" });
+    const hidden = await call("PATCH", `/api/views/${made.data.id}`, {
+      options: { groupBy: { hideNone: true } },
+    });
+    expect([hidden.status, hidden.data.options.groupBy]).toEqual([
+      200,
+      { ...DEFAULT_GROUP_BY, hideNone: true },
+    ]);
   });
 
   test("copies a view: the same search, layout and options, under a free name or the one given", async () => {

@@ -44,6 +44,9 @@ export const TABLE_COLUMNS = ["title", "kind", "tags", "author", "progress", "up
 
 export type TableColumn = (typeof TABLE_COLUMNS)[number];
 
+export const isTableColumn = (value: unknown): value is TableColumn =>
+  typeof value === "string" && (TABLE_COLUMNS as readonly string[]).includes(value);
+
 /**
  * How a board makes its columns (`options.groupBy`); see web/lib/board.ts. `hideNone` (since v2)
  * leaves out the column for notes in none of the others: they still match the view's search.
@@ -71,17 +74,34 @@ export function mergePatch(target: unknown, patch: unknown): unknown {
 }
 
 /**
+ * What a board shows when its view chose nothing: status by tag. A `status:` board that names no
+ * columns of its own (a pad-view block's `group: status`) gets these too.
+ */
+export const DEFAULT_GROUP_BY = {
+  by: "prefix",
+  prefix: "status:",
+  columns: ["todo", "doing", "later", "done"],
+} as const satisfies GroupBy;
+
+/**
  * A view's options with `patch` applied, as the server stores them and every client shows them:
  * RFC 7396 (mergePatch), but a `groupBy` that names its `by` keeps only the keys it sends, as
  * Kubernetes' `retainKeys` does. A grouping takes one of several shapes (GroupBy), which a plain
  * merge would mix: the old shape's `prefix`, `columns` or `hideNone` would survive into the new.
- * One without `by` (`{ groupBy: { hideNone: true } }`) merges like anything else.
+ * Without `by` it merges like anything else, over the default grouping when there was none, so
+ * `{ groupBy: { hideNone: true } }` means the same on every view. `sort` has one shape, so it
+ * merges: what a newer app added to it survives a re-sort, and a client sends `desc` to change it.
  */
-export function mergeViewOptions(current: unknown, patch: unknown): unknown {
-  const merged = mergePatch(current, patch);
-  const grouping = isObject(patch) ? patch["groupBy"] : undefined;
-  if (isObject(merged) && isObject(grouping) && typeof grouping["by"] === "string")
-    merged["groupBy"] = mergePatch({}, grouping);
+export function mergeViewOptions(
+  current: Record<string, unknown>,
+  patch: Record<string, unknown>,
+): Record<string, unknown> {
+  const merged = mergePatch(current, patch) as Record<string, unknown>;
+  const grouping = patch["groupBy"];
+  if (isObject(grouping))
+    if (typeof grouping["by"] === "string") merged["groupBy"] = mergePatch({}, grouping);
+    else if (!isObject(current["groupBy"]))
+      merged["groupBy"] = mergePatch(DEFAULT_GROUP_BY, grouping);
   return merged;
 }
 

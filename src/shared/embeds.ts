@@ -20,7 +20,7 @@
 // A block sets every view option a view can (docs/clients.md, View options); test/clients.test.ts
 // fails when a new option has no key here.
 
-import { TABLE_COLUMNS, type TableColumn } from "./layouts";
+import { isTableColumn, type TableColumn } from "./layouts";
 
 export const EMBED_LANG = "pad-view";
 
@@ -44,17 +44,15 @@ export type Embed = {
   /** Whether a board shows its column for notes in none of the others (`groupBy.hideNone`). */
   none?: "hide" | "show";
   /** A table's order: a column, and `desc` after it to run backwards. */
-  sort?: { by: TableColumn; desc?: true };
+  sort?: { by: TableColumn; desc: boolean };
 };
-
-const isColumn = (v: string | undefined): v is TableColumn =>
-  (TABLE_COLUMNS as readonly (string | undefined)[]).includes(v);
 
 /** `sort: <column> [desc]`, or nothing for a column no table has. */
 function readSort(text: string | undefined): Embed["sort"] {
   const [by, order] = (text ?? "").toLowerCase().split(/\s+/);
-  if (!isColumn(by)) return undefined;
-  return order === "desc" ? { by, desc: true } : { by };
+  if (!isTableColumn(by)) return undefined;
+  // `desc` always said: merged over a view sorted backwards, an ascending sort: must say so.
+  return { by, desc: order === "desc" };
 }
 
 /**
@@ -117,26 +115,20 @@ export function embedOptions({
   none,
   sort,
 }: Pick<Embed, "group" | "columns" | "none" | "sort">): Record<string, unknown> {
-  const grouping = groupOf(group, columns);
-  const hidden = none === "hide" ? { hideNone: true } : {};
   const groupBy =
-    grouping?.by === "checklist"
-      ? grouping
-      : grouping
-        ? { ...grouping, ...hidden }
-        : none
-          ? { hideNone: none === "hide" ? true : null }
-          : undefined;
-  // `desc` always sent: merged over a view sorted backwards, an ascending `sort:` would keep its desc.
-  return { ...(groupBy && { groupBy }), ...(sort && { sort: { by: sort.by, desc: !!sort.desc } }) };
+    groupOf(group, columns, none === "hide") ?? (none && { hideNone: none === "hide" || null });
+  return { ...(groupBy && { groupBy }), ...(sort && { sort }) };
 }
 
-function groupOf(group: string | undefined, columns: string[] | undefined) {
+/** The block's own grouping, if `group:` names one it can show; a checklist has no leftovers. */
+function groupOf(group: string | undefined, columns: string[] | undefined, hide: boolean) {
   if (!group) return undefined;
   if (group === "checklist") return { by: "checklist" } as const;
-  if (group === "tags") return columns?.length ? { by: "tags", tags: columns } : undefined;
+  const hidden = hide && { hideNone: true };
+  if (group === "tags")
+    return columns?.length ? { by: "tags", tags: columns, ...hidden } : undefined;
   const prefix = /[:/=-]$/.test(group) ? group : `${group}:`;
-  return { by: "prefix", prefix, ...(columns?.length && { columns }) };
+  return { by: "prefix", prefix, ...(columns?.length && { columns }), ...hidden };
 }
 
 /**

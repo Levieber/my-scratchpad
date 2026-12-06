@@ -6,7 +6,7 @@ import type * as SqlClient from "effect/sql/SqlClient";
 import type { ArchiveView } from "@/shared/archive";
 import { KnownViewOptions, type NewView, View, type ViewPatch } from "@/shared/domain";
 import { newId } from "@/shared/ids";
-import { isObject, mergeViewOptions } from "@/shared/layouts";
+import { mergeViewOptions } from "@/shared/layouts";
 
 import { InvalidViewOptions, ViewExists, ViewInTrash, ViewNotFound } from "./errors";
 import { nowIso, run } from "./sql";
@@ -31,7 +31,6 @@ const checkKnown = Schema.decodeUnknownEffect(KnownViewOptions);
 const mergeOptions = (options: Record<string, unknown>, patch: Record<string, unknown>) =>
   Effect.gen(function* () {
     const merged = mergeViewOptions(options, patch);
-    if (!isObject(merged)) return yield* new InvalidViewOptions({ reason: "Expected an object" });
     const touched = Object.fromEntries(
       Object.keys(patch).flatMap((key) => (key in merged ? [[key, merged[key]]] : [])),
     );
@@ -80,6 +79,28 @@ export const makeViews = (sql: SqlClient.SqlClient) => {
             : Effect.void,
     );
 
+  /** The view `id` names, if it isn't in the trash. */
+  const liveView = (id: string) =>
+    Effect.gen(function* () {
+      const [row] = yield* sql`SELECT * FROM views WHERE id = ${id} AND deleted_at IS NULL`;
+      if (!row) return yield* new ViewNotFound({ id });
+      return yield* decodeView(row);
+    });
+
+  /** Every view's name, lowercase, Recently deleted's too. */
+  const takenNames = Effect.map(
+    sql<{ name: string }>`SELECT name FROM views`,
+    (rows) => new Set(rows.map((r) => r.name.toLowerCase())),
+  );
+
+  /** Saves a new view, refused when another has its name. */
+  const insertView = (view: View) =>
+    Effect.gen(function* () {
+      yield* checkName(view.name);
+      yield* sql`INSERT INTO views ${sql.insert({ ...view, options: JSON.stringify(view.options) })}`;
+      return view;
+    });
+
   // Each view as decoded, beside when it went to the trash (null: it isn't there).
   const listViews = (where: string) =>
     Effect.flatMap(sql`SELECT * FROM views WHERE ${sql.literal(where)} ORDER BY name`, (rows) =>
@@ -119,17 +140,14 @@ export const makeViews = (sql: SqlClient.SqlClient) => {
     createView: (input: NewView) =>
       run(
         Effect.gen(function* () {
-          const view: View = {
+          return yield* insertView({
             id: newId(),
             name: input.name,
             query: input.query,
             layout: input.layout ?? null,
             options: yield* mergeOptions({}, input.options ?? {}),
             created_at: yield* nowIso,
-          };
-          yield* checkName(view.name);
-          yield* sql`INSERT INTO views ${sql.insert({ ...view, options: JSON.stringify(view.options) })}`;
-          return view;
+          });
         }).pipe(sql.withTransaction),
       ),
 
@@ -141,21 +159,13 @@ export const makeViews = (sql: SqlClient.SqlClient) => {
     copyView: (id: string, name?: string) =>
       run(
         Effect.gen(function* () {
-          const [row] = yield* sql`SELECT * FROM views WHERE id = ${id} AND deleted_at IS NULL`;
-          if (!row) return yield* new ViewNotFound({ id });
-          const source = yield* decodeView(row);
-          const taken = new Set(
-            (yield* sql<{ name: string }>`SELECT name FROM views`).map((r) => r.name.toLowerCase()),
-          );
-          const view: View = {
+          const source = yield* liveView(id);
+          return yield* insertView({
             ...source,
             id: newId(),
-            name: name ?? freeCopyName(source.name, taken),
+            name: name ?? freeCopyName(source.name, yield* takenNames),
             created_at: yield* nowIso,
-          };
-          yield* checkName(view.name);
-          yield* sql`INSERT INTO views ${sql.insert({ ...view, options: JSON.stringify(view.options) })}`;
-          return view;
+          });
         }).pipe(sql.withTransaction),
       ),
 
@@ -163,9 +173,7 @@ export const makeViews = (sql: SqlClient.SqlClient) => {
     updateView: (id: string, patch: ViewPatch) =>
       run(
         Effect.gen(function* () {
-          const [row] = yield* sql`SELECT * FROM views WHERE id = ${id} AND deleted_at IS NULL`;
-          if (!row) return yield* new ViewNotFound({ id });
-          const current = yield* decodeView(row);
+          const current = yield* liveView(id);
           const view: View = {
             ...current,
             ...(patch.name !== undefined && { name: patch.name }),

@@ -20,7 +20,7 @@ A view's layout can be cleared, back to each device's choice, everywhere: "Each 
 
 ## View options
 
-How a view is shown (`options` on a view, `LAYOUT_OPTIONS` in `src/shared/domain.ts`). `pad` (`--options`) and MCP (`options`) take any of them as a merge patch, merged as the server merges it (`mergeViewOptions` in `src/shared/layouts.ts`: a `groupBy` that names its `by` replaces the old one, as Kubernetes' `retainKeys` does; everything else is RFC 7396).
+How a view is shown (`options` on a view, `LAYOUT_OPTIONS` in `src/shared/domain.ts`). `pad` (`--options`) and MCP (`options`) take any of them as a merge patch, merged as the server merges it (`mergeViewOptions` in `src/shared/layouts.ts`: a `groupBy` that names its `by` replaces the old one, as Kubernetes' `retainKeys` does; one without `by` merges, over the default status board when the view had none; everything else is RFC 7396).
 
 | Option             | PWA                                          | `pad-view` block |
 | ------------------ | -------------------------------------------- | ---------------- |

@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 
 import type { Note } from "@/shared/domain";
 import type { GroupBy } from "@/shared/layouts";
-import { columnsOf, DEFAULT_GROUP_BY, movable, movedTags, readGroupBy } from "@/web/lib/board";
+import { DEFAULT_GROUP_BY } from "@/shared/layouts";
+import { columnsOf, movable, movedTags, readGroupBy } from "@/web/lib/board";
 
 const note = (id: string, tags: string[], progress = { done: 0, total: 0 }): Note => ({
   id,
@@ -109,11 +110,6 @@ describe("readGroupBy", () => {
     expect(readGroupBy({ by: "prefix", prefix: "" })).toEqual(DEFAULT_GROUP_BY);
     expect(readGroupBy({ by: "assignee" })).toEqual(DEFAULT_GROUP_BY);
     expect(readGroupBy(undefined)).toEqual(DEFAULT_GROUP_BY);
-  });
-
-  test("a hideNone with no grouping (a block's none: over a view that has none) hides the default's", () => {
-    expect(readGroupBy({ hideNone: true })).toEqual({ ...DEFAULT_GROUP_BY, hideNone: true });
-    expect(readGroupBy({ by: "assignee", hideNone: true })).toEqual(DEFAULT_GROUP_BY);
   });
 
   test("status: without columns of its own gets the default's; chosen columns stay as chosen", () => {

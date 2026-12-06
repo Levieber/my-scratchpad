@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema";
 
 import { KnownViewOptions, LAYOUT_OPTIONS } from "@/shared/domain";
 import {
+  DEFAULT_GROUP_BY,
   DEFAULT_LAYOUT,
   LAYOUT_KEYS,
   LAYOUTS,
@@ -90,7 +91,7 @@ describe("mergeViewOptions", () => {
     ).toMatchObject({ groupBy: { by: "checklist" } });
   });
 
-  test("a groupBy without by, and every other option, merge per RFC 7396", () => {
+  test("a groupBy without by, and every other option (sort too), merge per RFC 7396", () => {
     expect(
       mergeViewOptions(current, { groupBy: { hideNone: null }, sort: { desc: null } }),
     ).toEqual({
@@ -101,8 +102,11 @@ describe("mergeViewOptions", () => {
     expect(mergeViewOptions(current, { groupBy: null, swimlanes: null })).toEqual({
       sort: { by: "title", desc: true },
     });
+  });
+
+  test("a groupBy without by over a view that groups by nothing merges over the default", () => {
     expect(mergeViewOptions({}, { groupBy: { hideNone: true } })).toEqual({
-      groupBy: { hideNone: true },
+      groupBy: { ...DEFAULT_GROUP_BY, hideNone: true },
     });
   });
 

@@ -772,7 +772,7 @@ export const openapi = {
                   options: {
                     ...viewOptions,
                     description:
-                      'A JSON Merge Patch (RFC 7396) on the view\'s options: keys merge, null removes one. Send only what changed, so options another client set survive. The one exception (retainKeys): a `groupBy` that names its `by` replaces the view\'s whole, keeping only the keys sent; one without `by` (`{"groupBy":{"hideNone":true}}`) merges',
+                      'A JSON Merge Patch (RFC 7396) on the view\'s options: keys merge, null removes one. Send only what changed, so options another client set survive. The one exception (retainKeys): a `groupBy` that names its `by` replaces the view\'s whole, keeping only the keys sent; one without `by` (`{"groupBy":{"hideNone":true}}`) merges, over the default grouping (status) when the view had none',
                   },
                 },
               },
