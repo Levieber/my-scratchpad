@@ -15,12 +15,14 @@ import { Button } from "@/web/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/web/components/ui/dialog";
 import { Input } from "@/web/components/ui/input";
 import { layoutLabel } from "@/web/components/views/view-menu";
+import { useSearch } from "@/web/hooks/search.hook";
 import { useStore } from "@/web/hooks/store.hook";
 import {
   changingSearch,
   deletingView,
   type NameRefusal,
   renamingView,
+  useActiveView,
   useViewMutations,
 } from "@/web/hooks/views.hook";
 import type { View } from "@/web/lib/api";
@@ -99,6 +101,8 @@ export function RenameViewDialog() {
 export function ChangeSearchDialog() {
   const { view, shown } = useShown(changingSearch);
   const { update } = useViewMutations();
+  const active = useActiveView();
+  const { filter } = useSearch();
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<View | null>(null);
   if (view !== editing) {
@@ -114,7 +118,11 @@ export function ChangeSearchDialog() {
             e.preventDefault();
             const next = query.trim();
             if (!view || !next) return;
-            if (next !== view.query) update(view, { query: next });
+            if (next !== view.query) {
+              update(view, { query: next });
+              // The view on screen follows its new search; otherwise it would stop being in force.
+              if (active?.id === view.id) filter(next);
+            }
             changingSearch.set(null);
           }}
         >

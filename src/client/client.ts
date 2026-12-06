@@ -129,7 +129,11 @@ const make = Effect.fnUntraced(function* ({
       req<View>("PATCH", `/api/views/${encodeURIComponent(id)}`, patch),
     /** The view again under `name`, or the first free "<name> copy" when none is given. */
     copyView: (id: string, name?: string) =>
-      req<View>("POST", `/api/views/${encodeURIComponent(id)}/copy`, name ? { name } : undefined),
+      req<View>(
+        "POST",
+        `/api/views/${encodeURIComponent(id)}/copy`,
+        name === undefined ? undefined : { name },
+      ),
     /** To the trash; it keeps its name there. */
     deleteView: (id: string) => req<void>("DELETE", `/api/views/${encodeURIComponent(id)}`),
     restoreView: (id: string) => req<View>("POST", `/api/views/${encodeURIComponent(id)}/restore`),

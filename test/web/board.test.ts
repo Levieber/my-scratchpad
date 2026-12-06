@@ -111,6 +111,11 @@ describe("readGroupBy", () => {
     expect(readGroupBy(undefined)).toEqual(DEFAULT_GROUP_BY);
   });
 
+  test("a hideNone with no grouping (a block's none: over a view that has none) hides the default's", () => {
+    expect(readGroupBy({ hideNone: true })).toEqual({ ...DEFAULT_GROUP_BY, hideNone: true });
+    expect(readGroupBy({ by: "assignee", hideNone: true })).toEqual(DEFAULT_GROUP_BY);
+  });
+
   test("status: without columns of its own gets the default's; chosen columns stay as chosen", () => {
     expect(readGroupBy({ by: "prefix", prefix: "status:" })).toEqual(DEFAULT_GROUP_BY);
     expect(readGroupBy({ by: "prefix", prefix: "status:", columns: [] })).toEqual({

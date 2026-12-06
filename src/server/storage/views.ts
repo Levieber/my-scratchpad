@@ -54,7 +54,7 @@ const freeCopyName = (name: string, taken: ReadonlySet<string>) => {
   for (let n = 1; ; n++) {
     const suffix = n === 1 ? " copy" : ` copy ${n}`;
     // The name is cut, not the suffix, so a name at the 64-character limit still gets one.
-    const candidate = name.slice(0, 64 - suffix.length) + suffix;
+    const candidate = name.slice(0, 64 - suffix.length).trimEnd() + suffix;
     if (!taken.has(candidate.toLowerCase())) return candidate;
   }
 };

@@ -84,6 +84,8 @@ describe("embedOptions", () => {
     // No by: it merges into whatever the view groups by (shared/layouts.ts mergeViewOptions).
     expect(embedOptions({ none: "hide" })).toEqual({ groupBy: { hideNone: true } });
     expect(embedOptions({ none: "show" })).toEqual({ groupBy: { hideNone: null } });
+    // A group: it can't show is left out, so none: still changes the view's grouping.
+    expect(embedOptions({ group: "tags", none: "hide" })).toEqual({ groupBy: { hideNone: true } });
     // The checklist has no column for notes in none of the others.
     expect(embedOptions({ group: "checklist", none: "hide" })).toEqual({
       groupBy: { by: "checklist" },
@@ -94,7 +96,10 @@ describe("embedOptions", () => {
     expect(embedOptions({ sort: { by: "title", desc: true } })).toEqual({
       sort: { by: "title", desc: true },
     });
-    expect(embedOptions({ sort: { by: "updated" } })).toEqual({ sort: { by: "updated" } });
+    // desc: false, so an ascending sort: doesn't keep the desc of a view sorted backwards.
+    expect(embedOptions({ sort: { by: "updated" } })).toEqual({
+      sort: { by: "updated", desc: false },
+    });
   });
 
   test("nothing it can show is no option: tags without columns, columns without a group", () => {

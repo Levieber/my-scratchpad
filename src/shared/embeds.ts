@@ -124,10 +124,11 @@ export function embedOptions({
       ? grouping
       : grouping
         ? { ...grouping, ...hidden }
-        : none && !group
+        : none
           ? { hideNone: none === "hide" ? true : null }
           : undefined;
-  return { ...(groupBy && { groupBy }), ...(sort && { sort }) };
+  // `desc` always sent: merged over a view sorted backwards, an ascending `sort:` would keep its desc.
+  return { ...(groupBy && { groupBy }), ...(sort && { sort: { by: sort.by, desc: !!sort.desc } }) };
 }
 
 function groupOf(group: string | undefined, columns: string[] | undefined) {

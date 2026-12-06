@@ -39,6 +39,9 @@ export function readGroupBy(value: unknown): GroupBy {
   }
   if (value["by"] === "tags" && tags) return { by: "tags", tags, ...hidden };
   if (value["by"] === "checklist") return { by: "checklist" };
+  // No `by`: a hideNone merged over a view that groups by nothing (a block's `none:`), so the
+  // default grouping, hiding its leftover column as asked.
+  if (value["by"] === undefined && hidden) return { ...DEFAULT_GROUP_BY, ...hidden };
   return DEFAULT_GROUP_BY;
 }
 
