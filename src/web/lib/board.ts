@@ -4,11 +4,16 @@
 import { type GroupBy, isObject } from "@/shared/layouts";
 import type { Note } from "@/web/lib/api";
 
-/** What a board shows when its view chose nothing: the usual to do / doing / done by tag. */
+const STATUS = "status:";
+
+/**
+ * What a board shows when its view chose nothing: status by tag. A `status:` board that names no
+ * columns of its own (a pad-view block's `group: status`) gets these too.
+ */
 export const DEFAULT_GROUP_BY = {
   by: "prefix",
-  prefix: "status:",
-  columns: ["todo", "doing", "done"],
+  prefix: STATUS,
+  columns: ["todo", "doing", "later", "done"],
 } as const satisfies GroupBy;
 
 export type Column = {
@@ -26,9 +31,13 @@ export function readGroupBy(value: unknown): GroupBy {
   if (!isObject(value)) return DEFAULT_GROUP_BY;
   const columns = strings(value["columns"]);
   const tags = strings(value["tags"]);
-  if (value["by"] === "prefix" && typeof value["prefix"] === "string" && value["prefix"])
-    return { by: "prefix", prefix: value["prefix"], ...(columns && { columns }) };
-  if (value["by"] === "tags" && tags) return { by: "tags", tags };
+  const hidden = value["hideNone"] === true && { hideNone: true };
+  if (value["by"] === "prefix" && typeof value["prefix"] === "string" && value["prefix"]) {
+    const prefix = value["prefix"];
+    const chosen = columns ?? (prefix === STATUS ? DEFAULT_GROUP_BY.columns : null);
+    return { by: "prefix", prefix, ...(chosen && { columns: chosen }), ...hidden };
+  }
+  if (value["by"] === "tags" && tags) return { by: "tags", tags, ...hidden };
   if (value["by"] === "checklist") return { by: "checklist" };
   return DEFAULT_GROUP_BY;
 }
@@ -57,7 +66,9 @@ const CHECKLIST = [
  * The board's columns, in order, each with its notes in the order given. With a prefix, the
  * declared columns come first (shown even when empty, so there is somewhere to move a note to),
  * then any other value in use, alphabetically. A note goes in the first column it qualifies for,
- * so one with two statuses shows once. The "none" column comes last.
+ * so one with two statuses shows once. The "none" column comes last, unless `hideNone` leaves it
+ * out: its notes are then on no column, though they still match the search (and the list shows
+ * them).
  */
 export function columnsOf(notes: readonly Note[], g: GroupBy): Column[] {
   if (g.by === "checklist")
@@ -88,7 +99,7 @@ export function columnsOf(notes: readonly Note[], g: GroupBy): Column[] {
   }));
   const none: Column = { key: NONE, label: noneLabel(g), notes: [], tag: null };
   for (const n of notes) (columns.find((c) => n.tags.includes(c.tag!)) ?? none).notes.push(n);
-  return [...columns, none];
+  return g.hideNone ? columns : [...columns, none];
 }
 
 const unique = (values: readonly string[]) => [...new Set(values)];
@@ -97,7 +108,8 @@ const unique = (values: readonly string[]) => [...new Set(values)];
 // columns pad names itself ("No status", "Under way"); the tag stays as it is written.
 const labelOf = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 
-const noneLabel = (g: GroupBy) =>
+/** The heading of the column for notes in none of the others ("No status"). */
+export const noneLabel = (g: GroupBy) =>
   g.by === "prefix" ? `No ${g.prefix.replace(/[:/=-]+$/, "")}` : "None of these";
 
 /**

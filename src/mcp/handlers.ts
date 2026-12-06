@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 
 import { ApiError, Client } from "@/client/client";
 import type { Note } from "@/shared/domain";
+import { wholeGroupBy } from "@/shared/layouts";
 import { TRASH_DAYS } from "@/shared/trash";
 
 import { Notes } from "./tools";
@@ -52,6 +53,16 @@ export const Handlers = Notes.toLayer(
       scratchpad_trash: () => client.trash(),
       scratchpad_views: () => client.views(),
       scratchpad_save_view: (view) => client.createView(view),
+      scratchpad_update_view: ({ name, new_name, options, ...patch }) =>
+        Effect.gen(function* () {
+          const view = byName(yield* client.views(), name);
+          if (!view) return yield* noView(name, "scratchpad_views");
+          return yield* client.updateView(view.id, {
+            name: new_name,
+            ...patch,
+            options: options && wholeGroupBy(view.options, options),
+          });
+        }),
       scratchpad_delete_view: ({ name }) =>
         Effect.gen(function* () {
           const view = byName(yield* client.views(), name);

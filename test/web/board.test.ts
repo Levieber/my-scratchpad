@@ -32,6 +32,7 @@ describe("columnsOf", () => {
     expect(shape(DEFAULT_GROUP_BY, notes)).toEqual([
       ["Todo", ["d"]],
       ["Doing", ["a"]],
+      ["Later", []],
       ["Done", []],
       ["Blocked", ["b"]],
       ["No status", ["c"]],
@@ -54,6 +55,18 @@ describe("columnsOf", () => {
     );
   });
 
+  test("hiding the none column hides the column, not its notes' place in the search", () => {
+    const notes = [note("a", ["status:todo"]), note("b", ["work"])];
+    expect(shape({ ...DEFAULT_GROUP_BY, hideNone: true }, notes).map(([label]) => label)).toEqual([
+      "Todo",
+      "Doing",
+      "Later",
+      "Done",
+    ]);
+    const tags: GroupBy = { by: "tags", tags: ["urgent"], hideNone: true };
+    expect(shape(tags, notes)).toEqual([["Urgent", []]]);
+  });
+
   test("by checklist: from progress, and nothing to move", () => {
     const g: GroupBy = { by: "checklist" };
     const notes = [
@@ -74,7 +87,7 @@ describe("columnsOf", () => {
 
 describe("movedTags", () => {
   test("by prefix: the value changes, every other tag stays", () => {
-    const [, doing, , none] = columnsOf([], DEFAULT_GROUP_BY);
+    const [, doing, , , none] = columnsOf([], DEFAULT_GROUP_BY);
     expect(movedTags(["work", "status:todo", "status:x"], DEFAULT_GROUP_BY, doing!)).toEqual([
       "work",
       "status:doing",
@@ -96,5 +109,36 @@ describe("readGroupBy", () => {
     expect(readGroupBy({ by: "prefix", prefix: "" })).toEqual(DEFAULT_GROUP_BY);
     expect(readGroupBy({ by: "assignee" })).toEqual(DEFAULT_GROUP_BY);
     expect(readGroupBy(undefined)).toEqual(DEFAULT_GROUP_BY);
+  });
+
+  test("status: without columns of its own gets the default's; chosen columns stay as chosen", () => {
+    expect(readGroupBy({ by: "prefix", prefix: "status:" })).toEqual(DEFAULT_GROUP_BY);
+    expect(readGroupBy({ by: "prefix", prefix: "status:", columns: [] })).toEqual({
+      by: "prefix",
+      prefix: "status:",
+      columns: [],
+    });
+    expect(readGroupBy({ by: "prefix", prefix: "stage:" })).toEqual({
+      by: "prefix",
+      prefix: "stage:",
+    });
+  });
+
+  test("reads whether the none column is hidden, for prefixes and tags only", () => {
+    expect(readGroupBy({ by: "prefix", prefix: "stage:", hideNone: true })).toEqual({
+      by: "prefix",
+      prefix: "stage:",
+      hideNone: true,
+    });
+    expect(readGroupBy({ by: "tags", tags: ["a"], hideNone: true })).toEqual({
+      by: "tags",
+      tags: ["a"],
+      hideNone: true,
+    });
+    expect(readGroupBy({ by: "tags", tags: ["a"], hideNone: "yes" })).toEqual({
+      by: "tags",
+      tags: ["a"],
+    });
+    expect(readGroupBy({ by: "checklist", hideNone: true })).toEqual({ by: "checklist" });
   });
 });

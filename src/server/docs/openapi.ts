@@ -143,7 +143,7 @@ const viewOptions = {
     },
     groupBy: {
       description:
-        "board: its columns. `prefix`: a column per value of the tags starting with it (`status:` → todo, doing…), `columns` first and shown even when empty. `tags`: a column per tag. `checklist`: by the checklist's progress. Each adds a column for notes in none. Moving a note changes its tags",
+        "board: its columns. `prefix`: a column per value of the tags starting with it (`status:` → todo, doing…), `columns` first and shown even when empty. `tags`: a column per tag. `checklist`: by the checklist's progress. Each adds a column for notes in none, which `hideNone` leaves out for `prefix` and `tags` (the notes still match the search). Without a `groupBy`, or `status:` without `columns`, the app shows todo, doing, later, done. Moving a note changes its tags",
       oneOf: [
         {
           type: "object",
@@ -152,12 +152,17 @@ const viewOptions = {
             by: { const: "prefix" },
             prefix: { type: "string", minLength: 1 },
             columns: { type: "array", items: { type: "string" } },
+            hideNone: { type: "boolean" },
           },
         },
         {
           type: "object",
           required: ["by", "tags"],
-          properties: { by: { const: "tags" }, tags: { type: "array", items: { type: "string" } } },
+          properties: {
+            by: { const: "tags" },
+            tags: { type: "array", items: { type: "string" } },
+            hideNone: { type: "boolean" },
+          },
         },
         { type: "object", required: ["by"], properties: { by: { const: "checklist" } } },
       ],

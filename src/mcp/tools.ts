@@ -6,7 +6,7 @@ import * as Schema from "effect/Schema";
 
 import { ApiError } from "@/client/client";
 import { Kind } from "@/shared/domain";
-import { LAYOUT_KEYS } from "@/shared/layouts";
+import { LAYOUT_KEYS, TABLE_COLUMNS } from "@/shared/layouts";
 import { TRASH_DAYS } from "@/shared/trash";
 
 const described = <S extends Schema.Top>(schema: S, description: string) =>
@@ -189,25 +189,58 @@ const Views = Tool.make("scratchpad_views", {
   .annotate(Tool.Title, "Saved views")
   .annotate(Tool.Readonly, true);
 
+const viewQuery = described(
+  Schema.String,
+  "What goes in the search box: words plus `kind:`, `author:`, `#tag`, `#prefix:*`, `#a|#b`, `in:<page>` and `-` (exclude) operators",
+);
+const layoutText = `How the app shows it: ${LAYOUT_KEYS.join(", ")}`;
+const sortKeys = TABLE_COLUMNS.map((c) => `'${c}'`).join(" | ");
+const optionShapes =
+  "A board's columns: `{ groupBy: { by: 'prefix', prefix: 'status:', columns: ['todo', 'doing', 'later', 'done'], hideNone: true } }` (or `by: 'tags', tags: [...]`, or `by: 'checklist'`; `hideNone` leaves out the column for notes in none). " +
+  `A table's order: \`{ sort: { by: ${sortKeys}, desc: true } }\``;
+const viewOptions = (how: string) =>
+  Schema.optional(
+    described(
+      Schema.Record(Schema.String, Schema.Unknown),
+      `Its layouts' options${how}. ${optionShapes}`,
+    ),
+  );
+
 const SaveView = tool(
   "scratchpad_save_view",
   "Save a search as a named view in the user's app. Only do this when the user asks. A name another view has (one in Recently deleted too) is refused, never overwritten.",
   {
     name: described(Schema.String, "Unique, ignoring case"),
-    query: described(
-      Schema.String,
-      "What goes in the search box: words plus `kind:`, `author:`, `#tag`, `#prefix:*`, `#a|#b`, `in:<page>` and `-` (exclude) operators",
-    ),
+    query: viewQuery,
     layout: Schema.optional(
-      described(
-        Schema.Literals(LAYOUT_KEYS),
-        `How the app shows it: ${LAYOUT_KEYS.join(", ")}; default: each device's own choice`,
-      ),
+      described(Schema.Literals(LAYOUT_KEYS), `${layoutText}; default: each device's own choice`),
     ),
+    options: viewOptions(""),
   },
 ).annotate(Tool.Title, "Save view");
 
 const viewName = described(Schema.String, "The view's name, as scratchpad_views lists it");
+
+const UpdateView = tool(
+  "scratchpad_update_view",
+  "Change a saved view, by its name: rename it, or change its query, layout or layout options. Only what is given changes. Only do this when the user asks.",
+  {
+    name: viewName,
+    new_name: Schema.optional(
+      described(Schema.String, "Rename it; a name another view has is refused"),
+    ),
+    query: Schema.optional(viewQuery),
+    layout: Schema.optional(
+      described(
+        Schema.NullOr(Schema.Literals(LAYOUT_KEYS)),
+        `${layoutText}; null leaves it to each device`,
+      ),
+    ),
+    options: viewOptions(
+      ", as a JSON merge patch (RFC 7396) of the view's: only what changes, null removes a key. A `groupBy` that names its `by` replaces the view's whole; one without it (`{ groupBy: { hideNone: true } }`) merges",
+    ),
+  },
+).annotate(Tool.Title, "Update view");
 
 const DeleteView = tool(
   "scratchpad_delete_view",
@@ -246,6 +279,7 @@ export const Notes = Toolkit.make(
   Trash,
   Views,
   SaveView,
+  UpdateView,
   DeleteView,
   RestoreView,
   Share,

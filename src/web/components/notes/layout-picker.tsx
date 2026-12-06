@@ -1,24 +1,8 @@
-import {
-  KanbanIcon,
-  LayoutGridIcon,
-  ListTreeIcon,
-  ListIcon,
-  type LucideIcon,
-  Table2Icon,
-} from "lucide-react";
-
-import { isLayout, type Layout, LAYOUTS } from "@/shared/layouts";
+import { isLayout, LAYOUTS } from "@/shared/layouts";
+import { LayoutIcon } from "@/web/components/notes/layout-icon";
 import { Hint } from "@/web/components/shell/hint";
 import { ToggleGroup, ToggleGroupItem } from "@/web/components/ui/toggle-group";
 import { useChooseLayout, useLayout } from "@/web/hooks/layout.hook";
-
-const ICONS: Record<Layout, LucideIcon> = {
-  list: ListIcon,
-  grid: LayoutGridIcon,
-  table: Table2Icon,
-  board: KanbanIcon,
-  pages: ListTreeIcon,
-};
 
 /**
  * How the search in force is shown: every layout this app knows (shared/layouts.ts), as a radio
@@ -41,16 +25,13 @@ export function LayoutPicker() {
         if (isLayout(picked)) choose(picked);
       }}
     >
-      {LAYOUTS.map(({ key, label }) => {
-        const Icon = ICONS[key];
-        return (
-          <Hint key={key} label={label}>
-            <ToggleGroupItem value={key} aria-label={label} className="h-9 px-2.5">
-              <Icon />
-            </ToggleGroupItem>
-          </Hint>
-        );
-      })}
+      {LAYOUTS.map(({ key, label }) => (
+        <Hint key={key} label={label}>
+          <ToggleGroupItem value={key} aria-label={label} className="h-9 px-2.5">
+            <LayoutIcon layout={key} />
+          </ToggleGroupItem>
+        </Hint>
+      ))}
     </ToggleGroup>
   );
 }
