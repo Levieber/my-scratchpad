@@ -57,14 +57,19 @@ export function RenameViewDialog() {
       <DialogContent className="sm:max-w-sm">
         <form
           className="flex flex-col gap-4"
-          onSubmit={async (e) => {
+          onSubmit={(e) => {
             e.preventDefault();
             const next = name.trim();
             if (!view || !next) return;
-            if (next === view.name) return renamingView.set(null);
-            const result = await rename(view, next);
-            if (result === "taken" || result === "inTrash") setRefusal(result);
-            else renamingView.set(null);
+            if (next === view.name) {
+              renamingView.set(null);
+              return;
+            }
+            void (async () => {
+              const result = await rename(view, next);
+              if (result === "taken" || result === "inTrash") setRefusal(result);
+              else renamingView.set(null);
+            })();
           }}
         >
           <DialogHeader>

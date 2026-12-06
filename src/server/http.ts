@@ -95,7 +95,7 @@ export const readAppendText = (req: Request) =>
   Effect.gen(function* () {
     if (!isJson(req)) return yield* Effect.orDie(req.text);
     const body = yield* readJson(req);
-    const text = body && typeof body === "object" && "text" in body ? body.text : undefined;
+    const text = body && typeof body === "object" && "text" in body ? body["text"] : undefined;
     if (text !== undefined && typeof text !== "string")
       return yield* refuse("invalidBody", 400, "text must be a string");
     return text ?? "";
@@ -219,4 +219,4 @@ export const staticFile = (
   headers: Record<string, string> = {},
 ) => HttpServerResponse.file(path, { contentType, headers }).pipe(Effect.orDie);
 
-export const routeId = Effect.map(HttpRouter.params, (p) => p.id ?? "");
+export const routeId = Effect.map(HttpRouter.params, (p) => p["id"] ?? "");

@@ -11,8 +11,8 @@ import { configFile, optional, port, readJsonFile } from "./env";
 
 const readClientFile = (path: string) =>
   Effect.map(readJsonFile(path), (file): { url?: string; token?: string } => ({
-    url: typeof file.url === "string" ? file.url : undefined,
-    token: typeof file.token === "string" ? file.token : undefined,
+    ...(typeof file["url"] === "string" && { url: file["url"] }),
+    ...(typeof file["token"] === "string" && { token: file["token"] }),
   }));
 
 /** Where the API lives and the token to send. Env wins over `pad login`. */

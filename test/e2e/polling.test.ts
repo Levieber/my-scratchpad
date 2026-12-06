@@ -23,7 +23,9 @@ describeE2E("polling an idle tab", () => {
   /** Polls once and waits until the server has answered all four collections. */
   const pollOnce = async (page: Parameters<typeof poll>[0], since: number) => {
     await poll(page);
-    await eventually(() => expect(Object.keys(answers(since)).sort()).toEqual([...POLLED].sort()));
+    await eventually(() =>
+      expect(Object.keys(answers(since)).toSorted()).toEqual([...POLLED].toSorted()),
+    );
   };
 
   test("after the first answer, every poll of the collections is a 304", async () => {

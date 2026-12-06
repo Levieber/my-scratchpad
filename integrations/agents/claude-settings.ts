@@ -35,11 +35,11 @@ export const ALLOW = [
 ];
 
 // Permissions earlier installs added for the agent hooks, which are gone: removed on every run.
-const RETIRED_ALLOW = [
+const RETIRED_ALLOW = new Set([
   "mcp__scratchpad__scratchpad_hooks",
   "Bash(pad hooks)",
   "Bash(pad hooks preview:*)",
-];
+]);
 
 // Earlier installs added Claude Code hooks: first as scripts (`bun …/integrations/claude-code/
 // <script>.ts`), then as `pad hook <name>`. Matched by shape rather than by path, so entries from
@@ -67,7 +67,7 @@ export function withoutOurs(s: Settings): Settings {
   if (s.permissions?.allow)
     next.permissions = {
       ...s.permissions,
-      allow: s.permissions.allow.filter((p) => !ALLOW.includes(p) && !RETIRED_ALLOW.includes(p)),
+      allow: s.permissions.allow.filter((p) => !ALLOW.includes(p) && !RETIRED_ALLOW.has(p)),
     };
   return next;
 }

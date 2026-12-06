@@ -61,7 +61,7 @@ describeE2E("layouts", () => {
     const page = await app.open();
     await page.getByRole("button", { name: /^offline layouts/ }).waitFor();
     await page.context().setOffline(true);
-    for (const { key, label } of [...LAYOUTS].reverse()) {
+    for (const { key, label } of [...LAYOUTS].toReversed()) {
       await pick(page, label);
       await shownAs(page, key);
     }

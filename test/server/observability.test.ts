@@ -55,7 +55,7 @@ describe("request logs", () => {
       path: "/api/tags",
       status: 200,
     });
-    expect(typeof line?.annotations.durationMs).toBe("number");
+    expect(typeof line?.annotations["durationMs"]).toBe("number");
   });
 
   test("neither the query string nor the token is logged", async () => {
@@ -90,7 +90,7 @@ describe("request logs", () => {
     ).toBe(405);
 
     const lines = requestLines().slice(-3);
-    expect(lines.map((l) => [l.annotations.path, l.annotations.status])).toEqual([
+    expect(lines.map((l) => [l.annotations["path"], l.annotations["status"]])).toEqual([
       ["/api/shared/REDACTED", 200],
       ["/api/shared/REDACTED", 404],
       ["/api/shared/REDACTED", 405],

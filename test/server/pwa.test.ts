@@ -56,7 +56,7 @@ describe("PWA icons", () => {
       icons: { src: string; sizes: string; type: string; purpose: string }[];
     };
     const pngs = manifest.icons.filter((i) => i.type === "image/png");
-    expect(pngs.map((i) => i.sizes).sort()).toEqual(["192x192", "512x512", "512x512"]);
+    expect(pngs.map((i) => i.sizes).toSorted()).toEqual(["192x192", "512x512", "512x512"]);
     for (const { src, sizes } of pngs) {
       const { width, height } = await png(`/${src}`);
       expect(`${width}x${height}`).toBe(sizes);
@@ -84,7 +84,12 @@ describe("PWA icons", () => {
     const manifest = (await (await get("/manifest.webmanifest")).json()) as {
       icons: { purpose: string }[];
     };
-    expect(manifest.icons.map((i) => i.purpose).sort()).toEqual(["any", "any", "any", "maskable"]);
+    expect(manifest.icons.map((i) => i.purpose).toSorted()).toEqual([
+      "any",
+      "any",
+      "any",
+      "maskable",
+    ]);
   });
 
   test("the `any` icons keep their rounded corners; the maskable one fills its square", async () => {
@@ -275,12 +280,12 @@ describe("building the PWA before serving it", () => {
   test("bundles it into dist/web and says where, and what it built is what a server serves", async () => {
     const built = await Effect.runPromise(buildPwa);
     expect(built).toBe(join(ROOT, "dist", "web"));
-    const server = await testServer({ prebuilt: built });
+    const builtServer = await testServer({ prebuilt: built });
     try {
-      const page = await (await fetch(new URL("/", server.url))).text();
+      const page = await (await fetch(new URL("/", builtServer.url))).text();
       const script = /<script[^>]*src="(\/[^"]+)"/.exec(page)?.[1];
       expect(script).toBeDefined();
-      const res = await fetch(new URL(script!, server.url));
+      const res = await fetch(new URL(script!, builtServer.url));
       expect([res.status, res.headers.get("cache-control")]).toEqual([
         200,
         "public, max-age=31536000, immutable",
@@ -292,11 +297,11 @@ describe("building the PWA before serving it", () => {
       );
       expect(lazy.length).toBeGreaterThanOrEqual(4);
       const statuses = await Promise.all(
-        lazy.map(async (path) => [path, (await fetch(new URL(path, server.url))).status]),
+        lazy.map(async (path) => [path, (await fetch(new URL(path, builtServer.url))).status]),
       );
       expect(statuses).toEqual(lazy.map((path) => [path, 200]));
     } finally {
-      await server.stop();
+      await builtServer.stop();
     }
   }, 60_000);
 });

@@ -156,7 +156,7 @@ describe("Syncer", () => {
     const b = syncer.run();
     expect(a).toBe(b);
     await a;
-    expect([...server.notes.keys()].sort()).toEqual(["first-note", "second-note"]);
+    expect([...server.notes.keys()].toSorted()).toEqual(["first-note", "second-note"]);
   });
 });
 

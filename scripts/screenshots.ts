@@ -53,7 +53,7 @@ const CANDIDATES = ["google-chrome", "google-chrome-stable", "chromium", "chromi
 
 /** The system Chrome (no download), or CHROME. */
 function findChrome() {
-  const found = [process.env.CHROME, ...CANDIDATES.map((name) => Bun.which(name))].find(
+  const found = [process.env["CHROME"], ...CANDIDATES.map((name) => Bun.which(name))].find(
     (path): path is string => Boolean(path) && existsSync(path!),
   );
   if (!found) throw new Error("No Chrome found: install one, or set CHROME to its path.");

@@ -39,7 +39,7 @@ describe("installer settings", () => {
   test("installing adds the permissions, no hooks, and keeps the user's own settings", () => {
     const s = withOurs(mine);
     expect(commands(s)).toEqual(["Stop notify-send done"]);
-    expect(s.model).toBe("opus");
+    expect(s["model"]).toBe("opus");
     expect(s.permissions?.allow).toEqual(["Bash(ls:*)", ...ALLOW]);
   });
 

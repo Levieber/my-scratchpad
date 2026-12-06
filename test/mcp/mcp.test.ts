@@ -81,12 +81,12 @@ describe("MCP server", () => {
       ].toSorted(),
     );
     const byName = Object.fromEntries(tools.map((t) => [t.name, t]));
-    expect(byName.scratchpad_search?.annotations).toMatchObject({
+    expect(byName["scratchpad_search"]?.annotations).toMatchObject({
       title: "Search scratchpad",
       readOnlyHint: true,
     });
-    expect(byName.scratchpad_delete?.annotations?.destructiveHint).toBe(true);
-    expect(byName.scratchpad_search?.inputSchema.properties).toHaveProperty("query");
+    expect(byName["scratchpad_delete"]?.annotations?.destructiveHint).toBe(true);
+    expect(byName["scratchpad_search"]?.inputSchema.properties).toHaveProperty("query");
   });
 
   test("writes are attributed to the client's own name and found again by search", async () => {

@@ -214,7 +214,7 @@ export function parseArchive(data: unknown): ParsedArchive {
   }
   if (!isObject(data))
     return refuse("invalidImport", "Expected a file made by `pad export`: an archive or an array.");
-  if (data.format !== ARCHIVE_FORMAT)
+  if (data["format"] !== ARCHIVE_FORMAT)
     return refuse(
       "invalidImport",
       `Not a ${ARCHIVE_FORMAT} archive: its format is missing or wrong.`,
@@ -227,15 +227,15 @@ export function parseArchive(data: unknown): ParsedArchive {
       "unsupportedFormat",
       `This archive is version ${version}; this server reads up to version ${ARCHIVE_VERSION}. Update the server, or export again from one that writes a version it reads.`,
     );
-  if (!Array.isArray(data.notes))
+  if (!Array.isArray(data["notes"]))
     return refuse("invalidImport", "The archive's notes must be a list.");
   return {
     ok: true,
     archive: {
       version,
-      notes: readItems(parts.note, data.notes, rejected),
-      views: readItems(parts.view, data.views, rejected),
-      pins: readItems(parts.pin, data.pins, rejected),
+      notes: readItems(parts.note, data["notes"], rejected),
+      views: readItems(parts.view, data["views"], rejected),
+      pins: readItems(parts.pin, data["pins"], rejected),
       rejected,
     },
   };

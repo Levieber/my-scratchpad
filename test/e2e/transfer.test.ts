@@ -15,7 +15,7 @@ describeE2E("export and import", () => {
   const dir = mkdtempSync(join(tmpdir(), "pad-e2e-transfer-"));
 
   const saved = async (download: Download) =>
-    (await Bun.file((await download.path())!).json()) as ExportArchive;
+    (await Bun.file(await download.path()).json()) as ExportArchive;
 
   const settings = async () => {
     const page = await app.open(1280, "/settings");

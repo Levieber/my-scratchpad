@@ -39,8 +39,8 @@ export type Adapter = {
   retired?: Where[];
 };
 
-const claude: Where = ({ home, env }) => env.CLAUDE_CONFIG_DIR ?? join(home, ".claude");
-const codex: Where = ({ home, env }) => env.CODEX_HOME ?? join(home, ".codex");
+const claude: Where = ({ home, env }) => env["CLAUDE_CONFIG_DIR"] ?? join(home, ".claude");
+const codex: Where = ({ home, env }) => env["CODEX_HOME"] ?? join(home, ".codex");
 const opencode: Where = ({ home }) => join(home, ".config", "opencode");
 const antigravity: Where = ({ home }) => join(home, ".gemini");
 const under =
@@ -74,7 +74,7 @@ export const ADAPTERS: readonly Adapter[] = [
     retired: [
       // The review skill and the edits its hook kept, from when the installer added hooks.
       under(claude, "skills", "pad-review"),
-      ({ home, env }) => join(env.XDG_CACHE_HOME ?? join(home, ".cache"), "scratchpad", "edits"),
+      ({ home, env }) => join(env["XDG_CACHE_HOME"] ?? join(home, ".cache"), "scratchpad", "edits"),
     ],
   },
   {

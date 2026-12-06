@@ -43,7 +43,12 @@ export const exportCmd = Command.make(
     if (exported.fallback) yield* Console.error(`pad: ${OLDER_SERVER}.`);
     const text = JSON.stringify(exported.data, null, 2) + "\n";
     const file = Option.filter(a.file, (f) => f !== "-");
-    if (Option.isNone(file)) return yield* Effect.sync(() => void process.stdout.write(text));
+    if (Option.isNone(file)) {
+      yield* Effect.sync(() => {
+        process.stdout.write(text);
+      });
+      return;
+    }
     yield* Effect.promise(() => Bun.write(file.value, text));
     yield* out(
       { exported: exported.notes, file: file.value, history: exported.history },
@@ -73,8 +78,10 @@ export const importCmd = Command.make(
   { file: Argument.String("file").pipe(Argument.optional) },
   Effect.fn(function* (a) {
     const file = Option.filter(a.file, (f) => f !== "-");
-    if (Option.isNone(file) && process.stdin.isTTY)
-      return yield* usage("Usage: pad import <file>, or pipe JSON on stdin.");
+    if (Option.isNone(file) && process.stdin.isTTY) {
+      yield* usage("Usage: pad import <file>, or pipe JSON on stdin.");
+      return;
+    }
     const text = yield* Effect.tryPromise({
       try: () => (Option.isSome(file) ? Bun.file(file.value) : Bun.stdin).text(),
       catch: () => usage(`Cannot read ${Option.getOrElse(file, () => "stdin")}.`),

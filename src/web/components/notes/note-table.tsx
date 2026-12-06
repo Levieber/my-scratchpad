@@ -60,8 +60,8 @@ type TableSort = NonNullable<KnownViewOptions["sort"]>;
 const sortReader =
   (shown: readonly TableColumn[]) =>
   (value: unknown): TableSort | null =>
-    isObject(value) && shown.some((c) => c === value.by)
-      ? { by: value.by as TableColumn, desc: value.desc === true }
+    isObject(value) && shown.some((c) => c === value["by"])
+      ? { by: value["by"] as TableColumn, desc: value["desc"] === true }
       : null;
 
 const toSorting = (sort: TableSort | null): SortingState =>

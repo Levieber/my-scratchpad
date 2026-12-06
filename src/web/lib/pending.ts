@@ -40,7 +40,7 @@ export function withPending(notes: Note[], pending: readonly Pending[], withNew:
   const fresh = pending.flatMap((p) =>
     p.op === "save" && p.base === null && !known.has(p.id) ? [localNote(p.id, p.fields)] : [],
   );
-  return [...fresh.reverse(), ...shown];
+  return [...fresh.toReversed(), ...shown];
 }
 
 // What a pending edit doesn't change about a listed note.

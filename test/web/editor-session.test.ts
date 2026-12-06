@@ -199,7 +199,7 @@ describe("EditorSession", () => {
     session.create("", page.id);
     session.edit({ body: "under the page" });
     await settle();
-    const [made] = [...server.notes.values()].filter((n) => n.body === "under the page");
+    const made = [...server.notes.values()].find((n) => n.body === "under the page");
     expect(made?.parent_id).toBe(page.id);
 
     // Moved by someone else meanwhile: the edit here doesn't move it back.

@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 
-import { mergePatch } from "@/shared/layouts";
+import { type Layout, mergePatch } from "@/shared/layouts";
 import { useViews } from "@/web/hooks/notes.hook";
 import { useSearch } from "@/web/hooks/search.hook";
 import { api, isApiError, type NewView, type View, type ViewPatch } from "@/web/lib/api";
@@ -62,7 +62,7 @@ async function optimistic(change: (views: View[]) => View[]) {
   return { before };
 }
 
-const rollback = (_e: unknown, _v: unknown, context: { before?: View[] } | undefined) =>
+const rollback = (_e: unknown, _v: unknown, context: { before?: View[] | undefined } | undefined) =>
   queryClient.setQueryData(keys.views, context?.before);
 const refetch = () => queryClient.invalidateQueries({ queryKey: keys.views });
 
@@ -133,7 +133,7 @@ export function useViewMutations() {
       saveAs({
         name: copyName(view.name, views),
         query: view.query,
-        layout: view.layout as NewView["layout"],
+        layout: view.layout as Layout | null,
         options: view.options,
       }),
     /** Send only what changed, so what another client set survives. */

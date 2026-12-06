@@ -108,10 +108,10 @@ describe("GET /api/export", () => {
 
     const notes = res.data.notes as (Note & { revisions: unknown[] })[];
     const exported = notes.find((n) => n.id === a.id);
-    expect(notes.map((n) => n.id).sort()).toEqual([a.id, b.id]);
+    expect(notes.map((n) => n.id).toSorted()).toEqual([a.id, b.id]);
     expect(exported).toMatchObject({ author: "human", created_at: a.created_at, tags: ["plan"] });
     expect(exported).not.toHaveProperty("progress");
-    expect(exported?.revisions).toEqual(await history(call, a.id).then((h) => h.reverse()));
+    expect(exported?.revisions).toEqual(await history(call, a.id).then((h) => h.toReversed()));
     expect(res.data.views.map((v: { name: string }) => v.name)).toEqual(["Plans"]);
     expect(res.data.pins.map((p: { note_id: string }) => p.note_id)).toEqual([b.id, a.id]);
     expect(res.data).not.toHaveProperty("hook_selections");
@@ -319,8 +319,8 @@ describe("POST /api/import", () => {
 
     // And out again: an export carries the place, not the count derived from it.
     const exported = (await call("GET", "/api/export")).data.notes as Record<string, unknown>[];
-    const child = exported.find((n) => n.id === "child-00001")!;
-    expect([child.parent_id, "subpages" in child]).toEqual(["parent-0001", false]);
+    const child = exported.find((n) => n["id"] === "child-00001")!;
+    expect([child["parent_id"], "subpages" in child]).toEqual(["parent-0001", false]);
   });
 
   test("an export narrowed to some notes leaves out the pages it doesn't hold, so it imports clean", async () => {
@@ -527,7 +527,7 @@ describe("the contract", () => {
     const { call } = await boot();
     const spec = (await call("GET", "/openapi.json")).data;
     expect(Object.keys(spec.paths["/api/export"])).toEqual(["get"]);
-    expect(Object.keys(spec.paths["/api/import"]).sort()).toEqual(["get", "post"]);
+    expect(Object.keys(spec.paths["/api/import"]).toSorted()).toEqual(["get", "post"]);
     expect(spec.paths["/api/export"].get.parameters.map((p: { name: string }) => p.name)).toEqual(
       expect.arrayContaining(["q", "kind", "author", "tag", "history"]),
     );

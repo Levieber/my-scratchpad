@@ -32,11 +32,11 @@ describeE2E("Content-Security-Policy", () => {
       await page.evaluate(async () => {
         const worker = (await navigator.serviceWorker.ready).active;
         if (!worker || worker.state === "activated") return worker?.state;
-        return new Promise<string>((resolve) =>
+        return new Promise<string>((resolve) => {
           worker.addEventListener("statechange", () => {
             if (worker.state !== "activating") resolve(worker.state);
-          }),
-        );
+          });
+        });
       }),
     ).toBe("activated");
     const loaded = await page.evaluate(async () =>
@@ -48,7 +48,7 @@ describeE2E("Content-Security-Policy", () => {
         ].map(async (l) => [l.rel, (await fetch(l.href)).status] as const),
       ),
     );
-    expect(loaded.map(([rel]) => rel).sort()).toEqual(["apple-touch-icon", "icon", "manifest"]);
+    expect(loaded.map(([rel]) => rel).toSorted()).toEqual(["apple-touch-icon", "icon", "manifest"]);
     expect(loaded.every(([, status]) => status === 200)).toBe(true);
 
     await page

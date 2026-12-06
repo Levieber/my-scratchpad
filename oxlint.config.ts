@@ -6,11 +6,26 @@ export default defineConfig({
   plugins: ["typescript", "node", "eslint", "unicorn", "oxc", "react", "jsx-a11y"],
   categories: {
     correctness: "error",
+    suspicious: "error",
   },
   rules: {
     // Deprecated APIs are often no-ops rather than errors, so nothing else would catch them.
     // Type-aware, hence `typeAware` below.
     "typescript/no-deprecated": "error",
+    // React 19 uses the automatic JSX runtime (`jsx: "react-jsx"`), so files never import React.
+    "react/react-in-jsx-scope": "off",
+    // Type assertions narrow JSON, DOM and Effect boundaries; TypeScript rejects impossible ones.
+    "typescript/no-unsafe-type-assertion": "off",
+    // Effect's tagged errors and discriminated unions use `_tag`.
+    "eslint/no-underscore-dangle": ["error", { allow: ["_tag"] }],
+    // Selected `pedantic` and `perf` rules that catch real bugs in this codebase.
+    "typescript/switch-exhaustiveness-check": "error",
+    "typescript/no-misused-promises": "error",
+    "eslint/eqeqeq": "error",
+    "eslint/no-promise-executor-return": "error",
+    "unicorn/prefer-array-find": "error",
+    "unicorn/prefer-set-has": "error",
+    "react/jsx-no-constructed-context-values": "error",
   },
   overrides: [
     {
@@ -30,14 +45,32 @@ export default defineConfig({
       rules: { "jsx-a11y/no-noninteractive-element-interactions": "off" },
     },
     {
+      // WAI-ARIA's window splitter is a focusable separator (an <hr>'s own role) carrying a value,
+      // so keyboard and screen reader users can resize the list too; jsx-a11y treats every separator
+      // as non-interactive.
+      files: ["src/web/components/shell/splitter.tsx"],
+      rules: {
+        "jsx-a11y/no-noninteractive-element-interactions": "off",
+        "jsx-a11y/no-noninteractive-tabindex": "off",
+      },
+    },
+    {
       // shadcn's components, copied whole from its registry (see knip.ts).
       files: ["src/web/components/ui/**"],
-      rules: { "eslint/max-lines": "off" },
+      rules: {
+        "eslint/max-lines": "off",
+        "react/jsx-no-constructed-context-values": "off",
+      },
+    },
+    {
+      // Test files keep local helper closures beside the test or describe block that uses them.
+      files: ["test/**/*.{ts,tsx}"],
+      rules: { "unicorn/consistent-function-scoping": "off" },
     },
   ],
   options: {
     typeAware: true,
-    maxWarnings: 5,
+    maxWarnings: 0,
   },
   env: { builtin: true, es2024: true, browser: true, node: true },
 });

@@ -86,14 +86,14 @@ async function req<T>(
 ): Promise<T> {
   const headers: Record<string, string> = { "x-pad-author": "human", ...extra };
   const t = token.get();
-  if (t) headers.authorization = `Bearer ${t}`;
+  if (t) headers["authorization"] = `Bearer ${t}`;
   if (body !== undefined) headers["content-type"] = "application/json";
   let res: Response;
   try {
     res = await fetch(path, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      ...(body !== undefined && { body: JSON.stringify(body) }),
     });
   } catch {
     report(false);
@@ -172,10 +172,10 @@ export const api = {
  * A shared note, as anyone holding its link reads it: no token, no author, nothing to report
  * about the connection, since the page that asks shows no app (components/share/shared-page.tsx).
  */
-export async function sharedNote(token: string): Promise<SharedNote> {
+export async function sharedNote(shareToken: string): Promise<SharedNote> {
   let res: Response;
   try {
-    res = await fetch(`/api/shared/${encodeURIComponent(token)}`);
+    res = await fetch(`/api/shared/${encodeURIComponent(shareToken)}`);
   } catch {
     throw new Offline();
   }

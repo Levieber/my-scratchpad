@@ -53,7 +53,7 @@ export function fakeServer() {
           progress: { done: 0, total: 0 },
           parent_id: input.parent_id ?? null,
           subpages: 0,
-        } as Note;
+        };
         notes.set(id, note);
         return note;
       },

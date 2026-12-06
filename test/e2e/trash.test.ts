@@ -15,14 +15,14 @@ describeE2E("recently deleted", () => {
     const res = await fetch(new URL(path, app.server.url), {
       method,
       headers: { "content-type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      ...(body !== undefined && { body: JSON.stringify(body) }),
     });
     return (res.status === 204 ? null : await res.json()) as T;
   };
   const views = () => api<View[]>("GET", "/api/views");
   const trash = () => api<Trash>("GET", "/api/trash");
 
-  const views_ = (page: Page) => page.getByRole("group", { name: "Saved views" });
+  const viewsGroup = (page: Page) => page.getByRole("group", { name: "Saved views" });
   const menuOf = (page: Page, name: string) =>
     page.getByRole("button", { name: `Options for the view "${name}"` });
 
@@ -33,7 +33,7 @@ describeE2E("recently deleted", () => {
       layout: "grid",
     });
     const page = await app.open(1280);
-    await views_(page).getByRole("button", { name: "Checklists", exact: true }).waitFor();
+    await viewsGroup(page).getByRole("button", { name: "Checklists", exact: true }).waitFor();
     expect(await page.getByRole("button", { name: /^Delete view/ }).count()).toBe(0);
 
     await menuOf(page, "Checklists").click();
@@ -50,7 +50,7 @@ describeE2E("recently deleted", () => {
     expect(said).toContain("Your notes stay");
     await dialog.getByRole("button", { name: "Delete view" }).click();
 
-    await views_(page)
+    await viewsGroup(page)
       .getByRole("button", { name: "Checklists", exact: true })
       .waitFor({ state: "detached" });
     const toast = page.getByText('Deleted the view "Checklists"');
@@ -59,7 +59,7 @@ describeE2E("recently deleted", () => {
       expect((await trash()).views.map((v) => v.name)).toEqual(["Checklists"]),
     );
     await page.getByRole("button", { name: "Undo" }).click();
-    await views_(page).getByRole("button", { name: "Checklists", exact: true }).waitFor();
+    await viewsGroup(page).getByRole("button", { name: "Checklists", exact: true }).waitFor();
     expect((await views()).find((v) => v.name === "Checklists")).toMatchObject({ layout: "grid" });
     expect((await trash()).views).toEqual([]);
   }, 20_000);
@@ -82,7 +82,7 @@ describeE2E("recently deleted", () => {
     await page.getByText("A view in Recently deleted has this name").waitFor();
     await field.fill("Mail");
     await page.getByRole("button", { name: "Rename", exact: true }).click();
-    await views_(page).getByRole("button", { name: "Mail", exact: true }).waitFor();
+    await viewsGroup(page).getByRole("button", { name: "Mail", exact: true }).waitFor();
     expect((await views()).find((v) => v.id === kept.id)?.name).toBe("Mail");
 
     // Saving the search in force under the trashed view's name is refused the same way.

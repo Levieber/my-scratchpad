@@ -176,7 +176,9 @@ export const s3Bucket = (config: BucketConfig): Bucket => {
         startAfter = page.contents.at(-1)?.key;
       }
     },
-    write: async (key, data) => void (await client.write(key, data, { type: "application/gzip" })),
+    write: async (key, data) => {
+      await client.write(key, data, { type: "application/gzip" });
+    },
     read: async (key) => {
       const file = client.file(key);
       return (await file.exists()) ? new Uint8Array(await file.arrayBuffer()) : undefined;

@@ -31,7 +31,7 @@ function worker() {
   /** Whether the worker answered a request of its own accord, rather than leaving it alone. */
   return (path: string, method = "GET") => {
     let taken = false;
-    listeners.fetch?.({
+    listeners["fetch"]?.({
       request: { method, url: `http://pad.test${path}`, mode: "cors" },
       respondWith: () => void (taken = true),
     });

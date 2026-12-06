@@ -54,8 +54,8 @@ export const makePins = (sql: SqlClient.SqlClient) => {
       run(
         Effect.gen(function* () {
           const note = yield* sql`SELECT 1 FROM notes WHERE id = ${id} AND deleted_at IS NULL`;
-          if (!note.length) return yield* new NoteNotFound({ id });
-          yield* sql`DELETE FROM pins WHERE note_id = ${id}`;
+          if (!note.length) yield* new NoteNotFound({ id });
+          else yield* sql`DELETE FROM pins WHERE note_id = ${id}`;
         }),
       ),
   };

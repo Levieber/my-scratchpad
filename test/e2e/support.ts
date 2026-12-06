@@ -22,7 +22,7 @@ import type { Note, NoteInput } from "@/shared/domain";
 const CANDIDATES = ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"];
 
 const chrome =
-  [process.env.CHROME, ...CANDIDATES.map((name) => Bun.which(name))].find(
+  [process.env["CHROME"], ...CANDIDATES.map((name) => Bun.which(name))].find(
     (path): path is string => Boolean(path) && existsSync(path!),
   ) ?? null;
 
@@ -89,7 +89,7 @@ export function useApp({ prebuilt }: { prebuilt?: () => Promise<string> } = {}):
     const res = await fetch(new URL(path, app.server.url), {
       method,
       headers: { "content-type": "application/json", "x-pad-author": "agent" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      ...(body !== undefined && { body: JSON.stringify(body) }),
     });
     if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${await res.text()}`);
     return (await res.json()) as T;
@@ -138,10 +138,15 @@ export const LIST = /\/api\/notes\?/;
 export async function holdNext(page: Page, url: RegExp = LIST) {
   let held: (() => Promise<void>) | null = null;
   let arrived!: () => void;
-  const started = new Promise<void>((resolve) => (arrived = resolve));
+  const started = new Promise<void>((resolve) => {
+    arrived = resolve;
+  });
   let taken = false;
   const handler = async (route: Route) => {
-    if (taken || route.request().method() !== "GET") return route.fallback();
+    if (taken || route.request().method() !== "GET") {
+      await route.fallback();
+      return;
+    }
     taken = true;
     const response = await route.fetch();
     held = () => route.fulfill({ response });
@@ -176,7 +181,10 @@ export const openNote = (page: Page, title: string) =>
 /** Waits two animation frames so any queued state/query updates have painted. */
 export const settled = (page: Page) =>
   page.evaluate(
-    () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
+    () =>
+      new Promise<void>((r) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => r()));
+      }),
   );
 
 /** Waits until `check` passes, retrying for up to `timeout` ms. */

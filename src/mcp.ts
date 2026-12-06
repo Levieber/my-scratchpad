@@ -33,7 +33,7 @@ const Author = Layer.unwrap(
 const stdinClosed = Effect.callback<void>((resume) => {
   if (process.stdin.readableEnded || process.stdin.destroyed) {
     resume(Effect.void);
-    return;
+    return Effect.void;
   }
   const done = () => resume(Effect.void);
   process.stdin.once("end", done);

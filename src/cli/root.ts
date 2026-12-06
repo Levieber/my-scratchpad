@@ -32,15 +32,17 @@ export const reported = <A, E, R>(effect: Effect.Effect<A, E | ApiError, R>) =>
     effect,
     (e): e is ApiError => e instanceof ApiError,
     (e) =>
-      Effect.flatMap(pad, ({ json }) =>
-        Console.error(json ? JSON.stringify({ error: e.message }) : `pad: ${e.message}`),
+      Effect.flatMap(pad, ({ json: asJson }) =>
+        Console.error(asJson ? JSON.stringify({ error: e.message }) : `pad: ${e.message}`),
       ).pipe(Effect.andThen(Effect.sync(() => void (process.exitCode = 1)))),
     Effect.fail,
   );
 
 /** Prints `data` as JSON with --json, else as `human()` says. */
 export const out = (data: unknown, human: () => string) =>
-  Effect.flatMap(pad, ({ json }) => Console.log(json ? JSON.stringify(data, null, 2) : human()));
+  Effect.flatMap(pad, ({ json: asJson }) =>
+    Console.log(asJson ? JSON.stringify(data, null, 2) : human()),
+  );
 
 /** The text given as words, else piped on stdin, else "". */
 export const textArg = (rest: readonly string[]) =>

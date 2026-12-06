@@ -32,7 +32,7 @@ const corpus: { name: string; body: string; total: number }[] = [
     const body = readFileSync(join(dir, f), "utf8");
     return { name: f, body, total: progress(body).total };
   }),
-  ...(process.env.PAD_CORPUS ? exported(process.env.PAD_CORPUS) : []),
+  ...(process.env["PAD_CORPUS"] ? exported(process.env["PAD_CORPUS"]) : []),
 ];
 
 describe("markdown corpus", () => {

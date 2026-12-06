@@ -1,9 +1,17 @@
 import { clampWidth, MAX_WIDTH, MIN_WIDTH } from "@/web/lib/storage";
 
-// WAI-ARIA's window splitter is a focusable separator (an <hr>'s own role) carrying a value, so
-// keyboard and screen reader users can resize the list too; jsx-a11y treats every separator as
-// non-interactive.
-/* oxlint-disable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex */
+const startDrag = (e: React.PointerEvent<HTMLHRElement>, onChange: (width: number) => void) => {
+  const handle = e.currentTarget;
+  handle.setPointerCapture(e.pointerId);
+  const move = (ev: PointerEvent) => onChange(clampWidth(ev.clientX));
+  const up = () => {
+    handle.removeEventListener("pointermove", move);
+    handle.removeEventListener("pointerup", up);
+  };
+  handle.addEventListener("pointermove", move);
+  handle.addEventListener("pointerup", up);
+};
+
 export function Splitter({
   width,
   onChange,
@@ -12,17 +20,7 @@ export function Splitter({
   onChange: (width: number) => void;
 }) {
   // The sidebar starts at the left edge, so the pointer's x is the new width.
-  const drag = (e: React.PointerEvent<HTMLHRElement>) => {
-    const handle = e.currentTarget;
-    handle.setPointerCapture(e.pointerId);
-    const move = (ev: PointerEvent) => onChange(clampWidth(ev.clientX));
-    const up = () => {
-      handle.removeEventListener("pointermove", move);
-      handle.removeEventListener("pointerup", up);
-    };
-    handle.addEventListener("pointermove", move);
-    handle.addEventListener("pointerup", up);
-  };
+  const drag = (e: React.PointerEvent<HTMLHRElement>) => startDrag(e, onChange);
   // Arrows move it a step; Home and End to either end (WAI-ARIA window splitter).
   const key = (e: React.KeyboardEvent) => {
     const next = {

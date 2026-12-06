@@ -24,8 +24,10 @@ export const add = Command.make(
   { text: words("text"), title, tag, kind, parent },
   Effect.fn(function* (a) {
     const body = yield* textArg(a.text);
-    if (!body && Option.isNone(a.title))
-      return yield* usage("Nothing to add: pass text or pipe stdin.");
+    if (!body && Option.isNone(a.title)) {
+      yield* usage("Nothing to add: pass text or pipe stdin.");
+      return;
+    }
     const n = yield* (yield* Client).create({
       title: Option.getOrUndefined(a.title),
       body,
@@ -51,7 +53,10 @@ export const append = Command.make(
   { id, text: words("text") },
   Effect.fn(function* (a) {
     const text = yield* textArg(a.text);
-    if (!text) return yield* usage("Nothing to append.");
+    if (!text) {
+      yield* usage("Nothing to append.");
+      return;
+    }
     const n = yield* (yield* Client).append(a.id, text);
     yield* out(n, () => n.id);
   }, reported),
@@ -64,19 +69,24 @@ export const edit = Command.make(
     const c = yield* Client;
     const n = yield* c.get(a.id);
     const file = join(tmpdir(), `pad-${n.id}.md`);
-    const editor = process.env.VISUAL ?? process.env.EDITOR ?? "vi";
+    const editor = process.env["VISUAL"] ?? process.env["EDITOR"] ?? "vi";
     const code = yield* Effect.promise(async () => {
       await Bun.write(file, n.body);
       return Bun.spawn([...editor.split(" "), file], { stdio: ["inherit", "inherit", "inherit"] })
         .exited;
     });
-    if (code !== 0)
-      return yield* new ApiError({
+    if (code !== 0) {
+      yield* new ApiError({
         status: 1,
         message: "Editor exited with an error; note unchanged.",
       });
+      return;
+    }
     const body = yield* Effect.promise(() => Bun.file(file).text());
-    if (body === n.body) return yield* out(n, () => "unchanged");
+    if (body === n.body) {
+      yield* out(n, () => "unchanged");
+      return;
+    }
     const u = yield* c.update(n.id, { body });
     yield* out(u, () => u.id);
   }, reported),

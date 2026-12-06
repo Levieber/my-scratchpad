@@ -142,7 +142,7 @@ export const routes = (
         resource("/api/notes/:id/revisions/:rev", {
           GET: Effect.gen(function* () {
             const id = yield* routeId;
-            const rev = Number((yield* HttpRouter.params).rev);
+            const rev = Number((yield* HttpRouter.params)["rev"]);
             yield* store.get(id);
             if (!Number.isInteger(rev)) return yield* new RevisionNotFound({ id: rev });
             return json(yield* store.revision(id, rev));

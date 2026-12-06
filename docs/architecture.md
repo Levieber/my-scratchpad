@@ -150,7 +150,8 @@ Tailwind v4 utilities on the elements; every control is shadcn's on Base UI (`sr
 
 ## Tooling
 
-- `bun run lint`: oxlint (type-aware), oxfmt (formatting, sorted imports), knip (unused files, exports, dependencies). `bun run lint:fix` fixes what it can. Change a rule only with a scoped override in `oxlint.config.ts` and a comment giving the reason.
+- `bun run lint`: oxlint (type-aware via `tsrs`, `correctness` and `suspicious` categories as `error`, `maxWarnings: 0`, plus selected `pedantic`/`perf` rules: `typescript/switch-exhaustiveness-check`, `typescript/no-misused-promises`, `eslint/eqeqeq`, `eslint/no-promise-executor-return`, `unicorn/prefer-array-find`, `unicorn/prefer-set-has`, `react/jsx-no-constructed-context-values`), oxfmt (formatting, sorted imports), knip (unused files, exports, dependencies). `bun run lint:fix` fixes what it can. No `oxlint-disable` comments: change a rule only with a scoped override in `oxlint.config.ts` and a comment giving the reason.
+- `bun run typecheck`: TypeScript with `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `noFallthroughCasesInSwitch`, `noPropertyAccessFromIndexSignature`, `noImplicitReturns` (the same flags in `.railway/tsconfig.json`).
 - Dependencies: [dependencies.md](dependencies.md).
 - `repos/` vendors upstream source for reference: `bun test` runs only `test/`, and every linter ignores it.
 - `test/e2e/` drives the PWA in the system Chrome with `playwright-core`, against `testServer()`, for what a fake DOM can't show (offline, a tab closed mid-edit, late answers, layout). Without Chrome (`CHROME`, or `google-chrome`/`chromium` on the PATH) they are skipped.

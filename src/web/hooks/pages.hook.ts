@@ -159,7 +159,10 @@ const resolveLink = async (target: string) =>
 /** Follows a link to a note; one to a title nobody has yet starts that note. */
 export async function openLink(target: string) {
   const id = await resolveLink(target);
-  if (id) return openNote(id);
+  if (id) {
+    await openNote(id);
+    return;
+  }
   newNote(`# ${target}\n\n`);
 }
 

@@ -35,7 +35,7 @@ export function shownLayout(
   chosen: string | null | undefined,
   preference: Layout = DEFAULT_LAYOUT,
 ): { layout: Layout; unknown?: string } {
-  if (chosen == null) return { layout: preference };
+  if (chosen === null || chosen === undefined) return { layout: preference };
   return isLayout(chosen) ? { layout: chosen } : { layout: "list", unknown: chosen };
 }
 

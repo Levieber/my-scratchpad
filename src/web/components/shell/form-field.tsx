@@ -17,7 +17,7 @@ export function FormField({
 }: {
   label: ReactNode;
   /** Shown under the control, which is marked invalid while there is one. */
-  error?: string;
+  error?: string | undefined;
   inline?: boolean;
   className?: string;
   children: ReactNode;

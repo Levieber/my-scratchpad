@@ -30,9 +30,15 @@ export function DataSection() {
   const choose = async (file: File | undefined) => {
     if (!file) return;
     const large = tooLarge(file.size, limits.max_bytes);
-    if (large) return setOutcome({ error: large });
+    if (large) {
+      setOutcome({ error: large });
+      return;
+    }
     const read = readImportFile(await file.text());
-    if ("error" in read) return setOutcome({ error: read.error });
+    if ("error" in read) {
+      setOutcome({ error: read.error });
+      return;
+    }
     try {
       setOutcome({ result: await importArchive(read.data) });
     } catch (e) {

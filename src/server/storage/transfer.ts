@@ -43,6 +43,9 @@ const isFiltered = (q: ExportQuery) =>
   Boolean(q.q?.trim() || q.kind || q.author || q.tags?.length || q.parent);
 
 const tally = (): ImportTally => ({ created: 0, skipped: 0 });
+const count = (part: ImportTally, outcome: "created" | "skipped") => {
+  part[outcome]++;
+};
 
 export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
   const revisionsOf = (ids: readonly string[]) =>
@@ -189,7 +192,6 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
           failed: [...archive.rejected],
         };
         const imported = new Set<string>();
-        const count = (part: ImportTally, outcome: "created" | "skipped") => void part[outcome]++;
 
         for (const note of archive.notes) {
           const { id, created } = yield* importNote(note, importer);

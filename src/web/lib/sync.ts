@@ -15,13 +15,14 @@ export function mergeFields(
   const pick = <K extends keyof Fields>(k: K): Fields[K] =>
     same(mine[k], base[k]) ? theirs[k] : mine[k];
   const body = merge3(base.body, mine.body, theirs.body);
+  const parent_id = pick("parent_id");
   return {
     fields: {
       title: pick("title"),
       body: body.text,
       tags: pick("tags"),
       kind: pick("kind"),
-      parent_id: pick("parent_id"),
+      ...(parent_id !== undefined && { parent_id }),
     },
     conflict: body.conflict,
   };

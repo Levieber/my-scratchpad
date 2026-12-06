@@ -107,7 +107,7 @@ describe("notes API", () => {
     await note("SEO checklist: sitemap", "reference", ["checklist", "seo"]);
     await note("Tasks: launch the portfolio", "note", ["tasks", "launch"]);
     const titles = async (qs: string) =>
-      ((await call("GET", `/api/notes?${qs}`)).data as Note[]).map((n) => n.title).sort();
+      ((await call("GET", `/api/notes?${qs}`)).data as Note[]).map((n) => n.title).toSorted();
 
     expect(await titles("kind=reference")).toEqual([
       "Launch checklist: domain, analytics",
@@ -133,7 +133,7 @@ describe("notes API", () => {
     await note("from claude", "claude-code");
     await note("from another agent", "Other-Bot");
     const bodies = async (qs: string) =>
-      ((await call("GET", `/api/notes?${qs}`)).data as Note[]).map((n) => n.body).sort();
+      ((await call("GET", `/api/notes?${qs}`)).data as Note[]).map((n) => n.body).toSorted();
 
     expect(await bodies("author=human")).toEqual(["mine"]);
     expect(await bodies("author=agent")).toEqual(["from another agent", "from claude"]);
@@ -396,8 +396,8 @@ describe("notes API", () => {
       ["PATCH", path, { name: "HOME" }, 409, "viewExists"],
       ["PATCH", "/api/views/nope", { name: "y" }, 404, "viewNotFound"],
     ];
-    for (const [method, path, body, status, code] of cases) {
-      const res = await call(method, path, body);
+    for (const [method, url, body, status, code] of cases) {
+      const res = await call(method, url, body);
       expect([method, body, res.status, res.data.error]).toEqual([method, body, status, code]);
     }
     // Only a case change of its own name: no other view has it.

@@ -19,7 +19,7 @@ describeE2E("layout", () => {
       });
       const page = await app.open(width);
       const screens: Record<string, string[]> = {};
-      screens.list = await violations(page);
+      screens["list"] = await violations(page);
 
       await page.getByRole("combobox", { name: "Search" }).fill("long title");
       await page.getByRole("button", { name: "Save this search" }).click();
@@ -35,17 +35,20 @@ describeE2E("layout", () => {
         .first()
         .click();
       await page.getByRole("menu").waitFor();
-      screens.menu = await violations(page);
+      screens["menu"] = await violations(page);
       await page.keyboard.press("Escape");
       await page.getByRole("menu").waitFor({ state: "detached" });
 
       await openNote(page, `A long title that has to wrap somewhere on a phone ${width}`);
       await page.getByPlaceholder("Title").waitFor();
-      screens.editor = await violations(page);
+      screens["editor"] = await violations(page);
 
       // On a phone the editor's actions are in one menu, so the title keeps the row.
       const action = async (name: string) => {
-        if (width >= 721) return page.getByRole("button", { name, exact: true }).click();
+        if (width >= 721) {
+          await page.getByRole("button", { name, exact: true }).click();
+          return;
+        }
         await page.getByRole("button", { name: "More actions" }).click();
         await page.getByRole("menu").getByText(name, { exact: true }).click();
       };
@@ -66,12 +69,12 @@ describeE2E("layout", () => {
 
       await action("History");
       await page.getByRole("region", { name: "History" }).waitFor();
-      screens.history = await violations(page);
+      screens["history"] = await violations(page);
 
       await page.goto("/settings");
       await page.getByRole("heading", { name: "Settings" }).waitFor();
       await page.getByRole("heading", { name: "Data" }).waitFor();
-      screens.settings = await violations(page);
+      screens["settings"] = await violations(page);
 
       expect(screens).toEqual({
         list: [],
@@ -129,11 +132,11 @@ describeE2E("layout", () => {
         const el = document.activeElement as HTMLElement | null;
         return el?.getAttribute("aria-label") ?? el?.innerText ?? "";
       });
-    /** Tabs forward until the focused element's name passes `test`. */
-    const tabTo = async (test: (name: string) => boolean) => {
+    /** Tabs forward until the focused element's name passes `match`. */
+    const tabTo = async (match: (name: string) => boolean) => {
       for (let i = 0; i < 60; i++) {
         await page.keyboard.press("Tab");
-        if (test(await focused())) return;
+        if (match(await focused())) return;
       }
       throw new Error("never reached by Tab");
     };

@@ -10,7 +10,10 @@ import { baseOf, fieldsOf, type Outbox } from "@/web/lib/outbox";
  */
 export function retag(session: EditorSession, outbox: Outbox, note: Note, tags: string[]) {
   const { open, current } = session.getSnapshot();
-  if (open && current?.id === note.id) return session.edit({ tags: tags.join(", ") });
+  if (open && current?.id === note.id) {
+    session.edit({ tags: tags.join(", ") });
+    return;
+  }
   const waiting = outbox.get(note.id);
   const fields = waiting?.op === "save" ? waiting.fields : fieldsOf(note);
   outbox.save(note.id, { ...fields, tags }, baseOf(note));

@@ -20,7 +20,7 @@ const ICONS = [
   { source: "icon-maskable.svg", file: "apple-touch-icon.png", size: 180 },
 ];
 
-const CHROME = [process.env.CHROME, "google-chrome", "chromium", "chromium-browser"].filter(
+const CHROME = [process.env["CHROME"], "google-chrome", "chromium", "chromium-browser"].filter(
   (c): c is string => Boolean(c),
 );
 

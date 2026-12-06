@@ -40,7 +40,7 @@ async function boot(options: Parameters<typeof testServer>[0] = {}) {
         ...(options.token && { authorization: `Bearer ${options.token}` }),
         ...(body !== undefined && { "content-type": "application/json" }),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      ...(body !== undefined && { body: JSON.stringify(body) }),
     });
     return res;
   };
@@ -54,7 +54,7 @@ const every6h = (from: number, to: number): Backup[] => {
     const taken_at = new Date(t).toISOString();
     out.push({ name: backupName(taken_at), taken_at, bytes: 1 });
   }
-  return out.reverse();
+  return out.toReversed();
 };
 
 const unzip = (data: Uint8Array): ExportArchive =>

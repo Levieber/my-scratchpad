@@ -197,8 +197,9 @@ describe("what each adapter writes", () => {
     const entries = [
       JSON.parse(read(join(home, ".config", "opencode", "opencode.json"))).mcp.servers.scratchpad,
       JSON.parse(read(join(home, ".gemini", "config", "mcp_config.json"))).mcpServers.scratchpad,
-      (Bun.TOML.parse(read(join(home, ".codex", "config.toml"))) as Record<string, any>).mcp_servers
-        .scratchpad,
+      (Bun.TOML.parse(read(join(home, ".codex", "config.toml"))) as Record<string, any>)[
+        "mcp_servers"
+      ].scratchpad,
     ];
     for (const entry of entries) expect(JSON.stringify(entry)).not.toContain("PAD_AUTHOR");
     for (const argv of calls) expect(argv.join(" ")).not.toContain("PAD_AUTHOR");

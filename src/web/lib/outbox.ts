@@ -30,7 +30,7 @@ export const fieldsOf = (n: Fields): Fields => ({
   body: n.body,
   tags: n.tags,
   kind: n.kind,
-  parent_id: n.parent_id,
+  ...(n.parent_id !== undefined && { parent_id: n.parent_id }),
 });
 export const baseOf = (n: Note): Base => ({ ...fieldsOf(n), updated_at: n.updated_at });
 

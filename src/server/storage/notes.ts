@@ -17,27 +17,27 @@ import { nowIso, run } from "./sql";
 
 export type ListQuery = {
   /** Full-text search words; the search operators are parsed before this (shared/query.ts). */
-  q?: string;
-  kind?: string;
+  q?: string | undefined;
+  kind?: string | undefined;
   /** `human`, `agent` (anyone else), or an author's name. */
-  author?: string;
+  author?: string | undefined;
   /** Notes must carry every one of these. */
-  tags?: readonly string[];
+  tags?: readonly string[] | undefined;
   /** Notes must carry one tag of each group; a pattern ending in `*` is a prefix (`status:*`). */
-  anyTags?: readonly (readonly string[])[];
+  anyTags?: readonly (readonly string[])[] | undefined;
   /** Tags (or prefixes, as in anyTags) the notes must not carry. */
-  notTags?: readonly string[];
-  notKinds?: readonly string[];
+  notTags?: readonly string[] | undefined;
+  notKinds?: readonly string[] | undefined;
   /** As author, each one excluded. */
-  notAuthors?: readonly string[];
+  notAuthors?: readonly string[] | undefined;
   /** Only the notes under this page at any depth: an id, or a title as a link reads it. */
-  under?: string;
+  under?: string | undefined;
   /** Only the notes under this page; `none` for those at the top. */
-  parent?: string;
-  limit?: number;
-  offset?: number;
+  parent?: string | undefined;
+  limit?: number | undefined;
+  offset?: number | undefined;
   /** The notes in the trash too, as an export that includes them reads them. */
-  trash?: boolean;
+  trash?: boolean | undefined;
 };
 
 export const normTags = (tags: unknown): string[] =>
@@ -69,19 +69,22 @@ export const makeNotes = (
    */
   const checkParent = (id: string, parent: string, { trash = false } = {}) =>
     Effect.gen(function* () {
-      if (parent === id)
-        return yield* new InvalidParent({ reason: "A note can't be under itself" });
-      const alive = trash ? sql.literal("") : sql.literal("AND deleted_at IS NULL");
-      if (!(yield* sql`SELECT 1 FROM notes WHERE id = ${parent} ${alive}`).length)
-        return yield* new InvalidParent({ reason: `No note has the id ${parent}` });
-      const above = yield* sql`
-        WITH RECURSIVE up(id) AS (
-          SELECT parent_id FROM notes WHERE id = ${parent}
-          UNION SELECT n.parent_id FROM notes n JOIN up ON n.id = up.id
-        )
-        SELECT 1 FROM up WHERE id = ${id} LIMIT 1`;
-      if (above.length)
-        return yield* new InvalidParent({ reason: "That page is under this note already" });
+      if (parent === id) yield* new InvalidParent({ reason: "A note can't be under itself" });
+      else {
+        const alive = trash ? sql.literal("") : sql.literal("AND deleted_at IS NULL");
+        if (!(yield* sql`SELECT 1 FROM notes WHERE id = ${parent} ${alive}`).length)
+          yield* new InvalidParent({ reason: `No note has the id ${parent}` });
+        else {
+          const above = yield* sql`
+            WITH RECURSIVE up(id) AS (
+              SELECT parent_id FROM notes WHERE id = ${parent}
+              UNION SELECT n.parent_id FROM notes n JOIN up ON n.id = up.id
+            )
+            SELECT 1 FROM up WHERE id = ${id} LIMIT 1`;
+          if (above.length)
+            yield* new InvalidParent({ reason: "That page is under this note already" });
+        }
+      }
     });
 
   // Tags are stored lowercased.
@@ -325,8 +328,8 @@ export const makeNotes = (
           const now = yield* nowIso;
           const rows = yield* sql`UPDATE notes SET deleted_at = ${now}
                                   WHERE id = ${id} AND deleted_at IS NULL RETURNING id`;
-          if (!rows.length) return yield* new NoteNotFound({ id });
-          yield* sql`DELETE FROM shares WHERE note_id = ${id}`;
+          if (!rows.length) yield* new NoteNotFound({ id });
+          else yield* sql`DELETE FROM shares WHERE note_id = ${id}`;
         }).pipe(sql.withTransaction),
       ),
 

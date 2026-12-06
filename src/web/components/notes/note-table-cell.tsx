@@ -29,7 +29,8 @@ export function Cell({
       return <Progress note={n} />;
     case "updated":
       return ago(n.updated_at);
-    default:
+    case "author":
+    case "kind":
       return n[column];
   }
 }

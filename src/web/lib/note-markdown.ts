@@ -87,7 +87,7 @@ function numberTasks(blocks: BlockNode[], found: boolean[]) {
             children: [],
           };
           found.push(item.checked);
-          item.checked = undefined;
+          delete item.checked;
           if (first?.type === "paragraph")
             first.children.unshift(box, { type: "text", value: " " });
           else item.children.unshift({ type: "paragraph", children: [box] });

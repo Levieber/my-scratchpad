@@ -24,12 +24,12 @@ const strings = (v: unknown) => (Array.isArray(v) ? v.filter((s) => typeof s ===
 /** A view's `options.groupBy`, if this app can read it; otherwise the default. */
 export function readGroupBy(value: unknown): GroupBy {
   if (!isObject(value)) return DEFAULT_GROUP_BY;
-  const columns = strings(value.columns);
-  const tags = strings(value.tags);
-  if (value.by === "prefix" && typeof value.prefix === "string" && value.prefix)
-    return { by: "prefix", prefix: value.prefix, ...(columns && { columns }) };
-  if (value.by === "tags" && tags) return { by: "tags", tags };
-  if (value.by === "checklist") return { by: "checklist" };
+  const columns = strings(value["columns"]);
+  const tags = strings(value["tags"]);
+  if (value["by"] === "prefix" && typeof value["prefix"] === "string" && value["prefix"])
+    return { by: "prefix", prefix: value["prefix"], ...(columns && { columns }) };
+  if (value["by"] === "tags" && tags) return { by: "tags", tags };
+  if (value["by"] === "checklist") return { by: "checklist" };
   return DEFAULT_GROUP_BY;
 }
 

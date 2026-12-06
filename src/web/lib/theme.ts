@@ -25,12 +25,12 @@ export const theme = new Store<Theme>(stored());
  */
 function apply(chosen: Theme) {
   const root = document.documentElement;
-  if (chosen === "system") delete root.dataset.theme;
-  else root.dataset.theme = chosen;
+  if (chosen === "system") delete root.dataset["theme"];
+  else root.dataset["theme"] = chosen;
   const background = getComputedStyle(root).getPropertyValue("--background").trim();
   for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
-    meta.dataset.device ??= meta.content;
-    meta.content = chosen === "system" ? meta.dataset.device : background;
+    meta.dataset["device"] ??= meta.content;
+    meta.content = chosen === "system" ? meta.dataset["device"] : background;
   }
 }
 

@@ -29,7 +29,7 @@ async function boot(options: Parameters<typeof testServer>[0] = {}) {
     const res = await fetch(new URL(path, server.url), {
       method,
       headers: body === undefined ? {} : { "content-type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      ...(body !== undefined && { body: JSON.stringify(body) }),
     });
     const text = await res.text();
     return { status: res.status, headers: res.headers, data: text ? JSON.parse(text) : null };
