@@ -29,7 +29,7 @@ Taking it: add `in progress` (`gh issue edit <n> --add-label "in progress"`) bef
 
 1. **Branch** `issue-<n>-<short-slug>` from the latest `origin/main`, in the checkout or in a worktree of its own (`git worktree add .worktrees/issue-<n>-<slug> -b issue-<n>-<slug> origin/main`, then `bun install` there), which leaves the checkout and its dev server alone. An issue that builds on one whose pull request isn't merged yet branches from that pull request's branch instead ([Stacked pull requests](#stacked-pull-requests)).
 2. **Read the issue.** Done when is the contract, Decisions are not reopened, a Prototype shows the intended screen (layout and content, not pixels). If it is a risky change, read [risky-changes.md](risky-changes.md) now.
-3. **Tests first.** Each done criterion becomes a test (unit, API in `test/server/`, browser in `test/e2e/`): watch it fail, then implement until it passes. A criterion that can't be tested is said so in the pull request.
+3. **Tests first.** Each done criterion becomes a test (unit, API in `test/server/`, browser in `test/e2e/`): watch it fail, then implement until it passes. A criterion that can't be tested is said so in the pull request. A module with promises that must hold for any input gets laws too ([Laws](#laws-property-tests)).
 4. **Docs move with the code.** Update the docs and skills the change makes wrong, on the same branch.
 5. **Check**: `bun run test:unit` for the quick local loop, `bun run test:e2e` for browser tests, and `bun test && bun run lint && bun run typecheck` before opening a pull request.
    - A flaky test is a bug: fix it at its cause or file an issue — never retry it (`test/no-retries.test.ts` forbids retry options and flags).
@@ -39,6 +39,20 @@ Taking it: add `in progress` (`gh issue edit <n> --add-label "in progress"`) bef
 8. **Pull request**, titled and written as below.
 9. **Merge** with squash once CI passes: `gh pr merge --auto --squash` turns that on. A risky change is the exception: the maintainer reviews and merges it. Nobody pushes `main`.
 10. **After the merge**: `GET /api/health` answers 200 and the done criteria are ticked in the issue (it closes itself through `Closes #<n>`). If the deploy is unhealthy, open a pull request reverting the commit (`git revert <sha>`) at once.
+
+## Laws (property tests)
+
+Some modules make promises that must hold for every input or history, not only the ones an example test thought of: stateful ones like the outbox (`src/web/lib/outbox.ts`, `sync.ts`) and pure ones like diffing and merging (`src/shared/diff/`), the search grammar (`src/shared/query.ts`), checklists and the export archive. Those get **laws**: property tests under `bun test` with [fast-check](https://fast-check.dev), registered with `law()` from `test/laws.ts` (`test/web/outbox-laws.test.ts` is the example to copy). No other runner: Vitest, Vite and `@tanstack/oracles` were tried and left out (#67).
+
+A law states:
+
+- **statement**, **authority** and **limits**: what it claims, on whose word (an issue, a doc, the module's contract), and what it doesn't cover, so a green run isn't read as more than it is.
+- **a model** written apart from the module (no imports from it): what the production code should observe for a generated history. The law compares the two with `toEqual`.
+- **states** it must reach, each entered by a **constructed** history built by hand, so a rare path (a lost answer, a write typed during a merge) can't be skipped by chance.
+
+Each law runs its constructed histories, fixed seeds (`seeds`, 42 by default) and one random seed. A failure prints the law, the shrunk counterexample and a replay line: `PROPERTY_SEED=<n> PROPERTY_PATH=<path> bun test -t "<law>"`.
+
+**Bugs are fixed law-first.** A bug in a module with laws gets a law (or a constructed history, or a fixed seed) that fails on it before the fix, in the same pull request; a law that has to change because the behaviour changed says why in the pull request.
 
 ## The pull request
 
