@@ -6,70 +6,73 @@ import { fakeServer, fields, memoryStorage } from "@test/web/fake-server";
 import * as fc from "fast-check";
 
 import type { Note } from "@/shared/domain";
-import { isApiError } from "@/web/lib/api";
-import { baseOf, Outbox, type Pending } from "@/web/lib/outbox";
+import { baseOf, Outbox } from "@/web/lib/outbox";
 import { Syncer } from "@/web/lib/sync";
 
 const IDS = ["note-a", "note-b", "note-c"] as const;
 type Id = (typeof IDS)[number];
-const id = fc.constantFrom(...IDS);
+const anId = fc.constantFrom(...IDS);
+const KEY = "outbox-laws";
 
-/** A fake server whose successful writes are logged, in order, as `op id [body]`. */
-function server(reach: (s: "lost-create" | "delete-missing") => void = () => {}) {
-  const s = fakeServer();
-  const writes: string[] = [];
-  const { create, update, delete: remove } = s.remote;
-  s.remote.create = async (input) => {
-    try {
-      const note = await create(input);
-      writes.push(`create ${note.id} ${note.body}`);
-      return note;
-    } catch (e) {
-      if (isApiError(e, "noteExists")) reach("lost-create");
-      throw e;
-    }
-  };
-  s.remote.update = async (noteId, patch, ifMatch) => {
-    const note = await update(noteId, patch, ifMatch);
-    writes.push(`update ${noteId} ${note.body}`);
-    return note;
-  };
-  s.remote.delete = async (noteId) => {
-    try {
-      await remove(noteId);
-      writes.push(`delete ${noteId}`);
-    } catch (e) {
-      if (isApiError(e, "noteNotFound")) reach("delete-missing");
-      throw e;
-    }
-  };
-  return { ...s, writes };
-}
+/** The connection drops, comes back, or the tab tries to send. */
+type Net = { type: "offline" } | { type: "online" } | { type: "sync" };
+const net = fc.constantFrom<Net>({ type: "offline" }, { type: "online" }, { type: "sync" });
 
 const byId = <T>(entries: Iterable<[string, T]>) =>
   Object.fromEntries([...entries].toSorted(([a], [b]) => a.localeCompare(b)));
 const bodies = (notes: Map<string, Note>) => byId([...notes].map(([k, n]) => [k, n.body]));
 
+/** Sends what waits; a send made offline that leaves writes waiting enters `queued-offline`. */
+async function send(syncer: Syncer, outbox: Outbox, reach: (s: "queued-offline") => void) {
+  const result = await syncer.run();
+  if (result.status === "offline" && outbox.all().length) reach("queued-offline");
+}
+
+/**
+ * What waits to be sent, as the person would expect it: one write per note, the last one made,
+ * in the order the notes were first written since the last send. A save remembers whether it
+ * started from the server's version: a note made here and left empty is never sent.
+ */
+class Queue {
+  waiting: { id: Id; body: string | null; based: boolean }[] = [];
+
+  write(id: Id, body: string | null, onServer: boolean) {
+    const prev = this.waiting.find((w) => w.id === id);
+    // An edit on top of a waiting one started where that one did.
+    const based = prev && prev.body !== null ? prev.based : onServer;
+    if (prev) Object.assign(prev, { body, based });
+    else this.waiting.push({ id, body, based });
+  }
+
+  /**
+   * Sends to `notes` in order; the writes the server saw. Offline, it stops at the first write
+   * that needs the server, but a new note left empty before it needs nothing and is dropped.
+   */
+  send(notes: Map<string, string>, online = true): string[] {
+    const writes: string[] = [];
+    while (this.waiting.length) {
+      const { id, body, based } = this.waiting[0]!;
+      const local = body !== null && !based && !body.trim();
+      if (!local && !online) break;
+      this.waiting.shift();
+      if (body === null) {
+        if (notes.delete(id)) writes.push(`delete ${id}`);
+      } else if (!local) {
+        writes.push(`${notes.has(id) ? "update" : "create"} ${id} ${body}`);
+        notes.set(id, body);
+      }
+    }
+    return writes;
+  }
+}
+
 // ── Every write accepted offline reaches the server once, in order ──────────────────────────────
 
 type Write =
-  | { type: "offline" }
-  | { type: "online" }
-  | { type: "sync" }
+  | Net
   /** `fresh`: the editor has no server version to start from (a note made here). */
   | { type: "save"; id: Id; body: string; fresh: boolean }
   | { type: "delete"; id: Id };
-
-const write: fc.Arbitrary<Write> = fc.oneof(
-  fc.constantFrom<Write>({ type: "offline" }, { type: "online" }, { type: "sync" }),
-  fc.record({
-    type: fc.constant("save" as const),
-    id,
-    body: fc.constantFrom("", "one", "two", "three\nfour"),
-    fresh: fc.boolean(),
-  }),
-  fc.record({ type: fc.constant("delete" as const), id }),
-);
 
 law("outbox: every write accepted offline reaches the server once, in order", {
   statement:
@@ -77,16 +80,35 @@ law("outbox: every write accepted offline reaches the server once, in order", {
   authority: "#67, #79; src/web/lib/outbox.ts and sync.ts",
   limits:
     "One tab, no writes from elsewhere (the next law has those), the in-memory server of test/web/fake-server.ts.",
-  histories: fc.record({
+  inputs: fc.record({
     seeded: fc.subarray([...IDS]),
-    ops: fc.array(write, { maxLength: 20 }),
+    ops: fc.array<Write>(
+      fc.oneof(
+        net,
+        fc.record({
+          type: fc.constant("save" as const),
+          id: anId,
+          body: fc.constantFrom("", "one", "two", "three\nfour"),
+          fresh: fc.boolean(),
+        }),
+        fc.record({ type: fc.constant("delete" as const), id: anId }),
+      ),
+      { maxLength: 20 },
+    ),
   }),
-  states: ["coalesced", "queued-offline", "dropped-empty", "lost-create", "delete-missing"],
+  states: [
+    "coalesced",
+    "queued-offline",
+    "dropped-empty",
+    "dropped-offline",
+    "lost-create",
+    "delete-missing",
+  ],
   constructed: [
     {
       name: "edits made offline to one note are sent once, with the last",
       enters: ["coalesced", "queued-offline"],
-      history: {
+      input: {
         seeded: [],
         ops: [
           { type: "offline" },
@@ -100,12 +122,27 @@ law("outbox: every write accepted offline reaches the server once, in order", {
     {
       name: "a new note cleared before it synced is never created",
       enters: ["dropped-empty"],
-      history: { seeded: [], ops: [{ type: "save", id: "note-a", body: "", fresh: true }] },
+      input: { seeded: [], ops: [{ type: "save", id: "note-a", body: "", fresh: true }] },
+    },
+    {
+      // Found by a random campaign: the edit typed after the drop goes after the delete.
+      name: "a new note left empty is dropped even offline, and typing on queues it again",
+      enters: ["dropped-offline", "queued-offline"],
+      input: {
+        seeded: ["note-b"],
+        ops: [
+          { type: "offline" },
+          { type: "save", id: "note-c", body: "", fresh: true },
+          { type: "delete", id: "note-b" },
+          { type: "sync" },
+          { type: "save", id: "note-c", body: "two", fresh: true },
+        ],
+      },
     },
     {
       name: "a create whose answer was lost becomes an update",
       enters: ["lost-create"],
-      history: {
+      input: {
         seeded: ["note-a"],
         ops: [{ type: "save", id: "note-a", body: "two", fresh: true }],
       },
@@ -113,57 +150,38 @@ law("outbox: every write accepted offline reaches the server once, in order", {
     {
       name: "a delete of a note the server doesn't have",
       enters: ["delete-missing"],
-      history: { seeded: [], ops: [{ type: "delete", id: "note-c" }] },
+      input: { seeded: [], ops: [{ type: "delete", id: "note-c" }] },
     },
   ],
   model: ({ seeded, ops }) => {
     const notes = new Map<string, string>(seeded.map((k) => [k, `seed ${k}`]));
-    // What waits, in the order each note was first queued; a later write replaces it in place.
-    let queue: { id: Id; body: string | null; hadBase: boolean }[] = [];
+    const queue = new Queue();
     const writes: string[] = [];
     let online = true;
-    const send = () => {
-      for (const w of queue) {
-        if (w.body === null) {
-          if (notes.delete(w.id)) writes.push(`delete ${w.id}`);
-        } else if (w.hadBase || w.body.trim()) {
-          writes.push(`${notes.has(w.id) ? "update" : "create"} ${w.id} ${w.body}`);
-          notes.set(w.id, w.body);
-        }
-      }
-      queue = [];
-    };
     for (const op of ops) {
       if (op.type === "offline" || op.type === "online") online = op.type === "online";
-      else if (op.type === "sync") {
-        if (online) send();
-      } else {
-        const waiting = queue.find((w) => w.id === op.id);
-        const body = op.type === "save" ? op.body : null;
-        const hadBase =
-          waiting && waiting.body !== null
-            ? waiting.hadBase
-            : op.type === "save" && !op.fresh && notes.has(op.id);
-        if (waiting) Object.assign(waiting, { body, hadBase });
-        else queue.push({ id: op.id, body, hadBase });
-      }
+      else if (op.type === "sync") writes.push(...queue.send(notes, online));
+      else if (op.type === "delete") queue.write(op.id, null, false);
+      else queue.write(op.id, op.body, !op.fresh && notes.has(op.id));
     }
-    send();
+    writes.push(...queue.send(notes));
     return { writes, notes: byId(notes), pending: 0 };
   },
   run: async ({ seeded, ops }, reach) => {
-    const s = server(reach);
+    const s = fakeServer();
     for (const k of seeded) await s.remote.create({ id: k, body: `seed ${k}` });
     s.writes.length = 0;
-    const outbox = new Outbox(memoryStorage());
+    s.state.calls.length = 0;
+    const outbox = new Outbox(memoryStorage(), KEY);
     const syncer = new Syncer(outbox, s.remote);
-    syncer.onSettled((o) => o.sent.op === "save" && !o.note && reach("dropped-empty"));
+    syncer.onSettled((o) => {
+      if (o.sent.op === "save" && !o.note)
+        reach(s.state.offline ? "dropped-offline" : "dropped-empty");
+    });
     for (const op of ops) {
       if (op.type === "offline" || op.type === "online") s.state.offline = op.type === "offline";
-      else if (op.type === "sync") {
-        const result = await syncer.run();
-        if (result.status === "offline" && outbox.all().length) reach("queued-offline");
-      } else {
+      else if (op.type === "sync") await send(syncer, outbox, reach);
+      else {
         if (outbox.get(op.id)) reach("coalesced");
         const note = s.notes.get(op.id);
         if (op.type === "delete") outbox.delete(op.id);
@@ -172,6 +190,11 @@ law("outbox: every write accepted offline reaches the server once, in order", {
     }
     s.state.offline = false;
     await syncer.run();
+    // A call the server refused: a create of a note it has, a delete of one it doesn't.
+    const tried = (call: string) => s.state.calls.filter((c) => c === call).length;
+    const made = (call: string) => s.writes.filter((w) => w.startsWith(`${call} `)).length;
+    if (tried("create") > made("create")) reach("lost-create");
+    if (tried("delete") > made("delete")) reach("delete-missing");
     return { writes: s.writes, notes: bodies(s.notes), pending: outbox.all().length };
   },
 });
@@ -179,9 +202,7 @@ law("outbox: every write accepted offline reaches the server once, in order", {
 // ── A write's final text is what the person last typed ──────────────────────────────────────────
 
 type Typing =
-  | { type: "offline" }
-  | { type: "online" }
-  | { type: "sync" }
+  | Net
   /** The person rewrites the note's first line. */
   | { type: "type"; text: string }
   /** The person types while the next write is on its way to the server. */
@@ -189,18 +210,19 @@ type Typing =
   /** An agent appends a line, on the server. */
   | { type: "append"; text: string };
 
-const text = fc.constantFrom("draft", "plan", "done", "build log");
-
 law("outbox: a write's final text is what the person last typed", {
   statement:
     "Once everything is sent, the note's first line is what the person last typed and every line an agent appended meanwhile is kept, in order, without a conflict.",
   authority: "#67, #79; src/web/lib/outbox.ts settle() and sync.ts mergeFields",
   limits:
     "One note whose first line only the person edits and whose end only agents append to, past a line neither touches (edits to the same lines conflict by design: test/web/sync.test.ts). The editor shows the server's note whenever nothing of it is waiting and it is online.",
-  histories: fc.array<Typing>(
+  inputs: fc.array<Typing>(
     fc.oneof(
-      fc.constantFrom<Typing>({ type: "offline" }, { type: "online" }, { type: "sync" }),
-      fc.record({ type: fc.constantFrom("type" as const, "type-while-sending" as const), text }),
+      net,
+      fc.record({
+        type: fc.constantFrom("type" as const, "type-while-sending" as const),
+        text: fc.constantFrom("draft", "plan", "done", "build log"),
+      }),
       fc.record({ type: fc.constant("append" as const), text: fc.constantFrom("a", "b", "c") }),
     ),
     { maxLength: 20 },
@@ -210,7 +232,7 @@ law("outbox: a write's final text is what the person last typed", {
     {
       name: "an edit made offline merges with an agent's append",
       enters: ["queued-offline", "merged"],
-      history: [
+      input: [
         { type: "offline" },
         { type: "type", text: "build log" },
         { type: "append", text: "a" },
@@ -221,7 +243,7 @@ law("outbox: a write's final text is what the person last typed", {
     {
       name: "typing on while a write is out",
       enters: ["typed-while-sending"],
-      history: [
+      input: [
         { type: "type", text: "draft" },
         { type: "type-while-sending", text: "plan" },
         { type: "sync" },
@@ -230,7 +252,7 @@ law("outbox: a write's final text is what the person last typed", {
     {
       name: "typing on while a merged write is out",
       enters: ["merged", "merged-then-typed"],
-      history: [
+      input: [
         { type: "offline" },
         { type: "type", text: "draft" },
         { type: "append", text: "a" },
@@ -248,7 +270,7 @@ law("outbox: a write's final text is what the person last typed", {
     let waiting = false;
     let typedOnTheWay: string | null = null;
     let online = true;
-    const send = () => {
+    const sendAll = () => {
       if (!online || !waiting) return;
       // The write on its way picks up what was typed during it; that waits for the next send.
       waiting = typedOnTheWay !== null;
@@ -257,7 +279,7 @@ law("outbox: a write's final text is what the person last typed", {
     };
     for (const op of ops) {
       if (op.type === "offline" || op.type === "online") online = op.type === "online";
-      else if (op.type === "sync") send();
+      else if (op.type === "sync") sendAll();
       else if (op.type === "type") {
         first = op.text;
         waiting = true;
@@ -266,8 +288,8 @@ law("outbox: a write's final text is what the person last typed", {
     }
     online = true;
     // What was typed on the way goes with the second send at the latest.
-    send();
-    send();
+    sendAll();
+    sendAll();
     return {
       body: [`# ${first}`, "- step 1", ...appended.map((a) => `- agent ${a}`)].join("\n"),
       conflict: false,
@@ -275,11 +297,11 @@ law("outbox: a write's final text is what the person last typed", {
     };
   },
   run: async (ops, reach) => {
-    const s = server();
+    const s = fakeServer();
     const ID = "the-note";
     let known = await s.remote.create({ id: ID, body: "# start\n- step 1" });
     let view = known.body;
-    const outbox = new Outbox(memoryStorage());
+    const outbox = new Outbox(memoryStorage(), KEY);
     const syncer = new Syncer(outbox, s.remote);
     let conflict = false;
     syncer.onSettled((o) => {
@@ -298,6 +320,7 @@ law("outbox: a write's final text is what the person last typed", {
       view = [`# ${line}`, ...view.split("\n").slice(1)].join("\n");
       outbox.save(ID, fields({ body: view }), baseOf(known));
     };
+    // The person types once the server has taken the write, before its answer is settled.
     let onTheWay: string | null = null;
     const { update } = s.remote;
     s.remote.update = async (...args) => {
@@ -310,8 +333,7 @@ law("outbox: a write's final text is what the person last typed", {
       return note;
     };
     const sync = async () => {
-      const result = await syncer.run();
-      if (result.status === "offline" && outbox.all().length) reach("queued-offline");
+      await send(syncer, outbox, reach);
       if (idle()) refresh();
     };
     for (const op of ops) {
@@ -338,7 +360,8 @@ type Session =
   | { type: "reopen-corrupt" }
   | { type: "sync" };
 
-type Waiting = { op: Pending["op"]; id: string; seq: number; body?: string };
+const shown = (waiting: { id: string; body: string | null }[]) =>
+  waiting.map(({ id, body }) => (body === null ? `delete ${id}` : `save ${id} ${body}`));
 
 law("outbox: nothing is lost when the tab closes with writes pending", {
   statement:
@@ -346,14 +369,14 @@ law("outbox: nothing is lost when the tab closes with writes pending", {
   authority: "#67, #79; src/web/lib/outbox.ts constructor and persist()",
   limits:
     "localStorage is the in-memory stand-in from test/web/fake-server.ts; two tabs sharing one store at once are not modelled.",
-  histories: fc.array<Session>(
+  inputs: fc.array<Session>(
     fc.oneof(
       fc.record({
         type: fc.constant("save" as const),
-        id,
+        id: anId,
         body: fc.constantFrom("", "one", "two"),
       }),
-      fc.record({ type: fc.constant("delete" as const), id }),
+      fc.record({ type: fc.constant("delete" as const), id: anId }),
       fc.constantFrom<Session>({ type: "reopen" }, { type: "reopen-corrupt" }, { type: "sync" }),
     ),
     { maxLength: 20 },
@@ -363,7 +386,7 @@ law("outbox: nothing is lost when the tab closes with writes pending", {
     {
       name: "writes left waiting survive a reopen, and new ones are numbered after them",
       enters: ["reopened-with-pending", "numbered-after-reopen"],
-      history: [
+      input: [
         { type: "save", id: "note-a", body: "one" },
         { type: "save", id: "note-b", body: "two" },
         { type: "sync" },
@@ -375,83 +398,56 @@ law("outbox: nothing is lost when the tab closes with writes pending", {
     {
       name: "a mangled store opens empty",
       enters: ["reopened-corrupt"],
-      history: [{ type: "save", id: "note-a", body: "one" }, { type: "reopen-corrupt" }],
+      input: [{ type: "save", id: "note-a", body: "one" }, { type: "reopen-corrupt" }],
     },
   ],
   model: (ops) => {
     const notes = new Map<string, string>();
-    let queue: Waiting[] = [];
-    // Notes whose waiting save started from the server's version.
-    const based = new Set<string>();
-    let seq = 0;
-    const seen: Waiting[][] = [];
-    const send = () => {
-      for (const w of queue) {
-        if (w.op === "delete") notes.delete(w.id);
-        else if (based.has(w.id) || w.body!.trim()) notes.set(w.id, w.body!);
-      }
-      queue = [];
-    };
+    const queue = new Queue();
+    const seen: string[][] = [];
     for (const op of ops) {
-      if (op.type === "reopen" || op.type === "reopen-corrupt") {
-        if (op.type === "reopen-corrupt") queue = [];
-        seq = Math.max(0, ...queue.map((w) => w.seq));
-        seen.push([...queue]);
-      } else if (op.type === "sync") send();
-      else {
-        const waiting = queue.find((w) => w.id === op.id);
-        if (waiting?.op !== "save") {
-          if (notes.has(op.id)) based.add(op.id);
-          else based.delete(op.id);
-        }
-        const next = {
-          op: op.type,
-          id: op.id,
-          seq: ++seq,
-          ...(op.type === "save" && { body: op.body }),
-        };
-        if (waiting) queue[queue.indexOf(waiting)] = next;
-        else queue.push(next);
-      }
+      if (op.type === "reopen-corrupt") queue.waiting = [];
+      if (op.type === "reopen" || op.type === "reopen-corrupt") seen.push(shown(queue.waiting));
+      else if (op.type === "sync") queue.send(notes);
+      else queue.write(op.id, op.type === "save" ? op.body : null, notes.has(op.id));
     }
-    const end = [...queue];
-    send();
-    return { seen, end, notes: byId(notes) };
+    const end = shown(queue.waiting);
+    queue.send(notes);
+    return { seen, end, notes: byId(notes), misnumbered: [] };
   },
   run: async (ops, reach) => {
-    const s = server();
+    const s = fakeServer();
     const storage = memoryStorage();
-    let outbox = new Outbox(storage);
+    let outbox = new Outbox(storage, KEY);
     let syncer = new Syncer(outbox, s.remote);
+    const seen: string[][] = [];
+    const now = () =>
+      shown(outbox.all().map((p) => ({ id: p.id, body: p.op === "save" ? p.fields.body : null })));
+    // A write made after a reopen must be numbered after every write the reopen found.
     let reopened = 0;
-    const seen: Waiting[][] = [];
-    const shown = () =>
-      outbox.all().map((p) => ({
-        op: p.op,
-        id: p.id,
-        seq: p.seq,
-        ...(p.op === "save" && { body: p.fields.body }),
-      }));
+    const misnumbered: string[] = [];
     for (const op of ops) {
       if (op.type === "reopen" || op.type === "reopen-corrupt") {
         if (op.type === "reopen-corrupt") {
-          storage.setItem("pad-outbox", "{not json");
+          storage.setItem(KEY, "{not json");
           reach("reopened-corrupt");
         } else if (outbox.all().length) reach("reopened-with-pending");
-        outbox = new Outbox(storage);
+        outbox = new Outbox(storage, KEY);
         syncer = new Syncer(outbox, s.remote);
         reopened = Math.max(0, ...outbox.all().map((p) => p.seq));
-        seen.push(shown());
+        seen.push(now());
       } else if (op.type === "sync") await syncer.run();
       else {
         const note = s.notes.get(op.id);
         if (op.type === "delete") outbox.delete(op.id);
         else outbox.save(op.id, fields({ body: op.body }), note ? baseOf(note) : null);
-        if (reopened && outbox.get(op.id)!.seq > reopened) reach("numbered-after-reopen");
+        const { seq } = outbox.get(op.id)!;
+        if (seq <= reopened) misnumbered.push(`${op.type} ${op.id}: ${seq} <= ${reopened}`);
+        else if (reopened) reach("numbered-after-reopen");
       }
     }
-    const end = shown();
+    const end = now();
     await syncer.run();
-    return { seen, end, notes: bodies(s.notes) };
+    return { seen, end, notes: bodies(s.notes), misnumbered };
   },
 });

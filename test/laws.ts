@@ -1,34 +1,35 @@
-// Property tests stated as laws, under `bun test` with fast-check: each law runs generated
-// histories through the production code and through a model written apart from it, and compares
-// what each observed. docs/implementing.md says when to write one.
+// Property tests stated as laws, under `bun test` with fast-check. How to write one:
+// docs/architecture.md, Tooling; when: docs/implementing.md, Laws.
 import { describe, expect, test } from "bun:test";
+import { relative } from "node:path";
 
 import * as fc from "fast-check";
 
-/** What a law claims, on whose word, and what it leaves out. */
-export type Statement = {
+type Reach<S> = (state: S) => void;
+
+/**
+ * Either a check that asserts on the code's output (with `expect`), or the code's observation
+ * (`run`) and what a model written apart from it says it should be (`model`), compared whole.
+ */
+type Check<I, O, S> =
+  | { check: (input: I, reach: Reach<S>) => void | Promise<void> }
+  | { run: (input: I, reach: Reach<S>) => O | Promise<O>; model: (input: I) => O };
+
+type Law<I, O, S extends string> = Check<I, O, S> & {
+  /** What the law claims. */
   statement: string;
-  /** Where the claim comes from: an issue, a doc, the module's own contract. */
+  /** On whose word: an issue, a doc, the module's own contract. */
   authority: string;
-  /** What the law doesn't cover, so a passing run isn't read as more than it is. */
+  /** What it doesn't cover, so a passing run isn't read as more than it is. */
   limits: string;
-};
-
-/** A history built by hand to reach a rare state that random generation could skip. */
-export type Constructed<H, S extends string> = { name: string; enters: readonly S[]; history: H };
-
-export type Law<H, O, S extends string> = Statement & {
-  histories: fc.Arbitrary<H>;
-  /** The production code, run on one history; `reach` records each declared state it passes. */
-  run: (history: H, reach: (state: S) => void) => O | Promise<O>;
-  /** What the production code should observe, worked out without it. */
-  model: (history: H) => O;
-  /** Every state a campaign must reach: each is entered by at least one constructed history. */
-  states: readonly S[];
-  constructed: readonly Constructed<NoInfer<H>, NoInfer<S>>[];
+  /** Generated inputs: values for a pure function, histories of operations for a stateful one. */
+  inputs: fc.Arbitrary<I>;
+  /** States the law must reach, each entered by one of `constructed` (rare paths, built by hand). */
+  states?: readonly S[];
+  constructed?: readonly { name: string; enters: readonly NoInfer<S>[]; input: NoInfer<I> }[];
   /** Fixed seeds, run on every `bun test` so a regression shows up the same way each time. */
   seeds?: readonly number[];
-  /** Histories per seed. */
+  /** Inputs per seed. */
   runs?: number;
 };
 
@@ -46,20 +47,29 @@ const replay = () => {
 const testPattern = (name: string) =>
   name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/[\\"$`]/g, "\\$&");
 
-/** Registers a law: its constructed histories, its fixed-seed campaigns and one random campaign. */
-export function law<H, O, S extends string>(name: string, spec: Law<H, O, S>) {
-  const check = async (history: H, reached: Set<S>) => {
-    const observed: unknown = await spec.run(history, (s) => void reached.add(s));
-    expect(observed).toEqual(spec.model(history));
+/** The test file that called `law()`, so a replay runs that file alone. */
+const caller = () => {
+  const file = new Error().stack?.match(/\/[^\s():]+\.test\.tsx?/)?.[0];
+  return file ? `${relative(process.cwd(), file)} ` : "";
+};
+
+/** Registers a law: its constructed inputs, its fixed-seed campaigns and one random campaign. */
+export function law<I, O, S extends string>(name: string, spec: Law<I, O, S>) {
+  const file = caller();
+  const check = async (input: I, reach: Reach<S>) => {
+    if ("check" in spec) return spec.check(input, reach);
+    const observed: unknown = await spec.run(input, reach);
+    return expect(observed).toEqual(spec.model(input));
   };
+  const ignore = () => {};
 
   const campaign = async (seed: number, path?: string) => {
     const details = await fc.check(
-      fc.asyncProperty(spec.histories, (h) => check(h, new Set())),
+      fc.asyncProperty(spec.inputs, (input) => check(input, ignore)),
       { seed, numRuns: spec.runs ?? 100, ...(path && { path }) },
     );
     if (!details.failed) return;
-    const hint = `PROPERTY_SEED=${details.seed} PROPERTY_PATH=${details.counterexamplePath} bun test -t "${testPattern(name)}"`;
+    const hint = `PROPERTY_SEED=${details.seed} PROPERTY_PATH=${details.counterexamplePath} bun test ${file}-t "${testPattern(name)}"`;
     const cause = details.errorInstance;
     throw new Error(
       `Law broken: ${spec.statement}\nAuthority: ${spec.authority}\nReplay: ${hint}\n\n` +
@@ -70,15 +80,17 @@ export function law<H, O, S extends string>(name: string, spec: Law<H, O, S>) {
   };
 
   describe(name, () => {
-    test("every declared state has a constructed history entering it", () => {
-      const entered = new Set(spec.constructed.flatMap((c) => c.enters));
-      expect(spec.states.filter((s) => !entered.has(s))).toEqual([]);
-    });
+    const constructed = spec.constructed ?? [];
+    if (spec.states?.length)
+      test("every declared state has a constructed input entering it", () => {
+        const entered = new Set(constructed.flatMap((c) => c.enters));
+        expect(spec.states!.filter((s) => !entered.has(s))).toEqual([]);
+      });
 
-    for (const c of spec.constructed) {
+    for (const c of constructed) {
       test(`constructed: ${c.name}`, async () => {
         const reached = new Set<S>();
-        await check(c.history, reached);
+        await check(c.input, (s) => void reached.add(s));
         expect(c.enters.filter((s) => !reached.has(s))).toEqual([]);
       });
     }

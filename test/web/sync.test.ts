@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import { fakeServer, fields, memoryStorage } from "@test/web/fake-server";
+import { fakeServer, fields, memoryStorage, serverNote } from "@test/web/fake-server";
 
-import type { Note } from "@/shared/domain";
 import { baseOf, type Fields, fieldsOf, Outbox } from "@/web/lib/outbox";
 import { mergeFields, type Outcome, Syncer } from "@/web/lib/sync";
 
@@ -49,8 +48,7 @@ describe("Outbox", () => {
 
   describe("settle", () => {
     const base = { ...fields({ body: "v1" }), updated_at: "t1" };
-    const answer = (body: string) =>
-      ({ ...fields({ body }), id: "n1", updated_at: "t2" }) as unknown as Note;
+    const answer = (body: string) => serverNote({ id: "n1", body, updated_at: "t2" });
 
     test("an entry already gone is left alone, and nobody is told", () => {
       const outbox = new Outbox(null);

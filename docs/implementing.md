@@ -42,17 +42,9 @@ Taking it: add `in progress` (`gh issue edit <n> --add-label "in progress"`) bef
 
 ## Laws (property tests)
 
-Some modules make promises that must hold for every input or history, not only the ones an example test thought of: stateful ones like the outbox (`src/web/lib/outbox.ts`, `sync.ts`) and pure ones like diffing and merging (`src/shared/diff/`), the search grammar (`src/shared/query.ts`), checklists and the export archive. Those get **laws**: property tests under `bun test` with [fast-check](https://fast-check.dev), registered with `law()` from `test/laws.ts` (`test/web/outbox-laws.test.ts` is the example to copy). No other runner: Vitest, Vite and `@tanstack/oracles` were tried and left out (#67).
+A module that makes promises for every input or history, not only the ones an example test thought of, gets **laws** as well as examples: stateful code like the outbox (`src/web/lib/outbox.ts`), or a pure function with algebra or a round trip, like a merge or a parser. How to write one is in [architecture.md](architecture.md#tooling).
 
-A law states:
-
-- **statement**, **authority** and **limits**: what it claims, on whose word (an issue, a doc, the module's contract), and what it doesn't cover, so a green run isn't read as more than it is.
-- **a model** written apart from the module (no imports from it): what the production code should observe for a generated history. The law compares the two with `toEqual`.
-- **states** it must reach, each entered by a **constructed** history built by hand, so a rare path (a lost answer, a write typed during a merge) can't be skipped by chance.
-
-Each law runs its constructed histories, fixed seeds (`seeds`, 42 by default) and one random seed. A failure prints the law, the shrunk counterexample and a replay line: `PROPERTY_SEED=<n> PROPERTY_PATH=<path> bun test -t "<law>"`.
-
-**Bugs are fixed law-first.** A bug in a module with laws gets a law (or a constructed history, or a fixed seed) that fails on it before the fix, in the same pull request; a law that has to change because the behaviour changed says why in the pull request.
+**Bugs are fixed law-first.** A bug in a module with laws gets a law, a constructed input or a fixed seed that fails on it before the fix, in the same pull request. A law that changes because the behaviour did says why in the pull request.
 
 ## The pull request
 
