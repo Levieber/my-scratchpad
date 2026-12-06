@@ -17,6 +17,17 @@ import { Store } from "@/server/storage/store";
 /** The repository root, for tests that run the real `pad` or the MCP server from source. */
 export const ROOT = join(import.meta.dir, "..");
 
+/**
+ * The environment of a process a test starts: this one's without the `PAD_*` settings the shell
+ * may export (an agent session sets PAD_AUTHOR, a person PAD_TOKEN or PAD_URL), plus `set`.
+ */
+export function spawnEnv(set: Record<string, string> = {}): Record<string, string> {
+  const inherited = Object.entries(process.env).filter(
+    (entry): entry is [string, string] => !entry[0].startsWith("PAD_") && entry[1] !== undefined,
+  );
+  return { ...Object.fromEntries(inherited), ...set };
+}
+
 const runner =
   <R>(runtime: ManagedRuntime.ManagedRuntime<R, unknown>) =>
   <A, E>(effect: Effect.Effect<A, E, R>) =>

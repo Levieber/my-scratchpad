@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { ROOT, type TestServer, testServer } from "@test/support";
+import { ROOT, spawnEnv, type TestServer, testServer } from "@test/support";
 import * as Effect from "effect/Effect";
 
 import { Store } from "@/server/storage/store";
@@ -61,13 +61,12 @@ afterAll(async () => {
 const run = async (args: string[], stdin = "") => {
   const proc = Bun.spawn([pad, ...args], {
     stdin: new Blob([stdin]),
-    env: {
-      ...process.env,
+    env: spawnEnv({
       PAD_URL: server.url.origin,
       PAD_TOKEN: "",
       XDG_CONFIG_HOME: dir,
       XDG_CACHE_HOME: dir,
-    },
+    }),
     stdout: "pipe",
   });
   const out = (await new Response(proc.stdout).text()).trim();
@@ -168,13 +167,12 @@ describe("compiled pad", () => {
   test("serves the PWA and its root files from inside the executable", async () => {
     const port = "7796";
     const proc = Bun.spawn([pad, "serve"], {
-      env: {
-        ...process.env,
+      env: spawnEnv({
         PAD_PORT: port,
         PAD_DB: join(dir, "serve.db"),
         PAD_TOKEN: "",
         NODE_ENV: "production",
-      },
+      }),
       stdout: "ignore",
       stderr: "ignore",
     });
@@ -210,13 +208,12 @@ describe("the servers as executables", () => {
   test("the API serves the PWA it carries, its lazy chunks prefetched and served", async () => {
     const port = "7797";
     const proc = Bun.spawn([join(dir, "pad-server")], {
-      env: {
-        ...process.env,
+      env: spawnEnv({
         PAD_PORT: port,
         PAD_DB: join(dir, "server.db"),
         PAD_TOKEN: "",
         NODE_ENV: "production",
-      },
+      }),
       stdout: "pipe",
       stderr: "ignore",
     });
@@ -242,14 +239,13 @@ describe("the servers as executables", () => {
   test("the MCP server over HTTP starts and answers its health check", async () => {
     const port = "7798";
     const proc = Bun.spawn([join(dir, "pad-mcp")], {
-      env: {
-        ...process.env,
+      env: spawnEnv({
         PAD_MCP_PORT: port,
         PORT: "",
         PAD_URL: server.url.origin,
         PAD_TOKEN: "test-token",
         NODE_ENV: "production",
-      },
+      }),
       stdout: "ignore",
       stderr: "ignore",
     });
@@ -269,8 +265,7 @@ describe("the servers as executables", () => {
     const token = "services-token";
     const mcpBase = `http://127.0.0.1:${mcpPort}`;
     const proc = Bun.spawn([join(dir, "pad-services")], {
-      env: {
-        ...process.env,
+      env: spawnEnv({
         PORT: apiPort,
         PAD_PORT: "",
         PAD_MCP_PORT: mcpPort,
@@ -279,7 +274,7 @@ describe("the servers as executables", () => {
         PAD_DB: join(dir, "services.db"),
         PAD_TOKEN: token,
         NODE_ENV: "production",
-      },
+      }),
       stdout: "ignore",
       stderr: "ignore",
     });

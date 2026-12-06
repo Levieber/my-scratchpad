@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { ROOT } from "@test/support";
+import { ROOT, spawnEnv } from "@test/support";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 
@@ -50,12 +50,11 @@ describe("exit code", () => {
       await probe.stop(true);
       const proc = Bun.spawn(["bun", "src/server.ts"], {
         cwd: ROOT,
-        env: {
-          ...process.env,
+        env: spawnEnv({
           NODE_ENV: "production",
           PAD_PORT: String(port),
           PAD_DB: join(dir, `${signal}.db`),
-        },
+        }),
         stdout: "pipe",
         stderr: "pipe",
       });
