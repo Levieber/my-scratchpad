@@ -27,7 +27,7 @@ Attribution: send \`X-Pad-Author: <agent-name>\` on writes.
 - GET    /api/notes/{id}/revisions/{rev}   one revision with its body
 - GET    /api/notes/{id}/diff?from=&to=&since=   unified diff; default the latest change
 - GET    /api/tags
-- GET    /api/views, POST /api/views {name, query, layout?}, PATCH /api/views/{id}, DELETE /api/views/{id}, POST /api/views/{id}/restore   saved searches and how the app shows them; a name another view has (one deleted too) is refused, never overwritten
+- GET    /api/views, POST /api/views {name, query, layout?}, PATCH /api/views/{id} {name?, query?, layout?, options?}, POST /api/views/{id}/copy {name?}, DELETE /api/views/{id}, POST /api/views/{id}/restore   saved searches and how the app shows them; a name another view has (one deleted too) is refused, never overwritten. \`options\` merge (RFC 7396), but a \`groupBy\` naming its \`by\` replaces the old one
 - GET    /api/trash   Recently deleted notes and views; DELETE /api/trash/notes/{id} or /api/trash/views/{id} ends one for good (only when the user asks)
 - GET    /api/export?q=&kind=&author=&tag=&history=   the user's notes with their history, views and pins, as one JSON archive (a backup; how to move between deployments)
 - POST   /api/import   an archive from /api/export (or a bare array of notes); notes whose id exists are skipped, so importing twice is safe. GET says how large it may be

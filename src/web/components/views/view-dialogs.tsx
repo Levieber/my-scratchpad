@@ -15,11 +15,14 @@ import { Button } from "@/web/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/web/components/ui/dialog";
 import { Input } from "@/web/components/ui/input";
 import { layoutLabel } from "@/web/components/views/view-menu";
+import { useSearch } from "@/web/hooks/search.hook";
 import { useStore } from "@/web/hooks/store.hook";
 import {
+  changingSearch,
   deletingView,
   type NameRefusal,
   renamingView,
+  useActiveView,
   useViewMutations,
 } from "@/web/hooks/views.hook";
 import type { View } from "@/web/lib/api";
@@ -87,6 +90,52 @@ export function RenameViewDialog() {
           </FormField>
           <Button type="submit" className="self-end">
             Rename
+          </Button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Changes the search a view runs; it keeps its name, layout and options. */
+export function ChangeSearchDialog() {
+  const { view, shown } = useShown(changingSearch);
+  const { update } = useViewMutations();
+  const active = useActiveView();
+  const { filter } = useSearch();
+  const [query, setQuery] = useState("");
+  const [editing, setEditing] = useState<View | null>(null);
+  if (view !== editing) {
+    setEditing(view);
+    setQuery(view?.query ?? "");
+  }
+  return (
+    <Dialog open={view !== null} onOpenChange={(open) => !open && changingSearch.set(null)}>
+      <DialogContent className="sm:max-w-md">
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const next = query.trim();
+            if (!view || !next) return;
+            if (next !== view.query) {
+              update(view, { query: next });
+              // The view on screen follows its new search; otherwise it would stop being in force.
+              if (active?.id === view.id) filter(next);
+            }
+            changingSearch.set(null);
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle className="wrap-anywhere">
+              Change the search of "{shown?.name}"
+            </DialogTitle>
+          </DialogHeader>
+          <FormField label="Search">
+            <Input value={query} className="font-mono" onChange={(e) => setQuery(e.target.value)} />
+          </FormField>
+          <Button type="submit" className="self-end" disabled={!query.trim()}>
+            Save
           </Button>
         </form>
       </DialogContent>

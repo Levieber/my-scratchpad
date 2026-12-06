@@ -10,7 +10,7 @@ import { line } from "@/cli/format";
 import { out, reported, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
 import type { View } from "@/shared/domain";
-import { isObject, LAYOUT_KEYS, wholeGroupBy } from "@/shared/layouts";
+import { isObject, LAYOUT_KEYS } from "@/shared/layouts";
 import { TRASH_DAYS } from "@/shared/trash";
 
 const findView = Effect.fn(function* (name: string) {
@@ -61,6 +61,12 @@ const savedLine = (v: View) => `saved ${v.name}: ${v.query}${shownAs(v)}`;
 
 const layout = Flag.Literals("layout", LAYOUT_KEYS).pipe(
   Flag.withDescription("How the app shows it; default: each device's own choice"),
+  Flag.optional,
+);
+
+// `none` sends null: the layout goes back to each device's choice, as the PWA and MCP can do.
+const newLayout = Flag.Literals("layout", [...LAYOUT_KEYS, "none"]).pipe(
+  Flag.withDescription("How the app shows it; none: each device's own choice"),
   Flag.optional,
 );
 
@@ -116,7 +122,7 @@ export const views = Command.make(
       {
         name: Argument.String("name"),
         query: Flag.String("query").pipe(Flag.withDescription("Its new search"), Flag.optional),
-        layout,
+        layout: newLayout,
         options,
       },
       Effect.fn(function* (a) {
@@ -124,16 +130,30 @@ export const views = Command.make(
         if (Option.isNone(a.query) && Option.isNone(a.layout) && !patch)
           yield* usage("Nothing to change: give --query, --layout or --options");
         const view = yield* findView(a.name);
+        const chosen = Option.getOrUndefined(a.layout);
         const v = yield* (yield* Client).updateView(view.id, {
           query: Option.getOrUndefined(a.query),
-          layout: Option.getOrUndefined(a.layout),
-          options: patch && wholeGroupBy(view.options, patch),
+          layout: chosen === "none" ? null : chosen,
+          options: patch,
         });
         yield* out(v, () => savedLine(v));
       }, reported),
     ).pipe(
       Command.withDescription(
         "Change a saved search's query, layout or layout options; only what is given changes",
+      ),
+    ),
+    Command.make(
+      "copy",
+      { name: Argument.String("name"), to: Argument.String("new-name").pipe(Argument.optional) },
+      Effect.fn(function* (a) {
+        const view = yield* findView(a.name);
+        const v = yield* (yield* Client).copyView(view.id, Option.getOrUndefined(a.to));
+        yield* out(v, () => savedLine(v));
+      }, reported),
+    ).pipe(
+      Command.withDescription(
+        'Save a search again under another name; without one, the first free "<name> copy"',
       ),
     ),
     Command.make(

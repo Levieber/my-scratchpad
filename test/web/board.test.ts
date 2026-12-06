@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 
 import type { Note } from "@/shared/domain";
 import type { GroupBy } from "@/shared/layouts";
-import { columnsOf, DEFAULT_GROUP_BY, movable, movedTags, readGroupBy } from "@/web/lib/board";
+import { DEFAULT_GROUP_BY } from "@/shared/layouts";
+import { columnsOf, movable, movedTags, readGroupBy } from "@/web/lib/board";
 
 const note = (id: string, tags: string[], progress = { done: 0, total: 0 }): Note => ({
   id,

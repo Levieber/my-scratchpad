@@ -3,7 +3,6 @@ import * as Effect from "effect/Effect";
 
 import { ApiError, Client } from "@/client/client";
 import type { Note } from "@/shared/domain";
-import { wholeGroupBy } from "@/shared/layouts";
 import { TRASH_DAYS } from "@/shared/trash";
 
 import { Notes } from "./tools";
@@ -22,15 +21,19 @@ const summary = (n: Note) => ({
   preview: n.body.length > 200 ? n.body.slice(0, 200) + "…" : n.body,
 });
 
-const byName = <V extends { name: string }>(views: readonly V[], name: string) =>
-  views.find((v) => v.name.toLowerCase() === name.trim().toLowerCase());
-
-const noView = (name: string, where: string) =>
-  new ApiError({
-    status: 404,
-    code: "viewNotFound",
-    message: `No view named "${name}" (${where} lists them).`,
-  });
+/** The view of that name (case and outer spaces aside) in a list, or a 404 naming the tool that lists them. */
+const named = <V extends { name: string }>(views: readonly V[], name: string, where: string) => {
+  const view = views.find((v) => v.name.toLowerCase() === name.trim().toLowerCase());
+  return view
+    ? Effect.succeed(view)
+    : Effect.fail(
+        new ApiError({
+          status: 404,
+          code: "viewNotFound",
+          message: `No view named "${name}" (${where} lists them).`,
+        }),
+      );
+};
 
 /** The note tools, the same over stdio and over HTTP. */
 export const Handlers = Notes.toLayer(
@@ -53,29 +56,27 @@ export const Handlers = Notes.toLayer(
       scratchpad_trash: () => client.trash(),
       scratchpad_views: () => client.views(),
       scratchpad_save_view: (view) => client.createView(view),
-      scratchpad_update_view: ({ name, new_name, options, ...patch }) =>
-        Effect.gen(function* () {
-          const view = byName(yield* client.views(), name);
-          if (!view) return yield* noView(name, "scratchpad_views");
-          return yield* client.updateView(view.id, {
-            name: new_name,
-            ...patch,
-            options: options && wholeGroupBy(view.options, options),
-          });
-        }),
+      scratchpad_update_view: ({ name, new_name, ...patch }) =>
+        Effect.flatMap(
+          Effect.flatMap(client.views(), (views) => named(views, name, "scratchpad_views")),
+          (view) => client.updateView(view.id, { name: new_name, ...patch }),
+        ),
+      scratchpad_duplicate_view: ({ name, new_name }) =>
+        Effect.flatMap(
+          Effect.flatMap(client.views(), (views) => named(views, name, "scratchpad_views")),
+          (view) => client.copyView(view.id, new_name),
+        ),
       scratchpad_delete_view: ({ name }) =>
         Effect.gen(function* () {
-          const view = byName(yield* client.views(), name);
-          if (!view) return yield* noView(name, "scratchpad_views");
+          const view = yield* named(yield* client.views(), name, "scratchpad_views");
           yield* client.deleteView(view.id);
           return { deleted: view.name, restorable_for_days: TRASH_DAYS };
         }),
       scratchpad_restore_view: ({ name }) =>
-        Effect.gen(function* () {
-          const view = byName((yield* client.trash()).views, name);
-          if (!view) return yield* noView(name, "scratchpad_trash");
-          return yield* client.restoreView(view.id);
-        }),
+        Effect.flatMap(
+          Effect.flatMap(client.trash(), (trash) => named(trash.views, name, "scratchpad_trash")),
+          (view) => client.restoreView(view.id),
+        ),
       scratchpad_share: ({ id, embeds, links }) => client.share(id, { embeds, links }),
       scratchpad_unshare: ({ id }) => Effect.as(client.unshare(id), { unshared: id }),
       scratchpad_shares: () => client.shares(),

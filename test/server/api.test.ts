@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import type { Note } from "@/shared/domain";
-import { LAYOUT_KEYS } from "@/shared/layouts";
+import { DEFAULT_GROUP_BY, LAYOUT_KEYS } from "@/shared/layouts";
 import { DIALECT, DIALECT_VERSION } from "@/shared/markdown";
 
 let server: TestServer | undefined;
@@ -391,6 +391,77 @@ describe("notes API", () => {
     });
   });
 
+  test("a groupBy naming its by replaces the view's, for any caller; one without merges", async () => {
+    const made = await call("POST", "/api/views", {
+      name: "Regrouped",
+      query: "#x",
+      options: {
+        groupBy: { by: "prefix", prefix: "status:", columns: ["todo"], hideNone: true },
+        sort: { by: "title", desc: true },
+      },
+    });
+    const path = `/api/views/${made.data.id}`;
+    const tags = await call("PATCH", path, { options: { groupBy: { by: "tags", tags: ["a"] } } });
+    expect(tags.data.options).toEqual({
+      groupBy: { by: "tags", tags: ["a"] },
+      sort: { by: "title", desc: true },
+    });
+    const hidden = await call("PATCH", path, { options: { groupBy: { hideNone: true } } });
+    expect(hidden.data.options.groupBy).toEqual({ by: "tags", tags: ["a"], hideNone: true });
+    const listed = (await call("GET", "/api/views")).data as { id: string }[];
+    expect(listed.find((v) => v.id === made.data.id)).toEqual(hidden.data);
+  });
+
+  test("a hideNone sent to a view that groups by nothing hides the default board's column", async () => {
+    const made = await call("POST", "/api/views", { name: "Ungrouped", query: "#x" });
+    const hidden = await call("PATCH", `/api/views/${made.data.id}`, {
+      options: { groupBy: { hideNone: true } },
+    });
+    expect([hidden.status, hidden.data.options.groupBy]).toEqual([
+      200,
+      { ...DEFAULT_GROUP_BY, hideNone: true },
+    ]);
+  });
+
+  test("copies a view: the same search, layout and options, under a free name or the one given", async () => {
+    const options = { groupBy: { by: "prefix", prefix: "status:", hideNone: true } };
+    const { data: plans } = await call("POST", "/api/views", {
+      name: "Plans",
+      query: "#plans",
+      layout: "board",
+      options,
+    });
+    const copy = await call("POST", `/api/views/${plans.id}/copy`);
+    expect([copy.status, copy.data]).toEqual([
+      201,
+      expect.objectContaining({ name: "Plans copy", query: "#plans", layout: "board", options }),
+    ]);
+    expect(copy.data.id).not.toBe(plans.id);
+
+    // A name in Recently deleted is taken too, so the next free one is chosen.
+    await call("DELETE", `/api/views/${copy.data.id}`);
+    expect((await call("POST", `/api/views/${plans.id}/copy`)).data.name).toBe("Plans copy 2");
+
+    // A name at the length limit keeps its suffix: the name is what's cut.
+    const { data: long } = await call("POST", "/api/views", { name: "L".repeat(64), query: "#l" });
+    const longCopy = (await call("POST", `/api/views/${long.id}/copy`)).data.name as string;
+    expect([longCopy.length, longCopy.endsWith(" copy")]).toEqual([64, true]);
+
+    const named = await call("POST", `/api/views/${plans.id}/copy`, { name: "Plans again" });
+    expect([named.status, named.data.name]).toEqual([201, "Plans again"]);
+    const cases: [string, unknown, number, string][] = [
+      [`/api/views/${plans.id}/copy`, { name: "plans" }, 409, "viewExists"],
+      [`/api/views/${plans.id}/copy`, { name: "PLANS COPY" }, 409, "viewNameInTrash"],
+      [`/api/views/${plans.id}/copy`, { name: " " }, 400, "invalidBody"],
+      ["/api/views/nope/copy", undefined, 404, "viewNotFound"],
+      [`/api/views/${copy.data.id}/copy`, undefined, 404, "viewNotFound"],
+    ];
+    for (const [url, body, status, code] of cases) {
+      const res = await call("POST", url, body);
+      expect([url, body, res.status, res.data.error]).toEqual([url, body, status, code]);
+    }
+  });
+
   test("view edits refuse what no layout can show", async () => {
     const { data: work } = await call("POST", "/api/views", { name: "Work", query: "#work" });
     await call("POST", "/api/views", { name: "Home", query: "#home" });
@@ -433,6 +504,8 @@ describe("notes API", () => {
   test("the contract documents the view endpoints, layouts and errors", async () => {
     const doc = (await call("GET", "/openapi.json")).data;
     expect(Object.keys(doc.paths["/api/views/{id}"])).toEqual(["patch", "delete"]);
+    expect(Object.keys(doc.paths["/api/views/{id}/copy"])).toEqual(["parameters", "post"]);
+    expect(doc.components.schemas.View.properties.options.description).toContain("retainKeys");
     expect(doc.components.schemas.View.properties.layout.enum).toEqual([...LAYOUT_KEYS, null]);
     expect(doc.components.schemas.Error.properties.error.enum).toEqual(
       expect.arrayContaining(["invalidLayout", "invalidViewOptions"]),

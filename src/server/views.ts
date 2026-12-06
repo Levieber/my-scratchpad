@@ -4,9 +4,12 @@ import * as Effect from "effect/Effect";
 import type { NewView, ViewPatch } from "@/shared/domain";
 import { isLayout, isObject, LAYOUT_KEYS } from "@/shared/layouts";
 
-import { type Request, readJson, refuse } from "./http";
+import { type Request, readJson, readOptionalObject, refuse } from "./http";
 
 const nonEmpty = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
+
+/** A view's name as kept: trimmed, and cut to the 64 characters a name may have. */
+const viewName = (name: string) => name.trim().slice(0, 64);
 
 /**
  * A view's fields from a request body: all of them to create one (`POST`, name and query
@@ -31,10 +34,20 @@ export const readView = <Create extends boolean>(req: Request, { create }: { cre
     if (options !== undefined && !isObject(options))
       return yield* refuse("invalidViewOptions", 400, "options must be an object");
     const view: ViewPatch = {
-      ...(nonEmpty(name) && { name: name.trim().slice(0, 64) }),
+      ...(nonEmpty(name) && { name: viewName(name) }),
       ...(nonEmpty(query) && { query: query.trim() }),
       ...(layout !== undefined && { layout }),
       ...(options !== undefined && { options }),
     };
     return view as Create extends true ? NewView : ViewPatch;
+  });
+
+/** `POST /api/views/:id/copy`: nothing, or `{ name }` for the copy's name. */
+export const readCopy = (req: Request) =>
+  Effect.gen(function* () {
+    const { name } = yield* readOptionalObject(req);
+    if (name === undefined) return {};
+    if (!nonEmpty(name))
+      return yield* refuse("invalidBody", 400, "name must be a non-empty string");
+    return { name: viewName(name) };
   });

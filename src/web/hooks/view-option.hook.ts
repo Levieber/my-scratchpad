@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { replacing } from "@/shared/layouts";
+import { mergeViewOptions } from "@/shared/layouts";
 import type { LayoutOptions } from "@/web/components/notes/layout-settings";
 import { useSearch } from "@/web/hooks/search.hook";
 import { useStore } from "@/web/hooks/store.hook";
@@ -25,10 +25,11 @@ export function usePickedOptions(): Pick<NewView, "options"> {
   return set.length ? { options: Object.fromEntries(set) } : {};
 }
 
-/** The change to `view` that sets option `name` to `next`: only that option is sent. */
-const optionPatch = (view: View, name: string, next: unknown, whole: boolean) => ({
-  options: { [name]: whole ? replacing(view.options[name], next) : next },
-});
+/**
+ * The change that sets option `name` to `next`: only that option is sent, and the server merges
+ * it (mergeViewOptions: a whole grouping replaces the old one).
+ */
+const optionPatch = (name: string, next: unknown) => ({ options: { [name]: next } });
 
 /**
  * The main list's layout options, for the search in force: kept by its view, if it has one. Only
@@ -42,9 +43,9 @@ export function useListOptions(): LayoutOptions {
   const mine = pick && sameQuery(pick.q, q) ? pick.values : {};
   return {
     get: (name) => (name in mine ? mine[name] : view?.options[name]),
-    set: (name, next, whole) => {
+    set: (name, next) => {
       picked.set({ q, values: { ...mine, [name]: next } });
-      if (view) update(view, optionPatch(view, name, next, whole));
+      if (view) update(view, optionPatch(name, next));
     },
   };
 }
@@ -73,12 +74,12 @@ export function useEmbedOptions(
   own: Record<string, unknown>,
 ): LayoutOptions {
   const { update } = useViewMutations();
-  const page = usePageOptions({ ...view?.options, ...own });
+  const page = usePageOptions(mergeViewOptions(view?.options ?? {}, own));
   return {
     get: page.get,
-    set: (name, next, whole) => {
-      page.set(name, next, whole);
-      if (view && !(name in own)) update(view, optionPatch(view, name, next, whole));
+    set: (name, next) => {
+      page.set(name, next);
+      if (view && !(name in own)) update(view, optionPatch(name, next));
     },
   };
 }

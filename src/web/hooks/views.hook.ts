@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 
-import { type Layout, mergePatch } from "@/shared/layouts";
+import { mergeViewOptions } from "@/shared/layouts";
 import { useViews } from "@/web/hooks/notes.hook";
 import { useSearch } from "@/web/hooks/search.hook";
 import { api, isApiError, type NewView, type View, type ViewPatch } from "@/web/lib/api";
@@ -12,8 +12,12 @@ import { offerUndo } from "./trash.hook";
 
 const SAVING = "saving:";
 
-/** The view being renamed, and the one waiting for the person to confirm its delete. */
+/**
+ * The view being renamed, the one whose search is being changed, and the one waiting for the
+ * person to confirm its delete.
+ */
 export const renamingView = new Store<View | null>(null);
+export const changingSearch = new Store<View | null>(null);
 export const deletingView = new Store<View | null>(null);
 
 /** Why a name can't be had: another view has it, or one in Recently deleted does. */
@@ -21,15 +25,6 @@ export type NameRefusal = "taken" | "inTrash";
 
 const refusalOf = (e: unknown): NameRefusal | null =>
   isApiError(e, "viewExists") ? "taken" : isApiError(e, "viewNameInTrash") ? "inTrash" : null;
-
-/** "Plans copy", else "Plans copy 2", … : the first name no view has, ignoring case. */
-export function copyName(name: string, views: readonly View[]) {
-  const taken = new Set(views.map((v) => v.name.toLowerCase()));
-  for (let n = 1; ; n++) {
-    const candidate = n === 1 ? `${name} copy` : `${name} copy ${n}`;
-    if (!taken.has(candidate.toLowerCase())) return candidate;
-  }
-}
 
 /** A view shown before the server has it: it may yet be refused (a name already taken). */
 export const isSaving = (view: View) => view.id.startsWith(SAVING);
@@ -51,7 +46,7 @@ export function useActiveView() {
 const patched = (view: View, { options, ...fields }: ViewPatch): View => ({
   ...view,
   ...fields,
-  options: options ? (mergePatch(view.options, options) as View["options"]) : view.options,
+  options: options ? mergeViewOptions(view.options, options) : view.options,
 });
 
 /** Puts `change` in the views at once; what it returns undoes it. */
@@ -96,6 +91,11 @@ export function useViewMutations() {
     },
     onSettled: refetch,
   });
+  const copy = useMutation({
+    mutationFn: (view: View) => api.copyView(view.id),
+    onError: handle,
+    onSettled: refetch,
+  });
   const remove = useMutation({
     mutationFn: (view: View) => api.deleteView(view.id),
     onMutate: (view) => optimistic((v) => v.filter((x) => x.id !== view.id)),
@@ -128,14 +128,8 @@ export function useViewMutations() {
   return {
     save: (name: string, how: Pick<NewView, "layout" | "options"> = {}) =>
       saveAs({ name, query: q.trim(), ...how }),
-    /** The view as it is, under the first free "… copy" name. */
-    duplicate: (view: View, views: readonly View[]) =>
-      saveAs({
-        name: copyName(view.name, views),
-        query: view.query,
-        layout: view.layout as Layout | null,
-        options: view.options,
-      }),
+    /** The view as it is, under the first free "… copy" name, which the server picks. */
+    duplicate: (view: View) => copy.mutate(view),
     /** Send only what changed, so what another client set survives. */
     update: (view: View, patch: ViewPatch) => update.mutate({ view, patch }),
     /** The same view (same id) under a new name, unless another has it. */

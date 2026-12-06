@@ -24,9 +24,15 @@ export const PAD_EXTENSIONS: readonly { since: number; syntax: string; meaning: 
     meaning:
       "in a `pad-view` block, `layout:` takes every layout (list, grid, table, board, pages), shown as the app's own; a board's columns come from `group: <tag prefix>` (such as `status:`), `group: tags` or `group: checklist`, with `columns: a, b, c` naming the prefix's values or the tags, in order, over the saved view's; the note holding the block is never among its notes",
   },
+  {
+    since: 5,
+    syntax: "```pad-view none: sort:",
+    meaning:
+      "in a `pad-view` block, `none: hide` (or `show`) leaves out (or shows) a board's column for notes in none of its columns, and `sort: <column> [desc]` orders a table by one of title, kind, tags, author, progress, updated, each over the saved view's",
+  },
 ];
 
-export const DIALECT_VERSION = 4;
+export const DIALECT_VERSION = 5;
 
 export const DIALECT = [
   `Markdown, dialect v${DIALECT_VERSION}: CommonMark, plus GFM task lists (\`- [ ]\`, \`- [x]\`), tables, strikethrough and autolinks.`,

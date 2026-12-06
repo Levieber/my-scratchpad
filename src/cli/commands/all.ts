@@ -1,0 +1,38 @@
+// Every `pad` command, in the order help lists them: apart from cli.ts, which runs them, so what
+// pad can do is readable without running it (test/clients.test.ts checks docs/clients.md by it).
+import { login, logout, open, serve, status } from "./connection";
+import { ls, tags, views } from "./find";
+import { diff, history } from "./history";
+import { add, append, edit, rm, set, show } from "./notes";
+import { pin, pins, unpin } from "./pins";
+import { share, shares, unshare } from "./shares";
+import { exportCmd, importCmd } from "./transfer";
+import { trash } from "./trash";
+
+export const commands = [
+  add,
+  ls,
+  show,
+  append,
+  edit,
+  set,
+  rm,
+  trash,
+  pin,
+  unpin,
+  pins,
+  share,
+  unshare,
+  shares,
+  history,
+  diff,
+  exportCmd,
+  importCmd,
+  tags,
+  views,
+  status,
+  login,
+  logout,
+  serve,
+  open,
+] as const;

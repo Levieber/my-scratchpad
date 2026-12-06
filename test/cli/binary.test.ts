@@ -147,6 +147,20 @@ describe("compiled pad", () => {
     expect((await run(["views", "set", "Stages", "--options", "not json"])).code).not.toBe(0);
     expect((await run(["views", "set", "Stages", "--options", "[]"])).code).not.toBe(0);
     expect((await run(["views", "set", "Stages"])).code).not.toBe(0);
+
+    // `none` leaves the layout to each device again, as the PWA and MCP can.
+    const cleared = await run(["views", "set", "Stages", "--layout", "none"]);
+    expect([cleared.code, cleared.out]).toEqual([0, "saved Stages: #stage:built"]);
+  });
+
+  test("copies a view under a free name, or the one given", async () => {
+    await run(["views", "add", "Copied", "#copied", "--layout", "grid"]);
+    const copy = await run(["views", "copy", "copied"]);
+    expect([copy.code, copy.out]).toEqual([0, "saved Copied copy: #copied  [grid]"]);
+    const named = await run(["views", "copy", "Copied", "Copied again"]);
+    expect(named.out).toBe("saved Copied again: #copied  [grid]");
+    expect((await run(["views", "copy", "Copied", "copied copy"])).code).toBe(1);
+    expect((await run(["views", "copy", "Nope"])).code).toBe(1);
   });
 
   test("shares a note by link, lists it, and revokes it", async () => {

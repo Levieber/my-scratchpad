@@ -38,7 +38,7 @@ describeE2E("recently deleted", () => {
 
     await menuOf(page, "Checklists").click();
     const menu = page.getByRole("menu");
-    for (const item of ["Rename…", "Layout: grid", "Duplicate", "Delete view…"])
+    for (const item of ["Rename…", "Change search…", "Layout: grid", "Duplicate", "Delete view…"])
       await menu.getByRole("menuitem", { name: item }).waitFor();
     await menu.getByRole("menuitem", { name: "Delete view…" }).click();
 
@@ -104,6 +104,38 @@ describeE2E("recently deleted", () => {
         layout: "table",
       }),
     );
+  });
+
+  test("Change search… saves a new search for the view; it keeps its name and layout", async () => {
+    await api("POST", "/api/views", { name: "Searching", query: "#before", layout: "grid" });
+    const page = await app.open(1280);
+    await menuOf(page, "Searching").click();
+    await page.getByRole("menuitem", { name: "Change search…" }).click();
+    const search = page.getByRole("dialog").getByRole("textbox", { name: "Search" });
+    expect(await search.inputValue()).toBe("#before");
+    await search.fill("#after -#done");
+    await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+    await eventually(async () =>
+      expect((await views()).find((v) => v.name === "Searching")).toMatchObject({
+        query: "#after -#done",
+        layout: "grid",
+      }),
+    );
+  });
+
+  test("Layout: Each device's choice clears the view's layout, and the device's own shows", async () => {
+    await api("POST", "/api/views", { name: "Devices", query: "#devices", layout: "table" });
+    const page = await app.open(1280);
+    await viewsGroup(page).getByRole("button", { name: "Devices", exact: true }).click();
+    await page.locator("nav[aria-label=Notes][data-layout=table]").waitFor();
+    await menuOf(page, "Devices").click();
+    await page.getByRole("menuitem", { name: "Layout: table" }).click();
+    await page.getByRole("menuitemradio", { name: "Each device's choice" }).click();
+    await eventually(async () =>
+      expect((await views()).find((v) => v.name === "Devices")?.layout).toBeNull(),
+    );
+    // Nothing chose one for this device, so it shows the default: the list.
+    await page.locator("nav[aria-label=Notes][data-layout=list]").waitFor();
   });
 
   test("a deleted note goes to Recently deleted, and Undo brings it back open", async () => {

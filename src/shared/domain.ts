@@ -72,6 +72,28 @@ export const withoutBody = (full: FullRevision): Revision => {
   return revision;
 };
 
+/** A table's order (`options.sort`): the column, and whether it runs backwards. */
+export const SortOption = Schema.Struct({
+  by: Schema.Literals(TABLE_COLUMNS),
+  desc: Schema.optionalKey(Schema.Boolean),
+});
+
+/** Each shape of a board's grouping (`options.groupBy`, shared/layouts.ts GroupBy), by its `by`. */
+export const GROUP_BY_SHAPES = [
+  Schema.Struct({
+    by: Schema.Literal("prefix"),
+    prefix: Schema.NonEmptyString,
+    columns: Schema.optionalKey(Schema.Array(Schema.String)),
+    hideNone: Schema.optionalKey(Schema.Boolean),
+  }),
+  Schema.Struct({
+    by: Schema.Literal("tags"),
+    tags: Schema.Array(Schema.String),
+    hideNone: Schema.optionalKey(Schema.Boolean),
+  }),
+  Schema.Struct({ by: Schema.Literal("checklist") }),
+] as const;
+
 /**
  * The options each layout (shared/layouts.ts) understands, all optional. They share one object on
  * a view, so a view keeps a layout's options while it shows another; an option's name therefore
@@ -80,32 +102,8 @@ export const withoutBody = (full: FullRevision): Revision => {
 export const LAYOUT_OPTIONS = {
   list: {},
   grid: {},
-  table: {
-    sort: Schema.optionalKey(
-      Schema.Struct({
-        by: Schema.Literals(TABLE_COLUMNS),
-        desc: Schema.optionalKey(Schema.Boolean),
-      }),
-    ),
-  },
-  board: {
-    groupBy: Schema.optionalKey(
-      Schema.Union([
-        Schema.Struct({
-          by: Schema.Literal("prefix"),
-          prefix: Schema.NonEmptyString,
-          columns: Schema.optionalKey(Schema.Array(Schema.String)),
-          hideNone: Schema.optionalKey(Schema.Boolean),
-        }),
-        Schema.Struct({
-          by: Schema.Literal("tags"),
-          tags: Schema.Array(Schema.String),
-          hideNone: Schema.optionalKey(Schema.Boolean),
-        }),
-        Schema.Struct({ by: Schema.Literal("checklist") }),
-      ]),
-    ),
-  },
+  table: { sort: Schema.optionalKey(SortOption) },
+  board: { groupBy: Schema.optionalKey(Schema.Union(GROUP_BY_SHAPES)) },
   pages: {},
 } satisfies Record<Layout, Schema.Struct.Fields>;
 
