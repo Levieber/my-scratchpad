@@ -763,6 +763,15 @@ describe("allowed redirects (PAD_OAUTH_REDIRECTS)", () => {
     } = await restarted([CHATGPT, "http://localhost:9/cb"]);
     try {
       expect((await refreshAt(after.url, clientId, tokens.refresh_token ?? "")).status).toBe(400);
+      // A refresh token signed before grants named their redirect is held to all of them.
+      const older = makeSigner(TOKEN).sign("refresh", {
+        cid: fingerprint(clientId),
+        aud: `${after.issuer}/mcp`,
+        scope: "scratchpad",
+        exp: Math.floor(Date.now() / 1000) + 60,
+        jti: "j",
+      });
+      expect((await refreshAt(after.url, clientId, older)).status).toBe(400);
     } finally {
       await stopBoth();
     }

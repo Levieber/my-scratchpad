@@ -453,9 +453,11 @@ export const makeOAuth = ({
             "invalid_grant",
             "The refresh token is unknown, expired or not yours",
           );
-        // A grant signed before it carried its redirect stands for any the client registered.
+        // A grant signed before it carried its redirect may have been approved for any the client
+        // registered, so it needs every one still allowed: a loopback one can't keep a removed
+        // entry's client in (it never gains a redirect, since the code that named one is gone).
         const approved = grant.redirect_uri ? [grant.redirect_uri] : client.redirect_uris;
-        if (!approved.some(allowedRedirect))
+        if (!approved.every(allowedRedirect))
           return oauthError(
             400,
             "unauthorized_client",
