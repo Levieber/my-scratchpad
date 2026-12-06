@@ -54,16 +54,19 @@
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
+    "@tanstack/oracles": "0.0.1",
     "@tanstack/react-query-devtools": "5.108.4",
     "@types/bun": "1.4.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "fast-check": "4.11.0",
     "knip": "6.49.0",
     "oxfmt": "0.80.0",
     "oxlint": "1.96.0",
     "playwright-core": "1.65.1",
     "tsrs": "7.1.0-beta.tsrs9",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
   },
   "packageManager": "bun@1.4.5"
 }
