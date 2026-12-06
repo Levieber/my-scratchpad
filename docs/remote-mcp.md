@@ -1,6 +1,6 @@
 # Remote MCP clients (Claude's connectors, ChatGPT, …)
 
-A coding agent starts the MCP server as a process on your machine (`src/mcp.ts`, see [claude-code.md](claude-code.md)). A hosted client can't: Claude on the web, desktop and phone, ChatGPT, or an editor connecting to a URL, calls a **remote MCP server** over HTTPS and signs in with OAuth. `src/mcp-http.ts` is that server. It is a client of the API like the others, so it changes nothing about where the notes live or who may reach them.
+A coding agent starts the MCP server as a process on your machine (`src/mcp.ts`, see [agents.md](agents.md)). A hosted client can't: Claude on the web, desktop and phone, ChatGPT, or an editor connecting to a URL, calls a **remote MCP server** over HTTPS and signs in with OAuth. `src/mcp-http.ts` is that server. It is a client of the API like the others, so it changes nothing about where the notes live or who may reach them.
 
 ```
  an MCP client ──OAuth + /mcp──▶ MCP server (src/mcp-http.ts) ──PAD_TOKEN──▶ the API ──▶ SQLite
@@ -75,7 +75,7 @@ Claude Code also loads the connectors of the claude.ai account it is signed in w
 
 ## The skill and the instructions
 
-The server sends its instructions (what the scratchpad is for, the kinds, tags) on every connection, as the stdio server does. In Claude, the `scratchpad` skill (`integrations/claude-code/skill/`) can be uploaded in **Settings → Capabilities → Skills** as a zip of that folder, but it talks about `pad` too, which a remote client doesn't have.
+The server sends its instructions (what the scratchpad is for, the kinds, tags) on every connection, as the stdio server does. In Claude, the `scratchpad` skill (`integrations/agents/skill/`) can be uploaded in **Settings → Capabilities → Skills** as a zip of that folder, but it talks about `pad` too, which a remote client doesn't have.
 
 ## Logs
 

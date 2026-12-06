@@ -1,5 +1,6 @@
 // The part of ~/.claude/settings.json the installer owns: our permissions, added and removed
 // without touching anything else there. Pure, so it can be tested without a real HOME.
+import type { JsonOp } from "./formats";
 
 type Hook = { type: string; command: string; timeout?: number };
 export type Settings = {
@@ -79,3 +80,24 @@ export function withOurs(s: Settings): Settings {
     permissions: { ...next.permissions, allow: [...(next.permissions?.allow ?? []), ...ALLOW] },
   };
 }
+
+/** The same, as an edit of the settings document the installer applies with the others. */
+export const ALLOW_OP: JsonOp = {
+  has: (doc) => JSON.stringify(withoutOurs(doc)) !== JSON.stringify(doc),
+  add: (doc) => replace(doc, withOurs(doc)),
+  remove: (doc) => {
+    const next = withoutOurs(doc);
+    // An allowlist left holding only ours goes with it.
+    if (next.permissions && next.permissions.allow?.length === 0) {
+      const { allow: _, ...rest } = next.permissions;
+      if (Object.keys(rest).length) next.permissions = rest;
+      else delete next.permissions;
+    }
+    replace(doc, next);
+  },
+};
+
+const replace = (doc: Record<string, unknown>, next: Settings) => {
+  for (const key of Object.keys(doc)) delete doc[key];
+  Object.assign(doc, next);
+};

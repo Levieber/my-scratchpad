@@ -4,21 +4,14 @@ import * as Command from "effect/cli/Command";
 import * as Config from "effect/Config";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 
 import { json } from "@/cli/flags";
 import { ApiError } from "@/client/client";
 import { KIND_NAMES } from "@/shared/kinds";
 
-// Who `pad` writes as: PAD_AUTHOR, else claude-code when Claude Code runs it, else the human.
-export const Author = Config.all([
-  Config.option(Config.String("PAD_AUTHOR")),
-  Config.option(Config.String("CLAUDECODE")),
-]).pipe(
-  Config.map(([author, claude]) =>
-    Option.getOrElse(author, () => (Option.isSome(claude) ? "claude-code" : "human")),
-  ),
-);
+// Who `pad` writes as: PAD_AUTHOR (the installer sets it in an agent's shell where the agent has a
+// setting for that), else the human.
+export const Author = Config.String("PAD_AUTHOR").pipe(Config.withDefault("human"));
 
 export const pad = Command.make("pad").pipe(
   Command.withSharedFlags({ json }),

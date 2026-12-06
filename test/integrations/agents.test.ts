@@ -1,0 +1,252 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, relative } from "node:path";
+
+import { ADAPTERS, adapterNamed, type Adapter, type Context } from "@integrations/agents/adapters";
+import { filesOf, installAgent, skillLinkOf, uninstallAgent } from "@integrations/agents/engine";
+import { ROOT } from "@test/support";
+
+// Each adapter, installed into a temporary HOME and removed again: the files it edits keep what the
+// person wrote, a second install changes nothing, and an uninstall leaves them as they were.
+let home: string;
+let calls: string[][];
+
+const SERVER = { command: "/usr/bin/bun", args: ["/repo/src/mcp.ts"] };
+const SKILL = join(ROOT, "integrations", "agents", "skill");
+
+const context = (env: Record<string, string> = {}): Context => ({
+  home,
+  env,
+  server: SERVER,
+  skill: SKILL,
+  instructions:
+    "<!-- scratchpad:start -->\n\n## Scratchpad\n\nUse it.\n\n<!-- scratchpad:end -->\n",
+  run: (argv) => void calls.push(argv),
+});
+
+beforeEach(() => {
+  home = mkdtempSync(join(tmpdir(), "pad-agents-"));
+  calls = [];
+});
+afterEach(() => rmSync(home, { recursive: true, force: true }));
+
+/** Every file under HOME, symlinks as `-> target`, so a comparison sees links too. */
+const snapshot = () => {
+  const files = new Map<string, string>();
+  const walk = (dir: string) => {
+    for (const name of readdirSync(dir)) {
+      const path = join(dir, name);
+      const stat = lstatSync(path);
+      if (stat.isSymbolicLink()) files.set(relative(home, path), `-> ${readlinkSync(path)}`);
+      else if (stat.isDirectory()) walk(path);
+      else files.set(relative(home, path), readFileSync(path, "utf8"));
+    }
+  };
+  walk(home);
+  return files;
+};
+
+// What a person might already have, in each format, unusually formatted on purpose.
+const SEEDS = {
+  json: '{\n    "theme": "dark",\n    "nested": { "keep": [1, 2] }\n}',
+  toml: 'model = "o3"\n\n[profiles.fast]\nmodel = "o4-mini"\n',
+  markdown: "# My rules\n\nBe brief.",
+} as const;
+
+const seed = (adapter: Adapter) => {
+  for (const { path, format } of filesOf(adapter, context())) {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, SEEDS[format.name]);
+  }
+};
+
+const read = (path: string) => readFileSync(path, "utf8");
+
+describe.each(ADAPTERS.map((a) => [a.name, a] as const))("%s", (_name, adapter) => {
+  for (const seeded of [true, false]) {
+    test(`installs, re-runs unchanged, and uninstalls to the bytes it found (${seeded ? "files there" : "no files"})`, () => {
+      if (seeded) seed(adapter);
+      const before = snapshot();
+
+      installAgent(adapter, context());
+      const installed = snapshot();
+      expect(installed).not.toEqual(before);
+      expect(lstatSync(skillLinkOf(adapter, context())).isSymbolicLink()).toBe(true);
+      for (const {
+        path,
+        format: { name: format },
+      } of filesOf(adapter, context())) {
+        if (format === "markdown") expect(read(path)).toContain("## Scratchpad");
+        if (seeded && format === "markdown") expect(read(path)).toStartWith(SEEDS.markdown);
+        if (seeded && format === "json") expect(read(path)).toContain("dark");
+        if (seeded && format === "toml") expect(read(path)).toContain("[profiles.fast]");
+      }
+
+      const commands = calls.length;
+      installAgent(adapter, context());
+      expect(snapshot()).toEqual(installed);
+      expect(calls.length - commands).toBe(commands);
+
+      uninstallAgent(adapter, context());
+      const after = snapshot();
+      for (const [path, bytes] of before) expect([path, after.get(path)]).toEqual([path, bytes]);
+      for (const path of after.keys())
+        if (!before.has(path)) expect(path).toEndWith(".bak-scratchpad");
+    });
+  }
+});
+
+describe("what each adapter writes", () => {
+  const install = (name: string, env: Record<string, string> = {}) => {
+    const adapter = adapterNamed(name);
+    if (!adapter) throw new Error(`no adapter ${name}`);
+    installAgent(adapter, context(env));
+    return adapter;
+  };
+
+  test("claude-code: `claude mcp add` at user scope, its permissions, and PAD_AUTHOR for `pad`", () => {
+    install("claude-code");
+    expect(calls).toContainEqual([
+      "claude",
+      "mcp",
+      "add",
+      "--scope",
+      "user",
+      "scratchpad",
+      "--",
+      SERVER.command,
+      ...SERVER.args,
+    ]);
+    const settings = JSON.parse(read(join(home, ".claude", "settings.json")));
+    expect(settings.env).toEqual({ PAD_AUTHOR: "claude-code" });
+    expect(settings.permissions.allow).toContain("mcp__scratchpad__scratchpad_search");
+    expect(settings.permissions.allow).not.toContain("mcp__scratchpad__scratchpad_delete");
+    expect(read(join(home, ".claude", "CLAUDE.md"))).toContain("## Scratchpad");
+    expect(readlinkSync(join(home, ".claude", "skills", "scratchpad"))).toBe(SKILL);
+  });
+
+  test("claude-code follows CLAUDE_CONFIG_DIR", () => {
+    install("claude-code", { CLAUDE_CONFIG_DIR: join(home, "elsewhere") });
+    expect(existsSync(join(home, "elsewhere", "settings.json"))).toBe(true);
+    expect(existsSync(join(home, ".claude"))).toBe(false);
+  });
+
+  test("codex: a TOML table for the server, PAD_AUTHOR for its shell, AGENTS.md, ~/.agents/skills", () => {
+    install("codex");
+    const config = Bun.TOML.parse(read(join(home, ".codex", "config.toml"))) as {
+      mcp_servers: { scratchpad: unknown };
+      shell_environment_policy: { set: Record<string, string> };
+    };
+    expect(config.mcp_servers.scratchpad).toEqual(SERVER);
+    expect(config.shell_environment_policy.set).toEqual({ PAD_AUTHOR: "codex" });
+    expect(read(join(home, ".codex", "AGENTS.md"))).toContain("## Scratchpad");
+    expect(readlinkSync(join(home, ".agents", "skills", "scratchpad"))).toBe(SKILL);
+  });
+
+  test("codex adds PAD_AUTHOR to a [shell_environment_policy.set] table that is already there", () => {
+    const path = join(home, ".codex", "config.toml");
+    mkdirSync(dirname(path), { recursive: true });
+    const mine = '[shell_environment_policy.set]\nEDITOR = "vim"\n\n[profiles.fast]\nmodel = "x"\n';
+    writeFileSync(path, mine);
+    const adapter = install("codex");
+    const config = Bun.TOML.parse(read(path)) as {
+      shell_environment_policy: { set: Record<string, string> };
+    };
+    expect(config.shell_environment_policy.set).toEqual({ EDITOR: "vim", PAD_AUTHOR: "codex" });
+    uninstallAgent(adapter, context());
+    expect(read(path)).toBe(mine);
+  });
+
+  test("codex follows CODEX_HOME", () => {
+    install("codex", { CODEX_HOME: join(home, "codex-home") });
+    expect(existsSync(join(home, "codex-home", "config.toml"))).toBe(true);
+  });
+
+  test("opencode: a local server under mcp.servers, and no PAD_AUTHOR (it has no setting for it)", () => {
+    install("opencode");
+    const config = JSON.parse(read(join(home, ".config", "opencode", "opencode.json")));
+    expect(config.mcp.servers.scratchpad).toEqual({
+      type: "local",
+      command: [SERVER.command, ...SERVER.args],
+    });
+    expect(read(join(home, ".config", "opencode", "AGENTS.md"))).toContain("## Scratchpad");
+    expect(readlinkSync(join(home, ".config", "opencode", "skills", "scratchpad"))).toBe(SKILL);
+  });
+
+  test("antigravity: mcp_config.json, GEMINI.md and the skills folder its CLI and app share", () => {
+    install("antigravity");
+    const config = JSON.parse(read(join(home, ".gemini", "config", "mcp_config.json")));
+    expect(config.mcpServers.scratchpad).toEqual(SERVER);
+    expect(read(join(home, ".gemini", "GEMINI.md"))).toContain("## Scratchpad");
+    expect(readlinkSync(join(home, ".gemini", "config", "skills", "scratchpad"))).toBe(SKILL);
+  });
+
+  test("no MCP entry sets PAD_AUTHOR: the client's own name is the author", () => {
+    for (const adapter of ADAPTERS) installAgent(adapter, context());
+    const entries = [
+      JSON.parse(read(join(home, ".config", "opencode", "opencode.json"))).mcp.servers.scratchpad,
+      JSON.parse(read(join(home, ".gemini", "config", "mcp_config.json"))).mcpServers.scratchpad,
+      (Bun.TOML.parse(read(join(home, ".codex", "config.toml"))) as Record<string, any>).mcp_servers
+        .scratchpad,
+    ];
+    for (const entry of entries) expect(JSON.stringify(entry)).not.toContain("PAD_AUTHOR");
+    for (const argv of calls) expect(argv.join(" ")).not.toContain("PAD_AUTHOR");
+  });
+
+  test("uninstalling one agent leaves the others wired", () => {
+    const codex = install("codex");
+    install("opencode");
+    uninstallAgent(codex, context());
+    expect(existsSync(join(home, ".codex", "config.toml"))).toBe(false);
+    expect(existsSync(join(home, ".config", "opencode", "opencode.json"))).toBe(true);
+    expect(
+      lstatSync(join(home, ".config", "opencode", "skills", "scratchpad")).isSymbolicLink(),
+    ).toBe(true);
+  });
+
+  test("a file it can't read safely is left alone, with a message saying what to do", () => {
+    const path = join(home, ".config", "opencode", "opencode.json");
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, '{\n  // mine\n  "theme": "dark"\n}\n');
+    expect(() => install("opencode")).toThrow(/by hand/);
+    expect(read(path)).toBe('{\n  // mine\n  "theme": "dark"\n}\n');
+  });
+
+  test("uninstalling an agent that was never set up leaves a file it can't read alone", () => {
+    const path = join(home, ".gemini", "config", "mcp_config.json");
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, "{ // mine\n}\n");
+    uninstallAgent(adapterNamed("antigravity")!, context());
+    expect(read(path)).toBe("{ // mine\n}\n");
+  });
+
+  test("a TOML line of the person's that only mentions the marker is theirs", () => {
+    const path = join(home, ".codex", "config.toml");
+    mkdirSync(dirname(path), { recursive: true });
+    const mine = 'notify = ["say", "done"] # scratchpad and others\n';
+    writeFileSync(path, mine);
+    const adapter = install("codex");
+    expect(read(path)).toStartWith(mine);
+    uninstallAgent(adapter, context());
+    expect(read(path)).toBe(mine);
+  });
+
+  test("a skill folder of the person's own is never replaced", () => {
+    const own = join(home, ".agents", "skills", "scratchpad");
+    mkdirSync(own, { recursive: true });
+    writeFileSync(join(own, "SKILL.md"), "mine");
+    expect(() => install("codex")).toThrow(/scratchpad/);
+    expect(read(join(own, "SKILL.md"))).toBe("mine");
+  });
+});
