@@ -69,7 +69,8 @@ async function until(check: () => boolean) {
 describe("the rule backups are kept by", () => {
   const now = Date.parse("2027-06-15T12:00:00.000Z");
   const all = every6h(now - 500 * DAY, now);
-  const kept = all.filter((b) => !prunable(all, now).includes(b));
+  const drop = new Set(prunable(all, now));
+  const kept = all.filter((b) => !drop.has(b));
   const age = (b: Backup) => now - Date.parse(b.taken_at);
 
   test("keeps every backup of the last 7 days", () => {

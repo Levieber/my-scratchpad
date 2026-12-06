@@ -3,7 +3,7 @@
 // main list does.
 import { expect, test } from "bun:test";
 
-import { describeE2E, eventually, openNote, useApp, violations } from "@test/e2e/support";
+import { describeE2E, eventually, openNote, poll, useApp, violations } from "@test/e2e/support";
 
 import type { View } from "@/shared/domain";
 
@@ -27,6 +27,7 @@ describeE2E("embedded views", () => {
 
     // An agent adds a note the search matches: it shows without a reload.
     await app.api.create({ title: "Embed three", body: "z", tags: ["embedded"] });
+    await poll(page);
     await embedded.getByRole("button", { name: "Embed three", exact: true }).waitFor({
       timeout: 10_000,
     });

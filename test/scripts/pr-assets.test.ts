@@ -36,6 +36,8 @@ beforeAll(() => {
   for (const [key, value] of [
     ["user.name", "Test"],
     ["user.email", "test@example.com"],
+    // Hermetic: global git config may require SSH signing with a key absent from a sandbox.
+    ["commit.gpgsign", "false"],
     ["remote.origin.url", GITHUB],
     [`url.${remote}.insteadOf`, GITHUB],
     // As many people have it: a short refspec once pruned the ref it fetched, so the next upload

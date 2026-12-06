@@ -5,7 +5,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { describeE2E, eventually, row, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, row, settled, useApp } from "@test/e2e/support";
 import type { Download, Page } from "playwright-core";
 
 import type { ExportArchive } from "@/shared/archive";
@@ -112,9 +112,13 @@ describeE2E("export and import", () => {
         ? route.fulfill({ status: 404, json: { error: "notFound", message: "No such endpoint" } })
         : route.fallback(),
     );
+    const probed = page.waitForResponse(
+      (r) => r.url().includes("/api/import") && r.request().method() === "GET",
+    );
     await page.goto("/settings");
     await page.getByRole("heading", { name: "Appearance" }).waitFor();
-    await Bun.sleep(300);
+    await probed;
+    await settled(page);
     expect(await page.getByRole("heading", { name: "Data" }).count()).toBe(0);
     expect(await page.getByRole("button", { name: /Export/ }).count()).toBe(0);
   });

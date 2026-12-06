@@ -215,4 +215,11 @@ describe("MCP server", () => {
     }));
     expect(bad.isError).toBe(true);
   });
+
+  test("exits promptly when stdin closes instead of hanging until SIGTERM", async () => {
+    const client = await connect("Closing client");
+    const started = performance.now();
+    await client.close();
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
 });

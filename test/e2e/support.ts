@@ -2,9 +2,12 @@
 // download), against the real server on a fresh in-memory database. What a fake DOM can't show is
 // tested here: beforeunload, going offline, real layout. Without a Chrome these tests are skipped,
 // not failed, so `bun test` stays usable anywhere; set CHROME to a Chrome's path to run them.
-import { afterAll, beforeAll, describe } from "bun:test";
-import { existsSync } from "node:fs";
+import { afterAll, afterEach, beforeAll, describe } from "bun:test";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
+import { web } from "@scripts/builds";
 import { type TestServer, testServer } from "@test/support";
 import {
   type Browser,
@@ -46,6 +49,16 @@ export type App = {
   };
 };
 
+let sharedPrebuilt: Promise<string> | undefined;
+const defaultPrebuilt = () =>
+  (sharedPrebuilt ??= (async () => {
+    const dir = mkdtempSync(join(tmpdir(), "pad-e2e-web-"));
+    process.on("exit", () => rmSync(dir, { recursive: true, force: true }));
+    const build = await Bun.build(web(dir));
+    if (!build.success) throw new AggregateError(build.logs, "the PWA didn't build");
+    return dir;
+  })());
+
 /**
  * One server and one browser for the file; each test opens the contexts it needs. `prebuilt`
  * builds the PWA as it ships and says where, for a server that serves that build.
@@ -55,7 +68,7 @@ export function useApp({ prebuilt }: { prebuilt?: () => Promise<string> } = {}):
   const contexts: BrowserContext[] = [];
 
   beforeAll(async () => {
-    app.server = await testServer({ prebuilt: await prebuilt?.() });
+    app.server = await testServer({ prebuilt: await (prebuilt ?? defaultPrebuilt)() });
     // Scrollbars drawn, as a person sees them: headless Chrome hides them by default, and with
     // them the gutters the layout keeps for them (test/e2e/scroll.test.ts).
     app.browser = await chromium.launch({
@@ -63,8 +76,11 @@ export function useApp({ prebuilt }: { prebuilt?: () => Promise<string> } = {}):
       ignoreDefaultArgs: ["--hide-scrollbars"],
     });
   }, 30_000);
+  afterEach(async () => {
+    await Promise.all(contexts.splice(0).map((c) => c.close().catch(() => {})));
+  });
   afterAll(async () => {
-    await Promise.all(contexts.map((c) => c.close().catch(() => {})));
+    await Promise.all(contexts.splice(0).map((c) => c.close().catch(() => {})));
     await app.browser?.close();
     await app.server?.stop();
   });
@@ -157,6 +173,12 @@ export const row = (page: Page, title: string) =>
 export const openNote = (page: Page, title: string) =>
   row(page, title).getByRole("button").first().click();
 
+/** Waits two animation frames so any queued state/query updates have painted. */
+export const settled = (page: Page) =>
+  page.evaluate(
+    () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
+  );
+
 /** Waits until `check` passes, retrying for up to `timeout` ms. */
 export async function eventually<T>(check: () => Promise<T> | T, timeout = 5_000): Promise<T> {
   const until = Date.now() + timeout;
@@ -165,7 +187,7 @@ export async function eventually<T>(check: () => Promise<T> | T, timeout = 5_000
       return await check();
     } catch (e) {
       if (Date.now() > until) throw e;
-      await Bun.sleep(50);
+      await Bun.sleep(25);
     }
   }
 }

@@ -1,24 +1,12 @@
 // The PWA as it ships: in chunks (scripts/builds.ts), what opens later loaded when it opens, so a
 // browser doesn't run code it may never need. Offline it must still open: the page names those
 // chunks as prefetches (server/pages.ts), and the service worker caches them before they are used.
-import { afterAll, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { expect, test } from "bun:test";
 
-import { web } from "@scripts/builds";
 import { describeE2E, eventually, openNote, useApp } from "@test/e2e/support";
 
 describeE2E("the PWA in chunks", () => {
-  const dir = mkdtempSync(join(tmpdir(), "pad-chunks-"));
-  const app = useApp({
-    prebuilt: async () => {
-      const build = await Bun.build(web(dir));
-      if (!build.success) throw new AggregateError(build.logs, "the PWA didn't build");
-      return dir;
-    },
-  });
-  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  const app = useApp();
 
   test("the Read view, History and Settings open offline, though never opened online", async () => {
     await app.api.create({ body: "Chunked\n\n- [ ] a box" });
