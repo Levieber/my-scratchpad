@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { ROOT, type TestServer, testServer } from "@test/support";
+import { ROOT, spawnEnv, type TestServer, testServer } from "@test/support";
 
 // The MCP server as Claude Code runs it: a child process on stdio, driven by the reference SDK
 // client, in front of a real API server.
@@ -17,14 +17,12 @@ const connect = async (name: string, env: Record<string, string> = {}) => {
     new StdioClientTransport({
       command: "bun",
       args: [join(ROOT, "src", "mcp.ts")],
-      env: {
-        ...(process.env as Record<string, string>),
+      env: spawnEnv({
         PAD_URL: server.url.origin,
         PAD_TOKEN: "",
-        PAD_AUTHOR: "",
         XDG_CONFIG_HOME: "/nonexistent",
         ...env,
-      },
+      }),
     }),
   );
   return client;

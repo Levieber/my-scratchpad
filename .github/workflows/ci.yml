@@ -20,6 +20,14 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bun run test:unit --coverage --coverage-reporter=text --coverage-reporter=lcov
+        # The suite passes whatever PAD_* the shell exports: what a spawned server or `pad` would
+        # inherit is set here, and test/support.ts's spawnEnv keeps it out.
+        env:
+          PAD_AUTHOR: leaked-author
+          PAD_TOKEN: leaked-token
+          PAD_URL: http://127.0.0.1:9
+          PAD_PORT: "9"
+          PAD_DB: /nonexistent/pad.db
       - run: bun scripts/check-coverage.ts coverage/lcov.info
 
   e2e:

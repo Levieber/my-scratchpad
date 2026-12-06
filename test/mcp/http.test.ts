@@ -13,7 +13,7 @@ import type {
   OAuthClientInformationMixed,
   OAuthTokens,
 } from "@modelcontextprotocol/sdk/shared/auth.js";
-import { ROOT, type TestServer, testServer } from "@test/support";
+import { ROOT, spawnEnv, type TestServer, testServer } from "@test/support";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
@@ -805,7 +805,7 @@ describe("allowed redirects (PAD_OAUTH_REDIRECTS)", () => {
 describe("bun src/mcp-http.ts", () => {
   test("refuses to start without PAD_TOKEN", async () => {
     const proc = Bun.spawn(["bun", join(ROOT, "src", "mcp-http.ts")], {
-      env: { ...process.env, PAD_TOKEN: "", PAD_URL: "", XDG_CONFIG_HOME: "/nonexistent" },
+      env: spawnEnv({ PAD_TOKEN: "", PAD_URL: "", XDG_CONFIG_HOME: "/nonexistent" }),
       stderr: "pipe",
       stdout: "pipe",
     });
