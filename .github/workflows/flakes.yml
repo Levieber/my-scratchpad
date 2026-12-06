@@ -26,7 +26,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: set -o pipefail && bun run test:unit --rerun-each="$RERUN_EACH" 2>&1 | tee unit.log
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: flake-log-unit
@@ -44,7 +44,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: set -o pipefail && bun run test:e2e --shard=${{ matrix.shard }}/4 --rerun-each="$RERUN_EACH" 2>&1 | tee "e2e-${{ matrix.shard }}.log"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: flake-log-e2e-${{ matrix.shard }}
@@ -57,7 +57,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: flake-log-*
           merge-multiple: true
