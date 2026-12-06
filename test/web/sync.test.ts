@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
-import { fakeServer, fields, memoryStorage } from "@test/web/fake-server";
+import { fakeServer, fields, memoryStorage, serverNote } from "@test/web/fake-server";
 
-import { baseOf, Outbox } from "@/web/lib/outbox";
+import { baseOf, type Fields, fieldsOf, Outbox } from "@/web/lib/outbox";
 import { mergeFields, type Outcome, Syncer } from "@/web/lib/sync";
 
 function setup() {
@@ -30,6 +30,82 @@ describe("Outbox", () => {
     outbox.save("n1", fields({ body: "v2" }), base);
     outbox.save("n1", fields({ body: "v3" }), { ...base, updated_at: "t2" });
     expect(outbox.get("n1")).toMatchObject({ fields: { body: "v3" }, base: { updated_at: "t1" } });
+  });
+
+  test("tells its listeners about each change until they unsubscribe", () => {
+    const outbox = new Outbox(null);
+    let heard = 0;
+    const unsubscribe = outbox.subscribe(() => {
+      heard++;
+    });
+    outbox.save("n1", fields({ body: "v1" }), null);
+    outbox.delete("n1");
+    expect(heard).toBe(2);
+    unsubscribe();
+    outbox.save("n1", fields({ body: "v2" }), null);
+    expect(heard).toBe(2);
+  });
+
+  describe("settle", () => {
+    const base = { ...fields({ body: "v1" }), updated_at: "t1" };
+    const answer = (body: string) => serverNote({ id: "n1", body, updated_at: "t2" });
+
+    test("an entry already gone is left alone, and nobody is told", () => {
+      const outbox = new Outbox(null);
+      outbox.save("n1", fields({ body: "v2" }), base);
+      const sent = outbox.get("n1")!;
+      outbox.settle(sent, answer("v2"), false);
+      let heard = 0;
+      outbox.subscribe(() => {
+        heard++;
+      });
+      outbox.settle(sent, answer("v2"), false);
+      expect(outbox.all()).toEqual([]);
+      expect(heard).toBe(0);
+    });
+
+    test("a delete queued while a save was in flight stays queued", () => {
+      const outbox = new Outbox(null);
+      outbox.save("n1", fields({ body: "v2" }), base);
+      const sent = outbox.get("n1")!;
+      outbox.delete("n1");
+      const queued = outbox.get("n1");
+      outbox.settle(sent, answer("v2"), false);
+      expect(outbox.get("n1")).toBe(queued);
+      expect(queued).toMatchObject({ op: "delete" });
+    });
+
+    test("a save queued while a delete was in flight stays queued, with its own base", () => {
+      const outbox = new Outbox(null);
+      outbox.delete("n1");
+      const sent = outbox.get("n1")!;
+      outbox.save("n1", fields({ body: "back" }), base);
+      const queued = outbox.get("n1");
+      outbox.settle(sent, null, false);
+      expect(outbox.get("n1")).toBe(queued);
+      expect(queued).toMatchObject({ op: "save", base: { updated_at: "t1" } });
+    });
+
+    // The one save the Syncer settles with no note: a new note left empty, dropped unsent.
+    test("a new note dropped as empty leaves the edit typed meanwhile still to be created", () => {
+      const outbox = new Outbox(null);
+      outbox.save("n1", fields({ body: "" }), null);
+      const sent = outbox.get("n1")!;
+      outbox.save("n1", fields({ body: "typed meanwhile" }), null);
+      outbox.settle(sent, null, false);
+      expect(outbox.get("n1")).toMatchObject({ fields: { body: "typed meanwhile" }, base: null });
+    });
+  });
+});
+
+describe("fieldsOf", () => {
+  test("keeps parent_id when it is a page or null, and leaves it out when undefined", () => {
+    expect(fieldsOf({ ...fields(), parent_id: "page-1" })).toHaveProperty("parent_id", "page-1");
+    expect(fieldsOf({ ...fields(), parent_id: null })).toHaveProperty("parent_id", null);
+    // Absent, or set to undefined by a spread: either way the edit leaves the note where it is.
+    const unset = { ...fields(), parent_id: undefined } as unknown as Fields;
+    expect(fieldsOf(unset)).not.toHaveProperty("parent_id");
+    expect(fieldsOf(fields())).toEqual(fields());
   });
 });
 

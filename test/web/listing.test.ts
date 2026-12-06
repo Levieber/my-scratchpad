@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import type { Note } from "@/shared/domain";
+import { serverNote as note } from "@test/web/fake-server";
+
 import {
   cardBody,
   groupNotes,
@@ -10,21 +11,6 @@ import {
   toggled,
   visibleFirst,
 } from "@/web/lib/listing";
-
-const note = (patch: Partial<Note>): Note => ({
-  id: "x",
-  title: "Title",
-  body: "",
-  tags: [],
-  kind: "note",
-  author: "human",
-  created_at: "2026-09-25T12:00:00.000Z",
-  updated_at: "2026-09-25T12:00:00.000Z",
-  progress: { done: 0, total: 0 },
-  parent_id: null,
-  subpages: 0,
-  ...patch,
-});
 
 describe("preview", () => {
   test("leaves out what an embedded view's block says to show", () => {

@@ -42,6 +42,10 @@ The HTTP API is the only way in. `shared/` is pure (no process, no `node:`/`bun`
 - **Files**: by feature under `components/`, kebab-case; hooks `hooks/<name>.hook.ts`; plain logic in `lib/`, tested without React. Over 200 lines of code fails lint: split; past ~8 props, a hook or context.
 - **Browser behaviour** (offline, tab close, late answers, layout at 320/390/1280 px, keyboard) is tested in `test/e2e/` on the system Chrome.
 
+## Laws
+
+A promise that must hold for any input (the outbox's, a merge's, a parser's round trip) is a law: `law()` from `test/laws.ts` on fast-check, under `bun test` only. It states `statement`/`authority`/`limits`, generates `inputs`, and either asserts (`check`) or compares `run` with a `model` that imports nothing from the code; rare paths are `states` entered by `constructed` inputs. Copy `test/web/outbox-laws.test.ts`; a failure prints a replay line.
+
 ## Check
 
 ```bash

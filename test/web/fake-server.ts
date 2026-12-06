@@ -12,6 +12,22 @@ export const fields = (patch: Partial<Fields> = {}): Fields => ({
   ...patch,
 });
 
+/** A note as the server answers it, for a test that needs a whole one. */
+export const serverNote = (patch: Partial<Note> = {}): Note => ({
+  id: "x",
+  title: "Title",
+  body: "",
+  tags: [],
+  kind: "note",
+  author: "human",
+  created_at: "2026-09-25T12:00:00.000Z",
+  updated_at: "2026-09-25T12:00:00.000Z",
+  progress: { done: 0, total: 0 },
+  parent_id: null,
+  subpages: 0,
+  ...patch,
+});
+
 /** An in-memory server with the API's write rules: versions, If-Match, 404 and 409. */
 export function fakeServer() {
   const notes = new Map<string, Note>();
@@ -35,6 +51,8 @@ export function fakeServer() {
     },
     /** What each write sent, in order, for a test to check what went over the wire. */
     sent: [] as NoteInput[],
+    /** Each write that succeeded, in order, as `create <id> <body>`, `update …` or `delete <id>`. */
+    writes: [] as string[],
     remote: {
       create: async (input: NoteInput) => {
         guard("create");
@@ -55,6 +73,7 @@ export function fakeServer() {
           subpages: 0,
         };
         notes.set(id, note);
+        server.writes.push(`create ${id} ${note.body}`);
         return note;
       },
       update: async (id: string, patch: NoteInput, ifMatch?: string) => {
@@ -67,6 +86,7 @@ export function fakeServer() {
           throw new ApiError(412, "noteChanged", "changed");
         const next = { ...cur, ...patch, updated_at: stamp() } as Note;
         notes.set(id, next);
+        server.writes.push(`update ${id} ${next.body}`);
         return next;
       },
       get: async (id: string) => {
@@ -78,6 +98,7 @@ export function fakeServer() {
       delete: async (id: string) => {
         guard("delete");
         if (!notes.delete(id)) throw missing();
+        server.writes.push(`delete ${id}`);
       },
     },
   };
