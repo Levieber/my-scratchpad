@@ -54,7 +54,6 @@ beforeAll(async () => {
     mcpHttpLayer({
       api: { url: api.url.origin, token: Redacted.make(TOKEN) },
       publicUrl: base,
-      author: "claude",
       port,
     }).pipe(Layer.provide(Logger.layer([sink]))),
   );
@@ -253,10 +252,11 @@ describe("a connector, end to end", () => {
     const names = tools.map((t) => t.name);
     expect(names).toContain("scratchpad_search");
     expect(names).toContain("scratchpad_save_view");
-    expect(mcp.getInstructions()).toContain('attributed as "claude"');
+    expect(mcp.getInstructions()).toContain("your client's own name");
   });
 
-  test("writes reach the API with PAD_TOKEN, attributed to claude", async () => {
+  // The OAuth client registered as Claude; its MCP handshake calls it claude.ai.
+  test("writes reach the API with PAD_TOKEN, attributed to the name it registered with", async () => {
     const result = (await mcp.callTool({
       name: "scratchpad_create",
       arguments: { body: "# From a connector\nhello", tags: ["connector"] },
@@ -528,6 +528,99 @@ describe("the MCP endpoint", () => {
     const token = signer.sign("access", grant());
     const res = await postMcp({ authorization: `Bearer ${token}`, origin: "https://evil.example" });
     expect(res.status).toBe(403);
+  });
+});
+
+describe("authors", () => {
+  /** An MCP client holding an access token, as a connector does once approved. */
+  const connectWith = async (accessToken: string, url = base) => {
+    const client = new McpClient({ name: "claude.ai", version: "0" });
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(`${url}/mcp`), {
+        requestInit: { headers: { authorization: `Bearer ${accessToken}` } },
+      }),
+    );
+    return client;
+  };
+  const authorOfWrite = async (accessToken: string, url = base) => {
+    const client = await connectWith(accessToken, url);
+    try {
+      const result = (await client.callTool({
+        name: "scratchpad_create",
+        arguments: { body: "# Who wrote this" },
+      })) as { content: { text: string }[] };
+      return (JSON.parse(result.content[0]?.text ?? "{}") as { author: string }).author;
+    } finally {
+      await client.close();
+    }
+  };
+  const clientNamed = async (name?: string) =>
+    (
+      await register({
+        ...(name !== undefined && { client_name: name }),
+        redirect_uris: [CALLBACK],
+        token_endpoint_auth_method: "none",
+      })
+    ).body.client_id as string;
+  const accessFor = async (clientId: string) => (await tokensFor(clientId)).access_token;
+
+  test("two clients of the same server each write under their own name", async () => {
+    const codex = await accessFor(await clientNamed("Codex"));
+    const cursor = await accessFor(await clientNamed("Cursor Agent"));
+    expect(await authorOfWrite(codex)).toBe("codex");
+    expect(await authorOfWrite(cursor)).toBe("cursor-agent");
+  });
+
+  test("a client registered without a name writes as agent", async () => {
+    expect(await authorOfWrite(await accessFor(await clientNamed()))).toBe("agent");
+  });
+
+  test("a client approved before names were in its tokens keeps working, under its name once refreshed", async () => {
+    const signer = makeSigner(TOKEN);
+    const clientId = await clientNamed("Claude");
+    // A grant as the server signed them before, without the client's name.
+    const before = (exp: number) => ({
+      cid: fingerprint(clientId),
+      aud: `${base}/mcp`,
+      scope: "scratchpad",
+      exp: Math.floor(Date.now() / 1000) + exp,
+      jti: "j",
+    });
+    expect(await authorOfWrite(signer.sign("access", before(60)))).toBe("agent");
+    const res = await tokenRequest({
+      grant_type: "refresh_token",
+      refresh_token: signer.sign("refresh", before(3600)),
+      client_id: clientId,
+    });
+    const refreshed = (await res.json()) as OAuthTokens;
+    expect(await authorOfWrite(refreshed.access_token)).toBe("claude");
+  });
+
+  test("PAD_AUTHOR, when set, wins over the client's name", async () => {
+    const port = freePort();
+    const url = `http://127.0.0.1:${port}`;
+    const runtime = ManagedRuntime.make(
+      mcpHttpLayer({
+        api: { url: api.url.origin, token: Redacted.make(TOKEN) },
+        publicUrl: url,
+        author: "ops-bot",
+        port,
+      }).pipe(Layer.provide(Logger.layer([]))),
+    );
+    try {
+      await runtime.runPromise(Effect.void);
+      const access = makeSigner(TOKEN).sign("access", {
+        cid: fingerprint("someone"),
+        aud: `${url}/mcp`,
+        scope: "scratchpad",
+        exp: Math.floor(Date.now() / 1000) + 60,
+        jti: "j",
+        name: "Claude",
+      });
+      expect(await authorOfWrite(access, url)).toBe("ops-bot");
+    } finally {
+      await runtime.dispose();
+    }
   });
 });
 

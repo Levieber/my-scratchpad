@@ -8,7 +8,7 @@ Claude Code starts the MCP server as a process on your machine (`src/mcp.ts`, se
                              Streamable HTTP, its own OAuth   like pad and the PWA
 ```
 
-It offers the same tools as Claude Code's server (search, get, create, append, update, history, diff, delete, restore, trash, views, save view, delete view, restore view). Writes are attributed to `claude` (`PAD_AUTHOR`), so the PWA and `pad history` tell them apart from Claude Code's.
+It offers the same tools as Claude Code's server (search, get, create, append, update, history, diff, delete, restore, trash, views, save view, delete view, restore view). Each write is attributed to the `client_name` the connector registered with, normalized (Claude's `Claude` writes as `claude`), so the PWA and `pad history` tell connectors apart from each other and from Claude Code. The access token carries that name; a token signed before it did writes as `agent` until its next refresh, at most an hour. `PAD_AUTHOR`, when set, is every write's author instead.
 
 ## Setting it up on Railway
 

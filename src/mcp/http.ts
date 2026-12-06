@@ -22,6 +22,7 @@ import { ClientConfig } from "@/config/client";
 import { McpHttpConfig } from "@/config/mcp-http";
 import { ERROR_MESSAGES } from "@/shared/errors";
 
+import { authorMiddleware } from "./author";
 import { Handlers } from "./handlers";
 import { MCP_PATH, makeOAuth } from "./oauth/routes";
 import { serverOptions } from "./server";
@@ -70,7 +71,8 @@ export type McpHttpOptions = {
   publicUrl: string;
   /** Signs the connectors' tokens; PAD_TOKEN when unset. */
   oauthSecret?: Redacted.Redacted;
-  author: string;
+  /** PAD_AUTHOR: every write's author. Unset, each client writes as the name it registered with. */
+  author?: string;
   hostname?: string;
   /** 0 picks a free one. */
   port?: number;
@@ -91,11 +93,17 @@ export const mcpHttpLayer = ({
     secret: Redacted.value(oauthSecret ?? api.token),
   });
   const mcp = McpServer.toolkit(Notes).pipe(
-    Layer.provide(Handlers),
-    Layer.provide(Client.layerWith({ url: api.url, author, token: Option.some(api.token) })),
+    Layer.provide([
+      Handlers,
+      authorMiddleware(author, ({ headers }) => oauth.clientName(headers.authorization)),
+    ]),
+    // Its own author is the fallback: the middleware sets each call's.
+    Layer.provide(
+      Client.layerWith({ url: api.url, author: "agent", token: Option.some(api.token) }),
+    ),
     Layer.provide(
       McpServer.layerHttp({
-        ...serverOptions({ url: api.url, author }),
+        ...serverOptions({ url: api.url }),
         path: MCP_PATH,
         allowedOrigins: ALLOWED_ORIGINS,
       }).pipe(Layer.provide(oauth.requireToken)),
@@ -146,7 +154,7 @@ export const main = Effect.gen(function* () {
     api: { url: client.url, token: client.token.value },
     publicUrl: config.publicUrl,
     oauthSecret: Option.getOrUndefined(config.oauthSecret),
-    author: config.author,
+    author: Option.getOrUndefined(config.author),
     hostname: config.host,
     port: config.port,
   });

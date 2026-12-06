@@ -133,12 +133,11 @@ describe("MCP over HTTP config", () => {
   const mcp = (vars: Record<string, string> = {}) =>
     Effect.runPromise(McpHttpConfig.parse(env(vars)));
 
-  test("locally: loopback on 7778, where the API's 7777 isn't, attributed to claude", async () => {
+  test("locally: loopback on 7778, where the API's 7777 isn't", async () => {
     expect(await mcp({ PAD_PORT: "7777" })).toMatchObject({
       host: "127.0.0.1",
       port: 7778,
       publicUrl: "http://127.0.0.1:7778",
-      author: "claude",
     });
     expect(await mcp({ PAD_MCP_PORT: "9001" })).toMatchObject({
       port: 9001,
@@ -167,6 +166,12 @@ describe("MCP over HTTP config", () => {
       expect(
         Exit.isFailure(await Effect.runPromiseExit(McpHttpConfig.parse(env({ PAD_MCP_URL: bad })))),
       ).toBe(true);
+  });
+
+  test("no fixed author unless PAD_AUTHOR is set: each client writes as its own name", async () => {
+    expect(Option.isNone((await mcp()).author)).toBe(true);
+    expect(Option.isNone((await mcp({ PAD_AUTHOR: "" })).author)).toBe(true);
+    expect((await mcp({ PAD_AUTHOR: "ops-bot" })).author).toEqual(Option.some("ops-bot"));
   });
 
   test("the signing secret is optional and redacted", async () => {
