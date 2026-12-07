@@ -7,7 +7,7 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { web } from "@scripts/builds";
+import { buildInfo, web } from "@scripts/builds";
 import { type TestServer, testServer } from "@test/support";
 import {
   type Browser,
@@ -55,7 +55,8 @@ const defaultPrebuilt = () =>
   (sharedPrebuilt ??= (async () => {
     const dir = mkdtempSync(join(tmpdir(), "pad-e2e-web-"));
     process.on("exit", () => rmSync(dir, { recursive: true, force: true }));
-    const build = await Bun.build(web(dir));
+    // The checkout's commit, whatever the shell names (a Railway shell's, PAD_COMMIT).
+    const build = await Bun.build(web(dir, buildInfo({})));
     if (!build.success) throw new AggregateError(build.logs, "the PWA didn't build");
     return dir;
   })());

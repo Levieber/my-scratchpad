@@ -606,7 +606,9 @@ describe("notes API", () => {
 
   test("bearer token auth", async () => {
     await boot("s3cret");
-    expect((await call("GET", "/api/health")).status).toBe(200);
+    const health = await call("GET", "/api/health");
+    // Open to anyone, with the commit it was built from: from source, dev.
+    expect([health.status, health.data]).toEqual([200, { ok: true, version: "dev" }]);
     const denied = await call("GET", "/api/notes");
     expect([denied.status, denied.data.error]).toEqual([401, "unauthorized"]);
     expect(

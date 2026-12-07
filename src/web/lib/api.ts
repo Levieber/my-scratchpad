@@ -1,5 +1,6 @@
 // Browser client for the same HTTP API the CLI and agents use.
 import type { ExportArchive, ImportLimits, ImportResult } from "@/shared/archive";
+import type { Health } from "@/shared/build";
 import type {
   FullRevision,
   Note,
@@ -140,6 +141,8 @@ export const api = {
   delete: (id: string) => req<void>("DELETE", `/api/notes/${id}`),
   restore: (id: string) => req<Note>("POST", `/api/notes/${id}/restore`),
   tags: () => req<Tag[]>("GET", "/api/tags"),
+  /** The commit the server was built from; absent from an older server. */
+  health: () => req<Health>("GET", "/api/health"),
   views: () => req<View[]>("GET", "/api/views"),
   createView: (view: NewView) => req<View>("POST", "/api/views", view),
   /** Send only what changed: options merge into the view's, so others' survive. */

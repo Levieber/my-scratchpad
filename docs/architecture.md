@@ -70,7 +70,7 @@ Clients get `ApiError` (`client/client.ts`) carrying the status and code; the PW
 - **Request id.** Every response carries `x-request-id`: the platform's own (`x-railway-request-id`), else a caller's, when it is a short run of plain characters; else one the server makes up.
 - **One log line per request** (`requestId`, `method`, `path`, `status`, `durationMs`; `ERROR` for a 5xx). Never the query string (it holds what the user searched for) nor the Authorization header. Everything logged while handling a request carries its `requestId`.
 - **JSON in production** (`NODE_ENV=production`), human-readable locally. Tests read logs through `testServer().logs`.
-- **Health.** `GET /api/health` needs no token and reads a row (`Store.ping`): `200 {"ok":true}`, or `503 unavailable`, with the driver's error in the log, never in the body. Railway waits for it on every deploy.
+- **Health.** `GET /api/health` needs no token and reads a row (`Store.ping`): `200 {"ok":true,"version":"e0f454b"}` (the commit the server was built from, `dev` from source), or `503 unavailable`, with the driver's error in the log, never in the body. Railway waits for it on every deploy.
 
 ## Share links
 

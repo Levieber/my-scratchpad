@@ -20,6 +20,9 @@ COPY tsconfig.json ./
 COPY scripts scripts
 COPY public public
 COPY src src
+# The commit the build says it is (scripts/builds.ts): Railway passes its own to an ARG, anyone
+# else can (`--build-arg PAD_COMMIT=$(git rev-parse HEAD)`); there is no .git here to ask.
+ARG RAILWAY_GIT_COMMIT_SHA PAD_COMMIT
 RUN bun scripts/build.ts server && bun scripts/build.ts services
 
 # The same Debian the build stage is, so the executables find the C library they were linked

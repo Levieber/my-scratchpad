@@ -1,0 +1,64 @@
+// Which version is running, in a real browser: the PWA as it ships (built from this checkout, so
+// it knows its commit) beside a server run from source, which says dev.
+import { expect, test } from "bun:test";
+
+import { buildInfo, gitHead } from "@scripts/builds";
+import { describeE2E, useApp, violations } from "@test/e2e/support";
+
+import { ARCHIVE_VERSION } from "@/shared/archive";
+import { shortCommit } from "@/shared/build";
+import { LAYOUTS_VERSION } from "@/shared/layouts";
+import { DIALECT_VERSION } from "@/shared/markdown";
+
+const head = gitHead() ?? "dev";
+const short = shortCommit(head);
+
+describeE2E("the version", () => {
+  const app = useApp();
+
+  test("the footer names the commit the app was built from, linking to it", async () => {
+    const page = await app.open(390);
+    const link = page.locator("footer").getByRole("link", { name: /^Version / });
+    expect(await link.textContent()).toBe(short);
+    expect(await link.getAttribute("href")).toBe(`${buildInfo({}).repo}/commit/${head}`);
+    expect(await violations(page)).toEqual([]);
+  }, 20_000);
+
+  test("Settings says every version: the app's, the server's, Bun's and the formats'", async () => {
+    const page = await app.open(1280, "/settings");
+    const about = page.getByRole("region", { name: "About" });
+    await about.getByText("dev", { exact: true }).waitFor();
+    const rows = Object.fromEntries(
+      await about
+        .getByRole("row")
+        .evaluateAll((trs) =>
+          trs.map((tr) => [
+            tr.querySelector("th")?.textContent ?? "",
+            tr.querySelector("td")?.textContent ?? "",
+          ]),
+        ),
+    );
+    expect(rows).toMatchObject({
+      App: expect.stringContaining(short),
+      Server: "dev",
+      Bun: Bun.version,
+      "Note format": `v${DIALECT_VERSION}`,
+      "Layout options": `v${LAYOUTS_VERSION}`,
+      "Export archive": `v${ARCHIVE_VERSION}`,
+    });
+    // A server run from source isn't another deploy: nothing to reload for.
+    expect(await about.getByText(/another version/).count()).toBe(0);
+  }, 20_000);
+
+  test("a page left open over a deploy says the server runs another version, and reloads into it", async () => {
+    const page = await (await app.context(1280)).newPage();
+    await page.route("**/api/health", (route) =>
+      route.fulfill({ json: { ok: true, version: "1234abc" } }),
+    );
+    await page.goto("/settings");
+    const about = page.getByRole("region", { name: "About" });
+    await about.getByText("The server runs another version (1234abc): reload to get it.").waitFor();
+    await about.getByRole("button", { name: "Reload" }).click();
+    await page.getByRole("heading", { name: "Settings" }).waitFor();
+  }, 20_000);
+});

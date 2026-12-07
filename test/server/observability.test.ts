@@ -114,7 +114,7 @@ describe("request logs", () => {
 describe("health check", () => {
   test("is open, and says ok while the database answers", async () => {
     const res = await get("/api/health");
-    expect([res.status, await res.json()]).toEqual([200, { ok: true }]);
+    expect([res.status, await res.json()]).toEqual([200, { ok: true, version: "dev" }]);
   });
 
   test("answers 503 and logs the driver's error while the database doesn't", async () => {

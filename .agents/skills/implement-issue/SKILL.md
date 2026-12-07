@@ -18,7 +18,7 @@ The detail is in `docs/implementing.md`. Update it in the same change when somet
 9. **Screenshots** for what the PWA shows differently (the `screenshots` skill).
 10. **Pull request**: title `<type>(<scope>): <summary>` (types `feat fix refactor perf test docs build ci chore`; scope a `src/` folder like `web`, `server`, `cli`, `mcp`, `shared`, or `deploy`, `deps`, `e2e`; none if it spans several). Body: `Closes #<n>`, what changed and why, `## Done when` ticked (or why not), `## Screenshots`, `## Notes` (decisions taken, limits, what the review fixed), `## Tooling` (check times locally and in CI, flaky tests met with fixed/filed, type or lint findings that caught a real bug vs got in the way, setup friction; any problem gets its own issue via `create-issue`, linked from the section).
 11. **Merge**: `gh pr merge --auto --squash`, except a risky change (the user merges it). Never push `main`, never merge by hand. CI red: fix on the branch.
-12. **After the merge**: `GET /api/health` is 200 and the issue's criteria are ticked; an unhealthy deploy gets a revert PR at once.
+12. **After the merge**: `GET /api/health` is 200 with `version` the merged commit, and the issue's criteria are ticked; an unhealthy deploy gets a revert PR at once.
 
 **Blocked** (an open choice that changes what the person gets, a decision that can't be built as written, a migration that would remove or rewrite data, missing access, the same CI failure after three fixes): push what exists as a draft PR (`gh pr create --draft`) saying what's done, what blocks and the options; on the issue, swap `in progress` for `needs-decision` (a choice) or `blocked` (access, another issue) and link the draft.
 

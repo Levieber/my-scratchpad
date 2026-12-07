@@ -57,6 +57,10 @@ describe("service worker", () => {
     expect(takes("/api/shares")).toBe(true);
   });
 
+  test("leaves the health check to the network: a cached build would pass for the server's", () => {
+    expect(takes("/api/health")).toBe(false);
+  });
+
   test("leaves writes alone", () => {
     expect(takes("/api/import", "POST")).toBe(false);
   });

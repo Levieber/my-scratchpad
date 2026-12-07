@@ -1,4 +1,5 @@
 import { PAGES } from "@/shared/pages";
+import { AppVersion } from "@/web/components/shell/app-version";
 import { QuietLink, QuietLinkButton } from "@/web/components/shell/quiet";
 import { ThemeSwitcher } from "@/web/components/shell/theme-switcher";
 import { useOnline } from "@/web/hooks/online.hook";
@@ -8,7 +9,7 @@ import { useSearch } from "@/web/hooks/search.hook";
 import { useExport, useImportLimits } from "@/web/hooks/transfer.hook";
 import { cn } from "@/web/lib/utils";
 
-/** The connection, what is waiting to sync, and the links out of the list. */
+/** The connection, what is waiting to sync, the links out of the list, and the app's version. */
 export function ListFooter() {
   const online = useOnline();
   const pending = usePending().length;
@@ -50,6 +51,7 @@ export function ListFooter() {
         <QuietLink href="/openapi.json" target="_blank">
           API
         </QuietLink>
+        <AppVersion />
       </span>
     </footer>
   );
