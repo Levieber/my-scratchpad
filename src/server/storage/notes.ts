@@ -288,6 +288,8 @@ export const makeNotes = (
           return yield* out.code === "matchNotFound"
             ? new MatchNotFound({ index: out.index })
             : new AmbiguousMatch({ index: out.index, count: out.count });
+        // A no-op keeps the version, so it doesn't refuse another client's If-Match for nothing.
+        if (out.body === cur.body) return cur;
         return yield* update(id, { body: out.body }, author);
       }).pipe(sql.withTransaction),
     );

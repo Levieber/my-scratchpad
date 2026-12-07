@@ -40,7 +40,7 @@ bun run build:pad  # compile `pad` after changing code
 pad add "idea: …" --tag ideas        # or: echo … | pad add
 pad ls [query] [--tag x]... [--kind reference] [--author agent] [--json]   # query: words, kind:reference, author:agent, '#tag', '#status:*', '#a|#b', in:<page>, @view; exclusions after --: pad ls -- -#log
 pad history <id> · pad diff <id> [--since <time>]   # who changed a note, and what
-pad show <id> · pad append <id> "…" · pad replace <id> -- "old" "new" [--all] [--if-match <updated_at>] · pad edit <id> · pad set <id> --kind reference · pad rm <id>
+pad show <id> · pad append <id> "…" · pad replace <id> [--all] [--if-match <updated_at>] -- "old" "new" · pad edit <id> · pad set <id> --kind reference · pad rm <id>
 pad views · pad views add <name> <query> [--layout board] [--options '<json>'] · pad views set <name> [--query q] [--layout l|none] [--options '{"groupBy":{"hideNone":true}}'] · pad views copy <name> [new-name]   # saved searches; options merge into the view's
 pad trash · pad trash restore <id|view> · pad trash purge <id|view>   # Recently deleted: pad rm and pad views rm keep things there 30 days
 pad share <id> [--embeds] [--links] · pad unshare <id> · pad shares   # a read-only link anyone can open without the token

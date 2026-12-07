@@ -109,7 +109,7 @@ export const readEdits = (req: Request) =>
     const read: Edit[] = [];
     for (const [i, e] of edits.entries()) {
       const problem = !isRecord(e)
-        ? "must be an object"
+        ? " must be an object"
         : typeof e["old"] !== "string" || e["old"] === ""
           ? ".old must be a non-empty string"
           : typeof e["new"] !== "string"

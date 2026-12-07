@@ -770,7 +770,7 @@ describe("notes API", () => {
       { edits: [{ old: "ship", new: "ship" }] },
       { "x-pad-author": "someone else" },
     );
-    expect(same.status).toBe(200);
+    expect([same.status, same.data.updated_at]).toEqual([200, all.data.updated_at]);
     expect(await revisions()).toEqual(recorded);
   });
 
@@ -816,6 +816,9 @@ describe("notes API", () => {
       const res = await call("POST", path, body);
       expect([body, res.status, res.data.error]).toEqual([body, 400, "invalidBody"]);
     }
+    expect((await call("POST", path, { edits: ["text"] })).data.message).toBe(
+      "edits[0] must be an object",
+    );
     const edits = [{ old: "text", new: "x" }];
     expect((await call("POST", "/api/notes/nope/replace", { edits })).data.error).toBe(
       "noteNotFound",

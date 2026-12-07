@@ -625,7 +625,7 @@ export const openapi = {
         summary:
           "Exact-text edits of a note's body, in order, all or none: change a few lines of a long note without sending it whole",
         description:
-          "Each edit replaces its `old` text (exact, not a pattern) by `new`, in the text the edits before it left. An old text found more than once is refused unless `replace_all` is true. If any edit fails, nothing changes; if all succeed, they are one write and one revision (none if the body comes out the same).",
+          "Each edit replaces its `old` text (exact, not a pattern) by `new`, in the text the edits before it left. An old text found more than once is refused unless `replace_all` is true. If any edit fails, nothing changes; if all succeed, they are one write and one revision (if the body comes out the same, no write: no revision, and `updated_at` is kept).",
         parameters: [ifMatchHeader],
         requestBody: {
           required: true,
