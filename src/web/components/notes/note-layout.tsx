@@ -8,8 +8,11 @@ import {
 import { NoteBoard } from "@/web/components/notes/note-board";
 import { NoteList } from "@/web/components/notes/note-list";
 import { PageTree } from "@/web/components/notes/page-tree";
+import { ParentTitles } from "@/web/components/notes/parent-page";
 import type { Listed } from "@/web/hooks/listed.hook";
+import { useParentTitles } from "@/web/hooks/pages.hook";
 import { useWide } from "@/web/hooks/wide.hook";
+import { parentsOf } from "@/web/lib/listing";
 
 // TanStack Table comes with the table alone: a chunk of its own, loaded when it is first shown.
 const NoteTable = lazy(() =>
@@ -44,19 +47,26 @@ export function NoteLayout({
   beside?: boolean;
 }) {
   const shown = useShownLayout(layout, beside);
+  // A shared note's page says nothing of where a note lives; the tree shows it already.
+  const named = settings.editable && shown !== "pages";
+  const parents = useParentTitles(
+    named ? parentsOf([...listed.top, ...listed.rest], settings.here) : [],
+  );
   return (
     <LayoutSettingsProvider value={settings}>
-      {shown === "pages" ? (
-        <PageTree listed={listed} />
-      ) : shown === "board" ? (
-        <NoteBoard listed={listed} />
-      ) : shown === "table" ? (
-        <Suspense>
-          <NoteTable listed={listed} />
-        </Suspense>
-      ) : (
-        <NoteList listed={listed} grid={shown === "grid"} />
-      )}
+      <ParentTitles value={parents}>
+        {shown === "pages" ? (
+          <PageTree listed={listed} />
+        ) : shown === "board" ? (
+          <NoteBoard listed={listed} />
+        ) : shown === "table" ? (
+          <Suspense>
+            <NoteTable listed={listed} />
+          </Suspense>
+        ) : (
+          <NoteList listed={listed} grid={shown === "grid"} />
+        )}
+      </ParentTitles>
     </LayoutSettingsProvider>
   );
 }

@@ -1,6 +1,7 @@
 import type { TableColumn } from "@/shared/layouts";
 import { NoteMarks, Progress } from "@/web/components/notes/note-meta";
 import { NoteOpen } from "@/web/components/notes/note-open";
+import { ParentPage } from "@/web/components/notes/parent-page";
 import { CoverButton } from "@/web/components/shell/clickable-card";
 import type { Note } from "@/web/lib/api";
 import { ago } from "@/web/lib/listing";
@@ -18,10 +19,19 @@ export function Cell({
   switch (column) {
     case "title":
       return (
-        <CoverButton className="after:rounded-none" render={<NoteOpen note={n} />}>
-          <NoteMarks note={n} inPinned={inPinned} />
-          {n.title}
-        </CoverButton>
+        <>
+          <CoverButton
+            // A target's height in the row's own, which the text's line alone isn't.
+            className="-my-1 py-1 after:rounded-none"
+            render={<NoteOpen note={n} />}
+          >
+            <NoteMarks note={n} inPinned={inPinned} />
+            {n.title}
+          </CoverButton>
+          <span className="block text-xs text-muted-foreground">
+            <ParentPage note={n} />
+          </span>
+        </>
       );
     case "tags":
       return n.tags.length ? `#${n.tags.join(" #")}` : null;

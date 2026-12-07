@@ -6,6 +6,7 @@ import {
   cardBody,
   groupNotes,
   matchTags,
+  parentsOf,
   preview,
   tableValue,
   toggled,
@@ -165,5 +166,18 @@ describe("tableValue", () => {
     expect(tableValue(n, "title")).toBe("zebra");
     expect(tableValue(n, "tags")).toBe("b a");
     expect(tableValue(n, "updated")).toBe("2026-01-02T00:00:00.000Z");
+  });
+});
+
+describe("parentsOf", () => {
+  test("names each page once, in order, but not the note they are shown in", () => {
+    const notes = [
+      note({ id: "a", parent_id: "house" }),
+      note({ id: "b", parent_id: null }),
+      note({ id: "c", parent_id: "trip" }),
+      note({ id: "d", parent_id: "house" }),
+    ];
+    expect(parentsOf(notes)).toEqual(["house", "trip"]);
+    expect(parentsOf(notes, "trip")).toEqual(["house"]);
   });
 });

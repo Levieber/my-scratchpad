@@ -26,6 +26,8 @@ export type LayoutSettings = (
       link: (note: Note) => string;
     }
 ) & {
+  /** The note these notes are shown in (an embedded view's): a note under it doesn't name it. */
+  here?: string | undefined;
   /** Pinned first, then by when they changed (the main list), rather than one plain list. */
   sections: boolean;
   /** The list is the whole screen: previews get a line more. */

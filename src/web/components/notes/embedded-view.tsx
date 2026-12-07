@@ -74,6 +74,7 @@ function Shown({
         listed={listed}
         settings={{
           editable: true,
+          here: listed.currentId,
           sections: false,
           roomy: false,
           compact: true,
