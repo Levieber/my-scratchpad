@@ -185,6 +185,12 @@ const View = {
 };
 
 const idParam = { name: "id", in: "path", required: true, schema: { type: "string" } };
+const ifMatchHeader = {
+  name: "If-Match",
+  in: "header",
+  schema: { type: "string" },
+  description: "The note's ETag (or bare updated_at) the edit is based on; `*` matches any version",
+};
 const json = (schema: object) => ({ content: { "application/json": { schema } } });
 const notFound = { description: "Not found", ...json({ $ref: "#/components/schemas/Error" }) };
 const noteResponse = (description: string) => ({
@@ -567,15 +573,7 @@ export const openapi = {
         operationId: "updateNote",
         summary:
           "Update fields of a note (omitted fields are unchanged). Send If-Match with the updated_at you edited to refuse overwriting someone else's change.",
-        parameters: [
-          {
-            name: "If-Match",
-            in: "header",
-            schema: { type: "string" },
-            description:
-              "The note's ETag (or bare updated_at) the edit is based on; `*` matches any version",
-          },
-        ],
+        parameters: [ifMatchHeader],
         requestBody: { required: true, ...json({ $ref: "#/components/schemas/NoteInput" }) },
         responses: {
           200: noteResponse("Note"),
@@ -618,6 +616,48 @@ export const openapi = {
           },
         },
         responses: { 200: noteResponse("Note"), 404: notFound },
+      },
+    },
+    "/api/notes/{id}/replace": {
+      parameters: [idParam],
+      post: {
+        operationId: "replaceInNote",
+        summary:
+          "Exact-text edits of a note's body, in order, all or none: change a few lines of a long note without sending it whole",
+        description:
+          "Each edit replaces its `old` text (exact, not a pattern) by `new`, in the text the edits before it left. An old text found more than once is refused unless `replace_all` is true. If any edit fails, nothing changes; if all succeed, they are one write and one revision (if the body comes out the same, no write: no revision, and `updated_at` is kept).",
+        parameters: [ifMatchHeader],
+        requestBody: {
+          required: true,
+          ...json({
+            type: "object",
+            required: ["edits"],
+            properties: {
+              edits: {
+                type: "array",
+                minItems: 1,
+                items: {
+                  type: "object",
+                  required: ["old", "new"],
+                  properties: {
+                    old: { type: "string", minLength: 1 },
+                    new: { type: "string" },
+                    replace_all: { type: "boolean", default: false },
+                  },
+                },
+              },
+            },
+          }),
+        },
+        responses: {
+          200: noteResponse("Note"),
+          400: error("invalidBody: no edits, or one of the wrong shape (the message names it)"),
+          404: notFound,
+          409: error(
+            "matchNotFound: an edit's old text isn't there; ambiguousMatch: it is there more than once without replace_all. The message names the edit (`edits[i]`); nothing was changed",
+          ),
+          412: error("The note changed since If-Match (noteChanged): fetch it, merge, retry"),
+        },
       },
     },
     "/api/notes/{id}/backlinks": {

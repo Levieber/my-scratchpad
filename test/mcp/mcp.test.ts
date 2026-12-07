@@ -66,6 +66,7 @@ describe("MCP server", () => {
         "scratchpad_diff",
         "scratchpad_get",
         "scratchpad_history",
+        "scratchpad_replace",
         "scratchpad_restore",
         "scratchpad_restore_view",
         "scratchpad_save_view",
@@ -101,6 +102,52 @@ describe("MCP server", () => {
 
     const history = await call("scratchpad_history", { id: created.data.id });
     expect(history.data.map((r: { author: string }) => r.author)).toEqual(["claude-code"]);
+  });
+
+  test("replace edits a note's body in place, all or none, and if_match guards it", async () => {
+    const { data: n } = await call("scratchpad_create", { body: "# Log\n- [ ] one\n- [ ] two" });
+    const done = await call("scratchpad_replace", {
+      id: n.id,
+      edits: [
+        { old: "- [ ] one", new: "- [x] one" },
+        { old: "two", new: "2", replace_all: true },
+      ],
+      if_match: n.updated_at,
+    });
+    expect(done.data.body).toBe("# Log\n- [x] one\n- [ ] 2");
+
+    const missing = await call("scratchpad_replace", {
+      id: n.id,
+      edits: [{ old: "three", new: "3" }],
+    });
+    expect(missing.isError).toBe(true);
+    expect(missing.text).toContain("edits[0]");
+    const twice = await call("scratchpad_replace", {
+      id: n.id,
+      edits: [{ old: "- [", new: "* [" }],
+    });
+    expect([twice.isError, twice.text]).toEqual([true, expect.stringContaining("2 times")]);
+    // The version it was based on is gone: refused, quoted or not.
+    for (const if_match of [n.updated_at, `"${n.updated_at}"`]) {
+      const stale = await call("scratchpad_replace", {
+        id: n.id,
+        edits: [{ old: "Log", new: "Journal" }],
+        if_match,
+      });
+      expect([stale.isError, stale.text]).toEqual([true, expect.stringContaining("changed")]);
+    }
+    const stale = await call("scratchpad_update", {
+      id: n.id,
+      body: "lost",
+      if_match: n.updated_at,
+    });
+    expect(stale.isError).toBe(true);
+    const ok = await call("scratchpad_update", {
+      id: n.id,
+      body: "kept",
+      if_match: done.data.updated_at,
+    });
+    expect(ok.data.body).toBe("kept");
   });
 
   test("another client writes under its own name, normalized", async () => {

@@ -2,11 +2,13 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import * as Argument from "effect/cli/Argument";
 import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import { id, kind, parent, tag, title, words } from "@/cli/flags";
+import { id, ifMatch, kind, parent, tag, title, words } from "@/cli/flags";
 import { full, line } from "@/cli/format";
 import { out, reported, textArg, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
@@ -61,6 +63,32 @@ export const append = Command.make(
     yield* out(n, () => n.id);
   }, reported),
 ).pipe(Command.withDescription("Append a line (text or stdin)"));
+
+export const replace = Command.make(
+  "replace",
+  {
+    id,
+    old: Argument.String("old"),
+    new: Argument.String("new"),
+    all: Flag.Boolean("all").pipe(
+      Flag.withDescription("Replace every occurrence; without it, old must be there exactly once"),
+      Flag.withDefault(false),
+    ),
+    ifMatch,
+  },
+  Effect.fn(function* (a) {
+    if (!a.old) {
+      yield* usage("Nothing to replace: old is empty.");
+      return;
+    }
+    const n = yield* (yield* Client).replace(
+      a.id,
+      [{ old: a.old, new: a.new, replace_all: a.all }],
+      { ifMatch: Option.getOrUndefined(a.ifMatch) },
+    );
+    yield* out(n, () => n.id);
+  }, reported),
+).pipe(Command.withDescription("Replace exact text in a note's body (all or none)"));
 
 export const edit = Command.make(
   "edit",

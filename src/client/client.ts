@@ -26,7 +26,9 @@ import type {
   ViewPatch,
 } from "@/shared/domain";
 import { readError } from "@/shared/errors";
+import type { Edit } from "@/shared/replace";
 import type { Trash } from "@/shared/trash";
+import { ifMatchHeader } from "@/shared/versions";
 
 /** `GET /api/notes` parameters. `q` may carry `kind:x`, `author:x` and `#tag` operators. */
 export type ListParams = {
@@ -73,6 +75,12 @@ function query(q: Record<string, string | number | boolean | readonly string[] |
 
 const note = (id: string) => `/api/notes/${encodeURIComponent(id)}`;
 
+/** A write that must be based on the note's current version: refused with 412 noteChanged if not. */
+export type IfMatch = { ifMatch?: string | undefined };
+
+const ifMatching = ({ ifMatch }: IfMatch = {}): Record<string, string> =>
+  ifMatch ? { "if-match": ifMatchHeader(ifMatch) } : {};
+
 const make = Effect.fnUntraced(function* ({
   url,
   author,
@@ -90,9 +98,15 @@ const make = Effect.fnUntraced(function* ({
 
   // Responses are trusted, not decoded: the CLI and a deployed server are often different
   // versions, and a field one side doesn't know about shouldn't turn into a failure.
-  const req = <T>(method: Method, path: string, body?: unknown) =>
+  const req = <T>(
+    method: Method,
+    path: string,
+    body?: unknown,
+    headers: Record<string, string> = {},
+  ) =>
     Effect.gen(function* () {
       let request = HttpClientRequest.make(method)(url + path).pipe(
+        HttpClientRequest.setHeaders(headers),
         HttpClientRequest.setHeader("x-pad-author", (yield* WritingAs) ?? author),
       );
       if (Option.isSome(token))
@@ -114,9 +128,12 @@ const make = Effect.fnUntraced(function* ({
     /** The notes linking to it with `[[its title]]` or `[[its id]]`. */
     backlinks: (id: string) => req<Note[]>("GET", `${note(id)}/backlinks`),
     create: (input: OptionalUndefined<NoteInput>) => req<Note>("POST", "/api/notes", input),
-    update: (id: string, patch: OptionalUndefined<NoteInput>) =>
-      req<Note>("PATCH", note(id), patch),
+    update: (id: string, patch: OptionalUndefined<NoteInput>, options?: IfMatch) =>
+      req<Note>("PATCH", note(id), patch, ifMatching(options)),
     append: (id: string, text: string) => req<Note>("POST", `${note(id)}/append`, { text }),
+    /** Exact-text edits of its body, in order, all or none (`POST …/replace`). */
+    replace: (id: string, edits: readonly Edit[], options?: IfMatch) =>
+      req<Note>("POST", `${note(id)}/replace`, { edits }, ifMatching(options)),
     /** To the trash, for TRASH_DAYS; `restore` brings it back. */
     delete: (id: string) => req<void>("DELETE", note(id)),
     restore: (id: string) => req<Note>("POST", `${note(id)}/restore`),

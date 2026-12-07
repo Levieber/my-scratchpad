@@ -706,6 +706,134 @@ describe("notes API", () => {
     ).toBe(200);
   });
 
+  test("replace: exact edits in order, all or none, as one revision", async () => {
+    const { data: n } = await call("POST", "/api/notes", { body: "- [ ] ship\n- [ ] test\nnotes" });
+    const path = `/api/notes/${n.id}/replace`;
+    // Another author than the note's, so its write is a revision of its own (one author's saves
+    // within REVISION_WINDOW_MS fold into one).
+    const agent = { "x-pad-author": "agent" };
+    const revisions = async () =>
+      (await call("GET", `/api/notes/${n.id}/revisions`)).data as { author: string }[];
+    const before = (await revisions()).length;
+
+    const done = await call(
+      "POST",
+      path,
+      {
+        edits: [
+          { old: "- [ ] test", new: "- [x] test" },
+          { old: "notes", new: "notes: $& kept as written" },
+        ],
+      },
+      agent,
+    );
+    expect([done.status, done.data.body]).toEqual([
+      200,
+      "- [ ] ship\n- [x] test\nnotes: $& kept as written",
+    ]);
+    expect(done.data.progress).toEqual({ done: 1, total: 2 });
+    expect(done.headers.get("etag")).toBe(`"${done.data.updated_at}"`);
+    const after = await revisions();
+    expect([after.length, after[0]?.author]).toEqual([before + 1, "agent"]);
+
+    // The second edit fails, so the first isn't kept either, and nothing is recorded.
+    const missing = await call(
+      "POST",
+      path,
+      {
+        edits: [
+          { old: "ship", new: "shipped" },
+          { old: "nowhere", new: "x" },
+        ],
+      },
+      { "x-pad-author": "other" },
+    );
+    expect([missing.status, missing.data.error]).toEqual([409, "matchNotFound"]);
+    expect(missing.data.message).toContain("edits[1]");
+    const twice = await call("POST", path, { edits: [{ old: "- [", new: "* [" }] });
+    expect([twice.status, twice.data.error]).toEqual([409, "ambiguousMatch"]);
+    expect(twice.data.message).toContain("edits[0]");
+    expect(twice.data.message).toContain("2 times");
+    const kept = await call("GET", `/api/notes/${n.id}`);
+    expect([kept.data.body, kept.data.updated_at]).toEqual([done.data.body, done.data.updated_at]);
+    expect(await revisions()).toEqual(after);
+
+    const all = await call("POST", path, {
+      edits: [{ old: "- [", new: "* [", replace_all: true }],
+    });
+    expect(all.data.body).toBe("* [ ] ship\n* [x] test\nnotes: $& kept as written");
+    // Nothing changed, nothing recorded.
+    const recorded = await revisions();
+    const same = await call(
+      "POST",
+      path,
+      { edits: [{ old: "ship", new: "ship" }] },
+      { "x-pad-author": "someone else" },
+    );
+    expect([same.status, same.data.updated_at]).toEqual([200, all.data.updated_at]);
+    expect(await revisions()).toEqual(recorded);
+  });
+
+  test("replace: If-Match refuses an edit of an old version", async () => {
+    const { data: n } = await call("POST", "/api/notes", { body: "v1" });
+    const path = `/api/notes/${n.id}/replace`;
+    const ok = await call(
+      "POST",
+      path,
+      { edits: [{ old: "v1", new: "v2" }] },
+      {
+        "if-match": `"${n.updated_at}"`,
+      },
+    );
+    expect(ok.status).toBe(200);
+    const stale = await call(
+      "POST",
+      path,
+      { edits: [{ old: "v2", new: "v3" }] },
+      {
+        "if-match": n.updated_at,
+      },
+    );
+    expect([stale.status, stale.data.error]).toEqual([412, "noteChanged"]);
+    expect((await call("GET", `/api/notes/${n.id}`)).data.body).toBe("v2");
+  });
+
+  test("replace: refuses edits of the wrong shape and notes that aren't there", async () => {
+    const { data: n } = await call("POST", "/api/notes", { body: "text" });
+    const path = `/api/notes/${n.id}/replace`;
+    const bad: unknown[] = [
+      {},
+      { edits: [] },
+      { edits: "text" },
+      { edits: [{ old: "", new: "x" }] },
+      { edits: [{ new: "x" }] },
+      { edits: [{ old: "text", new: 1 }] },
+      { edits: [{ old: "text" }] },
+      { edits: [{ old: "text", new: "x", replace_all: "yes" }] },
+      { edits: ["text"] },
+    ];
+    for (const body of bad) {
+      const res = await call("POST", path, body);
+      expect([body, res.status, res.data.error]).toEqual([body, 400, "invalidBody"]);
+    }
+    expect((await call("POST", path, { edits: ["text"] })).data.message).toBe(
+      "edits[0] must be an object",
+    );
+    const edits = [{ old: "text", new: "x" }];
+    expect((await call("POST", "/api/notes/nope/replace", { edits })).data.error).toBe(
+      "noteNotFound",
+    );
+    await call("DELETE", `/api/notes/${n.id}`);
+    const trashed = await call("POST", path, { edits });
+    expect([trashed.status, trashed.data.error]).toEqual([404, "noteNotFound"]);
+
+    const doc = (await call("GET", "/openapi.json")).data;
+    expect(Object.keys(doc.paths["/api/notes/{id}/replace"])).toEqual(["parameters", "post"]);
+    expect(doc.components.schemas.Error.properties.error.enum).toEqual(
+      expect.arrayContaining(["matchNotFound", "ambiguousMatch"]),
+    );
+  });
+
   test("concurrent appends to one note all land", async () => {
     const { data: n } = await call("POST", "/api/notes", { body: "log" });
     const lines = Array.from({ length: 25 }, (_, i) => `line ${i}`);

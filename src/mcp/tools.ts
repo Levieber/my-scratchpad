@@ -88,9 +88,16 @@ const Append = tool(
   { id, text: Schema.String },
 ).annotate(Tool.Title, "Append to note");
 
+const ifMatch = Schema.optional(
+  described(
+    Schema.String,
+    "The note's updated_at you based this on (as scratchpad_get returned it): refused if the note changed since, so another's edit isn't overwritten",
+  ),
+);
+
 const Update = tool(
   "scratchpad_update",
-  "Replace a note's title, body, tags or kind, or move it under another page. Omitted fields are unchanged.",
+  "Replace a note's title, body, tags or kind, or move it under another page. Omitted fields are unchanged. To change a few lines of a long body, prefer scratchpad_replace.",
   {
     id,
     title: Schema.optional(Schema.String),
@@ -98,10 +105,29 @@ const Update = tool(
     tags,
     kind,
     parent_id: parentId,
+    if_match: ifMatch,
   },
 )
   .annotate(Tool.Title, "Update note")
   .annotate(Tool.Idempotent, true);
+
+const Replace = tool(
+  "scratchpad_replace",
+  "Change text inside a note's body without sending it whole: each edit replaces its exact old text (not a pattern) by new, in order, each on what the ones before left. All or none: if an old text isn't there, or is there more than once without replace_all, nothing changes and the error names the edit (edits[i]); add surrounding lines to old to make it unique.",
+  {
+    id,
+    edits: Schema.Array(
+      Schema.Struct({
+        old: described(Schema.String, "The exact text to replace; not empty"),
+        new: described(Schema.String, "What to put in its place; empty deletes it"),
+        replace_all: Schema.optional(
+          described(Schema.Boolean, "Replace every occurrence, not just the one"),
+        ),
+      }),
+    ),
+    if_match: ifMatch,
+  },
+).annotate(Tool.Title, "Replace text in note");
 
 const History = tool(
   "scratchpad_history",
@@ -286,6 +312,7 @@ export const Notes = Toolkit.make(
   Create,
   Append,
   Update,
+  Replace,
   History,
   Diff,
   Delete,

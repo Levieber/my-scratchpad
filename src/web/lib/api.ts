@@ -16,6 +16,7 @@ import type {
 } from "@/shared/domain";
 import { readError } from "@/shared/errors";
 import type { Trash } from "@/shared/trash";
+import { ifMatchHeader } from "@/shared/versions";
 import { exportPath } from "@/web/lib/transfer";
 
 export type {
@@ -129,7 +130,12 @@ export const api = {
   create: (input: NoteInput) => req<Note>("POST", "/api/notes", input),
   /** With `ifMatch` (the updated_at the edit started from), refused if the note changed since. */
   update: (id: string, patch: NoteInput, ifMatch?: string) =>
-    req<Note>("PATCH", `/api/notes/${id}`, patch, ifMatch ? { "if-match": `"${ifMatch}"` } : {}),
+    req<Note>(
+      "PATCH",
+      `/api/notes/${id}`,
+      patch,
+      ifMatch ? { "if-match": ifMatchHeader(ifMatch) } : {},
+    ),
   /** To Recently deleted, for TRASH_DAYS; `restore` brings it back. */
   delete: (id: string) => req<void>("DELETE", `/api/notes/${id}`),
   restore: (id: string) => req<Note>("POST", `/api/notes/${id}/restore`),

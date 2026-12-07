@@ -8,9 +8,10 @@ import { progress } from "@/shared/checklist";
 import type { Note, NoteInput, Tag } from "@/shared/domain";
 import { newId } from "@/shared/ids";
 import { noteLinks, sameTitle } from "@/shared/links";
+import { applyEdits, type Edit } from "@/shared/replace";
 import { deriveTitle } from "@/shared/title";
 
-import { InvalidParent, NoteChanged, NoteExists, NoteNotFound } from "./errors";
+import { EditRefused, InvalidParent, NoteChanged, NoteExists, NoteNotFound } from "./errors";
 import { type makeRevisions, sameContent } from "./revisions";
 import { ALIVE, decodeNote, NOTE_COLUMNS } from "./rows";
 import { nowIso, run } from "./sql";
@@ -262,6 +263,31 @@ export const makeNotes = (
     );
 
   /**
+   * `edits` applied to the note's body, all or none, as one write (one revision, none if the body
+   * comes out the same). Read, checked and written in one transaction, like append.
+   */
+  const replace = (
+    id: string,
+    edits: readonly Edit[],
+    author = "human",
+    ifMatch: (current: Note) => boolean = () => true,
+  ) =>
+    run(
+      Effect.gen(function* () {
+        const cur = yield* getNote(id);
+        if (!ifMatch(cur)) return yield* new NoteChanged({ id });
+        const out = applyEdits(cur.body, edits);
+        if (!out.ok) {
+          const { ok: _, ...refused } = out;
+          return yield* new EditRefused(refused);
+        }
+        // A no-op keeps the version, so it doesn't refuse another client's If-Match for nothing.
+        if (out.body === cur.body) return cur;
+        return yield* update(id, { body: out.body }, author);
+      }).pipe(sql.withTransaction),
+    );
+
+  /**
    * The notes linking to `id`, latest first: by its id, or by its title when no note updated
    * later shares it (a title names the latest note with it). Read with the same parser as the
    * PWA's links, from the bodies that hold a link at all, so the two never disagree.
@@ -317,6 +343,7 @@ export const makeNotes = (
     create,
     update,
     append,
+    replace,
 
     /**
      * Moves the note to the trash, history, pin and place kept. Its link is revoked, as before:

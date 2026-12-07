@@ -1,0 +1,53 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+
+import { type TestServer, testServer } from "@test/support";
+import * as Effect from "effect/Effect";
+
+import { type ApiError, Client } from "@/client/client";
+
+let server: TestServer;
+let layer: ReturnType<typeof Client.layerWith>;
+
+beforeAll(async () => {
+  server = await testServer();
+  layer = Client.layerWith({ url: server.url.origin, author: "tester" });
+});
+
+afterAll(() => server.stop());
+
+type Call<A> = (client: Client["Service"]) => Effect.Effect<A, ApiError>;
+
+const withClient = <A>(call: Call<A>) =>
+  Effect.runPromise(Effect.provide(Effect.flatMap(Client, call), layer));
+
+/** What the call failed with, as `{ status, code }`, or "succeeded". */
+const failure = <A>(call: Call<A>) =>
+  withClient((c) =>
+    Effect.match(call(c), {
+      onSuccess: () => "succeeded" as const,
+      onFailure: (e) => ({ status: e.status, code: e.code }),
+    }),
+  );
+
+describe("Client: replace and If-Match", () => {
+  test("replace edits the body, and an old version is refused for replace and update", async () => {
+    const n = await withClient((c) => c.create({ body: "- [ ] a\n- [ ] b" }));
+    const done = await withClient((c) =>
+      c.replace(n.id, [{ old: "- [ ] a", new: "- [x] a" }], { ifMatch: n.updated_at }),
+    );
+    expect(done.body).toBe("- [x] a\n- [ ] b");
+
+    const stale = { ifMatch: n.updated_at };
+    const changed = { status: 412, code: "noteChanged" };
+    expect(await failure((c) => c.replace(n.id, [{ old: "b", new: "c" }], stale))).toEqual(changed);
+    expect(await failure((c) => c.update(n.id, { body: "x" }, stale))).toEqual(changed);
+    expect(await failure((c) => c.replace(n.id, [{ old: "- [", new: "* [" }]))).toEqual({
+      status: 409,
+      code: "ambiguousMatch",
+    });
+    const updated = await withClient((c) =>
+      c.update(n.id, { body: "kept" }, { ifMatch: done.updated_at }),
+    );
+    expect(updated.body).toBe("kept");
+  });
+});

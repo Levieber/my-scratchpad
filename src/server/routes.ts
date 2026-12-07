@@ -26,12 +26,13 @@ import {
   authorOf,
   errorJson,
   json,
-  matches,
+  ifMatchOf,
   noContent,
   noteJson,
   page,
   polled,
   readAppendText,
+  readEdits,
   readInput,
   readListQuery,
   readShareInput,
@@ -104,11 +105,9 @@ export const routes = (
           PATCH: Effect.gen(function* () {
             const req = yield* request;
             const { id: _, ...patch } = yield* readInput(req);
-            const ifMatch = req.headers["if-match"];
-            const note = yield* store.update(yield* routeId, patch, authorOf(req), (current) =>
-              matches(ifMatch, current),
+            return noteJson(
+              yield* store.update(yield* routeId, patch, authorOf(req), ifMatchOf(req)),
             );
-            return noteJson(note);
           }),
           // To the trash: `POST …/restore` brings it back, `DELETE /api/trash/notes/:id` ends it.
           DELETE: Effect.as(Effect.flatMap(routeId, store.delete), noContent),
@@ -124,6 +123,16 @@ export const routes = (
             const text = yield* readAppendText(req);
             if (!text) return yield* refuse("emptyAppend", 400);
             return noteJson(yield* store.append(yield* routeId, text, authorOf(req)));
+          }),
+        }),
+
+        resource("/api/notes/:id/replace", {
+          POST: Effect.gen(function* () {
+            const req = yield* request;
+            const edits = yield* readEdits(req);
+            return noteJson(
+              yield* store.replace(yield* routeId, edits, authorOf(req), ifMatchOf(req)),
+            );
           }),
         }),
 
