@@ -11,8 +11,10 @@ export function useServerVersion(): string | null | undefined {
   const { data, isError } = useQuery({
     queryKey: keys.health,
     queryFn: async () => (await api.health()).version ?? null,
-    // Asked again on focus once a minute old: a page left open still sees a deploy.
+    // Asked again on focus once a minute old, and every few minutes regardless: a page left open
+    // still sees a deploy.
     staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
   });
   return isError ? null : data;
 }

@@ -47,18 +47,32 @@ describeE2E("the version", () => {
       "Export archive": `v${ARCHIVE_VERSION}`,
     });
     // A server run from source isn't another deploy: nothing to reload for.
-    expect(await about.getByText(/another version/).count()).toBe(0);
+    expect(await page.getByText(/another version/).count()).toBe(0);
   }, 20_000);
 
-  test("a page left open over a deploy says the server runs another version, and reloads into it", async () => {
-    const page = await (await app.context(1280)).newPage();
+  test("a page left open over a deploy says so in a toast, on every page, and reloads into it", async () => {
+    const page = await (await app.context(390)).newPage();
     await page.route("**/api/health", (route) =>
       route.fulfill({ json: { ok: true, version: "1234abc" } }),
     );
-    await page.goto("/settings");
-    const about = page.getByRole("region", { name: "About" });
-    await about.getByText("The server runs another version (1234abc): reload to get it.").waitFor();
-    await about.getByRole("button", { name: "Reload" }).click();
+    await page.goto("/");
+    const notice = "The server runs another version (1234abc): reload to get it.";
+    await page.getByText(notice).waitFor();
+    // Still there on another page: the toast belongs to the app, not to one page. (On a phone it
+    // covers the footer's links until closed, hence the keyboard.)
+    await page.locator("footer").getByRole("link", { name: "Settings" }).focus();
+    await page.keyboard.press("Enter");
     await page.getByRole("heading", { name: "Settings" }).waitFor();
+    expect(await page.getByText(notice).count()).toBe(1);
+    expect(await violations(page)).toEqual([]);
+    await page.getByRole("button", { name: "Reload" }).click();
+    await page.getByRole("heading", { name: "Settings" }).waitFor();
+    // Closed, it stays closed while the server stays on that build.
+    await page.getByText(notice).waitFor();
+    await page.getByRole("button", { name: "Close toast" }).click();
+    await page.getByText(notice).waitFor({ state: "detached" });
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await page.waitForTimeout(500);
+    expect(await page.getByText(notice).count()).toBe(0);
   }, 20_000);
 });

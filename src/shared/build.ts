@@ -28,3 +28,10 @@ export const shortCommit = (commit: string) => (COMMIT.test(commit) ? commit.sli
 /** The build's commit on the repository's site, when it knows both. */
 export const commitUrl = ({ commit, repo }: Build) =>
   repo && COMMIT.test(commit) ? `${repo}/commit/${commit}` : null;
+
+/**
+ * Whether the server runs another build than this app: both known, and neither run from source (dev
+ * isn't a deploy). Only that they differ: commits alone can't say which is newer (a rollback).
+ */
+export const runsAnother = (app: string, server: string | null | undefined) =>
+  Boolean(server) && server !== "dev" && app !== "dev" && server !== app;
