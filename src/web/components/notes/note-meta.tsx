@@ -1,6 +1,7 @@
 import { Link2Icon, PinIcon } from "lucide-react";
 
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
+import { ParentPage } from "@/web/components/notes/parent-page";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
 import { usePinOf } from "@/web/hooks/pins.hook";
 import { useShareOf } from "@/web/hooks/shares.hook";
@@ -48,8 +49,8 @@ function OwnMarks({ note: n, inPinned }: { note: Note; inPinned: boolean }) {
 }
 
 /**
- * The line under a note's title: progress, marks (among your own notes), when, kind, author (when
- * known) and tags.
+ * The line under a note's title: the page it is under, progress, marks (among your own notes),
+ * when, kind, author (when known) and tags.
  */
 export function NoteMeta({
   note: n,
@@ -70,6 +71,7 @@ export function NoteMeta({
   const progress = n.kind === "note" && n.progress.total > 0;
   return (
     <span className={cn("block text-xs text-muted-foreground", className)}>
+      <ParentPage note={n} suffix=" · " />
       {progress && (
         <>
           <Progress note={n} /> ·{" "}

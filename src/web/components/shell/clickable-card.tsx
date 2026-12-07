@@ -31,10 +31,11 @@ export function ClickableCard({
 }
 
 /**
- * The button naming what a card or a table row opens: its ::after covers the nearest positioned
- * ancestor (the ClickableCard, the row), and draws the focus ring there. Anything else clickable
- * inside (a NoteMenu) sits above it with `relative z-10`. `render` makes it another element that
- * opens (a link, NoteOpen).
+ * The button naming what a card, a list row or a table row opens: its ::after covers the nearest
+ * positioned ancestor (the ClickableCard, the row), and draws the focus ring there. Anything else
+ * clickable inside (a NoteMenu, ParentPage) sits above it with `relative z-10`. `render` makes it
+ * another element that opens (a link, NoteOpen). A target's height even on one line: the cover is
+ * the card or the row, the title the button.
  */
 export function CoverButton({ className, render, ...props }: useRender.ComponentProps<"button">) {
   return useRender({
@@ -44,7 +45,7 @@ export function CoverButton({ className, render, ...props }: useRender.Component
       {
         ...(!render && { type: "button" as const }),
         className: cn(
-          "min-w-0 flex-1 text-left font-semibold wrap-anywhere after:absolute after:inset-0 after:rounded-lg focus-ring-cover",
+          "min-h-6 min-w-0 flex-1 text-left font-semibold wrap-anywhere after:absolute after:inset-0 after:rounded-lg focus-ring-cover",
           className,
         ),
       },

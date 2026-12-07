@@ -169,12 +169,12 @@ export async function holdNext(page: Page, url: RegExp = LIST) {
 export const poll = (page: Page) =>
   page.evaluate(() => document.dispatchEvent(new Event("visibilitychange", { bubbles: true })));
 
-/** The note's row in the list. */
+/** The note's row in the list: the one its title opens, not one naming it as its page. */
 export const row = (page: Page, title: string) =>
   page
     .getByRole("navigation", { name: "Notes" })
     .getByRole("listitem")
-    .filter({ has: page.getByRole("button", { name: title }) });
+    .filter({ has: page.getByRole("button", { name: title, exact: true }) });
 
 /** Opens the note from its row in the list. */
 export const openNote = (page: Page, title: string) =>

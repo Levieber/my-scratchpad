@@ -1,4 +1,4 @@
-import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, skipToken, useQueries, useQuery } from "@tanstack/react-query";
 import { useCallback } from "react";
 
 import { NOTE_ID } from "@/shared/ids";
@@ -72,6 +72,34 @@ export function usePageTitle(page: string) {
   return data ?? page;
 }
 
+/** A note as this device read it already: open, or in a list. */
+const cachedNote = (id: string) => queryClient.getQueryData<Note>(keys.note(id)) ?? listedNote(id);
+
+/**
+ * The titles of the pages listed notes are under (`ids`), by id: what this device read of each
+ * already, else asked for. One query a page however many rows name it, polled with the lists, so
+ * a rename (here, by an agent, on another device) reaches the rows; a page not known yet, or gone,
+ * is missing.
+ */
+export function useParentTitles(ids: readonly string[]): ReadonlyMap<string, string> {
+  return useQueries({
+    queries: ids.map((id) => ({
+      queryKey: keys.title(id),
+      queryFn: (): string | Promise<string | null> => cachedNote(id)?.title ?? titleOf(id),
+      initialData: () => cachedNote(id)?.title,
+      staleTime: POLL_MS,
+      refetchInterval: POLL_MS,
+    })),
+    combine: (results) =>
+      new Map(
+        ids.flatMap((id, i) => {
+          const title = results[i]?.data;
+          return typeof title === "string" ? [[id, title] as const] : [];
+        }),
+      ),
+  });
+}
+
 // A loop is refused by the server; this only stops a walk through data that predates that.
 const DEEPEST = 32;
 
@@ -127,7 +155,7 @@ async function noteWithId(target: string): Promise<string | null> {
     if (e instanceof Unauthorized) throw e;
     if (e instanceof ApiError) return null;
     // Offline: a note this device has read.
-    return queryClient.getQueryData<Note>(keys.note(target))?.id ?? listedNote(target)?.id ?? null;
+    return cachedNote(target)?.id ?? null;
   }
 }
 

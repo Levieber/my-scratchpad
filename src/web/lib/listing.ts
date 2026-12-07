@@ -131,3 +131,11 @@ export function matchTags(tags: Tag[], text: string): Tag[] {
 /** The one value a toggle group's change pressed or released: in one list and not the other. */
 export const toggled = <T>(before: readonly T[], after: readonly T[]): T | undefined =>
   after.find((v) => !before.includes(v)) ?? before.find((v) => !after.includes(v));
+
+/**
+ * The pages the notes are under, once each, but `here` (the note they are shown in): what their
+ * rows and cards name.
+ */
+export const parentsOf = (notes: readonly Note[], here?: string) => [
+  ...new Set(notes.flatMap((n) => (n.parent_id && n.parent_id !== here ? [n.parent_id] : []))),
+];

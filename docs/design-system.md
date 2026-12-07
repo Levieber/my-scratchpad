@@ -67,7 +67,7 @@ Every control shows the same ring: shadcn's 3 px halo of `ring` at half strength
 
 - `focus-ring`: the halo outside the element.
 - `focus-ring-inset`: inside its edge, for a row flush with a scrolling list, whose edge would clip a halo.
-- `focus-ring-cover`: on the `::after` that stretches a title's button over its whole card or table row.
+- `focus-ring-cover`: on the `::after` that stretches a title's button over its whole card, list row or table row.
 
 No `focus-visible:outline-*` of a component's own. A focusable region shows the ring too (the Read view's panel, the splitter).
 
@@ -97,7 +97,7 @@ The page itself never scrolls (the shell is one row, the screen's height). What 
 - **Badges in a line of text**: `MetaBadge`, a size down from `Badge` (reference, an agent's name, the current revision); an outline one is muted.
 - **Section labels**: `SectionLabel` (`text-label`, semibold, uppercase, wide tracking, muted): the list's "Pinned" and "Today", the board's columns.
 - **Rows to pick from**: `Row`, flat until hovered, a card's surface while it is the one open (`current`): a note in the list, a page in the tree, a revision in History. The table's rows stay table rows (a border on a `<tr>` needs another border model).
-- **Cards that open something**: `ClickableCard` with a `CoverButton`, whose `::after` stretches over the card (and over a table row: the table's title is one too), so a click anywhere opens it. Something else clickable inside sits above it (`relative z-10`).
+- **Cards that open something**: `ClickableCard` with a `CoverButton`, whose `::after` stretches over the card (and over a list row or a table row: their titles are one too), so a click anywhere opens it. Something else clickable inside (a `NoteMenu`, the page a note is under) sits above it (`relative z-10`). The title's button is a target's height (24 px) even on one line.
 - **A list's own words**: `ListMessage` for what a list says in place of its items, or after them ("No matches.", "The 200 most recently changed…").
 - **Showing and hiding**: `DisclosureButton`, a ghost `Button` with `aria-expanded` but without the expanded background shadcn gives a menu trigger, which would look held down for as long as the thing is shown: the note list beside the editor, the pages under a page. Its icon says the state.
 - **Shortcuts**: `Hint`'s `keys` (`"Mod+B"`), drawn as shadcn's `Kbd` in the tooltip; `Mod` is ⌘ on a Mac and Ctrl elsewhere (`lib/keys.ts`, which also writes the search's placeholder).
@@ -112,6 +112,7 @@ The page itself never scrolls (the shell is one row, the screen's height). What 
 - **A row of chips shows a few, and the rest are one chip away.** Tags show the most used (8 where the list is a wide screen, 4 on a phone and in the column beside a note), plus the selected ones wherever they rank (`visibleFirst`, `lib/listing.ts`). Every tag is in the tag picker, a popover that finds them by typing (`matchTags`) and stays open while several are picked. Saved views work the same way (6 and 3, with the view in force always shown), with the rest behind "+N views".
 - **A note's title keeps the editor's top row.** On a wide screen the note's actions (Reference, Pin, Share, History, Delete) are buttons beside it; below `wide` they are one "More actions" menu (`editor-menu.tsx`), since the buttons would split the row at 390 px and couldn't fit it at 320 (`test/e2e/layout.test.ts`).
 - **A page's links never take its editor's room.** Subpages and "Linked from" sit under the editor in one area at most 30% of the screen tall, which scrolls past that (`editor.tsx`): dozens of them on a phone would otherwise squeeze the editor to nothing.
+- **A note names the page it is under**, leading its meta line (the table: under its title) in the list, grid, board and table, wherever they are shown, and opens it (`ParentPage`); the pages tree shows where a note sits already. Only that page, never the whole path, so the line stays one line on a phone; nothing for a note at the top, or under the note an embedded view is in. Its title is what a list read already holds, else read once per page (`useParentTitles`, once for the whole layout), never once per row, and kept current by the lists' poll. A shared note's page names none: a visitor isn't told where a note lives (`sharedListed` sends no place).
 - **A pinned note is a row like any other**, with its preview and meta line, wherever the list is: pinned is where it is listed, not a smaller kind of note. A full set of pins (8) can push the latest notes below a phone's first screen.
 - **Empty, loading and offline are states, not afterthoughts**: "No matches." / "No notes yet.", `Loading…` at the list's end, "offline" in the footer with the edits waiting to sync.
 

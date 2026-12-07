@@ -56,8 +56,7 @@ export function BoardCard({
             e.dataTransfer.setData(DRAGGED, n.id);
             e.dataTransfer.effectAllowed = "move";
           }}
-          // At least a target's height even on one line: the cover is the card, the title the button.
-          className={cn("min-h-6 text-sm", movable && "cursor-grab active:cursor-grabbing")}
+          className={cn("text-sm", movable && "cursor-grab active:cursor-grabbing")}
           aria-current={current}
         >
           <span className="line-clamp-3">{n.title}</span>
