@@ -11,14 +11,7 @@ import { noteLinks, sameTitle } from "@/shared/links";
 import { applyEdits, type Edit } from "@/shared/replace";
 import { deriveTitle } from "@/shared/title";
 
-import {
-  AmbiguousMatch,
-  InvalidParent,
-  MatchNotFound,
-  NoteChanged,
-  NoteExists,
-  NoteNotFound,
-} from "./errors";
+import { EditRefused, InvalidParent, NoteChanged, NoteExists, NoteNotFound } from "./errors";
 import { type makeRevisions, sameContent } from "./revisions";
 import { ALIVE, decodeNote, NOTE_COLUMNS } from "./rows";
 import { nowIso, run } from "./sql";
@@ -284,10 +277,10 @@ export const makeNotes = (
         const cur = yield* getNote(id);
         if (!ifMatch(cur)) return yield* new NoteChanged({ id });
         const out = applyEdits(cur.body, edits);
-        if (!out.ok)
-          return yield* out.code === "matchNotFound"
-            ? new MatchNotFound({ index: out.index })
-            : new AmbiguousMatch({ index: out.index, count: out.count });
+        if (!out.ok) {
+          const { ok: _, ...refused } = out;
+          return yield* new EditRefused(refused);
+        }
         // A no-op keeps the version, so it doesn't refuse another client's If-Match for nothing.
         if (out.body === cur.body) return cur;
         return yield* update(id, { body: out.body }, author);

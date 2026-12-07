@@ -7,11 +7,10 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Schema from "effect/Schema";
 
 import type {
-  AmbiguousMatch,
   DatabaseUnavailable,
+  EditRefused,
   InvalidParent,
   InvalidViewOptions,
-  MatchNotFound,
   NoteChanged,
   NoteExists,
   NoteNotFound,
@@ -27,6 +26,7 @@ import { type Note, NoteInput } from "@/shared/domain";
 import { ERROR_MESSAGES, type ErrorBody, type ErrorCode } from "@/shared/errors";
 import { NOTE_ID } from "@/shared/ids";
 import { isKind, KIND_NAMES } from "@/shared/kinds";
+import { isObject } from "@/shared/layouts";
 import { parseQuery } from "@/shared/query";
 import type { Edit } from "@/shared/replace";
 import { failedField, inputProblem } from "@/shared/validation";
@@ -46,8 +46,7 @@ export type Failure =
   | NoteNotFound
   | NoteExists
   | NoteChanged
-  | MatchNotFound
-  | AmbiguousMatch
+  | EditRefused
   | RevisionNotFound
   | ViewNotFound
   | ViewExists
@@ -96,34 +95,23 @@ export const readInput = (req: Request) =>
     );
   });
 
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
-
 /** `POST /api/notes/:id/replace`: `{ edits: [{ old, new, replace_all? }, …] }`, at least one. */
 export const readEdits = (req: Request) =>
   Effect.gen(function* () {
     const body = yield* readJson(req);
-    const edits = isRecord(body) ? body["edits"] : undefined;
+    const edits = isObject(body) ? body["edits"] : undefined;
     if (!Array.isArray(edits) || edits.length === 0)
       return yield* refuse("invalidBody", 400, "edits must be a non-empty array");
     const read: Edit[] = [];
     for (const [i, e] of edits.entries()) {
-      const problem = !isRecord(e)
-        ? " must be an object"
-        : typeof e["old"] !== "string" || e["old"] === ""
-          ? ".old must be a non-empty string"
-          : typeof e["new"] !== "string"
-            ? ".new must be a string"
-            : e["replace_all"] !== undefined && typeof e["replace_all"] !== "boolean"
-              ? ".replace_all must be a boolean"
-              : undefined;
-      if (problem || !isRecord(e))
-        return yield* refuse("invalidBody", 400, `edits[${i}]${problem}`);
-      read.push({
-        old: e["old"] as string,
-        new: e["new"] as string,
-        ...(e["replace_all"] === true && { replace_all: true }),
-      });
+      const bad = (problem: string) => refuse("invalidBody", 400, `edits[${i}]${problem}`);
+      if (!isObject(e)) return yield* bad(" must be an object");
+      const { old, new: replacement, replace_all } = e;
+      if (typeof old !== "string" || !old) return yield* bad(".old must be a non-empty string");
+      if (typeof replacement !== "string") return yield* bad(".new must be a string");
+      if (replace_all !== undefined && typeof replace_all !== "boolean")
+        return yield* bad(".replace_all must be a boolean");
+      read.push({ old, new: replacement, replace_all });
     }
     return read;
   });
@@ -175,6 +163,9 @@ const entityTags = (header: string) =>
       .replace(/^W\//, "")
       .replace(/^"(.*)"$/, "$1"),
   );
+
+/** The request's If-Match, as a check of the note a write is about to change. */
+export const ifMatchOf = (req: Request) => (note: Note) => matches(req.headers["if-match"], note);
 
 /** If-Match against a note: its updated_at, quoted as in the ETag or bare, or `*` for any. */
 export function matches(header: string | undefined, note: Note): boolean {

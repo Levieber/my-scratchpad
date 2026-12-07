@@ -8,7 +8,7 @@ import * as Flag from "effect/cli/Flag";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import { id, kind, parent, tag, title, words } from "@/cli/flags";
+import { id, ifMatch, kind, parent, tag, title, words } from "@/cli/flags";
 import { full, line } from "@/cli/format";
 import { out, reported, textArg, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
@@ -74,10 +74,7 @@ export const replace = Command.make(
       Flag.withDescription("Replace every occurrence; without it, old must be there exactly once"),
       Flag.withDefault(false),
     ),
-    ifMatch: Flag.String("if-match").pipe(
-      Flag.withDescription("The note's updated_at you based this on: refused if it changed since"),
-      Flag.optional,
-    ),
+    ifMatch,
   },
   Effect.fn(function* (a) {
     if (!a.old) {
@@ -86,7 +83,7 @@ export const replace = Command.make(
     }
     const n = yield* (yield* Client).replace(
       a.id,
-      [{ old: a.old, new: a.new, ...(a.all && { replace_all: true }) }],
+      [{ old: a.old, new: a.new, replace_all: a.all }],
       { ifMatch: Option.getOrUndefined(a.ifMatch) },
     );
     yield* out(n, () => n.id);

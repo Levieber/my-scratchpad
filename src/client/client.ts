@@ -28,6 +28,7 @@ import type {
 import { readError } from "@/shared/errors";
 import type { Edit } from "@/shared/replace";
 import type { Trash } from "@/shared/trash";
+import { ifMatchHeader } from "@/shared/versions";
 
 /** `GET /api/notes` parameters. `q` may carry `kind:x`, `author:x` and `#tag` operators. */
 export type ListParams = {
@@ -73,13 +74,6 @@ function query(q: Record<string, string | number | boolean | readonly string[] |
 }
 
 const note = (id: string) => `/api/notes/${encodeURIComponent(id)}`;
-
-/**
- * The If-Match header for a version a caller holds: a note's `updated_at` as it reads it (bare),
- * or already an entity tag (`"…"`, `W/"…"`, `*`), sent as is.
- */
-export const ifMatchHeader = (version: string) =>
-  version === "*" || /^(W\/)?".*"$/.test(version) ? version : `"${version}"`;
 
 /** A write that must be based on the note's current version: refused with 412 noteChanged if not. */
 export type IfMatch = { ifMatch?: string | undefined };

@@ -166,13 +166,9 @@ describe("compiled pad", () => {
   test("replaces exact text in a note, all or none, and --if-match guards it", async () => {
     const id = (await run(["add", "# Plan\n- [ ] draft\n- [ ] ship"])).out;
     // `--` ends the flags, so a checklist line (it starts with a dash) is text.
-    const done = await run(["replace", id, "--", "- [ ] draft", "- [x] draft"]);
-    expect([done.code, done.out]).toEqual([0, id]);
-    const shown = JSON.parse((await run(["show", id, "--json"])).out) as {
-      body: string;
-      updated_at: string;
-    };
-    expect(shown.body).toBe("# Plan\n- [x] draft\n- [ ] ship");
+    const done = await run(["replace", id, "--json", "--", "- [ ] draft", "- [x] draft"]);
+    const shown = JSON.parse(done.out) as { body: string; updated_at: string };
+    expect([done.code, shown.body]).toEqual([0, "# Plan\n- [x] draft\n- [ ] ship"]);
 
     expect((await run(["replace", id, "nowhere", "x"])).code).toBe(1);
     expect((await run(["replace", id, "--", "- [", "* ["])).code).toBe(1);

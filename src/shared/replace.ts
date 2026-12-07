@@ -3,7 +3,7 @@
 // write's transaction and the laws (test/shared/replace-laws.test.ts) check it apart.
 
 /** Replaces `old` (never empty: the API refuses it) by `new`, once, or everywhere with `replace_all`. */
-export type Edit = { old: string; new: string; replace_all?: boolean };
+export type Edit = { old: string; new: string; replace_all?: boolean | undefined };
 
 export type EditsApplied =
   | { ok: true; body: string }

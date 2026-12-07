@@ -23,3 +23,8 @@ export const parent = Flag.String("parent").pipe(
 );
 export const id = Argument.String("id");
 export const words = (name: string) => Argument.String(name).pipe(Argument.variadic());
+/** A write based on the note's version (its updated_at): refused if the note changed since. */
+export const ifMatch = Flag.String("if-match").pipe(
+  Flag.withDescription("The note's updated_at you based this on: refused if it changed since"),
+  Flag.optional,
+);
