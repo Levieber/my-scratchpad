@@ -1186,10 +1186,25 @@ export const openapi = {
     "/api/health": {
       get: {
         operationId: "health",
-        summary: "Health check: reads the database, so it fails while the database can't answer",
+        summary:
+          "Health check: reads the database, so it fails while the database can't answer. Says which build is running",
         security: [{}],
         responses: {
-          200: { description: "OK" },
+          200: {
+            description: "OK",
+            ...json({
+              type: "object",
+              required: ["ok", "version"],
+              properties: {
+                ok: { type: "boolean", const: true },
+                version: {
+                  type: "string",
+                  description:
+                    "The commit the server was built from, its first seven characters; `dev` when run from source",
+                },
+              },
+            }),
+          },
           503: { description: "The database is not reachable (error: unavailable)" },
         },
       },

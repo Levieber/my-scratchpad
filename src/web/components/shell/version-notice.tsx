@@ -1,0 +1,30 @@
+import { useEffect } from "react";
+import { toast } from "sonner";
+
+import { BUILD, runsAnother, shortCommit } from "@/shared/build";
+import { useServerVersion } from "@/web/hooks/version.hook";
+
+const ID = "version";
+
+/**
+ * A toast, on whichever page is open, when the server runs another build than this app (a page left
+ * open over a deploy, or a rollback), offering to reload into it. It stays until then or until it is
+ * closed (it covers the footer); it comes back only when the server's build changes again, and a
+ * server back on this build takes it away.
+ */
+export function VersionNotice() {
+  const server = useServerVersion();
+  useEffect(() => {
+    if (!server || !runsAnother(shortCommit(BUILD.commit), server)) {
+      toast.dismiss(ID);
+      return;
+    }
+    toast(`The server runs another version (${server}): reload to get it.`, {
+      id: ID,
+      duration: Infinity,
+      closeButton: true,
+      action: { label: "Reload", onClick: () => location.reload() },
+    });
+  }, [server]);
+  return null;
+}

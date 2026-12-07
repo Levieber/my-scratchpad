@@ -38,7 +38,7 @@ Taking it: add `in progress` (`gh issue edit <n> --add-label "in progress"`) bef
 7. **Screenshots** for anything the PWA shows differently ([screenshots.md](screenshots.md)).
 8. **Pull request**, titled and written as below.
 9. **Merge** with squash once CI passes: `gh pr merge --auto --squash` turns that on. A risky change is the exception: the maintainer reviews and merges it. Nobody pushes `main`.
-10. **After the merge**: `GET /api/health` answers 200 and the done criteria are ticked in the issue (it closes itself through `Closes #<n>`). If the deploy is unhealthy, open a pull request reverting the commit (`git revert <sha>`) at once.
+10. **After the merge**: `GET /api/health` answers 200 with `version` the merged commit (its first seven characters; Railway deploys a minute or two after the merge), and the done criteria are ticked in the issue (it closes itself through `Closes #<n>`). If the deploy is unhealthy, open a pull request reverting the commit (`git revert <sha>`) at once.
 
 ## Laws (property tests)
 

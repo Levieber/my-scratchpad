@@ -1,6 +1,7 @@
 import { ArrowLeftIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 
+import { AboutSection } from "@/web/components/settings/about-section";
 import { DataSection } from "@/web/components/settings/data-section";
 import { SettingsSection } from "@/web/components/settings/settings-section";
 import { SharesSection } from "@/web/components/settings/shares-section";
@@ -11,8 +12,8 @@ import { Button } from "@/web/components/ui/button";
 import { go } from "@/web/hooks/route.hook";
 
 /**
- * The settings page: this device's theme, the notes shared by link, what was deleted lately, and
- * taking the notes out or in.
+ * The settings page: this device's theme, the notes shared by link, what was deleted lately,
+ * taking the notes out or in, and which version this is.
  */
 export function Settings() {
   // A page of its own: its title names it, and focus lands on its heading, so a screen reader
@@ -59,6 +60,8 @@ export function Settings() {
       <TrashSection />
 
       <DataSection />
+
+      <AboutSection />
     </main>
   );
 }

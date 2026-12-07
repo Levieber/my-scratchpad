@@ -1,15 +1,60 @@
 // What each build bundles and how, apart from the CLI that runs them (build.ts), so a test can
 // build the PWA exactly as it ships.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import type { BuildConfig } from "bun";
+
+import type { Build } from "@/shared/build";
 
 import tailwind from "./tailwind";
 
-// React, and the PWA's own check for Query's devtools (web/app.tsx), read it to drop their
-// development builds. The server's own config reads NODE_ENV at run time, where it is set anyway.
-const production = { "process.env.NODE_ENV": '"production"' };
+const { repository } = JSON.parse(
+  readFileSync(join(import.meta.dir, "..", "package.json"), "utf8"),
+);
+
+/**
+ * The checkout's commit. Null in the image's build stage, which has neither git nor a .git: there
+ * Railway names the commit. Spawning a program that isn't installed throws, rather than failing.
+ */
+export const gitHead = (git = "git") => {
+  try {
+    const run = Bun.spawnSync([git, "rev-parse", "HEAD"], { stderr: "ignore" });
+    return run.success ? run.stdout.toString().trim() || null : null;
+  } catch {
+    return null;
+  }
+};
+
+// "github:owner/name", as package.json says it.
+const repoUrl = (named: string) =>
+  named.startsWith("github:") ? `https://github.com/${named.slice(7)}` : null;
+
+/**
+ * What a build says it is (src/shared/build.ts): the commit Railway builds, else PAD_COMMIT, else
+ * the checkout's; dev when none is known.
+ */
+export const buildInfo = (
+  env: Record<string, string | undefined> = process.env,
+  now = new Date(),
+  head: () => string | null = gitHead,
+): Build => ({
+  commit: env["RAILWAY_GIT_COMMIT_SHA"] || env["PAD_COMMIT"] || head() || "dev",
+  built_at: now.toISOString(),
+  bun: Bun.version,
+  repo: repoUrl(String(repository)),
+});
+
+// NODE_ENV: React, and the PWA's own check for Query's devtools (web/app.tsx), read it to drop
+// their development builds; the server's own config reads it at run time, where it is set anyway.
+// PAD_BUILD: what the build is, for the server's health and the PWA's footer and Settings.
+const production = (build: Build) => ({
+  "process.env.NODE_ENV": '"production"',
+  PAD_BUILD: JSON.stringify(build),
+});
 
 /** The PWA alone, in chunks: what each `React.lazy` boundary loads is fetched when it is needed. */
-export const web = (outdir: string) =>
+export const web = (outdir: string, build = buildInfo()) =>
   ({
     entrypoints: ["src/web/index.html"],
     outdir,
@@ -18,7 +63,7 @@ export const web = (outdir: string) =>
     minify: true,
     splitting: true,
     plugins: [tailwind],
-    define: production,
+    define: production(build),
   }) satisfies BuildConfig;
 
 /**
@@ -27,7 +72,11 @@ export const web = (outdir: string) =>
  * `split` chunks the PWA, at the cost of the server's own code being chunked too (a larger file,
  * not more memory); `pad` stays one piece, since it starts on every command.
  */
-export const executable = (entry: string, outfile: string, { split = false } = {}) =>
+export const executable = (
+  entry: string,
+  outfile: string,
+  { split = false, build = buildInfo() } = {},
+) =>
   ({
     entrypoints: [entry],
     compile: { outfile },
@@ -36,5 +85,5 @@ export const executable = (entry: string, outfile: string, { split = false } = {
     format: "esm",
     splitting: split,
     plugins: [tailwind],
-    define: production,
+    define: production(build),
   }) satisfies BuildConfig;

@@ -17,4 +17,4 @@ Before the pull request:
 2. **Rehearse**: import it into a throwaway server on the branch (`PAD_DB=$(mktemp -d)/pad.db PAD_PORT=7790 bun src/server.ts`, then `PAD_URL=http://127.0.0.1:7790 pad import <file>`); notes, history, views and pins survive. Production data never goes into tests, fixtures, screenshots or the PR.
 3. **`## Risk`** in the PR: what could go wrong; the export's time and the backup's name; the revert (`git revert` of the squash; a migration stays applied, so the old code must run on the new schema); the restore steps (`docs/backups.md`).
 
-**No auto-merge**: ask the user to review and merge. After the merge: `/api/health` is 200, no new `ERROR` in `railway logs --json`, counts match the export; otherwise a revert PR at once, then restore if data was lost.
+**No auto-merge**: ask the user to review and merge. After the merge: `/api/health` is 200 with `version` the merged commit, no new `ERROR` in `railway logs --json`, counts match the export; otherwise a revert PR at once, then restore if data was lost.

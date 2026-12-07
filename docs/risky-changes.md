@@ -51,6 +51,6 @@ No auto-merge: ask the maintainer to review and merge it.
 
 ## After the merge
 
-- `GET /api/health` answers 200, and the logs show no new errors: `railway logs --json | jq -c 'select(.level == "ERROR")'`.
+- `GET /api/health` answers 200 with `version` the merged commit, and the logs show no new errors: `railway logs --json | jq -c 'select(.level == "ERROR")'`.
 - The counts of notes, views and pins match the export taken before.
 - If either fails: open the revert pull request at once, then restore if data was lost.

@@ -12,6 +12,7 @@ import * as Schema from "effect/Schema";
 
 import { ClientConfig } from "@/config/client";
 import type { ExportArchive, ImportResult } from "@/shared/archive";
+import type { Health } from "@/shared/build";
 import type {
   FullRevision,
   Note,
@@ -190,7 +191,8 @@ const make = Effect.fnUntraced(function* ({
       ),
     /** An archive, or an array of notes (version 1), as parsed JSON; the server reads it. */
     importArchive: (archive: unknown) => req<ImportResult>("POST", "/api/import", archive),
-    health: () => req<{ ok: boolean }>("GET", "/api/health"),
+    /** Whether it answers, and the commit it was built from (absent from an older server). */
+    health: () => req<Health>("GET", "/api/health"),
     /** A note's history, newest first. */
     revisions: (id: string, q: { limit?: number | undefined; offset?: number | undefined } = {}) =>
       req<Revision[]>("GET", `${note(id)}/revisions${query(q)}`),

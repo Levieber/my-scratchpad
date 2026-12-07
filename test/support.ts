@@ -19,11 +19,13 @@ export const ROOT = join(import.meta.dir, "..");
 
 /**
  * The environment of a process a test starts: this one's without the `PAD_*` settings the shell
- * may export (an agent session sets PAD_AUTHOR, a person PAD_TOKEN or PAD_URL), plus `set`.
+ * may export (an agent session sets PAD_AUTHOR, a person PAD_TOKEN or PAD_URL) and `RAILWAY_*`
+ * (a `railway run` shell's commit would win over the checkout's in a build), plus `set`.
  */
 export function spawnEnv(set: Record<string, string> = {}): Record<string, string> {
   const inherited = Object.entries(process.env).filter(
-    (entry): entry is [string, string] => !entry[0].startsWith("PAD_") && entry[1] !== undefined,
+    (entry): entry is [string, string] =>
+      !/^(PAD|RAILWAY)_/.test(entry[0]) && entry[1] !== undefined,
   );
   return { ...Object.fromEntries(inherited), ...set };
 }

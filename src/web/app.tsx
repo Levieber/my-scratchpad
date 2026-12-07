@@ -4,6 +4,7 @@ import { DeleteDialog } from "@/web/components/editor/delete-dialog";
 import { ShareDialog } from "@/web/components/notes/share-dialog";
 import { Shell } from "@/web/components/shell/shell";
 import { TokenDialog } from "@/web/components/shell/token-dialog";
+import { VersionNotice } from "@/web/components/shell/version-notice";
 import { Toaster } from "@/web/components/ui/sonner";
 import { TooltipProvider } from "@/web/components/ui/tooltip";
 import {
@@ -36,6 +37,7 @@ export function App() {
         <RenameViewDialog />
         <ChangeSearchDialog />
         <DeleteViewDialog />
+        <VersionNotice />
         {/* Above the home indicator and beside a notch, wherever the phone puts them. */}
         {/* The toasts follow the theme chosen here, which may not be the device's. */}
         <Toaster

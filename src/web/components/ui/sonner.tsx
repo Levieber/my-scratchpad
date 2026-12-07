@@ -36,6 +36,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
           // Undo and the like: the toast's one action, in the primary color. Sonner's own colors
           // for it lose to the base layer's transparent buttons, which left it white on white.
           actionButton: "bg-primary! font-medium text-primary-foreground!",
+          // Sonner draws it at 20 px, and its toast's sub-pixel layout takes a hair off 24: a target
+          // is 24 at least (docs/design-system.md).
+          closeButton: "size-6.5!",
         },
       }}
       {...props}

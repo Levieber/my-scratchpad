@@ -17,6 +17,7 @@ import {
 import { RevisionNotFound } from "@/server/storage/errors";
 import { Store } from "@/server/storage/store";
 import { DEFAULT_MAX_IMPORT_BYTES } from "@/shared/archive";
+import { BUILD, shortCommit } from "@/shared/build";
 import type { ShareResult } from "@/shared/domain";
 import { purgeAt, type Trash, TRASH_DAYS } from "@/shared/trash";
 
@@ -77,10 +78,11 @@ export const routes = (
       // Annotated: inferred from a mixed list, the requirements would widen to any.
       const all: ReadonlyArray<HttpRouter.Route<never, HttpPlatform.HttpPlatform>> = [
         // Open to anyone, since a platform's checker has no token; it only says whether the
-        // database answers, and never why (that goes to the log).
+        // database answers, and never why (that goes to the log), and which build answers: the
+        // commit is public anyway, in the repository.
         resource(
           "/api/health",
-          { GET: Effect.as(store.ping, json({ ok: true })) },
+          { GET: Effect.as(store.ping, json({ ok: true, version: shortCommit(BUILD.commit) })) },
           { auth: false },
         ),
 

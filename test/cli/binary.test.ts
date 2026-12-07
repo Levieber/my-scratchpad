@@ -5,10 +5,12 @@ import { join } from "node:path";
 
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { gitHead } from "@scripts/builds";
 import { ROOT, spawnEnv, type TestServer, testServer } from "@test/support";
 import * as Effect from "effect/Effect";
 
 import { Store } from "@/server/storage/store";
+import { shortCommit } from "@/shared/build";
 
 // `pad` as `bun run setup` installs it: one executable with bytecode. What only breaks once
 // compiled (files read from disk, lazy imports, bytecode) breaks here.
@@ -19,6 +21,7 @@ let server: TestServer;
 const buildTarget = async (target: string, outfile: string) => {
   const proc = Bun.spawn(["bun", "scripts/build.ts", target, `--outfile=${outfile}`], {
     cwd: ROOT,
+    env: spawnEnv(),
     stdout: "ignore",
     stderr: "pipe",
   });
@@ -76,6 +79,9 @@ const run = async (args: string[], stdin = "") => {
 describe("compiled pad", () => {
   test("runs commands against the API", async () => {
     expect((await run(["--version"])).out).toBe("pad v0.1.0");
+    // The server's build: run from source here, so dev.
+    const status = await run(["status", "--json"]);
+    expect(JSON.parse(status.out)).toMatchObject({ reachable: true, version: "dev" });
     const ls = await run(["ls"]);
     expect([ls.code, ls.out]).toEqual([0, expect.stringContaining("Binary note")]);
   });
@@ -257,6 +263,11 @@ describe("compiled pad", () => {
     try {
       const base = `http://127.0.0.1:${port}`;
       await upAt(`${base}/api/health`);
+      // A build says the commit it was built from: this checkout's.
+      expect(await (await fetch(`${base}/api/health`)).json()).toEqual({
+        ok: true,
+        version: shortCommit(gitHead() ?? "dev"),
+      });
       const page = await (await fetch(base)).text();
       const script = /src="([^"]+\.js)"/.exec(page)?.[1] ?? "(no script in the page)";
       const statuses = await Promise.all(
@@ -298,6 +309,11 @@ describe("the servers as executables", () => {
     try {
       const base = `http://127.0.0.1:${port}`;
       await upAt(`${base}/api/health`);
+      // A build says the commit it was built from: this checkout's.
+      expect(await (await fetch(`${base}/api/health`)).json()).toEqual({
+        ok: true,
+        version: shortCommit(gitHead() ?? "dev"),
+      });
       const page = await (await fetch(base)).text();
       const files = [...page.matchAll(/(?:src|href)="(\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]!);
       const lazy = files.filter((f) => page.includes(`rel="prefetch" crossorigin href="${f}"`));

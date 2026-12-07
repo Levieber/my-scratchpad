@@ -18,15 +18,22 @@ export const status = Command.make(
   Effect.fn(function* () {
     const config = yield* ClientConfig;
     const who = yield* Author;
-    const ok = yield* (yield* Client)
-      .health()
-      .pipe(Effect.match({ onSuccess: () => true, onFailure: () => false }));
+    const health = yield* (yield* Client).health().pipe(Effect.option);
+    const ok = Option.isSome(health);
+    const version = Option.getOrUndefined(health)?.version ?? null;
     const token = Option.isSome(config.token);
-    const info = { url: config.url, reachable: ok, token, author: who, config: config.path };
+    const info = {
+      url: config.url,
+      reachable: ok,
+      version,
+      token,
+      author: who,
+      config: config.path,
+    };
     yield* out(
       info,
       () =>
-        `${config.url}  ${ok ? "reachable" : "UNREACHABLE"}${token ? " (token set)" : ""}  as ${who}`,
+        `${config.url}  ${ok ? "reachable" : "UNREACHABLE"}${version ? ` (${version})` : ""}${token ? " (token set)" : ""}  as ${who}`,
     );
   }, reported),
 ).pipe(Command.withDescription("Show which server is in use"));

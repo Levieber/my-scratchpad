@@ -8,6 +8,10 @@ A client that deliberately can't do something says so here, in its cell: **No**,
 
 Replacing text in a note (`POST /api/notes/{id}/replace`: `pad replace`, MCP `scratchpad_replace`) has no control of its own in the PWA, deliberately: there a person edits the body itself, which makes the same change, and the editor's own merge (`src/shared/diff/merge.ts`) keeps another device's edit. `If-Match` (a note's `updated_at`) guards these writes: the PWA's saves, `if_match` on `scratchpad_update` and `scratchpad_replace`, and `pad replace --if-match`.
 
+## The server
+
+Which build the server is (`GET /api/health`, `version`): `pad status` prints it, and the PWA shows it in Settings, About, beside its own build (also in its footer), Bun's and the formats' versions. MCP has no tool for it, deliberately: it says nothing about notes, and an agent that needs it asks `pad status` or the endpoint.
+
 ## Views
 
 | Feature                                         | API                            | PWA                                                                        | `pad`                               | MCP                                                                       | `pad-view` block                                                                  |
