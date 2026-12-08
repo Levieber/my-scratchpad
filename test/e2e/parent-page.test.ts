@@ -13,7 +13,7 @@ const block = (lines: string) => "```pad-view\n" + lines + "\n```";
 const notes = (page: Page) => page.getByRole("navigation", { name: "Notes" });
 
 const pick = (page: Page, label: string) =>
-  page.getByRole("group", { name: "Layout" }).getByRole("button", { name: label }).click();
+  page.getByRole("radiogroup", { name: "Layout" }).getByRole("radio", { name: label }).click();
 
 describeE2E("the page a note is under", () => {
   const app = useApp();

@@ -15,15 +15,16 @@
   --popover: #ffffff;
   --foreground: #1f1f1d;
   --muted: #efede8;
-  --muted-foreground: #76746f;
+  --muted-foreground: #6b6964;
   --border: #e6e4df;
-  --input: #dad7d0;
+  --input: #8a8780;
   --primary: #c2410c;
+  --primary-foreground: #ffffff;
   --accent: #fdeee6;
   --secondary: #fdeee6;
   --secondary-foreground: #c2410c;
   --destructive: #b91c1c;
-  --success: #16a34a;
+  --success: #15803d;
   /* A scrollbar's thumb: seen when looked for, quieter than a border on a card. */
   --scrollbar: #cfcbc3;
   --radius: 0.625rem;
@@ -40,12 +41,14 @@
     --muted: #2e2d2a;
     --muted-foreground: #9b9994;
     --border: #34332f;
-    --input: #45443f;
+    --input: #7a7872;
     --primary: #fb923c;
+    --primary-foreground: #1a1a19;
     --accent: #3a2a1f;
     --secondary: #3a2a1f;
     --secondary-foreground: #fb923c;
     --destructive: #f87171;
+    --success: #22c55e;
     --scrollbar: #4d4b46;
     color-scheme: dark;
   }
@@ -64,7 +67,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-primary: var(--primary);
-  --color-primary-foreground: #fff;
+  --color-primary-foreground: var(--primary-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--foreground);
   --color-destructive: var(--destructive);
@@ -125,13 +128,13 @@
    made here. `-inset` draws it inside the edge, for a row flush with a scrolling list, whose edge
    would clip a halo; `-cover` draws it on the ::after that stretches a button over its card. */
 @utility focus-ring {
-  @apply outline-none focus-visible:ring-3 focus-visible:ring-ring/50;
+  @apply outline-none focus-visible:ring-3 focus-visible:ring-ring;
 }
 @utility focus-ring-inset {
-  @apply outline-none focus-visible:inset-ring-3 focus-visible:inset-ring-ring/50;
+  @apply outline-none focus-visible:inset-ring-3 focus-visible:inset-ring-ring;
 }
 @utility focus-ring-cover {
-  @apply outline-none focus-visible:after:inset-ring-3 focus-visible:after:inset-ring-ring/50;
+  @apply outline-none focus-visible:after:inset-ring-3 focus-visible:after:inset-ring-ring;
 }
 
 /* A screen's content column: as wide as `--column` allows (none beside a note), centred, with

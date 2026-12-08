@@ -10,7 +10,7 @@ export function MoreViews({ views }: { views: View[] }) {
       <PopoverTrigger render={<ChipButton />}>
         +{views.length} {views.length === 1 ? "view" : "views"}
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-80 p-2">
+      <PopoverContent align="start" aria-label="More views" className="w-80 p-2">
         <fieldset
           aria-label="More saved views"
           className="flex max-h-72 flex-wrap gap-1.5 overflow-y-auto"

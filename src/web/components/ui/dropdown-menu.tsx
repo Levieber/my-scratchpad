@@ -2,18 +2,72 @@ import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { ChevronRightIcon, CheckIcon } from "lucide-react";
 import * as React from "react";
 
+import { followsFocus } from "@/web/lib/focus-follows";
+import { holdKeysUntilFocusMoves } from "@/web/lib/held-keys";
 import { cn } from "@/web/lib/utils";
 
-function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
-  return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
+// Keys pressed as a menu opens wait for focus to reach it (lib/held-keys.ts). A menu that hovering
+// opened takes no focus, so its keys aren't held, nor those of an opening the caller canceled.
+const holdingKeys =
+  <Details extends { reason: string; isCanceled: boolean }>(
+    onOpenChange: ((open: boolean, details: Details) => void) | undefined,
+  ) =>
+  (open: boolean, details: Details) => {
+    onOpenChange?.(open, details);
+    if (open && !details.isCanceled && details.reason !== "trigger-hover")
+      holdKeysUntilFocusMoves();
+  };
+
+// The trigger of a menu whose trigger takes `focusKey`, for its content's `finalFocus`; a submenu
+// has none, its focus goes back to the item that opened it.
+const FollowedTrigger = React.createContext<React.RefObject<HTMLElement | null> | null>(null);
+
+// A menu closes at once, with no animation out: while it faded, it still took clicks and showed
+// as open to a screen reader, and focus came back to its trigger only once it had gone.
+function DropdownMenu({ onOpenChange, ...props }: MenuPrimitive.Root.Props) {
+  const triggerRef = React.useRef<HTMLElement | null>(null);
+  return (
+    <FollowedTrigger value={triggerRef}>
+      <MenuPrimitive.Root
+        data-slot="dropdown-menu"
+        onOpenChange={holdingKeys(onOpenChange)}
+        {...props}
+      />
+    </FollowedTrigger>
+  );
 }
 
 function DropdownMenuPortal({ ...props }: MenuPrimitive.Portal.Props) {
   return <MenuPrimitive.Portal data-slot="dropdown-menu-portal" {...props} />;
 }
 
-function DropdownMenuTrigger({ ...props }: MenuPrimitive.Trigger.Props) {
-  return <MenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />;
+/**
+ * `focusKey` names what the trigger stands for (a note's Options: "note-menu:<id>"). An item that
+ * draws it elsewhere (Pin into Pinned, Move to another column) remounts the trigger, and focus
+ * follows it to its new place (lib/focus-follows.ts). The menu then sends focus back to this
+ * trigger only: gone, Base UI would pick whatever had focus before (the search box) ahead of it.
+ */
+function DropdownMenuTrigger({
+  focusKey,
+  ref,
+  ...props
+}: MenuPrimitive.Trigger.Props & { focusKey?: string }) {
+  const triggerRef = React.use(FollowedTrigger);
+  const follow = React.useCallback(
+    (el: HTMLElement | null) => {
+      if (!focusKey || !triggerRef) return undefined;
+      triggerRef.current = el;
+      return followsFocus(focusKey)(el);
+    },
+    [focusKey, triggerRef],
+  );
+  return (
+    <MenuPrimitive.Trigger
+      data-slot="dropdown-menu-trigger"
+      ref={focusKey ? follow : ref}
+      {...props}
+    />
+  );
 }
 
 function DropdownMenuContent({
@@ -22,9 +76,11 @@ function DropdownMenuContent({
   side = "bottom",
   sideOffset = 4,
   className,
+  finalFocus,
   ...props
 }: MenuPrimitive.Popup.Props &
   Pick<MenuPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">) {
+  const triggerRef = React.use(FollowedTrigger);
   return (
     <MenuPrimitive.Portal>
       <MenuPrimitive.Positioner
@@ -36,8 +92,9 @@ function DropdownMenuContent({
       >
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"
+          finalFocus={finalFocus ?? triggerRef ?? undefined}
           className={cn(
-            "z-50 max-h-(--available-height) w-(--anchor-width) min-w-32 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-md bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 outline-none data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:overflow-hidden data-closed:fade-out-0 data-closed:zoom-out-95",
+            "z-50 max-h-(--available-height) w-(--anchor-width) min-w-32 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-md bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 outline-none data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95",
             className,
           )}
           {...props}
@@ -94,8 +151,16 @@ function DropdownMenuItem({
   );
 }
 
-function DropdownMenuSub({ ...props }: MenuPrimitive.SubmenuRoot.Props) {
-  return <MenuPrimitive.SubmenuRoot data-slot="dropdown-menu-sub" {...props} />;
+function DropdownMenuSub({ onOpenChange, ...props }: MenuPrimitive.SubmenuRoot.Props) {
+  return (
+    <FollowedTrigger value={null}>
+      <MenuPrimitive.SubmenuRoot
+        data-slot="dropdown-menu-sub"
+        onOpenChange={holdingKeys(onOpenChange)}
+        {...props}
+      />
+    </FollowedTrigger>
+  );
 }
 
 function DropdownMenuSubTrigger({
@@ -134,7 +199,7 @@ function DropdownMenuSubContent({
     <DropdownMenuContent
       data-slot="dropdown-menu-sub-content"
       className={cn(
-        "w-auto min-w-24 rounded-md bg-popover p-1 text-popover-foreground shadow-lg ring-1 ring-foreground/10 duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+        "w-auto min-w-24 rounded-md bg-popover p-1 text-popover-foreground shadow-lg ring-1 ring-foreground/10 duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95",
         className,
       )}
       align={align}

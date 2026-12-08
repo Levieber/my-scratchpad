@@ -1,0 +1,154 @@
+// Every menu, dialog, popover and choice holds its WAI-ARIA pattern: roles, names, states, and the
+// keys a person presses, checked by ui-sdk's `checkPattern` in the real browser (test/e2e/a11y.ts).
+// A redesign or a library swap that breaks one fails here.
+import { expect, test } from "bun:test";
+
+import { patternProblems } from "@test/e2e/a11y";
+import { describeE2E, openNote, useApp } from "@test/e2e/support";
+import type { Page } from "playwright-core";
+
+const OPEN_MENU = "[role=menu]";
+const OPEN_DIALOG = "[role=dialog]";
+
+/**
+ * Closes what the check left open (it reopens a popup to try Enter on its trigger), and waits for
+ * it to go before the next one opens.
+ */
+async function gone(page: Page) {
+  const open = page.locator(`${OPEN_MENU}, ${OPEN_DIALOG}, [role=alertdialog]`);
+  if (await open.count()) await page.keyboard.press("Escape");
+  await open.first().waitFor({ state: "detached" });
+}
+
+describeE2E("WAI-ARIA patterns", () => {
+  const app = useApp();
+
+  test("a note's menu, on the board, where Pin keeps the card in its place", async () => {
+    // In the list, Pin moves the note into Pinned and focus follows it to its new Options
+    // (focus.test.ts), not to the trigger the checker holds, which is gone.
+    await app.api.create({ title: "Board menu", body: "x", tags: ["boardmenu", "status:todo"] });
+    const page = await app.open(1280, "/?q=%23boardmenu&layout=board");
+    await page.getByRole("button", { name: 'Options for "Board menu"' }).click();
+    expect(await patternProblems(page, OPEN_MENU, "menu")).toEqual([]);
+  });
+
+  test("the editor's menu, on a phone", async () => {
+    const note = await app.api.create({ title: "Phone menu", body: "x" });
+    const page = await app.open(390, `/?note=${note.id}`);
+    await page.getByRole("button", { name: "More actions" }).click();
+    expect(await patternProblems(page, OPEN_MENU, "menu")).toEqual([]);
+  });
+
+  test("a view's menu", async () => {
+    await app.api.saveView({ name: "Menu view", query: "#x" });
+    const page = await app.open(1280);
+    await page.getByRole("button", { name: 'Options for the view "Menu view"' }).click();
+    expect(await patternProblems(page, OPEN_MENU, "menu")).toEqual([
+      // Its first item, Rename…, opens a dialog, and focus goes into it, as APG's menu button
+      // allows; the checker expects it back on the trigger.
+      "button: focus should return here when an item's Enter closes the menu, but went to input (APG menu button).",
+    ]);
+  });
+
+  test("the delete dialog, and the share dialog with its checkbox", async () => {
+    // A note it links to, so the share dialog offers to share it along, with its checkbox.
+    await app.api.create({ title: "Linked", body: "x" });
+    await app.api.create({ title: "Dialogs", body: "See [[Linked]]" });
+    const page = await app.open(1280);
+    await openNote(page, "Dialogs");
+    await page.getByPlaceholder("Title").waitFor();
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    expect(await patternProblems(page, "[role=alertdialog]", "alertdialog")).toEqual([]);
+    await gone(page);
+
+    await page.getByRole("button", { name: 'Options for "Dialogs"' }).click();
+    await page.getByRole("menuitem", { name: "Share…" }).click();
+    const share = page.getByRole("dialog", { name: /Share/ });
+    await share.getByRole("checkbox").waitFor();
+    expect(await patternProblems(page, `${OPEN_DIALOG} [role=checkbox]`, "checkbox")).toEqual([]);
+    expect(await patternProblems(page, OPEN_DIALOG, "dialog")).toEqual([]);
+  });
+
+  test("the view dialogs: rename, change search, delete", async () => {
+    await app.api.saveView({ name: "Dialog view", query: "#x" });
+    const page = await app.open(1280);
+    const options = page.getByRole("button", { name: 'Options for the view "Dialog view"' });
+    for (const item of ["Rename…", "Change search…", "Delete view…"]) {
+      await options.click();
+      await page.getByRole("menuitem", { name: item }).click();
+      const [selector, pattern] =
+        item === "Delete view…"
+          ? (["[role=alertdialog]", "alertdialog"] as const)
+          : ([OPEN_DIALOG, "dialog"] as const);
+      await page.locator(selector).waitFor();
+      expect({ item, problems: await patternProblems(page, selector, pattern) }).toEqual({
+        item,
+        problems: [],
+      });
+      await gone(page);
+    }
+  });
+
+  test("the token dialog", async () => {
+    const page = await (await app.context(1280)).newPage();
+    await page.route("**/api/**", (r) =>
+      r.fulfill({ status: 401, json: { error: "unauthorized", message: "A token is needed" } }),
+    );
+    await page.goto("/");
+    await page.getByRole("dialog", { name: "Access token" }).waitFor();
+    expect(await patternProblems(page, OPEN_DIALOG, "dialog")).toEqual([
+      // Nothing works without the token, so it can't be dismissed (shell/token-dialog.tsx).
+      "div[role=dialog]: Escape should close it (APG dialog (modal)).",
+    ]);
+  });
+
+  test("the popovers: the tag picker, Save this search, the board's Columns", async () => {
+    await Promise.all(
+      Array.from({ length: 12 }, (_, i) =>
+        app.api.create({ title: `Popover ${i}`, body: "x", tags: [`pop-${i}`, "status:todo"] }),
+      ),
+    );
+    const page = await app.open(1280);
+    await page.getByRole("button", { name: /^All \d+ tags$/ }).click();
+    expect(await patternProblems(page, OPEN_DIALOG, "dialog")).toEqual([]);
+    await gone(page);
+
+    await page.getByRole("combobox", { name: "Search" }).fill("Popover");
+    await page.getByRole("button", { name: "Save this search" }).click();
+    expect(await patternProblems(page, OPEN_DIALOG, "dialog")).toEqual([]);
+    await gone(page);
+
+    await page
+      .getByRole("radiogroup", { name: "Layout" })
+      .getByRole("radio", { name: "Board" })
+      .click();
+    await page.getByRole("button", { name: /^Columns/ }).click();
+    expect(await patternProblems(page, OPEN_DIALOG, "dialog")).toEqual([]);
+  });
+
+  test("History's tabs", async () => {
+    const note = await app.api.create({ title: "Tabs", body: "one" });
+    await app.api.update(note.id, { body: "two" }, "someone-else");
+    const page = await app.open(1280, `/?note=${note.id}`);
+    await page.getByRole("button", { name: "History", exact: true }).click();
+    await page.getByRole("tab", { name: "Read" }).waitFor();
+    expect(await patternProblems(page, "[role=tablist]", "tabs")).toEqual([]);
+  });
+
+  test("the choices: theme, layout, filters; and the search's combobox", async () => {
+    await app.api.create({ title: "Choices", body: "x", tags: ["choice"] });
+    const page = await app.open(1280);
+    for (const name of ["Theme", "Layout", "Kind", "Author"])
+      expect({
+        name,
+        problems: await patternProblems(
+          page,
+          `[role=radiogroup][aria-label="${name}"]`,
+          "radio-group",
+        ),
+      }).toEqual({ name, problems: [] });
+    // Its suggestions open on what is typed: tags after a #.
+    await page.getByRole("combobox", { name: "Search" }).fill("#");
+    expect(await patternProblems(page, "[role=combobox]", "combobox")).toEqual([]);
+  });
+});

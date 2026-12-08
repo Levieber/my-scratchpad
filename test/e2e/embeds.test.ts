@@ -108,7 +108,7 @@ describeE2E("embedded views", () => {
     );
 
     await embedded.locator("button[aria-haspopup]", { hasText: /^Columns/ }).click();
-    await page.getByRole("button", { name: "Tags", exact: true }).click();
+    await page.getByRole("radio", { name: "Tags", exact: true }).click();
     await page.getByLabel("A column per tag, in order").fill("urgent, later");
     await page.getByRole("button", { name: "Show" }).click();
     await embedded.getByRole("region", { name: "urgent" }).waitFor();
@@ -165,8 +165,8 @@ describeE2E("embedded views", () => {
     await page.getByRole("button", { name: "Back to list" }).click();
     await page.getByRole("combobox", { name: "Search" }).fill("#embtable");
     await page
-      .getByRole("group", { name: "Layout" })
-      .getByRole("button", { name: "Table" })
+      .getByRole("radiogroup", { name: "Layout" })
+      .getByRole("radio", { name: "Table" })
       .click();
     const header = page
       .getByRole("navigation", { name: "Notes" })

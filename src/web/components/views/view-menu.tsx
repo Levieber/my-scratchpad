@@ -54,7 +54,7 @@ export function ViewMenu({ view: v, active }: { view: View; active: boolean }) {
             size="icon-xs"
             className={cn(
               "-ml-1 rounded-full text-muted-foreground hover:bg-transparent",
-              active && "text-foreground",
+              active && "text-background hover:text-background",
             )}
           />
         }

@@ -49,6 +49,8 @@ export type App = {
     get: (id: string) => Promise<Note>;
     append: (id: string, text: string) => Promise<Note>;
     saveView: (view: NewView) => Promise<View>;
+    /** Shares the note by link (its embeds left out). */
+    share: (id: string) => Promise<unknown>;
   };
 };
 
@@ -113,6 +115,7 @@ export function useApp({ prebuilt }: { prebuilt?: () => Promise<string> } = {}):
     get: (id) => call("GET", `/api/notes/${id}`),
     append: (id, text) => call("POST", `/api/notes/${id}/append`, { text }),
     saveView: (view) => call("POST", "/api/views", view),
+    share: (id) => call("POST", `/api/notes/${id}/share`, { embeds: false }),
   };
 
   app.context = async (width = 1280) => {
@@ -265,3 +268,13 @@ export const violations = (page: Page) =>
     }
     return found;
   }, TARGETS);
+
+/** The focused element's accessible name, and the section of the list it is in. */
+export const focused = (page: Page) =>
+  page.evaluate(() => {
+    const el = document.activeElement as HTMLElement | null;
+    return {
+      name: el?.getAttribute("aria-label") ?? el?.innerText ?? "",
+      section: el?.closest("section")?.getAttribute("aria-label") ?? null,
+    };
+  });

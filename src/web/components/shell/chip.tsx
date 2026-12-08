@@ -2,12 +2,12 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { ChevronDownIcon, XIcon } from "lucide-react";
 
 import { Button } from "@/web/components/ui/button";
-import { ToggleGroupItem } from "@/web/components/ui/toggle-group";
+import { RadioToggle, ToggleGroupItem } from "@/web/components/ui/toggle-group";
 import { cn } from "@/web/lib/utils";
 
-// The chips above the list (filters, saved views, tags): one shape, one pressed look, so a row of
-// them reads as one control. docs/design-system.md, "Chips".
-const chipVariants = cva("rounded-full font-normal aria-pressed:border-primary", {
+// The chips above the list (filters, saved views, tags): one shape, and Toggle's chosen look (a
+// solid fill), so a row of them reads as one control. docs/design-system.md, "Chips".
+const chipVariants = cva("rounded-full font-normal", {
   variants: {
     size: {
       sm: "h-6 min-w-6 gap-1 px-2 text-xs",
@@ -19,17 +19,21 @@ const chipVariants = cva("rounded-full font-normal aria-pressed:border-primary",
 
 /** A chip that is pressed or not, inside a ToggleGroup (one tab stop, arrow keys between). */
 export function ChipToggle({
+  className,
+  ...props
+}: Omit<React.ComponentProps<typeof ToggleGroupItem>, "size" | "variant">) {
+  return <ToggleGroupItem variant="outline" className={cn(chipVariants(), className)} {...props} />;
+}
+
+/** A chip that is one choice of several, inside a RadioToggleGroup (a filter's values). */
+export function ChipRadio({
   size,
   className,
   ...props
-}: Omit<React.ComponentProps<typeof ToggleGroupItem>, "size" | "variant"> &
+}: Omit<React.ComponentProps<typeof RadioToggle>, "size" | "variant"> &
   VariantProps<typeof chipVariants>) {
   return (
-    <ToggleGroupItem
-      variant="outline"
-      className={cn(chipVariants({ size }), className)}
-      {...props}
-    />
+    <RadioToggle variant="outline" className={cn(chipVariants({ size }), className)} {...props} />
   );
 }
 

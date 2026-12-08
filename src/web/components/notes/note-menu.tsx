@@ -36,6 +36,8 @@ export function NoteMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
+        // Pin and Move to draw the note elsewhere (Pinned, another column): focus follows it.
+        focusKey={`note-menu:${n.id}`}
         render={
           <Button
             variant="ghost"
