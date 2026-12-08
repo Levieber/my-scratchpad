@@ -7,6 +7,7 @@ import type {
   NoteDiff,
   NoteInput,
   NewView,
+  ResolvedLink,
   Revision,
   Share,
   SharedNote,
@@ -26,6 +27,7 @@ export type {
   Note,
   NoteDiff,
   NoteInput,
+  ResolvedLink,
   Revision,
   Share,
   SharedNote,
@@ -53,6 +55,16 @@ export class ApiError extends Error {
 }
 
 export const isApiError = (e: unknown, code: string) => e instanceof ApiError && e.code === code;
+
+/**
+ * A poll's read of a note, answered with `gone` once the note is deleted elsewhere: there is
+ * nothing to tell the person at every poll, as "Note not found" would.
+ */
+export const unlessGone = <T, G>(read: Promise<T>, gone: G) =>
+  read.catch((e: unknown): G => {
+    if (isApiError(e, "noteNotFound")) return gone;
+    throw e;
+  });
 
 const TOKEN_KEY = "pad-token";
 
@@ -128,6 +140,7 @@ export const api = {
   },
   get: (id: string) => req<Note>("GET", `/api/notes/${id}`),
   backlinks: (id: string) => req<Note[]>("GET", `/api/notes/${id}/backlinks`),
+  links: (id: string) => req<ResolvedLink[]>("GET", `/api/notes/${id}/links`),
   create: (input: NoteInput) => req<Note>("POST", "/api/notes", input),
   /** With `ifMatch` (the updated_at the edit started from), refused if the note changed since. */
   update: (id: string, patch: NoteInput, ifMatch?: string) =>

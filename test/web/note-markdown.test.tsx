@@ -116,6 +116,24 @@ describe("rendering is a trust boundary", () => {
     expect(render("See [[Launch plan]].")).not.toContain("<button");
   });
 
+  test("a link to a note nobody has yet looks missing, and still opens", () => {
+    const html = renderToStaticMarkup(
+      <NoteMarkdown
+        body={"See [[Launch plan]] and [[Someday|one day]]."}
+        onOpenLink={() => {}}
+        isMissing={(target) => target === "Someday"}
+      />,
+    );
+    const [found, missing] = html.match(/<button[^>]*>.*?<\/button>/g) ?? [];
+    expect(found).toContain("text-primary");
+    expect(found).not.toContain("No note yet");
+    expect(missing).toContain("text-muted-foreground");
+    expect(missing).toContain("decoration-dotted");
+    expect(missing).not.toContain("text-primary");
+    expect(missing).toContain("one day");
+    expect(missing).toContain("No note yet: click to create it");
+  });
+
   test("a pad-view block shows live where the Read view does, and as its text elsewhere", () => {
     const body = "Todo:\n\n```pad-view\nquery: #todo\nlayout: grid\n```\n\n- [ ] after";
     const seen: unknown[] = [];

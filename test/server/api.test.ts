@@ -302,6 +302,51 @@ describe("notes API", () => {
     expect(await names(newer.id)).toEqual(["Reader"]);
   });
 
+  test("a note's links: each with the note it names, as backlinks read it, or null", async () => {
+    const post = async (body: string) => (await call("POST", "/api/notes", { body })).data as Note;
+    const plan = await post("# Launch plan");
+    const gone = await post("# Old idea");
+    await call("DELETE", `/api/notes/${gone.id}`);
+    const source = await post(
+      [
+        "# Kickoff",
+        "See [[launch PLAN]], [[Someday]] and [[Old idea]].",
+        `Against [[${plan.id}|the plan]]; \`[[In code]]\` is an example.`,
+        "```",
+        "[[Fenced]]",
+        "```",
+      ].join("\n"),
+    );
+    const links = async (id: string) => (await call("GET", `/api/notes/${id}/links`)).data;
+    const named = { id: plan.id, title: "Launch plan" };
+    expect(await links(source.id)).toEqual([
+      { target: "launch PLAN", text: "launch PLAN", note: named },
+      { target: "Someday", text: "Someday", note: null },
+      { target: "Old idea", text: "Old idea", note: null },
+      { target: plan.id, text: "the plan", note: named },
+    ]);
+
+    // A newer note with the title is what the link names now, as it is for backlinks.
+    const newer = await post("# Launch plan\nthe second one");
+    const someday = await post("# Someday");
+    const [first, second] = await links(source.id);
+    expect(first.note).toEqual({ id: newer.id, title: "Launch plan" });
+    expect(second.note).toEqual({ id: someday.id, title: "Someday" });
+
+    expect(await links(plan.id)).toEqual([]);
+    expect((await call("GET", "/api/notes/missing-0001/links")).status).toBe(404);
+
+    // Polled while the note is open, as backlinks are: 304 until something is written.
+    for (const path of [`/api/notes/${source.id}/links`, `/api/notes/${plan.id}/backlinks`]) {
+      const etag = (await call("GET", path)).headers.get("etag")!;
+      expect((await call("GET", path, undefined, { "if-none-match": etag })).status).toBe(304);
+      await post("# Garden plan");
+      expect((await call("GET", path, undefined, { "if-none-match": etag })).status).toBe(200);
+    }
+    const doc = (await call("GET", "/openapi.json")).data;
+    expect(doc.paths["/api/notes/{id}/links"].get.operationId).toBe("listLinks");
+  });
+
   test("saved views: create, list by name, delete", async () => {
     const made = await call("POST", "/api/views", {
       name: " Agent logs ",

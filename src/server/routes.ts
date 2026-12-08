@@ -139,7 +139,11 @@ export const routes = (
         }),
 
         resource("/api/notes/:id/backlinks", {
-          GET: Effect.map(Effect.flatMap(routeId, store.backlinks), (notes) => json(notes)),
+          GET: Effect.flatMap(routeId, (id) => polled(store.version, store.backlinks(id))),
+        }),
+
+        resource("/api/notes/:id/links", {
+          GET: Effect.flatMap(routeId, (id) => polled(store.version, store.links(id))),
         }),
 
         resource("/api/notes/:id/revisions", {

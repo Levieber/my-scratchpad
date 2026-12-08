@@ -6,8 +6,15 @@ import { sameTitle } from "@/shared/links";
 import { openNote } from "@/web/hooks/editor.hook";
 import { newNote } from "@/web/hooks/focus";
 import { listedNote } from "@/web/hooks/notes.hook";
-import { usePending } from "@/web/hooks/pending.hook";
-import { api, ApiError, type Note, Unauthorized } from "@/web/lib/api";
+import { useOnServer, usePending } from "@/web/hooks/pending.hook";
+import {
+  api,
+  ApiError,
+  type Note,
+  type ResolvedLink,
+  Unauthorized,
+  unlessGone,
+} from "@/web/lib/api";
 import { pendingUnder } from "@/web/lib/pending";
 import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
 
@@ -196,10 +203,44 @@ export async function openLink(target: string) {
 
 /** The notes linking to `note` (`[[its title]]`, `[[its id]]`), latest first. */
 export function useBacklinks(note: Note) {
+  const asked = useOnServer(note.id);
   const { data } = useQuery({
     queryKey: keys.backlinks(note.id),
-    queryFn: () => api.backlinks(note.id),
+    queryFn: asked ? () => unlessGone(api.backlinks(asked), EMPTY) : skipToken,
     refetchInterval: POLL_MS,
   });
   return data ?? EMPTY;
+}
+
+/**
+ * A note's links as the server resolves them: which name no note yet, and following one to the
+ * note the server named, the same one its look promised, even where the search can't find it by
+ * title. A link the server hasn't answered for (written since, or offline) is found as openLink
+ * finds it.
+ */
+const readLinks = (links: ResolvedLink[]) => {
+  const named = new Map(links.map((l) => [l.target, l.note]));
+  return {
+    isMissing: (target: string) => named.get(target) === null,
+    follow: (target: string) => {
+      const note = named.get(target);
+      void (note ? openNote(note.id) : openLink(target));
+    },
+  };
+};
+
+/**
+ * The links in note `id` (`GET …/links`). Undefined until the server answers, and for a note it
+ * hasn't seen: a link is drawn missing only when the server says so, never because it couldn't
+ * be asked.
+ */
+export function useNoteLinks(id: string | undefined) {
+  const asked = useOnServer(id);
+  const { data } = useQuery({
+    queryKey: keys.links(id ?? ""),
+    queryFn: asked ? () => unlessGone(api.links(asked), EMPTY) : skipToken,
+    refetchInterval: POLL_MS,
+    select: readLinks,
+  });
+  return data;
 }

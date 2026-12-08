@@ -150,6 +150,15 @@ export type NewView = ViewPatch & { name: string; query: string };
 
 export type Tag = { tag: string; count: number };
 
+/** The note a `[[link]]` names. */
+export type LinkedNote = { id: string; title: string };
+
+/**
+ * `GET /api/notes/:id/links`: a link in the body as written (shared/links.ts), and the note it
+ * names, or null when no note has that id or title.
+ */
+export type ResolvedLink = { target: string; text: string; note: LinkedNote | null };
+
 /** `GET /api/notes/:id/diff`: `from` null means compared with an empty note. */
 export type NoteDiff = {
   note_id: string;

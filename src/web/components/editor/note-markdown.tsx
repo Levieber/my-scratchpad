@@ -11,6 +11,7 @@ import {
   EmbedRenderer,
   LinkActions,
   LinkTargets,
+  MissingLinks,
   TaskActions,
 } from "@/web/components/editor/markdown-elements";
 import { highlight } from "@/web/lib/highlight";
@@ -21,6 +22,7 @@ export function NoteMarkdown({
   onToggle,
   onOpenLink,
   linkTo,
+  isMissing,
   renderEmbed,
 }: {
   body: string;
@@ -30,6 +32,8 @@ export function NoteMarkdown({
   onOpenLink?: (target: string) => void;
   /** Where a link to another note leads instead, as an address; null for nowhere (lib's LinkTargets). */
   linkTo?: (target: string) => string | null;
+  /** Whether a link names no note yet, so following it starts one; absent, none is drawn missing. */
+  isMissing?: ((target: string) => boolean) | undefined;
   /** Shows an embedded view live; absent, it is shown as the block it is written as. */
   renderEmbed?: (embed: Embed) => ReactNode;
 }) {
@@ -42,11 +46,13 @@ export function NoteMarkdown({
     <TaskActions.Provider value={actions}>
       <LinkActions.Provider value={onOpenLink ?? null}>
         <LinkTargets.Provider value={linkTo ?? null}>
-          <EmbedRenderer.Provider value={renderEmbed ?? null}>
-            <Markdown components={elements} highlighter={highlight}>
-              {document}
-            </Markdown>
-          </EmbedRenderer.Provider>
+          <MissingLinks.Provider value={isMissing ?? null}>
+            <EmbedRenderer.Provider value={renderEmbed ?? null}>
+              <Markdown components={elements} highlighter={highlight}>
+                {document}
+              </Markdown>
+            </EmbedRenderer.Provider>
+          </MissingLinks.Provider>
         </LinkTargets.Provider>
       </LinkActions.Provider>
     </TaskActions.Provider>

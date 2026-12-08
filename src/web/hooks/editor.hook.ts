@@ -3,8 +3,8 @@ import { useEffect, useSyncExternalStore } from "react";
 
 import { bodyRef } from "@/web/hooks/focus";
 import { listedNote } from "@/web/hooks/notes.hook";
-import { useUnsyncedIds } from "@/web/hooks/pending.hook";
-import { api, isApiError, type Note, Unauthorized } from "@/web/lib/api";
+import { useOnServer } from "@/web/hooks/pending.hook";
+import { api, type Note, Unauthorized, unlessGone } from "@/web/lib/api";
 import { handle } from "@/web/lib/failures";
 import { localNote } from "@/web/lib/pending";
 import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
@@ -54,18 +54,11 @@ export function removeNote(note?: Note) {
  */
 export function useLiveOpenNote() {
   const { current } = useEditor();
-  const unsynced = useUnsyncedIds();
-  const id = current && !unsynced.has(current.id) ? current.id : null;
+  const id = useOnServer(current?.id);
   const { data, dataUpdatedAt } = useQuery({
     queryKey: keys.note(id ?? ""),
     // Deleted elsewhere: nothing comes in; the editor keeps what it shows.
-    queryFn: id
-      ? () =>
-          api.get(id).catch((e: unknown) => {
-            if (isApiError(e, "noteNotFound")) return null;
-            throw e;
-          })
-      : skipToken,
+    queryFn: id ? () => unlessGone(api.get(id), null) : skipToken,
     refetchInterval: POLL_MS,
   });
   // Every answer, not only a changed one: one skipped while the person typed applies after.

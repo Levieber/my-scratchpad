@@ -5,9 +5,9 @@ import * as Option from "effect/Option";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import { progress } from "@/shared/checklist";
-import type { Note, NoteInput, Tag } from "@/shared/domain";
+import type { LinkedNote, Note, NoteInput, ResolvedLink, Tag } from "@/shared/domain";
 import { newId } from "@/shared/ids";
-import { noteLinks, sameTitle } from "@/shared/links";
+import { noteLinks, sameTitle, targetsIn, titleKey } from "@/shared/links";
 import { applyEdits, type Edit } from "@/shared/replace";
 import { deriveTitle } from "@/shared/title";
 
@@ -315,28 +315,46 @@ export const makeNotes = (
     );
 
   /**
-   * The note each `[[target]]` names, by id: an id first, else the latest note with that title,
-   * as backlinks and the PWA read a link. Targets that name no note are left out.
+   * The note each `[[target]]` names: an id first, else the latest note with that title, as
+   * backlinks and the PWA read a link. Targets that name no note are left out.
    */
-  const resolveLinks = (targets: readonly string[]) =>
+  const notesNamed = (targets: readonly string[]) =>
     run(
       Effect.gen(function* () {
-        const found = new Map<string, string>();
+        const found = new Map<string, LinkedNote>();
         if (!targets.length) return found;
-        const notes = yield* sql<{ id: string; title: string }>`
+        const notes = yield* sql<LinkedNote>`
           SELECT id, title FROM notes WHERE deleted_at IS NULL ORDER BY updated_at DESC, rowid DESC`;
-        const ids = new Set(notes.map((n) => n.id));
+        const byId = new Map(notes.map((n) => [n.id, n]));
+        // Latest first, so the first note with a title is the one it names.
+        const byTitle = new Map<string, LinkedNote>();
+        for (const n of notes)
+          if (!byTitle.has(titleKey(n.title))) byTitle.set(titleKey(n.title), n);
         for (const target of targets) {
-          const id = ids.has(target) ? target : notes.find((n) => sameTitle(n.title, target))?.id;
-          if (id) found.set(target, id);
+          const named = byId.get(target) ?? byTitle.get(titleKey(target));
+          if (named) found.set(target, named);
         }
         return found;
       }),
     );
 
+  /** The id of the note each `[[target]]` names (notesNamed). */
+  const resolveLinks = (targets: readonly string[]) =>
+    Effect.map(notesNamed(targets), (named) => new Map([...named].map(([t, n]) => [t, n.id])));
+
+  /** The links in a note's body, in order, each with the note it names or null (notesNamed). */
+  const links = (id: string) =>
+    Effect.gen(function* () {
+      const { body } = yield* run(getNote(id));
+      const named = yield* notesNamed(targetsIn(body));
+      const found = noteLinks(body);
+      return found.map((l): ResolvedLink => ({ ...l, note: named.get(l.target) ?? null }));
+    });
+
   return {
     list,
     backlinks,
+    links,
     resolveLinks,
     checkParent,
     get: (id: string) => run(getNote(id)),
