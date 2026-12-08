@@ -743,7 +743,7 @@ function renderRail() {
       <div class="rail-footer">
         <div class="rail-group" style="gap:1px">
           <button class="rail-item" style="min-height:28px" data-active="${s === "agents"}" data-action="nav" data-screen="agents">
-            <span class="ri-i">${ICONS.bot}</span><span class="ri-t">Agents</span><span class="count-pill">3</span>
+            <span class="ri-i">${ICONS.bot}</span><span class="ri-t">Agents</span><span class="ri-c">3</span>
           </button>
           <button class="rail-item" style="min-height:28px" data-active="${s === "shared"}" data-action="nav" data-screen="shared">
             <span class="ri-i">${ICONS.link}</span><span class="ri-t">Shared</span><span class="ri-c">2</span>
@@ -792,24 +792,24 @@ function renderHome(phone) {
             <div class="sec-head"><h2 class="sec-label">Spaces</h2></div>
             <div class="spaces-grid">
               <button class="space-card" data-action="nav" data-screen="writing" aria-label="Open Blog space">
-                <div class="sc-top"><span class="sc-icon">${ICONS.pen}</span><span class="sc-stat">4 notes</span></div>
+                <div class="sc-top"><span class="sc-icon">${ICONS.pen}</span><span class="sc-stat">4 notes · 2m ago</span></div>
                 <div class="sc-title">Blog</div>
                 <div class="sc-desc">Drafts, outlines & published posts</div>
               </button>
               <button class="space-card" data-action="nav" data-screen="finances" aria-label="Open Finances space">
-                <div class="sc-top"><span class="sc-icon">${ICONS.table}</span><span class="sc-stat">12 notes</span></div>
+                <div class="sc-top"><span class="sc-icon">${ICONS.table}</span><span class="sc-stat">12 notes · 24m ago</span></div>
                 <div class="sc-title">Finances</div>
                 <div class="sc-desc">Monthly budget, bills & tax notes</div>
               </button>
               <button class="space-card" data-action="nav" data-screen="tasks" aria-label="Open Launch plan space">
-                <div class="sc-top"><span class="sc-icon">${ICONS.board}</span><span class="sc-stat">3/4 done</span></div>
+                <div class="sc-top"><span class="sc-icon">${ICONS.board}</span><span class="sc-stat">8 notes · 3/4</span></div>
                 <div class="sc-title">Launch plan</div>
                 <div class="sc-desc">Beta rollout, press kit & feedback</div>
               </button>
-              <button class="space-card" data-action="nav" data-screen="agents" aria-label="Open Agents review">
-                <div class="sc-top"><span class="sc-icon">${ICONS.bot}</span><span class="count-pill">3</span></div>
-                <div class="sc-title">Agent updates</div>
-                <div class="sc-desc">Unreviewed edits from claude</div>
+              <button class="space-card" data-action="nav" data-screen="all" aria-label="Open Home & Life space">
+                <div class="sc-top"><span class="sc-icon">${ICONS.home}</span><span class="sc-stat">9 notes · 2d ago</span></div>
+                <div class="sc-title">Home &amp; Life</div>
+                <div class="sc-desc">Recipes, maintenance & trips</div>
               </button>
             </div>
           </section>
