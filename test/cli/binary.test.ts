@@ -108,9 +108,17 @@ describe("compiled pad", () => {
     expect(whole.out).toBe(`exported ${archive.notes.length} notes to ${file} with their history`);
     expect(archive.notes[0].revisions.length).toBeGreaterThan(0);
 
+    const fullAgain = await run(["import", file]);
+    expect([fullAgain.code, fullAgain.out]).toEqual([
+      0,
+      `created 0, skipped ${archive.notes.length} existing\nactivity: created 0, skipped ${archive.activity.length} existing`,
+    ]);
+
     const bare = await run(["export", file, "--no-history"]);
     expect(bare.out).toBe(`exported ${archive.notes.length} notes to ${file}`);
-    expect(JSON.parse(readFileSync(file, "utf8")).notes[0]).not.toHaveProperty("revisions");
+    const bareArchive = JSON.parse(readFileSync(file, "utf8"));
+    expect(bareArchive.notes[0]).not.toHaveProperty("revisions");
+    expect(bareArchive).not.toHaveProperty("activity");
 
     const again = await run(["import", file]);
     expect([again.code, again.out]).toEqual([
@@ -497,6 +505,32 @@ describe("compiled pad", () => {
       notes: Note[];
     };
     expect(byParent.notes.map((n) => n.id)).toEqual([child]);
+  });
+
+  test("lists the activity log with filters and --json", async () => {
+    const id = (await run(["add", "Activity CLI note"], "", { PAD_AUTHOR: "cli-agent" })).out;
+    await run(["pin", id], "", { PAD_AUTHOR: "cli-agent" });
+
+    const text = await run(["activity", "--target", id, "--author", "agent", "--unreviewed"]);
+    expect(text.code).toBe(0);
+    expect(text.out).toContain("note.pin");
+    expect(text.out).toContain("note.create");
+    expect(text.out).toContain("cli-agent");
+
+    const asJson = await run(["activity", "--target", id, "--json"]);
+    expect(asJson.code).toBe(0);
+    const entries = JSON.parse(asJson.out) as { action: string; author: string; target: string }[];
+    expect(entries.map((e) => [e.action, e.author, e.target])).toEqual([
+      ["note.pin", "cli-agent", id],
+      ["note.create", "cli-agent", id],
+    ]);
+
+    const reviewed = await run(["activity", "--target", id, "--reviewed"]);
+    expect([reviewed.code, reviewed.out]).toEqual([0, "(no activity)"]);
+
+    const conflict = await run(["activity", "--reviewed", "--unreviewed"]);
+    expect(conflict.code).toBe(1);
+    expect(conflict.err).toContain("--reviewed");
   });
 
   test("serves the PWA and its root files from inside the executable", async () => {

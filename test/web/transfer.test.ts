@@ -62,12 +62,14 @@ describe("what is imported", () => {
           created: 1,
           views: { created: 2, skipped: 0 },
           pins: { created: 1, skipped: 1 },
+          activity: { created: 3, skipped: 1 },
         }),
       ),
     ).toEqual([
       "1 note imported.",
       "2 saved searches imported.",
       "1 pin imported, 1 already here.",
+      "3 activity entries imported, 1 already here.",
     ]);
   });
 

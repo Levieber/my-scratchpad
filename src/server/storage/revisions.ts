@@ -43,7 +43,7 @@ export const makeRevisions = (sql: SqlClient.SqlClient) => {
     const previous = fold ? before : last;
     if (fold && previous && sameContent(previous, note)) {
       yield* sql`DELETE FROM note_revisions WHERE id = ${last.id}`;
-      return;
+      return { kind: "dropped", id: last.id };
     }
     const content = {
       title: note.title,
@@ -53,9 +53,13 @@ export const makeRevisions = (sql: SqlClient.SqlClient) => {
       updated_at: note.updated_at,
       ...diffStats(previous?.body ?? "", note.body),
     };
-    if (fold) yield* sql`UPDATE note_revisions SET ${sql.update(content)} WHERE id = ${last.id}`;
-    else
-      yield* sql`INSERT INTO note_revisions ${sql.insert({ ...content, note_id: note.id, author })}`;
+    if (fold) {
+      yield* sql`UPDATE note_revisions SET ${sql.update(content)} WHERE id = ${last.id}`;
+      return { kind: "folded", id: last.id };
+    }
+    const [inserted] = yield* sql<{ id: number }>`
+      INSERT INTO note_revisions ${sql.insert({ ...content, note_id: note.id, author })} RETURNING id`;
+    return { kind: "created", id: inserted!.id };
   });
 
   return {

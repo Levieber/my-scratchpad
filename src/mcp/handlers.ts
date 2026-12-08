@@ -59,6 +59,8 @@ export const Handlers = Notes.toLayer(
           client.update(id, revisionContent(r), { ifMatch: if_match }),
         ),
       scratchpad_diff: ({ id, ...q }) => client.diff(id, q),
+      scratchpad_activity: ({ author, since, target, reviewed, limit, offset }) =>
+        client.activity({ author, since, target, reviewed, limit: limit ?? 20, offset }),
       scratchpad_delete: ({ id, if_match }) =>
         Effect.as(client.delete(id, { ifMatch: if_match }), {
           deleted: id,

@@ -11,6 +11,7 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
 import { ClientConfig } from "@/config/client";
+import type { ActivityEntry } from "@/shared/activity";
 import type { ExportArchive, ImportResult } from "@/shared/archive";
 import type { Health } from "@/shared/build";
 import type {
@@ -41,6 +42,19 @@ export type ListParams = {
   tag?: readonly string[] | undefined;
   /** Only the notes under this page; `none` for those at the top. */
   parent?: string | undefined;
+  limit?: number | undefined;
+  offset?: number | undefined;
+};
+
+/** `GET /api/activity` parameters. */
+export type ActivityParams = {
+  /** `human`, `agent` (anyone else), or an author's name. */
+  author?: string | undefined;
+  /** ISO date-time; entries at or after this time. */
+  since?: string | undefined;
+  /** Only entries for this note or view id. */
+  target?: string | undefined;
+  reviewed?: boolean | undefined;
   limit?: number | undefined;
   offset?: number | undefined;
 };
@@ -204,6 +218,8 @@ const make = Effect.fnUntraced(function* ({
       id: string,
       q: { from?: number | undefined; to?: number | undefined; since?: string | undefined } = {},
     ) => req<NoteDiff>("GET", `${note(id)}/diff${query(q)}`),
+    /** Every write to the scratchpad, newest first. */
+    activity: (q: ActivityParams = {}) => req<ActivityEntry[]>("GET", `/api/activity${query(q)}`),
   };
 });
 

@@ -146,4 +146,31 @@ describe("parseArchive", () => {
     expect(parsed.pins.map((p) => p.note_id)).toEqual(["note-0002"]);
     expect(parsed.rejected.map((r) => r.item)).toEqual(["note 1", "view 1", "pin 1"]);
   });
+
+  test("reads optional activity entries in version 2 and rejects bad ones alone", () => {
+    const entry = {
+      created_at: at,
+      author: "claude-code",
+      action: "note.create" as const,
+      target: "note-0001",
+      detail: { revision_index: 0 },
+      reviewed_at: null,
+    };
+    const parsed = ok(
+      archive({
+        activity: [
+          entry,
+          { created_at: "nope", author: "a", action: "note.create", target: "x" },
+          { created_at: at, author: "a", action: "note.unknown", target: "x" },
+        ],
+      }),
+    );
+    expect(parsed.hasActivity).toBe(true);
+    expect(parsed.activity).toEqual([entry]);
+    expect(parsed.rejected.map((r) => r.item)).toEqual(["activity 2", "activity 3"]);
+
+    const without = ok(archive());
+    expect(without.hasActivity).toBe(false);
+    expect(without.activity).toEqual([]);
+  });
 });

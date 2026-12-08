@@ -6,6 +6,7 @@ import type * as SqlClient from "effect/sql/SqlClient";
 import type { Note } from "@/shared/domain";
 import { SHARE_TOKEN } from "@/shared/ids";
 
+import type { ActivityLog } from "./activity";
 import { NoteNotFound, ShareNotFound } from "./errors";
 import { decodeNote, NOTE_COLUMNS } from "./rows";
 import { nowIso, run } from "./sql";
@@ -25,7 +26,7 @@ const mintToken = () =>
 
 const SHARE_COLUMNS = "s.note_id, n.title, s.token, s.created_at, s.via";
 
-export const makeShares = (sql: SqlClient.SqlClient) => {
+export const makeShares = (sql: SqlClient.SqlClient, activity: ActivityLog) => {
   const shareRow = (id: string) =>
     Effect.map(
       sql<ShareRow>`SELECT ${sql.literal(SHARE_COLUMNS)} FROM shares s JOIN notes n ON n.id = s.note_id
@@ -39,9 +40,12 @@ export const makeShares = (sql: SqlClient.SqlClient) => {
       (rows) => rows.length > 0,
     );
 
-  const insert = (id: string, via: string | null) =>
+  const insert = (id: string, via: string | null, author: string) =>
     Effect.gen(function* () {
-      yield* sql`INSERT INTO shares ${sql.insert({ note_id: id, token: mintToken(), created_at: yield* nowIso, via })}`;
+      const now = yield* nowIso;
+      yield* sql`INSERT INTO shares ${sql.insert({ note_id: id, token: mintToken(), created_at: now, via })}`;
+      // Never store the share token in activity: it is a secret.
+      yield* activity.append({ created_at: now, author, action: "note.share", target: id });
     });
 
   return {
@@ -68,16 +72,16 @@ export const makeShares = (sql: SqlClient.SqlClient) => {
      * `members` that exists and isn't shared yet, as brought in by it. A note shared on its own
      * stays that way. Answers each member's share by its id, and whether the note's own is new.
      */
-    share: (id: string, members: readonly string[] = []) =>
+    share: (id: string, members: readonly string[] = [], author = "human") =>
       run(
         Effect.gen(function* () {
           if (!(yield* exists(id))) return yield* new NoteNotFound({ id });
           const before = yield* shareRow(id);
-          if (Option.isNone(before)) yield* insert(id, null);
+          if (Option.isNone(before)) yield* insert(id, null, author);
           const shared = new Map<string, ShareRow>();
           for (const member of new Set(members)) {
             if (member === id || !(yield* exists(member))) continue;
-            if (Option.isNone(yield* shareRow(member))) yield* insert(member, id);
+            if (Option.isNone(yield* shareRow(member))) yield* insert(member, id, author);
             shared.set(member, Option.getOrThrow(yield* shareRow(member)));
           }
           const share = Option.getOrThrow(yield* shareRow(id));
@@ -86,12 +90,27 @@ export const makeShares = (sql: SqlClient.SqlClient) => {
       ),
 
     /** Revokes the note's link, and those it brought in. Succeeds when it had none. */
-    unshare: (id: string) =>
+    unshare: (id: string, author = "human") =>
       run(
         Effect.gen(function* () {
           if (!(yield* exists(id))) yield* new NoteNotFound({ id });
-          else yield* sql`DELETE FROM shares WHERE note_id = ${id}`;
-        }),
+          else {
+            const revoked = yield* sql<{ note_id: string }>`
+              SELECT note_id FROM shares WHERE note_id = ${id} OR via = ${id}
+              ORDER BY CASE WHEN note_id = ${id} THEN 0 ELSE 1 END, created_at, rowid`;
+            if (revoked.length) {
+              yield* sql`DELETE FROM shares WHERE note_id = ${id}`;
+              const now = yield* nowIso;
+              for (const row of revoked)
+                yield* activity.append({
+                  created_at: now,
+                  author,
+                  action: "note.unshare",
+                  target: row.note_id,
+                });
+            }
+          }
+        }).pipe(sql.withTransaction),
       ),
 
     /** The note shared under `token`, as it is now. */

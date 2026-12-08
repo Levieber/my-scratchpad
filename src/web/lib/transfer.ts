@@ -60,6 +60,7 @@ export function importSummary(result: ImportResult) {
     ),
     ...line(result.views, "saved search", "saved searches"),
     ...line(result.pins, "pin", "pins"),
+    ...(result.activity ? line(result.activity, "activity entry", "activity entries") : []),
   ];
   return lines.length ? lines : ["Nothing to import."];
 }

@@ -182,6 +182,25 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX notes_deleted ON notes(deleted_at) WHERE deleted_at IS NOT NULL",
     ],
   },
+  {
+    // Every write to the scratchpad, kept forever (no cascade on target) so changes can be
+    // reviewed and undone. Nothing is backfilled: the log starts when this ships.
+    id: "0015.activity",
+    statements: [
+      `CREATE TABLE activity (
+         id INTEGER PRIMARY KEY AUTOINCREMENT,
+         created_at TEXT NOT NULL,
+         author TEXT NOT NULL,
+         action TEXT NOT NULL,
+         target TEXT NOT NULL,
+         detail TEXT,
+         reviewed_at TEXT
+       )`,
+      "CREATE INDEX activity_order ON activity(created_at DESC, id DESC)",
+      "CREATE INDEX activity_target ON activity(target, created_at DESC, id DESC)",
+      "CREATE INDEX activity_reviewed ON activity(reviewed_at) WHERE reviewed_at IS NULL",
+    ],
+  },
 ];
 
 /**

@@ -34,6 +34,7 @@ Adding or removing a few tags (`pad set --add-tag`/`--remove-tag`, from the note
 | Read a past revision whole | `GET /api/notes/{id}/revisions/{rev}`                          | History: Read, Changes        | `pad show --rev` | `scratchpad_revision`         |
 | Diff two revisions         | `GET /api/notes/{id}/diff`                                     | History: Diff, Changes        | `pad diff`       | `scratchpad_diff`             |
 | Restore a past revision    | `GET /api/notes/{id}/revisions/{rev}`, `PATCH /api/notes/{id}` | History: Restore this version | `pad revert`     | `scratchpad_restore_revision` |
+| List writes (activity log) | `GET /api/activity`                                            | **No**: not built yet (#30)   | `pad activity`   | `scratchpad_activity`         |
 
 Restoring a past revision reads it and writes back its `title`, `body`, `tags` and `kind` (`revisionContent` in `src/shared/revisions.ts`), keeping the note's page (`parent_id`) and recording a new revision so history is never erased.
 

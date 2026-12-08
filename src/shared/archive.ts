@@ -4,7 +4,7 @@
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
-import { Kind, type Note, NoteId, type View } from "./domain";
+import { ActivityAction, Kind, type Note, NoteId, type View, ViewSnapshot } from "./domain";
 import { KIND_NAMES } from "./kinds";
 import { failedField, inputProblem } from "./validation";
 
@@ -84,6 +84,32 @@ export const ArchivePin = Schema.Struct({
 });
 export type ArchivePin = typeof ArchivePin.Type;
 
+/** What undoing an exported activity entry needs: `revision_index` replaces the database's revision id. */
+export const ArchiveActivityDetail = Schema.Struct({
+  /** 0-based index into the target note's exported `revisions` list (oldest first). */
+  revision_index: Schema.optionalKey(
+    Schema.Int.pipe(Schema.check(Schema.isGreaterThanOrEqualTo(0))),
+  ),
+  previous_parent_id: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  previous: Schema.optionalKey(ViewSnapshot),
+});
+export type ArchiveActivityDetail = typeof ArchiveActivityDetail.Type;
+
+/**
+ * One activity entry as written to an archive, oldest first. The database's own id and revision id
+ * stay out, just like on revisions: the order is the log's order, and `revision_index` names the
+ * target note's revision by position.
+ */
+export const ArchiveActivity = Schema.Struct({
+  created_at: Timestamp,
+  author: Schema.String,
+  action: ActivityAction,
+  target: Schema.String,
+  detail: Schema.optionalKey(Schema.NullOr(ArchiveActivityDetail)),
+  reviewed_at: Schema.optionalKey(Schema.NullOr(Timestamp)),
+});
+export type ArchiveActivity = typeof ArchiveActivity.Type;
+
 /** A note as `GET /api/export` writes it: all of the note but what is derived on each read. */
 export type ExportedNote = Omit<Note, "progress" | "subpages"> & {
   revisions?: ArchiveRevision[];
@@ -104,6 +130,8 @@ export type ExportArchive = {
   notes: ExportedNote[];
   views: ExportedView[];
   pins: { note_id: string; pinned_at: string }[];
+  /** Oldest first; present on whole exports, left out on filtered subsets (optional in v2). */
+  activity?: ArchiveActivity[];
 };
 
 /** `GET /api/import`: what a client may send, and that this server imports at all. */
@@ -120,6 +148,7 @@ export type ImportTally = { created: number; skipped: number };
 export type ImportResult = ImportTally & {
   views: ImportTally;
   pins: ImportTally;
+  activity?: ImportTally;
   failed: { item: string; message: string }[];
 };
 
@@ -129,6 +158,9 @@ export type Archive = {
   notes: ArchiveNote[];
   views: ArchiveView[];
   pins: ArchivePin[];
+  activity: ArchiveActivity[];
+  /** True when the archive carried an `activity` list (even if empty); false on v1 or older v2. */
+  hasActivity: boolean;
   /** Items that could not be read, each by its position ("note 3"): a bad one costs only itself. */
   rejected: { item: string; message: string }[];
 };
@@ -149,6 +181,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 /** One kind of item: how it decodes, what its rejection says, and the rule beyond its shape. */
 type Part<A> = {
   label: string;
+  plural?: string;
   decode: (item: unknown) => Result.Result<A, Schema.SchemaError>;
   explain: (item: unknown, error: Schema.SchemaError) => string;
   check?: (read: A) => string | undefined;
@@ -177,13 +210,22 @@ const parts = {
     decode: Schema.decodeUnknownResult(ArchivePin),
     explain: () => "note_id must be a string",
   } satisfies Part<ArchivePin>,
+  activity: {
+    label: "activity",
+    plural: "activity",
+    decode: Schema.decodeUnknownResult(ArchiveActivity),
+    explain: (item, error) => (isObject(item) ? inputProblem(error) : "not an activity object"),
+  } satisfies Part<ArchiveActivity>,
 };
 
 /** Reads `list` item by item: the ones that decode, and the rest into `rejected`. */
 function readItems<A>(part: Part<A>, list: unknown, rejected: Archive["rejected"]): A[] {
   if (list === undefined) return [];
   if (!Array.isArray(list)) {
-    rejected.push({ item: part.label, message: `${part.label}s must be a list` });
+    rejected.push({
+      item: part.label,
+      message: `${part.plural ?? `${part.label}s`} must be a list`,
+    });
     return [];
   }
   const read: A[] = [];
@@ -210,7 +252,18 @@ export function parseArchive(data: unknown): ParsedArchive {
   const rejected: Archive["rejected"] = [];
   if (Array.isArray(data)) {
     const notes = readItems(parts.note, data, rejected);
-    return { ok: true, archive: { version: 1, notes, views: [], pins: [], rejected } };
+    return {
+      ok: true,
+      archive: {
+        version: 1,
+        notes,
+        views: [],
+        pins: [],
+        activity: [],
+        hasActivity: false,
+        rejected,
+      },
+    };
   }
   if (!isObject(data))
     return refuse("invalidImport", "Expected a file made by `pad export`: an archive or an array.");
@@ -236,6 +289,8 @@ export function parseArchive(data: unknown): ParsedArchive {
       notes: readItems(parts.note, data["notes"], rejected),
       views: readItems(parts.view, data["views"], rejected),
       pins: readItems(parts.pin, data["pins"], rejected),
+      activity: readItems(parts.activity, data["activity"], rejected),
+      hasActivity: Array.isArray(data["activity"]),
       rejected,
     },
   };

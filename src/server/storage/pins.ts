@@ -4,16 +4,21 @@ import type * as SqlClient from "effect/sql/SqlClient";
 
 import { MAX_PINS } from "@/shared/pins";
 
+import type { ActivityLog } from "./activity";
 import { NoteNotFound, PinLimit } from "./errors";
 import { ALIVE, decodeNote, NOTE_COLUMNS } from "./rows";
 import { nowIso, run } from "./sql";
 
-export const makePins = (sql: SqlClient.SqlClient) => {
+export const makePins = (sql: SqlClient.SqlClient, activity: ActivityLog) => {
   /**
    * Pinning a pinned note changes nothing ("skipped"), so a retried request can't hit the limit. A
    * note in the trash keeps its pin for when it is restored, but neither shows nor counts.
    */
-  const insertPin = (id: string, pinnedAt?: string, { trash = false } = {}) =>
+  const insertPin = (
+    id: string,
+    pinnedAt?: string,
+    { trash = false, author }: { trash?: boolean; author?: string } = {},
+  ) =>
     Effect.gen(function* () {
       const alive = sql.literal(trash ? "" : "AND deleted_at IS NULL");
       const note = yield* sql`SELECT 1 FROM notes WHERE id = ${id} ${alive}`;
@@ -22,7 +27,10 @@ export const makePins = (sql: SqlClient.SqlClient) => {
         SELECT note_id FROM pins JOIN notes n ON n.id = pins.note_id WHERE ${sql.literal(ALIVE)}`;
       if (pinned.some((p) => p.note_id === id)) return "skipped";
       if (pinned.length >= MAX_PINS) return yield* new PinLimit({ max: MAX_PINS });
-      yield* sql`INSERT INTO pins ${sql.insert({ note_id: id, pinned_at: pinnedAt ?? (yield* nowIso) })}`;
+      const now = yield* nowIso;
+      yield* sql`INSERT INTO pins ${sql.insert({ note_id: id, pinned_at: pinnedAt ?? now })}`;
+      if (author !== undefined)
+        yield* activity.append({ created_at: now, author, action: "note.pin", target: id });
       return "created";
     }).pipe(sql.withTransaction);
 
@@ -44,19 +52,29 @@ export const makePins = (sql: SqlClient.SqlClient) => {
       }>`SELECT note_id, pinned_at FROM pins ORDER BY pinned_at, rowid`,
     ).pipe(Effect.map((rows) => [...rows])),
 
-    pin: (id: string) => run(Effect.asVoid(insertPin(id))),
+    pin: (id: string, author = "human") => run(Effect.asVoid(insertPin(id, undefined, { author }))),
 
     /** A pin from an export, with the date it was pinned, on a note in the trash too. */
-    importPin: (id: string, pinnedAt?: string) => run(insertPin(id, pinnedAt, { trash: true })),
+    importPin: (id: string, pinnedAt?: string, { author }: { author?: string } = {}) =>
+      run(insertPin(id, pinnedAt, { trash: true, ...(author !== undefined && { author }) })),
 
     /** Unpinning a note that isn't pinned succeeds; only a note that doesn't exist fails. */
-    unpin: (id: string) =>
+    unpin: (id: string, author = "human") =>
       run(
         Effect.gen(function* () {
           const note = yield* sql`SELECT 1 FROM notes WHERE id = ${id} AND deleted_at IS NULL`;
           if (!note.length) yield* new NoteNotFound({ id });
-          else yield* sql`DELETE FROM pins WHERE note_id = ${id}`;
-        }),
+          else {
+            const removed = yield* sql`DELETE FROM pins WHERE note_id = ${id} RETURNING note_id`;
+            if (removed.length)
+              yield* activity.append({
+                created_at: yield* nowIso,
+                author,
+                action: "note.unpin",
+                target: id,
+              });
+          }
+        }).pipe(sql.withTransaction),
       ),
   };
 };
