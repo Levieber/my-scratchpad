@@ -28,7 +28,7 @@ Taking it: add `in progress` (`gh issue edit <n> --add-label "in progress"`) bef
 ## Steps
 
 1. **Branch** `issue-<n>-<short-slug>` from the latest `origin/main`, in the checkout or in a worktree of its own (`git worktree add .worktrees/issue-<n>-<slug> -b issue-<n>-<slug> origin/main`, then `bun install` there), which leaves the checkout and its dev server alone. An issue that builds on one whose pull request isn't merged yet branches from that pull request's branch instead ([Stacked pull requests](#stacked-pull-requests)).
-2. **Read the issue.** Done when is the contract, Decisions are not reopened, a Prototype shows the intended screen (layout and content, not pixels). If it is a risky change, read [risky-changes.md](risky-changes.md) now.
+2. **Read the issue.** Done when is the contract, Decisions are not reopened by whoever builds it (a better way found while building is reported instead: [When building finds a better way](#when-building-finds-a-better-way)), a Prototype shows the intended screen (layout and content, not pixels). If it is a risky change, read [risky-changes.md](risky-changes.md) now.
 3. **Tests first.** Each done criterion becomes a test (unit, API in `test/server/`, browser in `test/e2e/`): watch it fail, then implement until it passes. A criterion that can't be tested is said so in the pull request. A module with promises that must hold for any input gets laws too ([Laws](#laws-property-tests)).
 4. **Docs move with the code.** Update the docs and skills the change makes wrong, on the same branch.
 5. **Check**: `bun run test:unit` for the quick local loop, `bun run test:e2e` for browser tests, and `bun test && bun run lint && bun run typecheck` before opening a pull request.
@@ -37,7 +37,7 @@ Taking it: add `in progress` (`gh issue edit <n> --add-label "in progress"`) bef
 6. **Review** the branch's diff, first for bugs, then for reuse and quality. Use the agent's review commands where it has them (in Claude Code, `/code-review high --fix`, then `/simplify`); otherwise read the diff for both. Keep the real fixes and check again. Note what the review changed for the description.
 7. **Screenshots** for anything the PWA shows differently ([screenshots.md](screenshots.md)).
 8. **Pull request**, titled and written as below.
-9. **Merge** with squash once CI passes: `gh pr merge --auto --squash` turns that on. A risky change is the exception: the maintainer reviews and merges it. Nobody pushes `main`.
+9. **Merge** with squash once CI passes: `gh pr merge --auto --squash` turns that on. Two exceptions, which the maintainer reviews and merges: a risky change, and a pull request reporting a better way than the issue's ([below](#when-building-finds-a-better-way)). Nobody pushes `main`.
 10. **After the merge**: `GET /api/health` answers 200 with `version` the merged commit (its first seven characters; Railway deploys a minute or two after the merge), and the done criteria are ticked in the issue (it closes itself through `Closes #<n>`). If the deploy is unhealthy, open a pull request reverting the commit (`git revert <sha>`) at once.
 
 ## Laws (property tests)
@@ -96,6 +96,17 @@ A series is built in order, and an earlier issue's pull request may still be ope
 3. Link them, bottom first: `gh stack link <lower pr> <this pr>` makes the stack; `gh stack link <stack number> <this pr>` adds to the top of one. It needs no local tracking, so it works with worktrees.
 
 Merging goes from the bottom up. Merging a pull request in a stack also merges every one below it, and those above are retargeted to `main` and rebased by GitHub. `gh pr merge --auto` isn't documented for stacks, so auto-merge is turned on for a pull request only once its base is `main`, after the ones below it have merged. A risky change in a stack is still the maintainer's to merge, and everything above it waits for it. If GitHub can't rebase one above (a conflict), rebase its branch on `main` yourself and push with `--force-with-lease`.
+
+## When building finds a better way
+
+Building an issue, or reviewing its diff, can show a better way to do something than the one the issue describes: a Decision with a cost nobody saw when it was written, or a simpler design that meets the same Done when. Whoever builds it doesn't choose between them alone; the maintainer does:
+
+1. **Build what the issue says**, so the pull request is ready to merge as is.
+2. **Report the other way** in the pull request, under `## A better way?` before `## Notes`: what the issue says, what was found and how (a review finding, a measurement, a test), the benefit and cost of each way, and which one is recommended and why.
+3. **Don't turn on auto-merge.** On the issue, replace `in progress` with `needs-decision` and comment with a link to that section.
+4. **The maintainer decides**: merge the issue's way as it is, or ask for the other way on the same branch, which then also updates the issue's Decision so the issue and the code agree.
+
+A different way to write code that keeps what the issue says (a helper, a name, a structure) isn't this: that's the builder's to choose.
 
 ## When work can't go on
 
