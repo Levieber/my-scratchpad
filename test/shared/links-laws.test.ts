@@ -1,0 +1,109 @@
+// Rewriting [[links]] on rename (src/shared/links.ts, #53) as laws: generated markdown bodies
+// with links, custom text, inline code and code fences, checked for link preservation, idempotence,
+// code-fence invariance and case-insensitive matching.
+import { expect } from "bun:test";
+
+import { law } from "@test/laws";
+import * as fc from "fast-check";
+
+import { inFences } from "@/shared/checklist";
+import { noteLinks, rewriteLinks, sameTitle } from "@/shared/links";
+
+const TITLES = ["Alpha", "Beta", "Café", "Plan $& $1", "Two words"] as const;
+const title = fc.constantFrom(...TITLES);
+
+const token = fc.oneof(
+  fc.constantFrom("plain text", " ", ".", "[[unclosed", "[single]", "[[ ]]"),
+  fc.constantFrom("`[[Alpha]]`", "``[[Beta|code]]``", "`code`"),
+  title.map((t) => `[[${t}]]`),
+  title.map((t) => `[[ ${t.toLowerCase()} ]]`),
+  fc
+    .tuple(title, fc.constantFrom("label", "keep $1", "Café"))
+    .map(([t, label]) => `[[${t}|${label}]]`),
+);
+
+const line = fc.oneof(
+  fc.array(token, { maxLength: 4 }).map((ts) => ts.join(" ")),
+  fc.constantFrom("```", "```md", "~~~"),
+);
+
+const body = fc.array(line, { maxLength: 8 }).map((ls) => ls.join("\n"));
+
+law(
+  "rewriteLinks: rewrites matching links outside code, preserves text and code, and is idempotent",
+  {
+    statement:
+      "For any markdown body and valid distinct titles from and to, rewriteLinks(body, from, to) replaces every [[from]] and [[from|text]] outside code fences and inline code with [[to]] / [[to|text]] (ignoring case and outer spaces on from), leaves fenced lines byte-for-byte intact, preserves link count and custom texts, leaves no link targeting from, and is idempotent.",
+    authority: "#53; src/shared/links.ts",
+    limits: "Bodies up to 8 lines built from prose, links, inline code and fences over 5 titles.",
+    inputs: fc
+      .record({ body, from: title, to: title })
+      .filter(({ from, to }) => !sameTitle(from, to)),
+    runs: 300,
+    states: ["bare", "aliased", "inline-code", "fenced", "unchanged"],
+    constructed: [
+      {
+        name: "bare link rewritten",
+        enters: ["bare"],
+        input: { body: "See [[Alpha]].", from: "Alpha", to: "Beta" },
+      },
+      {
+        name: "aliased link keeps its text",
+        enters: ["aliased"],
+        input: { body: "See [[ alpha |the note]].", from: "Alpha", to: "Plan $& $1" },
+      },
+      {
+        name: "inline code stays intact",
+        enters: ["inline-code", "unchanged"],
+        input: { body: "Example `[[Alpha]]` here.", from: "Alpha", to: "Beta" },
+      },
+      {
+        name: "fenced code block stays intact",
+        enters: ["fenced", "unchanged"],
+        input: { body: "```md\n[[Alpha]]\n```", from: "Alpha", to: "Beta" },
+      },
+      {
+        name: "body with no matching link is unchanged",
+        enters: ["unchanged"],
+        input: { body: "Only [[Beta]] here.", from: "Alpha", to: "Café" },
+      },
+    ],
+    check: ({ body: inputBody, from, to }, reach) => {
+      const beforeLinks = noteLinks(inputBody);
+      const out = rewriteLinks(inputBody, from, to);
+      const afterLinks = noteLinks(out);
+
+      if (out === inputBody) reach("unchanged");
+      if (beforeLinks.some((l) => sameTitle(l.target, from) && l.text === l.target)) reach("bare");
+      if (beforeLinks.some((l) => sameTitle(l.target, from) && l.text !== l.target))
+        reach("aliased");
+      if (/`[^`]*\[\[/.test(inputBody)) reach("inline-code");
+      const beforeLines = inputBody.split("\n");
+      const afterLines = out.split("\n");
+      const fenced = inFences(beforeLines);
+      if (fenced.some(Boolean)) reach("fenced");
+
+      // Line count and fenced lines never change.
+      expect(afterLines.length).toBe(beforeLines.length);
+      for (let i = 0; i < beforeLines.length; i++)
+        if (fenced[i]) expect(afterLines[i]).toBe(beforeLines[i]);
+
+      // Link list preserves order, count, and custom text; every matching target becomes `to`.
+      expect(afterLinks.length).toBe(beforeLinks.length);
+      for (let i = 0; i < beforeLinks.length; i++) {
+        const b = beforeLinks[i]!;
+        const a = afterLinks[i]!;
+        if (sameTitle(b.target, from)) {
+          expect(a.target).toBe(to.trim());
+          expect(sameTitle(a.target, from)).toBe(false);
+          if (b.text !== b.target) expect(a.text).toBe(b.text);
+        } else {
+          expect(a).toEqual(b);
+        }
+      }
+
+      // Rewriting again with the same `from` → `to` changes nothing.
+      expect(rewriteLinks(out, from, to)).toBe(out);
+    },
+  },
+);

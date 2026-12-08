@@ -25,6 +25,8 @@ Attribution: send \`X-Pad-Author: <agent-name>\` on writes.
 - DELETE /api/notes/{id}       to Recently deleted for ${TRASH_DAYS} days (only when the user asks); POST /api/notes/{id}/restore brings it back
 - GET    /api/notes/{id}/backlinks         the notes that link to it with [[its title]] or [[its id]]
 - GET    /api/notes/{id}/links             its own links in order, each {target, text, note: {id, title} or null when no note has that id or title}
+- GET    /api/notes/{id}/links/rename?from=<old>   live notes whose [[<old>]] links a rename would rewrite (empty if any live note still has <old>)
+- POST   /api/notes/{id}/links/rename {from}       rewrite every live note's [[<old>]] / [[<old>|text]] to this note's current title (when no other live note has <old>), recording a revision per changed note; answers the changed notes
 - GET    /api/notes/{id}/revisions         history, newest first (who changed it, lines +/-)
 - GET    /api/notes/{id}/revisions/{rev}   one revision with its body
 - GET    /api/notes/{id}/diff?from=&to=&since=   unified diff; default the latest change

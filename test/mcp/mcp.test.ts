@@ -528,6 +528,33 @@ describe("MCP server", () => {
     expect([missing.isError, missing.text]).toEqual([true, "Note not found"]);
   });
 
+  test("scratchpad_update with update_links rewrites links after a title change", async () => {
+    const target = await call("scratchpad_create", { body: "# Rename target\nhello" });
+    const linker = await call("scratchpad_create", {
+      body: "# Rename linker\nSee [[Rename target]] and [[Rename target|alias]].",
+    });
+
+    const renamed = await call("scratchpad_update", {
+      id: target.data.id,
+      title: "Renamed target",
+      update_links: true,
+    });
+    expect(renamed.isError).toBe(false);
+    expect(renamed.data).toMatchObject({
+      id: target.data.id,
+      title: "Renamed target",
+      updated_links: [{ id: linker.data.id, title: "Rename linker" }],
+    });
+
+    const updatedLinker = await call("scratchpad_get", { id: linker.data.id });
+    expect(updatedLinker.data.body).toBe(
+      "# Rename linker\nSee [[Renamed target]] and [[Renamed target|alias]].",
+    );
+    const revs = await call("scratchpad_history", { id: linker.data.id });
+    expect(revs.data).toHaveLength(2);
+    expect(revs.data[0].author).toBe("claude-code");
+  });
+
   test("an API error comes back as a tool error with its message", async () => {
     const missing = await call("scratchpad_get", { id: "no-such-note" });
     expect([missing.isError, missing.text]).toEqual([true, "Note not found"]);

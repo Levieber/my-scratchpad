@@ -164,4 +164,78 @@ describeE2E("links between notes", () => {
       expect(found.map((n) => n.title)).toContain("Someday project");
     }, 10_000);
   }, 20_000);
+
+  test("renaming a note offers to update links to its old title, dismissable or accepted", async () => {
+    const target = await app.api.create({ title: "Old plan", body: "details" });
+    const one = await app.api.create({ title: "Hub one", body: "See [[Old plan]]." });
+    const two = await app.api.create({ title: "Hub two", body: "Read [[old plan|the plan]]." });
+    const page = await app.open();
+    await openNote(page, "Old plan");
+
+    // Rename the note in the editor and wait for autosave + prompt.
+    const titleInput = page.getByPlaceholder("Title");
+    await titleInput.fill("New plan");
+    const region = page.getByRole("region", { name: "Update links" });
+    await eventually(
+      async () =>
+        expect(await region.textContent()).toContain('2 notes link to "Old plan". Update links'),
+      10_000,
+    );
+    const box = region.getByRole("checkbox");
+    expect(await box.getAttribute("aria-checked")).toBe("true");
+
+    // Dismissing hides the prompt without changing linking notes.
+    await region.getByRole("button", { name: "Dismiss" }).click();
+    await eventually(async () => expect(await region.count()).toBe(0));
+    expect(
+      ((await (await fetch(new URL(`/api/notes/${one.id}`, app.server.url))).json()) as Note).body,
+    ).toBe("See [[Old plan]].");
+
+    // Rename back then to "Final plan", and accept the update.
+    await titleInput.fill("Old plan");
+    await eventually(async () => {
+      const n = (await (
+        await fetch(new URL(`/api/notes/${target.id}`, app.server.url))
+      ).json()) as Note;
+      expect(n.title).toBe("Old plan");
+    }, 10_000);
+    await titleInput.fill("Final plan");
+    await eventually(
+      async () =>
+        expect(await region.textContent()).toContain('2 notes link to "Old plan". Update links'),
+      10_000,
+    );
+    await region.getByRole("button", { name: "Update" }).click();
+    await eventually(async () => expect(await region.count()).toBe(0), 10_000);
+
+    // Both linking notes were updated, preserving custom text, and Linked from shows them again.
+    expect(
+      ((await (await fetch(new URL(`/api/notes/${one.id}`, app.server.url))).json()) as Note).body,
+    ).toBe("See [[Final plan]].");
+    expect(
+      ((await (await fetch(new URL(`/api/notes/${two.id}`, app.server.url))).json()) as Note).body,
+    ).toBe("Read [[Final plan|the plan]].");
+    const from = page.getByRole("navigation", { name: "Linked from" });
+    await eventually(async () => {
+      const text = await from.textContent();
+      expect(text).toContain("Hub one");
+      expect(text).toContain("Hub two");
+    }, 10_000);
+  }, 30_000);
+
+  test("renaming a title shared with another live note does not prompt to update links", async () => {
+    await app.api.create({ title: "Duplicate", body: "older" });
+    await app.api.create({ title: "Duplicate", body: "newer" });
+    await app.api.create({ title: "Reader", body: "See [[Duplicate]]." });
+    const page = await app.open();
+    // Opens the newer "Duplicate" note (listed first).
+    await openNote(page, "Duplicate");
+    await page.getByPlaceholder("Title").fill("Unique now");
+    await eventually(async () => {
+      const notes = (await (await fetch(new URL("/api/notes", app.server.url))).json()) as Note[];
+      expect(notes.some((n) => n.title === "Unique now")).toBe(true);
+    }, 10_000);
+    await settled(page);
+    expect(await page.getByRole("region", { name: "Update links" }).count()).toBe(0);
+  }, 20_000);
 });

@@ -7,7 +7,14 @@ import * as SqlClient from "effect/sql/SqlClient";
 import { progress } from "@/shared/checklist";
 import type { LinkedNote, Note, NoteInput, ResolvedLink, Tag } from "@/shared/domain";
 import { newId } from "@/shared/ids";
-import { noteLinks, sameTitle, targetsIn, titleKey } from "@/shared/links";
+import {
+  isValidLinkTarget,
+  noteLinks,
+  rewriteLinks,
+  sameTitle,
+  targetsIn,
+  titleKey,
+} from "@/shared/links";
 import { applyEdits, type Edit } from "@/shared/replace";
 import { normTags } from "@/shared/tags";
 import { deriveTitle } from "@/shared/title";
@@ -390,10 +397,86 @@ export const makeNotes = (
       return found.map((l): ResolvedLink => ({ ...l, note: named.get(l.target) ?? null }));
     });
 
+  /**
+   * Live notes whose `[[from]]` / `[[from|text]]` links would be rewritten to `id`'s current title.
+   * Empty if any live note still matches `from` by id or title, so a shared title is never redirected.
+   */
+  const linkRenameCandidates = (id: string, from: string) =>
+    Effect.gen(function* () {
+      const target = yield* getNote(id);
+      const needle = from.trim();
+      if (!needle || !isValidLinkTarget(target.title) || sameTitle(needle, target.title))
+        return { target, matches: [] as { note: Note; nextBody: string }[] };
+      const titles = yield* sql<{ id: string; title: string }>`
+        SELECT id, title FROM notes WHERE deleted_at IS NULL`;
+      if (titles.some((t) => t.id === needle || sameTitle(t.title, needle)))
+        return { target, matches: [] as { note: Note; nextBody: string }[] };
+      const rows = yield* sql`
+        SELECT ${sql.literal(NOTE_COLUMNS)} FROM notes n
+        WHERE n.id != ${id} AND instr(n.body, '[[') > 0 AND ${sql.literal(ALIVE)}
+        ORDER BY n.updated_at DESC, n.rowid DESC`;
+      const linking = yield* Effect.forEach(rows, decodeNote);
+      const matches: { note: Note; nextBody: string }[] = [];
+      for (const note of linking) {
+        const nextBody = rewriteLinks(note.body, needle, target.title);
+        if (nextBody !== note.body) matches.push({ note, nextBody });
+      }
+      return { target, matches };
+    });
+
+  /** The notes `renameLinks(id, from)` would change, without writing anything. */
+  const previewRenameLinks = (id: string, from: string) =>
+    run(Effect.map(linkRenameCandidates(id, from), ({ matches }) => matches.map((m) => m.note)));
+
+  /**
+   * Rewrites every live note's `[[from]]` and `[[from|text]]` to `id`'s current title when no live
+   * note still has `from`, recording a distinct revision per changed note by `author`.
+   */
+  const renameLinks = (
+    id: string,
+    from: string,
+    author = "human",
+    ifMatch: (current: Note) => boolean = () => true,
+  ) =>
+    run(
+      Effect.gen(function* () {
+        const { target, matches } = yield* linkRenameCandidates(id, from);
+        if (!ifMatch(target)) return yield* new NoteChanged({ id });
+        const changed: Note[] = [];
+        for (const { note, nextBody } of matches) {
+          const now = yield* Clock.currentTimeMillis;
+          const next: Note = {
+            ...note,
+            body: nextBody,
+            updated_at: new Date(Math.max(now, Date.parse(note.updated_at) + 1)).toISOString(),
+            progress: progress(nextBody),
+          };
+          yield* sql`UPDATE notes SET ${sql.update({
+            body: next.body,
+            updated_at: next.updated_at,
+          })} WHERE id = ${note.id}`;
+          // Always a distinct revision, never folded into an earlier edit: every rewrite shows in
+          // history and can be restored independently (#53).
+          const rev = yield* record(next, author, { fold: false });
+          yield* activity.append({
+            created_at: next.updated_at,
+            author,
+            action: "note.edit",
+            target: note.id,
+            detail: { revision_id: rev.id },
+          });
+          changed.push(next);
+        }
+        return changed;
+      }).pipe(sql.withTransaction),
+    );
+
   return {
     list,
     backlinks,
     links,
+    previewRenameLinks,
+    renameLinks,
     resolveLinks,
     checkParent,
     get: (id: string) => run(getNote(id)),

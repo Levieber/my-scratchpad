@@ -47,12 +47,6 @@ function fenceWalker() {
   };
 }
 
-/** Each line of `body`, or "" for one that is a fence or inside one: what isn't code. */
-export function outsideFences(body: string): string[] {
-  const fences = fenceWalker();
-  return body.split("\n").map((text) => (fences.isCode(text) ? "" : text));
-}
-
 /** Whether each of `lines` is a fence or inside one. */
 export function inFences(lines: readonly string[]): boolean[] {
   const fences = fenceWalker();

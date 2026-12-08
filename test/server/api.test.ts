@@ -347,6 +347,130 @@ describe("notes API", () => {
     expect(doc.paths["/api/notes/{id}/links"].get.operationId).toBe("listLinks");
   });
 
+  test("renaming a note's links rewrites live notes, records revisions by author, and skips shared titles", async () => {
+    const post = async (body: string, title?: string) =>
+      (await call("POST", "/api/notes", title ? { title, body } : { body })).data as Note;
+    const target = await post("# Old plan\ndetails");
+    const linker = await post(
+      [
+        "# Hub",
+        "Read [[Old plan]], [[old PLAN|the plan]] and [[Other]].",
+        `By id: [[${target.id}]].`,
+        "Code: `[[Old plan]]`.",
+        "```",
+        "[[Old plan]]",
+        "```",
+      ].join("\n"),
+    );
+    const idOnly = await post(`# By ID\nOnly [[${target.id}|id link]].`);
+    const trashedLinker = await post("# Trashed linker\nSee [[Old plan]].");
+    await call("DELETE", `/api/notes/${trashedLinker.id}`);
+    // A trashed note with the old title does not keep links from being updated.
+    const trashedSameTitle = await post("# Old plan\nold copy");
+    await call("DELETE", `/api/notes/${trashedSameTitle.id}`);
+
+    const renamed = (
+      await call(
+        "PATCH",
+        `/api/notes/${target.id}`,
+        { title: "New plan" },
+        { "x-pad-author": "editor" },
+      )
+    ).data as Note;
+
+    // Preview reports the exact note that will be updated.
+    const preview = await call(
+      "GET",
+      `/api/notes/${target.id}/links/rename?from=${encodeURIComponent("Old plan")}`,
+    );
+    expect(preview.status).toBe(200);
+    expect((preview.data as Note[]).map((n) => n.id)).toEqual([linker.id]);
+
+    // Stale If-Match is refused with 412 without changing anything.
+    const stale = await call(
+      "POST",
+      `/api/notes/${target.id}/links/rename`,
+      { from: "Old plan" },
+      { "if-match": target.updated_at },
+    );
+    expect(stale.status).toBe(412);
+
+    // Rename links as "editor": only live notes with [[Old plan]] change, each getting its own revision.
+    const res = await call(
+      "POST",
+      `/api/notes/${target.id}/links/rename`,
+      { from: "Old plan" },
+      { "x-pad-author": "editor", "if-match": renamed.updated_at },
+    );
+    expect(res.status).toBe(200);
+    expect((res.data as Note[]).map((n) => n.id)).toEqual([linker.id]);
+    expect((res.data as Note[])[0]!.body).toBe(
+      [
+        "# Hub",
+        "Read [[New plan]], [[New plan|the plan]] and [[Other]].",
+        `By id: [[${target.id}]].`,
+        "Code: `[[Old plan]]`.",
+        "```",
+        "[[Old plan]]",
+        "```",
+      ].join("\n"),
+    );
+
+    // Linker got a new revision (not folded) attributed to "editor", restorable to before the rewrite.
+    const revs = (await call("GET", `/api/notes/${linker.id}/revisions`)).data as {
+      id: number;
+      author: string;
+    }[];
+    expect(revs).toHaveLength(2);
+    expect(revs[0]!.author).toBe("editor");
+    const beforeRev = (await call("GET", `/api/notes/${linker.id}/revisions/${revs[1]!.id}`))
+      .data as { body: string };
+    expect(beforeRev.body).toContain("[[Old plan]]");
+
+    // idOnly and trashedLinker were untouched.
+    expect((await call("GET", `/api/notes/${idOnly.id}`)).data.body).toBe(idOnly.body);
+
+    // Decision: if another live note still has the old title, rewrite nothing.
+    const first = await post("# Shared title\nfirst");
+    const second = await post("# Shared title\nsecond");
+    const pointing = await post("# Pointing\nSee [[Shared title]].");
+    await call("PATCH", `/api/notes/${second.id}`, { title: "Renamed shared" });
+    expect(
+      (
+        await call(
+          "GET",
+          `/api/notes/${second.id}/links/rename?from=${encodeURIComponent("Shared title")}`,
+        )
+      ).data,
+    ).toEqual([]);
+    const skipped = await call("POST", `/api/notes/${second.id}/links/rename`, {
+      from: "Shared title",
+    });
+    expect([skipped.status, skipped.data]).toEqual([200, []]);
+    expect((await call("GET", `/api/notes/${pointing.id}`)).data.body).toBe(pointing.body);
+    expect(first.title).toBe("Shared title");
+
+    // Validation & HTTP errors.
+    expect(
+      (await call("POST", `/api/notes/${target.id}/links/rename`, { from: "  " })).status,
+    ).toBe(400);
+    expect((await call("POST", `/api/notes/missing-0001/links/rename`, { from: "x" })).status).toBe(
+      404,
+    );
+    expect((await call("GET", `/api/notes/${target.id}/links/rename`)).status).toBe(400);
+    expect((await call("GET", `/api/notes/missing-0001/links/rename?from=x`)).status).toBe(404);
+    const badType = await fetch(new URL(`/api/notes/${target.id}/links/rename`, server!.url), {
+      method: "POST",
+      headers: { "content-type": "application/xml" },
+      body: "<from/>",
+    });
+    expect(badType.status).toBe(415);
+
+    const doc2 = (await call("GET", "/openapi.json")).data;
+    expect(doc2.paths["/api/notes/{id}/links/rename"].post.operationId).toBe("renameLinks");
+    expect(doc2.paths["/api/notes/{id}/links/rename"].get.operationId).toBe("previewLinkRename");
+  });
+
   test("saved views: create, list by name, delete", async () => {
     const made = await call("POST", "/api/views", {
       name: " Agent logs ",

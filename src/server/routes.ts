@@ -38,6 +38,7 @@ import {
   readEdits,
   readInput,
   readListQuery,
+  readRenameFrom,
   readShareInput,
   refuse,
   routeId,
@@ -167,6 +168,22 @@ export const routes = (
 
         resource("/api/notes/:id/links", {
           GET: Effect.flatMap(routeId, (id) => polled(store.version, store.links(id))),
+        }),
+
+        resource("/api/notes/:id/links/rename", {
+          GET: Effect.gen(function* () {
+            const req = yield* request;
+            const id = yield* routeId;
+            const from = searchParams(req).get("from")?.trim();
+            if (!from) return yield* refuse("invalidParam", 400, "from must be a non-empty string");
+            return json(yield* store.previewRenameLinks(id, from));
+          }),
+          POST: Effect.gen(function* () {
+            const req = yield* request;
+            const id = yield* routeId;
+            const from = yield* readRenameFrom(req);
+            return json(yield* store.renameLinks(id, from, authorOf(req), ifMatchOf(req)));
+          }),
         }),
 
         resource("/api/notes/:id/revisions", {

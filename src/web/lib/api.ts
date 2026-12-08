@@ -141,6 +141,15 @@ export const api = {
   get: (id: string) => req<Note>("GET", `/api/notes/${id}`),
   backlinks: (id: string) => req<Note[]>("GET", `/api/notes/${id}/backlinks`),
   links: (id: string) => req<ResolvedLink[]>("GET", `/api/notes/${id}/links`),
+  previewRenameLinks: (id: string, from: string) =>
+    req<Note[]>("GET", `/api/notes/${id}/links/rename?from=${encodeURIComponent(from)}`),
+  renameLinks: (id: string, from: string, ifMatch?: string) =>
+    req<Note[]>(
+      "POST",
+      `/api/notes/${id}/links/rename`,
+      { from },
+      ifMatch ? { "if-match": ifMatchHeader(ifMatch) } : {},
+    ),
   create: (input: NoteInput) => req<Note>("POST", "/api/notes", input),
   /** With `ifMatch` (the updated_at the edit started from), refused if the note changed since. */
   update: (id: string, patch: NoteInput, ifMatch?: string) =>

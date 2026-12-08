@@ -407,6 +407,53 @@ describe("compiled pad", () => {
     expect((await run(["links", "missing-0001"])).code).toBe(1);
   });
 
+  test("pad set and pad edit with --update-links rewrite links after a title change", async () => {
+    const target = (await run(["add", "# Old CLI target\nbody"])).out;
+    const linker = (
+      await run(["add", "# CLI linker\nSee [[Old CLI target]] and [[Old CLI target|link]]."])
+    ).out;
+
+    // Without --update-links, renaming leaves links alone.
+    await run(["set", target, "--title", "Mid CLI target"]);
+    expect((await noteOf(linker)).body).toContain("[[Old CLI target]]");
+
+    // Rename back, then rename with --update-links.
+    await run(["set", target, "--title", "Old CLI target"]);
+    const updated = await run([
+      "set",
+      target,
+      "--title",
+      "New CLI target",
+      "--update-links",
+      "--json",
+    ]);
+    expect(updated.code).toBe(0);
+    expect(JSON.parse(updated.out)).toMatchObject({
+      id: target,
+      title: "New CLI target",
+      updated_links: [{ id: linker }],
+    });
+    expect((await noteOf(linker)).body).toBe(
+      "# CLI linker\nSee [[New CLI target]] and [[New CLI target|link]].",
+    );
+
+    // pad edit --update-links updates links when the body's first line renames the note.
+    const editTarget = (await run(["add", "# Edit CLI target\nbody"])).out;
+    const editLinker = (await run(["add", "# Edit CLI linker\nSee [[Edit CLI target]]."])).out;
+    const tmp = mkdtempSync(join(dir, "edit-rename-"));
+    const script = join(tmp, "editor.sh");
+    writeFileSync(script, '#!/bin/sh\nprintf "# Final CLI target\\nbody" > "$1"\n', {
+      mode: 0o755,
+    });
+    const edited = await run(["edit", editTarget, "--update-links"], "", {
+      TMPDIR: tmp,
+      VISUAL: script,
+    });
+    expect(edited.code).toBe(0);
+    expect((await noteOf(editTarget)).title).toBe("Final CLI target");
+    expect((await noteOf(editLinker)).body).toBe("# Edit CLI linker\nSee [[Final CLI target]].");
+  });
+
   test("files a note under a page, lists what is under it, and moves it to the top", async () => {
     const page = (await run(["add", "Project page"])).out;
     const sub = (await run(["add", "A subpage", "--parent", page])).out;

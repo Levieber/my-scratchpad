@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 
 import { ApiError, Client } from "@/client/client";
 import type { Note } from "@/shared/domain";
+import { sameTitle } from "@/shared/links";
 import { revisionContent } from "@/shared/revisions";
 import { TRASH_DAYS } from "@/shared/trash";
 
@@ -56,8 +57,20 @@ export const Handlers = Notes.toLayer(
         ),
       scratchpad_create: (input) => client.create(input),
       scratchpad_append: ({ id, text, if_match }) => client.append(id, text, { ifMatch: if_match }),
-      scratchpad_update: ({ id, if_match, ...patch }) =>
-        client.update(id, patch, { ifMatch: if_match }),
+      scratchpad_update: ({ id, if_match, update_links, ...patch }) =>
+        update_links
+          ? Effect.gen(function* () {
+              const before = yield* client.get(id);
+              const updated = yield* client.update(id, patch, { ifMatch: if_match });
+              const linked = !sameTitle(before.title, updated.title)
+                ? yield* client.renameLinks(id, before.title, { ifMatch: updated.updated_at })
+                : [];
+              return {
+                ...updated,
+                updated_links: linked.map((n) => ({ id: n.id, title: n.title })),
+              };
+            })
+          : client.update(id, patch, { ifMatch: if_match }),
       scratchpad_replace: ({ id, edits, if_match }) =>
         client.replace(id, edits, { ifMatch: if_match }),
       scratchpad_history: ({ id, limit }) => client.revisions(id, { limit: limit ?? 20 }),

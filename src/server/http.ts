@@ -176,6 +176,16 @@ export const readAppendText = (req: Request) =>
     return text ?? "";
   });
 
+/** `POST /api/notes/:id/links/rename`: `{ from: "<old title>" }`, non-empty. */
+export const readRenameFrom = (req: Request) =>
+  Effect.gen(function* () {
+    const body = yield* readJson(req);
+    const from = isObject(body) ? body["from"] : undefined;
+    if (typeof from !== "string" || !from.trim())
+      return yield* refuse("invalidBody", 400, "from must be a non-empty string");
+    return from.trim();
+  });
+
 /** A body that may be left out (an empty object then), or else must be a JSON object. */
 export const readOptionalObject = (req: Request) =>
   Effect.gen(function* () {

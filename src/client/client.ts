@@ -145,6 +145,9 @@ const make = Effect.fnUntraced(function* ({
     backlinks: (id: string) => req<Note[]>("GET", `${note(id)}/backlinks`),
     /** Its own `[[links]]` in order, each with the note it names or null. */
     links: (id: string) => req<ResolvedLink[]>("GET", `${note(id)}/links`),
+    /** Rewrites every live note's `[[from]]` / `[[from|text]]` to this note's current title. */
+    renameLinks: (id: string, from: string, options?: IfMatch) =>
+      req<Note[]>("POST", `${note(id)}/links/rename`, { from }, ifMatching(options)),
     create: (input: OptionalUndefined<NoteInput>) => req<Note>("POST", "/api/notes", input),
     update: (id: string, patch: OptionalUndefined<NoteInput>, options?: IfMatch) =>
       req<Note>("PATCH", note(id), patch, ifMatching(options)),
