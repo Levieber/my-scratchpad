@@ -51,6 +51,8 @@ describeE2E("layout", () => {
         }
         await page.getByRole("button", { name: "More actions" }).click();
         await page.getByRole("menu").getByText(name, { exact: true }).click();
+        // The screen it opens, once the menu has closed over it.
+        await page.getByRole("menu").waitFor({ state: "detached" });
       };
       if (width < 721) {
         await page.getByRole("button", { name: "More actions" }).click();
@@ -70,6 +72,13 @@ describeE2E("layout", () => {
       await action("History");
       await page.getByRole("region", { name: "History" }).waitFor();
       screens["history"] = await violations(page);
+      await page.getByRole("tab", { name: "Read" }).click();
+      await page
+        .getByRole("article", { name: "This version" })
+        .getByRole("checkbox")
+        .first()
+        .waitFor();
+      screens["history read"] = await violations(page);
 
       await page.goto("/settings");
       await page.getByRole("heading", { name: "Settings" }).waitFor();
@@ -84,6 +93,7 @@ describeE2E("layout", () => {
         ...(width < 721 && { "editor menu": [] }),
         "delete dialog": [],
         history: [],
+        "history read": [],
         settings: [],
       });
       // Every screen of the app, one after the other: past the default 5 s on a CI runner.

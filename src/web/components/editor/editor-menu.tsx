@@ -68,7 +68,9 @@ export function EditorMenu({ className }: { className?: string }) {
           <Link2Icon />
           {shared ? "Shared link…" : "Share…"}
         </DropdownMenuItem>
+        {/* Unlike Reference, a setting of the note, History opens a screen: the menu goes. */}
         <DropdownMenuCheckboxItem
+          closeOnClick
           checked={showHistory}
           disabled={notOnServer}
           onCheckedChange={() => void session.toggleHistory()}

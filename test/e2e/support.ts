@@ -44,6 +44,8 @@ export type App = {
   /** The API as an agent uses it, beside the browser. */
   api: {
     create: (input: NoteInput) => Promise<Note>;
+    /** A change by `author`: saves by one author close together fold into one revision. */
+    update: (id: string, patch: NoteInput, author?: string) => Promise<Note>;
     get: (id: string) => Promise<Note>;
     append: (id: string, text: string) => Promise<Note>;
     saveView: (view: NewView) => Promise<View>;
@@ -91,10 +93,15 @@ export function useApp({ prebuilt }: { prebuilt?: () => Promise<string> } = {}):
     await app.server?.stop();
   });
 
-  const call = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
+  const call = async <T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    author = "agent",
+  ): Promise<T> => {
     const res = await fetch(new URL(path, app.server.url), {
       method,
-      headers: { "content-type": "application/json", "x-pad-author": "agent" },
+      headers: { "content-type": "application/json", "x-pad-author": author },
       ...(body !== undefined && { body: JSON.stringify(body) }),
     });
     if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${await res.text()}`);
@@ -102,6 +109,7 @@ export function useApp({ prebuilt }: { prebuilt?: () => Promise<string> } = {}):
   };
   app.api = {
     create: (input) => call("POST", "/api/notes", input),
+    update: (id, patch, author) => call("PATCH", `/api/notes/${id}`, patch, author),
     get: (id) => call("GET", `/api/notes/${id}`),
     append: (id, text) => call("POST", `/api/notes/${id}/append`, { text }),
     saveView: (view) => call("POST", "/api/views", view),
