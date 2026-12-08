@@ -1,0 +1,22 @@
+# The order in which to take the open issues, read by issue-order
+# (https://github.com/Levieber/dotfiles, bin/issue-order). The rule in words
+# is in docs/implementing.md, "Picking the next one": change both together.
+
+# Takeable: ready, and nobody on it or waiting on a choice or another issue.
+[filter]
+labels = ["ready"]
+exclude_labels = ["in progress", "needs-decision", "blocked"]
+
+# Priority: P1 first; an issue without one comes after those with one.
+[[sort]]
+by = "label"
+labels = ["P1", "P2", "P3"]
+
+# Within a priority, the build order of its series ("in build order: #a → #b"
+# after the body's ---): an issue waits for the open issues before it.
+[[sort]]
+by = "series"
+
+# Then the lowest number.
+[[sort]]
+by = "number"

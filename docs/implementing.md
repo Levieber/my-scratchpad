@@ -17,10 +17,19 @@ What an issue's labels say about whether it can be taken:
 
 ## Picking the next one
 
-The next issue is the open one labelled `ready`, without `in progress`, `needs-decision` or `blocked`, with the highest priority; within a priority, the build order of its series, then the lowest number.
+The next issue is the open one labelled `ready`, without `in progress`, `needs-decision` or `blocked`, with the highest priority; within a priority, the build order of its series (an issue waits for the open issues before it in its series), then the lowest number.
+
+`.github/issue-order.toml` holds the same rule for [`issue-order`](https://github.com/Levieber/dotfiles#issue-order), which applies it; change both together.
 
 ```sh
-gh issue list --label ready --search '-label:"in progress" -label:needs-decision -label:blocked' --json number,title,labels
+issue-order       # the takeable issues in order (-a adds the skipped ones and why)
+issue-order -n    # only the next one's number
+```
+
+Without `issue-order`, list the takeable ones and order them by hand:
+
+```sh
+gh issue list --label ready --search '-label:"in progress" -label:needs-decision -label:blocked' --json number,title,labels,body
 ```
 
 Taking it: add `in progress` (`gh issue edit <n> --add-label "in progress"`) before anything else, so nobody else starts it.
