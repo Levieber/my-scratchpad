@@ -1,10 +1,9 @@
-import { Field } from "@base-ui/react/field";
 import { XIcon } from "lucide-react";
 import { useState } from "react";
 
-import { Hint } from "@/web/components/shell/hint";
-import { Button } from "@/web/components/ui/button";
-import { Checkbox } from "@/web/components/ui/checkbox";
+import { Button } from "@/web/components/shell/button";
+import { Checkbox } from "@/web/components/shell/checkbox";
+import { IconButton } from "@/web/components/shell/icon-button";
 import { type RenamePrompt, useRenameLinksPrompt } from "@/web/hooks/rename-links.hook";
 
 /**
@@ -47,34 +46,26 @@ function PromptBody({
       aria-label="Update links"
       className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-caption"
     >
-      <Field.Root className="min-w-0 flex-1">
-        <Field.Label className="flex items-center gap-2">
-          <Checkbox
-            className="size-6 flex-none"
-            checked={update}
-            onCheckedChange={setUpdate}
-            disabled={busy}
-          />
+      <Checkbox
+        fieldClassName="min-w-0 flex-1"
+        labelClassName="text-caption"
+        className="size-6 flex-none"
+        value={update}
+        onValueChange={setUpdate}
+        disabled={busy}
+        label={
           <span className="wrap-anywhere">
             {subjects} to &quot;{prompt.from}&quot;. Update links
           </span>
-        </Field.Label>
-      </Field.Root>
+        }
+      />
       <div className="flex items-center gap-1.5">
         <Button size="sm" disabled={!online || busy || !update} onClick={() => void onAccept()}>
           {busy ? "Updating…" : "Update"}
         </Button>
-        <Hint label="Dismiss">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Dismiss"
-            disabled={busy}
-            onClick={onDismiss}
-          >
-            <XIcon />
-          </Button>
-        </Hint>
+        <IconButton label="Dismiss" size="icon-sm" disabled={busy} onClick={onDismiss}>
+          <XIcon />
+        </IconButton>
       </div>
     </section>
   );

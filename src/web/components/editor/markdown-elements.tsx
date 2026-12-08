@@ -10,8 +10,8 @@ import {
 } from "react";
 
 import type { Embed } from "@/shared/embeds";
+import { Checkbox } from "@/web/components/shell/checkbox";
 import { Hint } from "@/web/components/shell/hint";
-import { Checkbox } from "@/web/components/ui/checkbox";
 import { NOTE_LINK_TAG } from "@/web/lib/note-links";
 import { EMBED_TAG, TASK_TAG } from "@/web/lib/note-markdown";
 
@@ -55,9 +55,9 @@ function TaskBox(props: TaskProps) {
     <Checkbox
       className="mr-1.5 inline-flex size-6 align-middle"
       aria-label={props["aria-label"] || `Item ${n + 1}`}
-      checked={props["data-checked"] === "true"}
+      value={props["data-checked"] === "true"}
       disabled={!actions}
-      onCheckedChange={() => actions?.toggle(n)}
+      onValueChange={() => actions?.toggle(n)}
     />
   );
 }
@@ -157,7 +157,7 @@ export const elements: MarkdownComponents = {
   // In a bulleted list a task's box stands in for its bullet; a numbered one keeps its numbers.
   ul: styled(
     "ul",
-    "my-2 list-disc pl-6 [&_ul]:my-0.5 [&>li:has(>[data-slot=checkbox])]:list-none [&>li:has(>p>[data-slot=checkbox])]:list-none",
+    "my-2 list-disc pl-6 [&_ul]:my-0.5 [&>li:has(>[data-slot=pad-checkbox])]:list-none [&>li:has(>p>[data-slot=pad-checkbox])]:list-none",
   ),
   ol: styled("ol", "my-2 list-decimal pl-6 [&_ol]:my-0.5"),
   li: styled("li", "my-0.5"),

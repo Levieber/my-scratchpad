@@ -1,10 +1,8 @@
-import { Field } from "@base-ui/react/field";
 import { CopyIcon } from "lucide-react";
 import { useState } from "react";
 
-import { FormField } from "@/web/components/shell/form-field";
-import { Button } from "@/web/components/ui/button";
-import { Checkbox } from "@/web/components/ui/checkbox";
+import { Button } from "@/web/components/shell/button";
+import { Checkbox } from "@/web/components/shell/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -12,8 +10,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/web/components/ui/dialog";
-import { Input } from "@/web/components/ui/input";
+} from "@/web/components/shell/dialog";
+import { FormField } from "@/web/components/shell/form-field";
+import { Input } from "@/web/components/shell/text-input";
 import { useOnline } from "@/web/hooks/online.hook";
 import {
   copyLink,
@@ -76,9 +75,12 @@ function ShareBody({ note }: { note: Note }) {
       )}
 
       {set.count > 0 && !share && (
-        <Field.Root>
-          <Field.Label className="flex items-start gap-2 text-sm">
-            <Checkbox className="mt-0.5 size-5" checked={along} onCheckedChange={setAlong} />
+        <Checkbox
+          className="mt-0.5 size-5"
+          labelClassName="items-start"
+          value={along}
+          onValueChange={setAlong}
+          label={
             <span>
               Also share the {notesCount(set.count)} {set.from}
               <span className="block text-xs text-muted-foreground">
@@ -86,8 +88,8 @@ function ShareBody({ note }: { note: Note }) {
                 aren't shared.
               </span>
             </span>
-          </Field.Label>
-        </Field.Root>
+          }
+        />
       )}
       {set.count > 0 && share && (
         <p className="text-sm text-muted-foreground">
@@ -108,7 +110,7 @@ function ShareBody({ note }: { note: Note }) {
         {!online && <p className="mr-auto text-sm text-destructive">Sharing needs the server.</p>}
         {share ? (
           <Button
-            variant="destructive"
+            destructive
             disabled={disabled}
             onClick={() => {
               unshare(note.id);

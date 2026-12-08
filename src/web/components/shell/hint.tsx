@@ -1,8 +1,17 @@
-import type { ReactElement } from "react";
+import type { ComponentProps, ReactElement } from "react";
 
 import { Kbd, KbdGroup } from "@/web/components/ui/kbd";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/web/components/ui/tooltip";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider as BaseTooltipProvider,
+  TooltipTrigger,
+} from "@/web/components/ui/tooltip";
 import { keysOf } from "@/web/lib/keys";
+
+export function TooltipProvider(props: ComponentProps<typeof BaseTooltipProvider>) {
+  return <BaseTooltipProvider {...props} />;
+}
 
 /**
  * A short explanation on hover and on keyboard focus, in place of `title`, which touch and

@@ -1,6 +1,4 @@
-import { mergeProps } from "@base-ui/react/merge-props";
-import { useRender } from "@base-ui/react/use-render";
-
+import { mergeProps, type RenderComponentProps, useRender } from "@/web/components/shell/render";
 import { cn } from "@/web/lib/utils";
 
 /**
@@ -13,17 +11,18 @@ export function Row({
   className,
   render,
   ...props
-}: useRender.ComponentProps<"div"> & { current?: boolean }) {
+}: RenderComponentProps<"div"> & { current?: boolean }) {
   return useRender({
     defaultTagName: "div",
     render,
     props: mergeProps<"div">(
       {
+        "data-slot": "pad-row",
         className: cn(
           "group/row rounded-lg border border-transparent hover:bg-card data-current:border-input data-current:bg-card",
           className,
         ),
-      },
+      } as Record<string, unknown>,
       props,
     ),
     state: { current },

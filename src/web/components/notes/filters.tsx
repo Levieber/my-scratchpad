@@ -1,6 +1,6 @@
 import { operatorValue, setOperator } from "@/shared/query";
 import { ChipRadio } from "@/web/components/shell/chip";
-import { RadioToggleGroup } from "@/web/components/ui/toggle-group";
+import { SingleChoice } from "@/web/components/shell/choice";
 import { useSearch } from "@/web/hooks/search.hook";
 
 // Each filter is an operator and its values: "kind:" is any kind.
@@ -38,22 +38,20 @@ export function Filters() {
       className="flex min-w-0 flex-wrap items-center gap-x-3.5 gap-y-1"
     >
       {FILTERS.map(({ operator, name, values }) => (
-        <RadioToggleGroup
+        <SingleChoice
           key={operator}
           aria-label={name}
           spacing={1}
           className="flex-wrap"
           value={operatorValue(q, operator)}
-          onValueChange={(value) => {
-            if (typeof value === "string") filter(setOperator(q, operator, value));
-          }}
+          onValueChange={(value) => filter(setOperator(q, operator, value))}
         >
           {values.map(([value, label]) => (
             <ChipRadio key={value} value={value} size="md">
               {label}
             </ChipRadio>
           ))}
-        </RadioToggleGroup>
+        </SingleChoice>
       ))}
     </fieldset>
   );

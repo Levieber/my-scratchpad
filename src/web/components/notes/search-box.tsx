@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
 import {
-  Autocomplete,
-  AutocompleteContent,
-  AutocompleteInput,
-  AutocompleteItem,
-  AutocompleteList,
-} from "@/web/components/ui/autocomplete";
+  Combobox,
+  ComboboxContent,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@/web/components/shell/combobox";
 import { searchRef } from "@/web/hooks/focus";
 import { useTags } from "@/web/hooks/notes.hook";
 import { usePageChoices } from "@/web/hooks/pages.hook";
@@ -42,28 +42,26 @@ export function SearchBox() {
   }, [q]);
 
   return (
-    <Autocomplete
-      mode="none"
+    <Combobox
       items={items}
       itemToStringValue={(s: Suggestion) => s.next}
       value={q}
       open={open && items.length > 0}
-      onOpenChange={(next, details) => {
-        if (!next && details.reason === "item-press" && picked.current?.more) return;
+      onOpenChange={(next, reason) => {
+        if (!next && reason === "item-press" && picked.current?.more) return;
         setOpen(next);
       }}
       onValueChange={(next, details) => {
         if (details.reason === "item-press") {
           picked.current = items.find((s) => s.next === next) ?? null;
         } else {
-          const field = details.event?.target;
-          if (field instanceof HTMLInputElement) setCaret(field.selectionStart ?? next.length);
+          if (details.selectionStart !== null) setCaret(details.selectionStart);
           setOpen(true);
         }
         filter(next);
       }}
     >
-      <AutocompleteInput
+      <ComboboxInput
         className="min-w-48 flex-1"
         ref={searchRef}
         type="search"
@@ -72,10 +70,10 @@ export function SearchBox() {
         aria-keyshortcuts="Control+K Meta+K"
         onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? q.length)}
       />
-      <AutocompleteContent aria-label="Suggestions">
-        <AutocompleteList>
+      <ComboboxContent aria-label="Suggestions">
+        <ComboboxList>
           {(s: Suggestion) => (
-            <AutocompleteItem key={s.next} value={s}>
+            <ComboboxItem key={s.next} value={s}>
               <span className={cn("min-w-0 flex-1 truncate", !s.page && "font-mono text-xs")}>
                 {s.label}
               </span>
@@ -85,10 +83,10 @@ export function SearchBox() {
               {s.count && (
                 <span className="text-xs text-muted-foreground tabular-nums">{s.count}</span>
               )}
-            </AutocompleteItem>
+            </ComboboxItem>
           )}
-        </AutocompleteList>
-      </AutocompleteContent>
-    </Autocomplete>
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
   );
 }

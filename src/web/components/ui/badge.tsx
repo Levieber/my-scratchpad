@@ -40,7 +40,7 @@ function Badge({
     ),
     render,
     state: {
-      slot: "badge",
+      slot: "pad-badge",
       variant,
     },
   });

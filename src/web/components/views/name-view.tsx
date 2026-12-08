@@ -1,10 +1,10 @@
 import { useState } from "react";
 
+import { Button } from "@/web/components/shell/button";
 import { ChipButton } from "@/web/components/shell/chip";
 import { FormField } from "@/web/components/shell/form-field";
-import { Button } from "@/web/components/ui/button";
-import { Input } from "@/web/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/shell/popover";
+import { Input } from "@/web/components/shell/text-input";
 import { refusedName } from "@/web/components/views/view-dialogs";
 import { usePickedFor } from "@/web/hooks/layout.hook";
 import { type NameRefusal, useViewMutations } from "@/web/hooks/views.hook";
@@ -47,9 +47,9 @@ export function NameView() {
             <Input
               placeholder="Name this view"
               value={name}
-              onChange={(e) => {
+              onValueChange={(next) => {
                 setRefusal(null);
-                setName(e.target.value);
+                setName(next);
               }}
             />
           </FormField>

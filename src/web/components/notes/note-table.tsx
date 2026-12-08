@@ -17,7 +17,7 @@ import { useLayoutOption, useLayoutSettings } from "@/web/components/notes/layou
 import { ListEnd } from "@/web/components/notes/list-end";
 import { NoteMenu } from "@/web/components/notes/note-menu";
 import { Cell } from "@/web/components/notes/note-table-cell";
-import { Button } from "@/web/components/ui/button";
+import { Button } from "@/web/components/shell/button";
 import type { Listed } from "@/web/hooks/listed.hook";
 import type { Note } from "@/web/lib/api";
 import { tableValue } from "@/web/lib/listing";

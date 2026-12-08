@@ -6,12 +6,12 @@ import { NoteMeta } from "@/web/components/notes/note-meta";
 import { NoteOpen } from "@/web/components/notes/note-open";
 import { ClickableCard, CoverButton } from "@/web/components/shell/clickable-card";
 import {
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-} from "@/web/components/ui/dropdown-menu";
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSub,
+  MenuSubContent,
+  MenuSubTrigger,
+} from "@/web/components/shell/menu";
 import type { Note } from "@/web/lib/api";
 import type { Column } from "@/web/lib/board";
 import { cn } from "@/web/lib/utils";
@@ -65,13 +65,13 @@ export function BoardCard({
           <NoteMenu note={n} className="relative z-10 -mt-1.5 -mr-1.5">
             {movable && (
               // A submenu, so the card's menu stays its size however many columns there are.
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>
+              <MenuSub>
+                <MenuSubTrigger>
                   <ArrowRightLeftIcon />
                   Move to
-                </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent className="max-h-80 overflow-y-auto">
-                  <DropdownMenuRadioGroup
+                </MenuSubTrigger>
+                <MenuSubContent className="max-h-80 overflow-y-auto">
+                  <MenuRadioGroup
                     value={column.key}
                     onValueChange={(key) => {
                       const to = columns.find((c) => c.key === key);
@@ -79,13 +79,13 @@ export function BoardCard({
                     }}
                   >
                     {columns.map((c) => (
-                      <DropdownMenuRadioItem key={c.key} value={c.key}>
+                      <MenuRadioItem key={c.key} value={c.key}>
                         {c.label}
-                      </DropdownMenuRadioItem>
+                      </MenuRadioItem>
                     ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
+                  </MenuRadioGroup>
+                </MenuSubContent>
+              </MenuSub>
             )}
           </NoteMenu>
         )}

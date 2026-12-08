@@ -1,7 +1,7 @@
 import { isLayout, LAYOUTS } from "@/shared/layouts";
 import { LayoutIcon } from "@/web/components/notes/layout-icon";
+import { SingleChoice, SingleChoiceItem } from "@/web/components/shell/choice";
 import { Hint } from "@/web/components/shell/hint";
-import { RadioToggle, RadioToggleGroup } from "@/web/components/ui/toggle-group";
 import { useChooseLayout, useLayout } from "@/web/hooks/layout.hook";
 
 /**
@@ -12,7 +12,7 @@ export function LayoutPicker() {
   const { layout } = useLayout();
   const choose = useChooseLayout();
   return (
-    <RadioToggleGroup
+    <SingleChoice
       aria-label="Layout"
       variant="outline"
       size="sm"
@@ -25,11 +25,11 @@ export function LayoutPicker() {
     >
       {LAYOUTS.map(({ key, label }) => (
         <Hint key={key} label={label}>
-          <RadioToggle value={key} aria-label={label} className="h-9 px-2.5">
+          <SingleChoiceItem value={key} aria-label={label} className="h-9 px-2.5">
             <LayoutIcon layout={key} />
-          </RadioToggle>
+          </SingleChoiceItem>
         </Hint>
       ))}
-    </RadioToggleGroup>
+    </SingleChoice>
   );
 }

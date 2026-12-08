@@ -132,11 +132,15 @@ describe("tap targets (WCAG 2.2: 24 x 24 px)", () => {
       expect(all.filter(({ classes }) => height(classes) < 24).map(({ name }) => name)).toEqual([]);
     });
 
+  test("Switch is at least 24 px tall", () => {
+    expect(height(source(join("components", "ui", "switch.tsx")))).toBeGreaterThanOrEqual(24);
+  });
+
   test("no Button, Toggle or toggle group item is made smaller where it is used", () => {
     const shrunk = sources.flatMap(({ file, text }) =>
       [
         ...text.matchAll(
-          /<(Button|Toggle|ToggleGroupItem|ChipToggle|ChipButton)\b(?:[^<>]|=>)*?className="([^"]*)"/g,
+          /<(Button|IconButton|Toggle|ToggleGroupItem|SingleChoiceItem|MultiChoiceItem|ChipToggle|ChipButton)\b(?:[^<>]|=>)*?className="([^"]*)"/g,
         ),
       ]
         .filter(([, , classes = ""]) => height(classes) > 0 && height(classes) < 24)
@@ -258,6 +262,32 @@ describe("design system", () => {
       expect(
         rules().find((r) => r.selector === `.${utility}`)?.declarations["scrollbar-gutter"],
       ).toBe("stable");
+  });
+
+  test("styles outside ui/ read only the app's state vocabulary, never a library's own", () => {
+    // Only the app's state attributes (data-open, data-checked, data-pressed, data-disabled,
+    // data-highlighted, data-orientation): never Base UI's data-popup-open, Radix's data-[state=…],
+    // shadcn's aria-expanded: trigger look or data-vertical:/data-horizontal:.
+    const pattern =
+      /(^|[\s"'`])([\w/-]+:)*(data-popup-open|data-\[state=[^\]]+\]|aria-expanded|data-vertical|data-horizontal):[\w/[\]-]+/g;
+    const leaks = ours().flatMap(({ file, text }) =>
+      [...text.matchAll(pattern)].map(([c]) => `${file}: ${c.trim()}`),
+    );
+    expect(leaks).toEqual([]);
+  });
+
+  test("every data-slot names its role under the app's own pad- prefix, never a library's", () => {
+    const slots = sources.flatMap(({ file, text }) => [
+      ...[...text.matchAll(/\bdata-slot="([^"]+)"/g)].map(([, name = ""]) => ({ file, name })),
+      ...[...text.matchAll(/"data-slot":\s*"([^"]+)"/g)].map(([, name = ""]) => ({ file, name })),
+      ...[...text.matchAll(/\bslot:\s*"([^"]+)"/g)].map(([, name = ""]) => ({ file, name })),
+      ...[...text.matchAll(/\bdata-\[slot=([^\]]+)\]/g)].map(([, name = ""]) => ({ file, name })),
+    ]);
+    expect(slots.length).toBeGreaterThan(20);
+    const foreign = slots
+      .filter(({ name }) => !name.startsWith("pad-"))
+      .map(({ file, name }) => `${file}: ${name}`);
+    expect(foreign).toEqual([]);
   });
 
   test("classes are written as Tailwind writes them, so a newer utility replaces an arbitrary value", async () => {

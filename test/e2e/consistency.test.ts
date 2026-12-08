@@ -107,7 +107,7 @@ describeE2E("consistency", () => {
         await button.hover();
         const label = await button.getAttribute("aria-label");
         // Base UI draws the tooltip for the eye only (the name is the aria-label): no role.
-        const tip = page.locator("[data-slot=tooltip-content][data-open]");
+        const tip = page.locator("[data-slot=pad-tooltip-content][data-open]");
         if (
           !(await tip.waitFor({ timeout: 1500 }).then(
             () => true,

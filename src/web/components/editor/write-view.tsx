@@ -12,9 +12,9 @@ import { flushSync } from "react-dom";
 
 import type { NoteEditorProps } from "@/web/components/editor/note-editor";
 import { Hint } from "@/web/components/shell/hint";
-import { Button } from "@/web/components/ui/button";
-import { Textarea } from "@/web/components/ui/textarea";
-import { Toggle } from "@/web/components/ui/toggle";
+import { IconButton } from "@/web/components/shell/icon-button";
+import { Textarea } from "@/web/components/shell/text-input";
+import { Toggle } from "@/web/components/shell/toggle";
 import { bodyRef } from "@/web/hooks/focus";
 import { useStore } from "@/web/hooks/store.hook";
 import { editorFont } from "@/web/lib/editor-prefs";
@@ -71,29 +71,28 @@ export function WriteView({ value, onChange, readOnly }: NoteEditorProps) {
     <>
       <div className="flex flex-wrap items-center gap-0.5" role="toolbar" aria-label="Formatting">
         {TOOLS.map(({ label, keys, icon: Icon, edit }) => (
-          <Hint key={label} label={label} keys={keys}>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={label}
-              // The handler takes Ctrl or ⌘ (Meta) for Mod, on any device.
-              aria-keyshortcuts={
-                keys && `${keys.replace("Mod", "Control")} ${keys.replace("Mod", "Meta")}`
-              }
-              disabled={readOnly}
-              onClick={() => apply(edit)}
-            >
-              <Icon />
-            </Button>
-          </Hint>
+          <IconButton
+            key={label}
+            label={label}
+            keys={keys}
+            size="icon-sm"
+            // The handler takes Ctrl or ⌘ (Meta) for Mod, on any device.
+            aria-keyshortcuts={
+              keys && `${keys.replace("Mod", "Control")} ${keys.replace("Mod", "Meta")}`
+            }
+            disabled={readOnly}
+            onClick={() => apply(edit)}
+          >
+            <Icon />
+          </IconButton>
         ))}
         <Hint label="Proportional font">
           <Toggle
             size="sm"
             className="ml-auto"
             aria-label="Proportional font"
-            pressed={font === "sans"}
-            onPressedChange={(on) => editorFont.set(on ? "sans" : "mono")}
+            value={font === "sans"}
+            onValueChange={(on) => editorFont.set(on ? "sans" : "mono")}
           >
             <TypeIcon />
           </Toggle>
@@ -109,7 +108,7 @@ export function WriteView({ value, onChange, readOnly }: NoteEditorProps) {
         placeholder="Write anything. Markdown welcome."
         value={value}
         readOnly={readOnly}
-        onChange={(e) => onChange(e.target.value)}
+        onValueChange={onChange}
         onKeyDown={onKeyDown}
       />
     </>

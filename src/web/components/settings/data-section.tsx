@@ -1,10 +1,9 @@
-import { Field } from "@base-ui/react/field";
 import { useRef, useState } from "react";
 
 import type { ImportResult } from "@/shared/archive";
 import { SettingsSection } from "@/web/components/settings/settings-section";
-import { Button } from "@/web/components/ui/button";
-import { Checkbox } from "@/web/components/ui/checkbox";
+import { Button } from "@/web/components/shell/button";
+import { Checkbox } from "@/web/components/shell/checkbox";
 import { useOnline } from "@/web/hooks/online.hook";
 import { useExport, useImport, useImportLimits } from "@/web/hooks/transfer.hook";
 import { refusal } from "@/web/lib/failures";
@@ -64,18 +63,18 @@ export function DataSection() {
         >
           Export all
         </Button>
-        <Field.Root>
-          <Field.Label className="flex items-center gap-2 text-sm">
-            <Checkbox className="size-6" checked={history} onCheckedChange={setHistory} />
-            Include history
-          </Field.Label>
-        </Field.Root>
-        <Field.Root>
-          <Field.Label className="flex items-center gap-2 text-sm">
-            <Checkbox className="size-6" checked={deleted} onCheckedChange={setDeleted} />
-            Include recently deleted
-          </Field.Label>
-        </Field.Root>
+        <Checkbox
+          className="size-6"
+          value={history}
+          onValueChange={setHistory}
+          label="Include history"
+        />
+        <Checkbox
+          className="size-6"
+          value={deleted}
+          onValueChange={setDeleted}
+          label="Include recently deleted"
+        />
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Button

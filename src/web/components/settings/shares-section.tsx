@@ -1,10 +1,10 @@
 import { CopyIcon } from "lucide-react";
 
 import { SettingsSection } from "@/web/components/settings/settings-section";
-import { Hint } from "@/web/components/shell/hint";
+import { Button } from "@/web/components/shell/button";
+import { IconButton } from "@/web/components/shell/icon-button";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { QuietLinkButton } from "@/web/components/shell/quiet";
-import { Button } from "@/web/components/ui/button";
 import { openNote } from "@/web/hooks/editor.hook";
 import { useOnline } from "@/web/hooks/online.hook";
 import { go } from "@/web/hooks/route.hook";
@@ -45,20 +45,17 @@ export function SharesSection() {
                   </span>
                 )}
               </span>
-              <Hint label="Copy link">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Copy the link to "${s.title}"`}
-                  onClick={() => void copyLink(s.url)}
-                >
-                  <CopyIcon />
-                </Button>
-              </Hint>
+              <IconButton
+                label={`Copy the link to "${s.title}"`}
+                hint="Copy link"
+                onClick={() => void copyLink(s.url)}
+              >
+                <CopyIcon />
+              </IconButton>
               <Button
                 variant="ghost"
                 size="sm"
-                className="hover:text-destructive"
+                destructive
                 aria-label={`Stop sharing "${s.title}"`}
                 disabled={!online || busy}
                 onClick={() => unshare(s.note_id)}

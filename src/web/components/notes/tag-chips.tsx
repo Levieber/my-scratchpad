@@ -1,6 +1,6 @@
 import { TagPicker } from "@/web/components/notes/tag-picker";
 import { ChipToggle } from "@/web/components/shell/chip";
-import { ToggleGroup } from "@/web/components/ui/toggle-group";
+import { MultiChoice } from "@/web/components/shell/choice";
 import { useTags } from "@/web/hooks/notes.hook";
 import { useTagFilter } from "@/web/hooks/tag-filter.hook";
 import { useWide } from "@/web/hooks/wide.hook";
@@ -19,9 +19,8 @@ export function TagChips({ narrow }: { narrow: boolean }) {
   const shown = visibleFirst(tags, limit, (t) => selected.includes(t.tag));
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <ToggleGroup
+      <MultiChoice
         aria-label="Tags"
-        multiple
         spacing={1.5}
         className="flex-wrap"
         value={selected}
@@ -33,7 +32,7 @@ export function TagChips({ narrow }: { narrow: boolean }) {
             <span className="text-muted-foreground tabular-nums">{t.count}</span>
           </ChipToggle>
         ))}
-      </ToggleGroup>
+      </MultiChoice>
       {tags.length > shown.length && <TagPicker />}
     </div>
   );

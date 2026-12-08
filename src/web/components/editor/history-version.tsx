@@ -1,7 +1,7 @@
 import { lazy, type ReactElement, type ReactNode, Suspense } from "react";
 
+import { Badge } from "@/web/components/shell/badge";
 import { ListMessage } from "@/web/components/shell/list-message";
-import { Badge } from "@/web/components/ui/badge";
 import type { FullRevision, NoteDiff } from "@/web/lib/api";
 import type { Mark } from "@/web/lib/changes";
 import { cn } from "@/web/lib/utils";

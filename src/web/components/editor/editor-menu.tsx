@@ -8,15 +8,15 @@ import {
   Trash2Icon,
 } from "lucide-react";
 
-import { Button } from "@/web/components/ui/button";
+import { Button } from "@/web/components/shell/button";
 import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/web/components/ui/dropdown-menu";
+  Menu,
+  MenuCheckboxItem,
+  MenuContent,
+  MenuItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "@/web/components/shell/menu";
 import { removeNote, useEditor } from "@/web/hooks/editor.hook";
 import { useUnsyncedIds } from "@/web/hooks/pending.hook";
 import { usePinOf, usePinToggle } from "@/web/hooks/pins.hook";
@@ -39,23 +39,29 @@ export function EditorMenu({ className }: { className?: string }) {
   const notOnServer = !current || unsyncedIds.has(current.id);
 
   return (
-    <DropdownMenu>
+    <Menu
+      onAction={(action) => {
+        if (action === "pin" && current) togglePin(current);
+        else if (action === "share" && current) shareNote(current);
+        else if (action === "delete") removeNote();
+      }}
+    >
       {/* No tooltip: it is a phone's, where nothing hovers, and its name says what it holds. */}
-      <DropdownMenuTrigger
+      <MenuTrigger
         render={<Button variant="ghost" size="icon" className={cn(className)} />}
         aria-label="More actions"
       >
         <EllipsisVerticalIcon />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto min-w-48">
-        <DropdownMenuCheckboxItem
-          checked={draft.kind === "reference"}
-          onCheckedChange={(on) => session.edit({ kind: on ? "reference" : "note" })}
+      </MenuTrigger>
+      <MenuContent align="end" className="w-auto min-w-48">
+        <MenuCheckboxItem
+          value={draft.kind === "reference"}
+          onValueChange={(on) => session.edit({ kind: on ? "reference" : "note" })}
         >
           <BookMarkedIcon />
           Reference
-        </DropdownMenuCheckboxItem>
-        <DropdownMenuItem disabled={pin.disabled} onClick={() => current && togglePin(current)}>
+        </MenuCheckboxItem>
+        <MenuItem value="pin" disabled={pin.disabled}>
           {pin.pinned ? <PinOffIcon /> : <PinIcon />}
           <span>
             {pin.pinned ? "Unpin" : "Pin"}
@@ -63,27 +69,27 @@ export function EditorMenu({ className }: { className?: string }) {
               <span className="block text-xs text-muted-foreground">{pin.hint}</span>
             )}
           </span>
-        </DropdownMenuItem>
-        <DropdownMenuItem disabled={notOnServer} onClick={() => current && shareNote(current)}>
+        </MenuItem>
+        <MenuItem value="share" disabled={notOnServer}>
           <Link2Icon />
           {shared ? "Shared link…" : "Share…"}
-        </DropdownMenuItem>
+        </MenuItem>
         {/* Unlike Reference, a setting of the note, History opens a screen: the menu goes. */}
-        <DropdownMenuCheckboxItem
+        <MenuCheckboxItem
           closeOnClick
-          checked={showHistory}
+          value={showHistory}
           disabled={notOnServer}
-          onCheckedChange={() => void session.toggleHistory()}
+          onValueChange={() => void session.toggleHistory()}
         >
           <HistoryIcon />
           History
-        </DropdownMenuCheckboxItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onClick={() => removeNote()}>
+        </MenuCheckboxItem>
+        <MenuSeparator />
+        <MenuItem value="delete" destructive>
           <Trash2Icon />
           Delete
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </MenuItem>
+      </MenuContent>
+    </Menu>
   );
 }

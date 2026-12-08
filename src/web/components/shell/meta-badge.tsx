@@ -1,4 +1,4 @@
-import { Badge } from "@/web/components/ui/badge";
+import { Badge } from "@/web/components/shell/badge";
 import { cn } from "@/web/lib/utils";
 
 /**
@@ -8,6 +8,7 @@ import { cn } from "@/web/lib/utils";
 export function MetaBadge({ className, variant, ...props }: React.ComponentProps<typeof Badge>) {
   return (
     <Badge
+      data-slot="pad-meta-badge"
       variant={variant}
       // An outline badge labels rather than stands out (reference, current): quiet text.
       className={cn(

@@ -3,10 +3,10 @@ import { useState } from "react";
 import { HistoryChanges } from "@/web/components/editor/history-changes";
 import { HistoryDiff } from "@/web/components/editor/history-diff";
 import { HistoryVersion } from "@/web/components/editor/history-version";
+import { Button } from "@/web/components/shell/button";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
 import { Row } from "@/web/components/shell/row";
-import { Button } from "@/web/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/web/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/web/components/shell/tabs";
 import {
   historyError,
   loadRevision,
@@ -113,12 +113,10 @@ export function History({
         ))}
       </ol>
       {entry && (
-        // Base UI marks the orientation as data-orientation, not the data-horizontal shadcn's
-        // Tabs reads to stack the list over the panel.
-        <Tabs
-          className="flex min-h-0 min-w-0 flex-col gap-2"
+        <Tabs<Mode>
+          className="flex min-h-0 min-w-0 gap-2"
           value={mode}
-          onValueChange={(v: Mode) => {
+          onValueChange={(v) => {
             setMode(v);
             setRestoreError(null);
           }}

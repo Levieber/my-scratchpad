@@ -14,7 +14,7 @@ type Rule = {
   files: string[];
   /** Test files too; most rules are about what ships, so they skip them. */
   withTests?: boolean;
-  mayNotImport: { specifier: RegExp; because: string; except?: string[] }[];
+  mayNotImport: { specifier: RegExp; because: string; except?: (string | RegExp)[] }[];
 };
 
 /**
@@ -158,6 +158,23 @@ const RULES: Rule[] = [
     ],
   },
   {
+    files: ["src/web/**/*.{ts,tsx}"],
+    mayNotImport: [
+      {
+        specifier: /^@base-ui\/react(\/|$)/,
+        because:
+          "only components/ui/ wraps @base-ui/react; screens and the design layer never import the primitive library directly",
+        except: [/^src\/web\/components\/ui\//],
+      },
+      {
+        specifier: under("web/components/ui"),
+        because:
+          "only the design layer (components/shell/) wraps components/ui/; screens import from components/shell/ so swapping the library changes one folder",
+        except: [/^src\/web\/components\/(shell|ui)\//],
+      },
+    ],
+  },
+  {
     files: ["src/**/*.{ts,tsx}", "integrations/**/*.ts", "test/**/*.ts"],
     withTests: true,
     mayNotImport: [
@@ -214,7 +231,11 @@ describe("architecture", () => {
           .filter((i) => !i.typeOnly)
           .flatMap(({ specifier }) =>
             rule.mayNotImport
-              .filter((r) => r.specifier.test(specifier) && !r.except?.includes(file))
+              .filter(
+                (r) =>
+                  r.specifier.test(specifier) &&
+                  !r.except?.some((e) => (typeof e === "string" ? e === file : e.test(file))),
+              )
               .map((r) => `${file} imports "${specifier}": ${r.because}`),
           );
         expect(violations).toEqual([]);
