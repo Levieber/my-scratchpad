@@ -13,7 +13,6 @@ on:
 
 permissions:
   contents: read
-  issues: write
 
 env:
   RERUN_EACH: ${{ inputs.rerun_each || '5' }}
@@ -52,7 +51,11 @@ jobs:
 
   report:
     needs: [unit, e2e]
-    if: failure()
+    # Manual dispatches (often against a PR branch) shouldn't file issues on main.
+    if: failure() && github.event_name == 'schedule'
+    permissions:
+      contents: read
+      issues: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
