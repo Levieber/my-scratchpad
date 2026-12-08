@@ -18,6 +18,11 @@ const Settings = lazy(() =>
   import("@/web/components/settings/settings").then((m) => ({ default: m.Settings })),
 );
 
+// A prototype (#90), built from ui-sdk's components; loaded when opened, as Settings is.
+const Activity = lazy(() =>
+  import("@/web/components/activity/activity").then((m) => ({ default: m.Activity })),
+);
+
 /** The page's frame: Settings, or the notes (list | resize handle | editor). */
 export function Shell() {
   useShortcuts();
@@ -44,6 +49,11 @@ export function Shell() {
       {page === "settings" && (
         <Suspense>
           <Settings />
+        </Suspense>
+      )}
+      {page === "activity" && (
+        <Suspense>
+          <Activity />
         </Suspense>
       )}
       {notesShown && (

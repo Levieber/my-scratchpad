@@ -1,12 +1,7 @@
+import { Menu, MenuContent, MenuItem, MenuItemIcon, MenuTrigger } from "@ui-sdk/react/menu";
 import { EllipsisIcon, Link2Icon, PinIcon, PinOffIcon, Trash2Icon } from "lucide-react";
 
-import { Button } from "@/web/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/web/components/ui/dropdown-menu";
+import { buttonVariants } from "@/web/components/ui/button";
 import { removeNote } from "@/web/hooks/editor.hook";
 import { useUnsyncedIds } from "@/web/hooks/pending.hook";
 import { usePinOf, usePinToggle } from "@/web/hooks/pins.hook";
@@ -34,42 +29,47 @@ export function NoteMenu({
   // A link is the server's to make, so a note it hasn't seen yet can't have one.
   const unsynced = useUnsyncedIds().has(n.id);
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon"
-            className={cn(
-              "text-muted-foreground desktop-mouse:size-7 desktop-mouse:opacity-0 desktop-mouse:group-hover/row:opacity-100 desktop-mouse:focus-visible:opacity-100 desktop-mouse:data-popup-open:opacity-100",
-              className,
-            )}
-          />
-        }
+    <Menu
+      onAction={(action) => {
+        if (action === "pin") togglePin(n);
+        else if (action === "share") shareNote(n);
+        else if (action === "delete") removeNote(n);
+      }}
+    >
+      <MenuTrigger
         aria-label={`Options for "${n.title}"`}
+        className={cn(
+          buttonVariants({ variant: "ghost", size: "icon" }),
+          "text-muted-foreground desktop-mouse:size-7 desktop-mouse:opacity-0 desktop-mouse:group-hover/row:opacity-100 desktop-mouse:focus-visible:opacity-100 desktop-mouse:data-open:opacity-100",
+          className,
+        )}
       >
         <EllipsisIcon />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto min-w-44">
-        <DropdownMenuItem disabled={pin.disabled} onClick={() => togglePin(n)}>
-          {pin.pinned ? <PinOffIcon /> : <PinIcon />}
+      </MenuTrigger>
+      <MenuContent align="end">
+        <MenuItem value="pin" disabled={pin.disabled} label={pin.pinned ? "Unpin" : "Pin"}>
+          <MenuItemIcon>{pin.pinned ? <PinOffIcon /> : <PinIcon />}</MenuItemIcon>
           <span>
             {pin.pinned ? "Unpin" : "Pin"}
             {pin.disabled && (
               <span className="block text-xs text-muted-foreground">{pin.hint}</span>
             )}
           </span>
-        </DropdownMenuItem>
-        <DropdownMenuItem disabled={unsynced} onClick={() => shareNote(n)}>
-          <Link2Icon />
+        </MenuItem>
+        <MenuItem value="share" disabled={unsynced}>
+          <MenuItemIcon>
+            <Link2Icon />
+          </MenuItemIcon>
           {shared ? "Shared link…" : "Share…"}
-        </DropdownMenuItem>
+        </MenuItem>
         {children}
-        <DropdownMenuItem variant="destructive" onClick={() => removeNote(n)}>
-          <Trash2Icon />
+        <MenuItem value="delete" destructive>
+          <MenuItemIcon>
+            <Trash2Icon />
+          </MenuItemIcon>
           Delete
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </MenuItem>
+      </MenuContent>
+    </Menu>
   );
 }

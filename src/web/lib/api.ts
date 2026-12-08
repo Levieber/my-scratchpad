@@ -1,4 +1,5 @@
 // Browser client for the same HTTP API the CLI and agents use.
+import type { ActivityEntry } from "@/shared/activity";
 import type { ExportArchive, ImportLimits, ImportResult } from "@/shared/archive";
 import type { Health } from "@/shared/build";
 import type {
@@ -190,6 +191,14 @@ export const api = {
     req<ExportArchive>("GET", exportPath(q, history, deleted)),
   importLimits: () => req<ImportLimits>("GET", "/api/import"),
   importArchive: (archive: unknown) => req<ImportResult>("POST", "/api/import", archive),
+  /** Every write, newest first; `author` is human, agent (anyone else) or a name. */
+  activity: (q: { author?: string; reviewed?: boolean; limit?: number }) => {
+    const p = new URLSearchParams();
+    if (q.author) p.set("author", q.author);
+    if (q.reviewed !== undefined) p.set("reviewed", String(q.reviewed));
+    if (q.limit) p.set("limit", String(q.limit));
+    return req<ActivityEntry[]>("GET", `/api/activity?${p}`);
+  },
 };
 
 /**

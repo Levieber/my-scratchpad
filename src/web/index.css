@@ -3,6 +3,8 @@
    radius and type scales, the breakpoint, the focus ring, and the few rules that are about
    elements rather than components. */
 
+/* ui-sdk's layer first, so every style below wins over its few defaults. */
+@import "@ui-sdk/core/layer.css";
 /* Only the PWA's sources: a full scan would also read repos/, thousands of vendored files. */
 @import "tailwindcss" source(none);
 @source "./";
@@ -195,5 +197,48 @@
   button:disabled {
     opacity: 0.45;
     cursor: default;
+  }
+}
+
+/* ui-sdk's parts, styled once by the slot they fill: a component uses the parts as they ship, with
+   no copy of its own to keep (the shadcn way, components/ui/). State reads from its attributes. */
+@layer components {
+  /* A submenu is a menu-content too, marked data-nested. */
+  [data-slot="menu-content"] {
+    @apply z-50 max-h-(--available-height) min-w-44 origin-(--transform-origin) overflow-y-auto rounded-md bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 transition-[opacity,scale] duration-100 outline-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0;
+  }
+  [data-slot="menu-item"],
+  [data-slot="menu-checkbox-item"],
+  [data-slot="menu-radio-item"],
+  /* A submenu's trigger is a menu-trigger, inside its parent menu. */
+  [data-slot="menu-content"] [data-slot="menu-trigger"] {
+    @apply relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground data-open:bg-accent [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4;
+  }
+  [data-slot="menu-item"][data-destructive] {
+    @apply text-destructive data-highlighted:bg-destructive/10 data-highlighted:text-destructive dark:data-highlighted:bg-destructive/20;
+  }
+  [data-slot="menu-item-indicator"] {
+    @apply ml-auto flex;
+  }
+  [data-slot="menu-separator"] {
+    @apply -mx-1 my-1 h-px bg-border;
+  }
+}
+
+@layer components {
+  [data-slot="segmented-control"] {
+    @apply relative isolate inline-flex rounded-md bg-muted p-0.5;
+  }
+  [data-slot="segmented-control-indicator"] {
+    @apply absolute top-(--segmented-control-indicator-top) left-(--segmented-control-indicator-left) -z-10 h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width) rounded-[calc(var(--radius)-4px)] bg-card shadow-xs transition-[left,width] duration-200 not-data-visible:hidden data-[activation-direction=none]:transition-none;
+  }
+  [data-slot="segmented-control-item"] {
+    @apply h-7 min-w-6 rounded-[calc(var(--radius)-4px)] px-3 text-sm text-muted-foreground outline-none focus-visible:focus-ring data-checked:font-medium data-checked:text-foreground;
+  }
+  [data-slot="switch"] {
+    @apply inline-flex h-6 w-10 shrink-0 items-center rounded-full bg-input p-0.5 transition-colors outline-none focus-visible:focus-ring data-checked:bg-primary;
+  }
+  [data-slot="switch-thumb"] {
+    @apply size-5 rounded-full bg-background shadow-xs transition-transform data-checked:translate-x-4;
   }
 }

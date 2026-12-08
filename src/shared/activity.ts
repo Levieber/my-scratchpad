@@ -22,6 +22,25 @@ export const ACTIVITY_ACTIONS = [
 
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 
+/** What each write did, as a client says it after the author's name ("agent edited …"). */
+export const ACTIVITY_VERBS: Record<ActivityAction, string> = {
+  "note.create": "created",
+  "note.import": "imported",
+  "note.edit": "edited",
+  "note.delete": "deleted",
+  "note.restore": "restored",
+  "note.purge": "purged",
+  "note.share": "shared",
+  "note.unshare": "stopped sharing",
+  "note.pin": "pinned",
+  "note.unpin": "unpinned",
+  "view.create": "saved the view",
+  "view.update": "changed the view",
+  "view.delete": "deleted the view",
+  "view.restore": "restored the view",
+  "view.purge": "purged the view",
+};
+
 /** A saved view's settings as they were before a change, so undoing can put them back. */
 export type ViewSnapshot = {
   name: string;

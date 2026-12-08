@@ -1,5 +1,16 @@
 import {
+  Menu,
+  MenuCheckboxItem,
+  MenuContent,
+  MenuItem,
+  MenuItemIcon,
+  MenuItemIndicator,
+  MenuSeparator,
+  MenuTrigger,
+} from "@ui-sdk/react/menu";
+import {
   BookMarkedIcon,
+  CheckIcon,
   EllipsisVerticalIcon,
   HistoryIcon,
   Link2Icon,
@@ -8,15 +19,7 @@ import {
   Trash2Icon,
 } from "lucide-react";
 
-import { Button } from "@/web/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/web/components/ui/dropdown-menu";
+import { buttonVariants } from "@/web/components/ui/button";
 import { removeNote, useEditor } from "@/web/hooks/editor.hook";
 import { useUnsyncedIds } from "@/web/hooks/pending.hook";
 import { usePinOf, usePinToggle } from "@/web/hooks/pins.hook";
@@ -39,51 +42,73 @@ export function EditorMenu({ className }: { className?: string }) {
   const notOnServer = !current || unsyncedIds.has(current.id);
 
   return (
-    <DropdownMenu>
+    <Menu
+      onAction={(action) => {
+        if (action === "pin" && current) togglePin(current);
+        else if (action === "share" && current) shareNote(current);
+        else if (action === "delete") removeNote();
+      }}
+    >
       {/* No tooltip: it is a phone's, where nothing hovers, and its name says what it holds. */}
-      <DropdownMenuTrigger
-        render={<Button variant="ghost" size="icon" className={cn(className)} />}
+      <MenuTrigger
         aria-label="More actions"
+        className={cn(buttonVariants({ variant: "ghost", size: "icon" }), className)}
       >
         <EllipsisVerticalIcon />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto min-w-48">
-        <DropdownMenuCheckboxItem
+      </MenuTrigger>
+      <MenuContent align="end" className="min-w-48">
+        <MenuCheckboxItem
+          value="reference"
           checked={draft.kind === "reference"}
           onCheckedChange={(on) => session.edit({ kind: on ? "reference" : "note" })}
         >
-          <BookMarkedIcon />
+          <MenuItemIcon>
+            <BookMarkedIcon />
+          </MenuItemIcon>
           Reference
-        </DropdownMenuCheckboxItem>
-        <DropdownMenuItem disabled={pin.disabled} onClick={() => current && togglePin(current)}>
-          {pin.pinned ? <PinOffIcon /> : <PinIcon />}
+          <MenuItemIndicator>
+            <CheckIcon aria-hidden="true" />
+          </MenuItemIndicator>
+        </MenuCheckboxItem>
+        <MenuItem value="pin" disabled={pin.disabled} label={pin.pinned ? "Unpin" : "Pin"}>
+          <MenuItemIcon>{pin.pinned ? <PinOffIcon /> : <PinIcon />}</MenuItemIcon>
           <span>
             {pin.pinned ? "Unpin" : "Pin"}
             {pin.disabled && (
               <span className="block text-xs text-muted-foreground">{pin.hint}</span>
             )}
           </span>
-        </DropdownMenuItem>
-        <DropdownMenuItem disabled={notOnServer} onClick={() => current && shareNote(current)}>
-          <Link2Icon />
+        </MenuItem>
+        <MenuItem value="share" disabled={notOnServer}>
+          <MenuItemIcon>
+            <Link2Icon />
+          </MenuItemIcon>
           {shared ? "Shared link…" : "Share…"}
-        </DropdownMenuItem>
+        </MenuItem>
         {/* Unlike Reference, a setting of the note, History opens a screen: the menu goes. */}
-        <DropdownMenuCheckboxItem
-          closeOnClick
+        <MenuCheckboxItem
+          value="history"
+          closeOnSelect
           checked={showHistory}
           disabled={notOnServer}
           onCheckedChange={() => void session.toggleHistory()}
         >
-          <HistoryIcon />
+          <MenuItemIcon>
+            <HistoryIcon />
+          </MenuItemIcon>
           History
-        </DropdownMenuCheckboxItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onClick={() => removeNote()}>
-          <Trash2Icon />
+          <MenuItemIndicator>
+            <CheckIcon aria-hidden="true" />
+          </MenuItemIndicator>
+        </MenuCheckboxItem>
+        <MenuSeparator />
+        <MenuItem value="delete" destructive>
+          <MenuItemIcon>
+            <Trash2Icon />
+          </MenuItemIcon>
           Delete
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </MenuItem>
+      </MenuContent>
+    </Menu>
   );
 }

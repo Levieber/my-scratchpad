@@ -39,6 +39,16 @@ export function ListFooter() {
         )}
         {/* A real link, so it opens in a new tab too; a plain click stays in the app. */}
         <QuietLink
+          href={PAGES.activity}
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+            e.preventDefault();
+            go("activity");
+          }}
+        >
+          Activity
+        </QuietLink>
+        <QuietLink
           href={PAGES.settings}
           onClick={(e) => {
             if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;

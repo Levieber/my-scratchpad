@@ -44,6 +44,8 @@ export const keys = {
   sharePreview: (id: string) => [server, "shares", "preview", id] as const,
   /** A shared note as a visitor reads it. */
   shared: (token: string) => [server, "shared", token] as const,
+  /** The activity log, as one filter asks for it. */
+  activity: (author: string, reviewed: string) => [server, "activity", author, reviewed] as const,
   /** The server's build. */
   health: [server, "health"] as const,
   /** What an import may send; absent from a server that can't import. */

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-import type { Page } from "@/shared/pages";
+import { type Page, PAGES } from "@/shared/pages";
 import { hrefOf, type Route, routeOf } from "@/web/lib/routes";
 import { session } from "@/web/lib/session";
 import { Store } from "@/web/lib/store";
@@ -9,8 +9,10 @@ import { Store } from "@/web/lib/store";
 // notes show (search, layout, open note) is written into the address in place: it is state to
 // share or reload, not steps to go back through.
 const route = new Store<Route>(routeOf(location));
-// Where the notes were, to come back to from another page.
-let notes = route.get();
+// Where the notes were, to come back to from another page: the whole list when the app was opened
+// on another page.
+let notes =
+  route.get().page === "notes" ? route.get() : routeOf({ pathname: PAGES.notes, search: "" });
 window.addEventListener("popstate", () => {
   route.set(routeOf(location));
   if (route.get().page === "notes") notes = route.get();
