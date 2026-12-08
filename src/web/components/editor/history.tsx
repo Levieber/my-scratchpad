@@ -1,5 +1,7 @@
 import { useState } from "react";
 
+import { HistoryChanges } from "@/web/components/editor/history-changes";
+import { HistoryDiff } from "@/web/components/editor/history-diff";
 import { HistoryVersion } from "@/web/components/editor/history-version";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
 import { Row } from "@/web/components/shell/row";
@@ -12,48 +14,19 @@ import {
   useRevision,
   useRevisions,
 } from "@/web/hooks/history.hook";
-import type { FullRevision, NoteDiff } from "@/web/lib/api";
+import type { FullRevision } from "@/web/lib/api";
 import { ago } from "@/web/lib/listing";
 import { cn } from "@/web/lib/utils";
 
-// The unified diff's own header names the revisions, which the panel already shows.
-const diffRows = (diff: string) =>
-  diff
-    .split("\n")
-    .filter((line, i) => line && !(i < 2 && /^(---|\+\+\+) /.test(line)))
-    .map((line) => ({
-      line,
-      kind: line.startsWith("@@")
-        ? ("hunk" as const)
-        : line[0] === "+"
-          ? ("add" as const)
-          : line[0] === "-"
-            ? ("del" as const)
-            : ("ctx" as const),
-    }));
-
-const ROW = {
-  hunk: "mt-1.5 text-muted-foreground",
-  add: "bg-success/14",
-  del: "bg-destructive/14",
-  ctx: "",
-};
-
 const meta = "text-xs text-muted-foreground";
 
-// A changed title, kind or tag list as text.
-const show = (v: unknown): string => {
-  if (Array.isArray(v)) return v.map((t) => `#${String(t)}`).join(" ") || "none";
-  return typeof v === "string" ? v : "none";
-};
-
-type Mode = "diff" | "read";
+type Mode = "diff" | "changes" | "read";
 
 const PANEL = "flex min-h-0 flex-col gap-2 rounded-md focus-ring";
 
 /**
- * A note's revisions, and the chosen one: what it changed (Diff) or the note as it was (Read); a
- * way back to any of them.
+ * A note's revisions, and the chosen one: what it changed (Diff), the note with its changes marked
+ * (Changes) or the note as it was (Read); a way back to any of them.
  */
 export function History({
   noteId,
@@ -67,15 +40,23 @@ export function History({
   const [chosen, setChosen] = useState<number | null>(null);
   const selected = chosen ?? revisions?.[0]?.id ?? null;
   const entry = revisions?.find((r) => r.id === selected);
-  // Diff first, as History always opened; a revision is asked for whole only once it is read.
+  // Diff first, as History always opened; a revision is asked for whole only once it is read,
+  // and Changes reads the one before it too, from the same cache as Read.
   const [mode, setMode] = useState<Mode>("diff");
   const { data: diff, error: diffError } = useDiff(
     noteId,
-    mode === "diff" ? (entry ?? null) : null,
+    mode === "read" ? null : (entry ?? null),
   );
   const { data: version, error: versionError } = useRevision(
     noteId,
-    mode === "read" ? (entry ?? null) : null,
+    mode === "diff" ? null : (entry ?? null),
+  );
+  // The one before it is next in the list (newest first), so it is asked for alongside the diff
+  // rather than after it; past the list's end, the diff names it.
+  const before = entry && revisions?.[revisions.indexOf(entry) + 1];
+  const { data: previous, error: previousError } = useRevision(
+    noteId,
+    mode === "changes" ? (before ?? diff?.from ?? null) : null,
   );
   const [restoreError, setRestoreError] = useState<unknown>(null);
 
@@ -150,6 +131,7 @@ export function History({
             <div className="flex flex-wrap items-center gap-2">
               <TabsList>
                 <TabsTrigger value="diff">Diff</TabsTrigger>
+                <TabsTrigger value="changes">Changes</TabsTrigger>
                 <TabsTrigger value="read">Read</TabsTrigger>
               </TabsList>
               {entry.id !== revisions[0]?.id && (
@@ -160,7 +142,19 @@ export function History({
             </div>
           </header>
           <TabsContent value="diff" className={PANEL}>
-            {problem(diffError ?? restoreError) ?? (diff && <Changes diff={diff} />)}
+            {problem(diffError ?? restoreError) ?? (diff && <HistoryDiff diff={diff} />)}
+          </TabsContent>
+          <TabsContent value="changes" className={PANEL}>
+            {problem(diffError ?? versionError ?? previousError ?? restoreError) ??
+              (diff && version && (!diff.from || previous) ? (
+                <HistoryChanges
+                  revision={version}
+                  previous={previous ?? null}
+                  changes={diff.changes}
+                />
+              ) : (
+                <p className={meta}>Loading this version…</p>
+              ))}
           </TabsContent>
           <TabsContent value="read" className={PANEL}>
             {problem(versionError ?? restoreError) ??
@@ -173,33 +167,5 @@ export function History({
         </Tabs>
       )}
     </section>
-  );
-}
-
-/** What a revision changed: its title, kind or tags, then its text line by line. */
-function Changes({ diff }: { diff: NoteDiff }) {
-  return (
-    <>
-      {Object.entries(diff.changes).map(([field, c]) => (
-        <p key={field} className={meta}>
-          {field}: <del>{show(c.from)}</del> →{" "}
-          <ins className="text-success no-underline">{show(c.to)}</ins>
-        </p>
-      ))}
-      {diff.diff ? (
-        <figure
-          className="m-0 flex-1 overflow-auto rounded-lg border border-border bg-card py-2 font-mono text-caption"
-          aria-label="Changes to the text"
-        >
-          {diffRows(diff.diff).map((row, i) => (
-            <div key={i} className={cn("px-3 whitespace-pre-wrap wrap-anywhere", ROW[row.kind])}>
-              {row.line}
-            </div>
-          ))}
-        </figure>
-      ) : (
-        <p className={meta}>The text didn't change.</p>
-      )}
-    </>
   );
 }

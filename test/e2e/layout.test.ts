@@ -79,6 +79,9 @@ describeE2E("layout", () => {
         .first()
         .waitFor();
       screens["history read"] = await violations(page);
+      await page.getByRole("tab", { name: "Changes" }).click();
+      await page.getByRole("article", { name: "Changes in this version" }).waitFor();
+      screens["history changes"] = await violations(page);
 
       await page.goto("/settings");
       await page.getByRole("heading", { name: "Settings" }).waitFor();
@@ -94,6 +97,7 @@ describeE2E("layout", () => {
         "delete dialog": [],
         history: [],
         "history read": [],
+        "history changes": [],
         settings: [],
       });
       // Every screen of the app, one after the other: past the default 5 s on a CI runner.

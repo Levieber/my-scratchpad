@@ -159,12 +159,19 @@ export type LinkedNote = { id: string; title: string };
  */
 export type ResolvedLink = { target: string; text: string; note: LinkedNote | null };
 
+export type ChangedField = "title" | "tags" | "kind";
+/** A field's value before and after; `from` is null for the first revision. */
+export type FieldChange<F extends ChangedField> = {
+  from: FullRevision[F] | null;
+  to: FullRevision[F];
+};
+
 /** `GET /api/notes/:id/diff`: `from` null means compared with an empty note. */
 export type NoteDiff = {
   note_id: string;
   from: Revision | null;
   to: Revision;
-  changes: Partial<Record<"title" | "tags" | "kind", { from: unknown; to: unknown }>>;
+  changes: { [F in ChangedField]?: FieldChange<F> };
   diff: string;
 };
 
