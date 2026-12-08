@@ -437,14 +437,39 @@
 
   .cards-grid {
     display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;
+    align-items: stretch;
   }
   .shell.is-phone .cards-grid { grid-template-columns: 1fr; gap: 8px; }
   .grid-card {
     background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg);
-    padding: 13px 14px; display: flex; flex-direction: column; gap: 6px; text-align: left;
+    padding: 13px 14px 10px;
+    min-height: 168px; height: 100%;
+    display: flex; flex-direction: column; text-align: left;
   }
   .grid-card:hover { border-color: var(--input); }
+  .grid-card-body { display: flex; flex-direction: column; gap: 6px; flex: 1; min-height: 0; }
+  .grid-card .nr-title {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
   .grid-card .nr-preview { -webkit-line-clamp: 2; }
+  .grid-card-meta {
+    margin-top: auto; padding-top: 10px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .grid-card-tags {
+    display: flex; align-items: center; gap: 6px; min-height: 19px;
+    font-size: 0.72rem; color: var(--muted-foreground);
+    white-space: nowrap; overflow: hidden;
+  }
+  .grid-card-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding-top: 7px; border-top: 1px solid var(--border);
+    font-size: 0.72rem; color: var(--muted-foreground);
+    white-space: nowrap;
+  }
+  .gcf-left { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
+  .gcf-left .quiet-link { overflow: hidden; text-overflow: ellipsis; }
+  .gcf-right { display: inline-flex; align-items: center; gap: 5px; flex: none; }
 
   .tree-list { display: flex; flex-direction: column; gap: 4px; }
   .tree-row {
@@ -987,12 +1012,12 @@ function renderHome(phone) {
 function renderAllNotes(phone) {
   const lay = state.allLayout;
   const notes = [
-    { id: "n1", pinned: true, title: "Why we built a scratchpad for humans and agents", preview: "Most notes apps assume only one pair of hands touches a document…", space: "Blog", meta: "2/4 · #blog #draft", prog: 50, updated: "just now", author: "human" },
-    { id: "n2", pinned: true, title: "Launch plan", preview: "Ship the public beta on December 4. Owner: me; agents keep notes current.", space: "Launch plan", meta: "3/4 · #launch", prog: 75, updated: "4m ago", author: "human" },
-    { id: "n3", pinned: false, title: "Cloud & AI hosting — $142", preview: "Railway $20, Anthropic API $84, domain renewal $38.", space: "Finances", meta: "#finances #recurring", updated: "24m ago", author: "claude" },
-    { id: "n4", pinned: false, title: "Fix offline sync banner", preview: "Show queued edit count cleanly at 320px without wrapping.", space: "Launch plan", meta: "#status:doing", updated: "40m ago", author: "human" },
-    { id: "n5", pinned: false, title: "December budget overview", preview: "Fixed costs on track; tax transfer scheduled for Dec 15.", space: "Finances", meta: "#finances #monthly", updated: "2h ago", author: "human" },
-    { id: "n6", pinned: false, title: "v0.9 changelog", preview: "Offline sync, agent activity log, backlinks, and Warm Notebook refresh.", space: "Blog", meta: "#blog #draft", updated: "Yesterday", author: "claude" },
+    { id: "n1", pinned: true, shared: true, title: "Why we built a scratchpad for humans and agents", preview: "Most notes apps assume only one pair of hands touches a document…", space: "Blog", tags: ["#blog", "#draft", "#v1", "#launch"], meta: "2/4 · #blog #draft", prog: 50, progLabel: "2/4", updated: "just now", author: "human" },
+    { id: "n2", pinned: true, shared: false, title: "Launch plan", preview: "Ship the public beta on December 4. Owner: me; agents keep notes current.", space: "Launch plan", tags: ["#launch", "#project"], meta: "3/4 · #launch", prog: 75, progLabel: "3/4", updated: "4m ago", author: "human" },
+    { id: "n3", pinned: false, shared: false, title: "Cloud & AI hosting — $142", preview: "Railway $20, Anthropic API $84, domain renewal $38.", space: "Finances", tags: ["#finances", "#recurring", "#monthly"], meta: "#finances #recurring", prog: 0, progLabel: "", updated: "24m ago", author: "claude" },
+    { id: "n4", pinned: false, shared: false, title: "Fix offline sync banner", preview: "Show queued edit count cleanly at 320px without wrapping.", space: "Launch plan", tags: ["#status:doing"], meta: "#status:doing", prog: 0, progLabel: "", updated: "40m ago", author: "human" },
+    { id: "n5", pinned: false, shared: false, title: "December budget overview", preview: "Fixed costs on track.", space: "Finances", tags: ["#finances", "#monthly"], meta: "#finances #monthly", prog: 0, progLabel: "", updated: "2h ago", author: "human" },
+    { id: "n6", pinned: false, shared: true, title: "v0.9 changelog", preview: "Offline sync, agent activity log, backlinks, and Warm Notebook refresh.", space: "Blog", tags: ["#blog", "#draft", "#release"], meta: "#blog #draft", prog: 0, progLabel: "", updated: "Yesterday", author: "claude" },
   ];
 
   const tagPopover = state.popover === "tags" ? `
@@ -1029,13 +1054,38 @@ function renderAllNotes(phone) {
         <section data-slot="pad-page-section">
           <div class="sec-head"><h2 class="sec-label">All notes · 6</h2></div>
           <div class="cards-grid">
-            ${notes.map((n) => `
-              <button class="grid-card" data-action="nav" data-screen="writing" aria-label="Open ${n.title}">
-                <div class="nr-top"><span class="nr-title" style="font-size:0.875rem">${n.title}</span></div>
-                <div class="nr-preview">${n.preview}</div>
-                <div class="nr-meta"><span class="quiet-link">${n.space}</span> · ${n.author === "claude" ? `<span class="agent-badge">${ICONS.bot} claude</span> · ` : ""}${n.updated}</div>
-              </button>
-            `).join("")}
+            ${notes.map((n) => {
+              const shownTags = n.tags.slice(0, 2);
+              const extraTags = n.tags.length - shownTags.length;
+              return `
+                <button class="grid-card" data-action="nav" data-screen="writing" aria-label="Open ${n.title}">
+                  <div class="grid-card-body">
+                    <div class="nr-top">
+                      <span class="nr-title" style="font-size:0.875rem">${n.title}</span>
+                      <span style="color:var(--muted-foreground);flex:none">${ICONS.moreH}</span>
+                    </div>
+                    <div class="nr-preview">${n.preview}</div>
+                  </div>
+                  <div class="grid-card-meta">
+                    <div class="grid-card-tags">
+                      ${n.prog ? `<span class="prog"><span class="prog-track"><span class="prog-fill" style="width:${n.prog}%"></span></span>${n.progLabel}</span><span>·</span>` : ""}
+                      <span style="overflow:hidden;text-overflow:ellipsis">${shownTags.join(" ")}${extraTags > 0 ? ` +${extraTags}` : ""}</span>
+                    </div>
+                    <div class="grid-card-foot">
+                      <span class="gcf-left">
+                        <span class="quiet-link">${n.space}</span>
+                        ${n.author === "claude" ? `<span class="agent-badge">${ICONS.bot} claude</span>` : ""}
+                      </span>
+                      <span class="gcf-right">
+                        ${n.pinned ? '<span aria-label="Pinned" style="display:inline-flex">' + ICONS.pin + '</span>' : ""}
+                        ${n.shared ? '<span aria-label="Shared" style="display:inline-flex">' + ICONS.link + '</span>' : ""}
+                        <span>${n.updated}</span>
+                      </span>
+                    </div>
+                  </div>
+                </button>
+              `;
+            }).join("")}
           </div>
         </section>
       </div>
