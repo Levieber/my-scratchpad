@@ -1,9 +1,10 @@
 // What a revision changed, as the note reads: its lines in runs kept, removed or added, for
 // History's Changes to render each run as markdown inside its mark.
 // The marks are diffLines' (shared/diff/lines.ts), the same the server's unified diff is built on,
-// so Diff and Changes agree, except inside code fences: a run is rendered on its own, so a fence
-// split across two runs would render as two broken blocks. A change anywhere in a fenced block
-// marks it whole, the old block removed and the new one added.
+// so Diff and Changes agree, except inside a block that only renders whole: a run is rendered on
+// its own, so a code fence or a table split across two runs would render broken, and a line
+// indented under an item would stand alone as code. A change anywhere in such a block marks it
+// whole, the old block removed and the new one added.
 import { inFences } from "@/shared/checklist";
 import { diffLines, lines } from "@/shared/diff/lines";
 
@@ -12,21 +13,45 @@ export type Mark = "kept" | "removed" | "added";
 /** Consecutive lines with one mark, in the order they read. */
 export type MarkedRun = { mark: Mark; lines: string[] };
 
-/** Each fenced block of `text` as [first, last] line, adjacent ones as one. */
-function fencedBlocks(text: string[]): [number, number][] {
+// Read as code once alone: four spaces or a tab in, under an item or a paragraph.
+const INDENTED = /^( {4}|\t)/;
+const SETEXT = /^ {0,3}(=+|-+)\s*$/;
+
+/**
+ * Each block of `text` that renders only whole, as [first, last] line: a code fence (adjacent ones
+ * as one), a run of table rows, a line with what is indented under it (blank lines between
+ * included), a setext heading's text with its underline. Coarser than markdown's own blocks at
+ * worst, which only marks more as changed.
+ */
+export function wholeBlocks(text: readonly string[]): [number, number][] {
+  const code = inFences(text);
   const blocks: [number, number][] = [];
-  inFences(text).forEach((code, i) => {
-    if (!code) return;
+  let above = -1; // the last line that wasn't blank
+  text.forEach((line, i) => {
+    const prose = !code[i] && above >= 0 && !code[above];
+    const anchor =
+      code[i] && code[i - 1]
+        ? i - 1
+        : prose && line.trim() && INDENTED.test(line)
+          ? above
+          : prose &&
+              above === i - 1 &&
+              (SETEXT.test(line) || (line.includes("|") && text[above]!.includes("|")))
+            ? above
+            : -1;
+    if (line.trim()) above = i;
+    if (anchor < 0) return;
     const last = blocks.at(-1);
-    if (last && last[1] === i - 1) last[1] = i;
-    else blocks.push([i, i]);
+    if (last && last[1] >= anchor) last[1] = i;
+    else blocks.push([anchor, i]);
   });
   return blocks;
 }
 
 /** `previous` → `current` as runs of kept, removed and added lines. */
 export function markChanges(previous: string, current: string): MarkedRun[] {
-  const ops = diffLines(lines(previous), lines(current));
+  const text = { a: lines(previous), b: lines(current) };
+  const ops = diffLines(text.a, text.b);
   // Each op's line on either side (-1 where it has none), so a block can be found among the ops.
   const sides = { a: [] as number[], b: [] as number[] };
   let ai = 0;
@@ -37,9 +62,8 @@ export function markChanges(previous: string, current: string): MarkedRun[] {
   }
   // The span of ops each block's lines take, on its own side; inserts between them are inside.
   const spans = (["a", "b"] as const).flatMap((side) => {
-    const text = side === "a" ? lines(previous) : lines(current);
     const at = sides[side];
-    return fencedBlocks(text).map(([first, last]): [number, number] => [
+    return wholeBlocks(text[side]).map(([first, last]): [number, number] => [
       at.indexOf(first),
       at.indexOf(last),
     ]);

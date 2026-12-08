@@ -40,12 +40,20 @@ export function HistoryChanges({
     () => markChanges(previous?.body ?? "", revision.body),
     [previous?.body, revision.body],
   );
+  const changed = runs.filter((r) => r.mark !== "kept");
+  // Blank runs render as nothing, so a change of only blank lines would otherwise show no mark at
+  // all while the list counts it.
+  const message = !changed.length
+    ? "The text didn't change."
+    : changed.every((r) => !r.lines.join("\n").trim())
+      ? "Only blank lines changed."
+      : null;
   return (
     <RevisionArticle label="Changes in this version" revision={revision} changes={changes}>
-      {runs.some((r) => r.mark !== "kept") ? (
-        runs.map((run, i) => <Run key={i} run={run} />)
+      {message ? (
+        <p className="text-muted-foreground">{message}</p>
       ) : (
-        <p className="text-muted-foreground">The text didn't change.</p>
+        runs.map((run, i) => <Run key={i} run={run} />)
       )}
     </RevisionArticle>
   );

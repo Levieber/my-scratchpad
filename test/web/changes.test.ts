@@ -61,4 +61,36 @@ describe("markChanges", () => {
       { mark: "kept", lines: ["c"] },
     ]);
   });
+
+  test("a changed table row marks the whole table, which renders only whole", () => {
+    const table = (cell: string) =>
+      text("Prices:", "", "| plan | price |", "| --- | --- |", `| pro | ${cell} |`, "", "Done");
+    expect(markChanges(table("$9"), table("$12"))).toEqual([
+      { mark: "kept", lines: ["Prices:", ""] },
+      { mark: "removed", lines: ["| plan | price |", "| --- | --- |", "| pro | $9 |"] },
+      { mark: "added", lines: ["| plan | price |", "| --- | --- |", "| pro | $12 |"] },
+      { mark: "kept", lines: ["", "Done"] },
+    ]);
+  });
+
+  test("an item's lines indented under it go with it, so they never stand alone as code", () => {
+    const list = (box: string) =>
+      text(`- [${box}] Launch`, "    - [x] Book the room", "", "    More on it.", "- [ ] Later");
+    expect(markChanges(list(" "), list("x"))).toEqual([
+      {
+        mark: "removed",
+        lines: ["- [ ] Launch", "    - [x] Book the room", "", "    More on it."],
+      },
+      { mark: "added", lines: ["- [x] Launch", "    - [x] Book the room", "", "    More on it."] },
+      { mark: "kept", lines: ["- [ ] Later"] },
+    ]);
+  });
+
+  test("a setext heading's underline goes with its text", () => {
+    expect(markChanges(text("Launch", "======", "a"), text("Launch day", "======", "a"))).toEqual([
+      { mark: "removed", lines: ["Launch", "======"] },
+      { mark: "added", lines: ["Launch day", "======"] },
+      { mark: "kept", lines: ["a"] },
+    ]);
+  });
 });
