@@ -869,6 +869,57 @@ export const openapi = {
         },
       },
     },
+    "/api/notes/{id}/links/rename": {
+      parameters: [idParam],
+      get: {
+        operationId: "previewLinkRename",
+        summary:
+          "The live notes whose `[[from]]` / `[[from|text]]` links `POST /api/notes/{id}/links/rename` would rewrite (empty if any live note still has `from`)",
+        parameters: [
+          {
+            name: "from",
+            in: "query",
+            required: true,
+            schema: { type: "string", minLength: 1 },
+            description: "The note's previous title before the rename",
+          },
+        ],
+        responses: {
+          200: {
+            description: "Notes that would be updated",
+            ...json({ type: "array", items: { $ref: "#/components/schemas/Note" } }),
+          },
+          400: error("invalidParam: missing or empty `from`"),
+          404: notFound,
+        },
+      },
+      post: {
+        operationId: "renameLinks",
+        summary:
+          "Rewrite every live note's `[[from]]` and `[[from|text]]` links to this note's current title, keeping the text, when no other live note still has `from`; each changed note gets a revision by the author who renamed",
+        parameters: [ifMatchHeader],
+        requestBody: {
+          required: true,
+          ...json({
+            type: "object",
+            required: ["from"],
+            properties: {
+              from: { type: "string", minLength: 1 },
+            },
+          }),
+        },
+        responses: {
+          200: {
+            description: "The notes whose links were rewritten",
+            ...json({ type: "array", items: { $ref: "#/components/schemas/Note" } }),
+          },
+          400: error("invalidBody: missing or empty `from`"),
+          404: notFound,
+          412: preconditionFailed,
+          415: unsupportedMediaType(["application/json"]),
+        },
+      },
+    },
     "/api/notes/{id}/revisions": {
       parameters: [idParam],
       get: {

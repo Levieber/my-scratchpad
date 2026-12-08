@@ -33,11 +33,16 @@ export const makeRevisions = (sql: SqlClient.SqlClient) => {
    * author saved within the window. A folded revision that ends up equal to the one before it
    * (an edit typed and then undone) is dropped.
    */
-  const record = Effect.fnUntraced(function* (note: Note, author: string) {
+  const record = Effect.fnUntraced(function* (
+    note: Note,
+    author: string,
+    options: { fold?: boolean } = {},
+  ) {
     const rows =
       yield* sql`SELECT * FROM note_revisions WHERE note_id = ${note.id} ORDER BY id DESC LIMIT 2`;
     const [last, before] = yield* Effect.forEach(rows, decodeRevision);
     const fold =
+      options.fold !== false &&
       last?.author === author &&
       Date.parse(note.updated_at) - Date.parse(last.updated_at) < REVISION_WINDOW_MS;
     const previous = fold ? before : last;

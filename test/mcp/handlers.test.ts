@@ -113,5 +113,18 @@ describe("MCP handlers (in-process)", () => {
       kind: "reference",
       parent_id: parent.id,
     });
+
+    const ref = (await call("scratchpad_create", {
+      body: "# Ref to Linked\nSee [[Linked]] and [[Linked|it]].",
+    })) as Note;
+    const renamed = (await call(
+      "scratchpad_update",
+      { id: target.id, title: "Linked v2", update_links: true },
+      "renamer",
+    )) as Note & { updated_links: { id: string; title: string }[] };
+    expect(renamed.title).toBe("Linked v2");
+    expect(renamed.updated_links).toEqual([{ id: ref.id, title: "Ref to Linked" }]);
+    const refAfter = (await call("scratchpad_get", { id: ref.id })) as Note;
+    expect(refAfter.body).toBe("# Ref to Linked\nSee [[Linked v2]] and [[Linked v2|it]].");
   });
 });

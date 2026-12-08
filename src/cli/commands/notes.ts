@@ -14,7 +14,9 @@ import { id, ifMatch, kind, many, parent, tag, title, words } from "@/cli/flags"
 import { full, fullRevision, line } from "@/cli/format";
 import { chomp, out, pad, readText, reported, textArg, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
+import { sameTitle } from "@/shared/links";
 import { editTags } from "@/shared/tags";
+import { deriveTitle } from "@/shared/title";
 import { TRASH_DAYS } from "@/shared/trash";
 
 // No --tag means "leave the tags alone", not "no tags".
@@ -23,6 +25,16 @@ const tagsOrUndefined = (tags: readonly string[]) => (tags.length ? [...tags] : 
 // `--parent none` is the top; no flag leaves the note where it is.
 const parentOf = (flag: Option.Option<string>) =>
   Option.match(flag, { onNone: () => undefined, onSome: (p) => (p === "none" ? null : p) });
+
+const updateLinks = Flag.Boolean("update-links").pipe(
+  Flag.withDescription(
+    "After a title change, rewrite [[Old title]] links in other live notes to the new title",
+  ),
+  Flag.withDefault(false),
+);
+
+const updatedLinksLine = (count: number) =>
+  `updated links in ${count} ${count === 1 ? "note" : "notes"}`;
 
 export const add = Command.make(
   "add",
@@ -145,7 +157,7 @@ const inEditor = (file: string, text: string) => {
 
 export const edit = Command.make(
   "edit",
-  { id },
+  { id, updateLinks },
   Effect.fn(function* (a) {
     const c = yield* Client;
     const n = yield* c.get(a.id);
@@ -157,9 +169,15 @@ export const edit = Command.make(
       yield* out(n, () => "unchanged");
       return;
     }
+    // When the note's title came from its first line, changing that line in $EDITOR renames it.
+    const nextTitle = deriveTitle(body);
+    const patch =
+      n.title === deriveTitle(n.body) && nextTitle !== n.title
+        ? { body, title: nextTitle }
+        : { body };
     // Based on the version opened: a change made while the editor was open is refused, not
     // overwritten. Whatever refuses the write, the file stays, so the text written isn't lost.
-    const u = yield* c.update(n.id, { body }, { ifMatch: n.updated_at }).pipe(
+    const u = yield* c.update(n.id, patch, { ifMatch: n.updated_at }).pipe(
       Effect.mapError(
         (e) =>
           new ApiError({
@@ -170,6 +188,15 @@ export const edit = Command.make(
       ),
     );
     yield* removed;
+    if (a.updateLinks) {
+      const linked = !sameTitle(n.title, u.title)
+        ? yield* c.renameLinks(u.id, n.title, { ifMatch: u.updated_at })
+        : [];
+      yield* out({ ...u, updated_links: linked }, () =>
+        linked.length ? `${u.id}\n${updatedLinksLine(linked.length)}` : u.id,
+      );
+      return;
+    }
     yield* out(u, () => u.id);
   }, reported),
 ).pipe(
@@ -213,6 +240,7 @@ export const set = Command.make(
     kind,
     parent,
     ifMatch,
+    updateLinks,
   },
   Effect.fn(function* (a) {
     const editing = a.addTag.length > 0 || a.removeTag.length > 0;
@@ -221,30 +249,48 @@ export const set = Command.make(
       return;
     }
     const body = yield* newBody(a.body, a.file);
-    const c = yield* Client;
-    // Tags edited from the ones it has now: a change made since refuses the write rather than
-    // losing a tag someone else added.
-    const current = editing ? yield* c.get(a.id) : undefined;
-    const patch = {
-      title: Option.getOrUndefined(a.title),
-      body,
-      tags: current
-        ? editTags(current.tags, { add: a.addTag, remove: a.removeTag })
-        : a.clearTags
-          ? []
-          : tagsOrUndefined(a.tag),
-      kind: Option.getOrUndefined(a.kind),
-      parent_id: parentOf(a.parent),
-    };
-    if (Object.values(patch).every((v) => v === undefined)) {
+    const hasTagChange = editing || a.clearTags || a.tag.length > 0;
+    if (
+      !hasTagChange &&
+      body === undefined &&
+      Option.isNone(a.title) &&
+      Option.isNone(a.kind) &&
+      Option.isNone(a.parent)
+    ) {
       yield* usage(
         "Nothing to set: pass --body, --file (- for stdin), --title, a tag flag, --kind or --parent.",
       );
       return;
     }
+    const c = yield* Client;
+    // Tags edited from the ones it has now (and --update-links needs the title before the change):
+    // a change made since refuses the write rather than losing a tag or rewriting from the wrong title.
+    const current = editing || a.updateLinks ? yield* c.get(a.id) : undefined;
+    const patch = {
+      title: Option.getOrUndefined(a.title),
+      body,
+      tags:
+        current && editing
+          ? editTags(current.tags, { add: a.addTag, remove: a.removeTag })
+          : a.clearTags
+            ? []
+            : tagsOrUndefined(a.tag),
+      kind: Option.getOrUndefined(a.kind),
+      parent_id: parentOf(a.parent),
+    };
     const n = yield* c.update(a.id, patch, {
       ifMatch: Option.getOrUndefined(a.ifMatch) ?? current?.updated_at,
     });
+    if (a.updateLinks) {
+      const linked =
+        current && !sameTitle(current.title, n.title)
+          ? yield* c.renameLinks(n.id, current.title, { ifMatch: n.updated_at })
+          : [];
+      yield* out({ ...n, updated_links: linked }, () =>
+        linked.length ? `${line(n)}\n${updatedLinksLine(linked.length)}` : line(n),
+      );
+      return;
+    }
     yield* out(n, () => line(n));
   }, reported),
 ).pipe(

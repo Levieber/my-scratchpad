@@ -115,6 +115,12 @@ const Update = tool(
     kind,
     parent_id: parentId,
     if_match: ifMatch,
+    update_links: Schema.optional(
+      described(
+        Schema.Boolean,
+        "After changing the title, rewrite [[Old title]] links in other live notes to the new title (unless another live note still has the old title)",
+      ),
+    ),
   },
 )
   .annotate(Tool.Title, "Update note")

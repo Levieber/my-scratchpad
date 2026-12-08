@@ -151,4 +151,15 @@ describeE2E("WAI-ARIA patterns", () => {
     await page.getByRole("combobox", { name: "Search" }).fill("#");
     expect(await patternProblems(page, "[role=combobox]", "combobox")).toEqual([]);
   });
+
+  test("the editor's rename-links prompt checkbox", async () => {
+    const target = await app.api.create({ title: "Old pattern title", body: "x" });
+    await app.api.create({ title: "Linker", body: "See [[Old pattern title]]." });
+    const page = await app.open(1280, `/?note=${target.id}`);
+    await page.getByPlaceholder("Title").fill("New pattern title");
+    await page.getByRole("region", { name: "Update links" }).getByRole("checkbox").waitFor();
+    expect(
+      await patternProblems(page, 'section[aria-label="Update links"] [role=checkbox]', "checkbox"),
+    ).toEqual([]);
+  });
 });
