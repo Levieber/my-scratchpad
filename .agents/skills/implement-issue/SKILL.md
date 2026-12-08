@@ -7,7 +7,7 @@ description: Take a my-scratchpad GitHub issue from branch to merged pull reques
 
 The detail is in `docs/implementing.md`. Update it in the same change when something here moves.
 
-1. **Pick**: the issue the user named, else the next one labelled `ready` without `in progress`, `needs-decision` or `blocked`: highest priority (`P1` → `P3` → none), then its series' build order, then the lowest number.
+1. **Pick**: the issue the user named, else the next one labelled `ready` without `in progress`, `needs-decision` or `blocked`: highest priority (`P1` → `P3` → none), then its series' build order (after the open issues before it), then the lowest number. `issue-order -n` prints it (the rule is in `.github/issue-order.toml`); without `issue-order`, apply the rule to `gh issue list` by hand.
 2. **Claim** it: `gh issue edit <n> --add-label "in progress"`.
 3. **Ask where**: a worktree (`.worktrees/issue-<n>-<slug>`, then `bun install`) or a branch in the checkout. Either way `issue-<n>-<slug>` from the latest `origin/main`, or, when it builds on an issue whose pull request is still open, from that branch: a **stacked pull request** (below).
 4. **Read** `gh issue view <n>`: Done when is the contract, Decisions aren't reopened by you (a better way found while building is reported: **Better way**, below), a Prototype is layout and content, not pixels. If it touches migrations, stored data, deletes, the export, access or the deploy, load the `risky-change` skill now.
