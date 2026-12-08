@@ -13,18 +13,20 @@ export function ListEnd({ listed }: { listed: Listed }) {
   const more = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const el = more.current;
-    if (!canLoadMore || !el) return undefined;
+    if (!canLoadMore || loading || !el) return undefined;
     // The list scrolls inside its own area; the page itself doesn't.
     const root = el.closest("nav");
     const seen = new IntersectionObserver(
-      ([entry]) => {
-        if (entry?.isIntersecting) loadMore();
+      (entries) => {
+        // Chromium can batch an initial off-screen entry and a quick scroll into one callback;
+        // inspect the latest entry rather than only the first.
+        if (entries.at(-1)?.isIntersecting) loadMore();
       },
       { root, rootMargin: "0px 0px 100% 0px" },
     );
     seen.observe(el);
     return () => seen.disconnect();
-  }, [canLoadMore, loadMore]);
+  }, [canLoadMore, loading, loadMore]);
   return (
     <>
       {rest.length === 0 && top.length === 0 && !loading && (
