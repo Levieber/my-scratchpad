@@ -165,6 +165,9 @@ describeE2E("history", () => {
     await app.api.update(note.id, { body: "Shipped, and announced." }, "agent");
     await app.api.update(note.id, { body: "Retired." }, "human");
     await historyButton(page).click();
+    // The list as it was shows first, while History asks again: the revision is chosen from the
+    // new one, with "Retired." on top.
+    await history(page).getByRole("listitem").nth(3).waitFor();
     await revision(page, 1).click();
     await tab(page, "Read").click();
     await version(page).getByText("Shipped, and announced.").waitFor();
