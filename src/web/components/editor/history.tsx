@@ -41,7 +41,7 @@ export function History({
   const selected = chosen ?? revisions?.[0]?.id ?? null;
   const entry = revisions?.find((r) => r.id === selected);
   // Diff first, as History always opened; a revision is asked for whole only once it is read,
-  // and Changes reads the one before it too (named by the diff), from the same cache as Read.
+  // and Changes reads the one before it too, from the same cache as Read.
   const [mode, setMode] = useState<Mode>("diff");
   const { data: diff, error: diffError } = useDiff(
     noteId,
@@ -51,9 +51,12 @@ export function History({
     noteId,
     mode === "diff" ? null : (entry ?? null),
   );
+  // The one before it is next in the list (newest first), so it is asked for alongside the diff
+  // rather than after it; past the list's end, the diff names it.
+  const before = entry && revisions?.[revisions.indexOf(entry) + 1];
   const { data: previous, error: previousError } = useRevision(
     noteId,
-    mode === "changes" ? (diff?.from ?? null) : null,
+    mode === "changes" ? (before ?? diff?.from ?? null) : null,
   );
   const [restoreError, setRestoreError] = useState<unknown>(null);
 

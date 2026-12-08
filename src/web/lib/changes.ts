@@ -27,18 +27,16 @@ export function wholeBlocks(text: readonly string[]): [number, number][] {
   const code = inFences(text);
   const blocks: [number, number][] = [];
   let above = -1; // the last line that wasn't blank
+  /** The line `i` renders only with, or -1 for none. */
+  const joins = (line: string, i: number) => {
+    if (code[i] && code[i - 1]) return i - 1;
+    if (code[i] || above < 0 || code[above]) return -1;
+    if (line.trim() && INDENTED.test(line)) return above;
+    if (above !== i - 1) return -1;
+    return SETEXT.test(line) || (line.includes("|") && text[above]!.includes("|")) ? above : -1;
+  };
   text.forEach((line, i) => {
-    const prose = !code[i] && above >= 0 && !code[above];
-    const anchor =
-      code[i] && code[i - 1]
-        ? i - 1
-        : prose && line.trim() && INDENTED.test(line)
-          ? above
-          : prose &&
-              above === i - 1 &&
-              (SETEXT.test(line) || (line.includes("|") && text[above]!.includes("|")))
-            ? above
-            : -1;
+    const anchor = joins(line, i);
     if (line.trim()) above = i;
     if (anchor < 0) return;
     const last = blocks.at(-1);
@@ -52,22 +50,19 @@ export function wholeBlocks(text: readonly string[]): [number, number][] {
 export function markChanges(previous: string, current: string): MarkedRun[] {
   const text = { a: lines(previous), b: lines(current) };
   const ops = diffLines(text.a, text.b);
-  // Each op's line on either side (-1 where it has none), so a block can be found among the ops.
-  const sides = { a: [] as number[], b: [] as number[] };
-  let ai = 0;
-  let bi = 0;
-  for (const op of ops) {
-    sides.a.push(op.type === "insert" ? -1 : ai++);
-    sides.b.push(op.type === "delete" ? -1 : bi++);
-  }
-  // The span of ops each block's lines take, on its own side; inserts between them are inside.
-  const spans = (["a", "b"] as const).flatMap((side) => {
-    const at = sides[side];
-    return wholeBlocks(text[side]).map(([first, last]): [number, number] => [
-      at.indexOf(first),
-      at.indexOf(last),
-    ]);
+  // The op each line of either side is, so a block can be found among the ops.
+  const opOf = { a: [] as number[], b: [] as number[] };
+  ops.forEach((op, i) => {
+    if (op.type !== "insert") opOf.a.push(i);
+    if (op.type !== "delete") opOf.b.push(i);
   });
+  // The span of ops each block's lines take, on its own side; inserts between them are inside.
+  const spans = (["a", "b"] as const).flatMap((side) =>
+    wholeBlocks(text[side]).map(([first, last]): [number, number] => [
+      opOf[side][first]!,
+      opOf[side][last]!,
+    ]),
+  );
 
   // An equal line inside a block that changed is changed too; that can change a block on the other
   // side, so until nothing moves.
@@ -75,12 +70,10 @@ export function markChanges(previous: string, current: string): MarkedRun[] {
   for (let moved = true; moved;) {
     moved = false;
     for (const [from, to] of spans) {
-      if (!changed.slice(from, to + 1).includes(true)) continue;
-      for (let i = from; i <= to; i++)
-        if (!changed[i]) {
-          changed[i] = true;
-          moved = true;
-        }
+      // Both changed and unchanged lines in it: the block is half marked.
+      if (new Set(changed.slice(from, to + 1)).size < 2) continue;
+      changed.fill(true, from, to + 1);
+      moved = true;
     }
   }
 

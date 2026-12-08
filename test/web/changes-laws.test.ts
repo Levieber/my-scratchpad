@@ -6,11 +6,8 @@ import { law } from "@test/laws";
 import * as fc from "fast-check";
 
 import { inFences } from "@/shared/checklist";
-import { diffStats } from "@/shared/diff/lines";
+import { diffStats, lines } from "@/shared/diff/lines";
 import { markChanges, type MarkedRun, wholeBlocks } from "@/web/lib/changes";
-
-/** A body's lines as the laws see them: the empty body has none. */
-const rows = (body: string): string[] => (body === "" ? [] : body.split("\n"));
 
 // Fence lines of both characters and lengths among plain and task lines, so blocks open, close,
 // nest as text and stay unclosed; and lines that render only with the one above them: table rows,
@@ -35,8 +32,10 @@ const edit = (a: string, l: fc.Arbitrary<string>): fc.Arbitrary<string> =>
   fc.oneof(
     fc.constant(a),
     fc
-      .tuple(fc.nat(rows(a).length), fc.nat(3), fc.array(l, { maxLength: 4 }))
-      .map(([at, n, ls]) => [...rows(a).slice(0, at), ...ls, ...rows(a).slice(at + n)].join("\n")),
+      .tuple(fc.nat(lines(a).length), fc.nat(3), fc.array(l, { maxLength: 4 }))
+      .map(([at, n, ls]) =>
+        [...lines(a).slice(0, at), ...ls, ...lines(a).slice(at + n)].join("\n"),
+      ),
     body(l),
   );
 
@@ -72,8 +71,8 @@ law("markChanges: the kept and removed lines are the previous body, kept and add
     if (previous === current) reach("unchanged");
     else if (previous === "") reach("first");
     else reach("changed");
-    expect(side(runs, "added").flatMap((r) => r.lines)).toEqual(rows(previous));
-    expect(side(runs, "removed").flatMap((r) => r.lines)).toEqual(rows(current));
+    expect(side(runs, "added").flatMap((r) => r.lines)).toEqual(lines(previous));
+    expect(side(runs, "removed").flatMap((r) => r.lines)).toEqual(lines(current));
     for (const [i, run] of runs.entries()) {
       expect(run.lines.length).toBeGreaterThan(0);
       expect(run.mark).not.toBe(runs[i - 1]?.mark);
@@ -119,11 +118,11 @@ law("markChanges: a block that renders only whole is never split across runs", {
       const own = side(runs, other);
       // Each line of this side, with the run it is in.
       const owner = own.flatMap((run, n) => run.lines.map(() => n));
-      const code = inFences(rows(text));
+      const code = inFences(lines(text));
       code.forEach((isCode, i) => {
         if (isCode && code[i - 1]) expect(owner[i]).toBe(owner[i - 1]);
       });
-      for (const [first, last] of wholeBlocks(rows(text))) {
+      for (const [first, last] of wholeBlocks(lines(text))) {
         for (let i = first; i <= last; i++) expect(owner[i]).toBe(owner[first]);
         const mark = own[owner[first]!]?.mark;
         if (mark === "kept") reach("block-kept");

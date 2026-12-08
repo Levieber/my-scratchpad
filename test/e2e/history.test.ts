@@ -49,6 +49,11 @@ const selected = async (page: Page, name: Tab) =>
 const version = (page: Page) => history(page).getByRole("article", { name: "This version" });
 const changes = (page: Page) =>
   history(page).getByRole("article", { name: "Changes in this version" });
+/** Text marked added, or struck as removed, in Changes. */
+const inserted = (page: Page, text: string) =>
+  changes(page).getByRole("insertion").getByText(text, { exact: true });
+const deleted = (page: Page, text: string) =>
+  changes(page).getByRole("deletion").getByText(text, { exact: true });
 const restoreButton = (page: Page) =>
   history(page).getByRole("button", { name: "Restore this version" });
 
@@ -249,19 +254,19 @@ describeE2E("history", () => {
     // The latest only added a tag.
     await tab(page, "Changes").click();
     await changes(page).getByText("The text didn't change.").waitFor();
-    await changes(page).getByRole("insertion").getByText("#q3", { exact: true }).waitFor();
+    await inserted(page, "#q3").waitFor();
     expect(await changes(page).getByRole("deletion").count()).toBe(0);
 
     await revision(page, 1).click();
     expect(await selected(page, "Changes")).toBe(true);
     const marked = changes(page);
     // The header: the old title struck before the new one, Reference and #beta struck, #launch kept.
-    await marked.getByRole("deletion").getByText("Release plan (draft)").waitFor();
-    await marked.getByRole("insertion").getByText("Release plan", { exact: true }).waitFor();
-    await marked.getByRole("deletion").getByText("Reference", { exact: true }).waitFor();
-    await marked.getByRole("deletion").getByText("#beta", { exact: true }).waitFor();
+    await deleted(page, "Release plan (draft)").waitFor();
+    await inserted(page, "Release plan").waitFor();
+    await deleted(page, "Reference").waitFor();
+    await deleted(page, "#beta").waitFor();
     await marked.getByText("#launch", { exact: true }).waitFor();
-    expect(await marked.getByRole("insertion").getByText("#launch").count()).toBe(0);
+    expect(await inserted(page, "#launch").count()).toBe(0);
     // The tick: the unticked line struck, then the ticked one added; the new item added.
     const old = marked
       .getByRole("deletion")
@@ -281,23 +286,20 @@ describeE2E("history", () => {
         await now.elementHandle(),
       ),
     ).toBe(true);
-    await marked.getByRole("insertion").getByText("Book the launch call").waitFor();
+    await inserted(page, "Book the launch call").waitFor();
     // Unchanged lines plain; a snapshot, as in Read: boxes read-only, the view shown as code.
     const freeze = marked.getByRole("checkbox", { name: "Freeze features" });
     expect(await freeze.isDisabled()).toBe(true);
-    expect(await marked.getByRole("insertion").getByText("Freeze features").count()).toBe(0);
-    expect(await marked.getByRole("deletion").getByText("Freeze features").count()).toBe(0);
+    expect(await inserted(page, "Freeze features").count()).toBe(0);
+    expect(await deleted(page, "Freeze features").count()).toBe(0);
     await marked.getByText("query: #launch").waitFor();
     expect(await marked.getByRole("region", { name: /^Embedded view/ }).count()).toBe(0);
 
     // The first: every line added, nothing struck.
     await revision(page, 2).click();
-    await changes(page).getByRole("insertion").getByText("Ship the public beta.").waitFor();
-    await changes(page).getByRole("insertion").getByText("query: #launch").waitFor();
-    await changes(page)
-      .getByRole("insertion")
-      .getByText("Release plan (draft)", { exact: true })
-      .waitFor();
+    await inserted(page, "Ship the public beta.").waitFor();
+    await inserted(page, "query: #launch").waitFor();
+    await inserted(page, "Release plan (draft)").waitFor();
     expect(await changes(page).getByRole("deletion").count()).toBe(0);
     await history(page)
       .getByText(/created/)
@@ -318,7 +320,7 @@ describeE2E("history", () => {
     await openHistory(page, "Restore release");
     await revision(page, 1).click();
     await tab(page, "Changes").click();
-    await changes(page).getByRole("insertion").getByText("Book the launch call").waitFor();
+    await inserted(page, "Book the launch call").waitFor();
     // This revision and the one before it.
     expect(asked).toHaveLength(2);
 

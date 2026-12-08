@@ -4,19 +4,34 @@ import * as Option from "effect/Option";
 
 import type { Store } from "@/server/storage/store";
 import { unifiedDiff } from "@/shared/diff/unified";
-import { type FullRevision, type NoteDiff, withoutBody } from "@/shared/domain";
+import {
+  type ChangedField,
+  type FieldChange,
+  type FullRevision,
+  type NoteDiff,
+  withoutBody,
+} from "@/shared/domain";
 
 import { positiveInt, refuse } from "./http";
 
+/** How `field` changed between two revisions (`from` null: none yet), or undefined if it didn't. */
+function change<F extends ChangedField>(
+  field: F,
+  from: FullRevision | null,
+  to: FullRevision,
+): FieldChange<F> | undefined {
+  const before = from ? from[field] : null;
+  return JSON.stringify(before) === JSON.stringify(to[field])
+    ? undefined
+    : { from: before, to: to[field] };
+}
+
 /** Which of the fields besides the body differ between two revisions (`from` null: none yet). */
-function fieldChanges(from: FullRevision | null, to: FullRevision) {
-  const changes: NoteDiff["changes"] = {};
-  for (const field of ["title", "tags", "kind"] as const) {
-    const before = from ? from[field] : null;
-    if (JSON.stringify(before) !== JSON.stringify(to[field]))
-      changes[field] = { from: before, to: to[field] };
-  }
-  return changes;
+function fieldChanges(from: FullRevision | null, to: FullRevision): NoteDiff["changes"] {
+  const title = change("title", from, to);
+  const tags = change("tags", from, to);
+  const kind = change("kind", from, to);
+  return { ...(title && { title }), ...(tags && { tags }), ...(kind && { kind }) };
 }
 
 const revisionLabel = (r: FullRevision | null) =>

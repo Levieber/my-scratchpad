@@ -1,6 +1,11 @@
 import { useMemo } from "react";
 
-import { RevisionArticle, SnapshotMarkdown } from "@/web/components/editor/history-version";
+import {
+  MARK_TINT,
+  RevisionArticle,
+  SnapshotMarkdown,
+  SnapshotSuspense,
+} from "@/web/components/editor/history-version";
 import type { FullRevision, NoteDiff } from "@/web/lib/api";
 import { markChanges, type MarkedRun } from "@/web/lib/changes";
 import { cn } from "@/web/lib/utils";
@@ -10,16 +15,10 @@ import { cn } from "@/web/lib/utils";
 const MARK = "-mx-2 my-1 block rounded-md px-2 py-px *:first:mt-0 *:last:mb-0";
 
 function Run({ run }: { run: MarkedRun }) {
-  const body = run.lines.join("\n");
-  // A blank run renders as nothing: a tint around nothing would read as a change to nothing.
-  if (!body.trim()) return null;
-  const text = <SnapshotMarkdown body={body} />;
+  const text = <SnapshotMarkdown body={run.lines.join("\n")} />;
   if (run.mark === "kept") return <div>{text}</div>;
-  return run.mark === "removed" ? (
-    <del className={cn(MARK, "bg-destructive/14 decoration-destructive")}>{text}</del>
-  ) : (
-    <ins className={cn(MARK, "bg-success/14 no-underline")}>{text}</ins>
-  );
+  const Tag = run.mark === "removed" ? "del" : "ins";
+  return <Tag className={cn(MARK, MARK_TINT[run.mark])}>{text}</Tag>;
 }
 
 /**
@@ -40,12 +39,12 @@ export function HistoryChanges({
     () => markChanges(previous?.body ?? "", revision.body),
     [previous?.body, revision.body],
   );
-  const changed = runs.filter((r) => r.mark !== "kept");
-  // Blank runs render as nothing, so a change of only blank lines would otherwise show no mark at
-  // all while the list counts it.
-  const message = !changed.length
+  // A blank run renders as nothing (a tint around nothing would read as a change to nothing), so a
+  // change of only blank lines is said rather than shown.
+  const shown = runs.filter((r) => r.lines.some((l) => l.trim()));
+  const message = !runs.some((r) => r.mark !== "kept")
     ? "The text didn't change."
-    : changed.every((r) => !r.lines.join("\n").trim())
+    : !shown.some((r) => r.mark !== "kept")
       ? "Only blank lines changed."
       : null;
   return (
@@ -53,7 +52,11 @@ export function HistoryChanges({
       {message ? (
         <p className="text-muted-foreground">{message}</p>
       ) : (
-        runs.map((run, i) => <Run key={i} run={run} />)
+        <SnapshotSuspense>
+          {shown.map((run, i) => (
+            <Run key={i} run={run} />
+          ))}
+        </SnapshotSuspense>
       )}
     </RevisionArticle>
   );
