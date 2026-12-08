@@ -4,7 +4,7 @@ import { lazy, Suspense, useCallback } from "react";
 
 import { WriteView } from "@/web/components/editor/write-view";
 import { renderEmbed } from "@/web/components/notes/embedded-view";
-import { openLink, useMissingLinks } from "@/web/hooks/pages.hook";
+import { openLink, useNoteLinks } from "@/web/hooks/pages.hook";
 import { toggleTask } from "@/web/lib/checklist-edit";
 import type { EditorMode } from "@/web/lib/editor-session";
 
@@ -32,7 +32,7 @@ const NoteMarkdown = lazy(() =>
 const followLink = (target: string) => void openLink(target);
 
 function ReadView({ value, onChange, readOnly, noteId }: NoteEditorProps) {
-  const isMissing = useMissingLinks(noteId);
+  const links = useNoteLinks(noteId);
   const toggle = useCallback(
     (n: number) => {
       const next = toggleTask(value, n);
@@ -47,8 +47,8 @@ function ReadView({ value, onChange, readOnly, noteId }: NoteEditorProps) {
           <NoteMarkdown
             body={value}
             onToggle={readOnly ? undefined : toggle}
-            onOpenLink={followLink}
-            isMissing={isMissing}
+            onOpenLink={links?.follow ?? followLink}
+            isMissing={links?.isMissing}
             renderEmbed={renderEmbed}
           />
         </Suspense>

@@ -2,7 +2,9 @@
 // the note says who links to it, and a link to a title nobody has yet starts that note.
 import { expect, test } from "bun:test";
 
-import { describeE2E, eventually, openNote, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, openNote, poll, settled, useApp } from "@test/e2e/support";
+
+import type { Note } from "@/shared/domain";
 
 describeE2E("links between notes", () => {
   const app = useApp();
@@ -102,6 +104,46 @@ describeE2E("links between notes", () => {
       10_000,
     );
   }, 30_000);
+
+  test("a link the server says names a note opens it, even one the search can't find", async () => {
+    // Punctuation only: full-text search has no word to find it by.
+    await app.api.create({ title: "???", body: "templates" });
+    await app.api.create({ title: "Languages", body: "Learn [[???]] next." });
+    const page = await app.open();
+    const answered = page.waitForResponse((r) => new URL(r.url()).pathname.endsWith("/links"));
+    await openNote(page, "Languages");
+    const link = page.getByRole("tabpanel").getByRole("button", { name: "???", exact: true });
+    await answered;
+    await link.click();
+    await eventually(async () =>
+      expect(await page.getByRole("tabpanel").textContent()).toContain("templates"),
+    );
+    expect(
+      ((await (await fetch(new URL("/api/notes", app.server.url))).json()) as Note[]).filter(
+        (n) => n.title === "???",
+      ),
+    ).toHaveLength(1);
+  }, 20_000);
+
+  test("a note deleted elsewhere while open in Read says nothing at each poll", async () => {
+    const note = await app.api.create({ title: "Doomed", body: "See [[Nowhere yet]]." });
+    const page = await app.open();
+    const answered = page.waitForResponse((r) => new URL(r.url()).pathname.endsWith("/links"));
+    await openNote(page, "Doomed");
+    await answered;
+    await fetch(new URL(`/api/notes/${note.id}`, app.server.url), { method: "DELETE" });
+    // A refusal would be toasted once the query gives up, after its two retries: three answers.
+    let gone = 0;
+    page.on("response", (r) => {
+      if (new URL(r.url()).pathname.endsWith("/links") && r.status() === 404) gone++;
+    });
+    await eventually(async () => {
+      await poll(page);
+      expect(gone).toBeGreaterThanOrEqual(3);
+    }, 10_000);
+    await settled(page);
+    expect(await page.locator("[data-sonner-toast]").count()).toBe(0);
+  }, 20_000);
 
   test("a link to a title nobody has yet starts that note", async () => {
     await app.api.create({ title: "Link to nowhere", body: "Ideas: [[Someday project]]" });
