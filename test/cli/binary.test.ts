@@ -356,6 +356,57 @@ describe("compiled pad", () => {
     expect((await run(["shares"])).out).toBe("(no shared notes)");
   });
 
+  test("lists backlinks and outgoing links with pad links (text and --json)", async () => {
+    const target = (await run(["add", "Link target note"])).out;
+    const source = (
+      await run([
+        "add",
+        "Link source note\nSee [[Link target note]], [[Link target note|target]] and [[Missing target]]",
+      ])
+    ).out;
+    const referrer = (await run(["add", `Link referrer\nPoints to [[${source}]]`])).out;
+    const lone = (await run(["add", "Lone note"])).out;
+
+    const text = await run(["links", source]);
+    expect(text.code).toBe(0);
+    expect(text.out).toBe(
+      [
+        "Linked from:",
+        `  ${referrer}  Link referrer`,
+        "Links:",
+        `  [[Link target note]] → ${target}  Link target note`,
+        `  [[Link target note|target]] → ${target}  Link target note`,
+        "  [[Missing target]] → no note yet",
+      ].join("\n"),
+    );
+
+    const json = await run(["links", source, "--json"]);
+    expect(json.code).toBe(0);
+    expect(JSON.parse(json.out)).toMatchObject({
+      backlinks: [
+        { id: referrer, title: "Link referrer", body: `Link referrer\nPoints to [[${source}]]` },
+      ],
+      links: [
+        {
+          target: "Link target note",
+          text: "Link target note",
+          note: { id: target, title: "Link target note" },
+        },
+        {
+          target: "Link target note",
+          text: "target",
+          note: { id: target, title: "Link target note" },
+        },
+        { target: "Missing target", text: "Missing target", note: null },
+      ],
+    });
+
+    const empty = await run(["links", lone]);
+    expect([empty.code, empty.out]).toEqual([0, "Linked from:\n  (none)\nLinks:\n  (none)"]);
+
+    expect((await run(["links", "missing-0001"])).code).toBe(1);
+  });
+
   test("files a note under a page, lists what is under it, and moves it to the top", async () => {
     const page = (await run(["add", "Project page"])).out;
     const sub = (await run(["add", "A subpage", "--parent", page])).out;

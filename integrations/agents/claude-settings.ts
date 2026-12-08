@@ -13,6 +13,7 @@ export const ALLOW = [
   ...[
     "search",
     "get",
+    "links",
     "create",
     "append",
     "update",
@@ -30,6 +31,7 @@ export const ALLOW = [
   ...[
     "pad ls:*",
     "pad show:*",
+    "pad links:*",
     "pad history:*",
     "pad diff:*",
     "pad tags",

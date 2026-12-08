@@ -77,6 +77,14 @@ const Get = tool("scratchpad_get", "Get one scratchpad note with its full markdo
   .annotate(Tool.Title, "Read note")
   .annotate(Tool.Readonly, true);
 
+const Links = tool(
+  "scratchpad_links",
+  "See which notes link to a note (backlinks, as previews; use scratchpad_get for the full body) and which notes it links to with [[…]] (each with the note it names, or null when no note has that id or title).",
+  { id },
+)
+  .annotate(Tool.Title, "Note links")
+  .annotate(Tool.Readonly, true);
+
 const Create = tool(
   "scratchpad_create",
   "Create a scratchpad note (markdown). Title defaults to the body's first line.",
@@ -196,7 +204,7 @@ const Activity = tool(
 
 const Delete = tool(
   "scratchpad_delete",
-  `Delete a scratchpad note: it goes to Recently deleted, with its history, for ${TRASH_DAYS} days, where scratchpad_restore brings it back. Only do this when the user asks.`,
+  `Delete a scratchpad note: it goes to Recently deleted, with its history, for ${TRASH_DAYS} days, where scratchpad_restore brings it back. Check scratchpad_links first, since deleting a note leaves any links to it missing. Only do this when the user asks.`,
   { id, if_match: ifMatch },
 )
   .annotate(Tool.Title, "Delete note")
@@ -391,6 +399,7 @@ const Shares = Tool.make("scratchpad_shares", {
 export const Notes = Toolkit.make(
   Search,
   Get,
+  Links,
   Create,
   Append,
   Update,

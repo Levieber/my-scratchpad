@@ -73,6 +73,20 @@ describe("MCP handlers (in-process)", () => {
       linked: [{ id: target.id, title: "Linked", shared: false }],
     });
 
+    const linked = (await call("scratchpad_links", { id: note.id })) as {
+      backlinks: { id: string; title: string; body?: string }[];
+      links: { target: string; text: string; note: { id: string; title: string } | null }[];
+    };
+    expect(linked).toEqual({
+      backlinks: [],
+      links: [{ target: target.id, text: target.id, note: { id: target.id, title: "Linked" } }],
+    });
+    const targetLinks = (await call("scratchpad_links", { id: target.id })) as typeof linked;
+    expect(targetLinks.backlinks).toContainEqual(
+      expect.objectContaining({ id: note.id, title: "Original" }),
+    );
+    expect(targetLinks.backlinks[0]?.body).toBeUndefined();
+
     const second = (await call(
       "scratchpad_update",
       { id: note.id, title: "Edited", body: "Second body", tags: ["edited"], kind: "note" },

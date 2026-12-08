@@ -19,6 +19,7 @@ import type {
   Note,
   NoteDiff,
   NoteInput,
+  ResolvedLink,
   Revision,
   Share,
   SharePreview,
@@ -142,6 +143,8 @@ const make = Effect.fnUntraced(function* ({
     get: (id: string) => req<Note>("GET", note(id)),
     /** The notes linking to it with `[[its title]]` or `[[its id]]`. */
     backlinks: (id: string) => req<Note[]>("GET", `${note(id)}/backlinks`),
+    /** Its own `[[links]]` in order, each with the note it names or null. */
+    links: (id: string) => req<ResolvedLink[]>("GET", `${note(id)}/links`),
     create: (input: OptionalUndefined<NoteInput>) => req<Note>("POST", "/api/notes", input),
     update: (id: string, patch: OptionalUndefined<NoteInput>, options?: IfMatch) =>
       req<Note>("PATCH", note(id), patch, ifMatching(options)),
