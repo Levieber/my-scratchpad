@@ -15,10 +15,11 @@ import type {
 import { diffStats } from "@/shared/diff/lines";
 import { newId } from "@/shared/ids";
 import { MAX_PINS } from "@/shared/pins";
+import { normTags } from "@/shared/tags";
 import { deriveTitle } from "@/shared/title";
 
 import type { NoteNotFound, PinLimit } from "./errors";
-import { type ListQuery, makeNotes, normTags } from "./notes";
+import { type ListQuery, makeNotes } from "./notes";
 import type { makePins } from "./pins";
 import { decodeRevision } from "./rows";
 import { nowIso, run } from "./sql";

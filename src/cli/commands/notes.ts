@@ -1,17 +1,20 @@
 // Creating, reading, changing and deleting one note.
+import { unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import * as Argument from "effect/cli/Argument";
 import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
+import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import { id, ifMatch, kind, parent, tag, title, words } from "@/cli/flags";
+import { id, ifMatch, kind, many, parent, tag, title, words } from "@/cli/flags";
 import { full, line } from "@/cli/format";
-import { out, reported, textArg, usage } from "@/cli/root";
+import { chomp, out, pad, readText, reported, textArg, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
+import { editTags } from "@/shared/tags";
 import { TRASH_DAYS } from "@/shared/trash";
 
 // No --tag means "leave the tags alone", not "no tags".
@@ -43,10 +46,20 @@ export const add = Command.make(
 
 export const show = Command.make(
   "show",
-  { id },
+  {
+    id,
+    body: Flag.Boolean("body").pipe(
+      Flag.withDescription("Only its markdown body, raw: pad show --body <id> | … | pad set <id>"),
+      Flag.withDefault(false),
+    ),
+  },
   Effect.fn(function* (a) {
+    if (a.body && (yield* pad).json) {
+      yield* usage("--body prints the raw markdown; --json has it as body.");
+      return;
+    }
     const n = yield* (yield* Client).get(a.id);
-    yield* out(n, () => full(n));
+    yield* a.body ? Console.log(n.body) : out(n, () => full(n));
   }, reported),
 ).pipe(Command.withAlias("cat"), Command.withDescription("Print a note"));
 
@@ -90,6 +103,31 @@ export const replace = Command.make(
   }, reported),
 ).pipe(Command.withDescription("Replace exact text in a note's body (all or none)"));
 
+/** `text` as the person leaves it in $VISUAL or $EDITOR, in `file`. */
+const inEditor = (file: string, text: string) => {
+  const editor = process.env["VISUAL"] ?? process.env["EDITOR"] ?? "vi";
+  return Effect.tryPromise({
+    try: async () => {
+      await Bun.write(file, text);
+      const editing = Bun.spawn([...editor.split(" "), file], {
+        stdio: ["inherit", "inherit", "inherit"],
+      });
+      return { code: await editing.exited, edited: await Bun.file(file).text() };
+    },
+    catch: (e) =>
+      new ApiError({
+        status: 1,
+        message: `Couldn't open ${file} in ${editor} (${e instanceof Error ? e.message : String(e)}); note unchanged.`,
+      }),
+  }).pipe(
+    Effect.filterOrFail(
+      ({ code }) => code === 0,
+      () => new ApiError({ status: 1, message: "Editor exited with an error; note unchanged." }),
+    ),
+    Effect.map(({ edited }) => edited),
+  );
+};
+
 export const edit = Command.make(
   "edit",
   { id },
@@ -97,42 +135,108 @@ export const edit = Command.make(
     const c = yield* Client;
     const n = yield* c.get(a.id);
     const file = join(tmpdir(), `pad-${n.id}.md`);
-    const editor = process.env["VISUAL"] ?? process.env["EDITOR"] ?? "vi";
-    const code = yield* Effect.promise(async () => {
-      await Bun.write(file, n.body);
-      return Bun.spawn([...editor.split(" "), file], { stdio: ["inherit", "inherit", "inherit"] })
-        .exited;
-    });
-    if (code !== 0) {
-      yield* new ApiError({
-        status: 1,
-        message: "Editor exited with an error; note unchanged.",
-      });
-      return;
-    }
-    const body = yield* Effect.promise(() => Bun.file(file).text());
+    const removed = Effect.promise(() => unlink(file).catch(() => undefined));
+    const body = yield* inEditor(file, n.body).pipe(Effect.onError(() => removed));
     if (body === n.body) {
+      yield* removed;
       yield* out(n, () => "unchanged");
       return;
     }
-    const u = yield* c.update(n.id, { body });
+    // Based on the version opened: a change made while the editor was open is refused, not
+    // overwritten. Whatever refuses the write, the file stays, so the text written isn't lost.
+    const u = yield* c.update(n.id, { body }, { ifMatch: n.updated_at }).pipe(
+      Effect.mapError(
+        (e) =>
+          new ApiError({
+            status: e.status,
+            code: e.code,
+            message: `${e.code === "noteChanged" ? "The note changed while you were editing it." : e.message} Nothing was saved; your text is in ${file}: pad set ${n.id} --file ${file} puts it in place.`,
+          }),
+      ),
+    );
+    yield* removed;
     yield* out(u, () => u.id);
   }, reported),
-).pipe(Command.withDescription("Edit the body in $EDITOR"));
+).pipe(
+  Command.withDescription(
+    "Edit the body in $VISUAL or $EDITOR; refused, your text kept, if the note changes meanwhile",
+  ),
+);
+
+/**
+ * The new body from --body or --file (`-` for stdin), not both; neither leaves it be. Stdin is read
+ * only when asked: a metadata change in a `while read` loop, or under a harness whose stdin never
+ * closes, must not take what is piped there as the body.
+ */
+const newBody = Effect.fn(function* (flag: Option.Option<string>, file: Option.Option<string>) {
+  if (Option.isSome(flag) && Option.isSome(file))
+    return yield* usage("One body at a time: got --body and --file.");
+  if (Option.isNone(file)) return Option.getOrUndefined(flag);
+  return chomp(yield* readText(file.value === "-" ? undefined : file.value));
+});
 
 export const set = Command.make(
   "set",
-  { id, title, tag, kind, parent },
+  {
+    id,
+    body: Flag.String("body").pipe(
+      Flag.withDescription('Its new body ("" empties it)'),
+      Flag.optional,
+    ),
+    file: Flag.String("file").pipe(
+      Flag.withDescription("A file whose text is its new body; - reads it from stdin"),
+      Flag.optional,
+    ),
+    title,
+    tag: many("tag", "Its tags, in place of the ones it has (repeatable)"),
+    addTag: many("add-tag", "A tag to add to the ones it has (repeatable)"),
+    removeTag: many("remove-tag", "A tag to take off (repeatable)"),
+    clearTags: Flag.Boolean("clear-tags").pipe(
+      Flag.withDescription("Take off every tag"),
+      Flag.withDefault(false),
+    ),
+    kind,
+    parent,
+    ifMatch,
+  },
   Effect.fn(function* (a) {
-    const n = yield* (yield* Client).update(a.id, {
+    const editing = a.addTag.length > 0 || a.removeTag.length > 0;
+    if ([a.tag.length > 0, a.clearTags, editing].filter(Boolean).length > 1) {
+      yield* usage("Pass --tag, --clear-tags, or --add-tag/--remove-tag, not more than one.");
+      return;
+    }
+    const body = yield* newBody(a.body, a.file);
+    const c = yield* Client;
+    // Tags edited from the ones it has now: a change made since refuses the write rather than
+    // losing a tag someone else added.
+    const current = editing ? yield* c.get(a.id) : undefined;
+    const patch = {
       title: Option.getOrUndefined(a.title),
-      tags: tagsOrUndefined(a.tag),
+      body,
+      tags: current
+        ? editTags(current.tags, { add: a.addTag, remove: a.removeTag })
+        : a.clearTags
+          ? []
+          : tagsOrUndefined(a.tag),
       kind: Option.getOrUndefined(a.kind),
       parent_id: parentOf(a.parent),
+    };
+    if (Object.values(patch).every((v) => v === undefined)) {
+      yield* usage(
+        "Nothing to set: pass --body, --file (- for stdin), --title, a tag flag, --kind or --parent.",
+      );
+      return;
+    }
+    const n = yield* c.update(a.id, patch, {
+      ifMatch: Option.getOrUndefined(a.ifMatch) ?? current?.updated_at,
     });
     yield* out(n, () => line(n));
   }, reported),
-).pipe(Command.withDescription("Update metadata, or move it under a page (--parent)"));
+).pipe(
+  Command.withDescription(
+    "Change a note's body (--body, or --file, - for stdin), title, tags, kind or page (--parent), in one revision",
+  ),
+);
 
 export const rm = Command.make(
   "rm",

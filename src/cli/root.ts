@@ -44,10 +44,23 @@ export const out = (data: unknown, human: () => string) =>
     Console.log(asJson ? JSON.stringify(data, null, 2) : human()),
   );
 
+/** The file's text, or stdin's without a path; refused, naming it, when it can't be read. */
+export const readText = (path?: string) =>
+  Effect.tryPromise({
+    try: () => (path === undefined ? Bun.stdin : Bun.file(path)).text(),
+    catch: () => usage(`Can't read ${path ?? "stdin"}.`),
+  });
+
+/** A file's or a pipe's last newline ends the input, not the note's text. */
+export const chomp = (text: string) => text.replace(/\r?\n$/, "");
+
+/** The text piped on stdin, else "" (from a terminal, or a pipe with nothing in it). */
+const piped = Effect.suspend(() =>
+  process.stdin.isTTY
+    ? Effect.succeed("")
+    : Effect.promise(() => Bun.stdin.text()).pipe(Effect.map(chomp)),
+);
+
 /** The text given as words, else piped on stdin, else "". */
 export const textArg = (rest: readonly string[]) =>
-  rest.length
-    ? Effect.succeed(rest.join(" "))
-    : process.stdin.isTTY
-      ? Effect.succeed("")
-      : Effect.promise(() => Bun.stdin.text()).pipe(Effect.map((t) => t.replace(/\n$/, "")));
+  rest.length ? Effect.succeed(rest.join(" ")) : piped;

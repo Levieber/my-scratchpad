@@ -7,7 +7,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import { author, kind, tag } from "@/cli/flags";
-import { out, reported, usage } from "@/cli/root";
+import { out, readText, reported, usage } from "@/cli/root";
 import { exportNotes, importFile } from "@/client/transfer";
 import type { ImportResult, ImportTally } from "@/shared/archive";
 
@@ -82,10 +82,7 @@ export const importCmd = Command.make(
       yield* usage("Usage: pad import <file>, or pipe JSON on stdin.");
       return;
     }
-    const text = yield* Effect.tryPromise({
-      try: () => (Option.isSome(file) ? Bun.file(file.value) : Bun.stdin).text(),
-      catch: () => usage(`Cannot read ${Option.getOrElse(file, () => "stdin")}.`),
-    });
+    const text = yield* readText(Option.getOrUndefined(file));
     const { result, fallback } = yield* importFile(text);
     if (fallback) yield* Console.error(`pad: ${OLDER_SERVER}.`);
     yield* out(result, () => describe(result));
