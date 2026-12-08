@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Scratchpad · Issue #112 Prototype (Warm Notebook · 1+3 Hybrid)</title>
+<title>Scratchpad · Issue #112 Interactive Prototype (Warm Notebook · 1+3 Hybrid)</title>
 <style>
   /* === WARM NOTEBOOK DESIGN TOKENS (Issue #112) === */
   :root {
@@ -23,6 +23,8 @@
     --destructive: #b91c1c;
     --success: #157347;
     --scrollbar: #cbc5ba;
+    --diff-add-bg: rgba(21, 115, 71, 0.06);
+    --diff-del-bg: rgba(185, 28, 28, 0.06);
     --ring: var(--primary);
     --radius: 0.625rem;
     --radius-sm: calc(var(--radius) * 0.6);
@@ -50,6 +52,8 @@
     --destructive: #f87171;
     --success: #34d399;
     --scrollbar: #4b4741;
+    --diff-add-bg: rgba(52, 211, 153, 0.08);
+    --diff-del-bg: rgba(248, 113, 113, 0.08);
     color-scheme: dark;
   }
 
@@ -73,6 +77,7 @@
     background: transparent;
     border: 0;
   }
+  button:disabled { opacity: 0.45; cursor: default; }
   button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible {
     outline: none;
     box-shadow: 0 0 0 3px var(--ring);
@@ -84,28 +89,28 @@
     background: #13151a;
     color: #e5e7eb;
     border-bottom: 1px solid #262933;
-    padding: 8px 16px;
+    padding: 8px 14px;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    font-size: 12.5px;
+    gap: 8px;
+    font-size: 12px;
   }
   body.is-capture .proto-bar { display: none; }
   body.is-capture { background: var(--background); }
-  .proto-title { font-weight: 650; color: #f9fafb; display: flex; align-items: center; gap: 8px; }
+  .proto-title { font-weight: 650; color: #f9fafb; display: flex; align-items: center; gap: 7px; }
   .proto-badge {
     font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 99px;
     background: #2b1d17; color: #f6a574; border: 1px solid #593524;
   }
-  .proto-ctrls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .proto-ctrls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .p-group {
-    display: inline-flex; gap: 2px; padding: 2px;
+    display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px;
     background: #1c1f28; border: 1px solid #2e3340; border-radius: 7px;
   }
   .p-btn {
-    padding: 4px 9px; border-radius: 5px; font-size: 12px; color: #9ca3af; font-weight: 500;
+    padding: 4px 8px; border-radius: 5px; font-size: 11.5px; color: #9ca3af; font-weight: 500;
   }
   .p-btn:hover { color: #f3f4f6; }
   .p-btn.is-active { background: #f9fafb; color: #111827; font-weight: 600; }
@@ -113,7 +118,7 @@
   .viewport-stage {
     flex: 1; min-height: 0;
     display: flex; align-items: center; justify-content: center;
-    padding: 16px;
+    padding: 14px;
     overflow: auto;
   }
   body.is-capture .viewport-stage { padding: 0; align-items: stretch; justify-content: stretch; }
@@ -121,12 +126,8 @@
 
   .device-frame {
     width: 100%; height: 100%;
-    background: var(--background);
-    color: var(--foreground);
-    position: relative;
-    overflow: hidden;
-    display: flex;
-    border-radius: 0;
+    background: var(--background); color: var(--foreground);
+    position: relative; overflow: hidden; display: flex;
   }
   .device-frame.frame-wide {
     width: 1280px; height: 780px; max-width: 100%; max-height: 100%;
@@ -145,15 +146,13 @@
     width: 320px; height: 640px; border-radius: 0; border: 0; box-shadow: none;
   }
 
-  /* === APP SHELL (1 + 3 Hybrid) === */
+  /* === APP SHELL === */
   .shell {
     width: 100%; height: 100%;
     display: flex; flex-direction: row;
     min-height: 0; position: relative;
     background: var(--background); color: var(--foreground);
   }
-
-  /* Left Workspace Rail */
   [data-slot="pad-rail"] {
     width: 246px; flex: none;
     background: var(--rail);
@@ -161,8 +160,6 @@
     display: flex; flex-direction: column; min-height: 0;
   }
   .shell.rail-collapsed [data-slot="pad-rail"] { display: none; }
-
-  /* Phone drawer mode */
   .shell.is-phone [data-slot="pad-rail"] {
     display: none;
     position: absolute; inset: 0 auto 0 0; width: 266px; z-index: 30;
@@ -170,8 +167,7 @@
   }
   .shell.is-phone.drawer-open [data-slot="pad-rail"] { display: flex; }
   .drawer-backdrop {
-    display: none;
-    position: absolute; inset: 0; z-index: 20;
+    display: none; position: absolute; inset: 0; z-index: 20;
     background: rgba(16, 14, 12, 0.48);
   }
   .shell.is-phone.drawer-open .drawer-backdrop { display: block; }
@@ -181,33 +177,28 @@
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
   }
   .brand { font-size: 1rem; font-weight: 700; letter-spacing: -0.015em; }
-
   .rail-search {
     margin: 0 10px 10px;
     height: 34px; padding: 0 10px;
     display: flex; align-items: center; gap: 7px;
     background: var(--card); border: 1px solid var(--input);
     border-radius: var(--radius-md);
-    color: var(--muted-foreground); font-size: 0.8125rem;
-    text-align: left;
+    color: var(--muted-foreground); font-size: 0.8125rem; text-align: left;
   }
   .rail-scroll {
     flex: 1; min-height: 0; overflow-y: auto;
-    padding: 2px 8px 12px;
-    display: flex; flex-direction: column; gap: 14px;
+    padding: 2px 8px 12px; display: flex; flex-direction: column; gap: 14px;
   }
   .rail-group { display: flex; flex-direction: column; gap: 2px; }
   .rail-label {
     font-size: 0.6875rem; font-weight: 650; text-transform: uppercase;
-    letter-spacing: 0.06em; color: var(--muted-foreground);
-    padding: 2px 8px 3px;
+    letter-spacing: 0.06em; color: var(--muted-foreground); padding: 2px 8px 3px;
   }
   .rail-item {
     display: flex; align-items: center; gap: 8px;
     width: 100%; min-height: 30px; padding: 0 8px;
     border-radius: var(--radius-md); border: 1px solid transparent;
-    color: var(--foreground); font-size: 0.84375rem; font-weight: 450;
-    text-align: left;
+    color: var(--foreground); font-size: 0.84375rem; font-weight: 450; text-align: left;
   }
   .rail-item:hover { background: var(--muted); }
   .rail-item[data-active="true"] {
@@ -222,10 +213,8 @@
   .rail-sub[data-active="true"] { color: var(--foreground); }
 
   .rail-footer {
-    flex: none;
-    border-top: 1px solid var(--border);
-    padding: 8px 10px 10px;
-    display: flex; flex-direction: column; gap: 6px;
+    flex: none; border-top: 1px solid var(--border);
+    padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 6px;
   }
   .rail-meta-row {
     display: flex; align-items: center; justify-content: space-between;
@@ -233,8 +222,8 @@
   }
   .status-online { display: inline-flex; align-items: center; gap: 6px; }
   .status-dot { width: 7px; height: 7px; border-radius: 99px; background: var(--success); }
+  .status-dot.is-offline { background: var(--destructive); }
 
-  /* Theme switcher */
   .theme-switch {
     display: inline-flex; align-items: center; gap: 2px; padding: 2px;
     border-radius: var(--radius-md); background: var(--muted);
@@ -245,15 +234,13 @@
   }
   .ts-btn[aria-checked="true"] { background: var(--foreground); color: var(--background); }
 
-  /* === DESIGN LAYER PAGE PARTS === */
+  /* === PAGE PARTS === */
   [data-slot="pad-page"] {
     flex: 1; min-width: 0; min-height: 0;
-    display: flex; flex-direction: column;
-    background: var(--background);
+    display: flex; flex-direction: column; background: var(--background); position: relative;
   }
   [data-slot="pad-page-header"] {
-    flex: none;
-    padding: 14px 24px 10px;
+    flex: none; padding: 14px 24px 10px;
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
   }
   .shell.is-phone [data-slot="pad-page-header"] { padding: 10px 12px 8px; gap: 6px; }
@@ -269,31 +256,29 @@
     min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .ph-crumb strong { color: var(--foreground); font-weight: 650; overflow: hidden; text-overflow: ellipsis; }
-  .ph-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+  .ph-actions { display: flex; align-items: center; gap: 4px; flex: none; position: relative; }
 
   [data-slot="pad-page-toolbar"] {
-    flex: none;
-    padding: 0 24px 12px;
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    flex: none; padding: 0 24px 12px;
+    display: flex; flex-direction: column; gap: 8px;
     border-bottom: 1px solid var(--border);
   }
   .shell.is-phone [data-slot="pad-page-toolbar"] { padding: 0 12px 8px; gap: 6px; }
-  .pt-left { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .pt-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .pt-left { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; position: relative; }
   .pt-right { display: flex; align-items: center; gap: 6px; }
 
   .page-scroll {
     flex: 1; min-height: 0; overflow-y: auto;
-    padding: 18px 24px 24px;
-    display: flex; flex-direction: column; gap: 18px;
+    padding: 18px 24px 24px; display: flex; flex-direction: column; gap: 18px;
   }
   .shell.is-phone .page-scroll { padding: 12px 12px 18px; gap: 14px; }
 
   .col-reading { max-width: 740px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
   .col-list { max-width: 840px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
-  .col-wide { width: 100%; display: flex; flex-direction: column; gap: 16px; }
 
   [data-slot="pad-page-section"] { display: flex; flex-direction: column; gap: 8px; }
-  .sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .sec-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
   .sec-label {
     font-size: 0.6875rem; font-weight: 650; text-transform: uppercase;
     letter-spacing: 0.06em; color: var(--muted-foreground);
@@ -305,6 +290,12 @@
     display: inline-flex; align-items: center; gap: 5px;
     height: 30px; padding: 0 11px; border-radius: var(--radius-md);
     background: var(--primary); color: var(--primary-foreground);
+    font-size: 0.8125rem; font-weight: 600; white-space: nowrap;
+  }
+  .btn-destructive {
+    display: inline-flex; align-items: center; gap: 5px;
+    height: 30px; padding: 0 11px; border-radius: var(--radius-md);
+    background: var(--destructive); color: #ffffff;
     font-size: 0.8125rem; font-weight: 600; white-space: nowrap;
   }
   .btn-outline {
@@ -325,18 +316,12 @@
     color: var(--muted-foreground); flex: none;
   }
   .btn-icon:hover { background: var(--muted); color: var(--foreground); }
-  .btn-icon[aria-pressed="true"] { background: var(--foreground); color: var(--background); }
+  .btn-icon[aria-pressed="true"], .btn-icon[data-open="true"] { background: var(--foreground); color: var(--background); }
 
   .kbd {
     font-family: var(--font-mono); font-size: 0.6875rem;
     padding: 1px 5px; border-radius: var(--radius-sm);
     background: var(--muted); color: var(--muted-foreground);
-  }
-  .count-pill {
-    display: inline-flex; align-items: center; justify-content: center;
-    min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px;
-    background: var(--accent); color: var(--accent-foreground);
-    font-size: 0.6875rem; font-weight: 650;
   }
   .agent-badge {
     display: inline-flex; align-items: center; gap: 3px;
@@ -349,8 +334,8 @@
     text-decoration: underline; text-decoration-color: var(--input); text-underline-offset: 2px;
   }
   .quiet-link:hover { color: var(--foreground); }
+  .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
-  /* Segmented SingleChoice */
   .seg {
     display: inline-flex; align-items: center; gap: 1px; padding: 2px;
     border-radius: var(--radius-md); background: var(--muted);
@@ -360,9 +345,7 @@
     min-height: 24px; padding: 0 8px; border-radius: 6px;
     font-size: 0.75rem; font-weight: 500; color: var(--muted-foreground); white-space: nowrap;
   }
-  .seg-item[aria-checked="true"] {
-    background: var(--foreground); color: var(--background); font-weight: 600;
-  }
+  .seg-item[aria-checked="true"] { background: var(--foreground); color: var(--background); font-weight: 600; }
   .lp-btn {
     display: inline-flex; align-items: center; justify-content: center;
     width: 26px; height: 24px; border-radius: 6px; color: var(--muted-foreground);
@@ -379,6 +362,12 @@
     background: var(--foreground); border-color: var(--foreground);
     color: var(--background); font-weight: 600;
   }
+  .chip-dashed { border-style: dashed; background: transparent; }
+  .chip-remove {
+    background: var(--muted); border-color: var(--input); color: var(--foreground);
+    font-family: var(--font-mono); font-size: 0.72rem;
+  }
+  .chip-remove.is-neg { text-decoration: line-through; color: var(--muted-foreground); }
   .tag-soft {
     display: inline-flex; align-items: center;
     height: 22px; padding: 0 7px; border-radius: 99px;
@@ -391,8 +380,7 @@
     height: 42px; padding: 0 13px; width: 100%;
     background: var(--card); border: 1px solid var(--input);
     border-radius: var(--radius-lg);
-    color: var(--muted-foreground); font-size: 0.9375rem;
-    text-align: left;
+    color: var(--muted-foreground); font-size: 0.9375rem; text-align: left;
   }
   .spaces-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .shell:not(.is-phone) .spaces-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -408,9 +396,9 @@
   .sc-icon {
     width: 28px; height: 28px; border-radius: 7px;
     background: var(--accent); color: var(--accent-foreground);
-    display: inline-flex; align-items: center; justify-content: center;
+    display: inline-flex; align-items: center; justify-content: center; flex: none;
   }
-  .sc-stat { font-size: 0.75rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+  .sc-stat { font-size: 0.72rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
   .sc-title { font-size: 0.9375rem; font-weight: 650; color: var(--foreground); }
   .sc-desc { font-size: 0.78rem; color: var(--muted-foreground); line-height: 1.38; }
 
@@ -424,12 +412,12 @@
   .view-pill:hover { border-color: var(--input); }
   .view-pill .vp-i { color: var(--primary); display: inline-flex; }
 
-  /* === NOTE LIST ROWS === */
+  /* === LIST / GRID / PAGES === */
   .note-list { display: flex; flex-direction: column; gap: 5px; }
   .note-row {
     background: transparent; border: 1px solid transparent;
     border-radius: var(--radius-lg); padding: 10px 12px;
-    display: flex; flex-direction: column; gap: 3px; text-align: left; width: 100%;
+    display: flex; flex-direction: column; gap: 3px; text-align: left; width: 100%; position: relative;
   }
   .note-row:hover { background: var(--card); border-color: var(--border); }
   .note-row.is-pinned { background: var(--card); border-color: var(--border); }
@@ -447,7 +435,35 @@
   .prog-track { width: 32px; height: 5px; border-radius: 99px; background: var(--muted); overflow: hidden; display: inline-flex; }
   .prog-fill { background: var(--primary); height: 100%; }
 
-  /* === WRITING / READING SHEET === */
+  .cards-grid {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;
+  }
+  .shell.is-phone .cards-grid { grid-template-columns: 1fr; gap: 8px; }
+  .grid-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg);
+    padding: 13px 14px; display: flex; flex-direction: column; gap: 6px; text-align: left;
+  }
+  .grid-card:hover { border-color: var(--input); }
+  .grid-card .nr-preview { -webkit-line-clamp: 2; }
+
+  .tree-list { display: flex; flex-direction: column; gap: 4px; }
+  .tree-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 10px; border-radius: var(--radius-md);
+    background: var(--card); border: 1px solid var(--border); text-align: left; width: 100%;
+  }
+  .tree-row.is-child { margin-left: 24px; width: calc(100% - 24px); background: transparent; }
+  .tree-row.is-child:hover { background: var(--card); }
+  .tree-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
+
+  /* === NOTE SHEET & BANNERS === */
+  .banner {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    background: var(--card); border: 1px solid var(--border);
+    border-left: 3px solid var(--primary);
+    border-radius: var(--radius-lg); padding: 9px 12px; font-size: 0.8125rem;
+  }
+  .banner-warn { border-left-color: var(--destructive); }
   .note-sheet {
     background: var(--card); border: 1px solid var(--border);
     border-radius: var(--radius-lg); padding: 26px 32px;
@@ -464,9 +480,7 @@
     height: 28px; padding: 0 10px; font-size: 0.8125rem; font-weight: 500;
     color: var(--muted-foreground); border-bottom: 2px solid transparent;
   }
-  .mode-tab[aria-selected="true"] {
-    color: var(--foreground); font-weight: 650; border-bottom-color: var(--foreground);
-  }
+  .mode-tab[aria-selected="true"] { color: var(--foreground); font-weight: 650; border-bottom-color: var(--foreground); }
   .doc-h1 { font-size: 1.5625rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.22; }
   .shell.is-phone .doc-h1 { font-size: 1.25rem; }
   .doc-h2 { font-size: 1.0625rem; font-weight: 650; margin-top: 4px; }
@@ -476,15 +490,11 @@
     color: var(--muted-foreground); font-style: italic;
   }
   .doc-checks { list-style: none; display: flex; flex-direction: column; gap: 7px; }
-  .doc-check-btn {
-    display: flex; align-items: center; gap: 9px; text-align: left;
-    font-size: 0.9375rem; color: var(--foreground);
-  }
+  .doc-check-btn { display: flex; align-items: center; gap: 9px; text-align: left; font-size: 0.9375rem; }
   .doc-check-btn.done { color: var(--muted-foreground); }
   .cb {
     width: 17px; height: 17px; border-radius: 5px; flex: none;
-    border: 1.5px solid var(--input);
-    display: inline-flex; align-items: center; justify-content: center;
+    border: 1.5px solid var(--input); display: inline-flex; align-items: center; justify-content: center;
   }
   .cb.checked { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
   .wikilink {
@@ -492,7 +502,7 @@
     text-decoration-style: dotted; text-underline-offset: 3px; font-weight: 500;
   }
   .write-area {
-    width: 100%; min-height: 300px; resize: vertical;
+    width: 100%; min-height: 280px; resize: vertical;
     font-family: var(--font-mono); font-size: 1rem; line-height: 1.6;
     background: transparent; color: var(--foreground); border: 0;
   }
@@ -506,7 +516,6 @@
     font-size: 0.75rem; color: var(--muted-foreground);
   }
   .embed-item { padding: 9px 12px; display: flex; flex-direction: column; gap: 2px; }
-  .embed-item + .embed-item { border-top: 1px solid var(--border); }
   .note-relations {
     display: flex; flex-direction: column; gap: 6px;
     padding: 10px 2px 0; border-top: 1px solid var(--border);
@@ -514,11 +523,55 @@
   }
   .rel-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
-  /* === BOARD & STACKED TASKS === */
-  .board-grid {
-    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px; align-items: start;
+  /* === GITHUB-INSPIRED LEFT-BAR DIFF & CHANGES === */
+  .meta-diff-row {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    font-size: 0.78rem; color: var(--muted-foreground);
+    padding: 7px 10px; border-radius: var(--radius-md);
+    background: var(--background); border: 1px solid var(--border);
   }
+  .meta-del { text-decoration: line-through; color: var(--destructive); }
+  .meta-add { color: var(--success); font-weight: 600; }
+
+  /* Rendered Changes mode: clean surface + 3px GitHub-style left bar (no full-row wash!) */
+  .changes-prose { display: flex; flex-direction: column; gap: 10px; }
+  .chg-block { padding-left: 12px; border-left: 3px solid transparent; }
+  .chg-block.is-add { border-left-color: var(--success); }
+  .chg-block.is-del { border-left-color: var(--destructive); color: var(--muted-foreground); text-decoration: line-through; }
+  .chg-tag {
+    display: inline-block; font-family: var(--font-mono); font-size: 0.68rem; font-weight: 650;
+    text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 2px;
+  }
+  .chg-block.is-add .chg-tag { color: var(--success); }
+  .chg-block.is-del .chg-tag { color: var(--destructive); text-decoration: none; }
+
+  /* Unified Diff mode: left 3px bar + quiet line-number gutter + whisper-light tint */
+  .gh-diff {
+    border: 1px solid var(--border); border-radius: var(--radius-md);
+    background: var(--background); overflow: hidden;
+    font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.55;
+  }
+  .gh-hunk {
+    padding: 5px 12px; background: var(--muted); color: var(--muted-foreground);
+    border-bottom: 1px solid var(--border); font-size: 0.72rem;
+  }
+  .gh-row {
+    display: grid; grid-template-columns: 34px 34px 18px 1fr;
+    border-left: 3px solid transparent;
+  }
+  .gh-row.is-add { border-left-color: var(--success); background: var(--diff-add-bg); }
+  .gh-row.is-del { border-left-color: var(--destructive); background: var(--diff-del-bg); }
+  .gh-ln {
+    padding: 2px 6px; text-align: right; color: var(--muted-foreground);
+    user-select: none; font-size: 0.72rem; opacity: 0.75;
+  }
+  .gh-sign { padding: 2px 2px; text-align: center; font-weight: 700; user-select: none; }
+  .gh-row.is-add .gh-sign { color: var(--success); }
+  .gh-row.is-del .gh-sign { color: var(--destructive); }
+  .gh-code { padding: 2px 10px 2px 4px; white-space: pre-wrap; word-break: break-word; }
+
+  /* === BOARD & TABLE === */
+  .board-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
   .board-col {
     background: var(--muted); border-radius: var(--radius-lg);
     padding: 10px; display: flex; flex-direction: column; gap: 8px;
@@ -537,7 +590,6 @@
   .bc-title { font-size: 0.875rem; font-weight: 600; line-height: 1.35; }
   .bc-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 0.75rem; color: var(--muted-foreground); }
 
-  /* === FINANCES TABLE === */
   .table-card {
     background: var(--card); border: 1px solid var(--border);
     border-radius: var(--radius-lg); overflow: hidden; width: 100%;
@@ -551,24 +603,70 @@
   .fin-table td { padding: 10px 14px; border-bottom: 1px solid var(--border); }
   .fin-table tr:last-child td { border-bottom: 0; }
   .fin-table tbody tr:hover { background: var(--background); }
-  .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
-  /* === SETTINGS / AGENTS CARDS === */
+  /* === CARDS, AGENTS, SETTINGS, EMPTY STATES === */
   .settings-card {
     background: var(--card); border: 1px solid var(--border);
     border-radius: var(--radius-lg); padding: 14px 16px;
-    display: flex; flex-direction: column; gap: 10px;
+    display: flex; flex-direction: column; gap: 12px;
   }
-  .settings-row {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  .settings-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  .change-item {
+    border-top: 1px solid var(--border); padding-top: 11px;
+    display: flex; flex-direction: column; gap: 8px;
   }
-  .diff-box {
-    font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.55;
-    background: var(--background); border: 1px solid var(--border);
-    border-radius: var(--radius-md); padding: 10px 12px; overflow-x: auto;
+  .empty-box {
+    background: var(--card); border: 1px dashed var(--input);
+    border-radius: var(--radius-lg); padding: 28px 20px;
+    text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px;
+    color: var(--muted-foreground);
   }
-  .diff-del { color: var(--destructive); }
-  .diff-add { color: var(--success); }
+
+  /* === POPOVERS, MENUS, DIALOGS === */
+  .popover {
+    position: absolute; top: calc(100% + 6px); left: 0; z-index: 40;
+    width: 248px; max-width: calc(100vw - 24px);
+    background: var(--popover); border: 1px solid var(--input);
+    border-radius: var(--radius-lg); padding: 10px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.18);
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .popover.is-right { left: auto; right: 0; width: 200px; padding: 6px; gap: 2px; }
+  .pop-input {
+    height: 32px; padding: 0 9px; border-radius: var(--radius-md);
+    border: 1px solid var(--input); background: var(--background);
+    color: var(--foreground); font-size: 0.875rem; width: 100%;
+  }
+  .menu-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 6px 8px; border-radius: var(--radius-sm);
+    font-size: 0.8125rem; color: var(--foreground); text-align: left; width: 100%;
+  }
+  .menu-item:hover { background: var(--muted); }
+  .menu-item.is-destructive { color: var(--destructive); }
+  .menu-sep { height: 1px; background: var(--border); margin: 3px 0; }
+
+  .dialog-backdrop {
+    position: absolute; inset: 0; z-index: 50;
+    background: rgba(16, 14, 12, 0.52);
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+  }
+  .dialog-card {
+    width: 100%; max-width: 440px;
+    background: var(--popover); border: 1px solid var(--border);
+    border-radius: var(--radius-xl); padding: 20px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.32);
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .dialog-title { font-size: 1.0625rem; font-weight: 700; }
+  .dialog-desc { font-size: 0.84375rem; color: var(--muted-foreground); line-height: 1.48; }
+  .dialog-foot { display: flex; justify-content: flex-end; gap: 8px; align-items: center; margin-top: 2px; }
+  .field-label { display: flex; flex-direction: column; gap: 5px; font-size: 0.78rem; font-weight: 600; color: var(--muted-foreground); }
+  .field-input {
+    height: 36px; padding: 0 10px; border-radius: var(--radius-md);
+    border: 1px solid var(--input); background: var(--background);
+    color: var(--foreground); font-size: 1rem; width: 100%;
+  }
 
   .page-footer {
     flex: none; border-top: 1px solid var(--border);
@@ -586,9 +684,9 @@
     </div>
     <div class="proto-ctrls">
       <div class="p-group" id="vp-ctrl">
-        <button class="p-btn is-active" data-vp="wide">Wide 1280px</button>
-        <button class="p-btn" data-vp="phone">Phone 320px</button>
-        <button class="p-btn" data-vp="full">Full window</button>
+        <button class="p-btn is-active" data-vp="wide">Wide 1280</button>
+        <button class="p-btn" data-vp="phone">Phone 320</button>
+        <button class="p-btn" data-vp="full">Full</button>
       </div>
       <div class="p-group" id="screen-ctrl">
         <button class="p-btn is-active" data-screen="home">Home</button>
@@ -602,6 +700,12 @@
         <button class="p-btn" data-screen="trash">Trash</button>
         <button class="p-btn" data-screen="settings">Settings</button>
         <button class="p-btn" data-screen="public-share">Public /s/…</button>
+      </div>
+      <div class="p-group" id="state-ctrl">
+        <button class="p-btn" data-toggle="offline">Offline</button>
+        <button class="p-btn" data-toggle="empty">Empty</button>
+        <button class="p-btn" data-toggle="rename">Rename banner</button>
+        <button class="p-btn" data-dialog="token">Auth dialog</button>
       </div>
       <div class="p-group" id="theme-ctrl">
         <button class="p-btn is-active" data-theme="light">Light</button>
@@ -649,6 +753,7 @@ const ICONS = {
   rotate: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>',
   copy: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
   ext: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>',
+  x: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
 };
 
 const params = new URLSearchParams(location.search);
@@ -656,14 +761,23 @@ const state = {
   screen: params.get("screen") || "home",
   viewport: params.get("vp") || "wide",
   theme: params.get("theme") || "light",
+  allLayout: params.get("layout") || "list", // list | grid | table | board | pages
   railCollapsed: params.get("collapsed") === "1",
   drawerOpen: params.get("drawer") === "1",
   noteMode: "read",
-  historyTab: "diff",
+  historyTab: params.get("htab") || "changes", // changes | diff | read
+  historyRev: Number(params.get("rev") || 0),
   pinned: true,
   tasksSpace: "all",
   checks: [true, true, false, false],
   blogExpanded: true,
+  offline: params.get("offline") === "1",
+  empty: params.get("empty") === "1",
+  renameBanner: params.get("rename") === "1",
+  agentsConflict: params.get("conflict") === "1",
+  popover: params.get("pop") || null, // null | "tags" | "note-menu" | "editor-menu" | "columns"
+  dialog: params.get("dialog") || null, // null | "share" | "delete" | "token"
+  searchOps: params.get("ops") === "1",
 };
 
 if (params.get("capture") === "1") document.body.classList.add("is-capture");
@@ -677,6 +791,22 @@ function railButton() {
     return `<button class="btn-icon" data-action="toggle-drawer" aria-label="Open workspace navigation">${ICONS.menu}</button>`;
   }
   return `<button class="btn-icon" data-action="toggle-rail" aria-label="${state.railCollapsed ? "Show sidebar" : "Hide sidebar"}">${ICONS.panel}</button>`;
+}
+
+function renderGhDiff(hunk, rows) {
+  return `
+    <div class="gh-diff" role="region" aria-label="Unified diff">
+      <div class="gh-hunk">${hunk}</div>
+      ${rows.map((r) => `
+        <div class="gh-row ${r.t === "+" ? "is-add" : r.t === "-" ? "is-del" : ""}">
+          <span class="gh-ln">${r.o ?? ""}</span>
+          <span class="gh-ln">${r.n ?? ""}</span>
+          <span class="gh-sign">${r.t === "+" ? "+" : r.t === "-" ? "−" : ""}</span>
+          <span class="gh-code">${r.s}</span>
+        </div>
+      `).join("")}
+    </div>
+  `;
 }
 
 function renderRail() {
@@ -721,7 +851,7 @@ function renderRail() {
             <span class="ri-t">Blog</span>
           </button>
           ${state.blogExpanded ? `
-            <button class="rail-item rail-sub" data-active="${s === "writing"}" data-action="nav" data-screen="writing">
+            <button class="rail-item rail-sub" data-active="${s === "writing" || s === "history"}" data-action="nav" data-screen="writing">
               <span class="ri-i">${ICONS.file}</span><span class="ri-t">Why we built a scratchpad…</span>
             </button>
             <button class="rail-item rail-sub" data-action="nav" data-screen="writing">
@@ -735,7 +865,7 @@ function renderRail() {
             <span class="ri-i">${ICONS.chevR}</span><span class="ri-i">${ICONS.folder}</span><span class="ri-t">Launch plan</span>
           </button>
           <button class="rail-item" data-action="nav" data-screen="all">
-            <span class="ri-i">${ICONS.chevR}</span><span class="ri-i">${ICONS.folder}</span><span class="ri-t">Home & Life</span>
+            <span class="ri-i">${ICONS.chevR}</span><span class="ri-i">${ICONS.folder}</span><span class="ri-t">Home &amp; Life</span>
           </button>
         </div>
       </div>
@@ -743,20 +873,20 @@ function renderRail() {
       <div class="rail-footer">
         <div class="rail-group" style="gap:1px">
           <button class="rail-item" style="min-height:28px" data-active="${s === "agents"}" data-action="nav" data-screen="agents">
-            <span class="ri-i">${ICONS.bot}</span><span class="ri-t">Agents</span><span class="ri-c">3</span>
+            <span class="ri-i">${ICONS.bot}</span><span class="ri-t">Agents</span><span class="ri-c">${state.empty ? 0 : 3}</span>
           </button>
           <button class="rail-item" style="min-height:28px" data-active="${s === "shared"}" data-action="nav" data-screen="shared">
-            <span class="ri-i">${ICONS.link}</span><span class="ri-t">Shared</span><span class="ri-c">2</span>
+            <span class="ri-i">${ICONS.link}</span><span class="ri-t">Shared</span><span class="ri-c">${state.empty ? 0 : 2}</span>
           </button>
           <button class="rail-item" style="min-height:28px" data-active="${s === "trash"}" data-action="nav" data-screen="trash">
-            <span class="ri-i">${ICONS.trash}</span><span class="ri-t">Trash</span><span class="ri-c">3</span>
+            <span class="ri-i">${ICONS.trash}</span><span class="ri-t">Trash</span><span class="ri-c">${state.empty ? 0 : 3}</span>
           </button>
           <button class="rail-item" style="min-height:28px" data-active="${s === "settings"}" data-action="nav" data-screen="settings">
             <span class="ri-i">${ICONS.settings}</span><span class="ri-t">Settings</span>
           </button>
         </div>
         <div class="rail-meta-row" style="padding-top:4px;border-top:1px solid var(--border)">
-          <span class="status-online"><span class="status-dot"></span>online</span>
+          <span class="status-online"><span class="status-dot ${state.offline ? "is-offline" : ""}"></span>${state.offline ? "offline · 2 queued" : "online"}</span>
           <div class="theme-switch" role="radiogroup" aria-label="Theme">
             <button class="ts-btn" role="radio" aria-checked="false" aria-label="System theme" data-action="theme" data-theme="light">${ICONS.monitor}</button>
             <button class="ts-btn" role="radio" aria-checked="${state.theme === "light"}" aria-label="Light theme" data-action="theme" data-theme="light">${ICONS.sun}</button>
@@ -790,28 +920,36 @@ function renderHome(phone) {
 
           <section data-slot="pad-page-section">
             <div class="sec-head"><h2 class="sec-label">Spaces</h2></div>
-            <div class="spaces-grid">
-              <button class="space-card" data-action="nav" data-screen="writing" aria-label="Open Blog space">
-                <div class="sc-top"><span class="sc-icon">${ICONS.pen}</span><span class="sc-stat">4 notes · 2m ago</span></div>
-                <div class="sc-title">Blog</div>
-                <div class="sc-desc">Drafts, outlines & published posts</div>
-              </button>
-              <button class="space-card" data-action="nav" data-screen="finances" aria-label="Open Finances space">
-                <div class="sc-top"><span class="sc-icon">${ICONS.table}</span><span class="sc-stat">12 notes · 24m ago</span></div>
-                <div class="sc-title">Finances</div>
-                <div class="sc-desc">Monthly budget, bills & tax notes</div>
-              </button>
-              <button class="space-card" data-action="nav" data-screen="tasks" aria-label="Open Launch plan space">
-                <div class="sc-top"><span class="sc-icon">${ICONS.board}</span><span class="sc-stat">8 notes · 3/4</span></div>
-                <div class="sc-title">Launch plan</div>
-                <div class="sc-desc">Beta rollout, press kit & feedback</div>
-              </button>
-              <button class="space-card" data-action="nav" data-screen="all" aria-label="Open Home & Life space">
-                <div class="sc-top"><span class="sc-icon">${ICONS.home}</span><span class="sc-stat">9 notes · 2d ago</span></div>
-                <div class="sc-title">Home &amp; Life</div>
-                <div class="sc-desc">Recipes, maintenance & trips</div>
-              </button>
-            </div>
+            ${state.empty ? `
+              <div class="empty-box">
+                <strong style="color:var(--foreground)">No spaces yet</strong>
+                <p style="font-size:0.8125rem;max-width:340px">Tag any page with <span class="mono">#space</span> to pin an area like Blog, Finances, or Launch plan here.</p>
+                <button class="btn-outline" data-action="nav" data-screen="writing">${ICONS.plus} New space</button>
+              </div>
+            ` : `
+              <div class="spaces-grid">
+                <button class="space-card" data-action="nav" data-screen="writing" aria-label="Open Blog space">
+                  <div class="sc-top"><span class="sc-icon">${ICONS.pen}</span><span class="sc-stat">4 notes · 2m ago</span></div>
+                  <div class="sc-title">Blog</div>
+                  <div class="sc-desc">Drafts, outlines &amp; published posts</div>
+                </button>
+                <button class="space-card" data-action="nav" data-screen="finances" aria-label="Open Finances space">
+                  <div class="sc-top"><span class="sc-icon">${ICONS.table}</span><span class="sc-stat">12 notes · 24m ago</span></div>
+                  <div class="sc-title">Finances</div>
+                  <div class="sc-desc">Monthly budget, bills &amp; tax notes</div>
+                </button>
+                <button class="space-card" data-action="nav" data-screen="tasks" aria-label="Open Launch plan space">
+                  <div class="sc-top"><span class="sc-icon">${ICONS.board}</span><span class="sc-stat">8 notes · 3/4</span></div>
+                  <div class="sc-title">Launch plan</div>
+                  <div class="sc-desc">Beta rollout, press kit &amp; feedback</div>
+                </button>
+                <button class="space-card" data-action="nav" data-screen="all" aria-label="Open Home and Life space">
+                  <div class="sc-top"><span class="sc-icon">${ICONS.home}</span><span class="sc-stat">9 notes · 2d ago</span></div>
+                  <div class="sc-title">Home &amp; Life</div>
+                  <div class="sc-desc">Recipes, maintenance &amp; trips</div>
+                </button>
+              </div>
+            `}
           </section>
 
           <section data-slot="pad-page-section">
@@ -825,22 +963,20 @@ function renderHome(phone) {
 
           <section data-slot="pad-page-section">
             <div class="sec-head"><h2 class="sec-label">Recent</h2></div>
-            <div class="note-list">
-              <button class="note-row is-pinned" data-action="nav" data-screen="writing" aria-label="Open Why we built a scratchpad for humans and agents">
-                <div class="nr-top"><span class="nr-title">Why we built a scratchpad for humans and agents</span><span style="font-size:0.75rem;color:var(--muted-foreground)">just now</span></div>
-                <div class="nr-preview">Most notes apps assume only one pair of hands touches a document…</div>
-                <div class="nr-meta"><span class="quiet-link">Blog</span> · <span class="prog"><span class="prog-track"><span class="prog-fill" style="width:50%"></span></span>2/4</span> · #blog #draft</div>
-              </button>
-              <button class="note-row is-pinned" data-action="nav" data-screen="finances" aria-label="Open Cloud & AI hosting — $142">
-                <div class="nr-top"><span class="nr-title">Cloud & AI hosting — $142</span><span style="font-size:0.75rem;color:var(--muted-foreground)">24m ago</span></div>
-                <div class="nr-preview">Railway $20, Anthropic API $84, domain renewal $38.</div>
-                <div class="nr-meta"><span class="quiet-link">Finances</span> · <span class="agent-badge">${ICONS.bot} claude</span> · #finances</div>
-              </button>
-              <button class="note-row" data-action="nav" data-screen="tasks" aria-label="Open Fix offline sync banner">
-                <div class="nr-top"><span class="nr-title">Fix offline sync banner</span><span style="font-size:0.75rem;color:var(--muted-foreground)">40m ago</span></div>
-                <div class="nr-meta"><span class="quiet-link">Launch plan</span> · #status:doing</div>
-              </button>
-            </div>
+            ${state.empty ? `<p class="sec-desc">No notes yet.</p>` : `
+              <div class="note-list">
+                <button class="note-row is-pinned" data-action="nav" data-screen="writing" aria-label="Open Why we built a scratchpad for humans and agents">
+                  <div class="nr-top"><span class="nr-title">Why we built a scratchpad for humans and agents</span><span style="font-size:0.75rem;color:var(--muted-foreground)">just now</span></div>
+                  <div class="nr-preview">Most notes apps assume only one pair of hands touches a document…</div>
+                  <div class="nr-meta"><span class="quiet-link">Blog</span> · <span class="prog"><span class="prog-track"><span class="prog-fill" style="width:50%"></span></span>2/4</span> · #blog #draft</div>
+                </button>
+                <button class="note-row is-pinned" data-action="nav" data-screen="finances" aria-label="Open Cloud & AI hosting — $142">
+                  <div class="nr-top"><span class="nr-title">Cloud &amp; AI hosting — $142</span><span style="font-size:0.75rem;color:var(--muted-foreground)">24m ago</span></div>
+                  <div class="nr-preview">Railway $20, Anthropic API $84, domain renewal $38.</div>
+                  <div class="nr-meta"><span class="quiet-link">Finances</span> · <span class="agent-badge">${ICONS.bot} claude</span> · #finances</div>
+                </button>
+              </div>
+            `}
           </section>
         </div>
       </div>
@@ -849,6 +985,116 @@ function renderHome(phone) {
 }
 
 function renderAllNotes(phone) {
+  const lay = state.allLayout;
+  const notes = [
+    { id: "n1", pinned: true, title: "Why we built a scratchpad for humans and agents", preview: "Most notes apps assume only one pair of hands touches a document…", space: "Blog", meta: "2/4 · #blog #draft", prog: 50, updated: "just now", author: "human" },
+    { id: "n2", pinned: true, title: "Launch plan", preview: "Ship the public beta on December 4. Owner: me; agents keep notes current.", space: "Launch plan", meta: "3/4 · #launch", prog: 75, updated: "4m ago", author: "human" },
+    { id: "n3", pinned: false, title: "Cloud & AI hosting — $142", preview: "Railway $20, Anthropic API $84, domain renewal $38.", space: "Finances", meta: "#finances #recurring", updated: "24m ago", author: "claude" },
+    { id: "n4", pinned: false, title: "Fix offline sync banner", preview: "Show queued edit count cleanly at 320px without wrapping.", space: "Launch plan", meta: "#status:doing", updated: "40m ago", author: "human" },
+    { id: "n5", pinned: false, title: "December budget overview", preview: "Fixed costs on track; tax transfer scheduled for Dec 15.", space: "Finances", meta: "#finances #monthly", updated: "2h ago", author: "human" },
+    { id: "n6", pinned: false, title: "v0.9 changelog", preview: "Offline sync, agent activity log, backlinks, and Warm Notebook refresh.", space: "Blog", meta: "#blog #draft", updated: "Yesterday", author: "claude" },
+  ];
+
+  const tagPopover = state.popover === "tags" ? `
+    <div class="popover" role="dialog" aria-label="Filter by tags">
+      <input class="pop-input" placeholder="Find tags…" value="status" aria-label="Find tags" />
+      <div style="display:flex;flex-wrap:wrap;gap:5px">
+        <button class="chip" aria-pressed="true">#status:doing · 2</button>
+        <button class="chip" aria-pressed="false">#status:todo · 3</button>
+        <button class="chip" aria-pressed="false">#status:done · 2</button>
+        <button class="chip" aria-pressed="false">#blog · 4</button>
+        <button class="chip" aria-pressed="false">#finances · 12</button>
+        <button class="chip" aria-pressed="false">#space · 4</button>
+      </div>
+    </div>
+  ` : "";
+
+  const noteMenuPop = state.popover === "note-menu" ? `
+    <div class="popover is-right" role="menu" aria-label="Options for Why we built a scratchpad">
+      <button class="menu-item" role="menuitem" data-action="close-pop"><span>Unpin</span></button>
+      <button class="menu-item" role="menuitem" data-action="close-pop"><span>Mark as reference</span></button>
+      <button class="menu-item" role="menuitem" data-action="open-dialog" data-dialog="share"><span>Share…</span></button>
+      <button class="menu-item" role="menuitem" data-action="nav" data-screen="history"><span>History</span></button>
+      <div class="menu-sep"></div>
+      <button class="menu-item is-destructive" role="menuitem" data-action="open-dialog" data-dialog="delete"><span>Delete</span></button>
+    </div>
+  ` : "";
+
+  let content = "";
+  if (state.empty) {
+    content = `<div class="col-list"><div class="empty-box"><strong style="color:var(--foreground)">No matches.</strong><p style="font-size:0.8125rem">Try clearing a filter chip or searching a broader term.</p></div></div>`;
+  } else if (lay === "grid") {
+    content = `
+      <div class="col-list" style="max-width:980px">
+        <section data-slot="pad-page-section">
+          <div class="sec-head"><h2 class="sec-label">All notes · 6</h2></div>
+          <div class="cards-grid">
+            ${notes.map((n) => `
+              <button class="grid-card" data-action="nav" data-screen="writing" aria-label="Open ${n.title}">
+                <div class="nr-top"><span class="nr-title" style="font-size:0.875rem">${n.title}</span></div>
+                <div class="nr-preview">${n.preview}</div>
+                <div class="nr-meta"><span class="quiet-link">${n.space}</span> · ${n.author === "claude" ? `<span class="agent-badge">${ICONS.bot} claude</span> · ` : ""}${n.updated}</div>
+              </button>
+            `).join("")}
+          </div>
+        </section>
+      </div>
+    `;
+  } else if (lay === "pages") {
+    content = `
+      <div class="col-list">
+        <section data-slot="pad-page-section">
+          <div class="sec-head"><h2 class="sec-label">Page hierarchy · 4 spaces</h2></div>
+          <div class="tree-list">
+            <button class="tree-row" data-action="nav" data-screen="writing"><span class="tree-left">${ICONS.chevD} ${ICONS.folder} <strong>Blog</strong> <span class="tag-soft">#space</span></span><span class="sec-desc">4 pages</span></button>
+            <button class="tree-row is-child" data-action="nav" data-screen="writing"><span class="tree-left">${ICONS.file} Why we built a scratchpad for humans and agents</span><span class="sec-desc">just now</span></button>
+            <button class="tree-row is-child" data-action="nav" data-screen="writing"><span class="tree-left">${ICONS.file} v0.9 changelog</span><span class="sec-desc">Yesterday</span></button>
+            <button class="tree-row" data-action="nav" data-screen="finances"><span class="tree-left">${ICONS.chevD} ${ICONS.folder} <strong>Finances</strong> <span class="tag-soft">#space</span></span><span class="sec-desc">12 pages</span></button>
+            <button class="tree-row is-child" data-action="nav" data-screen="finances"><span class="tree-left">${ICONS.file} December budget overview</span><span class="sec-desc">10m ago</span></button>
+            <button class="tree-row is-child" data-action="nav" data-screen="finances"><span class="tree-left">${ICONS.file} Cloud &amp; AI hosting — $142</span><span class="agent-badge">${ICONS.bot} claude</span></button>
+            <button class="tree-row" data-action="nav" data-screen="tasks"><span class="tree-left">${ICONS.chevR} ${ICONS.folder} <strong>Launch plan</strong> <span class="tag-soft">#space</span></span><span class="sec-desc">8 pages</span></button>
+            <button class="tree-row" data-action="nav" data-screen="all"><span class="tree-left">${ICONS.chevR} ${ICONS.folder} <strong>Home &amp; Life</strong> <span class="tag-soft">#space</span></span><span class="sec-desc">9 pages</span></button>
+          </div>
+        </section>
+      </div>
+    `;
+  } else {
+    content = `
+      <div class="col-list">
+        <section data-slot="pad-page-section">
+          <div class="sec-head"><h2 class="sec-label">Pinned</h2></div>
+          <div class="note-list">
+            ${notes.filter((n) => n.pinned).map((n, idx) => `
+              <div class="note-row is-pinned">
+                <div class="nr-top">
+                  <button class="nr-title" style="text-align:left;flex:1" data-action="nav" data-screen="writing" aria-label="Open ${n.title}">${n.title}</button>
+                  <div style="position:relative">
+                    <button class="btn-icon" style="width:26px;height:26px" aria-label="Options for ${n.title}" data-open="${idx === 0 && state.popover === "note-menu"}" data-action="toggle-pop" data-pop="note-menu">${ICONS.moreH}</button>
+                    ${idx === 0 ? noteMenuPop : ""}
+                  </div>
+                </div>
+                <div class="nr-preview">${n.preview}</div>
+                <div class="nr-meta"><span class="quiet-link">${n.space}</span> · <span class="prog"><span class="prog-track"><span class="prog-fill" style="width:${n.prog}%"></span></span>${n.meta}</span></div>
+              </div>
+            `).join("")}
+          </div>
+        </section>
+        <section data-slot="pad-page-section">
+          <div class="sec-head"><h2 class="sec-label">Today</h2></div>
+          <div class="note-list">
+            ${notes.filter((n) => !n.pinned).map((n) => `
+              <button class="note-row" data-action="nav" data-screen="writing" aria-label="Open ${n.title}">
+                <div class="nr-top"><span class="nr-title">${n.title}</span><span style="color:var(--muted-foreground)">${ICONS.moreH}</span></div>
+                <div class="nr-preview">${n.preview}</div>
+                <div class="nr-meta"><span class="quiet-link">${n.space}</span> · ${n.author === "claude" ? `<span class="agent-badge">${ICONS.bot} claude</span> · ` : ""}${n.meta} · ${n.updated}</div>
+              </button>
+            `).join("")}
+          </div>
+        </section>
+      </div>
+    `;
+  }
+
   return `
     <main data-slot="pad-page">
       <header data-slot="pad-page-header">
@@ -857,73 +1103,51 @@ function renderAllNotes(phone) {
           <h1 class="ph-title" tabindex="-1">All notes</h1>
         </div>
         <div class="ph-actions">
-          ${phone ? `<button class="btn-icon" aria-label="Search">${ICONS.search}</button><button class="btn-primary" data-action="nav" data-screen="writing">${ICONS.plus} New</button>` : `<button class="btn-outline">Save view</button>`}
+          ${phone ? `<button class="btn-icon" aria-label="Search">${ICONS.search}</button><button class="btn-primary" data-action="nav" data-screen="writing">${ICONS.plus} New</button>` : `<button class="btn-outline" data-action="toggle-ops">${state.searchOps ? "Clear operators" : "Save this search"}</button>`}
         </div>
       </header>
       <div data-slot="pad-page-toolbar">
-        <div class="pt-left">
-          <div class="seg" role="radiogroup" aria-label="Kind">
-            <button class="seg-item" role="radio" aria-checked="true">All</button>
-            <button class="seg-item" role="radio" aria-checked="false">Notes</button>
-            <button class="seg-item" role="radio" aria-checked="false">Ref</button>
-          </div>
-          <div class="seg" role="radiogroup" aria-label="Author">
-            <button class="seg-item" role="radio" aria-checked="true">Anyone</button>
-            <button class="seg-item" role="radio" aria-checked="false">Me</button>
-            <button class="seg-item" role="radio" aria-checked="false">Agents</button>
-          </div>
-          ${phone ? "" : '<button class="chip" aria-pressed="false">#launch</button><button class="chip" aria-pressed="false">#blog</button><button class="chip" aria-pressed="false">#finances</button>'}
-        </div>
-        <div class="pt-right">
-          ${phone ? `<button class="btn-icon" aria-label="More filters">${ICONS.sliders}</button>` : `
-            <div class="seg" role="radiogroup" aria-label="Layout">
-              <button class="lp-btn" role="radio" aria-checked="true" aria-label="List layout">${ICONS.list}</button>
-              <button class="lp-btn" role="radio" aria-checked="false" aria-label="Grid layout">${ICONS.grid}</button>
-              <button class="lp-btn" role="radio" aria-checked="false" aria-label="Table layout" data-action="nav" data-screen="finances">${ICONS.table}</button>
-              <button class="lp-btn" role="radio" aria-checked="false" aria-label="Board layout" data-action="nav" data-screen="tasks">${ICONS.board}</button>
-              <button class="lp-btn" role="radio" aria-checked="false" aria-label="Pages layout">${ICONS.tree}</button>
-            </div>`}
-        </div>
-      </div>
-      <div class="page-scroll">
-        <div class="col-list">
-          <section data-slot="pad-page-section">
-            <div class="sec-head"><h2 class="sec-label">Pinned</h2></div>
-            <div class="note-list">
-              <button class="note-row is-pinned" data-action="nav" data-screen="writing" aria-label="Open Why we built a scratchpad for humans and agents">
-                <div class="nr-top"><span class="nr-title">Why we built a scratchpad for humans and agents</span><span style="color:var(--muted-foreground)">${ICONS.moreH}</span></div>
-                <div class="nr-preview">Most notes apps assume only one pair of hands touches a document…</div>
-                <div class="nr-meta"><span class="quiet-link">Blog</span> · <span class="prog"><span class="prog-track"><span class="prog-fill" style="width:50%"></span></span>2/4</span> · #blog #draft</div>
-              </button>
-              <button class="note-row is-pinned" data-action="nav" data-screen="tasks" aria-label="Open Launch plan">
-                <div class="nr-top"><span class="nr-title">Launch plan</span><span style="color:var(--muted-foreground)">${ICONS.moreH}</span></div>
-                <div class="nr-preview">Ship the public beta on December 4. Owner: me; agents keep notes current.</div>
-                <div class="nr-meta"><span class="prog"><span class="prog-track"><span class="prog-fill" style="width:75%"></span></span>3/4</span> · just now · #launch</div>
-              </button>
+        <div class="pt-row">
+          <div class="pt-left">
+            <div class="seg" role="radiogroup" aria-label="Kind">
+              <button class="seg-item" role="radio" aria-checked="true">All</button>
+              <button class="seg-item" role="radio" aria-checked="false">Notes</button>
+              <button class="seg-item" role="radio" aria-checked="false">Ref</button>
             </div>
-          </section>
-          <section data-slot="pad-page-section">
-            <div class="sec-head"><h2 class="sec-label">Today</h2></div>
-            <div class="note-list">
-              <button class="note-row" data-action="nav" data-screen="finances" aria-label="Open Cloud & AI hosting — $142">
-                <div class="nr-top"><span class="nr-title">Cloud & AI hosting — $142</span><span style="color:var(--muted-foreground)">${ICONS.moreH}</span></div>
-                <div class="nr-preview">Railway $20, Anthropic API $84, domain renewal $38.</div>
-                <div class="nr-meta"><span class="quiet-link">Finances</span> · <span class="agent-badge">${ICONS.bot} claude</span> · 24m ago</div>
-              </button>
-              <button class="note-row" data-action="nav" data-screen="tasks" aria-label="Open Fix offline sync banner">
-                <div class="nr-top"><span class="nr-title">Fix offline sync banner</span><span style="color:var(--muted-foreground)">${ICONS.moreH}</span></div>
-                <div class="nr-preview">Show queued edit count cleanly at 320px without wrapping.</div>
-                <div class="nr-meta"><span class="quiet-link">Launch plan</span> · #status:doing · 40m ago</div>
-              </button>
-              <button class="note-row" data-action="nav" data-screen="finances" aria-label="Open December budget overview">
-                <div class="nr-top"><span class="nr-title">December budget overview</span><span style="color:var(--muted-foreground)">${ICONS.moreH}</span></div>
-                <div class="nr-preview">Fixed costs on track; tax transfer scheduled for Dec 15.</div>
-                <div class="nr-meta"><span class="quiet-link">Finances</span> · #finances · 2h ago</div>
-              </button>
+            <div class="seg" role="radiogroup" aria-label="Author">
+              <button class="seg-item" role="radio" aria-checked="true">Anyone</button>
+              <button class="seg-item" role="radio" aria-checked="false">Me</button>
+              <button class="seg-item" role="radio" aria-checked="false">Agents</button>
             </div>
-          </section>
+            ${phone ? "" : `
+              <button class="chip" aria-pressed="false">#launch</button>
+              <button class="chip" aria-pressed="false">#blog</button>
+              <div style="position:relative;display:inline-flex">
+                <button class="chip chip-dashed" data-action="toggle-pop" data-pop="tags">All 9 tags</button>
+                ${tagPopover}
+              </div>
+            `}
+          </div>
+          <div class="pt-right">
+            ${phone ? `<button class="btn-icon" aria-label="Filter tags" data-action="toggle-pop" data-pop="tags">${ICONS.sliders}</button>` : `
+              <div class="seg" role="radiogroup" aria-label="Layout">
+                <button class="lp-btn" role="radio" aria-checked="${lay === "list"}" aria-label="List layout" data-action="all-layout" data-layout="list">${ICONS.list}</button>
+                <button class="lp-btn" role="radio" aria-checked="${lay === "grid"}" aria-label="Grid layout" data-action="all-layout" data-layout="grid">${ICONS.grid}</button>
+                <button class="lp-btn" role="radio" aria-checked="false" aria-label="Table layout" data-action="nav" data-screen="finances">${ICONS.table}</button>
+                <button class="lp-btn" role="radio" aria-checked="false" aria-label="Board layout" data-action="nav" data-screen="tasks">${ICONS.board}</button>
+                <button class="lp-btn" role="radio" aria-checked="${lay === "pages"}" aria-label="Pages layout" data-action="all-layout" data-layout="pages">${ICONS.tree}</button>
+              </div>`}
+          </div>
         </div>
+        ${state.searchOps ? `
+          <div class="pt-left">
+            <button class="chip chip-remove" aria-label="Remove in:Blog">in:Blog ${ICONS.x}</button>
+            <button class="chip chip-remove is-neg" aria-label="Remove -#log">-#log ${ICONS.x}</button>
+            <button class="chip chip-dashed">Save this search</button>
+          </div>
+        ` : ""}
       </div>
+      <div class="page-scroll">${content}</div>
     </main>
   `;
 }
@@ -935,6 +1159,17 @@ function renderWriting(phone) {
     "Add phone and desktop screenshots",
     "Review agent edits to the intro",
   ];
+  const phoneMenu = phone && state.popover === "editor-menu" ? `
+    <div class="popover is-right" role="menu" aria-label="More actions">
+      <button class="menu-item" role="menuitem" data-action="toggle-pin"><span>${state.pinned ? "Unpin" : "Pin"}</span></button>
+      <button class="menu-item" role="menuitem" data-action="close-pop"><span>Mark as reference</span></button>
+      <button class="menu-item" role="menuitem" data-action="open-dialog" data-dialog="share"><span>Share…</span></button>
+      <button class="menu-item" role="menuitem" data-action="nav" data-screen="history"><span>History</span></button>
+      <div class="menu-sep"></div>
+      <button class="menu-item is-destructive" role="menuitem" data-action="open-dialog" data-dialog="delete"><span>Delete</span></button>
+    </div>
+  ` : "";
+
   return `
     <main data-slot="pad-page">
       <header data-slot="pad-page-header">
@@ -947,18 +1182,31 @@ function renderWriting(phone) {
           </div>
         </div>
         <div class="ph-actions">
-          ${phone ? `<button class="btn-icon" aria-label="More actions">${ICONS.more}</button>` : `
+          ${phone ? `<button class="btn-icon" aria-label="More actions" data-open="${state.popover === "editor-menu"}" data-action="toggle-pop" data-pop="editor-menu">${ICONS.more}</button>${phoneMenu}` : `
             <button class="btn-ghost">Reference</button>
             <button class="btn-icon" aria-pressed="${state.pinned}" aria-label="Pin" data-action="toggle-pin">${ICONS.pin}</button>
-            <button class="btn-icon" aria-label="Share" data-action="nav" data-screen="shared">${ICONS.link}</button>
+            <button class="btn-icon" aria-label="Share" data-action="open-dialog" data-dialog="share">${ICONS.link}</button>
             <button class="btn-ghost" data-action="nav" data-screen="history">History</button>
-            <button class="btn-icon" aria-label="Delete">${ICONS.trash}</button>
+            <button class="btn-icon" aria-label="Delete" data-action="open-dialog" data-dialog="delete">${ICONS.trash}</button>
           `}
         </div>
       </header>
 
       <div class="page-scroll">
         <div class="col-reading">
+          ${state.renameBanner ? `
+            <section class="banner" aria-label="Update links">
+              <div style="display:flex;align-items:center;gap:8px">
+                <span class="cb checked">${ICONS.check}</span>
+                <span>2 notes link to &ldquo;Scratchpad manifesto&rdquo;. Update links</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px">
+                <button class="btn-primary" style="height:26px" ${state.offline ? "disabled" : ""} data-action="dismiss-rename">Update</button>
+                <button class="btn-icon" style="width:26px;height:26px" aria-label="Dismiss" data-action="dismiss-rename">${ICONS.x}</button>
+              </div>
+            </section>
+          ` : ""}
+
           <article class="note-sheet">
             <div class="sheet-bar">
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
@@ -1022,8 +1270,140 @@ Most notes apps assume only one pair of hands touches a document. When an agent 
 
       <footer class="page-footer">
         <span>by human · updated just now</span>
-        <span>Saved</span>
+        <output>${state.offline ? "Saved on this device" : "Saved"}</output>
       </footer>
+    </main>
+  `;
+}
+
+function renderHistory(phone) {
+  const revs = [
+    {
+      label: "Just now", current: true, author: "claude", stats: "+2 −1", time: "Dec 8, 22:14 · by claude",
+      meta: 'tags: <span class="meta-del">#wip</span> → <span class="meta-add">#draft</span>',
+      hunk: "@@ -7,5 +7,6 @@",
+      diff: [
+        { o: 7, n: 7, t: " ", s: "## Before publishing" },
+        { o: 8, n: 8, t: " ", s: "- [x] Outline the API-first architecture" },
+        { o: 9, n: "", t: "-", s: "- [ ] Link to [[Launch plan]]" },
+        { o: "", n: 9, t: "+", s: "- [x] Link to [[Launch plan]]" },
+        { o: 10, n: 10, t: " ", s: "- [ ] Add phone and desktop screenshots" },
+        { o: "", n: 11, t: "+", s: "- [ ] Review agent edits to the intro" },
+      ],
+      changesHtml: `
+        <div class="changes-prose">
+          <div class="chg-block">
+            <h2 class="doc-h1" style="font-size:1.3rem">Why we built a scratchpad for humans and agents</h2>
+          </div>
+          <div class="chg-block">
+            <p class="doc-p">Most notes apps assume only one pair of hands touches a document. When an agent edits your checklist or drafts a release summary, you want the same calm space—not a separate chat transcript.</p>
+          </div>
+          <div class="chg-block">
+            <h3 class="doc-h2">Before publishing</h3>
+            <ul class="doc-checks" style="margin-top:6px">
+              <li><span class="doc-check-btn done"><span class="cb checked">${ICONS.check}</span><span>Outline the API-first architecture</span></span></li>
+            </ul>
+          </div>
+          <div class="chg-block is-del">
+            <span class="chg-tag">Removed</span>
+            <div class="doc-check-btn"><span class="cb"></span><span>Link to Launch plan</span></div>
+          </div>
+          <div class="chg-block is-add">
+            <span class="chg-tag">Added</span>
+            <div class="doc-check-btn done"><span class="cb checked">${ICONS.check}</span><span>Link to <span class="wikilink">Launch plan</span></span></div>
+          </div>
+          <div class="chg-block">
+            <div class="doc-check-btn"><span class="cb"></span><span>Add phone and desktop screenshots</span></div>
+          </div>
+          <div class="chg-block is-add">
+            <span class="chg-tag">Added</span>
+            <div class="doc-check-btn"><span class="cb"></span><span>Review agent edits to the intro</span></div>
+          </div>
+        </div>
+      `,
+    },
+    {
+      label: "22m ago", current: false, author: "human", stats: "+4 −1", time: "Dec 8, 21:52 · by human",
+      meta: 'title: <span class="meta-del">Scratchpad manifesto</span> → <span class="meta-add">Why we built a scratchpad for humans and agents</span>',
+      hunk: "@@ -3,4 +3,5 @@",
+      diff: [
+        { o: 3, n: 3, t: " ", s: "Most notes apps assume only one pair of hands touches a document." },
+        { o: 4, n: "", t: "-", s: "> Keep everything in plain markdown." },
+        { o: "", n: 4, t: "+", s: "> One plain-text document, one shared history, and diffs you can undo in a click." },
+      ],
+      changesHtml: `
+        <div class="changes-prose">
+          <div class="chg-block"><p class="doc-p">Most notes apps assume only one pair of hands touches a document.</p></div>
+          <div class="chg-block is-del"><span class="chg-tag">Removed</span><p class="doc-p">Keep everything in plain markdown.</p></div>
+          <div class="chg-block is-add"><span class="chg-tag">Added</span><blockquote class="doc-quote">One plain-text document, one shared history, and diffs you can undo in a click.</blockquote></div>
+        </div>
+      `,
+    },
+    {
+      label: "Yesterday", current: false, author: "human", stats: "created", time: "Dec 7, 18:05 · by human",
+      meta: 'created with <span class="meta-add">#blog #wip</span>',
+      hunk: "@@ -0,0 +1,3 @@",
+      diff: [
+        { o: "", n: 1, t: "+", s: "# Scratchpad manifesto" },
+        { o: "", n: 2, t: "+", s: "Most notes apps assume only one pair of hands touches a document." },
+      ],
+      changesHtml: `
+        <div class="changes-prose">
+          <div class="chg-block is-add"><span class="chg-tag">Added</span><h2 class="doc-h1" style="font-size:1.3rem">Scratchpad manifesto</h2><p class="doc-p" style="margin-top:6px">Most notes apps assume only one pair of hands touches a document.</p></div>
+        </div>
+      `,
+    },
+  ];
+  const rev = revs[state.historyRev] || revs[0];
+
+  return `
+    <main data-slot="pad-page">
+      <header data-slot="pad-page-header">
+        <div class="ph-left">
+          <button class="btn-icon" data-action="nav" data-screen="writing" aria-label="Back to note">${ICONS.back}</button>
+          <div class="ph-crumb">
+            <button class="quiet-link" data-action="nav" data-screen="writing">Why we built a scratchpad…</button>
+            <span>/</span>
+            <strong>History</strong>
+          </div>
+        </div>
+        <div class="ph-actions">
+          <button class="btn-outline" ${rev.current ? "disabled" : ""}>${ICONS.rotate} Restore</button>
+        </div>
+      </header>
+      <div class="page-scroll">
+        <div class="col-list" style="max-width:960px">
+          <div style="display:grid;grid-template-columns:${phone ? "1fr" : "236px 1fr"};gap:16px;align-items:start">
+            <section data-slot="pad-page-section">
+              <div class="sec-head"><h2 class="sec-label">Revisions · 3</h2></div>
+              <div class="note-list">
+                ${revs.map((r, i) => `
+                  <button class="note-row ${i === state.historyRev ? "is-pinned" : ""}" style="${i === state.historyRev ? "border-color:var(--input)" : ""}" data-action="hrev" data-rev="${i}">
+                    <div class="nr-top"><strong style="font-size:0.875rem">${r.label}</strong>${r.current ? '<span class="tag-soft">current</span>' : ""}</div>
+                    <div class="nr-meta">${r.author === "claude" ? `<span class="agent-badge">${ICONS.bot} claude</span>` : "human"} · <span>${r.stats}</span></div>
+                  </button>
+                `).join("")}
+              </div>
+            </section>
+            <article class="note-sheet" style="padding:${phone ? "14px" : "20px 24px"}">
+              <div class="sheet-bar">
+                <span>${rev.time}</span>
+                <div class="mode-tabs" role="tablist">
+                  <button class="mode-tab" role="tab" aria-selected="${state.historyTab === "changes"}" data-action="htab" data-tab="changes">Changes</button>
+                  <button class="mode-tab" role="tab" aria-selected="${state.historyTab === "diff"}" data-action="htab" data-tab="diff">Diff</button>
+                  <button class="mode-tab" role="tab" aria-selected="${state.historyTab === "read"}" data-action="htab" data-tab="read">Read</button>
+                </div>
+              </div>
+              <div class="meta-diff-row">${rev.meta}</div>
+              ${state.historyTab === "changes" ? rev.changesHtml : state.historyTab === "diff" ? renderGhDiff(rev.hunk, rev.diff) : `
+                <h2 class="doc-h1" style="font-size:1.35rem">Why we built a scratchpad for humans and agents</h2>
+                <p class="doc-p">Most notes apps assume only one pair of hands touches a document. When an agent edits your checklist or drafts a release summary, you want the same calm space—not a separate chat transcript.</p>
+                <blockquote class="doc-quote">One plain-text document, one shared history, and diffs you can undo in a click.</blockquote>
+              `}
+            </article>
+          </div>
+        </div>
+      </div>
     </main>
   `;
 }
@@ -1068,18 +1448,21 @@ function renderTasks(phone) {
         </div>
       </header>
       <div data-slot="pad-page-toolbar">
-        <div class="pt-left">
-          ${["all", "Launch plan", "Blog", "Finances"].map((sp) => `
-            <button class="chip" aria-pressed="${state.tasksSpace === sp}" data-action="task-space" data-space="${sp}">${sp === "all" ? "All spaces" : sp}</button>
-          `).join("")}
-        </div>
-        <div class="pt-right">
-          ${phone ? "" : `
-            <div class="seg" role="radiogroup" aria-label="Layout">
-              <button class="lp-btn" role="radio" aria-checked="false" aria-label="List" data-action="nav" data-screen="all">${ICONS.list}</button>
-              <button class="lp-btn" role="radio" aria-checked="true" aria-label="Board">${ICONS.board}</button>
-              <button class="lp-btn" role="radio" aria-checked="false" aria-label="Table" data-action="nav" data-screen="finances">${ICONS.table}</button>
-            </div>`}
+        <div class="pt-row">
+          <div class="pt-left">
+            ${["all", "Launch plan", "Blog", "Finances"].map((sp) => `
+              <button class="chip" aria-pressed="${state.tasksSpace === sp}" data-action="task-space" data-space="${sp}">${sp === "all" ? "All spaces" : sp}</button>
+            `).join("")}
+            <button class="chip" style="background:var(--muted)" aria-label="Columns: status">Columns <strong style="color:var(--foreground)">status:…</strong> ${ICONS.chevD}</button>
+          </div>
+          <div class="pt-right">
+            ${phone ? "" : `
+              <div class="seg" role="radiogroup" aria-label="Layout">
+                <button class="lp-btn" role="radio" aria-checked="false" aria-label="List" data-action="nav" data-screen="all">${ICONS.list}</button>
+                <button class="lp-btn" role="radio" aria-checked="true" aria-label="Board">${ICONS.board}</button>
+                <button class="lp-btn" role="radio" aria-checked="false" aria-label="Table" data-action="nav" data-screen="finances">${ICONS.table}</button>
+              </div>`}
+          </div>
         </div>
       </div>
       <div class="page-scroll">
@@ -1087,24 +1470,14 @@ function renderTasks(phone) {
           <div class="col-list">
             ${cols.map((c) => {
               const list = tasks.filter((t) => t.col === c.key);
-              return `
-                <section data-slot="pad-page-section">
-                  <div class="sec-head"><h2 class="sec-label">${c.label} · ${list.length}</h2></div>
-                  <div class="note-list">${list.map(cardHtml).join("")}</div>
-                </section>
-              `;
+              return `<section data-slot="pad-page-section"><div class="sec-head"><h2 class="sec-label">${c.label} · ${list.length}</h2></div><div class="note-list">${list.map(cardHtml).join("")}</div></section>`;
             }).join("")}
           </div>
         ` : `
           <div class="board-grid">
             ${[cols[1], cols[0], cols[2]].map((c) => {
               const list = tasks.filter((t) => t.col === c.key);
-              return `
-                <div class="board-col">
-                  <div class="bc-head"><span>${c.label}</span><span>${list.length}</span></div>
-                  ${list.map(cardHtml).join("")}
-                </div>
-              `;
+              return `<div class="board-col"><div class="bc-head"><span>${c.label}</span><span>${list.length}</span></div>${list.map(cardHtml).join("")}</div>`;
             }).join("")}
           </div>
         `}
@@ -1133,18 +1506,20 @@ function renderFinances(phone) {
         </div>
       </header>
       <div data-slot="pad-page-toolbar">
-        <div class="pt-left">
-          <button class="chip" aria-pressed="true">#finances</button>
-          <button class="chip" aria-pressed="false">#recurring</button>
-          <button class="chip" aria-pressed="false">#monthly</button>
-        </div>
-        <div class="pt-right">
-          ${phone ? "" : `
-            <div class="seg" role="radiogroup" aria-label="Layout">
-              <button class="lp-btn" role="radio" aria-checked="false" aria-label="List" data-action="nav" data-screen="all">${ICONS.list}</button>
-              <button class="lp-btn" role="radio" aria-checked="true" aria-label="Table">${ICONS.table}</button>
-              <button class="lp-btn" role="radio" aria-checked="false" aria-label="Board" data-action="nav" data-screen="tasks">${ICONS.board}</button>
-            </div>`}
+        <div class="pt-row">
+          <div class="pt-left">
+            <button class="chip" aria-pressed="true">#finances</button>
+            <button class="chip" aria-pressed="false">#recurring</button>
+            <button class="chip" aria-pressed="false">#monthly</button>
+          </div>
+          <div class="pt-right">
+            ${phone ? "" : `
+              <div class="seg" role="radiogroup" aria-label="Layout">
+                <button class="lp-btn" role="radio" aria-checked="false" aria-label="List" data-action="nav" data-screen="all">${ICONS.list}</button>
+                <button class="lp-btn" role="radio" aria-checked="true" aria-label="Table">${ICONS.table}</button>
+                <button class="lp-btn" role="radio" aria-checked="false" aria-label="Board" data-action="nav" data-screen="tasks">${ICONS.board}</button>
+              </div>`}
+          </div>
         </div>
       </div>
       <div class="page-scroll">
@@ -1190,6 +1565,11 @@ function renderFinances(phone) {
 }
 
 function renderAgents(phone) {
+  const diffRows = [
+    { o: 2, n: 2, t: " ", s: "- Railway hosting: $20" },
+    { o: 3, n: "", t: "-", s: "- Anthropic API: $62 (Nov)" },
+    { o: "", n: 3, t: "+", s: "- Anthropic API: $84 (Dec)" },
+  ];
   return `
     <main data-slot="pad-page">
       <header data-slot="pad-page-header">
@@ -1199,110 +1579,84 @@ function renderAgents(phone) {
         </div>
       </header>
       <div data-slot="pad-page-toolbar">
-        <div class="pt-left">
-          <div class="seg" role="radiogroup" aria-label="Agent">
-            <button class="seg-item" role="radio" aria-checked="true">All</button>
-            <button class="seg-item" role="radio" aria-checked="false">claude</button>
+        <div class="pt-row">
+          <div class="pt-left">
+            <div class="seg" role="radiogroup" aria-label="Agent">
+              <button class="seg-item" role="radio" aria-checked="true">All</button>
+              <button class="seg-item" role="radio" aria-checked="false">claude</button>
+            </div>
+            <button class="chip" aria-pressed="false">Show reviewed</button>
+            <button class="chip chip-dashed" data-action="toggle-conflict">${state.agentsConflict ? "Show unreviewed session" : "Preview revert conflict"}</button>
           </div>
-          <button class="chip" aria-pressed="false">Show reviewed</button>
         </div>
       </div>
       <div class="page-scroll">
         <div class="col-list">
-          <section data-slot="pad-page-section">
-            <div class="sec-head"><h2 class="sec-label">Today · 1 unreviewed session</h2></div>
-            <div class="settings-card">
-              <div class="settings-row">
-                <div>
-                  <div style="display:flex;align-items:center;gap:6px"><span class="agent-badge">${ICONS.bot} claude</span><strong>3 changes · 24m ago</strong></div>
-                  <div class="sec-desc">Edited Cloud & AI hosting, updated Launch plan, created Q4 tax draft</div>
-                </div>
-                <div style="display:flex;gap:6px">
-                  <button class="btn-outline">Mark reviewed</button>
-                  <button class="btn-outline" style="color:var(--destructive)">Revert session</button>
-                </div>
-              </div>
-              <div class="diff-box">
-                <div style="color:var(--muted-foreground);margin-bottom:4px">Cloud & AI hosting — $142</div>
-                <div class="diff-del">- Anthropic API: $62 (Nov)</div>
-                <div class="diff-add">+ Anthropic API: $84 (Dec)</div>
-              </div>
-            </div>
-          </section>
-        </div>
-      </div>
-    </main>
-  `;
-}
-
-function renderHistory(phone) {
-  return `
-    <main data-slot="pad-page">
-      <header data-slot="pad-page-header">
-        <div class="ph-left">
-          <button class="btn-icon" data-action="nav" data-screen="writing" aria-label="Back to note">${ICONS.back}</button>
-          <div class="ph-crumb">
-            <button class="quiet-link" data-action="nav" data-screen="writing">Why we built a scratchpad…</button>
-            <span>/</span>
-            <strong>History</strong>
-          </div>
-        </div>
-        <div class="ph-actions">
-          <button class="btn-outline">${ICONS.rotate} Restore</button>
-        </div>
-      </header>
-      <div class="page-scroll">
-        <div class="col-list" style="max-width:920px">
-          <div style="display:grid;grid-template-columns:${phone ? "1fr" : "240px 1fr"};gap:16px;align-items:start">
+          ${state.empty ? `
+            <div class="empty-box"><strong style="color:var(--foreground)">All caught up</strong><p style="font-size:0.8125rem">No unreviewed agent changes.</p></div>
+          ` : state.agentsConflict ? `
+            <section class="banner banner-warn" aria-label="Partial revert">
+              <span><strong>2 changes reverted.</strong> 1 note was edited by you after <span class="mono">claude</span> — left untouched to undo by hand.</span>
+            </section>
             <section data-slot="pad-page-section">
-              <div class="sec-head"><h2 class="sec-label">Revisions · 3</h2></div>
-              <div class="note-list">
-                <button class="note-row is-pinned" style="border-color:var(--input)">
-                  <div class="nr-top"><strong style="font-size:0.875rem">Just now</strong><span class="tag-soft">current</span></div>
-                  <div class="nr-meta"><span class="agent-badge">${ICONS.bot} claude</span> · <span style="color:var(--success)">+3</span> <span style="color:var(--destructive)">-1</span></div>
-                </button>
-                <button class="note-row">
-                  <div class="nr-top"><strong style="font-size:0.875rem">22m ago</strong></div>
-                  <div class="nr-meta">human · <span style="color:var(--success)">+14</span> <span style="color:var(--destructive)">-2</span></div>
-                </button>
-                <button class="note-row">
-                  <div class="nr-top"><strong style="font-size:0.875rem">Yesterday</strong></div>
-                  <div class="nr-meta">human · created</div>
-                </button>
+              <div class="sec-head"><h2 class="sec-label">Needs a hand · 1</h2></div>
+              <div class="settings-card">
+                <div class="settings-row">
+                  <div>
+                    <button style="font-weight:650;font-size:0.9375rem" data-action="nav" data-screen="writing">Cloud &amp; AI hosting — $142</button>
+                    <div class="sec-desc">Edited by you 5m ago (after claude's edit 24m ago)</div>
+                  </div>
+                  <button class="btn-outline" data-action="nav" data-screen="writing">Open note</button>
+                </div>
+                ${renderGhDiff("@@ -2,2 +2,2 @@", diffRows)}
               </div>
             </section>
-            <article class="note-sheet" style="padding:${phone ? "14px" : "20px 24px"}">
-              <div class="sheet-bar">
-                <span>Dec 8, 22:14 · by <strong>claude</strong></span>
-                <div class="mode-tabs" role="tablist">
-                  <button class="mode-tab" role="tab" aria-selected="${state.historyTab === "diff"}" data-action="htab" data-tab="diff">Diff</button>
-                  <button class="mode-tab" role="tab" aria-selected="${state.historyTab === "changes"}" data-action="htab" data-tab="changes">Changes</button>
-                  <button class="mode-tab" role="tab" aria-selected="${state.historyTab === "read"}" data-action="htab" data-tab="read">Read</button>
+          ` : `
+            <section data-slot="pad-page-section">
+              <div class="sec-head"><h2 class="sec-label">Today · 1 unreviewed session</h2></div>
+              <div class="settings-card">
+                <div class="settings-row">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:6px"><span class="agent-badge">${ICONS.bot} claude</span><strong>3 changes · 24m ago</strong></div>
+                    <div class="sec-desc">Finances, Launch plan, and saved view Tasks</div>
+                  </div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap">
+                    <button class="btn-outline" ${state.offline ? "disabled" : ""}>Mark reviewed</button>
+                    <button class="btn-outline" style="color:var(--destructive)" ${state.offline ? "disabled" : ""} data-action="toggle-conflict">Revert session</button>
+                  </div>
+                </div>
+
+                <div class="change-item">
+                  <div class="settings-row">
+                    <div><strong>Edited</strong> <button class="quiet-link" data-action="nav" data-screen="finances">Cloud &amp; AI hosting — $142</button></div>
+                    <div style="display:flex;gap:5px"><button class="btn-ghost" style="height:26px">Reviewed</button><button class="btn-ghost" style="height:26px;color:var(--destructive)">Revert</button></div>
+                  </div>
+                  ${renderGhDiff("@@ -2,2 +2,2 @@", diffRows)}
+                </div>
+
+                <div class="change-item">
+                  <div class="settings-row">
+                    <div><strong>Created</strong> <button class="quiet-link" data-action="nav" data-screen="finances">Draft Q4 tax reserve note</button> <span class="sec-desc">· #finances #status:done</span></div>
+                    <div style="display:flex;gap:5px"><button class="btn-ghost" style="height:26px">Reviewed</button><button class="btn-ghost" style="height:26px;color:var(--destructive)">Move to trash</button></div>
+                  </div>
+                </div>
+
+                <div class="change-item">
+                  <div class="settings-row">
+                    <div><strong>Updated view</strong> <button class="quiet-link" data-action="nav" data-screen="tasks">Tasks</button> <span class="sec-desc">· layout: list → board</span></div>
+                    <div style="display:flex;gap:5px"><button class="btn-ghost" style="height:26px">Reviewed</button><button class="btn-ghost" style="height:26px;color:var(--destructive)">Revert</button></div>
+                  </div>
                 </div>
               </div>
-              ${state.historyTab === "read" ? `
-                <h2 class="doc-h1" style="font-size:1.35rem">Why we built a scratchpad for humans and agents</h2>
-                <p class="doc-p">Most notes apps assume only one pair of hands touches a document. When an agent edits your checklist or drafts a release summary, you want the same calm space—not a separate chat transcript.</p>
-              ` : `
-                <div class="diff-box">
-                  <div style="color:var(--muted-foreground)">@@ -7,5 +7,7 @@</div>
-                  <div>## Before publishing</div>
-                  <div>- [x] Outline the API-first architecture</div>
-                  <div class="diff-del">- [ ] Link to [[Launch plan]]</div>
-                  <div class="diff-add">+ [x] Link to [[Launch plan]]</div>
-                  <div>- [ ] Add phone and desktop screenshots</div>
-                  <div class="diff-add">+ - [ ] Review agent edits to the intro</div>
-                </div>
-              `}
-            </article>
-          </div>
+            </section>
+          `}
         </div>
       </div>
     </main>
   `;
 }
 
-function renderShared(phone) {
+function renderShared() {
   const shares = [
     { title: "Why we built a scratchpad for humans and agents", space: "Blog", created: "Shared 2h ago", views: "Public read-only link" },
     { title: "Launch plan", space: "Launch plan", created: "Shared 3d ago", views: "Includes 1 embedded view" },
@@ -1310,43 +1664,39 @@ function renderShared(phone) {
   return `
     <main data-slot="pad-page">
       <header data-slot="pad-page-header">
-        <div class="ph-left">
-          ${railButton()}
-          <h1 class="ph-title" tabindex="-1">Shared</h1>
-        </div>
+        <div class="ph-left">${railButton()}<h1 class="ph-title" tabindex="-1">Shared</h1></div>
       </header>
       <div class="page-scroll">
         <div class="col-list">
-          <section data-slot="pad-page-section">
-            <div class="sec-head">
-              <h2 class="sec-label">Active links · 2</h2>
-              <span class="sec-desc">Anyone with a link can read that note; revoking breaks it immediately.</span>
-            </div>
-            <div class="note-list" style="gap:8px">
-              ${shares.map((s) => `
-                <div class="settings-card">
-                  <div class="settings-row">
-                    <div>
-                      <button style="font-weight:650;font-size:0.9375rem;text-align:left" data-action="nav" data-screen="writing">${s.title}</button>
-                      <div class="nr-meta" style="margin-top:3px"><span class="quiet-link">${s.space}</span> · ${s.created} · ${s.views}</div>
-                    </div>
-                    <div style="display:flex;gap:6px;flex-wrap:wrap">
-                      <button class="btn-outline" data-action="nav" data-screen="public-share">${ICONS.ext} Preview</button>
-                      <button class="btn-outline">${ICONS.copy} Copy link</button>
-                      <button class="btn-outline" style="color:var(--destructive)">Revoke</button>
+          ${state.empty ? `<div class="empty-box"><strong style="color:var(--foreground)">No shared notes</strong><p style="font-size:0.8125rem">Open any note and click Share to create a read-only public link.</p></div>` : `
+            <section data-slot="pad-page-section">
+              <div class="sec-head"><h2 class="sec-label">Active links · 2</h2><span class="sec-desc">Anyone with a link can read that note; revoking breaks it immediately.</span></div>
+              <div class="note-list" style="gap:8px">
+                ${shares.map((s) => `
+                  <div class="settings-card">
+                    <div class="settings-row">
+                      <div>
+                        <button style="font-weight:650;font-size:0.9375rem;text-align:left" data-action="nav" data-screen="writing">${s.title}</button>
+                        <div class="nr-meta" style="margin-top:3px"><span class="quiet-link">${s.space}</span> · ${s.created} · ${s.views}</div>
+                      </div>
+                      <div style="display:flex;gap:6px;flex-wrap:wrap">
+                        <button class="btn-outline" data-action="nav" data-screen="public-share">${ICONS.ext} Preview</button>
+                        <button class="btn-outline">${ICONS.copy} Copy link</button>
+                        <button class="btn-outline" style="color:var(--destructive)">Revoke</button>
+                      </div>
                     </div>
                   </div>
-                </div>
-              `).join("")}
-            </div>
-          </section>
+                `).join("")}
+              </div>
+            </section>
+          `}
         </div>
       </div>
     </main>
   `;
 }
 
-function renderTrash(phone) {
+function renderTrash() {
   const items = [
     { kind: "Note", title: "Old Q3 budget draft", deleted: "Deleted 2h ago · 29 days left", by: "human" },
     { kind: "Note", title: "Scratchpad naming ideas", deleted: "Deleted 3d ago · 27 days left", by: "claude" },
@@ -1355,57 +1705,44 @@ function renderTrash(phone) {
   return `
     <main data-slot="pad-page">
       <header data-slot="pad-page-header">
-        <div class="ph-left">
-          ${railButton()}
-          <h1 class="ph-title" tabindex="-1">Trash</h1>
-        </div>
-        <div class="ph-actions">
-          <button class="btn-outline" style="color:var(--destructive)">Empty trash</button>
-        </div>
+        <div class="ph-left">${railButton()}<h1 class="ph-title" tabindex="-1">Trash</h1></div>
+        <div class="ph-actions">${state.empty ? "" : '<button class="btn-outline" style="color:var(--destructive)" data-action="open-dialog" data-dialog="delete">Empty trash</button>'}</div>
       </header>
       <div class="page-scroll">
         <div class="col-list">
-          <section data-slot="pad-page-section">
-            <div class="sec-head">
-              <h2 class="sec-label">Recently deleted · 3</h2>
-              <span class="sec-desc">Kept for 30 days before permanent removal.</span>
-            </div>
-            <div class="note-list" style="gap:8px">
-              ${items.map((it) => `
-                <div class="settings-card">
-                  <div class="settings-row">
-                    <div>
-                      <div style="display:flex;align-items:center;gap:6px">
-                        <span class="tag-soft">${it.kind}</span>
-                        <strong style="font-size:0.9375rem">${it.title}</strong>
+          ${state.empty ? `<div class="empty-box"><strong style="color:var(--foreground)">Trash is empty</strong><p style="font-size:0.8125rem">Deleted notes and views stay here for 30 days.</p></div>` : `
+            <section data-slot="pad-page-section">
+              <div class="sec-head"><h2 class="sec-label">Recently deleted · 3</h2><span class="sec-desc">Kept for 30 days before permanent removal.</span></div>
+              <div class="note-list" style="gap:8px">
+                ${items.map((it) => `
+                  <div class="settings-card">
+                    <div class="settings-row">
+                      <div>
+                        <div style="display:flex;align-items:center;gap:6px"><span class="tag-soft">${it.kind}</span><strong style="font-size:0.9375rem">${it.title}</strong></div>
+                        <div class="nr-meta" style="margin-top:4px">${it.deleted} · ${it.by === "claude" ? `<span class="agent-badge">${ICONS.bot} claude</span>` : "by human"}</div>
                       </div>
-                      <div class="nr-meta" style="margin-top:4px">${it.deleted} · ${it.by === "claude" ? `<span class="agent-badge">${ICONS.bot} claude</span>` : "by human"}</div>
-                    </div>
-                    <div style="display:flex;gap:6px">
-                      <button class="btn-outline">${ICONS.rotate} Restore</button>
-                      <button class="btn-outline" style="color:var(--destructive)">Delete forever</button>
+                      <div style="display:flex;gap:6px">
+                        <button class="btn-outline">${ICONS.rotate} Restore</button>
+                        <button class="btn-outline" style="color:var(--destructive)" data-action="open-dialog" data-dialog="delete">Delete forever</button>
+                      </div>
                     </div>
                   </div>
-                </div>
-              `).join("")}
-            </div>
-          </section>
+                `).join("")}
+              </div>
+            </section>
+          `}
         </div>
       </div>
     </main>
   `;
 }
 
-function renderPublicShare(phone) {
+function renderPublicShare() {
   return `
     <main data-slot="pad-page">
       <header data-slot="pad-page-header" style="max-width:788px;width:100%;margin:0 auto">
-        <div class="ph-left">
-          <span class="tag-soft">Shared note</span>
-        </div>
-        <div class="ph-actions">
-          <button class="quiet-link" style="font-size:0.8125rem" data-action="nav" data-screen="shared">Back to prototype</button>
-        </div>
+        <div class="ph-left"><span class="tag-soft">Shared note</span></div>
+        <div class="ph-actions"><button class="quiet-link" style="font-size:0.8125rem" data-action="nav" data-screen="shared">Back to prototype</button></div>
       </header>
       <div class="page-scroll">
         <div class="col-reading">
@@ -1423,8 +1760,7 @@ function renderPublicShare(phone) {
         </div>
       </div>
       <footer class="page-footer" style="max-width:788px;width:100%;margin:0 auto">
-        <span>Shared from Scratchpad</span>
-        <span>Updated Dec 8, 2026</span>
+        <span>Shared from Scratchpad</span><span>Updated Dec 8, 2026</span>
       </footer>
     </main>
   `;
@@ -1435,7 +1771,7 @@ function renderSettings(phone) {
     <main data-slot="pad-page">
       <header data-slot="pad-page-header">
         <div class="ph-left">
-          ${phone ? `<button class="btn-icon" data-action="nav" data-screen="home" aria-label="Back to notes">${ICONS.back}</button>` : railButton()}
+          ${phone ? `<button class="btn-icon" data-action="nav" data-screen="home" aria-label="Back to Home">${ICONS.back}</button>` : railButton()}
           <h1 class="ph-title" tabindex="-1">Settings</h1>
         </div>
       </header>
@@ -1445,10 +1781,7 @@ function renderSettings(phone) {
             <div class="sec-head"><h2 class="sec-label">Appearance</h2></div>
             <div class="settings-card">
               <div class="settings-row">
-                <div>
-                  <div style="font-weight:600">Theme</div>
-                  <div class="sec-desc">Theme on this device: System, or always Light or Dark.</div>
-                </div>
+                <div><div style="font-weight:600">Theme</div><div class="sec-desc">Theme on this device: System, or always Light or Dark.</div></div>
                 <div class="seg" role="radiogroup" aria-label="Theme">
                   <button class="seg-item" role="radio" aria-checked="false" data-action="theme" data-theme="light">System</button>
                   <button class="seg-item" role="radio" aria-checked="${state.theme === "light"}" data-action="theme" data-theme="light">Light</button>
@@ -1461,14 +1794,8 @@ function renderSettings(phone) {
             <div class="sec-head"><h2 class="sec-label">Data</h2></div>
             <div class="settings-card">
               <div class="settings-row">
-                <div>
-                  <div style="font-weight:600">Export &amp; Import</div>
-                  <div class="sec-desc">Download all notes, views, and history as a portable archive.</div>
-                </div>
-                <div style="display:flex;gap:6px">
-                  <button class="btn-outline">Export all</button>
-                  <button class="btn-outline">Import…</button>
-                </div>
+                <div><div style="font-weight:600">Export &amp; Import</div><div class="sec-desc">Download all notes, views, and history as a portable archive.</div></div>
+                <div style="display:flex;gap:6px"><button class="btn-outline">Export all</button><button class="btn-outline">Import…</button></div>
               </div>
             </div>
           </section>
@@ -1476,10 +1803,7 @@ function renderSettings(phone) {
             <div class="sec-head"><h2 class="sec-label">About</h2></div>
             <div class="settings-card">
               <div class="settings-row">
-                <div>
-                  <div style="font-weight:600">Scratchpad · v0.1.0</div>
-                  <div class="sec-desc">API-first scratchpad for humans and agents.</div>
-                </div>
+                <div><div style="font-weight:600">Scratchpad · v0.1.0</div><div class="sec-desc">API-first scratchpad for humans and agents.</div></div>
                 <span class="quiet-link" style="font-size:0.8125rem">OpenAPI docs</span>
               </div>
             </div>
@@ -1490,9 +1814,71 @@ function renderSettings(phone) {
   `;
 }
 
+function renderDialog() {
+  if (!state.dialog) return "";
+  if (state.dialog === "share") {
+    return `
+      <div class="dialog-backdrop" data-action="close-dialog">
+        <div class="dialog-card" role="dialog" aria-modal="true" aria-label="Share note" onclick="event.stopPropagation()">
+          <div>
+            <h2 class="dialog-title">Share &ldquo;Why we built a scratchpad…&rdquo;</h2>
+            <p class="dialog-desc" style="margin-top:4px">Anyone with this link can read the note without your token. They don't see its tags, author, or history.</p>
+          </div>
+          <div style="display:flex;gap:8px;align-items:flex-end">
+            <label class="field-label" style="flex:1">Link<input class="field-input mono" style="font-size:0.8125rem" readonly value="https://pad.example/s/8f3k2m9p" /></label>
+            <button class="btn-outline" style="height:36px">${ICONS.copy} Copy</button>
+          </div>
+          <label style="display:flex;align-items:flex-start;gap:9px;font-size:0.84375rem">
+            <span class="cb checked" style="margin-top:2px">${ICONS.check}</span>
+            <span>Also share the 2 linked notes<span class="sec-desc" style="display:block">Otherwise only already-shared notes open from it.</span></span>
+          </label>
+          <div class="dialog-foot">
+            ${state.offline ? '<span style="margin-right:auto;font-size:0.8rem;color:var(--destructive)">Sharing needs the server.</span>' : ""}
+            <button class="btn-outline" data-action="close-dialog">Close</button>
+            <button class="btn-destructive" ${state.offline ? "disabled" : ""} data-action="close-dialog">Stop sharing</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+  if (state.dialog === "delete") {
+    return `
+      <div class="dialog-backdrop" data-action="close-dialog">
+        <div class="dialog-card" role="alertdialog" aria-modal="true" aria-label="Delete note" onclick="event.stopPropagation()">
+          <div>
+            <h2 class="dialog-title">Move &ldquo;Why we built a scratchpad…&rdquo; to Trash?</h2>
+            <p class="dialog-desc" style="margin-top:4px">It stays in Trash for 30 days and can be restored anytime.</p>
+          </div>
+          <div class="dialog-foot">
+            <button class="btn-outline" data-action="close-dialog">Cancel</button>
+            <button class="btn-destructive" data-action="close-dialog">Move to Trash</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+  if (state.dialog === "token") {
+    return `
+      <div class="dialog-backdrop" data-action="close-dialog">
+        <div class="dialog-card" role="dialog" aria-modal="true" aria-label="Sign in" onclick="event.stopPropagation()">
+          <div>
+            <h2 class="dialog-title">Unlock Scratchpad</h2>
+            <p class="dialog-desc" style="margin-top:4px">Enter your server token (<span class="mono">PAD_TOKEN</span>) to sync notes on this device.</p>
+          </div>
+          <label class="field-label">Token<input class="field-input" type="password" placeholder="Paste token…" value="••••••••••••" /></label>
+          <div class="dialog-foot">
+            <button class="btn-outline" data-action="close-dialog">Cancel</button>
+            <button class="btn-primary" data-action="close-dialog">Unlock</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+  return "";
+}
+
 function render() {
   document.documentElement.dataset.theme = state.theme;
-
   const stage = document.getElementById("stage");
   const frame = document.getElementById("frame");
   stage.classList.toggle("is-full", state.viewport === "full");
@@ -1504,77 +1890,62 @@ function render() {
   app.className = "shell" + (phone ? " is-phone" : "") + (state.railCollapsed ? " rail-collapsed" : "") + (state.drawerOpen ? " drawer-open" : "");
 
   const pages = {
-    home: renderHome,
-    all: renderAllNotes,
-    writing: renderWriting,
-    history: renderHistory,
-    tasks: renderTasks,
-    finances: renderFinances,
-    agents: renderAgents,
-    shared: renderShared,
-    trash: renderTrash,
-    settings: renderSettings,
-    "public-share": renderPublicShare,
+    home: renderHome, all: renderAllNotes, writing: renderWriting, history: renderHistory,
+    tasks: renderTasks, finances: renderFinances, agents: renderAgents, shared: renderShared,
+    trash: renderTrash, settings: renderSettings, "public-share": renderPublicShare,
   };
   const pageHtml = (pages[state.screen] || renderHome)(phone);
-  app.innerHTML = (isPublic ? "" : renderRail() + '<div class="drawer-backdrop" data-action="close-drawer"></div>') + pageHtml;
+  app.innerHTML = (isPublic ? "" : renderRail() + '<div class="drawer-backdrop" data-action="close-drawer"></div>') + pageHtml + renderDialog();
 
-  // Sync harness bar
   document.querySelectorAll("#vp-ctrl .p-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.vp === state.viewport));
   document.querySelectorAll("#screen-ctrl .p-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.screen === state.screen));
   document.querySelectorAll("#theme-ctrl .p-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.theme === state.theme));
+  document.querySelectorAll("#state-ctrl .p-btn").forEach((b) => {
+    if (b.dataset.toggle === "offline") b.classList.toggle("is-active", state.offline);
+    if (b.dataset.toggle === "empty") b.classList.toggle("is-active", state.empty);
+    if (b.dataset.toggle === "rename") b.classList.toggle("is-active", state.renameBanner);
+    if (b.dataset.dialog === "token") b.classList.toggle("is-active", state.dialog === "token");
+  });
 }
 
 document.addEventListener("click", (e) => {
-  const btn = e.target.closest("[data-action], [data-vp], [data-screen], [data-theme]");
+  const btn = e.target.closest("[data-action], [data-vp], [data-screen], [data-theme], [data-toggle], [data-dialog]");
   if (!btn) return;
-  if (btn.closest("#vp-ctrl")) {
-    state.viewport = btn.dataset.vp;
-    state.drawerOpen = false;
-    return render();
-  }
-  if (btn.closest("#screen-ctrl")) {
-    state.screen = btn.dataset.screen;
-    state.drawerOpen = false;
-    return render();
-  }
-  if (btn.closest("#theme-ctrl")) {
-    state.theme = btn.dataset.theme;
+  if (btn.closest("#vp-ctrl")) { state.viewport = btn.dataset.vp; state.drawerOpen = false; state.popover = null; return render(); }
+  if (btn.closest("#screen-ctrl")) { state.screen = btn.dataset.screen; state.drawerOpen = false; state.popover = null; state.dialog = null; return render(); }
+  if (btn.closest("#theme-ctrl")) { state.theme = btn.dataset.theme; return render(); }
+  if (btn.closest("#state-ctrl")) {
+    if (btn.dataset.toggle === "offline") state.offline = !state.offline;
+    if (btn.dataset.toggle === "empty") state.empty = !state.empty;
+    if (btn.dataset.toggle === "rename") { state.renameBanner = !state.renameBanner; if (state.renameBanner) state.screen = "writing"; }
+    if (btn.dataset.dialog === "token") state.dialog = state.dialog === "token" ? null : "token";
     return render();
   }
   const act = btn.dataset.action;
-  if (act === "nav") {
-    state.screen = btn.dataset.screen;
-    state.drawerOpen = false;
-  } else if (act === "toggle-rail") {
-    state.railCollapsed = !state.railCollapsed;
-  } else if (act === "toggle-drawer") {
-    state.drawerOpen = !state.drawerOpen;
-  } else if (act === "close-drawer") {
-    state.drawerOpen = false;
-  } else if (act === "theme") {
-    state.theme = btn.dataset.theme;
-  } else if (act === "mode") {
-    state.noteMode = btn.dataset.mode;
-  } else if (act === "htab") {
-    state.historyTab = btn.dataset.tab;
-  } else if (act === "toggle-pin") {
-    state.pinned = !state.pinned;
-  } else if (act === "toggle-blog") {
-    state.blogExpanded = !state.blogExpanded;
-  } else if (act === "task-space") {
-    state.tasksSpace = btn.dataset.space;
-  } else if (act === "check") {
-    const idx = Number(btn.dataset.idx);
-    state.checks[idx] = !state.checks[idx];
-  }
+  if (act === "nav") { state.screen = btn.dataset.screen; state.drawerOpen = false; state.popover = null; state.dialog = null; }
+  else if (act === "toggle-rail") state.railCollapsed = !state.railCollapsed;
+  else if (act === "toggle-drawer") state.drawerOpen = !state.drawerOpen;
+  else if (act === "close-drawer") state.drawerOpen = false;
+  else if (act === "theme") state.theme = btn.dataset.theme;
+  else if (act === "mode") state.noteMode = btn.dataset.mode;
+  else if (act === "htab") state.historyTab = btn.dataset.tab;
+  else if (act === "hrev") state.historyRev = Number(btn.dataset.rev);
+  else if (act === "all-layout") state.allLayout = btn.dataset.layout;
+  else if (act === "toggle-pin") { state.pinned = !state.pinned; state.popover = null; }
+  else if (act === "toggle-blog") state.blogExpanded = !state.blogExpanded;
+  else if (act === "task-space") state.tasksSpace = btn.dataset.space;
+  else if (act === "check") { const i = Number(btn.dataset.idx); state.checks[i] = !state.checks[i]; }
+  else if (act === "toggle-pop") state.popover = state.popover === btn.dataset.pop ? null : btn.dataset.pop;
+  else if (act === "close-pop") state.popover = null;
+  else if (act === "open-dialog") { state.dialog = btn.dataset.dialog; state.popover = null; }
+  else if (act === "close-dialog") state.dialog = null;
+  else if (act === "dismiss-rename") state.renameBanner = false;
+  else if (act === "toggle-conflict") state.agentsConflict = !state.agentsConflict;
+  else if (act === "toggle-ops") state.searchOps = !state.searchOps;
   render();
 });
 
-window.addEventListener("resize", () => {
-  if (state.viewport === "full") render();
-});
-
+window.addEventListener("resize", () => { if (state.viewport === "full") render(); });
 render();
 </script>
 </body>
