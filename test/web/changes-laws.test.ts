@@ -1,0 +1,132 @@
+// History's Changes (src/web/lib/changes.ts) as laws (#102): runs of kept, removed and added lines
+// that give back both bodies, never split a code fence, and mark what diffLines marks elsewhere.
+import { expect } from "bun:test";
+
+import { law } from "@test/laws";
+import * as fc from "fast-check";
+
+import { inFences } from "@/shared/checklist";
+import { diffStats } from "@/shared/diff/lines";
+import { markChanges, type MarkedRun } from "@/web/lib/changes";
+
+/** A body's lines as the laws see them: the empty body has none. */
+const rows = (body: string): string[] => (body === "" ? [] : body.split("\n"));
+
+// Fence lines of both characters and lengths among plain and task lines, so blocks open, close,
+// nest as text and stay unclosed.
+const FENCES = ["```", "```pad-view", "~~~", "````"];
+const line = fc.constantFrom(...FENCES, "a", "b", "", "- [ ] task", "- [x] task", "query: #x");
+const plain = fc.constantFrom("a", "b", "", "- [ ] task", "- [x] task");
+const body = (l: fc.Arbitrary<string>) => fc.array(l, { maxLength: 14 }).map((ls) => ls.join("\n"));
+
+/** `a` edited in one spot (lines deleted, inserted or replaced), or rewritten. */
+const edit = (a: string, l: fc.Arbitrary<string>): fc.Arbitrary<string> =>
+  fc.oneof(
+    fc.constant(a),
+    fc
+      .tuple(fc.nat(rows(a).length), fc.nat(3), fc.array(l, { maxLength: 4 }))
+      .map(([at, n, ls]) => [...rows(a).slice(0, at), ...ls, ...rows(a).slice(at + n)].join("\n")),
+    body(l),
+  );
+
+const pairOf = (l: fc.Arbitrary<string>) =>
+  body(l).chain((previous) => edit(previous, l).map((current) => ({ previous, current })));
+
+const side = (runs: MarkedRun[], other: "removed" | "added") =>
+  runs.filter((r) => r.mark !== other);
+
+law("markChanges: the kept and removed lines are the previous body, kept and added this one", {
+  statement:
+    "Joining the kept and removed runs in order gives the previous body, the kept and added runs this body; no run is empty, and no two runs in a row have the same mark.",
+  authority: "#102",
+  limits: "Bodies of up to 14 lines from a small alphabet with fences.",
+  inputs: pairOf(line),
+  runs: 300,
+  states: ["unchanged", "first", "changed"],
+  constructed: [
+    {
+      name: "the same text",
+      enters: ["unchanged"],
+      input: { previous: "a\n\nb", current: "a\n\nb" },
+    },
+    { name: "the first revision", enters: ["first"], input: { previous: "", current: "a\n```" } },
+    {
+      name: "an item ticked",
+      enters: ["changed"],
+      input: { previous: "- [ ] task", current: "- [x] task" },
+    },
+  ],
+  check: ({ previous, current }, reach) => {
+    const runs = markChanges(previous, current);
+    if (previous === current) reach("unchanged");
+    else if (previous === "") reach("first");
+    else reach("changed");
+    expect(side(runs, "added").flatMap((r) => r.lines)).toEqual(rows(previous));
+    expect(side(runs, "removed").flatMap((r) => r.lines)).toEqual(rows(current));
+    for (const [i, run] of runs.entries()) {
+      expect(run.lines.length).toBeGreaterThan(0);
+      expect(run.mark).not.toBe(runs[i - 1]?.mark);
+    }
+  },
+});
+
+law("markChanges: a fenced block is never split across runs", {
+  statement:
+    "On either side, every line of one fenced block (as the renderer reads the whole body) falls in one run, so each run rendered alone shows its code as the whole body would.",
+  authority: "#102 (Done when: a fence is never split across marks)",
+  limits:
+    "Bodies of up to 14 lines; fences by shared/checklist.ts's reading of CommonMark's rules.",
+  inputs: pairOf(line),
+  runs: 300,
+  states: ["block-kept", "block-changed"],
+  constructed: [
+    {
+      name: "a line changed inside a block",
+      enters: ["block-changed"],
+      input: { previous: "```\na\n```", current: "```\nb\n```" },
+    },
+    {
+      name: "a block kept beside a change",
+      enters: ["block-kept"],
+      input: { previous: "a\n```\nb\n```", current: "b\n```\nb\n```" },
+    },
+  ],
+  check: ({ previous, current }, reach) => {
+    const runs = markChanges(previous, current);
+    for (const [other, text] of [
+      ["added", previous],
+      ["removed", current],
+    ] as const) {
+      // Each line of this side, with the run it is in.
+      const owner = side(runs, other).flatMap((run, n) => run.lines.map(() => n));
+      const code = inFences(rows(text));
+      code.forEach((isCode, i) => {
+        if (isCode && code[i - 1]) expect(owner[i]).toBe(owner[i - 1]);
+      });
+      if (code.some(Boolean)) {
+        const marks = new Set(
+          code.flatMap((c, i) => (c ? [side(runs, other)[owner[i]!]?.mark] : [])),
+        );
+        if (marks.has("kept")) reach("block-kept");
+        if (marks.has(other === "added" ? "removed" : "added")) reach("block-changed");
+      }
+    }
+  },
+});
+
+law("markChanges: without fences it marks what diffLines does", {
+  statement:
+    "When neither body has a code fence, the removed and added lines are as many as diffStats counts, so Changes agrees with Diff and with the +N −M in the list.",
+  authority: "#102 (Decisions: the same logic as Diff)",
+  limits: "Bodies without fences, up to 14 lines.",
+  inputs: pairOf(plain),
+  runs: 200,
+  check: ({ previous, current }) => {
+    const runs = markChanges(previous, current);
+    const count = (mark: string) =>
+      runs.filter((r) => r.mark === mark).reduce((n, r) => n + r.lines.length, 0);
+    expect({ added: count("added"), removed: count("removed") }).toEqual(
+      diffStats(previous, current),
+    );
+  },
+});

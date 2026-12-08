@@ -53,6 +53,12 @@ export function outsideFences(body: string): string[] {
   return body.split("\n").map((text) => (fences.isCode(text) ? "" : text));
 }
 
+/** Whether each of `lines` is a fence or inside one. */
+export function inFences(lines: readonly string[]): boolean[] {
+  const fences = fenceWalker();
+  return lines.map((text) => fences.isCode(text));
+}
+
 /** Where a code fence that `lines` leave open starts, or null: cutting there keeps code whole. */
 export function unclosedFence(lines: readonly string[]): number | null {
   const fences = fenceWalker();

@@ -1,6 +1,6 @@
-// A note's history in a real browser: what each revision changed (Diff), and each one whole as it
-// was (Read), as a snapshot: nothing in it can be ticked, followed or run, and restoring one reads
-// it once.
+// A note's history in a real browser: what each revision changed (Diff), the note with those
+// changes marked (Changes), and each one whole as it was (Read), as a snapshot: nothing in it can be
+// ticked, followed or run, and restoring one reads it once.
 import { expect, test } from "bun:test";
 
 import { describeE2E, eventually, holdNext, openNote, type App, useApp } from "@test/e2e/support";
@@ -42,12 +42,45 @@ const history = (page: Page) => page.getByRole("region", { name: "History" });
 /** The `n`th revision in the list, newest first. */
 const revision = (page: Page, n: number) =>
   history(page).getByRole("listitem").nth(n).getByRole("button");
-const tab = (page: Page, name: "Diff" | "Read") => history(page).getByRole("tab", { name });
-const selected = async (page: Page, name: "Diff" | "Read") =>
+type Tab = "Diff" | "Changes" | "Read";
+const tab = (page: Page, name: Tab) => history(page).getByRole("tab", { name });
+const selected = async (page: Page, name: Tab) =>
   (await tab(page, name).getAttribute("aria-selected")) === "true";
 const version = (page: Page) => history(page).getByRole("article", { name: "This version" });
+const changes = (page: Page) =>
+  history(page).getByRole("article", { name: "Changes in this version" });
 const restoreButton = (page: Page) =>
   history(page).getByRole("button", { name: "Restore this version" });
+
+const RELEASE = [
+  "Ship the public beta.",
+  "",
+  "- [ ] Draft the release notes",
+  "- [x] Freeze features",
+  "",
+  "```pad-view",
+  "query: #launch",
+  "```",
+].join("\n");
+
+/**
+ * Three revisions, newest first: one that only added a tag, one that ticked an item, added one and
+ * changed the title, kind and tags, and the first, a reference.
+ */
+async function releasePlan(app: App, title: string): Promise<Note> {
+  const note = await app.api.create({
+    title: `${title} (draft)`,
+    body: RELEASE,
+    tags: ["launch", "beta"],
+    kind: "reference",
+  });
+  const ticked = RELEASE.replace("- [ ] Draft", "- [x] Draft").replace(
+    "- [x] Freeze features",
+    "- [x] Freeze features\n- [ ] Book the launch call",
+  );
+  await app.api.update(note.id, { title, body: ticked, tags: ["launch"], kind: "note" }, "human");
+  return app.api.update(note.id, { tags: ["launch", "q3"] }, "agent");
+}
 
 /** Exact requests for one revision whole (not its diff, not the list). */
 const REVISION = /\/api\/notes\/[^/]+\/revisions\/\d+$/;
@@ -200,5 +233,127 @@ describeE2E("history", () => {
     expect(await selected(page, "Read")).toBe(true);
     await revision(page, 0).click();
     await version(page).getByText("Shipped.").waitFor();
+  });
+
+  test("Changes marks what each revision changed in the rendered note, and stays Changes from one to the next", async () => {
+    await releasePlan(app, "Release plan");
+    const page = await app.open();
+    await openHistory(page, "Release plan");
+    expect(await history(page).getByRole("tab").allTextContents()).toEqual([
+      "Diff",
+      "Changes",
+      "Read",
+    ]);
+    expect(await selected(page, "Diff")).toBe(true);
+
+    // The latest only added a tag.
+    await tab(page, "Changes").click();
+    await changes(page).getByText("The text didn't change.").waitFor();
+    await changes(page).getByRole("insertion").getByText("#q3", { exact: true }).waitFor();
+    expect(await changes(page).getByRole("deletion").count()).toBe(0);
+
+    await revision(page, 1).click();
+    expect(await selected(page, "Changes")).toBe(true);
+    const marked = changes(page);
+    // The header: the old title struck before the new one, Reference and #beta struck, #launch kept.
+    await marked.getByRole("deletion").getByText("Release plan (draft)").waitFor();
+    await marked.getByRole("insertion").getByText("Release plan", { exact: true }).waitFor();
+    await marked.getByRole("deletion").getByText("Reference", { exact: true }).waitFor();
+    await marked.getByRole("deletion").getByText("#beta", { exact: true }).waitFor();
+    await marked.getByText("#launch", { exact: true }).waitFor();
+    expect(await marked.getByRole("insertion").getByText("#launch").count()).toBe(0);
+    // The tick: the unticked line struck, then the ticked one added; the new item added.
+    const old = marked
+      .getByRole("deletion")
+      .getByRole("checkbox", { name: "Draft the release notes" });
+    const now = marked
+      .getByRole("insertion")
+      .getByRole("checkbox", { name: "Draft the release notes" });
+    expect(await old.getAttribute("aria-checked")).toBe("false");
+    expect(await now.getAttribute("aria-checked")).toBe("true");
+    const struck = await old
+      .locator("xpath=ancestor::del[1]")
+      .evaluate((el) => getComputedStyle(el).textDecorationLine);
+    expect(struck).toContain("line-through");
+    expect(
+      await old.evaluate(
+        (box, ticked) => !!(box.compareDocumentPosition(ticked) & Node.DOCUMENT_POSITION_FOLLOWING),
+        await now.elementHandle(),
+      ),
+    ).toBe(true);
+    await marked.getByRole("insertion").getByText("Book the launch call").waitFor();
+    // Unchanged lines plain; a snapshot, as in Read: boxes read-only, the view shown as code.
+    const freeze = marked.getByRole("checkbox", { name: "Freeze features" });
+    expect(await freeze.isDisabled()).toBe(true);
+    expect(await marked.getByRole("insertion").getByText("Freeze features").count()).toBe(0);
+    expect(await marked.getByRole("deletion").getByText("Freeze features").count()).toBe(0);
+    await marked.getByText("query: #launch").waitFor();
+    expect(await marked.getByRole("region", { name: /^Embedded view/ }).count()).toBe(0);
+
+    // The first: every line added, nothing struck.
+    await revision(page, 2).click();
+    await changes(page).getByRole("insertion").getByText("Ship the public beta.").waitFor();
+    await changes(page).getByRole("insertion").getByText("query: #launch").waitFor();
+    await changes(page)
+      .getByRole("insertion")
+      .getByText("Release plan (draft)", { exact: true })
+      .waitFor();
+    expect(await changes(page).getByRole("deletion").count()).toBe(0);
+    await history(page)
+      .getByText(/created/)
+      .waitFor();
+
+    // Closing History forgets Changes.
+    await historyButton(page).click();
+    await history(page).waitFor({ state: "detached" });
+    await historyButton(page).click();
+    await tab(page, "Diff").waitFor();
+    expect(await selected(page, "Diff")).toBe(true);
+  });
+
+  test("restoring from Changes uses the revision already read", async () => {
+    const note = await releasePlan(app, "Restore release");
+    const page = await app.open();
+    const asked = watchRevisions(page);
+    await openHistory(page, "Restore release");
+    await revision(page, 1).click();
+    await tab(page, "Changes").click();
+    await changes(page).getByRole("insertion").getByText("Book the launch call").waitFor();
+    // This revision and the one before it.
+    expect(asked).toHaveLength(2);
+
+    await restoreButton(page).click();
+    await history(page).waitFor({ state: "detached" });
+    expect(await page.getByPlaceholder("Title").inputValue()).toBe("Restore release");
+    expect(asked).toHaveLength(2);
+    await eventually(async () => {
+      const saved = await app.api.get(note.id);
+      expect(saved).toMatchObject({ tags: ["launch"], kind: "note" });
+      expect(saved.body).toContain("- [ ] Book the launch call");
+    }, 10_000);
+  });
+
+  test("Changes says it is loading, then why it can't show a revision offline", async () => {
+    await releasePlan(app, "Offline release");
+    const context = await app.context();
+    const page = await context.newPage();
+    await page.goto("/");
+    await openHistory(page, "Offline release");
+    await history(page).getByText("The text didn't change.").waitFor();
+
+    const held = await holdNext(page, REVISION);
+    await tab(page, "Changes").click();
+    await held.started;
+    await history(page).getByText("Loading this version…").waitFor();
+    await held.release();
+    await changes(page).getByText("The text didn't change.").waitFor();
+
+    await context.setOffline(true);
+    await revision(page, 2).click();
+    await history(page).getByText("History needs a connection.").waitFor();
+    expect(await selected(page, "Changes")).toBe(true);
+    await restoreButton(page).waitFor();
+    await revision(page, 0).click();
+    await changes(page).getByText("The text didn't change.").waitFor();
   });
 });

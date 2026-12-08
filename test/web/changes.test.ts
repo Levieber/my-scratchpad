@@ -1,0 +1,64 @@
+// History's Changes: what a revision changed, as runs of the note's lines (src/web/lib/changes.ts).
+import { describe, expect, test } from "bun:test";
+
+import { markChanges } from "@/web/lib/changes";
+
+const text = (...rows: string[]) => rows.join("\n");
+
+describe("markChanges", () => {
+  test("a ticked item reads as the unticked line removed, then the ticked one added", () => {
+    const before = text("# Launch", "- [ ] Draft the release notes", "- [ ] Book the call");
+    const after = text("# Launch", "- [x] Draft the release notes", "- [ ] Book the call");
+    expect(markChanges(before, after)).toEqual([
+      { mark: "kept", lines: ["# Launch"] },
+      { mark: "removed", lines: ["- [ ] Draft the release notes"] },
+      { mark: "added", lines: ["- [x] Draft the release notes"] },
+      { mark: "kept", lines: ["- [ ] Book the call"] },
+    ]);
+  });
+
+  test("the first revision is all added, as Diff shows it", () => {
+    expect(markChanges("", text("a", "", "b"))).toEqual([{ mark: "added", lines: ["a", "", "b"] }]);
+  });
+
+  test("an unchanged text is one kept run, and an empty one none", () => {
+    expect(markChanges("a\nb", "a\nb")).toEqual([{ mark: "kept", lines: ["a", "b"] }]);
+    expect(markChanges("", "")).toEqual([]);
+  });
+
+  test("a change inside a fenced block marks the whole block, old then new", () => {
+    const view = (layout: string) =>
+      text("Intro", "", "```pad-view", "query: #launch", layout, "```", "", "Outro");
+    expect(markChanges(view("layout: list"), view("layout: board"))).toEqual([
+      { mark: "kept", lines: ["Intro", ""] },
+      {
+        mark: "removed",
+        lines: ["```pad-view", "query: #launch", "layout: list", "```"],
+      },
+      {
+        mark: "added",
+        lines: ["```pad-view", "query: #launch", "layout: board", "```"],
+      },
+      { mark: "kept", lines: ["", "Outro"] },
+    ]);
+  });
+
+  test("a line added inside a code block marks the block, not only the line", () => {
+    const before = text("```ts", "const a = 1;", "```");
+    const after = text("```ts", "const a = 1;", "const b = 2;", "```");
+    expect(markChanges(before, after)).toEqual([
+      { mark: "removed", lines: ["```ts", "const a = 1;", "```"] },
+      { mark: "added", lines: ["```ts", "const a = 1;", "const b = 2;", "```"] },
+    ]);
+  });
+
+  test("opening a fence takes in the lines it now holds", () => {
+    // "b" is the same line on both sides, but it is code only after.
+    expect(markChanges(text("a", "b", "c"), text("a", "```", "b", "```", "c"))).toEqual([
+      { mark: "kept", lines: ["a"] },
+      { mark: "removed", lines: ["b"] },
+      { mark: "added", lines: ["```", "b", "```"] },
+      { mark: "kept", lines: ["c"] },
+    ]);
+  });
+});
