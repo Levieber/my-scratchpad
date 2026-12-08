@@ -12,7 +12,7 @@ import * as Option from "effect/Option";
 
 import { id, ifMatch, kind, many, parent, tag, title, words } from "@/cli/flags";
 import { full, line } from "@/cli/format";
-import { chomp, out, pad, piped, readText, reported, textArg, usage } from "@/cli/root";
+import { chomp, out, pad, readText, reported, textArg, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
 import { editTags } from "@/shared/tags";
 import { TRASH_DAYS } from "@/shared/trash";
@@ -163,17 +163,16 @@ export const edit = Command.make(
   ),
 );
 
-/** The new body from --body, --file or piped stdin: at most one of them; none leaves it be. */
+/**
+ * The new body from --body or --file (`-` for stdin), not both; neither leaves it be. Stdin is read
+ * only when asked: a metadata change in a `while read` loop, or under a harness whose stdin never
+ * closes, must not take what is piped there as the body.
+ */
 const newBody = Effect.fn(function* (flag: Option.Option<string>, file: Option.Option<string>) {
-  const stdin = yield* piped;
-  const given = [
-    Option.isSome(flag) && "--body",
-    Option.isSome(file) && "--file",
-    stdin !== "" && "piped stdin",
-  ].filter(Boolean);
-  if (given.length > 1) return yield* usage(`One body at a time: got ${given.join(" and ")}.`);
-  if (Option.isSome(file)) return chomp(yield* readText(file.value));
-  return Option.getOrUndefined(flag) ?? (stdin || undefined);
+  if (Option.isSome(flag) && Option.isSome(file))
+    return yield* usage("One body at a time: got --body and --file.");
+  if (Option.isNone(file)) return Option.getOrUndefined(flag);
+  return chomp(yield* readText(file.value === "-" ? undefined : file.value));
 });
 
 export const set = Command.make(
@@ -185,7 +184,7 @@ export const set = Command.make(
       Flag.optional,
     ),
     file: Flag.String("file").pipe(
-      Flag.withDescription("A file whose text is its new body"),
+      Flag.withDescription("A file whose text is its new body; - reads it from stdin"),
       Flag.optional,
     ),
     title,
@@ -224,7 +223,7 @@ export const set = Command.make(
     };
     if (Object.values(patch).every((v) => v === undefined)) {
       yield* usage(
-        "Nothing to set: pass --body, --file or piped stdin, --title, a tag flag, --kind or --parent.",
+        "Nothing to set: pass --body, --file (- for stdin), --title, a tag flag, --kind or --parent.",
       );
       return;
     }
@@ -235,7 +234,7 @@ export const set = Command.make(
   }, reported),
 ).pipe(
   Command.withDescription(
-    "Change a note's body (--body, --file or piped stdin), title, tags, kind or page (--parent), in one revision. Piped stdin is read as the body: in a `while read` loop, give it </dev/null.",
+    "Change a note's body (--body, or --file, - for stdin), title, tags, kind or page (--parent), in one revision",
   ),
 );
 

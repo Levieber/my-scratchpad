@@ -41,8 +41,8 @@ pad add "idea: …" --tag ideas        # or: echo … | pad add
 pad ls [query] [--tag x]... [--kind reference] [--author agent] [--json]   # query: words, kind:reference, author:agent, '#tag', '#status:*', '#a|#b', in:<page>, @view; exclusions after --: pad ls -- -#log
 pad history <id> · pad diff <id> [--since <time>]   # who changed a note, and what
 pad show <id> [--body] · pad append <id> "…" · pad replace <id> [--all] [--if-match <updated_at>] -- "old" "new" · pad edit <id> · pad rm <id>
-pad set <id> [--body "…" | --file f.md | < f.md] [--title t] [--tag x... | --add-tag x... --remove-tag y... | --clear-tags] [--kind reference] [--parent <id>|none] [--if-match <updated_at>]   # one revision
-pad show --body <id> | sed 's/old/new/' | pad set <id>   # raw markdown in, raw markdown out
+pad set <id> [--body "…" | --file f.md | --file -] [--title t] [--tag x... | --add-tag x... --remove-tag y... | --clear-tags] [--kind reference] [--parent <id>|none] [--if-match <updated_at>]   # one revision
+pad show --body <id> | sed 's/old/new/' | pad set <id> --file -   # raw markdown out and back in; set reads stdin only with --file -
 pad views · pad views add <name> <query> [--layout board] [--options '<json>'] · pad views set <name> [--query q] [--layout l|none] [--options '{"groupBy":{"hideNone":true}}'] · pad views copy <name> [new-name]   # saved searches; options merge into the view's
 pad trash · pad trash restore <id|view> · pad trash purge <id|view>   # Recently deleted: pad rm and pad views rm keep things there 30 days
 pad share <id> [--embeds] [--links] · pad unshare <id> · pad shares   # a read-only link anyone can open without the token

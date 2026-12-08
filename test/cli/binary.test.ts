@@ -204,7 +204,7 @@ describe("compiled pad", () => {
     expect([ok.code, ok.out]).toEqual([0, id]);
   });
 
-  test("set changes the body from --body, --file or stdin, with its metadata in one revision", async () => {
+  test("set changes the body from --body, --file or --file -, with its metadata in one revision", async () => {
     const id = (await run(["add", "First body", "--tag", "keep"])).out;
     expect(
       await setNote(id, ["--body", "From a flag", "--title", "Set", "--add-tag", "new"]),
@@ -214,10 +214,10 @@ describe("compiled pad", () => {
     const file = join(dir, "body.md");
     writeFileSync(file, "# From a file\nline\n");
     expect((await setNote(id, ["--file", file])).body).toBe("# From a file\nline");
-    expect((await setNote(id, [], "From stdin\n")).body).toBe("From stdin");
+    expect((await setNote(id, ["--file", "-"], "From stdin\n")).body).toBe("From stdin");
 
-    // Empty stdin, as an agent's shell has, is no body: the metadata alone changes.
-    expect(await setNote(id, ["--kind", "reference"], "")).toMatchObject({
+    // Stdin is read only when asked: what a loop or a harness pipes in is never the body.
+    expect(await setNote(id, ["--kind", "reference"], "the rest of a loop's ids\n")).toMatchObject({
       body: "From stdin",
       kind: "reference",
     });
@@ -229,7 +229,7 @@ describe("compiled pad", () => {
     const id = (await run(["add"], body)).out;
     const raw = await run(["show", "--body", id]);
     expect([raw.code, raw.raw]).toEqual([0, `${body}\n`]);
-    expect((await setNote(id, [], raw.raw.replace("one", "two"))).body).toBe(
+    expect((await setNote(id, ["--file", "-"], raw.raw.replace("one", "two"))).body).toBe(
       body.replace("one", "two"),
     );
 
@@ -264,9 +264,10 @@ describe("compiled pad", () => {
     writeFileSync(file, "x");
     const refusals: [string[], string][] = [
       [[], ""],
-      [["--body", "a"], "b"],
+      // Piped without --file -: not a body, so still nothing to set.
+      [[], "piped"],
       [["--body", "a", "--file", file], ""],
-      [["--file", file], "piped"],
+      [["--body", "a", "--file", "-"], "piped"],
       [["--file", join(dir, "missing.md")], ""],
       [["--tag", "a", "--add-tag", "b"], ""],
       [["--clear-tags", "--remove-tag", "b"], ""],

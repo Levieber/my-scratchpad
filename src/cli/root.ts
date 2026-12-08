@@ -55,7 +55,7 @@ export const readText = (path?: string) =>
 export const chomp = (text: string) => text.replace(/\r?\n$/, "");
 
 /** The text piped on stdin, else "" (from a terminal, or a pipe with nothing in it). */
-export const piped = Effect.suspend(() =>
+const piped = Effect.suspend(() =>
   process.stdin.isTTY
     ? Effect.succeed("")
     : Effect.promise(() => Bun.stdin.text()).pipe(Effect.map(chomp)),
