@@ -20,7 +20,7 @@ export function Row({
     props: mergeProps<"div">(
       {
         className: cn(
-          "group/row rounded-lg border border-transparent hover:bg-card data-current:border-border data-current:bg-card",
+          "group/row rounded-lg border border-transparent hover:bg-card data-current:border-input data-current:bg-card",
           className,
         ),
       },

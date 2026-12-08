@@ -41,6 +41,7 @@ The HTTP API is the only way in. `shared/` is pure (no process, no `node:`/`bun`
 - **Components**: controls are shadcn on Base UI (`components/ui/`; add with `bunx shadcn add <name>`, `cn` from `@/web/lib/utils`). Same role, same component: chips `Chip*`, app links `QuietLink*`, `Row`, `ClickableCard` + `CoverButton`, `SectionLabel`, `ListMessage`, `FormField`, `DisclosureButton`, `MetaBadge`; an icon-only button gets an `aria-label` and a `Hint`. Icons from `lucide-react`.
 - **Files**: by feature under `components/`, kebab-case; hooks `hooks/<name>.hook.ts`; plain logic in `lib/`, tested without React. Over 200 lines of code fails lint: split; past ~8 props, a hook or context.
 - **Browser behaviour** (offline, tab close, late answers, layout at 320/390/1280 px, keyboard) is tested in `test/e2e/` on the system Chrome.
+- **Accessibility** is checked there too (`test/e2e/a11y.ts`): a new menu, dialog, popover or choice gets a `checkPattern` check in `patterns.test.ts`; contrast (text 4.5:1; edges, states and the focus ring 3:1, so a control's edge is `border-input`) and unique names per row are measured on every screen. A single choice is a `RadioToggleGroup`; a popover gets an `aria-label`; a menu action that redraws its trigger elsewhere uses `followsFocus` (`lib/focus-follows.ts`).
 
 ## Laws
 

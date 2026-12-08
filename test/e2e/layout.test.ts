@@ -24,10 +24,8 @@ describeE2E("layout", () => {
       await page.getByRole("combobox", { name: "Search" }).fill("long title");
       await page.getByRole("button", { name: "Save this search" }).click();
       screens["naming a view"] = await violations(page);
+      // Each next step at once, as a person's next press: what was open closes without fading out.
       await page.keyboard.press("Escape");
-      // Each next step once what it opened has closed: a popover or menu still animating out can
-      // take the next click, and the step then waits for a target it never reaches.
-      await page.getByRole("textbox", { name: "View name" }).waitFor({ state: "detached" });
       await page.getByRole("combobox", { name: "Search" }).fill("");
 
       await page
@@ -37,7 +35,6 @@ describeE2E("layout", () => {
       await page.getByRole("menu").waitFor();
       screens["menu"] = await violations(page);
       await page.keyboard.press("Escape");
-      await page.getByRole("menu").waitFor({ state: "detached" });
 
       await openNote(page, `A long title that has to wrap somewhere on a phone ${width}`);
       await page.getByPlaceholder("Title").waitFor();
@@ -51,23 +48,18 @@ describeE2E("layout", () => {
         }
         await page.getByRole("button", { name: "More actions" }).click();
         await page.getByRole("menu").getByText(name, { exact: true }).click();
-        // The screen it opens, once the menu has closed over it.
-        await page.getByRole("menu").waitFor({ state: "detached" });
       };
       if (width < 721) {
         await page.getByRole("button", { name: "More actions" }).click();
         await page.getByRole("menu").waitFor();
         screens["editor menu"] = await violations(page);
         await page.keyboard.press("Escape");
-        // Reopened during its closing animation, Base UI's menu can be left half closed.
-        await page.getByRole("menu").waitFor({ state: "detached" });
       }
 
       await action("Delete");
       await page.getByRole("alertdialog").waitFor();
       screens["delete dialog"] = await violations(page);
       await page.getByRole("button", { name: "Cancel" }).click();
-      await page.getByRole("alertdialog").waitFor({ state: "detached" });
 
       await action("History");
       await page.getByRole("region", { name: "History" }).waitFor();
@@ -121,15 +113,11 @@ describeE2E("layout", () => {
       expect(await page.getByRole("button", { name, exact: true }).count()).toBe(0);
 
     await more.click();
-    // Each time as a person's next tap would come: after the menu has closed. Reopened during its
-    // closing animation, Base UI's menu can be left half closed, which no finger is fast enough for.
-    const closed = () => page.getByRole("menu").waitFor({ state: "detached" });
+    // Each tap right after the last: the menu closes at once, with nothing left to take the tap.
     await page.getByRole("menuitem", { name: "Pin" }).click();
-    await closed();
     await more.click();
     await page.getByRole("menuitem", { name: "Unpin" }).waitFor();
     await page.keyboard.press("Escape");
-    await closed();
     await more.click();
     await page.getByRole("menuitemcheckbox", { name: "Reference" }).click();
     await eventually(

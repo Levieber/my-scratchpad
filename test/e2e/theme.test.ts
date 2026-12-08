@@ -13,7 +13,7 @@ const background = (page: Page) =>
   page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
 const choose = (page: Page, name: string) =>
-  page.getByRole("group", { name: "Theme" }).getByRole("button", { name, exact: true }).click();
+  page.getByRole("radiogroup", { name: "Theme" }).getByRole("radio", { name, exact: true }).click();
 
 describeE2E("theme", () => {
   const app = useApp();
@@ -30,9 +30,9 @@ describeE2E("theme", () => {
     expect(await background(page)).toBe(DARK);
     expect(
       await page
-        .getByRole("group", { name: "Theme" })
-        .getByRole("button", { name: "Dark", exact: true })
-        .getAttribute("aria-pressed"),
+        .getByRole("radiogroup", { name: "Theme" })
+        .getByRole("radio", { name: "Dark", exact: true })
+        .getAttribute("aria-checked"),
     ).toBe("true");
   });
 
@@ -65,7 +65,7 @@ describeE2E("theme", () => {
   for (const width of [320, 390])
     test(`at ${width} px the footer holds the switcher: no sideways scroll, 24 px targets`, async () => {
       const page = await app.open(width);
-      await page.getByRole("group", { name: "Theme" }).waitFor();
+      await page.getByRole("radiogroup", { name: "Theme" }).waitFor();
       expect(await violations(page)).toEqual([]);
     });
 });

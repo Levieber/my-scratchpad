@@ -15,6 +15,12 @@ the rules below that a file can show.
 - **Few runtime dependencies.** A new one has to earn its place: `effect` replaced a stack of them
 - **One test runner.** Everything runs under `bun test`. A test tool that needs another runner (Vitest, Vite, Node) or bundles its own TypeScript stays out; property tests use `fast-check` directly.
   (`docs/effect.md`). knip (`bun run lint`) fails on one nothing imports.
+- **Test tools are devDependencies, and stay out of `src/`.** `@ui-sdk/core` is one only for its
+  checker (`@ui-sdk/core/testing`'s `checkPattern`, which the e2e tests bundle and run in the real
+  browser, `test/e2e/a11y.ts`): it has no dependencies of its own and needs no other runner. Nothing
+  in `src/` imports it (`test/architecture.test.ts` fails if something does); the library itself is
+  reconsidered at its 1.0 (#90). It is a beta, so its exact pin matters more than most: a bump that
+  changes what the checker reports shows in `test/e2e/patterns.test.ts`.
 - **No install scripts.** Bun runs a dependency's lifecycle scripts only when `trustedDependencies` in
   `package.json` names it; nothing does today (`bun pm untrusted` lists the candidates). Trusting one
   is a decision for the pull request that needs it.

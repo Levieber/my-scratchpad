@@ -8,7 +8,7 @@ import { Button } from "@/web/components/ui/button";
 import { Checkbox } from "@/web/components/ui/checkbox";
 import { Input } from "@/web/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/ui/popover";
-import { ToggleGroup, ToggleGroupItem } from "@/web/components/ui/toggle-group";
+import { RadioToggle, RadioToggleGroup } from "@/web/components/ui/toggle-group";
 import { noneLabel } from "@/web/lib/board";
 
 const MODES = [
@@ -63,7 +63,7 @@ export function GroupByPicker({
       <PopoverTrigger render={<ChipSelect label="Columns" />}>
         {describeGroupBy(value)}
       </PopoverTrigger>
-      <PopoverContent align="start">
+      <PopoverContent align="start" aria-label="Columns">
         <form
           className="flex flex-col gap-2.5"
           onSubmit={(e) => {
@@ -73,23 +73,23 @@ export function GroupByPicker({
             setOpen(false);
           }}
         >
-          <ToggleGroup
+          <RadioToggleGroup
             aria-label="Columns from"
             variant="outline"
             size="sm"
             spacing={0}
-            value={[mode]}
+            value={mode}
             onValueChange={(v) => {
-              const picked = v.find((m) => m !== mode);
-              if (picked) setMode(picked as GroupBy["by"]);
+              const picked = MODES.find(([key]) => key === v);
+              if (picked) setMode(picked[0]);
             }}
           >
             {MODES.map(([key, label]) => (
-              <ToggleGroupItem key={key} value={key} className="h-8 px-2.5 text-xs">
+              <RadioToggle key={key} value={key} className="h-8 px-2.5 text-xs">
                 {label}
-              </ToggleGroupItem>
+              </RadioToggle>
             ))}
-          </ToggleGroup>
+          </RadioToggleGroup>
           {mode === "prefix" && (
             <>
               <FormField label="Tags starting with">

@@ -30,7 +30,7 @@ export function NameView() {
       }}
     >
       <PopoverTrigger render={<ChipButton />}>Save this search</PopoverTrigger>
-      <PopoverContent align="start" className="w-64">
+      <PopoverContent align="start" aria-label="Save this search" className="w-64">
         <form
           className="flex flex-col gap-2"
           onSubmit={(e) => {

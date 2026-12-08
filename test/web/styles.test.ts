@@ -222,8 +222,9 @@ describe("design system", () => {
   });
 
   test("a pressed toggle looks the same everywhere: the look is Toggle's, not each use's", () => {
-    // The chips add a primary border to it (shell/chip.tsx); nothing else restyles it.
-    const pressed = using(/(^|[\s"'`])([\w-]+:)*aria-pressed:[\w/-]+/g).filter(
+    // The chips add a primary border to it (shell/chip.tsx); nothing else restyles it. A chosen
+    // radio of a RadioToggleGroup is a pressed toggle too.
+    const pressed = using(/(^|[\s"'`])([\w-]+:)*aria-(pressed|checked):[\w/-]+/g).filter(
       (c) => !c.startsWith(join("components", "shell", "chip.tsx")),
     );
     expect(pressed).toEqual([]);

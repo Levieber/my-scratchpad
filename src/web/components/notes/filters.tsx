@@ -1,54 +1,60 @@
 import { operatorValue, setOperator } from "@/shared/query";
-import { ChipToggle } from "@/web/components/shell/chip";
-import { ToggleGroup } from "@/web/components/ui/toggle-group";
+import { ChipRadio } from "@/web/components/shell/chip";
+import { RadioToggleGroup } from "@/web/components/ui/toggle-group";
 import { useSearch } from "@/web/hooks/search.hook";
-import { toggled } from "@/web/lib/listing";
 
-// Each item is an operator and the value it sets: "kind:" is any kind.
-const ITEMS = [
-  ["kind", "", "All"],
-  ["kind", "note", "Notes"],
-  ["kind", "reference", "Reference"],
-  ["author", "", "Anyone"],
-  ["author", "human", "Me"],
-  ["author", "agent", "Agents"],
+// Each filter is an operator and its values: "kind:" is any kind.
+const FILTERS = [
+  {
+    operator: "kind",
+    name: "Kind",
+    values: [
+      ["", "All"],
+      ["note", "Notes"],
+      ["reference", "Reference"],
+    ],
+  },
+  {
+    operator: "author",
+    name: "Author",
+    values: [
+      ["", "Anyone"],
+      ["human", "Me"],
+      ["agent", "Agents"],
+    ],
+  },
 ] as const;
 
 /**
- * The kind and author filters: one toggle group, so one tab stop and arrow keys between them.
- * Each half works like a radio (one kind, one author), and edits the search box, so the query
- * stays the one source.
+ * The kind and author filters: a radio group each (one kind, one author; one tab stop each and
+ * arrow keys inside). Each edits the search box, so the query stays the one source.
  */
 export function Filters() {
   const { q, filter } = useSearch();
-  const pressed = [`kind:${operatorValue(q, "kind")}`, `author:${operatorValue(q, "author")}`];
   return (
-    <ToggleGroup
+    // The two read apart: a gap before the authors.
+    <fieldset
       aria-label="Filters"
-      multiple
-      spacing={1}
-      className="flex-wrap"
-      value={pressed}
-      onValueChange={(next) => {
-        const item = toggled(pressed, next);
-        // Pressing the one already pressed changes nothing: some kind is always chosen.
-        if (!item || !next.includes(item)) return;
-        const [operator, value] = item.split(":") as ["kind" | "author", string];
-        filter(setOperator(q, operator, value));
-      }}
+      className="flex min-w-0 flex-wrap items-center gap-x-3.5 gap-y-1"
     >
-      {ITEMS.map(([operator, value, label], i) => (
-        <ChipToggle
-          key={`${operator}:${value}`}
-          value={`${operator}:${value}`}
-          size="md"
-          // The two halves read apart: a gap before the first author.
-          className="data-first-author:ml-2.5"
-          data-first-author={i === 3 || undefined}
+      {FILTERS.map(({ operator, name, values }) => (
+        <RadioToggleGroup
+          key={operator}
+          aria-label={name}
+          spacing={1}
+          className="flex-wrap"
+          value={operatorValue(q, operator)}
+          onValueChange={(value) => {
+            if (typeof value === "string") filter(setOperator(q, operator, value));
+          }}
         >
-          {label}
-        </ChipToggle>
+          {values.map(([value, label]) => (
+            <ChipRadio key={value} value={value} size="md">
+              {label}
+            </ChipRadio>
+          ))}
+        </RadioToggleGroup>
       ))}
-    </ToggleGroup>
+    </fieldset>
   );
 }

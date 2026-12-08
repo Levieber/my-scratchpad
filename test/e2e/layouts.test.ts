@@ -15,7 +15,7 @@ const shownAs = (page: Page, expected: string) =>
   page.locator(`nav[aria-label=Notes][data-layout=${expected}]`).waitFor();
 
 const pick = (page: Page, label: string) =>
-  page.getByRole("group", { name: "Layout" }).getByRole("button", { name: label }).click();
+  page.getByRole("radiogroup", { name: "Layout" }).getByRole("radio", { name: label }).click();
 
 describeE2E("layouts", () => {
   const app = useApp();
@@ -132,7 +132,7 @@ describeE2E("layouts", () => {
     const page = await app.open(1280, "/?q=%23colskept&layout=board");
     await shownAs(page, "board");
     await page.locator("button[aria-haspopup]", { hasText: /^Columns/ }).click();
-    await page.getByRole("button", { name: "Tags", exact: true }).click();
+    await page.getByRole("radio", { name: "Tags", exact: true }).click();
     await page.getByLabel("A column per tag, in order").fill("urgent, later");
     await page.getByRole("button", { name: "Show" }).click();
     await page.getByRole("region", { name: "urgent" }).waitFor();
@@ -156,8 +156,8 @@ describeE2E("layouts", () => {
     const icon = (name: string) =>
       chips.getByRole("button", { name, exact: true }).locator("svg").getAttribute("class");
     const board = await page
-      .getByRole("group", { name: "Layout" })
-      .getByRole("button", { name: "Board" })
+      .getByRole("radiogroup", { name: "Layout" })
+      .getByRole("radio", { name: "Board" })
       .locator("svg")
       .getAttribute("class");
     expect(await icon("Iconed")).toBe(board);
@@ -213,28 +213,11 @@ describeE2E("layouts", () => {
     const todo = page.getByRole("region", { name: "todo" });
     await todo.getByRole("button", { name: "Board keys", exact: true }).waitFor();
 
-    const activeRole = () =>
-      page.evaluate(() => document.activeElement?.getAttribute("role") ?? "");
-    const focused = () => page.evaluate(() => document.activeElement?.textContent ?? "");
-
+    // As a fast keyboard presses them, with no wait for a menu to open (lib/held-keys.ts): Enter
+    // opens on Pin, two down is Move to, right opens it on its checked Todo, one down is Doing.
     await todo.getByRole("button", { name: 'Options for "Board keys"' }).focus();
-    await page.keyboard.press("Enter");
-    // Base UI mounts the menu before moving DOM focus into it; wait for focus before arrowing.
-    await page.getByRole("menuitem", { name: "Move to" }).waitFor();
-    await eventually(async () => expect(await activeRole()).toBe("menuitem"));
-    for (let i = 0; i < 8 && (await focused()) !== "Move to"; i++)
-      await page.keyboard.press("ArrowDown");
-    expect(await focused()).toBe("Move to");
-
-    await page.keyboard.press("ArrowRight");
-    // Same for the submenu: pressing ArrowDown while focus is still on "Move to" moves in the
-    // parent menu and closes the submenu.
-    await page.getByRole("menuitemradio", { name: "Todo" }).waitFor();
-    await eventually(async () => expect(await activeRole()).toBe("menuitemradio"));
-    for (let i = 0; i < 8 && (await focused()) !== "Doing"; i++)
-      await page.keyboard.press("ArrowDown");
-    expect(await focused()).toBe("Doing");
-    await page.keyboard.press("Enter");
+    for (const key of ["Enter", "ArrowDown", "ArrowDown", "ArrowRight", "ArrowDown", "Enter"])
+      await page.keyboard.press(key);
 
     await page
       .getByRole("region", { name: "doing" })

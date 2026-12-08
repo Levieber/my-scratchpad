@@ -120,6 +120,16 @@ const RULES: Rule[] = [
     files: ["src/**/*.{ts,tsx}", "integrations/**/*.ts"],
     mayNotImport: [
       {
+        specifier: /^@ui-sdk\//,
+        because:
+          "@ui-sdk/core is a devDependency for its pattern checker in the e2e tests; the app's controls are Base UI's (docs/dependencies.md, #90)",
+      },
+    ],
+  },
+  {
+    files: ["src/**/*.{ts,tsx}", "integrations/**/*.ts"],
+    mayNotImport: [
+      {
         specifier: /^(effect|effect\/[a-z-]+|@effect\/[a-z-]+)$/,
         because:
           "a barrel loads every module it re-exports (Bun doesn't tree-shake at runtime), ~30 ms on each `pad` run; import the module, e.g. effect/Effect",

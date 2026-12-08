@@ -22,7 +22,7 @@ export function TagPicker() {
   return (
     <Popover onOpenChange={() => setText("")}>
       <PopoverTrigger render={<ChipButton />}>All {tags.length} tags</PopoverTrigger>
-      <PopoverContent align="start" className="gap-2 p-2">
+      <PopoverContent align="start" aria-label="Pick tags" className="gap-2 p-2">
         <Input
           type="search"
           aria-label="Find a tag"

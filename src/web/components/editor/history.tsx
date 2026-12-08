@@ -129,7 +129,7 @@ export function History({
               {diff && !diff.from && " · created"}
             </span>
             <div className="flex flex-wrap items-center gap-2">
-              <TabsList>
+              <TabsList aria-label="Show this version as">
                 <TabsTrigger value="diff">Diff</TabsTrigger>
                 <TabsTrigger value="changes">Changes</TabsTrigger>
                 <TabsTrigger value="read">Read</TabsTrigger>
