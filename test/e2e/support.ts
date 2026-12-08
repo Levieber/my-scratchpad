@@ -2,7 +2,7 @@
 // download), against the real server on a fresh in-memory database. What a fake DOM can't show is
 // tested here: beforeunload, going offline, real layout. Without a Chrome these tests are skipped,
 // not failed, so `bun test` stays usable anywhere; set CHROME to a Chrome's path to run them.
-import { afterAll, afterEach, beforeAll, describe } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, setDefaultTimeout } from "bun:test";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -68,6 +68,10 @@ const defaultPrebuilt = () =>
 export function useApp({ prebuilt }: { prebuilt?: () => Promise<string> } = {}): App {
   const app = {} as App;
   const contexts: BrowserContext[] = [];
+  // Every browser test outlives a step's timeout (context.setDefaultTimeout below): under bun's
+  // 5 s default, a cold first page load fails the test, and bun kills the browser with it,
+  // failing every test after it in the file. A test that needs longer still says so.
+  setDefaultTimeout(20_000);
 
   beforeAll(async () => {
     app.server = await testServer({ prebuilt: await (prebuilt ?? defaultPrebuilt)() });
@@ -110,7 +114,7 @@ export function useApp({ prebuilt }: { prebuilt?: () => Promise<string> } = {}):
       // The service worker caches the app and the API; these tests are about the app itself.
       serviceWorkers: "block",
     });
-    // Under the timeout of the tests that take longest (20 s): a step that can't happen fails
+    // Under every test's timeout (20 s, setDefaultTimeout above): a step that can't happen fails
     // naming its locator, and the browser stays up for the next test, instead of bun killing it
     // with the test and failing every test after it in the file.
     context.setDefaultTimeout(10_000);
