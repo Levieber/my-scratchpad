@@ -9,6 +9,7 @@ import type { LinkedNote, Note, NoteInput, ResolvedLink, Tag } from "@/shared/do
 import { newId } from "@/shared/ids";
 import { noteLinks, sameTitle, targetsIn, titleKey } from "@/shared/links";
 import { applyEdits, type Edit } from "@/shared/replace";
+import { normTags } from "@/shared/tags";
 import { deriveTitle } from "@/shared/title";
 
 import { EditRefused, InvalidParent, NoteChanged, NoteExists, NoteNotFound } from "./errors";
@@ -40,11 +41,6 @@ export type ListQuery = {
   /** The notes in the trash too, as an export that includes them reads them. */
   trash?: boolean | undefined;
 };
-
-export const normTags = (tags: unknown): string[] =>
-  Array.isArray(tags)
-    ? [...new Set(tags.map((t) => String(t).trim().toLowerCase()).filter(Boolean))]
-    : [];
 
 export const makeNotes = (
   sql: SqlClient.SqlClient,

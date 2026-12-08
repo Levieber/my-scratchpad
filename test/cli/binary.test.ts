@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect";
 
 import { Store } from "@/server/storage/store";
 import { shortCommit } from "@/shared/build";
+import type { Note } from "@/shared/domain";
 
 // `pad` as `bun run setup` installs it: one executable with bytecode. What only breaks once
 // compiled (files read from disk, lazy imports, bytecode) breaks here.
@@ -61,7 +62,7 @@ afterAll(async () => {
 });
 
 // Async: the test server runs in this process, so a sync spawn would block it from answering.
-const run = async (args: string[], stdin = "") => {
+const run = async (args: string[], stdin = "", env: Record<string, string> = {}) => {
   const proc = Bun.spawn([pad, ...args], {
     stdin: new Blob([stdin]),
     env: spawnEnv({
@@ -69,11 +70,24 @@ const run = async (args: string[], stdin = "") => {
       PAD_TOKEN: "",
       XDG_CONFIG_HOME: dir,
       XDG_CACHE_HOME: dir,
+      ...env,
     }),
     stdout: "pipe",
+    stderr: "pipe",
   });
-  const out = (await new Response(proc.stdout).text()).trim();
-  return { code: await proc.exited, out };
+  const [out, err] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+  ]);
+  return { code: await proc.exited, out: out.trim(), err: err.trim(), raw: out };
+};
+
+const noteOf = async (id: string) => JSON.parse((await run(["show", id, "--json"])).out) as Note;
+/** `pad set <id> …flags --json`, which must succeed: the note it wrote. */
+const setNote = async (id: string, flags: string[], stdin = "") => {
+  const r = await run(["set", id, ...flags, "--json"], stdin);
+  expect([flags, r.code, r.err]).toEqual([flags, 0, ""]);
+  return JSON.parse(r.out) as Note;
 };
 
 describe("compiled pad", () => {
@@ -188,6 +202,121 @@ describe("compiled pad", () => {
     const current = JSON.parse(all.out).updated_at as string;
     const ok = await run(["replace", id, "Plan", "Plans", "--if-match", current]);
     expect([ok.code, ok.out]).toEqual([0, id]);
+  });
+
+  test("set changes the body from --body, --file or stdin, with its metadata in one revision", async () => {
+    const id = (await run(["add", "First body", "--tag", "keep"])).out;
+    expect(
+      await setNote(id, ["--body", "From a flag", "--title", "Set", "--add-tag", "new"]),
+    ).toMatchObject({ title: "Set", body: "From a flag", tags: ["keep", "new"] });
+
+    // A file's last newline is the file's, not the note's, as with stdin.
+    const file = join(dir, "body.md");
+    writeFileSync(file, "# From a file\nline\n");
+    expect((await setNote(id, ["--file", file])).body).toBe("# From a file\nline");
+    expect((await setNote(id, [], "From stdin\n")).body).toBe("From stdin");
+
+    // Empty stdin, as an agent's shell has, is no body: the metadata alone changes.
+    expect(await setNote(id, ["--kind", "reference"], "")).toMatchObject({
+      body: "From stdin",
+      kind: "reference",
+    });
+    expect((await setNote(id, ["--body", ""])).body).toBe("");
+  });
+
+  test("show --body prints the raw body, so a note pipes back into set", async () => {
+    const body = "# Raw\n\n- [ ] one\n  indented";
+    const id = (await run(["add"], body)).out;
+    const raw = await run(["show", "--body", id]);
+    expect([raw.code, raw.raw]).toEqual([0, `${body}\n`]);
+    expect((await setNote(id, [], raw.raw.replace("one", "two"))).body).toBe(
+      body.replace("one", "two"),
+    );
+
+    const both = await run(["show", "--body", "--json", id]);
+    expect([both.code, both.out, JSON.parse(both.err)]).toEqual([
+      1,
+      "",
+      { error: expect.stringContaining("--body") },
+    ]);
+  });
+
+  test("set adds, removes and clears tags, guarded against a change made meanwhile", async () => {
+    const id = (await run(["add", "Tagged", "--tag", "a", "--tag", "B", "--tag", "c"])).out;
+    const edited = await setNote(id, ["--add-tag", "d", "--add-tag", "a", "--remove-tag", "b"]);
+    expect(edited.tags).toEqual(["a", "c", "d"]);
+    expect((await setNote(id, ["--remove-tag", "C"])).tags).toEqual(["a", "d"]);
+    const cleared = await setNote(id, ["--clear-tags"]);
+    expect(cleared.tags).toEqual([]);
+
+    // --if-match, as scratchpad_update's if_match: a stale version is refused, nothing changes.
+    const stale = cleared.updated_at;
+    await run(["append", id, "meanwhile"]);
+    const refused = await run(["set", id, "--add-tag", "x", "--if-match", stale]);
+    expect([refused.code, refused.err]).toEqual([1, expect.stringMatching(/^pad: .*changed/)]);
+    expect((await noteOf(id)).tags).toEqual([]);
+  });
+
+  test("set refuses an invocation that changes nothing or says two things", async () => {
+    const id = (await run(["add", "Refusals"])).out;
+    const before = await noteOf(id);
+    const file = join(dir, "refusal.md");
+    writeFileSync(file, "x");
+    const refusals: [string[], string][] = [
+      [[], ""],
+      [["--body", "a"], "b"],
+      [["--body", "a", "--file", file], ""],
+      [["--file", file], "piped"],
+      [["--file", join(dir, "missing.md")], ""],
+      [["--tag", "a", "--add-tag", "b"], ""],
+      [["--clear-tags", "--remove-tag", "b"], ""],
+      [["--tag", "a", "--clear-tags"], ""],
+    ];
+    // Refusals write nothing, so they can run at once.
+    const answers = await Promise.all(
+      refusals.map(
+        async ([flags, stdin]) => [flags, await run(["set", id, ...flags], stdin)] as const,
+      ),
+    );
+    for (const [flags, { code, err }] of answers)
+      expect([flags, code, err]).toEqual([flags, 1, expect.stringMatching(/^pad: \S/)]);
+    // With --json, the refusal is JSON too.
+    const json = await run(["set", id, "--json"]);
+    expect([json.code, JSON.parse(json.err)]).toEqual([1, { error: expect.stringMatching(/\S/) }]);
+    // Nothing was written: the same version.
+    expect(await noteOf(id)).toEqual(before);
+  });
+
+  test("edit removes its temporary file, and keeps it when it refuses to overwrite a change made meanwhile", async () => {
+    const tmp = mkdtempSync(join(dir, "edit-"));
+    const id = (await run(["add", "Before editing"])).out;
+    const file = join(tmp, `pad-${id}.md`);
+    const editor = (script: string) => {
+      const path = join(tmp, "editor.sh");
+      writeFileSync(path, `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+      return { TMPDIR: tmp, VISUAL: path };
+    };
+
+    const unchanged = await run(["edit", id], "", editor("true"));
+    expect([unchanged.code, unchanged.out, existsSync(file)]).toEqual([0, "unchanged", false]);
+
+    const failed = await run(["edit", id], "", editor("exit 3"));
+    expect([failed.code, existsSync(file)]).toEqual([1, false]);
+
+    const edited = await run(["edit", id], "", editor(`printf 'After editing' > "$1"`));
+    expect([edited.code, edited.out, existsSync(file)]).toEqual([0, id, false]);
+    expect((await noteOf(id)).body).toBe("After editing");
+
+    // Someone else writes while the editor is open: the edit is refused, theirs stays, and the
+    // temporary file stays with the text written meanwhile.
+    const racing = editor(`"${pad}" append ${id} meanwhile >/dev/null; printf 'Mine' > "$1"`);
+    const conflict = await run(["edit", id], "", racing);
+    expect([conflict.code, conflict.err]).toEqual([
+      1,
+      `pad: The note changed while you were editing it. Nothing was saved; your text is in ${file}: pad set ${id} --file ${file} puts it in place.`,
+    ]);
+    expect(readFileSync(file, "utf8")).toBe("Mine");
+    expect((await noteOf(id)).body).toBe("After editing\nmeanwhile");
   });
 
   test("shares a note by link, lists it, and revokes it", async () => {

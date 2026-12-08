@@ -6,7 +6,9 @@ A client that deliberately can't do something says so here, in its cell: **No**,
 
 ## Notes
 
-Replacing text in a note (`POST /api/notes/{id}/replace`: `pad replace`, MCP `scratchpad_replace`) has no control of its own in the PWA, deliberately: there a person edits the body itself, which makes the same change, and the editor's own merge (`src/shared/diff/merge.ts`) keeps another device's edit. `If-Match` (a note's `updated_at`) guards these writes: the PWA's saves, `if_match` on `scratchpad_update` and `scratchpad_replace`, and `pad replace --if-match`.
+Replacing text in a note (`POST /api/notes/{id}/replace`: `pad replace`, MCP `scratchpad_replace`) has no control of its own in the PWA, deliberately: there a person edits the body itself, which makes the same change, and the editor's own merge (`src/shared/diff/merge.ts`) keeps another device's edit. `If-Match` (a note's `updated_at`) guards these writes: the PWA's saves, `if_match` on `scratchpad_update` and `scratchpad_replace`, `pad replace --if-match` and `pad set --if-match`, and `pad edit` (always, from the version it opened).
+
+Adding or removing a few tags (`pad set --add-tag`/`--remove-tag`, from the note's tags as `editTags` in `src/shared/tags.ts` computes them, with `If-Match`) has no MCP parameter of its own, deliberately: an agent already holds the note it read and sends `scratchpad_update` the whole list with `if_match`, which is the same write; in a shell, building that list by hand is what the flags save. The PWA edits tags in the editor. `pad show --body` (the raw markdown, for pipes) is the body field that MCP's and the API's JSON already carry.
 
 A note's links, each with the note it names or none (`GET /api/notes/{id}/links`), show in the PWA's Read view: a link to a note nobody has yet is drawn missing. `pad` and MCP have no command or tool for it, deliberately: an agent reads the endpoint, and the server resolves the links for every client alike.
 
