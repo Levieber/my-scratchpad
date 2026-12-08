@@ -63,7 +63,7 @@ export function NoteMenu({
           {shared ? "Shared link…" : "Share…"}
         </MenuItem>
         {children}
-        <MenuItem value="delete" destructive>
+        <MenuItem value="delete" destructive data-agent-confirm={`Delete "${n.title}"`}>
           <MenuItemIcon>
             <Trash2Icon />
           </MenuItemIcon>

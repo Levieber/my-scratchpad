@@ -93,13 +93,29 @@ export function onConnectivity(fn: (online: boolean) => void) {
 }
 const report = (online: boolean) => listeners.forEach((fn) => fn(online));
 
+// Who is acting: the person, unless an agent in the browser is acting through the page's components
+// (lib/agent.ts), so the activity log tells them apart. Read when an action starts, and carried with
+// its write, since most writes are sent later (a mutation, the outbox).
+let author = "human";
+export const currentAuthor = () => author;
+
+/** Runs `act` with what it starts credited to `name`. */
+export async function actingAs<T>(name: string, act: () => Promise<T>): Promise<T> {
+  author = name;
+  try {
+    return await act();
+  } finally {
+    author = "human";
+  }
+}
+
 async function req<T>(
   method: string,
   path: string,
   body?: unknown,
   extra: Record<string, string> = {},
 ): Promise<T> {
-  const headers: Record<string, string> = { "x-pad-author": "human", ...extra };
+  const headers: Record<string, string> = { "x-pad-author": author, ...extra };
   const t = token.get();
   if (t) headers["authorization"] = `Bearer ${t}`;
   if (body !== undefined) headers["content-type"] = "application/json";
@@ -170,8 +186,10 @@ export const api = {
   purge: (id: string) => req<void>("DELETE", `/api/trash/notes/${id}`),
   purgeView: (id: string) => req<void>("DELETE", `/api/trash/views/${id}`),
   pins: () => req<Note[]>("GET", "/api/pins"),
-  pin: (id: string) => req<void>("PUT", `/api/pins/${id}`),
-  unpin: (id: string) => req<void>("DELETE", `/api/pins/${id}`),
+  pin: (id: string, by = author) =>
+    req<void>("PUT", `/api/pins/${id}`, undefined, { "x-pad-author": by }),
+  unpin: (id: string, by = author) =>
+    req<void>("DELETE", `/api/pins/${id}`, undefined, { "x-pad-author": by }),
   shares: () => req<Share[]>("GET", "/api/shares"),
   sharePreview: (id: string) => req<SharePreview>("GET", `/api/notes/${id}/share`),
   /** The same link if it has one; `embeds` and `links` also share what its views show and links name. */

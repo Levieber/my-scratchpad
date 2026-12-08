@@ -2,7 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 
 import { usePins } from "@/web/hooks/notes.hook";
 import { useUnsyncedIds } from "@/web/hooks/pending.hook";
-import { api, type Note } from "@/web/lib/api";
+import { api, currentAuthor, type Note } from "@/web/lib/api";
 import { handle } from "@/web/lib/failures";
 import { pinState, withPin } from "@/web/lib/pins";
 import { keys, queryClient } from "@/web/lib/queries";
@@ -19,8 +19,8 @@ export function usePinOf() {
 export function usePinToggle() {
   const pinned = usePins();
   const { mutate } = useMutation({
-    mutationFn: ({ note, unpin }: { note: Note; unpin: boolean }) =>
-      unpin ? api.unpin(note.id) : api.pin(note.id),
+    mutationFn: ({ note, unpin, by }: { note: Note; unpin: boolean; by: string }) =>
+      unpin ? api.unpin(note.id, by) : api.pin(note.id, by),
     onMutate: async ({ note, unpin }) => {
       await queryClient.cancelQueries({ queryKey: keys.pins });
       const before = queryClient.getQueryData<Note[]>(keys.pins);
@@ -37,6 +37,6 @@ export function usePinToggle() {
   // list re-renders toggles back rather than pinning again.
   return (note: Note) => {
     const now = queryClient.getQueryData<Note[]>(keys.pins) ?? pinned;
-    mutate({ note, unpin: now.some((n) => n.id === note.id) });
+    mutate({ note, unpin: now.some((n) => n.id === note.id), by: currentAuthor() });
   };
 }

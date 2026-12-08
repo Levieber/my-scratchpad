@@ -3,6 +3,7 @@ import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 
 import { shareTokenOf } from "@/shared/pages";
+import type { connectBrowserAgent } from "@/web/lib/agent";
 import { queryClient } from "@/web/lib/queries";
 import { startTheme } from "@/web/lib/theme";
 
@@ -27,6 +28,10 @@ for (const [rel, href] of [
   link.href = href;
   document.head.append(link);
 }
+
+// Only in a browser that offers WebMCP: the bridge loads nowhere else.
+const { modelContext } = document as { modelContext?: Parameters<typeof connectBrowserAgent>[0] };
+if (modelContext) void import("@/web/lib/agent").then((m) => m.connectBrowserAgent(modelContext));
 
 // Before the first render, so a chosen theme paints from the start.
 startTheme();
