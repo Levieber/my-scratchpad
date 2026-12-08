@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 
 import { ApiError, Client } from "@/client/client";
 import type { Note } from "@/shared/domain";
+import { revisionContent } from "@/shared/revisions";
 import { TRASH_DAYS } from "@/shared/trash";
 
 import { Notes } from "./tools";
@@ -52,6 +53,11 @@ export const Handlers = Notes.toLayer(
       scratchpad_replace: ({ id, edits, if_match }) =>
         client.replace(id, edits, { ifMatch: if_match }),
       scratchpad_history: ({ id, limit }) => client.revisions(id, { limit: limit ?? 20 }),
+      scratchpad_revision: ({ id, rev }) => client.revision(id, rev),
+      scratchpad_restore_revision: ({ id, rev, if_match }) =>
+        Effect.flatMap(client.revision(id, rev), (r) =>
+          client.update(id, revisionContent(r), { ifMatch: if_match }),
+        ),
       scratchpad_diff: ({ id, ...q }) => client.diff(id, q),
       scratchpad_delete: ({ id, if_match }) =>
         Effect.as(client.delete(id, { ifMatch: if_match }), {
@@ -60,6 +66,10 @@ export const Handlers = Notes.toLayer(
         }),
       scratchpad_restore: ({ id }) => client.restore(id),
       scratchpad_trash: () => client.trash(),
+      scratchpad_tags: () => client.tags(),
+      scratchpad_pins: () => Effect.map(client.pins(), (notes) => notes.map(summary)),
+      scratchpad_pin: ({ id }) => Effect.as(client.pin(id), { pinned: id }),
+      scratchpad_unpin: ({ id }) => Effect.as(client.unpin(id), { unpinned: id }),
       scratchpad_views: () => client.views(),
       scratchpad_save_view: (view) => client.createView(view),
       scratchpad_update_view: ({ name, new_name, ...patch }) =>
@@ -83,6 +93,7 @@ export const Handlers = Notes.toLayer(
           Effect.flatMap(client.trash(), (trash) => named(trash.views, name, "scratchpad_trash")),
           (view) => client.restoreView(view.id),
         ),
+      scratchpad_share_preview: ({ id }) => client.sharePreview(id),
       scratchpad_share: ({ id, embeds, links }) => client.share(id, { embeds, links }),
       scratchpad_unshare: ({ id }) => Effect.as(client.unshare(id), { unshared: id }),
       scratchpad_shares: () => client.shares(),

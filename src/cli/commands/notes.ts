@@ -11,7 +11,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import { id, ifMatch, kind, many, parent, tag, title, words } from "@/cli/flags";
-import { full, line } from "@/cli/format";
+import { full, fullRevision, line } from "@/cli/format";
 import { chomp, out, pad, readText, reported, textArg, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
 import { editTags } from "@/shared/tags";
@@ -48,6 +48,10 @@ export const show = Command.make(
   "show",
   {
     id,
+    rev: Flag.Int("rev").pipe(
+      Flag.withDescription("Read a past revision whole (id from `pad history`)"),
+      Flag.optional,
+    ),
     body: Flag.Boolean("body").pipe(
       Flag.withDescription("Only its markdown body, raw: pad show --body <id> | … | pad set <id>"),
       Flag.withDefault(false),
@@ -58,10 +62,19 @@ export const show = Command.make(
       yield* usage("--body prints the raw markdown; --json has it as body.");
       return;
     }
-    const n = yield* (yield* Client).get(a.id);
+    const client = yield* Client;
+    if (Option.isSome(a.rev)) {
+      const r = yield* client.revision(a.id, a.rev.value);
+      yield* a.body ? Console.log(r.body) : out(r, () => fullRevision(r));
+      return;
+    }
+    const n = yield* client.get(a.id);
     yield* a.body ? Console.log(n.body) : out(n, () => full(n));
   }, reported),
-).pipe(Command.withAlias("cat"), Command.withDescription("Print a note"));
+).pipe(
+  Command.withAlias("cat"),
+  Command.withDescription("Print a note (or a past revision with --rev)"),
+);
 
 export const append = Command.make(
   "append",

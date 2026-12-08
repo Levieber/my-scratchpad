@@ -1,17 +1,16 @@
 // What the editor form holds while a note is being written, and how it maps to a note's fields.
 import type { Kind } from "@/shared/kinds";
+import { revisionContent } from "@/shared/revisions";
 import type { Fields } from "@/web/lib/outbox";
 
 export type Draft = { title: string; body: string; tags: string; kind: Kind };
 
 export const emptyDraft: Draft = { title: "", body: "", tags: "", kind: "note" };
 
-export const toDraft = (n: Fields): Draft => ({
-  title: n.title,
-  body: n.body,
-  tags: n.tags.join(", "),
-  kind: n.kind,
-});
+export const toDraft = (n: Fields): Draft => {
+  const { title, body, tags, kind } = revisionContent(n);
+  return { title, body, tags: tags.join(", "), kind };
+};
 
 export const fromDraft = (d: Draft): Fields => ({
   title: d.title,

@@ -1,12 +1,13 @@
-// docs/clients.md is the contract that every client can do the same with views: each view
-// endpoint reaches the PWA, `pad` and MCP, and each view option a `pad-view` block, or the doc
-// says why not. This test keeps the doc and the code from drifting apart.
+// docs/clients.md is the contract that every client can do the same across the API: each endpoint
+// in openapi.json reaches the PWA, `pad` and MCP, and each view option a `pad-view` block, or the
+// doc says why not. This test keeps the doc and the code from drifting apart.
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { ROOT } from "@test/support";
 import type * as Command from "effect/cli/Command";
+import type * as HelpDoc from "effect/cli/HelpDoc";
 
 import { commands } from "@/cli/commands/all";
 import { Notes } from "@/mcp/tools";
@@ -40,54 +41,105 @@ const refusal = (cell: string) => /^\*\*No\*\*: \S/.test(cell);
 const subcommands = (command: Command.Command.Any) =>
   command.subcommands.flatMap((group) => group.commands);
 
-/** Whether `pad <words>` is a command: each word a name or alias under the one before. */
+const hasHelpDoc = (
+  command: Command.Command.Any,
+): command is Command.Command.Any & {
+  readonly buildHelpDoc: (path: readonly string[]) => HelpDoc.HelpDoc;
+} => "buildHelpDoc" in command && typeof command.buildHelpDoc === "function";
+
+/**
+ * Whether `pad <words> [--flag ...]` is a real command: each word before flags is a name or alias
+ * under the one before, and every `--flag` exists on that command.
+ */
 function isPadCommand(line: string) {
-  const [first, ...words] = line.split(" ");
+  const [first, ...rest] = line.split(" ");
   if (first !== "pad") return false;
+  const firstFlag = rest.findIndex((token) => token.startsWith("--"));
+  const words = firstFlag === -1 ? rest : rest.slice(0, firstFlag);
+  const flagTokens = firstFlag === -1 ? [] : rest.slice(firstFlag);
+  if (words.length === 0 || flagTokens.some((t) => !t.startsWith("--"))) return false;
+  const flags = flagTokens.map((f) => f.slice(2));
   let level: readonly Command.Command.Any[] = commands;
+  let current: Command.Command.Any | undefined;
   for (const word of words) {
-    const found = level.find((c) => c.name === word || c.alias === word);
-    if (!found) return false;
-    level = subcommands(found);
+    current = level.find((c) => c.name === word || c.alias === word);
+    if (!current) return false;
+    level = subcommands(current);
   }
-  return true;
+  if (!current) return false;
+  if (flags.length === 0) return true;
+  if (!hasHelpDoc(current)) return false;
+  const knownFlags = new Set(current.buildHelpDoc([]).flags.map((f) => f.name));
+  return flags.every((flag) => knownFlags.has(flag));
 }
 
-describe("docs/clients.md: views", () => {
-  const rows = table("Views");
+const ENDPOINT_TABLES = [
+  "Notes",
+  "History",
+  "Recently deleted",
+  "Shares",
+  "Views",
+  "Data and the server",
+] as const;
 
-  test("every view endpoint has a row", () => {
-    const endpoints = Object.entries(openapi.paths)
-      .filter(([path]) => path.includes("/views"))
-      .flatMap(([path, ops]) =>
-        Object.keys(ops)
-          .filter((method) => method !== "parameters")
-          .map((method) => `${method.toUpperCase()} ${path}`),
-      );
-    expect(rows.map(([, api]) => quoted(api!)[0]).toSorted((a, b) => a!.localeCompare(b!))).toEqual(
-      endpoints.toSorted((a, b) => a.localeCompare(b)),
-    );
+const allOpenApiEndpoints = () =>
+  Object.entries(openapi.paths)
+    .flatMap(([path, ops]) =>
+      Object.keys(ops)
+        .filter((method) => method !== "parameters")
+        .map((method) => `${method.toUpperCase()} ${path}`),
+    )
+    .toSorted((a, b) => a.localeCompare(b));
+
+describe("docs/clients.md: API parity", () => {
+  const rows = ENDPOINT_TABLES.flatMap((heading) =>
+    table(heading).map((row) => ({ heading, row })),
+  );
+
+  test("every endpoint in openapi.json has a row, and every row names real endpoints", () => {
+    const documented = new Set<string>();
+    const singleEndpointRows: string[] = [];
+    for (const { heading, row } of rows) {
+      const [feature, api] = row;
+      const named = quoted(api!);
+      expect([heading, feature, named.length > 0]).toEqual([heading, feature, true]);
+      for (const endpoint of named) documented.add(endpoint);
+      if (named.length === 1) singleEndpointRows.push(named[0]!);
+    }
+    expect([...documented].toSorted((a, b) => a.localeCompare(b))).toEqual(allOpenApiEndpoints());
+    expect(singleEndpointRows.length).toBe(new Set(singleEndpointRows).size);
   });
 
-  test("each row names a pad command and an MCP tool that exist, or says why not", () => {
+  test("each row names a PWA place, a pad command and an MCP tool that exist, or says why not", () => {
     const tools = new Set(Object.keys(Notes.tools));
-    for (const [feature, , pwa, pad, mcp] of rows) {
-      expect([feature, pwa]).toEqual([feature, expect.stringMatching(/\S/)]);
+    for (const { heading, row } of rows) {
+      const [feature, , pwa, pad, mcp] = row;
+      expect([heading, feature, pwa]).toEqual([heading, feature, expect.stringMatching(/\S/)]);
+      if (pwa!.startsWith("**No**"))
+        expect([heading, feature, "PWA", refusal(pwa!)]).toEqual([heading, feature, "PWA", true]);
       for (const [client, cell, exists] of [
         ["pad", pad!, isPadCommand],
         ["MCP", mcp!, (name: string) => tools.has(name)],
       ] as const) {
         const named = quoted(cell);
-        expect([feature, client, named.length > 0 || refusal(cell)]).toEqual([
+        expect([heading, feature, client, named.length > 0 || refusal(cell)]).toEqual([
+          heading,
           feature,
           client,
           true,
         ]);
         if (!refusal(cell))
           for (const name of named)
-            expect([feature, name, exists(name)]).toEqual([feature, name, true]);
+            expect([heading, feature, name, exists(name)]).toEqual([heading, feature, name, true]);
       }
     }
+  });
+
+  test("every MCP tool is documented in the tables", () => {
+    const documentedTools = new Set(
+      rows.filter(({ row }) => !refusal(row[4]!)).flatMap(({ row }) => quoted(row[4]!)),
+    );
+    expect([...documentedTools].toSorted()).toEqual(Object.keys(Notes.tools).toSorted());
   });
 });
 

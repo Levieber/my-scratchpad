@@ -232,7 +232,7 @@ export class EditorSession {
   restore = (r: FullRevision) => {
     this.ui.showHistory = false;
     this.ui.external++;
-    this.edit({ title: r.title, body: r.body, tags: r.tags.join(", "), kind: r.kind });
+    this.edit(toDraft(r));
   };
 
   /**

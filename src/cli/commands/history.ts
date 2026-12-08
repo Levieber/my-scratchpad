@@ -1,12 +1,15 @@
-// A note's past: its revisions and what changed between them.
+// A note's past: its revisions, what changed between them, and restoring an earlier one.
+import * as Argument from "effect/cli/Argument";
 import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import { id, limit } from "@/cli/flags";
+import { id, ifMatch, limit } from "@/cli/flags";
+import { line } from "@/cli/format";
 import { out, reported } from "@/cli/root";
 import { Client } from "@/client/client";
+import { revisionContent } from "@/shared/revisions";
 
 export const history = Command.make(
   "history",
@@ -44,3 +47,24 @@ export const diff = Command.make(
     yield* out(d, () => [...fields, d.diff.trimEnd()].filter(Boolean).join("\n") || "(no changes)");
   }, reported),
 ).pipe(Command.withDescription("What changed (default: the latest change)"));
+
+export const revert = Command.make(
+  "revert",
+  {
+    id,
+    rev: Argument.Int("rev").pipe(Argument.withDescription("Revision id (from `pad history`)")),
+    ifMatch,
+  },
+  Effect.fn(function* (a) {
+    const client = yield* Client;
+    const rev = yield* client.revision(a.id, a.rev);
+    const updated = yield* client.update(a.id, revisionContent(rev), {
+      ifMatch: Option.getOrUndefined(a.ifMatch),
+    });
+    yield* out(updated, () => line(updated));
+  }, reported),
+).pipe(
+  Command.withDescription(
+    "Restore a note's title, body, tags and kind to an earlier revision (keeps its page)",
+  ),
+);
