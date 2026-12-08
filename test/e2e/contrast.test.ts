@@ -38,6 +38,10 @@ describeE2E("contrast", () => {
       await page.goto("/");
       await page.getByRole("navigation", { name: "Notes" }).waitFor();
       expect({ screen: "list", ...(await measure(page)) }).toEqual({ screen: "list", ...none });
+      // A search, with the chips it adds (Save this search; a board's Columns).
+      await page.goto("/?q=Contrast&layout=board");
+      await page.getByRole("button", { name: "Save this search" }).waitFor();
+      expect({ screen: "search", ...(await measure(page)) }).toEqual({ screen: "search", ...none });
 
       await page.goto(`/?note=${note.id}`);
       await page.getByPlaceholder("Title").waitFor();

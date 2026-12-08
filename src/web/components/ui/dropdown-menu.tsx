@@ -6,14 +6,15 @@ import { holdKeysUntilFocusMoves } from "@/web/lib/held-keys";
 import { cn } from "@/web/lib/utils";
 
 // Keys pressed as a menu opens wait for focus to reach it (lib/held-keys.ts). A menu that hovering
-// opened takes no focus, so its keys aren't held.
+// opened takes no focus, so its keys aren't held, nor those of an opening the caller canceled.
 const holdingKeys =
-  <Details extends { reason: string }>(
+  <Details extends { reason: string; isCanceled: boolean }>(
     onOpenChange: ((open: boolean, details: Details) => void) | undefined,
   ) =>
   (open: boolean, details: Details) => {
-    if (open && details.reason !== "trigger-hover") holdKeysUntilFocusMoves();
     onOpenChange?.(open, details);
+    if (open && !details.isCanceled && details.reason !== "trigger-hover")
+      holdKeysUntilFocusMoves();
   };
 
 // A menu closes at once, with no animation out: while it faded, it still took clicks and showed

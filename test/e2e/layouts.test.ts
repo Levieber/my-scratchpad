@@ -223,6 +223,18 @@ describeE2E("layouts", () => {
       .getByRole("region", { name: "doing" })
       .getByRole("button", { name: "Board keys", exact: true })
       .waitFor();
+    // Focus was in the submenu as the card moved: it follows the card's Options (lib/focus-follows.ts).
+    await eventually(async () =>
+      expect(
+        await page.evaluate(() => {
+          const el = document.activeElement;
+          return [
+            el?.getAttribute("aria-label"),
+            el?.closest("section")?.getAttribute("aria-label"),
+          ];
+        }),
+      ).toEqual(['Options for "Board keys"', "Doing"]),
+    );
     await eventually(async () =>
       expect((await app.api.get(note.id)).tags).toEqual(["boardkeys", "status:doing"]),
     );

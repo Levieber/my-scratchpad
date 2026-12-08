@@ -4,23 +4,32 @@
 
 const ATTRIBUTE = "data-follows-focus";
 
-/**
- * Whether focus is on `el` or in its menu. A menu that has just closed is still drawn for a frame
- * with focus in it, but its trigger no longer names it: the menu, named by its trigger, still
- * points back at it.
- */
 const ids = (owner: Element, attribute: string) =>
-  (owner.getAttribute(attribute) ?? "").split(/\s+/);
+  (owner.getAttribute(attribute) ?? "").split(/\s+/).filter(Boolean);
 
+/**
+ * Whether focus is on `el` or in its menu, a submenu of it included (a board's Move to). A menu
+ * that has just closed is still drawn for a frame with focus in it, but its trigger no longer names
+ * it: the menu, named by its trigger, still points back at it.
+ */
 function holdsFocus(el: HTMLElement) {
   const active = document.activeElement;
   if (active === el) return true;
-  const popup = active?.closest("[role=menu]");
-  if (!popup) return false;
-  return (
-    (!!popup.id && ids(el, "aria-controls").includes(popup.id)) ||
-    (!!el.id && ids(popup, "aria-labelledby").includes(el.id))
-  );
+  // A submenu is named by its trigger, an item of the menu above it: climb to the top one.
+  const seen = new Set<Element>();
+  for (let popup = active?.closest("[role=menu]"); popup && !seen.has(popup);) {
+    seen.add(popup);
+    if (
+      (!!popup.id && ids(el, "aria-controls").includes(popup.id)) ||
+      (!!el.id && ids(popup, "aria-labelledby").includes(el.id))
+    )
+      return true;
+    const opener = ids(popup, "aria-labelledby")
+      .map((id) => document.getElementById(id))
+      .find((n) => n && n !== el);
+    popup = opener?.closest("[role=menu]");
+  }
+  return false;
 }
 
 /**

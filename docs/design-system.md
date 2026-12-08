@@ -108,7 +108,7 @@ The page itself never scrolls (the shell is one row, the screen's height). What 
 - **Overlays behave as their WAI-ARIA pattern says** (`test/e2e/patterns.test.ts`):
   - Keys pressed as a menu opens are held until focus is in it, then replayed there (`lib/held-keys.ts`, wired in `ui/dropdown-menu.tsx`): Base UI moves focus a frame after opening, and Enter then ArrowDown at once would otherwise move nothing.
   - Menus, dialogs and popovers open with an animation but close at once: while one faded out it still took clicks and read as open, and focus came back to its trigger only when it had gone.
-  - When a menu's action draws its trigger again elsewhere (Pin moves a note into Pinned, Move to into another column), focus follows it there: the trigger takes `followsFocus(key)` as its ref and the menu `finalFocus={backToTriggerIfThere(…)}` (`lib/focus-follows.ts`; `NoteMenu` does).
+  - When a menu's action draws its trigger again elsewhere (Pin moves a note into Pinned, Move to into another column), focus follows it there: the trigger takes `followsFocus(key)` as its ref, and the menu `finalFocus` a ref to that trigger only, so Base UI never hands focus to what had it before (`lib/focus-follows.ts`; `NoteMenu` does).
 - **Fields**: `FormField` (Base UI's `Field` with the one label and error look), around `Input` or `Textarea`, never under 1rem; `inline` puts the label before the field, in a row of settings.
 - **Popovers** are never wider than the room beside their trigger (`max-w-(--available-width)`, which Base UI measures), in `ui/popover.tsx` itself.
 

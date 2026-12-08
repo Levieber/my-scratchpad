@@ -195,28 +195,38 @@ export const contrastProblems = (page: Page, kind: Contrast) =>
           rings: ring,
         };
       };
+      // What draws the state may be the element or the part around it: a row that is the one open
+      // (shell/row.tsx), a saved view's chip around its button.
+      const shows = (on: Element, off: Element | undefined) => {
+        const around = behind(on.parentElement);
+        const now = marks(on);
+        const was = off ? marks(off) : { fill: "", edge: "", ring: "", rings: [] };
+        const seen: number[] = [];
+        if (now.fill !== was.fill) seen.push(ratio(behind(on), around));
+        if (now.edge !== "none" && now.edge !== was.edge)
+          seen.push(ratio(over(rgba(now.edge), around), around));
+        if (now.ring !== was.ring)
+          for (const c of now.rings) seen.push(ratio(over(rgba(c), around), around));
+        return Math.max(0, ...seen);
+      };
       for (const target of document.querySelectorAll(ON)) {
         if (!shown(target) || disabled(target)) continue;
-        // A row that is the one open draws it on the row around its button (shell/row.tsx).
-        const el = (target.matches("[aria-current]") && target.closest("[data-current]")) || target;
-        const around = behind(el.parentElement);
-        const role = el.getAttribute("role");
-        const off = [...(el.parentElement?.children ?? [])].find(
-          (s) =>
-            s !== el &&
-            s.getAttribute("role") === role &&
-            s.tagName === el.tagName &&
-            !s.matches(ON),
+        const role = target.getAttribute("role");
+        const group =
+          target.closest("[role=group], [role=radiogroup], [role=tablist], fieldset, ul, ol") ??
+          target.parentElement;
+        const off = [...(group?.querySelectorAll(target.tagName) ?? [])].find(
+          (s) => s !== target && s.getAttribute("role") === role && !s.matches(ON) && shown(s),
         );
-        const on = marks(el);
-        const was = off ? marks(off) : { fill: "", edge: "", ring: "", rings: [] };
-        const shows: number[] = [];
-        if (on.fill !== was.fill) shows.push(ratio(behind(el), around));
-        if (on.edge !== "none" && on.edge !== was.edge)
-          shows.push(ratio(over(rgba(on.edge), around), around));
-        if (on.ring !== was.ring)
-          for (const c of on.rings) shows.push(ratio(over(rgba(c), around), around));
-        const r = Math.max(0, ...shows);
+        const row = target.matches("[aria-current]") ? target.closest("[data-current]") : null;
+        const r = row
+          ? shows(row, off?.closest("li, [role=row]") ?? undefined)
+          : Math.max(
+              shows(target, off),
+              target.parentElement
+                ? shows(target.parentElement, off?.parentElement ?? undefined)
+                : 0,
+            );
         if (r < 3) found.add(`state of ${describe(target)} is ${fixed(r)}:1`);
       }
     }
