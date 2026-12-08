@@ -1,6 +1,6 @@
 import { LayoutIcon } from "@/web/components/notes/layout-icon";
+import { Button } from "@/web/components/shell/button";
 import { Hint } from "@/web/components/shell/hint";
-import { Button } from "@/web/components/ui/button";
 import { ViewMenu } from "@/web/components/views/view-menu";
 import { useSearch } from "@/web/hooks/search.hook";
 import { useActiveView } from "@/web/hooks/views.hook";

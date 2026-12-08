@@ -1,19 +1,10 @@
 import { useState } from "react";
 
+import { Button } from "@/web/components/shell/button";
+import { ConfirmDialog } from "@/web/components/shell/confirm-dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/web/components/shell/dialog";
 import { FormField } from "@/web/components/shell/form-field";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/web/components/ui/alert-dialog";
-import { Button } from "@/web/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/web/components/ui/dialog";
-import { Input } from "@/web/components/ui/input";
+import { Input } from "@/web/components/shell/text-input";
 import { layoutLabel } from "@/web/components/views/view-menu";
 import { useSearch } from "@/web/hooks/search.hook";
 import { useStore } from "@/web/hooks/store.hook";
@@ -82,9 +73,9 @@ export function RenameViewDialog() {
             <Input
               value={name}
               maxLength={64}
-              onChange={(e) => {
+              onValueChange={(next) => {
                 setRefusal(null);
-                setName(e.target.value);
+                setName(next);
               }}
             />
           </FormField>
@@ -132,7 +123,7 @@ export function ChangeSearchDialog() {
             </DialogTitle>
           </DialogHeader>
           <FormField label="Search">
-            <Input value={query} className="font-mono" onChange={(e) => setQuery(e.target.value)} />
+            <Input value={query} className="font-mono" onValueChange={setQuery} />
           </FormField>
           <Button type="submit" className="self-end" disabled={!query.trim()}>
             Save
@@ -148,31 +139,22 @@ export function DeleteViewDialog() {
   const { view, shown } = useShown(deletingView);
   const { remove } = useViewMutations();
   return (
-    <AlertDialog open={view !== null} onOpenChange={(open) => !open && deletingView.set(null)}>
-      <AlertDialogContent size="sm">
-        <AlertDialogHeader>
-          <AlertDialogTitle className="wrap-anywhere">
-            Delete the view "{shown?.name}"?
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            It shows <code className="font-mono wrap-anywhere">{shown?.query}</code> as{" "}
-            {shown?.layout ? `a ${layoutLabel(shown.layout).toLowerCase()}` : "each device chooses"}
-            . Your notes stay; only this saved view goes. You can undo, or restore it for 30 days.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            onClick={() => {
-              if (view) remove(view);
-              deletingView.set(null);
-            }}
-          >
-            Delete view
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog
+      open={view !== null}
+      onOpenChange={(open) => !open && deletingView.set(null)}
+      title={`Delete the view "${shown?.name}"?`}
+      description={
+        <>
+          It shows <code className="font-mono wrap-anywhere">{shown?.query}</code> as{" "}
+          {shown?.layout ? `a ${layoutLabel(shown.layout).toLowerCase()}` : "each device chooses"}.
+          Your notes stay; only this saved view goes. You can undo, or restore it for 30 days.
+        </>
+      }
+      confirmLabel="Delete view"
+      destructive
+      onConfirm={() => {
+        if (view) remove(view);
+      }}
+    />
   );
 }

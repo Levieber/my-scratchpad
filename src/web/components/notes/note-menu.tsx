@@ -1,12 +1,7 @@
 import { EllipsisIcon, Link2Icon, PinIcon, PinOffIcon, Trash2Icon } from "lucide-react";
 
-import { Button } from "@/web/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/web/components/ui/dropdown-menu";
+import { Button } from "@/web/components/shell/button";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/web/components/shell/menu";
 import { removeNote } from "@/web/hooks/editor.hook";
 import { useUnsyncedIds } from "@/web/hooks/pending.hook";
 import { usePinOf, usePinToggle } from "@/web/hooks/pins.hook";
@@ -34,8 +29,14 @@ export function NoteMenu({
   // A link is the server's to make, so a note it hasn't seen yet can't have one.
   const unsynced = useUnsyncedIds().has(n.id);
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
+    <Menu
+      onAction={(action) => {
+        if (action === "pin") togglePin(n);
+        else if (action === "share") shareNote(n);
+        else if (action === "delete") removeNote(n);
+      }}
+    >
+      <MenuTrigger
         // Pin and Move to draw the note elsewhere (Pinned, another column): focus follows it.
         focusKey={`note-menu:${n.id}`}
         render={
@@ -43,7 +44,7 @@ export function NoteMenu({
             variant="ghost"
             size="icon"
             className={cn(
-              "text-muted-foreground desktop-mouse:size-7 desktop-mouse:opacity-0 desktop-mouse:group-hover/row:opacity-100 desktop-mouse:focus-visible:opacity-100 desktop-mouse:data-popup-open:opacity-100",
+              "text-muted-foreground desktop-mouse:size-7 desktop-mouse:opacity-0 desktop-mouse:group-hover/row:opacity-100 desktop-mouse:focus-visible:opacity-100 desktop-mouse:data-open:opacity-100",
               className,
             )}
           />
@@ -51,9 +52,9 @@ export function NoteMenu({
         aria-label={`Options for "${n.title}"`}
       >
         <EllipsisIcon />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto min-w-44">
-        <DropdownMenuItem disabled={pin.disabled} onClick={() => togglePin(n)}>
+      </MenuTrigger>
+      <MenuContent align="end" className="w-auto min-w-44">
+        <MenuItem value="pin" disabled={pin.disabled}>
           {pin.pinned ? <PinOffIcon /> : <PinIcon />}
           <span>
             {pin.pinned ? "Unpin" : "Pin"}
@@ -61,17 +62,17 @@ export function NoteMenu({
               <span className="block text-xs text-muted-foreground">{pin.hint}</span>
             )}
           </span>
-        </DropdownMenuItem>
-        <DropdownMenuItem disabled={unsynced} onClick={() => shareNote(n)}>
+        </MenuItem>
+        <MenuItem value="share" disabled={unsynced}>
           <Link2Icon />
           {shared ? "Shared link…" : "Share…"}
-        </DropdownMenuItem>
+        </MenuItem>
         {children}
-        <DropdownMenuItem variant="destructive" onClick={() => removeNote(n)}>
+        <MenuItem value="delete" destructive>
           <Trash2Icon />
           Delete
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </MenuItem>
+      </MenuContent>
+    </Menu>
   );
 }

@@ -2,11 +2,11 @@ import { lazy, Suspense } from "react";
 
 import { DeleteDialog } from "@/web/components/editor/delete-dialog";
 import { ShareDialog } from "@/web/components/notes/share-dialog";
+import { TooltipProvider } from "@/web/components/shell/hint";
 import { Shell } from "@/web/components/shell/shell";
+import { Toaster } from "@/web/components/shell/toaster";
 import { TokenDialog } from "@/web/components/shell/token-dialog";
 import { VersionNotice } from "@/web/components/shell/version-notice";
-import { Toaster } from "@/web/components/ui/sonner";
-import { TooltipProvider } from "@/web/components/ui/tooltip";
 import {
   ChangeSearchDialog,
   DeleteViewDialog,

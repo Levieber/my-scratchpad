@@ -33,7 +33,7 @@ function Toggle({
 }: TogglePrimitive.Props & VariantProps<typeof toggleVariants>) {
   return (
     <TogglePrimitive
-      data-slot="toggle"
+      data-slot="pad-toggle"
       className={cn(toggleVariants({ variant, size, className }))}
       {...props}
     />

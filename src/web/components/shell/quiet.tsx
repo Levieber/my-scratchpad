@@ -1,4 +1,4 @@
-import { Button } from "@/web/components/ui/button";
+import { Button } from "@/web/components/shell/button";
 import { cn } from "@/web/lib/utils";
 
 // A quiet link, in the app's chrome rather than a note: the footer's links, the breadcrumbs, the
@@ -9,20 +9,28 @@ const quietLink =
 
 export function QuietLink({ className, children, ...props }: React.ComponentProps<"a">) {
   return (
-    <a className={cn(quietLink, className)} {...props}>
+    <a data-slot="pad-quiet-link" className={cn(quietLink, className)} {...props}>
       {children}
     </a>
   );
 }
 
 export function QuietLinkButton({ className, ...props }: React.ComponentProps<"button">) {
-  return <button type="button" className={cn(quietLink, className)} {...props} />;
+  return (
+    <button
+      data-slot="pad-quiet-link"
+      type="button"
+      className={cn(quietLink, className)}
+      {...props}
+    />
+  );
 }
 
 /** A quiet action beside quiet links (a new subpage, a view opened as the search). */
 export function QuietButton({ className, ...props }: React.ComponentProps<typeof Button>) {
   return (
     <Button
+      data-slot="pad-quiet-button"
       variant="ghost"
       size="xs"
       className={cn("font-normal text-muted-foreground", className)}

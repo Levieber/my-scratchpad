@@ -1,8 +1,8 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { ChevronDownIcon, XIcon } from "lucide-react";
 
-import { Button } from "@/web/components/ui/button";
-import { RadioToggle, ToggleGroupItem } from "@/web/components/ui/toggle-group";
+import { Button } from "@/web/components/shell/button";
+import { MultiChoiceItem, SingleChoiceItem } from "@/web/components/shell/choice";
 import { cn } from "@/web/lib/utils";
 
 // The chips above the list (filters, saved views, tags): one shape, and Toggle's chosen look (a
@@ -17,23 +17,35 @@ const chipVariants = cva("rounded-full font-normal", {
   defaultVariants: { size: "sm" },
 });
 
-/** A chip that is pressed or not, inside a ToggleGroup (one tab stop, arrow keys between). */
+/** A chip that is pressed or not, inside a MultiChoice (one tab stop, arrow keys between). */
 export function ChipToggle({
   className,
   ...props
-}: Omit<React.ComponentProps<typeof ToggleGroupItem>, "size" | "variant">) {
-  return <ToggleGroupItem variant="outline" className={cn(chipVariants(), className)} {...props} />;
+}: Omit<React.ComponentProps<typeof MultiChoiceItem>, "size" | "variant">) {
+  return (
+    <MultiChoiceItem
+      data-slot="pad-chip-toggle"
+      variant="outline"
+      className={cn(chipVariants(), className)}
+      {...props}
+    />
+  );
 }
 
-/** A chip that is one choice of several, inside a RadioToggleGroup (a filter's values). */
+/** A chip that is one choice of several, inside a SingleChoice (a filter's values). */
 export function ChipRadio({
   size,
   className,
   ...props
-}: Omit<React.ComponentProps<typeof RadioToggle>, "size" | "variant"> &
+}: Omit<React.ComponentProps<typeof SingleChoiceItem>, "size" | "variant"> &
   VariantProps<typeof chipVariants>) {
   return (
-    <RadioToggle variant="outline" className={cn(chipVariants({ size }), className)} {...props} />
+    <SingleChoiceItem
+      data-slot="pad-chip-radio"
+      variant="outline"
+      className={cn(chipVariants({ size }), className)}
+      {...props}
+    />
   );
 }
 
@@ -41,6 +53,7 @@ export function ChipRadio({
 export function ChipButton({ className, ...props }: React.ComponentProps<typeof Button>) {
   return (
     <Button
+      data-slot="pad-chip-button"
       variant="outline"
       size="xs"
       className={cn(chipVariants({ size: "sm" }), "border-dashed text-muted-foreground", className)}
@@ -61,6 +74,7 @@ export function ChipSelect({
 }: React.ComponentProps<typeof Button> & { label: string }) {
   return (
     <Button
+      data-slot="pad-chip-select"
       variant="outline"
       size="xs"
       className={cn(chipVariants({ size: "sm" }), "max-w-full text-muted-foreground", className)}
@@ -80,6 +94,7 @@ export function ChipSelect({
 export function ChipRemove({ className, children, ...props }: React.ComponentProps<typeof Button>) {
   return (
     <Button
+      data-slot="pad-chip-remove"
       variant="outline"
       size="xs"
       className={cn(chipVariants({ size: "sm" }), "max-w-full", className)}

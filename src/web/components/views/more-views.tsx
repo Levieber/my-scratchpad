@@ -1,5 +1,5 @@
 import { ChipButton } from "@/web/components/shell/chip";
-import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/shell/popover";
 import { ViewChip } from "@/web/components/views/view-chip";
 import type { View } from "@/web/lib/api";
 

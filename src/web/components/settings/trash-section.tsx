@@ -1,18 +1,9 @@
 import { useState } from "react";
 
 import { SettingsSection } from "@/web/components/settings/settings-section";
+import { Button } from "@/web/components/shell/button";
+import { ConfirmDialog } from "@/web/components/shell/confirm-dialog";
 import { ListMessage } from "@/web/components/shell/list-message";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/web/components/ui/alert-dialog";
-import { Button } from "@/web/components/ui/button";
 import { layoutLabel } from "@/web/components/views/view-menu";
 import { useOnline } from "@/web/hooks/online.hook";
 import { useTrash, useTrashActions } from "@/web/hooks/trash.hook";
@@ -92,7 +83,7 @@ export function TrashSection() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="hover:text-destructive"
+                  destructive
                   aria-label={`Delete "${item.name}" permanently`}
                   disabled={!online || actions.busy}
                   onClick={() => setEnding(item)}
@@ -104,33 +95,24 @@ export function TrashSection() {
           ))}
         </ul>
       )}
-      <AlertDialog open={ending !== null} onOpenChange={(open) => !open && setEnding(null)}>
-        <AlertDialogContent size="sm">
-          <AlertDialogHeader>
-            <AlertDialogTitle className="wrap-anywhere">
-              Delete "{named?.name}" permanently?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {named?.kind === "view"
-                ? "It can't be restored from here, and its name is free again."
-                : "It can't be restored from here, nor its history."}{" "}
-              It stays in the server's backups until they expire.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                if (ending) purge(ending);
-                setEnding(null);
-              }}
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={ending !== null}
+        onOpenChange={(open) => !open && setEnding(null)}
+        title={`Delete "${named?.name}" permanently?`}
+        description={
+          <>
+            {named?.kind === "view"
+              ? "It can't be restored from here, and its name is free again."
+              : "It can't be restored from here, nor its history."}{" "}
+            It stays in the server's backups until they expire.
+          </>
+        }
+        confirmLabel="Delete"
+        destructive
+        onConfirm={() => {
+          if (ending) purge(ending);
+        }}
+      />
     </SettingsSection>
   );
 }

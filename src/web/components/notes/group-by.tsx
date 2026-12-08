@@ -1,14 +1,13 @@
-import { Field } from "@base-ui/react/field";
 import { useState } from "react";
 
 import { DEFAULT_GROUP_BY, type GroupBy } from "@/shared/layouts";
+import { Button } from "@/web/components/shell/button";
+import { Checkbox } from "@/web/components/shell/checkbox";
 import { ChipSelect } from "@/web/components/shell/chip";
+import { SingleChoice, SingleChoiceItem } from "@/web/components/shell/choice";
 import { FormField } from "@/web/components/shell/form-field";
-import { Button } from "@/web/components/ui/button";
-import { Checkbox } from "@/web/components/ui/checkbox";
-import { Input } from "@/web/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/ui/popover";
-import { RadioToggle, RadioToggleGroup } from "@/web/components/ui/toggle-group";
+import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/shell/popover";
+import { Input } from "@/web/components/shell/text-input";
 import { noneLabel } from "@/web/lib/board";
 
 const MODES = [
@@ -73,53 +72,42 @@ export function GroupByPicker({
             setOpen(false);
           }}
         >
-          <RadioToggleGroup
+          <SingleChoice<GroupBy["by"]>
             aria-label="Columns from"
             variant="outline"
             size="sm"
             spacing={0}
             value={mode}
-            onValueChange={(v) => {
-              const picked = MODES.find(([key]) => key === v);
-              if (picked) setMode(picked[0]);
-            }}
+            onValueChange={setMode}
           >
             {MODES.map(([key, label]) => (
-              <RadioToggle key={key} value={key} className="h-8 px-2.5 text-xs">
+              <SingleChoiceItem key={key} value={key} className="h-8 px-2.5 text-xs">
                 {label}
-              </RadioToggle>
+              </SingleChoiceItem>
             ))}
-          </RadioToggleGroup>
+          </SingleChoice>
           {mode === "prefix" && (
             <>
               <FormField label="Tags starting with">
-                <Input value={prefix} onChange={(e) => setPrefix(e.target.value)} />
+                <Input value={prefix} onValueChange={setPrefix} />
               </FormField>
               <FormField label="First columns, in order">
-                <Input
-                  value={columns}
-                  placeholder="todo, doing, done"
-                  onChange={(e) => setColumns(e.target.value)}
-                />
+                <Input value={columns} placeholder="todo, doing, done" onValueChange={setColumns} />
               </FormField>
             </>
           )}
           {mode === "tags" && (
             <FormField label="A column per tag, in order">
-              <Input
-                value={tags}
-                placeholder="urgent, later"
-                onChange={(e) => setTags(e.target.value)}
-              />
+              <Input value={tags} placeholder="urgent, later" onValueChange={setTags} />
             </FormField>
           )}
           {chosen && chosen.by !== "checklist" && (
-            <Field.Root>
-              <Field.Label className="flex items-center gap-2 text-sm">
-                <Checkbox className="size-5" checked={showNone} onCheckedChange={setShowNone} />
-                Show “{noneLabel(chosen)}”
-              </Field.Label>
-            </Field.Root>
+            <Checkbox
+              className="size-5"
+              value={showNone}
+              onValueChange={setShowNone}
+              label={`Show “${noneLabel(chosen)}”`}
+            />
           )}
           {mode === "checklist" && (
             <p className="text-xs text-muted-foreground">

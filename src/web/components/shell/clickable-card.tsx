@@ -1,6 +1,4 @@
-import { mergeProps } from "@base-ui/react/merge-props";
-import { useRender } from "@base-ui/react/use-render";
-
+import { mergeProps, type RenderComponentProps, useRender } from "@/web/components/shell/render";
 import { cn } from "@/web/lib/utils";
 
 /**
@@ -13,17 +11,18 @@ export function ClickableCard({
   className,
   render,
   ...props
-}: useRender.ComponentProps<"div"> & { current?: boolean }) {
+}: RenderComponentProps<"div"> & { current?: boolean }) {
   return useRender({
     defaultTagName: "div",
     render,
     props: mergeProps<"div">(
       {
+        "data-slot": "pad-card",
         className: cn(
           "group/row relative flex flex-col rounded-lg border border-border bg-card hover:border-primary/50 data-current:border-primary",
           className,
         ),
-      },
+      } as Record<string, unknown>,
       props,
     ),
     state: { current },
@@ -37,18 +36,19 @@ export function ClickableCard({
  * another element that opens (a link, NoteOpen). A target's height even on one line: the cover is
  * the card or the row, the title the button.
  */
-export function CoverButton({ className, render, ...props }: useRender.ComponentProps<"button">) {
+export function CoverButton({ className, render, ...props }: RenderComponentProps<"button">) {
   return useRender({
     defaultTagName: "button",
     render,
     props: mergeProps<"button">(
       {
+        "data-slot": "pad-cover-button",
         ...(!render && { type: "button" as const }),
         className: cn(
           "min-h-6 min-w-0 flex-1 text-left font-semibold wrap-anywhere after:absolute after:inset-0 after:rounded-lg focus-ring-cover",
           className,
         ),
-      },
+      } as Record<string, unknown>,
       props,
     ),
   });

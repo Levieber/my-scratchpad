@@ -2,10 +2,10 @@ import { CheckIcon } from "lucide-react";
 import { useState } from "react";
 
 import { ChipButton } from "@/web/components/shell/chip";
+import { MultiChoice, MultiChoiceItem } from "@/web/components/shell/choice";
 import { ListMessage } from "@/web/components/shell/list-message";
-import { Input } from "@/web/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/ui/popover";
-import { ToggleGroup, ToggleGroupItem } from "@/web/components/ui/toggle-group";
+import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/shell/popover";
+import { Input } from "@/web/components/shell/text-input";
 import { useTags } from "@/web/hooks/notes.hook";
 import { useTagFilter } from "@/web/hooks/tag-filter.hook";
 import { matchTags } from "@/web/lib/listing";
@@ -28,37 +28,34 @@ export function TagPicker() {
           aria-label="Find a tag"
           placeholder="Find a tag…"
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onValueChange={setText}
         />
         {found.length === 0 ? (
           <ListMessage render={<output />} className="block px-2 py-1.5">
             No tag holds “{text.trim()}”.
           </ListMessage>
         ) : (
-          <ToggleGroup
+          <MultiChoice
             aria-label="All tags"
-            multiple
             orientation="vertical"
             spacing={0.5}
-            // Base UI marks the orientation as data-orientation, not the data-vertical shadcn's styles
-            // read: the column is set here.
-            className="max-h-72 w-full flex-col items-stretch overflow-y-auto"
+            className="max-h-72 w-full overflow-y-auto"
             value={selected}
             onValueChange={onValueChange}
           >
             {found.map((t) => (
-              <ToggleGroupItem
+              <MultiChoiceItem
                 key={t.tag}
                 value={t.tag}
                 size="sm"
                 className="w-full justify-start gap-2 font-normal"
               >
-                <CheckIcon className="invisible group-aria-pressed/toggle:visible" />
+                <CheckIcon className="invisible group-data-pressed/choice:visible" />
                 <span className="min-w-0 flex-1 truncate text-left">#{t.tag}</span>
                 <span className="text-xs text-muted-foreground tabular-nums">{t.count}</span>
-              </ToggleGroupItem>
+              </MultiChoiceItem>
             ))}
-          </ToggleGroup>
+          </MultiChoice>
         )}
       </PopoverContent>
     </Popover>

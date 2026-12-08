@@ -1,15 +1,6 @@
 import { useState } from "react";
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/web/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/web/components/shell/confirm-dialog";
 import { deleting } from "@/web/hooks/editor.hook";
 import { useStore } from "@/web/hooks/store.hook";
 import { deleteNote } from "@/web/hooks/trash.hook";
@@ -22,27 +13,16 @@ export function DeleteDialog() {
   const [named, setNamed] = useState<Note | null>(null);
   if (note && note !== named) setNamed(note);
   return (
-    <AlertDialog open={note !== null} onOpenChange={(open) => !open && deleting.set(null)}>
-      <AlertDialogContent size="sm">
-        <AlertDialogHeader>
-          <AlertDialogTitle className="wrap-anywhere">Delete "{named?.title}"?</AlertDialogTitle>
-          <AlertDialogDescription>
-            It goes to Recently deleted with its history, where you can restore it for 30 days.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            onClick={() => {
-              if (note) deleteNote(note);
-              deleting.set(null);
-            }}
-          >
-            Delete
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog
+      open={note !== null}
+      onOpenChange={(open) => !open && deleting.set(null)}
+      title={`Delete "${named?.title}"?`}
+      description="It goes to Recently deleted with its history, where you can restore it for 30 days."
+      confirmLabel="Delete"
+      destructive
+      onConfirm={() => {
+        if (note) deleteNote(note);
+      }}
+    />
   );
 }

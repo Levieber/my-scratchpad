@@ -1,19 +1,19 @@
 import { CopyIcon, EllipsisIcon, PencilIcon, SearchIcon, Trash2Icon } from "lucide-react";
 
 import { isLayout, type Layout, LAYOUTS } from "@/shared/layouts";
-import { Button } from "@/web/components/ui/button";
+import { Button } from "@/web/components/shell/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from "@/web/components/ui/dropdown-menu";
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuSub,
+  MenuSubContent,
+  MenuSubTrigger,
+  MenuTrigger,
+} from "@/web/components/shell/menu";
 import { useChooseLayout } from "@/web/hooks/layout.hook";
 import {
   changingSearch,
@@ -45,8 +45,15 @@ export function ViewMenu({ view: v, active }: { view: View; active: boolean }) {
     else if (v.layout !== layout) update(v, { layout });
   };
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
+    <Menu
+      onAction={(action) => {
+        if (action === "rename") renamingView.set(v);
+        else if (action === "search") changingSearch.set(v);
+        else if (action === "duplicate") duplicate(v);
+        else if (action === "delete") deletingView.set(v);
+      }}
+    >
+      <MenuTrigger
         disabled={isSaving(v)}
         render={
           <Button
@@ -61,48 +68,46 @@ export function ViewMenu({ view: v, active }: { view: View; active: boolean }) {
         aria-label={`Options for the view "${v.name}"`}
       >
         <EllipsisIcon />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-auto min-w-48">
-        <DropdownMenuItem onClick={() => renamingView.set(v)}>
+      </MenuTrigger>
+      <MenuContent align="start" className="w-auto min-w-48">
+        <MenuItem value="rename">
           <PencilIcon />
           Rename…
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => changingSearch.set(v)}>
+        </MenuItem>
+        <MenuItem value="search">
           <SearchIcon />
           Change search…
-        </DropdownMenuItem>
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger>
-            Layout: {layoutLabel(v.layout).toLowerCase()}
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent>
-            <DropdownMenuRadioGroup
+        </MenuItem>
+        <MenuSub>
+          <MenuSubTrigger>Layout: {layoutLabel(v.layout).toLowerCase()}</MenuSubTrigger>
+          <MenuSubContent>
+            <MenuRadioGroup
               value={v.layout ?? ""}
               onValueChange={(next) => {
                 if (next === "") setLayout(null);
                 else if (isLayout(next)) setLayout(next);
               }}
             >
-              <DropdownMenuRadioItem value="">Each device's choice</DropdownMenuRadioItem>
-              <DropdownMenuSeparator />
+              <MenuRadioItem value="">Each device's choice</MenuRadioItem>
+              <MenuSeparator />
               {LAYOUTS.map(({ key, label }) => (
-                <DropdownMenuRadioItem key={key} value={key}>
+                <MenuRadioItem key={key} value={key}>
                   {label}
-                </DropdownMenuRadioItem>
+                </MenuRadioItem>
               ))}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-        <DropdownMenuItem onClick={() => duplicate(v)}>
+            </MenuRadioGroup>
+          </MenuSubContent>
+        </MenuSub>
+        <MenuItem value="duplicate">
           <CopyIcon />
           Duplicate
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onClick={() => deletingView.set(v)}>
+        </MenuItem>
+        <MenuSeparator />
+        <MenuItem value="delete" destructive>
           <Trash2Icon />
           Delete view…
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </MenuItem>
+      </MenuContent>
+    </Menu>
   );
 }

@@ -75,7 +75,7 @@ describeE2E("links between notes", () => {
     expect(await missing.evaluate((el) => getComputedStyle(el).textDecorationStyle)).toBe("dotted");
 
     await missing.hover();
-    const tip = page.locator("[data-slot=tooltip-content][data-open]");
+    const tip = page.locator("[data-slot=pad-tooltip-content][data-open]");
     await eventually(async () =>
       expect(await tip.textContent()).toBe("No note yet: click to create it"),
     );

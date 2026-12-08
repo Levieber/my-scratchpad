@@ -1,7 +1,5 @@
-import { mergeProps } from "@base-ui/react/merge-props";
-import { useRender } from "@base-ui/react/use-render";
-
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
+import { mergeProps, type RenderComponentProps, useRender } from "@/web/components/shell/render";
 import { openNote } from "@/web/hooks/editor.hook";
 import type { Note } from "@/web/lib/api";
 
@@ -13,7 +11,7 @@ export function NoteOpen({
   note,
   render,
   ...props
-}: useRender.ComponentProps<"button"> & { note: Note }) {
+}: RenderComponentProps<"button"> & { note: Note }) {
   const settings = useLayoutSettings();
   return useRender({
     defaultTagName: "button",

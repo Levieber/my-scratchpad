@@ -8,11 +8,12 @@ import {
 } from "lucide-react";
 
 import { EditorMenu } from "@/web/components/editor/editor-menu";
+import { Button } from "@/web/components/shell/button";
 import { DisclosureButton } from "@/web/components/shell/disclosure-button";
 import { Hint } from "@/web/components/shell/hint";
-import { Button } from "@/web/components/ui/button";
-import { Input } from "@/web/components/ui/input";
-import { Toggle } from "@/web/components/ui/toggle";
+import { IconButton } from "@/web/components/shell/icon-button";
+import { Input } from "@/web/components/shell/text-input";
+import { Toggle } from "@/web/components/shell/toggle";
 import { removeNote, useEditor } from "@/web/hooks/editor.hook";
 import { useUnsyncedIds } from "@/web/hooks/pending.hook";
 import { usePinOf, usePinToggle } from "@/web/hooks/pins.hook";
@@ -42,11 +43,9 @@ export function EditorToolbar({
 
   return (
     <header className="flex flex-wrap items-center gap-1">
-      <Hint label="Back to list">
-        <Button variant="ghost" size="icon" aria-label="Back to list" onClick={session.close}>
-          <ArrowLeftIcon />
-        </Button>
-      </Hint>
+      <IconButton label="Back to list" onClick={session.close}>
+        <ArrowLeftIcon />
+      </IconButton>
       <Hint label={listHidden ? "Show note list" : "Hide note list"}>
         <DisclosureButton
           className="max-wide:hidden"
@@ -62,13 +61,13 @@ export function EditorToolbar({
         aria-label="Title"
         placeholder="Title"
         value={draft.title}
-        onChange={(e) => session.edit({ title: e.target.value })}
+        onValueChange={(title) => session.edit({ title })}
       />
       <Hint label="Reference: reusable rules to check work against (practices, checklists)">
         <Toggle
           className="text-caption max-wide:hidden"
-          pressed={draft.kind === "reference"}
-          onPressedChange={(on) => session.edit({ kind: on ? "reference" : "note" })}
+          value={draft.kind === "reference"}
+          onValueChange={(on) => session.edit({ kind: on ? "reference" : "note" })}
         >
           Reference
         </Toggle>
@@ -78,9 +77,9 @@ export function EditorToolbar({
           className="max-wide:hidden"
           // One name, pressed or not: a toggle's state is aria-pressed, not a new name.
           aria-label="Pin"
-          pressed={pin.pinned}
+          value={pin.pinned}
           disabled={pin.disabled}
-          onPressedChange={() => current && togglePin(current)}
+          onValueChange={() => current && togglePin(current)}
         >
           <PinIcon />
         </Toggle>
@@ -113,24 +112,21 @@ export function EditorToolbar({
       >
         <Toggle
           className="text-caption max-wide:hidden"
-          pressed={showHistory}
+          value={showHistory}
           disabled={noHistory}
-          onPressedChange={() => void session.toggleHistory()}
+          onValueChange={() => void session.toggleHistory()}
         >
           History
         </Toggle>
       </Hint>
-      <Hint label="Delete">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="hover:text-destructive max-wide:hidden"
-          aria-label="Delete"
-          onClick={() => removeNote()}
-        >
-          <Trash2Icon />
-        </Button>
-      </Hint>
+      <IconButton
+        label="Delete"
+        destructive
+        className="max-wide:hidden"
+        onClick={() => removeNote()}
+      >
+        <Trash2Icon />
+      </IconButton>
       <EditorMenu className="wide:hidden" />
     </header>
   );

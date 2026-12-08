@@ -71,7 +71,7 @@ describeE2E("layouts", () => {
           const r = el?.getBoundingClientRect();
           return r ? Math.round(r.x + r.width / 2) : null;
         };
-        const open = [...document.querySelectorAll("[data-slot=tooltip-content]")].filter(
+        const open = [...document.querySelectorAll("[data-slot=pad-tooltip-content]")].filter(
           (t) => t.textContent === "List" && !t.closest("[data-ending-style]"),
         );
         return [centre(document.activeElement), centre(open.at(-1))];
