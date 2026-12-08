@@ -46,6 +46,14 @@ export const Handlers = Notes.toLayer(
           (notes) => notes.map(summary),
         ),
       scratchpad_get: ({ id }) => client.get(id),
+      scratchpad_links: ({ id }) =>
+        Effect.all(
+          {
+            backlinks: Effect.map(client.backlinks(id), (notes) => notes.map(summary)),
+            links: client.links(id),
+          },
+          { concurrency: 2 },
+        ),
       scratchpad_create: (input) => client.create(input),
       scratchpad_append: ({ id, text, if_match }) => client.append(id, text, { ifMatch: if_match }),
       scratchpad_update: ({ id, if_match, ...patch }) =>

@@ -131,6 +131,8 @@ describe("what each adapter writes", () => {
     const settings = JSON.parse(read(join(home, ".claude", "settings.json")));
     expect(settings.env).toEqual({ PAD_AUTHOR: "claude-code" });
     expect(settings.permissions.allow).toContain("mcp__scratchpad__scratchpad_search");
+    expect(settings.permissions.allow).toContain("mcp__scratchpad__scratchpad_links");
+    expect(settings.permissions.allow).toContain("Bash(pad links:*)");
     expect(settings.permissions.allow).not.toContain("mcp__scratchpad__scratchpad_delete");
     expect(read(join(home, ".claude", "CLAUDE.md"))).toContain("## Scratchpad");
     expect(readlinkSync(join(home, ".claude", "skills", "scratchpad"))).toBe(SKILL);

@@ -60,4 +60,28 @@ describe("Client: replace and If-Match", () => {
     await withClient((c) => c.delete(n.id, { ifMatch: appended.updated_at }));
     expect(await failure((c) => c.get(n.id))).toEqual({ status: 404, code: "noteNotFound" });
   });
+
+  test("links and backlinks return resolved outgoing links and notes linking to it", async () => {
+    const target = await withClient((c) => c.create({ body: "# Link target" }));
+    const source = await withClient((c) =>
+      c.create({ body: "# Link source\nSee [[Link target]] and [[No such note]]" }),
+    );
+    const referrer = await withClient((c) =>
+      c.create({ body: `# Link referrer\nPoints to [[${source.id}]]` }),
+    );
+
+    const links = await withClient((c) => c.links(source.id));
+    expect(links).toEqual([
+      { target: "Link target", text: "Link target", note: { id: target.id, title: "Link target" } },
+      { target: "No such note", text: "No such note", note: null },
+    ]);
+
+    const backlinks = await withClient((c) => c.backlinks(source.id));
+    expect(backlinks.map((n) => n.id)).toEqual([referrer.id]);
+
+    expect(await failure((c) => c.links("missing-0001"))).toEqual({
+      status: 404,
+      code: "noteNotFound",
+    });
+  });
 });

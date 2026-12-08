@@ -67,6 +67,7 @@ describe("MCP server", () => {
         "scratchpad_diff",
         "scratchpad_get",
         "scratchpad_history",
+        "scratchpad_links",
         "scratchpad_pin",
         "scratchpad_pins",
         "scratchpad_replace",
@@ -95,6 +96,8 @@ describe("MCP server", () => {
       readOnlyHint: true,
     });
     expect(byName["scratchpad_delete"]?.annotations?.destructiveHint).toBe(true);
+    expect(byName["scratchpad_delete"]?.description).toContain("scratchpad_links");
+    expect(byName["scratchpad_links"]?.annotations?.readOnlyHint).toBe(true);
     expect(byName["scratchpad_search"]?.inputSchema.properties).toHaveProperty("query");
   });
 
@@ -493,6 +496,36 @@ describe("MCP server", () => {
     expect(tools.find((t) => t.name === "scratchpad_activity")?.annotations?.readOnlyHint).toBe(
       true,
     );
+  });
+
+  test("lists backlinks and outgoing links with scratchpad_links (read-only)", async () => {
+    const target = await call("scratchpad_create", { body: "# Links MCP target" });
+    const source = await call("scratchpad_create", {
+      body: "# Links MCP source\nSee [[Links MCP target|the target]] and [[Not created yet]]",
+    });
+    const referrer = await call("scratchpad_create", {
+      body: `# Links MCP referrer\nLinks to [[${source.data.id}]]`,
+    });
+
+    const result = await call("scratchpad_links", { id: source.data.id });
+    expect(result.isError).toBe(false);
+    expect(result.data.backlinks).toHaveLength(1);
+    expect(result.data.backlinks[0]).toMatchObject({
+      id: referrer.data.id,
+      title: "Links MCP referrer",
+    });
+    expect(result.data.backlinks[0].body).toBeUndefined();
+    expect(result.data.links).toEqual([
+      {
+        target: "Links MCP target",
+        text: "the target",
+        note: { id: target.data.id, title: "Links MCP target" },
+      },
+      { target: "Not created yet", text: "Not created yet", note: null },
+    ]);
+
+    const missing = await call("scratchpad_links", { id: "no-such-note" });
+    expect([missing.isError, missing.text]).toEqual([true, "Note not found"]);
   });
 
   test("an API error comes back as a tool error with its message", async () => {
