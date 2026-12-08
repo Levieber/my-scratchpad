@@ -131,12 +131,14 @@ const make = Effect.fnUntraced(function* ({
     create: (input: OptionalUndefined<NoteInput>) => req<Note>("POST", "/api/notes", input),
     update: (id: string, patch: OptionalUndefined<NoteInput>, options?: IfMatch) =>
       req<Note>("PATCH", note(id), patch, ifMatching(options)),
-    append: (id: string, text: string) => req<Note>("POST", `${note(id)}/append`, { text }),
+    append: (id: string, text: string, options?: IfMatch) =>
+      req<Note>("POST", `${note(id)}/append`, { text }, ifMatching(options)),
     /** Exact-text edits of its body, in order, all or none (`POST …/replace`). */
     replace: (id: string, edits: readonly Edit[], options?: IfMatch) =>
       req<Note>("POST", `${note(id)}/replace`, { edits }, ifMatching(options)),
     /** To the trash, for TRASH_DAYS; `restore` brings it back. */
-    delete: (id: string) => req<void>("DELETE", note(id)),
+    delete: (id: string, options?: IfMatch) =>
+      req<void>("DELETE", note(id), undefined, ifMatching(options)),
     restore: (id: string) => req<Note>("POST", `${note(id)}/restore`),
     tags: () => req<Tag[]>("GET", "/api/tags"),
     views: () => req<View[]>("GET", "/api/views"),

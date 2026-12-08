@@ -21,7 +21,7 @@ The HTTP API is the only way in. `shared/` is pure (no process, no `node:`/`bun`
 
 1. Shape in `src/shared/domain.ts` (Schema; the type derives from it).
 2. Storage in the area's file under `src/server/storage/`; a domain outcome is a `Schema.TaggedError` in `errors.ts`; SQL failures stay defects. Check-then-write goes in `sql.withTransaction`.
-3. Route in `server/routes.ts` via `resource(path, { GET, POST, … })`; refuse with `yield* refuse(code, status, detail?)`; map a new store error in `guard` (and `Failure` in `http.ts`); a secret path param goes in `redactedParams`.
+3. Route in `server/routes.ts` via `resource(path, { GET, POST, … })` following `docs/http.md` (`test/http.test.ts` checks `/openapi.json` against it); refuse with `yield* refuse(code, status, detail?)`; map a new store error in `guard` (and `Failure` in `http.ts`); a secret path param goes in `redactedParams`.
 4. Schema in `server/docs/openapi.ts`; `docs/llms.ts` if agents should use it.
 5. Test in `test/server/api.test.ts` (`testServer()` from `@test/support`).
 6. Clients: `client/client.ts` → a command in `cli/commands/`, a tool in `mcp/tools.ts` + `mcp/handlers.ts`, `web/lib/api.ts`. Every client gets it, through the same logic (on the server or in `shared/`, never once per client), or `docs/clients.md` says why not; `test/clients.test.ts` checks the views' rows.

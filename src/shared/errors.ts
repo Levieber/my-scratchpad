@@ -8,6 +8,7 @@ import { MAX_PINS } from "./pins";
 export const ERROR_MESSAGES = {
   invalidJson: "Request body is not valid JSON",
   invalidBody: "Request body has the wrong shape",
+  unsupportedMediaType: "Unsupported media type",
   emptyNote: "Provide a body or a title",
   emptyAppend: "Provide text to append",
   invalidKind: "Unknown kind",

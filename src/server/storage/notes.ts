@@ -217,21 +217,26 @@ export const makeNotes = (
         const cur = yield* getNote(id);
         if (!ifMatch(cur)) return yield* new NoteChanged({ id });
         if (patch.parent_id) yield* checkParent(id, patch.parent_id);
+        const body = patch.body ?? cur.body;
+        const fields = {
+          title: patch.title !== undefined ? patch.title.trim() || deriveTitle(body) : cur.title,
+          body,
+          tags: patch.tags !== undefined ? normTags(patch.tags) : cur.tags,
+          kind: patch.kind ?? cur.kind,
+        };
+        const parent_id = patch.parent_id !== undefined ? patch.parent_id : cur.parent_id;
+        const contentChanged = !sameContent(cur, fields);
+        // A no-op keeps the version, so it doesn't refuse another client's If-Match for nothing.
+        if (!contentChanged && parent_id === cur.parent_id) return cur;
         const now = yield* Clock.currentTimeMillis;
         const next: Note = {
           ...cur,
-          title:
-            patch.title !== undefined
-              ? patch.title.trim() || deriveTitle(patch.body ?? cur.body)
-              : cur.title,
-          body: patch.body ?? cur.body,
-          tags: patch.tags !== undefined ? normTags(patch.tags) : cur.tags,
-          kind: patch.kind ?? cur.kind,
+          ...fields,
           // Always later than the last write, even within one millisecond: updated_at is the
           // version clients send back in If-Match, so two writes must never share one.
           updated_at: new Date(Math.max(now, Date.parse(cur.updated_at) + 1)).toISOString(),
-          progress: progress(patch.body ?? cur.body),
-          parent_id: patch.parent_id !== undefined ? patch.parent_id : cur.parent_id,
+          progress: progress(body),
+          parent_id,
         };
         // The parent only when asked: under a page in the trash, `cur` reads none, and writing
         // that back would keep the note from going back under the page when it is restored.
@@ -243,18 +248,23 @@ export const makeNotes = (
           ...(patch.parent_id !== undefined && { parent_id: next.parent_id }),
           updated_at: next.updated_at,
         })} WHERE id = ${id}`;
-        if (!sameContent(cur, next)) yield* record(next, author);
+        if (contentChanged) yield* record(next, author);
         return next;
       }).pipe(sql.withTransaction),
     );
 
   // One transaction around the read and the write: another request's write can't land between them.
-  const append = (id: string, text: string, author = "human") =>
+  const append = (
+    id: string,
+    text: string,
+    author = "human",
+    ifMatch: (current: Note) => boolean = () => true,
+  ) =>
     run(
       Effect.gen(function* () {
         const cur = yield* getNote(id);
-        const sep = cur.body && !cur.body.endsWith("\n") ? "\n" : "";
-        return yield* update(id, { body: cur.body + sep + text }, author);
+        const sep = text && cur.body && !cur.body.endsWith("\n") ? "\n" : "";
+        return yield* update(id, { body: cur.body + sep + text }, author, ifMatch);
       }).pipe(sql.withTransaction),
     );
 
@@ -277,8 +287,6 @@ export const makeNotes = (
           const { ok: _, ...refused } = out;
           return yield* new EditRefused(refused);
         }
-        // A no-op keeps the version, so it doesn't refuse another client's If-Match for nothing.
-        if (out.body === cur.body) return cur;
         return yield* update(id, { body: out.body }, author);
       }).pipe(sql.withTransaction),
     );
@@ -363,14 +371,16 @@ export const makeNotes = (
      * Moves the note to the trash, history, pin and place kept. Its link is revoked, as before:
      * restoring a note never makes it public again behind the person's back.
      */
-    delete: (id: string) =>
+    delete: (id: string, ifMatch: (current: Note) => boolean = () => true) =>
       run(
         Effect.gen(function* () {
-          const now = yield* nowIso;
-          const rows = yield* sql`UPDATE notes SET deleted_at = ${now}
-                                  WHERE id = ${id} AND deleted_at IS NULL RETURNING id`;
-          if (!rows.length) yield* new NoteNotFound({ id });
-          else yield* sql`DELETE FROM shares WHERE note_id = ${id}`;
+          const cur = yield* getNote(id);
+          if (!ifMatch(cur)) yield* new NoteChanged({ id });
+          else {
+            const now = yield* nowIso;
+            yield* sql`UPDATE notes SET deleted_at = ${now} WHERE id = ${id} AND deleted_at IS NULL`;
+            yield* sql`DELETE FROM shares WHERE note_id = ${id}`;
+          }
         }).pipe(sql.withTransaction),
       ),
 

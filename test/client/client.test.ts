@@ -49,5 +49,15 @@ describe("Client: replace and If-Match", () => {
       c.update(n.id, { body: "kept" }, { ifMatch: done.updated_at }),
     );
     expect(updated.body).toBe("kept");
+
+    expect(await failure((c) => c.append(n.id, "line", stale))).toEqual(changed);
+    const appended = await withClient((c) =>
+      c.append(n.id, "line", { ifMatch: updated.updated_at }),
+    );
+    expect(appended.body).toBe("kept\nline");
+
+    expect(await failure((c) => c.delete(n.id, stale))).toEqual(changed);
+    await withClient((c) => c.delete(n.id, { ifMatch: appended.updated_at }));
+    expect(await failure((c) => c.get(n.id))).toEqual({ status: 404, code: "noteNotFound" });
   });
 });

@@ -48,7 +48,7 @@ Type-only imports are always fine: sharing `Note` couples nothing at runtime.
 
 ## Adding a capability
 
-1. API first: a route in `server/routes.ts`, its schema in `server/docs/openapi.ts` (and `llms.ts` if agents should know), a test in `test/server/api.test.ts`. A new shape goes in `shared/domain.ts`; a new storage outcome is a tagged error in `server/storage/errors.ts`, mapped in `guard` (`resource.ts`); the query goes in the storage file of its area.
+1. API first: a route in `server/routes.ts` following [http.md](http.md) (`test/http.test.ts` checks `/openapi.json` against it), its schema in `server/docs/openapi.ts` (and `llms.ts` if agents should know), a test in `test/server/api.test.ts`. A new shape goes in `shared/domain.ts`; a new storage outcome is a tagged error in `server/storage/errors.ts`, mapped in `guard` (`resource.ts`); the query goes in the storage file of its area.
 2. Then every client: `client/client.ts` (+ a command in `cli/commands/`, a tool in `mcp/tools.ts` and its handler in `mcp/handlers.ts`), `web/lib/api.ts`. They do it through the same logic, which lives on the server or in `src/shared/`, never once per client. A client that deliberately can't is a row in [clients.md](clients.md) saying why; `test/clients.test.ts` checks the views' rows against the API, the MCP tools and `pad`'s commands.
 
 ## Routes
@@ -96,7 +96,7 @@ A delete never removes a row: it stamps `deleted_at` on the note or view, and on
 
 ## Concurrent and offline writes
 
-A note's `updated_at` is its version: responses carry it as `ETag`, and `PATCH` with `If-Match` answers `412 noteChanged` when the note moved on. `Store.update` always advances `updated_at` by at least a millisecond. `POST` accepts a client-chosen `id` (`409 noteExists` if taken), which makes a create safe to retry. Requests run concurrently, so every check-then-write runs in one `sql.withTransaction`.
+A note's `updated_at` is its version: responses carry it as `ETag`, `GET /api/notes/{id}` answers `304` to a matching `If-None-Match`, and every write to a live note (`PATCH`, `DELETE`, `append`, `replace`) honours `If-Match` (`412 noteChanged` when stale). `Store.update` always advances `updated_at` by at least a millisecond on real changes and keeps it unchanged on a no-op. `POST` accepts a client-chosen `id` (`409 noteExists` if taken), which makes a create safe to retry. Requests run concurrently, so every check-then-write runs in one `sql.withTransaction`.
 
 The PWA builds offline editing on those two rules (`web/lib/outbox.ts`, `sync.ts`):
 

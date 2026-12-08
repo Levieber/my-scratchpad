@@ -82,18 +82,18 @@ const Create = tool(
   { body: Schema.String, title: Schema.optional(Schema.String), tags, kind, parent_id: parentId },
 ).annotate(Tool.Title, "Create note");
 
-const Append = tool(
-  "scratchpad_append",
-  "Append text to an existing note on a new line. Prefer this for logs, journals and running lists.",
-  { id, text: Schema.String },
-).annotate(Tool.Title, "Append to note");
-
 const ifMatch = Schema.optional(
   described(
     Schema.String,
     "The note's updated_at you based this on (as scratchpad_get returned it): refused if the note changed since, so another's edit isn't overwritten",
   ),
 );
+
+const Append = tool(
+  "scratchpad_append",
+  "Append text to an existing note on a new line. Prefer this for logs, journals and running lists.",
+  { id, text: Schema.String, if_match: ifMatch },
+).annotate(Tool.Title, "Append to note");
 
 const Update = tool(
   "scratchpad_update",
@@ -155,7 +155,7 @@ const Diff = tool(
 const Delete = tool(
   "scratchpad_delete",
   `Delete a scratchpad note: it goes to Recently deleted, with its history, for ${TRASH_DAYS} days, where scratchpad_restore brings it back. Only do this when the user asks.`,
-  { id },
+  { id, if_match: ifMatch },
 )
   .annotate(Tool.Title, "Delete note")
   .annotate(Tool.Destructive, true);

@@ -25,6 +25,7 @@ Use Bun for everything: `bun`, `bun test`, `bun install`, `bunx`. No Node, npm, 
 ## Rules that apply to every change
 
 - The HTTP API is the only way in: clients never import anything under `src/server/` at runtime. New capabilities land in the API first (route, `server/docs/openapi.ts`, test), then in the clients. `test/architecture.test.ts` enforces the boundaries.
+- The HTTP API follows HTTP's standards ([docs/http.md](docs/http.md)); a deliberate departure is a row there saying why, checked by `test/http.test.ts`.
 - Every client (the PWA, `pad`, MCP) has the same features through the same logic: what decides something lives on the server or in `src/shared/`, never once per client. A deliberate difference is a row in [docs/clients.md](docs/clients.md) saying why; one that isn't written there is a bug.
 - API errors are `{ error: <code from src/shared/errors.ts>, message }`. Add a code rather than inventing a string.
 - Schema changes append a migration to `src/server/storage/migrations.ts`. Never edit one that has shipped.

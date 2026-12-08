@@ -18,7 +18,10 @@ const viewName = (name: string) => name.trim().slice(0, 64);
  */
 export const readView = <Create extends boolean>(req: Request, { create }: { create: Create }) =>
   Effect.gen(function* () {
-    const body = yield* readJson(req);
+    const body = yield* readJson(
+      req,
+      create ? ["application/json"] : ["application/merge-patch+json", "application/json"],
+    );
     if (!isObject(body)) return yield* refuse("invalidBody", 400, "Expected an object");
     const { name, query, layout, options } = body;
     if ((create || name !== undefined) && !nonEmpty(name))

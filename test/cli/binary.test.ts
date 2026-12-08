@@ -202,6 +202,17 @@ describe("compiled pad", () => {
     const current = JSON.parse(all.out).updated_at as string;
     const ok = await run(["replace", id, "Plan", "Plans", "--if-match", current]);
     expect([ok.code, ok.out]).toEqual([0, id]);
+
+    const afterReplace = (await noteOf(id)).updated_at;
+    expect((await run(["append", id, "nope", "--if-match", shown.updated_at])).code).toBe(1);
+    const appended = await run(["append", id, "more", "--if-match", afterReplace, "--json"]);
+    expect(appended.code).toBe(0);
+    const afterAppend = JSON.parse(appended.out).updated_at as string;
+
+    expect((await run(["rm", id, "--if-match", afterReplace])).code).toBe(1);
+    expect((await run(["rm", id, "--if-match", afterAppend])).code).toBe(0);
+    // Keep the shared server's trash clean for the trash test below.
+    expect((await run(["trash", "purge", id])).code).toBe(0);
   });
 
   test("set changes the body from --body, --file or --file -, with its metadata in one revision", async () => {
