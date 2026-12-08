@@ -49,7 +49,7 @@ Type-only imports are always fine: sharing `Note` couples nothing at runtime.
 ## Adding a capability
 
 1. API first: a route in `server/routes.ts` following [http.md](http.md) (`test/http.test.ts` checks `/openapi.json` against it), its schema in `server/docs/openapi.ts` (and `llms.ts` if agents should know), a test in `test/server/api.test.ts`. A new shape goes in `shared/domain.ts`; a new storage outcome is a tagged error in `server/storage/errors.ts`, mapped in `guard` (`resource.ts`); the query goes in the storage file of its area.
-2. Then every client: `client/client.ts` (+ a command in `cli/commands/`, a tool in `mcp/tools.ts` and its handler in `mcp/handlers.ts`), `web/lib/api.ts`. They do it through the same logic, which lives on the server or in `src/shared/`, never once per client. A client that deliberately can't is a row in [clients.md](clients.md) saying why; `test/clients.test.ts` checks the views' rows against the API, the MCP tools and `pad`'s commands.
+2. Then every client: `client/client.ts` (+ a command in `cli/commands/`, a tool in `mcp/tools.ts` and its handler in `mcp/handlers.ts`), `web/lib/api.ts`. They do it through the same logic, which lives on the server or in `src/shared/`, never once per client. A client that deliberately can't is a row in [clients.md](clients.md) saying why; `test/clients.test.ts` checks every endpoint in `openapi.json` against the API, the MCP tools and `pad`'s commands.
 
 ## Routes
 

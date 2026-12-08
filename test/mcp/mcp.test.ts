@@ -66,18 +66,25 @@ describe("MCP server", () => {
         "scratchpad_diff",
         "scratchpad_get",
         "scratchpad_history",
+        "scratchpad_pin",
+        "scratchpad_pins",
         "scratchpad_replace",
         "scratchpad_restore",
+        "scratchpad_restore_revision",
         "scratchpad_restore_view",
+        "scratchpad_revision",
         "scratchpad_save_view",
-        "scratchpad_update_view",
-        "scratchpad_duplicate_view",
         "scratchpad_search",
         "scratchpad_share",
+        "scratchpad_share_preview",
         "scratchpad_shares",
+        "scratchpad_tags",
         "scratchpad_trash",
+        "scratchpad_unpin",
         "scratchpad_unshare",
         "scratchpad_update",
+        "scratchpad_update_view",
+        "scratchpad_duplicate_view",
         "scratchpad_views",
       ].toSorted(),
     );
@@ -306,6 +313,126 @@ describe("MCP server", () => {
     const share = tools.find((t) => t.name === "scratchpad_share");
     expect(share?.description).toContain("Only do this when the user asks");
     expect(tools.find((t) => t.name === "scratchpad_shares")?.annotations?.readOnlyHint).toBe(true);
+  });
+
+  test("lists tags with counts, and pins, lists and unpins notes", async () => {
+    const note = await call("scratchpad_create", {
+      body: "# Pinned MCP\nsome body",
+      tags: ["mcp-pin-tag"],
+    });
+    const tags = await call("scratchpad_tags", {});
+    expect(tags.data).toContainEqual({ tag: "mcp-pin-tag", count: 1 });
+
+    expect((await call("scratchpad_pin", { id: note.data.id })).data).toEqual({
+      pinned: note.data.id,
+    });
+    const pinned = await call("scratchpad_pins", {});
+    expect(pinned.data).toContainEqual(
+      expect.objectContaining({ id: note.data.id, title: "Pinned MCP" }),
+    );
+    expect(pinned.data[0].body).toBeUndefined();
+    expect((await call("scratchpad_unpin", { id: note.data.id })).data).toEqual({
+      unpinned: note.data.id,
+    });
+    expect(
+      ((await call("scratchpad_pins", {})).data as { id: string }[]).map((n) => n.id),
+    ).not.toContain(note.data.id);
+
+    const { tools } = await mcp.listTools();
+    expect(tools.find((t) => t.name === "scratchpad_tags")?.annotations?.readOnlyHint).toBe(true);
+    expect(tools.find((t) => t.name === "scratchpad_pins")?.annotations?.readOnlyHint).toBe(true);
+    for (const name of ["scratchpad_pin", "scratchpad_unpin"])
+      expect(tools.find((t) => t.name === name)?.description).toContain(
+        "Only do this when the user asks",
+      );
+  });
+
+  test("previews what sharing a note will expose without sharing it", async () => {
+    const linked = await call("scratchpad_create", { body: "# Linked target\nsecret" });
+    const parent = await call("scratchpad_create", {
+      body: `# Hub note\nSee [[${linked.data.id}]]`,
+    });
+    const preview = await call("scratchpad_share_preview", { id: parent.data.id });
+    expect(preview.data).toMatchObject({
+      share: null,
+      embedded: [],
+      linked: [{ id: linked.data.id, title: "Linked target", shared: false }],
+    });
+    // Previewing must not create any share link.
+    const shares = (await call("scratchpad_shares", {})).data as { note_id: string }[];
+    expect(shares.map((s) => s.note_id)).not.toContain(parent.data.id);
+
+    const { tools } = await mcp.listTools();
+    expect(
+      tools.find((t) => t.name === "scratchpad_share_preview")?.annotations?.readOnlyHint,
+    ).toBe(true);
+  });
+
+  test("reads a past revision whole and restores it, keeping its page and honoring if_match", async () => {
+    const parent = await call("scratchpad_create", { body: "# Folder" });
+    const created = await call("scratchpad_create", {
+      title: "First title",
+      body: "First body",
+      tags: ["v1"],
+      kind: "reference",
+      parent_id: parent.data.id,
+    });
+    // Write as a second agent so a new revision is recorded immediately.
+    const other = await connect("codex-cli");
+    try {
+      const updated = await callWith(other, "scratchpad_update", {
+        id: created.data.id,
+        title: "Second title",
+        body: "Second body",
+        tags: ["v2"],
+        kind: "note",
+      });
+      const history = (await call("scratchpad_history", { id: created.data.id })).data as {
+        id: number;
+      }[];
+      expect(history.length).toBe(2);
+      const firstRevId = history[1]!.id;
+
+      const rev = await call("scratchpad_revision", { id: created.data.id, rev: firstRevId });
+      expect(rev.data).toMatchObject({
+        id: firstRevId,
+        note_id: created.data.id,
+        title: "First title",
+        body: "First body",
+        tags: ["v1"],
+        kind: "reference",
+      });
+
+      const stale = await call("scratchpad_restore_revision", {
+        id: created.data.id,
+        rev: firstRevId,
+        if_match: created.data.updated_at,
+      });
+      expect(stale.isError).toBe(true);
+
+      const restored = await call("scratchpad_restore_revision", {
+        id: created.data.id,
+        rev: firstRevId,
+        if_match: updated.data.updated_at,
+      });
+      expect(restored.data).toMatchObject({
+        id: created.data.id,
+        title: "First title",
+        body: "First body",
+        tags: ["v1"],
+        kind: "reference",
+        parent_id: parent.data.id,
+      });
+    } finally {
+      await other.close();
+    }
+    const { tools } = await mcp.listTools();
+    expect(tools.find((t) => t.name === "scratchpad_revision")?.annotations?.readOnlyHint).toBe(
+      true,
+    );
+    expect(tools.find((t) => t.name === "scratchpad_restore_revision")?.description).toContain(
+      "Only do this when the user asks",
+    );
   });
 
   test("deletes go to Recently deleted, are restored from there, and are marked destructive", async () => {

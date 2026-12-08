@@ -389,6 +389,116 @@ describe("compiled pad", () => {
     expect((await run(["trash", "restore", "nothing"])).code).toBe(1);
   });
 
+  test("shows a past revision whole and reverts a note to it, honoring --if-match", async () => {
+    const parent = (await run(["add", "History parent"])).out;
+    const created = JSON.parse(
+      (
+        await run([
+          "add",
+          "First body line",
+          "--title",
+          "Rev One",
+          "--tag",
+          "alpha",
+          "--kind",
+          "reference",
+          "--parent",
+          parent,
+          "--json",
+        ])
+      ).out,
+    ) as Note;
+    const second = JSON.parse(
+      (
+        await run(
+          [
+            "set",
+            created.id,
+            "--title",
+            "Rev Two",
+            "--body",
+            "Second body line",
+            "--tag",
+            "beta",
+            "--kind",
+            "note",
+            "--json",
+          ],
+          "",
+          { PAD_AUTHOR: "other-author" },
+        )
+      ).out,
+    ) as Note;
+    const revs = JSON.parse((await run(["history", created.id, "--json"])).out) as { id: number }[];
+    expect(revs.length).toBe(2);
+    const firstRev = String(revs[1]!.id);
+
+    const shown = await run(["show", created.id, "--rev", firstRev]);
+    expect([shown.code, shown.out]).toEqual([0, expect.stringContaining("Rev One")]);
+    expect(shown.out).toContain("First body line");
+    const raw = await run(["show", created.id, "--rev", firstRev, "--body"]);
+    expect([raw.code, raw.out]).toEqual([0, "First body line"]);
+    const asJson = await run(["show", created.id, "--rev", firstRev, "--json"]);
+    expect([asJson.code, JSON.parse(asJson.out)]).toEqual([
+      0,
+      expect.objectContaining({ id: revs[1]!.id, title: "Rev One", body: "First body line" }),
+    ]);
+
+    const stale = await run(["revert", created.id, firstRev, "--if-match", created.updated_at]);
+    expect(stale.code).toBe(1);
+
+    const reverted = await run([
+      "revert",
+      created.id,
+      firstRev,
+      "--if-match",
+      second.updated_at,
+      "--json",
+    ]);
+    expect([reverted.code, JSON.parse(reverted.out)]).toEqual([
+      0,
+      expect.objectContaining({
+        id: created.id,
+        title: "Rev One",
+        body: "First body line",
+        tags: ["alpha"],
+        kind: "reference",
+        parent_id: parent,
+      }),
+    ]);
+  });
+
+  test("previews what pad share will expose without creating a link", async () => {
+    const target = (await run(["add", "Preview linked note"])).out;
+    const hub = (await run(["add", `Hub linking [[${target}]]`])).out;
+    const preview = await run(["share", hub, "--preview"]);
+    expect(preview.code).toBe(0);
+    expect(preview.out).toContain("not shared");
+    expect(preview.out).toContain("Preview linked note");
+    const asJson = await run(["share", hub, "--preview", "--json"]);
+    expect([asJson.code, JSON.parse(asJson.out)]).toEqual([
+      0,
+      expect.objectContaining({
+        share: null,
+        linked: [{ id: target, title: "Preview linked note", shared: false }],
+      }),
+    ]);
+    expect((await run(["shares"])).out).not.toContain(hub);
+  });
+
+  test("exports filtered by --query and --parent", async () => {
+    const page = (await run(["add", "Export parent"])).out;
+    const child = (await run(["add", "Export child unique-needle", "--parent", page])).out;
+    const byQuery = JSON.parse((await run(["export", "-", "--query", "unique-needle"])).out) as {
+      notes: Note[];
+    };
+    expect(byQuery.notes.map((n) => n.id)).toEqual([child]);
+    const byParent = JSON.parse((await run(["export", "-", "--parent", page])).out) as {
+      notes: Note[];
+    };
+    expect(byParent.notes.map((n) => n.id)).toEqual([child]);
+  });
+
   test("serves the PWA and its root files from inside the executable", async () => {
     const port = "7796";
     const proc = Bun.spawn([pad, "serve"], {

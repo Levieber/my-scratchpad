@@ -6,9 +6,21 @@ import * as Effect from "effect/Effect";
 import { id } from "@/cli/flags";
 import { out, reported } from "@/cli/root";
 import { Client } from "@/client/client";
-import type { Share } from "@/shared/domain";
+import type { Share, ShareCandidate, SharePreview } from "@/shared/domain";
 
 const shareLine = (s: Share) => `${s.url}  ${s.title}${s.via ? `  (with ${s.via})` : ""}`;
+
+const candidateLines = (label: string, items: readonly ShareCandidate[]) =>
+  items.map(
+    (c) => `  ${label}: ${c.id}  ${c.title}  (${c.shared ? "already shared" : "not shared yet"})`,
+  );
+
+const previewLines = (p: SharePreview) =>
+  [
+    p.share ? p.share.url : "(not shared)",
+    ...candidateLines("embeds", p.embedded),
+    ...candidateLines("links", p.linked),
+  ].join("\n");
 
 export const shares = Command.make(
   "shares",
@@ -31,9 +43,21 @@ export const share = Command.make(
       Flag.withDescription("Also share the notes it links to with [[…]]"),
       Flag.withDefault(false),
     ),
+    preview: Flag.Boolean("preview").pipe(
+      Flag.withDescription(
+        "Show the note's link (if any) and what --embeds and --links would share, without sharing anything",
+      ),
+      Flag.withDefault(false),
+    ),
   },
   Effect.fn(function* (a) {
-    const result = yield* (yield* Client).share(a.id, { embeds: a.embeds, links: a.links });
+    const client = yield* Client;
+    if (a.preview) {
+      const p = yield* client.sharePreview(a.id);
+      yield* out(p, () => previewLines(p));
+      return;
+    }
+    const result = yield* client.share(a.id, { embeds: a.embeds, links: a.links });
     // A note both linked and shown by a view is listed once.
     const members = new Map([...result.embedded, ...result.linked].map((s) => [s.note_id, s]));
     yield* out(result, () =>

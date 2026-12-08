@@ -24,7 +24,7 @@ The HTTP API is the only way in. `shared/` is pure (no process, no `node:`/`bun`
 3. Route in `server/routes.ts` via `resource(path, { GET, POST, … })` following `docs/http.md` (`test/http.test.ts` checks `/openapi.json` against it); refuse with `yield* refuse(code, status, detail?)`; map a new store error in `guard` (and `Failure` in `http.ts`); a secret path param goes in `redactedParams`.
 4. Schema in `server/docs/openapi.ts`; `docs/llms.ts` if agents should use it.
 5. Test in `test/server/api.test.ts` (`testServer()` from `@test/support`).
-6. Clients: `client/client.ts` → a command in `cli/commands/`, a tool in `mcp/tools.ts` + `mcp/handlers.ts`, `web/lib/api.ts`. Every client gets it, through the same logic (on the server or in `shared/`, never once per client), or `docs/clients.md` says why not; `test/clients.test.ts` checks the views' rows.
+6. Clients: `client/client.ts` → a command in `cli/commands/`, a tool in `mcp/tools.ts` + `mcp/handlers.ts`, `web/lib/api.ts`. Every client gets it, through the same logic (on the server or in `shared/`, never once per client), or `docs/clients.md` says why not; `test/clients.test.ts` checks every endpoint in `openapi.json`.
 
 ## Errors, deletes, migrations
 

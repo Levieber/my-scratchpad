@@ -1,5 +1,5 @@
 // How `pad` prints a note for a person. Pure, so it can be tested without a terminal.
-import type { Note } from "@/shared/domain";
+import type { FullRevision, Note } from "@/shared/domain";
 
 const ago = (iso: string) => {
   const s = (Date.now() - Date.parse(iso)) / 1000;
@@ -25,3 +25,9 @@ export const full = (n: Note) =>
   `${n.title}\nid: ${n.id}${n.parent_id ? ` · under ${n.parent_id}` : ""} · by ${n.author} · updated ${n.updated_at}${
     n.tags.length ? " · #" + n.tags.join(" #") : ""
   }\n\n${n.body}`;
+
+/** One past revision with its header and body, for reading. */
+export const fullRevision = (r: FullRevision) =>
+  `${r.title}\nid: ${r.note_id} · rev ${r.id} · by ${r.author} · ${r.updated_at}${
+    r.kind === "note" ? "" : ` [${r.kind}]`
+  }${r.tags.length ? " · #" + r.tags.join(" #") : ""}\n\n${r.body}`;

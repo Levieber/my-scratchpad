@@ -7,6 +7,7 @@ import * as Schema from "effect/Schema";
 import { ApiError } from "@/client/client";
 import { Kind } from "@/shared/domain";
 import { LAYOUT_KEYS, TABLE_COLUMNS } from "@/shared/layouts";
+import { MAX_PINS } from "@/shared/pins";
 import { TRASH_DAYS } from "@/shared/trash";
 
 const described = <S extends Schema.Top>(schema: S, description: string) =>
@@ -131,11 +132,29 @@ const Replace = tool(
 
 const History = tool(
   "scratchpad_history",
-  "List a note's revisions, newest first: who changed it, when, and how many lines were added/removed. Use scratchpad_diff to see a change.",
+  "List a note's revisions, newest first: who changed it, when, and how many lines were added/removed. Use scratchpad_diff to see a change, scratchpad_revision to read one whole, or scratchpad_restore_revision to restore it.",
   { id, limit },
 )
   .annotate(Tool.Title, "Note history")
   .annotate(Tool.Readonly, true);
+
+const rev = described(Schema.Int, "Revision id (from scratchpad_history)");
+
+const Revision = tool(
+  "scratchpad_revision",
+  "Read one past revision of a note whole (its title, full body, tags and kind as of that revision).",
+  { id, rev },
+)
+  .annotate(Tool.Title, "Read revision")
+  .annotate(Tool.Readonly, true);
+
+const RestoreRevision = tool(
+  "scratchpad_restore_revision",
+  "Restore a note's title, body, tags and kind to an earlier revision (keeps its page and records a new revision; history is never erased). Only do this when the user asks.",
+  { id, rev, if_match: ifMatch },
+)
+  .annotate(Tool.Title, "Restore revision")
+  .annotate(Tool.Idempotent, true);
 
 const Diff = tool(
   "scratchpad_diff",
@@ -174,9 +193,49 @@ const Trash = Tool.make("scratchpad_trash", {
   .annotate(Tool.Title, "Recently deleted")
   .annotate(Tool.Readonly, true);
 
+const Tags = Tool.make("scratchpad_tags", {
+  description: "List every tag in use across notes, with how many notes carry each.",
+  success: Schema.Unknown,
+  failure: ApiError,
+})
+  .annotate(Tool.Title, "List tags")
+  .annotate(Tool.Readonly, true);
+
+const Pins = Tool.make("scratchpad_pins", {
+  description: `List the user's pinned notes (at most ${MAX_PINS}), in the order they were pinned. Returns previews; use scratchpad_get for the full body.`,
+  success: Schema.Unknown,
+  failure: ApiError,
+})
+  .annotate(Tool.Title, "Pinned notes")
+  .annotate(Tool.Readonly, true);
+
+const Pin = tool(
+  "scratchpad_pin",
+  `Pin a note to the user's home page (at most ${MAX_PINS}). Doesn't change the note's updated_at or history. Only do this when the user asks.`,
+  { id },
+)
+  .annotate(Tool.Title, "Pin note")
+  .annotate(Tool.Idempotent, true);
+
+const Unpin = tool(
+  "scratchpad_unpin",
+  "Unpin a note from the user's home page. Only do this when the user asks.",
+  { id },
+)
+  .annotate(Tool.Title, "Unpin note")
+  .annotate(Tool.Idempotent, true);
+
+const SharePreview = tool(
+  "scratchpad_share_preview",
+  "Check a note's share link (if any) and which notes its embedded views show or it links to — what sharing with `embeds` or `links` would also make public — without sharing anything.",
+  { id },
+)
+  .annotate(Tool.Title, "Preview share")
+  .annotate(Tool.Readonly, true);
+
 const Share = tool(
   "scratchpad_share",
-  "Make a public, read-only link to a note (the same link if it has one): anyone holding it can read the note as it is now, without the token, but not its tags, author or history. Only do this when the user asks, and give them the `url`.",
+  "Make a public, read-only link to a note (the same link if it has one): anyone holding it can read the note as it is now, without the token, but not its tags, author or history. Check scratchpad_share_preview first when using `embeds` or `links`. Only do this when the user asks, and give them the `url`.",
   {
     id,
     embeds: Schema.optional(
@@ -314,16 +373,23 @@ export const Notes = Toolkit.make(
   Update,
   Replace,
   History,
+  Revision,
+  RestoreRevision,
   Diff,
   Delete,
   Restore,
   Trash,
+  Tags,
+  Pins,
+  Pin,
+  Unpin,
   Views,
   SaveView,
   UpdateView,
   DuplicateView,
   DeleteView,
   RestoreView,
+  SharePreview,
   Share,
   Unshare,
   Shares,

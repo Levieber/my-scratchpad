@@ -1,0 +1,103 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+
+import { type TestServer, testServer } from "@test/support";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
+
+import { Client, WritingAs } from "@/client/client";
+import { Handlers } from "@/mcp/handlers";
+import { Notes } from "@/mcp/tools";
+import type { FullRevision, Note, Revision, SharePreview, Tag } from "@/shared/domain";
+
+// Runs the MCP tool handlers directly in-process against a real API server (complementing the
+// stdio subprocess test in test/mcp/mcp.test.ts).
+let server: TestServer;
+let layer: Layer.Layer<Effect.Services<typeof Notes>>;
+
+beforeAll(async () => {
+  server = await testServer();
+  layer = Handlers.pipe(
+    Layer.provide(Client.layerWith({ url: server.url.origin, author: "tester" })),
+  );
+});
+
+afterAll(() => server.stop());
+
+type ToolName = keyof typeof Notes.tools;
+
+const call = (
+  name: ToolName,
+  params: Record<string, unknown> = {},
+  author?: string,
+): Promise<unknown> =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const handlers = yield* Notes;
+      const run = handlers
+        .handle(name as never, params as never)
+        .pipe(Effect.flatMap(Stream.runCollect));
+      const [outcome] = yield* author ? Effect.provideService(run, WritingAs, author) : run;
+      return outcome?.result;
+    }).pipe(Effect.provide(layer)),
+  );
+
+describe("MCP handlers (in-process)", () => {
+  test("tags, pins, share preview, revision read and restore revision", async () => {
+    const parent = (await call("scratchpad_create", { body: "# Parent" })) as Note;
+    const target = (await call("scratchpad_create", { body: "# Linked" })) as Note;
+    const note = (await call("scratchpad_create", {
+      title: "Original",
+      body: `First body linking [[${target.id}]]`,
+      tags: ["parity-tag"],
+      kind: "reference",
+      parent_id: parent.id,
+    })) as Note;
+
+    const tags = (await call("scratchpad_tags")) as Tag[];
+    expect(tags).toContainEqual({ tag: "parity-tag", count: 1 });
+
+    expect(await call("scratchpad_pin", { id: note.id })).toEqual({ pinned: note.id });
+    const pinned = (await call("scratchpad_pins")) as {
+      id: string;
+      title: string;
+      body?: string;
+    }[];
+    expect(pinned).toContainEqual(expect.objectContaining({ id: note.id, title: "Original" }));
+    expect(pinned[0]?.body).toBeUndefined();
+    expect(await call("scratchpad_unpin", { id: note.id })).toEqual({ unpinned: note.id });
+
+    const preview = (await call("scratchpad_share_preview", { id: note.id })) as SharePreview;
+    expect(preview).toMatchObject({
+      share: null,
+      linked: [{ id: target.id, title: "Linked", shared: false }],
+    });
+
+    const second = (await call(
+      "scratchpad_update",
+      { id: note.id, title: "Edited", body: "Second body", tags: ["edited"], kind: "note" },
+      "other-agent",
+    )) as Note;
+    const revs = (await call("scratchpad_history", { id: note.id })) as Revision[];
+    expect(revs).toHaveLength(2);
+    const firstRevId = revs[1]?.id;
+    const firstRev = (await call("scratchpad_revision", {
+      id: note.id,
+      rev: firstRevId,
+    })) as FullRevision;
+    expect(firstRev).toMatchObject({ title: "Original", kind: "reference", tags: ["parity-tag"] });
+
+    const restored = (await call("scratchpad_restore_revision", {
+      id: note.id,
+      rev: firstRevId,
+      if_match: second.updated_at,
+    })) as Note;
+    expect(restored).toMatchObject({
+      title: "Original",
+      body: `First body linking [[${target.id}]]`,
+      tags: ["parity-tag"],
+      kind: "reference",
+      parent_id: parent.id,
+    });
+  });
+});
