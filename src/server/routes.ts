@@ -26,8 +26,9 @@ import { openapi } from "./docs/openapi";
 import {
   authorOf,
   errorJson,
-  json,
   ifMatchOf,
+  ifNoneMatches,
+  json,
   noContent,
   noteJson,
   page,
@@ -98,12 +99,24 @@ export const routes = (
             const req = yield* request;
             const input = yield* readInput(req);
             if (!input.body?.trim() && !input.title?.trim()) return yield* refuse("emptyNote", 400);
-            return noteJson(yield* store.create(input, authorOf(req)), 201);
+            const created = yield* store.create(input, authorOf(req));
+            return noteJson(created, 201, {
+              location: `/api/notes/${encodeURIComponent(created.id)}`,
+            });
           }),
         }),
 
         resource("/api/notes/:id", {
-          GET: Effect.map(Effect.flatMap(routeId, store.get), (note) => noteJson(note)),
+          GET: Effect.gen(function* () {
+            const req = yield* request;
+            const note = yield* store.get(yield* routeId);
+            if (ifNoneMatches(req, note.updated_at))
+              return HttpServerResponse.empty({
+                status: 304,
+                headers: { etag: `"${note.updated_at}"`, "cache-control": "private, no-cache" },
+              });
+            return noteJson(note, 200, { "cache-control": "private, no-cache" });
+          }),
           PATCH: Effect.gen(function* () {
             const req = yield* request;
             const { id: _, ...patch } = yield* readInput(req);
@@ -112,7 +125,11 @@ export const routes = (
             );
           }),
           // To the trash: `POST …/restore` brings it back, `DELETE /api/trash/notes/:id` ends it.
-          DELETE: Effect.as(Effect.flatMap(routeId, store.delete), noContent),
+          DELETE: Effect.gen(function* () {
+            const req = yield* request;
+            yield* store.delete(yield* routeId, ifMatchOf(req));
+            return noContent;
+          }),
         }),
 
         resource("/api/notes/:id/restore", {
@@ -124,7 +141,9 @@ export const routes = (
             const req = yield* request;
             const text = yield* readAppendText(req);
             if (!text) return yield* refuse("emptyAppend", 400);
-            return noteJson(yield* store.append(yield* routeId, text, authorOf(req)));
+            return noteJson(
+              yield* store.append(yield* routeId, text, authorOf(req), ifMatchOf(req)),
+            );
           }),
         }),
 
@@ -199,6 +218,9 @@ export const routes = (
                 linked: membersOf(linked),
               } satisfies ShareResult,
               result.created ? 201 : 200,
+              result.created
+                ? { location: `/api/notes/${encodeURIComponent(id)}/share` }
+                : undefined,
             );
           }),
           DELETE: Effect.as(Effect.flatMap(routeId, store.unshare), noContent),
@@ -236,7 +258,8 @@ export const routes = (
           GET: polled(store.version, store.views),
           POST: Effect.gen(function* () {
             const view = yield* readView(yield* request, { create: true });
-            return json(yield* store.createView(view), 201);
+            const created = yield* store.createView(view);
+            return json(created, 201, { location: `/api/views/${encodeURIComponent(created.id)}` });
           }),
         }),
 
@@ -251,7 +274,8 @@ export const routes = (
         resource("/api/views/:id/copy", {
           POST: Effect.gen(function* () {
             const { name } = yield* readCopy(yield* request);
-            return json(yield* store.copyView(yield* routeId, name), 201);
+            const created = yield* store.copyView(yield* routeId, name);
+            return json(created, 201, { location: `/api/views/${encodeURIComponent(created.id)}` });
           }),
         }),
 

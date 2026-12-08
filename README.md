@@ -40,7 +40,7 @@ bun run build:pad  # compile `pad` after changing code
 pad add "idea: …" --tag ideas        # or: echo … | pad add
 pad ls [query] [--tag x]... [--kind reference] [--author agent] [--json]   # query: words, kind:reference, author:agent, '#tag', '#status:*', '#a|#b', in:<page>, @view; exclusions after --: pad ls -- -#log
 pad history <id> · pad diff <id> [--since <time>]   # who changed a note, and what
-pad show <id> [--body] · pad append <id> "…" · pad replace <id> [--all] [--if-match <updated_at>] -- "old" "new" · pad edit <id> · pad rm <id>
+pad show <id> [--body] · pad append <id> [--if-match <updated_at>] "…" · pad replace <id> [--all] [--if-match <updated_at>] -- "old" "new" · pad edit <id> · pad rm <id> [--if-match <updated_at>]
 pad set <id> [--body "…" | --file f.md | --file -] [--title t] [--tag x... | --add-tag x... --remove-tag y... | --clear-tags] [--kind reference] [--parent <id>|none] [--if-match <updated_at>]   # one revision
 pad show --body <id> | sed 's/old/new/' | pad set <id> --file -   # raw markdown out and back in; set reads stdin only with --file -
 pad views · pad views add <name> <query> [--layout board] [--options '<json>'] · pad views set <name> [--query q] [--layout l|none] [--options '{"groupBy":{"hideNone":true}}'] · pad views copy <name> [new-name]   # saved searches; options merge into the view's
@@ -56,6 +56,7 @@ API summary for agents: `GET /llms.txt`; full contract: `GET /openapi.json`.
 
 - [docs/self-hosting.md](docs/self-hosting.md) — run it on your machine, a server or Railway, and connect clients.
 - [docs/architecture.md](docs/architecture.md) — the API-first rule and how it's enforced, routes, error codes, migrations, tooling.
+- [docs/http.md](docs/http.md) — HTTP standards the API follows and its documented exceptions, kept in step with `/openapi.json`.
 - [docs/design-system.md](docs/design-system.md) — the PWA's tokens, components and patterns: colors and the theme, radius and type scales, focus, scrollbars, chips, long lists, limits.
 - [docs/deployment.md](docs/deployment.md) — configuration, running, Railway (IaC + the Dockerfile).
 - [docs/export-format.md](docs/export-format.md) — the export archive: its format, versions and what an import does with it.

@@ -14,7 +14,15 @@ import {
 } from "@/shared/archive";
 
 import { openapi } from "./docs/openapi";
-import { authorOf, json, readListQuery, refuse, type Request, searchParams } from "./http";
+import {
+  authorOf,
+  json,
+  readListQuery,
+  refuse,
+  type Request,
+  requireKnownType,
+  searchParams,
+} from "./http";
 
 /** A true-or-false parameter, `fallback` when absent; anything else is a mistake. */
 const readFlag = (p: URLSearchParams, name: string, fallback: boolean) =>
@@ -81,6 +89,7 @@ const tooLarge = (maxBytes: number) =>
  */
 export const importArchive = (store: Store["Service"], req: Request, maxBytes: number) =>
   Effect.gen(function* () {
+    yield* requireKnownType(req, ["application/json"]);
     if (Number(req.headers["content-length"]) > maxBytes) return yield* tooLarge(maxBytes);
     const text = yield* Effect.orDie(req.text);
     if (new TextEncoder().encode(text).length > maxBytes) return yield* tooLarge(maxBytes);

@@ -1,0 +1,63 @@
+# HTTP standards
+
+The HTTP API follows HTTP's standards so generic clients, caches, proxies and agents behave predictably. Where the API deliberately departs from a standard, it is a row in [Exceptions](#exceptions) below saying which endpoints and why. `test/http.test.ts` reads `/openapi.json` and this file together: a new route that breaks a rule fails the test until it follows the standard or is written down here.
+
+## Method semantics (RFC 9110 §9)
+
+- **Safe reads:** `GET` never changes state.
+- **Idempotent writes:** `PUT /api/pins/{id}`, `DELETE /api/pins/{id}` and `DELETE /api/notes/{id}/share` are idempotent; repeating `DELETE` on a note, view or trash entry answers `404` once gone (idempotency governs server state, not the status code: RFC 9110 §9.2.2).
+- **Creation:** `POST` creates resources on collections and sub-resources (`/api/notes`, `/api/views`, `/api/views/{id}/copy`, `/api/notes/{id}/share`).
+- **Partial update:** `PATCH` (RFC 5789) changes only the fields sent on `/api/notes/{id}` and `/api/views/{id}`. A no-op note write (`PATCH`, `replace`, `append`) leaves `updated_at` and `ETag` unchanged, writes nothing and records no revision.
+- **Method dispatch:** an unsupported method on an existing path answers `405 Method Not Allowed` with an `Allow` header listing the methods that path accepts (RFC 9110 §15.5.6).
+
+## Status codes (RFC 9110 §15)
+
+| Status                       | Meaning here                                                                                                                | Reference                        |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `200 OK`                     | Read, update, restore, already-shared link, import result                                                                   | RFC 9110 §15.3.1                 |
+| `201 Created`                | New resource created; always carries a `Location` header                                                                    | RFC 9110 §10.2.2, §15.3.2        |
+| `204 No Content`             | Delete, unshare, pin/unpin; empty body                                                                                      | RFC 9110 §15.3.5                 |
+| `304 Not Modified`           | Conditional `GET` whose `If-None-Match` matches the current `ETag`; carries `ETag`, no body                                 | RFC 9110 §15.4.5                 |
+| `400 Bad Request`            | Malformed JSON, wrong body shape, invalid query parameter, invalid parent/kind/layout/options                               | RFC 9110 §15.5.1                 |
+| `401 Unauthorized`           | Missing or wrong bearer token (checked before preconditions so unauthenticated callers never get `304` or `412`)            | RFC 9110 §15.5.2                 |
+| `404 Not Found`              | Unknown path or missing/trashed resource                                                                                    | RFC 9110 §15.5.5                 |
+| `405 Method Not Allowed`     | Method not defined on that path; carries `Allow`                                                                            | RFC 9110 §15.5.6                 |
+| `409 Conflict`               | Duplicate id or view name, pin limit, or failed `replace` match                                                             | RFC 9110 §15.5.10                |
+| `412 Precondition Failed`    | `If-Match` did not match the note's current `ETag` (`noteChanged`)                                                          | RFC 9110 §15.5.13                |
+| `413 Content Too Large`      | Import body exceeds the configured byte limit (`payloadTooLarge`)                                                           | RFC 9110 §15.5.14                |
+| `415 Unsupported Media Type` | Unknown `Content-Type` on a request body (`unsupportedMediaType`), naming accepted types; `PATCH` also sends `Accept-Patch` | RFC 9110 §15.5.16, RFC 5789 §3.1 |
+| `422 Unprocessable Content`  | Well-formed export archive from a newer format version (`unsupportedFormat`)                                                | RFC 9110 §15.5.21                |
+| `500` / `502` / `503`        | Unhandled defect (`internal`), unreachable backup bucket (`backupsUnavailable`), unreachable database (`unavailable`)       | RFC 9110 §15.6                   |
+
+## Conditional requests (RFC 9110 §13)
+
+- **Note ETags:** Every note response carries a strong `ETag: "<updated_at>"`. Each write advances `updated_at` by at least 1 ms; a no-op write keeps it.
+- **`If-Match` (RFC 9110 §13.1.1):** Every write that changes a live note (`PATCH /api/notes/{id}`, `DELETE /api/notes/{id}`, `POST /api/notes/{id}/append`, `POST /api/notes/{id}/replace`) evaluates `If-Match` inside its write transaction and answers `412 noteChanged` when stale. `*` matches any existing version.
+- **`If-None-Match` (RFC 9110 §13.1.2):** `GET /api/notes/{id}` and every polled collection (`GET /api/notes`, `/api/notes/{id}/backlinks`, `/api/notes/{id}/links`, `/api/tags`, `/api/views`, `/api/trash`, `/api/pins`, `/api/shares`) compare `If-None-Match` weakly (quoted, `W/"…"`, comma-separated lists, `*`) and answer `304` with `ETag` and `Cache-Control: private, no-cache` when nothing changed.
+- **No-store responses:** Secret or bulk downloads (`GET /api/shared/{token}`, `GET /api/export`, `GET /api/backups/{name}`) send `Cache-Control: no-store`.
+
+## Media types (RFC 9110 §8.3, RFC 6839)
+
+- **JSON and `+json`:** Every endpoint that reads JSON accepts `application/json` and any `<type>/<subtype>+json` structured syntax suffix (RFC 6839), including `application/merge-patch+json`.
+- **Unknown types refused:** Any `Content-Type` outside the known types (`multipart/form-data`, `application/octet-stream`, `application/xml`, …) answers `415 unsupportedMediaType` naming the types the endpoint takes.
+
+## PATCH and JSON Merge Patch (RFC 5789, RFC 7396)
+
+- `PATCH /api/notes/{id}` applies partial field updates from JSON (or replaces the body from `text/plain`) and sends `Accept-Patch: application/json, text/plain` on `415` (RFC 5789 §3.1).
+- `PATCH /api/views/{id}` documents `application/merge-patch+json` beside `application/json` and sends `Accept-Patch: application/merge-patch+json, application/json` on `415`. Its `options` field merges recursively per RFC 7396 (`null` removes a key), with one exception for `groupBy` below.
+
+## Exceptions
+
+Every deliberate departure from the standards above. `test/http.test.ts` checks that every endpoint named here exists in `/openapi.json`; a row whose name starts with `No Location`, `No If-Match` or `No 415` exempts its endpoints from that rule.
+
+| Exception                                                           | Standard                | Endpoints                                                                                                                                                                                | Reason                                                                                                                                                                                                                                                 |
+| ------------------------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Error body is `{ error, message }` instead of Problem Details       | RFC 9457                | all                                                                                                                                                                                      | Every client branches on the stable `error` code (`src/shared/errors.ts`) and reads `message`; changing to `application/problem+json` would break existing clients.                                                                                    |
+| Bare `updated_at` accepted in `If-Match`                            | RFC 9110 §13.1.1        | `PATCH /api/notes/{id}`, `DELETE /api/notes/{id}`, `POST /api/notes/{id}/append`, `POST /api/notes/{id}/replace`                                                                         | Agents and shell scripts pass `updated_at` straight from JSON without quoting it; quoted ETags, weak tags and `*` are also accepted.                                                                                                                   |
+| `text/plain`, form-encoded and untyped bodies read as raw note text | RFC 9110 §8.3, §15.5.16 | `POST /api/notes`, `PATCH /api/notes/{id}`, `POST /api/notes/{id}/append`                                                                                                                | `curl -d 'text'` defaults to `application/x-www-form-urlencoded` and pipes often send `text/plain` or no `Content-Type`; the body is stored byte-for-byte (not form-decoded) so scripts and `/llms.txt` examples keep working.                         |
+| JSON endpoints accept `text/plain`, form-encoded and untyped bodies | RFC 9110 §15.5.16       | `POST /api/notes/{id}/replace`, `POST /api/notes/{id}/share`, `POST /api/views`, `PATCH /api/views/{id}`, `POST /api/views/{id}/copy`, `POST /api/import`                                | `curl -d '{…}'` sends `application/x-www-form-urlencoded` and some HTTP clients omit `Content-Type` or send `text/plain`; `415` is reserved for media types no client sends (`multipart/form-data`, `application/xml`, `application/octet-stream`, …). |
+| Actions are `POST` sub-resources                                    | RFC 9110 §9.3           | `POST /api/notes/{id}/append`, `POST /api/notes/{id}/replace`, `POST /api/notes/{id}/restore`, `POST /api/notes/{id}/share`, `POST /api/views/{id}/copy`, `POST /api/views/{id}/restore` | Atomic server-side operations (concurrent append, all-or-nothing exact edits, trash restore, idempotent share creation, copy with free-name picking) map cleanly to dedicated `POST` sub-resources.                                                    |
+| `groupBy` replaces wholesale when `by` is present (`retainKeys`)    | RFC 7396                | `PATCH /api/views/{id}`                                                                                                                                                                  | Switching board grouping (`prefix` ↔ `tags` ↔ `checklist`) would otherwise leave stale keys from the old grouping mixed into the new one; a `groupBy` naming `by` keeps only the keys sent, while one without `by` merges normally (#88).              |
+| Views carry no version (`ETag` / `If-Match`)                        | RFC 9110 §13            | `PATCH /api/views/{id}`, `DELETE /api/views/{id}`                                                                                                                                        | Saved views have no `updated_at` or `ETag`, and `options` merge per key so concurrent layout tweaks rarely conflict; conditional writes apply to notes only.                                                                                           |
+| View `Location` has no `GET /api/views/{id}`                        | RFC 9110 §10.2.2        | `POST /api/views`, `POST /api/views/{id}/copy`                                                                                                                                           | `Location` identifies the created view resource (`/api/views/{id}`, where `PATCH` and `DELETE` live), while reads fetch the full small list from `GET /api/views`.                                                                                     |
+| No If-Match on restoring a trashed note                             | RFC 9110 §13.1.1        | `POST /api/notes/{id}/restore`                                                                                                                                                           | A note in Recently deleted cannot be edited while in the trash, so its `updated_at` cannot change between listing the trash and restoring it.                                                                                                          |

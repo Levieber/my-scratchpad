@@ -1050,3 +1050,307 @@ describe("conditional reads of the polled collections", () => {
     }
   });
 });
+
+describe("HTTP standards", () => {
+  const raw = async (
+    method: string,
+    path: string,
+    body?: BodyInit,
+    headers: Record<string, string> = {},
+  ) => {
+    const s = server ?? (await boot());
+    const res = await fetch(new URL(path, s.url), {
+      method,
+      headers,
+      ...(body !== undefined && { body }),
+    });
+    const text = await res.text();
+    let data: any = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = text;
+    }
+    return { status: res.status, headers: res.headers, data };
+  };
+
+  test("no-op PATCH keeps updated_at, ETag, polled version and history; stale If-Match still refuses", async () => {
+    const page = (await call("POST", "/api/notes", { body: "# Project" })).data as Note;
+    const created = await call("POST", "/api/notes", {
+      body: "# Plan\nline one",
+      tags: ["Home"],
+      kind: "reference",
+      parent_id: page.id,
+    });
+    const note = created.data as Note;
+    const etag = created.headers.get("etag")!;
+    const listEtag = (await call("GET", "/api/notes")).headers.get("etag")!;
+    const revisionsBefore = (await call("GET", `/api/notes/${note.id}/revisions`)).data;
+
+    // Every flavour of no-op: empty patch, identical fields, whitespace title deriving the same
+    // title, unnormalized tags normalizing to the same list, and same parent_id.
+    const noops = [
+      {},
+      { title: "Plan", body: "# Plan\nline one", tags: ["HOME", "home"], kind: "reference" },
+      { title: "   " },
+      { parent_id: page.id },
+    ];
+    for (const patch of noops) {
+      const res = await call("PATCH", `/api/notes/${note.id}`, patch, {
+        "x-pad-author": "someone-else",
+      });
+      expect([patch, res.status, res.data.updated_at, res.headers.get("etag")]).toEqual([
+        patch,
+        200,
+        note.updated_at,
+        etag,
+      ]);
+    }
+    // Nothing was written: the polled collection ETag and revision list didn't move.
+    expect((await call("GET", "/api/notes", undefined, { "if-none-match": listEtag })).status).toBe(
+      304,
+    );
+    expect((await call("GET", `/api/notes/${note.id}/revisions`)).data).toEqual(revisionsBefore);
+
+    // Another client holding the original ETag still succeeds, while a stale If-Match on a no-op
+    // is still refused with 412.
+    const staleNoop = await call(
+      "PATCH",
+      `/api/notes/${note.id}`,
+      { title: "Plan" },
+      { "if-match": '"2000-01-01T00:00:00.000Z"' },
+    );
+    expect([staleNoop.status, staleNoop.data.error]).toEqual([412, "noteChanged"]);
+    expect(
+      (await call("PATCH", `/api/notes/${note.id}`, { body: "changed" }, { "if-match": etag }))
+        .status,
+    ).toBe(200);
+  });
+
+  test("201 Created responses carry Location", async () => {
+    const note = await call("POST", "/api/notes", { body: "located" });
+    expect([note.status, note.headers.get("location")]).toEqual([
+      201,
+      `/api/notes/${note.data.id}`,
+    ]);
+
+    const view = await call("POST", "/api/views", { name: "Located", query: "#loc" });
+    expect([view.status, view.headers.get("location")]).toEqual([
+      201,
+      `/api/views/${view.data.id}`,
+    ]);
+
+    const copy = await call("POST", `/api/views/${view.data.id}/copy`);
+    expect([copy.status, copy.headers.get("location")]).toEqual([
+      201,
+      `/api/views/${copy.data.id}`,
+    ]);
+
+    const firstShare = await call("POST", `/api/notes/${note.data.id}/share`);
+    expect([firstShare.status, firstShare.headers.get("location")]).toEqual([
+      201,
+      `/api/notes/${note.data.id}/share`,
+    ]);
+    const existingShare = await call("POST", `/api/notes/${note.data.id}/share`);
+    expect([existingShare.status, existingShare.headers.get("location")]).toEqual([200, null]);
+  });
+
+  test("If-Match is honoured on DELETE and append, as on PATCH and replace", async () => {
+    const { data: n } = await call("POST", "/api/notes", { body: "v1" });
+    const appended = await call(
+      "POST",
+      `/api/notes/${n.id}/append`,
+      { text: "v2" },
+      { "if-match": `"${n.updated_at}"` },
+    );
+    expect([appended.status, appended.data.body]).toEqual([200, "v1\nv2"]);
+
+    const staleAppend = await call(
+      "POST",
+      `/api/notes/${n.id}/append`,
+      { text: "lost" },
+      { "if-match": n.updated_at },
+    );
+    expect([staleAppend.status, staleAppend.data.error]).toEqual([412, "noteChanged"]);
+    expect((await call("GET", `/api/notes/${n.id}`)).data.body).toBe("v1\nv2");
+
+    const staleDelete = await call("DELETE", `/api/notes/${n.id}`, undefined, {
+      "if-match": n.updated_at,
+    });
+    expect([staleDelete.status, staleDelete.data.error]).toEqual([412, "noteChanged"]);
+    expect((await call("GET", `/api/notes/${n.id}`)).status).toBe(200);
+
+    const deleted = await call("DELETE", `/api/notes/${n.id}`, undefined, {
+      "if-match": `"${appended.data.updated_at}"`,
+    });
+    expect(deleted.status).toBe(204);
+    expect((await call("GET", `/api/notes/${n.id}`)).status).toBe(404);
+  });
+
+  test("GET /api/notes/{id} answers 304 to a matching If-None-Match", async () => {
+    const { data: n, headers } = await call("POST", "/api/notes", { body: "cached" });
+    const etag = headers.get("etag")!;
+
+    for (const inm of [etag, `W/${etag}`, `"other", ${etag}`, "*"]) {
+      const res = await call("GET", `/api/notes/${n.id}`, undefined, { "if-none-match": inm });
+      expect([inm, res.status, res.data, res.headers.get("etag")]).toEqual([inm, 304, null, etag]);
+    }
+
+    const stale = await call("GET", `/api/notes/${n.id}`, undefined, { "if-none-match": '"old"' });
+    expect([stale.status, stale.data.body, stale.headers.get("etag")]).toEqual([
+      200,
+      "cached",
+      etag,
+    ]);
+
+    const updated = await call("PATCH", `/api/notes/${n.id}`, { body: "fresh" });
+    const refetched = await call("GET", `/api/notes/${n.id}`, undefined, { "if-none-match": etag });
+    expect([refetched.status, refetched.data.body, refetched.headers.get("etag")]).toEqual([
+      200,
+      "fresh",
+      updated.headers.get("etag"),
+    ]);
+
+    expect(
+      (await call("GET", "/api/notes/missing-0001", undefined, { "if-none-match": "*" })).status,
+    ).toBe(404);
+  });
+
+  test("unauthorized GET /api/notes/{id} with If-None-Match gets 401, not 304", async () => {
+    await boot("secret");
+    const { data: n } = await call(
+      "POST",
+      "/api/notes",
+      { body: "private" },
+      { authorization: "Bearer secret" },
+    );
+    const res = await call("GET", `/api/notes/${n.id}`, undefined, { "if-none-match": "*" });
+    expect([res.status, res.data.error]).toEqual([401, "unauthorized"]);
+  });
+
+  test("application/merge-patch+json and any +json media type are read as JSON", async () => {
+    const note = (
+      await raw("POST", "/api/notes", JSON.stringify({ title: "Custom", body: "v1" }), {
+        "content-type": "application/vnd.pad+json; charset=utf-8",
+      })
+    ).data as Note;
+    expect([note.title, note.body]).toEqual(["Custom", "v1"]);
+
+    // Sending merge-patch+json to PATCH /api/notes/{id} parses it as JSON rather than storing it
+    // as the raw markdown body.
+    const patchedNote = await raw(
+      "PATCH",
+      `/api/notes/${note.id}`,
+      JSON.stringify({ title: "Patched" }),
+      { "content-type": "application/merge-patch+json" },
+    );
+    expect([patchedNote.status, patchedNote.data.title, patchedNote.data.body]).toEqual([
+      200,
+      "Patched",
+      "v1",
+    ]);
+
+    const view = (
+      await call("POST", "/api/views", {
+        name: "Board",
+        query: "#work",
+        layout: "board",
+        options: { sort: { by: "title", desc: true } },
+      })
+    ).data;
+    const patchedView = await raw(
+      "PATCH",
+      `/api/views/${view.id}`,
+      JSON.stringify({ options: { sort: { desc: null } } }),
+      { "content-type": "application/merge-patch+json; charset=utf-8" },
+    );
+    expect([patchedView.status, patchedView.data.options]).toEqual([
+      200,
+      { sort: { by: "title" } },
+    ]);
+  });
+
+  test("unknown Content-Type answers 415 unsupportedMediaType (with Accept-Patch on PATCH)", async () => {
+    const note = (await call("POST", "/api/notes", { body: "v1" })).data as Note;
+    const view = (await call("POST", "/api/views", { name: "V", query: "#v" })).data;
+
+    const endpoints: [string, string, string, boolean][] = [
+      ["POST", "/api/notes", "application/xml", false],
+      ["PATCH", `/api/notes/${note.id}`, "multipart/form-data; boundary=abc", true],
+      ["POST", `/api/notes/${note.id}/append`, "application/octet-stream", false],
+      ["POST", `/api/notes/${note.id}/replace`, "application/xml", false],
+      ["POST", `/api/notes/${note.id}/share`, "application/xml", false],
+      ["POST", "/api/views", "application/octet-stream", false],
+      ["PATCH", `/api/views/${view.id}`, "application/xml", true],
+      ["POST", `/api/views/${view.id}/copy`, "application/xml", false],
+      ["POST", "/api/import", "multipart/form-data; boundary=abc", false],
+    ];
+    for (const [method, path, contentType, isPatch] of endpoints) {
+      const res = await raw(method, path, "<body/>", { "content-type": contentType });
+      expect([method, path, res.status, res.data.error]).toEqual([
+        method,
+        path,
+        415,
+        "unsupportedMediaType",
+      ]);
+      expect(res.data.message).toContain("application/json");
+      if (isPatch) expect(res.headers.get("accept-patch")).toContain("application/json");
+      else expect(res.headers.get("accept-patch")).toBeNull();
+    }
+    const viewPatch415 = await raw("PATCH", `/api/views/${view.id}`, "<v/>", {
+      "content-type": "application/xml",
+    });
+    expect(viewPatch415.headers.get("accept-patch")).toContain("application/merge-patch+json");
+  });
+
+  test("text/plain, form-encoded and untyped bodies keep working where they do today", async () => {
+    const s = server ?? (await boot());
+    // Form-encoded (curl -d) is kept as sent, not URL-decoded.
+    const form = await raw("POST", "/api/notes", "a=1&b=2+3", {
+      "content-type": "application/x-www-form-urlencoded",
+    });
+    expect([form.status, form.data.body]).toEqual([201, "a=1&b=2+3"]);
+
+    // text/plain and form-encoded on PATCH and append.
+    const plainPatch = await raw("PATCH", `/api/notes/${form.data.id}`, "plain body", {
+      "content-type": "text/plain; charset=utf-8",
+    });
+    expect([plainPatch.status, plainPatch.data.body]).toEqual([200, "plain body"]);
+
+    const formAppend = await raw("POST", `/api/notes/${form.data.id}/append`, "k=v&x=1", {
+      "content-type": "application/x-www-form-urlencoded",
+    });
+    expect([formAppend.status, formAppend.data.body]).toEqual([200, "plain body\nk=v&x=1"]);
+
+    // Untyped body (no Content-Type header at all, using raw Uint8Array so fetch doesn't add text/plain).
+    const untyped = await fetch(new URL("/api/notes", s.url), {
+      method: "POST",
+      body: new TextEncoder().encode("untyped note"),
+    });
+    expect(untyped.status).toBe(201);
+    expect((await untyped.json()).body).toBe("untyped note");
+
+    // JSON endpoints still accept form-encoded (curl -d '{...}'), text/plain and untyped JSON.
+    const curlView = await raw(
+      "POST",
+      "/api/views",
+      JSON.stringify({ name: "From curl", query: "#curl" }),
+      { "content-type": "application/x-www-form-urlencoded" },
+    );
+    expect(curlView.status).toBe(201);
+
+    const untypedReplace = await fetch(new URL(`/api/notes/${form.data.id}/replace`, s.url), {
+      method: "POST",
+      body: new TextEncoder().encode(JSON.stringify({ edits: [{ old: "plain", new: "updated" }] })),
+    });
+    expect(untypedReplace.status).toBe(200);
+
+    const plainImport = await raw(
+      "POST",
+      "/api/import",
+      JSON.stringify([{ id: "plain-import-1", body: "imported" }]),
+      { "content-type": "text/plain" },
+    );
+    expect([plainImport.status, plainImport.data.created]).toEqual([200, 1]);
+  });
+});

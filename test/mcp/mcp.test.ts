@@ -148,6 +148,33 @@ describe("MCP server", () => {
       if_match: done.data.updated_at,
     });
     expect(ok.data.body).toBe("kept");
+
+    const staleAppend = await call("scratchpad_append", {
+      id: n.id,
+      text: "missed",
+      if_match: n.updated_at,
+    });
+    expect([staleAppend.isError, staleAppend.text]).toEqual([
+      true,
+      expect.stringContaining("changed"),
+    ]);
+    const appended = await call("scratchpad_append", {
+      id: n.id,
+      text: "added",
+      if_match: ok.data.updated_at,
+    });
+    expect(appended.data.body).toBe("kept\nadded");
+
+    const staleDelete = await call("scratchpad_delete", { id: n.id, if_match: n.updated_at });
+    expect([staleDelete.isError, staleDelete.text]).toEqual([
+      true,
+      expect.stringContaining("changed"),
+    ]);
+    const deleted = await call("scratchpad_delete", {
+      id: n.id,
+      if_match: appended.data.updated_at,
+    });
+    expect(deleted.data).toMatchObject({ deleted: n.id });
   });
 
   test("another client writes under its own name, normalized", async () => {

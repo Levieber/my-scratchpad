@@ -38,6 +38,7 @@ export class HttpError extends Data.TaggedError("HttpError")<{
   code: ErrorCode;
   status: number;
   message: string;
+  headers?: Record<string, string> | undefined;
 }> {}
 
 /** Everything a handler may fail with; each becomes an error response in `guard`. */
@@ -57,14 +58,21 @@ export type Failure =
   | ShareNotFound
   | DatabaseUnavailable;
 
-export const refuse = (code: ErrorCode, status: number, detail?: string) =>
-  new HttpError({ code, status, message: detail ?? ERROR_MESSAGES[code] });
+export const refuse = (
+  code: ErrorCode,
+  status: number,
+  detail?: string,
+  headers?: Record<string, string>,
+) => new HttpError({ code, status, message: detail ?? ERROR_MESSAGES[code], headers });
 
-export const json = (data: unknown, status = 200) =>
-  HttpServerResponse.jsonUnsafe(data, { status });
+export const json = (data: unknown, status = 200, headers?: Record<string, string>) =>
+  HttpServerResponse.jsonUnsafe(data, { status, headers });
 // The note's updated_at is its version: what If-Match compares against.
-export const noteJson = (note: Note, status = 200) =>
-  HttpServerResponse.jsonUnsafe(note, { status, headers: { etag: `"${note.updated_at}"` } });
+export const noteJson = (note: Note, status = 200, headers?: Record<string, string>) =>
+  HttpServerResponse.jsonUnsafe(note, {
+    status,
+    headers: { etag: `"${note.updated_at}"`, ...headers },
+  });
 export const errorJson = (
   code: ErrorCode,
   status: number,
@@ -75,10 +83,48 @@ export const errorJson = (
 
 export const noContent = HttpServerResponse.empty({ status: 204 });
 
-const isJson = (req: Request) => (req.headers["content-type"] ?? "").includes("application/json");
+const TEXT_TYPES = new Set(["text/plain", "application/x-www-form-urlencoded"]);
+const NOTE_TYPES = ["application/json", "text/plain"] as const;
 
-export const readJson = (req: Request) =>
-  Effect.mapError(req.json, () => refuse("invalidJson", 400));
+/** The bare `type/subtype` of Content-Type, lowercased and stripped of parameters, or undefined. */
+const mediaType = (req: Request): string | undefined => {
+  const raw = req.headers["content-type"]?.split(";", 1)[0]?.trim().toLowerCase();
+  return raw || undefined;
+};
+
+/** RFC 6839: `application/json` or any `<type>/<subtype>+json` structured syntax suffix. */
+const isJsonType = (type: string | undefined) =>
+  type !== undefined &&
+  (type === "application/json" || /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+\+json$/.test(type));
+
+/**
+ * Refuses unknown media types (multipart, XML, binary, …) with `415 unsupportedMediaType` naming
+ * `accepted`, plus `Accept-Patch` on a PATCH (RFC 5789 §3.1). JSON (`application/json` and any
+ * `+json`), `text/plain`, `application/x-www-form-urlencoded` and untyped bodies keep working for
+ * `curl -d` and shell pipes (docs/http.md).
+ */
+export const requireKnownType = (req: Request, accepted: readonly string[]) => {
+  const type = mediaType(req);
+  if (type === undefined || isJsonType(type) || TEXT_TYPES.has(type)) return Effect.void;
+  const list =
+    accepted.length <= 1
+      ? (accepted[0] ?? "application/json")
+      : `${accepted.slice(0, -1).join(", ")} or ${accepted.at(-1)}`;
+  const headers = req.method === "PATCH" ? { "accept-patch": accepted.join(", ") } : undefined;
+  return Effect.fail(
+    refuse(
+      "unsupportedMediaType",
+      415,
+      `Unsupported Content-Type "${type}"; send ${list}`,
+      headers,
+    ),
+  );
+};
+
+const parseJson = (req: Request) => Effect.mapError(req.json, () => refuse("invalidJson", 400));
+
+export const readJson = (req: Request, accepted: readonly string[] = ["application/json"]) =>
+  Effect.andThen(requireKnownType(req, accepted), parseJson(req));
 
 const kindError = () => refuse("invalidKind", 400, `kind must be one of: ${KIND_NAMES.join(", ")}`);
 
@@ -86,9 +132,11 @@ const decodeInput = Schema.decodeUnknownEffect(NoteInput);
 
 export const readInput = (req: Request) =>
   Effect.gen(function* () {
-    // Anything else (text/plain, curl -d default form encoding) is treated as the raw body.
-    if (!isJson(req)) return { body: yield* Effect.orDie(req.text) } satisfies NoteInput;
-    const body = yield* readJson(req);
+    yield* requireKnownType(req, NOTE_TYPES);
+    // text/plain, curl -d default form encoding, or untyped is treated as the raw body.
+    if (!isJsonType(mediaType(req)))
+      return { body: yield* Effect.orDie(req.text) } satisfies NoteInput;
+    const body = yield* parseJson(req);
     // An unknown kind has its own code, so a client can tell it from a malformed body.
     return yield* Effect.mapError(decodeInput(body), (error) =>
       failedField(error) === "kind" ? kindError() : refuse("invalidBody", 400, inputProblem(error)),
@@ -118,8 +166,9 @@ export const readEdits = (req: Request) =>
 
 export const readAppendText = (req: Request) =>
   Effect.gen(function* () {
-    if (!isJson(req)) return yield* Effect.orDie(req.text);
-    const body = yield* readJson(req);
+    yield* requireKnownType(req, NOTE_TYPES);
+    if (!isJsonType(mediaType(req))) return yield* Effect.orDie(req.text);
+    const body = yield* parseJson(req);
     const text = body && typeof body === "object" && "text" in body ? body["text"] : undefined;
     if (text !== undefined && typeof text !== "string")
       return yield* refuse("invalidBody", 400, "text must be a string");
@@ -129,6 +178,7 @@ export const readAppendText = (req: Request) =>
 /** A body that may be left out (an empty object then), or else must be a JSON object. */
 export const readOptionalObject = (req: Request) =>
   Effect.gen(function* () {
+    yield* requireKnownType(req, ["application/json"]);
     const text = yield* Effect.orDie(req.text);
     if (!text.trim()) return {};
     const body: unknown = yield* Effect.try({
@@ -164,15 +214,24 @@ const entityTags = (header: string) =>
       .replace(/^"(.*)"$/, "$1"),
   );
 
+const tagMatches = (header: string, tag: string) => {
+  const tags = entityTags(header);
+  return tags.includes("*") || tags.includes(tag);
+};
+
 /** The request's If-Match, as a check of the note a write is about to change. */
 export const ifMatchOf = (req: Request) => (note: Note) => matches(req.headers["if-match"], note);
 
 /** If-Match against a note: its updated_at, quoted as in the ETag or bare, or `*` for any. */
 export function matches(header: string | undefined, note: Note): boolean {
-  if (header === undefined) return true;
-  const tags = entityTags(header);
-  return tags.includes("*") || tags.includes(note.updated_at);
+  return header === undefined || tagMatches(header, note.updated_at);
 }
+
+/** Whether the request's If-None-Match matches `tag` (RFC 9110 §13.1.2, weak comparison). */
+export const ifNoneMatches = (req: Request, tag: string): boolean => {
+  const held = req.headers["if-none-match"];
+  return held !== undefined && tagMatches(held, tag);
+};
 
 const revalidate = (version: string) => ({
   // Weak, since a proxy may compress the body. Cached but checked on every use: a client that
@@ -191,12 +250,8 @@ export const polled = <E, R>(version: Effect.Effect<string>, read: Effect.Effect
     // The version is read before the data: a write in between leaves the data newer than its
     // version, and the next poll just asks again. The other order could pin old data to a new one.
     const current = yield* version;
-    const held = req.headers["if-none-match"];
-    if (held !== undefined) {
-      const tags = entityTags(held);
-      if (tags.includes("*") || tags.includes(current))
-        return HttpServerResponse.empty({ status: 304, headers: revalidate(current) });
-    }
+    if (ifNoneMatches(req, current))
+      return HttpServerResponse.empty({ status: 304, headers: revalidate(current) });
     return HttpServerResponse.jsonUnsafe(yield* read, { headers: revalidate(current) });
   });
 

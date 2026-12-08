@@ -65,14 +65,16 @@ export const show = Command.make(
 
 export const append = Command.make(
   "append",
-  { id, text: words("text") },
+  { id, text: words("text"), ifMatch },
   Effect.fn(function* (a) {
     const text = yield* textArg(a.text);
     if (!text) {
       yield* usage("Nothing to append.");
       return;
     }
-    const n = yield* (yield* Client).append(a.id, text);
+    const n = yield* (yield* Client).append(a.id, text, {
+      ifMatch: Option.getOrUndefined(a.ifMatch),
+    });
     yield* out(n, () => n.id);
   }, reported),
 ).pipe(Command.withDescription("Append a line (text or stdin)"));
@@ -240,9 +242,9 @@ export const set = Command.make(
 
 export const rm = Command.make(
   "rm",
-  { id },
+  { id, ifMatch },
   Effect.fn(function* (a) {
-    yield* (yield* Client).delete(a.id);
+    yield* (yield* Client).delete(a.id, { ifMatch: Option.getOrUndefined(a.ifMatch) });
     yield* out(
       { deleted: a.id, trash: true },
       () =>

@@ -217,23 +217,27 @@ const ifMatchHeader = {
 };
 const json = (schema: object) => ({ content: { "application/json": { schema } } });
 const notFound = { description: "Not found", ...json({ $ref: "#/components/schemas/Error" }) };
-const noteResponse = (description: string) => ({
-  description,
-  headers: {
-    ETag: {
-      description: "The note's updated_at, quoted; send it back in If-Match",
-      schema: { type: "string" },
-    },
+const noteEtag = {
+  ETag: {
+    description: "The note's updated_at, quoted; send it back in If-Match or If-None-Match",
+    schema: { type: "string" },
   },
+};
+const locationHeader = (description: string) => ({
+  Location: { description, schema: { type: "string", format: "uri-reference" } },
+});
+const noteResponse = (description: string, headers: Record<string, object> = {}) => ({
+  description,
+  headers: { ...noteEtag, ...headers },
   ...json({ $ref: "#/components/schemas/Note" }),
 });
-// The collections a client polls answer 304 to the ETag it already holds.
+// Notes and polled collections answer 304 to the ETag the client already holds.
 const ifNoneMatch = {
   name: "If-None-Match",
   in: "header",
   schema: { type: "string" },
   description:
-    "The ETag of the last answer: if nothing was written since, the answer is 304 with no body",
+    "The ETag of the last answer: if nothing changed since, the answer is 304 with no body",
 };
 const ExportedRevision = {
   type: "object",
@@ -364,6 +368,21 @@ const polledResponses = (description: string, schema: object) => ({
 });
 const error = (description: string) => ({
   description,
+  ...json({ $ref: "#/components/schemas/Error" }),
+});
+const preconditionFailed = error(
+  "The note changed since If-Match (noteChanged): fetch it, merge, retry",
+);
+const unsupportedMediaType = (accepted: readonly string[], patch = false) => ({
+  description: `Unsupported Content-Type (unsupportedMediaType); send ${accepted.join(", ")}`,
+  ...(patch && {
+    headers: {
+      "Accept-Patch": {
+        description: "Media types accepted by PATCH on this resource (RFC 5789)",
+        schema: { type: "string", example: accepted.join(", ") },
+      },
+    },
+  }),
   ...json({ $ref: "#/components/schemas/Error" }),
 });
 
@@ -500,8 +519,9 @@ const shareCandidates = {
   },
 };
 
-const shareResult = (description: string) => ({
+const shareResult = (description: string, headers?: Record<string, object>) => ({
   description,
+  ...(headers && { headers }),
   ...json({
     type: "object",
     required: ["share", "embedded", "linked"],
@@ -520,6 +540,20 @@ const shareResult = (description: string) => ({
     },
   }),
 });
+
+const viewPatchSchema = {
+  type: "object",
+  properties: {
+    name: { type: "string" },
+    query: { type: "string" },
+    layout,
+    options: {
+      ...viewOptions,
+      description:
+        'A JSON Merge Patch (RFC 7396) on the view\'s options: keys merge, null removes one. Send only what changed, so options another client set survive. The one exception (retainKeys): a `groupBy` that names its `by` replaces the view\'s whole, keeping only the keys sent; one without `by` (`{"groupBy":{"hideNone":true}}`) merges, over the default grouping (status) when the view had none',
+    },
+  },
+};
 
 export const openapi = {
   openapi: "3.1.0",
@@ -582,8 +616,12 @@ export const openapi = {
           },
         },
         responses: {
-          201: noteResponse("Created"),
+          201: noteResponse(
+            "Created",
+            locationHeader("Path of the created note (`/api/notes/{id}`)"),
+          ),
           409: error("A note with the given id exists (noteExists)"),
+          415: unsupportedMediaType(["application/json", "text/plain"]),
         },
       },
     },
@@ -592,26 +630,46 @@ export const openapi = {
       get: {
         operationId: "getNote",
         summary: "Get one note",
-        responses: { 200: noteResponse("Note"), 404: notFound },
+        parameters: [ifNoneMatch],
+        responses: {
+          200: noteResponse("Note"),
+          304: {
+            description: "The note hasn't changed since the ETag in If-None-Match",
+            headers: noteEtag,
+          },
+          404: notFound,
+        },
       },
       patch: {
         operationId: "updateNote",
         summary:
-          "Update fields of a note (omitted fields are unchanged). Send If-Match with the updated_at you edited to refuse overwriting someone else's change.",
+          "Update fields of a note (omitted fields are unchanged). A no-op keeps updated_at and ETag and records no revision. Send If-Match with the updated_at you edited to refuse overwriting someone else's change.",
         parameters: [ifMatchHeader],
-        requestBody: { required: true, ...json({ $ref: "#/components/schemas/NoteInput" }) },
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": { schema: { $ref: "#/components/schemas/NoteInput" } },
+            "text/plain": { schema: { type: "string" } },
+          },
+        },
         responses: {
           200: noteResponse("Note"),
           404: notFound,
-          412: error("The note changed since If-Match (noteChanged): fetch it, merge, retry"),
+          412: preconditionFailed,
+          415: unsupportedMediaType(["application/json", "text/plain"], true),
         },
       },
       delete: {
         operationId: "deleteNote",
         summary: `Move a note to the trash ("Recently deleted") for ${TRASH_DAYS} days`,
         description:
-          "Its history, pin and place are kept for a restore; its share link is revoked. Then it is gone from every list, search and read (404) until restored (`POST …/restore`) or deleted for good (`DELETE /api/trash/notes/{id}`, or the days running out).",
-        responses: { 204: { description: "In the trash" }, 404: notFound },
+          "Its history, pin and place are kept for a restore; its share link is revoked. Then it is gone from every list, search and read (404) until restored (`POST …/restore`) or deleted for good (`DELETE /api/trash/notes/{id}`, or the days running out). Send If-Match with the updated_at you read to refuse deleting a note that changed meanwhile.",
+        parameters: [ifMatchHeader],
+        responses: {
+          204: { description: "In the trash" },
+          404: notFound,
+          412: preconditionFailed,
+        },
       },
     },
     "/api/notes/{id}/restore": {
@@ -627,6 +685,7 @@ export const openapi = {
       post: {
         operationId: "appendToNote",
         summary: "Append text to a note body on a new line (good for logs/journals)",
+        parameters: [ifMatchHeader],
         requestBody: {
           required: true,
           content: {
@@ -640,7 +699,12 @@ export const openapi = {
             "text/plain": { schema: { type: "string" } },
           },
         },
-        responses: { 200: noteResponse("Note"), 404: notFound },
+        responses: {
+          200: noteResponse("Note"),
+          404: notFound,
+          412: preconditionFailed,
+          415: unsupportedMediaType(["application/json", "text/plain"]),
+        },
       },
     },
     "/api/notes/{id}/replace": {
@@ -681,7 +745,8 @@ export const openapi = {
           409: error(
             "matchNotFound: an edit's old text isn't there; ambiguousMatch: it is there more than once without replace_all. The message names the edit (`edits[i]`); nothing was changed",
           ),
-          412: error("The note changed since If-Match (noteChanged): fetch it, merge, retry"),
+          412: preconditionFailed,
+          415: unsupportedMediaType(["application/json"]),
         },
       },
     },
@@ -828,11 +893,16 @@ export const openapi = {
           },
         },
         responses: {
-          201: { description: "Created", ...json({ $ref: "#/components/schemas/View" }) },
+          201: {
+            description: "Created",
+            headers: locationHeader("Path of the created view (`/api/views/{id}`)"),
+            ...json({ $ref: "#/components/schemas/View" }),
+          },
           400: error("Missing name or query, an unknown layout, or options of the wrong shape"),
           409: error(
             "viewExists: a view has this name; viewNameInTrash: a view in the trash has it. Never overwritten",
           ),
+          415: unsupportedMediaType(["application/json"]),
         },
       },
     },
@@ -844,21 +914,8 @@ export const openapi = {
         requestBody: {
           required: true,
           content: {
-            "application/json": {
-              schema: {
-                type: "object",
-                properties: {
-                  name: { type: "string" },
-                  query: { type: "string" },
-                  layout,
-                  options: {
-                    ...viewOptions,
-                    description:
-                      'A JSON Merge Patch (RFC 7396) on the view\'s options: keys merge, null removes one. Send only what changed, so options another client set survive. The one exception (retainKeys): a `groupBy` that names its `by` replaces the view\'s whole, keeping only the keys sent; one without `by` (`{"groupBy":{"hideNone":true}}`) merges, over the default grouping (status) when the view had none',
-                  },
-                },
-              },
-            },
+            "application/merge-patch+json": { schema: viewPatchSchema },
+            "application/json": { schema: viewPatchSchema },
           },
         },
         responses: {
@@ -869,6 +926,7 @@ export const openapi = {
           400: error("An empty name or query, an unknown layout, or options of the wrong shape"),
           404: notFound,
           409: error("viewExists or viewNameInTrash: another view has this name"),
+          415: unsupportedMediaType(["application/merge-patch+json", "application/json"], true),
         },
       },
       delete: {
@@ -894,10 +952,15 @@ export const openapi = {
           },
         },
         responses: {
-          201: { description: "The new view", ...json({ $ref: "#/components/schemas/View" }) },
+          201: {
+            description: "The new view",
+            headers: locationHeader("Path of the copied view (`/api/views/{id}`)"),
+            ...json({ $ref: "#/components/schemas/View" }),
+          },
           400: error("An empty name"),
           404: error("viewNotFound: no such view, or it is in the trash"),
           409: error("viewExists or viewNameInTrash: another view has this name"),
+          415: unsupportedMediaType(["application/json"]),
         },
       },
     },
@@ -1058,9 +1121,13 @@ export const openapi = {
         },
         responses: {
           200: shareResult("Already shared: the same link"),
-          201: shareResult("Shared: a new link"),
+          201: shareResult(
+            "Shared: a new link",
+            locationHeader("Path of the note's share (`/api/notes/{id}/share`)"),
+          ),
           400: error("invalidJson or invalidBody"),
           404: notFound,
+          415: unsupportedMediaType(["application/json"]),
         },
       },
       delete: {
@@ -1171,6 +1238,7 @@ export const openapi = {
           200: { description: "Imported", ...json({ $ref: "#/components/schemas/ImportResult" }) },
           400: error("invalidJson or invalidImport"),
           413: error("payloadTooLarge: over the server's limit (see GET)"),
+          415: unsupportedMediaType(["application/json"]),
           422: error("unsupportedFormat: an archive newer than this server reads"),
         },
       },
