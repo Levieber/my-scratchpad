@@ -7,9 +7,10 @@ import type * as SqlClient from "effect/sql/SqlClient";
 import type { TrashedNote } from "@/shared/trash";
 import { purgeAt, TRASH_DAYS } from "@/shared/trash";
 
-import { run } from "./sql";
+import type { ActivityLog } from "./activity";
+import { nowIso, run } from "./sql";
 
-export const makeTrash = (sql: SqlClient.SqlClient) => ({
+export const makeTrash = (sql: SqlClient.SqlClient, activity: ActivityLog) => ({
   /** The notes in the trash, the latest deleted first. */
   trashedNotes: run(
     Effect.map(
@@ -40,8 +41,27 @@ export const makeTrash = (sql: SqlClient.SqlClient) => ({
       const before = new Date(
         (yield* Clock.currentTimeMillis) - TRASH_DAYS * 24 * 60 * 60 * 1000,
       ).toISOString();
-      const notes = yield* sql`DELETE FROM notes WHERE deleted_at <= ${before} RETURNING id`;
-      const views = yield* sql`DELETE FROM views WHERE deleted_at <= ${before} RETURNING id`;
+      const notes = yield* sql<{
+        id: string;
+      }>`DELETE FROM notes WHERE deleted_at <= ${before} RETURNING id`;
+      const views = yield* sql<{
+        id: string;
+      }>`DELETE FROM views WHERE deleted_at <= ${before} RETURNING id`;
+      const now = yield* nowIso;
+      for (const n of notes)
+        yield* activity.append({
+          created_at: now,
+          author: "system",
+          action: "note.purge",
+          target: n.id,
+        });
+      for (const v of views)
+        yield* activity.append({
+          created_at: now,
+          author: "system",
+          action: "view.purge",
+          target: v.id,
+        });
       return { notes: notes.length, views: views.length };
     }).pipe(sql.withTransaction),
   ),

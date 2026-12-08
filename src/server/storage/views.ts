@@ -8,6 +8,7 @@ import { KnownViewOptions, type NewView, View, type ViewPatch } from "@/shared/d
 import { newId } from "@/shared/ids";
 import { mergeViewOptions } from "@/shared/layouts";
 
+import type { ActivityLog } from "./activity";
 import { InvalidViewOptions, ViewExists, ViewInTrash, ViewNotFound } from "./errors";
 import { nowIso, run } from "./sql";
 
@@ -58,7 +59,7 @@ const freeCopyName = (name: string, taken: ReadonlySet<string>) => {
   }
 };
 
-export const makeViews = (sql: SqlClient.SqlClient) => {
+export const makeViews = (sql: SqlClient.SqlClient, activity: ActivityLog) => {
   // Ignoring case, as the column's collation compares. A view in the trash keeps its name.
   const nameTaken = (name: string, except = "") =>
     Effect.map(
@@ -94,10 +95,16 @@ export const makeViews = (sql: SqlClient.SqlClient) => {
   );
 
   /** Saves a new view, refused when another has its name. */
-  const insertView = (view: View) =>
+  const insertView = (view: View, author: string) =>
     Effect.gen(function* () {
       yield* checkName(view.name);
       yield* sql`INSERT INTO views ${sql.insert({ ...view, options: JSON.stringify(view.options) })}`;
+      yield* activity.append({
+        created_at: view.created_at,
+        author,
+        action: "view.create",
+        target: view.id,
+      });
       return view;
     });
 
@@ -137,17 +144,20 @@ export const makeViews = (sql: SqlClient.SqlClient) => {
      * Fails with ViewExists when a view with this name (ignoring case) exists already, and with
      * ViewInTrash when it is a view in the trash's: never overwritten.
      */
-    createView: (input: NewView) =>
+    createView: (input: NewView, author = "human") =>
       run(
         Effect.gen(function* () {
-          return yield* insertView({
-            id: newId(),
-            name: input.name,
-            query: input.query,
-            layout: input.layout ?? null,
-            options: yield* mergeOptions({}, input.options ?? {}),
-            created_at: yield* nowIso,
-          });
+          return yield* insertView(
+            {
+              id: newId(),
+              name: input.name,
+              query: input.query,
+              layout: input.layout ?? null,
+              options: yield* mergeOptions({}, input.options ?? {}),
+              created_at: yield* nowIso,
+            },
+            author,
+          );
         }).pipe(sql.withTransaction),
       ),
 
@@ -156,21 +166,24 @@ export const makeViews = (sql: SqlClient.SqlClient) => {
      * name no view has ("Plans copy", "Plans copy 2", …), ignoring case, Recently deleted's
      * included. A name given that another view has is refused, as on create.
      */
-    copyView: (id: string, name?: string) =>
+    copyView: (id: string, name?: string, author = "human") =>
       run(
         Effect.gen(function* () {
           const source = yield* liveView(id);
-          return yield* insertView({
-            ...source,
-            id: newId(),
-            name: name ?? freeCopyName(source.name, yield* takenNames),
-            created_at: yield* nowIso,
-          });
+          return yield* insertView(
+            {
+              ...source,
+              id: newId(),
+              name: name ?? freeCopyName(source.name, yield* takenNames),
+              created_at: yield* nowIso,
+            },
+            author,
+          );
         }).pipe(sql.withTransaction),
       ),
 
     /** Changes only the fields in `patch`; its options merge into the view's (mergeViewOptions). */
-    updateView: (id: string, patch: ViewPatch) =>
+    updateView: (id: string, patch: ViewPatch, author = "human") =>
       run(
         Effect.gen(function* () {
           const current = yield* liveView(id);
@@ -182,12 +195,35 @@ export const makeViews = (sql: SqlClient.SqlClient) => {
             options: yield* mergeOptions(current.options, patch.options ?? {}),
           };
           if (view.name !== current.name) yield* checkName(view.name, id);
+          const nextOptions = JSON.stringify(view.options);
+          const prevOptions = JSON.stringify(current.options);
+          if (
+            view.name === current.name &&
+            view.query === current.query &&
+            view.layout === current.layout &&
+            nextOptions === prevOptions
+          )
+            return current;
           yield* sql`UPDATE views SET ${sql.update({
             name: view.name,
             query: view.query,
             layout: view.layout,
-            options: JSON.stringify(view.options),
+            options: nextOptions,
           })} WHERE id = ${id}`;
+          yield* activity.append({
+            created_at: yield* nowIso,
+            author,
+            action: "view.update",
+            target: id,
+            detail: {
+              previous: {
+                name: current.name,
+                query: current.query,
+                layout: current.layout,
+                options: current.options,
+              },
+            },
+          });
           return view;
         }).pipe(sql.withTransaction),
       ),
@@ -198,7 +234,7 @@ export const makeViews = (sql: SqlClient.SqlClient) => {
      * replaced by a new one. A layout this server doesn't know is kept, as a newer one wrote it:
      * clients show it as the list.
      */
-    importView: (view: ArchiveView) =>
+    importView: (view: ArchiveView, { author }: { author?: string } = {}) =>
       run(
         Effect.gen(function* () {
           const name = view.name.trim().slice(0, 64);
@@ -206,52 +242,76 @@ export const makeViews = (sql: SqlClient.SqlClient) => {
           const idTaken = view.id
             ? (yield* sql`SELECT 1 FROM views WHERE id = ${view.id}`).length > 0
             : true;
+          const now = yield* nowIso;
           const row: View = {
             id: view.id && !idTaken ? view.id : newId(),
             name,
             query: view.query.trim(),
             layout: view.layout ?? null,
             options: yield* readableOptions(view.options ?? {}),
-            created_at: view.created_at ?? (yield* nowIso),
+            created_at: view.created_at ?? now,
           };
           yield* sql`INSERT INTO views ${sql.insert({
             ...row,
             options: JSON.stringify(row.options),
             deleted_at: view.deleted_at ?? null,
           })}`;
+          if (author !== undefined)
+            yield* activity.append({
+              created_at: now,
+              author,
+              action: "view.create",
+              target: row.id,
+            });
           return "created";
         }).pipe(sql.withTransaction),
       ),
 
     /** Moves the view to the trash; it keeps its name there. */
-    deleteView: (id: string) =>
+    deleteView: (id: string, author = "human") =>
       run(
         Effect.gen(function* () {
           const now = yield* nowIso;
           const rows = yield* sql`UPDATE views SET deleted_at = ${now}
                                   WHERE id = ${id} AND deleted_at IS NULL RETURNING id`;
           if (!rows.length) yield* new ViewNotFound({ id });
-        }),
+          else
+            yield* activity.append({ created_at: now, author, action: "view.delete", target: id });
+        }).pipe(sql.withTransaction),
       ),
 
     /** Takes the view out of the trash, as it was. Fails unless it is in the trash. */
-    restoreView: (id: string) =>
+    restoreView: (id: string, author = "human") =>
       run(
         Effect.gen(function* () {
           const [row] = yield* sql`UPDATE views SET deleted_at = NULL
                                    WHERE id = ${id} AND deleted_at IS NOT NULL RETURNING *`;
           if (!row) return yield* new ViewNotFound({ id });
+          yield* activity.append({
+            created_at: yield* nowIso,
+            author,
+            action: "view.restore",
+            target: id,
+          });
           return yield* decodeView(row);
-        }),
+        }).pipe(sql.withTransaction),
       ),
 
     /** Deletes a view in the trash for good, which frees its name. Only from the trash. */
-    purgeView: (id: string) =>
+    purgeView: (id: string, author = "human") =>
       run(
-        Effect.flatMap(
-          sql`DELETE FROM views WHERE id = ${id} AND deleted_at IS NOT NULL RETURNING id`,
-          (rows) => (rows.length ? Effect.void : Effect.fail(new ViewNotFound({ id }))),
-        ),
+        Effect.gen(function* () {
+          const rows =
+            yield* sql`DELETE FROM views WHERE id = ${id} AND deleted_at IS NOT NULL RETURNING id`;
+          if (!rows.length) yield* new ViewNotFound({ id });
+          else
+            yield* activity.append({
+              created_at: yield* nowIso,
+              author,
+              action: "view.purge",
+              target: id,
+            });
+        }).pipe(sql.withTransaction),
       ),
   };
 };

@@ -59,6 +59,7 @@ describe("MCP server", () => {
     const { tools } = await mcp.listTools();
     expect(tools.map((t) => t.name).toSorted()).toEqual(
       [
+        "scratchpad_activity",
         "scratchpad_append",
         "scratchpad_create",
         "scratchpad_delete",
@@ -469,6 +470,29 @@ describe("MCP server", () => {
       expect(tool?.description).toContain("Only do this when the user asks");
     }
     expect(tools.find((t) => t.name === "scratchpad_trash")?.annotations?.readOnlyHint).toBe(true);
+  });
+
+  test("lists activity log entries with filters and readOnlyHint", async () => {
+    const note = await call("scratchpad_create", { body: "# Activity MCP" });
+    await call("scratchpad_pin", { id: note.data.id });
+
+    const byTarget = await call("scratchpad_activity", { target: note.data.id, author: "agent" });
+    expect(byTarget.isError).toBe(false);
+    expect(
+      byTarget.data.map((e: { action: string; author: string }) => [e.action, e.author]),
+    ).toEqual([
+      ["note.pin", "claude-code"],
+      ["note.create", "claude-code"],
+    ]);
+    expect(byTarget.data[0].reviewed_at).toBeNull();
+
+    const reviewed = await call("scratchpad_activity", { target: note.data.id, reviewed: true });
+    expect(reviewed.data).toEqual([]);
+
+    const { tools } = await mcp.listTools();
+    expect(tools.find((t) => t.name === "scratchpad_activity")?.annotations?.readOnlyHint).toBe(
+      true,
+    );
   });
 
   test("an API error comes back as a tool error with its message", async () => {

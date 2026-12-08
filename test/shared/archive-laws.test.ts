@@ -5,6 +5,7 @@ import { expect } from "bun:test";
 import { law } from "@test/laws";
 import * as fc from "fast-check";
 
+import { ACTIVITY_ACTIONS } from "@/shared/activity";
 import { ARCHIVE_FORMAT, ARCHIVE_VERSION, parseArchive } from "@/shared/archive";
 
 const timestamp = fc
@@ -69,6 +70,32 @@ const pin = fc.record(
   },
 );
 
+const activityDetail = fc.oneof(
+  fc.constant(null),
+  fc.record({ revision_index: fc.nat(4) }),
+  fc.record({ previous_parent_id: fc.option(fc.constant("note-0001"), { nil: null }) }),
+  fc.record({
+    previous: fc.record({
+      name: filled,
+      query: fc.constantFrom("#todo", "kind:reference"),
+      layout: fc.option(fc.constantFrom("board", "table"), { nil: null }),
+      options: fc.dictionary(fc.constantFrom("sort", "x"), fc.jsonValue(), { maxKeys: 2 }),
+    }),
+  }),
+);
+
+const activity = fc.record(
+  {
+    created_at: timestamp,
+    author: fc.constantFrom("human", "claude-code"),
+    action: fc.constantFrom(...ACTIVITY_ACTIONS),
+    target: fc.constantFrom("note-0001", "view-0001"),
+    detail: activityDetail,
+    reviewed_at: fc.option(timestamp, { nil: null }),
+  },
+  { requiredKeys: ["created_at", "author", "action", "target"] },
+);
+
 // Items each part refuses on its own.
 const BAD = {
   note: [
@@ -85,6 +112,21 @@ const BAD = {
   ],
   view: [{ name: "", query: "q" }, { name: "n" }, 7, null, { name: "n", query: "q", options: 3 }],
   pin: [{}, { note_id: 3 }, "p", { note_id: "x", pinned_at: "soon" }],
+  activity: [
+    42,
+    null,
+    "x",
+    { created_at: "yesterday", author: "human", action: "note.create", target: "n" },
+    { created_at: "2026-09-29T10:00:00.000Z", author: "human", action: "note.nope", target: "n" },
+    { created_at: "2026-09-29T10:00:00.000Z", author: "human", action: "note.create" },
+    {
+      created_at: "2026-09-29T10:00:00.000Z",
+      author: "human",
+      action: "note.edit",
+      target: "n",
+      detail: { revision_index: -1 },
+    },
+  ],
 };
 
 /** A part's items in order, each good or one of the bad ones; good ones may carry a field from a newer version. */
@@ -108,7 +150,14 @@ type Form =
       what: "version 0" | "fraction" | "string" | "no version" | "format" | "notes";
     };
 
-type Input = { form: Form; notes: Item[]; views: Item[]; pins: Item[]; parts: boolean };
+type Input = {
+  form: Form;
+  notes: Item[];
+  views: Item[];
+  pins: Item[];
+  activity: Item[];
+  parts: boolean;
+};
 
 const written = (i: Item) =>
   "bad" in i ? i.bad : i.extra ? { ...i.good, added_by_a_newer_version: true } : i.good;
@@ -123,7 +172,7 @@ const VERSIONS: Record<(Form & { form: "invalid" })["what"], unknown> = {
   notes: ARCHIVE_VERSION,
 };
 
-function data({ form, notes, views, pins, parts }: Input): unknown {
+function data({ form, notes, views, pins, activity: acts, parts }: Input): unknown {
   if (form.form === "array") return notes.map(written);
   const version =
     form.form === "object"
@@ -136,7 +185,11 @@ function data({ form, notes, views, pins, parts }: Input): unknown {
     version,
     exported_at: "2026-09-29T10:00:00.000Z",
     notes: form.form === "invalid" && form.what === "notes" ? {} : notes.map(written),
-    ...(parts && { views: views.map(written), pins: pins.map(written) }),
+    ...(parts && {
+      views: views.map(written),
+      pins: pins.map(written),
+      activity: acts.map(written),
+    }),
     hook_selections: [],
   };
 }
@@ -172,10 +225,20 @@ law("parseArchive: a good archive reads back whole, and a bad item costs only it
     notes: items(note, BAD.note),
     views: items(view, BAD.view),
     pins: items(pin, BAD.pin),
+    activity: items(activity, BAD.activity),
     parts: fc.boolean(),
   }),
   runs: 300,
-  states: ["v1-array", "v2", "mixed", "unknown-fields", "revisions", "unsupported", "invalid"],
+  states: [
+    "v1-array",
+    "v2",
+    "mixed",
+    "unknown-fields",
+    "revisions",
+    "activity",
+    "unsupported",
+    "invalid",
+  ],
   constructed: [
     {
       name: "a version 1 array with a bad note among good ones",
@@ -189,12 +252,13 @@ law("parseArchive: a good archive reads back whole, and a bad item costs only it
         ],
         views: [],
         pins: [],
+        activity: [],
         parts: false,
       },
     },
     {
-      name: "a version 2 archive with history, views, pins and a newer field",
-      enters: ["v2", "unknown-fields", "revisions"],
+      name: "a version 2 archive with history, views, pins, activity and a newer field",
+      enters: ["v2", "unknown-fields", "revisions", "activity"],
       input: {
         form: { form: "object", version: 2 },
         notes: [
@@ -218,13 +282,33 @@ law("parseArchive: a good archive reads back whole, and a bad item costs only it
         ],
         views: [{ good: { name: "Open", query: "#todo", layout: null }, extra: false }],
         pins: [{ good: { note_id: "note-0001" }, extra: false }],
+        activity: [
+          {
+            good: {
+              created_at: "2026-09-29T10:00:00.000Z",
+              author: "human",
+              action: "note.create",
+              target: "note-0001",
+              detail: { revision_index: 0 },
+              reviewed_at: null,
+            },
+            extra: true,
+          },
+        ],
         parts: true,
       },
     },
     {
       name: "a newer version",
       enters: ["unsupported"],
-      input: { form: { form: "future", ahead: 1 }, notes: [], views: [], pins: [], parts: false },
+      input: {
+        form: { form: "future", ahead: 1 },
+        notes: [],
+        views: [],
+        pins: [],
+        activity: [],
+        parts: false,
+      },
     },
     {
       name: "a version that isn't a whole number",
@@ -234,11 +318,12 @@ law("parseArchive: a good archive reads back whole, and a bad item costs only it
         notes: [],
         views: [],
         pins: [],
+        activity: [],
         parts: false,
       },
     },
   ],
-  model: ({ form, notes, views, pins, parts }) => {
+  model: ({ form, notes, views, pins, activity: acts, parts }) => {
     if (form.form === "future") return { ok: false, code: "unsupportedFormat" };
     if (form.form === "invalid") return { ok: false, code: "invalidImport" };
     const read = (list: Item[]) => list.flatMap((i) => ("good" in i ? [i.good] : []));
@@ -252,9 +337,13 @@ law("parseArchive: a good archive reads back whole, and a bad item costs only it
         notes: read(notes),
         views: withParts ? read(views) : [],
         pins: withParts ? read(pins) : [],
+        activity: withParts ? read(acts) : [],
+        hasActivity: withParts,
         rejected: [
           ...rejected("note", notes),
-          ...(withParts ? [...rejected("view", views), ...rejected("pin", pins)] : []),
+          ...(withParts
+            ? [...rejected("view", views), ...rejected("pin", pins), ...rejected("activity", acts)]
+            : []),
         ],
       },
     };
@@ -263,7 +352,9 @@ law("parseArchive: a good archive reads back whole, and a bad item costs only it
     const { form, notes } = input;
     const all = [
       ...notes,
-      ...(form.form === "object" && input.parts ? [...input.views, ...input.pins] : []),
+      ...(form.form === "object" && input.parts
+        ? [...input.views, ...input.pins, ...input.activity]
+        : []),
     ];
     if (form.form === "array") reach("v1-array");
     if (form.form === "object" && form.version === 2) reach("v2");
@@ -277,6 +368,8 @@ law("parseArchive: a good archive reads back whole, and a bad item costs only it
           ? i.good.revisions.length
           : 0;
       if (notes.some((i) => history(i) > 0)) reach("revisions");
+      if (form.form === "object" && input.parts && input.activity.some((i) => "good" in i))
+        reach("activity");
     }
     const parsed = parseArchive(data(input));
     if (!parsed.ok) return { ok: false, code: parsed.code };
@@ -298,6 +391,7 @@ law("parseArchive: any JSON is read or refused, never thrown", {
       notes: fc.oneof(fc.array(fc.jsonValue(), { maxLength: 4 }), fc.jsonValue()),
       views: fc.array(fc.jsonValue(), { maxLength: 4 }),
       pins: fc.array(fc.jsonValue(), { maxLength: 4 }),
+      activity: fc.oneof(fc.array(fc.jsonValue(), { maxLength: 4 }), fc.jsonValue()),
     }),
   ),
   runs: 500,
@@ -307,16 +401,16 @@ law("parseArchive: any JSON is read or refused, never thrown", {
       expect(["invalidImport", "unsupportedFormat"]).toContain(parsed.code);
       return;
     }
-    const { notes, views, pins, rejected } = parsed.archive;
+    const { notes, views, pins, activity: acts, rejected } = parsed.archive;
     const fields: Record<string, unknown> = Array.isArray(value)
       ? { notes: value }
       : Object.fromEntries(Object.entries(value ?? {}));
-    const sizes = ["notes", "views", "pins"].map((part) => {
+    const sizes = ["notes", "views", "pins", "activity"].map((part) => {
       const list = fields[part];
       return Array.isArray(list) ? list.length : 0;
     });
     const whole = rejected.filter((r) => !/ \d+$/.test(r.item)).length;
-    expect(notes.length + views.length + pins.length + rejected.length - whole).toBe(
+    expect(notes.length + views.length + pins.length + acts.length + rejected.length - whole).toBe(
       sizes.reduce((a, b) => a + b, 0),
     );
   },

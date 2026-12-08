@@ -12,6 +12,7 @@ import { applyEdits, type Edit } from "@/shared/replace";
 import { normTags } from "@/shared/tags";
 import { deriveTitle } from "@/shared/title";
 
+import type { ActivityLog } from "./activity";
 import { EditRefused, InvalidParent, NoteChanged, NoteExists, NoteNotFound } from "./errors";
 import { type makeRevisions, sameContent } from "./revisions";
 import { ALIVE, decodeNote, NOTE_COLUMNS } from "./rows";
@@ -45,6 +46,7 @@ export type ListQuery = {
 export const makeNotes = (
   sql: SqlClient.SqlClient,
   record: ReturnType<typeof makeRevisions>["record"],
+  activity: ActivityLog,
 ) => {
   // A note in the trash is not found: only restoring it, or deleting it for good, reaches it.
   const findNote = (id: string) =>
@@ -200,7 +202,14 @@ export const makeNotes = (
         if (note.parent_id) yield* checkParent(note.id, note.parent_id);
         const { progress: _, subpages: __, ...row } = note;
         yield* sql`INSERT INTO notes ${sql.insert({ ...row, tags: JSON.stringify(note.tags) })}`;
-        yield* record(note, author);
+        const rev = yield* record(note, author);
+        yield* activity.append({
+          created_at: note.created_at,
+          author,
+          action: "note.create",
+          target: note.id,
+          detail: { revision_id: rev.id },
+        });
         return note;
       }).pipe(sql.withTransaction),
     );
@@ -226,8 +235,9 @@ export const makeNotes = (
         };
         const parent_id = patch.parent_id !== undefined ? patch.parent_id : cur.parent_id;
         const contentChanged = !sameContent(cur, fields);
+        const parentChanged = parent_id !== cur.parent_id;
         // A no-op keeps the version, so it doesn't refuse another client's If-Match for nothing.
-        if (!contentChanged && parent_id === cur.parent_id) return cur;
+        if (!contentChanged && !parentChanged) return cur;
         const now = yield* Clock.currentTimeMillis;
         const next: Note = {
           ...cur,
@@ -248,7 +258,32 @@ export const makeNotes = (
           ...(patch.parent_id !== undefined && { parent_id: next.parent_id }),
           updated_at: next.updated_at,
         })} WHERE id = ${id}`;
-        if (contentChanged) yield* record(next, author);
+        const previousParent = parentChanged ? cur.parent_id : undefined;
+        if (contentChanged) {
+          const rev = yield* record(next, author);
+          if (rev.kind === "created")
+            yield* activity.append({
+              created_at: next.updated_at,
+              author,
+              action: "note.edit",
+              target: id,
+              detail: {
+                revision_id: rev.id,
+                ...(previousParent !== undefined && { previous_parent_id: previousParent }),
+              },
+            });
+          else if (rev.kind === "folded")
+            yield* activity.foldRevision(id, rev.id, next.updated_at, author, previousParent);
+          else yield* activity.dropRevision(id, rev.id, next.updated_at, author, previousParent);
+        } else {
+          yield* activity.append({
+            created_at: next.updated_at,
+            author,
+            action: "note.edit",
+            target: id,
+            detail: { previous_parent_id: cur.parent_id },
+          });
+        }
         return next;
       }).pipe(sql.withTransaction),
     );
@@ -371,7 +406,7 @@ export const makeNotes = (
      * Moves the note to the trash, history, pin and place kept. Its link is revoked, as before:
      * restoring a note never makes it public again behind the person's back.
      */
-    delete: (id: string, ifMatch: (current: Note) => boolean = () => true) =>
+    delete: (id: string, author = "human", ifMatch: (current: Note) => boolean = () => true) =>
       run(
         Effect.gen(function* () {
           const cur = yield* getNote(id);
@@ -380,17 +415,24 @@ export const makeNotes = (
             const now = yield* nowIso;
             yield* sql`UPDATE notes SET deleted_at = ${now} WHERE id = ${id} AND deleted_at IS NULL`;
             yield* sql`DELETE FROM shares WHERE note_id = ${id}`;
+            yield* activity.append({ created_at: now, author, action: "note.delete", target: id });
           }
         }).pipe(sql.withTransaction),
       ),
 
     /** Takes the note out of the trash, as it was. Fails unless it is in the trash. */
-    restore: (id: string) =>
+    restore: (id: string, author = "human") =>
       run(
         Effect.gen(function* () {
           const rows = yield* sql`UPDATE notes SET deleted_at = NULL
                                   WHERE id = ${id} AND deleted_at IS NOT NULL RETURNING id`;
           if (!rows.length) return yield* new NoteNotFound({ id });
+          yield* activity.append({
+            created_at: yield* nowIso,
+            author,
+            action: "note.restore",
+            target: id,
+          });
           return yield* getNote(id);
         }).pipe(sql.withTransaction),
       ),
@@ -399,12 +441,20 @@ export const makeNotes = (
      * Deletes a note in the trash for good, with its history. Only from the trash: nothing else
      * deletes a note. What was under it stays, at the top.
      */
-    purge: (id: string) =>
+    purge: (id: string, author = "human") =>
       run(
-        Effect.flatMap(
-          sql`DELETE FROM notes WHERE id = ${id} AND deleted_at IS NOT NULL RETURNING id`,
-          (rows) => (rows.length ? Effect.void : Effect.fail(new NoteNotFound({ id }))),
-        ),
+        Effect.gen(function* () {
+          const rows =
+            yield* sql`DELETE FROM notes WHERE id = ${id} AND deleted_at IS NOT NULL RETURNING id`;
+          if (!rows.length) yield* new NoteNotFound({ id });
+          else
+            yield* activity.append({
+              created_at: yield* nowIso,
+              author,
+              action: "note.purge",
+              target: id,
+            });
+        }).pipe(sql.withTransaction),
       ),
 
     tags: run(

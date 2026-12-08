@@ -4,8 +4,11 @@
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
 
+import type { ActivityDetail } from "@/shared/activity";
 import type {
   Archive,
+  ArchiveActivity,
+  ArchiveActivityDetail,
   ArchiveNote,
   ArchiveRevision,
   ExportedNote,
@@ -18,6 +21,7 @@ import { MAX_PINS } from "@/shared/pins";
 import { normTags } from "@/shared/tags";
 import { deriveTitle } from "@/shared/title";
 
+import type { ActivityLog, NewActivity } from "./activity";
 import type { NoteNotFound, PinLimit } from "./errors";
 import { type ListQuery, makeNotes } from "./notes";
 import type { makePins } from "./pins";
@@ -38,6 +42,7 @@ type Parts = {
   pinRows: ReturnType<typeof makePins>["pinRows"];
   importView: ReturnType<typeof makeViews>["importView"];
   importPin: ReturnType<typeof makePins>["importPin"];
+  activity: ActivityLog;
 };
 
 const isFiltered = (q: ExportQuery) =>
@@ -48,18 +53,38 @@ const count = (part: ImportTally, outcome: "created" | "skipped") => {
   part[outcome]++;
 };
 
+const exportDetail = (
+  detail: ActivityDetail | null,
+  indexById: ReadonlyMap<number, number>,
+): ArchiveActivityDetail | null => {
+  if (!detail) return null;
+  const revision_index =
+    detail.revision_id !== undefined ? indexById.get(detail.revision_id) : undefined;
+  const out: ArchiveActivityDetail = {
+    ...(revision_index !== undefined && { revision_index }),
+    ...(detail.previous_parent_id !== undefined && {
+      previous_parent_id: detail.previous_parent_id,
+    }),
+    ...(detail.previous !== undefined && { previous: detail.previous }),
+  };
+  return Object.keys(out).length ? out : null;
+};
+
 export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
   const revisionsOf = (ids: readonly string[]) =>
     Effect.gen(function* () {
       const byNote = new Map<string, ArchiveRevision[]>();
-      if (!ids.length) return byNote;
+      const indexById = new Map<number, number>();
+      if (!ids.length) return { byNote, indexById };
       const rows =
         yield* sql`SELECT * FROM note_revisions WHERE note_id IN ${sql.in(ids)} ORDER BY id`;
       for (const row of yield* Effect.forEach(rows, decodeRevision)) {
-        const { id: _, note_id, ...revision } = row;
-        byNote.set(note_id, [...(byNote.get(note_id) ?? []), revision]);
+        const { id, note_id, ...revision } = row;
+        const list = byNote.get(note_id) ?? [];
+        indexById.set(id, list.length);
+        byNote.set(note_id, [...list, revision]);
       }
-      return byNote;
+      return { byNote, indexById };
     });
 
   /**
@@ -88,10 +113,12 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
     run(
       Effect.gen(function* () {
         const notes: ExportedNote[] = [];
+        const revisionIndex = new Map<number, number>();
         for (let offset = 0; ; offset += PAGE) {
           const page = yield* parts.list({ ...query, limit: PAGE, offset, trash: deleted });
           const ids = page.map((n) => n.id);
-          const revisions = history ? yield* revisionsOf(ids) : undefined;
+          const revData = history ? yield* revisionsOf(ids) : undefined;
+          if (revData) for (const [revId, idx] of revData.indexById) revisionIndex.set(revId, idx);
           const stored = deleted ? yield* storedOf(ids) : undefined;
           for (const { progress: _, subpages: __, ...read } of page) {
             const row = stored?.get(read.id);
@@ -102,12 +129,25 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
                   ...(row.deleted_at && { deleted_at: row.deleted_at }),
                 }
               : read;
-            notes.push(revisions ? { ...note, revisions: revisions.get(note.id) ?? [] } : note);
+            notes.push(revData ? { ...note, revisions: revData.byNote.get(note.id) ?? [] } : note);
           }
           if (page.length < PAGE) break;
         }
         const whole = !isFiltered(query);
         const ids = new Set(notes.map((n) => n.id));
+        const activity: ArchiveActivity[] | undefined =
+          whole && history
+            ? (yield* parts.activity.allActivity).map(
+                ({ created_at, author, action, target, detail, reviewed_at }): ArchiveActivity => ({
+                  created_at,
+                  author,
+                  action,
+                  target,
+                  detail: exportDetail(detail, revisionIndex),
+                  reviewed_at,
+                }),
+              )
+            : undefined;
         return {
           // A parent is "by its id in the same archive": one this export left out would only
           // fail on import, so the note goes at the top.
@@ -116,6 +156,7 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
           ),
           views: whole ? yield* deleted ? parts.viewsWithTrash : parts.views : [],
           pins: (yield* parts.pinRows).filter((p) => ids.has(p.note_id)),
+          ...(activity !== undefined && { activity }),
         };
       }).pipe(sql.withTransaction),
     );
@@ -123,12 +164,13 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
   /**
    * Writes one note as the archive had it: its dates, its author and its revisions as they are,
    * without the folding that live edits get. What it leaves out is filled in; a note that exists
-   * is left alone.
+   * is left alone. When the archive carries no activity log, records `note.import` for the note.
    */
-  const importNote = (note: ArchiveNote, importer: string) =>
+  const importNote = (note: ArchiveNote, importer: string, recordActivity: boolean) =>
     Effect.gen(function* () {
       const id = note.id ?? newId();
-      if ((yield* sql`SELECT 1 FROM notes WHERE id = ${id}`).length) return { id, created: false };
+      if ((yield* sql`SELECT 1 FROM notes WHERE id = ${id}`).length)
+        return { id, created: false, revisionIds: [] as number[] };
       const now = yield* nowIso;
       const body = note.body ?? "";
       const row = {
@@ -160,9 +202,10 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
             },
           ];
       let previous = "";
+      const revisionIds: number[] = [];
       for (const revision of history) {
         const stats = diffStats(previous, revision.body);
-        yield* sql`INSERT INTO note_revisions ${sql.insert({
+        const [inserted] = yield* sql<{ id: number }>`INSERT INTO note_revisions ${sql.insert({
           note_id: id,
           title: revision.title,
           body: revision.body,
@@ -172,10 +215,18 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
           updated_at: revision.updated_at,
           added: revision.added ?? stats.added,
           removed: revision.removed ?? stats.removed,
-        })}`;
+        })} RETURNING id`;
+        revisionIds.push(inserted!.id);
         previous = revision.body;
       }
-      return { id, created: true };
+      if (recordActivity)
+        yield* parts.activity.append({
+          created_at: now,
+          author: importer,
+          action: "note.import",
+          target: id,
+        });
+      return { id, created: true, revisionIds };
     }).pipe(sql.withTransaction);
 
   /**
@@ -186,17 +237,24 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
   const importArchive = (archive: Archive, importer: string) =>
     run(
       Effect.gen(function* () {
+        const activityTally = tally();
         const result: ImportResult = {
           ...tally(),
           views: tally(),
           pins: tally(),
+          activity: activityTally,
           failed: [...archive.rejected],
         };
         const imported = new Set<string>();
+        const revisionIdsByNote = new Map<string, number[]>();
+        const recordWrites = !archive.hasActivity;
 
         for (const note of archive.notes) {
-          const { id, created } = yield* importNote(note, importer);
-          if (created) imported.add(id);
+          const { id, created, revisionIds } = yield* importNote(note, importer, recordWrites);
+          if (created) {
+            imported.add(id);
+            revisionIdsByNote.set(id, revisionIds);
+          }
           count(result, created ? "created" : "skipped");
         }
         // Parents once every note is in, since an archive may list a page after what is under it.
@@ -213,7 +271,11 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
             ),
           );
         }
-        for (const view of archive.views) count(result.views, yield* parts.importView(view));
+        for (const view of archive.views)
+          count(
+            result.views,
+            yield* parts.importView(view, recordWrites ? { author: importer } : {}),
+          );
 
         for (const pin of archive.pins) {
           const item = `pin ${pin.note_id}`;
@@ -223,19 +285,64 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
             else result.failed.push({ item, message: "No note with this id" });
             continue;
           }
-          yield* parts.importPin(pin.note_id, pin.pinned_at).pipe(
-            Effect.match({
-              onSuccess: (outcome) => count(result.pins, outcome),
-              onFailure: (e: NoteNotFound | PinLimit) =>
-                void result.failed.push({
-                  item,
-                  message:
-                    e._tag === "PinLimit"
-                      ? `At most ${MAX_PINS} notes can be pinned`
-                      : "No note with this id",
-                }),
-            }),
-          );
+          yield* parts
+            .importPin(pin.note_id, pin.pinned_at, recordWrites ? { author: importer } : {})
+            .pipe(
+              Effect.match({
+                onSuccess: (outcome) => count(result.pins, outcome),
+                onFailure: (e: NoteNotFound | PinLimit) =>
+                  void result.failed.push({
+                    item,
+                    message:
+                      e._tag === "PinLimit"
+                        ? `At most ${MAX_PINS} notes can be pinned`
+                        : "No note with this id",
+                  }),
+              }),
+            );
+        }
+
+        const revisionsFor = (noteId: string) =>
+          Effect.gen(function* () {
+            const cached = revisionIdsByNote.get(noteId);
+            if (cached) return cached;
+            const rows = yield* sql<{ id: number }>`
+              SELECT id FROM note_revisions WHERE note_id = ${noteId} ORDER BY id`;
+            const ids = rows.map((r) => r.id);
+            revisionIdsByNote.set(noteId, ids);
+            return ids;
+          });
+
+        const toImport: NewActivity[] = [];
+        for (const entry of archive.activity) {
+          let detail: ActivityDetail | null = null;
+          if (entry.detail) {
+            const revisionId =
+              entry.detail.revision_index !== undefined
+                ? (yield* revisionsFor(entry.target))[entry.detail.revision_index]
+                : undefined;
+            const mapped: ActivityDetail = {
+              ...(revisionId !== undefined && { revision_id: revisionId }),
+              ...(entry.detail.previous_parent_id !== undefined && {
+                previous_parent_id: entry.detail.previous_parent_id,
+              }),
+              ...(entry.detail.previous !== undefined && { previous: entry.detail.previous }),
+            };
+            if (Object.keys(mapped).length) detail = mapped;
+          }
+          toImport.push({
+            created_at: entry.created_at,
+            author: entry.author,
+            action: entry.action,
+            target: entry.target,
+            detail,
+            reviewed_at: entry.reviewed_at ?? null,
+          });
+        }
+        if (toImport.length) {
+          const restored = yield* parts.activity.importActivities(toImport);
+          activityTally.created += restored.created;
+          activityTally.skipped += restored.skipped;
         }
 
         return result;

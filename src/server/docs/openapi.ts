@@ -1,3 +1,4 @@
+import { ACTIVITY_ACTIONS } from "@/shared/activity";
 import { ARCHIVE_FORMAT, ARCHIVE_VERSION } from "@/shared/archive";
 import { ERROR_CODES } from "@/shared/errors";
 import { NOTE_ID, SHARE_TOKEN } from "@/shared/ids";
@@ -239,6 +240,84 @@ const ifNoneMatch = {
   description:
     "The ETag of the last answer: if nothing changed since, the answer is 304 with no body",
 };
+const ActivityAction = {
+  type: "string",
+  enum: ACTIVITY_ACTIONS,
+  description: "What kind of write was recorded",
+};
+
+const ViewSnapshot = {
+  type: "object",
+  required: ["name", "query", "layout", "options"],
+  properties: {
+    name: { type: "string" },
+    query: { type: "string" },
+    layout,
+    options: viewOptions,
+  },
+};
+
+const ActivityEntry = {
+  type: "object",
+  description:
+    "One write to the scratchpad, recorded in the same transaction as the write. Edits folded into one revision are one entry.",
+  required: ["id", "created_at", "author", "action", "target", "detail", "reviewed_at"],
+  properties: {
+    id: { type: "integer" },
+    created_at: { type: "string", format: "date-time" },
+    author: { type: "string", description: "Who made the write (from X-Pad-Author)" },
+    action: ActivityAction,
+    target: { type: "string", description: "The note's or view's id" },
+    detail: {
+      oneOf: [
+        {
+          type: "object",
+          description:
+            "What undoing this change needs: revision_id for a note edit or creation, previous_parent_id when a note moved pages, or previous (name, query, layout, options) for a view update. Never holds a share token.",
+          properties: {
+            revision_id: { type: "integer" },
+            previous_parent_id: { type: ["string", "null"] },
+            previous: ViewSnapshot,
+          },
+        },
+        { type: "null" },
+      ],
+    },
+    reviewed_at: {
+      type: ["string", "null"],
+      format: "date-time",
+      description: "When the change was marked reviewed; null until then",
+    },
+  },
+};
+
+const ExportedActivity = {
+  type: "object",
+  description:
+    "An activity entry as written to an archive, oldest first. The database's own id and revision id stay out: revision_index names the target note's revision by 0-based position.",
+  required: ["created_at", "author", "action", "target"],
+  properties: {
+    created_at: { type: "string", format: "date-time" },
+    author: { type: "string" },
+    action: ActivityAction,
+    target: { type: "string" },
+    detail: {
+      oneOf: [
+        {
+          type: "object",
+          properties: {
+            revision_index: { type: "integer", minimum: 0 },
+            previous_parent_id: { type: ["string", "null"] },
+            previous: ViewSnapshot,
+          },
+        },
+        { type: "null" },
+      ],
+    },
+    reviewed_at: { type: ["string", "null"], format: "date-time" },
+  },
+};
+
 const ExportedRevision = {
   type: "object",
   description:
@@ -316,6 +395,12 @@ const ExportArchive = {
         },
       },
     },
+    activity: {
+      type: "array",
+      description:
+        "Optional in version 2 (skipped by older readers): the activity log, oldest first; present on whole exports with history and left out on filtered subsets or history=false",
+      items: ExportedActivity,
+    },
   },
 };
 
@@ -337,6 +422,7 @@ const ImportResult = {
     },
     views: tally("Saved searches; one whose name exists is skipped"),
     pins: tally("Pins, only for notes this import created; others are skipped"),
+    activity: tally("Activity log entries restored from the archive; duplicates are skipped"),
     failed: {
       type: "array",
       description: "Items that could not be imported, each alone: the rest were",
@@ -571,6 +657,7 @@ export const openapi = {
       NoteInput,
       Revision,
       FullRevision,
+      ActivityEntry,
       Diff,
       ResolvedLink,
       View,
@@ -845,6 +932,49 @@ export const openapi = {
           200: { description: "Diff", ...json({ $ref: "#/components/schemas/Diff" }) },
           400: error("Bad revision id or time (invalidParam)"),
           404: notFound,
+        },
+      },
+    },
+    "/api/activity": {
+      get: {
+        operationId: "listActivity",
+        summary: "Activity log: every write to the scratchpad, newest first",
+        parameters: [
+          {
+            name: "author",
+            in: "query",
+            schema: { type: "string" },
+            description:
+              "`human`, `agent` (anyone who isn't the human) or an author's name such as `claude-code`",
+          },
+          {
+            name: "since",
+            in: "query",
+            schema: { type: "string", format: "date-time" },
+            description: "Only entries at or after this ISO date-time",
+          },
+          {
+            name: "target",
+            in: "query",
+            schema: { type: "string" },
+            description: "Only entries for this note or view id",
+          },
+          {
+            name: "reviewed",
+            in: "query",
+            schema: { type: "boolean" },
+            description: "`true` for reviewed entries, `false` for unreviewed",
+          },
+          { name: "limit", in: "query", schema: { type: "integer", default: 50, maximum: 500 } },
+          { name: "offset", in: "query", schema: { type: "integer", default: 0 } },
+          ifNoneMatch,
+        ],
+        responses: {
+          ...polledResponses("Activity entries", {
+            type: "array",
+            items: { $ref: "#/components/schemas/ActivityEntry" },
+          }),
+          400: error("Bad since time or reviewed flag (invalidParam)"),
         },
       },
     },

@@ -2,6 +2,7 @@
 // every client (the PWA included, type-only) shares the types derived from them.
 import * as Schema from "effect/Schema";
 
+import { ACTIVITY_ACTIONS } from "./activity";
 import { NOTE_ID } from "./ids";
 import { KIND_NAMES } from "./kinds";
 import { type Layout, TABLE_COLUMNS } from "./layouts";
@@ -237,3 +238,28 @@ export type SharedNote = {
   }[];
   links: { target: string; path: string }[];
 };
+
+export const ActivityAction = Schema.Literals(ACTIVITY_ACTIONS);
+
+export const ViewSnapshot = Schema.Struct({
+  name: Schema.String,
+  query: Schema.String,
+  layout: Schema.NullOr(Schema.String),
+  options: ViewOptions,
+});
+
+export const ActivityDetail = Schema.Struct({
+  revision_id: Schema.optionalKey(Schema.Number),
+  previous_parent_id: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  previous: Schema.optionalKey(ViewSnapshot),
+});
+
+export const ActivityEntry = Schema.Struct({
+  id: Schema.Number,
+  created_at: Schema.String,
+  author: Schema.String,
+  action: ActivityAction,
+  target: Schema.String,
+  detail: Schema.NullOr(ActivityDetail),
+  reviewed_at: Schema.NullOr(Schema.String),
+});

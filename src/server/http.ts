@@ -6,6 +6,7 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Schema from "effect/Schema";
 
+import type { ActivityQuery } from "@/server/storage/activity";
 import type {
   DatabaseUnavailable,
   EditRefused,
@@ -298,6 +299,26 @@ export const readListQuery = (p: URLSearchParams) =>
       notAuthors: parsed.notAuthors,
       ...(parsed.in !== undefined && { under: parsed.in }),
       ...(parent !== null && { parent }),
+      ...page(p),
+    });
+  });
+
+export const readActivityQuery = (p: URLSearchParams) =>
+  Effect.suspend((): Effect.Effect<ActivityQuery, HttpError> => {
+    const sinceParam = p.get("since");
+    const sinceTime = sinceParam === null ? undefined : Date.parse(sinceParam);
+    if (sinceTime !== undefined && Number.isNaN(sinceTime))
+      return Effect.fail(refuse("invalidParam", 400, "since must be an ISO date-time"));
+    const reviewedParam = p.get("reviewed");
+    if (reviewedParam !== null && reviewedParam !== "true" && reviewedParam !== "false")
+      return Effect.fail(refuse("invalidParam", 400, "reviewed must be true or false"));
+    const author = p.get("author");
+    const target = p.get("target");
+    return Effect.succeed({
+      ...(author !== null && author.trim() !== "" && { author: author.trim() }),
+      ...(sinceTime !== undefined && { since: new Date(sinceTime).toISOString() }),
+      ...(target !== null && target.trim() !== "" && { target: target.trim() }),
+      ...(reviewedParam !== null && { reviewed: reviewedParam === "true" }),
       ...page(p),
     });
   });

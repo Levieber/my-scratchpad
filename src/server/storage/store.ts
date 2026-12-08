@@ -4,6 +4,7 @@ import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlError from "effect/sql/SqlError";
 
+import { makeActivity } from "./activity";
 import { DatabaseUnavailable } from "./errors";
 import { makeNotes } from "./notes";
 import { makePins } from "./pins";
@@ -17,20 +18,22 @@ import { makeViews } from "./views";
 
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
+  const activity = makeActivity(sql);
   const { record, ...history } = makeRevisions(sql);
-  const notes = makeNotes(sql, record);
-  const views = makeViews(sql);
-  const pins = makePins(sql);
+  const notes = makeNotes(sql, record, activity);
+  const views = makeViews(sql, activity);
+  const pins = makePins(sql, activity);
 
   return {
     ...notes,
     ...history,
     ...views,
     ...pins,
-    ...makeShares(sql),
+    ...makeShares(sql, activity),
     ...makeVersion(sql),
-    ...makeTransfer(sql, { ...notes, ...views, ...pins }),
-    ...makeTrash(sql),
+    ...makeTransfer(sql, { ...notes, ...views, ...pins, activity }),
+    ...makeTrash(sql, activity),
+    activity: activity.activity,
 
     /**
      * Reads a row of the notes table: fails when the file can't be read at all, not just when a

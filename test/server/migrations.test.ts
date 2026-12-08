@@ -161,6 +161,30 @@ describe("migrations", () => {
     expect(notes).toEqual([{ id: "a" }]);
   });
 
+  test("0015 adds the activity table with reviewed_at and backfills nothing", async () => {
+    const [columns, count] = await onFreshDb((sql) =>
+      Effect.gen(function* () {
+        yield* before("0015");
+        yield* sql`INSERT INTO notes (id, title, body, created_at, updated_at)
+                   VALUES ('pre', 'Pre-existing', 'body', '2026-01-01', '2026-01-01')`;
+        yield* migrate;
+        const cols = yield* sql<{ name: string }>`PRAGMA table_info(activity)`;
+        const rows = yield* sql<{ n: number }>`SELECT COUNT(*) AS n FROM activity`;
+        return [cols.map((c) => c.name), rows[0]?.n] as const;
+      }),
+    );
+    expect(columns).toEqual([
+      "id",
+      "created_at",
+      "author",
+      "action",
+      "target",
+      "detail",
+      "reviewed_at",
+    ]);
+    expect(count).toBe(0);
+  });
+
   test("a failing migration rolls back the whole batch", async () => {
     const broken = [
       ...MIGRATIONS,

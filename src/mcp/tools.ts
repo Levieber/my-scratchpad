@@ -171,6 +171,29 @@ const Diff = tool(
   .annotate(Tool.Title, "Diff note")
   .annotate(Tool.Readonly, true);
 
+const Activity = tool(
+  "scratchpad_activity",
+  "List writes to the scratchpad (notes, views, shares, pins), newest first: who changed what, when, and whether it has been reviewed.",
+  {
+    author: Schema.optional(
+      described(Schema.String, "human, agent (anyone who isn't the human), or an author's name"),
+    ),
+    since: Schema.optional(
+      described(Schema.String, "ISO date-time; entries at or after this time"),
+    ),
+    target: Schema.optional(described(Schema.String, "Only entries for this note or view id")),
+    reviewed: Schema.optional(
+      described(Schema.Boolean, "true for reviewed entries, false for unreviewed"),
+    ),
+    limit,
+    offset: Schema.optional(
+      described(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)), "Skip this many entries"),
+    ),
+  },
+)
+  .annotate(Tool.Title, "Activity log")
+  .annotate(Tool.Readonly, true);
+
 const Delete = tool(
   "scratchpad_delete",
   `Delete a scratchpad note: it goes to Recently deleted, with its history, for ${TRASH_DAYS} days, where scratchpad_restore brings it back. Only do this when the user asks.`,
@@ -376,6 +399,7 @@ export const Notes = Toolkit.make(
   Revision,
   RestoreRevision,
   Diff,
+  Activity,
   Delete,
   Restore,
   Trash,

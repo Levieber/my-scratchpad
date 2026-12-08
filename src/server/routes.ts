@@ -33,6 +33,7 @@ import {
   noteJson,
   page,
   polled,
+  readActivityQuery,
   readAppendText,
   readEdits,
   readInput,
@@ -127,13 +128,16 @@ export const routes = (
           // To the trash: `POST …/restore` brings it back, `DELETE /api/trash/notes/:id` ends it.
           DELETE: Effect.gen(function* () {
             const req = yield* request;
-            yield* store.delete(yield* routeId, ifMatchOf(req));
+            yield* store.delete(yield* routeId, authorOf(req), ifMatchOf(req));
             return noContent;
           }),
         }),
 
         resource("/api/notes/:id/restore", {
-          POST: Effect.map(Effect.flatMap(routeId, store.restore), (note) => noteJson(note)),
+          POST: Effect.gen(function* () {
+            const req = yield* request;
+            return noteJson(yield* store.restore(yield* routeId, authorOf(req)));
+          }),
         }),
 
         resource("/api/notes/:id/append", {
@@ -197,13 +201,15 @@ export const routes = (
             return json(yield* sharePreview(store, yield* routeId, yield* origin));
           }),
           POST: Effect.gen(function* () {
+            const req = yield* request;
             const id = yield* routeId;
-            const asked = yield* readShareInput(yield* request);
+            const asked = yield* readShareInput(req);
             const embedded = asked.embeds ? yield* embeddedNotes(store, id) : [];
             const linked = asked.links ? yield* linkedNotes(store, id) : [];
             const result = yield* store.share(
               id,
               [...embedded, ...linked].map((n) => n.id),
+              authorOf(req),
             );
             const at = yield* origin;
             const membersOf = (notes: readonly { id: string }[]) =>
@@ -223,7 +229,11 @@ export const routes = (
                 : undefined,
             );
           }),
-          DELETE: Effect.as(Effect.flatMap(routeId, store.unshare), noContent),
+          DELETE: Effect.gen(function* () {
+            const req = yield* request;
+            yield* store.unshare(yield* routeId, authorOf(req));
+            return noContent;
+          }),
         }),
 
         resource("/api/shares", {
@@ -252,35 +262,55 @@ export const routes = (
           { auth: false, redactedParams: ["token"] },
         ),
 
+        resource("/api/activity", {
+          GET: polled(
+            store.version,
+            Effect.gen(function* () {
+              const req = yield* request;
+              return yield* store.activity(yield* readActivityQuery(searchParams(req)));
+            }),
+          ),
+        }),
+
         resource("/api/tags", { GET: polled(store.version, store.tags) }),
 
         resource("/api/views", {
           GET: polled(store.version, store.views),
           POST: Effect.gen(function* () {
-            const view = yield* readView(yield* request, { create: true });
-            const created = yield* store.createView(view);
+            const req = yield* request;
+            const view = yield* readView(req, { create: true });
+            const created = yield* store.createView(view, authorOf(req));
             return json(created, 201, { location: `/api/views/${encodeURIComponent(created.id)}` });
           }),
         }),
 
         resource("/api/views/:id", {
           PATCH: Effect.gen(function* () {
-            const patch = yield* readView(yield* request, { create: false });
-            return json(yield* store.updateView(yield* routeId, patch));
+            const req = yield* request;
+            const patch = yield* readView(req, { create: false });
+            return json(yield* store.updateView(yield* routeId, patch, authorOf(req)));
           }),
-          DELETE: Effect.as(Effect.flatMap(routeId, store.deleteView), noContent),
+          DELETE: Effect.gen(function* () {
+            const req = yield* request;
+            yield* store.deleteView(yield* routeId, authorOf(req));
+            return noContent;
+          }),
         }),
 
         resource("/api/views/:id/copy", {
           POST: Effect.gen(function* () {
-            const { name } = yield* readCopy(yield* request);
-            const created = yield* store.copyView(yield* routeId, name);
+            const req = yield* request;
+            const { name } = yield* readCopy(req);
+            const created = yield* store.copyView(yield* routeId, name, authorOf(req));
             return json(created, 201, { location: `/api/views/${encodeURIComponent(created.id)}` });
           }),
         }),
 
         resource("/api/views/:id/restore", {
-          POST: Effect.map(Effect.flatMap(routeId, store.restoreView), (view) => json(view)),
+          POST: Effect.gen(function* () {
+            const req = yield* request;
+            return json(yield* store.restoreView(yield* routeId, authorOf(req)));
+          }),
         }),
 
         // "Recently deleted": what a delete moved there, and the only way to delete for good.
@@ -301,19 +331,35 @@ export const routes = (
         }),
 
         resource("/api/trash/notes/:id", {
-          DELETE: Effect.as(Effect.flatMap(routeId, store.purge), noContent),
+          DELETE: Effect.gen(function* () {
+            const req = yield* request;
+            yield* store.purge(yield* routeId, authorOf(req));
+            return noContent;
+          }),
         }),
 
         resource("/api/trash/views/:id", {
-          DELETE: Effect.as(Effect.flatMap(routeId, store.purgeView), noContent),
+          DELETE: Effect.gen(function* () {
+            const req = yield* request;
+            yield* store.purgeView(yield* routeId, authorOf(req));
+            return noContent;
+          }),
         }),
 
         resource("/api/pins", { GET: polled(store.version, store.pins) }),
 
         // PUT and DELETE on the note's id: both idempotent, so a client can retry either blindly.
         resource("/api/pins/:id", {
-          PUT: Effect.as(Effect.flatMap(routeId, store.pin), noContent),
-          DELETE: Effect.as(Effect.flatMap(routeId, store.unpin), noContent),
+          PUT: Effect.gen(function* () {
+            const req = yield* request;
+            yield* store.pin(yield* routeId, authorOf(req));
+            return noContent;
+          }),
+          DELETE: Effect.gen(function* () {
+            const req = yield* request;
+            yield* store.unpin(yield* routeId, authorOf(req));
+            return noContent;
+          }),
         }),
 
         // A download, so it carries a filename; the notes are all of them, not a page.
