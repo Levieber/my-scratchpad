@@ -31,6 +31,19 @@ export async function patternProblems(
   selector: string,
   pattern: Pattern,
 ): Promise<string[]> {
+  // A popup takes focus a frame after it opens (Base UI's floating-ui): wait for the opening to
+  // finish, so what is checked is the popup as a person meets it. If focus never arrives, the
+  // checker says so.
+  if (pattern === "menu" || pattern === "dialog" || pattern === "alertdialog")
+    await page
+      .waitForFunction(
+        (root) => !!document.querySelector(root)?.contains(document.activeElement),
+        selector,
+        {
+          timeout: 2_000,
+        },
+      )
+      .catch(() => undefined);
   if (!routed.has(page)) {
     routed.add(page);
     const body = await bundle();

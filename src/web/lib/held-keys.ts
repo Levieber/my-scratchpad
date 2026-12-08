@@ -48,7 +48,9 @@ function focusMoved() {
   if (!waiting) return;
   waiting = false;
   clearTimeout(giveUp);
-  void drain();
+  // Not inside the focusin itself: the menu handles that focus first (its highlighted item), and
+  // a key replayed before then is ignored.
+  setTimeout(() => void drain());
 }
 
 /** One key at a time, each after React has drawn what the one before did. */
