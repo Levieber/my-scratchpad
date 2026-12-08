@@ -7,6 +7,7 @@ import type {
   NoteDiff,
   NoteInput,
   NewView,
+  ResolvedLink,
   Revision,
   Share,
   SharedNote,
@@ -26,6 +27,7 @@ export type {
   Note,
   NoteDiff,
   NoteInput,
+  ResolvedLink,
   Revision,
   Share,
   SharedNote,
@@ -128,6 +130,7 @@ export const api = {
   },
   get: (id: string) => req<Note>("GET", `/api/notes/${id}`),
   backlinks: (id: string) => req<Note[]>("GET", `/api/notes/${id}/backlinks`),
+  links: (id: string) => req<ResolvedLink[]>("GET", `/api/notes/${id}/links`),
   create: (input: NoteInput) => req<Note>("POST", "/api/notes", input),
   /** With `ifMatch` (the updated_at the edit started from), refused if the note changed since. */
   update: (id: string, patch: NoteInput, ifMatch?: string) =>

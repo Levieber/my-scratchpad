@@ -24,6 +24,7 @@ Attribution: send \`X-Pad-Author: <agent-name>\` on writes.
 - POST   /api/notes/{id}/replace {edits: [{old, new, replace_all?}]}   exact-text edits in order, all or none: change a few lines of a long note without sending it whole (409 matchNotFound / ambiguousMatch name the edit)
 - DELETE /api/notes/{id}       to Recently deleted for ${TRASH_DAYS} days (only when the user asks); POST /api/notes/{id}/restore brings it back
 - GET    /api/notes/{id}/backlinks         the notes that link to it with [[its title]] or [[its id]]
+- GET    /api/notes/{id}/links             its own links in order, each {target, text, note: {id, title} or null when no note has that id or title}
 - GET    /api/notes/{id}/revisions         history, newest first (who changed it, lines +/-)
 - GET    /api/notes/{id}/revisions/{rev}   one revision with its body
 - GET    /api/notes/{id}/diff?from=&to=&since=   unified diff; default the latest change

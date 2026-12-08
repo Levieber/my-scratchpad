@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import type { Embed } from "@/shared/embeds";
+import { Hint } from "@/web/components/shell/hint";
 import { Checkbox } from "@/web/components/ui/checkbox";
 import { NOTE_LINK_TAG } from "@/web/lib/note-links";
 import { EMBED_TAG, TASK_TAG } from "@/web/lib/note-markdown";
@@ -25,6 +26,9 @@ export const LinkActions = createContext<((target: string) => void) | null>(null
  * the notes shared too), or null when it leads nowhere; absent, links open notes in the app.
  */
 export const LinkTargets = createContext<((target: string) => string | null) | null>(null);
+
+/** Whether a link names no note yet (the server's answer); null where none is drawn missing. */
+export const MissingLinks = createContext<((target: string) => boolean) | null>(null);
 
 /** Showing an embedded view live; null where it is shown as the block it is written as. */
 export const EmbedRenderer = createContext<((embed: Embed) => ReactNode) | null>(null);
@@ -73,6 +77,8 @@ function Link({ href, children, ...props }: ComponentProps<"a">) {
   );
 }
 
+const MISSING_HINT = "No note yet: click to create it";
+
 // A link to another note opens it here, unlike an address: dotted, to tell the two apart.
 function NoteLink({
   "data-target": target,
@@ -83,6 +89,7 @@ function NoteLink({
 }) {
   const open = useContext(LinkActions);
   const linkTo = useContext(LinkTargets);
+  const missing = useContext(MissingLinks);
   const look = "rounded-sm text-primary underline decoration-dotted underline-offset-2 focus-ring";
   if (linkTo) {
     const href = linkTo(target);
@@ -103,6 +110,19 @@ function NoteLink({
     );
   }
   if (!open) return <span className={look}>{children}</span>;
+  if (missing?.(target))
+    return (
+      <Hint label={MISSING_HINT}>
+        <button
+          type="button"
+          className="cursor-pointer rounded-sm text-muted-foreground underline decoration-dotted underline-offset-2 focus-ring"
+          onClick={() => open(target)}
+        >
+          {children}
+          <span className="sr-only"> ({MISSING_HINT})</span>
+        </button>
+      </Hint>
+    );
   return (
     <button type="button" className={`${look} cursor-pointer`} onClick={() => open(target)}>
       {children}

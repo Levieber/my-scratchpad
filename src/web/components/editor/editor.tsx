@@ -62,7 +62,13 @@ export function Editor({
             </TabsList>
           </div>
           <TabsContent value={mode} className="flex min-h-0 flex-col gap-1.5 rounded-md focus-ring">
-            <NoteEditor mode={mode} value={draft.body} onChange={setBody} external={external} />
+            <NoteEditor
+              mode={mode}
+              value={draft.body}
+              onChange={setBody}
+              external={external}
+              noteId={current?.id}
+            />
           </TabsContent>
         </Tabs>
       )}

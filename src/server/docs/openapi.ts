@@ -103,6 +103,30 @@ const FullRevision = {
   ],
 };
 
+const ResolvedLink = {
+  type: "object",
+  required: ["target", "text", "note"],
+  properties: {
+    target: {
+      type: "string",
+      description: "What the link names: `[[target]]` or `[[target|text]]`",
+    },
+    text: { type: "string", description: "What it reads as: its `|text`, else its target" },
+    note: {
+      oneOf: [
+        {
+          type: "object",
+          required: ["id", "title"],
+          properties: { id: { type: "string" }, title: { type: "string" } },
+        },
+        { type: "null" },
+      ],
+      description:
+        "The note it names, or null when none has that id or title (following it in the app starts one)",
+    },
+  },
+};
+
 const fieldChange = { type: "object", properties: { from: {}, to: {} } };
 
 const Diff = {
@@ -514,6 +538,7 @@ export const openapi = {
       Revision,
       FullRevision,
       Diff,
+      ResolvedLink,
       View,
       ExportArchive,
       ImportResult,
@@ -670,6 +695,21 @@ export const openapi = {
           200: {
             description: "Notes",
             ...json({ type: "array", items: { $ref: "#/components/schemas/Note" } }),
+          },
+          404: notFound,
+        },
+      },
+    },
+    "/api/notes/{id}/links": {
+      parameters: [idParam],
+      get: {
+        operationId: "listLinks",
+        summary:
+          "The links in this note's body, in order, outside code: each with the note it names (`[[an id]]`, else the latest note with that title, as backlinks read it), or null when no note does",
+        responses: {
+          200: {
+            description: "Links",
+            ...json({ type: "array", items: { $ref: "#/components/schemas/ResolvedLink" } }),
           },
           404: notFound,
         },

@@ -7,7 +7,7 @@ import { openNote } from "@/web/hooks/editor.hook";
 import { newNote } from "@/web/hooks/focus";
 import { listedNote } from "@/web/hooks/notes.hook";
 import { usePending } from "@/web/hooks/pending.hook";
-import { api, ApiError, type Note, Unauthorized } from "@/web/lib/api";
+import { api, ApiError, type Note, type ResolvedLink, Unauthorized } from "@/web/lib/api";
 import { pendingUnder } from "@/web/lib/pending";
 import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
 
@@ -202,4 +202,24 @@ export function useBacklinks(note: Note) {
     refetchInterval: POLL_MS,
   });
   return data ?? EMPTY;
+}
+
+const missingOf = (links: ResolvedLink[]) => {
+  const missing = new Set(links.flatMap((l) => (l.note ? [] : [l.target])));
+  return (target: string) => missing.has(target);
+};
+
+/**
+ * Whether a link in note `id` names no note, as the server resolves it (`GET …/links`).
+ * Undefined until it answers, and for a note it hasn't seen: a link is drawn missing only when the
+ * server says so, never because it couldn't be asked.
+ */
+export function useMissingLinks(id: string | undefined) {
+  const { data } = useQuery({
+    queryKey: keys.links(id ?? ""),
+    queryFn: id ? () => api.links(id) : skipToken,
+    refetchInterval: POLL_MS,
+    select: missingOf,
+  });
+  return data;
 }

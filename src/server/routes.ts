@@ -142,6 +142,10 @@ export const routes = (
           GET: Effect.map(Effect.flatMap(routeId, store.backlinks), (notes) => json(notes)),
         }),
 
+        resource("/api/notes/:id/links", {
+          GET: Effect.map(Effect.flatMap(routeId, store.links), (links) => json(links)),
+        }),
+
         resource("/api/notes/:id/revisions", {
           GET: Effect.gen(function* () {
             const id = yield* routeId;

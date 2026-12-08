@@ -4,7 +4,7 @@ import { lazy, Suspense, useCallback } from "react";
 
 import { WriteView } from "@/web/components/editor/write-view";
 import { renderEmbed } from "@/web/components/notes/embedded-view";
-import { openLink } from "@/web/hooks/pages.hook";
+import { openLink, useMissingLinks } from "@/web/hooks/pages.hook";
 import { toggleTask } from "@/web/lib/checklist-edit";
 import type { EditorMode } from "@/web/lib/editor-session";
 
@@ -20,6 +20,8 @@ export type NoteEditorProps = {
   external: number;
   mode: EditorMode;
   readOnly?: boolean;
+  /** The note as the server has it; absent for one it hasn't seen yet. */
+  noteId?: string | undefined;
 };
 
 // The renderer is only needed once a note is read: its own chunk wherever the bundler splits.
@@ -29,7 +31,8 @@ const NoteMarkdown = lazy(() =>
 
 const followLink = (target: string) => void openLink(target);
 
-function ReadView({ value, onChange, readOnly }: NoteEditorProps) {
+function ReadView({ value, onChange, readOnly, noteId }: NoteEditorProps) {
+  const isMissing = useMissingLinks(noteId);
   const toggle = useCallback(
     (n: number) => {
       const next = toggleTask(value, n);
@@ -45,6 +48,7 @@ function ReadView({ value, onChange, readOnly }: NoteEditorProps) {
             body={value}
             onToggle={readOnly ? undefined : toggle}
             onOpenLink={followLink}
+            isMissing={isMissing}
             renderEmbed={renderEmbed}
           />
         </Suspense>
