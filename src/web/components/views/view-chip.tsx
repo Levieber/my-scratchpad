@@ -18,7 +18,7 @@ export function ViewChip({ view: v }: { view: View }) {
     <span
       className={cn(
         "inline-flex items-center rounded-full border border-border",
-        active && "border-primary bg-accent",
+        active && "border-foreground bg-foreground",
       )}
     >
       <Hint label={v.query}>
@@ -27,7 +27,7 @@ export function ViewChip({ view: v }: { view: View }) {
           size="xs"
           className={cn(
             "rounded-full font-normal text-muted-foreground hover:bg-transparent",
-            active && "text-foreground",
+            active && "text-background hover:text-background",
           )}
           aria-pressed={active}
           onClick={() => filter(active ? "" : v.query)}

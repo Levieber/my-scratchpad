@@ -199,13 +199,25 @@ export const contrastProblems = (page: Page, kind: Contrast) =>
       // around it.
       const ON =
         "[aria-pressed=true], [role=radio][aria-checked=true], [role=checkbox][aria-checked=true], [role=switch][aria-checked=true], [role=tab][aria-selected=true], [aria-current]:not([aria-current=false])";
+      // A line drawn by a pseudo-element (a tab's underline) counts as a ring: a color laid on what
+      // is around.
+      const lines = (el: Element) =>
+        (["::before", "::after"] as const).flatMap((pseudo) => {
+          const style = getComputedStyle(el, pseudo);
+          return style.content !== "none" &&
+            Number(style.opacity) > 0 &&
+            parseFloat(style.width) > 0 &&
+            parseFloat(style.height) > 0 &&
+            rgba(style.backgroundColor)[3] > 0
+            ? [style.backgroundColor]
+            : [];
+        });
       const marks = (el: Element) => {
         const style = getComputedStyle(el);
-        const ring = shadowColors(style.boxShadow);
         return {
           fill: style.backgroundColor,
           edge: parseFloat(style.borderTopWidth) > 0 ? style.borderTopColor : "none",
-          rings: ring,
+          rings: [...shadowColors(style.boxShadow), ...lines(el)],
         };
       };
       // What draws the state may be the element or the part around it: a row that is the one open

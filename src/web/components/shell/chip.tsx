@@ -5,21 +5,17 @@ import { Button } from "@/web/components/ui/button";
 import { RadioToggle, ToggleGroupItem } from "@/web/components/ui/toggle-group";
 import { cn } from "@/web/lib/utils";
 
-// The chips above the list (filters, saved views, tags): one shape, one pressed look, so a row of
-// them reads as one control. Pressed, their own edge turns primary, rather than Toggle's ring inside
-// it. docs/design-system.md, "Chips".
-const chipVariants = cva(
-  "rounded-full font-normal aria-checked:border-primary aria-checked:inset-ring-0 aria-pressed:border-primary aria-pressed:inset-ring-0",
-  {
-    variants: {
-      size: {
-        sm: "h-6 min-w-6 gap-1 px-2 text-xs",
-        md: "h-7 min-w-7 px-3 text-caption",
-      },
+// The chips above the list (filters, saved views, tags): one shape, and Toggle's chosen look (a
+// solid fill), so a row of them reads as one control. docs/design-system.md, "Chips".
+const chipVariants = cva("rounded-full font-normal", {
+  variants: {
+    size: {
+      sm: "h-6 min-w-6 gap-1 px-2 text-xs",
+      md: "h-7 min-w-7 px-3 text-caption",
     },
-    defaultVariants: { size: "sm" },
   },
-);
+  defaultVariants: { size: "sm" },
+});
 
 /** A chip that is pressed or not, inside a ToggleGroup (one tab stop, arrow keys between). */
 export function ChipToggle({
