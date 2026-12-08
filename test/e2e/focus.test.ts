@@ -2,18 +2,7 @@
 // back from another page, keys pressed as a menu opens.
 import { expect, test } from "bun:test";
 
-import { describeE2E, eventually, row, useApp } from "@test/e2e/support";
-import type { Page } from "playwright-core";
-
-/** The focused element's accessible name, and the section of the list it is in. */
-const focused = (page: Page) =>
-  page.evaluate(() => {
-    const el = document.activeElement as HTMLElement | null;
-    return {
-      name: el?.getAttribute("aria-label") ?? el?.innerText ?? "",
-      section: el?.closest("section")?.getAttribute("aria-label") ?? null,
-    };
-  });
+import { describeE2E, eventually, focused, row, useApp } from "@test/e2e/support";
 
 describeE2E("focus and keys", () => {
   const app = useApp();

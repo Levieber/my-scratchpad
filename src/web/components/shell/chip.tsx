@@ -23,18 +23,10 @@ const chipVariants = cva(
 
 /** A chip that is pressed or not, inside a ToggleGroup (one tab stop, arrow keys between). */
 export function ChipToggle({
-  size,
   className,
   ...props
-}: Omit<React.ComponentProps<typeof ToggleGroupItem>, "size" | "variant"> &
-  VariantProps<typeof chipVariants>) {
-  return (
-    <ToggleGroupItem
-      variant="outline"
-      className={cn(chipVariants({ size }), className)}
-      {...props}
-    />
-  );
+}: Omit<React.ComponentProps<typeof ToggleGroupItem>, "size" | "variant">) {
+  return <ToggleGroupItem variant="outline" className={cn(chipVariants(), className)} {...props} />;
 }
 
 /** A chip that is one choice of several, inside a RadioToggleGroup (a filter's values). */

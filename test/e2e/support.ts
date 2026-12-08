@@ -268,3 +268,13 @@ export const violations = (page: Page) =>
     }
     return found;
   }, TARGETS);
+
+/** The focused element's accessible name, and the section of the list it is in. */
+export const focused = (page: Page) =>
+  page.evaluate(() => {
+    const el = document.activeElement as HTMLElement | null;
+    return {
+      name: el?.getAttribute("aria-label") ?? el?.innerText ?? "",
+      section: el?.closest("section")?.getAttribute("aria-label") ?? null,
+    };
+  });

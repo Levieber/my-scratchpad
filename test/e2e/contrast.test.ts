@@ -24,40 +24,38 @@ describeE2E("contrast", () => {
 
   for (const scheme of ["light", "dark"] as const)
     test(`in ${scheme}: the list, a note and Settings`, async () => {
-      const note = await app.api.create({
-        title: `Contrast ${scheme}`,
-        body: "Some text, a [link](https://example.com).\n\n- [ ] to do\n- [x] done",
-        tags: ["contrast", "status:todo"],
-        kind: "reference",
-      });
-      await app.api.saveView({ name: `View ${scheme}`, query: "#contrast" });
+      const [note] = await Promise.all([
+        app.api.create({
+          title: `Contrast ${scheme}`,
+          body: "Some text, a [link](https://example.com).\n\n- [ ] to do\n- [x] done",
+          tags: ["contrast", "status:todo"],
+          kind: "reference",
+        }),
+        app.api.saveView({ name: `View ${scheme}`, query: "#contrast" }),
+      ]);
       await app.api.update(note.id, { body: "Changed." }, "someone-else");
       const page = await (await app.context(1280)).newPage();
       await page.emulateMedia({ colorScheme: scheme });
+      const check = async (screen: string) =>
+        expect({ screen, ...(await measure(page)) }).toEqual({ screen, ...none });
 
       await page.goto("/");
       await page.getByRole("navigation", { name: "Notes" }).waitFor();
-      expect({ screen: "list", ...(await measure(page)) }).toEqual({ screen: "list", ...none });
+      await check("list");
       // A search, with the chips it adds (Save this search; a board's Columns).
       await page.goto("/?q=Contrast&layout=board");
       await page.getByRole("button", { name: "Save this search" }).waitFor();
-      expect({ screen: "search", ...(await measure(page)) }).toEqual({ screen: "search", ...none });
+      await check("search");
 
       await page.goto(`/?note=${note.id}`);
       await page.getByPlaceholder("Title").waitFor();
-      expect({ screen: "note", ...(await measure(page)) }).toEqual({ screen: "note", ...none });
+      await check("note");
       await page.getByRole("button", { name: "History", exact: true }).click();
       await page.getByRole("tab", { name: "Read" }).waitFor();
-      expect({ screen: "history", ...(await measure(page)) }).toEqual({
-        screen: "history",
-        ...none,
-      });
+      await check("history");
 
       await page.goto("/settings");
       await page.getByRole("heading", { name: "Data" }).waitFor();
-      expect({ screen: "settings", ...(await measure(page)) }).toEqual({
-        screen: "settings",
-        ...none,
-      });
+      await check("settings");
     }, 30_000);
 });

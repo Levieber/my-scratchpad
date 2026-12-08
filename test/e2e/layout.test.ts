@@ -2,7 +2,7 @@
 // approximated from the CSS (test/web/styles.test.ts holds what the CSS alone can prove).
 import { expect, test } from "bun:test";
 
-import { describeE2E, eventually, openNote, useApp, violations } from "@test/e2e/support";
+import { describeE2E, eventually, focused, openNote, useApp, violations } from "@test/e2e/support";
 
 const WIDTHS = [320, 390, 1280];
 
@@ -129,16 +129,11 @@ describeE2E("layout", () => {
   test("keyboard only: from the list to the editor, then delete the note", async () => {
     const note = await app.api.create({ body: "keyboard only" });
     const page = await app.open();
-    const focused = () =>
-      page.evaluate(() => {
-        const el = document.activeElement as HTMLElement | null;
-        return el?.getAttribute("aria-label") ?? el?.innerText ?? "";
-      });
     /** Tabs forward until the focused element's name passes `match`. */
     const tabTo = async (match: (name: string) => boolean) => {
       for (let i = 0; i < 60; i++) {
         await page.keyboard.press("Tab");
-        if (match(await focused())) return;
+        if (match((await focused(page)).name)) return;
       }
       throw new Error("never reached by Tab");
     };

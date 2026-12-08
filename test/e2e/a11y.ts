@@ -19,6 +19,8 @@ const bundle = () =>
     return build.outputs[0]!.text();
   })());
 
+const routed = new WeakSet<Page>();
+
 /**
  * The problems `checkPattern` finds with the `pattern` at `selector` (the first match), one per
  * line, without the ids React makes up; empty when it holds. The checker is served from the app's own origin, so its
@@ -29,8 +31,11 @@ export async function patternProblems(
   selector: string,
   pattern: Pattern,
 ): Promise<string[]> {
-  const body = await bundle();
-  await page.route(`**${CHECKER}`, (r) => r.fulfill({ body, contentType: "text/javascript" }));
+  if (!routed.has(page)) {
+    routed.add(page);
+    const body = await bundle();
+    await page.route(`**${CHECKER}`, (r) => r.fulfill({ body, contentType: "text/javascript" }));
+  }
   const result = await page.evaluate(
     async ([path, root, name]) => {
       const { checkPattern } = (await import(path!)) as {
@@ -65,11 +70,7 @@ export const contrastProblems = (page: Page, kind: Contrast) =>
   page.evaluate(async (what) => {
     // What is still fading or moving is measured once it has settled.
     const settled = (scope: Document | Element) =>
-      Promise.all(
-        (scope instanceof Document ? scope.getAnimations() : scope.getAnimations()).map((a) =>
-          a.finished.catch(() => {}),
-        ),
-      );
+      Promise.all(scope.getAnimations().map((a) => a.finished.catch(() => {})));
     await settled(document);
     type RGBA = [number, number, number, number];
     const canvas = document.createElement("canvas");
@@ -191,7 +192,6 @@ export const contrastProblems = (page: Page, kind: Contrast) =>
         return {
           fill: style.backgroundColor,
           edge: parseFloat(style.borderTopWidth) > 0 ? style.borderTopColor : "none",
-          ring: ring.join(" "),
           rings: ring,
         };
       };
@@ -200,12 +200,12 @@ export const contrastProblems = (page: Page, kind: Contrast) =>
       const shows = (on: Element, off: Element | undefined) => {
         const around = behind(on.parentElement);
         const now = marks(on);
-        const was = off ? marks(off) : { fill: "", edge: "", ring: "", rings: [] };
+        const was = off ? marks(off) : { fill: "", edge: "", rings: [] as string[] };
         const seen: number[] = [];
         if (now.fill !== was.fill) seen.push(ratio(behind(on), around));
         if (now.edge !== "none" && now.edge !== was.edge)
           seen.push(ratio(over(rgba(now.edge), around), around));
-        if (now.ring !== was.ring)
+        if (now.rings.join() !== was.rings.join())
           for (const c of now.rings) seen.push(ratio(over(rgba(c), around), around));
         return Math.max(0, ...seen);
       };

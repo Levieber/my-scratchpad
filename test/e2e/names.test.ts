@@ -20,18 +20,20 @@ describeE2E("accessible names", () => {
   for (const layout of ["list", "grid", "table", "board", "pages"])
     test(`${layout}: each control in a row or region has a name of its own`, async () => {
       const tag = `names-${layout}`;
-      const parent = await app.api.create({
-        title: `Parent ${layout}`,
-        body: "- [ ] one\n- [x] two",
-        tags: [tag, "status:todo", "shared-tag"],
-      });
+      const [parent] = await Promise.all([
+        app.api.create({
+          title: `Parent ${layout}`,
+          body: "- [ ] one\n- [x] two",
+          tags: [tag, "status:todo", "shared-tag"],
+        }),
+        app.api.create({ title: `Third ${layout}`, body: "y", tags: [tag], kind: "reference" }),
+      ]);
       await app.api.create({
         title: `Child ${layout}`,
         body: "x",
         tags: [tag, "status:doing", "shared-tag"],
         parent_id: parent.id,
       });
-      await app.api.create({ title: `Third ${layout}`, body: "y", tags: [tag], kind: "reference" });
       const page = await app.open(1280, `/?q=%23${tag}&layout=${layout}`);
       await page.getByText(`Third ${layout}`, { exact: true }).first().waitFor();
       expect(await sameNames(page)).toEqual([]);

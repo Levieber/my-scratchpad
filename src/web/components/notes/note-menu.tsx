@@ -1,5 +1,4 @@
 import { EllipsisIcon, Link2Icon, PinIcon, PinOffIcon, Trash2Icon } from "lucide-react";
-import { useCallback, useRef } from "react";
 
 import { Button } from "@/web/components/ui/button";
 import {
@@ -13,7 +12,6 @@ import { useUnsyncedIds } from "@/web/hooks/pending.hook";
 import { usePinOf, usePinToggle } from "@/web/hooks/pins.hook";
 import { shareNote, useShareOf } from "@/web/hooks/shares.hook";
 import type { Note } from "@/web/lib/api";
-import { followsFocus } from "@/web/lib/focus-follows";
 import { cn } from "@/web/lib/utils";
 
 /**
@@ -35,21 +33,11 @@ export function NoteMenu({
   const shared = useShareOf()(n.id) !== undefined;
   // A link is the server's to make, so a note it hasn't seen yet can't have one.
   const unsynced = useUnsyncedIds().has(n.id);
-  // Pin and Move to draw the note elsewhere (Pinned, another column), with a new trigger: focus
-  // follows it there (lib/focus-follows.ts). The menu sends focus back to this trigger only: gone,
-  // Base UI would pick whatever had focus before (the search box), ahead of followsFocus.
-  const trigger = useRef<HTMLElement | null>(null);
-  const triggerRef = useCallback(
-    (el: HTMLElement | null) => {
-      trigger.current = el;
-      return followsFocus(`note-menu:${n.id}`)(el);
-    },
-    [n.id],
-  );
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        ref={triggerRef}
+        // Pin and Move to draw the note elsewhere (Pinned, another column): focus follows it.
+        focusKey={`note-menu:${n.id}`}
         render={
           <Button
             variant="ghost"
@@ -64,7 +52,7 @@ export function NoteMenu({
       >
         <EllipsisIcon />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto min-w-44" finalFocus={trigger}>
+      <DropdownMenuContent align="end" className="w-auto min-w-44">
         <DropdownMenuItem disabled={pin.disabled} onClick={() => togglePin(n)}>
           {pin.pinned ? <PinOffIcon /> : <PinIcon />}
           <span>

@@ -103,8 +103,11 @@ describeE2E("WAI-ARIA patterns", () => {
   });
 
   test("the popovers: the tag picker, Save this search, the board's Columns", async () => {
-    for (let i = 0; i < 12; i++)
-      await app.api.create({ title: `Popover ${i}`, body: "x", tags: [`pop-${i}`, "status:todo"] });
+    await Promise.all(
+      Array.from({ length: 12 }, (_, i) =>
+        app.api.create({ title: `Popover ${i}`, body: "x", tags: [`pop-${i}`, "status:todo"] }),
+      ),
+    );
     const page = await app.open(1280);
     await page.getByRole("button", { name: /^All \d+ tags$/ }).click();
     expect(await patternProblems(page, OPEN_DIALOG, "dialog")).toEqual([]);
