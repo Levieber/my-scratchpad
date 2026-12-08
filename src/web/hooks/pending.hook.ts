@@ -13,3 +13,9 @@ export function useUnsyncedIds() {
     [pending],
   );
 }
+
+/** `id` unless it is a note made here and not synced yet, which the server can't answer for. */
+export function useOnServer(id: string | null | undefined) {
+  const unsynced = useUnsyncedIds();
+  return id && !unsynced.has(id) ? id : undefined;
+}

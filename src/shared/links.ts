@@ -23,9 +23,14 @@ export function noteLinks(body: string): NoteLink[] {
   return found;
 }
 
+/** The targets written in a body, once each, in order. */
+export const targetsIn = (body: string) => [...new Set(noteLinks(body).map((l) => l.target))];
+
 /** Whether a link's `target` names the note with this id and title, by id or by title. */
 export const namesNote = (target: string, note: { id: string; title: string }) =>
   target === note.id || sameTitle(target, note.title);
 
-export const sameTitle = (a: string, b: string) =>
-  a.trim().toLowerCase() === b.trim().toLowerCase();
+/** A title as links compare it: ignoring case and the spaces around it. */
+export const titleKey = (title: string) => title.trim().toLowerCase();
+
+export const sameTitle = (a: string, b: string) => titleKey(a) === titleKey(b);

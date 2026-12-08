@@ -77,6 +77,7 @@ function Link({ href, children, ...props }: ComponentProps<"a">) {
   );
 }
 
+const DOTTED = "rounded-sm underline decoration-dotted underline-offset-2 focus-ring";
 const MISSING_HINT = "No note yet: click to create it";
 
 // A link to another note opens it here, unlike an address: dotted, to tell the two apart.
@@ -90,7 +91,7 @@ function NoteLink({
   const open = useContext(LinkActions);
   const linkTo = useContext(LinkTargets);
   const missing = useContext(MissingLinks);
-  const look = "rounded-sm text-primary underline decoration-dotted underline-offset-2 focus-ring";
+  const look = `${DOTTED} text-primary`;
   if (linkTo) {
     const href = linkTo(target);
     // A tap target of its own height, as the app's small links are.
@@ -110,24 +111,18 @@ function NoteLink({
     );
   }
   if (!open) return <span className={look}>{children}</span>;
-  if (missing?.(target))
-    return (
-      <Hint label={MISSING_HINT}>
-        <button
-          type="button"
-          className="cursor-pointer rounded-sm text-muted-foreground underline decoration-dotted underline-offset-2 focus-ring"
-          onClick={() => open(target)}
-        >
-          {children}
-          <span className="sr-only"> ({MISSING_HINT})</span>
-        </button>
-      </Hint>
-    );
-  return (
-    <button type="button" className={`${look} cursor-pointer`} onClick={() => open(target)}>
+  const absent = missing?.(target) ?? false;
+  const button = (
+    <button
+      type="button"
+      className={`${DOTTED} cursor-pointer ${absent ? "text-muted-foreground" : "text-primary"}`}
+      onClick={() => open(target)}
+    >
       {children}
+      {absent && <span className="sr-only"> ({MISSING_HINT})</span>}
     </button>
   );
+  return absent ? <Hint label={MISSING_HINT}>{button}</Hint> : button;
 }
 
 // An image would load from wherever the body points (the CSP allows only this site): a link to it

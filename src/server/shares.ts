@@ -16,7 +16,7 @@ import {
   type View,
 } from "@/shared/domain";
 import { type Embed, EMBED_LANG, embedKey, readEmbed } from "@/shared/embeds";
-import { noteLinks, sameTitle } from "@/shared/links";
+import { sameTitle, targetsIn } from "@/shared/links";
 import { sharePath } from "@/shared/pages";
 
 import { readListQuery } from "./http";
@@ -102,9 +102,6 @@ export const embeddedNotes = (store: Shares, id: string) =>
     Effect.flatMap(store.get(id), (note) => embedded(store, note)),
     distinct,
   );
-
-/** The `[[targets]]` written in a body, once each, as the renderer reads them. */
-const targetsIn = (body: string) => [...new Set(noteLinks(body).map((l) => l.target))];
 
 /** The notes a note links to that exist, one each, the note itself left out. */
 export const linkedNotes = (store: Shares, id: string) =>

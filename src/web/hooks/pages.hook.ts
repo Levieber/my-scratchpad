@@ -6,14 +6,14 @@ import { sameTitle } from "@/shared/links";
 import { openNote } from "@/web/hooks/editor.hook";
 import { newNote } from "@/web/hooks/focus";
 import { listedNote } from "@/web/hooks/notes.hook";
-import { usePending, useUnsyncedIds } from "@/web/hooks/pending.hook";
+import { useOnServer, usePending } from "@/web/hooks/pending.hook";
 import {
   api,
   ApiError,
-  isApiError,
   type Note,
   type ResolvedLink,
   Unauthorized,
+  unlessGone,
 } from "@/web/lib/api";
 import { pendingUnder } from "@/web/lib/pending";
 import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
@@ -206,24 +206,11 @@ export function useBacklinks(note: Note) {
   const asked = useOnServer(note.id);
   const { data } = useQuery({
     queryKey: keys.backlinks(note.id),
-    queryFn: asked ? () => unlessGone(api.backlinks(asked)) : skipToken,
+    queryFn: asked ? () => unlessGone(api.backlinks(asked), EMPTY) : skipToken,
     refetchInterval: POLL_MS,
   });
   return data ?? EMPTY;
 }
-
-/** `id` unless it is a note made here and not synced yet, which the server can't answer for. */
-function useOnServer(id: string | undefined) {
-  const unsynced = useUnsyncedIds();
-  return id && !unsynced.has(id) ? id : undefined;
-}
-
-// Deleted elsewhere while open: nothing to say about it, rather than "Note not found" at every poll.
-const unlessGone = <T>(read: Promise<T[]>) =>
-  read.catch((e: unknown): T[] => {
-    if (isApiError(e, "noteNotFound")) return [];
-    throw e;
-  });
 
 /**
  * A note's links as the server resolves them: which name no note yet, and following one to the
@@ -251,7 +238,7 @@ export function useNoteLinks(id: string | undefined) {
   const asked = useOnServer(id);
   const { data } = useQuery({
     queryKey: keys.links(id ?? ""),
-    queryFn: asked ? () => unlessGone(api.links(asked)) : skipToken,
+    queryFn: asked ? () => unlessGone(api.links(asked), EMPTY) : skipToken,
     refetchInterval: POLL_MS,
     select: readLinks,
   });

@@ -7,7 +7,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import { progress } from "@/shared/checklist";
 import type { LinkedNote, Note, NoteInput, ResolvedLink, Tag } from "@/shared/domain";
 import { newId } from "@/shared/ids";
-import { noteLinks, sameTitle } from "@/shared/links";
+import { noteLinks, sameTitle, targetsIn, titleKey } from "@/shared/links";
 import { applyEdits, type Edit } from "@/shared/replace";
 import { deriveTitle } from "@/shared/title";
 
@@ -326,9 +326,13 @@ export const makeNotes = (
         const notes = yield* sql<LinkedNote>`
           SELECT id, title FROM notes WHERE deleted_at IS NULL ORDER BY updated_at DESC, rowid DESC`;
         const byId = new Map(notes.map((n) => [n.id, n]));
+        // Latest first, so the first note with a title is the one it names.
+        const byTitle = new Map<string, LinkedNote>();
+        for (const n of notes)
+          if (!byTitle.has(titleKey(n.title))) byTitle.set(titleKey(n.title), n);
         for (const target of targets) {
-          const named = byId.get(target) ?? notes.find((n) => sameTitle(n.title, target));
-          if (named) found.set(target, { id: named.id, title: named.title });
+          const named = byId.get(target) ?? byTitle.get(titleKey(target));
+          if (named) found.set(target, named);
         }
         return found;
       }),
@@ -341,8 +345,9 @@ export const makeNotes = (
   /** The links in a note's body, in order, each with the note it names or null (notesNamed). */
   const links = (id: string) =>
     Effect.gen(function* () {
-      const found = noteLinks((yield* run(getNote(id))).body);
-      const named = yield* notesNamed(found.map((l) => l.target));
+      const { body } = yield* run(getNote(id));
+      const named = yield* notesNamed(targetsIn(body));
+      const found = noteLinks(body);
       return found.map((l): ResolvedLink => ({ ...l, note: named.get(l.target) ?? null }));
     });
 

@@ -691,11 +691,12 @@ export const openapi = {
         operationId: "listBacklinks",
         summary:
           "The notes that link to this one, latest first: `[[its id]]`, or `[[its title]]` when it is the latest note with that title (see the body's dialect)",
+        parameters: [ifNoneMatch],
         responses: {
-          200: {
-            description: "Notes",
-            ...json({ type: "array", items: { $ref: "#/components/schemas/Note" } }),
-          },
+          ...polledResponses("Notes", {
+            type: "array",
+            items: { $ref: "#/components/schemas/Note" },
+          }),
           404: notFound,
         },
       },
@@ -706,11 +707,12 @@ export const openapi = {
         operationId: "listLinks",
         summary:
           "The links in this note's body, in order, outside code: each with the note it names (`[[an id]]`, else the latest note with that title, as backlinks read it), or null when no note does",
+        parameters: [ifNoneMatch],
         responses: {
-          200: {
-            description: "Links",
-            ...json({ type: "array", items: { $ref: "#/components/schemas/ResolvedLink" } }),
-          },
+          ...polledResponses("Links", {
+            type: "array",
+            items: { $ref: "#/components/schemas/ResolvedLink" },
+          }),
           404: notFound,
         },
       },

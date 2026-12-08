@@ -56,6 +56,16 @@ export class ApiError extends Error {
 
 export const isApiError = (e: unknown, code: string) => e instanceof ApiError && e.code === code;
 
+/**
+ * A poll's read of a note, answered with `gone` once the note is deleted elsewhere: there is
+ * nothing to tell the person at every poll, as "Note not found" would.
+ */
+export const unlessGone = <T, G>(read: Promise<T>, gone: G) =>
+  read.catch((e: unknown): G => {
+    if (isApiError(e, "noteNotFound")) return gone;
+    throw e;
+  });
+
 const TOKEN_KEY = "pad-token";
 
 export const token = {

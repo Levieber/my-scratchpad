@@ -335,6 +335,14 @@ describe("notes API", () => {
 
     expect(await links(plan.id)).toEqual([]);
     expect((await call("GET", "/api/notes/missing-0001/links")).status).toBe(404);
+
+    // Polled while the note is open, as backlinks are: 304 until something is written.
+    for (const path of [`/api/notes/${source.id}/links`, `/api/notes/${plan.id}/backlinks`]) {
+      const etag = (await call("GET", path)).headers.get("etag")!;
+      expect((await call("GET", path, undefined, { "if-none-match": etag })).status).toBe(304);
+      await post("# Garden plan");
+      expect((await call("GET", path, undefined, { "if-none-match": etag })).status).toBe(200);
+    }
     const doc = (await call("GET", "/openapi.json")).data;
     expect(doc.paths["/api/notes/{id}/links"].get.operationId).toBe("listLinks");
   });
