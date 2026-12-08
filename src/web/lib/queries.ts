@@ -30,8 +30,10 @@ export const keys = {
   /** The pages above a note under `parent`, from the top down. */
   path: (id: string, parent: string) => [server, "notes", "path", id, parent] as const,
   revisions: (id: string) => [server, "revisions", id] as const,
-  diff: (id: string, to: number) => [server, "revisions", id, "diff", to] as const,
-  revision: (id: string, rev: number) => [server, "revisions", id, rev] as const,
+  /** What revision `to` changed, as it was at `at` (its updated_at). */
+  diff: (id: string, to: number, at: string) => [server, "revisions", id, "diff", to, at] as const,
+  /** A revision whole, as it was at `at` (its updated_at). */
+  revision: (id: string, rev: number, at: string) => [server, "revisions", id, rev, at] as const,
   tags: [server, "tags"] as const,
   views: [server, "views"] as const,
   pins: [server, "pins"] as const,

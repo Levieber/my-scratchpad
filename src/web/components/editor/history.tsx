@@ -1,10 +1,18 @@
 import { useState } from "react";
 
+import { HistoryVersion } from "@/web/components/editor/history-version";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
 import { Row } from "@/web/components/shell/row";
 import { Button } from "@/web/components/ui/button";
-import { historyError, loadRevision, useDiff, useRevisions } from "@/web/hooks/history.hook";
-import type { FullRevision } from "@/web/lib/api";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/web/components/ui/tabs";
+import {
+  historyError,
+  loadRevision,
+  useDiff,
+  useRevision,
+  useRevisions,
+} from "@/web/hooks/history.hook";
+import type { FullRevision, NoteDiff } from "@/web/lib/api";
 import { ago } from "@/web/lib/listing";
 import { cn } from "@/web/lib/utils";
 
@@ -39,7 +47,14 @@ const show = (v: unknown): string => {
   return typeof v === "string" ? v : "none";
 };
 
-/** A note's revisions, what each changed, and a way back to any of them. */
+type Mode = "diff" | "read";
+
+const PANEL = "flex min-h-0 flex-col gap-2 rounded-md focus-ring";
+
+/**
+ * A note's revisions, and the chosen one: what it changed (Diff) or the note as it was (Read); a
+ * way back to any of them.
+ */
 export function History({
   noteId,
   onRestore,
@@ -51,21 +66,34 @@ export function History({
   // The latest revision until the person chooses another.
   const [chosen, setChosen] = useState<number | null>(null);
   const selected = chosen ?? revisions?.[0]?.id ?? null;
-  const { data: diff, error: diffError } = useDiff(noteId, selected);
+  const entry = revisions?.find((r) => r.id === selected);
+  // Diff first, as History always opened; a revision is asked for whole only once it is read.
+  const [mode, setMode] = useState<Mode>("diff");
+  const { data: diff, error: diffError } = useDiff(
+    noteId,
+    mode === "diff" ? (entry ?? null) : null,
+  );
+  const { data: version, error: versionError } = useRevision(
+    noteId,
+    mode === "read" ? (entry ?? null) : null,
+  );
   const [restoreError, setRestoreError] = useState<unknown>(null);
 
   const restore = async () => {
-    if (selected === null) return;
+    if (!entry) return;
     try {
-      onRestore(await loadRevision(noteId, selected));
+      onRestore(await loadRevision(noteId, entry));
     } catch (e) {
       setRestoreError(e);
     }
   };
 
-  const error = listError ?? diffError ?? restoreError;
-  if (error) return <p className={cn("flex-1", meta)}>{historyError(error)}</p>;
+  if (listError) return <p className={cn("flex-1", meta)}>{historyError(listError)}</p>;
   if (!revisions) return <p className={cn("flex-1", meta)}>Loading history…</p>;
+
+  // Said where the revision would be, so another one, or the other mode, can still be chosen.
+  const problem = (error: unknown) =>
+    error ? <p className={meta}>{historyError(error)}</p> : null;
 
   return (
     // Revisions on the left, the selected change on the right; stacked where the editor is narrow
@@ -82,7 +110,10 @@ export function History({
               current={r.id === selected}
               className="block w-full px-2.5 py-2 text-left"
               aria-current={r.id === selected}
-              onClick={() => setChosen(r.id)}
+              onClick={() => {
+                setChosen(r.id);
+                setRestoreError(null);
+              }}
             >
               <span className="block text-sm font-semibold">
                 {ago(r.updated_at)}
@@ -100,46 +131,75 @@ export function History({
           </li>
         ))}
       </ol>
-      <div className="flex min-h-0 min-w-0 flex-col gap-2">
-        {diff?.to.id === selected && (
-          <>
-            <header className="flex items-center justify-between gap-2">
-              <span className={meta}>
-                {new Date(diff.to.updated_at).toLocaleString()} by {diff.to.author}
-                {!diff.from && " · created"}
-              </span>
-              {diff.to.id !== revisions[0]?.id && (
+      {entry && (
+        // Base UI marks the orientation as data-orientation, not the data-horizontal shadcn's
+        // Tabs reads to stack the list over the panel.
+        <Tabs
+          className="flex min-h-0 min-w-0 flex-col gap-2"
+          value={mode}
+          onValueChange={(v: Mode) => {
+            setMode(v);
+            setRestoreError(null);
+          }}
+        >
+          <header className="flex flex-wrap items-center justify-between gap-2">
+            <span className={meta}>
+              {new Date(entry.updated_at).toLocaleString()} by {entry.author}
+              {diff && !diff.from && " · created"}
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <TabsList>
+                <TabsTrigger value="diff">Diff</TabsTrigger>
+                <TabsTrigger value="read">Read</TabsTrigger>
+              </TabsList>
+              {entry.id !== revisions[0]?.id && (
                 <Button variant="outline" size="sm" onClick={() => void restore()}>
                   Restore this version
                 </Button>
               )}
-            </header>
-            {Object.entries(diff.changes).map(([field, c]) => (
-              <p key={field} className={meta}>
-                {field}: <del>{show(c.from)}</del> →{" "}
-                <ins className="text-success no-underline">{show(c.to)}</ins>
-              </p>
-            ))}
-            {diff.diff ? (
-              <figure
-                className="m-0 flex-1 overflow-auto rounded-lg border border-border bg-card py-2 font-mono text-caption"
-                aria-label="Changes to the text"
-              >
-                {diffRows(diff.diff).map((row, i) => (
-                  <div
-                    key={i}
-                    className={cn("px-3 whitespace-pre-wrap wrap-anywhere", ROW[row.kind])}
-                  >
-                    {row.line}
-                  </div>
-                ))}
-              </figure>
-            ) : (
-              <p className={meta}>The text didn't change.</p>
-            )}
-          </>
-        )}
-      </div>
+            </div>
+          </header>
+          <TabsContent value="diff" className={PANEL}>
+            {problem(diffError ?? restoreError) ?? (diff && <Changes diff={diff} />)}
+          </TabsContent>
+          <TabsContent value="read" className={PANEL}>
+            {problem(versionError ?? restoreError) ??
+              (version ? (
+                <HistoryVersion revision={version} />
+              ) : (
+                <p className={meta}>Loading this version…</p>
+              ))}
+          </TabsContent>
+        </Tabs>
+      )}
     </section>
+  );
+}
+
+/** What a revision changed: its title, kind or tags, then its text line by line. */
+function Changes({ diff }: { diff: NoteDiff }) {
+  return (
+    <>
+      {Object.entries(diff.changes).map(([field, c]) => (
+        <p key={field} className={meta}>
+          {field}: <del>{show(c.from)}</del> →{" "}
+          <ins className="text-success no-underline">{show(c.to)}</ins>
+        </p>
+      ))}
+      {diff.diff ? (
+        <figure
+          className="m-0 flex-1 overflow-auto rounded-lg border border-border bg-card py-2 font-mono text-caption"
+          aria-label="Changes to the text"
+        >
+          {diffRows(diff.diff).map((row, i) => (
+            <div key={i} className={cn("px-3 whitespace-pre-wrap wrap-anywhere", ROW[row.kind])}>
+              {row.line}
+            </div>
+          ))}
+        </figure>
+      ) : (
+        <p className={meta}>The text didn't change.</p>
+      )}
+    </>
   );
 }
