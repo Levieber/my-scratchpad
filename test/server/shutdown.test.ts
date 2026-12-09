@@ -48,25 +48,31 @@ describe("exit code", () => {
       const probe = Bun.serve({ port: 0, fetch: () => new Response() });
       const port = probe.port;
       await probe.stop(true);
+      // A token of this run's own: in a parallel run, another test's server can be given the port
+      // just borrowed, and a signal sent on its answer would reach this one still loading, before
+      // runMain's handlers, and kill it as no handler would (exit 130).
+      const token = crypto.randomUUID();
       const proc = Bun.spawn(["bun", "src/server.ts"], {
         cwd: ROOT,
         env: spawnEnv({
           NODE_ENV: "production",
           PAD_PORT: String(port),
           PAD_DB: join(dir, `${signal}.db`),
+          PAD_TOKEN: token,
         }),
         stdout: "pipe",
         stderr: "pipe",
       });
-      // Wait for an answer, not for the log line: runMain installs its signal handlers just after
-      // the server starts, and a signal before that kills the process the way no handler would.
+      const status = (headers: Record<string, string>) =>
+        fetch(`http://127.0.0.1:${port}/api/notes?limit=1`, { headers }).then(
+          (r) => r.status,
+          () => 0,
+        );
+      // Ours: it takes this token, and refuses a request without it.
+      const ours = async () =>
+        (await status({ authorization: `Bearer ${token}` })) === 200 && (await status({})) === 401;
       const deadline = Date.now() + 10_000;
-      while (
-        !(await fetch(`http://127.0.0.1:${port}/`).then(
-          () => true,
-          () => false,
-        ))
-      ) {
+      while (!(await ours())) {
         if (proc.exitCode !== null) throw new Error("the server exited before it answered");
         if (Date.now() > deadline) throw new Error("the server did not answer in time");
         await Bun.sleep(25);

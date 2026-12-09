@@ -15,6 +15,9 @@ const ID = "version";
 export function VersionNotice() {
   const server = useServerVersion();
   useEffect(() => {
+    // Still asking: nothing is shown yet to take away. A dismiss now would also land after the
+    // toast that follows, since Sonner defers it to the next frame, and on a busy page take it away.
+    if (server === undefined) return;
     if (!server || !runsAnother(shortCommit(BUILD.commit), server)) {
       toast.dismiss(ID);
       return;
