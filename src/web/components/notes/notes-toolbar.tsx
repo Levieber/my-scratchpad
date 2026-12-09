@@ -10,7 +10,7 @@ import { PageToolbar } from "@/web/components/shell/page";
 import { useWorkspace } from "@/web/components/shell/workspace-rail";
 import { useListOptions } from "@/web/hooks/view-option.hook";
 import { readGroupBy } from "@/web/lib/board";
-import { readGroupRules, readRowsBy } from "@/web/lib/groups";
+import { readGroupRules, readRowsBy, rulesPatch } from "@/web/lib/groups";
 
 /**
  * What shapes the notes: the search first unless the rail beside the page holds it, then the
@@ -43,12 +43,13 @@ export function NotesToolbar({ shown }: { shown: Layout }) {
 /** The groups' picker, for the search in force: kept by its view, as the layout's own. */
 function Groups({ board }: { board: boolean }) {
   const options = useListOptions();
+  const rules = readGroupRules(options.get("groups"));
   return (
     <GroupByPicker
       value={readGroupBy(options.get("groupBy"))}
       onChange={(next) => options.set("groupBy", next)}
-      rules={readGroupRules(options.get("groups"))}
-      onRulesChange={(next) => options.set("groups", Object.keys(next).length ? next : null)}
+      rules={rules}
+      onRulesChange={(next) => options.set("groups", rulesPatch(rules, next))}
       {...(board && {
         rowsBy: readRowsBy(options.get("rowsBy")),
         onRowsByChange: (next: "space" | null) => options.set("rowsBy", next),

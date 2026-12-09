@@ -56,6 +56,7 @@ const isFiltered = (q: ExportQuery) =>
     q.notAuthors?.length ||
     q.under ||
     q.parent ||
+    q.pages ||
     q.space,
   );
 

@@ -18,7 +18,8 @@
 // version it doesn't know as text. Keys it doesn't know are left out, so a version only grows:
 // `group:` and `columns:` came later to version 1 (dialect v4, shared/markdown.ts), `none:` and
 // `sort:` later still (v5), then `rows:`, `latest:` and a group's `limit:` (v6); a reader without
-// them shows what its view keeps, and one without a group's `limit:` reads the block's own.
+// them shows what its view keeps. One without a group's `limit:` reads a `limit:` holding one
+// as no number, so it shows its default count rather than the block's own.
 //
 // A block sets every view option a view can (docs/clients.md, View options); test/clients.test.ts
 // fails when a new option has no key here.

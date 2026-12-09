@@ -14,6 +14,7 @@ export function NoteRow({
   inPinned,
   current,
   menu,
+  tags,
 }: {
   note: Note;
   /** Listed under Pinned, which says so already. */
@@ -22,6 +23,8 @@ export function NoteRow({
   current: boolean;
   /** Entries of the layout showing it in its menu (Sections' "Move to"). */
   menu?: React.ReactNode;
+  /** Its tags, but those its group already says (Sections). */
+  tags?: readonly string[];
 }) {
   const { editable, roomy } = useLayoutSettings();
   const p = preview(n);
@@ -47,7 +50,7 @@ export function NoteRow({
             {p}
           </span>
         )}
-        <NoteMeta note={n} inPinned={inPinned} className="mt-0.5" />
+        <NoteMeta note={n} inPinned={inPinned} {...(tags && { tags })} className="mt-0.5" />
       </div>
       {editable && (
         <NoteMenu

@@ -1,9 +1,10 @@
 // What a Board's columns and the Sections' groups share beyond their notes (#25): each group's
 // rules (at most so many notes, show only the latest), the search that opens one group whole, and
 // the Spaces the notes sit in, for the Space track and a board's lanes. Pure, so tested without React.
-import { type GroupBy, type GroupRules, isObject, ROWS_BY } from "@/shared/layouts";
+import { type GroupBy, type GroupRules, isObject, isTableColumn, ROWS_BY } from "@/shared/layouts";
 import type { Note } from "@/web/lib/api";
 import { type Column, columnsOf } from "@/web/lib/board";
+import { tableValue } from "@/web/lib/listing";
 
 const count = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null);
 
@@ -49,6 +50,25 @@ export const rulesFromDraft = (draft: RulesDraft) =>
     ),
   );
 
+/**
+ * The `options.groups` change that turns `previous` into `next`. The server merges it group by
+ * group (RFC 7396), so a group or a rule left out of `next` is sent as null to take it away;
+ * sending `next` alone would keep it. Null when no rule is left.
+ */
+export function rulesPatch(
+  previous: Record<string, GroupRules>,
+  next: Record<string, GroupRules>,
+): Record<string, { limit: number | null; latest: number | null } | null> | null {
+  if (!Object.keys(next).length) return null;
+  const removed = Object.keys(previous).filter((k) => !(k in next));
+  return Object.fromEntries([
+    ...removed.map((k) => [k, null] as const),
+    ...Object.entries(next).map(
+      ([k, r]) => [k, { limit: r.limit ?? null, latest: r.latest ?? null }] as const,
+    ),
+  ]);
+}
+
 /** A board's `options.rowsBy`, if this app knows it. */
 export const readRowsBy = (value: unknown): (typeof ROWS_BY)[number] | null =>
   ROWS_BY.find((r) => r === value) ?? null;
@@ -62,6 +82,24 @@ export const overLimit = (column: Column, rules: GroupRules) =>
   rules.limit !== undefined && column.notes.length > rules.limit;
 
 /** The notes a group shows: with `latest`, the most recently changed, and how many more it holds. */
+const compare = (a: string | number, b: string | number) => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * A group's notes in order: by the view's sort (`options.sort`, the table's) when this app can
+ * read it, then pinned first, then the latest change. Applied to the notes before they are
+ * grouped, so every group keeps it.
+ */
+export function inGroupOrder(notes: readonly Note[], sort: unknown, pinned: ReadonlySet<string>) {
+  const by = isObject(sort) && isTableColumn(sort["by"]) ? sort["by"] : null;
+  const turn = isObject(sort) && sort["desc"] === true ? -1 : 1;
+  return notes.toSorted(
+    (a, b) =>
+      (by ? turn * compare(tableValue(a, by), tableValue(b, by)) : 0) ||
+      Number(pinned.has(b.id)) - Number(pinned.has(a.id)) ||
+      b.updated_at.localeCompare(a.updated_at),
+  );
+}
+
 export function latestOf(column: Column, rules: GroupRules) {
   if (rules.latest === undefined || column.notes.length <= rules.latest)
     return { notes: column.notes, more: 0 };

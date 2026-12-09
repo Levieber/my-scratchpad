@@ -24,7 +24,8 @@ export function useListed(): Listed {
   const { notes, canLoadMore, loading } = useNotes(asked, limit, space);
   const pinned = usePins();
   const currentId = useEditor().current?.id;
-  const searching = q !== "";
+  // A Space narrows as a search does: what is pinned, and the whole tree, are in every Space.
+  const searching = q !== "" || space !== null;
   const top = searching ? [] : pinned;
   const isTop = new Set(top.map((n) => n.id));
   return {

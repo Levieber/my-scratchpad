@@ -36,8 +36,8 @@ export function PageTree({ listed }: { listed: Listed }) {
  */
 function Counted({ listed }: { listed: Listed }) {
   const { searching } = listed;
-  const { asked } = useSearch();
-  const found = useCount(searching ? asked : null);
+  const { asked, space } = useSearch();
+  const found = useCount(searching ? asked : null, space);
   const atTop = useSubpages(null, { enabled: !searching });
   const count = searching ? found : atTop.length;
   const more = !searching && cutShort(atTop) ? "+" : "";

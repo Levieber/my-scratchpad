@@ -44,7 +44,10 @@ export function useListOptions(): LayoutOptions {
   return {
     get: (name) => (name in mine ? mine[name] : view?.options[name]),
     set: (name, next) => {
-      picked.set({ q, values: { ...mine, [name]: next } });
+      // From the store, not this render: one submit sets several options (groupBy, groups, rowsBy).
+      const latest = picked.get();
+      const values = latest && sameQuery(latest.q, q) ? latest.values : {};
+      picked.set({ q, values: { ...values, [name]: next } });
       if (view) update(view, optionPatch(name, next));
     },
   };

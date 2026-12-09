@@ -38,7 +38,7 @@ export function NoteBoard({ listed }: { listed: Listed }) {
     const note = from?.notes.find((n) => n.id === id);
     return note && from && { note, from };
   };
-  const row = (columns: readonly Column[]) =>
+  const row = (columns: readonly Column[], space?: string) =>
     columns.map((c) => (
       <BoardColumn
         key={c.key}
@@ -49,6 +49,7 @@ export function NoteBoard({ listed }: { listed: Listed }) {
         currentId={currentId}
         noteOf={noteOf}
         onMove={move}
+        space={space}
       />
     ));
   const byLane = lanes && !compact && g.rowsBy === "space";
@@ -73,7 +74,7 @@ export function NoteBoard({ listed }: { listed: Listed }) {
               <section key={lane.key} aria-label={lane.label} className="flex flex-col gap-2">
                 <SectionLabel className="mx-1">{lane.label}</SectionLabel>
                 <div className="grid auto-cols-[minmax(11rem,1fr)] grid-flow-col gap-3">
-                  {row(columns)}
+                  {row(columns, lane.key)}
                 </div>
               </section>
             );

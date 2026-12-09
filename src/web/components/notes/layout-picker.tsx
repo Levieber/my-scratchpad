@@ -20,7 +20,7 @@ export function LayoutPicker({ className }: { className?: string }) {
   const { layout, own } = useLayout();
   const choose = useChooseLayout();
   return (
-    <div className={cn("flex items-center gap-1.5", className)}>
+    <div className={cn("flex flex-wrap items-center justify-end gap-1.5", className)}>
       {own && own !== layout && (
         <QuietButton onClick={() => choose(own)}>
           <Undo2Icon />

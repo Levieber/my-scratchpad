@@ -115,6 +115,36 @@ describeE2E("sections, Spaces and a view's address", () => {
     expect(await page.getByRole("button", { name: "The view's: Board" }).count()).toBe(0);
   });
 
+  test("at 320 px a view shown another way here fits: 'The view's: …' wraps above the picker", async () => {
+    await app.api.create({ title: "Narrow pick", tags: ["sec-narrow", "status:todo"] });
+    await app.api.saveView({ name: "Narrow", query: "#sec-narrow", layout: "board" });
+    const page = await app.open(320, "/notes?view=Narrow&layout=sections");
+    await shownAs(page, "sections");
+    await page.getByRole("button", { name: "The view's: Board" }).waitFor();
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("Sections lists a group's notes in the view's sort, pinned first otherwise, without the group's tag", async () => {
+    for (const title of ["Banana", "Apple", "Cherry"])
+      await app.api.create({ title, tags: ["sec-order", "status:todo"] });
+    await app.api.saveView({
+      name: "Ordered",
+      query: "#sec-order",
+      layout: "sections",
+      options: { groupBy: STATUS, sort: { by: "title", desc: false } },
+    });
+    const page = await app.open(1280, "/notes?view=Ordered");
+    const todo = group(page, "Todo");
+    await todo.getByText("Cherry").waitFor();
+    const rows = todo.getByRole("listitem");
+    expect((await rows.allTextContents()).map((t) => t.match(/Apple|Banana|Cherry/)?.[0])).toEqual([
+      "Apple",
+      "Banana",
+      "Cherry",
+    ]);
+    expect(await todo.getByText("#status:todo").count()).toBe(0);
+  });
+
   test("the Space track narrows to one Space, or to none, and the address keeps it", async () => {
     const launch = await app.api.create({ title: "Launch", tags: ["space"] });
     const garden = await app.api.create({ title: "Garden", tags: ["space"] });

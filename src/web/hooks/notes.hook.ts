@@ -1,5 +1,5 @@
 import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 
 import { usePending } from "@/web/hooks/pending.hook";
 import { api, type Note } from "@/web/lib/api";
@@ -32,10 +32,10 @@ export function useNotes(q: string, limit: number, space: string | null = null) 
 }
 
 /** How many notes a search finds; undefined until the server says, or while `q` is null. */
-export const useCount = (q: string | null) =>
+export const useCount = (q: string | null, space: string | null = null) =>
   useQuery({
-    queryKey: keys.count(q ?? ""),
-    queryFn: q === null ? skipToken : () => api.count(q),
+    queryKey: keys.count(q ?? "", space),
+    queryFn: q === null ? skipToken : () => api.count(q, space),
     refetchInterval: POLL_MS,
     select: (answer) => answer.count,
   }).data;
@@ -43,6 +43,21 @@ export const useCount = (q: string | null) =>
 const EMPTY: never[] = [];
 
 /** The pinned notes, as they will be once the outbox is sent. */
+/**
+ * The pinned notes' ids, where the notes are yours to ask about: a shared note's page has no
+ * token, so there it asks nothing and none are pinned.
+ */
+export function usePinnedIds(yours: boolean): ReadonlySet<string> {
+  const { data } = useQuery({
+    queryKey: keys.pins,
+    queryFn: api.pins,
+    enabled: yours,
+    refetchInterval: POLL_MS,
+    select: (pins: Note[]) => pins.map((n) => n.id),
+  });
+  return useMemo(() => new Set(data), [data]);
+}
+
 export function usePins() {
   const pending = usePending();
   const select = useCallback((pins: Note[]) => withPending(pins, pending, false), [pending]);

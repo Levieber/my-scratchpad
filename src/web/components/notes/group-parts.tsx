@@ -4,6 +4,7 @@ import type { GroupBy, GroupRules } from "@/shared/layouts";
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { QuietLink } from "@/web/components/shell/quiet";
 import { SectionLabel } from "@/web/components/shell/section-label";
+import { useSearch } from "@/web/hooks/search.hook";
 import { useOpenAs } from "@/web/hooks/show-notes.hook";
 import type { Column } from "@/web/lib/board";
 import { groupSearch, overLimit } from "@/web/lib/groups";
@@ -64,13 +65,18 @@ export function GroupMore({
   column,
   groupBy,
   more,
+  space: lane,
 }: {
   column: Column;
   groupBy: GroupBy;
   more: number;
+  /** A board lane's Space: its count is the lane's, so the group opens kept to it. */
+  space?: string | undefined;
 }) {
   const { query } = useLayoutSettings();
   const openAs = useOpenAs();
+  const search = useSearch();
+  const space = lane ?? search.space;
   if (more <= 0) return null;
   const q = query === undefined ? null : groupSearch(query, groupBy, column);
   const all = column.notes.length;
@@ -78,11 +84,11 @@ export function GroupMore({
   return (
     <QuietLink
       className="mx-1 text-caption"
-      href={hrefOf({ page: "notes", q, layout: "list" })}
+      href={hrefOf({ page: "notes", q, layout: "list", space })}
       onClick={(e) => {
         if (opensElsewhere(e)) return;
         e.preventDefault();
-        openAs(q, "list");
+        openAs(q, "list", space);
       }}
     >
       All {all} in {column.label} →

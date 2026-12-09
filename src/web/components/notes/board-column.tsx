@@ -20,6 +20,7 @@ export function BoardColumn({
   currentId,
   noteOf,
   onMove,
+  space,
 }: {
   column: Column;
   rules: GroupRules;
@@ -30,6 +31,8 @@ export function BoardColumn({
   /** The note dragged here, by id, and the column it came from. */
   noteOf: (id: string) => { note: Note; from: Column } | undefined;
   onMove: (note: Note, to: Column) => void;
+  /** The lane's Space (`none` for no Space), when the board lays a row per Space. */
+  space?: string | undefined;
 }) {
   const [over, setOver] = useState(false);
   const { notes, more } = latestOf(c, rules);
@@ -71,7 +74,7 @@ export function BoardColumn({
       </ul>
       {more > 0 && (
         <div className="mt-2">
-          <GroupMore column={c} groupBy={groupBy} more={more} />
+          <GroupMore column={c} groupBy={groupBy} more={more} space={space} />
         </div>
       )}
     </section>

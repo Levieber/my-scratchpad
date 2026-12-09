@@ -9,7 +9,7 @@ import { NoteRow } from "@/web/components/notes/note-row";
 import { useGroups } from "@/web/hooks/groups.hook";
 import type { Listed } from "@/web/hooks/listed.hook";
 import type { Note } from "@/web/lib/api";
-import type { Column } from "@/web/lib/board";
+import { type Column, isGrouping } from "@/web/lib/board";
 import { latestOf, rulesFor } from "@/web/lib/groups";
 
 /**
@@ -55,6 +55,7 @@ export function NoteSections({ listed }: { listed: Listed }) {
                       key={n.id}
                       note={n}
                       inPinned={false}
+                      tags={n.tags.filter((t) => !isGrouping(g.groupBy, t))}
                       current={currentId === n.id}
                       menu={
                         g.targets.length > 0 && (

@@ -1,12 +1,13 @@
 import { describe, expect, test } from "bun:test";
 
-import type { GroupBy } from "@/shared/layouts";
+import { type GroupBy, mergeViewOptions } from "@/shared/layouts";
 import type { Note } from "@/web/lib/api";
 import { columnsOf } from "@/web/lib/board";
 import {
   draftOf,
   groupSearch,
   groupsOf,
+  inGroupOrder,
   lanesOf,
   latestOf,
   overLimit,
@@ -14,6 +15,7 @@ import {
   readRowsBy,
   rulesFor,
   rulesFromDraft,
+  rulesPatch,
   spaceChoices,
 } from "@/web/lib/groups";
 
@@ -166,5 +168,47 @@ describe("the Columns picker's rules", () => {
       }),
     ).toEqual({ doing: { limit: 2 }, done: { latest: 10 } });
     expect(draftOf({ doing: { limit: 2 } })).toEqual({ doing: { limit: "2", latest: "" } });
+  });
+});
+
+describe("rulesPatch", () => {
+  test("takes away, as null, a group or a rule the picker cleared, since the server merges", () => {
+    const before = { doing: { limit: 2, latest: 5 }, done: { latest: 10 } };
+    const patch = rulesPatch(before, { doing: { limit: 2 } });
+    expect(patch).toEqual({ done: null, doing: { limit: 2, latest: null } });
+    expect(mergeViewOptions({ groups: before }, { groups: patch })).toEqual({
+      groups: { doing: { limit: 2 } },
+    });
+    expect(readGroupRules(patch)).toEqual({ doing: { limit: 2 } });
+  });
+
+  test("is null when no rule is left", () => {
+    expect(rulesPatch({ doing: { limit: 2 } }, {})).toBeNull();
+  });
+});
+
+describe("the order inside a group", () => {
+  const at = (day: number) => `2026-01-0${day}T00:00:00.000Z`;
+  const notes = [
+    note("b-old", [], { updated_at: at(1) }),
+    note("a-pinned", [], { updated_at: at(2) }),
+    note("c-new", [], { updated_at: at(3) }),
+  ];
+  const ids = (sort: unknown, pinned: string[]) =>
+    inGroupOrder(notes, sort, new Set(pinned)).map((n) => n.id);
+
+  test("without a sort: pinned first, then the latest change", () => {
+    expect(ids(undefined, ["a-pinned"])).toEqual(["a-pinned", "c-new", "b-old"]);
+    expect(ids(undefined, [])).toEqual(["c-new", "a-pinned", "b-old"]);
+  });
+
+  test("the view's sort comes first, and ties fall back to pinned, then the latest", () => {
+    expect(ids({ by: "title" }, [])).toEqual(["a-pinned", "b-old", "c-new"]);
+    expect(ids({ by: "title", desc: true }, [])).toEqual(["c-new", "b-old", "a-pinned"]);
+    expect(ids({ by: "author" }, ["b-old"])).toEqual(["b-old", "c-new", "a-pinned"]);
+  });
+
+  test("a sort this app can't read is no sort", () => {
+    expect(ids({ by: "kind" }, [])).toEqual(["c-new", "a-pinned", "b-old"]);
   });
 });

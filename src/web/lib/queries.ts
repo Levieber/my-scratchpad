@@ -18,7 +18,7 @@ export const keys = {
   list: (q: string, limit: number, space: string | null = null) =>
     [server, "notes", "list", q, limit, space] as const,
   /** How many notes a search finds, every page of them. */
-  count: (q: string) => [server, "notes", "count", q] as const,
+  count: (q: string, space: string | null = null) => [server, "notes", "count", q, space] as const,
   note: (id: string) => [server, "notes", "one", id] as const,
   /** The notes under a page (`none`: at the top); with `pages`, only those that are pages. */
   children: (parent: string, pages = false) =>

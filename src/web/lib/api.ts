@@ -137,18 +137,17 @@ type ListArgs = Partial<Record<"q" | "parent" | "space", string | null>> & {
   offset?: number;
 };
 
+const listParams = (q: ListArgs) =>
+  new URLSearchParams(Object.entries(q).flatMap(([k, v]) => (v ? [[k, String(v)]] : [])));
+
 export const api = {
   // Author and tags travel inside `q` as operators (shared/query.ts). `parent`: only the notes
   // under that page, `space` in that Space; `none` for those at the top, or in no Space. What is
   // empty (or 0, or false) is left out.
-  list: (q: ListArgs) =>
-    req<Note[]>(
-      "GET",
-      `/api/notes?${new URLSearchParams(Object.entries(q).flatMap(([k, v]) => (v ? [[k, String(v)]] : [])))}`,
-    ),
+  list: (q: ListArgs) => req<Note[]>("GET", `/api/notes?${listParams(q)}`),
   /** How many notes the search finds, every page of them. */
-  count: (q: string) =>
-    req<{ count: number }>("GET", `/api/notes/count?${new URLSearchParams(q ? { q } : {})}`),
+  count: (q: string, space: string | null = null) =>
+    req<{ count: number }>("GET", `/api/notes/count?${listParams({ q, space })}`),
   get: (id: string) => req<Note>("GET", `/api/notes/${id}`),
   backlinks: (id: string) => req<Note[]>("GET", `/api/notes/${id}/backlinks`),
   links: (id: string) => req<ResolvedLink[]>("GET", `/api/notes/${id}/links`),
