@@ -28,41 +28,37 @@ const byTitle = (notes: Note[]) =>
     a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true }),
   );
 
-/** The notes under `parent` (`none`: at the top), by title, including those not synced yet. */
-export function useSubpages(parent: string | null, enabled = true) {
+/**
+ * The notes under `parent` (`none`: at the top), by title, including those not synced yet. With
+ * `pages`, only those that are pages, asked of the server as pages so plain notes never crowd them
+ * out (the rail's tree); a note that just became a page shows once its new subpage is sent.
+ */
+export function useSubpages(
+  parent: string | null,
+  { enabled = true, pages = false }: { enabled?: boolean; pages?: boolean } = {},
+) {
+  const under = parent ?? "none";
   const pending = usePending();
   const select = useCallback(
-    (list: Note[]) => byTitle(pendingUnder(list, pending, parent ?? "none")),
-    [pending, parent],
+    (list: Note[]) => {
+      const notes = pendingUnder(list, pending, under);
+      return byTitle(pages ? notes.filter((n) => n.subpages > 0) : notes);
+    },
+    [pending, under, pages],
   );
   const { data } = useQuery({
-    queryKey: keys.children(parent ?? "none"),
-    queryFn: enabled ? () => api.list({ parent: parent ?? "none", limit: MOST }) : skipToken,
+    queryKey: keys.children(under, pages),
+    queryFn: enabled ? () => api.list({ parent: under, pages, limit: MOST }) : skipToken,
     refetchInterval: POLL_MS,
     select,
   });
   return data ?? EMPTY;
 }
 
-/**
- * The pages at the top (notes with notes under them), by title: asked of the server as pages, so
- * plain notes at the top never crowd them out (up to `MOST`). One moved or deleted here is gone at once;
- * a note that just became a page shows once its new subpage is sent.
- */
-export function useTopPages() {
-  const pending = usePending();
-  const select = useCallback(
-    (list: Note[]) => byTitle(pendingUnder(list, pending, "none").filter((n) => n.subpages > 0)),
-    [pending],
-  );
-  const { data } = useQuery({
-    queryKey: keys.topPages,
-    queryFn: () => api.list({ parent: "none", pages: true, limit: MOST }),
-    refetchInterval: POLL_MS,
-    select,
-  });
-  return data ?? EMPTY;
-}
+/** Whether a page's list stopped at `MOST`: the server sends the latest, the rest unsaid. */
+export const cutShort = (notes: readonly Note[]) => notes.length >= MOST;
+
+export const CUT_SHORT = `The ${MOST} most recently changed are shown here: search for the rest.`;
 
 /**
  * The pages (notes with notes under them) a search for `text` finds, most recently updated

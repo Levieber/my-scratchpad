@@ -1,9 +1,10 @@
-import { type ReactNode, type Ref, useEffect, useId, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 
 import { Button } from "@/web/components/shell/button";
 import { Hint } from "@/web/components/shell/hint";
 import { Menu, MenuContent, MenuItem, MoreActionsTrigger } from "@/web/components/shell/menu";
 import { SectionLabel } from "@/web/components/shell/section-label";
+import { useKeptPlace } from "@/web/hooks/kept-place.hook";
 import { ariaKeysOf } from "@/web/lib/keys";
 import { cn } from "@/web/lib/utils";
 
@@ -25,7 +26,7 @@ export function Page({
   width,
   header,
   toolbar,
-  bodyRef,
+  keepPlace,
   className,
   children,
 }: {
@@ -34,11 +35,15 @@ export function Page({
   header: ReactNode;
   /** A `PageToolbar`, between the header and the body. */
   toolbar?: ReactNode;
-  /** The body, the column that scrolls: for a page that keeps its place when it comes back. */
-  bodyRef?: Ref<HTMLDivElement>;
+  /**
+   * What the body's scroll is kept for: a page that unmounts (a note took the canvas) and comes
+   * back with the same value returns where it was; another value starts at the top.
+   */
+  keepPlace?: string;
   className?: string;
   children: ReactNode;
 }) {
+  const body = useKeptPlace(keepPlace);
   return (
     <main
       data-slot="pad-page"
@@ -50,7 +55,7 @@ export function Page({
       {header}
       {toolbar}
       <div
-        ref={bodyRef}
+        ref={body}
         data-slot="pad-page-body"
         className={cn(
           "flex min-h-0 flex-1 scroll-column flex-col gap-6 pt-2 pb-6 max-wide:gap-5",

@@ -1,5 +1,6 @@
 import { type ReactNode, useId } from "react";
 
+import { ListMessage } from "@/web/components/shell/list-message";
 import { Row } from "@/web/components/shell/row";
 import { SectionLabel } from "@/web/components/shell/section-label";
 import { useWorkspace } from "@/web/components/shell/workspace-rail";
@@ -79,6 +80,21 @@ function ItemInside({
   );
 }
 
+// Deep trees stop indenting past a few levels, so the rail keeps room for the name.
+const depthOf = (depth: number) => ({ "--depth": Math.min(depth, 4) }) as React.CSSProperties;
+
+/** A word in a rail tree under its rows ("only the latest are shown"), indented as they are. */
+export function RailNote({ depth = 0, children }: { depth?: number; children: ReactNode }) {
+  return (
+    <ListMessage
+      style={depthOf(depth)}
+      className="py-1 pr-2 pl-[calc(var(--depth)*0.75rem+0.5rem)]"
+    >
+      {children}
+    </ListMessage>
+  );
+}
+
 /**
  * A place in the rail: its icon, its name, and how many it holds, every count in the same quiet
  * muted figures. A `Row` drawn as a link: the page open now is `current`, said as
@@ -148,8 +164,7 @@ export function RailItem({
     <Row
       current={current}
       data-slot="pad-rail-entry"
-      // Deep trees stop indenting past a few levels, so the rail keeps room for the name.
-      style={{ "--depth": Math.min(depth ?? 0, 4) } as React.CSSProperties}
+      style={depthOf(depth ?? 0)}
       className="relative flex min-w-0 items-center gap-0.5 pl-[calc(var(--depth)*0.75rem)]"
     >
       {before}

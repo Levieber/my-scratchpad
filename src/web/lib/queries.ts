@@ -19,14 +19,13 @@ export const keys = {
   /** How many notes a search finds, every page of them. */
   count: (q: string) => [server, "notes", "count", q] as const,
   note: (id: string) => [server, "notes", "one", id] as const,
-  /** The notes under a page (`none`: at the top). */
-  children: (parent: string) => [server, "notes", "children", parent] as const,
+  /** The notes under a page (`none`: at the top); with `pages`, only those that are pages. */
+  children: (parent: string, pages = false) =>
+    [server, "notes", "children", parent, ...(pages ? ["pages"] : [])] as const,
   /** The notes linking to a note. */
   backlinks: (id: string) => [server, "notes", "backlinks", id] as const,
   /** The links in a note, each with the note it names or null. */
   links: (id: string) => [server, "notes", "links", id] as const,
-  /** The pages at the top: the rail's tree. */
-  topPages: [server, "notes", "top-pages"] as const,
   /** The pages whose words start with `text`, for `in:` in the search box. */
   pageChoices: (text: string) => [server, "notes", "pages", text] as const,
   /** A note's title, or null for an id no note has: what an `in:` chip shows. */
@@ -90,12 +89,6 @@ export function settle(outcome: Outcome) {
     queryKey: [...keys.notes, "children"],
   }))
     if (list) queryClient.setQueryData(key, withSettledUnder(list, String(key[3]), outcome));
-  // The rail's pages are notes at the top too: one moved away or deleted must not come back
-  // between the save landing and the refetch (useTopPages keeps only those with subpages).
-  queryClient.setQueryData<Note[]>(
-    keys.topPages,
-    (list) => list && withSettledUnder(list, "none", outcome),
-  );
   queryClient.setQueryData<Note[]>(keys.pins, (pins) => pins && withSettled(pins, outcome, false));
   const { sent, note } = outcome;
   if (note) queryClient.setQueryData(keys.note(note.id), note);
