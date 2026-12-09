@@ -1,6 +1,7 @@
 import {
   BracesIcon,
   DownloadIcon,
+  HomeIcon,
   Link2Icon,
   PlusIcon,
   SettingsIcon,
@@ -11,7 +12,7 @@ import { PAGES } from "@/shared/pages";
 import { SearchBox } from "@/web/components/notes/search-box";
 import { Button } from "@/web/components/shell/button";
 import { Hint } from "@/web/components/shell/hint";
-import { RailButton, RailItem } from "@/web/components/shell/rail-item";
+import { RailButton, RailGroup, RailItem } from "@/web/components/shell/rail-item";
 import { useWorkspace, WorkspaceRail } from "@/web/components/shell/workspace-rail";
 import { RailPages } from "@/web/components/workspace/rail-pages";
 import { RailStatus } from "@/web/components/workspace/rail-status";
@@ -31,6 +32,7 @@ import { ariaKeysOf } from "@/web/lib/keys";
  * (notes-toolbar.tsx), beside the results it lists. Hidden on a wide screen, only the page's.
  */
 export function AppRail() {
+  const page = usePage();
   const { railBeside, inDrawer, closeDrawer } = useWorkspace();
   return (
     <WorkspaceRail
@@ -59,6 +61,16 @@ export function AppRail() {
       utilities={<Utilities />}
       footer={<RailStatus />}
     >
+      <RailGroup>
+        <RailItem
+          href={PAGES.home}
+          icon={<HomeIcon />}
+          current={page === "home"}
+          onNavigate={() => go("home")}
+        >
+          Home
+        </RailItem>
+      </RailGroup>
       <RailViews />
       <RailPages />
     </WorkspaceRail>

@@ -18,18 +18,20 @@ export function searchBox(input: HTMLInputElement | null): (() => void) | undefi
 }
 
 /** The last search box shown: the drawer's while it is open (it covers the page's). */
-export function focusSearch() {
+export function focusSearch(): boolean {
   const input = searchBoxes.at(-1);
-  input?.focus();
-  input?.select();
+  if (!input) return false;
+  input.focus();
+  input.select();
+  return true;
 }
 
 /**
- * A new note, holding `body`, under the page `parent` if one is given, with the cursor at the end
- * of its body: rendered first, so the body is there to focus.
+ * A new note, holding `body`, under the page `parent` if one is given, with optional comma-separated
+ * `tags` and the cursor at the end of its body: rendered first, so the body is there to focus.
  */
-export function newNote(body = "", parent: string | null = null) {
-  flushSync(() => session.create(body, parent));
+export function newNote(body = "", parent: string | null = null, tags = "") {
+  flushSync(() => session.create(body, parent, tags));
   const field = bodyRef.current;
   field?.focus();
   field?.setSelectionRange(body.length, body.length);

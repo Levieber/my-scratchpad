@@ -1,0 +1,97 @@
+import { FolderIcon, PinIcon, PlusIcon } from "lucide-react";
+
+import { SPACE_TAG } from "@/shared/spaces";
+import { ProgressMeter } from "@/web/components/notes/note-meta";
+import { Button } from "@/web/components/shell/button";
+import { ClickableCard, CoverButton } from "@/web/components/shell/clickable-card";
+import { ListMessage } from "@/web/components/shell/list-message";
+import { PageSection } from "@/web/components/shell/page";
+import { openNote } from "@/web/hooks/editor.hook";
+import { startNote, toNotes } from "@/web/hooks/show-notes.hook";
+import { useSpacesData } from "@/web/hooks/spaces.hook";
+import type { Space } from "@/web/lib/api";
+import { ago, plural } from "@/web/lib/listing";
+import { hrefOf, opensElsewhere } from "@/web/lib/routes";
+
+/** Top-level `#space` cards on Home: 2 columns on a phone, up to 4 across wide monitors. */
+export function SpacesSection() {
+  const loaded = useSpacesData();
+  const spaces = loaded ?? [];
+  return (
+    <PageSection id="spaces" title="Spaces">
+      {!loaded ? (
+        <ListMessage className="p-0">Loading…</ListMessage>
+      ) : spaces.length === 0 ? (
+        <div className="flex flex-col items-center gap-2.5 rounded-lg border border-dashed border-border bg-card p-6 text-center max-wide:p-4">
+          <p className="text-sm font-semibold">No spaces yet</p>
+          <p className="max-w-sm text-caption text-muted-foreground">
+            Tag any page <code className="rounded-sm bg-muted px-1 py-0.5 font-mono">#space</code>{" "}
+            to pin it here.
+          </p>
+          <Button variant="outline" size="sm" onClick={() => startNote(SPACE_TAG)}>
+            <PlusIcon />
+            New space
+          </Button>
+        </div>
+      ) : (
+        <ul
+          data-slot="pad-spaces-grid"
+          className="grid grid-cols-2 items-stretch gap-3 max-wide:gap-2.5 lg:grid-cols-4"
+        >
+          {spaces.map((space) => (
+            <SpaceCard key={space.id} space={space} />
+          ))}
+        </ul>
+      )}
+    </PageSection>
+  );
+}
+
+function SpaceCard({ space }: { space: Space }) {
+  const href = hrefOf({ page: "notes", q: "", layout: null, note: space.id, view: null });
+  return (
+    <ClickableCard render={<li />} className="min-w-0 gap-2 p-3.5 max-wide:p-2.5">
+      <div className="flex items-start gap-2">
+        <FolderIcon
+          aria-hidden="true"
+          className="mt-0.5 size-4 flex-none text-primary max-wide:hidden"
+        />
+        <CoverButton
+          render={({ children, ...props }) => (
+            <a
+              {...props}
+              href={href}
+              onClick={(event) => {
+                if (opensElsewhere(event)) return;
+                event.preventDefault();
+                toNotes();
+                void openNote(space.id);
+              }}
+            >
+              {children}
+            </a>
+          )}
+        >
+          <span className="line-clamp-2 text-sm">{space.title}</span>
+        </CoverButton>
+        {space.pinned && (
+          <PinIcon aria-label="Pinned" className="mt-1 size-3.5 flex-none text-muted-foreground" />
+        )}
+      </div>
+      {space.description && (
+        <p className="line-clamp-2 text-caption text-muted-foreground wrap-anywhere">
+          {space.description}
+        </p>
+      )}
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-border pt-2 text-xs text-muted-foreground tabular-nums">
+        <span>{plural(space.note_count, "note", "notes")}</span>
+        <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          {space.checklist && (
+            <ProgressMeter done={space.checklist.done} total={space.checklist.total} />
+          )}
+          <span>{ago(space.last_activity_at)}</span>
+        </span>
+      </div>
+    </ClickableCard>
+  );
+}

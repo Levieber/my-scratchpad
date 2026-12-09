@@ -6,6 +6,7 @@ import { KIND_NAMES, KINDS } from "@/shared/kinds";
 import { LAYOUT_KEYS, LAYOUTS_VERSION, TABLE_COLUMNS } from "@/shared/layouts";
 import { DIALECT } from "@/shared/markdown";
 import { MAX_PINS } from "@/shared/pins";
+import { SPACE_TAG } from "@/shared/spaces";
 import { TRASH_DAYS } from "@/shared/trash";
 
 const kind = {
@@ -511,6 +512,51 @@ const listFilters = [
   },
 ];
 
+const Space = {
+  type: "object",
+  description: `A top-level area (any non-deleted note tagged \`#${SPACE_TAG}\`), ordered pinned first then most recent activity across the space and its descendants.`,
+  required: [
+    "id",
+    "title",
+    "description",
+    "pinned",
+    "tags",
+    "note_count",
+    "last_activity_at",
+    "checklist",
+  ],
+  properties: {
+    id: { type: "string" },
+    title: { type: "string" },
+    description: {
+      type: "string",
+      description: "First non-heading preview line of the Space note",
+    },
+    pinned: { type: "boolean" },
+    tags: { type: "array", items: { type: "string" } },
+    note_count: {
+      type: "integer",
+      description: "Total non-deleted descendant notes at any depth under this Space",
+    },
+    last_activity_at: {
+      type: "string",
+      format: "date-time",
+      description: "Latest updated_at across the Space note and its non-deleted descendants",
+    },
+    checklist: {
+      oneOf: [
+        {
+          type: "object",
+          required: ["done", "total"],
+          properties: { done: { type: "integer" }, total: { type: "integer" } },
+        },
+        { type: "null" },
+      ],
+      description: "Present only when the Space note itself contains markdown checkboxes",
+    },
+  },
+};
+
 const Share = {
   type: "object",
   required: ["note_id", "title", "token", "path", "url", "created_at", "via"],
@@ -668,6 +714,7 @@ export const openapi = {
       Diff,
       ResolvedLink,
       View,
+      Space,
       ExportArchive,
       ImportResult,
       Share,
@@ -1248,6 +1295,17 @@ export const openapi = {
         responses: polledResponses("Pinned notes", {
           type: "array",
           items: { $ref: "#/components/schemas/Note" },
+        }),
+      },
+    },
+    "/api/spaces": {
+      get: {
+        operationId: "listSpaces",
+        summary: `All live #${SPACE_TAG} notes, ordered pinned first then latest descendant activity`,
+        parameters: [ifNoneMatch],
+        responses: polledResponses("Spaces", {
+          type: "array",
+          items: { $ref: "#/components/schemas/Space" },
         }),
       },
     },

@@ -100,6 +100,7 @@ describeE2E("design layer DOM contract", () => {
     }, 30_000);
 
   for (const [path, heading] of [
+    ["/", "Home"],
     ["/shared", "Shared"],
     ["/trash", "Trash"],
     ["/settings", "Settings"],

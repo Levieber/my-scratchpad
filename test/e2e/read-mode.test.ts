@@ -31,7 +31,7 @@ describeE2E("Read and Write", () => {
     const note = await app.api.create({ body: "Offline list\n- [ ] one\n- [ ] two" });
     const context = await app.context();
     const page = await context.newPage();
-    await page.goto("/");
+    await page.goto("/notes");
     await openNote(page, "Offline list");
 
     await context.setOffline(true);

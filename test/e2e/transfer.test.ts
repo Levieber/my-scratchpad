@@ -83,7 +83,7 @@ describeE2E("export and import", () => {
     await importFile(page, file);
     await page.getByRole("status").filter({ hasText: "already here and left as" }).waitFor();
     // The list behind Settings is asked again after an import.
-    await page.goto("/");
+    await page.goto("/notes");
     await row(page, "Come back").waitFor();
   });
 

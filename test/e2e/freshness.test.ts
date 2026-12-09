@@ -23,7 +23,7 @@ describeE2E("a slow network", () => {
     const page = await (await app.context()).newPage();
     // The first list (everything) is answered after the search's.
     const first = await holdNext(page);
-    await page.goto("/");
+    await page.goto("/notes");
     await first.started;
     await page.getByRole("combobox", { name: "Search" }).fill("zeta");
     await row(page, "zeta two").waitFor();

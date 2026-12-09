@@ -26,7 +26,8 @@ export const usePage = () => useSyncExternalStore(route.subscribe, () => route.g
 /** Leaving the notes never waits for the network, as with leaving a note. */
 export function go(next: Page) {
   session.flush();
-  const to: Route = next === "notes" ? notes : { page: next, q: "", layout: null, note: null };
+  const to: Route =
+    next === "notes" ? notes : { page: next, q: "", layout: null, note: null, view: null };
   history.pushState(null, "", hrefOf(to));
   route.set(to);
 }

@@ -48,7 +48,7 @@ describeE2E("focus and keys", () => {
       const page = await app.open(1280, path);
       await page.getByRole("button", { name: "Back to notes" }).click();
       await page.getByRole("button", { name: title, exact: true }).waitFor();
-      expect(new URL(page.url()).pathname).toBe("/");
+      expect(new URL(page.url()).pathname).toBe("/notes");
     });
 
   test("opened at Shared, a note opened from Shared shows that note", async () => {

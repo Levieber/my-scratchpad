@@ -23,12 +23,12 @@ describeE2E("contrast", () => {
   const app = useApp();
 
   for (const scheme of ["light", "dark"] as const)
-    test(`in ${scheme}: the list, a note, Shared, Trash, Settings and public /s/:token`, async () => {
+    test(`in ${scheme}: Home, the list, a note, Shared, Trash, Settings and public /s/:token`, async () => {
       const [note, doomed] = await Promise.all([
         app.api.create({
           title: `Contrast ${scheme}`,
           body: "# Contrast\n\nSome text, a [link](https://example.com), [[Unshared target]].\n\n- [ ] to do\n- [x] done",
-          tags: ["contrast", "status:todo"],
+          tags: ["contrast", "status:todo", "space"],
           kind: "reference",
         }),
         app.api.create({ title: `Deleted ${scheme}`, body: "gone" }),
@@ -50,6 +50,11 @@ describeE2E("contrast", () => {
         expect({ screen, ...(await measure(page)) }).toEqual({ screen, ...none });
 
       await page.goto("/");
+      await page.getByRole("heading", { level: 1, name: "Home" }).waitFor();
+      await page.getByRole("link", { name: `Contrast ${scheme}` }).waitFor();
+      await check("home");
+
+      await page.goto("/notes");
       await page.getByRole("navigation", { name: "Notes" }).waitFor();
       await check("list");
       // A search, with what it adds (the header's Save view; a board's Columns).

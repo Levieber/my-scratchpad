@@ -40,6 +40,7 @@ export const keys = {
   tags: [server, "tags"] as const,
   views: [server, "views"] as const,
   pins: [server, "pins"] as const,
+  spaces: [server, "spaces"] as const,
   shares: [server, "shares"] as const,
   /** Recently deleted. */
   trash: [server, "trash"] as const,
@@ -83,6 +84,7 @@ export const queryClient = new QueryClient({
 export function settle(outcome: Outcome) {
   void queryClient.cancelQueries({ queryKey: keys.notes }, { revert: false });
   void queryClient.cancelQueries({ queryKey: keys.pins }, { revert: false });
+  void queryClient.cancelQueries({ queryKey: keys.spaces }, { revert: false });
   for (const [key, list] of queryClient.getQueriesData<Note[]>({
     queryKey: [...keys.notes, "list"],
   }))
@@ -100,7 +102,7 @@ export function settle(outcome: Outcome) {
 /** After a sync run: what the server now has, asked again. */
 export const refetchNotes = () =>
   Promise.all(
-    [keys.notes, keys.tags, keys.views, keys.pins, keys.trash, keys.activity].map((queryKey) =>
-      queryClient.invalidateQueries({ queryKey }),
+    [keys.notes, keys.tags, keys.views, keys.pins, keys.spaces, keys.trash, keys.activity].map(
+      (queryKey) => queryClient.invalidateQueries({ queryKey }),
     ),
   );

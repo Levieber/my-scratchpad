@@ -84,4 +84,22 @@ describe("Client: replace and If-Match", () => {
       code: "noteNotFound",
     });
   });
+
+  test("spaces returns #space notes with descendant counts and pinned-first order", async () => {
+    const blog = await withClient((c) =>
+      c.create({ title: "Blog", body: "# Blog\nWriting space", tags: ["space"] }),
+    );
+    await withClient((c) => c.create({ title: "Draft", body: "hello", parent_id: blog.id }));
+    const spaces = await withClient((c) => c.spaces());
+    expect(spaces).toContainEqual(
+      expect.objectContaining({
+        id: blog.id,
+        title: "Blog",
+        description: "Writing space",
+        pinned: false,
+        note_count: 1,
+        checklist: null,
+      }),
+    );
+  });
 });

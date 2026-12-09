@@ -376,6 +376,8 @@ export const routes = (
 
         resource("/api/pins", { GET: polled(store.version, store.pins) }),
 
+        resource("/api/spaces", { GET: polled(store.version, store.spaces) }),
+
         // PUT and DELETE on the note's id: both idempotent, so a client can retry either blindly.
         resource("/api/pins/:id", {
           PUT: Effect.gen(function* () {

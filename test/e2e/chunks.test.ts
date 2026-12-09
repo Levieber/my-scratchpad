@@ -13,7 +13,7 @@ describeE2E("the PWA in chunks", () => {
     // Service workers allowed, unlike the other tests' contexts.
     const context = await app.browser.newContext({ baseURL: app.server.url.href });
     const page = await context.newPage();
-    await page.goto("/");
+    await page.goto("/notes");
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
     // The device's next visit: the worker answers now, and caches what the page prefetches.
     await page.reload();

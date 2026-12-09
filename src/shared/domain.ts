@@ -151,6 +151,19 @@ export type NewView = ViewPatch & { name: string; query: string };
 
 export type Tag = { tag: string; count: number };
 
+/** A top-level area (any live note tagged `#space`) summarized for Home, CLI and MCP. */
+export const Space = Schema.Struct({
+  id: Schema.String,
+  title: Schema.String,
+  description: Schema.String,
+  pinned: Schema.Boolean,
+  tags: Tags,
+  note_count: Schema.Number,
+  last_activity_at: Schema.String,
+  checklist: Schema.NullOr(Progress),
+});
+export type Space = typeof Space.Type;
+
 /** The note a `[[link]]` names. */
 export type LinkedNote = { id: string; title: string };
 

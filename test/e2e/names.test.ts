@@ -46,10 +46,14 @@ describeE2E("accessible names", () => {
       expect(await sameNames(page)).toEqual([]);
     });
 
-  test("Shared, Trash, Settings and public /s/:token: each control has a unique name", async () => {
+  test("Home, Shared, Trash, Settings and public /s/:token: each control has a unique name", async () => {
     const [a, b, c, d] = await Promise.all([
-      app.api.create({ title: "Shared alpha", body: "# Shared alpha\n\n- [x] One\n- [ ] Two" }),
-      app.api.create({ title: "Shared beta", body: "# Shared beta" }),
+      app.api.create({
+        title: "Shared alpha",
+        body: "# Shared alpha\n\n- [x] One\n- [ ] Two",
+        tags: ["space"],
+      }),
+      app.api.create({ title: "Shared beta", body: "# Shared beta", tags: ["space"] }),
       app.api.create({ title: "Deleted alpha", body: "a" }),
       app.api.create({ title: "Deleted beta", body: "b" }),
     ]);
@@ -59,7 +63,12 @@ describeE2E("accessible names", () => {
       fetch(new URL(`/api/notes/${d.id}`, app.server.url), { method: "DELETE" }),
     ]);
 
-    const page = await app.open(1280, "/shared");
+    const page = await app.open(1280, "/");
+    await page.getByRole("heading", { level: 1, name: "Home" }).waitFor();
+    await page.getByRole("link", { name: "Shared alpha" }).waitFor();
+    expect(await sameNames(page)).toEqual([]);
+
+    await page.goto("/shared");
     await page.getByRole("button", { name: "Shared alpha", exact: true }).waitFor();
     expect(await sameNames(page)).toEqual([]);
 

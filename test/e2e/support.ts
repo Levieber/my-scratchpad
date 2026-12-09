@@ -134,7 +134,7 @@ export function useApp({ prebuilt }: { prebuilt?: () => Promise<string> } = {}):
     contexts.push(context);
     return context;
   };
-  app.open = async (width, path = "/") => {
+  app.open = async (width, path = "/notes") => {
     const page = await (await app.context(width)).newPage();
     await page.goto(path);
     await page

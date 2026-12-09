@@ -1102,6 +1102,7 @@ describe("conditional reads of the polled collections", () => {
     "/api/tags",
     "/api/views",
     "/api/pins",
+    "/api/spaces",
     "/api/shares",
   ];
 

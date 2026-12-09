@@ -22,7 +22,7 @@ describeE2E("layout", () => {
       const created = await app.api.create({
         title: `A long title that has to wrap somewhere on a phone ${width}`,
         body: "- [ ] one\n- [x] two",
-        tags: ["layout", "a-rather-long-tag-name"],
+        tags: ["layout", "a-rather-long-tag-name", "space"],
         kind: "reference",
       });
       const deleted = await app.api.create({
@@ -89,6 +89,10 @@ describeE2E("layout", () => {
       await page.getByRole("article", { name: "Changes in this version" }).waitFor();
       screens["history changes"] = await violations(page);
 
+      await page.goto("/");
+      await page.getByRole("heading", { level: 1, name: "Home" }).waitFor();
+      screens["home"] = await violations(page);
+
       await page.goto("/shared");
       await page.getByRole("heading", { level: 1, name: "Shared" }).waitFor();
       screens["shared"] = await violations(page);
@@ -112,6 +116,7 @@ describeE2E("layout", () => {
         history: [],
         "history read": [],
         "history changes": [],
+        home: [],
         shared: [],
         trash: [],
         settings: [],

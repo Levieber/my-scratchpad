@@ -81,6 +81,7 @@ describe("MCP server", () => {
         "scratchpad_share",
         "scratchpad_share_preview",
         "scratchpad_shares",
+        "scratchpad_spaces",
         "scratchpad_tags",
         "scratchpad_trash",
         "scratchpad_unpin",
@@ -100,6 +101,7 @@ describe("MCP server", () => {
     expect(byName["scratchpad_delete"]?.description).toContain("scratchpad_links");
     expect(byName["scratchpad_links"]?.annotations?.readOnlyHint).toBe(true);
     expect(byName["scratchpad_count"]?.annotations?.readOnlyHint).toBe(true);
+    expect(byName["scratchpad_spaces"]?.annotations?.readOnlyHint).toBe(true);
     expect(byName["scratchpad_search"]?.inputSchema.properties).toHaveProperty("query");
   });
 

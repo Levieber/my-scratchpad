@@ -10,6 +10,7 @@ import { makeNotes } from "./notes";
 import { makePins } from "./pins";
 import { makeRevisions } from "./revisions";
 import { makeShares } from "./shares";
+import { makeSpaces } from "./spaces";
 import { sqlite } from "./sqlite";
 import { makeTransfer } from "./transfer";
 import { makeTrash } from "./trash";
@@ -29,6 +30,7 @@ const make = Effect.gen(function* () {
     ...history,
     ...views,
     ...pins,
+    ...makeSpaces(sql),
     ...makeShares(sql, activity),
     ...makeVersion(sql),
     ...makeTransfer(sql, { ...notes, ...views, ...pins, activity }),
