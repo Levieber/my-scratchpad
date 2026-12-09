@@ -33,11 +33,7 @@ export function Editor() {
   if (showHistory && current)
     return (
       <Suspense
-        fallback={
-          <p className="flex-1 p-5 text-xs text-muted-foreground" role="status">
-            Loading history…
-          </p>
-        }
+        fallback={<p className="flex-1 p-5 text-xs text-muted-foreground">Loading history…</p>}
       >
         <History
           key={current.id}
@@ -67,38 +63,42 @@ function NoteForm() {
     >
       <EditorToolbar />
       <RenameLinksBanner />
-      <Tabs<EditorMode>
+      <div
         data-slot="pad-note-sheet"
-        className="min-h-0 flex-1 gap-0 rounded-lg border border-border bg-card"
-        value={mode}
-        onValueChange={(v) => session.setMode(v)}
+        className="flex min-h-0 flex-1 flex-col rounded-lg border border-border bg-card"
       >
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border px-3 py-2 max-wide:px-2">
-          <Input
-            className="flex-[1_1_12rem]"
-            aria-label="Tags"
-            placeholder="tags, comma separated"
-            value={draft.tags}
-            onValueChange={(tags) => session.edit({ tags })}
-          />
-          <TabsList>
-            <TabsTrigger value="read">Read</TabsTrigger>
-            <TabsTrigger value="write">Write</TabsTrigger>
-          </TabsList>
-        </div>
-        <TabsContent
+        <Tabs<EditorMode>
+          className="min-h-0 flex-1 gap-0"
           value={mode}
-          className="flex min-h-0 flex-col gap-1.5 rounded-b-lg p-2 focus-ring max-wide:p-1.5"
+          onValueChange={(v) => session.setMode(v)}
         >
-          <NoteEditor
-            mode={mode}
-            value={draft.body}
-            onChange={setBody}
-            external={external}
-            noteId={current?.id}
-          />
-        </TabsContent>
-      </Tabs>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border px-3 py-2 max-wide:px-2">
+            <Input
+              className="flex-[1_1_12rem]"
+              aria-label="Tags"
+              placeholder="tags, comma separated"
+              value={draft.tags}
+              onValueChange={(tags) => session.edit({ tags })}
+            />
+            <TabsList>
+              <TabsTrigger value="read">Read</TabsTrigger>
+              <TabsTrigger value="write">Write</TabsTrigger>
+            </TabsList>
+          </div>
+          <TabsContent
+            value={mode}
+            className="flex min-h-0 flex-col gap-1.5 rounded-b-lg p-2 focus-ring max-wide:p-1.5"
+          >
+            <NoteEditor
+              mode={mode}
+              value={draft.body}
+              onChange={setBody}
+              external={external}
+              noteId={current?.id}
+            />
+          </TabsContent>
+        </Tabs>
+      </div>
       {/* A note the server hasn't seen yet has nothing under it, and nowhere to file under. */}
       {current && (
         // A page with dozens of subpages or backlinks would otherwise take the editor's height,

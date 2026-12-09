@@ -29,9 +29,11 @@
   --success: #157347;
   /* A scrollbar's thumb: seen when looked for, quieter than a border on a card. */
   --scrollbar: #cbc5ba;
-  /* A raw diff's row tint, a whisper of its 3 px bar's color: the bar says added or removed. */
-  --diff-add-bg: color-mix(in oklab, var(--success) 6%, transparent);
-  --diff-del-bg: color-mix(in oklab, var(--destructive) 6%, transparent);
+  /* A raw diff's row tint, a whisper of its 3 px bar's color: the bar says added or removed.
+     Relative color, not color-mix(… transparent): Tailwind's build gives a color-mix over a var()
+     a fallback of the var's own color, which Chrome painted solid. */
+  --diff-add-bg: rgb(from var(--success) r g b / 6%);
+  --diff-del-bg: rgb(from var(--destructive) r g b / 6%);
   /* shadcn's names for what this palette has once: its components (ui/) read them as copied. */
   --secondary: var(--accent);
   --secondary-foreground: var(--accent-foreground);
@@ -59,8 +61,8 @@
     --destructive: #f87171;
     --success: #34d399;
     --scrollbar: #4b4741;
-    --diff-add-bg: color-mix(in oklab, var(--success) 8%, transparent);
-    --diff-del-bg: color-mix(in oklab, var(--destructive) 8%, transparent);
+    --diff-add-bg: rgb(from var(--success) r g b / 8%);
+    --diff-del-bg: rgb(from var(--destructive) r g b / 8%);
     color-scheme: dark;
   }
 }
