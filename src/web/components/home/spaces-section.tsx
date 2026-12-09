@@ -7,7 +7,7 @@ import { ClickableCard, CoverButton } from "@/web/components/shell/clickable-car
 import { ListMessage } from "@/web/components/shell/list-message";
 import { PageSection } from "@/web/components/shell/page";
 import { openNote } from "@/web/hooks/editor.hook";
-import { startNote, toNotes } from "@/web/hooks/show-notes.hook";
+import { startNote } from "@/web/hooks/show-notes.hook";
 import { useSpacesData } from "@/web/hooks/spaces.hook";
 import type { Space } from "@/web/lib/api";
 import { ago, plural } from "@/web/lib/listing";
@@ -64,7 +64,6 @@ function SpaceCard({ space }: { space: Space }) {
               onClick={(event) => {
                 if (opensElsewhere(event)) return;
                 event.preventDefault();
-                toNotes();
                 void openNote(space.id);
               }}
             >

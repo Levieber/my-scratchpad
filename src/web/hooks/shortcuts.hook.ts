@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
-import { PAGES } from "@/shared/pages";
-import { openSearch, startNote, toNotes } from "@/web/hooks/show-notes.hook";
+import { replaceToNotes } from "@/web/hooks/route.hook";
+import { openSearch, startNote } from "@/web/hooks/show-notes.hook";
 import { session } from "@/web/lib/session";
 
 /** Keyboard shortcuts, the share target (/?text=...), and keeping an edit when the tab closes. */
@@ -31,8 +31,7 @@ export function useShortcuts() {
     const p = new URLSearchParams(location.search);
     const shared = [p.get("title"), p.get("text"), p.get("url")].filter(Boolean).join("\n");
     if (shared) {
-      toNotes();
-      history.replaceState(null, "", PAGES.notes);
+      replaceToNotes();
       void session.share(shared);
     }
     return () => {

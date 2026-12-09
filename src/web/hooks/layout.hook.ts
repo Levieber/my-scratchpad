@@ -3,8 +3,8 @@ import { currentRoute } from "@/web/hooks/route.hook";
 import { useSearch } from "@/web/hooks/search.hook";
 import { useStore } from "@/web/hooks/store.hook";
 import { usePickedOptions } from "@/web/hooks/view-option.hook";
-import { sameQuery, useActiveView, useViewMutations } from "@/web/hooks/views.hook";
-import type { NewView } from "@/web/lib/api";
+import { isSaving, sameQuery, useActiveView, useViewMutations } from "@/web/hooks/views.hook";
+import type { NewView, View } from "@/web/lib/api";
 import { preferredLayout } from "@/web/lib/layout-prefs";
 import { Store } from "@/web/lib/store";
 
@@ -16,6 +16,20 @@ import { Store } from "@/web/lib/store";
 const picked = new Store<{ q: string; layout: string } | null>(
   currentRoute().layout ? { q: currentRoute().q, layout: currentRoute().layout! } : null,
 );
+
+/** Syncs the URL-picked layout when `popstate` restores a history entry. */
+export function syncPickedLayout(q: string, layout: string | null) {
+  picked.set(layout ? { q, layout } : null);
+}
+
+/** Computes the address layout for `q` up front so pushing a view needs no follow-up `replaceState`. */
+export function layoutFor(q: string, views: readonly View[]): string {
+  const pick = picked.get();
+  const view = views.find((v) => !isSaving(v) && sameQuery(v.query, q));
+  const chosen = pick && sameQuery(pick.q, q) ? pick.layout : (view?.layout ?? null);
+  const { layout, unknown } = shownLayout(chosen, preferredLayout.get());
+  return unknown ?? layout;
+}
 
 /**
  * How the search in force is shown: what was picked for it, else its view's layout, else this

@@ -1,0 +1,187 @@
+// Browser history state machine for the PWA's addresses (lib/routes.ts). Plain TypeScript with an
+// injectable history port so unit tests and property laws exercise every push, replace and popstate
+// sequence without a browser.
+import { type Page, PAGES } from "@/shared/pages";
+import { hrefOf, type Route, routeOf } from "@/web/lib/routes";
+
+export type HistoryPort = {
+  /** The current `pathname + search`, e.g. `location.pathname + location.search`. */
+  href: () => string;
+  push: (href: string) => void;
+  replace: (href: string) => void;
+};
+
+export type RouterState = {
+  route: Route;
+  /** The note id currently being loaded for `route`, before EditorSession displays it. */
+  opening: string | null;
+  /** Incremented on every `pop()`, so `useAddress` never clobbers a popped history entry. */
+  popSeq: number;
+};
+
+const urlParts = (href: string) => {
+  const i = href.indexOf("?");
+  return i < 0
+    ? { pathname: href, search: "" }
+    : { pathname: href.slice(0, i), search: href.slice(i) };
+};
+
+const sameRoute = (a: Route, b: Route) =>
+  a.page === b.page &&
+  a.q === b.q &&
+  a.layout === b.layout &&
+  a.note === b.note &&
+  a.view === b.view;
+
+/**
+ * Coordinates meaningful navigations (`push`) and incremental address updates (`replace`) against
+ * browser history, deduplicating consecutive identical URLs and syncing state on `pop()`.
+ */
+export class Router {
+  private port: HistoryPort;
+  private href: string;
+  private notes: Route;
+  private state: RouterState;
+  private listeners = new Set<() => void>();
+
+  constructor(port: HistoryPort) {
+    this.port = port;
+    this.href = port.href();
+    const initial = routeOf(urlParts(this.href));
+    this.notes =
+      initial.page === "notes" ? initial : routeOf({ pathname: PAGES.notes, search: "" });
+    this.state = {
+      route: initial,
+      opening: initial.page === "notes" ? initial.note : null,
+      popSeq: 0,
+    };
+  }
+
+  subscribe = (fn: () => void) => {
+    this.listeners.add(fn);
+    return () => void this.listeners.delete(fn);
+  };
+
+  get = () => this.state;
+
+  currentRoute = () => this.state.route;
+
+  notesRoute = () => this.notes;
+
+  /** Navigates to a top-level page, returning to the remembered notes route for `"notes"`. */
+  go = (page: Page, fallbackLayout: string | null = null) => {
+    if (page === "notes") {
+      const to =
+        this.notes.layout || !fallbackLayout
+          ? this.notes
+          : { ...this.notes, layout: fallbackLayout };
+      this.pushRoute(to, to.note);
+      return to;
+    }
+    const to: Route = { page, q: "", layout: null, note: null, view: null };
+    this.pushRoute(to, null);
+    return to;
+  };
+
+  /** Opens the notes list for a saved view or All notes, pushing one history entry. */
+  showNotes = (q: string, layout: string | null) => {
+    const to: Route = { page: "notes", q, layout, note: null, view: null };
+    this.pushRoute(to, null);
+    return to;
+  };
+
+  /** Opens a note on `/notes` (keeping the current list query and layout), pushing one entry. */
+  openNote = (id: string, fallbackLayout: string | null = null) => {
+    const layout = this.notes.layout ?? fallbackLayout;
+    const to: Route = { page: "notes", q: this.notes.q, layout, note: id, view: null };
+    this.pushRoute(to, id);
+    return to;
+  };
+
+  /** Closes the open note back to the notes list, pushing one history entry. */
+  closeNote = (fallbackLayout: string | null = null) => {
+    const layout = this.notes.layout ?? fallbackLayout;
+    const to: Route = { page: "notes", q: this.notes.q, layout, note: null, view: null };
+    this.pushRoute(to, null);
+    return to;
+  };
+
+  /**
+   * Replaces the current history entry with a full route (e.g. PWA share-target cleanup),
+   * without pushing a new entry.
+   */
+  replaceRoute = (to: Route) => {
+    const nextHref = hrefOf(to);
+    if (to.page === "notes") this.notes = to;
+    if (nextHref !== this.href) {
+      this.port.replace(nextHref);
+      this.href = nextHref;
+    }
+    this.update({ route: to, opening: to.page === "notes" ? to.note : null });
+  };
+
+  /**
+   * Updates the notes address in place (`replaceState`), e.g. debounced search typing, layout
+   * tweaks, initial view resolution, or newly-saved note ids. Never pushes; no-ops off `/notes`.
+   */
+  replaceNotes = (patch: Partial<Omit<Route, "page">>) => {
+    const next: Route = { ...this.notes, ...patch, page: "notes" };
+    const nextHref = hrefOf(next);
+    this.notes = next;
+    if (this.state.route.page !== "notes") return;
+    if (nextHref !== this.href) {
+      this.port.replace(nextHref);
+      this.href = nextHref;
+    }
+    this.update({ route: next });
+  };
+
+  /** Reads the new browser location after `popstate` and notifies subscribers synchronously. */
+  pop = (): Route => {
+    const href = this.port.href();
+    const next = routeOf(urlParts(href));
+    this.href = href;
+    if (next.page === "notes") this.notes = next;
+    this.state = {
+      route: next,
+      opening: next.page === "notes" ? next.note : null,
+      popSeq: this.state.popSeq + 1,
+    };
+    this.emit();
+    return next;
+  };
+
+  setOpening = (id: string | null) => {
+    if (this.state.opening === id) return;
+    this.state = { ...this.state, opening: id };
+    this.emit();
+  };
+
+  finishOpening = (id: string) => {
+    if (this.state.opening !== id) return;
+    this.state = { ...this.state, opening: null };
+    this.emit();
+  };
+
+  private pushRoute(to: Route, opening: string | null) {
+    const nextHref = hrefOf(to);
+    if (to.page === "notes") this.notes = to;
+    if (nextHref !== this.href) {
+      this.port.push(nextHref);
+      this.href = nextHref;
+    }
+    this.update({ route: to, opening });
+  }
+
+  private update(patch: Partial<Pick<RouterState, "route" | "opening">>) {
+    const route = patch.route ?? this.state.route;
+    const opening = patch.opening !== undefined ? patch.opening : this.state.opening;
+    if (sameRoute(route, this.state.route) && opening === this.state.opening) return;
+    this.state = { ...this.state, route, opening };
+    this.emit();
+  }
+
+  private emit() {
+    this.listeners.forEach((fn) => fn());
+  }
+}

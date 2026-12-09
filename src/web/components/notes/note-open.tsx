@@ -1,7 +1,6 @@
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { mergeProps, type RenderComponentProps, useRender } from "@/web/components/shell/render";
 import { openNote } from "@/web/hooks/editor.hook";
-import { toNotes } from "@/web/hooks/show-notes.hook";
 import type { Note } from "@/web/lib/api";
 
 /**
@@ -28,7 +27,6 @@ export function NoteOpen({
         ? {
             type: "button",
             onClick: () => {
-              toNotes();
               void openNote(note.id);
             },
           }

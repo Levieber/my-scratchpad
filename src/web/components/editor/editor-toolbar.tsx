@@ -8,7 +8,7 @@ import { IconButton } from "@/web/components/shell/icon-button";
 import { Input } from "@/web/components/shell/text-input";
 import { Toggle } from "@/web/components/shell/toggle";
 import { RailToggle } from "@/web/components/shell/workspace-rail";
-import { removeNote, useEditor } from "@/web/hooks/editor.hook";
+import { closeNote, removeNote, useEditor } from "@/web/hooks/editor.hook";
 import { useUnsyncedIds } from "@/web/hooks/pending.hook";
 import { usePinOf, usePinToggle } from "@/web/hooks/pins.hook";
 import { shareNote, useShareOf } from "@/web/hooks/shares.hook";
@@ -42,7 +42,7 @@ export function EditorToolbar() {
       <div className="flex items-center gap-1">
         {/* Rail toggle first at wide:, in the same spot as PageHeader on every other screen. */}
         {wide && <RailToggle />}
-        <IconButton label="Back to list" onClick={session.close}>
+        <IconButton label="Back to list" onClick={closeNote}>
           <ArrowLeftIcon />
         </IconButton>
         <div className="flex min-w-0 flex-1 items-center gap-1 pl-1">

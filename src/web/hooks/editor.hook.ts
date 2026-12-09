@@ -4,6 +4,12 @@ import { useEffect, useSyncExternalStore } from "react";
 import { bodyRef } from "@/web/hooks/focus";
 import { listedNote } from "@/web/hooks/notes.hook";
 import { useOnServer } from "@/web/hooks/pending.hook";
+import {
+  finishOpeningNote,
+  navigateCloseNote,
+  navigateToNote,
+  setOpeningNote,
+} from "@/web/hooks/route.hook";
 import { api, type Note, Unauthorized, unlessGone } from "@/web/lib/api";
 import { handle } from "@/web/lib/failures";
 import { localNote } from "@/web/lib/pending";
@@ -15,9 +21,10 @@ import { Store } from "@/web/lib/store";
 /** The open note and its form, as the editor session has them (lib/editor-session.ts). */
 export const useEditor = () => useSyncExternalStore(session.subscribe, session.getSnapshot);
 
-/** Opens a note from the server; offline, or made here and not synced yet, from what this device has. */
-export const openNote = (id: string) =>
-  session
+/** Loads a note from the server (or local cache offline) without pushing a history entry. */
+export const loadNote = (id: string) => {
+  setOpeningNote(id);
+  return session
     .open(async () => {
       try {
         return await queryClient.query({
@@ -32,7 +39,24 @@ export const openNote = (id: string) =>
         throw e;
       }
     })
-    .catch(handle);
+    .catch(handle)
+    .finally(() => finishOpeningNote(id));
+};
+
+/**
+ * Opens a note from user navigation (list, Home, Space, Rail, Shared, `[[link]]`), pushing a
+ * browser history entry synchronously before fetching the note.
+ */
+export const openNote = (id: string) => {
+  navigateToNote(id);
+  return loadNote(id);
+};
+
+/** Closes the open note back to the notes list, flushing unsaved edits and pushing a history entry. */
+export function closeNote() {
+  session.close();
+  navigateCloseNote();
+}
 
 /** The note waiting for the person to confirm its deletion (delete-dialog.tsx). */
 export const deleting = new Store<Note | null>(null);

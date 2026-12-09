@@ -4,13 +4,13 @@ import { sameTitle } from "@/shared/links";
 import { NoteLayout } from "@/web/components/notes/note-layout";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { QuietButton } from "@/web/components/shell/quiet";
+import { closeNote } from "@/web/hooks/editor.hook";
 import { useEmbedListed } from "@/web/hooks/listed.hook";
 import { useViews } from "@/web/hooks/notes.hook";
 import { useSearch } from "@/web/hooks/search.hook";
 import { useEmbedOptions } from "@/web/hooks/view-option.hook";
 import { useWide } from "@/web/hooks/wide.hook";
 import type { View } from "@/web/lib/api";
-import { session } from "@/web/lib/session";
 import { cn } from "@/web/lib/utils";
 
 /**
@@ -69,7 +69,7 @@ function Shown({
           onClick={() => {
             filter(query);
             // A phone shows the note or the list: the search is in the list.
-            if (!wide) session.close();
+            if (!wide) closeNote();
           }}
         >
           Open as search
