@@ -7,8 +7,6 @@ import type { Listed } from "@/web/hooks/listed.hook";
 import type { Note } from "@/web/lib/api";
 import { groupNotes } from "@/web/lib/listing";
 
-// A section's id, from its label ("This week" → "this-week"), for its heading to name it.
-
 /**
  * The notes as rows (the list) or cards (the grid): with `sections`, grouped by when they changed,
  * the pinned ones first, each a part of the page (`PageSection`); otherwise in the order given.

@@ -1,10 +1,11 @@
 import { ChevronRightIcon, FileTextIcon, FolderIcon } from "lucide-react";
 
 import { DisclosureButton } from "@/web/components/shell/disclosure-button";
+import { ListMessage } from "@/web/components/shell/list-message";
 import { RailGroup, RailItem } from "@/web/components/shell/rail-item";
 import { openNote, useEditor } from "@/web/hooks/editor.hook";
 import { togglePage, usePageOpen } from "@/web/hooks/open-pages.hook";
-import { useSubpages, useTopPages } from "@/web/hooks/pages.hook";
+import { MOST, useSubpages, useTopPages } from "@/web/hooks/pages.hook";
 import { usePage } from "@/web/hooks/route.hook";
 import { toNotes } from "@/web/hooks/show-notes.hook";
 import type { Note } from "@/web/lib/api";
@@ -23,6 +24,7 @@ export function RailPages() {
       {pages.map((n) => (
         <PageItem key={n.id} note={n} depth={0} />
       ))}
+      <CutShort shown={pages.length} />
     </RailGroup>
   );
 }
@@ -69,5 +71,21 @@ function PageItem({ note: n, depth }: { note: Note; depth: number }) {
 
 function Under({ parent, depth }: { parent: string; depth: number }) {
   const notes = useSubpages(parent);
-  return notes.map((n) => <PageItem key={n.id} note={n} depth={depth} />);
+  return (
+    <>
+      {notes.map((n) => (
+        <PageItem key={n.id} note={n} depth={depth} />
+      ))}
+      <CutShort shown={notes.length} />
+    </>
+  );
+}
+
+/** The server sends the latest `MOST`; the rest would be missing without a word, as in the tree. */
+function CutShort({ shown }: { shown: number }) {
+  return shown >= MOST ? (
+    <ListMessage className="px-2 py-1">
+      The {MOST} most recently changed are shown here: search for the rest.
+    </ListMessage>
+  ) : null;
 }

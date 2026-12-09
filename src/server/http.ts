@@ -286,10 +286,6 @@ export const page = (p: URLSearchParams) => ({
   offset: Number(p.get("offset") ?? 0) || 0,
 });
 
-/**
- * The list's query string as a store query. An explicit `kind` parameter is checked, since a
- * program sent it; one typed into `q` is not, so a half-typed search just matches nothing.
- */
 /** A true-or-false parameter, `fallback` when absent; anything else is a mistake. */
 export const readFlag = (p: URLSearchParams, name: string, fallback: boolean) =>
   Effect.suspend(() => {
@@ -299,6 +295,10 @@ export const readFlag = (p: URLSearchParams, name: string, fallback: boolean) =>
     return Effect.fail(refuse("invalidParam", 400, `${name} must be true or false`));
   });
 
+/**
+ * The list's query string as a store query. An explicit `kind` parameter is checked, since a
+ * program sent it; one typed into `q` is not, so a half-typed search just matches nothing.
+ */
 export const readListQuery = (p: URLSearchParams) =>
   Effect.suspend((): Effect.Effect<ListQuery, HttpError> => {
     const kind = p.get("kind");

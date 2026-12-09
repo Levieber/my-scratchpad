@@ -46,7 +46,7 @@ export function useSubpages(parent: string | null, enabled = true) {
 
 /**
  * The pages at the top (notes with notes under them), by title: asked of the server as pages, so
- * every one is there however many notes sit at the top. One moved or deleted here is gone at once;
+ * plain notes at the top never crowd them out (up to `MOST`). One moved or deleted here is gone at once;
  * a note that just became a page shows once its new subpage is sent.
  */
 export function useTopPages() {
