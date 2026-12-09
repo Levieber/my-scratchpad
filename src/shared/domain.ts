@@ -4,7 +4,7 @@ import * as Schema from "effect/Schema";
 
 import { ACTIVITY_ACTIONS } from "./activity";
 import { NOTE_ID } from "./ids";
-import { type Layout, TABLE_COLUMNS } from "./layouts";
+import { type Layout, ROWS_BY, TABLE_COLUMNS } from "./layouts";
 import { LEGACY_KINDS } from "./reference";
 
 /** Retired (#25): what an older client may still send, read as the `reference` tag. */
@@ -96,6 +96,18 @@ export const GROUP_BY_SHAPES = [
   Schema.Struct({ by: Schema.Literal("checklist") }),
 ] as const;
 
+const Count = Schema.Int.pipe(Schema.check(Schema.isGreaterThanOrEqualTo(1)));
+
+/** A group's rules (`options.groups[<group>]`, shared/layouts.ts GroupRules). */
+export const GroupRulesOption = Schema.Struct({
+  limit: Schema.optionalKey(Count),
+  latest: Schema.optionalKey(Count),
+});
+
+// One schema per option, so a layout that shares an option shares its meaning (layouts.test.ts).
+const groupBy = Schema.optionalKey(Schema.Union(GROUP_BY_SHAPES));
+const groups = Schema.optionalKey(Schema.Record(Schema.String, GroupRulesOption));
+
 /**
  * The options each layout (shared/layouts.ts) understands, all optional. They share one object on
  * a view, so a view keeps a layout's options while it shows another; an option's name therefore
@@ -105,7 +117,8 @@ export const LAYOUT_OPTIONS = {
   list: {},
   grid: {},
   table: { sort: Schema.optionalKey(SortOption) },
-  board: { groupBy: Schema.optionalKey(Schema.Union(GROUP_BY_SHAPES)) },
+  board: { groupBy, groups, rowsBy: Schema.optionalKey(Schema.Literals(ROWS_BY)) },
+  sections: { groupBy, groups },
   pages: {},
 } satisfies Record<Layout, Schema.Struct.Fields>;
 
@@ -118,6 +131,7 @@ export const KnownViewOptions = Schema.Struct({
   ...LAYOUT_OPTIONS.grid,
   ...LAYOUT_OPTIONS.table,
   ...LAYOUT_OPTIONS.board,
+  ...LAYOUT_OPTIONS.sections,
   ...LAYOUT_OPTIONS.pages,
 });
 export type KnownViewOptions = typeof KnownViewOptions.Type;

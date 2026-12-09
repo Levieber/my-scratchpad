@@ -4,8 +4,8 @@ import { EMBED_LIMITS, embedOptions, embedVersion, readEmbed } from "@/shared/em
 
 describe("readEmbed", () => {
   test("reads a search or a saved view, with a layout and a limit", () => {
-    expect(readEmbed("query: #todo kind:note\nlayout: grid\nlimit: 5")).toEqual({
-      query: "#todo kind:note",
+    expect(readEmbed("query: #todo -#reference\nlayout: grid\nlimit: 5")).toEqual({
+      query: "#todo -#reference",
       layout: "grid",
       limit: 5,
     });
@@ -57,6 +57,27 @@ describe("readEmbed", () => {
     });
     expect(readEmbed("query: x\nnone: maybe\nsort: colour")).toEqual({ query: "x", limit: 10 });
   });
+
+  test("reads rows: (space or none), and each group's limit= and latest=, beside the block's limit", () => {
+    expect(
+      readEmbed("query: x\nrows: Space\nlimit: 20, Doing=2, #review = 3\nlatest: done=10"),
+    ).toEqual({
+      query: "x",
+      limit: 20,
+      rows: "space",
+      groups: { doing: { limit: 2 }, review: { limit: 3 }, done: { latest: 10 } },
+    });
+    expect(readEmbed("query: x\nrows: none\nlimit: doing=2\nlatest: doing=5")).toEqual({
+      query: "x",
+      limit: 10,
+      rows: "none",
+      groups: { doing: { limit: 2, latest: 5 } },
+    });
+    // A count that isn't a positive whole number, a part without one, a rows: it can't show.
+    expect(
+      readEmbed("query: x\nrows: author\nlimit: doing=0, x=1.5, =3, todo\nlatest: done=many"),
+    ).toEqual({ query: "x", limit: 10 });
+  });
 });
 
 describe("embedOptions", () => {
@@ -100,6 +121,13 @@ describe("embedOptions", () => {
     expect(embedOptions({ sort: { by: "updated", desc: false } })).toEqual({
       sort: { by: "updated", desc: false },
     });
+  });
+
+  test("rows: as rowsBy, none taking the view's away; groups as given, merging over the view's", () => {
+    expect(embedOptions({ rows: "space" })).toEqual({ rowsBy: "space" });
+    expect(embedOptions({ rows: "none" })).toEqual({ rowsBy: null });
+    const groups = { doing: { limit: 2 }, done: { latest: 10 } };
+    expect(embedOptions({ groups })).toEqual({ groups });
   });
 
   test("nothing it can show is no option: tags without columns, columns without a group", () => {

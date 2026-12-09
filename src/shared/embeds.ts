@@ -9,18 +9,21 @@
 //   columns: todo, doing, later, done
 //   none: hide
 //   sort: updated desc
-//   limit: 10
+//   rows: space
+//   limit: 10, doing=2
+//   latest: done=10
 //   ```
 //
 // Versioned on the fence (`pad-view` is version 1, `pad-view v2` the next): a reader shows a
 // version it doesn't know as text. Keys it doesn't know are left out, so a version only grows:
 // `group:` and `columns:` came later to version 1 (dialect v4, shared/markdown.ts), `none:` and
-// `sort:` later still (v5), and a reader without them shows what its view keeps.
+// `sort:` later still (v5), then `rows:`, `latest:` and a group's `limit:` (v6); a reader without
+// them shows what its view keeps, and one without a group's `limit:` reads the block's own.
 //
 // A block sets every view option a view can (docs/clients.md, View options); test/clients.test.ts
 // fails when a new option has no key here.
 
-import { isTableColumn, type TableColumn } from "./layouts";
+import { type GroupRules, isTableColumn, type TableColumn } from "./layouts";
 
 export const EMBED_LANG = "pad-view";
 
@@ -45,7 +48,35 @@ export type Embed = {
   none?: "hide" | "show";
   /** A table's order: a column, and `desc` after it to run backwards. */
   sort?: { by: TableColumn; desc: boolean };
+  /** A board's rows (`rowsBy`): one per Space, or `none` to take its view's away. */
+  rows?: "space" | "none";
+  /** Each group's rules (`groups`): from `limit: <group>=<n>` and `latest: <group>=<n>`. */
+  groups?: Record<string, GroupRules>;
 };
+
+const parts = (text: string | undefined) =>
+  (text ?? "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+/** The `<group>=<n>` parts of a value, each a group (as a tag, without #) and a count above 0. */
+const groupCounts = (text: string | undefined) =>
+  parts(text).flatMap((part): [string, number][] => {
+    const m = /^#?([^=]+?)\s*=\s*(\d+)$/.exec(part);
+    const n = Number(m?.[2]);
+    return m && n > 0 ? [[m[1]!.toLowerCase(), n]] : [];
+  });
+
+/** `limit:`'s and `latest:`'s counts by group, or nothing when neither names one. */
+function readGroups(limits: string | undefined, latest: string | undefined) {
+  const groups = new Map<string, GroupRules>();
+  for (const [group, limit] of groupCounts(limits))
+    groups.set(group, { ...groups.get(group), limit });
+  for (const [group, n] of groupCounts(latest))
+    groups.set(group, { ...groups.get(group), latest: n });
+  return groups.size ? Object.fromEntries(groups) : undefined;
+}
 
 /** `sort: <column> [desc]`, or nothing for a column no table has. */
 function readSort(text: string | undefined): Embed["sort"] {
@@ -77,11 +108,14 @@ export function readEmbed(code: string, meta?: string): Embed | null {
   const query = fields.get("query") || undefined;
   const view = fields.get("view") || undefined;
   if (!query && !view) return null;
-  const limit = Number(fields.get("limit"));
+  // The block's own count is the part of `limit:` with no group: `limit: 20, doing=2`.
+  const limit = Number(parts(fields.get("limit")).find((part) => /^\d+$/.test(part)));
   const layout = fields.get("layout");
   const group = fields.get("group")?.toLowerCase();
   const none = fields.get("none")?.toLowerCase();
   const sort = readSort(fields.get("sort"));
+  const rows = fields.get("rows")?.toLowerCase();
+  const groups = readGroups(fields.get("limit"), fields.get("latest"));
   const columns = (fields.get("columns") ?? "")
     .split(",")
     .map((c) => c.trim().replace(/^#/, "").toLowerCase())
@@ -98,6 +132,8 @@ export function readEmbed(code: string, meta?: string): Embed | null {
     ...(columns.length && { columns }),
     ...((none === "hide" || none === "show") && { none }),
     ...(sort && { sort }),
+    ...((rows === "space" || rows === "none") && { rows }),
+    ...(groups && { groups }),
   };
 }
 
@@ -107,17 +143,28 @@ export function readEmbed(code: string, meta?: string): Embed | null {
  * `group:` and `columns:` are the board's `groupBy`: a prefix without a separator gets one
  * (`status` groups by the `status:` tags); `tags` needs its columns. `none:` is its `hideNone`,
  * part of the block's grouping, or else a change to the view's (no `by`, so it merges). `sort:`
- * is the table's order. Nothing it can show is no option.
+ * is the table's order. `rows:` is `rowsBy` (`none` removes the view's), and a group's `limit=` and
+ * `latest=` its `groups`, merged over the view's group by group. Nothing it can show is no option.
  */
 export function embedOptions({
   group,
   columns,
   none,
   sort,
-}: Pick<Embed, "group" | "columns" | "none" | "sort">): Record<string, unknown> {
+  rows,
+  groups,
+}: Pick<Embed, "group" | "columns" | "none" | "sort" | "rows" | "groups">): Record<
+  string,
+  unknown
+> {
   const groupBy =
     groupOf(group, columns, none === "hide") ?? (none && { hideNone: none === "hide" || null });
-  return { ...(groupBy && { groupBy }), ...(sort && { sort }) };
+  return {
+    ...(groupBy && { groupBy }),
+    ...(sort && { sort }),
+    ...(rows && { rowsBy: rows === "space" ? rows : null }),
+    ...(groups && { groups }),
+  };
 }
 
 /** The block's own grouping, if `group:` names one it can show; a checklist has no leftovers. */

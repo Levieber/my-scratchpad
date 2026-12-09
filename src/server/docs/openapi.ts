@@ -2,7 +2,7 @@ import { ACTIVITY_ACTIONS } from "@/shared/activity";
 import { ARCHIVE_FORMAT, ARCHIVE_VERSION } from "@/shared/archive";
 import { ERROR_CODES } from "@/shared/errors";
 import { NOTE_ID, SHARE_TOKEN } from "@/shared/ids";
-import { LAYOUT_KEYS, LAYOUTS_VERSION, TABLE_COLUMNS } from "@/shared/layouts";
+import { LAYOUT_KEYS, LAYOUTS_VERSION, ROWS_BY, TABLE_COLUMNS } from "@/shared/layouts";
 import { DIALECT } from "@/shared/markdown";
 import { MAX_PINS } from "@/shared/pins";
 import { LEGACY_KINDS, REFERENCE_TAG } from "@/shared/reference";
@@ -184,7 +184,7 @@ const viewOptions = {
     },
     groupBy: {
       description:
-        "board: its columns. `prefix`: a column per value of the tags starting with it (`status:` → todo, doing…), `columns` first and shown even when empty. `tags`: a column per tag. `checklist`: by the checklist's progress. Each adds a column for notes in none, which `hideNone` leaves out for `prefix` and `tags` (the notes still match the search). Without a `groupBy`, or `status:` without `columns`, the app shows todo, doing, later, done. Moving a note changes its tags",
+        "board and sections: its groups (a board's columns, the sections). `prefix`: a column per value of the tags starting with it (`status:` → todo, doing…), `columns` first and shown even when empty. `tags`: a column per tag. `checklist`: by the checklist's progress. Each adds a column for notes in none, which `hideNone` leaves out for `prefix` and `tags` (the notes still match the search). Without a `groupBy`, or `status:` without `columns`, the app shows todo, doing, later, done. Moving a note changes its tags",
       oneOf: [
         {
           type: "object",
@@ -207,6 +207,24 @@ const viewOptions = {
         },
         { type: "object", required: ["by"], properties: { by: { const: "checklist" } } },
       ],
+    },
+    groups: {
+      type: "object",
+      description:
+        "board and sections: each group's rules, by the group's key (a prefix's value such as `doing`, a tag, or the checklist's none/todo/doing/done). `limit`: how many it should hold; passing it is shown, never refused. `latest`: show only that many, the latest updated, with a way to the rest. Merged group by group, so `{ groups: { doing: { limit: null } } }` takes one limit away",
+      additionalProperties: {
+        type: "object",
+        properties: {
+          limit: { type: "integer", minimum: 1 },
+          latest: { type: "integer", minimum: 1 },
+        },
+      },
+    },
+    rowsBy: {
+      type: "string",
+      enum: ROWS_BY,
+      description:
+        "board: one row of its columns per Space (on a wide screen, showing every Space)",
     },
   },
   additionalProperties: true,

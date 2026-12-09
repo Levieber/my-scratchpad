@@ -638,6 +638,26 @@ describe("notes API", () => {
     expect(listed.find((v) => v.id === made.data.id)).toEqual(hidden.data);
   });
 
+  test("a Sections or board view keeps each group's limit and latest, and rows by Space", async () => {
+    const made = await call("POST", "/api/views", {
+      name: "Tasks",
+      query: "#status:*",
+      layout: "sections",
+      options: { groups: { doing: { limit: 2 }, done: { latest: 10 } }, rowsBy: "space" },
+    });
+    expect([made.status, made.data.layout]).toEqual([201, "sections"]);
+    // Merged group by group: a limit taken off, another group's added, the rest as it was.
+    const edited = await call("PATCH", `/api/views/${made.data.id}`, {
+      layout: "board",
+      options: { groups: { doing: { limit: null, latest: 3 }, todo: { limit: 5 } }, rowsBy: null },
+    });
+    expect([edited.status, edited.data.layout, edited.data.options]).toEqual([
+      200,
+      "board",
+      { groups: { doing: { latest: 3 }, done: { latest: 10 }, todo: { limit: 5 } } },
+    ]);
+  });
+
   test("a hideNone sent to a view that groups by nothing hides the default board's column", async () => {
     const made = await call("POST", "/api/views", { name: "Ungrouped", query: "#x" });
     const hidden = await call("PATCH", `/api/views/${made.data.id}`, {
@@ -705,6 +725,17 @@ describe("notes API", () => {
       ["PATCH", path, { layout: 3 }, 400, "invalidLayout"],
       ["PATCH", path, { options: { sort: "title" } }, 400, "invalidViewOptions"],
       ["PATCH", path, { options: { groupBy: { by: "prefix" } } }, 400, "invalidViewOptions"],
+      ["PATCH", path, { options: { rowsBy: "author" } }, 400, "invalidViewOptions"],
+      ["PATCH", path, { options: { groups: [] } }, 400, "invalidViewOptions"],
+      ["PATCH", path, { options: { groups: { doing: 2 } } }, 400, "invalidViewOptions"],
+      ["PATCH", path, { options: { groups: { doing: { limit: 0 } } } }, 400, "invalidViewOptions"],
+      [
+        "PATCH",
+        path,
+        { options: { groups: { done: { latest: 2.5 } } } },
+        400,
+        "invalidViewOptions",
+      ],
       ["PATCH", path, { options: { groupBy: { by: "assignee" } } }, 400, "invalidViewOptions"],
       [
         "PATCH",

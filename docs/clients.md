@@ -89,6 +89,9 @@ How a view is shown (`options` on a view, `LAYOUT_OPTIONS` in `src/shared/domain
 | `groupBy.columns`  | the board's Columns picker                   | `columns:`       |
 | `groupBy.tags`     | the board's Columns picker                   | `columns:`       |
 | `groupBy.hideNone` | the board's Columns picker: Show "No status" | `none:`          |
+| `groups.limit`     | the Columns picker: a group's At most        | `limit:`         |
+| `groups.latest`    | the Columns picker: a group's Show latest    | `latest:`        |
+| `rowsBy`           | the Columns picker: Board rows               | `rows:`          |
 
 ## Data and the server
 

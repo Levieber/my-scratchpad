@@ -330,7 +330,9 @@ const viewQuery = described(
 const layoutText = `How the app shows it: ${LAYOUT_KEYS.join(", ")}`;
 const sortKeys = TABLE_COLUMNS.map((c) => `'${c}'`).join(" | ");
 const optionShapes =
-  "A board's columns: `{ groupBy: { by: 'prefix', prefix: 'status:', columns: ['todo', 'doing', 'later', 'done'], hideNone: true } }` (or `by: 'tags', tags: [...]`, or `by: 'checklist'`; `hideNone` leaves out the column for notes in none). " +
+  "A board's columns, which are also Sections' groups: `{ groupBy: { by: 'prefix', prefix: 'status:', columns: ['todo', 'doing', 'later', 'done'], hideNone: true } }` (or `by: 'tags', tags: [...]`, or `by: 'checklist'`; `hideNone` leaves out the column for notes in none). " +
+  "Each group's rules, by its key: `{ groups: { doing: { limit: 2 }, done: { latest: 10 } } }` (a limit is shown when passed, never enforced; `latest` shows only that many, the latest updated). " +
+  "A board's rows: `{ rowsBy: 'space' }`, one per Space. " +
   `A table's order: \`{ sort: { by: ${sortKeys}, desc: true } }\``;
 const viewOptions = (how: string) =>
   Schema.optional(
