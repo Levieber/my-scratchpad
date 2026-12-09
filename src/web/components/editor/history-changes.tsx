@@ -28,8 +28,8 @@ function Run({ run }: { run: MarkedRun }) {
 
 /**
  * The chosen revision as Read shows it, with what it changed marked: a green bar beside added
- * lines, a red one beside removed ones, struck where they were, and its title, kind and tags marked in its header. `previous` is
- * the revision before it, null for the first.
+ * lines, a red one beside removed ones, struck where they were, and its title, kind and tags
+ * marked in its header. `previous` is the revision before it, null for the first.
  */
 export function HistoryChanges({
   revision,
