@@ -138,6 +138,11 @@
    behind it, so a phone (or a narrow window, or a phone that claims to hover) always shows it. */
 @custom-variant desktop-mouse (@media (hover: hover) and (pointer: fine) and (min-width: 721px));
 
+/* Below `wide`: the exact complement of `wide:` and of `useWide()`. Tailwind's own `max-wide:`
+   (`width < 721px`) is built as `max-width: 720.999px`, which Chrome, keeping lengths in 1/64 px,
+   reads as 721 px: at exactly 721 px both sides held and the rail filled the window. */
+@custom-variant max-wide (@media not all and (min-width: 721px));
+
 /* The focus ring every control shows, shadcn's (a 3 px halo of the ring color), for the controls
    made here. `-inset` draws it inside the edge, for a row flush with a scrolling list, whose edge
    would clip a halo; `-cover` draws it on the ::after that stretches a button over its card. */
@@ -181,6 +186,25 @@
      Linux and Windows) is the loudest thing on a quiet page. Neither is inherited: every element. */
   * {
     @apply scrollbar-thin scrollbar-thumb-scrollbar scrollbar-track-transparent;
+  }
+  /* The same bar where `scrollbar-color` isn't read (Safari before 26.2), from WebKit's own
+     pseudo-elements: a browser that reads it ignores these. About as wide as a thin one elsewhere,
+     the thumb rounded and inset by a transparent edge. */
+  @supports not (scrollbar-color: auto) {
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+    ::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-corner {
+      background-color: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background-color: var(--scrollbar);
+      background-clip: padding-box;
+      border: 2px solid transparent;
+      border-radius: 9999px;
+    }
   }
   html {
     /* Every control shows its own pressed and focused state; the phone's grey flash adds nothing. */

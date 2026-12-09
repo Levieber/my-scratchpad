@@ -162,6 +162,24 @@ describeE2E("the workspace", () => {
     expect(await page.getByPlaceholder("Title").count()).toBe(0);
   });
 
+  // #133's rail filled the window at exactly 721 px: `max-wide:` was built as
+  // `max-width: 720.999px`, which Chrome rounds to 721 px, so the phone's rules held there too.
+  test("at 720 px the rail is a drawer, at 721 px it sits beside the page; neither scrolls sideways", async () => {
+    const page = await app.open(720);
+    await page.getByRole("heading", { level: 1, name: "All notes" }).waitFor();
+    expect(await rail(page).count()).toBe(0);
+    await page.setViewportSize({ width: 721, height: 800 });
+    await rail(page).waitFor();
+    const sizes = await page.evaluate(() => ({
+      rail: document.querySelector("[data-slot=pad-rail]")!.getBoundingClientRect().width,
+      page: document.querySelector("[data-slot=pad-page]")!.getBoundingClientRect().width,
+      sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    }));
+    expect(Math.abs(sizes.rail - 248)).toBeLessThanOrEqual(4);
+    expect(sizes.page).toBeGreaterThan(400);
+    expect(sizes.sideways).toBe(0);
+  });
+
   for (const width of [320, 390])
     test(`at ${width} px the rail is a drawer behind ☰, and the header keeps New`, async () => {
       const page = await app.open(width);
@@ -241,15 +259,100 @@ describeE2E("the workspace", () => {
     await rail(page).getByRole("link", { name: "Tracked things" }).waitFor();
   });
 
-  test("the list keeps a reading column; the grid, the table and the board take the canvas", async () => {
-    await app.api.create({ title: "Wide or not", body: "", tags: [] });
+  // #133 put the header and toolbar in the list's column too, so they jumped whenever the layout
+  // changed. Now one frame holds every layout: it's centred already, so none sits narrower in it.
+  test("the header and toolbar never move between layouts, and every layout fills the frame under them", async () => {
+    const top = await app.api.create({ title: "Wide or not", body: "", tags: [] });
+    await app.api.create({ title: "Under it", body: "", tags: [], parent_id: top.id });
     const page = await app.open(1280);
-    await page.locator("nav[aria-label=Notes][data-layout=list]").waitFor();
-    const listWidth = (await box(page, "nav[aria-label=Notes]"))!.width;
-    expect(listWidth).toBeLessThanOrEqual(840);
-    await page.getByRole("radio", { name: "Grid" }).click();
-    await page.locator("nav[aria-label=Notes][data-layout=grid]").waitFor();
-    expect((await box(page, "nav[aria-label=Notes]"))!.width).toBeGreaterThan(900);
+    const frame = () =>
+      Promise.all([
+        box(page, "[data-slot=pad-page-header] h1"),
+        box(page, "[data-slot=pad-page-toolbar]"),
+        box(page, "[data-slot=pad-page-toolbar] [role=radiogroup][aria-label=Layout]"),
+      ]);
+    /** The body's edges are the toolbar's: the layout fills the frame. */
+    const fills = async () => {
+      const [body, bar] = [
+        (await box(page, "[data-slot=pad-page-body]"))!,
+        (await box(page, "[data-slot=pad-page-toolbar]"))!,
+      ];
+      expect(Math.abs(body.left - bar.left)).toBeLessThanOrEqual(1);
+      expect(Math.abs(body.right - bar.right)).toBeLessThanOrEqual(1);
+    };
+    const layouts = [
+      ["List", "list"],
+      ["Grid", "grid"],
+      ["Table", "table"],
+      ["Board", "board"],
+      ["Pages", "pages"],
+    ] as const;
+    const first = await frame();
+    for (const [name, layout] of layouts) {
+      await page.getByRole("radio", { name }).click();
+      await page.locator(`nav[aria-label=Notes][data-layout=${layout}]`).waitFor();
+      expect(await frame()).toEqual(first);
+      await fills();
+    }
+    // The toolbar spans the canvas beside the rail, whatever is shown under it.
+    expect(first[1]!.width).toBeGreaterThan(900);
+
+    // On a large screen the frame stops at 1440 px, centred on the canvas, so the title and the
+    // Layout picker stay near what they shape; every layout still fills it.
+    await page.setViewportSize({ width: 2560, height: 1440 });
+    const main = (await box(page, "[data-slot=pad-page]"))!;
+    const wide = (await box(page, "[data-slot=pad-page-toolbar]"))!;
+    expect(wide.width).toBeLessThanOrEqual(1440);
+    expect(Math.abs(wide.left + wide.right - (main.left + main.right)) / 2).toBeLessThanOrEqual(2);
+    for (const [name, layout] of layouts) {
+      await page.getByRole("radio", { name }).click();
+      await page.locator(`nav[aria-label=Notes][data-layout=${layout}]`).waitFor();
+      await fills();
+    }
+  });
+
+  test("the table is one framed sheet, and the pages are framed rows under a labelled section", async () => {
+    const top = await app.api.create({ title: "Framed page", body: "", tags: ["sheet"] });
+    await app.api.create({ title: "Framed child", body: "", tags: [], parent_id: top.id });
+    const page = await app.open(1280, "/?layout=table&q=%23sheet");
+    await page.locator("nav[aria-label=Notes][data-layout=table]").waitFor();
+    const table = await page.evaluate(() => {
+      const sheet = document.querySelector("[data-slot=pad-table]")!;
+      const s = getComputedStyle(sheet);
+      const th = getComputedStyle(sheet.querySelector("th [data-slot=pad-section-label]")!);
+      const head = getComputedStyle(sheet.querySelector("thead tr")!);
+      const card = getComputedStyle(document.querySelector("[data-slot=pad-page-body]")!);
+      return {
+        border: s.borderTopWidth,
+        radius: parseFloat(s.borderTopLeftRadius),
+        background: s.backgroundColor,
+        page: card.backgroundColor,
+        headBackground: head.backgroundColor,
+        transform: th.textTransform,
+        tag:
+          sheet.querySelector("td[data-column=tags] [data-slot=pad-meta-badge]")?.textContent ??
+          null,
+      };
+    });
+    expect(table.border).toBe("1px");
+    expect(table.radius).toBeGreaterThan(0);
+    // A card's surface on the page, the column names on a muted band, in capitals.
+    expect(table.background).not.toBe(table.page);
+    expect(table.headBackground).not.toBe(table.background);
+    expect(table.transform).toBe("uppercase");
+    expect(table.tag).toBe("#sheet");
+
+    await page.getByRole("radio", { name: "Pages" }).click();
+    const tree = page.getByRole("region", { name: /^Pages/ });
+    await tree.getByRole("list", { name: "Pages" }).waitFor();
+    const node = tree.locator("[data-slot=pad-row]").filter({ hasText: "Framed page" });
+    expect(await node.textContent()).toContain("1 page");
+    const framed = await node.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { border: s.borderTopWidth, color: s.borderTopColor, transparent: "rgba(0, 0, 0, 0)" };
+    });
+    expect(framed.border).toBe("1px");
+    expect(framed.color).not.toBe(framed.transparent);
   });
 
   test("grid cards in a row are one height, their meta at the bottom in two lines at most", async () => {

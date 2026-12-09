@@ -20,6 +20,38 @@ describeE2E("share links", () => {
     return (await res.json()) as ShareResult;
   };
 
+  // One reading width (the design system's `reading` column): the owner's note in read mode and
+  // the page a visitor gets read the same, at a laptop's width and on a large monitor.
+  for (const [width, height] of [
+    [1280, 800],
+    [2560, 1440],
+  ] as const)
+    test(`at ${width} px the shared page reads in the note's own column`, async () => {
+      const note = await app.api.create({ title: "Same measure", body: "# Same measure\n\nText." });
+      const { share: s } = await share(note.id);
+      const column = async (page: import("playwright-core").Page, slot: string) => {
+        const box = (await page.locator(`[data-slot=${slot}]`).boundingBox())!;
+        return { width: box.width, centre: box.x + box.width / 2 - page.viewportSize()!.width / 2 };
+      };
+
+      const owner = await app.open(width, `/?note=${note.id}`);
+      await owner.setViewportSize({ width, height });
+      await owner.getByRole("tab", { name: "Read" }).click();
+      await owner.getByRole("heading", { name: "Same measure" }).waitFor();
+      const ours = await column(owner, "pad-note");
+
+      const visitor = await (await app.context(width)).newPage();
+      await visitor.setViewportSize({ width, height });
+      await visitor.goto(s.path);
+      await visitor.getByRole("heading", { name: "Same measure" }).waitFor();
+      const theirs = await column(visitor, "pad-shared");
+
+      expect(Math.abs(ours.width - theirs.width)).toBeLessThanOrEqual(1);
+      expect(ours.width).toBeLessThanOrEqual(740);
+      // The visitor's page is centred on the window; the note, on the canvas beside the rail.
+      expect(Math.abs(theirs.centre)).toBeLessThanOrEqual(2);
+    });
+
   test("a visitor reads the note, with its shared embeds as links, and nothing of the app", async () => {
     const recipe = await app.api.create({
       title: "Lemon cake",

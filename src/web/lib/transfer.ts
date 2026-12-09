@@ -1,6 +1,7 @@
 // What the app does around export and import that isn't drawing: what to ask for, what to check
 // before sending a file, and how to word the server's answer.
 import type { ImportResult, ImportTally } from "@/shared/archive";
+import { plural } from "@/web/lib/listing";
 
 const MIB = 1024 * 1024;
 
@@ -36,8 +37,6 @@ export function readImportFile(text: string): { data: unknown } | { error: strin
     return { error: "This is not a JSON file. Choose one made by Export." };
   }
 }
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 // "2 pins imported, 1 already here": the part of an import that had something to say.
 function line(tally: ImportTally, one: string, many: string, kept = "") {

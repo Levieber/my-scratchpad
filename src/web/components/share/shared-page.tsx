@@ -1,9 +1,11 @@
 import { lazy, Suspense, useEffect, useMemo } from "react";
 
 import { ListMessage } from "@/web/components/shell/list-message";
+import { GUTTER, WIDTH } from "@/web/components/shell/page";
 import { useSharedNote } from "@/web/hooks/shares.hook";
 import { ago } from "@/web/lib/listing";
 import { leavesOut, linkPaths } from "@/web/lib/shared-note";
+import { cn } from "@/web/lib/utils";
 
 import { LeftOut } from "./left-out";
 import { SharedEmbed } from "./shared-embed";
@@ -26,7 +28,11 @@ export function SharedPage({ token }: { token: string }) {
   }, [note]);
 
   return (
-    <main className="h-dvh scroll-column py-8 [--column:760px] [--gutter:1.25rem] max-wide:py-5 max-wide:[--gutter:1rem]">
+    // The note's own column (`reading`), so a visitor reads it as its owner does.
+    <main
+      data-slot="pad-shared"
+      className={cn("h-dvh scroll-column py-8 max-wide:py-5", GUTTER, WIDTH.reading)}
+    >
       {note ? (
         <article className="flex flex-col gap-1">
           <p className="text-xs text-muted-foreground">

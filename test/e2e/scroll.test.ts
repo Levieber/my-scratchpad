@@ -15,7 +15,7 @@ describeE2E("scrolling", () => {
         await app.api.create({ title: `Scrolling ${i}`, body: "A line.\n\nAnother.", tags: ["s"] });
     })());
 
-  // Since #113 the notes are a Page: its body is the list's column, as Settings' is.
+  // Since #113 the notes are a Page: the list scrolls in its body, as Settings does.
   test("the list scrolls in its page's column, lined up with the toolbar above it", async () => {
     await seed();
     const page = await app.open(1280);
@@ -25,17 +25,14 @@ describeE2E("scrolling", () => {
       expect((await scrollers(page)).map((s) => s.name)).toEqual(["div.pad-page-body"]),
     );
     const [body] = await scrollers(page);
-    // The list's reading column, centred beside the rail, not the window: its scrollbar beside
-    // the notes.
-    expect(body!.right - body!.left).toBeLessThanOrEqual(840);
-    expect(body!.left).toBeGreaterThan(248);
+    // The page's column beside the rail, not the window: its scrollbar beside the notes.
+    expect(body!.left).toBeGreaterThanOrEqual(248);
     expect(body!.scrollbar).toBeGreaterThan(0);
-    // The toolbar keeps the same gutter, so a row ends where the layout picker does.
-    const edge = async (el: ReturnType<typeof page.locator>) =>
-      Math.round((await el.boundingBox())!.x + (await el.boundingBox())!.width);
-    expect(await edge(list.getByRole("listitem").first())).toBe(
-      await edge(page.getByRole("radiogroup", { name: "Layout" })),
-    );
+    // #113: the toolbar spans the canvas in every layout, and the list fills the frame under it.
+    const toolbar = (await page.locator("[data-slot=pad-page-toolbar]").boundingBox())!;
+    expect(toolbar.width).toBeGreaterThan(840);
+    expect(Math.abs(body!.left - toolbar.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(body!.right - (toolbar.x + toolbar.width))).toBeLessThanOrEqual(1);
   }, 30_000);
 
   test("a note open on the canvas: the page itself never scrolls", async () => {

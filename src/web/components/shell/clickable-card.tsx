@@ -1,6 +1,10 @@
 import { mergeProps, type RenderComponentProps, useRender } from "@/web/components/shell/render";
 import { cn } from "@/web/lib/utils";
 
+/** A card's sheet: its edge lifts on hover and is marked while it is the one open. A framed Row shares it. */
+export const CARD_SURFACE =
+  "border-border bg-card hover:border-primary/50 data-current:border-primary";
+
 /**
  * A card that opens one thing (a note in the grid, on a board): a surface whose CoverButton
  * stretches over it, so a click anywhere opens it and the card is still one button for the
@@ -19,7 +23,8 @@ export function ClickableCard({
       {
         "data-slot": "pad-card",
         className: cn(
-          "group/row relative flex flex-col rounded-lg border border-border bg-card hover:border-primary/50 data-current:border-primary",
+          "group/row relative flex flex-col rounded-lg border",
+          CARD_SURFACE,
           className,
         ),
       } as Record<string, unknown>,

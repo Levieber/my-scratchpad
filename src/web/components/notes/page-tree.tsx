@@ -1,33 +1,61 @@
-import { ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon, FileTextIcon, FolderIcon } from "lucide-react";
 
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { ListEnd } from "@/web/components/notes/list-end";
 import { NoteMenu } from "@/web/components/notes/note-menu";
-import { NoteMarks } from "@/web/components/notes/note-meta";
+import { NoteBadges, NoteMarks } from "@/web/components/notes/note-meta";
 import { NoteOpen } from "@/web/components/notes/note-open";
 import { DisclosureButton } from "@/web/components/shell/disclosure-button";
 import { Hint } from "@/web/components/shell/hint";
 import { ListMessage } from "@/web/components/shell/list-message";
+import { PageSection } from "@/web/components/shell/page";
 import { Row } from "@/web/components/shell/row";
 import type { Listed } from "@/web/hooks/listed.hook";
+import { useCount } from "@/web/hooks/notes.hook";
 import { togglePage, usePageOpen } from "@/web/hooks/open-pages.hook";
 import { CUT_SHORT, cutShort, useSubpages } from "@/web/hooks/pages.hook";
+import { useSearch } from "@/web/hooks/search.hook";
 import type { Note } from "@/web/lib/api";
+import { ago, plural } from "@/web/lib/listing";
 import { cn } from "@/web/lib/utils";
 
 /**
  * The notes as pages under pages. Without a search, from the pages at the top; with one, its
  * results, each opening onto what is under it. A page's notes load when it is opened, among your
- * own notes: a shared note's page can't ask for them, so it shows its results alone.
+ * own notes: a shared note's page can't ask for them, so it shows its results alone. On the
+ * notes' own page it is a part of the page (`PageSection`), as the list's groups are.
  */
 export function PageTree({ listed }: { listed: Listed }) {
-  const { searching, top, rest, currentId } = listed;
+  return useLayoutSettings().sections ? <Counted listed={listed} /> : <Tree listed={listed} />;
+}
+
+/**
+ * The tree under its label, which says how many rows start it: a search's count from the server,
+ * as the rail's are, not the page of results loaded so far; the pages at the top as loaded, with
+ * a "+" when the server stopped short of them all.
+ */
+function Counted({ listed }: { listed: Listed }) {
+  const { searching } = listed;
+  const { asked } = useSearch();
+  const found = useCount(searching ? asked : null);
+  const atTop = useSubpages(null, { enabled: !searching });
+  const count = searching ? found : atTop.length;
+  const more = !searching && cutShort(atTop) ? "+" : "";
+  return (
+    <PageSection title={count ? `Pages · ${count}${more}` : "Pages"}>
+      <Tree listed={listed} />
+    </PageSection>
+  );
+}
+
+function Tree({ listed }: { listed: Listed }) {
+  const { searching, top, rest, currentId, kind } = listed;
   return (
     <>
-      <ul aria-label="Pages">
+      <ul aria-label="Pages" className="flex flex-col gap-1.5">
         {searching ? (
           [...top, ...rest].map((n) => (
-            <PageNode key={n.id} note={n} depth={0} currentId={currentId} />
+            <PageNode key={n.id} note={n} depth={0} currentId={currentId} kind={kind} />
           ))
         ) : (
           <Branch parent={null} depth={0} currentId={currentId} />
@@ -64,21 +92,27 @@ function PageNode({
   note: n,
   depth,
   currentId,
+  kind = "",
 }: {
   note: Note;
   depth: number;
   currentId: string | undefined;
+  /** The kind filter in force over a search's results, so it isn't repeated on every page. */
+  kind?: string;
 }) {
   const { editable } = useLayoutSettings();
   const open = usePageOpen(n.id) && editable;
   const current = currentId === n.id;
+  const Icon = n.subpages > 0 ? FolderIcon : FileTextIcon;
   return (
     <li>
       <Row
+        framed
         current={current}
-        // Deep trees stop indenting past a few levels, so a phone keeps room for the title.
+        // Each level a framed row inset under its page; deep trees stop indenting past a few
+        // levels, so a phone keeps room for the title.
         style={{ "--depth": Math.min(depth, 6) } as React.CSSProperties}
-        className="flex items-center gap-0.5 pl-[calc(var(--depth)*1.25rem)]"
+        className="ml-[calc(var(--depth)*1.5rem)] flex items-center gap-1 py-0.5 pr-1 pl-1 max-wide:ml-[calc(var(--depth)*0.75rem)]"
       >
         {editable && n.subpages > 0 ? (
           <Hint label={open ? "Hide the pages under it" : "Show the pages under it"}>
@@ -96,24 +130,29 @@ function PageNode({
           // Lined up with the pages that can open; a shared note's open none.
           editable && <span className="size-8 flex-none" />
         )}
-        <NoteOpen
-          note={n}
-          className="min-w-0 flex-1 rounded-md px-1.5 py-1.5 text-left text-sm wrap-anywhere focus-ring-inset"
-          aria-current={current}
-        >
-          <NoteMarks note={n} inPinned={false} />
-          <span className={cn(current && "font-semibold")}>{n.title}</span>
-          {n.subpages > 0 && (
-            // Out of the name: the button beside it already says there are pages under it.
-            <span className="ml-1.5 text-xs text-muted-foreground" aria-hidden="true">
-              {n.subpages}
+        {/* Beside the title on a wide screen; under it on a phone, so a title keeps its room. */}
+        <div className="flex min-w-0 flex-1 items-center gap-x-2 max-wide:flex-wrap">
+          <NoteOpen
+            note={n}
+            className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-sm wrap-anywhere focus-ring-inset max-wide:basis-full"
+            aria-current={current}
+          >
+            <Icon className="size-4 flex-none text-muted-foreground" aria-hidden="true" />
+            <span className={cn("min-w-0", (current || depth === 0) && "font-semibold")}>
+              <NoteMarks note={n} inPinned={false} />
+              {n.title}
             </span>
-          )}
-        </NoteOpen>
-        {editable && <NoteMenu note={n} className="mr-0.5" />}
+          </NoteOpen>
+          {/* How many pages are under it, or, with none, when it last changed. */}
+          <span className="flex flex-none items-center gap-1.5 text-xs text-muted-foreground tabular-nums max-wide:pb-1.5 max-wide:pl-7.5">
+            <NoteBadges note={n} kind={kind} />
+            {n.subpages > 0 ? plural(n.subpages, "page", "pages") : ago(n.updated_at)}
+          </span>
+        </div>
+        {editable && <NoteMenu note={n} />}
       </Row>
       {open && (
-        <ul>
+        <ul className="mt-1.5 flex flex-col gap-1.5">
           <Branch parent={n.id} depth={depth + 1} currentId={currentId} />
         </ul>
       )}

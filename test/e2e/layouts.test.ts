@@ -227,6 +227,27 @@ describeE2E("layouts", () => {
     await page.locator("nav[aria-label=Notes]").getByText("Unsorted", { exact: true }).waitFor();
   }, 20_000);
 
+  // #133's board hid its fifth column past the canvas's edge on a laptop: 15rem columns need
+  // 1248 px, and beside the rail the canvas has about 980.
+  test("board: a status board's five columns fit a 1280 px window beside the rail", async () => {
+    await app.api.create({ title: "Fits", body: "x", tags: ["boardfit", "status:todo"] });
+    const page = await app.open(1280, "/?q=%23boardfit&layout=board");
+    await shownAs(page, "board");
+    const board = page.locator("nav[aria-label=Notes] section[aria-label]");
+    await eventually(async () => expect(await board.count()).toBe(5));
+    const { overflow, right, edge } = await board.first().evaluate((s) => {
+      const columns = s.parentElement!;
+      const body = document.querySelector("[data-slot=pad-page] .scroll-column")!;
+      return {
+        overflow: columns.scrollWidth - columns.clientWidth,
+        right: columns.lastElementChild!.getBoundingClientRect().right,
+        edge: body.getBoundingClientRect().right,
+      };
+    });
+    expect(overflow).toBe(0);
+    expect(right).toBeLessThanOrEqual(edge);
+  });
+
   test("board: the keyboard moves a note with the Move to submenu, which lands in its history", async () => {
     const note = await app.api.create({
       title: "Board keys",

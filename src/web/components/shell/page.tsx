@@ -10,12 +10,18 @@ import { cn } from "@/web/lib/utils";
 
 const APP = "Scratchpad";
 
-// How wide a page's column grows: a reading sheet, a list, or the whole canvas (a board, a table).
-const WIDTH = {
+// How wide a page's column grows: a reading sheet, a list, or the canvas up to where a board or a
+// table spreads too far from the title and controls to read as one. A screen that isn't a Page
+// (the open note, the shared page) reads its column from here too, so a note reads the same
+// everywhere.
+export const WIDTH = {
   reading: "[--column:740px]",
   list: "[--column:840px]",
-  full: "[--column:none]",
+  wide: "[--column:1440px]",
 } as const;
+
+/** The space between a column's edge and its text: less on a phone. */
+export const GUTTER = "[--gutter:1.25rem] max-wide:[--gutter:1rem]";
 
 /**
  * One screen of the app: its header, an optional toolbar, then its body, the one column that
@@ -47,10 +53,7 @@ export function Page({
   return (
     <main
       data-slot="pad-page"
-      className={cn(
-        "flex h-full min-h-0 min-w-0 flex-1 flex-col [--gutter:1.25rem] max-wide:[--gutter:1rem]",
-        WIDTH[width],
-      )}
+      className={cn("flex h-full min-h-0 min-w-0 flex-1 flex-col", GUTTER, WIDTH[width])}
     >
       {header}
       {toolbar}

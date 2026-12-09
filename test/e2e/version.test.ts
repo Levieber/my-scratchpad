@@ -54,6 +54,24 @@ describeE2E("the version", () => {
     expect(await page.getByText(/another version/).count()).toBe(0);
   }, 20_000);
 
+  // A busy page's frames come late. The notice once took itself away there: the dismiss sent
+  // while the server's version was still unknown waits for a frame, so it landed after the toast.
+  test("the notice stays on a page whose frames come late", async () => {
+    const page = await (await app.context(390)).newPage();
+    await page.addInitScript(() => {
+      const frame = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (fn) => frame(() => setTimeout(() => frame(fn), 300));
+    });
+    await page.route("**/api/health", (route) =>
+      route.fulfill({ json: { ok: true, version: "1234abc" } }),
+    );
+    await page.goto("/");
+    const notice = page.getByText("The server runs another version (1234abc): reload to get it.");
+    await notice.waitFor();
+    await page.waitForTimeout(800);
+    expect(await notice.count()).toBe(1);
+  });
+
   test("a page left open over a deploy says so in a toast, on every page, and reloads into it", async () => {
     const page = await (await app.context(390)).newPage();
     await page.route("**/api/health", (route) =>

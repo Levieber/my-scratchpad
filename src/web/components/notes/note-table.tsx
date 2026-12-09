@@ -18,6 +18,7 @@ import { ListEnd } from "@/web/components/notes/list-end";
 import { NoteMenu } from "@/web/components/notes/note-menu";
 import { Cell } from "@/web/components/notes/note-table-cell";
 import { Button } from "@/web/components/shell/button";
+import { SectionLabel } from "@/web/components/shell/section-label";
 import type { Listed } from "@/web/hooks/listed.hook";
 import type { Note } from "@/web/lib/api";
 import { tableValue } from "@/web/lib/listing";
@@ -100,70 +101,83 @@ export function NoteTable({ listed }: { listed: Listed }) {
 
   return (
     <>
-      <table className="w-full border-separate border-spacing-0 text-left text-caption">
-        <thead className="sticky top-0 z-10 bg-background">
-          <tr>
-            {table.getFlatHeaders().map((header) => {
-              const dir = header.column.getIsSorted();
-              const Arrow = dir === "desc" ? ArrowDownIcon : ArrowUpIcon;
-              return (
-                <th
-                  key={header.id}
-                  aria-sort={dir ? (dir === "asc" ? "ascending" : "descending") : undefined}
-                  className="border-b border-border p-0 font-medium text-muted-foreground"
-                >
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    // The cells' own padding, so a label starts where its column does.
-                    className="px-2 text-caption text-muted-foreground"
-                    onClick={header.column.getToggleSortingHandler()}
+      {/* One sheet, as a note is: a card's surface inside a soft edge. `overflow-clip` rounds
+          its corners without making it a scroll container, so the header still sticks. The sheet
+          grows with a table wider than the column (`w-fit`), so the page's body scrolls sideways
+          to its last columns rather than the clip hiding them. */}
+      <div
+        data-slot="pad-table"
+        className="w-fit min-w-full overflow-clip rounded-lg border border-border bg-card"
+      >
+        <table className="w-full border-separate border-spacing-0 text-left text-caption">
+          <thead className="sticky top-0 z-10">
+            <tr className="bg-muted">
+              {table.getFlatHeaders().map((header) => {
+                const dir = header.column.getIsSorted();
+                const Arrow = dir === "desc" ? ArrowDownIcon : ArrowUpIcon;
+                return (
+                  <th
+                    key={header.id}
+                    aria-sort={dir ? (dir === "asc" ? "ascending" : "descending") : undefined}
+                    className="border-b border-border px-1 py-1"
                   >
-                    {LABELS[header.column.id as TableColumn]}
-                    <Arrow className={cn("size-3.5", !dir && "invisible")} aria-hidden="true" />
-                  </Button>
-                </th>
-              );
-            })}
-            {editable && (
-              <th className="border-b border-border">
-                <span className="sr-only">Options</span>
-              </th>
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {table.getRowModel().rows.map((row) => (
-            <tr
-              key={row.id}
-              aria-current={currentId === row.id}
-              className="group/row relative hover:bg-card aria-current:bg-card"
-            >
-              {row.getAllCells().map((cell) => (
-                <td
-                  key={cell.id}
-                  className={cn(
-                    "border-b border-border px-2 py-1.5 align-top",
-                    cell.column.id === "title" ? "min-w-48" : "text-muted-foreground",
-                    cell.column.id === "updated" && "whitespace-nowrap",
-                  )}
-                >
-                  <Cell
-                    note={row.original}
-                    column={cell.column.id as TableColumn}
-                    inPinned={false}
-                  />
-                </td>
-              ))}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      // With the header's own padding, the cells', so a label starts where its
+                      // column does.
+                      className="px-2 text-muted-foreground"
+                      onClick={header.column.getToggleSortingHandler()}
+                    >
+                      <SectionLabel render={<span />}>
+                        {LABELS[header.column.id as TableColumn]}
+                      </SectionLabel>
+                      <Arrow className={cn("size-3.5", !dir && "invisible")} aria-hidden="true" />
+                    </Button>
+                  </th>
+                );
+              })}
               {editable && (
-                <td className="w-0 border-b border-border py-0.5 pr-1 align-top">
-                  <NoteMenu note={row.original} className="relative z-10" />
-                </td>
+                <th className="border-b border-border">
+                  <span className="sr-only">Options</span>
+                </th>
               )}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {table.getRowModel().rows.map((row) => (
+              <tr
+                key={row.id}
+                aria-current={currentId === row.id}
+                className="group/row relative last:*:border-b-0 hover:bg-muted/50 aria-current:bg-muted/50"
+              >
+                {row.getAllCells().map((cell) => (
+                  <td
+                    key={cell.id}
+                    data-column={cell.column.id}
+                    className={cn(
+                      "border-b border-border px-3 py-2.5 align-top",
+                      cell.column.id === "title" ? "min-w-48" : "text-muted-foreground",
+                      cell.column.id === "updated" && "whitespace-nowrap",
+                    )}
+                  >
+                    <Cell
+                      note={row.original}
+                      column={cell.column.id as TableColumn}
+                      inPinned={false}
+                    />
+                  </td>
+                ))}
+                {editable && (
+                  <td className="w-0 border-b border-border py-1.5 pr-1.5 align-top">
+                    <NoteMenu note={row.original} className="relative z-10" />
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <ListEnd listed={listed} />
     </>
   );
