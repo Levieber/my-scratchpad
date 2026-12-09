@@ -1,6 +1,7 @@
 import { ArrowLeftIcon, Link2Icon, PinIcon, Trash2Icon } from "lucide-react";
 
 import { EditorMenu } from "@/web/components/editor/editor-menu";
+import { Breadcrumbs } from "@/web/components/editor/page-links";
 import { Button } from "@/web/components/shell/button";
 import { Hint } from "@/web/components/shell/hint";
 import { IconButton } from "@/web/components/shell/icon-button";
@@ -32,19 +33,24 @@ export function EditorToolbar() {
   const shared = useShareOf()(current?.id) !== undefined;
 
   return (
-    <header className="flex flex-wrap items-center gap-1">
+    <header data-slot="pad-note-header" className="flex flex-wrap items-center gap-1">
       <IconButton label="Back to list" onClick={session.close}>
         <ArrowLeftIcon />
       </IconButton>
-      {/* A phone's way out of a note is Back; its drawer is the list's (#114 redesigns this row). */}
+      {/* A phone's way out of a note is Back; its drawer is the list's. On a wide screen the rail
+          folds away beside it, for a sheet alone on the canvas. */}
       {wide && <RailToggle />}
-      <Input
-        className="h-auto flex-[1_1_8rem] border-transparent bg-transparent pl-1 text-xl font-bold shadow-none dark:bg-transparent"
-        aria-label="Title"
-        placeholder="Title"
-        value={draft.title}
-        onValueChange={(title) => session.edit({ title })}
-      />
+      {/* Where the note sits above its title, as a page's header puts its breadcrumbs. */}
+      <div className="flex min-w-0 flex-[1_1_8rem] flex-col pl-1">
+        <Breadcrumbs note={current} />
+        <Input
+          className="h-auto border-transparent bg-transparent px-0 text-xl font-bold shadow-none dark:bg-transparent"
+          aria-label="Title"
+          placeholder="Title"
+          value={draft.title}
+          onValueChange={(title) => session.edit({ title })}
+        />
+      </div>
       <Hint label="Reference: reusable rules to check work against (practices, checklists)">
         <Toggle
           className="text-caption max-wide:hidden"

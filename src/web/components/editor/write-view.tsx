@@ -97,7 +97,8 @@ export function WriteView({ value, onChange, readOnly }: NoteEditorProps) {
       <Textarea
         ref={bodyRef}
         className={cn(
-          "min-h-0 flex-1 resize-none p-3.5 text-base/[1.6] tab-4 field-sizing-fixed",
+          // On the note's sheet, which is its frame: no box of its own but the focus ring.
+          "min-h-0 flex-1 resize-none border-transparent bg-transparent px-1.5 py-1 text-base/[1.6] tab-4 shadow-none field-sizing-fixed dark:bg-transparent",
           font === "mono" ? "font-mono" : "font-sans",
         )}
         aria-label="Body"

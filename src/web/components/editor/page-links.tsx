@@ -6,22 +6,40 @@ import { newNote } from "@/web/hooks/focus";
 import { useBacklinks, usePath, useSubpages } from "@/web/hooks/pages.hook";
 import type { Note } from "@/web/lib/api";
 
+type Crumb = { id: string; title: string; open: () => void };
+
+/** A trail of pages from the top down, each followed by a chevron toward what the header names. */
+export function Trail({ crumbs }: { crumbs: Crumb[] }) {
+  return (
+    <ol className="flex min-w-0 flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
+      {crumbs.map((c) => (
+        <li key={c.id} className="flex min-w-0 items-center gap-x-1">
+          <QuietLinkButton className="max-w-48" onClick={c.open}>
+            {c.title}
+          </QuietLinkButton>
+          <ChevronRightIcon className="size-3 flex-none" aria-hidden="true" />
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** The pages above `note`, each opening it. */
+export function usePathCrumbs(note: Note | null): Crumb[] {
+  return usePath(note).map((page) => ({
+    id: page.id,
+    title: page.title,
+    open: () => void openNote(page.id),
+  }));
+}
+
 /** The pages above the open note, from the top down; each opens. Nothing for a note at the top. */
 export function Breadcrumbs({ note }: { note: Note | null }) {
-  const path = usePath(note);
-  if (!path.length) return null;
+  const crumbs = usePathCrumbs(note);
+  if (!crumbs.length) return null;
   return (
-    <nav aria-label="Breadcrumb" className="-mb-1 text-xs text-muted-foreground">
-      <ol className="flex min-w-0 flex-wrap items-center gap-x-1">
-        {path.map((page) => (
-          <li key={page.id} className="flex min-w-0 items-center gap-x-1">
-            <QuietLinkButton className="max-w-48" onClick={() => void openNote(page.id)}>
-              {page.title}
-            </QuietLinkButton>
-            <ChevronRightIcon className="size-3 flex-none" aria-hidden="true" />
-          </li>
-        ))}
-      </ol>
+    <nav aria-label="Breadcrumb">
+      <Trail crumbs={crumbs} />
     </nav>
   );
 }

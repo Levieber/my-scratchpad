@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 
 import {
-  MARK_TINT,
   RevisionArticle,
   SnapshotMarkdown,
   SnapshotSuspense,
@@ -10,20 +9,26 @@ import type { FullRevision, NoteDiff } from "@/web/lib/api";
 import { markChanges, type MarkedRun } from "@/web/lib/changes";
 import { cn } from "@/web/lib/utils";
 
-// A mark's first and last block keep no outer margin, so its tint fits what it marks; the tint
-// reaches into the article's padding, so marked text lines up with the text around it.
-const MARK = "-mx-2 my-1 block rounded-md px-2 py-px *:first:mt-0 *:last:mb-0";
+// GitHub's way: a 3 px bar beside what changed, the prose itself uncoloured; a removed block also
+// muted and struck. The bar sits in the article's padding, so marked text lines up with the text
+// around it; a mark's first and last block keep no outer margin, so the bar fits what it marks.
+const MARK =
+  "-mx-2 my-1 block border-l-3 pr-2 pl-[calc(--spacing(2)-3px)] *:first:mt-0 *:last:mb-0";
+const BAR = {
+  added: "border-success no-underline",
+  removed: "border-destructive text-muted-foreground line-through decoration-destructive",
+};
 
 function Run({ run }: { run: MarkedRun }) {
   const text = <SnapshotMarkdown body={run.lines.join("\n")} />;
   if (run.mark === "kept") return <div>{text}</div>;
   const Tag = run.mark === "removed" ? "del" : "ins";
-  return <Tag className={cn(MARK, MARK_TINT[run.mark])}>{text}</Tag>;
+  return <Tag className={cn(MARK, BAR[run.mark])}>{text}</Tag>;
 }
 
 /**
- * The chosen revision as Read shows it, with what it changed marked: added lines green, removed
- * ones struck where they were, and its title, kind and tags marked in its header. `previous` is
+ * The chosen revision as Read shows it, with what it changed marked: a green bar beside added
+ * lines, a red one beside removed ones, struck where they were, and its title, kind and tags marked in its header. `previous` is
  * the revision before it, null for the first.
  */
 export function HistoryChanges({

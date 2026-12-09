@@ -44,7 +44,10 @@ describeE2E("note page", () => {
       await page.getByPlaceholder("Title").waitFor();
 
       const header = page.locator('[data-slot="pad-note-header"]');
-      await header.getByRole("navigation", { name: "Breadcrumb" }).getByText(`Sheet ${width} parent`).waitFor();
+      await header
+        .getByRole("navigation", { name: "Breadcrumb" })
+        .getByText(`Sheet ${width} parent`)
+        .waitFor();
       expect(await header.getByPlaceholder("Title").count()).toBe(1);
 
       const tags = sheet(page).getByRole("textbox", { name: "Tags" });
