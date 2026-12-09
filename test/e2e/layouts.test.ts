@@ -229,6 +229,47 @@ describeE2E("layouts", () => {
 
   // #133's board hid its fifth column past the canvas's edge on a laptop: 15rem columns need
   // 1248 px, and beside the rail the canvas has about 980.
+  // #113's table header left the body's top padding open above it, rows showing through as they
+  // scrolled by, and a parent's link (lifted over the row's cover) drew over the header.
+  test("table: the header sticks flush to the top of the scroll, over everything in the rows", async () => {
+    const parent = await app.api.create({ title: "Sticky parent", body: "", tags: ["stuck"] });
+    for (let i = 0; i < 25; i++)
+      await app.api.create({
+        title: `Stuck ${i}`,
+        body: "",
+        tags: ["stuck"],
+        parent_id: parent.id,
+      });
+    const page = await app.open(1280, "/?layout=table&q=%23stuck");
+    await page.locator("[data-slot=pad-table] tbody tr").nth(20).waitFor();
+    const seen = await page.evaluate(async () => {
+      const body = document.querySelector("[data-slot=pad-page-body]")!;
+      body.scrollTop = 263;
+      await new Promise<void>((r) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => r()));
+      });
+      const head = document.querySelector("[data-slot=pad-table] thead")!.getBoundingClientRect();
+      // Every point along the header's top row, and a parent's link under it, belong to the header.
+      const owners = [
+        ...document.querySelectorAll(
+          "[data-slot=pad-table] tbody button, [data-slot=pad-table] tbody a",
+        ),
+      ]
+        .map((e) => e.getBoundingClientRect())
+        .filter((r) => r.top < head.bottom && r.bottom > head.top)
+        .map(
+          (r) =>
+            document
+              .elementFromPoint(r.left + 4, Math.max(r.top, head.top) + 2)
+              ?.closest("thead, tbody")?.tagName,
+        );
+      return { gap: head.top - body.getBoundingClientRect().top, under: owners.length, owners };
+    });
+    expect(seen.gap).toBe(0);
+    expect(seen.under).toBeGreaterThan(0);
+    expect(seen.owners.every((o) => o === "THEAD")).toBe(true);
+  });
+
   test("board: a status board's five columns fit a 1280 px window beside the rail", async () => {
     await app.api.create({ title: "Fits", body: "x", tags: ["boardfit", "status:todo"] });
     const page = await app.open(1280, "/?q=%23boardfit&layout=board");

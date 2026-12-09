@@ -60,8 +60,10 @@ export function Page({
       <div
         ref={body}
         data-slot="pad-page-body"
+        // Its top padding is a variable, so what sticks inside (a table's header) can stick above
+        // it, flush with the scroll's edge, rather than leave a band where the rows show through.
         className={cn(
-          "flex min-h-0 flex-1 scroll-column flex-col gap-6 pt-2 pb-6 max-wide:gap-5",
+          "flex min-h-0 flex-1 scroll-column flex-col gap-6 pt-(--page-top) pb-6 [--page-top:--spacing(2)] max-wide:gap-5",
           className,
         )}
       >
