@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 
 import { QuietLinkButton } from "@/web/components/shell/quiet";
 import { openNote } from "@/web/hooks/editor.hook";
+import { toNotes } from "@/web/hooks/show-notes.hook";
 import type { Note } from "@/web/lib/api";
 
 /** The titles of the pages a layout's notes are under, by id: those it names (NoteLayout). */
@@ -22,7 +23,10 @@ export function ParentPage({ note, suffix }: { note: Note; suffix?: string }) {
         // line taller than the meta line's text. Only the parent, never the whole path, so it
         // stays one line.
         className="relative z-10 -my-1 max-w-40 text-left"
-        onClick={() => void openNote(id)}
+        onClick={() => {
+          toNotes();
+          void openNote(id);
+        }}
       >
         <span className="sr-only">Under </span>
         {title}

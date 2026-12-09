@@ -1,5 +1,5 @@
 // How `pad` prints a note for a person. Pure, so it can be tested without a terminal.
-import type { FullRevision, Note } from "@/shared/domain";
+import type { FullRevision, Note, Space } from "@/shared/domain";
 
 const ago = (iso: string) => {
   const s = (Date.now() - Date.parse(iso)) / 1000;
@@ -31,3 +31,12 @@ export const fullRevision = (r: FullRevision) =>
   `${r.title}\nid: ${r.note_id} · rev ${r.id} · by ${r.author} · ${r.updated_at}${
     r.kind === "note" ? "" : ` [${r.kind}]`
   }${r.tags.length ? " · #" + r.tags.join(" #") : ""}\n\n${r.body}`;
+
+/** One line per Space, for `pad spaces`. */
+export const spaceLine = (s: Space) => {
+  const pin = s.pinned ? "[pinned] " : "";
+  const notes = `${s.note_count} ${s.note_count === 1 ? "note" : "notes"}`;
+  const check = s.checklist ? `, ${s.checklist.done}/${s.checklist.total}` : "";
+  const desc = s.description ? `  — ${s.description}` : "";
+  return `${s.id}  ${pin}${s.title}  (${notes}${check}, ${ago(s.last_activity_at)})${desc}`;
+};

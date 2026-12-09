@@ -33,7 +33,7 @@ The HTTP API follows HTTP's standards so generic clients, caches, proxies and ag
 
 - **Note ETags:** Every note response carries a strong `ETag: "<updated_at>"`. Each write advances `updated_at` by at least 1 ms; a no-op write keeps it.
 - **`If-Match` (RFC 9110 §13.1.1):** Every write that changes a live note (`PATCH /api/notes/{id}`, `DELETE /api/notes/{id}`, `POST /api/notes/{id}/append`, `POST /api/notes/{id}/replace`, `POST /api/notes/{id}/links/rename`) evaluates `If-Match` inside its write transaction and answers `412 noteChanged` when stale. `*` matches any existing version.
-- **`If-None-Match` (RFC 9110 §13.1.2):** `GET /api/notes/{id}` and every polled collection (`GET /api/notes`, `/api/notes/{id}/backlinks`, `/api/notes/{id}/links`, `/api/activity`, `/api/tags`, `/api/views`, `/api/trash`, `/api/pins`, `/api/shares`) compare `If-None-Match` weakly (quoted, `W/"…"`, comma-separated lists, `*`) and answer `304` with `ETag` and `Cache-Control: private, no-cache` when nothing changed.
+- **`If-None-Match` (RFC 9110 §13.1.2):** `GET /api/notes/{id}` and every polled collection (`GET /api/notes`, `/api/notes/{id}/backlinks`, `/api/notes/{id}/links`, `/api/activity`, `/api/tags`, `/api/views`, `/api/trash`, `/api/pins`, `/api/spaces`, `/api/shares`) compare `If-None-Match` weakly (quoted, `W/"…"`, comma-separated lists, `*`) and answer `304` with `ETag` and `Cache-Control: private, no-cache` when nothing changed.
 - **No-store responses:** Secret or bulk downloads (`GET /api/shared/{token}`, `GET /api/export`, `GET /api/backups/{name}`) send `Cache-Control: no-store`.
 
 ## Media types (RFC 9110 §8.3, RFC 6839)

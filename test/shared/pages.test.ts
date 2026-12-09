@@ -4,8 +4,10 @@ import { pageOf, PAGES, sharePath, shareTokenOf } from "@/shared/pages";
 
 describe("pageOf", () => {
   test("names the page an address is for, with or without a trailing slash", () => {
-    expect(pageOf("/")).toBe("notes");
-    expect(pageOf("")).toBe("notes");
+    expect(pageOf("/")).toBe("home");
+    expect(pageOf("")).toBe("home");
+    expect(pageOf("/notes")).toBe("notes");
+    expect(pageOf("/notes/")).toBe("notes");
     expect(pageOf("/shared")).toBe("shared");
     expect(pageOf("/shared/")).toBe("shared");
     expect(pageOf("/trash")).toBe("trash");
@@ -14,8 +16,8 @@ describe("pageOf", () => {
     expect(pageOf("/settings/")).toBe("settings");
   });
 
-  test("an address that is no page opens the notes", () => {
-    expect(pageOf("/elsewhere")).toBe("notes");
+  test("an address that is no page opens Home", () => {
+    expect(pageOf("/elsewhere")).toBe("home");
   });
 
   test("every page's address leads back to it", () => {
@@ -31,6 +33,7 @@ describe("shareTokenOf", () => {
     expect(shareTokenOf(`${sharePath(token)}/`)).toBe(token);
     for (const path of [
       "/",
+      "/notes",
       "/shared",
       "/trash",
       "/settings",
@@ -47,6 +50,6 @@ describe("shareTokenOf", () => {
   });
 
   test("a shared note's address is no page of the app", () => {
-    expect(pageOf(sharePath(token))).toBe("notes");
+    expect(pageOf(sharePath(token))).toBe("home");
   });
 });

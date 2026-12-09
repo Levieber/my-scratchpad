@@ -8,6 +8,7 @@ import { links } from "./links";
 import { add, append, edit, replace, rm, set, show } from "./notes";
 import { pin, pins, unpin } from "./pins";
 import { share, shares, unshare } from "./shares";
+import { spaces } from "./spaces";
 import { exportCmd, importCmd } from "./transfer";
 import { trash } from "./trash";
 
@@ -36,6 +37,7 @@ export const commands = [
   importCmd,
   tags,
   views,
+  spaces,
   status,
   login,
   logout,

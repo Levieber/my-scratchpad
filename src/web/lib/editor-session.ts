@@ -176,11 +176,11 @@ export class EditorSession {
     this.set({ saveState: waiting ? "local" : "" });
   };
 
-  /** A new note, empty or holding `body`, at the top or under the page `parent`. */
-  create = (body = "", parent: string | null = null) => {
+  /** A new note, empty or holding `body`, at the top or under `parent`, with optional `tags`. */
+  create = (body = "", parent: string | null = null, tags = "") => {
     this.flush();
     this.parent = parent;
-    this.display(null, { ...emptyDraft, body });
+    this.display(null, { ...emptyDraft, body, tags });
     this.set({ saveState: "" });
   };
 

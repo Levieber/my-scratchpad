@@ -9,22 +9,27 @@ import type { Note } from "@/web/lib/api";
 import { ago } from "@/web/lib/listing";
 import { cn } from "@/web/lib/utils";
 
-/** A note's checklist, as a bar and done/total; nothing when it has no tasks or is a reference. */
-export function Progress({ note: n }: { note: Note }) {
-  if (n.kind !== "note" || n.progress.total === 0) return null;
+/** Compact checklist bar and `done/total` count, shared by note rows and Space cards. */
+export function ProgressMeter({ done, total }: { done: number; total: number }) {
   return (
-    <span>
+    <span className="inline-flex items-center tabular-nums">
       <progress
         // Drawn rather than native: Chromium drops the native bar, and with it accent-color,
         // once an element has a border style, which preflight gives all.
         className="mr-1.5 h-1.5 w-12 appearance-none overflow-hidden rounded-full bg-border align-middle [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:bg-primary"
-        value={n.progress.done}
-        max={n.progress.total}
+        value={done}
+        max={total}
         aria-hidden="true"
       />
-      {n.progress.done}/{n.progress.total}
+      {done}/{total}
     </span>
   );
+}
+
+/** A note's checklist, as a bar and done/total; nothing when it has no tasks or is a reference. */
+export function Progress({ note: n }: { note: Note }) {
+  if (n.kind !== "note" || n.progress.total === 0) return null;
+  return <ProgressMeter done={n.progress.done} total={n.progress.total} />;
 }
 
 /**

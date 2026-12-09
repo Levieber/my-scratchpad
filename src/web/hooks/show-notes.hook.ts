@@ -1,5 +1,5 @@
 import { useEditor } from "@/web/hooks/editor.hook";
-import { newNote } from "@/web/hooks/focus";
+import { focusSearch, newNote } from "@/web/hooks/focus";
 import { currentRoute, go, usePage } from "@/web/hooks/route.hook";
 import { useSearch } from "@/web/hooks/search.hook";
 import { session } from "@/web/lib/session";
@@ -29,8 +29,18 @@ export function toNotes() {
   if (currentRoute().page !== "notes") go("notes");
 }
 
-/** A new note, from any page: the notes take the canvas for it. */
-export function startNote() {
+/** Focuses the search box if one is shown, else opens `/notes` and focuses its toolbar search. */
+export function openSearch() {
+  if (focusSearch()) return;
   toNotes();
-  newNote();
+  if (session.getSnapshot().open) session.close();
+  requestAnimationFrame(() => {
+    focusSearch();
+  });
+}
+
+/** A new note, from any page: the notes take the canvas for it. */
+export function startNote(tags = "") {
+  toNotes();
+  newNote("", null, tags);
 }

@@ -8,7 +8,7 @@ import * as Stream from "effect/Stream";
 import { Client, WritingAs } from "@/client/client";
 import { Handlers } from "@/mcp/handlers";
 import { Notes } from "@/mcp/tools";
-import type { FullRevision, Note, Revision, SharePreview, Tag } from "@/shared/domain";
+import type { FullRevision, Note, Revision, SharePreview, Space, Tag } from "@/shared/domain";
 
 // Runs the MCP tool handlers directly in-process against a real API server (complementing the
 // stdio subprocess test in test/mcp/mcp.test.ts).
@@ -126,5 +126,22 @@ describe("MCP handlers (in-process)", () => {
     expect(renamed.updated_links).toEqual([{ id: ref.id, title: "Ref to Linked" }]);
     const refAfter = (await call("scratchpad_get", { id: ref.id })) as Note;
     expect(refAfter.body).toBe("# Ref to Linked\nSee [[Linked v2]] and [[Linked v2|it]].");
+
+    const space = (await call("scratchpad_create", {
+      title: "Writing",
+      body: "# Writing\nBlog drafts and outlines",
+      tags: ["space"],
+    })) as Note;
+    await call("scratchpad_create", { body: "First draft", parent_id: space.id });
+    const spaces = (await call("scratchpad_spaces")) as Space[];
+    expect(spaces).toContainEqual(
+      expect.objectContaining({
+        id: space.id,
+        title: "Writing",
+        description: "Blog drafts and outlines",
+        note_count: 1,
+        checklist: null,
+      }),
+    );
   });
 });

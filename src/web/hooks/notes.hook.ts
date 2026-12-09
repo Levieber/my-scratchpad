@@ -54,8 +54,10 @@ export function usePins() {
 export const useTags = () =>
   useQuery({ queryKey: keys.tags, queryFn: api.tags, refetchInterval: POLL_MS }).data ?? EMPTY;
 
-export const useViews = () =>
-  useQuery({ queryKey: keys.views, queryFn: api.views, refetchInterval: POLL_MS }).data ?? EMPTY;
+export const useViewsQuery = () =>
+  useQuery({ queryKey: keys.views, queryFn: api.views, refetchInterval: POLL_MS });
+
+export const useViews = () => useViewsQuery().data ?? EMPTY;
 
 /** A note any list read so far holds, for when the server can't be asked. */
 export const listedNote = (id: string) =>

@@ -98,6 +98,22 @@ describe("compiled pad", () => {
     expect(JSON.parse(status.out)).toMatchObject({ reachable: true, version: "dev" });
     const ls = await run(["ls"]);
     expect([ls.code, ls.out]).toEqual([0, expect.stringContaining("Binary note")]);
+    expect((await run(["spaces"])).out).toBe("(no spaces)");
+    const spaceCreated = JSON.parse(
+      (await run(["add", "# Blog\nDrafts and outlines", "--tag", "space", "--json"])).out,
+    ) as Note;
+    const spacesText = await run(["spaces"]);
+    expect(spacesText.code).toBe(0);
+    expect(spacesText.out).toContain("Blog");
+    expect(spacesText.out).toContain("Drafts and outlines");
+    const spacesJson = JSON.parse((await run(["spaces", "--json"])).out) as {
+      id: string;
+      title: string;
+      note_count: number;
+    }[];
+    expect(spacesJson).toContainEqual(
+      expect.objectContaining({ id: spaceCreated.id, title: "Blog", note_count: 0 }),
+    );
   });
 
   test("exports an archive, with or without history, and imports it back without changing anything", async () => {

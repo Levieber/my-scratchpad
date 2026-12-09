@@ -1,0 +1,45 @@
+import { type LayoutSettings } from "@/web/components/notes/layout-settings";
+import { NoteLayout } from "@/web/components/notes/note-layout";
+import { ListMessage } from "@/web/components/shell/list-message";
+import { PageSection } from "@/web/components/shell/page";
+import { useNotes } from "@/web/hooks/notes.hook";
+
+const RECENT_LIMIT = 10;
+
+const RECENT_SETTINGS: LayoutSettings = {
+  editable: true,
+  sections: false,
+  roomy: false,
+  compact: false,
+  columns: [],
+  options: { get: () => undefined, set: () => {} },
+};
+
+const noop = () => {};
+
+/** Latest updated notes on Home, rendered through the shared list layout and row component. */
+export function RecentSection() {
+  const { notes, loading } = useNotes("", RECENT_LIMIT);
+  return (
+    <PageSection id="recent" title="Recent">
+      {notes.length === 0 ? (
+        <ListMessage className="p-0">No notes yet.</ListMessage>
+      ) : (
+        <NoteLayout
+          layout="list"
+          settings={RECENT_SETTINGS}
+          listed={{
+            top: [],
+            rest: notes,
+            searching: false,
+            currentId: undefined,
+            kind: "",
+            canLoadMore: false,
+            loading,
+            loadMore: noop,
+          }}
+        />
+      )}
+    </PageSection>
+  );
+}

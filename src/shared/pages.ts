@@ -3,7 +3,8 @@
  * app reads which one it is on. A new page, or a prefix for every address later, is one change.
  */
 export const PAGES = {
-  notes: "/",
+  home: "/",
+  notes: "/notes",
   shared: "/shared",
   trash: "/trash",
   settings: "/settings",
@@ -13,7 +14,7 @@ export type Page = keyof typeof PAGES;
 
 export const pageOf = (pathname: string): Page =>
   (Object.keys(PAGES) as Page[]).find((p) => PAGES[p] === (pathname.replace(/\/+$/, "") || "/")) ??
-  "notes";
+  "home";
 
 /**
  * A shared note's page, for anyone holding the link: not one of the app's pages, since it shows

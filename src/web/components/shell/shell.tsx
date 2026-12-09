@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 
 import { Editor } from "@/web/components/editor/editor";
+import { HomePage } from "@/web/components/home/home-page";
 import { NotesPage } from "@/web/components/notes/notes-page";
 import { Workspace } from "@/web/components/shell/workspace-rail";
 import { AppRail } from "@/web/components/workspace/app-rail";
@@ -39,7 +40,9 @@ export function Shell() {
     <div className="h-dvh pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
       <Workspace>
         <AppRail />
-        {page === "shared" ? (
+        {page === "home" ? (
+          <HomePage />
+        ) : page === "shared" ? (
           <Suspense>
             <SharesPage />
           </Suspense>

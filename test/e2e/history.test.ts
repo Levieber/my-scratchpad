@@ -222,7 +222,7 @@ describeE2E("history", () => {
     await launchPlan(app, "Offline plan");
     const context = await app.context();
     const page = await context.newPage();
-    await page.goto("/");
+    await page.goto("/notes");
     await openHistory(page, "Offline plan");
     await history(page).getByLabel("Changes to the text").waitFor();
 
@@ -341,7 +341,7 @@ describeE2E("history", () => {
     await releasePlan(app, "Offline release");
     const context = await app.context();
     const page = await context.newPage();
-    await page.goto("/");
+    await page.goto("/notes");
     await openHistory(page, "Offline release");
     await history(page).getByText("The text didn't change.").waitFor();
 

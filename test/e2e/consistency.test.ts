@@ -80,7 +80,7 @@ describeE2E("consistency", () => {
     const pinned = await app.api.create({ title: "Twin pinned", body });
     await app.api.create({ title: "Twin listed", body });
     await fetch(new URL(`/api/pins/${pinned.id}`, app.server.url), { method: "PUT" });
-    const page = await app.open(1280, "/");
+    const page = await app.open(1280, "/notes");
     const height = async (title: string) => {
       const r = row(page, title);
       await r.waitFor();
@@ -91,7 +91,8 @@ describeE2E("consistency", () => {
   });
 
   for (const [name, path] of [
-    ["the list", "/"],
+    ["Home", "/"],
+    ["the list", "/notes"],
     ["a note", "/?note="],
     ["Shared", "/shared"],
     ["Trash", "/trash"],

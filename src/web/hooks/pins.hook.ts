@@ -31,7 +31,11 @@ export function usePinToggle() {
       queryClient.setQueryData(keys.pins, context?.before);
       handle(e);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.pins }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: keys.pins }),
+        queryClient.invalidateQueries({ queryKey: keys.spaces }),
+      ]),
   });
   // Pinned or not as the cache has it now, not as of the last render: a second press before the
   // list re-renders toggles back rather than pinning again.

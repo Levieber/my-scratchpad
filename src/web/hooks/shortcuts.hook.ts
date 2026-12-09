@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
-import { focusSearch } from "@/web/hooks/focus";
-import { startNote } from "@/web/hooks/show-notes.hook";
+import { PAGES } from "@/shared/pages";
+import { openSearch, startNote, toNotes } from "@/web/hooks/show-notes.hook";
 import { session } from "@/web/lib/session";
 
 /** Keyboard shortcuts, the share target (/?text=...), and keeping an edit when the tab closes. */
@@ -14,7 +14,7 @@ export function useShortcuts() {
       // browser, whose own Ctrl+K searches the web.
       if (e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey) && !e.altKey) {
         e.preventDefault();
-        focusSearch();
+        openSearch();
       } else if (e.key.toLowerCase() === "n" && e.ctrlKey && e.altKey) {
         e.preventDefault();
         startNote();
@@ -31,7 +31,8 @@ export function useShortcuts() {
     const p = new URLSearchParams(location.search);
     const shared = [p.get("title"), p.get("text"), p.get("url")].filter(Boolean).join("\n");
     if (shared) {
-      history.replaceState(null, "", "/");
+      toNotes();
+      history.replaceState(null, "", PAGES.notes);
       void session.share(shared);
     }
     return () => {

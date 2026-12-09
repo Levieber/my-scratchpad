@@ -413,6 +413,15 @@ const RestoreView = tool(
   { name: described(Schema.String, "The view's name, as scratchpad_trash lists it") },
 ).annotate(Tool.Title, "Restore view");
 
+const Spaces = Tool.make("scratchpad_spaces", {
+  description:
+    "List the user's Spaces (non-deleted notes tagged #space), pinned first then most recent activity across each space and its descendants, with description, descendant note_count, last_activity_at and optional checklist progress.",
+  success: Schema.Unknown,
+  failure: ApiError,
+})
+  .annotate(Tool.Title, "Spaces")
+  .annotate(Tool.Readonly, true);
+
 const Shares = Tool.make("scratchpad_shares", {
   description:
     "The notes shared by public link: each one's title, `url` and, for a note shared with another's embedded views, `via` (that note's id).",
@@ -441,6 +450,7 @@ export const Notes = Toolkit.make(
   Restore,
   Trash,
   Tags,
+  Spaces,
   Pins,
   Pin,
   Unpin,

@@ -38,6 +38,7 @@ Attribution: send \`X-Pad-Author: <agent-name>\` on writes.
 - POST   /api/import   an archive from /api/export (or a bare array of notes); notes whose id exists are skipped, so importing twice is safe. GET says how large it may be
 - GET    /api/backups, GET /api/backups/{name}   the server's scheduled backups (export archives, gzipped), newest first; read-only
 - GET    /api/pins, PUT /api/pins/{id}, DELETE /api/pins/{id}   the user's pinned notes (at most ${MAX_PINS}): what matters most right now
+- GET    /api/spaces   top-level areas (live notes tagged \`#space\`), pinned first then latest descendant activity, with description, note_count, last_activity_at and optional checklist progress
 - GET    /api/shares, GET|POST|DELETE /api/notes/{id}/share {embeds?, links?}   read-only links anyone can open without the token (\`url\`). Only share or revoke when the user asks: a shared note is public to whoever holds its link. \`embeds: true\` also shares the notes its embedded views show, \`links: true\` the notes it links to
 
 Every note carries \`progress: {done, total}\`, counted from its markdown checkboxes (outside code fences; an empty \`- [ ]\` is a placeholder, not a task).
@@ -50,7 +51,7 @@ The user reads notes rendered and ticks checkboxes there: a tick changes only th
 ## History and concurrent edits
 Every change is kept as a revision; saves by one author within 5 minutes are one revision. To see what the user changed since you last read a note, \`GET /api/notes/{id}/diff?since=<the updated_at you read>\`.
 Note responses carry \`ETag: "<updated_at>"\`. Send it back as \`If-Match\` on PATCH, replace, append or DELETE to refuse overwriting or deleting a change made meanwhile (412 noteChanged: fetch, merge, retry), or as \`If-None-Match\` on \`GET /api/notes/{id}\` to get \`304\` when unchanged. Prefer append without \`If-Match\` for logs: it never conflicts.
-List, tags, views, pins and shares carry a weak \`ETag\`; a client that polls sends it back as \`If-None-Match\` and gets \`304\` with no body while nothing was written.
+List, tags, views, spaces, pins and shares carry a weak \`ETag\`; a client that polls sends it back as \`If-None-Match\` and gets \`304\` with no body while nothing was written.
 
 ## Kinds and search
 ${KIND_NAMES.map((k) => `- ${k}: ${KINDS[k]}`).join("\n")}

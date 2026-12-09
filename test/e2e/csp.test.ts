@@ -23,7 +23,7 @@ describeE2E("Content-Security-Policy", () => {
         console.error(`Content Security Policy: ${e.violatedDirective} ${e.blockedURI}`),
       ),
     );
-    await page.goto("/");
+    await page.goto("/notes");
     await page.getByRole("navigation", { name: "Notes" }).waitFor();
 
     // `ready` resolves once there is an active worker, which may still be "activating" while its
