@@ -310,6 +310,14 @@ describe("design system", () => {
       "scrollbar-color": "var(--tw-scrollbar-thumb) var(--tw-scrollbar-track)",
     });
     expect(theme.match(/--scrollbar:/g)).toHaveLength(2);
+    // A browser without `scrollbar-color` (Safari before 26.2) draws the same bar from its own
+    // pseudo-elements; one that has it ignores them.
+    expect(css).toMatch(/@supports +not \(scrollbar-color: *auto\)/);
+    const bar = (part: string) =>
+      rules().find((r) => r.selector.endsWith(`::-webkit-scrollbar${part}`));
+    expect(bar("")?.declarations).toMatchObject({ width: "10px", height: "10px" });
+    expect(bar("-thumb")?.declarations["background-color"]).toBe("var(--scrollbar)");
+    expect(bar("-track")?.declarations["background-color"]).toMatch(/^(transparent|#0000)$/);
   });
 
   test("a scroll column keeps its scrollbar's gutter, and so does the column lined up with it", () => {

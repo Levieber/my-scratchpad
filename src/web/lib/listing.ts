@@ -16,6 +16,9 @@ const stripLine = (line: string) =>
     .replace(/(^|\W)[*_]([^*_]+)[*_](?=\W|$)/g, "$1$2")
     .trim();
 
+/** `n` with its noun: "1 page", "3 pages". */
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
 /** How long ago `iso` was, briefly; a date once it's more than a day. */
 export const ago = (iso: string) => {
   const s = (Date.now() - Date.parse(iso)) / 1000;

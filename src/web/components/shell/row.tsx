@@ -1,3 +1,4 @@
+import { CARD_SURFACE } from "@/web/components/shell/clickable-card";
 import { mergeProps, type RenderComponentProps, useRender } from "@/web/components/shell/render";
 import { cn } from "@/web/lib/utils";
 
@@ -23,7 +24,7 @@ export function Row({
         "data-slot": "pad-row",
         className: cn(
           "group/row rounded-lg border border-transparent hover:bg-card data-current:border-input data-current:bg-card",
-          framed && "border-border bg-card hover:border-primary/50 data-current:border-primary",
+          framed && CARD_SURFACE,
           className,
         ),
       } as Record<string, unknown>,

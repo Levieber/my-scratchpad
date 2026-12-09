@@ -1,5 +1,5 @@
 import type { TableColumn } from "@/shared/layouts";
-import { NoteMarks, Progress } from "@/web/components/notes/note-meta";
+import { AuthorBadge, byAgent, NoteMarks, Progress } from "@/web/components/notes/note-meta";
 import { NoteOpen } from "@/web/components/notes/note-open";
 import { ParentPage } from "@/web/components/notes/parent-page";
 import { CoverButton } from "@/web/components/shell/clickable-card";
@@ -50,11 +50,7 @@ export function Cell({
       return ago(n.updated_at);
     case "author":
       // An agent's name is its badge, as on a card; a person's is plain.
-      return n.author && n.author !== "human" ? (
-        <MetaBadge variant="secondary">{n.author}</MetaBadge>
-      ) : (
-        n.author
-      );
+      return byAgent(n) ? <AuthorBadge note={n} /> : n.author;
     case "kind":
       return n.kind;
   }

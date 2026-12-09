@@ -1,6 +1,5 @@
 import { BookmarkPlusIcon, PlusIcon } from "lucide-react";
 
-import type { Layout } from "@/shared/layouts";
 import { useShownLayout } from "@/web/components/notes/note-layout";
 import { Notes } from "@/web/components/notes/notes";
 import { NotesToolbar } from "@/web/components/notes/notes-toolbar";
@@ -10,9 +9,6 @@ import { useLayout } from "@/web/hooks/layout.hook";
 import { useSearch } from "@/web/hooks/search.hook";
 import { startNote } from "@/web/hooks/show-notes.hook";
 import { namingView, useActiveView } from "@/web/hooks/views.hook";
-
-/** The layouts read down a column rather than scanned across the canvas. */
-const READ: ReadonlySet<Layout> = new Set(["list", "pages"]);
 
 /**
  * The notes on one page: its title (every note, a saved view's name, or a search), what shapes
@@ -39,7 +35,8 @@ export function NotesPage() {
   return (
     <Page
       width="wide"
-      bodyWidth={READ.has(shown) ? "list" : undefined}
+      // What is read down (the list, the pages) keeps a column; the rest takes the width.
+      bodyWidth={shown === "list" || shown === "pages" ? "list" : undefined}
       header={
         <PageHeader
           title={view ? view.name : searching ? "Search" : "All notes"}

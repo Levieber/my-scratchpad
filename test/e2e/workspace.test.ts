@@ -162,6 +162,24 @@ describeE2E("the workspace", () => {
     expect(await page.getByPlaceholder("Title").count()).toBe(0);
   });
 
+  // #133's rail filled the window at exactly 721 px: `max-wide:` was built as
+  // `max-width: 720.999px`, which Chrome rounds to 721 px, so the phone's rules held there too.
+  test("at 720 px the rail is a drawer, at 721 px it sits beside the page; neither scrolls sideways", async () => {
+    const page = await app.open(720);
+    await page.getByRole("heading", { level: 1, name: "All notes" }).waitFor();
+    expect(await rail(page).count()).toBe(0);
+    await page.setViewportSize({ width: 721, height: 800 });
+    await rail(page).waitFor();
+    const sizes = await page.evaluate(() => ({
+      rail: document.querySelector("[data-slot=pad-rail]")!.getBoundingClientRect().width,
+      page: document.querySelector("[data-slot=pad-page]")!.getBoundingClientRect().width,
+      sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    }));
+    expect(Math.abs(sizes.rail - 248)).toBeLessThanOrEqual(4);
+    expect(sizes.page).toBeGreaterThan(400);
+    expect(sizes.sideways).toBe(0);
+  });
+
   for (const width of [320, 390])
     test(`at ${width} px the rail is a drawer behind ☰, and the header keeps New`, async () => {
       const page = await app.open(width);
@@ -303,7 +321,7 @@ describeE2E("the workspace", () => {
     const table = await page.evaluate(() => {
       const sheet = document.querySelector("[data-slot=pad-table]")!;
       const s = getComputedStyle(sheet);
-      const th = getComputedStyle(sheet.querySelector("th button")!);
+      const th = getComputedStyle(sheet.querySelector("th [data-slot=pad-section-label]")!);
       const head = getComputedStyle(sheet.querySelector("thead tr")!);
       const card = getComputedStyle(document.querySelector("[data-slot=pad-page-body]")!);
       return {

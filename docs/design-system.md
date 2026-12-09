@@ -165,7 +165,7 @@ A style or a test reads a part's state only from the attributes the design layer
 
 ## Phone first: 320 px, up to a large screen
 
-Every screen is laid out at 320 px first, then widened at `wide:` (721 px). Things that only work with a mouse hide behind `desktop-mouse:`.
+Every screen is laid out at 320 px first, then widened at `wide:` (721 px). `max-wide:` is its exact complement, a custom variant in `index.css` (`not all and (min-width: 721px)`): Tailwind's own is `max-width: 720.999px`, which Chrome rounds to 721 px, so at exactly 721 px both held. Things that only work with a mouse hide behind `desktop-mouse:`.
 
 - **No sideways scroll** at 320, 390 or 1280 px: rows wrap, text truncates, a grid track is `minmax(0, 1fr)`.
 - **Nothing adrift on a large screen**: past 1280 px a frame either fills its width with what it shows (a grid's cards, a board's columns) or stops and is centred (`Page`'s `wide`), so a page's title and controls stay near what they shape.
@@ -178,14 +178,14 @@ Every screen is laid out at 320 px first, then widened at `wide:` (721 px). Thin
 
 A screen is checked from the smallest phone to the largest monitor, not only where it was built. Each size catches what the others don't:
 
-| Size (CSS px) | Stands for                       | What breaks there first                                                                                   | Checked by                                                       |
-| ------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| 320 × 568     | the smallest phone               | sideways scroll, titles squeezed by what sits beside them, controls that don't fold                       | `layout.test.ts`, `layouts.test.ts`, the drawer's tests          |
-| 390 × 844     | a common phone                   | the same, with real content lengths; the drawer and the `⋮` menu                                          | the same tests; a PR's phone screenshot                          |
-| 720 / 721     | the `wide` breakpoint, each side | the rail switching between drawer and beside, the header's actions folding                                | by hand, when a change touches what folds                        |
-| 1280 × 800    | a laptop                         | the reference desktop: the rail beside the page, the toolbar on one row, columns lining up                | most e2e tests (`app.open(1280)`); a PR's desktop screenshot     |
-| 1920 × 1080   | a desktop monitor                | a frame that grows past where it reads well: a header far from what it controls, a table's columns adrift | a PR's screenshots when a change touches width or layout         |
-| 2560 × 1440   | a large monitor                  | the same, worse: content lost in the middle of the canvas                                                 | `workspace.test.ts` (the notes' frame stops at 1440 px, centred) |
+| Size (CSS px) | Stands for                       | What breaks there first                                                                                   | Checked by                                                          |
+| ------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| 320 × 568     | the smallest phone               | sideways scroll, titles squeezed by what sits beside them, controls that don't fold                       | `layout.test.ts`, `layouts.test.ts`, the drawer's tests             |
+| 390 × 844     | a common phone                   | the same, with real content lengths; the drawer and the `⋮` menu                                          | the same tests; a PR's phone screenshot                             |
+| 720 / 721     | the `wide` breakpoint, each side | the rail switching between drawer and beside, the header's actions folding                                | `workspace.test.ts` (the rail at each side); by hand for what folds |
+| 1280 × 800    | a laptop                         | the reference desktop: the rail beside the page, the toolbar on one row, columns lining up                | most e2e tests (`app.open(1280)`); a PR's desktop screenshot        |
+| 1920 × 1080   | a desktop monitor                | a frame that grows past where it reads well: a header far from what it controls, a table's columns adrift | a PR's screenshots when a change touches width or layout            |
+| 2560 × 1440   | a large monitor                  | the same, worse: content lost in the middle of the canvas                                                 | `workspace.test.ts` (the notes' frame stops at 1440 px, centred)    |
 
 - A change to what the PWA shows is looked at in every row of the table before it is called done, light and dark when it has colors of its own. Where a row has no automated check, the PR's screenshots or its Notes say it was looked at.
 - A width rule (a `Page`'s `width`, a cap, a column) gets an e2e assertion at the sizes where it changes behaviour: at 1280 px and at 2560 px for a cap, at 320 px for what folds.
@@ -203,7 +203,7 @@ No `focus-visible:outline-*` of a component's own. A focusable region shows the 
 
 ## Scrollbars and scroll areas
 
-Scrollbars are thin and take the palette's `scrollbar` color, light and dark: Tailwind's `scrollbar-thin scrollbar-thumb-scrollbar scrollbar-track-transparent` on every element, in the base layer.
+Scrollbars are thin and take the palette's `scrollbar` color, light and dark: Tailwind's `scrollbar-thin scrollbar-thumb-scrollbar scrollbar-track-transparent` on every element, in the base layer. A browser that doesn't read `scrollbar-color` (Safari before 26.2) gets the same bar from WebKit's `::-webkit-scrollbar` pseudo-elements, behind `@supports not (scrollbar-color: auto)`: 10 px, a rounded thumb in that color on a transparent track. Phones keep their own overlay bars.
 
 The page itself never scrolls (the shell is one row, the screen's height). What is taller scrolls in its own column, and its scrollbar sits at that column's edge, beside what it scrolls:
 
@@ -266,7 +266,7 @@ The page itself never scrolls (the shell is one row, the screen's height). What 
 ## Checked, not just written
 
 - `test/architecture.test.ts`: only `components/ui/` imports `@base-ui/react`, and only `components/shell/` (the design layer) imports `components/ui/`.
-- `test/web/styles.test.ts`, on the compiled CSS and the components' class lists: the palette is Warm Notebook's, value for value, in light and dark (and the diff tints mix `success` and `destructive`); the radius scale comes from `--radius`; no `rounded-[…]`, fixed `text-[…]`, `focus-visible:outline-*`, `aria-pressed:*` or `underline` outside the design system's own files; no library state selectors (`data-popup-open`, `data-[state=…]`, `aria-expanded:`, `data-vertical:`, `data-horizontal:`) outside the design layer; every `data-slot` in `src/web/` uses the `pad-` prefix; the focus utilities exist; scrollbars are thin and themed in both palettes, and the scroll and aligned columns keep a gutter; every class of the app's own is in Tailwind's canonical form (`canonicalizeCandidates`, what its editor extension suggests), so a newer utility replaces an arbitrary value; the CSS is compiled by the Tailwind `package.json` pins; text in rem; fields at least 1rem; every size of Button, Toggle, Switch and the chips at least 24 px.
+- `test/web/styles.test.ts`, on the compiled CSS and the components' class lists: the palette is Warm Notebook's, value for value, in light and dark (and the diff tints mix `success` and `destructive`); the radius scale comes from `--radius`; no `rounded-[…]`, fixed `text-[…]`, `focus-visible:outline-*`, `aria-pressed:*` or `underline` outside the design system's own files; no library state selectors (`data-popup-open`, `data-[state=…]`, `aria-expanded:`, `data-vertical:`, `data-horizontal:`) outside the design layer; every `data-slot` in `src/web/` uses the `pad-` prefix; the focus utilities exist; scrollbars are thin and themed in both palettes (and in WebKit's pseudo-elements where `scrollbar-color` isn't read), and the scroll and aligned columns keep a gutter; every class of the app's own is in Tailwind's canonical form (`canonicalizeCandidates`, what its editor extension suggests), so a newer utility replaces an arbitrary value; the CSS is compiled by the Tailwind `package.json` pins; text in rem; fields at least 1rem; every size of Button, Toggle, Switch and the chips at least 24 px.
 - `test/web/design-layer.test.tsx` and `test/e2e/design-layer.test.ts`: every role in `components/shell/` renders with `pad-*` slots and the app's prop and state-attribute vocabulary (`data-open`, `data-checked`, `data-pressed`, `data-disabled`, `data-highlighted`, `data-orientation`). The rail names itself and its navigation, marks the current place with `aria-current="page"`, and draws every count alike; a page has its header, `h1`, toolbar, labelled sections and one scroll column; Settings, at 320 and 1280 px, is that page: its title focused and in the tab's name, its sections labelled in uppercase, the title on the body's column.
 - `test/web/utils.test.ts`: `cn` keeps every size `index.css` adds beside a text color.
 - `test/e2e/scroll.test.ts`: the list scrolls in its page's body (840 px at most, beside the rail, its scrollbar drawn), centred under the toolbar, which spans the canvas, a note open never scrolls the page, and Settings scrolls in one place, its `Page`'s body (740 px at most), with the rail's places beside it on a wide screen. The test browser draws scrollbars (headless Chrome hides them), so their gutters are measured.

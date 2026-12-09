@@ -1,5 +1,4 @@
 import { ChevronRightIcon, FileTextIcon, FolderIcon } from "lucide-react";
-import type { ReactNode } from "react";
 
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { ListEnd } from "@/web/components/notes/list-end";
@@ -17,7 +16,7 @@ import { togglePage, usePageOpen } from "@/web/hooks/open-pages.hook";
 import { CUT_SHORT, cutShort, useSubpages } from "@/web/hooks/pages.hook";
 import { useSearch } from "@/web/hooks/search.hook";
 import type { Note } from "@/web/lib/api";
-import { ago } from "@/web/lib/listing";
+import { ago, plural } from "@/web/lib/listing";
 import { cn } from "@/web/lib/utils";
 
 /**
@@ -27,8 +26,7 @@ import { cn } from "@/web/lib/utils";
  * notes' own page it is a part of the page (`PageSection`), as the list's groups are.
  */
 export function PageTree({ listed }: { listed: Listed }) {
-  const tree = <Tree listed={listed} />;
-  return useLayoutSettings().sections ? <Counted listed={listed}>{tree}</Counted> : tree;
+  return useLayoutSettings().sections ? <Counted listed={listed} /> : <Tree listed={listed} />;
 }
 
 /**
@@ -36,14 +34,18 @@ export function PageTree({ listed }: { listed: Listed }) {
  * as the rail's are, not the page of results loaded so far; the pages at the top as loaded, with
  * a "+" when the server stopped short of them all.
  */
-function Counted({ listed, children }: { listed: Listed; children: ReactNode }) {
+function Counted({ listed }: { listed: Listed }) {
   const { searching } = listed;
   const { asked } = useSearch();
-  const found = useCount(searching ? asked : "");
+  const found = useCount(searching ? asked : null);
   const atTop = useSubpages(null, { enabled: !searching });
   const count = searching ? found : atTop.length;
   const more = !searching && cutShort(atTop) ? "+" : "";
-  return <PageSection title={count ? `Pages · ${count}${more}` : "Pages"}>{children}</PageSection>;
+  return (
+    <PageSection title={count ? `Pages · ${count}${more}` : "Pages"}>
+      <Tree listed={listed} />
+    </PageSection>
+  );
 }
 
 function Tree({ listed }: { listed: Listed }) {
@@ -144,9 +146,7 @@ function PageNode({
           {/* How many pages are under it, or, with none, when it last changed. */}
           <span className="flex flex-none items-center gap-1.5 text-xs text-muted-foreground tabular-nums max-wide:pb-1.5 max-wide:pl-7.5">
             <NoteBadges note={n} kind={kind} />
-            {n.subpages > 0
-              ? `${n.subpages} ${n.subpages === 1 ? "page" : "pages"}`
-              : ago(n.updated_at)}
+            {n.subpages > 0 ? plural(n.subpages, "page", "pages") : ago(n.updated_at)}
           </span>
         </div>
         {editable && <NoteMenu note={n} />}

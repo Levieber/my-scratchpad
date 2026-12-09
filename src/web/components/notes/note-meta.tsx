@@ -106,11 +106,25 @@ export function NoteBadges({
           reference
         </MetaBadge>
       )}
-      {n.author && n.author !== "human" && (
-        <MetaBadge variant="secondary" className={className}>
-          {n.author}
-        </MetaBadge>
-      )}
+      <AuthorBadge note={n} className={className} />
     </>
   );
+}
+
+/** Whether an agent wrote the note, rather than a person. */
+export const byAgent = (n: Note) => Boolean(n.author) && n.author !== "human";
+
+/** The agent who wrote a note, as its badge; nothing for a person's. */
+export function AuthorBadge({
+  note: n,
+  className,
+}: {
+  note: Note;
+  className?: string | undefined;
+}) {
+  return byAgent(n) ? (
+    <MetaBadge variant="secondary" className={className}>
+      {n.author}
+    </MetaBadge>
+  ) : null;
 }

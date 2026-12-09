@@ -18,6 +18,7 @@ import { ListEnd } from "@/web/components/notes/list-end";
 import { NoteMenu } from "@/web/components/notes/note-menu";
 import { Cell } from "@/web/components/notes/note-table-cell";
 import { Button } from "@/web/components/shell/button";
+import { SectionLabel } from "@/web/components/shell/section-label";
 import type { Listed } from "@/web/hooks/listed.hook";
 import type { Note } from "@/web/lib/api";
 import { tableValue } from "@/web/lib/listing";
@@ -124,11 +125,13 @@ export function NoteTable({ listed }: { listed: Listed }) {
                       variant="ghost"
                       size="sm"
                       // With the header's own padding, the cells', so a label starts where its
-                      // column does; named as a section is (SectionLabel).
-                      className="px-2 text-label font-semibold tracking-wider text-muted-foreground uppercase"
+                      // column does.
+                      className="px-2 text-muted-foreground"
                       onClick={header.column.getToggleSortingHandler()}
                     >
-                      {LABELS[header.column.id as TableColumn]}
+                      <SectionLabel render={<span />}>
+                        {LABELS[header.column.id as TableColumn]}
+                      </SectionLabel>
                       <Arrow className={cn("size-3.5", !dir && "invisible")} aria-hidden="true" />
                     </Button>
                   </th>
@@ -146,14 +149,14 @@ export function NoteTable({ listed }: { listed: Listed }) {
               <tr
                 key={row.id}
                 aria-current={currentId === row.id}
-                className="group/row relative hover:bg-muted/50 aria-current:bg-muted/50"
+                className="group/row relative last:*:border-b-0 hover:bg-muted/50 aria-current:bg-muted/50"
               >
                 {row.getAllCells().map((cell) => (
                   <td
                     key={cell.id}
                     data-column={cell.column.id}
                     className={cn(
-                      "border-b border-border px-3 py-2.5 align-top group-last/row:border-b-0",
+                      "border-b border-border px-3 py-2.5 align-top",
                       cell.column.id === "title" ? "min-w-48" : "text-muted-foreground",
                       cell.column.id === "updated" && "whitespace-nowrap",
                     )}
@@ -166,7 +169,7 @@ export function NoteTable({ listed }: { listed: Listed }) {
                   </td>
                 ))}
                 {editable && (
-                  <td className="w-0 border-b border-border py-1.5 pr-1.5 align-top group-last/row:border-b-0">
+                  <td className="w-0 border-b border-border py-1.5 pr-1.5 align-top">
                     <NoteMenu note={row.original} className="relative z-10" />
                   </td>
                 )}

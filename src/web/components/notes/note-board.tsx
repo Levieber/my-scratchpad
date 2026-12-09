@@ -58,7 +58,8 @@ export function NoteBoard({ listed }: { listed: Listed }) {
           compact
             ? // Inside a note, which can't scroll sideways without hiding a column: they wrap.
               "grid grid-cols-[repeat(auto-fill,minmax(min(13rem,100%),1fr))] gap-3"
-            : "flex flex-col gap-3 wide:grid wide:auto-cols-[minmax(15rem,1fr)] wide:grid-flow-col wide:overflow-x-auto wide:pb-2",
+            : // Narrow enough that a status board's five fit a laptop beside the rail; more scroll.
+              "flex flex-col gap-3 wide:grid wide:auto-cols-[minmax(11rem,1fr)] wide:grid-flow-col wide:overflow-x-auto wide:pb-2",
         )}
       >
         {columns.map((c) => (
