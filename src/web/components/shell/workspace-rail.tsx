@@ -109,7 +109,7 @@ export function WorkspaceRail({
         )}
       </nav>
       {footer && (
-        <footer className="flex flex-none flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-border px-3.5 py-2 text-xs text-muted-foreground">
+        <footer className="flex flex-none flex-col gap-1 border-t border-border px-3.5 py-2 text-xs text-muted-foreground">
           {footer}
         </footer>
       )}
