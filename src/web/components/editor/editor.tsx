@@ -4,6 +4,7 @@ import { EditorToolbar } from "@/web/components/editor/editor-toolbar";
 import { NoteEditor } from "@/web/components/editor/note-editor";
 import { Breadcrumbs, LinkedFrom, Subpages } from "@/web/components/editor/page-links";
 import { RenameLinksBanner } from "@/web/components/editor/rename-links-banner";
+import { GUTTER, WIDTH } from "@/web/components/shell/page";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/web/components/shell/tabs";
 import { Input } from "@/web/components/shell/text-input";
 import { useEditor, useLiveOpenNote } from "@/web/hooks/editor.hook";
@@ -11,6 +12,7 @@ import { saveLabel } from "@/web/lib/draft";
 import type { EditorMode } from "@/web/lib/editor-session";
 import { ago } from "@/web/lib/listing";
 import { session } from "@/web/lib/session";
+import { cn } from "@/web/lib/utils";
 
 // Most visits never open a note's history: a chunk of its own, loaded when opened, wherever the
 // bundler splits (Bun.build with `splitting`). Bun.serve's HTML import doesn't split yet, so the
@@ -21,12 +23,22 @@ const History = lazy(() =>
 
 const setBody = (body: string) => session.edit({ body });
 
-/** The open note's form, or its history, on the whole canvas beside the rail. */
+/**
+ * The open note's form in the `reading` column, centred on the canvas beside the rail, as its
+ * shared page reads; its history on the whole canvas, a list of revisions beside the one shown.
+ */
 export function Editor() {
   const { draft, current, showHistory, saveState, saveError, mode, external } = useEditor();
   useLiveOpenNote();
   return (
-    <main className="@container/editor flex min-h-0 min-w-0 flex-1 flex-col gap-2.5 px-5 py-3.5 max-wide:px-4 max-wide:py-3">
+    <main
+      data-slot="pad-note"
+      className={cn(
+        "@container/editor flex min-h-0 min-w-0 flex-1 content-column flex-col gap-2.5 py-3.5 max-wide:py-3",
+        GUTTER,
+        showHistory ? "[--column:none]" : WIDTH.reading,
+      )}
+    >
       <Breadcrumbs note={current} />
       <EditorToolbar />
       {!showHistory && <RenameLinksBanner />}
