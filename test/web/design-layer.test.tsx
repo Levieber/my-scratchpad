@@ -357,7 +357,7 @@ describe("design layer", () => {
     expect(html).toMatch(/<h2(?=[^>]*id="data-heading")[^>]*class="[^"]*uppercase/);
     expect(html).toContain("Take your notes out.");
     // The body is the page's one scroll column, at the reading width.
-    expect(html).toMatch(/data-slot="pad-page"[^>]*class="[^"]*--column:740px/);
+    expect(html).toMatch(/data-slot="pad-page"[^>]*class="[^"]*--column:960px/);
     expect(html).toMatch(/data-slot="pad-page-body"[^>]*class="[^"]*scroll-column/);
     // On a wide screen every action is a button beside the title.
     expect(html).toMatch(/<button[^>]*>New<\/button>/);

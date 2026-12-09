@@ -67,6 +67,7 @@ describeE2E("design layer DOM contract", () => {
         const box = (el: Element | null | undefined) => el?.getBoundingClientRect();
         const root = document.querySelector("main[data-slot=pad-page]");
         const title = root?.querySelector("[data-slot=pad-page-header] h1");
+        const leading = root?.querySelector("[data-slot=pad-page-header] button");
         const sections = [...(root?.querySelectorAll("[data-slot=pad-page-section]") ?? [])];
         return {
           title: title?.textContent,
@@ -74,20 +75,60 @@ describeE2E("design layer DOM contract", () => {
           documentTitle: document.title,
           sections: sections.map((s) => s.querySelector("h2")?.textContent),
           labels: sections.map((s) => getComputedStyle(s.querySelector("h2")!).textTransform),
-          // The title starts where the sections do: header and body share the column's gutter.
+          leadingLeft: Math.round(box(leading)!.left),
           titleLeft: Math.round(box(title)!.left),
           sectionLeft: Math.round(box(sections[0])!.left),
+          bodyWidth: Math.round(box(root?.querySelector("[data-slot=pad-page-body]"))!.width),
         };
       });
       expect(shape).toMatchObject({
         title: "Settings",
         focused: true,
-        sections: ["Appearance", "Shared notes", "Recently deleted", "Data", "About"],
-        labels: ["uppercase", "uppercase", "uppercase", "uppercase", "uppercase"],
+        // Shared and Trash moved to /shared and /trash in #115.
+        sections: ["Appearance", "Data", "About"],
+        labels: ["uppercase", "uppercase", "uppercase"],
       });
       expect(shape.documentTitle).toStartWith("Settings · ");
-      // Past the Back button, by one gap: the title sits on the column, beside its leading control.
+      // Header's leading controls line up with the sections' column edge.
+      expect(Math.abs(shape.leadingLeft - shape.sectionLeft)).toBeLessThanOrEqual(2);
       expect(shape.titleLeft).toBeGreaterThan(shape.sectionLeft);
-      expect(shape.titleLeft - shape.sectionLeft).toBeLessThanOrEqual(48);
+      if (width === 1280) expect(shape.bodyWidth).toBeGreaterThan(900);
+      await page
+        .getByRole("region", { name: "About" })
+        .getByRole("link", { name: /OpenAPI/ })
+        .waitFor();
+    }, 30_000);
+
+  for (const [path, heading] of [
+    ["/shared", "Shared"],
+    ["/trash", "Trash"],
+    ["/settings", "Settings"],
+  ] as const)
+    test(`${heading} (${path}) is a wide Page filling the canvas beside the rail at 1280 and 2560 px`, async () => {
+      const page = await app.open(1280, path);
+      await page.getByRole("heading", { level: 1, name: heading }).waitFor();
+      const measure = () =>
+        page.evaluate(() => {
+          const main = document.querySelector("main[data-slot=pad-page]")!.getBoundingClientRect();
+          const body = document.querySelector("[data-slot=pad-page-body]")!.getBoundingClientRect();
+          const h1 = document.querySelector("[data-slot=pad-page-header] h1");
+          return {
+            focused: document.activeElement === h1,
+            documentTitle: document.title,
+            mainWidth: Math.round(main.width),
+            bodyWidth: Math.round(body.width),
+            leftDiff: Math.abs(Math.round(body.left - main.left)),
+          };
+        });
+      const laptop = await measure();
+      expect(laptop.focused).toBe(true);
+      expect(laptop.documentTitle).toStartWith(`${heading} · `);
+      expect(laptop.bodyWidth).toBeGreaterThan(900);
+      expect(laptop.leftDiff).toBeLessThanOrEqual(1);
+
+      await page.setViewportSize({ width: 2560, height: 1440 });
+      const monitor = await measure();
+      expect(monitor.bodyWidth).toBeGreaterThan(2000);
+      expect(monitor.leftDiff).toBeLessThanOrEqual(1);
     }, 30_000);
 });

@@ -1,4 +1,11 @@
-import { BracesIcon, DownloadIcon, PlusIcon, SettingsIcon } from "lucide-react";
+import {
+  BracesIcon,
+  DownloadIcon,
+  Link2Icon,
+  PlusIcon,
+  SettingsIcon,
+  Trash2Icon,
+} from "lucide-react";
 
 import { PAGES } from "@/shared/pages";
 import { SearchBox } from "@/web/components/notes/search-box";
@@ -12,8 +19,10 @@ import { RailViews } from "@/web/components/workspace/rail-views";
 import { useOnline } from "@/web/hooks/online.hook";
 import { go, usePage } from "@/web/hooks/route.hook";
 import { useSearch } from "@/web/hooks/search.hook";
+import { useShareCount } from "@/web/hooks/shares.hook";
 import { startNote } from "@/web/hooks/show-notes.hook";
 import { useExport, useImportLimits } from "@/web/hooks/transfer.hook";
+import { useTrashCount } from "@/web/hooks/trash.hook";
 import { ariaKeysOf } from "@/web/lib/keys";
 
 /**
@@ -56,15 +65,35 @@ export function AppRail() {
   );
 }
 
-/** Settings, the notes as a file, and the API's description. */
+/** Shared, Trash, Settings, the notes as a file, and the API's description. */
 function Utilities() {
   const page = usePage();
   const online = useOnline();
   const { asked } = useSearch();
   const { exporting, exportNotes } = useExport();
   const canExport = useImportLimits() !== null;
+  const shareCount = useShareCount();
+  const trashCount = useTrashCount();
   return (
     <>
+      <RailItem
+        href={PAGES.shared}
+        icon={<Link2Icon />}
+        count={shareCount}
+        current={page === "shared"}
+        onNavigate={() => go("shared")}
+      >
+        Shared
+      </RailItem>
+      <RailItem
+        href={PAGES.trash}
+        icon={<Trash2Icon />}
+        count={trashCount}
+        current={page === "trash"}
+        onNavigate={() => go("trash")}
+      >
+        Trash
+      </RailItem>
       <RailItem
         href={PAGES.settings}
         icon={<SettingsIcon />}

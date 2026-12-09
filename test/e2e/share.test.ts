@@ -21,7 +21,7 @@ describeE2E("share links", () => {
   };
 
   // A standalone shared page has no workspace rail: it stays in the centred `reading` column
-  // (740 px) at a laptop's width and on a large monitor.
+  // (960 px) at a laptop's width and on a large monitor.
   for (const [width, height] of [
     [1280, 800],
     [2560, 1440],
@@ -36,7 +36,8 @@ describeE2E("share links", () => {
       const box = (await visitor.locator("[data-slot=pad-shared]").boundingBox())!;
       const centre = box.x + box.width / 2 - width / 2;
 
-      expect(box.width).toBeLessThanOrEqual(740);
+      expect(box.width).toBeGreaterThan(800);
+      expect(box.width).toBeLessThanOrEqual(960);
       expect(Math.abs(centre)).toBeLessThanOrEqual(2);
     });
 
@@ -173,8 +174,13 @@ describeE2E("share links", () => {
     await visitor.getByRole("heading", { name: "This link doesn't work" }).waitFor();
   });
 
-  test("the owner shares from the note's menu, sees the mark, and stops sharing in Settings", async () => {
-    await app.api.create({ title: "Menu shared", body: "# Menu shared\nhello" });
+  test("the owner shares from the note's menu, sees the mark, and revokes on /shared", async () => {
+    const parent = await app.api.create({ title: "Share space", body: "# Share space" });
+    await app.api.create({
+      title: "Menu shared",
+      body: "# Menu shared\nhello",
+      parent_id: parent.id,
+    });
     const page = await app.open();
     const row = page
       .getByRole("navigation", { name: "Notes" })
@@ -198,14 +204,54 @@ describeE2E("share links", () => {
 
     await openNote(page, "Menu shared");
     await page.getByRole("button", { name: "Shared link" }).waitFor();
-    await page.goto("/settings");
-    const section = page.getByRole("region", { name: "Shared notes" });
+    // Shared was promoted out of /settings into its own /shared page in #115.
+    await page.goto("/shared");
+    const section = page.getByRole("region", { name: /^Active links/ });
     await section.getByRole("button", { name: "Menu shared", exact: true }).waitFor();
-    await section.getByRole("button", { name: 'Stop sharing "Menu shared"' }).click();
+    // At 320 px all row actions wrap inside the card without overflowing its right edge.
+    await page.setViewportSize({ width: 320, height: 568 });
+    const fits = await page.evaluate(() => {
+      const card = document.querySelector("main li")!.getBoundingClientRect();
+      return [...document.querySelectorAll("main li a, main li button")].every(
+        (el) => el.getBoundingClientRect().right <= card.right + 1,
+      );
+    });
+    expect(fits).toBe(true);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await section.getByRole("button", { name: "Under Share space", exact: true }).waitFor();
+    await section.getByRole("link", { name: 'Preview "Menu shared"' }).waitFor();
+    await section.getByRole("button", { name: 'Copy link for "Menu shared"' }).waitFor();
+    await section.getByRole("button", { name: 'Revoke "Menu shared"' }).click();
+    const confirm = page.getByRole("alertdialog");
+    await confirm.getByRole("button", { name: "Revoke", exact: true }).click();
     await section
       .getByRole("button", { name: "Menu shared", exact: true })
       .waitFor({ state: "detached" });
     await visitor.reload();
     await visitor.getByRole("heading", { name: "This link doesn't work" }).waitFor();
   }, 25_000);
+
+  test("the public shared page renders a Warm Notebook card sheet without the workspace rail across sizes", async () => {
+    const note = await app.api.create({
+      title: "Sheet note",
+      body: "# Sheet note\n\n- [x] Ready\n- [ ] Later",
+    });
+    const { share: s } = await share(note.id);
+    for (const [width, height] of [
+      [320, 568],
+      [720, 800],
+      [721, 800],
+      [1280, 800],
+      [2560, 1440],
+    ] as const) {
+      const visitor = await (await app.context(width)).newPage();
+      await visitor.setViewportSize({ width, height });
+      await visitor.goto(s.path);
+      await visitor.getByRole("heading", { name: "Sheet note" }).waitFor();
+      expect(await visitor.locator("[data-slot=pad-rail]").count()).toBe(0);
+      await visitor.locator("[data-slot=pad-shared-sheet]").waitFor();
+      expect(await violations(visitor)).toEqual([]);
+      await visitor.close();
+    }
+  }, 30_000);
 });

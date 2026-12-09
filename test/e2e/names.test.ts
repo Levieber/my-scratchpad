@@ -45,4 +45,35 @@ describeE2E("accessible names", () => {
       await page.getByRole("menu").waitFor();
       expect(await sameNames(page)).toEqual([]);
     });
+
+  test("Shared, Trash, Settings and public /s/:token: each control has a unique name", async () => {
+    const [a, b, c, d] = await Promise.all([
+      app.api.create({ title: "Shared alpha", body: "# Shared alpha\n\n- [x] One\n- [ ] Two" }),
+      app.api.create({ title: "Shared beta", body: "# Shared beta" }),
+      app.api.create({ title: "Deleted alpha", body: "a" }),
+      app.api.create({ title: "Deleted beta", body: "b" }),
+    ]);
+    const [{ share }] = await Promise.all([app.api.share(a.id), app.api.share(b.id)]);
+    await Promise.all([
+      fetch(new URL(`/api/notes/${c.id}`, app.server.url), { method: "DELETE" }),
+      fetch(new URL(`/api/notes/${d.id}`, app.server.url), { method: "DELETE" }),
+    ]);
+
+    const page = await app.open(1280, "/shared");
+    await page.getByRole("button", { name: "Shared alpha", exact: true }).waitFor();
+    expect(await sameNames(page)).toEqual([]);
+
+    await page.goto("/trash");
+    await page.getByText("Deleted alpha").waitFor();
+    expect(await sameNames(page)).toEqual([]);
+
+    await page.goto("/settings");
+    await page.getByRole("heading", { name: "Data" }).waitFor();
+    expect(await sameNames(page)).toEqual([]);
+
+    const visitor = await (await app.context(1280)).newPage();
+    await visitor.goto(share.path);
+    await visitor.getByRole("heading", { name: "Shared alpha" }).waitFor();
+    expect(await sameNames(visitor)).toEqual([]);
+  }, 25_000);
 });

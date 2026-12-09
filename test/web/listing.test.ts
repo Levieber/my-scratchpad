@@ -4,6 +4,7 @@ import { serverNote as note } from "@test/web/fake-server";
 
 import {
   cardBody,
+  daysLeft,
   groupNotes,
   matchTags,
   parentsOf,
@@ -179,5 +180,18 @@ describe("parentsOf", () => {
     ];
     expect(parentsOf(notes)).toEqual(["house", "trip"]);
     expect(parentsOf(notes, "trip")).toEqual(["house"]);
+  });
+});
+
+describe("daysLeft", () => {
+  const now = Date.parse("2026-12-09T12:00:00.000Z");
+  const day = 24 * 60 * 60 * 1000;
+
+  test("counts whole days remaining, rounding up, and says today once elapsed", () => {
+    expect(daysLeft(new Date(now + 29.2 * day).toISOString(), now)).toBe("30 days left");
+    expect(daysLeft(new Date(now + 1.1 * day).toISOString(), now)).toBe("2 days left");
+    expect(daysLeft(new Date(now + 0.5 * day).toISOString(), now)).toBe("1 day left");
+    expect(daysLeft(new Date(now).toISOString(), now)).toBe("gone today");
+    expect(daysLeft(new Date(now - day).toISOString(), now)).toBe("gone today");
   });
 });

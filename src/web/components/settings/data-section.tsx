@@ -55,58 +55,60 @@ export function DataSection() {
       description="Your notes are yours. Export them all, with their history, saved searches and pins, to keep a backup or to move to another server; importing a file adds what it has and never changes a note that is already here."
       unavailable={!online && "Export and import need the server."}
     >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Button
-          variant="outline"
-          disabled={!online || exporting}
-          onClick={() => exportNotes("", history, deleted)}
-        >
-          Export all
-        </Button>
-        <Checkbox
-          className="size-6"
-          value={history}
-          onValueChange={setHistory}
-          label="Include history"
-        />
-        <Checkbox
-          className="size-6"
-          value={deleted}
-          onValueChange={setDeleted}
-          label="Include recently deleted"
-        />
+      <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 max-wide:p-3">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Button
+            variant="outline"
+            disabled={!online || exporting}
+            onClick={() => exportNotes("", history, deleted)}
+          >
+            Export all
+          </Button>
+          <Checkbox
+            className="size-6"
+            value={history}
+            onValueChange={setHistory}
+            label="Include history"
+          />
+          <Checkbox
+            className="size-6"
+            value={deleted}
+            onValueChange={setDeleted}
+            label="Include recently deleted"
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-3">
+          <Button
+            variant="outline"
+            disabled={!online || importing}
+            onClick={() => fileInput.current?.click()}
+          >
+            Import…
+          </Button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".json,application/json"
+            aria-label="Import file"
+            className="hidden"
+            onChange={(e) => {
+              void choose(e.target.files?.[0]);
+              // The same file again must count as a choice.
+              e.target.value = "";
+            }}
+          />
+          <span className="text-xs text-muted-foreground">
+            A file made by Export (or `pad export`), up to{" "}
+            {Math.floor(limits.max_bytes / 1024 ** 2)} MB.
+          </span>
+        </div>
+        {outcome && "error" in outcome && (
+          <p role="alert" className="text-sm text-destructive">
+            {outcome.error}
+          </p>
+        )}
+        {outcome && "result" in outcome && <ImportOutcome result={outcome.result} />}
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Button
-          variant="outline"
-          disabled={!online || importing}
-          onClick={() => fileInput.current?.click()}
-        >
-          Import…
-        </Button>
-        <input
-          ref={fileInput}
-          type="file"
-          accept=".json,application/json"
-          aria-label="Import file"
-          className="hidden"
-          onChange={(e) => {
-            void choose(e.target.files?.[0]);
-            // The same file again must count as a choice.
-            e.target.value = "";
-          }}
-        />
-        <span className="text-xs text-muted-foreground">
-          A file made by Export (or `pad export`), up to {Math.floor(limits.max_bytes / 1024 ** 2)}{" "}
-          MB.
-        </span>
-      </div>
-      {outcome && "error" in outcome && (
-        <p role="alert" className="text-sm text-destructive">
-          {outcome.error}
-        </p>
-      )}
-      {outcome && "result" in outcome && <ImportOutcome result={outcome.result} />}
     </SettingsSection>
   );
 }

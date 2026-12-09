@@ -1,4 +1,5 @@
 // Browser client for the same HTTP API the CLI and agents use.
+import type { ActivityEntry } from "@/shared/activity";
 import type { ExportArchive, ImportLimits, ImportResult } from "@/shared/archive";
 import type { Health } from "@/shared/build";
 import type {
@@ -22,6 +23,7 @@ import { ifMatchHeader } from "@/shared/versions";
 import { exportPath } from "@/web/lib/transfer";
 
 export type {
+  ActivityEntry,
   FullRevision,
   NewView,
   Note,
@@ -198,6 +200,12 @@ export const api = {
   revision: (id: string, rev: number) =>
     req<FullRevision>("GET", `/api/notes/${id}/revisions/${rev}`),
   diff: (id: string, to: number) => req<NoteDiff>("GET", `/api/notes/${id}/diff?to=${to}`),
+  activity: (q: { limit?: number } = {}) => {
+    const p = new URLSearchParams();
+    if (q.limit) p.set("limit", String(q.limit));
+    const search = p.toString();
+    return req<ActivityEntry[]>("GET", search ? `/api/activity?${search}` : "/api/activity");
+  },
   /** Every note a search lists (all, for none), with their history unless off, the trash if asked. */
   exportArchive: (q: string, history: boolean, deleted = false) =>
     req<ExportArchive>("GET", exportPath(q, history, deleted)),

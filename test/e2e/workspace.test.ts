@@ -83,10 +83,29 @@ describeE2E("the workspace", () => {
     await pages.getByRole("link", { name: "Tomatoes" }).waitFor();
 
     // The links under the navigation, then the status and the theme.
-    for (const name of ["Settings", "API"]) await rail(page).getByRole("link", { name }).waitFor();
+    for (const name of ["Shared", "Trash", "Settings", "API"])
+      await rail(page).getByRole("link", { name }).waitFor();
     await rail(page).getByRole("button", { name: "Export all" }).waitFor();
     await rail(page).getByRole("radiogroup", { name: "Theme" }).waitFor();
     expect(await rail(page).getByText("online").count()).toBe(1);
+
+    // Shared and Trash show their active counts in the rail's uniform quiet figures.
+    const sharedLink = rail(page).getByRole("link", { name: "Shared" });
+    const trashLink = rail(page).getByRole("link", { name: "Trash" });
+    await eventually(async () => {
+      expect(await sharedLink.locator("[data-slot=pad-rail-count]").textContent()).toBe("0");
+      expect(await trashLink.locator("[data-slot=pad-rail-count]").textContent()).toBe("0");
+    });
+
+    // Clicking Shared / Trash navigates to their pages and marks the rail item current.
+    await sharedLink.click();
+    await page.getByRole("heading", { level: 1, name: "Shared" }).waitFor();
+    expect(await sharedLink.getAttribute("aria-current")).toBe("page");
+    await trashLink.click();
+    await page.getByRole("heading", { level: 1, name: "Trash" }).waitFor();
+    expect(await trashLink.getAttribute("aria-current")).toBe("page");
+    await views.getByRole("link", { name: "All notes" }).click();
+    await page.getByRole("heading", { level: 1, name: "All notes" }).waitFor();
 
     // Collapsed for focus, New moves into the page's header; shown again, back to the rail.
     await page.getByRole("button", { name: "Hide sidebar" }).click();

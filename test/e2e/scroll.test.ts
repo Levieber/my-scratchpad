@@ -50,8 +50,9 @@ describeE2E("scrolling", () => {
     test(`at ${width} px Settings scrolls in one place, its column, never the page`, async () => {
       await seed();
       const page = await app.open(width, "/settings");
-      // Short enough that Settings can't fit, so there is something to scroll.
-      await page.setViewportSize({ width, height: 240 });
+      // Short enough that Settings and the rail's places both scroll, while fitting the rail's
+      // header, utility links and footer.
+      await page.setViewportSize({ width, height: 360 });
       await page.getByRole("heading", { name: "Data" }).waitFor();
       // Beside it on a wide screen, the rail's places scroll on their own too.
       const expected =
@@ -59,8 +60,25 @@ describeE2E("scrolling", () => {
       await eventually(async () =>
         expect((await scrollers(page)).map((s) => s.name)).toEqual(expected),
       );
-      // The page's body, at the reading width: its scrollbar beside the text, not the window's.
+      // The page's body fills the full canvas beside the rail (`wide`).
       const body = (await scrollers(page)).at(-1);
-      if (width === 1280) expect(body!.right - body!.left).toBeLessThanOrEqual(740);
+      if (width === 1280) expect(body!.right - body!.left).toBeGreaterThan(900);
+    }, 30_000);
+
+  for (const path of ["/shared", "/trash"] as const)
+    test(`at 1280 px ${path} scrolls in its full-canvas column beside the rail`, async () => {
+      await seed();
+      const page = await app.open(1280, path);
+      await page.setViewportSize({ width: 1280, height: 360 });
+      await page.locator("[data-slot=pad-page-section]").first().waitFor();
+      // Ensure enough content to overflow the body even when empty.
+      await page.setViewportSize({ width: 1280, height: 320 });
+      await eventually(async () =>
+        expect((await scrollers(page)).map((s) => s.name)).toContain("div.pad-rail-groups"),
+      );
+      expect((await scrollers(page)).map((s) => s.name)).not.toContain("html");
+      const body = (await page.locator("[data-slot=pad-page-body]").boundingBox())!;
+      expect(body.x).toBeGreaterThanOrEqual(248);
+      expect(body.width).toBeGreaterThan(900);
     }, 30_000);
 });

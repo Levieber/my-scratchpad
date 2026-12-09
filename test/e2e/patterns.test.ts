@@ -166,4 +166,38 @@ describeE2E("WAI-ARIA patterns", () => {
       await patternProblems(page, 'section[aria-label="Update links"] [role=checkbox]', "checkbox"),
     ).toEqual([]);
   });
+
+  test("Shared's revoke dialog and Trash's delete/empty dialogs and phone menu", async () => {
+    const [shared, trashed] = await Promise.all([
+      app.api.create({ title: "Pattern shared", body: "x" }),
+      app.api.create({ title: "Pattern trashed", body: "x" }),
+    ]);
+    await app.api.share(shared.id);
+    await fetch(new URL(`/api/notes/${trashed.id}`, app.server.url), { method: "DELETE" });
+
+    const page = await app.open(1280, "/shared");
+    await page.getByRole("button", { name: 'Revoke "Pattern shared"' }).click();
+    await page.getByRole("alertdialog").waitFor();
+    expect(await patternProblems(page, "[role=alertdialog]", "alertdialog")).toEqual([]);
+    await gone(page);
+
+    await page.goto("/trash");
+    await page.getByRole("button", { name: 'Delete "Pattern trashed" forever' }).click();
+    await page.getByRole("alertdialog").waitFor();
+    expect(await patternProblems(page, "[role=alertdialog]", "alertdialog")).toEqual([]);
+    await gone(page);
+
+    await page.getByRole("button", { name: "Empty trash" }).click();
+    await page.getByRole("alertdialog").waitFor();
+    expect(await patternProblems(page, "[role=alertdialog]", "alertdialog")).toEqual([]);
+    await gone(page);
+
+    const phone = await app.open(390, "/trash");
+    await phone.getByText("Pattern trashed").waitFor();
+    await phone.getByRole("button", { name: "More actions" }).click();
+    expect(await patternProblems(phone, OPEN_MENU, "menu")).toEqual([
+      // Its only item, Empty trash, opens an alertdialog, so Enter moves focus into the dialog.
+      'button: focus should return here when an item\'s Enter closes the menu, but went to button "Cancel" (APG menu button).',
+    ]);
+  }, 25_000);
 });

@@ -27,7 +27,7 @@ export function SharedEmbed({ embed, found }: { embed: Embed; found: SharedNote[
   return (
     <section
       aria-label={`Embedded view: ${label}`}
-      className="my-3 rounded-lg border border-border p-2 text-base/normal"
+      className="my-3 rounded-lg border border-border bg-background p-2.5 text-base/normal max-wide:p-2"
     >
       {shown.notes.length === 0 ? (
         <ListMessage className="flex items-center gap-1.5 p-1">

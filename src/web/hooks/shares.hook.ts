@@ -1,8 +1,18 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { toast } from "sonner";
 
-import { api, ApiError, type Note, Offline, type Share, sharedNote } from "@/web/lib/api";
+import { listedNote } from "@/web/hooks/notes.hook";
+import { useParentTitles } from "@/web/hooks/pages.hook";
+import {
+  api,
+  ApiError,
+  type Note,
+  Offline,
+  type Share,
+  sharedNote,
+  unlessGone,
+} from "@/web/lib/api";
 import { handle } from "@/web/lib/failures";
 import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
 import { Store } from "@/web/lib/store";
@@ -14,9 +24,52 @@ export const sharing = new Store<Note | null>(null);
 
 export const shareNote = (note: Note) => sharing.set(note);
 
+const useSharesQuery = () =>
+  useQuery({ queryKey: keys.shares, queryFn: api.shares, refetchInterval: POLL_MS });
+
 /** Every shared note's link, in the order shared; polled, as an agent or the CLI may share too. */
-export const useShares = () =>
-  useQuery({ queryKey: keys.shares, queryFn: api.shares, refetchInterval: POLL_MS }).data ?? EMPTY;
+export const useShares = () => useSharesQuery().data ?? EMPTY;
+
+/** Every shared note's link, or undefined while the first read is still in flight. */
+export const useSharesData = () => useSharesQuery().data;
+
+/** How many notes are shared right now; undefined while the first read is in flight. */
+export const useShareCount = () => useSharesQuery().data?.length;
+
+/**
+ * The parent page (`id` and `title`) of each shared note that lives under one, keyed by `note_id`.
+ * Read from cached notes where known, else from existing note/title endpoints without new APIs.
+ */
+export function useShareParents(
+  shares: readonly Share[],
+): ReadonlyMap<string, { id: string; title: string }> {
+  const parentsByNote = useQueries({
+    queries: shares.map((s) => ({
+      queryKey: keys.note(s.note_id),
+      queryFn: () => unlessGone(api.get(s.note_id), null),
+      initialData: () => listedNote(s.note_id),
+      staleTime: POLL_MS,
+      refetchInterval: POLL_MS,
+    })),
+    combine: (results) =>
+      new Map(
+        shares.flatMap((s, i) => {
+          const parentId = results[i]?.data?.parent_id;
+          return parentId ? [[s.note_id, parentId] as const] : [];
+        }),
+      ),
+  });
+  const parentIds = useMemo(() => [...new Set(parentsByNote.values())], [parentsByNote]);
+  const titles = useParentTitles(parentIds);
+  return useMemo(() => {
+    const map = new Map<string, { id: string; title: string }>();
+    for (const [noteId, parentId] of parentsByNote) {
+      const title = titles.get(parentId);
+      if (title !== undefined) map.set(noteId, { id: parentId, title });
+    }
+    return map;
+  }, [parentsByNote, titles]);
+}
 
 /** A note's link, if it has one. */
 export function useShareOf() {

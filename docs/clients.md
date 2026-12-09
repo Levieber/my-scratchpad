@@ -43,11 +43,11 @@ Restoring a past revision reads it and writes back its `title`, `body`, `tags` a
 
 ## Recently deleted
 
-| Feature                             | API                            | PWA                              | `pad`               | MCP                                                                       |
-| ----------------------------------- | ------------------------------ | -------------------------------- | ------------------- | ------------------------------------------------------------------------- |
-| List Recently deleted               | `GET /api/trash`               | Settings, Recently deleted       | `pad trash`         | `scratchpad_trash`                                                        |
-| Restore a deleted note              | `POST /api/notes/{id}/restore` | Undo; Settings, Recently deleted | `pad trash restore` | `scratchpad_restore`                                                      |
-| Delete a note in the trash for good | `DELETE /api/trash/notes/{id}` | Settings, Recently deleted       | `pad trash purge`   | **No**: ending something for good is the person's to do, never an agent's |
+| Feature                             | API                            | PWA                    | `pad`               | MCP                                                                       |
+| ----------------------------------- | ------------------------------ | ---------------------- | ------------------- | ------------------------------------------------------------------------- |
+| List Recently deleted               | `GET /api/trash`               | Trash (`/trash`)       | `pad trash`         | `scratchpad_trash`                                                        |
+| Restore a deleted note              | `POST /api/notes/{id}/restore` | Undo; Trash (`/trash`) | `pad trash restore` | `scratchpad_restore`                                                      |
+| Delete a note in the trash for good | `DELETE /api/trash/notes/{id}` | Trash (`/trash`)       | `pad trash purge`   | **No**: ending something for good is the person's to do, never an agent's |
 
 Restoring and permanently deleting saved views from Recently deleted are in [Views](#views) below (`pad trash restore`, `pad trash purge`, `scratchpad_restore_view`).
 
@@ -55,10 +55,10 @@ Restoring and permanently deleting saved views from Recently deleted are in [Vie
 
 | Feature                                 | API                            | PWA                                                              | `pad`                                                                       | MCP                                                                              |
 | --------------------------------------- | ------------------------------ | ---------------------------------------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| List shared notes                       | `GET /api/shares`              | Settings, Shared notes                                           | `pad shares`                                                                | `scratchpad_shares`                                                              |
+| List shared notes                       | `GET /api/shares`              | Shared (`/shared`)                                               | `pad shares`                                                                | `scratchpad_shares`                                                              |
 | Preview what sharing a note will expose | `GET /api/notes/{id}/share`    | Share dialog (existing link and candidate embedded/linked notes) | `pad share --preview`                                                       | `scratchpad_share_preview`                                                       |
 | Share a note by read-only link          | `POST /api/notes/{id}/share`   | Share dialog: Create link / Share them too                       | `pad share`                                                                 | `scratchpad_share`                                                               |
-| Revoke a note's share link              | `DELETE /api/notes/{id}/share` | Share dialog / Settings, Shared notes: Stop sharing              | `pad unshare`                                                               | `scratchpad_unshare`                                                             |
+| Revoke a note's share link              | `DELETE /api/notes/{id}/share` | Share dialog / Shared (`/shared`): Revoke                        | `pad unshare`                                                               | `scratchpad_unshare`                                                             |
 | Read a shared note as a visitor         | `GET /api/shared/{token}`      | public page `/s/<token>`                                         | **No**: unauthenticated visitor link; the owner reads notes with `pad show` | **No**: unauthenticated visitor link; an agent reads notes with `scratchpad_get` |
 
 ## Views
@@ -70,8 +70,8 @@ Restoring and permanently deleting saved views from Recently deleted are in [Vie
 | Rename it, change its search, layout or options | `PATCH /api/views/{id}`        | the view's menu (Rename…, Change search…, Layout) and the layout's pickers | `pad views rename`, `pad views set` | `scratchpad_update_view`                                                  | n/a: `layout:` and the options below change what that block shows, never the view |
 | Duplicate it                                    | `POST /api/views/{id}/copy`    | the view's menu: Duplicate                                                 | `pad views copy`                    | `scratchpad_duplicate_view`                                               | n/a                                                                               |
 | Delete it, to Recently deleted                  | `DELETE /api/views/{id}`       | the view's menu: Delete view…                                              | `pad views rm`                      | `scratchpad_delete_view`                                                  | n/a                                                                               |
-| Restore it from Recently deleted                | `POST /api/views/{id}/restore` | Undo; Settings, Recently deleted                                           | `pad trash restore`                 | `scratchpad_restore_view`                                                 | n/a                                                                               |
-| Delete it for good                              | `DELETE /api/trash/views/{id}` | Settings, Recently deleted                                                 | `pad trash purge`                   | **No**: ending something for good is the person's to do, never an agent's | n/a                                                                               |
+| Restore it from Recently deleted                | `POST /api/views/{id}/restore` | Undo; Trash (`/trash`)                                                     | `pad trash restore`                 | `scratchpad_restore_view`                                                 | n/a                                                                               |
+| Delete it for good                              | `DELETE /api/trash/views/{id}` | Trash (`/trash`)                                                           | `pad trash purge`                   | **No**: ending something for good is the person's to do, never an agent's | n/a                                                                               |
 
 A view's layout can be cleared, back to each device's choice, everywhere: "Each device's choice" in the PWA's Layout menu, `pad views set --layout none`, and `layout: null` in MCP.
 

@@ -52,7 +52,10 @@ export function Workspace({ className, children }: { className?: string; childre
   );
   return (
     <Rail value={state}>
-      <div data-slot="pad-workspace" className={cn("flex h-full min-h-0 min-w-0", className)}>
+      <div
+        data-slot="pad-workspace"
+        className={cn("flex h-full min-h-0 min-w-0 overflow-hidden", className)}
+      >
         {children}
       </div>
     </Rail>
@@ -89,7 +92,7 @@ export function WorkspaceRail({
       data-slot="pad-rail"
       aria-label="Workspace"
       hidden={wide && collapsed}
-      className="flex h-full min-h-0 w-62 flex-none flex-col border-r border-border bg-rail max-wide:w-full"
+      className="flex h-full min-h-0 w-62 flex-none flex-col overflow-hidden border-r border-border bg-rail max-wide:w-full"
     >
       {header && <div className="flex flex-none flex-col gap-2.5 p-3 pb-2.5">{header}</div>}
       <nav aria-label="Workspace navigation" className="flex min-h-0 flex-1 flex-col">

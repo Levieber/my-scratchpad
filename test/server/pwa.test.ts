@@ -118,12 +118,15 @@ describe("PWA icons", () => {
 describe("PWA pages", () => {
   test("each page's address serves the app, so a reload or a bookmark opens it", async () => {
     const home = await (await get("/")).text();
-    const settings = await get("/settings");
-    expect([settings.status, settings.headers.get("content-type")]).toEqual([
-      200,
-      "text/html;charset=utf-8",
-    ]);
-    expect(await settings.text()).toBe(home);
+    for (const path of ["/shared", "/trash", "/settings"]) {
+      const res = await get(path);
+      expect([path, res.status, res.headers.get("content-type")]).toEqual([
+        path,
+        200,
+        "text/html;charset=utf-8",
+      ]);
+      expect(await res.text()).toBe(home);
+    }
   });
 
   test("a shared note's address serves the app too, telling no other site or search engine of it", async () => {

@@ -165,33 +165,67 @@ describeE2E("recently deleted", () => {
     );
   }, 20_000);
 
-  test("Settings › Recently deleted restores a note, and deletes a view permanently after saying backups keep it", async () => {
+  test("Trash (/trash) shows days left and author badge, restores a note, and deletes a view forever", async () => {
     const note = await app.api.create({ title: "Restore me", body: "x" });
-    await api("DELETE", `/api/notes/${note.id}`);
+    await fetch(new URL(`/api/notes/${note.id}`, app.server.url), {
+      method: "DELETE",
+      headers: { "x-pad-author": "claude" },
+    });
     const view = await api<View>("POST", "/api/views", { name: "End me", query: "#end" });
     await api("DELETE", `/api/views/${view.id}`);
 
-    const page = await app.open(320, "/settings");
-    const section = page.getByRole("region", { name: "Recently deleted" });
+    // Trash was promoted out of /settings into its own /trash page in #115.
+    const page = await app.open(320, "/trash");
+    const section = page.getByRole("region", { name: /^Recently deleted/ });
     await section.getByText("Restore me").waitFor();
     await section.getByText("End me").waitFor();
+    await section
+      .getByText(/\d+ days? left/)
+      .first()
+      .waitFor();
+    await section.getByText("claude", { exact: true }).waitFor();
     expect(await violations(page)).toEqual([]);
 
     await section.getByRole("button", { name: 'Restore "Restore me"' }).click();
     await section.getByText("Restore me").waitFor({ state: "detached" });
     expect((await app.api.get(note.id)).title).toBe("Restore me");
 
-    await section.getByRole("button", { name: 'Delete "End me" permanently' }).click();
+    await section.getByRole("button", { name: 'Delete "End me" forever' }).click();
     const dialog = page.getByRole("alertdialog");
     expect(await dialog.textContent()).toContain("stays in the server's backups until they expire");
     expect(await violations(page)).toEqual([]);
-    await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+    await dialog.getByRole("button", { name: "Delete forever", exact: true }).click();
     await section.getByText("End me").waitFor({ state: "detached" });
     expect((await trash()).views.map((v) => v.name)).not.toContain("End me");
     // Its name is free again.
     expect((await api<View>("POST", "/api/views", { name: "End me", query: "#end" })).name).toBe(
       "End me",
     );
+  }, 20_000);
+
+  test("Empty trash in the header (button on desktop, menu on phone) purges all deleted items", async () => {
+    const first = await app.api.create({ title: "Empty one", body: "a" });
+    const second = await app.api.create({ title: "Empty two", body: "b" });
+    await api("DELETE", `/api/notes/${first.id}`);
+    await api("DELETE", `/api/notes/${second.id}`);
+
+    // On a phone, Empty trash folds into the header's More actions menu.
+    const phone = await app.open(320, "/trash");
+    await phone.getByText("Empty one").waitFor();
+    expect(await phone.getByRole("button", { name: "Empty trash" }).count()).toBe(0);
+    await phone.getByRole("button", { name: "More actions" }).click();
+    await phone.getByRole("menuitem", { name: "Empty trash" }).waitFor();
+    await phone.keyboard.press("Escape");
+
+    // On desktop, Empty trash sits in the header directly and confirms before purging.
+    const page = await app.open(1280, "/trash");
+    await page.getByText("Empty one").waitFor();
+    await page.getByRole("button", { name: "Empty trash" }).click();
+    const dialog = page.getByRole("alertdialog");
+    expect(await dialog.textContent()).toContain("backups until they expire");
+    await dialog.getByRole("button", { name: "Empty trash" }).click();
+    await page.getByText("Trash is empty").waitFor();
+    await eventually(async () => expect((await trash()).notes).toEqual([]));
   }, 20_000);
 
   test("a phone shows a view's menu and its dialogs within the screen", async () => {
