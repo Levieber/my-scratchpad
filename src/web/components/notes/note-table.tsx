@@ -110,7 +110,10 @@ export function NoteTable({ listed }: { listed: Listed }) {
         className="w-fit min-w-full overflow-clip rounded-lg border border-border bg-card"
       >
         <table className="w-full border-separate border-spacing-0 text-left text-caption">
-          <thead className="sticky top-0 z-10">
+          {/* Flush with the page body's scroll edge, above its top padding (0 where it isn't in
+              one, a table in a note); above what rows lift over their cover (z-10: a parent's
+              link, the row's menu). */}
+          <thead className="sticky -top-(--page-top,0px) z-20">
             <tr className="bg-muted">
               {table.getFlatHeaders().map((header) => {
                 const dir = header.column.getIsSorted();
