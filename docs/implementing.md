@@ -6,18 +6,20 @@ How an issue becomes a commit on `main`, the same for a person and for an agent:
 
 What an issue's labels say about whether it can be taken:
 
-| Label                   | Means                                                                                                                                                |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ready`                 | Nothing is left to decide: anyone may take it.                                                                                                       |
-| `in progress`           | Someone has taken it. Don't start it too.                                                                                                            |
-| `needs-decision`        | A choice is open; the maintainer answers in the issue or its draft pull request. Not takeable until it's removed.                                    |
-| `blocked`               | Waits on another issue ("Depends on #N") or on access nobody working on it has. Once #N has a pull request, it can be stacked on it instead (below). |
-| `P1`, `P2`, `P3`        | Priority: `P1` first. An issue without one comes after those with one.                                                                               |
-| `enhancement`, `bug`, … | The kind of work, not whether it can be taken.                                                                                                       |
+| Label                   | Means                                                                                                                                                                                                                         |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ready`                 | Nothing is left to decide: anyone may take it.                                                                                                                                                                                |
+| `in progress`           | Someone has taken it. Don't start it too.                                                                                                                                                                                     |
+| `needs-decision`        | A choice is open; the maintainer answers in the issue or its draft pull request. Not takeable until it's removed.                                                                                                             |
+| `blocked`               | Waits on something no open issue here tracks: access nobody working on it has, or a release outside the repo. Waiting on another issue is a series line instead ([issues.md](issues.md#shape)), which the pick order follows. |
+| `P1`, `P2`, `P3`        | Priority: `P1` first. An issue without one comes after those with one.                                                                                                                                                        |
+| `enhancement`, `bug`, … | The kind of work, not whether it can be taken.                                                                                                                                                                                |
 
 ## Picking the next one
 
-The next issue is the open one labelled `ready`, without `in progress`, `needs-decision` or `blocked`, with the highest priority; within a priority, the build order of its series (an issue waits for the open issues before it in its series), then the lowest number.
+The next issue is the open one labelled `ready`, without `in progress`, `needs-decision` or `blocked`, with the highest priority; within a priority, the build order of its series, then the lowest number.
+
+Build order beats priority. An issue waits for the open issues before it in every series it is in (one `build order:` line each), whatever their priority: those are taken first, and an issue that waits for one nobody can take yet (`in progress`, `needs-decision`) can't be taken either. Once an issue it waits for has a pull request, it can be stacked on it instead ([Stacked pull requests](#stacked-pull-requests)).
 
 `.github/issue-order.toml` holds the same rule for [`issue-order`](https://github.com/Levieber/dotfiles#issue-order), which applies it; change both together.
 
@@ -123,6 +125,6 @@ When the issue leaves a choice open that changes what the person gets, a decisio
 
 1. Push what exists and open it as a **draft pull request** (`gh pr create --draft`), so the work isn't lost.
 2. In it, say what is done, what blocks, and the options seen, so the maintainer can answer in one reply.
-3. On the issue, replace `in progress` with `needs-decision` (a choice) or `blocked` (access, another issue), and link the draft.
+3. On the issue, replace `in progress` with `needs-decision` (a choice) or `blocked` (access), and link the draft. Work that turns out to need another issue first doesn't get `blocked`: put that issue before it in a series line and remove `in progress`.
 
 Whoever takes it up after the answer continues from the draft pull request.
