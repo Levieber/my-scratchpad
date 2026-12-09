@@ -12,8 +12,10 @@ import { ListMessage } from "@/web/components/shell/list-message";
 import { PageSection } from "@/web/components/shell/page";
 import { Row } from "@/web/components/shell/row";
 import type { Listed } from "@/web/hooks/listed.hook";
+import { useCount } from "@/web/hooks/notes.hook";
 import { togglePage, usePageOpen } from "@/web/hooks/open-pages.hook";
 import { CUT_SHORT, cutShort, useSubpages } from "@/web/hooks/pages.hook";
+import { useSearch } from "@/web/hooks/search.hook";
 import type { Note } from "@/web/lib/api";
 import { ago } from "@/web/lib/listing";
 import { cn } from "@/web/lib/utils";
@@ -29,21 +31,29 @@ export function PageTree({ listed }: { listed: Listed }) {
   return useLayoutSettings().sections ? <Counted listed={listed}>{tree}</Counted> : tree;
 }
 
-/** The tree under its label, which says how many rows start it. */
+/**
+ * The tree under its label, which says how many rows start it: a search's count from the server,
+ * as the rail's are, not the page of results loaded so far; the pages at the top as loaded, with
+ * a "+" when the server stopped short of them all.
+ */
 function Counted({ listed, children }: { listed: Listed; children: ReactNode }) {
-  const atTop = useSubpages(null, { enabled: !listed.searching }).length;
-  const count = listed.searching ? listed.top.length + listed.rest.length : atTop;
-  return <PageSection title={count ? `Pages · ${count}` : "Pages"}>{children}</PageSection>;
+  const { searching } = listed;
+  const { asked } = useSearch();
+  const found = useCount(searching ? asked : "");
+  const atTop = useSubpages(null, { enabled: !searching });
+  const count = searching ? found : atTop.length;
+  const more = !searching && cutShort(atTop) ? "+" : "";
+  return <PageSection title={count ? `Pages · ${count}${more}` : "Pages"}>{children}</PageSection>;
 }
 
 function Tree({ listed }: { listed: Listed }) {
-  const { searching, top, rest, currentId } = listed;
+  const { searching, top, rest, currentId, kind } = listed;
   return (
     <>
       <ul aria-label="Pages" className="flex flex-col gap-1.5">
         {searching ? (
           [...top, ...rest].map((n) => (
-            <PageNode key={n.id} note={n} depth={0} currentId={currentId} />
+            <PageNode key={n.id} note={n} depth={0} currentId={currentId} kind={kind} />
           ))
         ) : (
           <Branch parent={null} depth={0} currentId={currentId} />
@@ -80,10 +90,13 @@ function PageNode({
   note: n,
   depth,
   currentId,
+  kind = "",
 }: {
   note: Note;
   depth: number;
   currentId: string | undefined;
+  /** The kind filter in force over a search's results, so it isn't repeated on every page. */
+  kind?: string;
 }) {
   const { editable } = useLayoutSettings();
   const open = usePageOpen(n.id) && editable;
@@ -130,7 +143,7 @@ function PageNode({
           </NoteOpen>
           {/* How many pages are under it, or, with none, when it last changed. */}
           <span className="flex flex-none items-center gap-1.5 text-xs text-muted-foreground tabular-nums max-wide:pb-1.5 max-wide:pl-7.5">
-            <NoteBadges note={n} kind="" />
+            <NoteBadges note={n} kind={kind} />
             {n.subpages > 0
               ? `${n.subpages} ${n.subpages === 1 ? "page" : "pages"}`
               : ago(n.updated_at)}

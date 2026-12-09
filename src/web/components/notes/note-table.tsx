@@ -101,8 +101,13 @@ export function NoteTable({ listed }: { listed: Listed }) {
   return (
     <>
       {/* One sheet, as a note is: a card's surface inside a soft edge. `overflow-clip` rounds
-          its corners without making it a scroll container, so the header still sticks. */}
-      <div data-slot="pad-table" className="overflow-clip rounded-lg border border-border bg-card">
+          its corners without making it a scroll container, so the header still sticks. The sheet
+          grows with a table wider than the column (`w-fit`), so the page's body scrolls sideways
+          to its last columns rather than the clip hiding them. */}
+      <div
+        data-slot="pad-table"
+        className="w-fit min-w-full overflow-clip rounded-lg border border-border bg-card"
+      >
         <table className="w-full border-separate border-spacing-0 text-left text-caption">
           <thead className="sticky top-0 z-10">
             <tr className="bg-muted">

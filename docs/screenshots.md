@@ -54,7 +54,7 @@ Look at every picture before using it: a shot taken before the page settled, or 
 What makes a good set:
 
 - **The change, in the states that matter**: before and after an action, empty and full, an error or a refusal. A visitor's view and the owner's, when they differ.
-- **A phone (390×844) and a desktop (1280×800)**, and dark mode when the change has colors of its own.
+- **A phone (390×844) and a desktop (1280×800)**, and dark mode when the change has colors of its own. A change to layout or width goes from the smallest phone to a large monitor: 320×568 too when something folds or wraps, and 1920×1080 or 2560×1440 (`scale: 1`) when the frame or a column's width changes. The sizes, and what each catches, are in [design-system.md](design-system.md#screen-sizes).
 - **Real-looking notes**: a few with tags, a checklist, a note by an agent (`api(..., "claude-code")`). Never a person's real data.
 - **Short viewports for small things**: a dialog or a short page in 1280×800 is mostly empty space; lower `height` instead of cropping by hand.
 

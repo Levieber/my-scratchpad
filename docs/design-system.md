@@ -163,15 +163,33 @@ People and agents (through the accessibility tree) find a control by its name, s
 
 A style or a test reads a part's state only from the attributes the design layer sets: `data-open` (a popup or its trigger), `data-checked`, `data-pressed`, `data-disabled`, `data-highlighted`, `data-orientation`, and the ARIA states the browser speaks (`aria-pressed`, `aria-checked`, `aria-selected`, `aria-expanded`, `aria-current`). A library's own (`data-popup-open`, `data-[state=…]`, `data-vertical`) never leaves `components/ui/`. Only the design layer styles from the ARIA states (the chips' `aria-pressed:`); a screen never restyles them (`styles.test.ts`), and a state of the layer's own has its attribute (`Row`'s `data-current`, which a rail item's `aria-current` comes with).
 
-## Phone first: 320 px
+## Phone first: 320 px, up to a large screen
 
 Every screen is laid out at 320 px first, then widened at `wide:` (721 px). Things that only work with a mouse hide behind `desktop-mouse:`.
 
 - **No sideways scroll** at 320, 390 or 1280 px: rows wrap, text truncates, a grid track is `minmax(0, 1fr)`.
+- **Nothing adrift on a large screen**: past 1280 px a frame either fills its width with what it shows (a grid's cards, a board's columns) or stops and is centred (`Page`'s `wide`), so a page's title and controls stay near what they shape.
 - **Targets at least 24 px** in both directions; **fields at least 16 px** (iOS zooms into smaller ones).
 - **One scroll per thing**: the page never scrolls; a `Page`'s body (or a list's `scroll-column`) does, with its scrollbar beside it.
 - **Fold, don't squeeze**: below `wide`, a header's secondary actions become the `⋮` menu, the rail a drawer, a board's columns a stack, a table's rows cards.
 - **Text stays in rem**, so the reader's text size applies.
+
+### Screen sizes
+
+A screen is checked from the smallest phone to the largest monitor, not only where it was built. Each size catches what the others don't:
+
+| Size (CSS px) | Stands for                       | What breaks there first                                                                                   | Checked by                                                       |
+| ------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| 320 × 568     | the smallest phone               | sideways scroll, titles squeezed by what sits beside them, controls that don't fold                       | `layout.test.ts`, `layouts.test.ts`, the drawer's tests          |
+| 390 × 844     | a common phone                   | the same, with real content lengths; the drawer and the `⋮` menu                                          | the same tests; a PR's phone screenshot                          |
+| 720 / 721     | the `wide` breakpoint, each side | the rail switching between drawer and beside, the header's actions folding                                | by hand, when a change touches what folds                        |
+| 1280 × 800    | a laptop                         | the reference desktop: the rail beside the page, the toolbar on one row, columns lining up                | most e2e tests (`app.open(1280)`); a PR's desktop screenshot     |
+| 1920 × 1080   | a desktop monitor                | a frame that grows past where it reads well: a header far from what it controls, a table's columns adrift | a PR's screenshots when a change touches width or layout         |
+| 2560 × 1440   | a large monitor                  | the same, worse: content lost in the middle of the canvas                                                 | `workspace.test.ts` (the notes' frame stops at 1440 px, centred) |
+
+- A change to what the PWA shows is looked at in every row of the table before it is called done, light and dark when it has colors of its own. Where a row has no automated check, the PR's screenshots or its Notes say it was looked at.
+- A width rule (a `Page`'s `width`, a cap, a column) gets an e2e assertion at the sizes where it changes behaviour: at 1280 px and at 2560 px for a cap, at 320 px for what folds.
+- Large-screen shots are taken at `scale: 1`: at 2× a 2560 px screen is a 5120 px picture.
 
 ## Focus
 

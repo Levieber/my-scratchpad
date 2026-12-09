@@ -19,12 +19,14 @@ export function MetaBadge({
   return (
     <Badge
       data-slot="pad-meta-badge"
-      variant={muted ? "ghost" : variant}
+      // A muted one is an outline badge filled in: outline's hover is for links only, where
+      // ghost's would lift a tag that does nothing when pressed.
+      variant={muted ? "outline" : variant}
       // An outline badge labels rather than stands out (reference, current): quiet text.
       className={cn(
         "h-4 px-1.5 text-label",
         (variant === "outline" || muted) && "text-muted-foreground",
-        muted && "bg-muted font-normal",
+        muted && "border-transparent bg-muted font-normal",
         className,
       )}
       {...props}
