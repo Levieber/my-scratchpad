@@ -53,6 +53,27 @@ describe("the Read view's checkboxes", () => {
     expect(boxes(render(body)).every((b) => b.disabled)).toBe(true);
   });
 
+  test("a task's text is text beside its box, even where it reads like a list or a heading", () => {
+    const body = "- [ ] 1. First\n- [x] 2) Second\n- [ ] # Hash\n- [ ] - dash\n- [ ] > quote";
+    const html = render(body);
+    expect(boxes(html).map((b) => b.label)).toEqual([
+      "1. First",
+      "2) Second",
+      "# Hash",
+      "- dash",
+      "&gt; quote",
+    ]);
+    expect(html).not.toContain("<ol");
+    expect(html).not.toContain("<h1");
+    expect(html).not.toContain("<blockquote");
+    expect(html.match(/<ul/g)).toHaveLength(1);
+    expect(readNote(body).editable).toBe(true);
+  });
+
+  test("a task keeps its inline formatting", () => {
+    expect(render("- [ ] **bold** and *em*")).toContain("<strong");
+  });
+
   test("without a handler, nothing can be ticked", () => {
     expect(boxes(render("- [ ] a", false))).toEqual([
       { label: "a", checked: false, disabled: true },
