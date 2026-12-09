@@ -250,8 +250,12 @@ describe("design system", () => {
     });
     // A diff's row tint is a whisper of its bar's color, in each theme.
     for (const block of [light, dark]) {
-      expect(vars(block)["--diff-add-bg"]).toMatch(/var\(--success\) [6-8]%/);
-      expect(vars(block)["--diff-del-bg"]).toMatch(/var\(--destructive\) [6-8]%/);
+      expect(vars(block)["--diff-add-bg"]).toMatch(
+        /^rgb\(from var\(--success\) r g b \/ [6-8]%\)$/,
+      );
+      expect(vars(block)["--diff-del-bg"]).toMatch(
+        /^rgb\(from var\(--destructive\) r g b \/ [6-8]%\)$/,
+      );
     }
   });
 

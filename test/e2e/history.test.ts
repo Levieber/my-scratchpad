@@ -54,8 +54,10 @@ const inserted = (page: Page, text: string) =>
   changes(page).getByRole("insertion").getByText(text, { exact: true });
 const deleted = (page: Page, text: string) =>
   changes(page).getByRole("deletion").getByText(text, { exact: true });
-const restoreButton = (page: Page) =>
-  history(page).getByRole("button", { name: "Restore this version" });
+/** In History's header, beside its title: the one thing done there. */
+const restoreButton = (page: Page) => page.getByRole("button", { name: "Restore this version" });
+/** History is a page of its own: Back returns to the note. */
+const backToNote = (page: Page) => page.getByRole("button", { name: "Back to note" });
 
 const RELEASE = [
   "Ship the public beta.",
@@ -159,7 +161,7 @@ describeE2E("history", () => {
     await tab(page, "Diff").click();
     await history(page).getByLabel("Changes to the text").waitFor();
     await tab(page, "Read").click();
-    await historyButton(page).click();
+    await backToNote(page).click();
     await history(page).waitFor({ state: "detached" });
     await historyButton(page).click();
     await tab(page, "Diff").waitFor();
@@ -196,7 +198,7 @@ describeE2E("history", () => {
     await openHistory(page, "Folded plan");
     await tab(page, "Read").click();
     await version(page).getByText("Shipped.").waitFor();
-    await historyButton(page).click();
+    await backToNote(page).click();
     await history(page).waitFor({ state: "detached" });
 
     // The same author within the window: folded into the revision just read, not a new one.
@@ -306,7 +308,7 @@ describeE2E("history", () => {
       .waitFor();
 
     // Closing History forgets Changes.
-    await historyButton(page).click();
+    await backToNote(page).click();
     await history(page).waitFor({ state: "detached" });
     await historyButton(page).click();
     await tab(page, "Diff").waitFor();

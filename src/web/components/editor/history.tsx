@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { ArrowLeftIcon, RotateCcwIcon } from "lucide-react";
+import { type ReactNode, useState } from "react";
 
 import { HistoryChanges } from "@/web/components/editor/history-changes";
 import { HistoryDiff } from "@/web/components/editor/history-diff";
 import { HistoryVersion } from "@/web/components/editor/history-version";
-import { Button } from "@/web/components/shell/button";
+import { Trail, usePathCrumbs } from "@/web/components/editor/page-links";
+import { IconButton } from "@/web/components/shell/icon-button";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
+import { Page, PageHeader } from "@/web/components/shell/page";
 import { Row } from "@/web/components/shell/row";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/web/components/shell/tabs";
 import {
@@ -14,7 +17,7 @@ import {
   useRevision,
   useRevisions,
 } from "@/web/hooks/history.hook";
-import type { FullRevision } from "@/web/lib/api";
+import type { FullRevision, Note } from "@/web/lib/api";
 import { ago } from "@/web/lib/listing";
 import { cn } from "@/web/lib/utils";
 
@@ -26,15 +29,19 @@ const PANEL = "flex min-h-0 flex-col gap-2 rounded-md focus-ring";
 
 /**
  * A note's revisions, and the chosen one: what it changed (Diff), the note with its changes marked
- * (Changes) or the note as it was (Read); a way back to any of them.
+ * (Changes) or the note as it was (Read); a way back to any of them. A page of its own, on the
+ * `wide` frame: the list beside the revision, which past 1440 px don't drift apart.
  */
 export function History({
-  noteId,
+  note,
   onRestore,
+  onBack,
 }: {
-  noteId: string;
+  note: Note;
   onRestore: (revision: FullRevision) => void;
+  onBack: () => void;
 }) {
+  const noteId = note.id;
   const { data: revisions, error: listError } = useRevisions(noteId);
   // The latest revision until the person chooses another.
   const [chosen, setChosen] = useState<number | null>(null);
@@ -69,18 +76,57 @@ export function History({
     }
   };
 
-  if (listError) return <p className={cn("flex-1", meta)}>{historyError(listError)}</p>;
-  if (!revisions) return <p className={cn("flex-1", meta)}>Loading history…</p>;
+  // The note's own pages, then the note, which leads back to it.
+  const crumbs = [
+    ...usePathCrumbs(note),
+    { id: note.id, title: note.title || "Untitled", open: onBack },
+  ];
+  const restorable = !!entry && entry.id !== revisions?.[0]?.id;
+  const page = (body: ReactNode) => (
+    <Page
+      width="wide"
+      className="gap-3 max-wide:gap-3"
+      header={
+        <PageHeader
+          title="History"
+          leading={
+            <IconButton label="Back to note" onClick={onBack}>
+              <ArrowLeftIcon />
+            </IconButton>
+          }
+          breadcrumbs={<Trail crumbs={crumbs} />}
+          // The one thing done here, so a phone keeps it in sight rather than in a menu.
+          actions={
+            restorable
+              ? [
+                  {
+                    value: "restore",
+                    label: "Restore this version",
+                    icon: <RotateCcwIcon />,
+                    primary: true,
+                  },
+                ]
+              : []
+          }
+          onAction={() => void restore()}
+        />
+      }
+    >
+      {body}
+    </Page>
+  );
+
+  if (listError) return page(<p className={cn("flex-1", meta)}>{historyError(listError)}</p>);
+  if (!revisions) return page(<p className={cn("flex-1", meta)}>Loading history…</p>);
 
   // Said where the revision would be, so another one, or the other mode, can still be chosen.
   const problem = (error: unknown) =>
     error ? <p className={meta}>{historyError(error)}</p> : null;
 
-  return (
-    // Revisions on the left, the selected change on the right; stacked where the editor is narrow
-    // (a phone, or a wide screen with the list beside it), as wide as the editor's own column.
+  return page(
+    // Revisions on the left, the selected change on the right; stacked on a phone.
     <section
-      className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,30%)_1fr] gap-3 @xl/editor:grid-cols-[minmax(160px,220px)_minmax(0,1fr)] @xl/editor:grid-rows-none"
+      className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,30%)_1fr] gap-3 wide:grid-cols-[minmax(180px,260px)_minmax(0,1fr)] wide:grid-rows-none wide:gap-5"
       aria-label="History"
     >
       <ol className="overflow-y-auto">
@@ -126,18 +172,11 @@ export function History({
               {new Date(entry.updated_at).toLocaleString()} by {entry.author}
               {diff && !diff.from && " · created"}
             </span>
-            <div className="flex flex-wrap items-center gap-2">
-              <TabsList aria-label="Show this version as">
-                <TabsTrigger value="diff">Diff</TabsTrigger>
-                <TabsTrigger value="changes">Changes</TabsTrigger>
-                <TabsTrigger value="read">Read</TabsTrigger>
-              </TabsList>
-              {entry.id !== revisions[0]?.id && (
-                <Button variant="outline" size="sm" onClick={() => void restore()}>
-                  Restore this version
-                </Button>
-              )}
-            </div>
+            <TabsList aria-label="Show this version as">
+              <TabsTrigger value="diff">Diff</TabsTrigger>
+              <TabsTrigger value="changes">Changes</TabsTrigger>
+              <TabsTrigger value="read">Read</TabsTrigger>
+            </TabsList>
           </header>
           <TabsContent value="diff" className={PANEL}>
             {problem(diffError ?? restoreError) ?? (diff && <HistoryDiff diff={diff} />)}
@@ -164,6 +203,6 @@ export function History({
           </TabsContent>
         </Tabs>
       )}
-    </section>
+    </section>,
   );
 }
