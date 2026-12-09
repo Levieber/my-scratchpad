@@ -138,6 +138,9 @@ export const api = {
     if (q.offset) p.set("offset", String(q.offset));
     return req<Note[]>("GET", `/api/notes?${p}`);
   },
+  /** How many notes the search finds, every page of them. */
+  count: (q: string) =>
+    req<{ count: number }>("GET", `/api/notes/count?${new URLSearchParams(q ? { q } : {})}`),
   get: (id: string) => req<Note>("GET", `/api/notes/${id}`),
   backlinks: (id: string) => req<Note[]>("GET", `/api/notes/${id}/backlinks`),
   links: (id: string) => req<ResolvedLink[]>("GET", `/api/notes/${id}/links`),

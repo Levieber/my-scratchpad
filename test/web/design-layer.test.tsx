@@ -8,6 +8,8 @@ import { Checkbox } from "@/web/components/shell/checkbox";
 import {
   MultiChoice,
   MultiChoiceItem,
+  Segmented,
+  SegmentedItem,
   SingleChoice,
   SingleChoiceItem,
 } from "@/web/components/shell/choice";
@@ -45,18 +47,13 @@ import {
 } from "@/web/components/shell/menu";
 import { Page, PageHeader, PageSection, PageToolbar } from "@/web/components/shell/page";
 import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/shell/popover";
+import { RailButton, RailGroup, RailItem } from "@/web/components/shell/rail-item";
 import { Switch } from "@/web/components/shell/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/web/components/shell/tabs";
 import { Input, Textarea } from "@/web/components/shell/text-input";
 import { Toaster } from "@/web/components/shell/toaster";
 import { Toggle } from "@/web/components/shell/toggle";
-import {
-  RailGroup,
-  RailItem,
-  RailToggle,
-  Workspace,
-  WorkspaceRail,
-} from "@/web/components/shell/workspace-rail";
+import { RailToggle, Workspace, WorkspaceRail } from "@/web/components/shell/workspace-rail";
 
 const slotsOf = (html: string) =>
   [...html.matchAll(/data-slot="([^"]+)"/g)].map(([, slot = ""]) => slot);
@@ -245,10 +242,14 @@ describe("design layer", () => {
       /<a(?=[^>]*aria-current="page")(?=[^>]*data-slot="pad-rail-item")[^>]*href="\/"/,
     );
     // Every count looks the same: one class list, whatever item it is on.
-    const counts = [...html.matchAll(/<span data-slot="pad-rail-count" class="([^"]+)"/g)].map(
-      ([, c]) => c,
-    );
+    const counts = [
+      ...html.matchAll(/<span(?=[^>]*data-slot="pad-rail-count")[^>]*class="([^"]+)"/g),
+    ].map(([, c]) => c);
     expect(counts).toHaveLength(2);
+    // The count describes the place; its name stays the place's own as the count moves.
+    expect(html).toMatch(
+      /<a(?=[^>]*aria-describedby="([^"]+)")[^>]*>[\s\S]*?<span(?=[^>]*id="\1")(?=[^>]*aria-hidden="true")[^>]*data-slot="pad-rail-count"/,
+    );
     expect(new Set(counts).size).toBe(1);
     expect(counts[0]).toContain("tabular-nums");
     expect(counts[0]).toContain("text-muted-foreground");
@@ -257,6 +258,66 @@ describe("design layer", () => {
     expect(html.indexOf(">Settings<")).toBeGreaterThan(html.indexOf(">Tasks<"));
     // On a wide screen the toggle hides and shows the rail, saying which it is.
     expect(html).toMatch(/<button(?=[^>]*aria-label="Hide sidebar")[^>]*aria-expanded="true"/);
+  });
+
+  test("a rail tree: an entry indents, holds its disclosure and menu beside its link; an action looks like a place", () => {
+    const html = renderToStaticMarkup(
+      <TooltipProvider>
+        <Workspace>
+          <WorkspaceRail
+            utilities={
+              <>
+                <RailItem href="/settings" icon={<span />}>
+                  Settings
+                </RailItem>
+                <RailButton icon={<span />}>Export all</RailButton>
+              </>
+            }
+          >
+            <RailGroup label="Pages">
+              <RailItem
+                href="/?note=n1"
+                icon={<span />}
+                depth={2}
+                before={<button type="button">Open the pages under</button>}
+                after={<button type="button">Options for</button>}
+              >
+                Garden
+              </RailItem>
+            </RailGroup>
+          </WorkspaceRail>
+        </Workspace>
+      </TooltipProvider>,
+    );
+    expect(slotsOf(html).filter((s) => !s.startsWith("pad-"))).toEqual([]);
+    // A link can't hold a button: the disclosure and the menu are its siblings, in one entry,
+    // which is the row (its surface takes them in).
+    expect(html).toMatch(
+      /<div(?=[^>]*data-slot="pad-rail-entry")(?=[^>]*--depth:2)[^>]*><button[^>]*>Open the pages under<\/button><a[^>]*data-slot="pad-rail-item"[\s\S]*?<\/a><span[^>]*><button[^>]*>Options for<\/button><\/span><\/div>/,
+    );
+    expect(html).toMatch(/<button[^>]*type="button"[^>]*data-slot="pad-rail-button"/);
+    // Drawn as the places are: the same row look.
+    const looks = [
+      ...html.matchAll(
+        /<(?:a href="\/settings"|button)[^>]*data-slot="pad-rail-(?:item|button)"[^>]*class="([^"]+)"/g,
+      ),
+    ].map(([, c]) => c?.replace(" disabled:opacity-50", ""));
+    expect(looks).toHaveLength(2);
+    expect(new Set(looks).size).toBe(1);
+  });
+
+  test("a segmented track: a radio group on one muted track, its segments the app's radios", () => {
+    const html = renderToStaticMarkup(
+      <Segmented aria-label="Kind" value="note">
+        <SegmentedItem value="">All</SegmentedItem>
+        <SegmentedItem value="note">Notes</SegmentedItem>
+      </Segmented>,
+    );
+    expect(html).toMatch(
+      /<div(?=[^>]*role="radiogroup")(?=[^>]*data-slot="pad-segmented")[^>]*bg-muted/,
+    );
+    expect(slotsOf(html).filter((s) => s === "pad-segment")).toHaveLength(2);
+    expect(html).toMatch(/<span(?=[^>]*data-checked)(?=[^>]*data-slot="pad-segment")[^>]*>Notes</);
   });
 
   test("a page: a header whose title is its h1, a toolbar, sections, one scrolling column", () => {

@@ -1,9 +1,9 @@
 import { operatorValue, setOperator } from "@/shared/query";
-import { ChipRadio } from "@/web/components/shell/chip";
-import { SingleChoice } from "@/web/components/shell/choice";
+import { Segmented, SegmentedItem } from "@/web/components/shell/choice";
 import { useSearch } from "@/web/hooks/search.hook";
 
-// Each filter is an operator and its values: "kind:" is any kind.
+// Each filter is an operator and its values: "kind:" is any kind. A short label keeps the two
+// tracks on one line of a 390 px phone; its name says it whole.
 const FILTERS = [
   {
     operator: "kind",
@@ -11,7 +11,7 @@ const FILTERS = [
     values: [
       ["", "All"],
       ["note", "Notes"],
-      ["reference", "Reference"],
+      ["reference", "Ref", "Reference"],
     ],
   },
   {
@@ -26,33 +26,23 @@ const FILTERS = [
 ] as const;
 
 /**
- * The kind and author filters: a radio group each (one kind, one author; one tab stop each and
- * arrow keys inside). Each edits the search box, so the query stays the one source.
+ * The kind and author filters: a segmented track each (one kind, one author; one tab stop each
+ * and arrow keys inside). Each edits the search box, so the query stays the one source.
  */
 export function Filters() {
   const { q, filter } = useSearch();
-  return (
-    // The two read apart: a gap before the authors.
-    <fieldset
-      aria-label="Filters"
-      className="flex min-w-0 flex-wrap items-center gap-x-3.5 gap-y-1"
+  return FILTERS.map(({ operator, name, values }) => (
+    <Segmented
+      key={operator}
+      aria-label={name}
+      value={operatorValue(q, operator)}
+      onValueChange={(value) => filter(setOperator(q, operator, value))}
     >
-      {FILTERS.map(({ operator, name, values }) => (
-        <SingleChoice
-          key={operator}
-          aria-label={name}
-          spacing={1}
-          className="flex-wrap"
-          value={operatorValue(q, operator)}
-          onValueChange={(value) => filter(setOperator(q, operator, value))}
-        >
-          {values.map(([value, label]) => (
-            <ChipRadio key={value} value={value} size="md">
-              {label}
-            </ChipRadio>
-          ))}
-        </SingleChoice>
+      {values.map(([value, label, full]) => (
+        <SegmentedItem key={value} value={value} aria-label={full}>
+          {label}
+        </SegmentedItem>
       ))}
-    </fieldset>
-  );
+    </Segmented>
+  ));
 }

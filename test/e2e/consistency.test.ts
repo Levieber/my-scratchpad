@@ -2,7 +2,7 @@
 // a toggle's name, an icon-only button's explanation.
 import { expect, test } from "bun:test";
 
-import { describeE2E, eventually, row, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, rail, row, useApp } from "@test/e2e/support";
 import type { Locator, Page } from "playwright-core";
 
 /** What makes two links look alike, as the browser draws them. */
@@ -27,10 +27,11 @@ const iconOnly = (page: Page) =>
 describeE2E("consistency", () => {
   const app = useApp();
 
-  test("the footer's Export, Settings and API look alike", async () => {
+  test("the rail's Export, Settings and API look alike", async () => {
     await app.api.create({ title: "Footer" });
     const page = await app.open();
-    const footer = page.locator("aside footer");
+    // The footer's links moved into the rail (#113), as its places.
+    const footer = rail(page);
     const [exportAll, settings, api] = await Promise.all(
       [
         footer.getByRole("button", { name: "Export all" }),
@@ -69,23 +70,21 @@ describeE2E("consistency", () => {
     expect(await shape(columns)).toEqual(await shape(tag));
   });
 
-  for (const beside of [false, true])
-    test(`${beside ? "beside an open note" : "in the whole-screen list"}, a pinned note's row looks like any other note's`, async () => {
-      const body = "The same body, so the two rows have the same preview to show.";
-      const tag = beside ? "beside" : "whole";
-      const pinned = await app.api.create({ title: `Twin pinned ${tag}`, body });
-      await app.api.create({ title: `Twin listed ${tag}`, body });
-      await fetch(new URL(`/api/pins/${pinned.id}`, app.server.url), { method: "PUT" });
-      const open = beside ? await app.api.create({ title: "The open one" }) : null;
-      const page = await app.open(1280, open ? `/?note=${open.id}` : "/");
-      const height = async (title: string) => {
-        const r = row(page, title);
-        await r.waitFor();
-        return r.evaluate((el) => Math.round(el.getBoundingClientRect().height));
-      };
-      expect(await height(`Twin pinned ${tag}`)).toBe(await height(`Twin listed ${tag}`));
-      expect(await row(page, `Twin pinned ${tag}`).innerText()).toContain(body);
-    });
+  // Only the whole-screen list since #113: a note open takes the canvas, without the list beside.
+  test("in the list, a pinned note's row looks like any other note's", async () => {
+    const body = "The same body, so the two rows have the same preview to show.";
+    const pinned = await app.api.create({ title: "Twin pinned", body });
+    await app.api.create({ title: "Twin listed", body });
+    await fetch(new URL(`/api/pins/${pinned.id}`, app.server.url), { method: "PUT" });
+    const page = await app.open(1280, "/");
+    const height = async (title: string) => {
+      const r = row(page, title);
+      await r.waitFor();
+      return r.evaluate((el) => Math.round(el.getBoundingClientRect().height));
+    };
+    expect(await height("Twin pinned")).toBe(await height("Twin listed"));
+    expect(await row(page, "Twin pinned").innerText()).toContain(body);
+  });
 
   for (const [name, path] of [
     ["the list", "/"],

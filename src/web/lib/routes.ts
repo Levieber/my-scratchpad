@@ -38,3 +38,15 @@ export function hrefOf(route: Route): string {
   const search = p.toString();
   return search ? `${PAGES.notes}?${search}` : PAGES.notes;
 }
+
+/**
+ * A click that asks for a new tab or window (a modifier, the middle button): the browser opens the
+ * link's address, and the app stays where it is.
+ */
+export const opensElsewhere = (event: {
+  metaKey: boolean;
+  ctrlKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+  button: number;
+}) => event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0;

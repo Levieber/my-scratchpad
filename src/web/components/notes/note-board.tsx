@@ -30,7 +30,7 @@ import { cn } from "@/web/lib/utils";
  */
 export function NoteBoard({ listed }: { listed: Listed }) {
   const { top, rest, currentId, kind } = listed;
-  const { editable, compact } = useLayoutSettings();
+  const { editable, compact, columnsInToolbar } = useLayoutSettings();
   const [groupBy, setGroupBy] = useLayoutOption("groupBy", readGroupBy);
   // An empty column is somewhere to move a note to; where nothing moves, it says nothing.
   const columns = columnsOf([...top, ...rest], groupBy).filter(
@@ -47,12 +47,12 @@ export function NoteBoard({ listed }: { listed: Listed }) {
 
   return (
     <>
-      {editable && (
+      {editable && !columnsInToolbar && (
         <div className="mb-2 flex items-center gap-2">
-          <GroupByPicker key={JSON.stringify(groupBy)} value={groupBy} onChange={setGroupBy} />
-          <output className="sr-only">{said}</output>
+          <GroupByPicker value={groupBy} onChange={setGroupBy} />
         </div>
       )}
+      <output className="sr-only">{said}</output>
       <div
         className={cn(
           compact

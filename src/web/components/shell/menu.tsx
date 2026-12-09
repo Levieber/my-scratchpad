@@ -1,7 +1,7 @@
 import { EllipsisVerticalIcon } from "lucide-react";
 import { type ComponentProps, createContext, use } from "react";
 
-import { Button } from "@/web/components/shell/button";
+import { Button, type ButtonProps } from "@/web/components/shell/button";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -15,6 +15,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/web/components/ui/dropdown-menu";
+import { cn } from "@/web/lib/utils";
 
 const MenuAction = createContext<((value: string) => void) | undefined>(undefined);
 
@@ -57,6 +58,23 @@ export function MoreActionsTrigger({ className }: { className?: string | undefin
     >
       <EllipsisVerticalIcon />
     </MenuTrigger>
+  );
+}
+
+/**
+ * What a row's menu trigger renders (a note's, a saved view's): a quiet icon button, always there
+ * on a touch screen, shown on the row's hover, focus or while open with a mouse.
+ */
+export function RowMenuButton({ className, ...props }: ButtonProps) {
+  return (
+    <Button
+      variant="ghost"
+      className={cn(
+        "text-muted-foreground desktop-mouse:opacity-0 desktop-mouse:group-hover/row:opacity-100 desktop-mouse:focus-visible:opacity-100 desktop-mouse:data-open:opacity-100",
+        className,
+      )}
+      {...props}
+    />
   );
 }
 

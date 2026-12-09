@@ -1,17 +1,16 @@
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 import { ChevronDownIcon, XIcon } from "lucide-react";
 
 import { Button } from "@/web/components/shell/button";
-import { MultiChoiceItem, SingleChoiceItem } from "@/web/components/shell/choice";
+import { MultiChoiceItem } from "@/web/components/shell/choice";
 import { cn } from "@/web/lib/utils";
 
-// The chips above the list (filters, saved views, tags): one shape, and Toggle's chosen look (a
+// The chips above the list (tags, operators, the board's columns): one shape, and Toggle's chosen look (a
 // solid fill), so a row of them reads as one control. docs/design-system.md, "Chips".
 const chipVariants = cva("rounded-full font-normal", {
   variants: {
     size: {
       sm: "h-6 min-w-6 gap-1 px-2 text-xs",
-      md: "h-7 min-w-7 px-3 text-caption",
     },
   },
   defaultVariants: { size: "sm" },
@@ -32,23 +31,6 @@ export function ChipToggle({
   );
 }
 
-/** A chip that is one choice of several, inside a SingleChoice (a filter's values). */
-export function ChipRadio({
-  size,
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof SingleChoiceItem>, "size" | "variant"> &
-  VariantProps<typeof chipVariants>) {
-  return (
-    <SingleChoiceItem
-      data-slot="pad-chip-radio"
-      variant="outline"
-      className={cn(chipVariants({ size }), className)}
-      {...props}
-    />
-  );
-}
-
 /** A chip that does something rather than filters (more of a list, save the search): dashed. */
 export function ChipButton({ className, ...props }: React.ComponentProps<typeof Button>) {
   return (
@@ -56,7 +38,7 @@ export function ChipButton({ className, ...props }: React.ComponentProps<typeof 
       data-slot="pad-chip-button"
       variant="outline"
       size="xs"
-      className={cn(chipVariants({ size: "sm" }), "border-dashed text-muted-foreground", className)}
+      className={cn(chipVariants(), "border-dashed text-muted-foreground", className)}
       {...props}
     />
   );
@@ -77,7 +59,7 @@ export function ChipSelect({
       data-slot="pad-chip-select"
       variant="outline"
       size="xs"
-      className={cn(chipVariants({ size: "sm" }), "max-w-full text-muted-foreground", className)}
+      className={cn(chipVariants(), "max-w-full text-muted-foreground", className)}
       {...props}
     >
       {label}
@@ -97,7 +79,7 @@ export function ChipRemove({ className, children, ...props }: React.ComponentPro
       data-slot="pad-chip-remove"
       variant="outline"
       size="xs"
-      className={cn(chipVariants({ size: "sm" }), "max-w-full", className)}
+      className={cn(chipVariants(), "max-w-full", className)}
       {...props}
     >
       <span className="min-w-0 truncate">{children}</span>

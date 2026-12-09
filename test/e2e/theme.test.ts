@@ -63,8 +63,10 @@ describeE2E("theme", () => {
   });
 
   for (const width of [320, 390])
-    test(`at ${width} px the footer holds the switcher: no sideways scroll, 24 px targets`, async () => {
+    test(`at ${width} px the rail's drawer holds the switcher: no sideways scroll, 24 px targets`, async () => {
       const page = await app.open(width);
+      // A phone's rail is the drawer behind ☰ (#113), its footer the switcher's place.
+      await page.getByRole("button", { name: "Open navigation" }).click();
       await page.getByRole("radiogroup", { name: "Theme" }).waitFor();
       expect(await violations(page)).toEqual([]);
     });

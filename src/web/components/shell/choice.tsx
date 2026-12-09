@@ -85,3 +85,39 @@ export function MultiChoiceItem({ className, ...props }: MultiItemProps) {
     />
   );
 }
+
+/**
+ * A filter track: one choice of several drawn as one muted track whose chosen segment is filled,
+ * rather than a row of separately bordered chips (the notes' Kind, Author and Layout). A
+ * `SingleChoice` underneath: a radio group, one tab stop, arrow keys inside.
+ */
+export function Segmented<T extends string = string>({
+  className,
+  ...props
+}: Omit<SingleChoiceProps<T>, "variant" | "size" | "spacing">) {
+  return (
+    <SingleChoice<T>
+      data-slot="pad-segmented"
+      spacing={0.5}
+      className={cn(
+        "flex-none rounded-md bg-muted p-0.5",
+        typeof className === "string" ? className : undefined,
+      )}
+      {...props}
+    />
+  );
+}
+
+/** A segment of a `Segmented` track: text, or an icon with its `aria-label`. */
+export function SegmentedItem({ className, ...props }: Omit<RadioItemProps, "variant" | "size">) {
+  return (
+    <SingleChoiceItem
+      data-slot="pad-segment"
+      className={cn(
+        "h-7 min-w-7 rounded-sm px-2.5 text-caption hover:bg-card",
+        typeof className === "string" ? className : undefined,
+      )}
+      {...props}
+    />
+  );
+}

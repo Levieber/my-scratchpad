@@ -46,6 +46,8 @@ export const Handlers = Notes.toLayer(
           client.list({ q: query, tag: tags, kind, author, parent, limit: limit ?? 20 }),
           (notes) => notes.map(summary),
         ),
+      scratchpad_count: ({ query, tags, kind, author, parent }) =>
+        client.count({ q: query, tag: tags, kind, author, parent }),
       scratchpad_get: ({ id }) => client.get(id),
       scratchpad_links: ({ id }) =>
         Effect.all(

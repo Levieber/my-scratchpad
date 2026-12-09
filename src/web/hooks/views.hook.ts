@@ -19,6 +19,8 @@ const SAVING = "saving:";
 export const renamingView = new Store<View | null>(null);
 export const changingSearch = new Store<View | null>(null);
 export const deletingView = new Store<View | null>(null);
+/** Whether the search in force is being named, to save it as a view (name-view.tsx). */
+export const namingView = new Store(false);
 
 /** Why a name can't be had: another view has it, or one in Recently deleted does. */
 export type NameRefusal = "taken" | "inTrash";

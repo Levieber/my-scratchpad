@@ -46,9 +46,11 @@ describeE2E("a slow network", () => {
     const body = page.getByPlaceholder("Write anything. Markdown welcome.");
     expect(await body.inputValue()).toBe("first draft");
 
-    // A refresh starts, and its answers (the note as it was) are slow to arrive.
+    // A refresh starts, and its answers (the note as it was) are slow to arrive. With the note on
+    // the canvas (#113) the list isn't there to ask; the rail's pages are, a list holding it too.
     const noteUrl = new RegExp(`/api/notes/${note.id}$`);
-    const staleList = await holdNext(page);
+    const anyList = /\/api\/notes\?/;
+    const staleList = await holdNext(page, anyList);
     const staleNote = await holdNext(page, noteUrl);
     await poll(page);
     await Promise.all([staleList.started, staleNote.started]);
@@ -59,7 +61,7 @@ describeE2E("a slow network", () => {
     await page.getByRole("status").filter({ hasText: "saved" }).waitFor();
 
     const listDone = page.waitForResponse(
-      (r) => LIST.test(r.url()) && r.request().method() === "GET",
+      (r) => anyList.test(r.url()) && r.request().method() === "GET",
     );
     const noteDone = page.waitForResponse(
       (r) => noteUrl.test(r.url()) && r.request().method() === "GET",
@@ -74,16 +76,20 @@ describeE2E("a slow network", () => {
     const page = await app.open();
     const counter = row(page, "Chores");
     await counter.getByText("0/2").waitFor();
-    // Every value the row's details take, in order, however briefly.
-    await counter.evaluate((li) => {
+    // Every value the row's details take, in order, however briefly: the row is drawn again when
+    // the list comes back from the note, which takes the canvas (#113), so the page is watched.
+    await page.evaluate(() => {
       const seen: string[] = [];
       (window as unknown as { seen: string[] }).seen = seen;
       const record = () => {
-        const text = /\d+\/\d+/.exec(li.textContent ?? "")?.[0];
+        const li = [...document.querySelectorAll("nav[aria-label=Notes] li")].find((el) =>
+          el.querySelector("button")?.textContent?.includes("Chores"),
+        );
+        const text = /\d+\/\d+/.exec(li?.textContent ?? "")?.[0];
         if (text && seen.at(-1) !== text) seen.push(text);
       };
       record();
-      new MutationObserver(record).observe(li, {
+      new MutationObserver(record).observe(document.body, {
         subtree: true,
         childList: true,
         characterData: true,
@@ -100,8 +106,9 @@ describeE2E("a slow network", () => {
       (r) => /\/api\/notes\//.test(r.url()) && r.request().method() === "PATCH",
     );
     await page.getByRole("checkbox", { name: "dishes" }).click();
-    await counter.getByText("1/2").waitFor();
     await saved;
+    await page.getByRole("button", { name: "Back to list" }).click();
+    await counter.getByText("1/2").waitFor();
 
     const staleDone = page.waitForResponse(
       (r) => LIST.test(r.url()) && r.request().method() === "GET",

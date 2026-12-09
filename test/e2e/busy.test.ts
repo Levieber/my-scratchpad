@@ -2,7 +2,7 @@
 // views than fit on a line. The list keeps the screen and every note, tag and view stays in reach.
 import { expect, test } from "bun:test";
 
-import { describeE2E, eventually, useApp, violations } from "@test/e2e/support";
+import { describeE2E, eventually, railViews, useApp, violations } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
 /** The notes the list shows (each a row). */
@@ -31,9 +31,10 @@ describeE2E("a busy scratchpad", () => {
     await seedMany();
     const page = await app.open(1280, "/?q=%23scroll");
     await eventually(async () => expect(await rows(page)).toBe(50));
-    const list = page.getByRole("navigation", { name: "Notes" });
+    // The notes' page body is what scrolls (#113), the list in it.
+    const body = page.locator("[data-slot=pad-page-body]");
     await eventually(async () => {
-      await list.evaluate((nav) => nav.scrollTo(0, nav.scrollHeight));
+      await body.evaluate((el) => el.scrollTo(0, el.scrollHeight));
       expect(await rows(page)).toBe(MANY);
     }, 10_000);
     // Everything is loaded: nothing more to offer.
@@ -77,24 +78,20 @@ describeE2E("a busy scratchpad", () => {
     expect(await inline.filter({ hasText: "#tail-25" }).getAttribute("aria-pressed")).toBe("true");
   }, 30_000);
 
-  test("past the first few, saved views are one chip away, and the one in force stays in sight", async () => {
+  // Since #113 the views are the rail's places, every one of them: the rail scrolls, so none is
+  // behind a "+N views" chip any more.
+  test("every saved view is a place in the rail, and the one in force is the current one", async () => {
     for (let i = 1; i <= 9; i++)
       await call("POST", "/api/views", { name: `Busy view ${i}`, query: `#busy-${i}` });
     const page = await app.open(1280);
-    const views = page.getByRole("group", { name: "Saved views" });
-    await views.getByRole("button", { name: "+3 views" }).click();
-    const more = page.getByRole("group", { name: "More saved views" });
-    await more.getByRole("button", { name: "Busy view 9", exact: true }).click();
+    const last = railViews(page).getByRole("link", { name: "Busy view 9", exact: true });
+    await last.click();
 
     await eventually(async () =>
       expect(await page.getByRole("combobox", { name: "Search" }).inputValue()).toBe("#busy-9"),
     );
-    await page.keyboard.press("Escape");
-    expect(
-      await views
-        .getByRole("button", { name: "Busy view 9", exact: true })
-        .getAttribute("aria-pressed"),
-    ).toBe("true");
+    expect(await last.getAttribute("aria-current")).toBe("page");
+    expect(await railViews(page).getByRole("link").count()).toBeGreaterThanOrEqual(10);
   }, 30_000);
 
   for (const width of [320, 390])

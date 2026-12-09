@@ -22,7 +22,18 @@ const findView = Effect.fn(function* (name: string) {
 
 export const ls = Command.make(
   "ls",
-  { query: words("query"), tag, kind, author, parent, limit },
+  {
+    query: words("query"),
+    tag,
+    kind,
+    author,
+    parent,
+    limit,
+    count: Flag.Boolean("count").pipe(
+      Flag.withDescription("Print how many notes the search finds (every page), not the notes"),
+      Flag.withDefault(false),
+    ),
+  },
   Effect.fn(function* (a) {
     // `@name` stands for a saved search's query, so it can be combined with more words.
     const expanded = yield* Effect.forEach(a.query, (word) =>
@@ -30,15 +41,21 @@ export const ls = Command.make(
         ? Effect.map(findView(word.slice(1)), (v) => v.query)
         : Effect.succeed(word),
     );
-    const notes = yield* (yield* Client).list({
+    const search = {
       q: expanded.join(" ") || undefined,
       tag: a.tag,
       kind: Option.getOrUndefined(a.kind),
       author: Option.getOrUndefined(a.author),
       parent: Option.getOrUndefined(a.parent),
-      limit: Option.getOrUndefined(a.limit),
-    });
-    yield* out(notes, () => notes.map(line).join("\n") || "(no notes)");
+    };
+    const client = yield* Client;
+    if (a.count) {
+      const counted = yield* client.count(search);
+      yield* out(counted, () => String(counted.count));
+    } else {
+      const notes = yield* client.list({ ...search, limit: Option.getOrUndefined(a.limit) });
+      yield* out(notes, () => notes.map(line).join("\n") || "(no notes)");
+    }
   }, reported),
 ).pipe(
   Command.withAlias("list"),

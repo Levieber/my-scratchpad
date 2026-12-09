@@ -5,7 +5,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { describeE2E, eventually, row, settled, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, rail, row, settled, useApp } from "@test/e2e/support";
 import type { Download, Page } from "playwright-core";
 
 import type { ExportArchive } from "@/shared/archive";
@@ -40,7 +40,7 @@ describeE2E("export and import", () => {
 
     const [download] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("button", { name: "Export all" }).click(),
+      page.getByRole("main").getByRole("button", { name: "Export all" }).click(),
     ]);
     expect(download.suggestedFilename()).toMatch(/^pad-export-\d{4}-\d{2}-\d{2}\.json$/);
     const archive = await saved(download);
@@ -51,7 +51,7 @@ describeE2E("export and import", () => {
     await page.getByRole("checkbox", { name: "Include history" }).click();
     const [bare] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("button", { name: "Export all" }).click(),
+      page.getByRole("main").getByRole("button", { name: "Export all" }).click(),
     ]);
     const without = (await saved(bare)).notes.find((n) => n.id === note.id);
     expect(without).toBeDefined();
@@ -63,7 +63,7 @@ describeE2E("export and import", () => {
     const page = await settings();
     const [download] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("button", { name: "Export all" }).click(),
+      page.getByRole("main").getByRole("button", { name: "Export all" }).click(),
     ]);
     const file = join(dir, "backup.json");
     await download.saveAs(file);
@@ -123,7 +123,8 @@ describeE2E("export and import", () => {
     expect(await page.getByRole("button", { name: /Export/ }).count()).toBe(0);
   });
 
-  test("the list's footer exports what the search lists", async () => {
+  // The rail's since #113: Settings' own Export all is the page's (main), this one the rail's.
+  test("the rail exports what the search lists", async () => {
     const zebra = await app.api.create({ title: "Zebra crossing", body: "stripes" });
     await app.api.create({ title: "Unrelated thing", body: "plain" });
     const page = await app.open();
@@ -133,7 +134,7 @@ describeE2E("export and import", () => {
 
     const [download] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("button", { name: "Export these" }).click(),
+      rail(page).getByRole("button", { name: "Export these" }).click(),
     ]);
     const archive = await saved(download);
     expect(archive.notes.map((n) => n.id)).toEqual([zebra.id]);
@@ -144,9 +145,11 @@ describeE2E("export and import", () => {
   test("when the server can't be reached the buttons are disabled, with the reason", async () => {
     const page = await settings();
     await page.route("**/api/export*", (route) => route.abort());
-    await page.getByRole("button", { name: "Export all" }).click();
+    await page.getByRole("main").getByRole("button", { name: "Export all" }).click();
     await eventually(async () =>
-      expect(await page.getByRole("button", { name: "Export all" }).isDisabled()).toBe(true),
+      expect(
+        await page.getByRole("main").getByRole("button", { name: "Export all" }).isDisabled(),
+      ).toBe(true),
     );
     await page.getByText("Export and import need the server.").waitFor();
   });

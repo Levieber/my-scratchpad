@@ -22,6 +22,8 @@ describeE2E("Read and Write", () => {
         "Trip\n\n- [ ] passport\n- [ ]\n- [x] charger\n\nend",
       ),
     );
+    // The note has the canvas (#113): its row, with the count, is back in the list.
+    await page.getByRole("button", { name: "Back to list" }).click();
     await row(page, "Trip").getByText("1/2").waitFor();
   });
 
@@ -66,6 +68,9 @@ describeE2E("Read and Write", () => {
     );
     await page.getByRole("tab", { name: "Write" }).click();
     await page.reload();
+    // The address names the open note, which comes back by itself; then from the list.
+    await page.getByPlaceholder(BODY).waitFor();
+    await page.getByRole("button", { name: "Back to list" }).click();
     await openNote(page, "Mode memory");
     expect(await page.getByPlaceholder(BODY).inputValue()).toBe("Mode memory");
     // A new note opens in Write whatever was picked.

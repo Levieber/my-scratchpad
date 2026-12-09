@@ -8,17 +8,17 @@ import { visibleFirst } from "@/web/lib/listing";
 
 /**
  * The most used tags as chips, and the selected ones wherever they rank; every tag is one search
- * away in the picker. A phone, or the column beside a note (`narrow`), shows fewer, so the list
- * keeps the screen.
+ * away in the picker. A phone shows two, so the toolbar keeps to a few lines and the list keeps the
+ * screen.
  */
-export function TagChips({ narrow }: { narrow: boolean }) {
+export function TagChips() {
   const tags = useTags();
   const { selected, onValueChange } = useTagFilter();
-  const limit = useWide() && !narrow ? 8 : 4;
+  const limit = useWide() ? 8 : 2;
   if (tags.length === 0) return null;
   const shown = visibleFirst(tags, limit, (t) => selected.includes(t.tag));
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
       <MultiChoice
         aria-label="Tags"
         spacing={1.5}

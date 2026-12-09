@@ -1,8 +1,8 @@
 import { lazy, Suspense } from "react";
 
+import { CardMeta } from "@/web/components/notes/card-meta";
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { NoteMenu } from "@/web/components/notes/note-menu";
-import { NoteMeta } from "@/web/components/notes/note-meta";
 import { NoteOpen } from "@/web/components/notes/note-open";
 import { ClickableCard, CoverButton } from "@/web/components/shell/clickable-card";
 import type { Note } from "@/web/lib/api";
@@ -14,8 +14,8 @@ const NoteMarkdown = lazy(() =>
 );
 
 /**
- * One note in the grid: its title (opens it), the start of its body rendered, and, among your own,
- * its menu.
+ * One note in the grid: its title (opens it), the start of its body rendered, among your own its
+ * menu, and its details at the bottom. Cards in a row share its height (the grid stretches them).
  */
 export function NoteCard({
   note: n,
@@ -50,7 +50,7 @@ export function NoteCard({
           </Suspense>
         </div>
       )}
-      <NoteMeta note={n} inPinned={inPinned} kind={kind} className="mt-auto pt-2" />
+      <CardMeta note={n} inPinned={inPinned} kind={kind} />
     </ClickableCard>
   );
 }

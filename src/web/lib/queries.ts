@@ -16,6 +16,8 @@ export const keys = {
   all: [server] as const,
   notes: [server, "notes"] as const,
   list: (q: string, limit: number) => [server, "notes", "list", q, limit] as const,
+  /** How many notes a search finds, every page of them. */
+  count: (q: string) => [server, "notes", "count", q] as const,
   note: (id: string) => [server, "notes", "one", id] as const,
   /** The notes under a page (`none`: at the top). */
   children: (parent: string) => [server, "notes", "children", parent] as const,

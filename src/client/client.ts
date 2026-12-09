@@ -140,6 +140,9 @@ const make = Effect.fnUntraced(function* ({
 
   return {
     list: (q: ListParams = {}) => req<Note[]>("GET", `/api/notes${query(q)}`),
+    /** How many notes the search finds, every page of them. */
+    count: (q: Omit<ListParams, "limit" | "offset"> = {}) =>
+      req<{ count: number }>("GET", `/api/notes/count${query(q)}`),
     get: (id: string) => req<Note>("GET", note(id)),
     /** The notes linking to it with `[[its title]]` or `[[its id]]`. */
     backlinks: (id: string) => req<Note[]>("GET", `${note(id)}/backlinks`),

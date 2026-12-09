@@ -1,7 +1,6 @@
 import { CopyIcon, EllipsisIcon, PencilIcon, SearchIcon, Trash2Icon } from "lucide-react";
 
 import { isLayout, type Layout, LAYOUTS } from "@/shared/layouts";
-import { Button } from "@/web/components/shell/button";
 import {
   Menu,
   MenuContent,
@@ -13,6 +12,7 @@ import {
   MenuSubContent,
   MenuSubTrigger,
   MenuTrigger,
+  RowMenuButton,
 } from "@/web/components/shell/menu";
 import { useChooseLayout } from "@/web/hooks/layout.hook";
 import {
@@ -24,7 +24,6 @@ import {
   useViewMutations,
 } from "@/web/hooks/views.hook";
 import type { View } from "@/web/lib/api";
-import { cn } from "@/web/lib/utils";
 
 /** What a view's layout is called; null is each device's own choice. */
 export const layoutLabel = (layout: string | null) =>
@@ -32,10 +31,10 @@ export const layoutLabel = (layout: string | null) =>
 
 /**
  * A view's menu: rename, change its search, how it is shown, duplicate, delete: what `pad` and MCP
- * can do too (docs/clients.md). Delete asks first (view-dialogs.tsx): a chip has no one-click
+ * can do too (docs/clients.md). Delete asks first (view-dialogs.tsx): the rail has no one-click
  * delete.
  */
-export function ViewMenu({ view: v, active }: { view: View; active: boolean }) {
+export function ViewMenu({ view: v }: { view: View }) {
   const { update, duplicate } = useViewMutations();
   const choose = useChooseLayout();
   const inForce = useActiveView()?.id === v.id;
@@ -55,16 +54,7 @@ export function ViewMenu({ view: v, active }: { view: View; active: boolean }) {
     >
       <MenuTrigger
         disabled={isSaving(v)}
-        render={
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            className={cn(
-              "-ml-1 rounded-full text-muted-foreground hover:bg-transparent",
-              active && "text-background hover:text-background",
-            )}
-          />
-        }
+        render={<RowMenuButton size="icon-xs" className="flex-none" />}
         aria-label={`Options for the view "${v.name}"`}
       >
         <EllipsisIcon />

@@ -12,3 +12,15 @@ export const keysOf = (shortcut: string, mac = MAC): string[] =>
 /** The shortcut as text, where a <kbd> can't go (a placeholder): "⌘K", or "Ctrl+K". */
 export const shortcutText = (shortcut: string, mac = MAC): string =>
   keysOf(shortcut, mac).join(mac ? "" : "+");
+
+/**
+ * The shortcut as `aria-keyshortcuts` spells it, in the DOM's key names: `Mod` is either Control
+ * or Meta (the handlers take both), so `"Mod+K"` is "Control+K Meta+K"; `"Ctrl+Alt+N"` is
+ * "Control+Alt+N".
+ */
+export const ariaKeysOf = (shortcut: string): string => {
+  const spelled = shortcut.replace("Ctrl", "Control");
+  return spelled.includes("Mod")
+    ? `${spelled.replace("Mod", "Control")} ${spelled.replace("Mod", "Meta")}`
+    : spelled;
+};

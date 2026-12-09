@@ -168,7 +168,7 @@
   @apply content-column relative overflow-y-auto scrollbar-gutter-stable;
 }
 
-/* A column above or below a scroll-column (the search, the footer): it keeps the same gutter, so
+/* A column above or below a scroll-column (a page's header and toolbar): it keeps the same gutter, so
    their edges line up. Only a scroll container keeps one, hence overflow-hidden, and with it the
    column no longer shrinks below its contents in a flex column (min-height: auto is 0 there), so
    it is flex-none too. */

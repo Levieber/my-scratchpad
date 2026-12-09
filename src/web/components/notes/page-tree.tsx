@@ -10,21 +10,10 @@ import { Hint } from "@/web/components/shell/hint";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { Row } from "@/web/components/shell/row";
 import type { Listed } from "@/web/hooks/listed.hook";
+import { togglePage, usePageOpen } from "@/web/hooks/open-pages.hook";
 import { MOST, useSubpages } from "@/web/hooks/pages.hook";
-import { useStore } from "@/web/hooks/store.hook";
 import type { Note } from "@/web/lib/api";
-import { Store } from "@/web/lib/store";
 import { cn } from "@/web/lib/utils";
-
-// Which pages are open, kept while the app is: switching layout or opening a note keeps them, and
-// a page opened in one tree (the main list, an embed) is open in the others too.
-const expanded = new Store<ReadonlySet<string>>(new Set());
-
-const toggle = (id: string) => {
-  const next = new Set(expanded.get());
-  if (!next.delete(id)) next.add(id);
-  expanded.set(next);
-};
 
 /**
  * The notes as pages under pages. Without a search, from the pages at the top; with one, its
@@ -86,7 +75,7 @@ function PageNode({
   currentId: string | undefined;
 }) {
   const { editable } = useLayoutSettings();
-  const open = useStore(expanded).has(n.id) && editable;
+  const open = usePageOpen(n.id) && editable;
   const current = currentId === n.id;
   return (
     <li>
@@ -103,7 +92,7 @@ function PageNode({
               className="text-muted-foreground"
               aria-expanded={open}
               aria-label={`${open ? "Close" : "Open"} the pages under "${n.title}"`}
-              onClick={() => toggle(n.id)}
+              onClick={() => togglePage(n.id)}
             >
               <ChevronRightIcon className={cn("transition-transform", open && "rotate-90")} />
             </DisclosureButton>

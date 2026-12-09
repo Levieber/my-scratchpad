@@ -1,7 +1,12 @@
 import { EllipsisIcon, Link2Icon, PinIcon, PinOffIcon, Trash2Icon } from "lucide-react";
 
-import { Button } from "@/web/components/shell/button";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/web/components/shell/menu";
+import {
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuTrigger,
+  RowMenuButton,
+} from "@/web/components/shell/menu";
 import { removeNote } from "@/web/hooks/editor.hook";
 import { useUnsyncedIds } from "@/web/hooks/pending.hook";
 import { usePinOf, usePinToggle } from "@/web/hooks/pins.hook";
@@ -39,16 +44,7 @@ export function NoteMenu({
       <MenuTrigger
         // Pin and Move to draw the note elsewhere (Pinned, another column): focus follows it.
         focusKey={`note-menu:${n.id}`}
-        render={
-          <Button
-            variant="ghost"
-            size="icon"
-            className={cn(
-              "text-muted-foreground desktop-mouse:size-7 desktop-mouse:opacity-0 desktop-mouse:group-hover/row:opacity-100 desktop-mouse:focus-visible:opacity-100 desktop-mouse:data-open:opacity-100",
-              className,
-            )}
-          />
-        }
+        render={<RowMenuButton size="icon" className={cn("desktop-mouse:size-7", className)} />}
         aria-label={`Options for "${n.title}"`}
       >
         <EllipsisIcon />

@@ -34,6 +34,8 @@ export type LayoutSettings = (
   roomy: boolean;
   /** Inside a note: narrower grid cards. */
   compact: boolean;
+  /** The page's toolbar holds the board's Columns picker (the main list), not the board. */
+  columnsInToolbar?: boolean;
   /** The table's columns, in order. */
   columns: readonly TableColumn[];
   options: LayoutOptions;

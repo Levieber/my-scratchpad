@@ -2,7 +2,17 @@
 // desktop's, from the keyboard, offline, and from a link opened somewhere else.
 import { expect, test } from "bun:test";
 
-import { describeE2E, eventually, focused, useApp, violations } from "@test/e2e/support";
+import {
+  describeE2E,
+  eventually,
+  focused,
+  openView,
+  rail,
+  railViews,
+  saveView,
+  useApp,
+  violations,
+} from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
 import type { View } from "@/shared/domain";
@@ -40,11 +50,12 @@ describeE2E("layouts", () => {
       expect(found).toEqual(Object.fromEntries(LAYOUTS.map((l) => [l.key, []])));
     }, 20_000);
 
-  test("keyboard only: from the search to the picker, arrows, and Space", async () => {
+  test("keyboard only: the picker's arrows, and Space", async () => {
     await app.api.create({ body: "keyboard layouts" });
     const page = await app.open();
-    await page.getByRole("combobox", { name: "Search" }).focus();
-    await page.keyboard.press("Tab");
+    // The search is the rail's since #113, so Tab from it goes through the rail: the picker is one
+    // tab stop of the page's toolbar, its chosen layout the one focused.
+    await page.getByRole("radio", { name: "List" }).focus();
     expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe(
       "List",
     );
@@ -124,9 +135,7 @@ describeE2E("layouts", () => {
     const page = await app.open();
     await page.getByRole("combobox", { name: "Search" }).fill("#sorted");
     await pick(page, "Table");
-    await page.getByRole("button", { name: "Save this search" }).click();
-    await page.getByPlaceholder("Name this view").fill("Sorted");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await saveView(page, "Sorted");
     await eventually(async () =>
       expect((await views()).find((v) => v.name === "Sorted")).toMatchObject({ layout: "table" }),
     );
@@ -145,10 +154,7 @@ describeE2E("layouts", () => {
     // Somewhere else, with another preference, the view still says table.
     const other = await app.open(1280);
     await pick(other, "Grid");
-    await other
-      .getByRole("group", { name: "Saved views" })
-      .getByRole("button", { name: "Sorted", exact: true })
-      .click();
+    await openView(other, "Sorted");
     await shownAs(other, "table");
   }, 20_000);
 
@@ -162,9 +168,7 @@ describeE2E("layouts", () => {
     await page.getByRole("button", { name: "Show" }).click();
     await page.getByRole("region", { name: "urgent" }).waitFor();
 
-    await page.getByRole("button", { name: "Save this search" }).click();
-    await page.getByPlaceholder("Name this view").fill("Columns");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await saveView(page, "Columns");
     await eventually(async () =>
       expect((await views()).find((v) => v.name === "Columns")).toMatchObject({
         layout: "board",
@@ -173,32 +177,28 @@ describeE2E("layouts", () => {
     );
   }, 20_000);
 
-  test("a view's chip shows its layout's icon, the picker's, and none without a layout", async () => {
+  test("a view in the rail shows its layout's icon, the picker's, and a search's without a layout", async () => {
     await app.api.saveView({ name: "Iconed", query: "#iconed", layout: "board" });
     await app.api.saveView({ name: "Plain", query: "#plain" });
     const page = await app.open(1280);
-    const chips = page.getByRole("group", { name: "Saved views" });
     const icon = (name: string) =>
-      chips.getByRole("button", { name, exact: true }).locator("svg").getAttribute("class");
+      railViews(page).getByRole("link", { name, exact: true }).locator("svg").getAttribute("class");
     const board = await page
       .getByRole("radiogroup", { name: "Layout" })
       .getByRole("radio", { name: "Board" })
       .locator("svg")
       .getAttribute("class");
     expect(await icon("Iconed")).toBe(board);
-    expect(
-      await chips.getByRole("button", { name: "Plain", exact: true }).locator("svg").count(),
-    ).toBe(0);
+    // A rail's places line up by their icons (#113): a view leaving the layout to each device
+    // shows it is a search, not a layout it doesn't have.
+    expect(await icon("Plain")).toContain("lucide-search");
   }, 20_000);
 
   test("board: status columns by default, and No status hidden from the view's options", async () => {
     await app.api.create({ title: "Unsorted", body: "x", tags: ["hidenone"] });
     await app.api.saveView({ name: "Hide none", query: "#hidenone", layout: "board" });
     const page = await app.open(1280);
-    await page
-      .getByRole("group", { name: "Saved views" })
-      .getByRole("button", { name: "Hide none", exact: true })
-      .click();
+    await openView(page, "Hide none");
     await shownAs(page, "board");
     const headings = page.locator("nav[aria-label=Notes] section[aria-label]");
     await eventually(async () =>
@@ -300,13 +300,16 @@ describeE2E("layouts", () => {
     const p = await app.open(1280, "/?layout=pages");
     await shownAs(p, "pages");
     // Its name says what it will do next, so it is found by the part that stays.
-    const toggle = p.getByRole("button", { name: /the pages under "Pages project"/ });
+    // The layout's tree, not the rail's (#113), which holds the same page.
+    const toggle = p
+      .getByRole("list", { name: "Pages" })
+      .getByRole("button", { name: /the pages under "Pages project"/ });
     await toggle.focus();
     await p.keyboard.press("Enter");
     await eventually(async () => expect(await toggle.getAttribute("aria-expanded")).toBe("true"));
     await p.getByRole("button", { name: "Pages spec", exact: true }).click();
-    // Beside the open note the tree stays: it is how one moves between pages.
-    await shownAs(p, "pages");
+    // The note takes the canvas (#113); the rail's tree is how one moves between pages.
+    await rail(p).getByRole("link", { name: "Pages project" }).waitFor();
 
     const crumbs = p.getByRole("navigation", { name: "Breadcrumb" });
     await crumbs.getByRole("button", { name: "Pages project" }).click();

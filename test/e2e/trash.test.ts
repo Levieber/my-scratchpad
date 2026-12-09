@@ -2,7 +2,16 @@
 // Undo, and Settings › Recently deleted restores or ends what was deleted.
 import { expect, test } from "bun:test";
 
-import { describeE2E, eventually, openNote, row, useApp, violations } from "@test/e2e/support";
+import {
+  describeE2E,
+  eventually,
+  openNote,
+  railViews,
+  row,
+  saveViewDialog,
+  useApp,
+  violations,
+} from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
 import type { View } from "@/shared/domain";
@@ -22,18 +31,19 @@ describeE2E("recently deleted", () => {
   const views = () => api<View[]>("GET", "/api/views");
   const trash = () => api<Trash>("GET", "/api/trash");
 
-  const viewsGroup = (page: Page) => page.getByRole("group", { name: "Saved views" });
+  // The rail's views since #113, where a view is a place: a link.
+  const viewsGroup = railViews;
   const menuOf = (page: Page, name: string) =>
     page.getByRole("button", { name: `Options for the view "${name}"` });
 
-  test("a view's chip has no one-click delete: its menu asks first, naming the search and layout, then offers Undo", async () => {
+  test("a view in the rail has no one-click delete: its menu asks first, naming the search and layout, then offers Undo", async () => {
     await api("POST", "/api/views", {
       name: "Checklists",
       query: "#home kind:reference",
       layout: "grid",
     });
     const page = await app.open(1280);
-    await viewsGroup(page).getByRole("button", { name: "Checklists", exact: true }).waitFor();
+    await viewsGroup(page).getByRole("link", { name: "Checklists", exact: true }).waitFor();
     expect(await page.getByRole("button", { name: /^Delete view/ }).count()).toBe(0);
 
     await menuOf(page, "Checklists").click();
@@ -51,7 +61,7 @@ describeE2E("recently deleted", () => {
     await dialog.getByRole("button", { name: "Delete view" }).click();
 
     await viewsGroup(page)
-      .getByRole("button", { name: "Checklists", exact: true })
+      .getByRole("link", { name: "Checklists", exact: true })
       .waitFor({ state: "detached" });
     const toast = page.getByText('Deleted the view "Checklists"');
     await toast.waitFor();
@@ -59,7 +69,7 @@ describeE2E("recently deleted", () => {
       expect((await trash()).views.map((v) => v.name)).toEqual(["Checklists"]),
     );
     await page.getByRole("button", { name: "Undo" }).click();
-    await viewsGroup(page).getByRole("button", { name: "Checklists", exact: true }).waitFor();
+    await viewsGroup(page).getByRole("link", { name: "Checklists", exact: true }).waitFor();
     expect((await views()).find((v) => v.name === "Checklists")).toMatchObject({ layout: "grid" });
     expect((await trash()).views).toEqual([]);
   }, 20_000);
@@ -82,12 +92,12 @@ describeE2E("recently deleted", () => {
     await page.getByText("A view in Recently deleted has this name").waitFor();
     await field.fill("Mail");
     await page.getByRole("button", { name: "Rename", exact: true }).click();
-    await viewsGroup(page).getByRole("button", { name: "Mail", exact: true }).waitFor();
+    await viewsGroup(page).getByRole("link", { name: "Mail", exact: true }).waitFor();
     expect((await views()).find((v) => v.id === kept.id)?.name).toBe("Mail");
 
     // Saving the search in force under the trashed view's name is refused the same way.
     await page.getByRole("combobox", { name: "Search" }).fill("#elsewhere");
-    await page.getByRole("button", { name: "Save this search" }).click();
+    await saveViewDialog(page);
     await page.getByRole("textbox", { name: "View name" }).fill("someday");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await page.getByText("A view in Recently deleted has this name").waitFor();
@@ -126,7 +136,7 @@ describeE2E("recently deleted", () => {
   test("Layout: Each device's choice clears the view's layout, and the device's own shows", async () => {
     await api("POST", "/api/views", { name: "Devices", query: "#devices", layout: "table" });
     const page = await app.open(1280);
-    await viewsGroup(page).getByRole("button", { name: "Devices", exact: true }).click();
+    await viewsGroup(page).getByRole("link", { name: "Devices", exact: true }).click();
     await page.locator("nav[aria-label=Notes][data-layout=table]").waitFor();
     await menuOf(page, "Devices").click();
     await page.getByRole("menuitem", { name: "Layout: table" }).click();
@@ -149,8 +159,10 @@ describeE2E("recently deleted", () => {
     await row(page, "Undo me").waitFor({ state: "detached" });
     await page.getByText('Deleted "Undo me"').waitFor();
     await page.getByRole("button", { name: "Undo" }).click();
-    await row(page, "Undo me").waitFor();
-    expect(await page.getByPlaceholder("Title").inputValue()).toBe("Undo me");
+    // Back open, on the canvas (#113): the list gives way to it.
+    await eventually(async () =>
+      expect(await page.getByPlaceholder("Title").inputValue()).toBe("Undo me"),
+    );
   }, 20_000);
 
   test("Settings › Recently deleted restores a note, and deletes a view permanently after saying backups keep it", async () => {
@@ -185,8 +197,8 @@ describeE2E("recently deleted", () => {
   test("a phone shows a view's menu and its dialogs within the screen", async () => {
     await api("POST", "/api/views", { name: "Phone view", query: "#phone" });
     const page = await app.open(320);
-    // A phone shows three chips, the view in force always among them.
-    await page.getByRole("combobox", { name: "Search" }).fill("#phone");
+    // A phone's views are in the drawer behind ☰ (#113).
+    await page.getByRole("button", { name: "Open navigation" }).click();
     await menuOf(page, "Phone view").click();
     await page.getByRole("menu").waitFor();
     expect(await violations(page)).toEqual([]);

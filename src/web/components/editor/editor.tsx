@@ -21,20 +21,14 @@ const History = lazy(() =>
 
 const setBody = (body: string) => session.edit({ body });
 
-/** The right column: the open note's form, or its history. */
-export function Editor({
-  listHidden,
-  onToggleList,
-}: {
-  listHidden: boolean;
-  onToggleList: () => void;
-}) {
+/** The open note's form, or its history, on the whole canvas beside the rail. */
+export function Editor() {
   const { draft, current, showHistory, saveState, saveError, mode, external } = useEditor();
   useLiveOpenNote();
   return (
-    <main className="@container/editor flex min-h-0 flex-col gap-2.5 px-5 py-3.5 max-wide:px-4 max-wide:py-3">
+    <main className="@container/editor flex min-h-0 min-w-0 flex-1 flex-col gap-2.5 px-5 py-3.5 max-wide:px-4 max-wide:py-3">
       <Breadcrumbs note={current} />
-      <EditorToolbar listHidden={listHidden} onToggleList={onToggleList} />
+      <EditorToolbar />
       {!showHistory && <RenameLinksBanner />}
       {showHistory && current ? (
         <Suspense

@@ -1,8 +1,10 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 
 import { Button } from "@/web/components/shell/button";
+import { Hint } from "@/web/components/shell/hint";
 import { Menu, MenuContent, MenuItem, MoreActionsTrigger } from "@/web/components/shell/menu";
 import { SectionLabel } from "@/web/components/shell/section-label";
+import { ariaKeysOf } from "@/web/lib/keys";
 import { cn } from "@/web/lib/utils";
 
 const APP = "Scratchpad";
@@ -38,7 +40,7 @@ export function Page({
     <main
       data-slot="pad-page"
       className={cn(
-        "flex h-full min-h-0 min-w-0 flex-col [--gutter:1.25rem] max-wide:[--gutter:1rem]",
+        "flex h-full min-h-0 min-w-0 flex-1 flex-col [--gutter:1.25rem] max-wide:[--gutter:1rem]",
         WIDTH[width],
       )}
     >
@@ -66,6 +68,8 @@ export type PageAction = {
   primary?: boolean;
   destructive?: boolean;
   disabled?: boolean;
+  /** Its shortcut, as `Hint` writes it (`"Ctrl+Alt+N"`), shown on hover and said to a reader. */
+  keys?: string;
 };
 
 /**
@@ -99,22 +103,38 @@ export function PageHeader({
       if (document.title === mine) document.title = APP;
     };
   }, [title]);
-  useEffect(() => heading.current?.focus(), []);
+  // A page that arrives because the person is typing (the rail's search brings the notes back)
+  // leaves the field its focus, or the next key would be lost.
+  useEffect(() => {
+    const active = document.activeElement;
+    if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) return;
+    heading.current?.focus();
+  }, []);
 
   const primary = actions.filter((a) => a.primary);
   const rest = actions.filter((a) => !a.primary);
-  const button = (a: PageAction) => (
-    <Button
-      key={a.value}
-      variant={a.primary ? "default" : "outline"}
-      destructive={a.destructive}
-      disabled={a.disabled}
-      onClick={() => onAction?.(a.value)}
-    >
-      {a.icon}
-      {a.label}
-    </Button>
-  );
+  const button = (a: PageAction) => {
+    const b = (
+      <Button
+        key={a.value}
+        variant={a.primary ? "default" : "outline"}
+        destructive={a.destructive}
+        disabled={a.disabled}
+        aria-keyshortcuts={a.keys && ariaKeysOf(a.keys)}
+        onClick={() => onAction?.(a.value)}
+      >
+        {a.icon}
+        {a.label}
+      </Button>
+    );
+    return a.keys ? (
+      <Hint key={a.value} label={a.label} keys={a.keys}>
+        {b}
+      </Hint>
+    ) : (
+      b
+    );
+  };
 
   return (
     <header
@@ -192,11 +212,14 @@ export function PageSection({
   description,
   children,
 }: {
-  id: string;
+  /** Names its heading's id; one of its own when left out. */
+  id?: string;
   title: string;
   description?: ReactNode;
   children: ReactNode;
 }) {
+  const own = useId();
+  id ??= own;
   return (
     <section
       data-slot="pad-page-section"
