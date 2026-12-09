@@ -128,7 +128,8 @@ describe("tap targets (WCAG 2.2: 24 x 24 px)", () => {
   ])
     test(`every size of ${file} is at least 24 px tall`, () => {
       const all = sizes(file);
-      expect(all.length).toBeGreaterThan(1);
+      // Found, so the check below checks something (the chips have one size since #113).
+      expect(all.length).toBeGreaterThan(0);
       expect(all.filter(({ classes }) => height(classes) < 24).map(({ name }) => name)).toEqual([]);
     });
 

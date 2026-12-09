@@ -24,7 +24,6 @@ import {
   useViewMutations,
 } from "@/web/hooks/views.hook";
 import type { View } from "@/web/lib/api";
-import { cn } from "@/web/lib/utils";
 
 /** What a view's layout is called; null is each device's own choice. */
 export const layoutLabel = (layout: string | null) =>
@@ -32,10 +31,10 @@ export const layoutLabel = (layout: string | null) =>
 
 /**
  * A view's menu: rename, change its search, how it is shown, duplicate, delete: what `pad` and MCP
- * can do too (docs/clients.md). Delete asks first (view-dialogs.tsx): a chip has no one-click
+ * can do too (docs/clients.md). Delete asks first (view-dialogs.tsx): the rail has no one-click
  * delete.
  */
-export function ViewMenu({ view: v, active }: { view: View; active: boolean }) {
+export function ViewMenu({ view: v }: { view: View }) {
   const { update, duplicate } = useViewMutations();
   const choose = useChooseLayout();
   const inForce = useActiveView()?.id === v.id;
@@ -59,10 +58,8 @@ export function ViewMenu({ view: v, active }: { view: View; active: boolean }) {
           <Button
             variant="ghost"
             size="icon-xs"
-            className={cn(
-              "-ml-1 rounded-full text-muted-foreground hover:bg-transparent",
-              active && "text-background hover:text-background",
-            )}
+            // As a note's menu: always there on a phone, shown on the row's hover with a mouse.
+            className="flex-none text-muted-foreground desktop-mouse:opacity-0 desktop-mouse:group-hover/row:opacity-100 desktop-mouse:focus-visible:opacity-100 desktop-mouse:data-open:opacity-100"
           />
         }
         aria-label={`Options for the view "${v.name}"`}

@@ -1,23 +1,20 @@
 import { isLayout, LAYOUTS } from "@/shared/layouts";
 import { LayoutIcon } from "@/web/components/notes/layout-icon";
-import { SingleChoice, SingleChoiceItem } from "@/web/components/shell/choice";
+import { Segmented, SegmentedItem } from "@/web/components/shell/choice";
 import { Hint } from "@/web/components/shell/hint";
 import { useChooseLayout, useLayout } from "@/web/hooks/layout.hook";
 
 /**
- * How the search in force is shown: every layout this app knows (shared/layouts.ts), as a radio
- * group (one tab stop, arrow keys inside).
+ * How the search in force is shown: every layout this app knows (shared/layouts.ts), as a
+ * segmented track of icons (one tab stop, arrow keys inside).
  */
-export function LayoutPicker() {
+export function LayoutPicker({ className }: { className?: string }) {
   const { layout } = useLayout();
   const choose = useChooseLayout();
   return (
-    <SingleChoice
+    <Segmented
       aria-label="Layout"
-      variant="outline"
-      size="sm"
-      spacing={0}
-      className="flex-none"
+      className={className}
       value={layout}
       onValueChange={(next) => {
         if (isLayout(next)) choose(next);
@@ -25,11 +22,11 @@ export function LayoutPicker() {
     >
       {LAYOUTS.map(({ key, label }) => (
         <Hint key={key} label={label}>
-          <SingleChoiceItem value={key} aria-label={label} className="h-9 px-2.5">
+          <SegmentedItem value={key} aria-label={label} className="px-2">
             <LayoutIcon layout={key} />
-          </SingleChoiceItem>
+          </SegmentedItem>
         </Hint>
       ))}
-    </SingleChoice>
+    </Segmented>
   );
 }

@@ -14,8 +14,9 @@ export function ListEnd({ listed }: { listed: Listed }) {
   useEffect(() => {
     const el = more.current;
     if (!canLoadMore || loading || !el) return undefined;
-    // The list scrolls inside its own area; the page itself doesn't.
-    const root = el.closest("nav");
+    // The list scrolls in its page's body (the design layer's pad-page-body); the page itself
+    // doesn't. Elsewhere (an embedded view) the viewport is the root.
+    const root = el.closest("[data-slot=pad-page-body]");
     const seen = new IntersectionObserver(
       (entries) => {
         // Chromium can batch an initial off-screen entry and a quick scroll into one callback;

@@ -1,37 +1,27 @@
-import {
-  ArrowLeftIcon,
-  Link2Icon,
-  PanelLeftCloseIcon,
-  PanelLeftOpenIcon,
-  PinIcon,
-  Trash2Icon,
-} from "lucide-react";
+import { ArrowLeftIcon, Link2Icon, PinIcon, Trash2Icon } from "lucide-react";
 
 import { EditorMenu } from "@/web/components/editor/editor-menu";
 import { Button } from "@/web/components/shell/button";
-import { DisclosureButton } from "@/web/components/shell/disclosure-button";
 import { Hint } from "@/web/components/shell/hint";
 import { IconButton } from "@/web/components/shell/icon-button";
 import { Input } from "@/web/components/shell/text-input";
 import { Toggle } from "@/web/components/shell/toggle";
+import { RailToggle } from "@/web/components/shell/workspace-rail";
 import { removeNote, useEditor } from "@/web/hooks/editor.hook";
 import { useUnsyncedIds } from "@/web/hooks/pending.hook";
 import { usePinOf, usePinToggle } from "@/web/hooks/pins.hook";
 import { shareNote, useShareOf } from "@/web/hooks/shares.hook";
+import { useWide } from "@/web/hooks/wide.hook";
 import { session } from "@/web/lib/session";
 import { cn } from "@/web/lib/utils";
 
 /**
- * The editor's top row: back, the list, the title, and what can be done to the note: as buttons on
- * a wide screen, in one menu on a phone (editor-menu.tsx), so the title keeps the row.
+ * The editor's top row: back, the rail (hidden for focus on a wide screen), the title, and what
+ * can be done to the note: as buttons on a wide screen, in one menu on a phone (editor-menu.tsx),
+ * so the title keeps the row.
  */
-export function EditorToolbar({
-  listHidden,
-  onToggleList,
-}: {
-  listHidden: boolean;
-  onToggleList: () => void;
-}) {
+export function EditorToolbar() {
+  const wide = useWide();
   const { draft, current, showHistory } = useEditor();
   const pin = usePinOf()(current?.id);
   const togglePin = usePinToggle();
@@ -46,14 +36,8 @@ export function EditorToolbar({
       <IconButton label="Back to list" onClick={session.close}>
         <ArrowLeftIcon />
       </IconButton>
-      <DisclosureButton
-        className="max-wide:hidden"
-        label={listHidden ? "Show note list" : "Hide note list"}
-        aria-expanded={!listHidden}
-        onClick={onToggleList}
-      >
-        {listHidden ? <PanelLeftOpenIcon /> : <PanelLeftCloseIcon />}
-      </DisclosureButton>
+      {/* A phone's way out of a note is Back; its drawer is the list's (#114 redesigns this row). */}
+      {wide && <RailToggle />}
       <Input
         className="h-auto flex-[1_1_8rem] border-transparent bg-transparent pl-1 text-xl font-bold shadow-none dark:bg-transparent"
         aria-label="Title"

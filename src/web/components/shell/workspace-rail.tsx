@@ -1,10 +1,8 @@
 import { MenuIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
-import { createContext, type ReactNode, use, useEffect, useId, useMemo, useState } from "react";
+import { createContext, type ReactNode, use, useEffect, useMemo, useState } from "react";
 
 import { Dialog, DialogContent } from "@/web/components/shell/dialog";
 import { DisclosureButton } from "@/web/components/shell/disclosure-button";
-import { Row } from "@/web/components/shell/row";
-import { SectionLabel } from "@/web/components/shell/section-label";
 import { useWide } from "@/web/hooks/wide.hook";
 import { cn } from "@/web/lib/utils";
 
@@ -24,6 +22,17 @@ const useRail = () => {
   if (!rail) throw new Error("The workspace rail's parts go inside a Workspace.");
   return rail;
 };
+
+/**
+ * What a page needs of the frame: whether the rail sits beside it now (a wide screen, not
+ * collapsed), so the page leads with what the rail would have offered (New); and closing the
+ * drawer, for an action in it that goes somewhere without being a `RailItem` (New, Export).
+ */
+export function useWorkspace() {
+  const { collapsed, setDrawerOpen } = useRail();
+  const wide = useWide();
+  return { railBeside: wide && !collapsed, closeDrawer: () => setDrawerOpen(false) };
+}
 
 /**
  * The app's frame: the workspace rail beside the page. It holds whether the rail is collapsed (a
@@ -80,7 +89,10 @@ export function WorkspaceRail({
     >
       {header && <div className="flex flex-none flex-col gap-2.5 p-3 pb-2.5">{header}</div>}
       <nav aria-label="Workspace navigation" className="flex min-h-0 flex-1 flex-col">
-        <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-2 pt-0.5 pb-3">
+        <div
+          data-slot="pad-rail-groups"
+          className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-2 pt-0.5 pb-3"
+        >
           {children}
         </div>
         {utilities && (
@@ -90,9 +102,9 @@ export function WorkspaceRail({
         )}
       </nav>
       {footer && (
-        <div className="flex flex-none items-center justify-between gap-2 border-t border-border px-3.5 py-2 text-xs text-muted-foreground">
+        <footer className="flex flex-none flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-border px-3.5 py-2 text-xs text-muted-foreground">
           {footer}
-        </div>
+        </footer>
       )}
     </aside>
   );
@@ -103,96 +115,11 @@ export function WorkspaceRail({
       <DialogContent
         aria-label="Workspace"
         showCloseButton={false}
-        className="top-0 left-0 block h-dvh w-68 max-w-[85vw] translate-x-0 translate-y-0 rounded-none p-0 ring-0 data-open:slide-in-from-left"
+        className="top-0 left-0 block h-dvh w-68 max-w-[85vw] translate-x-0 translate-y-0 rounded-none p-0 ring-0 data-open:zoom-in-100 data-open:slide-in-from-left"
       >
         {body}
       </DialogContent>
     </Dialog>
-  );
-}
-
-/**
- * A labelled part of the rail (Views, Pages), a group named by its label; or the unlabelled first
- * one (Home), a plain block, since a group without a name says nothing.
- */
-export function RailGroup({ label, children }: { label?: string; children: ReactNode }) {
-  const id = useId();
-  const Group = label ? "fieldset" : "div";
-  return (
-    <Group
-      data-slot="pad-rail-group"
-      aria-labelledby={label ? id : undefined}
-      className="flex min-w-0 flex-col gap-0.5"
-    >
-      {label && (
-        <SectionLabel id={id} render={<div />} className="px-2 pt-0.5 pb-1">
-          {label}
-        </SectionLabel>
-      )}
-      {children}
-    </Group>
-  );
-}
-
-/**
- * A place in the rail: its icon, its name, and how many it holds, every count in the same quiet
- * muted figures. A `Row` drawn as a link: the page open now is `current`, said as
- * `aria-current="page"` and drawn as the open row is. Its `href` is the real address; its
- * `onClick` routes inside the app (`preventDefault`, then `go()`), as the footer's links do.
- * Going somewhere closes the drawer.
- */
-export function RailItem({
-  href,
-  icon,
-  count,
-  current = false,
-  className,
-  children,
-  onClick,
-  ...props
-}: React.ComponentProps<"a"> & {
-  href: string;
-  icon: ReactNode;
-  count?: number;
-  current?: boolean;
-}) {
-  const { setDrawerOpen } = useRail();
-  return (
-    <Row
-      current={current}
-      render={
-        <a
-          href={href}
-          data-slot="pad-rail-item"
-          aria-current={current ? "page" : undefined}
-          onClick={(event) => {
-            onClick?.(event);
-            setDrawerOpen(false);
-          }}
-          {...props}
-        />
-      }
-      className={cn(
-        "flex min-h-7.5 w-full items-center gap-2 px-2 text-left text-sm focus-ring data-current:font-semibold",
-        className,
-      )}
-    >
-      <span
-        aria-hidden
-        className="flex flex-none text-muted-foreground group-data-current/row:text-primary [&_svg]:size-4"
-      >
-        {icon}
-      </span>
-      <span className="min-w-0 flex-1 truncate">{children}</span>
-      {count !== undefined && (
-        <span
-          data-slot="pad-rail-count"
-          className="flex-none text-xs font-normal text-muted-foreground tabular-nums"
-        >
-          {count}
-        </span>
-      )}
-    </Row>
   );
 }
 

@@ -11,6 +11,7 @@ import { searchRef } from "@/web/hooks/focus";
 import { useTags } from "@/web/hooks/notes.hook";
 import { usePageChoices } from "@/web/hooks/pages.hook";
 import { useSearch } from "@/web/hooks/search.hook";
+import { useShowNotes } from "@/web/hooks/show-notes.hook";
 import { shortcutText } from "@/web/lib/keys";
 import { type Suggestion, suggest, tokenAt } from "@/web/lib/suggest";
 import { cn } from "@/web/lib/utils";
@@ -22,9 +23,12 @@ const pageText = (word: string) => (/^in:/i.test(word) ? word.slice(3).replace(/
  * The search box, which suggests what the word being typed could become: an operator, a tag
  * prefix's values with their counts, a tag, a page for `in:` (picked by title, written as its
  * id). Nothing is highlighted until an arrow key says so, so Enter and typing stay the box's.
+ * Typing shows the list, wherever the person was.
  */
 export function SearchBox() {
-  const { q, filter } = useSearch();
+  const { q } = useSearch();
+  // The results are the list: a note on the canvas, or another page, gives way to it.
+  const filter = useShowNotes();
   const [caret, setCaret] = useState(q.length);
   const [open, setOpen] = useState(false);
   const word = tokenAt(q, Math.min(caret, q.length)).text;

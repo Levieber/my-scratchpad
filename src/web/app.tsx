@@ -7,6 +7,7 @@ import { Shell } from "@/web/components/shell/shell";
 import { Toaster } from "@/web/components/shell/toaster";
 import { TokenDialog } from "@/web/components/shell/token-dialog";
 import { VersionNotice } from "@/web/components/shell/version-notice";
+import { NameViewDialog } from "@/web/components/views/name-view";
 import {
   ChangeSearchDialog,
   DeleteViewDialog,
@@ -34,6 +35,7 @@ export function App() {
         <TokenDialog />
         <DeleteDialog />
         <ShareDialog />
+        <NameViewDialog />
         <RenameViewDialog />
         <ChangeSearchDialog />
         <DeleteViewDialog />

@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test";
 
 import { buildInfo, gitHead } from "@scripts/builds";
-import { describeE2E, useApp, violations } from "@test/e2e/support";
+import { describeE2E, rail, useApp, violations } from "@test/e2e/support";
 
 import { ARCHIVE_VERSION } from "@/shared/archive";
 import { shortCommit } from "@/shared/build";
@@ -16,9 +16,13 @@ const short = shortCommit(head);
 describeE2E("the version", () => {
   const app = useApp();
 
-  test("the footer names the commit the app was built from, linking to it", async () => {
+  test("the rail's footer names the commit the app was built from, linking to it", async () => {
     const page = await app.open(390);
-    const link = page.locator("footer").getByRole("link", { name: /^Version / });
+    // A phone's rail is the drawer behind ☰ (#113).
+    await page.getByRole("button", { name: "Open navigation" }).click();
+    const link = rail(page)
+      .locator("footer")
+      .getByRole("link", { name: /^Version / });
     expect(await link.textContent()).toBe(short);
     expect(await link.getAttribute("href")).toBe(`${buildInfo({}).repo}/commit/${head}`);
     expect(await violations(page)).toEqual([]);
@@ -59,8 +63,9 @@ describeE2E("the version", () => {
     const notice = "The server runs another version (1234abc): reload to get it.";
     await page.getByText(notice).waitFor();
     // Still there on another page: the toast belongs to the app, not to one page. (On a phone it
-    // covers the footer's links until closed, hence the keyboard.)
-    await page.locator("footer").getByRole("link", { name: "Settings" }).focus();
+    // can cover the drawer's links until closed, hence the keyboard.)
+    await page.getByRole("button", { name: "Open navigation" }).click();
+    await rail(page).getByRole("link", { name: "Settings" }).focus();
     await page.keyboard.press("Enter");
     await page.getByRole("heading", { name: "Settings" }).waitFor();
     expect(await page.getByText(notice).count()).toBe(1);

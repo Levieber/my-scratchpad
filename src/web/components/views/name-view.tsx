@@ -1,48 +1,50 @@
 import { useState } from "react";
 
 import { Button } from "@/web/components/shell/button";
-import { ChipButton } from "@/web/components/shell/chip";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/web/components/shell/dialog";
 import { FormField } from "@/web/components/shell/form-field";
-import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/shell/popover";
 import { Input } from "@/web/components/shell/text-input";
 import { refusedName } from "@/web/components/views/view-dialogs";
 import { usePickedFor } from "@/web/hooks/layout.hook";
-import { type NameRefusal, useViewMutations } from "@/web/hooks/views.hook";
+import { useStore } from "@/web/hooks/store.hook";
+import { type NameRefusal, namingView, useViewMutations } from "@/web/hooks/views.hook";
 
 /**
- * Names the search in force. A name already taken is the one failure the person can fix, so the
- * popover stays open and says so.
+ * Names the search in force (the notes' header's Save view). A name already taken is the one
+ * failure the person can fix, so the dialog stays open and says so.
  */
-export function NameView() {
+export function NameViewDialog() {
+  const open = useStore(namingView);
   const { save } = useViewMutations();
   const how = usePickedFor();
-  const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [refusal, setRefusal] = useState<NameRefusal | null>(null);
 
   return (
-    <Popover
+    <Dialog
       open={open}
       onOpenChange={(next) => {
-        setOpen(next);
+        namingView.set(next);
         setName("");
         setRefusal(null);
       }}
     >
-      <PopoverTrigger render={<ChipButton />}>Save this search</PopoverTrigger>
-      <PopoverContent align="start" aria-label="Save this search" className="w-64">
+      <DialogContent className="sm:max-w-sm">
         <form
-          className="flex flex-col gap-2"
+          className="flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault();
             if (!name.trim()) return;
             void (async () => {
               const result = await save(name.trim(), how);
-              if (result === "saved") setOpen(false);
+              if (result === "saved") namingView.set(false);
               else if (result === "taken" || result === "inTrash") setRefusal(result);
             })();
           }}
         >
+          <DialogHeader>
+            <DialogTitle>Save this search</DialogTitle>
+          </DialogHeader>
           <FormField label="View name" error={refusedName(refusal)}>
             <Input
               placeholder="Name this view"
@@ -53,11 +55,11 @@ export function NameView() {
               }}
             />
           </FormField>
-          <Button type="submit" size="sm" className="self-end">
+          <Button type="submit" className="self-end">
             Save
           </Button>
         </form>
-      </PopoverContent>
-    </Popover>
+      </DialogContent>
+    </Dialog>
   );
 }

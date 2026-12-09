@@ -2,7 +2,15 @@
 // approximated from the CSS (test/web/styles.test.ts holds what the CSS alone can prove).
 import { expect, test } from "bun:test";
 
-import { describeE2E, eventually, focused, openNote, useApp, violations } from "@test/e2e/support";
+import {
+  describeE2E,
+  eventually,
+  focused,
+  openNote,
+  saveViewDialog,
+  useApp,
+  violations,
+} from "@test/e2e/support";
 
 const WIDTHS = [320, 390, 1280];
 
@@ -22,7 +30,7 @@ describeE2E("layout", () => {
       screens["list"] = await violations(page);
 
       await page.getByRole("combobox", { name: "Search" }).fill("long title");
-      await page.getByRole("button", { name: "Save this search" }).click();
+      await saveViewDialog(page);
       screens["naming a view"] = await violations(page);
       // Each next step at once, as a person's next press: what was open closes without fading out.
       await page.keyboard.press("Escape");

@@ -19,14 +19,10 @@ const NoteTable = lazy(() =>
   import("@/web/components/notes/note-table").then((m) => ({ default: m.NoteTable })),
 );
 
-/**
- * The layout shown for `layout`: beside an open note the column is for moving between notes, so
- * it is the list, or the pages' tree, which is made for that; a phone's screen shows the list in
- * place of the table, which needs the room.
- */
-export function useShownLayout(layout: Layout, beside = false): Layout {
+/** The layout shown for `layout`: a phone's screen shows the list in place of the table, which needs the room. */
+export function useShownLayout(layout: Layout): Layout {
   const wide = useWide();
-  return (beside && layout !== "pages") || (layout === "table" && !wide) ? "list" : layout;
+  return layout === "table" && !wide ? "list" : layout;
 }
 
 /**
@@ -38,15 +34,12 @@ export function NoteLayout({
   layout,
   listed,
   settings,
-  beside = false,
 }: {
   layout: Layout;
   listed: Listed;
   settings: LayoutSettings;
-  /** Beside the editor rather than the whole screen. */
-  beside?: boolean;
 }) {
-  const shown = useShownLayout(layout, beside);
+  const shown = useShownLayout(layout);
   // A shared note's page says nothing of where a note lives; the tree shows it already.
   const named = settings.editable && shown !== "pages";
   const parents = useParentTitles(

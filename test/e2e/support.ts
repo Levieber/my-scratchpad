@@ -145,8 +145,11 @@ export function useApp({ prebuilt }: { prebuilt?: () => Promise<string> } = {}):
   return app;
 }
 
-/** The list's requests (`GET /api/notes?…`), not a single note's. */
-export const LIST = /\/api\/notes\?/;
+/**
+ * The list's requests (`GET /api/notes?…`): not a single note's, nor the pages under a page (the
+ * rail's tree asks for the notes at the top, `?parent=none`, since #113).
+ */
+export const LIST = /\/api\/notes\?(?!.*parent=)/;
 
 /**
  * Holds the next response to a GET matching `url` (the list's, by default): the server answers at
@@ -192,9 +195,15 @@ export const row = (page: Page, title: string) =>
     .getByRole("listitem")
     .filter({ has: page.getByRole("button", { name: title, exact: true }) });
 
-/** Opens the note from its row in the list. */
-export const openNote = (page: Page, title: string) =>
-  row(page, title).getByRole("button").first().click();
+/**
+ * Opens the note from its row in the list. A note takes the whole canvas (#113), so with one open
+ * the list is first brought back.
+ */
+export async function openNote(page: Page, title: string) {
+  const back = page.getByRole("button", { name: "Back to list" });
+  if (await back.isVisible()) await back.click();
+  await row(page, title).getByRole("button").first().click();
+}
 
 /** Waits two animation frames so any queued state/query updates have painted. */
 export const settled = (page: Page) =>
@@ -277,6 +286,44 @@ export const focused = (page: Page) =>
     const el = document.activeElement as HTMLElement | null;
     return {
       name: el?.getAttribute("aria-label") ?? el?.innerText ?? "",
-      section: el?.closest("section")?.getAttribute("aria-label") ?? null,
+      // Named by its label, or by its heading (a PageSection's, since #113).
+      section: (() => {
+        const s = el?.closest("section");
+        const by = s?.getAttribute("aria-labelledby");
+        return (
+          s?.getAttribute("aria-label") ?? (by && document.getElementById(by)?.textContent) ?? null
+        );
+      })(),
     };
   });
+
+/** The workspace rail (#113): beside the page from `wide` up; on a phone, the drawer behind ☰. */
+export const rail = (page: Page) => page.getByRole("complementary", { name: "Workspace" });
+
+/** The rail's saved views, "All notes" first. */
+export const railViews = (page: Page) => rail(page).getByRole("group", { name: "Views" });
+
+/** Opens the saved view `name` from the rail. */
+export const openView = (page: Page, name: string) =>
+  railViews(page).getByRole("link", { name, exact: true }).click();
+
+/**
+ * Starts saving the search in force as a view, from the notes' header: its Save view button on a
+ * wide screen, an item of its More actions menu on a phone. The dialog is then open.
+ */
+export async function saveViewDialog(page: Page) {
+  const button = page.getByRole("button", { name: "Save view" });
+  if (await button.isVisible()) await button.click();
+  else {
+    await page.locator("main").getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Save view" }).click();
+  }
+  await page.getByRole("dialog", { name: "Save this search" }).waitFor();
+}
+
+/** Saves the search in force as the view `name`. */
+export async function saveView(page: Page, name: string) {
+  await saveViewDialog(page);
+  await page.getByRole("textbox", { name: "View name" }).fill(name);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+}

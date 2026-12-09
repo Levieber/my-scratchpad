@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 
-import { focusSearch, newNote } from "@/web/hooks/focus";
+import { focusSearch } from "@/web/hooks/focus";
+import { startNote } from "@/web/hooks/show-notes.hook";
 import { session } from "@/web/lib/session";
 
 /** Keyboard shortcuts, the share target (/?text=...), and keeping an edit when the tab closes. */
@@ -16,7 +17,7 @@ export function useShortcuts() {
         focusSearch();
       } else if (e.key.toLowerCase() === "n" && e.ctrlKey && e.altKey) {
         e.preventDefault();
-        newNote();
+        startNote();
       } else if (e.key === "s" && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
         void session.save();

@@ -42,9 +42,9 @@ describeE2E("contrast", () => {
       await page.goto("/");
       await page.getByRole("navigation", { name: "Notes" }).waitFor();
       await check("list");
-      // A search, with the chips it adds (Save this search; a board's Columns).
+      // A search, with what it adds (the header's Save view; a board's Columns).
       await page.goto("/?q=Contrast&layout=board");
-      await page.getByRole("button", { name: "Save this search" }).waitFor();
+      await page.getByRole("button", { name: "Save view" }).waitFor();
       await check("search");
 
       await page.goto(`/?note=${note.id}`);

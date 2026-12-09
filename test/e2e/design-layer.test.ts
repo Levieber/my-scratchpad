@@ -8,13 +8,13 @@ describeE2E("design layer DOM contract", () => {
   const app = useApp();
 
   test("live controls emit only pad- slots and the app's state vocabulary", async () => {
-    const note = await app.api.create({
+    await app.api.create({
       title: "Contract note",
       body: "- [x] Done\n- [ ] Todo",
       tags: ["contract", "status:todo"],
     });
-    const page = await app.open(1280, `/?note=${note.id}`);
-    await page.getByPlaceholder("Title").waitFor();
+    // The list, then the note: since #113 a note takes the canvas, without the list beside it.
+    const page = await app.open(1280, "/?q=%23contract");
 
     // Open a note menu to verify data-open on both the trigger and popup, and data-highlighted.
     const trigger = row(page, "Contract note").getByRole("button", {
@@ -35,10 +35,7 @@ describeE2E("design layer DOM contract", () => {
         triggerOpen: document.querySelector("[data-slot=pad-menu-trigger][data-open]") !== null,
         menuOpen: document.querySelector("[data-slot=pad-menu-content][data-open]") !== null,
         highlighted: document.querySelector("[data-slot=pad-menu-item][data-highlighted]") !== null,
-        checked: document.querySelector("[data-slot=pad-checkbox][data-checked]") !== null,
-        radioChecked: document.querySelector("[data-slot=pad-chip-radio][data-checked]") !== null,
-        orientation:
-          document.querySelector("[data-slot=pad-tabs][data-orientation=horizontal]") !== null,
+        radioChecked: document.querySelector("[data-slot=pad-segment][data-checked]") !== null,
       };
     });
 
@@ -47,13 +44,16 @@ describeE2E("design layer DOM contract", () => {
     expect(check.triggerOpen).toBe(true);
     expect(check.menuOpen).toBe(true);
     expect(check.highlighted).toBe(true);
-    expect(check.checked).toBe(true);
     expect(check.radioChecked).toBe(true);
-    expect(check.orientation).toBe(true);
 
-    // Pin the note from the toolbar to verify data-pressed on Toggle.
+    // The note, on its own canvas (#113): its ticked box and its Read / Write tabs.
     await page.keyboard.press("Escape");
     await openNote(page, "Contract note");
+    await page.getByPlaceholder("Title").waitFor();
+    await page.locator("[data-slot=pad-checkbox][data-checked]").waitFor();
+    await page.locator("[data-slot=pad-tabs][data-orientation=horizontal]").waitFor();
+
+    // Pin the note from the toolbar to verify data-pressed on Toggle.
     const pin = page.getByRole("button", { name: "Pin", exact: true });
     await pin.click();
     await eventually(async () => expect(await pin.getAttribute("data-pressed")).not.toBeNull());

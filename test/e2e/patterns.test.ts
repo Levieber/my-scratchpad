@@ -4,7 +4,7 @@
 import { expect, test } from "bun:test";
 
 import { patternProblems } from "@test/e2e/a11y";
-import { describeE2E, openNote, useApp } from "@test/e2e/support";
+import { describeE2E, openNote, saveViewDialog, useApp } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
 const OPEN_MENU = "[role=menu]";
@@ -61,6 +61,8 @@ describeE2E("WAI-ARIA patterns", () => {
     expect(await patternProblems(page, "[role=alertdialog]", "alertdialog")).toEqual([]);
     await gone(page);
 
+    // The note takes the canvas (#113): its row's menu is back in the list.
+    await page.getByRole("button", { name: "Back to list" }).click();
     await page.getByRole("button", { name: 'Options for "Dialogs"' }).click();
     await page.getByRole("menuitem", { name: "Share…" }).click();
     const share = page.getByRole("dialog", { name: /Share/ });
@@ -102,7 +104,7 @@ describeE2E("WAI-ARIA patterns", () => {
     ]);
   });
 
-  test("the popovers: the tag picker, Save this search, the board's Columns", async () => {
+  test("the popovers, and Save view's dialog: the tag picker, naming a search, the board's Columns", async () => {
     await Promise.all(
       Array.from({ length: 12 }, (_, i) =>
         app.api.create({ title: `Popover ${i}`, body: "x", tags: [`pop-${i}`, "status:todo"] }),
@@ -114,7 +116,9 @@ describeE2E("WAI-ARIA patterns", () => {
     await gone(page);
 
     await page.getByRole("combobox", { name: "Search" }).fill("Popover");
-    await page.getByRole("button", { name: "Save this search" }).click();
+    // A dialog since #113: the header's Save view folds into a phone's menu, which can't anchor a
+    // popover.
+    await saveViewDialog(page);
     expect(await patternProblems(page, OPEN_DIALOG, "dialog")).toEqual([]);
     await gone(page);
 

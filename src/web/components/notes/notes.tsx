@@ -4,20 +4,16 @@ import { useLayout } from "@/web/hooks/layout.hook";
 import { useListed } from "@/web/hooks/listed.hook";
 import { useListOptions } from "@/web/hooks/view-option.hook";
 
-/** The notes of the search in force, in the layout chosen for it. */
-export function Notes({
-  beside,
-}: {
-  /** Beside the editor rather than the whole screen. */ beside: boolean;
-}) {
+/** The notes of the search in force, in the layout chosen for it: the notes page's body. */
+export function Notes() {
   const listed = useListed();
   const { layout, unknown } = useLayout();
-  const shown = useShownLayout(layout, beside);
+  const shown = useShownLayout(layout);
   const options = useListOptions();
   return (
-    <nav className="min-h-0 flex-1 scroll-column" aria-label="Notes" data-layout={shown}>
-      {unknown && !beside && (
-        <p className="mx-2.5 mb-2 text-xs text-muted-foreground" role="note">
+    <nav aria-label="Notes" data-layout={shown}>
+      {unknown && (
+        <p className="mb-2 text-xs text-muted-foreground" role="note">
           This view is shown as “{unknown}” in a newer version of the app: update to see it. Here it
           is a list.
         </p>
@@ -25,12 +21,12 @@ export function Notes({
       <NoteLayout
         layout={layout}
         listed={listed}
-        beside={beside}
         settings={{
           editable: true,
           sections: true,
-          roomy: !beside,
+          roomy: true,
           compact: false,
+          columnsInToolbar: true,
           columns: TABLE_COLUMNS,
           options,
         }}
