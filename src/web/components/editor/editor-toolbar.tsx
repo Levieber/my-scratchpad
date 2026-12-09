@@ -23,7 +23,7 @@ import { cn } from "@/web/lib/utils";
  */
 export function EditorToolbar() {
   const wide = useWide();
-  const { draft, current, showHistory } = useEditor();
+  const { draft, current } = useEditor();
   const pin = usePinOf()(current?.id);
   const togglePin = usePinToggle();
   // History and pins live on the server, so a note it hasn't seen yet has neither.
@@ -33,89 +33,94 @@ export function EditorToolbar() {
   const shared = useShareOf()(current?.id) !== undefined;
 
   return (
-    <header data-slot="pad-note-header" className="flex flex-wrap items-center gap-1">
-      <IconButton label="Back to list" onClick={session.close}>
-        <ArrowLeftIcon />
-      </IconButton>
-      {/* A phone's way out of a note is Back; its drawer is the list's. On a wide screen the rail
-          folds away beside it, for a sheet alone on the canvas. */}
-      {wide && <RailToggle />}
-      {/* Where the note sits above its title, as a page's header puts its breadcrumbs. */}
-      <div className="flex min-w-0 flex-[1_1_8rem] flex-col pl-1">
-        <Breadcrumbs note={current} />
-        <Input
-          className="h-auto border-transparent bg-transparent px-0 text-xl font-bold shadow-none dark:bg-transparent"
-          aria-label="Title"
-          placeholder="Title"
-          value={draft.title}
-          onValueChange={(title) => session.edit({ title })}
-        />
-      </div>
-      <Hint label="Reference: reusable rules to check work against (practices, checklists)">
-        <Toggle
-          className="text-caption max-wide:hidden"
-          value={draft.kind === "reference"}
-          onValueChange={(on) => session.edit({ kind: on ? "reference" : "note" })}
+    <header
+      data-slot="pad-note-header"
+      className="flex aligned-column flex-col gap-1 pt-3.5 pb-2.5 max-wide:pt-2.5 max-wide:pb-2"
+    >
+      {/* On a phone breadcrumbs take their own compact line so the title keeps the row. */}
+      {!wide && <Breadcrumbs note={current} />}
+      <div className="flex items-center gap-1">
+        {/* Rail toggle first at wide:, in the same spot as PageHeader on every other screen. */}
+        {wide && <RailToggle />}
+        <IconButton label="Back to list" onClick={session.close}>
+          <ArrowLeftIcon />
+        </IconButton>
+        <div className="flex min-w-0 flex-1 items-center gap-1 pl-1">
+          {wide && <Breadcrumbs note={current} />}
+          <Input
+            className="h-9 min-w-0 flex-1 border-transparent bg-transparent px-1 text-title font-bold shadow-none max-wide:text-base dark:bg-transparent"
+            aria-label="Title"
+            placeholder="Title"
+            value={draft.title}
+            onValueChange={(title) => session.edit({ title })}
+          />
+        </div>
+        <Hint label="Reference: reusable rules to check work against (practices, checklists)">
+          <Toggle
+            className="text-caption max-wide:hidden"
+            value={draft.kind === "reference"}
+            onValueChange={(on) => session.edit({ kind: on ? "reference" : "note" })}
+          >
+            Reference
+          </Toggle>
+        </Hint>
+        <Hint label={pin.hint} disabled={pin.disabled}>
+          <Toggle
+            className="max-wide:hidden"
+            // One name, pressed or not: a toggle's state is aria-pressed, not a new name.
+            aria-label="Pin"
+            value={pin.pinned}
+            disabled={pin.disabled}
+            onValueChange={() => current && togglePin(current)}
+          >
+            <PinIcon />
+          </Toggle>
+        </Hint>
+        <Hint
+          label={
+            unsynced
+              ? "A link can be made once the note has synced"
+              : shared
+                ? "Shared: anyone with the link can read it"
+                : "Share a read-only link"
+          }
+          disabled={noHistory}
         >
-          Reference
-        </Toggle>
-      </Hint>
-      <Hint label={pin.hint} disabled={pin.disabled}>
-        <Toggle
+          <Button
+            variant="ghost"
+            size={shared ? "default" : "icon"}
+            className={cn("max-wide:hidden", shared && "gap-1 px-2 text-caption")}
+            aria-label={shared ? "Shared link" : "Share"}
+            disabled={noHistory}
+            onClick={() => current && shareNote(current)}
+          >
+            <Link2Icon />
+            {shared && "Shared"}
+          </Button>
+        </Hint>
+        <Hint
+          label={unsynced ? "History starts once the note has synced" : "What changed, and when"}
+          disabled={noHistory}
+        >
+          <Button
+            variant="ghost"
+            className="text-caption text-muted-foreground max-wide:hidden"
+            disabled={noHistory}
+            onClick={() => void session.toggleHistory()}
+          >
+            History
+          </Button>
+        </Hint>
+        <IconButton
+          label="Delete"
+          destructive
           className="max-wide:hidden"
-          // One name, pressed or not: a toggle's state is aria-pressed, not a new name.
-          aria-label="Pin"
-          value={pin.pinned}
-          disabled={pin.disabled}
-          onValueChange={() => current && togglePin(current)}
+          onClick={() => removeNote()}
         >
-          <PinIcon />
-        </Toggle>
-      </Hint>
-      <Hint
-        label={
-          unsynced
-            ? "A link can be made once the note has synced"
-            : shared
-              ? "Shared: anyone with the link can read it"
-              : "Share a read-only link"
-        }
-        disabled={noHistory}
-      >
-        <Button
-          variant="ghost"
-          size={shared ? "default" : "icon"}
-          className={cn("max-wide:hidden", shared && "gap-1 px-2 text-caption")}
-          aria-label={shared ? "Shared link" : "Share"}
-          disabled={noHistory}
-          onClick={() => current && shareNote(current)}
-        >
-          <Link2Icon />
-          {shared && "Shared"}
-        </Button>
-      </Hint>
-      <Hint
-        label={unsynced ? "History starts once the note has synced" : "What changed, and when"}
-        disabled={noHistory}
-      >
-        <Toggle
-          className="text-caption max-wide:hidden"
-          value={showHistory}
-          disabled={noHistory}
-          onValueChange={() => void session.toggleHistory()}
-        >
-          History
-        </Toggle>
-      </Hint>
-      <IconButton
-        label="Delete"
-        destructive
-        className="max-wide:hidden"
-        onClick={() => removeNote()}
-      >
-        <Trash2Icon />
-      </IconButton>
-      <EditorMenu className="wide:hidden" />
+          <Trash2Icon />
+        </IconButton>
+        <EditorMenu className="wide:hidden" />
+      </div>
     </header>
   );
 }

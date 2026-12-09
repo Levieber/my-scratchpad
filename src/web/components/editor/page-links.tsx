@@ -13,8 +13,8 @@ export function Trail({ crumbs }: { crumbs: Crumb[] }) {
   return (
     <ol className="flex min-w-0 flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
       {crumbs.map((c) => (
-        <li key={c.id} className="flex min-w-0 items-center gap-x-1">
-          <QuietLinkButton className="max-w-48" onClick={c.open}>
+        <li key={c.id} className="flex max-w-full min-w-0 items-center gap-x-1">
+          <QuietLinkButton className="max-w-48 min-w-0" onClick={c.open}>
             {c.title}
           </QuietLinkButton>
           <ChevronRightIcon className="size-3 flex-none" aria-hidden="true" />

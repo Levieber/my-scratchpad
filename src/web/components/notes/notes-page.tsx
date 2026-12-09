@@ -12,9 +12,8 @@ import { namingView, useActiveView } from "@/web/hooks/views.hook";
 
 /**
  * The notes on one page: its title (every note, a saved view's name, or a search), what shapes
- * them, then the notes. All three span the canvas (up to `wide`, centred on a large screen) in
- * every layout: switching never moves the title or the controls, and no layout sits narrower in a
- * frame that is centred already.
+ * them, then the notes. All three span the full canvas beside the rail (`wide`) in every layout:
+ * switching never moves the title or the controls, and every layout stretches across large screens.
  */
 export function NotesPage() {
   const { q } = useSearch();

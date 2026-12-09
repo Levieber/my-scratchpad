@@ -23,7 +23,7 @@ export function Row({
       {
         "data-slot": "pad-row",
         className: cn(
-          "group/row rounded-lg border border-transparent hover:bg-card data-current:border-input data-current:bg-card",
+          "group/row rounded-lg border border-transparent hover:border-border hover:bg-card data-current:border-input data-current:bg-card",
           framed && CARD_SURFACE,
           className,
         ),

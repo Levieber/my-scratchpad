@@ -1,3 +1,4 @@
+import { TagIcon } from "lucide-react";
 import { lazy, Suspense } from "react";
 
 import { EditorToolbar } from "@/web/components/editor/editor-toolbar";
@@ -47,72 +48,70 @@ export function Editor() {
 }
 
 /**
- * The open note's form in the `reading` column, centred on the canvas beside the rail, as its
- * shared page reads: its header, then one sheet holding its tags, Read | Write and its text.
+ * The open note on the canvas beside the rail: its single-row header, one sheet holding its tags,
+ * Read | Write and its text, then subpages/backlinks and a full-width status footer.
  */
 function NoteForm() {
   const { draft, current, saveState, saveError, mode, external } = useEditor();
   return (
     <main
       data-slot="pad-note"
-      className={cn(
-        "flex min-h-0 min-w-0 flex-1 content-column flex-col gap-2.5 py-3.5 max-wide:py-3",
-        GUTTER,
-        WIDTH.reading,
-      )}
+      className={cn("flex h-full min-h-0 min-w-0 flex-1 flex-col", GUTTER, WIDTH.wide)}
     >
       <EditorToolbar />
-      <RenameLinksBanner />
-      <div
-        data-slot="pad-note-sheet"
-        className="flex min-h-0 flex-1 flex-col rounded-lg border border-border bg-card"
-      >
-        <Tabs<EditorMode>
-          className="min-h-0 flex-1 gap-0"
-          value={mode}
-          onValueChange={(v) => session.setMode(v)}
-        >
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border px-3 py-2 max-wide:px-2">
-            <Input
-              className="flex-[1_1_12rem]"
-              aria-label="Tags"
-              placeholder="tags, comma separated"
-              value={draft.tags}
-              onValueChange={(tags) => session.edit({ tags })}
-            />
-            <TabsList>
-              <TabsTrigger value="read">Read</TabsTrigger>
-              <TabsTrigger value="write">Write</TabsTrigger>
-            </TabsList>
-          </div>
-          <TabsContent
-            value={mode}
-            className="flex min-h-0 flex-col gap-1.5 rounded-b-lg p-2 focus-ring max-wide:p-1.5"
-          >
-            <NoteEditor
-              mode={mode}
-              value={draft.body}
-              onChange={setBody}
-              external={external}
-              noteId={current?.id}
-            />
-          </TabsContent>
-        </Tabs>
-      </div>
-      {/* A note the server hasn't seen yet has nothing under it, and nowhere to file under. */}
-      {current && (
-        // A page with dozens of subpages or backlinks would otherwise take the editor's height,
-        // down to nothing on a phone: past a share of the screen, they scroll. The padding keeps
-        // a focused link's ring from being clipped at the scroll area's edge.
+      <div className="flex min-h-0 flex-1 content-column flex-col gap-2.5 pt-1 pb-3 max-wide:pb-2.5">
+        <RenameLinksBanner />
         <div
-          data-slot="pad-note-links"
-          className="-m-1 flex max-h-[30dvh] flex-none flex-col gap-2.5 overflow-y-auto p-1"
+          data-slot="pad-note-sheet"
+          className="flex min-h-0 flex-1 flex-col rounded-lg border border-border bg-card"
         >
-          <Subpages note={current} />
-          <LinkedFrom note={current} />
+          <Tabs<EditorMode>
+            className="min-h-0 flex-1 gap-0"
+            value={mode}
+            onValueChange={(v) => session.setMode(v)}
+          >
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-5 py-1.5 max-wide:px-3">
+              <div className="flex min-w-0 flex-[1_1_8rem] items-center gap-1.5">
+                <TagIcon aria-hidden="true" className="size-3.5 flex-none text-muted-foreground" />
+                <Input
+                  className="h-8 min-w-0 flex-1 border-transparent bg-transparent px-1 text-muted-foreground shadow-none dark:bg-transparent"
+                  aria-label="Tags"
+                  placeholder="tags, comma separated"
+                  value={draft.tags}
+                  onValueChange={(tags) => session.edit({ tags })}
+                />
+              </div>
+              <TabsList>
+                <TabsTrigger value="read">Read</TabsTrigger>
+                <TabsTrigger value="write">Write</TabsTrigger>
+              </TabsList>
+            </div>
+            <TabsContent value={mode} className="flex min-h-0 flex-col rounded-b-lg focus-ring">
+              <NoteEditor
+                mode={mode}
+                value={draft.body}
+                onChange={setBody}
+                external={external}
+                noteId={current?.id}
+              />
+            </TabsContent>
+          </Tabs>
         </div>
-      )}
-      <footer className="flex justify-between gap-2 text-xs text-muted-foreground">
+        {/* A note the server hasn't seen yet has nothing under it, and nowhere to file under. */}
+        {current && (
+          // A page with dozens of subpages or backlinks would otherwise take the editor's height,
+          // down to nothing on a phone: past a share of the screen, they scroll. The padding keeps
+          // a focused link's ring from being clipped at the scroll area's edge.
+          <div
+            data-slot="pad-note-links"
+            className="-m-1 flex max-h-[30dvh] flex-none flex-col gap-1.5 overflow-y-auto border-t border-border p-1 pt-2.5"
+          >
+            <Subpages note={current} />
+            <LinkedFrom note={current} />
+          </div>
+        )}
+      </div>
+      <footer className="flex flex-none justify-between gap-2 border-t border-border px-(--gutter) py-2 text-xs text-muted-foreground">
         <span>
           {current
             ? `by ${current.author} · created ${ago(current.created_at)} · updated ${ago(current.updated_at)}`

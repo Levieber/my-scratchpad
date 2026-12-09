@@ -9,7 +9,9 @@ import { IconButton } from "@/web/components/shell/icon-button";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
 import { Page, PageHeader } from "@/web/components/shell/page";
 import { Row } from "@/web/components/shell/row";
+import { SectionLabel } from "@/web/components/shell/section-label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/web/components/shell/tabs";
+import { useWorkspace } from "@/web/components/shell/workspace-rail";
 import {
   historyError,
   loadRevision,
@@ -25,12 +27,13 @@ const meta = "text-xs text-muted-foreground";
 
 type Mode = "diff" | "changes" | "read";
 
-const PANEL = "flex min-h-0 flex-col gap-2 rounded-md focus-ring";
+const PANEL =
+  "flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-b-lg p-5 focus-ring max-wide:p-3.5";
 
 /**
  * A note's revisions, and the chosen one: what it changed (Diff), the note with its changes marked
- * (Changes) or the note as it was (Read); a way back to any of them. A page of its own, on the
- * `wide` frame: the list beside the revision, which past 1440 px don't drift apart.
+ * (Changes) or the note as it was (Read); a way back to any of them. A page of its own across the
+ * canvas beside the rail: revisions on the left, one sheet on the right (stacked on a phone).
  */
 export function History({
   note,
@@ -76,6 +79,7 @@ export function History({
     }
   };
 
+  const { railBeside } = useWorkspace();
   // The note's own pages, then the note, which leads back to it.
   const crumbs = [
     ...usePathCrumbs(note),
@@ -95,7 +99,8 @@ export function History({
             </IconButton>
           }
           breadcrumbs={<Trail crumbs={crumbs} />}
-          // The one thing done here, so a phone keeps it in sight rather than in a menu.
+          // Outline while the rail already holds New (one primary action per screen); primary on a
+          // phone or collapsed rail so it stays visible in the header rather than in a menu.
           actions={
             restorable
               ? [
@@ -103,7 +108,7 @@ export function History({
                     value: "restore",
                     label: "Restore this version",
                     icon: <RotateCcwIcon />,
-                    primary: true,
+                    primary: !railBeside,
                   },
                 ]
               : []
@@ -126,82 +131,93 @@ export function History({
   return page(
     // Revisions on the left, the selected change on the right; stacked on a phone.
     <section
-      className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,30%)_1fr] gap-3 wide:grid-cols-[minmax(180px,260px)_minmax(0,1fr)] wide:grid-rows-none wide:gap-5"
+      className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-3 wide:grid-cols-[minmax(180px,260px)_minmax(0,1fr)] wide:grid-rows-none wide:gap-5"
       aria-label="History"
     >
-      <ol className="overflow-y-auto">
-        {revisions.map((r, i) => (
-          <li key={r.id}>
-            <Row
-              render={(props) => <button type="button" {...props} />}
-              current={r.id === selected}
-              className="block w-full px-2.5 py-2 text-left"
-              aria-current={r.id === selected}
-              onClick={() => {
-                setChosen(r.id);
-                setRestoreError(null);
-              }}
-            >
-              <span className="block text-sm font-semibold">
-                {ago(r.updated_at)}
-                {i === 0 && (
-                  <MetaBadge variant="outline" className="ml-1.5">
-                    current
-                  </MetaBadge>
-                )}
-              </span>
-              <span className={meta}>
-                {r.author} · <span className="text-success">+{r.added}</span>{" "}
-                <span className="text-destructive">−{r.removed}</span>
-              </span>
-            </Row>
-          </li>
-        ))}
-      </ol>
+      <div className="flex min-h-0 flex-col gap-2 max-wide:max-h-[30dvh]">
+        <SectionLabel>Revisions · {revisions.length}</SectionLabel>
+        <ol className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
+          {revisions.map((r, i) => (
+            <li key={r.id}>
+              <Row
+                render={(props) => <button type="button" {...props} />}
+                current={r.id === selected}
+                className="flex w-full flex-col gap-0.5 px-2.5 py-2 text-left"
+                aria-current={r.id === selected}
+                onClick={() => {
+                  setChosen(r.id);
+                  setRestoreError(null);
+                }}
+              >
+                <span className="flex items-center justify-between gap-2 text-sm font-semibold">
+                  <span>{ago(r.updated_at)}</span>
+                  {i === 0 && <MetaBadge variant="muted">current</MetaBadge>}
+                </span>
+                <span className={cn(meta, "flex flex-wrap items-center gap-1")}>
+                  {r.author && r.author !== "human" ? (
+                    <MetaBadge variant="secondary">{r.author}</MetaBadge>
+                  ) : (
+                    <span>{r.author || "human"}</span>
+                  )}
+                  <span>
+                    · <span className="text-success">+{r.added}</span>{" "}
+                    <span className="text-destructive">−{r.removed}</span>
+                  </span>
+                </span>
+              </Row>
+            </li>
+          ))}
+        </ol>
+      </div>
       {entry && (
-        <Tabs<Mode>
-          className="flex min-h-0 min-w-0 gap-2"
-          value={mode}
-          onValueChange={(v) => {
-            setMode(v);
-            setRestoreError(null);
-          }}
+        <div
+          data-slot="pad-history-sheet"
+          className="flex min-h-0 min-w-0 flex-col rounded-lg border border-border bg-card"
         >
-          <header className="flex flex-wrap items-center justify-between gap-2">
-            <span className={meta}>
-              {new Date(entry.updated_at).toLocaleString()} by {entry.author}
-              {diff && !diff.from && " · created"}
-            </span>
-            <TabsList aria-label="Show this version as">
-              <TabsTrigger value="diff">Diff</TabsTrigger>
-              <TabsTrigger value="changes">Changes</TabsTrigger>
-              <TabsTrigger value="read">Read</TabsTrigger>
-            </TabsList>
-          </header>
-          <TabsContent value="diff" className={PANEL}>
-            {problem(diffError ?? restoreError) ?? (diff && <HistoryDiff diff={diff} />)}
-          </TabsContent>
-          <TabsContent value="changes" className={PANEL}>
-            {problem(diffError ?? versionError ?? previousError ?? restoreError) ??
-              (diff && version && (!diff.from || previous) ? (
-                <HistoryChanges
-                  revision={version}
-                  previous={previous ?? null}
-                  changes={diff.changes}
-                />
-              ) : (
-                <p className={meta}>Loading this version…</p>
-              ))}
-          </TabsContent>
-          <TabsContent value="read" className={PANEL}>
-            {problem(versionError ?? restoreError) ??
-              (version ? (
-                <HistoryVersion revision={version} />
-              ) : (
-                <p className={meta}>Loading this version…</p>
-              ))}
-          </TabsContent>
-        </Tabs>
+          <Tabs<Mode>
+            className="flex min-h-0 min-w-0 flex-1 gap-0"
+            value={mode}
+            onValueChange={(v) => {
+              setMode(v);
+              setRestoreError(null);
+            }}
+          >
+            <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-2 max-wide:px-3.5">
+              <span className={meta}>
+                {new Date(entry.updated_at).toLocaleString()} by {entry.author}
+                {diff && !diff.from && " · created"}
+              </span>
+              <TabsList aria-label="Show this version as">
+                <TabsTrigger value="diff">Diff</TabsTrigger>
+                <TabsTrigger value="changes">Changes</TabsTrigger>
+                <TabsTrigger value="read">Read</TabsTrigger>
+              </TabsList>
+            </header>
+            <TabsContent value="diff" className={PANEL}>
+              {problem(diffError ?? restoreError) ?? (diff && <HistoryDiff diff={diff} />)}
+            </TabsContent>
+            <TabsContent value="changes" className={PANEL}>
+              {problem(diffError ?? versionError ?? previousError ?? restoreError) ??
+                (diff && version && (!diff.from || previous) ? (
+                  <HistoryChanges
+                    revision={version}
+                    previous={previous ?? null}
+                    changes={diff.changes}
+                  />
+                ) : (
+                  <p className={meta}>Loading this version…</p>
+                ))}
+            </TabsContent>
+            <TabsContent value="read" className={PANEL}>
+              {problem(versionError ?? restoreError) ??
+                (version ? (
+                  <HistoryVersion revision={version} />
+                ) : (
+                  <p className={meta}>Loading this version…</p>
+                ))}
+            </TabsContent>
+          </Tabs>
+        </div>
       )}
     </section>,
   );

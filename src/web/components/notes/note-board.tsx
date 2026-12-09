@@ -67,7 +67,7 @@ export function NoteBoard({ listed }: { listed: Listed }) {
             key={c.key}
             aria-label={c.label}
             className={cn(
-              "flex min-w-0 flex-col rounded-lg border border-transparent bg-muted/50 p-2",
+              "flex min-w-0 flex-col rounded-lg border border-transparent bg-muted p-2.5",
               over === c.key && "border-primary",
             )}
             onDragOver={(e) => {
@@ -86,9 +86,9 @@ export function NoteBoard({ listed }: { listed: Listed }) {
               if (note && columnOf(columns, id) !== c) move(note, c);
             }}
           >
-            <SectionLabel className="mx-1 mb-2 flex items-baseline gap-1.5">
+            <SectionLabel className="mx-1 mb-2 flex items-baseline justify-between gap-1.5">
               <span className="min-w-0 wrap-anywhere">{c.label}</span>
-              <span className="font-normal">{c.notes.length}</span>
+              <span className="font-normal tabular-nums">{c.notes.length}</span>
             </SectionLabel>
             <ul className="flex flex-col gap-2">
               {c.notes.map((n) => (

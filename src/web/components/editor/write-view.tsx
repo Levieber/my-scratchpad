@@ -69,7 +69,11 @@ export function WriteView({ value, onChange, readOnly }: NoteEditorProps) {
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-0.5" role="toolbar" aria-label="Formatting">
+      <div
+        className="flex flex-wrap items-center gap-0.5 px-4 pt-2 max-wide:px-2"
+        role="toolbar"
+        aria-label="Formatting"
+      >
         {TOOLS.map(({ label, keys, icon: Icon, edit }) => (
           <IconButton
             key={label}
@@ -98,7 +102,7 @@ export function WriteView({ value, onChange, readOnly }: NoteEditorProps) {
         ref={bodyRef}
         className={cn(
           // On the note's sheet, which is its frame: no box of its own but the focus ring.
-          "min-h-0 flex-1 resize-none border-transparent bg-transparent px-1.5 py-1 text-base/[1.6] tab-4 shadow-none field-sizing-fixed dark:bg-transparent",
+          "min-h-0 flex-1 resize-none border-transparent bg-transparent px-6 py-4 text-base/[1.6] tab-4 shadow-none field-sizing-fixed max-wide:px-3.5 max-wide:py-3 dark:bg-transparent",
           font === "mono" ? "font-mono" : "font-sans",
         )}
         aria-label="Body"

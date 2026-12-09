@@ -161,7 +161,10 @@ export const elements: MarkdownComponents = {
   ),
   ol: styled("ol", "my-2 list-decimal pl-6 [&_ol]:my-0.5"),
   li: styled("li", "my-0.5"),
-  blockquote: styled("blockquote", "my-2 border-l-4 border-border pl-3 text-muted-foreground"),
+  blockquote: styled(
+    "blockquote",
+    "my-2 border-l-3 border-primary pl-3.5 text-muted-foreground italic",
+  ),
   // Highlighted tokens (lib/highlight.ts) in the palette, so they follow light and dark.
   pre: styled("pre", PRE),
   code: styled("code", "rounded-sm bg-muted px-1 py-0.5 font-mono text-[0.9em]"),

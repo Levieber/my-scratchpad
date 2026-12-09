@@ -1,3 +1,4 @@
+import { SearchIcon } from "lucide-react";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import {
@@ -7,6 +8,7 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@/web/components/shell/combobox";
+import { Kbd } from "@/web/components/shell/hint";
 import { searchBox } from "@/web/hooks/focus";
 import { useTags } from "@/web/hooks/notes.hook";
 import { usePageChoices } from "@/web/hooks/pages.hook";
@@ -77,20 +79,31 @@ export function SearchBox({ onEnter }: { onEnter?: (() => void) | undefined }) {
         filter(next);
       }}
     >
-      <ComboboxInput
-        className="min-w-48 flex-1"
-        ref={ref}
-        type="search"
-        aria-label="Search"
-        placeholder={`Search…  (${shortcutText("Mod+K")})`}
-        aria-keyshortcuts={ariaKeysOf("Mod+K")}
-        onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? q.length)}
-        onKeyDown={(e) => {
-          // A highlighted suggestion is the input's active descendant: Enter picks it instead.
-          if (e.key === "Enter" && !e.currentTarget.getAttribute("aria-activedescendant"))
-            onEnter?.();
-        }}
-      />
+      <div className="relative flex min-w-0 flex-1 items-center">
+        <SearchIcon
+          aria-hidden="true"
+          className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground"
+        />
+        <ComboboxInput
+          className={cn("min-w-0 flex-1 bg-card pl-8 dark:bg-card", !q && "wide:pr-16")}
+          ref={ref}
+          type="search"
+          aria-label="Search"
+          placeholder="Search…"
+          aria-keyshortcuts={ariaKeysOf("Mod+K")}
+          onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? q.length)}
+          onKeyDown={(e) => {
+            // A highlighted suggestion is the input's active descendant: Enter picks it instead.
+            if (e.key === "Enter" && !e.currentTarget.getAttribute("aria-activedescendant"))
+              onEnter?.();
+          }}
+        />
+        {!q && (
+          <Kbd aria-hidden="true" className="pointer-events-none absolute right-2 max-wide:hidden">
+            {shortcutText("Mod+K")}
+          </Kbd>
+        )}
+      </div>
       <ComboboxContent aria-label="Suggestions">
         <ComboboxList>
           {(s: Suggestion) => (

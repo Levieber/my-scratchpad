@@ -29,7 +29,7 @@ async function openHistory(page: Page, width: number) {
   if (width >= 721) await page.getByRole("button", { name: "History", exact: true }).click();
   else {
     await page.getByRole("button", { name: "More actions" }).click();
-    await page.getByRole("menuitemcheckbox", { name: "History" }).click();
+    await page.getByRole("menuitem", { name: "History" }).click();
   }
   await history(page).getByRole("listitem").first().waitFor();
 }
@@ -77,12 +77,14 @@ describeE2E("note page", () => {
       });
       expect(look).toEqual({ background: true, border: true, framesInside: 0 });
 
-      // The reading column, as its shared page: 740 px, centred on what the rail leaves.
+      // The note stretches across the canvas beside the rail at every desktop size (no narrow cap).
       const main = await box(page, page.locator('[data-slot="pad-note"]'));
       const s = await box(page, sheet(page));
-      expect(s.width).toBeLessThanOrEqual(740);
-      if (width >= 1280)
-        expect(Math.abs(s.x - main.x - (main.x + main.width - (s.x + s.width)))).toBeLessThan(24);
+      const h = await box(page, header);
+      expect(Math.abs(s.x - main.x - (main.x + main.width - (s.x + s.width)))).toBeLessThan(24);
+      expect(Math.abs(h.width - main.width)).toBeLessThanOrEqual(1);
+      if (width === 1280) expect(s.width).toBeGreaterThan(900);
+      if (width === 2560) expect(s.width).toBeGreaterThan(1800);
 
       // Subpages and backlinks scroll below the sheet past a share of the screen.
       expect(
@@ -118,16 +120,12 @@ describeE2E("note page", () => {
         expect(list.x + list.width).toBeLessThanOrEqual(tabs.x);
         expect(Math.abs(list.y - tabs.y)).toBeLessThan(40);
       } else expect(list.y + list.height).toBeLessThanOrEqual(tabs.y);
-      // Past 1440 px the frame stops, centred: the list and the revision don't drift apart.
+      // History fills the canvas beside the rail at every desktop width (no 1440 px cap).
       const frame = await box(page, page.locator('[data-slot="pad-page-body"]'));
-      expect(frame.width).toBeLessThanOrEqual(1440);
       const canvas = await box(page, page.locator('[data-slot="pad-page"]'));
-      if (width === 2560) {
-        expect(frame.width).toBeGreaterThan(1300);
-        const left = frame.x - canvas.x;
-        const right = canvas.x + canvas.width - (frame.x + frame.width);
-        expect(Math.abs(left - right)).toBeLessThan(24);
-      }
+      expect(Math.abs(frame.width - canvas.width)).toBeLessThanOrEqual(1);
+      if (width === 2560) expect(frame.width).toBeGreaterThan(1800);
+      await page.locator('[data-slot="pad-history-sheet"]').waitFor();
 
       await header.getByRole("button", { name: "Back to note" }).click();
       await history(page).waitFor({ state: "detached" });
