@@ -2,7 +2,8 @@
 # (https://github.com/Levieber/dotfiles, bin/issue-order). The rule in words
 # is in docs/implementing.md, "Picking the next one": change both together.
 
-# Takeable: ready, and nobody on it or waiting on a choice or another issue.
+# Takeable: ready, and nobody on it or waiting on a choice or on something no
+# issue tracks (blocked). Waiting on another issue is the series key below.
 [filter]
 labels = ["ready"]
 exclude_labels = ["in progress", "needs-decision", "blocked"]
@@ -13,7 +14,9 @@ by = "label"
 labels = ["P1", "P2", "P3"]
 
 # Within a priority, the build order of its series ("in build order: #a → #b"
-# after the body's ---): an issue waits for the open issues before it.
+# after the body's ---, one line per series). It beats priority: an issue waits
+# for the open issues before it in every series, which come first, and one that
+# waits for an issue the filter skips is skipped too.
 [[sort]]
 by = "series"
 
