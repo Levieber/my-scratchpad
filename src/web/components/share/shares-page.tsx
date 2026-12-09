@@ -9,7 +9,6 @@ import { QuietLinkButton } from "@/web/components/shell/quiet";
 import { PageNav } from "@/web/components/workspace/page-nav";
 import { openNote } from "@/web/hooks/editor.hook";
 import { useOnline } from "@/web/hooks/online.hook";
-import { go } from "@/web/hooks/route.hook";
 import { copyLink, useShareActions, useShareParents, useSharesData } from "@/web/hooks/shares.hook";
 import type { Share } from "@/web/lib/api";
 import { ago, plural } from "@/web/lib/listing";
@@ -60,7 +59,6 @@ export function SharesPage() {
                     <QuietLinkButton
                       className="self-start text-left text-sm font-semibold text-foreground"
                       onClick={() => {
-                        go("notes");
                         void openNote(s.note_id);
                       }}
                     >
@@ -72,7 +70,6 @@ export function SharesPage() {
                           <QuietLinkButton
                             className="-my-1 max-w-44 text-left"
                             onClick={() => {
-                              go("notes");
                               void openNote(parent.id);
                             }}
                           >

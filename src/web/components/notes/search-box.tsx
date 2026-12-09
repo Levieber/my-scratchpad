@@ -13,7 +13,7 @@ import { searchBox } from "@/web/hooks/focus";
 import { useTags } from "@/web/hooks/notes.hook";
 import { usePageChoices } from "@/web/hooks/pages.hook";
 import { useSearch } from "@/web/hooks/search.hook";
-import { useShowNotes } from "@/web/hooks/show-notes.hook";
+import { toNotesList } from "@/web/hooks/show-notes.hook";
 import { ariaKeysOf, shortcutText } from "@/web/lib/keys";
 import { type Suggestion, suggest, tokenAt } from "@/web/lib/suggest";
 import { cn } from "@/web/lib/utils";
@@ -30,13 +30,13 @@ const pageText = (word: string) => (/^in:/i.test(word) ? word.slice(3).replace(/
  */
 export function SearchBox({ onEnter }: { onEnter?: (() => void) | undefined }) {
   const { q, filter: narrow } = useSearch();
-  // The results are the list: a note on the canvas, or another page, gives way to it. Clearing
-  // the box (Escape clears it too) asks for no results, so it leaves the page where it is.
-  const show = useShowNotes();
+  // The results are the list: a note on the canvas, or another page, gives way to it (once, so
+  // typing never pushes per keystroke). Clearing the box (Escape clears it too) asks for no
+  // results, so it leaves the page where it is.
   const filter = (next: string) => {
     if (next === q) return;
-    if (next.trim()) show(next);
-    else narrow(next);
+    if (next.trim()) toNotesList();
+    narrow(next);
   };
   const [caret, setCaret] = useState(q.length);
   const [open, setOpen] = useState(false);

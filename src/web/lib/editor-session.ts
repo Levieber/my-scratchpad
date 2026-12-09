@@ -58,22 +58,20 @@ export class EditorSession {
   };
   private snapshot: EditorState = this.state();
   private timer: ReturnType<typeof setTimeout> | undefined;
+  // Monotonic counter incremented on open/create/close/remove so a slow earlier open() can't
+  // overwrite a newer open() or close() after rapid Back/Forward navigation.
+  private openSeq = 0;
   private listeners = new Set<() => void>();
-  private outbox: Outbox;
-  private syncer: Syncer;
-  private newId: () => string;
-  private onSynced: (result: SyncResult) => void;
-  private autosaveMs: number;
-  private modes: NonNullable<Deps["modes"]>;
+  private deps: Required<Deps>;
 
-  constructor({ outbox, syncer, newId, onSynced = () => {}, autosaveMs = 600, modes }: Deps) {
-    this.outbox = outbox;
-    this.syncer = syncer;
-    this.newId = newId;
-    this.onSynced = onSynced;
-    this.autosaveMs = autosaveMs;
-    this.modes = modes ?? { initial: () => "read", chosen: () => {} };
-    syncer.onSettled(this.settled);
+  constructor(deps: Deps) {
+    this.deps = {
+      onSynced: () => {},
+      autosaveMs: 600,
+      modes: { initial: () => "read", chosen: () => {} },
+      ...deps,
+    };
+    deps.syncer.onSettled(this.settled);
   }
 
   subscribe = (fn: () => void) => {
@@ -86,21 +84,21 @@ export class EditorSession {
   /** Sends the outbox. What the server answers for the open note arrives through `settled`. */
   sync = async () => {
     const open = this.latest.current;
-    if (open && this.outbox.get(open.id)) this.set({ saveState: "saving" });
-    const result = await this.syncer.run();
+    if (open && this.deps.outbox.get(open.id)) this.set({ saveState: "saving" });
+    const result = await this.deps.syncer.run();
     const cur = this.latest.current;
-    if (cur && this.outbox.get(cur.id) && !this.latest.dirty) {
+    if (cur && this.deps.outbox.get(cur.id) && !this.latest.dirty) {
       if (result.status === "offline") this.set({ saveState: "local" });
       if (result.status === "error") this.set({ saveError: result.message, saveState: "error" });
     }
-    this.onSynced(result);
+    this.deps.onSynced(result);
     return result;
   };
 
   private settled = ({ sent, note, merged, conflict }: Outcome) => {
     const l = this.latest;
     if (!note || sent.op !== "save" || l.current?.id !== note.id) return;
-    const waiting = this.outbox.get(note.id);
+    const waiting = this.deps.outbox.get(note.id);
     // A newer edit still waiting was typed on top of this one; it carries the merge onward.
     if (!waiting && merged) {
       // Typing since the save started from what was sent, so it merges into the result too.
@@ -126,13 +124,13 @@ export class EditorSession {
     if (!current && !draft.body.trim() && !draft.title.trim()) return;
     const fields = { ...fromDraft(draft), parent_id: current ? current.parent_id : this.parent };
     if (current) {
-      this.outbox.save(current.id, fields, baseOf(current));
+      this.deps.outbox.save(current.id, fields, baseOf(current));
     } else {
       // A new note gets its id here, so it can be edited, listed and deleted before it syncs.
-      const note = localNote(this.newId(), fields);
+      const note = localNote(this.deps.newId(), fields);
       l.current = note;
       this.emit();
-      this.outbox.save(note.id, fields, null);
+      this.deps.outbox.save(note.id, fields, null);
     }
   };
 
@@ -147,13 +145,13 @@ export class EditorSession {
     this.latest.dirty = true;
     this.ui.saveState = "pending";
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => void this.save(), this.autosaveMs);
+    this.timer = setTimeout(() => void this.save(), this.deps.autosaveMs);
     this.emit();
   };
 
   /** Read or Write; the choice is remembered for the next note opened. */
   setMode = (mode: EditorMode) => {
-    this.modes.chosen(mode);
+    this.deps.modes.chosen(mode);
     this.set({ mode });
   };
 
@@ -169,15 +167,18 @@ export class EditorSession {
    * it if an edit is waiting. A failure to load is the caller's.
    */
   open = async (load: () => Promise<Note>) => {
+    const seq = ++this.openSeq;
     this.flush();
     const note = await load();
-    const waiting = this.outbox.get(note.id);
+    if (seq !== this.openSeq) return;
+    const waiting = this.deps.outbox.get(note.id);
     this.display(note, toDraft(waiting?.op === "save" ? waiting.fields : note));
     this.set({ saveState: waiting ? "local" : "" });
   };
 
   /** A new note, empty or holding `body`, at the top or under `parent`, with optional `tags`. */
   create = (body = "", parent: string | null = null, tags = "") => {
+    this.openSeq++;
     this.flush();
     this.parent = parent;
     this.display(null, { ...emptyDraft, body, tags });
@@ -192,29 +193,27 @@ export class EditorSession {
   };
 
   private display(note: Note | null, draft: Draft) {
-    this.latest.current = note;
-    this.latest.draft = draft;
-    this.ui.showHistory = false;
-    this.ui.open = true;
-    this.ui.mode = note ? this.modes.initial() : "write";
-    this.emit();
+    Object.assign(this.latest, { current: note, draft });
+    this.set({ showHistory: false, open: true, mode: note ? this.deps.modes.initial() : "write" });
   }
 
   close = () => {
+    this.openSeq++;
     this.flush();
-    this.set({ open: false });
+    if (this.ui.open) this.set({ open: false });
   };
 
   /** Deletes `note`, or the open one (which may be a new note never saved). */
   remove = (note = this.latest.current) => {
     if (!note || note.id === this.latest.current?.id) {
+      this.openSeq++;
       clearTimeout(this.timer);
       this.latest.dirty = false;
       this.latest.current = null;
       this.set({ open: false });
     }
     if (note) {
-      this.outbox.delete(note.id);
+      this.deps.outbox.delete(note.id);
       void this.sync();
     }
   };
@@ -242,7 +241,7 @@ export class EditorSession {
    */
   receive = (fresh: Note) => {
     const { current, dirty } = this.latest;
-    if (!current || fresh.id !== current.id || dirty || this.outbox.get(current.id)) return;
+    if (!current || fresh.id !== current.id || dirty || this.deps.outbox.get(current.id)) return;
     if (Date.parse(fresh.updated_at) <= Date.parse(current.updated_at)) return;
     this.latest.current = fresh;
     this.latest.draft = toDraft(fresh);

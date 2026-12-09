@@ -1,19 +1,26 @@
 import { useEditor } from "@/web/hooks/editor.hook";
 import { focusSearch, newNote } from "@/web/hooks/focus";
-import { currentRoute, go, usePage } from "@/web/hooks/route.hook";
-import { useSearch } from "@/web/hooks/search.hook";
+import { layoutFor } from "@/web/hooks/layout.hook";
+import { useViews } from "@/web/hooks/notes.hook";
+import {
+  currentRouterState,
+  navigateCloseNote,
+  navigateNotes,
+  usePage,
+} from "@/web/hooks/route.hook";
+import { applySearch } from "@/web/hooks/search.hook";
 import { session } from "@/web/lib/session";
 
 /**
- * Shows the notes a search lists, from wherever the person is: another page, or a note open on
- * the whole canvas, which the list then takes back. What the rail's views and its search do.
+ * Navigates to the notes list for All notes or a saved view, closing any open note, applying the
+ * query immediately, and pushing a single browser history entry with the resolved layout.
  */
 export function useShowNotes() {
-  const { filter } = useSearch();
+  const views = useViews();
   return (q: string) => {
-    toNotes();
     if (session.getSnapshot().open) session.close();
-    filter(q);
+    applySearch(q);
+    navigateNotes(q, layoutFor(q, views));
   };
 }
 
@@ -24,16 +31,21 @@ export function useListShown() {
   return page === "notes" && !open;
 }
 
-/** To the notes' page, from wherever the person is: where a note, or the list, is shown. */
-export function toNotes() {
-  if (currentRoute().page !== "notes") go("notes");
+/**
+ * Brings the notes list onto the canvas when on another page or inside an open note, pushing one
+ * history entry; a no-op if already showing the list (so live search typing never pushes per key).
+ */
+export function toNotesList() {
+  const { route, opening } = currentRouterState();
+  if (route.page === "notes" && !session.getSnapshot().open && opening === null) return;
+  if (session.getSnapshot().open) session.close();
+  navigateCloseNote();
 }
 
 /** Focuses the search box if one is shown, else opens `/notes` and focuses its toolbar search. */
 export function openSearch() {
   if (focusSearch()) return;
-  toNotes();
-  if (session.getSnapshot().open) session.close();
+  toNotesList();
   requestAnimationFrame(() => {
     focusSearch();
   });
@@ -41,6 +53,5 @@ export function openSearch() {
 
 /** A new note, from any page: the notes take the canvas for it. */
 export function startNote(tags = "") {
-  toNotes();
   newNote("", null, tags);
 }

@@ -13,7 +13,6 @@ import {
   DeleteViewDialog,
   RenameViewDialog,
 } from "@/web/components/views/view-dialogs";
-import { SearchProvider } from "@/web/hooks/search.hook";
 import { useStore } from "@/web/hooks/store.hook";
 import { theme } from "@/web/lib/theme";
 
@@ -29,7 +28,7 @@ const Devtools =
 export function App() {
   const chosen = useStore(theme);
   return (
-    <SearchProvider>
+    <>
       <TooltipProvider delay={400}>
         <Shell />
         <TokenDialog />
@@ -55,6 +54,6 @@ export function App() {
       <Suspense>
         <Devtools buttonPosition="bottom-left" />
       </Suspense>
-    </SearchProvider>
+    </>
   );
 }

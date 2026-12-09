@@ -6,7 +6,6 @@ import { openNote, useEditor } from "@/web/hooks/editor.hook";
 import { togglePage, usePageOpen } from "@/web/hooks/open-pages.hook";
 import { CUT_SHORT, cutShort, useSubpages } from "@/web/hooks/pages.hook";
 import { usePage } from "@/web/hooks/route.hook";
-import { toNotes } from "@/web/hooks/show-notes.hook";
 import type { Note } from "@/web/lib/api";
 import { hrefOf } from "@/web/lib/routes";
 import { cn } from "@/web/lib/utils";
@@ -57,7 +56,6 @@ function PageItem({ note: n, depth }: { note: Note; depth: number }) {
           )
         }
         onNavigate={() => {
-          toNotes();
           void openNote(n.id);
         }}
       >

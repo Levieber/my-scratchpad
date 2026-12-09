@@ -1,6 +1,7 @@
 import { createRef } from "react";
 import { flushSync } from "react-dom";
 
+import { currentRoute, navigateCloseNote } from "@/web/hooks/route.hook";
 import { session } from "@/web/lib/session";
 
 // The fields shortcuts and buttons move focus to. One note's body; the search boxes as they are
@@ -31,6 +32,8 @@ export function focusSearch(): boolean {
  * `tags` and the cursor at the end of its body: rendered first, so the body is there to focus.
  */
 export function newNote(body = "", parent: string | null = null, tags = "") {
+  const route = currentRoute();
+  if (route.page !== "notes" || route.note !== null) navigateCloseNote();
   flushSync(() => session.create(body, parent, tags));
   const field = bodyRef.current;
   field?.focus();

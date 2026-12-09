@@ -284,4 +284,38 @@ describe("EditorSession", () => {
       expect([state().draft.body, state().external]).toEqual(["from an agent", before + 1]);
     });
   });
+
+  test("closing or opening another note cancels an earlier open still in flight", async () => {
+    const { session, seed, state } = setup();
+    const first = await seed("first");
+    const second = await seed("second");
+
+    let resolveFirst!: (note: Note) => void;
+    const pendingFirst = session.open(
+      () =>
+        new Promise<Note>((resolve) => {
+          resolveFirst = resolve;
+        }),
+    );
+    await session.open(async () => second);
+    expect(state().current?.id).toBe(second.id);
+
+    resolveFirst(first);
+    await pendingFirst;
+    expect(state().current?.id).toBe(second.id);
+
+    let resolveAgain!: (note: Note) => void;
+    const pendingAgain = session.open(
+      () =>
+        new Promise<Note>((resolve) => {
+          resolveAgain = resolve;
+        }),
+    );
+    session.close();
+    expect(state().open).toBe(false);
+
+    resolveAgain(first);
+    await pendingAgain;
+    expect(state().open).toBe(false);
+  });
 });
