@@ -4,10 +4,12 @@ import * as Schema from "effect/Schema";
 
 import { ACTIVITY_ACTIONS } from "./activity";
 import { NOTE_ID } from "./ids";
-import { KIND_NAMES } from "./kinds";
 import { type Layout, TABLE_COLUMNS } from "./layouts";
+import { LEGACY_KINDS } from "./reference";
 
-export const Kind = Schema.Literals(KIND_NAMES);
+/** Retired (#25): what an older client may still send, read as the `reference` tag. */
+export const LegacyKind = Schema.Literals(LEGACY_KINDS);
+export type LegacyKind = typeof LegacyKind.Type;
 
 export const NoteId = Schema.String.pipe(Schema.check(Schema.isPattern(NOTE_ID)));
 
@@ -21,7 +23,6 @@ export const Note = Schema.Struct({
   title: Schema.String,
   body: Schema.String,
   tags: Tags,
-  kind: Kind,
   author: Schema.String,
   created_at: Schema.String,
   updated_at: Schema.String,
@@ -40,7 +41,8 @@ export const NoteInput = Schema.Struct({
   title: Schema.optionalKey(Schema.String),
   body: Schema.optionalKey(Schema.String),
   tags: Schema.optionalKey(Tags),
-  kind: Schema.optionalKey(Kind),
+  /** Retired: `reference` adds the `reference` tag, `note` removes it (shared/reference.ts). */
+  kind: Schema.optionalKey(LegacyKind),
   /** The page to put it under; null moves it to the top. Not itself, nor a page under it. */
   parent_id: Schema.optionalKey(Schema.NullOr(NoteId)),
 });
@@ -55,7 +57,6 @@ export const Revision = Schema.Struct({
   note_id: Schema.String,
   title: Schema.String,
   tags: Tags,
-  kind: Kind,
   /** Who made the change (X-Pad-Author), unlike the note's author, who created it. */
   author: Schema.String,
   updated_at: Schema.String,
@@ -173,7 +174,7 @@ export type LinkedNote = { id: string; title: string };
  */
 export type ResolvedLink = { target: string; text: string; note: LinkedNote | null };
 
-export type ChangedField = "title" | "tags" | "kind";
+export type ChangedField = "title" | "tags";
 /** A field's value before and after; `from` is null for the first revision. */
 export type FieldChange<F extends ChangedField> = {
   from: FullRevision[F] | null;
@@ -226,7 +227,7 @@ export type SharePreview = {
  */
 export type SharedListedNote = Pick<
   Note,
-  "title" | "body" | "tags" | "kind" | "progress" | "updated_at"
+  "title" | "body" | "tags" | "progress" | "updated_at"
 > & { path: string };
 
 /**

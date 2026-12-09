@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { testStore } from "@test/support";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { REVISION_WINDOW_MS } from "@/server/storage/revisions";
 import { Store } from "@/server/storage/store";
@@ -62,18 +63,17 @@ describe("revisions", () => {
     expect(await store((s) => s.revisions(n.id))).toHaveLength(1);
   });
 
-  test("revisions record title, tags and kind; a folded revision recounts against the one before", async () => {
+  test("revisions record title and tags; a folded revision recounts against the one before", async () => {
     const { store, advance } = await clockedStore();
     const n = await store((s) => s.create({ body: "x\ny" }));
     await advance(REVISION_WINDOW_MS);
     await store((s) => s.update(n.id, { body: "x\nY", tags: ["A"] }));
-    await store((s) => s.update(n.id, { body: "x\nY\nz", kind: "reference" }));
+    await store((s) => s.update(n.id, { body: "x\nY\nz", tags: ["a", "reference"] }));
     const [latest] = await store((s) => s.revisions(n.id));
     expect(latest).toMatchObject({
       added: 2,
       removed: 1,
-      tags: ["a"],
-      kind: "reference",
+      tags: ["a", "reference"],
       title: "x",
     });
     const body = await store((s) => s.latestRevision(n.id));
@@ -98,5 +98,26 @@ describe("revisions", () => {
     await advance(1000);
     const n = await store((s) => s.create({ body: "x" }));
     expect(n.created_at).toBe("2026-09-29T10:00:01.000Z");
+  });
+
+  // Kinds were retired (#25), but the column stays and follows the tag, so code from before still
+  // reads the right kind after a revert.
+  test("the retired kind column keeps step with the reference tag, on notes and revisions", async () => {
+    const { store, advance } = await clockedStore();
+    const n = await store((s) => s.create({ body: "rules", tags: ["reference"] }));
+    await advance(REVISION_WINDOW_MS);
+    await store((s) => s.update(n.id, { tags: ["seo"] }));
+    const kinds = await fixture!.run(
+      Effect.flatMap(SqlClient.SqlClient, (sql) =>
+        Effect.all([
+          sql`SELECT kind FROM notes`,
+          sql`SELECT kind FROM note_revisions ORDER BY id`,
+        ]),
+      ),
+    );
+    expect(kinds).toEqual([
+      [{ kind: "note" }],
+      [{ kind: "reference" }, { kind: "note" }],
+    ]);
   });
 });

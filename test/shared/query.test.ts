@@ -11,10 +11,9 @@ import {
 } from "@/shared/query";
 
 describe("parseQuery", () => {
-  test("splits kind and tag operators from the search words", () => {
-    expect(parseQuery("kind:reference #Launch seo  #checklist tips")).toEqual({
+  test("splits tag operators from the search words", () => {
+    expect(parseQuery("#Launch seo  #checklist tips")).toEqual({
       text: "seo tips",
-      kind: "reference",
       tags: ["launch", "checklist"],
     });
   });
@@ -27,16 +26,35 @@ describe("parseQuery", () => {
     expect(parseQuery("# kind: seo")).toEqual({ text: "seo", tags: [] });
   });
 
-  test("the last kind wins and is lowercased", () => {
-    expect(parseQuery("KIND:note kind:Reference").kind).toBe("reference");
+});
+
+// Kinds were retired (#25): a reference is a note tagged `reference`. A `kind:` already written
+// (a saved view, a pad-view block in a note, a link) still finds what it found, as that tag.
+describe("kind:, read as the reference tag", () => {
+  test("kind:reference needs the tag, kind:note leaves it out", () => {
+    expect(parseQuery("KIND:Reference seo")).toEqual({ text: "seo", tags: ["reference"] });
+    expect(parseQuery("kind:note seo")).toEqual({ text: "seo", tags: [], notTags: ["reference"] });
+  });
+
+  test("an exclusion turns it round", () => {
+    expect(parseQuery("-kind:reference")).toEqual({ text: "", tags: [], notTags: ["reference"] });
+    expect(parseQuery("-kind:note")).toEqual({ text: "", tags: ["reference"] });
+  });
+
+  test("a kind that never was is dropped, not searched for", () => {
+    expect(parseQuery("kind:recipe seo")).toEqual({ text: "seo", tags: [] });
+    expect(parseQuery("-kind:recipe seo")).toEqual({ text: "seo", tags: [] });
+  });
+
+  test("next to the tag itself, it adds nothing twice", () => {
+    expect(parseQuery("#reference kind:reference").tags).toEqual(["reference"]);
   });
 });
 
 describe("author operator", () => {
   test("parses author next to the other operators", () => {
-    expect(parseQuery("Author:Agent #log kind:note seo")).toEqual({
+    expect(parseQuery("Author:Agent #log seo")).toEqual({
       text: "seo",
-      kind: "note",
       author: "agent",
       tags: ["log"],
     });
@@ -45,13 +63,13 @@ describe("author operator", () => {
 
   test("setOperator replaces the earlier value and clears on empty", () => {
     expect(setOperator("seo author:human", "author", "agent")).toBe("seo author:agent");
-    expect(setOperator("seo #web kind:reference", "kind", "")).toBe("seo #web");
-    expect(setOperator("", "kind", "reference")).toBe("kind:reference");
+    expect(setOperator("seo #web author:human", "author", "")).toBe("seo #web");
+    expect(setOperator("", "author", "agent")).toBe("author:agent");
   });
 
   test("operatorValue reads it back, or empty", () => {
     expect(operatorValue("author:Agent", "author")).toBe("agent");
-    expect(operatorValue("seo", "kind")).toBe("");
+    expect(operatorValue("seo", "author")).toBe("");
   });
 });
 
@@ -104,12 +122,11 @@ describe("operators for views (#24)", () => {
     ]);
   });
 
-  test("a leading - excludes a tag, a kind or an author", () => {
-    expect(parseQuery("-#log -kind:Reference -author:human seo")).toEqual({
+  test("a leading - excludes a tag or an author", () => {
+    expect(parseQuery("-#log -author:human seo")).toEqual({
       text: "seo",
       tags: [],
       notTags: ["log"],
-      notKinds: ["reference"],
       notAuthors: ["human"],
     });
     expect(parseQuery("-#a|#b -#status:*").notTags).toEqual(["a", "b", "status:*"]);
@@ -139,6 +156,6 @@ describe("operators for views (#24)", () => {
   });
 
   test("setOperator leaves an exclusion alone", () => {
-    expect(setOperator("-kind:reference", "kind", "note")).toBe("-kind:reference kind:note");
+    expect(setOperator("-author:human", "author", "agent")).toBe("-author:human author:agent");
   });
 });

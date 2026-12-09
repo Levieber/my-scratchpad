@@ -4,8 +4,8 @@
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
-import { ActivityAction, Kind, type Note, NoteId, type View, ViewSnapshot } from "./domain";
-import { KIND_NAMES } from "./kinds";
+import { ActivityAction, LegacyKind, type Note, NoteId, type View, ViewSnapshot } from "./domain";
+import { LEGACY_KINDS } from "./reference";
 import { failedField, inputProblem } from "./validation";
 
 export const ARCHIVE_FORMAT = "pad-export";
@@ -31,7 +31,8 @@ export const ArchiveRevision = Schema.Struct({
   title: Schema.String,
   body: Schema.String,
   tags: Tags,
-  kind: Kind,
+  /** Retired: written for older readers, read as the `reference` tag (shared/reference.ts). */
+  kind: Schema.optionalKey(LegacyKind),
   author: Schema.String,
   updated_at: Timestamp,
   /** Left out, they are counted again from the bodies. */
@@ -50,7 +51,8 @@ export const ArchiveNote = Schema.Struct({
   title: Schema.optionalKey(Schema.String),
   body: Schema.optionalKey(Schema.String),
   tags: Schema.optionalKey(Tags),
-  kind: Schema.optionalKey(Kind),
+  /** Retired: written for older readers, read as the `reference` tag (shared/reference.ts). */
+  kind: Schema.optionalKey(LegacyKind),
   author: Schema.optionalKey(Schema.String),
   created_at: Schema.optionalKey(Timestamp),
   updated_at: Schema.optionalKey(Timestamp),
@@ -112,6 +114,8 @@ export type ArchiveActivity = typeof ArchiveActivity.Type;
 
 /** A note as `GET /api/export` writes it: all of the note but what is derived on each read. */
 export type ExportedNote = Omit<Note, "progress" | "subpages"> & {
+  /** Retired: derived from the `reference` tag, for older readers (shared/reference.ts). */
+  kind: LegacyKind;
   revisions?: ArchiveRevision[];
   /** Only on a note in the trash, written only when the export asks for those (`deleted=true`). */
   deleted_at?: string;
@@ -194,7 +198,7 @@ const parts = {
     explain: (item, error) => {
       if (!isObject(item)) return "not a note object";
       return failedField(error) === "kind"
-        ? `kind must be one of: ${KIND_NAMES.join(", ")}`
+        ? `kind must be one of: ${LEGACY_KINDS.join(", ")}`
         : inputProblem(error);
     },
     check: (note) =>

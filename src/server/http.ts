@@ -26,7 +26,7 @@ import type { ListQuery } from "@/server/storage/notes";
 import { type Note, NoteInput } from "@/shared/domain";
 import { ERROR_MESSAGES, type ErrorBody, type ErrorCode } from "@/shared/errors";
 import { NOTE_ID } from "@/shared/ids";
-import { isKind, KIND_NAMES } from "@/shared/kinds";
+import { isLegacyKind, kindNeedsTag, LEGACY_KINDS, REFERENCE_TAG } from "@/shared/reference";
 import { isObject } from "@/shared/layouts";
 import { parseQuery } from "@/shared/query";
 import type { Edit } from "@/shared/replace";
@@ -127,7 +127,9 @@ const parseJson = (req: Request) => Effect.mapError(req.json, () => refuse("inva
 export const readJson = (req: Request, accepted: readonly string[] = ["application/json"]) =>
   Effect.andThen(requireKnownType(req, accepted), parseJson(req));
 
-const kindError = () => refuse("invalidKind", 400, `kind must be one of: ${KIND_NAMES.join(", ")}`);
+// Kinds are retired, but a kind that never was is still refused: the client meant something else.
+const kindError = () =>
+  refuse("invalidKind", 400, `kind must be one of: ${LEGACY_KINDS.join(", ")} (or none: it is retired; use the tag #${REFERENCE_TAG})`);
 
 const decodeInput = Schema.decodeUnknownEffect(NoteInput);
 
@@ -296,25 +298,25 @@ export const readFlag = (p: URLSearchParams, name: string, fallback: boolean) =>
   });
 
 /**
- * The list's query string as a store query. An explicit `kind` parameter is checked, since a
- * program sent it; one typed into `q` is not, so a half-typed search just matches nothing.
+ * The list's query string as a store query. The retired `kind` parameter is still read, as the
+ * `reference` tag (shared/reference.ts), and checked, since a program sent it; a `kind:` typed
+ * into `q` is not, so a half-typed search just leaves it out.
  */
 export const readListQuery = (p: URLSearchParams) =>
   Effect.suspend((): Effect.Effect<ListQuery, HttpError> => {
     const kind = p.get("kind");
-    if (kind !== null && !isKind(kind)) return Effect.fail(kindError());
+    if (kind !== null && !isLegacyKind(kind)) return Effect.fail(kindError());
     const parent = p.get("parent");
     if (parent !== null && parent !== "none" && !NOTE_ID.test(parent))
       return Effect.fail(refuse("invalidParam", 400, "parent must be a note id, or none"));
     const parsed = parseQuery(p.get("q") ?? "");
+    const needsReference = kind === null ? null : kindNeedsTag(kind, false);
     return Effect.map(readFlag(p, "pages", false), (pages) => ({
       q: parsed.text || undefined,
-      kind: kind ?? parsed.kind,
       author: p.get("author") ?? parsed.author,
-      tags: [...p.getAll("tag"), ...parsed.tags],
+      tags: [...p.getAll("tag"), ...parsed.tags, ...(needsReference ? [REFERENCE_TAG] : [])],
       anyTags: parsed.anyTags,
-      notTags: parsed.notTags,
-      notKinds: parsed.notKinds,
+      notTags: [...(parsed.notTags ?? []), ...(needsReference === false ? [REFERENCE_TAG] : [])],
       notAuthors: parsed.notAuthors,
       ...(parsed.in !== undefined && { under: parsed.in }),
       ...(parent !== null && { parent }),

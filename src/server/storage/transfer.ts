@@ -18,6 +18,7 @@ import type {
 import { diffStats } from "@/shared/diff/lines";
 import { newId } from "@/shared/ids";
 import { MAX_PINS } from "@/shared/pins";
+import { kindOf, withStoredKind } from "@/shared/reference";
 import { normTags } from "@/shared/tags";
 import { deriveTitle } from "@/shared/title";
 
@@ -46,7 +47,16 @@ type Parts = {
 };
 
 const isFiltered = (q: ExportQuery) =>
-  Boolean(q.q?.trim() || q.kind || q.author || q.tags?.length || q.parent);
+  Boolean(
+    q.q?.trim() ||
+      q.author ||
+      q.tags?.length ||
+      q.anyTags?.length ||
+      q.notTags?.length ||
+      q.notAuthors?.length ||
+      q.under ||
+      q.parent,
+  );
 
 const tally = (): ImportTally => ({ created: 0, skipped: 0 });
 const count = (part: ImportTally, outcome: "created" | "skipped") => {
@@ -82,7 +92,8 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
         const { id, note_id, ...revision } = row;
         const list = byNote.get(note_id) ?? [];
         indexById.set(id, list.length);
-        byNote.set(note_id, [...list, revision]);
+        // Written for older readers, as the note's own kind is.
+        byNote.set(note_id, [...list, { ...revision, kind: kindOf(revision.tags) }]);
       }
       return { byNote, indexById };
     });
@@ -120,8 +131,9 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
           const revData = history ? yield* revisionsOf(ids) : undefined;
           if (revData) for (const [revId, idx] of revData.indexById) revisionIndex.set(revId, idx);
           const stored = deleted ? yield* storedOf(ids) : undefined;
-          for (const { progress: _, subpages: __, ...read } of page) {
-            const row = stored?.get(read.id);
+          for (const { progress: _, subpages: __, ...live } of page) {
+            const row = stored?.get(live.id);
+            const read = { ...live, kind: kindOf(live.tags) };
             const note: ExportedNote = row
               ? {
                   ...read,
@@ -177,8 +189,7 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
         id,
         title: note.title?.trim() || deriveTitle(body),
         body,
-        tags: normTags(note.tags),
-        kind: note.kind ?? "note",
+        tags: withStoredKind(normTags(note.tags), note.kind),
         author: note.author ?? importer,
         created_at: note.created_at ?? note.updated_at ?? now,
         updated_at: note.updated_at ?? note.created_at ?? now,
@@ -187,6 +198,7 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
       yield* sql`INSERT INTO notes ${sql.insert({
         ...row,
         tags: JSON.stringify(row.tags),
+        kind: kindOf(row.tags),
         deleted_at: note.deleted_at ?? null,
       })}`;
       const history: readonly ArchiveRevision[] = note.revisions?.length
@@ -196,7 +208,6 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
               title: row.title,
               body: row.body,
               tags: row.tags,
-              kind: row.kind,
               author: row.author,
               updated_at: row.updated_at,
             },
@@ -205,12 +216,13 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
       const revisionIds: number[] = [];
       for (const revision of history) {
         const stats = diffStats(previous, revision.body);
+        const tags = withStoredKind(normTags(revision.tags), revision.kind);
         const [inserted] = yield* sql<{ id: number }>`INSERT INTO note_revisions ${sql.insert({
           note_id: id,
           title: revision.title,
           body: revision.body,
-          tags: JSON.stringify(normTags(revision.tags)),
-          kind: revision.kind,
+          tags: JSON.stringify(tags),
+          kind: kindOf(tags),
           author: revision.author,
           updated_at: revision.updated_at,
           added: revision.added ?? stats.added,

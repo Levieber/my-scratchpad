@@ -2,17 +2,27 @@ import { ACTIVITY_ACTIONS } from "@/shared/activity";
 import { ARCHIVE_FORMAT, ARCHIVE_VERSION } from "@/shared/archive";
 import { ERROR_CODES } from "@/shared/errors";
 import { NOTE_ID, SHARE_TOKEN } from "@/shared/ids";
-import { KIND_NAMES, KINDS } from "@/shared/kinds";
 import { LAYOUT_KEYS, LAYOUTS_VERSION, TABLE_COLUMNS } from "@/shared/layouts";
 import { DIALECT } from "@/shared/markdown";
 import { MAX_PINS } from "@/shared/pins";
+import { LEGACY_KINDS, REFERENCE_TAG } from "@/shared/reference";
 import { SPACE_TAG } from "@/shared/spaces";
 import { TRASH_DAYS } from "@/shared/trash";
 
-const kind = {
+// Retired (#25): a reference is a note tagged `reference`. Still read where an older client may
+// send it, as that tag; never answered.
+const legacyKind = {
   type: "string",
-  enum: KIND_NAMES,
-  description: KIND_NAMES.map((k) => `${k}: ${KINDS[k]}`).join(" "),
+  enum: LEGACY_KINDS,
+  deprecated: true,
+  description: `Retired: a reference is a note tagged \`${REFERENCE_TAG}\`. Still read, as that tag: \`reference\` adds it, \`note\` removes it`,
+};
+
+// An archive still carries it, derived from the tag, so an older reader imports a reference as one.
+const archiveKind = {
+  type: "string",
+  enum: LEGACY_KINDS,
+  description: `Written for older readers: \`reference\` when the tags hold \`${REFERENCE_TAG}\`. On import, \`reference\` adds the tag and \`note\` says nothing`,
 };
 
 // The API contract. Every client (PWA, CLI, MCP, curl, other agents) goes through these endpoints.
@@ -23,7 +33,6 @@ const Note = {
     "title",
     "body",
     "tags",
-    "kind",
     "author",
     "created_at",
     "updated_at",
@@ -35,8 +44,11 @@ const Note = {
     id: { type: "string" },
     title: { type: "string" },
     body: { type: "string", description: DIALECT },
-    tags: { type: "array", items: { type: "string" } },
-    kind,
+    tags: {
+      type: "array",
+      items: { type: "string" },
+      description: `A reference (rules to check work against, never done) is tagged \`${REFERENCE_TAG}\``,
+    },
     author: {
       type: "string",
       description: "Who created it: 'human', 'claude-code', ... (from X-Pad-Author)",
@@ -71,7 +83,7 @@ const NoteInput = {
     title: { type: "string", description: "Defaults to the first line of body" },
     body: { type: "string" },
     tags: { type: "array", items: { type: "string" } },
-    kind: { ...kind, default: "note" },
+    kind: legacyKind,
     parent_id: {
       type: ["string", "null"],
       description:
@@ -84,13 +96,16 @@ const Revision = {
   type: "object",
   description:
     "A note's content as of updated_at. Saves by one author within 5 minutes are one revision.",
-  required: ["id", "note_id", "title", "tags", "kind", "author", "updated_at", "added", "removed"],
+  required: ["id", "note_id", "title", "tags", "author", "updated_at", "added", "removed"],
   properties: {
     id: { type: "integer" },
     note_id: { type: "string" },
     title: { type: "string" },
-    tags: { type: "array", items: { type: "string" } },
-    kind,
+    tags: {
+      type: "array",
+      items: { type: "string" },
+      description: `A revision from before kinds were retired reads its \`reference\` kind as the tag \`${REFERENCE_TAG}\``,
+    },
     author: { type: "string", description: "Who made this change (from X-Pad-Author)" },
     updated_at: { type: "string", format: "date-time" },
     added: { type: "integer", description: "Lines added since the previous revision" },
@@ -144,7 +159,7 @@ const Diff = {
     changes: {
       type: "object",
       description: "Fields other than the body that differ",
-      properties: { title: fieldChange, tags: fieldChange, kind: fieldChange },
+      properties: { title: fieldChange, tags: fieldChange },
     },
     diff: { type: "string", description: "The body as a unified diff; empty when unchanged" },
   },
@@ -328,7 +343,7 @@ const ExportedRevision = {
     title: { type: "string" },
     body: { type: "string" },
     tags: { type: "array", items: { type: "string" } },
-    kind,
+    kind: archiveKind,
     author: { type: "string" },
     updated_at: { type: "string", format: "date-time" },
     added: { type: "integer", description: "Counted again from the bodies when left out" },
@@ -348,9 +363,10 @@ const inTrash = {
 const { progress: _progress, subpages: _subpages, ...exportedProperties } = Note.properties;
 const ExportedNote = {
   type: "object",
-  required: Note.required.filter((name) => name !== "progress" && name !== "subpages"),
+  required: [...Note.required.filter((name) => name !== "progress" && name !== "subpages"), "kind"],
   properties: {
     ...exportedProperties,
+    kind: archiveKind,
     revisions: {
       type: "array",
       items: ExportedRevision,
@@ -480,9 +496,15 @@ const listFilters = [
     in: "query",
     schema: { type: "string" },
     description:
-      "Full-text search. `kind:<kind>`, `author:<who>` and `#<tag>` narrow it, e.g. `kind:reference #launch seo` or `author:agent`. `#status:*` is any value of a tag prefix, `#a|#b` either tag, `in:<page id or title>` the notes under a page at any depth (a title names the latest updated note with it; quote one with spaces), and a leading `-` excludes: `-#log`, `-kind:reference`, `-author:human`",
+      "Full-text search. `author:<who>` and `#<tag>` narrow it, e.g. `#reference #launch seo` or `author:agent`. `#status:*` is any value of a tag prefix, `#a|#b` either tag, `in:<page id or title>` the notes under a page at any depth (a title names the latest updated note with it; quote one with spaces), and a leading `-` excludes: `-#log`, `-#reference`, `-author:human`. The retired `kind:reference` still reads as `#reference`, and `kind:note` as `-#reference`",
   },
-  { name: "kind", in: "query", schema: { type: "string", enum: KIND_NAMES } },
+  {
+    name: "kind",
+    in: "query",
+    deprecated: true,
+    schema: { type: "string", enum: LEGACY_KINDS },
+    description: `Retired: \`reference\` is \`tag=${REFERENCE_TAG}\`, \`note\` is \`q=-#${REFERENCE_TAG}\``,
+  },
   {
     name: "author",
     in: "query",
@@ -583,7 +605,7 @@ const Share = {
 const SharedNote = {
   type: "object",
   description:
-    "A shared note as a visitor sees it: no id, tags, author, kind or history. Embedded views carry their layout and options and list only the notes they show that are shared too (with what a layout shows of them, but never their id or author), and `links` only the `[[targets]]` that name a shared note: a visitor can't tell a note that isn't shared from one that doesn't exist",
+    "A shared note as a visitor sees it: no id, tags, author or history. Embedded views carry their layout and options and list only the notes they show that are shared too (with what a layout shows of them, but never their id or author), and `links` only the `[[targets]]` that name a shared note: a visitor can't tell a note that isn't shared from one that doesn't exist",
   required: ["title", "body", "updated_at", "embeds", "links"],
   properties: {
     title: { type: "string" },
@@ -613,13 +635,12 @@ const SharedNote = {
             type: "array",
             items: {
               type: "object",
-              required: ["path", "title", "body", "tags", "kind", "progress", "updated_at"],
+              required: ["path", "title", "body", "tags", "progress", "updated_at"],
               properties: {
                 path: { type: "string", description: "The note's own shared page" },
                 title: { type: "string" },
                 body: { type: "string", description: DIALECT },
                 tags: Note.properties.tags,
-                kind,
                 progress: Note.properties.progress,
                 updated_at: { type: "string", format: "date-time" },
               },
@@ -1238,11 +1259,10 @@ export const openapi = {
               type: "array",
               items: {
                 type: "object",
-                required: ["id", "title", "kind", "tags", "updated_at", "deleted_at", "purge_at"],
+                required: ["id", "title", "tags", "updated_at", "deleted_at", "purge_at"],
                 properties: {
                   id: { type: "string" },
                   title: { type: "string" },
-                  kind: Note.properties.kind,
                   tags: { type: "array", items: { type: "string" } },
                   updated_at: { type: "string", format: "date-time" },
                   deleted_at: { type: "string", format: "date-time" },

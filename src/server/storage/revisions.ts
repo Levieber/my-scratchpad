@@ -5,6 +5,7 @@ import type * as SqlClient from "effect/sql/SqlClient";
 
 import { diffStats } from "@/shared/diff/lines";
 import { type Note, withoutBody } from "@/shared/domain";
+import { kindOf } from "@/shared/reference";
 
 import { RevisionNotFound } from "./errors";
 import { decodeRevision } from "./rows";
@@ -13,14 +14,11 @@ import { run } from "./sql";
 /** How long after a revision further saves by the same author still belong to it. */
 export const REVISION_WINDOW_MS = 5 * 60_000;
 
-type Content = Pick<Note, "title" | "body" | "tags" | "kind">;
+type Content = Pick<Note, "title" | "body" | "tags">;
 
 // What a revision records; pinning is a view setting, not an edit.
 export const sameContent = (a: Content, b: Content) =>
-  a.title === b.title &&
-  a.body === b.body &&
-  a.kind === b.kind &&
-  JSON.stringify(a.tags) === JSON.stringify(b.tags);
+  a.title === b.title && a.body === b.body && JSON.stringify(a.tags) === JSON.stringify(b.tags);
 
 const revisionRows = (rows: readonly unknown[]) =>
   Effect.map(Effect.forEach(rows, decodeRevision), (all) => all.map(withoutBody));
@@ -54,7 +52,7 @@ export const makeRevisions = (sql: SqlClient.SqlClient) => {
       title: note.title,
       body: note.body,
       tags: JSON.stringify(note.tags),
-      kind: note.kind,
+      kind: kindOf(note.tags),
       updated_at: note.updated_at,
       ...diffStats(previous?.body ?? "", note.body),
     };

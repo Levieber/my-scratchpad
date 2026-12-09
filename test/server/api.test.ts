@@ -134,40 +134,53 @@ describe("notes API", () => {
     expect((await call("GET", "/api/notes")).data[0].progress).toEqual({ done: 2, total: 3 });
   });
 
-  test("kind defaults to note and can be set on create and patch", async () => {
-    const { data: n } = await call("POST", "/api/notes", { body: "a note" });
-    expect(n.kind).toBe("note");
-    const { data: r } = await call("POST", "/api/notes", { body: "rules", kind: "reference" });
-    expect(r.kind).toBe("reference");
-    expect((await call("PATCH", `/api/notes/${n.id}`, { kind: "reference" })).data.kind).toBe(
-      "reference",
-    );
+  // Kinds were retired (#25): a reference is a note tagged `reference`. An older client may still
+  // send `kind`, and it means that tag; nothing answers with one.
+  test("no note has a kind; a request's kind adds or removes the reference tag", async () => {
+    const { data: n } = await call("POST", "/api/notes", { body: "a note", tags: ["seo"] });
+    expect("kind" in n).toBe(false);
+    const { data: r } = await call("POST", "/api/notes", {
+      body: "rules",
+      tags: ["seo"],
+      kind: "reference",
+    });
+    expect([r.tags, "kind" in r]).toEqual([["seo", "reference"], false]);
+    const patch = async (body: object) =>
+      (await call("PATCH", `/api/notes/${n.id}`, body)).data.tags;
+    expect(await patch({ kind: "reference" })).toEqual(["seo", "reference"]);
+    expect(await patch({ kind: "note" })).toEqual(["seo"]);
+    expect(await patch({ tags: ["web"], kind: "reference" })).toEqual(["web", "reference"]);
+    expect(await patch({ tags: ["reference", "web"], kind: "note" })).toEqual(["web"]);
+    expect("kind" in (await call("GET", "/api/notes")).data[0]).toBe(false);
   });
 
-  test("filters by kind, by several tags, and by operators in q", async () => {
-    const note = (body: string, kind: string, tags: string[]) =>
-      call("POST", "/api/notes", { body, kind, tags });
-    await note("Launch checklist: domain, analytics", "reference", ["checklist", "launch"]);
-    await note("SEO checklist: sitemap", "reference", ["checklist", "seo"]);
-    await note("Tasks: launch the portfolio", "note", ["tasks", "launch"]);
+  test("filters by the reference tag, by several tags, and by operators in q", async () => {
+    const note = (body: string, tags: string[]) => call("POST", "/api/notes", { body, tags });
+    await note("Launch checklist: domain, analytics", ["checklist", "launch", "reference"]);
+    await note("SEO checklist: sitemap", ["checklist", "seo", "reference"]);
+    await note("Tasks: launch the portfolio", ["tasks", "launch"]);
     const titles = async (qs: string) =>
       ((await call("GET", `/api/notes?${qs}`)).data as Note[]).map((n) => n.title).toSorted();
+    const refs = ["Launch checklist: domain, analytics", "SEO checklist: sitemap"];
 
-    expect(await titles("kind=reference")).toEqual([
-      "Launch checklist: domain, analytics",
-      "SEO checklist: sitemap",
-    ]);
+    expect(await titles("tag=reference")).toEqual(refs);
     expect(await titles("tag=checklist&tag=launch")).toEqual([
-      "Launch checklist: domain, analytics",
-    ]);
-    expect(await titles(`q=${encodeURIComponent("kind:reference #launch")}`)).toEqual([
       "Launch checklist: domain, analytics",
     ]);
     expect(await titles(`q=${encodeURIComponent("#launch portfolio")}`)).toEqual([
       "Tasks: launch the portfolio",
     ]);
-    // A kind typed into the search box is forgiving: it just matches nothing.
-    expect(await titles(`q=${encodeURIComponent("kind:refer")}`)).toEqual([]);
+    // What was written with `kind` before still finds the same notes, as the tag.
+    expect(await titles("kind=reference")).toEqual(refs);
+    expect(await titles("kind=note")).toEqual(["Tasks: launch the portfolio"]);
+    expect(await titles(`q=${encodeURIComponent("kind:reference #launch")}`)).toEqual([
+      "Launch checklist: domain, analytics",
+    ]);
+    expect(await titles(`q=${encodeURIComponent("-kind:reference")}`)).toEqual([
+      "Tasks: launch the portfolio",
+    ]);
+    // A kind that never was is dropped from the search, as a half-typed operator is.
+    expect(await titles(`q=${encodeURIComponent("kind:refer")}`)).toHaveLength(3);
   });
 
   test("filters by who created the note: human, any agent, or one by name", async () => {

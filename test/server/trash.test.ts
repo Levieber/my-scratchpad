@@ -63,7 +63,6 @@ describe("deleting a note", () => {
       {
         id: gone.id,
         title: "Gone",
-        kind: "note",
         tags: ["solo"],
         updated_at: gone.updated_at,
         deleted_at: expect.any(String),

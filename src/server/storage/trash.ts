@@ -17,11 +17,10 @@ export const makeTrash = (sql: SqlClient.SqlClient, activity: ActivityLog) => ({
       sql<{
         id: string;
         title: string;
-        kind: TrashedNote["kind"];
         tags: string;
         updated_at: string;
         deleted_at: string;
-      }>`SELECT id, title, kind, tags, updated_at, deleted_at FROM notes
+      }>`SELECT id, title, tags, updated_at, deleted_at FROM notes
          WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC, rowid DESC`,
       (rows) =>
         rows.map((r): TrashedNote => ({

@@ -17,6 +17,7 @@ import {
   titleKey,
 } from "@/shared/links";
 import { applyEdits, type Edit } from "@/shared/replace";
+import { kindOf, tagsForKind } from "@/shared/reference";
 import { normTags } from "@/shared/tags";
 import { deriveTitle } from "@/shared/title";
 
@@ -29,7 +30,6 @@ import { nowIso, run } from "./sql";
 export type ListQuery = {
   /** Full-text search words; the search operators are parsed before this (shared/query.ts). */
   q?: string | undefined;
-  kind?: string | undefined;
   /** `human`, `agent` (anyone else), or an author's name. */
   author?: string | undefined;
   /** Notes must carry every one of these. */
@@ -38,7 +38,6 @@ export type ListQuery = {
   anyTags?: readonly (readonly string[])[] | undefined;
   /** Tags (or prefixes, as in anyTags) the notes must not carry. */
   notTags?: readonly string[] | undefined;
-  notKinds?: readonly string[] | undefined;
   /** As author, each one excluded. */
   notAuthors?: readonly string[] | undefined;
   /** Only the notes under this page at any depth: an id, or a title as a link reads it. */
@@ -52,6 +51,10 @@ export type ListQuery = {
   /** The notes in the trash too, as an export that includes them reads them. */
   trash?: boolean | undefined;
 };
+
+/** `tags` with what an older client's `kind` asks for (shared/reference.ts); as they are without. */
+const requestedTags = (tags: string[], { kind }: NoteInput) =>
+  kind === undefined ? tags : tagsForKind(tags, kind);
 
 export const makeNotes = (
   sql: SqlClient.SqlClient,
@@ -112,7 +115,7 @@ export const makeNotes = (
       : sql`lower(n.author) = ${author.toLowerCase()}`;
 
   // The page is read as a link reads its target, so `in:` and `[[...]]` never disagree; a title
-  // that names no note finds nothing, as a mistyped `kind:` does.
+  // that names no note finds nothing.
   const pageOf = (under: string) =>
     Effect.gen(function* () {
       // An id is asked for directly; only a title needs the scan a link's target does.
@@ -161,12 +164,10 @@ export const makeNotes = (
   const filterOf = (
     {
       q,
-      kind,
       author,
       tags = [],
       anyTags = [],
       notTags = [],
-      notKinds = [],
       notAuthors = [],
       parent,
       pages = false,
@@ -186,8 +187,6 @@ export const makeNotes = (
       terms[terms.length - 1] += "*";
       where.push(sql`notes_fts MATCH ${terms.join(" ")}`);
     }
-    if (kind) where.push(sql`n.kind = ${kind}`);
-    for (const k of notKinds) where.push(sql`n.kind <> ${k}`);
     if (author) where.push(authorIs(author));
     for (const a of notAuthors) where.push(sql`NOT (${authorIs(a)})`);
     for (const tag of tags) where.push(tagIs(tag));
@@ -227,8 +226,7 @@ export const makeNotes = (
           id: input.id ?? newId(),
           title: input.title?.trim() || deriveTitle(body),
           body,
-          tags: normTags(input.tags),
-          kind: input.kind ?? "note",
+          tags: requestedTags(normTags(input.tags), input),
           author,
           created_at: now,
           updated_at: now,
@@ -242,7 +240,11 @@ export const makeNotes = (
           return yield* new NoteExists({ id: note.id });
         if (note.parent_id) yield* checkParent(note.id, note.parent_id);
         const { progress: _, subpages: __, ...row } = note;
-        yield* sql`INSERT INTO notes ${sql.insert({ ...row, tags: JSON.stringify(note.tags) })}`;
+        yield* sql`INSERT INTO notes ${sql.insert({
+          ...row,
+          tags: JSON.stringify(note.tags),
+          kind: kindOf(note.tags),
+        })}`;
         const rev = yield* record(note, author);
         yield* activity.append({
           created_at: note.created_at,
@@ -271,8 +273,7 @@ export const makeNotes = (
         const fields = {
           title: patch.title !== undefined ? patch.title.trim() || deriveTitle(body) : cur.title,
           body,
-          tags: patch.tags !== undefined ? normTags(patch.tags) : cur.tags,
-          kind: patch.kind ?? cur.kind,
+          tags: requestedTags(patch.tags !== undefined ? normTags(patch.tags) : cur.tags, patch),
         };
         const parent_id = patch.parent_id !== undefined ? patch.parent_id : cur.parent_id;
         const contentChanged = !sameContent(cur, fields);
@@ -295,7 +296,7 @@ export const makeNotes = (
           title: next.title,
           body: next.body,
           tags: JSON.stringify(next.tags),
-          kind: next.kind,
+          kind: kindOf(next.tags),
           ...(patch.parent_id !== undefined && { parent_id: next.parent_id }),
           updated_at: next.updated_at,
         })} WHERE id = ${id}`;

@@ -40,7 +40,7 @@ export function shownLayout(
 }
 
 /** The table's columns, which are also what it sorts by (`options.sort.by`). */
-export const TABLE_COLUMNS = ["title", "kind", "tags", "author", "progress", "updated"] as const;
+export const TABLE_COLUMNS = ["title", "tags", "author", "progress", "updated"] as const;
 
 export type TableColumn = (typeof TABLE_COLUMNS)[number];
 

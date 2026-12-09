@@ -70,7 +70,7 @@ describe("migrations", () => {
         yield* insert("c", "SEO checklist", '["seo","checklist"]');
         yield* insert("p", "Working principles", '["principles","agents"]');
         yield* insert("t", "Tasks", '["tasks"]');
-        yield* migrate;
+        yield* before("0005");
         return yield* sql`SELECT id, kind, tags FROM notes ORDER BY id`;
       }),
     );
@@ -79,6 +79,39 @@ describe("migrations", () => {
       { id: "p", kind: "reference", tags: '["principles","agents"]' },
       { id: "t", kind: "note", tags: '["tasks"]' },
     ]);
+  });
+
+  test("0016 tags every reference `reference`, in the trash too, changing nothing else", async () => {
+    const [rows, found, revisions] = await onFreshDb((sql) =>
+      Effect.gen(function* () {
+        yield* before("0016");
+        const insert = (id: string, kind: string, tags: string, deleted: string | null = null) =>
+          sql`INSERT INTO notes (id, title, body, tags, kind, created_at, updated_at, deleted_at)
+              VALUES (${id}, ${id}, 'text', ${tags}, ${kind}, 'c', 'u', ${deleted})`;
+        yield* insert("a", "reference", '["seo"]');
+        yield* insert("b", "reference", '["reference","seo"]');
+        yield* insert("c", "reference", "[]", "d");
+        yield* insert("d", "note", '["tasks"]');
+        yield* sql`INSERT INTO note_revisions (note_id, title, body, tags, kind, author, updated_at)
+                   VALUES ('a', 'a', 'text', '["seo"]', 'reference', 'human', 'u')`;
+        yield* migrate;
+        return [
+          yield* sql`SELECT id, kind, tags, updated_at, deleted_at FROM notes ORDER BY id`,
+          yield* sql`SELECT n.id FROM notes n JOIN notes_fts f ON f.rowid = n.rowid
+                     WHERE notes_fts MATCH 'reference' ORDER BY n.id`,
+          // A revision is history as it was written; reading it adds the tag (shared/reference.ts).
+          yield* sql`SELECT tags, kind FROM note_revisions`,
+        ] as const;
+      }),
+    );
+    expect(rows).toEqual([
+      { id: "a", kind: "reference", tags: '["seo","reference"]', updated_at: "u", deleted_at: null },
+      { id: "b", kind: "reference", tags: '["reference","seo"]', updated_at: "u", deleted_at: null },
+      { id: "c", kind: "reference", tags: '["reference"]', updated_at: "u", deleted_at: "d" },
+      { id: "d", kind: "note", tags: '["tasks"]', updated_at: "u", deleted_at: null },
+    ]);
+    expect(found).toEqual([{ id: "a" }, { id: "b" }, { id: "c" }]);
+    expect(revisions).toEqual([{ tags: '["seo"]', kind: "reference" }]);
   });
 
   test("0005 starts every note's history with its current state", async () => {
