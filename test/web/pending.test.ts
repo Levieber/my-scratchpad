@@ -17,6 +17,7 @@ describe("withPending", () => {
     progress: { done: 0, total: 0 },
     parent_id: null,
     subpages: 0,
+    space_id: null,
   };
 
   test("shows pending edits, hides pending deletes, and puts new notes first", () => {

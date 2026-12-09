@@ -55,7 +55,8 @@ const isFiltered = (q: ExportQuery) =>
     q.notTags?.length ||
     q.notAuthors?.length ||
     q.under ||
-    q.parent,
+    q.parent ||
+    q.space,
   );
 
 const tally = (): ImportTally => ({ created: 0, skipped: 0 });
@@ -131,7 +132,7 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
           const revData = history ? yield* revisionsOf(ids) : undefined;
           if (revData) for (const [revId, idx] of revData.indexById) revisionIndex.set(revId, idx);
           const stored = deleted ? yield* storedOf(ids) : undefined;
-          for (const { progress: _, subpages: __, ...live } of page) {
+          for (const { progress: _, subpages: __, space_id: ___, ...live } of page) {
             const row = stored?.get(live.id);
             const read = { ...live, kind: kindOf(live.tags) };
             const note: ExportedNote = row

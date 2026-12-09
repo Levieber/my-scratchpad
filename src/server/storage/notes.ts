@@ -24,7 +24,7 @@ import { deriveTitle } from "@/shared/title";
 import type { ActivityLog } from "./activity";
 import { EditRefused, InvalidParent, NoteChanged, NoteExists, NoteNotFound } from "./errors";
 import { type makeRevisions, sameContent } from "./revisions";
-import { ALIVE, decodeNote, NOTE_COLUMNS } from "./rows";
+import { ALIVE, decodeNote, NOTE_COLUMNS, SPACE_OF } from "./rows";
 import { nowIso, run } from "./sql";
 
 export type ListQuery = {
@@ -46,6 +46,8 @@ export type ListQuery = {
   parent?: string | undefined;
   /** Only the pages: notes with a note under them, as their `subpages` counts it. */
   pages?: boolean | undefined;
+  /** Only the notes in this Space (a note's `space_id`); `none` for those in none. */
+  space?: string | undefined;
   limit?: number | undefined;
   offset?: number | undefined;
   /** The notes in the trash too, as an export that includes them reads them. */
@@ -171,6 +173,7 @@ export const makeNotes = (
       notAuthors = [],
       parent,
       pages = false,
+      space,
       trash = false,
     }: ListQuery,
     page?: string,
@@ -214,6 +217,12 @@ export const makeNotes = (
       where.push(
         sql`EXISTS (SELECT 1 FROM notes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL)`,
       );
+    if (space)
+      where.push(
+        space === "none"
+          ? sql`${sql.literal(SPACE_OF)} IS NULL`
+          : sql`${sql.literal(SPACE_OF)} = ${space}`,
+      );
     return [from, where.length ? sql`WHERE ${sql.and(where)}` : sql.literal("")];
   };
 
@@ -233,13 +242,14 @@ export const makeNotes = (
           progress: progress(body),
           parent_id: input.parent_id ?? null,
           subpages: 0,
+          space_id: null,
         };
         // A client retrying a create whose response it never got learns it already succeeded. An
         // id in the trash is taken too: restoring that note must not collide.
         if ((yield* sql`SELECT 1 FROM notes WHERE id = ${note.id}`).length)
           return yield* new NoteExists({ id: note.id });
         if (note.parent_id) yield* checkParent(note.id, note.parent_id);
-        const { progress: _, subpages: __, ...row } = note;
+        const { progress: _, subpages: __, space_id: ___, ...row } = note;
         yield* sql`INSERT INTO notes ${sql.insert({
           ...row,
           tags: JSON.stringify(note.tags),
@@ -253,7 +263,8 @@ export const makeNotes = (
           target: note.id,
           detail: { revision_id: rev.id },
         });
-        return note;
+        // Read back: its Space comes from the pages above it.
+        return yield* getNote(note.id);
       }).pipe(sql.withTransaction),
     );
 
@@ -326,7 +337,8 @@ export const makeNotes = (
             detail: { previous_parent_id: cur.parent_id },
           });
         }
-        return next;
+        // Read back: a new page or a `space` tag changes its Space.
+        return yield* getNote(id);
       }).pipe(sql.withTransaction),
     );
 

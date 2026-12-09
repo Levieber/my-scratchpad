@@ -39,6 +39,7 @@ const Note = {
     "progress",
     "parent_id",
     "subpages",
+    "space_id",
   ],
   properties: {
     id: { type: "string" },
@@ -68,6 +69,11 @@ const Note = {
         "The page it is under; null at the top. Its place, not its content: moving it changes updated_at but adds no revision",
     },
     subpages: { type: "integer", description: "How many notes are under it", readOnly: true },
+    space_id: {
+      type: ["string", "null"],
+      description: `Its Space: the nearest note tagged \`${SPACE_TAG}\` from it up through its pages, itself included; null in none`,
+      readOnly: true,
+    },
   },
 };
 
@@ -378,10 +384,13 @@ const inTrash = {
 
 // A note as exported: the note without what is derived on each read (so never written), and its
 // history.
-const { progress: _progress, subpages: _subpages, ...exportedProperties } = Note.properties;
+const DERIVED = new Set(["progress", "subpages", "space_id"]);
+const exportedProperties = Object.fromEntries(
+  Object.entries(Note.properties).filter(([name]) => !DERIVED.has(name)),
+);
 const ExportedNote = {
   type: "object",
-  required: [...Note.required.filter((name) => name !== "progress" && name !== "subpages"), "kind"],
+  required: [...Note.required.filter((name) => !DERIVED.has(name)), "kind"],
   properties: {
     ...exportedProperties,
     kind: archiveKind,
@@ -542,6 +551,12 @@ const listFilters = [
     in: "query",
     schema: { type: "string" },
     description: "Only the notes directly under this page; `none` for those at the top",
+  },
+  {
+    name: "space",
+    in: "query",
+    schema: { type: "string" },
+    description: "Only the notes in this Space (their `space_id`); `none` for those in none",
   },
   {
     name: "pages",

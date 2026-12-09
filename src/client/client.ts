@@ -43,6 +43,8 @@ export type ListParams = {
   tag?: readonly string[] | undefined;
   /** Only the notes under this page; `none` for those at the top. */
   parent?: string | undefined;
+  /** Only the notes in this Space (by its note's id); `none` for those in none. */
+  space?: string | undefined;
   /** Only the pages: notes with a note under them. */
   pages?: boolean | undefined;
   limit?: number | undefined;

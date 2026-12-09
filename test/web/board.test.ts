@@ -16,6 +16,7 @@ const note = (id: string, tags: string[], progress = { done: 0, total: 0 }): Not
   progress,
   parent_id: null,
   subpages: 0,
+  space_id: null,
 });
 
 const shape = (g: GroupBy, notes: Note[]) =>

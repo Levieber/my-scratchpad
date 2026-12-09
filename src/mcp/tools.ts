@@ -51,6 +51,12 @@ const searchFilters = {
   parent: Schema.optional(
     described(Schema.String, "Only the notes under this page's id; none for those at the top"),
   ),
+  space: Schema.optional(
+    described(
+      Schema.String,
+      "Only the notes in this Space (its note's id, as scratchpad_spaces lists them); none for those in no Space",
+    ),
+  ),
   pages: Schema.optional(
     described(Schema.Boolean, "true: only the pages, notes with a note under them"),
   ),

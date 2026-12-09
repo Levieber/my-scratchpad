@@ -23,6 +23,7 @@ export const serverNote = (patch: Partial<Note> = {}): Note => ({
   progress: { done: 0, total: 0 },
   parent_id: null,
   subpages: 0,
+  space_id: null,
   ...patch,
 });
 
@@ -69,6 +70,7 @@ export function fakeServer() {
           progress: { done: 0, total: 0 },
           parent_id: input.parent_id ?? null,
           subpages: 0,
+          space_id: null,
         };
         notes.set(id, note);
         server.writes.push(`create ${id} ${note.body}`);

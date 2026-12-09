@@ -113,7 +113,7 @@ export const ArchiveActivity = Schema.Struct({
 export type ArchiveActivity = typeof ArchiveActivity.Type;
 
 /** A note as `GET /api/export` writes it: all of the note but what is derived on each read. */
-export type ExportedNote = Omit<Note, "progress" | "subpages"> & {
+export type ExportedNote = Omit<Note, "progress" | "subpages" | "space_id"> & {
   /** Retired: derived from the `reference` tag, for older readers (shared/reference.ts). */
   kind: LegacyKind;
   revisions?: ArchiveRevision[];

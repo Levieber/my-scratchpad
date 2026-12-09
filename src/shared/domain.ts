@@ -32,6 +32,11 @@ export const Note = Schema.Struct({
   parent_id: Schema.NullOr(Schema.String),
   /** How many notes are under it, counted on every read. */
   subpages: Schema.Number,
+  /**
+   * Its Space: the nearest note tagged `space` from it up through its pages, itself included;
+   * null in none. Read on every read, like `subpages`, so moving a page moves what is under it.
+   */
+  space_id: Schema.NullOr(Schema.String),
 });
 export type Note = typeof Note.Type;
 

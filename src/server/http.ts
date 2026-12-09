@@ -313,6 +313,9 @@ export const readListQuery = (p: URLSearchParams) =>
     const parent = p.get("parent");
     if (parent !== null && parent !== "none" && !NOTE_ID.test(parent))
       return Effect.fail(refuse("invalidParam", 400, "parent must be a note id, or none"));
+    const space = p.get("space");
+    if (space !== null && space !== "none" && !NOTE_ID.test(space))
+      return Effect.fail(refuse("invalidParam", 400, "space must be a Space's note id, or none"));
     const parsed = parseQuery(p.get("q") ?? "");
     const needsReference = kind === null ? null : kindNeedsTag(kind, false);
     return Effect.map(readFlag(p, "pages", false), (pages) => ({
@@ -324,6 +327,7 @@ export const readListQuery = (p: URLSearchParams) =>
       notAuthors: parsed.notAuthors,
       ...(parsed.in !== undefined && { under: parsed.in }),
       ...(parent !== null && { parent }),
+      ...(space !== null && { space }),
       ...(pages && { pages }),
       ...page(p),
     }));

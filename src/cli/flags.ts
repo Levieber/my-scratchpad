@@ -16,6 +16,11 @@ export const author = Flag.String("author").pipe(
 );
 export const limit = Flag.Int("limit").pipe(Flag.withAlias("n"), Flag.optional);
 export const title = Flag.String("title").pipe(Flag.withAlias("t"), Flag.optional);
+/** The Space a search keeps to, or (`none`) the notes in none. */
+export const space = Flag.String("space").pipe(
+  Flag.withDescription("A Space's note id: only the notes in it; none for those in no Space"),
+  Flag.optional,
+);
 /** The page a note goes under, or (`none`) the top. */
 export const parent = Flag.String("parent").pipe(
   Flag.withDescription("A page's id to put it under, or none for the top"),
