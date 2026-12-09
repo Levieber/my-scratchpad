@@ -8,7 +8,7 @@ import { ROOT, type TestServer, testServer } from "@test/support";
 import * as Effect from "effect/Effect";
 
 import { contentSecurityPolicy } from "@/server/pages";
-import { buildPwa } from "@/server/pwa-build";
+import { buildPwaTo, PREBUILT } from "@/server/pwa-build";
 import { PAGES, sharePath } from "@/shared/pages";
 
 let server: TestServer;
@@ -280,31 +280,39 @@ describe("a prebuilt PWA", () => {
 });
 
 describe("building the PWA before serving it", () => {
-  test("bundles it into dist/web and says where, and what it built is what a server serves", async () => {
-    const built = await Effect.runPromise(buildPwa);
-    expect(built).toBe(join(ROOT, "dist", "web"));
-    const builtServer = await testServer({ prebuilt: built });
+  test("bundles it into an output folder and says where, and what it built is what a server serves", async () => {
+    expect(PREBUILT).toBe(join(ROOT, "dist", "web"));
+    // Isolated output folder so parallel tests spawning production servers (shutdown.test.ts)
+    // cannot wipe dist/web while this test is serving chunks from it.
+    const out = mkdtempSync(join(tmpdir(), "pad-pwa-build-"));
     try {
-      const page = await (await fetch(new URL("/", builtServer.url))).text();
-      const script = /<script[^>]*src="(\/[^"]+)"/.exec(page)?.[1];
-      expect(script).toBeDefined();
-      const res = await fetch(new URL(script!, builtServer.url));
-      expect([res.status, res.headers.get("cache-control")]).toEqual([
-        200,
-        "public, max-age=31536000, immutable",
-      ]);
-      // Split: Settings, History, the table and the markdown renderer are chunks of their own,
-      // prefetched and served.
-      const lazy = [...page.matchAll(/<link rel="prefetch" crossorigin href="([^"]+)">/g)].map(
-        (m) => m[1]!,
-      );
-      expect(lazy.length).toBeGreaterThanOrEqual(4);
-      const statuses = await Promise.all(
-        lazy.map(async (path) => [path, (await fetch(new URL(path, builtServer.url))).status]),
-      );
-      expect(statuses).toEqual(lazy.map((path) => [path, 200]));
+      const built = await Effect.runPromise(buildPwaTo(out));
+      expect(built).toBe(out);
+      const builtServer = await testServer({ prebuilt: built });
+      try {
+        const page = await (await fetch(new URL("/", builtServer.url))).text();
+        const script = /<script[^>]*src="(\/[^"]+)"/.exec(page)?.[1];
+        expect(script).toBeDefined();
+        const res = await fetch(new URL(script!, builtServer.url));
+        expect([res.status, res.headers.get("cache-control")]).toEqual([
+          200,
+          "public, max-age=31536000, immutable",
+        ]);
+        // Split: Settings, Shared, Trash, History, the table and the markdown renderer are chunks
+        // of their own, prefetched and served.
+        const lazy = [...page.matchAll(/<link rel="prefetch" crossorigin href="([^"]+)">/g)].map(
+          (m) => m[1]!,
+        );
+        expect(lazy.length).toBeGreaterThanOrEqual(4);
+        const statuses = await Promise.all(
+          lazy.map(async (path) => [path, (await fetch(new URL(path, builtServer.url))).status]),
+        );
+        expect(statuses).toEqual(lazy.map((path) => [path, 200]));
+      } finally {
+        await builtServer.stop();
+      }
     } finally {
-      await builtServer.stop();
+      rmSync(out, { recursive: true, force: true });
     }
   }, 60_000);
 });
