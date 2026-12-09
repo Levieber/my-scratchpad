@@ -229,6 +229,12 @@ describe("MCP server", () => {
     expect(found.data.map((n: { id: string }) => n.id)).toEqual([sub.data.id]);
     const top = await call("scratchpad_search", { query: "MCP project", parent: "none" });
     expect(top.data[0]).toMatchObject({ id: page.data.id, subpages: 1 });
+    // Only the pages, listed and counted: the page, not the note under it.
+    const pages = await call("scratchpad_search", { query: "MCP", pages: true });
+    expect(pages.data.map((n: { id: string }) => n.id)).toEqual([page.data.id]);
+    expect((await call("scratchpad_count", { query: "MCP", pages: true })).data).toEqual({
+      count: 1,
+    });
   });
 
   test("saves a view with its layout, and lists it", async () => {

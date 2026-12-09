@@ -25,6 +25,8 @@ export const keys = {
   backlinks: (id: string) => [server, "notes", "backlinks", id] as const,
   /** The links in a note, each with the note it names or null. */
   links: (id: string) => [server, "notes", "links", id] as const,
+  /** The pages at the top: the rail's tree. */
+  topPages: [server, "notes", "top-pages"] as const,
   /** The pages whose words start with `text`, for `in:` in the search box. */
   pageChoices: (text: string) => [server, "notes", "pages", text] as const,
   /** A note's title, or null for an id no note has: what an `in:` chip shows. */

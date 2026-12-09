@@ -17,21 +17,13 @@ import { openapi } from "./docs/openapi";
 import {
   authorOf,
   json,
+  readFlag,
   readListQuery,
   refuse,
   type Request,
   requireKnownType,
   searchParams,
 } from "./http";
-
-/** A true-or-false parameter, `fallback` when absent; anything else is a mistake. */
-const readFlag = (p: URLSearchParams, name: string, fallback: boolean) =>
-  Effect.suspend(() => {
-    const value = p.get(name);
-    if (value === null) return Effect.succeed(fallback);
-    if (value === "true" || value === "false") return Effect.succeed(value === "true");
-    return Effect.fail(refuse("invalidParam", 400, `${name} must be true or false`));
-  });
 
 /** The archive of what `query` matches, as of now: what the export downloads and a backup keeps. */
 export const buildArchive = (

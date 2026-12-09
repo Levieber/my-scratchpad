@@ -96,6 +96,25 @@ describeE2E("the workspace", () => {
     await rail(page).waitFor();
   });
 
+  test("the rail's Pages holds every page, however many notes sit at the top, asking for pages only (#134)", async () => {
+    const old = await app.api.create({ title: "Oldest page", body: "", tags: [] });
+    await app.api.create({ title: "Under the oldest", body: "", tags: [], parent_id: old.id });
+    // More than the 200 most recently changed notes at the top, all newer than the page.
+    for (let i = 0; i < 201; i++) await app.api.create({ title: `Loose ${i}`, tags: ["loose"] });
+    const tops: string[] = [];
+    const page = await app.open(1280);
+    page.on("request", (r) => {
+      if (/\/api\/notes\?.*parent=none/.test(r.url())) tops.push(r.url());
+    });
+    await page.reload();
+    const pages = rail(page).getByRole("group", { name: "Pages" });
+    await pages.getByRole("link", { name: "Oldest page" }).waitFor();
+    expect(await pages.getByRole("link", { name: /^Loose / }).count()).toBe(0);
+    // What the rail reads of the top is its pages, never every note there.
+    expect(tops.length).toBeGreaterThan(0);
+    expect(tops.filter((url) => !url.includes("pages=true"))).toEqual([]);
+  }, 60_000);
+
   test("a note opened takes the whole canvas beside the rail; the rail's search brings the list back", async () => {
     await app.api.create({ title: "Canvas note", body: "hello", tags: [] });
     const page = await app.open(1280);

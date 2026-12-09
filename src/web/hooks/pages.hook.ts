@@ -23,14 +23,16 @@ const EMPTY: never[] = [];
 // A page holds few notes; more than this and a page has become a list, which a search serves.
 export const MOST = 200;
 
+const byTitle = (notes: Note[]) =>
+  notes.toSorted((a, b) =>
+    a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true }),
+  );
+
 /** The notes under `parent` (`none`: at the top), by title, including those not synced yet. */
 export function useSubpages(parent: string | null, enabled = true) {
   const pending = usePending();
   const select = useCallback(
-    (list: Note[]) =>
-      pendingUnder(list, pending, parent ?? "none").toSorted((a, b) =>
-        a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true }),
-      ),
+    (list: Note[]) => byTitle(pendingUnder(list, pending, parent ?? "none")),
     [pending, parent],
   );
   const { data } = useQuery({
@@ -42,7 +44,25 @@ export function useSubpages(parent: string | null, enabled = true) {
   return data ?? EMPTY;
 }
 
-const pagesOnly = (list: Note[]) => list.filter((n) => n.subpages > 0);
+/**
+ * The pages at the top (notes with notes under them), by title: asked of the server as pages, so
+ * every one is there however many notes sit at the top. One moved or deleted here is gone at once;
+ * a note that just became a page shows once its new subpage is sent.
+ */
+export function useTopPages() {
+  const pending = usePending();
+  const select = useCallback(
+    (list: Note[]) => byTitle(pendingUnder(list, pending, "none").filter((n) => n.subpages > 0)),
+    [pending],
+  );
+  const { data } = useQuery({
+    queryKey: keys.topPages,
+    queryFn: () => api.list({ parent: "none", pages: true, limit: MOST }),
+    refetchInterval: POLL_MS,
+    select,
+  });
+  return data ?? EMPTY;
+}
 
 /**
  * The pages (notes with notes under them) a search for `text` finds, most recently updated
@@ -51,9 +71,8 @@ const pagesOnly = (list: Note[]) => list.filter((n) => n.subpages > 0);
 export function usePageChoices(text: string | null) {
   const { data } = useQuery({
     queryKey: keys.pageChoices(text ?? ""),
-    queryFn: text === null ? skipToken : () => api.list({ q: text, limit: 100 }),
+    queryFn: text === null ? skipToken : () => api.list({ q: text, pages: true, limit: 100 }),
     placeholderData: keepPreviousData,
-    select: pagesOnly,
   });
   return data ?? EMPTY;
 }

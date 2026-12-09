@@ -45,6 +45,8 @@ export type ListQuery = {
   under?: string | undefined;
   /** Only the notes under this page; `none` for those at the top. */
   parent?: string | undefined;
+  /** Only the pages: notes with a note under them, as their `subpages` counts it. */
+  pages?: boolean | undefined;
   limit?: number | undefined;
   offset?: number | undefined;
   /** The notes in the trash too, as an export that includes them reads them. */
@@ -167,6 +169,7 @@ export const makeNotes = (
       notKinds = [],
       notAuthors = [],
       parent,
+      pages = false,
       trash = false,
     }: ListQuery,
     page?: string,
@@ -207,6 +210,10 @@ export const makeNotes = (
           ? sql`(n.parent_id IS NULL OR NOT EXISTS (
                   SELECT 1 FROM notes p WHERE p.id = n.parent_id AND p.deleted_at IS NULL))`
           : sql`n.parent_id = ${parent}`,
+      );
+    if (pages)
+      where.push(
+        sql`EXISTS (SELECT 1 FROM notes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL)`,
       );
     return [from, where.length ? sql`WHERE ${sql.and(where)}` : sql.literal("")];
   };

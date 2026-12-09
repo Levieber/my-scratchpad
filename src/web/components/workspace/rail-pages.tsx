@@ -4,7 +4,7 @@ import { DisclosureButton } from "@/web/components/shell/disclosure-button";
 import { RailGroup, RailItem } from "@/web/components/shell/rail-item";
 import { openNote, useEditor } from "@/web/hooks/editor.hook";
 import { togglePage, usePageOpen } from "@/web/hooks/open-pages.hook";
-import { useSubpages } from "@/web/hooks/pages.hook";
+import { useSubpages, useTopPages } from "@/web/hooks/pages.hook";
 import { usePage } from "@/web/hooks/route.hook";
 import { toNotes } from "@/web/hooks/show-notes.hook";
 import type { Note } from "@/web/lib/api";
@@ -16,7 +16,7 @@ import { cn } from "@/web/lib/utils";
  * Pages layout does. Nothing while there are none: a list of plain notes is the list's.
  */
 export function RailPages() {
-  const pages = useSubpages(null).filter((n) => n.subpages > 0);
+  const pages = useTopPages();
   if (pages.length === 0) return null;
   return (
     <RailGroup label="Pages">
