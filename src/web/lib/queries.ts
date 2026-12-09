@@ -90,6 +90,12 @@ export function settle(outcome: Outcome) {
     queryKey: [...keys.notes, "children"],
   }))
     if (list) queryClient.setQueryData(key, withSettledUnder(list, String(key[3]), outcome));
+  // The rail's pages are notes at the top too: one moved away or deleted must not come back
+  // between the save landing and the refetch (useTopPages keeps only those with subpages).
+  queryClient.setQueryData<Note[]>(
+    keys.topPages,
+    (list) => list && withSettledUnder(list, "none", outcome),
+  );
   queryClient.setQueryData<Note[]>(keys.pins, (pins) => pins && withSettled(pins, outcome, false));
   const { sent, note } = outcome;
   if (note) queryClient.setQueryData(keys.note(note.id), note);

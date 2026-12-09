@@ -76,15 +76,19 @@ function Under({ parent, depth }: { parent: string; depth: number }) {
       {notes.map((n) => (
         <PageItem key={n.id} note={n} depth={depth} />
       ))}
-      <CutShort shown={notes.length} />
+      <CutShort shown={notes.length} depth={depth} />
     </>
   );
 }
 
 /** The server sends the latest `MOST`; the rest would be missing without a word, as in the tree. */
-function CutShort({ shown }: { shown: number }) {
+function CutShort({ shown, depth = 0 }: { shown: number; depth?: number }) {
   return shown >= MOST ? (
-    <ListMessage className="px-2 py-1">
+    // Indented as the rows it follows are (RailItem), so it reads as part of their page.
+    <ListMessage
+      style={{ "--depth": Math.min(depth, 4) } as React.CSSProperties}
+      className="py-1 pr-2 pl-[calc(var(--depth)*0.75rem+0.5rem)]"
+    >
       The {MOST} most recently changed are shown here: search for the rest.
     </ListMessage>
   ) : null;

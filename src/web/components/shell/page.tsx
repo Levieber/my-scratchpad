@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type ReactNode, type Ref, useEffect, useId, useRef } from "react";
 
 import { Button } from "@/web/components/shell/button";
 import { Hint } from "@/web/components/shell/hint";
@@ -25,6 +25,7 @@ export function Page({
   width,
   header,
   toolbar,
+  bodyRef,
   className,
   children,
 }: {
@@ -33,6 +34,8 @@ export function Page({
   header: ReactNode;
   /** A `PageToolbar`, between the header and the body. */
   toolbar?: ReactNode;
+  /** The body, the column that scrolls: for a page that keeps its place when it comes back. */
+  bodyRef?: Ref<HTMLDivElement>;
   className?: string;
   children: ReactNode;
 }) {
@@ -47,6 +50,7 @@ export function Page({
       {header}
       {toolbar}
       <div
+        ref={bodyRef}
         data-slot="pad-page-body"
         className={cn(
           "flex min-h-0 flex-1 scroll-column flex-col gap-6 pt-2 pb-6 max-wide:gap-5",
