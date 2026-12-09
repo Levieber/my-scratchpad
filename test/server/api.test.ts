@@ -61,6 +61,32 @@ describe("notes API", () => {
     expect((await call("GET", "/api/notes")).data).toHaveLength(1);
   });
 
+  test("counts what a search finds, whatever the page size, and nothing in the trash", async () => {
+    const page = (await call("POST", "/api/notes", { body: "# Garden", tags: ["home"] })).data;
+    await call("POST", "/api/notes", { body: "tomatoes", tags: ["home"], parent_id: page.id });
+    await call(
+      "POST",
+      "/api/notes",
+      { body: "tax", kind: "reference" },
+      { "x-pad-author": "claude" },
+    );
+    const gone = (await call("POST", "/api/notes", { body: "old", tags: ["home"] })).data;
+    await call("DELETE", `/api/notes/${gone.id}`);
+    const count = async (q: string) => (await call("GET", `/api/notes/count${q}`)).data;
+    expect(await count("")).toEqual({ count: 3 });
+    expect(await count("?q=%23home")).toEqual({ count: 2 });
+    expect(await count("?tag=home&limit=1")).toEqual({ count: 2 });
+    expect(await count("?q=kind%3Areference")).toEqual({ count: 1 });
+    expect(await count("?author=agent")).toEqual({ count: 1 });
+    expect(await count("?q=-%23home")).toEqual({ count: 1 });
+    expect(await count(`?q=in%3A${page.id}`)).toEqual({ count: 1 });
+    expect(await count("?q=in%3AGarden")).toEqual({ count: 1 });
+    expect(await count("?q=in%3ANowhere")).toEqual({ count: 0 });
+    expect(await count("?parent=none")).toEqual({ count: 2 });
+    expect(await count("?q=tomat")).toEqual({ count: 1 });
+    expect((await call("GET", "/api/notes/count?kind=nope")).status).toBe(400);
+  });
+
   test("text/plain body and author attribution", async () => {
     const { data } = await call("POST", "/api/notes", "quick thought", {
       "x-pad-author": "claude-code",
@@ -1052,7 +1078,14 @@ describe("notes API", () => {
 });
 
 describe("conditional reads of the polled collections", () => {
-  const COLLECTIONS = ["/api/notes", "/api/tags", "/api/views", "/api/pins", "/api/shares"];
+  const COLLECTIONS = [
+    "/api/notes",
+    "/api/notes/count",
+    "/api/tags",
+    "/api/views",
+    "/api/pins",
+    "/api/shares",
+  ];
 
   /** What a polling client holds: the ETag of its last answer. */
   const etagOf = async (path: string) => {

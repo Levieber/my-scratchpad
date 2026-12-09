@@ -37,8 +37,11 @@ export function NameViewDialog() {
             if (!name.trim()) return;
             void (async () => {
               const result = await save(name.trim(), how);
-              if (result === "saved") namingView.set(false);
-              else if (result === "taken" || result === "inTrash") setRefusal(result);
+              // Always mounted, so the next search named starts from an empty field.
+              if (result === "saved") {
+                namingView.set(false);
+                setName("");
+              } else if (result === "taken" || result === "inTrash") setRefusal(result);
             })();
           }}
         >

@@ -105,7 +105,13 @@ export function PageHeader({
       if (document.title === mine) document.title = APP;
     };
   }, [title]);
-  useEffect(() => heading.current?.focus(), []);
+  // A page that arrives because the person is typing (the rail's search brings the notes back)
+  // leaves the field its focus, or the next key would be lost.
+  useEffect(() => {
+    const active = document.activeElement;
+    if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) return;
+    heading.current?.focus();
+  }, []);
 
   const primary = actions.filter((a) => a.primary);
   const rest = actions.filter((a) => !a.primary);

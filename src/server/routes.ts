@@ -108,6 +108,17 @@ export const routes = (
           }),
         }),
 
+        // Every page of what a search finds, counted: the same search as `GET /api/notes`.
+        resource("/api/notes/count", {
+          GET: polled(
+            store.version,
+            Effect.gen(function* () {
+              const req = yield* request;
+              return { count: yield* store.count(yield* readListQuery(searchParams(req))) };
+            }),
+          ),
+        }),
+
         resource("/api/notes/:id", {
           GET: Effect.gen(function* () {
             const req = yield* request;

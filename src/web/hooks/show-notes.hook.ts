@@ -29,7 +29,8 @@ export function useListShown() {
  * window (a modifier, the middle button) is left to the browser, which opens the link's address.
  */
 export const inApp = (event: React.MouseEvent, run: () => void) => {
-  if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)
+    return;
   event.preventDefault();
   run();
 };

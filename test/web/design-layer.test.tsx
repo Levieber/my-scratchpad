@@ -242,10 +242,14 @@ describe("design layer", () => {
       /<a(?=[^>]*aria-current="page")(?=[^>]*data-slot="pad-rail-item")[^>]*href="\/"/,
     );
     // Every count looks the same: one class list, whatever item it is on.
-    const counts = [...html.matchAll(/<span data-slot="pad-rail-count" class="([^"]+)"/g)].map(
-      ([, c]) => c,
-    );
+    const counts = [
+      ...html.matchAll(/<span(?=[^>]*data-slot="pad-rail-count")[^>]*class="([^"]+)"/g),
+    ].map(([, c]) => c);
     expect(counts).toHaveLength(2);
+    // The count describes the place; its name stays the place's own as the count moves.
+    expect(html).toMatch(
+      /<a(?=[^>]*aria-describedby="([^"]+)")[^>]*>[\s\S]*?<span(?=[^>]*id="\1")(?=[^>]*aria-hidden="true")[^>]*data-slot="pad-rail-count"/,
+    );
     expect(new Set(counts).size).toBe(1);
     expect(counts[0]).toContain("tabular-nums");
     expect(counts[0]).toContain("text-muted-foreground");

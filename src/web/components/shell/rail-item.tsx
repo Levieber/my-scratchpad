@@ -33,14 +33,19 @@ export function RailGroup({ label, children }: { label?: string; children: React
 const ITEM =
   "flex min-h-7.5 w-full min-w-0 items-center gap-2 px-2 text-left text-sm data-current:font-semibold";
 
-/** What a rail item shows: its icon, its name, and how many it holds, in quiet figures. */
+/**
+ * What a rail item shows: its icon, its name, and how many it holds, in quiet figures. The count
+ * is the place's description (`countId`), not part of its name, which stays the same as it moves.
+ */
 function ItemInside({
   icon,
   count,
+  countId,
   children,
 }: {
   icon: ReactNode;
   count?: number | undefined;
+  countId?: string;
   children: ReactNode;
 }) {
   return (
@@ -54,6 +59,8 @@ function ItemInside({
       <span className="min-w-0 flex-1 truncate">{children}</span>
       {count !== undefined && (
         <span
+          id={countId}
+          aria-hidden
           data-slot="pad-rail-count"
           className="flex-none text-xs font-normal text-muted-foreground tabular-nums"
         >
@@ -96,18 +103,21 @@ export function RailItem({
   after?: ReactNode;
 }) {
   const { closeDrawer } = useWorkspace();
+  const countId = useId();
   const link = {
     href,
     "data-slot": "pad-rail-item",
     "aria-current": current ? ("page" as const) : undefined,
+    "aria-describedby": count === undefined ? undefined : countId,
     onClick: (event: React.MouseEvent<HTMLAnchorElement>) => {
       onClick?.(event);
-      closeDrawer();
+      // A click that opens the link in another tab or window leaves this page where it is.
+      if (!(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) closeDrawer();
     },
     ...props,
   };
   const inside = (
-    <ItemInside icon={icon} count={count}>
+    <ItemInside icon={icon} count={count} countId={countId}>
       {children}
     </ItemInside>
   );

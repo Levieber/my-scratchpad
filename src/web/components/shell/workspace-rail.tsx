@@ -31,7 +31,11 @@ const useRail = () => {
 export function useWorkspace() {
   const { collapsed, setDrawerOpen } = useRail();
   const wide = useWide();
-  return { railBeside: wide && !collapsed, closeDrawer: () => setDrawerOpen(false) };
+  return {
+    railBeside: wide && !collapsed,
+    inDrawer: !wide,
+    closeDrawer: () => setDrawerOpen(false),
+  };
 }
 
 /**

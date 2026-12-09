@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import {
   Combobox,
@@ -7,7 +7,7 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@/web/components/shell/combobox";
-import { searchRef } from "@/web/hooks/focus";
+import { searchBox } from "@/web/hooks/focus";
 import { useTags } from "@/web/hooks/notes.hook";
 import { usePageChoices } from "@/web/hooks/pages.hook";
 import { useSearch } from "@/web/hooks/search.hook";
@@ -23,12 +23,19 @@ const pageText = (word: string) => (/^in:/i.test(word) ? word.slice(3).replace(/
  * The search box, which suggests what the word being typed could become: an operator, a tag
  * prefix's values with their counts, a tag, a page for `in:` (picked by title, written as its
  * id). Nothing is highlighted until an arrow key says so, so Enter and typing stay the box's.
- * Typing shows the list, wherever the person was.
+ * Typing shows the list, wherever the person was. `onEnter`: what Enter does when no suggestion
+ * is highlighted (the drawer's box closes the drawer, so the results show).
  */
-export function SearchBox() {
-  const { q } = useSearch();
-  // The results are the list: a note on the canvas, or another page, gives way to it.
-  const filter = useShowNotes();
+export function SearchBox({ onEnter }: { onEnter?: () => void }) {
+  const { q, filter: narrow } = useSearch();
+  // The results are the list: a note on the canvas, or another page, gives way to it. Clearing
+  // the box (Escape clears it too) asks for no results, so it leaves the page where it is.
+  const show = useShowNotes();
+  const filter = (next: string) => {
+    if (next === q) return;
+    if (next.trim()) show(next);
+    else narrow(next);
+  };
   const [caret, setCaret] = useState(q.length);
   const [open, setOpen] = useState(false);
   const word = tokenAt(q, Math.min(caret, q.length)).text;
@@ -36,12 +43,17 @@ export function SearchBox() {
   const items = suggest(q, Math.min(caret, q.length), { tags: useTags(), pages });
   // After a pick, where the caret goes, and whether the list stays open for the rest of it.
   const picked = useRef<Suggestion | null>(null);
+  const input = useRef<HTMLInputElement | null>(null);
+  const ref = useCallback((el: HTMLInputElement | null) => {
+    input.current = el;
+    return searchBox(el);
+  }, []);
 
   useLayoutEffect(() => {
     const pick = picked.current;
     if (!pick || pick.next !== q) return;
     picked.current = null;
-    searchRef.current?.setSelectionRange(pick.caret, pick.caret);
+    input.current?.setSelectionRange(pick.caret, pick.caret);
     setCaret(pick.caret);
   }, [q]);
 
@@ -67,12 +79,17 @@ export function SearchBox() {
     >
       <ComboboxInput
         className="min-w-48 flex-1"
-        ref={searchRef}
+        ref={ref}
         type="search"
         aria-label="Search"
         placeholder={`Search…  (${shortcutText("Mod+K")})`}
         aria-keyshortcuts="Control+K Meta+K"
         onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? q.length)}
+        onKeyDown={(e) => {
+          // A highlighted suggestion is the input's active descendant: Enter picks it instead.
+          if (e.key === "Enter" && !e.currentTarget.getAttribute("aria-activedescendant"))
+            onEnter?.();
+        }}
       />
       <ComboboxContent aria-label="Suggestions">
         <ComboboxList>

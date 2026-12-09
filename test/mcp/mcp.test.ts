@@ -77,6 +77,7 @@ describe("MCP server", () => {
         "scratchpad_revision",
         "scratchpad_save_view",
         "scratchpad_search",
+        "scratchpad_count",
         "scratchpad_share",
         "scratchpad_share_preview",
         "scratchpad_shares",
@@ -98,6 +99,7 @@ describe("MCP server", () => {
     expect(byName["scratchpad_delete"]?.annotations?.destructiveHint).toBe(true);
     expect(byName["scratchpad_delete"]?.description).toContain("scratchpad_links");
     expect(byName["scratchpad_links"]?.annotations?.readOnlyHint).toBe(true);
+    expect(byName["scratchpad_count"]?.annotations?.readOnlyHint).toBe(true);
     expect(byName["scratchpad_search"]?.inputSchema.properties).toHaveProperty("query");
   });
 
@@ -110,6 +112,12 @@ describe("MCP server", () => {
     expect(found.data).toHaveLength(1);
     expect(found.data[0]).toMatchObject({ id: created.data.id, progress: { done: 0, total: 1 } });
     expect(found.data[0].body).toBeUndefined();
+
+    // Every page of what a search finds, counted: the same search, as a number.
+    expect((await call("scratchpad_count", { query: "hello" })).data).toEqual({ count: 1 });
+    expect((await call("scratchpad_count", { tags: ["mcp"], kind: "reference" })).data).toEqual({
+      count: 0,
+    });
 
     const history = await call("scratchpad_history", { id: created.data.id });
     expect(history.data.map((r: { author: string }) => r.author)).toEqual(["claude-code"]);

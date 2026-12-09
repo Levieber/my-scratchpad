@@ -19,6 +19,7 @@ describeE2E("the workspace", () => {
     const top = await app.api.create({ title: "Garden", body: "", tags: [] });
     await app.api.create({ title: "Tomatoes", body: "", tags: [], parent_id: top.id });
     await app.api.saveView({ name: "Tasks", query: "#task", layout: "board" });
+    await app.api.create({ title: "Counted", body: "", tags: ["task"] });
     const page = await app.open(1280);
     await rail(page).waitFor();
 
@@ -41,6 +42,16 @@ describeE2E("the workspace", () => {
     expect(await views.getByRole("link", { name: "All notes" }).getAttribute("aria-current")).toBe(
       "page",
     );
+
+    // Each view says how many notes it finds, in the rail's quiet figures (every page counted).
+    const tasks = views.getByRole("link", { name: "Tasks" });
+    await eventually(async () =>
+      expect(await tasks.locator("[data-slot=pad-rail-count]").textContent()).toBe("1"),
+    );
+    const all = views
+      .getByRole("link", { name: "All notes" })
+      .locator("[data-slot=pad-rail-count]");
+    await eventually(async () => expect(Number(await all.textContent())).toBeGreaterThanOrEqual(3));
 
     // The rail's own capture and search: New is the one primary action while the rail is there.
     await rail(page).getByRole("button", { name: "New" }).waitFor();
@@ -97,8 +108,12 @@ describeE2E("the workspace", () => {
       await page.getByRole("heading", { level: 1, name: "All notes" }).waitFor();
       expect(await rail(page).count()).toBe(0);
       await page.locator("main").getByRole("button", { name: "New" }).waitFor();
-      // The search is on the page, where its results are.
-      await page.locator("main").getByRole("combobox", { name: "Search" }).waitFor();
+      // The search is on the page, where its results are, and Ctrl+K reaches it.
+      const onPage = page.locator("main").getByRole("combobox", { name: "Search" });
+      await page.keyboard.press("Control+k");
+      await eventually(async () =>
+        expect(await onPage.evaluate((el) => el === document.activeElement)).toBe(true),
+      );
 
       await page.getByRole("button", { name: "Open navigation" }).click();
       const drawer = page.getByRole("dialog", { name: "Workspace" });
@@ -106,6 +121,34 @@ describeE2E("the workspace", () => {
       await drawer.getByRole("link", { name: "All notes" }).waitFor();
       await page.keyboard.press("Escape");
       await drawer.waitFor({ state: "hidden" });
+
+      // The drawer has its own search, as the page does: Ctrl+K goes to it while it is open, and
+      // Enter closes the drawer onto the results.
+      await page.getByRole("button", { name: "Open navigation" }).click();
+      const inDrawer = drawer.getByRole("combobox", { name: "Search" });
+      await inDrawer.waitFor();
+      await page.keyboard.press("Control+k");
+      await eventually(async () =>
+        expect(await inDrawer.evaluate((el) => el === document.activeElement)).toBe(true),
+      );
+      await page.keyboard.type("drawer search");
+      await page.keyboard.press("Enter");
+      await drawer.waitFor({ state: "hidden" });
+      await page.getByRole("heading", { level: 1, name: "Search" }).waitFor();
+      expect(await onPage.inputValue()).toBe("drawer search");
+      // Closed, the page's box is Ctrl+K's again.
+      await page.keyboard.press("Control+k");
+      await eventually(async () =>
+        expect(await onPage.evaluate((el) => el === document.activeElement)).toBe(true),
+      );
+
+      // New from the drawer: the drawer closes and the new note's body keeps the focus.
+      await page.getByRole("button", { name: "Open navigation" }).click();
+      await drawer.getByRole("button", { name: "New" }).click();
+      await drawer.waitFor({ state: "hidden" });
+      await page.waitForTimeout(400); // past the drawer's closing animation, where focus returns
+      expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("TEXTAREA");
+      await page.getByRole("button", { name: "Back to list" }).click();
 
       // Going somewhere closes it.
       await page.getByRole("button", { name: "Open navigation" }).click();

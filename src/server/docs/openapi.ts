@@ -712,6 +712,19 @@ export const openapi = {
         },
       },
     },
+    "/api/notes/count": {
+      get: {
+        operationId: "countNotes",
+        summary:
+          "Count the notes a search finds, every page of them: the same search as listing notes",
+        parameters: [...listFilters, ifNoneMatch],
+        responses: polledResponses("How many notes the search finds", {
+          type: "object",
+          required: ["count"],
+          properties: { count: { type: "integer", minimum: 0 } },
+        }),
+      },
+    },
     "/api/notes/{id}": {
       parameters: [idParam],
       get: {

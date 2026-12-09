@@ -14,16 +14,14 @@ import { go, usePage } from "@/web/hooks/route.hook";
 import { useSearch } from "@/web/hooks/search.hook";
 import { inApp, startNote } from "@/web/hooks/show-notes.hook";
 import { useExport, useImportLimits } from "@/web/hooks/transfer.hook";
-import { useWide } from "@/web/hooks/wide.hook";
 
 /**
  * The app's workspace rail: New and the search at the top, the views and the pages, the links
- * out, then the connection and the theme. On a phone, a drawer: the search is then the page's
- * own (notes-toolbar.tsx), beside the results it lists, which the drawer would cover.
+ * out, then the connection and the theme. On a phone, a drawer: the page keeps a search too
+ * (notes-toolbar.tsx), beside the results it lists. Hidden on a wide screen, only the page's.
  */
 export function AppRail() {
-  const wide = useWide();
-  const { closeDrawer } = useWorkspace();
+  const { railBeside, inDrawer, closeDrawer } = useWorkspace();
   return (
     <WorkspaceRail
       header={
@@ -43,7 +41,10 @@ export function AppRail() {
               </Button>
             </Hint>
           </div>
-          {wide && <SearchBox />}
+          {/* Hidden, the rail can't be searched: the page's toolbar then holds the search. In
+              the drawer, Enter closes it onto the results. */}
+          {railBeside && <SearchBox />}
+          {inDrawer && <SearchBox onEnter={closeDrawer} />}
         </>
       }
       utilities={<Utilities />}

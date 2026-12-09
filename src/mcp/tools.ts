@@ -73,6 +73,26 @@ const Search = tool(
   .annotate(Tool.Title, "Search scratchpad")
   .annotate(Tool.Readonly, true);
 
+const Count = tool(
+  "scratchpad_count",
+  "Count the user's scratchpad notes a search finds, every page of them: the same search as scratchpad_search, answering { count }.",
+  {
+    query: Schema.optional(
+      described(Schema.String, "Search terms and operators, as scratchpad_search takes them"),
+    ),
+    tags: Schema.optional(described(Schema.Array(Schema.String), "Notes must carry all of these")),
+    kind,
+    author: Schema.optional(
+      described(Schema.String, "human, agent (anyone who isn't the human), or an author's name"),
+    ),
+    parent: Schema.optional(
+      described(Schema.String, "Only the notes under this page's id; none for those at the top"),
+    ),
+  },
+)
+  .annotate(Tool.Title, "Count notes")
+  .annotate(Tool.Readonly, true);
+
 const Get = tool("scratchpad_get", "Get one scratchpad note with its full markdown body.", { id })
   .annotate(Tool.Title, "Read note")
   .annotate(Tool.Readonly, true);
@@ -404,6 +424,7 @@ const Shares = Tool.make("scratchpad_shares", {
 /** Everything about notes and views: what every MCP client gets, over stdio or HTTP. */
 export const Notes = Toolkit.make(
   Search,
+  Count,
   Get,
   Links,
   Create,

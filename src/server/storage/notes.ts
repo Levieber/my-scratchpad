@@ -3,6 +3,7 @@ import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as SqlClient from "effect/sql/SqlClient";
+import type { Fragment } from "effect/sql/Statement";
 
 import { progress } from "@/shared/checklist";
 import type { LinkedNote, Note, NoteInput, ResolvedLink, Tag } from "@/shared/domain";
@@ -110,17 +111,52 @@ export const makeNotes = (
 
   // The page is read as a link reads its target, so `in:` and `[[...]]` never disagree; a title
   // that names no note finds nothing, as a mistyped `kind:` does.
-  const list = (query: ListQuery = {}): Effect.Effect<Note[]> =>
+  const pageOf = (under: string) =>
     Effect.gen(function* () {
-      const { under } = query;
-      if (under === undefined) return yield* listWhere(query);
       // An id is asked for directly; only a title needs the scan a link's target does.
       const byId = yield* run(sql`SELECT 1 FROM notes WHERE id = ${under} AND deleted_at IS NULL`);
-      const page = byId.length ? under : (yield* resolveLinks([under])).get(under);
-      return page ? yield* listWhere(query, page) : [];
+      return byId.length ? under : (yield* resolveLinks([under])).get(under);
     });
 
-  const listWhere = (
+  /** The notes a search finds, as `filterOf` reads them, or none when `in:` names no page. */
+  const searching = <A>(
+    query: ListQuery,
+    read: (from: Fragment, filter: Fragment) => Effect.Effect<A>,
+    none: A,
+  ): Effect.Effect<A> =>
+    Effect.gen(function* () {
+      if (query.under === undefined) return yield* read(...filterOf(query));
+      const page = yield* pageOf(query.under);
+      return page ? yield* read(...filterOf(query, page)) : none;
+    });
+
+  const list = ({ limit = 50, offset = 0, ...query }: ListQuery = {}): Effect.Effect<Note[]> =>
+    searching(
+      query,
+      (from, filter) =>
+        run(
+          Effect.flatMap(
+            sql`SELECT ${sql.literal(NOTE_COLUMNS)} FROM ${from} ${filter}
+                ORDER BY n.updated_at DESC, n.rowid DESC LIMIT ${Math.min(limit, 500)} OFFSET ${offset}`,
+            (rows) => Effect.forEach(rows, decodeNote),
+          ),
+        ),
+      [],
+    );
+
+  /** How many notes a search finds, every page of them. */
+  const count = (query: ListQuery = {}): Effect.Effect<number> =>
+    searching(
+      query,
+      (from, filter) =>
+        Effect.map(
+          run(sql<{ count: number }>`SELECT COUNT(*) AS count FROM ${from} ${filter}`),
+          ([row]) => row?.count ?? 0,
+        ),
+      0,
+    );
+
+  const filterOf = (
     {
       q,
       kind,
@@ -131,12 +167,10 @@ export const makeNotes = (
       notKinds = [],
       notAuthors = [],
       parent,
-      limit = 50,
-      offset = 0,
       trash = false,
     }: ListQuery,
     page?: string,
-  ) => {
+  ): [from: Fragment, filter: Fragment] => {
     const where = trash ? [] : [sql.literal(ALIVE)];
     let from = sql.literal("notes n");
     if (q?.trim()) {
@@ -174,14 +208,7 @@ export const makeNotes = (
                   SELECT 1 FROM notes p WHERE p.id = n.parent_id AND p.deleted_at IS NULL))`
           : sql`n.parent_id = ${parent}`,
       );
-    const filter = where.length ? sql`WHERE ${sql.and(where)}` : sql.literal("");
-    return run(
-      Effect.flatMap(
-        sql`SELECT ${sql.literal(NOTE_COLUMNS)} FROM ${from} ${filter}
-            ORDER BY n.updated_at DESC, n.rowid DESC LIMIT ${Math.min(limit, 500)} OFFSET ${offset}`,
-        (rows) => Effect.forEach(rows, decodeNote),
-      ),
-    );
+    return [from, where.length ? sql`WHERE ${sql.and(where)}` : sql.literal("")];
   };
 
   const create = (input: NoteInput, author = "human") =>
@@ -473,6 +500,7 @@ export const makeNotes = (
 
   return {
     list,
+    count,
     backlinks,
     links,
     previewRenameLinks,

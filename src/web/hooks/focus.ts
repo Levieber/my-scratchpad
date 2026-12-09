@@ -3,13 +3,25 @@ import { flushSync } from "react-dom";
 
 import { session } from "@/web/lib/session";
 
-// The two fields shortcuts and buttons move focus to. One app per page, so one of each.
-export const searchRef = createRef<HTMLInputElement>();
+// The fields shortcuts and buttons move focus to. One note's body; the search boxes as they are
+// shown, the page's and, on a phone, the drawer's.
 export const bodyRef = createRef<HTMLTextAreaElement>();
+const searchBoxes: HTMLInputElement[] = [];
 
+/** A search box's ref callback: while it is shown, Ctrl+K can reach it. */
+export function searchBox(input: HTMLInputElement | null): (() => void) | undefined {
+  if (!input) return undefined;
+  searchBoxes.push(input);
+  return () => {
+    searchBoxes.splice(searchBoxes.indexOf(input), 1);
+  };
+}
+
+/** The last search box shown: the drawer's while it is open (it covers the page's). */
 export function focusSearch() {
-  searchRef.current?.focus();
-  searchRef.current?.select();
+  const input = searchBoxes.at(-1);
+  input?.focus();
+  input?.select();
 }
 
 /**

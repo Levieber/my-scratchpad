@@ -6,20 +6,20 @@ import { QueryChips } from "@/web/components/notes/query-chips";
 import { SearchBox } from "@/web/components/notes/search-box";
 import { TagChips } from "@/web/components/notes/tag-chips";
 import { PageToolbar } from "@/web/components/shell/page";
+import { useWorkspace } from "@/web/components/shell/workspace-rail";
 import { useListOptions } from "@/web/hooks/view-option.hook";
-import { useWide } from "@/web/hooks/wide.hook";
 import { readGroupBy } from "@/web/lib/board";
 
 /**
- * What shapes the notes: on a phone the search first (the rail's, on a wide screen), then the
+ * What shapes the notes: the search first unless the rail beside the page holds it, then the
  * kind and author tracks and the layout; under them the tags, the operators typed in the search
  * and, for a board, its columns. Every row wraps, so nothing scrolls sideways at 320 px.
  */
 export function NotesToolbar({ shown }: { shown: Layout }) {
-  const wide = useWide();
+  const { railBeside } = useWorkspace();
   return (
     <PageToolbar aria-label="Filters and layout">
-      {!wide && (
+      {!railBeside && (
         <div className="flex">
           <SearchBox />
         </div>

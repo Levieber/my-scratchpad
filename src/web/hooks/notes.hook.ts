@@ -30,6 +30,15 @@ export function useNotes(q: string, limit: number) {
   return { ...(data ?? { notes: [], canLoadMore: false }), loading: isPlaceholderData };
 }
 
+/** How many notes a search finds; undefined until the server says. */
+export const useCount = (q: string) =>
+  useQuery({
+    queryKey: keys.count(q),
+    queryFn: () => api.count(q),
+    refetchInterval: POLL_MS,
+    select: (answer) => answer.count,
+  }).data;
+
 const EMPTY: never[] = [];
 
 /** The pinned notes, as they will be once the outbox is sent. */

@@ -459,6 +459,11 @@ describe("compiled pad", () => {
     const sub = (await run(["add", "A subpage", "--parent", page])).out;
     expect((await run(["ls", "--parent", page])).out).toContain(`${sub}  A subpage`);
     expect((await run(["ls", "--parent", "none"])).out).toContain(`Project page +1 under`);
+    // Every page of what a search finds, counted (`--json`: the API's own answer).
+    expect((await run(["ls", "--parent", page, "--count"])).out).toBe("1");
+    expect(JSON.parse((await run(["ls", "--parent", page, "--count", "--json"])).out)).toEqual({
+      count: 1,
+    });
     expect((await run(["show", sub])).out).toContain(`under ${page}`);
     await run(["set", sub, "--parent", "none"]);
     expect((await run(["ls", "--parent", page])).out).toBe("(no notes)");
