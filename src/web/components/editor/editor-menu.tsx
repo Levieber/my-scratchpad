@@ -1,6 +1,5 @@
 import {
   BookMarkedIcon,
-  EllipsisVerticalIcon,
   HistoryIcon,
   Link2Icon,
   PinIcon,
@@ -8,21 +7,19 @@ import {
   Trash2Icon,
 } from "lucide-react";
 
-import { Button } from "@/web/components/shell/button";
 import {
   Menu,
   MenuCheckboxItem,
   MenuContent,
   MenuItem,
   MenuSeparator,
-  MenuTrigger,
+  MoreActionsTrigger,
 } from "@/web/components/shell/menu";
 import { removeNote, useEditor } from "@/web/hooks/editor.hook";
 import { useUnsyncedIds } from "@/web/hooks/pending.hook";
 import { usePinOf, usePinToggle } from "@/web/hooks/pins.hook";
 import { shareNote, useShareOf } from "@/web/hooks/shares.hook";
 import { session } from "@/web/lib/session";
-import { cn } from "@/web/lib/utils";
 
 /**
  * The editor's actions on a phone, in one menu: there the title gets the row, which the toolbar's
@@ -46,13 +43,7 @@ export function EditorMenu({ className }: { className?: string }) {
         else if (action === "delete") removeNote();
       }}
     >
-      {/* No tooltip: it is a phone's, where nothing hovers, and its name says what it holds. */}
-      <MenuTrigger
-        render={<Button variant="ghost" size="icon" className={cn(className)} />}
-        aria-label="More actions"
-      >
-        <EllipsisVerticalIcon />
-      </MenuTrigger>
+      <MoreActionsTrigger className={className} />
       <MenuContent align="end" className="w-auto min-w-48">
         <MenuCheckboxItem
           value={draft.kind === "reference"}

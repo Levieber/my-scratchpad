@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 
+import { PageSection } from "@/web/components/shell/page";
+
 /**
- * One part of Settings: a heading, what the part is for, and why it can't be used now (offline),
- * then its controls. Named by its heading, for a screen reader's list of regions.
+ * One part of Settings: a page section, with why its controls can't be used now (offline) said
+ * before them.
  */
 export function SettingsSection({
   id,
@@ -19,13 +21,9 @@ export function SettingsSection({
   children: ReactNode;
 }) {
   return (
-    <section aria-labelledby={`${id}-heading`} className="flex flex-col gap-3">
-      <h2 id={`${id}-heading`} className="font-semibold">
-        {title}
-      </h2>
-      <p className="text-sm text-muted-foreground">{description}</p>
+    <PageSection id={id} title={title} description={description}>
       {unavailable && <output className="text-sm text-destructive">{unavailable}</output>}
       {children}
-    </section>
+    </PageSection>
   );
 }

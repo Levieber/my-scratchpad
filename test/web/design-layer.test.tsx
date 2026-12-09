@@ -43,12 +43,20 @@ import {
   MenuSubTrigger,
   MenuTrigger,
 } from "@/web/components/shell/menu";
+import { Page, PageHeader, PageSection, PageToolbar } from "@/web/components/shell/page";
 import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/shell/popover";
 import { Switch } from "@/web/components/shell/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/web/components/shell/tabs";
 import { Input, Textarea } from "@/web/components/shell/text-input";
 import { Toaster } from "@/web/components/shell/toaster";
 import { Toggle } from "@/web/components/shell/toggle";
+import {
+  RailGroup,
+  RailItem,
+  RailToggle,
+  Workspace,
+  WorkspaceRail,
+} from "@/web/components/shell/workspace-rail";
 
 const slotsOf = (html: string) =>
   [...html.matchAll(/data-slot="([^"]+)"/g)].map(([, slot = ""]) => slot);
@@ -193,5 +201,105 @@ describe("design layer", () => {
     expect(html).toContain("data-disabled");
     expect(html).toContain('data-orientation="vertical"');
     expect(html).toContain('data-orientation="horizontal"');
+  });
+
+  test("the workspace rail: navigation, uniform quiet counts, the current page marked", () => {
+    const html = renderToStaticMarkup(
+      <TooltipProvider>
+        <Workspace>
+          <WorkspaceRail
+            header={<span>Scratchpad</span>}
+            utilities={
+              <>
+                <RailItem href="/trash" icon={<span />} count={3}>
+                  Trash
+                </RailItem>
+                <RailItem href="/settings" icon={<span />}>
+                  Settings
+                </RailItem>
+              </>
+            }
+            footer={<span>online</span>}
+          >
+            <RailGroup>
+              <RailItem href="/" icon={<span />} current>
+                Home
+              </RailItem>
+            </RailGroup>
+            <RailGroup label="Views">
+              <RailItem href="/?view=tasks" icon={<span />} count={7}>
+                Tasks
+              </RailItem>
+            </RailGroup>
+          </WorkspaceRail>
+          <RailToggle />
+        </Workspace>
+      </TooltipProvider>,
+    );
+    expect(slotsOf(html).filter((s) => !s.startsWith("pad-"))).toEqual([]);
+    expect(html).toContain('data-slot="pad-workspace"');
+    expect(html).toMatch(/<aside[^>]*data-slot="pad-rail"[^>]*aria-label="Workspace"/);
+    expect(html).toContain('<nav aria-label="Workspace navigation"');
+    // The current page is said, not only drawn.
+    expect(html).toMatch(
+      /<a(?=[^>]*aria-current="page")(?=[^>]*data-slot="pad-rail-item")[^>]*href="\/"/,
+    );
+    // Every count looks the same: one class list, whatever item it is on.
+    const counts = [...html.matchAll(/<span data-slot="pad-rail-count" class="([^"]+)"/g)].map(
+      ([, c]) => c,
+    );
+    expect(counts).toHaveLength(2);
+    expect(new Set(counts).size).toBe(1);
+    expect(counts[0]).toContain("tabular-nums");
+    expect(counts[0]).toContain("text-muted-foreground");
+    // A labelled group is named by its label; the utilities sit under the scrolling groups.
+    expect(html).toMatch(/<fieldset[^>]*aria-labelledby="[^"]+"/);
+    expect(html.indexOf(">Settings<")).toBeGreaterThan(html.indexOf(">Tasks<"));
+    // On a wide screen the toggle hides and shows the rail, saying which it is.
+    expect(html).toMatch(/<button(?=[^>]*aria-label="Hide sidebar")[^>]*aria-expanded="true"/);
+  });
+
+  test("a page: a header whose title is its h1, a toolbar, sections, one scrolling column", () => {
+    const html = renderToStaticMarkup(
+      <TooltipProvider>
+        <Page
+          width="reading"
+          header={
+            <PageHeader
+              title="Settings"
+              leading={<span>back</span>}
+              actions={[
+                { value: "new", label: "New", primary: true },
+                { value: "export", label: "Export" },
+              ]}
+              onAction={() => {}}
+            />
+          }
+          toolbar={<PageToolbar aria-label="Filters">chips</PageToolbar>}
+        >
+          <PageSection id="data" title="Data" description="Take your notes out.">
+            <Button>Export</Button>
+          </PageSection>
+        </Page>
+      </TooltipProvider>,
+    );
+    expect(slotsOf(html).filter((s) => !s.startsWith("pad-"))).toEqual([]);
+    expect(html).toMatch(/<main[^>]*data-slot="pad-page"/);
+    expect(html).toContain('data-slot="pad-page-header"');
+    expect(html).toContain('data-slot="pad-page-toolbar"');
+    expect(html).toContain('data-slot="pad-page-body"');
+    expect(html).toMatch(/<h1[^>]*tabindex="-1"[^>]*>Settings<\/h1>/);
+    // A section is a region named by its label, which reads as a small uppercase heading.
+    expect(html).toMatch(
+      /<section[^>]*data-slot="pad-page-section"[^>]*aria-labelledby="data-heading"/,
+    );
+    expect(html).toMatch(/<h2(?=[^>]*id="data-heading")[^>]*class="[^"]*uppercase/);
+    expect(html).toContain("Take your notes out.");
+    // The body is the page's one scroll column, at the reading width.
+    expect(html).toMatch(/data-slot="pad-page"[^>]*class="[^"]*--column:740px/);
+    expect(html).toMatch(/data-slot="pad-page-body"[^>]*class="[^"]*scroll-column/);
+    // On a wide screen every action is a button beside the title.
+    expect(html).toMatch(/<button[^>]*>New<\/button>/);
+    expect(html).toMatch(/<button[^>]*>Export<\/button>/);
   });
 });

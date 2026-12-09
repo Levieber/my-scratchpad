@@ -200,6 +200,60 @@ describe("design system", () => {
       [...text.matchAll(pattern)].map(([c]) => `${file}: ${c.trim()}`),
     );
 
+  test("the palette is Warm Notebook's, in light and in dark", () => {
+    // The two blocks of variables: light at :root, dark inside its `@variant dark`.
+    const [, light = "", dark = ""] =
+      /:root \{([^}]*)\}\s*(?:\/\*[\s\S]*?\*\/\s*)?:root \{\s*@variant dark \{([^}]*)\}/.exec(
+        theme,
+      ) ?? [];
+    const vars = (block: string) =>
+      Object.fromEntries(
+        [...block.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value]),
+      );
+    expect(vars(light)).toMatchObject({
+      "--background": "#f6f4ef",
+      "--rail": "#efece5",
+      "--card": "#ffffff",
+      "--popover": "#ffffff",
+      "--foreground": "#1c1917",
+      "--muted": "#ece8df",
+      "--muted-foreground": "#5e584f",
+      "--border": "#e3ded4",
+      "--input": "#868076",
+      "--primary": "#b83d14",
+      "--primary-foreground": "#ffffff",
+      "--accent": "#f8e8df",
+      "--accent-foreground": "#9a3110",
+      "--destructive": "#b91c1c",
+      "--success": "#157347",
+      "--scrollbar": "#cbc5ba",
+      "--radius": "0.625rem",
+    });
+    expect(vars(dark)).toMatchObject({
+      "--background": "#161513",
+      "--rail": "#1c1a17",
+      "--card": "#211f1c",
+      "--popover": "#262320",
+      "--foreground": "#edeae4",
+      "--muted": "#292622",
+      "--muted-foreground": "#a09a90",
+      "--border": "#322e29",
+      "--input": "#7e786e",
+      "--primary": "#f0884c",
+      "--primary-foreground": "#161513",
+      "--accent": "#38261c",
+      "--accent-foreground": "#f6a574",
+      "--destructive": "#f87171",
+      "--success": "#34d399",
+      "--scrollbar": "#4b4741",
+    });
+    // A diff's row tint is a whisper of its bar's color, in each theme.
+    for (const block of [light, dark]) {
+      expect(vars(block)["--diff-add-bg"]).toMatch(/var\(--success\) [6-8]%/);
+      expect(vars(block)["--diff-del-bg"]).toMatch(/var\(--destructive\) [6-8]%/);
+    }
+  });
+
   test("the radius scale is derived from --radius, which shadcn's components read too", () => {
     for (const step of ["sm", "md", "lg", "xl"])
       expect(theme).toMatch(

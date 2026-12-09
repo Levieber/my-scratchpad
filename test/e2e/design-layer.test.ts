@@ -58,4 +58,36 @@ describeE2E("design layer DOM contract", () => {
     await pin.click();
     await eventually(async () => expect(await pin.getAttribute("data-pressed")).not.toBeNull());
   });
+
+  for (const width of [320, 1280])
+    test(`at ${width} px Settings is a Page: its header, its sections, one column lined up`, async () => {
+      const page = await app.open(width, "/settings");
+      await page.getByRole("heading", { name: "Data" }).waitFor();
+      const shape = await page.evaluate(() => {
+        const box = (el: Element | null | undefined) => el?.getBoundingClientRect();
+        const root = document.querySelector("main[data-slot=pad-page]");
+        const title = root?.querySelector("[data-slot=pad-page-header] h1");
+        const sections = [...(root?.querySelectorAll("[data-slot=pad-page-section]") ?? [])];
+        return {
+          title: title?.textContent,
+          focused: document.activeElement === title,
+          documentTitle: document.title,
+          sections: sections.map((s) => s.querySelector("h2")?.textContent),
+          labels: sections.map((s) => getComputedStyle(s.querySelector("h2")!).textTransform),
+          // The title starts where the sections do: header and body share the column's gutter.
+          titleLeft: Math.round(box(title)!.left),
+          sectionLeft: Math.round(box(sections[0])!.left),
+        };
+      });
+      expect(shape).toMatchObject({
+        title: "Settings",
+        focused: true,
+        sections: ["Appearance", "Shared notes", "Recently deleted", "Data", "About"],
+        labels: ["uppercase", "uppercase", "uppercase", "uppercase", "uppercase"],
+      });
+      expect(shape.documentTitle).toStartWith("Settings · ");
+      // Past the Back button, by one gap: the title sits on the column, beside its leading control.
+      expect(shape.titleLeft).toBeGreaterThan(shape.sectionLeft);
+      expect(shape.titleLeft - shape.sectionLeft).toBeLessThanOrEqual(48);
+    }, 30_000);
 });

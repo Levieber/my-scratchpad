@@ -46,16 +46,14 @@ export function EditorToolbar({
       <IconButton label="Back to list" onClick={session.close}>
         <ArrowLeftIcon />
       </IconButton>
-      <Hint label={listHidden ? "Show note list" : "Hide note list"}>
-        <DisclosureButton
-          className="max-wide:hidden"
-          aria-label={listHidden ? "Show note list" : "Hide note list"}
-          aria-expanded={!listHidden}
-          onClick={onToggleList}
-        >
-          {listHidden ? <PanelLeftOpenIcon /> : <PanelLeftCloseIcon />}
-        </DisclosureButton>
-      </Hint>
+      <DisclosureButton
+        className="max-wide:hidden"
+        label={listHidden ? "Show note list" : "Hide note list"}
+        aria-expanded={!listHidden}
+        onClick={onToggleList}
+      >
+        {listHidden ? <PanelLeftOpenIcon /> : <PanelLeftCloseIcon />}
+      </DisclosureButton>
       <Input
         className="h-auto flex-[1_1_8rem] border-transparent bg-transparent pl-1 text-xl font-bold shadow-none dark:bg-transparent"
         aria-label="Title"

@@ -53,9 +53,10 @@ describeE2E("scrolling", () => {
       await page.setViewportSize({ width, height: 240 });
       await page.getByRole("heading", { name: "Data" }).waitFor();
       await eventually(async () =>
-        expect((await scrollers(page)).map((s) => s.name)).toEqual(["main"]),
+        expect((await scrollers(page)).map((s) => s.name)).toEqual(["div.pad-page-body"]),
       );
-      const [main] = await scrollers(page);
-      if (width === 1280) expect(main!.right - main!.left).toBeLessThanOrEqual(820);
+      // The page's body, at the reading width: its scrollbar beside the text, not the window's.
+      const [body] = await scrollers(page);
+      if (width === 1280) expect(body!.right - body!.left).toBeLessThanOrEqual(740);
     }, 30_000);
 });

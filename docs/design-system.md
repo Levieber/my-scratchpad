@@ -1,79 +1,187 @@
 # Design system
 
-How the PWA looks and why, in one place: the tokens, the components built on them, the patterns for a busy scratchpad, and the checks that keep them from drifting. The mechanics of Tailwind and shadcn here (the build, the breakpoint, adding a component) are in "Styling the PWA" in [architecture.md](architecture.md).
+How the PWA looks and why, in one place: the **Warm Notebook** look, the **1 + 3 Hybrid** workspace every screen sits in, the components chosen by what a person needs to do, and the checks that keep them from drifting. The mechanics of Tailwind and shadcn here (the build, the breakpoint, adding a component) are in "Styling the PWA" in [architecture.md](architecture.md). The decisions behind it are issue #112's.
 
 Three layers, each built only on the one below:
 
 1. **Tokens**: `src/web/index.css`, the only stylesheet. Colors, radii, text sizes, the focus ring, scrollbars, the content column.
 2. **Primitives**: `src/web/components/ui/`, the library adapter (shadcn's components on Base UI today, plus `field.tsx`, `switch.tsx` and `render.tsx`). Only `components/ui/` imports `@base-ui/react`, and only the design layer imports `components/ui/` (`test/architecture.test.ts`). They read the tokens by shadcn's names and emit the app's `pad-*` `data-slot` names so no library's styles reach them.
-3. **Design layer**: `src/web/components/shell/`, the only component folder screens import. It owns one component per role with props the app chose (`value`, `defaultValue`, `onValueChange`; `open`, `onOpenChange`; `disabled`; `destructive`; `render` to change the element; `Menu` items by `value` with `onAction(value)`), one state-attribute vocabulary (`data-open`, `data-checked`, `data-pressed`, `data-disabled`, `data-highlighted`, `data-orientation`), and absorbs every library quirk inside the layer (trigger `data-open` from Base UI's `data-popup-open`, `data-orientation` layout on tabs and vertical groups, `unknown` radio values, `dismissible` dialogs, held keys and focus-following triggers).
+3. **Design layer**: `src/web/components/shell/`, the only component folder screens import. It owns one component per role with props the app chose (`value`, `defaultValue`, `onValueChange`; `open`, `onOpenChange`; `disabled`; `destructive`; `render` to change the element; `Menu` items by `value` with `onAction(value)`), one state-attribute vocabulary (`data-open`, `data-checked`, `data-pressed`, `data-disabled`, `data-highlighted`, `data-orientation`), and absorbs every library quirk inside the layer (trigger `data-open` from Base UI's `data-popup-open`, `data-orientation` layout on tabs and vertical groups, `unknown` radio values, `dismissible` dialogs, held keys and focus-following triggers). It also owns the frame: `Workspace`, `WorkspaceRail` and the `Page*` parts.
 
 **Swapping the library under the layer** (Base UI today; ui-sdk at 1.0, or another) changes `src/web/components/ui/` (and its adapter wiring in `shell/` if needed) to keep `components/shell/`'s props, `pad-*` slots and state attributes. Screens don't change.
 
 A feature component composes `components/shell/` and adds layout. It doesn't add a color, a radius, a text size, a focus style or a library state selector of its own: `test/web/styles.test.ts` fails if it does.
 
+## The look: Warm Notebook
+
+A notebook on a desk: warm linen paper and terracotta ink in light, warm charcoal and amber in dark. It is quiet so that the notes are what is seen, and it is the same across what people use the scratchpad for: writing and blogging, finances, tasks, general notes.
+
+- **Sheets, not boxes.** What is read or written sits on a `card` sheet with a soft `border-border` edge, never the heavier `border-input`, which is a control's. The page around it is `background`, the rail a step back (`rail`).
+- **One primary action per screen**: the one `default` (terracotta) button, such as New, Save or Import. Every other action is `outline`, `ghost` or a menu item. A second filled button makes both look less important.
+- **Filters are segmented tracks**: a `SingleChoice` drawn as one muted track whose chosen segment is filled (`foreground` on `background`), rather than a row of separately bordered ovals. The notes' toolbar moves to it in #113.
+- **Counts are quiet**: every count beside a place (Agents, Shared, Trash, a view) is the same `text-xs` muted, tabular figure (`RailItem`'s `count`). None is a badge, a color or bold, so none of them looks like an alert.
+- **Diffs are GitHub's left bars** (History, #114; Agents, #30). Rendered **Changes** keep the prose clean and mark a changed block with a 3 px left bar: `success` for added; `destructive` plus a muted strikethrough for removed. A compact row shows what changed in the title, tags and kind. Raw **Diff** lines get the same 3 px bar, a quiet line-number and `+`/`−` gutter, and a whisper of a row tint (`bg-diff-add`, `bg-diff-del`). The bar says added or removed, and the tint is only there to help the eye follow a line.
+- **Cards in a grid are equal and bottom-anchored**: a row of cards stretches to one height, and each card's metadata sits at its bottom (`mt-auto`) in two lines at most. Above a hairline goes an optional strip: checklist progress and up to 2 tags, with `+N` for the rest. Below it goes a fixed bar: the parent page and an agent or reference badge on the left; the pin and share marks and the relative time on the right.
+
 ## Color
 
 The palette is a set of variables named as shadcn names them, each mapped to a Tailwind color in `@theme inline`: `bg-card`, `text-muted-foreground`, `border-border` and so on. Never use a hex value or Tailwind's own palette (`bg-gray-100`).
 
-| Role      | Token                                                  | Used for                                                                                                                   |
-| --------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| Page      | `background`, `foreground`                             | the page, body text                                                                                                        |
-| Surface   | `card`, `popover`                                      | rows on hover, cards, menus, popovers                                                                                      |
-| Quiet     | `muted`, `muted-foreground`                            | a board column, code; secondary text                                                                                       |
-| Lines     | `border`, `input`                                      | dividers and cards; a control's edge (field, toggle, outline button), the open row's edge                                  |
-| Brand     | `primary`, `ring`                                      | the one main action, links, the focus ring                                                                                 |
-| Selected  | `foreground` on `background`, `accent` (= `secondary`) | a pressed toggle, a chosen chip or radio, a chosen tab's underline (`foreground`); the open menu trigger, hover (`accent`) |
-| Status    | `destructive`, `success`                               | delete, errors, offline; online, a ticked task                                                                             |
-| Scrollbar | `scrollbar`                                            | the thumb (`index.css`, base layer)                                                                                        |
+| Token                        | Light     | Dark      | Used for                                                                  |
+| ---------------------------- | --------- | --------- | ------------------------------------------------------------------------- |
+| `background`                 | `#f6f4ef` | `#161513` | the page                                                                  |
+| `rail`                       | `#efece5` | `#1c1a17` | the workspace rail                                                        |
+| `card`                       | `#ffffff` | `#211f1c` | sheets, cards, the open row, the current place in the rail                |
+| `popover`                    | `#ffffff` | `#262320` | menus, popovers, dialogs                                                  |
+| `foreground`                 | `#1c1917` | `#edeae4` | text; the fill of a chosen toggle, chip or segment                        |
+| `muted`                      | `#ece8df` | `#292622` | a filter track, a board column, code, hover in the rail                   |
+| `muted-foreground`           | `#5e584f` | `#a09a90` | secondary text, section labels, counts                                    |
+| `border`                     | `#e3ded4` | `#322e29` | lines that separate: a sheet's edge, a toolbar's hairline                 |
+| `input`                      | `#868076` | `#7e786e` | a control's edge (field, toggle, outline button), the open row's edge     |
+| `primary`, `ring`            | `#b83d14` | `#f0884c` | the one main action, links, the focus ring                                |
+| `primary-foreground`         | `#ffffff` | `#161513` | text on `primary`                                                         |
+| `accent` (= `secondary`)     | `#f8e8df` | `#38261c` | a tinted surface: a highlighted menu item, an agent's badge               |
+| `accent-foreground`          | `#9a3110` | `#f6a574` | text on `accent`                                                          |
+| `destructive`                | `#b91c1c` | `#f87171` | delete, errors, offline; a removed line's bar                             |
+| `success`                    | `#157347` | `#34d399` | online, a ticked task; an added line's bar                                |
+| `diff-add-bg`, `diff-del-bg` | 6%        | 8%        | a raw diff line's tint: `success` or `destructive` mixed into transparent |
+| `scrollbar`                  | `#cbc5ba` | `#4b4741` | the thumb (`index.css`, base layer)                                       |
 
-**Contrast.** Both palettes hold WCAG AA where the browser paints them (`test/e2e/contrast.test.ts`): text at least 4.5:1 against what is behind it, `muted-foreground` included; and at least 3:1 for what identifies a control or its state: `input` against the page, cards and popovers (so a field's, toggle's or outline button's edge is `border-input`, never `border-border`), what marks a pressed toggle, a chosen radio or the selected tab, and the focus ring. `accent` is too close to the page to mark a state, so a chosen one is a solid `foreground` fill with `background` text (a toggle, a chip, a radio), and a selected tab is underlined in `foreground`. `border` is for lines that separate, which carry no meaning a person needs to see.
+`test/web/styles.test.ts` holds these values, so a palette change is a decision written here first.
 
-**Theme.** Each device picks System, Light or Dark (`ThemeSwitcher`, in the list's footer and in Settings under Appearance; `lib/theme.ts` keeps the choice in `localStorage`). The choice is `data-theme` on `<html>`, absent for System. The dark palette and Tailwind's `dark:` variant follow it through one custom variant in `index.css`: dark when `data-theme="dark"`, or when the device prefers dark and Light wasn't chosen. The dark values are written once, in `:root { @variant dark { … } }`. `color-scheme` changes with it, so native parts (scrollbars, date pickers) follow, and so do the toasts (`theme` on Sonner, `app.tsx`) and the browser's bar (`theme-color`, set by `lib/theme.ts`). The theme is applied in `main.tsx` before the first render: the CSP allows no inline script in the page's head, so a chosen theme that differs from the device's can show the device's for a frame on a slow load.
+**Contrast.** Both palettes meet WCAG AA where the browser paints them (`test/e2e/contrast.test.ts`). Text, `muted-foreground` included, is at least 4.5:1 against what is behind it. Whatever identifies a control or its state is at least 3:1: `input` against the page, cards and popovers (so the edge of a field, toggle or outline button is `border-input`, never `border-border`), what marks a pressed toggle, a chosen radio or the selected tab, a diff's left bar, and the focus ring. `accent` is too close to the page to mark a state, so a chosen one is a solid `foreground` fill with `background` text (a toggle, a chip, a radio, a segment), and a selected tab is underlined in `foreground`. `border` is for lines that separate, which carry no meaning a person needs to see.
+
+**Theme.** Each device picks System, Light or Dark (`ThemeSwitcher`, in the list's footer, later the rail's, and in Settings under Appearance; `lib/theme.ts` keeps the choice in `localStorage`). The choice is `data-theme` on `<html>`, absent for System. The dark palette and Tailwind's `dark:` variant follow it through one custom variant in `index.css`: dark when `data-theme="dark"`, or when the device prefers dark and Light wasn't chosen. The dark values are written once, in `:root { @variant dark { … } }`. `color-scheme` changes with it, so native parts (scrollbars, date pickers) follow, and so do the toasts (`theme` on Sonner, `app.tsx`) and the browser's bar (`theme-color`, the two metas in `index.html`, set by `lib/theme.ts`). The manifest and the icons (`public/`) carry the light `background` and `primary`; `bun run build:icons` re-renders the PNGs after a change. The theme is applied in `main.tsx` before the first render: the CSP allows no inline script in the page's head, so a chosen theme that differs from the device's can show the device's for a frame on a slow load.
 
 ## Radius
 
 One `--radius` (0.625rem, 10 px), scaled in `@theme inline`. shadcn's components read the same names.
 
-| Class          | Size  | For                                                       |
-| -------------- | ----- | --------------------------------------------------------- |
-| `rounded-sm`   | 6 px  | small marks: inline code, a menu item                     |
-| `rounded-md`   | 8 px  | controls: buttons, fields, toggles, the Read view's box   |
-| `rounded-lg`   | 10 px | surfaces: list rows, cards, board columns, embedded views |
-| `rounded-xl`   | 14 px | dialogs                                                   |
-| `rounded-full` |       | chips and pills, dots                                     |
+| Class          | Size  | For                                                               |
+| -------------- | ----- | ----------------------------------------------------------------- |
+| `rounded-sm`   | 6 px  | small marks: inline code, a menu item                             |
+| `rounded-md`   | 8 px  | controls: buttons, fields, toggles, the Read view's box           |
+| `rounded-lg`   | 10 px | surfaces: list rows, cards, sheets, board columns, embedded views |
+| `rounded-xl`   | 14 px | dialogs                                                           |
+| `rounded-full` |       | chips and pills, dots                                             |
 
 No `rounded-[…]` or radius of a component's own. (shadcn's Checkbox keeps its own 4 px: `ui/` is copied whole.)
 
 ## Type
 
+The system's own faces, so the app reads like the device it is on, and loads no font: `font-sans` is `ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`, and `font-mono` (code, the raw diff, a share link) is `ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace`.
+
 Tailwind's scale (`text-xs` 12 px, `text-sm` 14 px, `text-base` 16 px; the body is 15 px), all in rem so the reader's text size applies, plus three roles it has no step for:
 
-| Class          | Size  | For                                                                         |
-| -------------- | ----- | --------------------------------------------------------------------------- |
-| `text-title`   | 17 px | a page's title ("Scratchpad", "Settings"); tightened letter spacing         |
-| `text-caption` | 13 px | the secondary line: previews, filter chips, the editor toolbar, the table   |
-| `text-label`   | 11 px | small labels: a section's heading (uppercase), a badge inside the meta line |
+| Class          | Size  | For                                                                              |
+| -------------- | ----- | -------------------------------------------------------------------------------- |
+| `text-title`   | 17 px | a page's title (`PageHeader`'s `h1`, 16 px on a phone); tightened letter spacing |
+| `text-caption` | 13 px | the secondary line: previews, filter chips, the editor toolbar, a section's text |
+| `text-label`   | 11 px | small labels: a section's or rail group's label (uppercase), a badge             |
 
 Every size keeps a 1.5 line height (`--text-*--line-height`), so small chips stay 24 px tall. A size relative to the text around it (`text-[0.9em]` for inline code) is fine; a fixed one of a component's own (`text-[13px]`, `text-[0.8rem]`) is not. These three are registered with `cn` (`lib/utils.ts`). Without that, `cn` reads `text-caption` as a color and drops one of `text-caption` and `text-muted-foreground`. A new size goes in both places, and `test/web/utils.test.ts` checks that they match.
 
-## Spacing
+## Spacing and density
 
-Tailwind's 4 px scale, in a few steps used the same way everywhere:
+Tailwind's 4 px scale, in a few steps used the same way everywhere. The density is a notebook's, not a dashboard's: room between parts, little inside them.
 
-- `gap-1.5` between chips in a row, `gap-2` between controls, `gap-2.5` between the blocks of a column (search, filters, views, tags, list).
-- `p-2.5` inside a list row, `p-3` inside a card, `p-4` inside a settings card (`p-3` on a phone).
-- The content column's gutter: 12 px beside a note, 16 px on a phone, 20 px for the whole-screen list (`--gutter`).
+- `gap-1.5` between chips in a row, `gap-2` between controls, `gap-2.5` between the blocks of a column (search, filters, views, tags, list), `gap-6` between a page's sections (`gap-5` on a phone).
+- `p-2.5` inside a list row, `p-3` inside a card, `p-4` inside a sheet (`p-3` on a phone).
+- A page's gutter (`--gutter`): 20 px, 16 px on a phone (`Page`); 12 px beside a note.
+- Rail items are 30 px tall, which keeps a rail of a dozen places on one screen while staying above the 24 px target.
+
+## The workspace: 1 + 3 Hybrid
+
+One frame for every screen: a **workspace rail** beside **one page**, and a **Home** hub as the front door.
+
+```
+wide (≥ 721 px)                                phone (320 px)
+┌────────────┬───────────────────────────────┐ ┌──────────────────────┐
+│ Scratchpad │ ☰  Title             ⋯   New  │ │ ☰  Title       ⋮ New │
+│ [Search…]  │ [filter track] [tags] [layout]│ │ [filters, wrapped]   │
+│ Home       │───────────────────────────────│ │──────────────────────│
+│ VIEWS      │                               │ │ stacked sections     │
+│ PAGES      │   the page's column           │ │ and rows             │
+│            │   (reading, list or full)     │ │                      │
+│ Agents   3 │                               │ │                      │
+│ Shared   2 │                               │ │                      │
+│ Trash    3 │                               │ │                      │
+│ Settings   │                               │ │                      │
+│ ● online ◐ │                               │ │                      │
+└────────────┴───────────────────────────────┘ └──────────────────────┘
+```
+
+- **`Workspace`** (`shell/workspace-rail.tsx`, `pad-workspace`): the frame, a row the screen's height. It holds whether the rail is collapsed (wide) or open as a drawer (phone), which the rail and its toggle both read.
+- **`WorkspaceRail`** (`pad-rail`, an `aside` named "Workspace", on the `rail` surface): capture and search at the top (`header`). Below that is the navigation, a `nav` named "Workspace navigation": `RailGroup`s that scroll (Home, Views, the Pages tree), then the utility links under them (`utilities`: Agents, Shared, Trash, Settings). Last comes the status and the theme switcher (`footer`). From `wide` up it sits beside the page and collapses for focus. Below `wide` it is a drawer behind ☰: a modal dialog sliding in from the left, so focus stays inside it and Escape or a tap outside closes it. Going somewhere closes it too.
+- **`RailGroup`** (`pad-rail-group`): a `fieldset` named by its uppercase label (Views, Pages), or an unlabelled first block (Home), which is no group: a group without a name says nothing.
+- **`RailItem`** (`pad-rail-item`): a `Row` drawn as a link, with its icon, its name and an optional `count` (`pad-rail-count`, the quiet figures). Its `href` is the real address, so it opens in a new tab too; its `onClick` routes inside the app (`preventDefault`, then `go()`), so a click never reloads the page. The place open now is `current`, which sets `aria-current="page"` and `Row`'s `data-current`, so it is drawn as the open row is: a `card` surface inside a `border-input` edge, semibold, its icon in `primary`.
+- **`RailToggle`**: what leads a page's header while the rail is there. On a wide screen it is "Hide sidebar"/"Show sidebar" (`aria-expanded`); on a phone it is "Open navigation" (☰).
+- **Home** (#26) is the front door for Spaces (`#space`), saved Views and Recent notes. Every view or note opened from it gets the **full canvas** as one `Page`.
+
+Where it stands: Settings is built on `Page` (#112). #113 puts the rail into `Shell` and the notes views onto `Page`; #114 does the same for a note and History, #115 for Shared and Trash as rail pages and for `/s/:token`; #30 adds Agents and #26 adds Home.
+
+### Page parts (`shell/page.tsx`)
+
+- **`Page`** (`pad-page`, the `main`): its `header`, an optional `toolbar`, then its body (`pad-page-body`), the page's one `scroll-column`. The three share `--column` and `--gutter`, so their edges line up, and the page itself never scrolls. `width` sets the column: `reading` (740 px: a note, a sheet, Settings), `list` (840 px: the list, Shared, Trash) or `full` (a board, a table).
+- **`PageHeader`** (`pad-page-header`): `leading` (a `RailToggle`, or an `IconButton` back), optional `breadcrumbs` (quiet links, in a `nav` named "Breadcrumbs"), and the `title`. The title is the page's `h1`: it names the tab (`Title · Scratchpad`, the app's name kept last whatever header came before) and takes focus on arrival, so a screen reader says where the person landed. `actions` (`value`, `label`, `icon`, `primary`, `destructive`, `disabled`, dispatched through `onAction(value)`) are buttons beside the title on a wide screen. Below `wide`, all but the primary one fold into one "More actions" `⋮` menu, which a 320 px row has room for.
+- **`PageToolbar`** (`pad-page-toolbar`): a `fieldset` named by its `aria-label`, between the header and the body. It holds what shapes the list: the filter tracks, the tag chips and the layout picker. Its rows wrap and a hairline (`border-border`) closes it off.
+- **`PageSection`** (`pad-page-section`): a `section` named by its uppercase `SectionLabel` (an `h2`), with an optional description in `text-caption` muted, then its content. Settings' parts are `PageSection`s (`SettingsSection` adds the line that says why they can't be used offline).
+
+## Choosing a component
+
+| The person needs to…                   | Use                                                               |
+| -------------------------------------- | ----------------------------------------------------------------- |
+| do the screen's main thing             | the one `Button` (`default`), or `PageHeader`'s `primary` action  |
+| do something else                      | `Button` `outline` or `ghost`; `IconButton` with an icon only     |
+| do one of several things to an item    | `Menu` ("Options for …"), items by `value`                        |
+| confirm something that can't be undone | `ConfirmDialog` (`destructive`)                                   |
+| go to another place in the app         | `RailItem` in the rail; `QuietLink` in the chrome                 |
+| pick one of a few, always one chosen   | `SingleChoice` (a filter track, the layout, the theme)            |
+| pick any number of a few               | `MultiChoice` (tags); `ChipToggle` inside it                      |
+| pick from many, by typing              | `Popover` with a list (the tag picker); `Combobox` for the search |
+| switch one thing on or off             | `Toggle` (a pressed state, like Pin); `Switch` for a setting      |
+| agree to one option in a form          | `Checkbox` with its `label`                                       |
+| type a value                           | `FormField` around `Input` or `Textarea`                          |
+| choose what is shown, not a value      | `Tabs` (Read / Changes / Diff)                                    |
+| show or hide something beside it       | `DisclosureButton` (`aria-expanded`); `RailToggle` for the rail   |
+| open one item from a list or grid      | `Row` (a list), `ClickableCard` + `CoverButton` (a card)          |
+| read where a part of the page begins   | `PageSection` on a page; `SectionLabel` inside a list             |
+| be told that something happened        | `Toaster` (a toast); `ListMessage` for a list's own words         |
+| see a status or a mark                 | `Badge`, `MetaBadge`                                              |
+
+## Names: every control findable
+
+People and agents (through the accessibility tree) find a control by its name, so:
+
+- **Every control is named**: its text, or an `aria-label` when it is an icon (`IconButton`'s `label`). A popover's content has an `aria-label`, a group (`fieldset`) its label.
+- **A name is unique in its row** (a list row, a card, a table row) **and in its region outside rows** (`test/e2e/names.test.ts`). Repeated controls carry their item: "Open …", "Options for "…"", "Restore …".
+- **One verb per control in a row**: "Open" opens, "Options for" opens the menu, and no two controls in a row share a verb.
+- **A toggle keeps its name**: its state is `aria-pressed`, `aria-checked` or `aria-expanded`, never a new name ("Pin", pressed; not "Unpin"). A disclosure that says what it will do ("Hide sidebar") is the exception, and `aria-expanded` still says the state.
+- **The title says where you are**: every page's `h1` (from `PageHeader`) and `document.title` name it; the rail marks it with `aria-current="page"`.
+
+## State: read it from the design layer's attributes
+
+A style or a test reads a part's state only from the attributes the design layer sets: `data-open` (a popup or its trigger), `data-checked`, `data-pressed`, `data-disabled`, `data-highlighted`, `data-orientation`, and the ARIA states the browser speaks (`aria-pressed`, `aria-checked`, `aria-selected`, `aria-expanded`, `aria-current`). A library's own (`data-popup-open`, `data-[state=…]`, `data-vertical`) never leaves `components/ui/`. Only the design layer styles from the ARIA states (the chips' `aria-pressed:`); a screen never restyles them (`styles.test.ts`), and a state of the layer's own has its attribute (`Row`'s `data-current`, which a rail item's `aria-current` comes with).
+
+## Phone first: 320 px
+
+Every screen is laid out at 320 px first, then widened at `wide:` (721 px). Things that only work with a mouse hide behind `desktop-mouse:`.
+
+- **No sideways scroll** at 320, 390 or 1280 px: rows wrap, text truncates, a grid track is `minmax(0, 1fr)`.
+- **Targets at least 24 px** in both directions; **fields at least 16 px** (iOS zooms into smaller ones).
+- **One scroll per thing**: the page never scrolls; a `Page`'s body (or a list's `scroll-column`) does, with its scrollbar beside it.
+- **Fold, don't squeeze**: below `wide`, a header's secondary actions become the `⋮` menu, the rail a drawer, a board's columns a stack, a table's rows cards.
+- **Text stays in rem**, so the reader's text size applies.
 
 ## Focus
 
-Every control shows the same ring: a 3 px halo of `ring` at full strength (shadcn's half strength fell under 3:1 against the page). shadcn's components have it built in. A control made here (a list row, a card's title, a tree node, an inline link) takes one of three utilities from `index.css`:
+Every control shows the same ring: a 3 px halo of `ring` at full strength (shadcn's half strength fell under 3:1 against the page). shadcn's components have it built in. A control made here (a list row, a card's title, a tree node, a rail item, an inline link) takes one of three utilities from `index.css`:
 
 - `focus-ring`: the halo outside the element.
 - `focus-ring-inset`: inside its edge, for a row flush with a scrolling list, whose edge would clip a halo.
 - `focus-ring-cover`: on the `::after` that stretches a title's button over its whole card, list row or table row.
 
-No `focus-visible:outline-*` of a component's own. A focusable region shows the ring too (the Read view's panel, the splitter).
+No `focus-visible:outline-*` of a component's own. A focusable region shows the ring too (the Read view's panel, the splitter). A page's `h1` takes focus on arrival without a ring (`outline-none`): it is a landing point, not a control.
 
 ## Scrollbars and scroll areas
 
@@ -81,29 +189,30 @@ Scrollbars are thin and take the palette's `scrollbar` color, light and dark: Ta
 
 The page itself never scrolls (the shell is one row, the screen's height). What is taller scrolls in its own column, and its scrollbar sits at that column's edge, beside what it scrolls:
 
-- `scroll-column` (`index.css`): a `content-column` that scrolls, with a stable scrollbar gutter (`scrollbar-gutter-stable`), so nothing shifts when the list grows past the screen. It is positioned, so an `sr-only` label inside can't stretch the page. The list (`notes.tsx`) and Settings' page are each one.
-- `aligned-column`: a column above or below a scroll column (the search, the footer). It keeps the same gutter, so its edges line up with the list's. Only a scroll container keeps a gutter, so it is `overflow-hidden` (and `flex-none`).
+- `scroll-column` (`index.css`): a `content-column` that scrolls, with a stable scrollbar gutter (`scrollbar-gutter-stable`), so nothing shifts when the list grows past the screen. It is positioned, so an `sr-only` label inside can't stretch the page. The list (`notes.tsx`) and a `Page`'s body are each one.
+- `aligned-column`: a column above or below a scroll column (the search, the footer, `PageHeader`, `PageToolbar`). It keeps the same gutter, so its edges line up with the list's. Only a scroll container keeps a gutter, so it is `overflow-hidden` (and `flex-none`).
 
 ## Icons
 
 `lucide-react` only; never a text glyph standing for an icon ("+", "●", "×").
 
-- `size-4` (16 px) in controls, which shadcn's Button and Toggle give unasked; `size-3.5` in a compact control (the theme switcher); `size-3` inline with `text-xs` (the pin and agent marks in a note's meta line).
-- An icon-only button has an `aria-label` and a `Hint`, which says the same or a little more. Base UI draws a tooltip for the eye only (no `role="tooltip"`, no `aria-describedby`), so the `aria-label` is what a screen reader hears. A menu trigger ("Options for …") is the exception: its menu says what it holds. A decorative icon is `aria-hidden`, or labelled where it carries meaning (Pinned).
+- `size-4` (16 px) in controls and rail items, which shadcn's Button and Toggle give unasked; `size-3.5` in a compact control (the theme switcher); `size-3` inline with `text-xs` (the pin and agent marks in a note's meta line).
+- An icon-only button has an `aria-label` and a `Hint`, which says the same or a little more. Base UI draws a tooltip for the eye only (no `role="tooltip"`, no `aria-describedby`), so the `aria-label` is what a screen reader hears. A menu trigger ("Options for …", "More actions") is the exception: its menu says what it holds. A decorative icon is `aria-hidden`, or labelled where it carries meaning (Pinned).
 
 ## Components
 
 - **One role, one component.** Two controls that do the same kind of thing look the same because they are the same component in `components/shell/`, not because their classes were copied: a class list repeated for a role becomes a part in `shell/`. Every part carries a `pad-*` `data-slot` name (never a bare library name) and exposes state only as `data-open`, `data-checked`, `data-pressed`, `data-disabled`, `data-highlighted` and `data-orientation`. `test/e2e/consistency.test.ts` compares what the browser draws (the footer's links) and checks a few roles' behaviour (every icon-only button has a tooltip; a toggle keeps its name).
+- **The frame**: `Workspace`, `WorkspaceRail`, `RailGroup`, `RailItem`, `RailToggle` and `Page`, `PageHeader`, `PageToolbar`, `PageSection` (above, "The workspace").
 - **Actions**: `Button` (`shell/button.tsx`: `default` for the one main action on a screen, `outline` for secondary ones, `ghost` in toolbars, `link` in the footer, `destructive` for delete/revoke, `render` to change the element) and `IconButton` (`shell/icon-button.tsx`, pairing an icon-only `Button` with its `Hint`, `label` and optional `keys`).
 - **Chips** (`shell/chip.tsx`): `ChipToggle`, a pressed-or-not chip inside a `MultiChoice` (tags), and `ChipRadio`, one choice of several inside a `SingleChoice` (the filters, at `size="md"`). `ChipButton`, a dashed chip that does something rather than filtering ("All 62 tags", "+6 views", "Save this search", "Load more"). `ChipSelect`, a solid chip holding a setting's value, which opens its choices: a muted label, the value, a chevron (the board's "Columns status:… ⌄"). `ChipRemove`, a solid chip for part of the search that a press takes out, with a cross: the operators typed in the box that the other chips can't show (`in:`, `#status:*`, `#a|#b`, an exclusion, struck through; `notes/query-chips.tsx`). A saved view is a chip with its own menu (`views/view-chip.tsx`).
 - **Quiet links** (`shell/quiet.tsx`): the app's own links outside a note, in the footer (Export, Settings, API), the breadcrumbs, subpages and "Linked from". Muted, faintly underlined, 24 px tall. `QuietLink` is an `<a>` (going somewhere: a real address, so it opens in a new tab too), `QuietLinkButton` a `<button>` (running code, or opening a note in the app); both look the same. `QuietButton` is the quiet action beside them ("Subpage", "Open as search"). A link inside a note is the note's: `text-primary`, solid for an address, dotted for another note (`markdown-elements.tsx`). Nothing else is underlined (`styles.test.ts`).
 - **Toggles**: `Toggle` (`shell/toggle.tsx`), `MultiChoiceItem` and `SingleChoiceItem` (`shell/choice.tsx`) look pressed the same way everywhere: a solid `foreground` fill with `background` text, inverted in dark; muted text when off. The look is set once in `ui/toggle.tsx`, and the chips use it too; a use never restyles `aria-pressed` or `aria-checked` (`styles.test.ts`). A toggle keeps one name, pressed or not: the state is `aria-pressed` / `data-pressed`, so the editor's Pin is "Pin" and pressed, never "Unpin".
 - **Badges**: `Badge` (`shell/badge.tsx`) and `MetaBadge` (`shell/meta-badge.tsx`), a size down from `Badge` for a line of small text (reference, an agent's name, the current revision); an outline one is muted.
-- **Section labels**: `SectionLabel` (`text-label`, semibold, uppercase, wide tracking, muted): the list's "Pinned" and "Today", the board's columns.
+- **Section labels**: `SectionLabel` (`text-label`, semibold, uppercase, wide tracking, muted): the list's "Pinned" and "Today", the board's columns, a `PageSection`'s heading, a `RailGroup`'s label.
 - **Rows to pick from**: `Row`, flat until hovered, a card's surface while it is the one open (`current`): a note in the list, a page in the tree, a revision in History. The table's rows stay table rows (a border on a `<tr>` needs another border model).
 - **Cards that open something**: `ClickableCard` with a `CoverButton`, whose `::after` stretches over the card (and over a list row or a table row: their titles are one too), so a click anywhere opens it. Something else clickable inside (a `NoteMenu`, the page a note is under) sits above it (`relative z-10`). The title's button is a target's height (24 px) even on one line.
 - **A list's own words**: `ListMessage` for what a list says in place of its items, or after them ("No matches.", "The 200 most recently changed…").
-- **Showing and hiding**: `DisclosureButton`, a ghost `Button` with `aria-expanded` that stays flat while expanded (unlike popup triggers, which carry `data-open` while their popup is open): the note list beside the editor, the pages under a page. Its icon says the state.
+- **Showing and hiding**: `DisclosureButton`, a ghost `Button` with `aria-expanded` that stays flat while expanded (unlike popup triggers, which carry `data-open` while their popup is open): the note list beside the editor, the pages under a page, the rail (`RailToggle`). Its icon says the state; an icon-only one takes a `label`, its name and tooltip, as `IconButton` does.
 - **Shortcuts**: `Hint`'s `keys` (`"Mod+B"`), drawn as `Kbd` in the tooltip (`shell/hint.tsx`, with `TooltipProvider`); `Mod` is ⌘ on a Mac and Ctrl elsewhere (`lib/keys.ts`, which also writes the search's placeholder).
 - **Choices**: `SingleChoice` with `SingleChoiceItem`s when one is always chosen (the theme, the layout, each filter, the board's "Columns from"): a radio group, so a screen reader says "1 of 5". `MultiChoice` with `MultiChoiceItem`s for a multi-select row or column (tags). Both use `value`/`defaultValue`/`onValueChange`, are one tab stop with arrow keys inside, and handle `orientation="vertical"` inside the layer. `Checkbox` (`shell/checkbox.tsx`) and `Switch` (`shell/switch.tsx`) take `value`/`defaultValue`/`onValueChange` and an optional associated `label`. `Tabs` (`shell/tabs.tsx`) aren't a choice of a value but of what is shown: they are underlined (`TabsList`'s `line` look, its default), and handle `data-orientation` inside the layer.
 - **Overlays**: `Popover` (`shell/popover.tsx`, requiring `aria-label` on `PopoverContent`) for a small form or a list to pick from; `Combobox` (`shell/combobox.tsx`) for what the search box's word could become (nothing highlighted until an arrow key, so Enter and typing stay the box's); `Menu` (`shell/menu.tsx`, whose `MenuItem`s carry `value` and dispatch through `onAction(value)`, with `destructive`, `MenuCheckboxItem`, `MenuRadioGroup`, `MenuSub`); `Dialog` (`shell/dialog.tsx`, with `dismissible={false}` for blocking dialogs); `ConfirmDialog` (`shell/confirm-dialog.tsx`, `role="alertdialog"`, with `destructive` and `onConfirm`); tooltips through `Hint` / `IconButton`; `Toaster` (`shell/toaster.tsx`) for toasts.
@@ -118,7 +227,7 @@ The page itself never scrolls (the shell is one row, the screen's height). What 
 
 - **Long lists load as they scroll.** The list asks for 50 notes, then 50 more as its end comes within a screen of view (`ListEnd`: an `IntersectionObserver` on the "Load more" button, rooted in the list's scroll area). The button stays, for the keyboard and wherever the observer doesn't fire, and a `Loading…` status says when a page is on its way. Every layout that lists the search's notes (list, grid, table, board) ends with it.
 - **A row of chips shows a few, and the rest are one chip away.** Tags show the most used (8 where the list is a wide screen, 4 on a phone and in the column beside a note), plus the selected ones wherever they rank (`visibleFirst`, `lib/listing.ts`). Every tag is in the tag picker, a popover that finds them by typing (`matchTags`) and stays open while several are picked. Saved views work the same way (6 and 3, with the view in force always shown), with the rest behind "+N views".
-- **A note's title keeps the editor's top row.** On a wide screen the note's actions (Reference, Pin, Share, History, Delete) are buttons beside it; below `wide` they are one "More actions" menu (`editor-menu.tsx`), since the buttons would split the row at 390 px and couldn't fit it at 320 (`test/e2e/layout.test.ts`).
+- **A note's title keeps the editor's top row.** On a wide screen the note's actions (Reference, Pin, Share, History, Delete) are buttons beside it; below `wide` they are one "More actions" menu (`editor-menu.tsx`, opened by `MoreActionsTrigger`, as `PageHeader`'s is), since the buttons would split the row at 390 px and couldn't fit it at 320 (`test/e2e/layout.test.ts`).
 - **A page's links never take its editor's room.** Subpages and "Linked from" sit under the editor in one area at most 30% of the screen tall, which scrolls past that (`editor.tsx`): dozens of them on a phone would otherwise squeeze the editor to nothing.
 - **A note names the page it is under**, leading its meta line (the table: under its title) in the list, grid, board and table, wherever they are shown, and opens it (`ParentPage`); the pages tree shows where a note sits already. Only that page, never the whole path, so the line stays one line on a phone; nothing for a note at the top, or under the note an embedded view is in. Its title is what a list read already holds, else read once per page (`useParentTitles`, once for the whole layout), never once per row, and kept current by the lists' poll. A shared note's page names none: a visitor isn't told where a note lives (`sharedListed` sends no place).
 - **A pinned note is a row like any other**, with its preview and meta line, wherever the list is: pinned is where it is listed, not a smaller kind of note. A full set of pins (8) can push the latest notes below a phone's first screen.
@@ -138,10 +247,10 @@ The page itself never scrolls (the shell is one row, the screen's height). What 
 ## Checked, not just written
 
 - `test/architecture.test.ts`: only `components/ui/` imports `@base-ui/react`, and only `components/shell/` (the design layer) imports `components/ui/`.
-- `test/web/styles.test.ts`, on the compiled CSS and the components' class lists: the radius scale comes from `--radius`; no `rounded-[…]`, fixed `text-[…]`, `focus-visible:outline-*`, `aria-pressed:*` or `underline` outside the design system's own files; no library state selectors (`data-popup-open`, `data-[state=…]`, `aria-expanded:`, `data-vertical:`, `data-horizontal:`) outside the design layer; every `data-slot` in `src/web/` uses the `pad-` prefix; the focus utilities exist; scrollbars are thin and themed in both palettes, and the scroll and aligned columns keep a gutter; every class of the app's own is in Tailwind's canonical form (`canonicalizeCandidates`, what its editor extension suggests), so a newer utility replaces an arbitrary value; the CSS is compiled by the Tailwind `package.json` pins; text in rem; fields at least 1rem; every size of Button, Toggle, Switch and the chips at least 24 px.
-- `test/web/design-layer.test.tsx` and `test/e2e/design-layer.test.ts`: every role in `components/shell/` renders with `pad-*` slots and the app's prop and state-attribute vocabulary (`data-open`, `data-checked`, `data-pressed`, `data-disabled`, `data-highlighted`, `data-orientation`).
+- `test/web/styles.test.ts`, on the compiled CSS and the components' class lists: the palette is Warm Notebook's, value for value, in light and dark (and the diff tints mix `success` and `destructive`); the radius scale comes from `--radius`; no `rounded-[…]`, fixed `text-[…]`, `focus-visible:outline-*`, `aria-pressed:*` or `underline` outside the design system's own files; no library state selectors (`data-popup-open`, `data-[state=…]`, `aria-expanded:`, `data-vertical:`, `data-horizontal:`) outside the design layer; every `data-slot` in `src/web/` uses the `pad-` prefix; the focus utilities exist; scrollbars are thin and themed in both palettes, and the scroll and aligned columns keep a gutter; every class of the app's own is in Tailwind's canonical form (`canonicalizeCandidates`, what its editor extension suggests), so a newer utility replaces an arbitrary value; the CSS is compiled by the Tailwind `package.json` pins; text in rem; fields at least 1rem; every size of Button, Toggle, Switch and the chips at least 24 px.
+- `test/web/design-layer.test.tsx` and `test/e2e/design-layer.test.ts`: every role in `components/shell/` renders with `pad-*` slots and the app's prop and state-attribute vocabulary (`data-open`, `data-checked`, `data-pressed`, `data-disabled`, `data-highlighted`, `data-orientation`). The rail names itself and its navigation, marks the current place with `aria-current="page"`, and draws every count alike; a page has its header, `h1`, toolbar, labelled sections and one scroll column; Settings, at 320 and 1280 px, is that page: its title focused and in the tab's name, its sections labelled in uppercase, the title on the body's column.
 - `test/web/utils.test.ts`: `cn` keeps every size `index.css` adds beside a text color.
-- `test/e2e/scroll.test.ts`: the list scrolls in its column (no wider than it, its scrollbar drawn), its rows end where the search's row does, and Settings scrolls in one place, never the page. The test browser draws scrollbars (headless Chrome hides them), so their gutters are measured.
+- `test/e2e/scroll.test.ts`: the list scrolls in its column (no wider than it, its scrollbar drawn), its rows end where the search's row does, and Settings scrolls in one place, its `Page`'s body (740 px at most), never the page. The test browser draws scrollbars (headless Chrome hides them), so their gutters are measured.
 - `test/e2e/busy.test.ts`: 120 notes load by scrolling, the tag picker finds and stacks tags, views past the first few are one chip away, and chips keep to two lines on a phone.
 - `test/e2e/consistency.test.ts`: the footer's three links draw the same (size, weight, color, underline, height); the editor's Pin keeps its name when pressed; the board's Columns picker has a chip's shape; a pinned row matches any other, in the whole-screen list and beside an open note; every icon-only button in the list, a note and Settings shows a tooltip on hover.
 - `test/e2e/theme.test.ts`: Dark and Light override the device and are remembered, System gives the choice back to the device, the browser's bar follows, and the footer holds the switcher at 320 px.

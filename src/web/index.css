@@ -8,25 +8,34 @@
 @source "./";
 @import "tw-animate-css";
 
-/* The palette, named as shadcn names it so its components (components/ui/) follow it too. */
+/* The palette, Warm Notebook: warm linen and terracotta in light, warm charcoal and amber in
+   dark (docs/design-system.md). Named as shadcn names it, so its components (components/ui/)
+   follow it too; `rail` is the workspace rail's own surface, a step back from the page. */
 :root {
-  --background: #f7f6f3;
+  --background: #f6f4ef;
+  --rail: #efece5;
   --card: #ffffff;
   --popover: #ffffff;
-  --foreground: #1f1f1d;
-  --muted: #efede8;
-  --muted-foreground: #6b6964;
-  --border: #e6e4df;
-  --input: #8a8780;
-  --primary: #c2410c;
+  --foreground: #1c1917;
+  --muted: #ece8df;
+  --muted-foreground: #5e584f;
+  --border: #e3ded4;
+  --input: #868076;
+  --primary: #b83d14;
   --primary-foreground: #ffffff;
-  --accent: #fdeee6;
-  --secondary: #fdeee6;
-  --secondary-foreground: #c2410c;
+  --accent: #f8e8df;
+  --accent-foreground: #9a3110;
   --destructive: #b91c1c;
-  --success: #15803d;
+  --success: #157347;
   /* A scrollbar's thumb: seen when looked for, quieter than a border on a card. */
-  --scrollbar: #cfcbc3;
+  --scrollbar: #cbc5ba;
+  /* A raw diff's row tint, a whisper of its 3 px bar's color: the bar says added or removed. */
+  --diff-add-bg: color-mix(in oklab, var(--success) 6%, transparent);
+  --diff-del-bg: color-mix(in oklab, var(--destructive) 6%, transparent);
+  /* shadcn's names for what this palette has once: its components (ui/) read them as copied. */
+  --secondary: var(--accent);
+  --secondary-foreground: var(--accent-foreground);
+  --popover-foreground: var(--foreground);
   --radius: 0.625rem;
   color-scheme: light;
 }
@@ -34,22 +43,24 @@
    setting while the choice is System. Written once, through the `dark` variant below. */
 :root {
   @variant dark {
-    --background: #1a1a19;
-    --card: #222220;
-    --popover: #262624;
-    --foreground: #ecebe8;
-    --muted: #2e2d2a;
-    --muted-foreground: #9b9994;
-    --border: #34332f;
-    --input: #7a7872;
-    --primary: #fb923c;
-    --primary-foreground: #1a1a19;
-    --accent: #3a2a1f;
-    --secondary: #3a2a1f;
-    --secondary-foreground: #fb923c;
+    --background: #161513;
+    --rail: #1c1a17;
+    --card: #211f1c;
+    --popover: #262320;
+    --foreground: #edeae4;
+    --muted: #292622;
+    --muted-foreground: #a09a90;
+    --border: #322e29;
+    --input: #7e786e;
+    --primary: #f0884c;
+    --primary-foreground: #161513;
+    --accent: #38261c;
+    --accent-foreground: #f6a574;
     --destructive: #f87171;
-    --success: #22c55e;
-    --scrollbar: #4d4b46;
+    --success: #34d399;
+    --scrollbar: #4b4741;
+    --diff-add-bg: color-mix(in oklab, var(--success) 8%, transparent);
+    --diff-del-bg: color-mix(in oklab, var(--destructive) 8%, transparent);
     color-scheme: dark;
   }
 }
@@ -59,9 +70,10 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-popover: var(--popover);
-  --color-popover-foreground: var(--foreground);
+  --color-popover-foreground: var(--popover-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-rail: var(--rail);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-border: var(--border);
@@ -69,9 +81,11 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-accent: var(--accent);
-  --color-accent-foreground: var(--foreground);
+  --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-success: var(--success);
+  --color-diff-add: var(--diff-add-bg);
+  --color-diff-del: var(--diff-del-bg);
   --color-ring: var(--primary);
   --color-scrollbar: var(--scrollbar);
   /* One radius, scaled: sm for small marks inside text (inline code, a checkbox), md for controls

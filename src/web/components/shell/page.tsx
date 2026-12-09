@@ -1,0 +1,211 @@
+import { type ReactNode, useEffect, useRef } from "react";
+
+import { Button } from "@/web/components/shell/button";
+import { Menu, MenuContent, MenuItem, MoreActionsTrigger } from "@/web/components/shell/menu";
+import { SectionLabel } from "@/web/components/shell/section-label";
+import { cn } from "@/web/lib/utils";
+
+const APP = "Scratchpad";
+
+// How wide a page's column grows: a reading sheet, a list, or the whole canvas (a board, a table).
+const WIDTH = {
+  reading: "[--column:740px]",
+  list: "[--column:840px]",
+  full: "[--column:none]",
+} as const;
+
+/**
+ * One screen of the app: its header, an optional toolbar, then its body, the one column that
+ * scrolls. The three share the column's width and gutter, so their edges line up, and the page
+ * itself never scrolls (`h-full`, the shell's row).
+ */
+export function Page({
+  width,
+  header,
+  toolbar,
+  className,
+  children,
+}: {
+  width: keyof typeof WIDTH;
+  /** A `PageHeader`. */
+  header: ReactNode;
+  /** A `PageToolbar`, between the header and the body. */
+  toolbar?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <main
+      data-slot="pad-page"
+      className={cn(
+        "flex h-full min-h-0 min-w-0 flex-col [--gutter:1.25rem] max-wide:[--gutter:1rem]",
+        WIDTH[width],
+      )}
+    >
+      {header}
+      {toolbar}
+      <div
+        data-slot="pad-page-body"
+        className={cn(
+          "flex min-h-0 flex-1 scroll-column flex-col gap-6 pt-2 pb-6 max-wide:gap-5",
+          className,
+        )}
+      >
+        {children}
+      </div>
+    </main>
+  );
+}
+
+/** An action in a page's header: a button on a wide screen, a menu item on a phone. */
+export type PageAction = {
+  value: string;
+  label: string;
+  icon?: ReactNode;
+  /** The screen's one main action: a `default` button, kept out of the phone's menu. */
+  primary?: boolean;
+  destructive?: boolean;
+  disabled?: boolean;
+};
+
+/**
+ * A page's top row: what leads it (the rail's toggle, or a way back), its breadcrumbs and title,
+ * and its actions. The title is the page's `h1`: it names the tab (`document.title`) and takes
+ * focus on arrival, so a screen reader says where the person landed. Below `wide`, every action
+ * but the primary one folds into one "More actions" menu, which a 320 px row has room for.
+ */
+export function PageHeader({
+  title,
+  leading,
+  breadcrumbs,
+  actions = [],
+  onAction,
+}: {
+  title: string;
+  /** A `RailToggle`, or an `IconButton` back. */
+  leading?: ReactNode;
+  /** Where the page sits, above its title: quiet links. */
+  breadcrumbs?: ReactNode;
+  actions?: PageAction[];
+  onAction?: (value: string) => void;
+}) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    // Always after the app's own name (index.html's <title>), never after another page's, and
+    // taken back only while it is still this page's.
+    const mine = `${title} · ${APP}`;
+    document.title = mine;
+    return () => {
+      if (document.title === mine) document.title = APP;
+    };
+  }, [title]);
+  useEffect(() => heading.current?.focus(), []);
+
+  const primary = actions.filter((a) => a.primary);
+  const rest = actions.filter((a) => !a.primary);
+  const button = (a: PageAction) => (
+    <Button
+      key={a.value}
+      variant={a.primary ? "default" : "outline"}
+      destructive={a.destructive}
+      disabled={a.disabled}
+      onClick={() => onAction?.(a.value)}
+    >
+      {a.icon}
+      {a.label}
+    </Button>
+  );
+
+  return (
+    <header
+      data-slot="pad-page-header"
+      className="flex aligned-column items-center gap-2 pt-3.5 pb-2.5 max-wide:pt-2.5 max-wide:pb-2"
+    >
+      {leading}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {breadcrumbs && (
+          <nav aria-label="Breadcrumbs" className="flex min-w-0 text-caption">
+            {breadcrumbs}
+          </nav>
+        )}
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="truncate text-title font-bold outline-none max-wide:text-base"
+        >
+          {title}
+        </h1>
+      </div>
+      {rest.length > 0 && (
+        <div className="flex flex-none items-center gap-1 max-wide:hidden">{rest.map(button)}</div>
+      )}
+      {primary.map(button)}
+      {rest.length > 0 && (
+        <Menu onAction={onAction}>
+          <MoreActionsTrigger className="wide:hidden" />
+          <MenuContent align="end" className="w-auto min-w-48">
+            {rest.map((a) => (
+              <MenuItem
+                key={a.value}
+                value={a.value}
+                destructive={a.destructive}
+                disabled={a.disabled}
+              >
+                {a.icon}
+                {a.label}
+              </MenuItem>
+            ))}
+          </MenuContent>
+        </Menu>
+      )}
+    </header>
+  );
+}
+
+/**
+ * The row under a page's header that shapes what it lists: its filter tracks, tag chips and
+ * layout picker. Rows wrap, so nothing scrolls sideways on a phone; a hairline closes it off.
+ */
+export function PageToolbar({
+  className,
+  ...props
+}: React.ComponentProps<"fieldset"> & { "aria-label": string }) {
+  return (
+    <fieldset
+      data-slot="pad-page-toolbar"
+      className={cn(
+        "flex aligned-column min-w-0 flex-col gap-2 border-b border-border pb-3 max-wide:gap-1.5 max-wide:pb-2",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/**
+ * A part of a page: a small uppercase label, what the part is for, then its content. A region
+ * named by its label, for a screen reader's list of them.
+ */
+export function PageSection({
+  id,
+  title,
+  description,
+  children,
+}: {
+  id: string;
+  title: string;
+  description?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      data-slot="pad-page-section"
+      aria-labelledby={`${id}-heading`}
+      className="flex flex-col gap-3"
+    >
+      <SectionLabel id={`${id}-heading`}>{title}</SectionLabel>
+      {description && <p className="text-caption text-muted-foreground">{description}</p>}
+      {children}
+    </section>
+  );
+}

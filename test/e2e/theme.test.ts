@@ -6,8 +6,8 @@ import { describeE2E, eventually, useApp, violations } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
 // index.css: the light and the dark palette's --background.
-const LIGHT = "rgb(247, 246, 243)";
-const DARK = "rgb(26, 26, 25)";
+const LIGHT = "rgb(246, 244, 239)";
+const DARK = "rgb(22, 21, 19)";
 
 const background = (page: Page) =>
   page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -59,7 +59,7 @@ describeE2E("theme", () => {
     const colors = await page.$$eval('meta[name="theme-color"]', (metas) =>
       metas.map((m) => m.getAttribute("content")),
     );
-    expect(colors).toEqual(["#1a1a19", "#1a1a19"]);
+    expect(colors).toEqual(["#161513", "#161513"]);
   });
 
   for (const width of [320, 390])
