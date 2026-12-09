@@ -169,7 +169,8 @@ describe("against a server from before archives", () => {
     expect(result).toMatchObject({ created: 1, skipped: 1 });
     expect(result.failed).toMatchObject([{ item: "note 3" }]);
     const note = await run(Effect.flatMap(client, (c) => c.get("old-note-0001")));
-    expect([note.body, note.tags, note.kind]).toEqual(["a", ["t"], "reference"]);
+    // Its retired kind, sent along, comes back as the tag.
+    expect([note.body, note.tags]).toEqual(["a", ["t", "reference"]]);
   });
 
   test("a file the fallback can't read is a 400 naming the problem", async () => {

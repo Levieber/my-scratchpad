@@ -29,7 +29,7 @@ import { cn } from "@/web/lib/utils";
  * to".
  */
 export function NoteBoard({ listed }: { listed: Listed }) {
-  const { top, rest, currentId, kind } = listed;
+  const { top, rest, currentId } = listed;
   const { editable, compact, columnsInToolbar } = useLayoutSettings();
   const [groupBy, setGroupBy] = useLayoutOption("groupBy", readGroupBy);
   // An empty column is somewhere to move a note to; where nothing moves, it says nothing.
@@ -96,7 +96,6 @@ export function NoteBoard({ listed }: { listed: Listed }) {
                   key={n.id}
                   note={n}
                   current={currentId === n.id}
-                  kind={kind}
                   columns={targets}
                   column={c}
                   tags={n.tags.filter((t) => !isGrouping(groupBy, t))}

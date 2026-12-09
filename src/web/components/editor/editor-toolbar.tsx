@@ -13,6 +13,7 @@ import { useUnsyncedIds } from "@/web/hooks/pending.hook";
 import { usePinOf, usePinToggle } from "@/web/hooks/pins.hook";
 import { shareNote, useShareOf } from "@/web/hooks/shares.hook";
 import { useWide } from "@/web/hooks/wide.hook";
+import { draftIsReference, referenceTags } from "@/web/lib/draft";
 import { session } from "@/web/lib/session";
 import { cn } from "@/web/lib/utils";
 
@@ -58,8 +59,8 @@ export function EditorToolbar() {
         <Hint label="Reference: reusable rules to check work against (practices, checklists)">
           <Toggle
             className="text-caption max-wide:hidden"
-            value={draft.kind === "reference"}
-            onValueChange={(on) => session.edit({ kind: on ? "reference" : "note" })}
+            value={draftIsReference(draft)}
+            onValueChange={(on) => session.edit({ tags: referenceTags(draft, on) })}
           >
             Reference
           </Toggle>

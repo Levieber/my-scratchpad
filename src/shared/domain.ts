@@ -225,10 +225,9 @@ export type SharePreview = {
  * A note an embedded view shows on a shared note's page, as its layout needs it: no id, author or
  * history; `path` is its own page.
  */
-export type SharedListedNote = Pick<
-  Note,
-  "title" | "body" | "tags" | "progress" | "updated_at"
-> & { path: string };
+export type SharedListedNote = Pick<Note, "title" | "body" | "tags" | "progress" | "updated_at"> & {
+  path: string;
+};
 
 /**
  * `GET /api/shared/:token`, what a visitor sees: the note as it is now, without its tags, author or

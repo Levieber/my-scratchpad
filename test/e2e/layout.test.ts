@@ -22,8 +22,7 @@ describeE2E("layout", () => {
       const created = await app.api.create({
         title: `A long title that has to wrap somewhere on a phone ${width}`,
         body: "- [ ] one\n- [x] two",
-        tags: ["layout", "a-rather-long-tag-name", "space"],
-        kind: "reference",
+        tags: ["layout", "a-rather-long-tag-name", "space", "reference"],
       });
       const deleted = await app.api.create({
         title: `Deleted long title on phone ${width}`,
@@ -150,7 +149,7 @@ describeE2E("layout", () => {
     await more.click();
     await page.getByRole("menuitemcheckbox", { name: "Reference" }).click();
     await eventually(
-      async () => expect((await app.api.get(note.id)).kind).toBe("reference"),
+      async () => expect((await app.api.get(note.id)).tags).toContain("reference"),
       8_000,
     );
   }, 20_000);

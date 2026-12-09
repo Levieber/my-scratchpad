@@ -89,8 +89,7 @@ export function tableValue(n: Note, column: TableColumn): string | number {
     case "updated":
       return n.updated_at;
     case "author":
-    case "kind":
-      return n[column];
+      return n.author;
     default:
       return column satisfies never;
   }

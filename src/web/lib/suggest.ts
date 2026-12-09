@@ -1,4 +1,3 @@
-import { KIND_NAMES } from "@/shared/kinds";
 import { tokenSpans } from "@/shared/query";
 
 import type { Tag } from "./api";
@@ -50,12 +49,10 @@ const plural = (n: number) => `${n} value${n === 1 ? "" : "s"}`;
 /** The operator names a plain word may be starting, and what each does. */
 const OPERATORS: [string, string][] = [
   ["in:", "under a page, at any depth"],
-  ["kind:", "one kind"],
   ["author:", "who wrote it"],
 ];
 const EXCLUSIONS: [string, string][] = [
   ["-#", "without a tag"],
-  ["-kind:", "without a kind"],
   ["-author:", "without an author"],
 ];
 
@@ -114,10 +111,7 @@ function candidates(
       .map((p) => ({ label: p.title, detail: "page", page: true, ...pick(`in:${p.id}`, false) }));
   }
 
-  for (const [name, values] of [
-    ["kind:", KIND_NAMES],
-    ["author:", ["human", "agent"]],
-  ] as const) {
+  for (const [name, values] of [["author:", ["human", "agent"]]] as const) {
     if (!lower.startsWith(name)) continue;
     return values
       .filter((v) => v.startsWith(lower.slice(name.length)))

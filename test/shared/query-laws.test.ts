@@ -221,8 +221,7 @@ law("parseQuery: each operator lands in its field", {
         const needs = (lower(c.value) === "reference") === (c.op === "kind");
         const list = needs ? tags : notTags;
         if (!list.includes("reference")) list.push("reference");
-      }
-      else if (c.op === "author") author = lower(c.value);
+      } else if (c.op === "author") author = lower(c.value);
       else if (c.op === "not-author") notAuthors.push(lower(c.value));
       // An open title runs to the end of the query, which is where it ends here.
       else if (c.op === "in") page = c.value;
@@ -246,7 +245,8 @@ law("parseQuery: each operator lands in its field", {
     if (clauses.some((c) => c.op === "in" && c.quoted) && !q.open) reach("quoted-in");
     if (q.open) reach("open-in");
     if (clauses.some((c) => c.op === "half-typed")) reach("half-typed");
-    if (clauses.filter((c) => c.op === "kind" || c.op === "not-kind").length > 1) reach("kind-twice");
+    if (clauses.filter((c) => c.op === "kind" || c.op === "not-kind").length > 1)
+      reach("kind-twice");
     return parseQuery(render(q));
   },
 });

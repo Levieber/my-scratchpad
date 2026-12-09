@@ -65,6 +65,6 @@ export const revert = Command.make(
   }, reported),
 ).pipe(
   Command.withDescription(
-    "Restore a note's title, body, tags and kind to an earlier revision (keeps its page)",
+    "Restore a note's title, body and tags to an earlier revision (keeps its page)",
   ),
 );

@@ -1,4 +1,5 @@
 import { tokens } from "@/shared/query";
+import { kindNeedsTag, REFERENCE_TAG } from "@/shared/reference";
 
 export type OperatorChip = {
   /** The token in the search box, which removing the chip takes out. */
@@ -43,8 +44,12 @@ export function operatorChips(q: string): OperatorChip[] {
       const patterns = tagPatterns(token);
       if (/[|*]/.test(token)) add(tagLabel(patterns), false);
     } else if (token.startsWith("-#")) add(tagLabel(tagPatterns(token.slice(1))), true);
-    else if (lower.startsWith("-kind:")) add(lower.slice(6), true);
-    else if (lower.startsWith("-author:") && lower.length > 8) add(`by ${lower.slice(8)}`, true);
+    else if (/^-?kind:/.test(lower)) {
+      // Retired (#25): read as the tag, as the search reads it.
+      const excluded = lower.startsWith("-");
+      const needsTag = kindNeedsTag(lower.slice(excluded ? 6 : 5), excluded);
+      if (needsTag !== null) add(`#${REFERENCE_TAG}`, !needsTag);
+    } else if (lower.startsWith("-author:") && lower.length > 8) add(`by ${lower.slice(8)}`, true);
   }
   return chips;
 }

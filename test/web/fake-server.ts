@@ -8,7 +8,6 @@ export const fields = (patch: Partial<Fields> = {}): Fields => ({
   title: "",
   body: "",
   tags: [],
-  kind: "note",
   ...patch,
 });
 
@@ -18,7 +17,6 @@ export const serverNote = (patch: Partial<Note> = {}): Note => ({
   title: "Title",
   body: "",
   tags: [],
-  kind: "note",
   author: "human",
   created_at: "2026-09-25T12:00:00.000Z",
   updated_at: "2026-09-25T12:00:00.000Z",

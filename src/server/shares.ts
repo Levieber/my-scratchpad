@@ -82,7 +82,7 @@ const embedded = (store: Shares, note: Note) =>
         };
         if (query === undefined) return { ...shown, notes: [] as Note[] };
         const search = new URLSearchParams({ q: query, limit: String(embed.limit) });
-        // A query the server refuses (a kind that never was) shows nothing here.
+        // A search the server can't read shows nothing here, as a failed embed does in the app.
         const listed = yield* Effect.orElseSucceed(
           Effect.flatMap(readListQuery(search), store.list),
           () => [] as Note[],

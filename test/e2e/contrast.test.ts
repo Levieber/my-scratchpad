@@ -28,8 +28,7 @@ describeE2E("contrast", () => {
         app.api.create({
           title: `Contrast ${scheme}`,
           body: "# Contrast\n\nSome text, a [link](https://example.com), [[Unshared target]].\n\n- [ ] to do\n- [x] done",
-          tags: ["contrast", "status:todo", "space"],
-          kind: "reference",
+          tags: ["contrast", "status:todo", "space", "reference"],
         }),
         app.api.create({ title: `Deleted ${scheme}`, body: "gone" }),
         app.api.saveView({ name: `View ${scheme}`, query: "#contrast" }),

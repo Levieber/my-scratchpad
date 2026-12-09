@@ -49,8 +49,7 @@ describe("MCP handlers (in-process)", () => {
     const note = (await call("scratchpad_create", {
       title: "Original",
       body: `First body linking [[${target.id}]]`,
-      tags: ["parity-tag"],
-      kind: "reference",
+      tags: ["parity-tag", "reference"],
       parent_id: parent.id,
     })) as Note;
 
@@ -89,7 +88,7 @@ describe("MCP handlers (in-process)", () => {
 
     const second = (await call(
       "scratchpad_update",
-      { id: note.id, title: "Edited", body: "Second body", tags: ["edited"], kind: "note" },
+      { id: note.id, title: "Edited", body: "Second body", tags: ["edited"] },
       "other-agent",
     )) as Note;
     const revs = (await call("scratchpad_history", { id: note.id })) as Revision[];
@@ -99,7 +98,7 @@ describe("MCP handlers (in-process)", () => {
       id: note.id,
       rev: firstRevId,
     })) as FullRevision;
-    expect(firstRev).toMatchObject({ title: "Original", kind: "reference", tags: ["parity-tag"] });
+    expect(firstRev).toMatchObject({ title: "Original", tags: ["parity-tag", "reference"] });
 
     const restored = (await call("scratchpad_restore_revision", {
       id: note.id,
@@ -109,8 +108,7 @@ describe("MCP handlers (in-process)", () => {
     expect(restored).toMatchObject({
       title: "Original",
       body: `First body linking [[${target.id}]]`,
-      tags: ["parity-tag"],
-      kind: "reference",
+      tags: ["parity-tag", "reference"],
       parent_id: parent.id,
     });
 

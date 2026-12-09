@@ -24,6 +24,38 @@ describe("Outbox", () => {
     });
   });
 
+  // Kinds were retired (#25) while an edit may have waited on this device; dropping its kind would
+  // send tags from before the migration that added `reference`, and take the tag off again.
+  test("an edit queued with a kind comes back with it as the reference tag, in both sides", () => {
+    const storage = memoryStorage();
+    const legacy = (tags: string[], kind: string) => ({ title: "", body: "b", tags, kind });
+    storage.setItem(
+      "pad-outbox",
+      JSON.stringify([
+        {
+          op: "save",
+          id: "n1",
+          seq: 4,
+          fields: legacy(["seo"], "reference"),
+          base: { ...legacy(["seo"], "reference"), updated_at: "t1" },
+        },
+        { op: "save", id: "n2", seq: 5, fields: legacy(["seo"], "note"), base: null },
+      ]),
+    );
+    const outbox = new Outbox(storage);
+    expect(outbox.get("n1")).toEqual({
+      op: "save",
+      id: "n1",
+      seq: 4,
+      fields: { title: "", body: "b", tags: ["seo", "reference"] },
+      base: { title: "", body: "b", tags: ["seo", "reference"], updated_at: "t1" },
+    });
+    expect(outbox.get("n2")).toMatchObject({ fields: { tags: ["seo"] } });
+    expect(outbox.get("n2")).not.toHaveProperty("fields.kind");
+    outbox.save("n3", fields({ body: "next" }), null);
+    expect(outbox.get("n3")).toMatchObject({ seq: 6 });
+  });
+
   test("a later edit replaces the content but keeps the base it started from", () => {
     const outbox = new Outbox(null);
     const base = { ...fields({ body: "v1" }), updated_at: "t1" };

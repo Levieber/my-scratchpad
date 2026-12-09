@@ -1,4 +1,4 @@
-import { NoteBadges, NoteMarks, Progress } from "@/web/components/notes/note-meta";
+import { AuthorBadge, hasProgress, NoteMarks, Progress } from "@/web/components/notes/note-meta";
 import { ParentPage } from "@/web/components/notes/parent-page";
 import type { Note } from "@/web/lib/api";
 import { ago } from "@/web/lib/listing";
@@ -10,19 +10,10 @@ const TAGS = 2;
  * What a grid card says under its preview, anchored to its bottom so a row of cards lines up
  * however long their titles: at most two lines. An optional strip (checklist progress, up to two
  * tags and how many more), then, past a hairline, a fixed bar: the page it is under and an agent's
- * or reference badge on the left, its pin and share marks and when it changed on the right.
+ * badge on the left, its pin and share marks and when it changed on the right.
  */
-export function CardMeta({
-  note: n,
-  inPinned,
-  kind,
-}: {
-  note: Note;
-  inPinned: boolean;
-  /** The kind filter in force, so it isn't repeated on every card. */
-  kind: string;
-}) {
-  const progress = n.kind === "note" && n.progress.total > 0;
+export function CardMeta({ note: n, inPinned }: { note: Note; inPinned: boolean }) {
+  const progress = hasProgress(n);
   const shown = n.tags.slice(0, TAGS);
   const more = n.tags.length - shown.length;
   return (
@@ -41,7 +32,7 @@ export function CardMeta({
       <span className="flex min-w-0 items-center gap-1.5 border-t border-border pt-1.5">
         <span className="flex min-w-0 flex-1 items-center gap-1.5 truncate">
           <ParentPage note={n} />
-          <NoteBadges note={n} kind={kind} />
+          <AuthorBadge note={n} />
         </span>
         <span className="flex-none whitespace-nowrap">
           <NoteMarks note={n} inPinned={inPinned} />

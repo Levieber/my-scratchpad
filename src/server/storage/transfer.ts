@@ -49,13 +49,13 @@ type Parts = {
 const isFiltered = (q: ExportQuery) =>
   Boolean(
     q.q?.trim() ||
-      q.author ||
-      q.tags?.length ||
-      q.anyTags?.length ||
-      q.notTags?.length ||
-      q.notAuthors?.length ||
-      q.under ||
-      q.parent,
+    q.author ||
+    q.tags?.length ||
+    q.anyTags?.length ||
+    q.notTags?.length ||
+    q.notAuthors?.length ||
+    q.under ||
+    q.parent,
   );
 
 const tally = (): ImportTally => ({ created: 0, skipped: 0 });

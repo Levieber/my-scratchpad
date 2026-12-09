@@ -1,4 +1,3 @@
-import { operatorValue } from "@/shared/query";
 import { useEditor } from "@/web/hooks/editor.hook";
 import { useNotes, usePins } from "@/web/hooks/notes.hook";
 import { useSearch } from "@/web/hooks/search.hook";
@@ -17,8 +16,6 @@ export type Listed = {
   /** A new search, or the next page of this one, is on its way. */
   loading: boolean;
   currentId: string | undefined;
-  /** The kind filter in force, so it isn't repeated on every note. */
-  kind: string;
 };
 
 /** What the main list shows: the search in force, page by page. */
@@ -38,7 +35,6 @@ export function useListed(): Listed {
     loadMore,
     loading,
     currentId,
-    kind: operatorValue(q, "kind"),
   };
 }
 
@@ -59,6 +55,5 @@ export function useEmbedListed(query: string, limit: number): Listed {
     loadMore: nothing,
     loading,
     currentId,
-    kind: operatorValue(query, "kind"),
   };
 }

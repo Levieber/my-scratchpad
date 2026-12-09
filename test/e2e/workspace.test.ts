@@ -258,12 +258,12 @@ describeE2E("the workspace", () => {
     await app.api.create({ title: "Tracked", body: "", tags: ["status:todo", "toolbar"] });
     const page = await app.open(1280);
     const toolbar = page.locator("[data-slot=pad-page-toolbar]");
-    for (const name of ["Kind", "Author", "Layout"])
+    for (const name of ["Author", "Layout"])
       await toolbar.getByRole("radiogroup", { name }).waitFor();
     await toolbar.getByRole("group", { name: "Tags" }).waitFor();
     // A track: one muted surface, its chosen segment filled.
     const track = await toolbar
-      .getByRole("radiogroup", { name: "Kind" })
+      .getByRole("radiogroup", { name: "Author" })
       .evaluate((el) => el.getAttribute("data-slot"));
     expect(track).toBe("pad-segmented");
 

@@ -253,7 +253,10 @@ describe("POST /api/import", () => {
       "reference",
     ]);
     const revisions = (await call("GET", "/api/notes/old-reference-01/revisions")).data;
-    expect(revisions.map((r: { tags: string[] }) => r.tags)).toEqual([["seo", "reference"], ["seo"]]);
+    expect(revisions.map((r: { tags: string[] }) => r.tags)).toEqual([
+      ["seo", "reference"],
+      ["seo"],
+    ]);
     expect((await call("GET", "/api/notes?q=%23reference")).data).toHaveLength(1);
   });
 

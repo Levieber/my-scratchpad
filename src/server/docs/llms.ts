@@ -1,9 +1,9 @@
 // The agent quick-start served at /llms.txt: what an agent needs to use the API without reading
 // the OpenAPI document.
 import { ERROR_CODES } from "@/shared/errors";
-import { REFERENCE_MEANING, REFERENCE_TAG } from "@/shared/reference";
 import { DIALECT } from "@/shared/markdown";
 import { MAX_PINS } from "@/shared/pins";
+import { REFERENCE_MEANING, REFERENCE_TAG } from "@/shared/reference";
 import { TRASH_DAYS } from "@/shared/trash";
 
 export const llmsTxt = (base: string) => `# Scratchpad

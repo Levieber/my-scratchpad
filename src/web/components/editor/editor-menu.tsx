@@ -19,6 +19,7 @@ import { removeNote, useEditor } from "@/web/hooks/editor.hook";
 import { useUnsyncedIds } from "@/web/hooks/pending.hook";
 import { usePinOf, usePinToggle } from "@/web/hooks/pins.hook";
 import { shareNote, useShareOf } from "@/web/hooks/shares.hook";
+import { draftIsReference, referenceTags } from "@/web/lib/draft";
 import { session } from "@/web/lib/session";
 
 /**
@@ -47,8 +48,8 @@ export function EditorMenu({ className }: { className?: string }) {
       <MoreActionsTrigger className={className} />
       <MenuContent align="end" className="w-auto min-w-48">
         <MenuCheckboxItem
-          value={draft.kind === "reference"}
-          onValueChange={(on) => session.edit({ kind: on ? "reference" : "note" })}
+          value={draftIsReference(draft)}
+          onValueChange={(on) => session.edit({ tags: referenceTags(draft, on) })}
         >
           <BookMarkedIcon />
           Reference

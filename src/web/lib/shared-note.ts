@@ -40,5 +40,4 @@ export const sharedListed = (notes: readonly SharedListedNote[]): Listed => ({
   loadMore: () => {},
   loading: false,
   currentId: undefined,
-  kind: "",
 });

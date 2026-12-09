@@ -27,7 +27,6 @@ export const DRAGGED = "application/x-pad-note";
 export function BoardCard({
   note: n,
   current,
-  kind,
   columns,
   column,
   tags,
@@ -35,7 +34,6 @@ export function BoardCard({
 }: {
   note: Note;
   current: boolean;
-  kind: string;
   /** Where it can be moved to; none when the board's columns can't be changed from here. */
   columns: readonly Column[];
   column: Column;
@@ -90,7 +88,7 @@ export function BoardCard({
           </NoteMenu>
         )}
       </div>
-      <NoteMeta note={n} inPinned={false} kind={kind} tags={tags} className="mt-1" />
+      <NoteMeta note={n} inPinned={false} tags={tags} className="mt-1" />
     </ClickableCard>
   );
 }

@@ -34,10 +34,9 @@ import type { Edit } from "@/shared/replace";
 import type { Trash } from "@/shared/trash";
 import { ifMatchHeader } from "@/shared/versions";
 
-/** `GET /api/notes` parameters. `q` may carry `kind:x`, `author:x` and `#tag` operators. */
+/** `GET /api/notes` parameters. `q` may carry `author:x` and `#tag` operators. */
 export type ListParams = {
   q?: string | undefined;
-  kind?: string | undefined;
   /** `human`, `agent` (anyone else), or an author's name. */
   author?: string | undefined;
   /** Notes must carry every one of these. */

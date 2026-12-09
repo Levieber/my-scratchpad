@@ -16,8 +16,8 @@ import {
   targetsIn,
   titleKey,
 } from "@/shared/links";
-import { applyEdits, type Edit } from "@/shared/replace";
 import { kindOf, tagsForKind } from "@/shared/reference";
+import { applyEdits, type Edit } from "@/shared/replace";
 import { normTags } from "@/shared/tags";
 import { deriveTitle } from "@/shared/title";
 

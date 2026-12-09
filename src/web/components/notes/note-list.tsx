@@ -13,9 +13,9 @@ import { groupNotes } from "@/web/lib/listing";
  */
 export function NoteList({ listed, grid }: { listed: Listed; grid: boolean }) {
   const { sections: grouped, compact } = useLayoutSettings();
-  const { top, rest, currentId, kind } = listed;
+  const { top, rest, currentId } = listed;
   const item = (n: Note, inPinned = false) => {
-    const props = { note: n, inPinned, current: currentId === n.id, kind };
+    const props = { note: n, inPinned, current: currentId === n.id };
     return grid ? <NoteCard key={n.id} {...props} /> : <NoteRow key={n.id} {...props} />;
   };
   const list = grid

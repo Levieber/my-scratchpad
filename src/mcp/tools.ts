@@ -5,7 +5,6 @@ import * as Toolkit from "effect/ai/Toolkit";
 import * as Schema from "effect/Schema";
 
 import { ApiError } from "@/client/client";
-import { Kind } from "@/shared/domain";
 import { LAYOUT_KEYS, TABLE_COLUMNS } from "@/shared/layouts";
 import { MAX_PINS } from "@/shared/pins";
 import { TRASH_DAYS } from "@/shared/trash";
@@ -16,13 +15,7 @@ const described = <S extends Schema.Top>(schema: S, description: string) =>
 const tags = Schema.optional(
   described(
     Schema.mutable(Schema.Array(Schema.String)),
-    "Lowercase tags, e.g. ['project-x', 'todo']",
-  ),
-);
-const kind = Schema.optional(
-  described(
-    Kind,
-    "note (default) or reference (reusable rules: practices, principles, checklists)",
+    "Lowercase tags, e.g. ['project-x', 'todo']; `reference` marks reusable rules to check work against (practices, principles, checklists)",
   ),
 );
 const limit = Schema.optional(
@@ -52,7 +45,6 @@ const tool = <const Name extends string, Fields extends Schema.Struct.Fields>(
 /** What narrows a search besides its words: scratchpad_search's and scratchpad_count's. */
 const searchFilters = {
   tags: Schema.optional(described(Schema.Array(Schema.String), "Notes must carry all of these")),
-  kind,
   author: Schema.optional(
     described(Schema.String, "human, agent (anyone who isn't the human), or an author's name"),
   ),
@@ -71,7 +63,7 @@ const Search = tool(
     query: Schema.optional(
       described(
         Schema.String,
-        "Full-text search terms; omit to list recent notes. Also takes `kind:reference`, `author:agent` and `#tag` operators, `#status:*` (any value of a tag prefix), `#a|#b` (either tag), `in:<page id or title>` (under a page, at any depth) and a leading `-` to exclude (`-#log`, `-kind:reference`, `-author:human`)",
+        "Full-text search terms; omit to list recent notes. Also takes `author:agent` and `#tag` operators (`#reference` for the references), `#status:*` (any value of a tag prefix), `#a|#b` (either tag), `in:<page id or title>` (under a page, at any depth) and a leading `-` to exclude (`-#log`, `-#reference`, `-author:human`)",
       ),
     ),
     ...searchFilters,
@@ -109,7 +101,7 @@ const Links = tool(
 const Create = tool(
   "scratchpad_create",
   "Create a scratchpad note (markdown). Title defaults to the body's first line.",
-  { body: Schema.String, title: Schema.optional(Schema.String), tags, kind, parent_id: parentId },
+  { body: Schema.String, title: Schema.optional(Schema.String), tags, parent_id: parentId },
 ).annotate(Tool.Title, "Create note");
 
 const ifMatch = Schema.optional(
@@ -127,13 +119,12 @@ const Append = tool(
 
 const Update = tool(
   "scratchpad_update",
-  "Replace a note's title, body, tags or kind, or move it under another page. Omitted fields are unchanged. To change a few lines of a long body, prefer scratchpad_replace.",
+  "Replace a note's title, body or tags, or move it under another page. Omitted fields are unchanged. To change a few lines of a long body, prefer scratchpad_replace.",
   {
     id,
     title: Schema.optional(Schema.String),
     body: Schema.optional(Schema.String),
     tags,
-    kind,
     parent_id: parentId,
     if_match: ifMatch,
     update_links: Schema.optional(
@@ -177,7 +168,7 @@ const rev = described(Schema.Int, "Revision id (from scratchpad_history)");
 
 const Revision = tool(
   "scratchpad_revision",
-  "Read one past revision of a note whole (its title, full body, tags and kind as of that revision).",
+  "Read one past revision of a note whole (its title, full body and tags as of that revision).",
   { id, rev },
 )
   .annotate(Tool.Title, "Read revision")
@@ -185,7 +176,7 @@ const Revision = tool(
 
 const RestoreRevision = tool(
   "scratchpad_restore_revision",
-  "Restore a note's title, body, tags and kind to an earlier revision (keeps its page and records a new revision; history is never erased). Only do this when the user asks.",
+  "Restore a note's title, body and tags to an earlier revision (keeps its page and records a new revision; history is never erased). Only do this when the user asks.",
   { id, rev, if_match: ifMatch },
 )
   .annotate(Tool.Title, "Restore revision")
@@ -193,7 +184,7 @@ const RestoreRevision = tool(
 
 const Diff = tool(
   "scratchpad_diff",
-  "Show what changed in a note as a unified diff (plus title/tags/kind changes). Defaults to the latest change. Pass `since` (e.g. the updated_at you last read) to see everything the user changed after that.",
+  "Show what changed in a note as a unified diff (plus title/tags changes). Defaults to the latest change. Pass `since` (e.g. the updated_at you last read) to see everything the user changed after that.",
   {
     id,
     since: Schema.optional(
@@ -334,7 +325,7 @@ const Views = Tool.make("scratchpad_views", {
 
 const viewQuery = described(
   Schema.String,
-  "What goes in the search box: words plus `kind:`, `author:`, `#tag`, `#prefix:*`, `#a|#b`, `in:<page>` and `-` (exclude) operators",
+  "What goes in the search box: words plus `author:`, `#tag`, `#prefix:*`, `#a|#b`, `in:<page>` and `-` (exclude) operators",
 );
 const layoutText = `How the app shows it: ${LAYOUT_KEYS.join(", ")}`;
 const sortKeys = TABLE_COLUMNS.map((c) => `'${c}'`).join(" | ");

@@ -105,8 +105,20 @@ describe("migrations", () => {
       }),
     );
     expect(rows).toEqual([
-      { id: "a", kind: "reference", tags: '["seo","reference"]', updated_at: "u", deleted_at: null },
-      { id: "b", kind: "reference", tags: '["reference","seo"]', updated_at: "u", deleted_at: null },
+      {
+        id: "a",
+        kind: "reference",
+        tags: '["seo","reference"]',
+        updated_at: "u",
+        deleted_at: null,
+      },
+      {
+        id: "b",
+        kind: "reference",
+        tags: '["reference","seo"]',
+        updated_at: "u",
+        deleted_at: null,
+      },
       { id: "c", kind: "reference", tags: '["reference"]', updated_at: "u", deleted_at: "d" },
       { id: "d", kind: "note", tags: '["tasks"]', updated_at: "u", deleted_at: null },
     ]);

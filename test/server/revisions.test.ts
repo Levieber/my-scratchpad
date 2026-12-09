@@ -109,15 +109,9 @@ describe("revisions", () => {
     await store((s) => s.update(n.id, { tags: ["seo"] }));
     const kinds = await fixture!.run(
       Effect.flatMap(SqlClient.SqlClient, (sql) =>
-        Effect.all([
-          sql`SELECT kind FROM notes`,
-          sql`SELECT kind FROM note_revisions ORDER BY id`,
-        ]),
+        Effect.all([sql`SELECT kind FROM notes`, sql`SELECT kind FROM note_revisions ORDER BY id`]),
       ),
     );
-    expect(kinds).toEqual([
-      [{ kind: "note" }],
-      [{ kind: "reference" }, { kind: "note" }],
-    ]);
+    expect(kinds).toEqual([[{ kind: "note" }], [{ kind: "reference" }, { kind: "note" }]]);
   });
 });

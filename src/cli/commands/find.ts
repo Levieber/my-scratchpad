@@ -5,7 +5,7 @@ import * as Flag from "effect/cli/Flag";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import { author, kind, limit, parent, tag, words } from "@/cli/flags";
+import { author, limit, parent, tag, words } from "@/cli/flags";
 import { line } from "@/cli/format";
 import { out, reported, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
@@ -25,7 +25,6 @@ export const ls = Command.make(
   {
     query: words("query"),
     tag,
-    kind,
     author,
     parent,
     pages: Flag.Boolean("pages").pipe(
@@ -48,7 +47,6 @@ export const ls = Command.make(
     const search = {
       q: expanded.join(" ") || undefined,
       tag: a.tag,
-      kind: Option.getOrUndefined(a.kind),
       author: Option.getOrUndefined(a.author),
       parent: Option.getOrUndefined(a.parent),
       // Left out unless asked, so the address stays as it was for every other search.

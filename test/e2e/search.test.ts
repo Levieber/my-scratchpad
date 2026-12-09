@@ -68,12 +68,12 @@ describeE2E("search operators", () => {
   }, 20_000);
 
   test("an exclusion typed in the box is a struck-through chip", async () => {
-    const page = await app.open(1280, `/?q=${encodeURIComponent("-#log -kind:reference")}`);
+    const page = await app.open(1280, `/?q=${encodeURIComponent("-#log -#reference")}`);
     const chips = operators(page).getByRole("button");
     await eventually(async () =>
       expect(
         await chips.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label"))),
-      ).toEqual(["Remove: without #log", "Remove: without reference"]),
+      ).toEqual(["Remove: without #log", "Remove: without #reference"]),
     );
   });
 });

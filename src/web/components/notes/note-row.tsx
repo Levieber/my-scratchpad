@@ -13,15 +13,12 @@ export function NoteRow({
   note: n,
   inPinned,
   current,
-  kind,
 }: {
   note: Note;
   /** Listed under Pinned, which says so already. */
   inPinned: boolean;
   /** The note open in the editor. */
   current: boolean;
-  /** The kind filter in force, so it isn't repeated on every row. */
-  kind: string;
 }) {
   const { editable, roomy } = useLayoutSettings();
   const p = preview(n);
@@ -47,7 +44,7 @@ export function NoteRow({
             {p}
           </span>
         )}
-        <NoteMeta note={n} inPinned={inPinned} kind={kind} className="mt-0.5" />
+        <NoteMeta note={n} inPinned={inPinned} className="mt-0.5" />
       </div>
       {editable && (
         <NoteMenu

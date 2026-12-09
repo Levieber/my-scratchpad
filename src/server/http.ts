@@ -26,9 +26,9 @@ import type { ListQuery } from "@/server/storage/notes";
 import { type Note, NoteInput } from "@/shared/domain";
 import { ERROR_MESSAGES, type ErrorBody, type ErrorCode } from "@/shared/errors";
 import { NOTE_ID } from "@/shared/ids";
-import { isLegacyKind, kindNeedsTag, LEGACY_KINDS, REFERENCE_TAG } from "@/shared/reference";
 import { isObject } from "@/shared/layouts";
 import { parseQuery } from "@/shared/query";
+import { isLegacyKind, kindNeedsTag, LEGACY_KINDS, REFERENCE_TAG } from "@/shared/reference";
 import type { Edit } from "@/shared/replace";
 import { failedField, inputProblem } from "@/shared/validation";
 
@@ -129,7 +129,11 @@ export const readJson = (req: Request, accepted: readonly string[] = ["applicati
 
 // Kinds are retired, but a kind that never was is still refused: the client meant something else.
 const kindError = () =>
-  refuse("invalidKind", 400, `kind must be one of: ${LEGACY_KINDS.join(", ")} (or none: it is retired; use the tag #${REFERENCE_TAG})`);
+  refuse(
+    "invalidKind",
+    400,
+    `kind must be one of: ${LEGACY_KINDS.join(", ")} (or none: it is retired; use the tag #${REFERENCE_TAG})`,
+  );
 
 const decodeInput = Schema.decodeUnknownEffect(NoteInput);
 

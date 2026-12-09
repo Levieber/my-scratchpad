@@ -25,7 +25,6 @@ describe("parseQuery", () => {
   test("ignores operators that are still being typed", () => {
     expect(parseQuery("# kind: seo")).toEqual({ text: "seo", tags: [] });
   });
-
 });
 
 // Kinds were retired (#25): a reference is a note tagged `reference`. A `kind:` already written

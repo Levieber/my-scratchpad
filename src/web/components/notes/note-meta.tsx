@@ -1,5 +1,6 @@
 import { Link2Icon, PinIcon } from "lucide-react";
 
+import { isReference } from "@/shared/reference";
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { ParentPage } from "@/web/components/notes/parent-page";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
@@ -26,9 +27,12 @@ export function ProgressMeter({ done, total }: { done: number; total: number }) 
   );
 }
 
+/** Whether a note's checklist is progress: it has tasks, and isn't a reference (never done). */
+export const hasProgress = (n: Note) => n.progress.total > 0 && !isReference(n.tags);
+
 /** A note's checklist, as a bar and done/total; nothing when it has no tasks or is a reference. */
 export function Progress({ note: n }: { note: Note }) {
-  if (n.kind !== "note" || n.progress.total === 0) return null;
+  if (!hasProgress(n)) return null;
   return <ProgressMeter done={n.progress.done} total={n.progress.total} />;
 }
 
@@ -55,12 +59,11 @@ function OwnMarks({ note: n, inPinned }: { note: Note; inPinned: boolean }) {
 
 /**
  * The line under a note's title: the page it is under, progress, marks (among your own notes),
- * when, kind, author (when known) and tags.
+ * when, author (when known) and tags.
  */
 export function NoteMeta({
   note: n,
   inPinned,
-  kind,
   tags = n.tags,
   className,
 }: {
@@ -69,11 +72,9 @@ export function NoteMeta({
   tags?: readonly string[];
   /** Listed under Pinned, which says so already. */
   inPinned: boolean;
-  /** The kind filter in force, so it isn't repeated on every note. */
-  kind: string;
   className?: string;
 }) {
-  const progress = n.kind === "note" && n.progress.total > 0;
+  const progress = hasProgress(n);
   return (
     <span className={cn("block text-xs text-muted-foreground", className)}>
       <ParentPage note={n} suffix=" · " />
@@ -84,35 +85,9 @@ export function NoteMeta({
       )}
       <NoteMarks note={n} inPinned={inPinned} />
       {ago(n.updated_at)}
-      <NoteBadges note={n} kind={kind} className="ml-1.5" />
+      <AuthorBadge note={n} className="ml-1.5" />
       {tags.length > 0 && <span> · #{tags.join(" #")}</span>}
     </span>
-  );
-}
-
-/**
- * What a note's meta says in badges: a reference (unless the kind filter already says so), and
- * the agent who wrote it.
- */
-export function NoteBadges({
-  note: n,
-  kind,
-  className,
-}: {
-  note: Note;
-  /** The kind filter in force. */
-  kind: string;
-  className?: string;
-}) {
-  return (
-    <>
-      {n.kind === "reference" && kind !== "reference" && (
-        <MetaBadge variant="outline" className={className}>
-          reference
-        </MetaBadge>
-      )}
-      <AuthorBadge note={n} className={className} />
-    </>
   );
 }
 

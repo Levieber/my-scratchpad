@@ -11,6 +11,9 @@ export const REFERENCE_TAG = "reference";
 export const REFERENCE_MEANING =
   "Reusable rules to check work against, never done: best practices, principles, checklists.";
 
+/** A reference is never done, so its checkboxes are items to check against, not progress. */
+export const isReference = (tags: readonly string[]) => tags.includes(REFERENCE_TAG);
+
 /** The kinds that were. Anything else was never a kind, and is refused or ignored. */
 export const LEGACY_KINDS = ["note", "reference"] as const;
 
@@ -34,7 +37,7 @@ export const withStoredKind = (tags: readonly string[], kind: unknown): string[]
 
 /** The kind an older reader expects for these tags: the export writes it, the database keeps it. */
 export const kindOf = (tags: readonly string[]): LegacyKind =>
-  tags.includes(REFERENCE_TAG) ? "reference" : "note";
+  isReference(tags) ? "reference" : "note";
 
 /**
  * Whether a `kind:` in a search asks for the tag (`kind:reference`, `-kind:note`) or against it

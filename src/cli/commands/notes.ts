@@ -10,7 +10,7 @@ import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import { id, ifMatch, kind, many, parent, tag, title, words } from "@/cli/flags";
+import { id, ifMatch, many, parent, tag, title, words } from "@/cli/flags";
 import { full, fullRevision, line } from "@/cli/format";
 import { chomp, out, pad, readText, reported, textArg, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
@@ -38,7 +38,7 @@ const updatedLinksLine = (count: number) =>
 
 export const add = Command.make(
   "add",
-  { text: words("text"), title, tag, kind, parent },
+  { text: words("text"), title, tag, parent },
   Effect.fn(function* (a) {
     const body = yield* textArg(a.text);
     if (!body && Option.isNone(a.title)) {
@@ -49,7 +49,6 @@ export const add = Command.make(
       title: Option.getOrUndefined(a.title),
       body,
       tags: tagsOrUndefined(a.tag),
-      kind: Option.getOrUndefined(a.kind),
       parent_id: parentOf(a.parent),
     });
     yield* out(n, () => n.id);
@@ -237,7 +236,6 @@ export const set = Command.make(
       Flag.withDescription("Take off every tag"),
       Flag.withDefault(false),
     ),
-    kind,
     parent,
     ifMatch,
     updateLinks,
@@ -250,15 +248,9 @@ export const set = Command.make(
     }
     const body = yield* newBody(a.body, a.file);
     const hasTagChange = editing || a.clearTags || a.tag.length > 0;
-    if (
-      !hasTagChange &&
-      body === undefined &&
-      Option.isNone(a.title) &&
-      Option.isNone(a.kind) &&
-      Option.isNone(a.parent)
-    ) {
+    if (!hasTagChange && body === undefined && Option.isNone(a.title) && Option.isNone(a.parent)) {
       yield* usage(
-        "Nothing to set: pass --body, --file (- for stdin), --title, a tag flag, --kind or --parent.",
+        "Nothing to set: pass --body, --file (- for stdin), --title, a tag flag or --parent.",
       );
       return;
     }
@@ -275,7 +267,6 @@ export const set = Command.make(
           : a.clearTags
             ? []
             : tagsOrUndefined(a.tag),
-      kind: Option.getOrUndefined(a.kind),
       parent_id: parentOf(a.parent),
     };
     const n = yield* c.update(a.id, patch, {
@@ -295,7 +286,7 @@ export const set = Command.make(
   }, reported),
 ).pipe(
   Command.withDescription(
-    "Change a note's body (--body, or --file, - for stdin), title, tags, kind or page (--parent), in one revision",
+    "Change a note's body (--body, or --file, - for stdin), title, tags or page (--parent), in one revision",
   ),
 );
 

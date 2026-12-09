@@ -3,7 +3,7 @@
 // block, so it reads as the text it is.
 //
 //   ```pad-view
-//   query: #todo kind:note
+//   query: #todo -#reference
 //   layout: board
 //   group: status:
 //   columns: todo, doing, later, done

@@ -1,26 +1,36 @@
 // What the editor form holds while a note is being written, and how it maps to a note's fields.
-import type { Kind } from "@/shared/kinds";
+import { isReference, REFERENCE_TAG } from "@/shared/reference";
 import { revisionContent } from "@/shared/revisions";
+import { editTags } from "@/shared/tags";
 import type { Fields } from "@/web/lib/outbox";
 
-export type Draft = { title: string; body: string; tags: string; kind: Kind };
+export type Draft = { title: string; body: string; tags: string };
 
-export const emptyDraft: Draft = { title: "", body: "", tags: "", kind: "note" };
+export const emptyDraft: Draft = { title: "", body: "", tags: "" };
 
 export const toDraft = (n: Fields): Draft => {
-  const { title, body, tags, kind } = revisionContent(n);
-  return { title, body, tags: tags.join(", "), kind };
+  const { title, body, tags } = revisionContent(n);
+  return { title, body, tags: tags.join(", ") };
 };
+
+const tagsOf = (text: string) =>
+  text
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean);
 
 export const fromDraft = (d: Draft): Fields => ({
   title: d.title,
   body: d.body,
-  tags: d.tags
-    .split(",")
-    .map((t) => t.trim())
-    .filter(Boolean),
-  kind: d.kind,
+  tags: tagsOf(d.tags),
 });
+
+/** Whether the draft's tags make it a reference: the editor's Reference toggle shows it. */
+export const draftIsReference = (d: Draft) => isReference(tagsOf(d.tags));
+
+/** The draft's tags with the reference tag added or taken off, as the toggle sets them. */
+export const referenceTags = (d: Draft, on: boolean) =>
+  editTags(tagsOf(d.tags), on ? { add: [REFERENCE_TAG] } : { remove: [REFERENCE_TAG] }).join(", ");
 
 export type SaveState =
   | ""
