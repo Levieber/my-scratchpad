@@ -1,7 +1,7 @@
 // Export and import in a real browser: the file the browser saves, the file it sends back, and
 // what the page shows meanwhile.
-import { expect, test } from "bun:test";
-import { mkdtempSync } from "node:fs";
+import { afterAll, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -13,9 +13,15 @@ import type { ExportArchive } from "@/shared/archive";
 describeE2E("export and import", () => {
   const app = useApp();
   const dir = mkdtempSync(join(tmpdir(), "pad-e2e-transfer-"));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-  const saved = async (download: Download) =>
-    (await Bun.file(await download.path()).json()) as ExportArchive;
+  // `saveAs` works both with a local browser and over `chromium.connect` (`download.path()` does not).
+  let savedCount = 0;
+  const saved = async (download: Download) => {
+    const file = join(dir, `export-${++savedCount}.json`);
+    await download.saveAs(file);
+    return (await Bun.file(file).json()) as ExportArchive;
+  };
 
   const settings = async () => {
     const page = await app.open(1280, "/settings");

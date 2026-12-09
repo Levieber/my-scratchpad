@@ -3,11 +3,12 @@
 // tested here: beforeunload, going offline, real layout. Without a Chrome these tests are skipped,
 // not failed, so `bun test` stays usable anywhere; set CHROME to a Chrome's path to run them.
 import { afterAll, afterEach, beforeAll, describe, setDefaultTimeout } from "bun:test";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { buildInfo, web } from "@scripts/builds";
+import { findChrome } from "@scripts/chrome";
 import { type TestServer, testServer } from "@test/support";
 import {
   type Browser,
@@ -19,12 +20,7 @@ import {
 
 import type { NewView, Note, NoteInput, View } from "@/shared/domain";
 
-const CANDIDATES = ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"];
-
-const chrome =
-  [process.env["CHROME"], ...CANDIDATES.map((name) => Bun.which(name))].find(
-    (path): path is string => Boolean(path) && existsSync(path!),
-  ) ?? null;
+const chrome = findChrome();
 
 if (!chrome)
   console.warn(
@@ -57,6 +53,9 @@ export type App = {
 let sharedPrebuilt: Promise<string> | undefined;
 const defaultPrebuilt = () =>
   (sharedPrebuilt ??= (async () => {
+    // Reused across `--parallel` workers when `scripts/run-tests.ts` builds the PWA once up front.
+    const existing = process.env["E2E_PREBUILT_DIR"];
+    if (existing) return existing;
     const dir = mkdtempSync(join(tmpdir(), "pad-e2e-web-"));
     process.on("exit", () => rmSync(dir, { recursive: true, force: true }));
     // The checkout's commit, whatever the shell names (a Railway shell's, PAD_COMMIT).
@@ -79,12 +78,15 @@ export function useApp({ prebuilt }: { prebuilt?: () => Promise<string> } = {}):
 
   beforeAll(async () => {
     app.server = await testServer({ prebuilt: await (prebuilt ?? defaultPrebuilt)() });
-    // Scrollbars drawn, as a person sees them: headless Chrome hides them by default, and with
-    // them the gutters the layout keeps for them (test/e2e/scroll.test.ts).
-    app.browser = await chromium.launch({
-      executablePath: chrome!,
-      ignoreDefaultArgs: ["--hide-scrollbars"],
-    });
+    // Reuse the shared Chromium server under `scripts/run-tests.ts`, else launch on demand for
+    // standalone `bun test <file>` runs. Scrollbars drawn as a person sees them (`scroll.test.ts`).
+    const ws = process.env["E2E_BROWSER_WS"];
+    app.browser = ws
+      ? await chromium.connect(ws)
+      : await chromium.launch({
+          executablePath: chrome!,
+          ignoreDefaultArgs: ["--hide-scrollbars"],
+        });
   }, 30_000);
   afterEach(async () => {
     await Promise.all(contexts.splice(0).map((c) => c.close().catch(() => {})));

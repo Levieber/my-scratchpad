@@ -80,23 +80,41 @@ export type Contrast = "text" | "edges" | "states" | "rings";
  * selected, current), and the focus ring. Disabled controls are exempt, as WCAG has them.
  */
 export const contrastProblems = (page: Page, kind: Contrast) =>
-  page.evaluate(async (what) => {
-    // What is still fading or moving is measured once it has settled.
-    const settled = (scope: Document | Element) =>
-      Promise.all(scope.getAnimations().map((a) => a.finished.catch(() => {})));
-    await settled(document);
+  page.evaluate((what) => {
+    // Fast-forward finite CSS transitions/animations straight to their settled end state instead of
+    // waiting out every control's transition duration in wall-clock time; infinite animations can't
+    // finish and are skipped.
+    const settle = (scope: Document | Element) => {
+      for (const animation of scope.getAnimations()) {
+        const end = animation.effect?.getComputedTiming().endTime;
+        if (typeof end === "number" && Number.isFinite(end)) {
+          try {
+            animation.finish();
+          } catch {
+            // Not finishable (e.g. idle or canceled between query and finish).
+          }
+        }
+      }
+    };
+    settle(document);
     type RGBA = [number, number, number, number];
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 1;
     const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+    const rgbaCache = new Map<string, RGBA>();
     // Any CSS color (oklch, color-mix, …) as sRGB, as the browser paints it.
+    // Returns a copy because callers mutate the alpha channel (`color[3] *= opacity(el)`).
     const rgba = (color: string): RGBA => {
+      const cached = rgbaCache.get(color);
+      if (cached) return [...cached];
       ctx.clearRect(0, 0, 1, 1);
       ctx.fillStyle = "transparent";
       ctx.fillStyle = color;
       ctx.fillRect(0, 0, 1, 1);
       const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
-      return [r!, g!, b!, a! / 255];
+      const parsed: RGBA = [r!, g!, b!, a! / 255];
+      rgbaCache.set(color, parsed);
+      return [...parsed];
     };
     const over = (top: RGBA, bottom: RGBA): RGBA => {
       const a = top[3];
@@ -266,7 +284,9 @@ export const contrastProblems = (page: Page, kind: Contrast) =>
         looks.add(look);
         el.focus({ preventScroll: true });
         if (document.activeElement !== el || !el.matches(":focus-visible")) continue;
-        await settled(el);
+        // Flush styles so any :focus-visible CSS transition is created before fast-forwarding it.
+        getComputedStyle(el).getPropertyValue("box-shadow");
+        settle(el);
         const around = behind(el.parentElement);
         const colors = [
           ...shadowColors(getComputedStyle(el).boxShadow),

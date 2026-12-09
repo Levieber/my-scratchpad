@@ -19,13 +19,17 @@ export const ROOT = join(import.meta.dir, "..");
 
 /**
  * The environment of a process a test starts: this one's without the `PAD_*` settings the shell
- * may export (an agent session sets PAD_AUTHOR, a person PAD_TOKEN or PAD_URL) and `RAILWAY_*`
- * (a `railway run` shell's commit would win over the checkout's in a build), plus `set`.
+ * may export (an agent session sets PAD_AUTHOR, a person PAD_TOKEN or PAD_URL), `RAILWAY_*`
+ * (a `railway run` shell's commit would win over the checkout's in a build), or color-forcing vars
+ * (`bun test --parallel` injects `FORCE_COLOR=1`, which wraps CLI stderr in ANSI codes), plus `set`.
  */
 export function spawnEnv(set: Record<string, string> = {}): Record<string, string> {
   const inherited = Object.entries(process.env).filter(
     (entry): entry is [string, string] =>
-      !/^(PAD|RAILWAY)_/.test(entry[0]) && entry[1] !== undefined,
+      !/^(PAD|RAILWAY)_/.test(entry[0]) &&
+      entry[0] !== "FORCE_COLOR" &&
+      entry[0] !== "CLICOLOR_FORCE" &&
+      entry[1] !== undefined,
   );
   return { ...Object.fromEntries(inherited), ...set };
 }
