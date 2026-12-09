@@ -27,9 +27,10 @@
     "lint:fix": "bun run --parallel \"lint:fix:*\"",
     "lint:fix:quality": "oxlint --disable-nested-config --fix",
     "lint:fix:styles": "oxfmt",
-    "test": "bun test",
-    "test:unit": "bun test --path-ignore-patterns=\"test/e2e/**\"",
-    "test:e2e": "bun test test/e2e",
+    "test": "bun scripts/run-tests.ts all",
+    "test:unit": "bun test --parallel --timings=test/timings.json --path-ignore-patterns=\"test/e2e/**\"",
+    "test:e2e": "bun scripts/run-tests.ts e2e",
+    "test:changed": "bun scripts/run-tests.ts changed",
     "setup": "bun integrations/agents/install.ts"
   },
   "dependencies": {

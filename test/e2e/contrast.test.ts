@@ -58,4 +58,21 @@ describeE2E("contrast", () => {
       await page.getByRole("heading", { name: "Data" }).waitFor();
       await check("settings");
     }, 30_000);
+
+  test("focus-ring check catches a low-contrast transitioning ring without waiting out its transition", async () => {
+    const page = await (await app.context(600)).newPage();
+    await page.setContent(`
+      <style>
+        body { background: #ffffff; }
+        button { border: none; outline: none; box-shadow: 0 0 0 0px transparent; transition: box-shadow 500ms; }
+        .good:focus-visible { box-shadow: 0 0 0 3px #111111; }
+        .bad:focus-visible { box-shadow: 0 0 0 3px #e5e5e5; }
+      </style>
+      <button class="good">Good</button>
+      <button class="bad">Bad</button>
+    `);
+    await page.keyboard.press("Shift");
+    const problems = await contrastProblems(page, "rings");
+    expect(problems).toEqual(['focus ring of button "Bad" is 1.26:1']);
+  });
 });

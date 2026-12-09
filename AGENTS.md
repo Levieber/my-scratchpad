@@ -8,9 +8,11 @@ API-first scratchpad shared by a person and their agents. Bun, React 19, SQLite 
 
 ```bash
 bun run dev          # server + PWA with HMR on :7777
-bun test             # full test suite (unit, API, MCP, architecture and browser e2e)
-bun run test:unit    # everything except test/e2e/ (quick local loop)
-bun run test:e2e     # browser e2e tests only (needs Chrome)
+bun run test         # full test suite in parallel (unit, API, MCP, architecture and browser e2e)
+bun run test:unit    # everything except test/e2e/, in parallel (quick local loop)
+bun run test:e2e     # browser e2e tests in parallel with shared PWA build & Chrome (needs Chrome)
+bun run test:changed # only tests affected by git changes (fast check between edits)
+bun test <file>      # single test file directly (self-contained, no wrapper needed)
 bun run lint         # oxlint + oxfmt + knip   (bun run lint:fix to fix)
 bun run typecheck
 bun run setup --agent <name>  # user-scope wiring for a coding agent (integrations/agents/)
