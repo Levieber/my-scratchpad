@@ -230,9 +230,11 @@ export const scrollers = (page: Page) =>
       })
       .map((el) => {
         const { left, right } = el.getBoundingClientRect();
+        // Named by its label, else by its design-layer part (`div.pad-page-body`).
         const label = el.getAttribute("aria-label");
+        const slot = el.getAttribute("data-slot");
         return {
-          name: `${el.tagName.toLowerCase()}${label ? `[${label}]` : ""}`,
+          name: `${el.tagName.toLowerCase()}${label ? `[${label}]` : slot ? `.${slot}` : ""}`,
           left: Math.round(left),
           right: Math.round(right),
           scrollbar: el.offsetWidth - el.clientWidth,

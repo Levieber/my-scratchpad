@@ -1,5 +1,7 @@
+import { EllipsisVerticalIcon } from "lucide-react";
 import { type ComponentProps, createContext, use } from "react";
 
+import { Button } from "@/web/components/shell/button";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -41,6 +43,21 @@ export function Menu({ onAction, onOpenChange, children, ...props }: MenuProps) 
 
 export function MenuTrigger(props: ComponentProps<typeof DropdownMenuTrigger>) {
   return <DropdownMenuTrigger data-slot="pad-menu-trigger" {...props} />;
+}
+
+/**
+ * The trigger of a phone's overflow menu, "More actions" (⋮). No tooltip: on a phone nothing
+ * hovers, and its name says what it holds.
+ */
+export function MoreActionsTrigger({ className }: { className?: string | undefined }) {
+  return (
+    <MenuTrigger
+      render={<Button variant="ghost" size="icon" className={className} />}
+      aria-label="More actions"
+    >
+      <EllipsisVerticalIcon />
+    </MenuTrigger>
+  );
 }
 
 export function MenuContent(props: ComponentProps<typeof DropdownMenuContent>) {
