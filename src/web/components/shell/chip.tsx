@@ -38,7 +38,7 @@ export function ChipButton({ className, ...props }: React.ComponentProps<typeof 
       data-slot="pad-chip-button"
       variant="outline"
       size="xs"
-      className={cn(chipVariants({ size: "sm" }), "border-dashed text-muted-foreground", className)}
+      className={cn(chipVariants(), "border-dashed text-muted-foreground", className)}
       {...props}
     />
   );
@@ -59,7 +59,7 @@ export function ChipSelect({
       data-slot="pad-chip-select"
       variant="outline"
       size="xs"
-      className={cn(chipVariants({ size: "sm" }), "max-w-full text-muted-foreground", className)}
+      className={cn(chipVariants(), "max-w-full text-muted-foreground", className)}
       {...props}
     >
       {label}
@@ -79,7 +79,7 @@ export function ChipRemove({ className, children, ...props }: React.ComponentPro
       data-slot="pad-chip-remove"
       variant="outline"
       size="xs"
-      className={cn(chipVariants({ size: "sm" }), "max-w-full", className)}
+      className={cn(chipVariants(), "max-w-full", className)}
       {...props}
     >
       <span className="min-w-0 truncate">{children}</span>

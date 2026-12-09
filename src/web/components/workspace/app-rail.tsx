@@ -12,8 +12,9 @@ import { RailViews } from "@/web/components/workspace/rail-views";
 import { useOnline } from "@/web/hooks/online.hook";
 import { go, usePage } from "@/web/hooks/route.hook";
 import { useSearch } from "@/web/hooks/search.hook";
-import { inApp, startNote } from "@/web/hooks/show-notes.hook";
+import { startNote } from "@/web/hooks/show-notes.hook";
 import { useExport, useImportLimits } from "@/web/hooks/transfer.hook";
+import { ariaKeysOf } from "@/web/lib/keys";
 
 /**
  * The app's workspace rail: New and the search at the top, the views and the pages, the links
@@ -30,7 +31,7 @@ export function AppRail() {
             <span className="min-w-0 flex-1 truncate pl-1 text-title font-bold">Scratchpad</span>
             <Hint label="New note" keys="Ctrl+Alt+N">
               <Button
-                aria-keyshortcuts="Control+Alt+N"
+                aria-keyshortcuts={ariaKeysOf("Ctrl+Alt+N")}
                 onClick={() => {
                   closeDrawer();
                   startNote();
@@ -43,8 +44,7 @@ export function AppRail() {
           </div>
           {/* Hidden, the rail can't be searched: the page's toolbar then holds the search. In
               the drawer, Enter closes it onto the results. */}
-          {railBeside && <SearchBox />}
-          {inDrawer && <SearchBox onEnter={closeDrawer} />}
+          {(railBeside || inDrawer) && <SearchBox onEnter={inDrawer ? closeDrawer : undefined} />}
         </>
       }
       utilities={<Utilities />}
@@ -69,7 +69,7 @@ function Utilities() {
         href={PAGES.settings}
         icon={<SettingsIcon />}
         current={page === "settings"}
-        onClick={(e) => inApp(e, () => go("settings"))}
+        onNavigate={() => go("settings")}
       >
         Settings
       </RailItem>

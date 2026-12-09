@@ -7,6 +7,7 @@ import {
   eventually,
   focused,
   openView,
+  rail,
   railViews,
   saveView,
   useApp,
@@ -308,10 +309,7 @@ describeE2E("layouts", () => {
     await eventually(async () => expect(await toggle.getAttribute("aria-expanded")).toBe("true"));
     await p.getByRole("button", { name: "Pages spec", exact: true }).click();
     // The note takes the canvas (#113); the rail's tree is how one moves between pages.
-    await p
-      .getByRole("complementary", { name: "Workspace" })
-      .getByRole("link", { name: "Pages project" })
-      .waitFor();
+    await rail(p).getByRole("link", { name: "Pages project" }).waitFor();
 
     const crumbs = p.getByRole("navigation", { name: "Breadcrumb" });
     await crumbs.getByRole("button", { name: "Pages project" }).click();

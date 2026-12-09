@@ -293,7 +293,7 @@ describe("design layer", () => {
     // A link can't hold a button: the disclosure and the menu are its siblings, in one entry,
     // which is the row (its surface takes them in).
     expect(html).toMatch(
-      /<div(?=[^>]*data-slot="pad-rail-entry")(?=[^>]*--depth:2)[^>]*><button[^>]*>Open the pages under<\/button><a[^>]*data-slot="pad-rail-item"[\s\S]*?<\/a><button[^>]*>Options for<\/button><\/div>/,
+      /<div(?=[^>]*data-slot="pad-rail-entry")(?=[^>]*--depth:2)[^>]*><button[^>]*>Open the pages under<\/button><a[^>]*data-slot="pad-rail-item"[\s\S]*?<\/a><span[^>]*><button[^>]*>Options for<\/button><\/span><\/div>/,
     );
     expect(html).toMatch(/<button[^>]*type="button"[^>]*data-slot="pad-rail-button"/);
     // Drawn as the places are: the same row look.

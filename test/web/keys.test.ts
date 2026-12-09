@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { keysOf, shortcutText } from "@/web/lib/keys";
+import { ariaKeysOf, keysOf, shortcutText } from "@/web/lib/keys";
 
 describe("a shortcut as this device names its keys", () => {
   test("Mod is Ctrl off a Mac, and the other keys stay as written", () => {
@@ -13,5 +13,11 @@ describe("a shortcut as this device names its keys", () => {
     expect(keysOf("Mod+B", true)).toEqual(["⌘", "B"]);
     expect(keysOf("Ctrl+Alt+N", true)).toEqual(["⌃", "⌥", "N"]);
     expect(shortcutText("Mod+K", true)).toBe("⌘K");
+  });
+
+  test("aria-keyshortcuts in the DOM's key names: Mod is either Control or Meta", () => {
+    expect(ariaKeysOf("Mod+K")).toBe("Control+K Meta+K");
+    expect(ariaKeysOf("Ctrl+Alt+N")).toBe("Control+Alt+N");
+    expect(ariaKeysOf("Mod+Shift+S")).toBe("Control+Shift+S Meta+Shift+S");
   });
 });

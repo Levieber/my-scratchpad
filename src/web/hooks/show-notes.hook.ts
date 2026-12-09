@@ -11,7 +11,7 @@ import { session } from "@/web/lib/session";
 export function useShowNotes() {
   const { filter } = useSearch();
   return (q: string) => {
-    if (currentRoute().page !== "notes") go("notes");
+    toNotes();
     if (session.getSnapshot().open) session.close();
     filter(q);
   };
@@ -24,19 +24,13 @@ export function useListShown() {
   return page === "notes" && !open;
 }
 
-/**
- * A plain click on a link of the app's own stays in the app; one that asks for a new tab or
- * window (a modifier, the middle button) is left to the browser, which opens the link's address.
- */
-export const inApp = (event: React.MouseEvent, run: () => void) => {
-  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)
-    return;
-  event.preventDefault();
-  run();
-};
+/** To the notes' page, from wherever the person is: where a note, or the list, is shown. */
+export function toNotes() {
+  if (currentRoute().page !== "notes") go("notes");
+}
 
 /** A new note, from any page: the notes take the canvas for it. */
 export function startNote() {
-  if (currentRoute().page !== "notes") go("notes");
+  toNotes();
   newNote();
 }

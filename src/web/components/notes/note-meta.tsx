@@ -79,17 +79,38 @@ export function NoteMeta({
       )}
       <NoteMarks note={n} inPinned={inPinned} />
       {ago(n.updated_at)}
+      <NoteBadges note={n} kind={kind} className="ml-1.5" />
+      {tags.length > 0 && <span> · #{tags.join(" #")}</span>}
+    </span>
+  );
+}
+
+/**
+ * What a note's meta says in badges: a reference (unless the kind filter already says so), and
+ * the agent who wrote it.
+ */
+export function NoteBadges({
+  note: n,
+  kind,
+  className,
+}: {
+  note: Note;
+  /** The kind filter in force. */
+  kind: string;
+  className?: string;
+}) {
+  return (
+    <>
       {n.kind === "reference" && kind !== "reference" && (
-        <MetaBadge variant="outline" className="ml-1.5">
+        <MetaBadge variant="outline" className={className}>
           reference
         </MetaBadge>
       )}
       {n.author && n.author !== "human" && (
-        <MetaBadge variant="secondary" className="ml-1.5">
+        <MetaBadge variant="secondary" className={className}>
           {n.author}
         </MetaBadge>
       )}
-      {tags.length > 0 && <span> · #{tags.join(" #")}</span>}
-    </span>
+    </>
   );
 }

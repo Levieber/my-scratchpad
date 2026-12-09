@@ -28,17 +28,18 @@ const list = (text: string) => [
 export const describeGroupBy = (g: GroupBy) =>
   g.by === "prefix" ? `${g.prefix}…` : g.by === "tags" ? g.tags.join(", ") : "checklist";
 
+type PickerProps = { value: GroupBy; onChange: (next: GroupBy) => void };
+
 /**
  * Choosing a board's columns: a tag prefix and its first columns, a list of tags, or the checklist;
- * and, but for the checklist, whether to show the column for notes in none of them.
+ * and, but for the checklist, whether to show the column for notes in none of them. The draft
+ * starts again from the value whenever it changes elsewhere (another device, a view's switch).
  */
-export function GroupByPicker({
-  value,
-  onChange,
-}: {
-  value: GroupBy;
-  onChange: (next: GroupBy) => void;
-}) {
+export function GroupByPicker(props: PickerProps) {
+  return <Picker key={JSON.stringify(props.value)} {...props} />;
+}
+
+function Picker({ value, onChange }: PickerProps) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<GroupBy["by"]>(value.by);
   // Starting another kind of grouping from the default's prefix and columns.

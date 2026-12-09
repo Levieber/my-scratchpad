@@ -2,10 +2,17 @@
 // up, a drawer behind ☰ below it, and the notes views on `Page` (header, toolbar, one column).
 import { expect, test } from "bun:test";
 
-import { describeE2E, eventually, openNote, useApp } from "@test/e2e/support";
+import {
+  describeE2E,
+  eventually,
+  openNote,
+  rail,
+  railViews,
+  saveView,
+  useApp,
+} from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
-const rail = (page: Page) => page.getByRole("complementary", { name: "Workspace" });
 const box = async (page: Page, selector: string) =>
   page.evaluate((s) => {
     const r = document.querySelector(s)?.getBoundingClientRect();
@@ -38,7 +45,7 @@ describeE2E("the workspace", () => {
       expect(await title.evaluate((h) => h === document.activeElement)).toBe(true),
     );
     expect(await page.title()).toStartWith("All notes · ");
-    const views = rail(page).getByRole("group", { name: "Views" });
+    const views = railViews(page);
     expect(await views.getByRole("link", { name: "All notes" }).getAttribute("aria-current")).toBe(
       "page",
     );
@@ -176,10 +183,8 @@ describeE2E("the workspace", () => {
     // Saving the search is the header's, once there is a search to save.
     expect(await page.getByRole("button", { name: "Save view" }).count()).toBe(0);
     await rail(page).getByRole("combobox", { name: "Search" }).fill("tracked");
-    await page.getByRole("button", { name: "Save view" }).click();
-    await page.getByRole("dialog", { name: "Save this search" }).waitFor();
-    await page.getByRole("textbox", { name: "View name" }).fill("Tracked things");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByRole("button", { name: "Save view" }).waitFor();
+    await saveView(page, "Tracked things");
     await rail(page).getByRole("link", { name: "Tracked things" }).waitFor();
   });
 

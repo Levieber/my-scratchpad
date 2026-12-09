@@ -5,8 +5,8 @@ import { RailGroup, RailItem } from "@/web/components/shell/rail-item";
 import { openNote, useEditor } from "@/web/hooks/editor.hook";
 import { togglePage, usePageOpen } from "@/web/hooks/open-pages.hook";
 import { useSubpages } from "@/web/hooks/pages.hook";
-import { currentRoute, go, usePage } from "@/web/hooks/route.hook";
-import { inApp } from "@/web/hooks/show-notes.hook";
+import { usePage } from "@/web/hooks/route.hook";
+import { toNotes } from "@/web/hooks/show-notes.hook";
 import type { Note } from "@/web/lib/api";
 import { hrefOf } from "@/web/lib/routes";
 import { cn } from "@/web/lib/utils";
@@ -55,12 +55,10 @@ function PageItem({ note: n, depth }: { note: Note; depth: number }) {
             <span className="size-6 flex-none" />
           )
         }
-        onClick={(e) =>
-          inApp(e, () => {
-            if (currentRoute().page !== "notes") go("notes");
-            void openNote(n.id);
-          })
-        }
+        onNavigate={() => {
+          toNotes();
+          void openNote(n.id);
+        }}
       >
         {n.title}
       </RailItem>

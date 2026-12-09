@@ -76,10 +76,6 @@ export function WriteView({ value, onChange, readOnly }: NoteEditorProps) {
             label={label}
             keys={keys}
             size="icon-sm"
-            // The handler takes Ctrl or ⌘ (Meta) for Mod, on any device.
-            aria-keyshortcuts={
-              keys && `${keys.replace("Mod", "Control")} ${keys.replace("Mod", "Meta")}`
-            }
             disabled={readOnly}
             onClick={() => apply(edit)}
           >

@@ -12,7 +12,7 @@ import { useTags } from "@/web/hooks/notes.hook";
 import { usePageChoices } from "@/web/hooks/pages.hook";
 import { useSearch } from "@/web/hooks/search.hook";
 import { useShowNotes } from "@/web/hooks/show-notes.hook";
-import { shortcutText } from "@/web/lib/keys";
+import { ariaKeysOf, shortcutText } from "@/web/lib/keys";
 import { type Suggestion, suggest, tokenAt } from "@/web/lib/suggest";
 import { cn } from "@/web/lib/utils";
 
@@ -26,7 +26,7 @@ const pageText = (word: string) => (/^in:/i.test(word) ? word.slice(3).replace(/
  * Typing shows the list, wherever the person was. `onEnter`: what Enter does when no suggestion
  * is highlighted (the drawer's box closes the drawer, so the results show).
  */
-export function SearchBox({ onEnter }: { onEnter?: () => void }) {
+export function SearchBox({ onEnter }: { onEnter?: (() => void) | undefined }) {
   const { q, filter: narrow } = useSearch();
   // The results are the list: a note on the canvas, or another page, gives way to it. Clearing
   // the box (Escape clears it too) asks for no results, so it leaves the page where it is.
@@ -83,7 +83,7 @@ export function SearchBox({ onEnter }: { onEnter?: () => void }) {
         type="search"
         aria-label="Search"
         placeholder={`Search…  (${shortcutText("Mod+K")})`}
-        aria-keyshortcuts="Control+K Meta+K"
+        aria-keyshortcuts={ariaKeysOf("Mod+K")}
         onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? q.length)}
         onKeyDown={(e) => {
           // A highlighted suggestion is the input's active descendant: Enter picks it instead.

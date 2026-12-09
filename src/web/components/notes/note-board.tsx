@@ -49,7 +49,7 @@ export function NoteBoard({ listed }: { listed: Listed }) {
     <>
       {editable && !columnsInToolbar && (
         <div className="mb-2 flex items-center gap-2">
-          <GroupByPicker key={JSON.stringify(groupBy)} value={groupBy} onChange={setGroupBy} />
+          <GroupByPicker value={groupBy} onChange={setGroupBy} />
         </div>
       )}
       <output className="sr-only">{said}</output>

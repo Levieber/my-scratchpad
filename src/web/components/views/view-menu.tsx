@@ -1,7 +1,6 @@
 import { CopyIcon, EllipsisIcon, PencilIcon, SearchIcon, Trash2Icon } from "lucide-react";
 
 import { isLayout, type Layout, LAYOUTS } from "@/shared/layouts";
-import { Button } from "@/web/components/shell/button";
 import {
   Menu,
   MenuContent,
@@ -13,6 +12,7 @@ import {
   MenuSubContent,
   MenuSubTrigger,
   MenuTrigger,
+  RowMenuButton,
 } from "@/web/components/shell/menu";
 import { useChooseLayout } from "@/web/hooks/layout.hook";
 import {
@@ -54,14 +54,7 @@ export function ViewMenu({ view: v }: { view: View }) {
     >
       <MenuTrigger
         disabled={isSaving(v)}
-        render={
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            // As a note's menu: always there on a phone, shown on the row's hover with a mouse.
-            className="flex-none text-muted-foreground desktop-mouse:opacity-0 desktop-mouse:group-hover/row:opacity-100 desktop-mouse:focus-visible:opacity-100 desktop-mouse:data-open:opacity-100"
-          />
-        }
+        render={<RowMenuButton size="icon-xs" className="flex-none" />}
         aria-label={`Options for the view "${v.name}"`}
       >
         <EllipsisIcon />

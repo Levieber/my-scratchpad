@@ -49,6 +49,18 @@ const tool = <const Name extends string, Fields extends Schema.Struct.Fields>(
     failure: ApiError,
   });
 
+/** What narrows a search besides its words: scratchpad_search's and scratchpad_count's. */
+const searchFilters = {
+  tags: Schema.optional(described(Schema.Array(Schema.String), "Notes must carry all of these")),
+  kind,
+  author: Schema.optional(
+    described(Schema.String, "human, agent (anyone who isn't the human), or an author's name"),
+  ),
+  parent: Schema.optional(
+    described(Schema.String, "Only the notes under this page's id; none for those at the top"),
+  ),
+};
+
 const Search = tool(
   "scratchpad_search",
   "List or full-text search the user's scratchpad notes. Most recently updated first. Returns previews; use scratchpad_get for the full body.",
@@ -59,14 +71,7 @@ const Search = tool(
         "Full-text search terms; omit to list recent notes. Also takes `kind:reference`, `author:agent` and `#tag` operators, `#status:*` (any value of a tag prefix), `#a|#b` (either tag), `in:<page id or title>` (under a page, at any depth) and a leading `-` to exclude (`-#log`, `-kind:reference`, `-author:human`)",
       ),
     ),
-    tags: Schema.optional(described(Schema.Array(Schema.String), "Notes must carry all of these")),
-    kind,
-    author: Schema.optional(
-      described(Schema.String, "human, agent (anyone who isn't the human), or an author's name"),
-    ),
-    parent: Schema.optional(
-      described(Schema.String, "Only the notes under this page's id; none for those at the top"),
-    ),
+    ...searchFilters,
     limit,
   },
 )
@@ -80,14 +85,7 @@ const Count = tool(
     query: Schema.optional(
       described(Schema.String, "Search terms and operators, as scratchpad_search takes them"),
     ),
-    tags: Schema.optional(described(Schema.Array(Schema.String), "Notes must carry all of these")),
-    kind,
-    author: Schema.optional(
-      described(Schema.String, "human, agent (anyone who isn't the human), or an author's name"),
-    ),
-    parent: Schema.optional(
-      described(Schema.String, "Only the notes under this page's id; none for those at the top"),
-    ),
+    ...searchFilters,
   },
 )
   .annotate(Tool.Title, "Count notes")

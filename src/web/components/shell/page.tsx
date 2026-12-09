@@ -1,15 +1,13 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 
 import { Button } from "@/web/components/shell/button";
 import { Hint } from "@/web/components/shell/hint";
 import { Menu, MenuContent, MenuItem, MoreActionsTrigger } from "@/web/components/shell/menu";
 import { SectionLabel } from "@/web/components/shell/section-label";
+import { ariaKeysOf } from "@/web/lib/keys";
 import { cn } from "@/web/lib/utils";
 
 const APP = "Scratchpad";
-
-// `aria-keyshortcuts` spells the keys as the DOM names them: Ctrl+Alt+N is Control+Alt+N.
-const ariaKeys = (keys: string) => keys.replace("Ctrl", "Control");
 
 // How wide a page's column grows: a reading sheet, a list, or the whole canvas (a board, a table).
 const WIDTH = {
@@ -122,7 +120,7 @@ export function PageHeader({
         variant={a.primary ? "default" : "outline"}
         destructive={a.destructive}
         disabled={a.disabled}
-        aria-keyshortcuts={a.keys && ariaKeys(a.keys)}
+        aria-keyshortcuts={a.keys && ariaKeysOf(a.keys)}
         onClick={() => onAction?.(a.value)}
       >
         {a.icon}
@@ -214,11 +212,14 @@ export function PageSection({
   description,
   children,
 }: {
-  id: string;
+  /** Names its heading's id; one of its own when left out. */
+  id?: string;
   title: string;
   description?: ReactNode;
   children: ReactNode;
 }) {
+  const own = useId();
+  id ??= own;
   return (
     <section
       data-slot="pad-page-section"

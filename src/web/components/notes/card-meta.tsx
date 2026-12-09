@@ -1,6 +1,5 @@
-import { NoteMarks, Progress } from "@/web/components/notes/note-meta";
+import { NoteBadges, NoteMarks, Progress } from "@/web/components/notes/note-meta";
 import { ParentPage } from "@/web/components/notes/parent-page";
-import { MetaBadge } from "@/web/components/shell/meta-badge";
 import type { Note } from "@/web/lib/api";
 import { ago } from "@/web/lib/listing";
 
@@ -42,12 +41,7 @@ export function CardMeta({
       <span className="flex min-w-0 items-center gap-1.5 border-t border-border pt-1.5">
         <span className="flex min-w-0 flex-1 items-center gap-1.5 truncate">
           <ParentPage note={n} />
-          {n.kind === "reference" && kind !== "reference" && (
-            <MetaBadge variant="outline">reference</MetaBadge>
-          )}
-          {n.author && n.author !== "human" && (
-            <MetaBadge variant="secondary">{n.author}</MetaBadge>
-          )}
+          <NoteBadges note={n} kind={kind} />
         </span>
         <span className="flex-none whitespace-nowrap">
           <NoteMarks note={n} inPinned={inPinned} />

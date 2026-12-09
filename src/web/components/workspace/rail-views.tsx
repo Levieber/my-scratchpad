@@ -1,5 +1,4 @@
 import { ListIcon, SearchIcon } from "lucide-react";
-import type { MouseEvent } from "react";
 
 import { isLayout } from "@/shared/layouts";
 import { LayoutIcon } from "@/web/components/notes/layout-icon";
@@ -7,7 +6,7 @@ import { RailGroup, RailItem } from "@/web/components/shell/rail-item";
 import { ViewMenu } from "@/web/components/views/view-menu";
 import { useCount, useViews } from "@/web/hooks/notes.hook";
 import { useSearch } from "@/web/hooks/search.hook";
-import { inApp, useListShown, useShowNotes } from "@/web/hooks/show-notes.hook";
+import { useListShown, useShowNotes } from "@/web/hooks/show-notes.hook";
 import { useActiveView } from "@/web/hooks/views.hook";
 import type { View } from "@/web/lib/api";
 import { hrefOf } from "@/web/lib/routes";
@@ -32,7 +31,7 @@ export function RailViews() {
         icon={<ListIcon />}
         count={useCount("")}
         current={listShown && !q.trim()}
-        onClick={(e) => inApp(e, () => show(""))}
+        onNavigate={() => show("")}
       >
         All notes
       </RailItem>
@@ -41,7 +40,7 @@ export function RailViews() {
           key={v.id}
           view={v}
           current={listShown && active?.id === v.id}
-          onClick={(e) => inApp(e, () => show(v.query))}
+          onNavigate={() => show(v.query)}
         />
       ))}
     </RailGroup>
@@ -51,11 +50,11 @@ export function RailViews() {
 function ViewItem({
   view,
   current,
-  onClick,
+  onNavigate,
 }: {
   view: View;
   current: boolean;
-  onClick: (event: MouseEvent<HTMLAnchorElement>) => void;
+  onNavigate: () => void;
 }) {
   return (
     <RailItem
@@ -65,7 +64,7 @@ function ViewItem({
       count={useCount(view.query)}
       current={current}
       after={<ViewMenu view={view} />}
-      onClick={onClick}
+      onNavigate={onNavigate}
     >
       {view.name}
     </RailItem>

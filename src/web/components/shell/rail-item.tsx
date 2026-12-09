@@ -3,6 +3,7 @@ import { type ReactNode, useId } from "react";
 import { Row } from "@/web/components/shell/row";
 import { SectionLabel } from "@/web/components/shell/section-label";
 import { useWorkspace } from "@/web/components/shell/workspace-rail";
+import { opensElsewhere } from "@/web/lib/routes";
 import { cn } from "@/web/lib/utils";
 
 // The parts inside the workspace rail (workspace-rail.tsx): its groups, its places, its actions.
@@ -41,11 +42,14 @@ function ItemInside({
   icon,
   count,
   countId,
+  menu = false,
   children,
 }: {
   icon: ReactNode;
   count?: number | undefined;
   countId?: string;
+  /** A menu beside it, which takes the count's place when shown (mouse only). */
+  menu?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -62,7 +66,11 @@ function ItemInside({
           id={countId}
           aria-hidden
           data-slot="pad-rail-count"
-          className="flex-none text-xs font-normal text-muted-foreground tabular-nums"
+          className={cn(
+            "flex-none text-xs font-normal text-muted-foreground tabular-nums",
+            menu &&
+              "desktop-mouse:group-hover/row:invisible desktop-mouse:group-focus-within/row:invisible desktop-mouse:group-has-data-open/row:invisible",
+          )}
         >
           {count}
         </span>
@@ -92,9 +100,12 @@ export function RailItem({
   className,
   children,
   onClick,
+  onNavigate,
   ...props
 }: React.ComponentProps<"a"> & {
   href: string;
+  /** Goes there inside the app, on a plain click; one asking for a new tab is the browser's. */
+  onNavigate?: () => void;
   icon: ReactNode;
   count?: number | undefined;
   current?: boolean;
@@ -112,12 +123,17 @@ export function RailItem({
     onClick: (event: React.MouseEvent<HTMLAnchorElement>) => {
       onClick?.(event);
       // A click that opens the link in another tab or window leaves this page where it is.
-      if (!(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) closeDrawer();
+      if (opensElsewhere(event)) return;
+      if (onNavigate) {
+        event.preventDefault();
+        onNavigate();
+      }
+      closeDrawer();
     },
     ...props,
   };
   const inside = (
-    <ItemInside icon={icon} count={count} countId={countId}>
+    <ItemInside icon={icon} count={count} countId={countId} menu={!!after}>
       {children}
     </ItemInside>
   );
@@ -134,7 +150,7 @@ export function RailItem({
       data-slot="pad-rail-entry"
       // Deep trees stop indenting past a few levels, so the rail keeps room for the name.
       style={{ "--depth": Math.min(depth ?? 0, 4) } as React.CSSProperties}
-      className="flex min-w-0 items-center gap-0.5 pl-[calc(var(--depth)*0.75rem)]"
+      className="relative flex min-w-0 items-center gap-0.5 pl-[calc(var(--depth)*0.75rem)]"
     >
       {before}
       <a
@@ -147,7 +163,13 @@ export function RailItem({
       >
         {inside}
       </a>
-      {after}
+      {/* With a mouse the menu shows on hover or focus, over the count, so every count in the
+          rail ends at the same edge; a touch screen keeps it beside the count, always there. */}
+      {after && (
+        <span className="flex flex-none items-center desktop-mouse:absolute desktop-mouse:inset-y-0 desktop-mouse:right-1">
+          {after}
+        </span>
+      )}
     </Row>
   );
 }

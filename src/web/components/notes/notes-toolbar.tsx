@@ -40,11 +40,9 @@ export function NotesToolbar({ shown }: { shown: Layout }) {
 /** The board's Columns picker, for the search in force: kept by its view, as the board's own. */
 function BoardColumns() {
   const options = useListOptions();
-  const groupBy = readGroupBy(options.get("groupBy"));
   return (
     <GroupByPicker
-      key={JSON.stringify(groupBy)}
-      value={groupBy}
+      value={readGroupBy(options.get("groupBy"))}
       onChange={(next) => options.set("groupBy", next)}
     />
   );

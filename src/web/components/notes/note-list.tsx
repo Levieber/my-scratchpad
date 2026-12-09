@@ -8,7 +8,6 @@ import type { Note } from "@/web/lib/api";
 import { groupNotes } from "@/web/lib/listing";
 
 // A section's id, from its label ("This week" → "this-week"), for its heading to name it.
-const slug = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
 /**
  * The notes as rows (the list) or cards (the grid): with `sections`, grouped by when they changed,
@@ -37,7 +36,7 @@ export function NoteList({ listed, grid }: { listed: Listed; grid: boolean }) {
       {grouped ? (
         <div className="flex flex-col gap-6 max-wide:gap-5">
           {sections.map((s) => (
-            <PageSection key={s.label} id={`notes-${slug(s.label)}`} title={s.label}>
+            <PageSection key={s.label} title={s.label}>
               <ul className={list}>{s.notes.map((n) => item(n, s.pinned))}</ul>
             </PageSection>
           ))}
