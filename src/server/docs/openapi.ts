@@ -502,6 +502,13 @@ const listFilters = [
     schema: { type: "string" },
     description: "Only the notes directly under this page; `none` for those at the top",
   },
+  {
+    name: "pages",
+    in: "query",
+    schema: { type: "boolean", default: false },
+    description:
+      "`true`: only the pages, notes with a note under them (`subpages` above 0); with `parent=none`, the pages at the top",
+  },
 ];
 
 const Share = {

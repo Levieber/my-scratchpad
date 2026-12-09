@@ -11,7 +11,7 @@ import { ListMessage } from "@/web/components/shell/list-message";
 import { Row } from "@/web/components/shell/row";
 import type { Listed } from "@/web/hooks/listed.hook";
 import { togglePage, usePageOpen } from "@/web/hooks/open-pages.hook";
-import { MOST, useSubpages } from "@/web/hooks/pages.hook";
+import { CUT_SHORT, cutShort, useSubpages } from "@/web/hooks/pages.hook";
 import type { Note } from "@/web/lib/api";
 import { cn } from "@/web/lib/utils";
 
@@ -55,12 +55,7 @@ function Branch({
       {notes.map((n) => (
         <PageNode key={n.id} note={n} depth={depth} currentId={currentId} />
       ))}
-      {notes.length >= MOST && (
-        // The server sends the latest; the rest would be missing without a word.
-        <ListMessage render={<li />}>
-          The {MOST} most recently changed are shown here: search for the rest.
-        </ListMessage>
-      )}
+      {cutShort(notes) && <ListMessage render={<li />}>{CUT_SHORT}</ListMessage>}
     </>
   );
 }

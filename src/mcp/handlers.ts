@@ -41,13 +41,13 @@ const named = <V extends { name: string }>(views: readonly V[], name: string, wh
 export const Handlers = Notes.toLayer(
   Effect.map(Client, (client) =>
     Notes.of({
-      scratchpad_search: ({ query, tags, kind, author, parent, limit }) =>
+      scratchpad_search: ({ query, tags, kind, author, parent, pages, limit }) =>
         Effect.map(
-          client.list({ q: query, tag: tags, kind, author, parent, limit: limit ?? 20 }),
+          client.list({ q: query, tag: tags, kind, author, parent, pages, limit: limit ?? 20 }),
           (notes) => notes.map(summary),
         ),
-      scratchpad_count: ({ query, tags, kind, author, parent }) =>
-        client.count({ q: query, tag: tags, kind, author, parent }),
+      scratchpad_count: ({ query, tags, kind, author, parent, pages }) =>
+        client.count({ q: query, tag: tags, kind, author, parent, pages }),
       scratchpad_get: ({ id }) => client.get(id),
       scratchpad_links: ({ id }) =>
         Effect.all(

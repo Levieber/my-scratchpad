@@ -1,10 +1,10 @@
 import { ChevronRightIcon, FileTextIcon, FolderIcon } from "lucide-react";
 
 import { DisclosureButton } from "@/web/components/shell/disclosure-button";
-import { RailGroup, RailItem } from "@/web/components/shell/rail-item";
+import { RailGroup, RailItem, RailNote } from "@/web/components/shell/rail-item";
 import { openNote, useEditor } from "@/web/hooks/editor.hook";
 import { togglePage, usePageOpen } from "@/web/hooks/open-pages.hook";
-import { useSubpages } from "@/web/hooks/pages.hook";
+import { CUT_SHORT, cutShort, useSubpages } from "@/web/hooks/pages.hook";
 import { usePage } from "@/web/hooks/route.hook";
 import { toNotes } from "@/web/hooks/show-notes.hook";
 import type { Note } from "@/web/lib/api";
@@ -16,13 +16,14 @@ import { cn } from "@/web/lib/utils";
  * Pages layout does. Nothing while there are none: a list of plain notes is the list's.
  */
 export function RailPages() {
-  const pages = useSubpages(null).filter((n) => n.subpages > 0);
+  const pages = useSubpages(null, { pages: true });
   if (pages.length === 0) return null;
   return (
     <RailGroup label="Pages">
       {pages.map((n) => (
         <PageItem key={n.id} note={n} depth={0} />
       ))}
+      {cutShort(pages) && <RailNote>{CUT_SHORT}</RailNote>}
     </RailGroup>
   );
 }
@@ -69,5 +70,12 @@ function PageItem({ note: n, depth }: { note: Note; depth: number }) {
 
 function Under({ parent, depth }: { parent: string; depth: number }) {
   const notes = useSubpages(parent);
-  return notes.map((n) => <PageItem key={n.id} note={n} depth={depth} />);
+  return (
+    <>
+      {notes.map((n) => (
+        <PageItem key={n.id} note={n} depth={depth} />
+      ))}
+      {cutShort(notes) && <RailNote depth={depth}>{CUT_SHORT}</RailNote>}
+    </>
+  );
 }

@@ -28,6 +28,10 @@ export const ls = Command.make(
     kind,
     author,
     parent,
+    pages: Flag.Boolean("pages").pipe(
+      Flag.withDescription("Only the pages: notes with a note under them"),
+      Flag.withDefault(false),
+    ),
     limit,
     count: Flag.Boolean("count").pipe(
       Flag.withDescription("Print how many notes the search finds (every page), not the notes"),
@@ -47,6 +51,8 @@ export const ls = Command.make(
       kind: Option.getOrUndefined(a.kind),
       author: Option.getOrUndefined(a.author),
       parent: Option.getOrUndefined(a.parent),
+      // Left out unless asked, so the address stays as it was for every other search.
+      pages: a.pages || undefined,
     };
     const client = yield* Client;
     if (a.count) {

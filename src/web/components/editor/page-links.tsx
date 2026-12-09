@@ -28,7 +28,7 @@ export function Breadcrumbs({ note }: { note: Note | null }) {
 
 /** The notes under the open note, each opening, and a new one under it. */
 export function Subpages({ note }: { note: Note }) {
-  const subpages = useSubpages(note.id, note.subpages > 0);
+  const subpages = useSubpages(note.id, { enabled: note.subpages > 0 });
   return (
     <nav aria-label="Subpages" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
       {subpages.length > 0 && <span className="text-muted-foreground">Subpages:</span>}

@@ -59,6 +59,9 @@ const searchFilters = {
   parent: Schema.optional(
     described(Schema.String, "Only the notes under this page's id; none for those at the top"),
   ),
+  pages: Schema.optional(
+    described(Schema.Boolean, "true: only the pages, notes with a note under them"),
+  ),
 };
 
 const Search = tool(

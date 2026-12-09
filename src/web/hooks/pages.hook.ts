@@ -23,26 +23,42 @@ const EMPTY: never[] = [];
 // A page holds few notes; more than this and a page has become a list, which a search serves.
 export const MOST = 200;
 
-/** The notes under `parent` (`none`: at the top), by title, including those not synced yet. */
-export function useSubpages(parent: string | null, enabled = true) {
+const byTitle = (notes: Note[]) =>
+  notes.toSorted((a, b) =>
+    a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true }),
+  );
+
+/**
+ * The notes under `parent` (`none`: at the top), by title, including those not synced yet. With
+ * `pages`, only those that are pages, asked of the server as pages so plain notes never crowd them
+ * out (the rail's tree); a note that just became a page shows once its new subpage is sent.
+ */
+export function useSubpages(
+  parent: string | null,
+  { enabled = true, pages = false }: { enabled?: boolean; pages?: boolean } = {},
+) {
+  const under = parent ?? "none";
   const pending = usePending();
   const select = useCallback(
-    (list: Note[]) =>
-      pendingUnder(list, pending, parent ?? "none").toSorted((a, b) =>
-        a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true }),
-      ),
-    [pending, parent],
+    (list: Note[]) => {
+      const notes = pendingUnder(list, pending, under);
+      return byTitle(pages ? notes.filter((n) => n.subpages > 0) : notes);
+    },
+    [pending, under, pages],
   );
   const { data } = useQuery({
-    queryKey: keys.children(parent ?? "none"),
-    queryFn: enabled ? () => api.list({ parent: parent ?? "none", limit: MOST }) : skipToken,
+    queryKey: keys.children(under, pages),
+    queryFn: enabled ? () => api.list({ parent: under, pages, limit: MOST }) : skipToken,
     refetchInterval: POLL_MS,
     select,
   });
   return data ?? EMPTY;
 }
 
-const pagesOnly = (list: Note[]) => list.filter((n) => n.subpages > 0);
+/** Whether a page's list stopped at `MOST`: the server sends the latest, the rest unsaid. */
+export const cutShort = (notes: readonly Note[]) => notes.length >= MOST;
+
+export const CUT_SHORT = `The ${MOST} most recently changed are shown here: search for the rest.`;
 
 /**
  * The pages (notes with notes under them) a search for `text` finds, most recently updated
@@ -51,9 +67,8 @@ const pagesOnly = (list: Note[]) => list.filter((n) => n.subpages > 0);
 export function usePageChoices(text: string | null) {
   const { data } = useQuery({
     queryKey: keys.pageChoices(text ?? ""),
-    queryFn: text === null ? skipToken : () => api.list({ q: text, limit: 100 }),
+    queryFn: text === null ? skipToken : () => api.list({ q: text, pages: true, limit: 100 }),
     placeholderData: keepPreviousData,
-    select: pagesOnly,
   });
   return data ?? EMPTY;
 }

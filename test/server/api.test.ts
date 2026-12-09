@@ -87,6 +87,24 @@ describe("notes API", () => {
     expect((await call("GET", "/api/notes/count?kind=nope")).status).toBe(400);
   });
 
+  test("pages=true finds the pages only: notes with a note under them that isn't in the trash", async () => {
+    const page = (await call("POST", "/api/notes", { body: "# Garden" })).data;
+    await call("POST", "/api/notes", { body: "tomatoes", parent_id: page.id });
+    await call("POST", "/api/notes", { body: "# Loose" });
+    const emptied = (await call("POST", "/api/notes", { body: "# Emptied" })).data;
+    const gone = (await call("POST", "/api/notes", { body: "old", parent_id: emptied.id })).data;
+    await call("DELETE", `/api/notes/${gone.id}`);
+    const titles = async (q: string) =>
+      (await call("GET", `/api/notes${q}`)).data.map((n: { title: string }) => n.title);
+    expect(await titles("?pages=true")).toEqual(["Garden"]);
+    expect(await titles("?pages=true&parent=none")).toEqual(["Garden"]);
+    expect(await titles("?pages=true&q=tomat")).toEqual([]);
+    expect((await titles("?pages=false")).length).toBe(4);
+    expect((await call("GET", "/api/notes/count?pages=true")).data).toEqual({ count: 1 });
+    const bad = await call("GET", "/api/notes?pages=yes");
+    expect([bad.status, bad.data.error]).toEqual([400, "invalidParam"]);
+  });
+
   test("text/plain body and author attribution", async () => {
     const { data } = await call("POST", "/api/notes", "quick thought", {
       "x-pad-author": "claude-code",

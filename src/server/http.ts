@@ -286,6 +286,15 @@ export const page = (p: URLSearchParams) => ({
   offset: Number(p.get("offset") ?? 0) || 0,
 });
 
+/** A true-or-false parameter, `fallback` when absent; anything else is a mistake. */
+export const readFlag = (p: URLSearchParams, name: string, fallback: boolean) =>
+  Effect.suspend(() => {
+    const value = p.get(name);
+    if (value === null) return Effect.succeed(fallback);
+    if (value === "true" || value === "false") return Effect.succeed(value === "true");
+    return Effect.fail(refuse("invalidParam", 400, `${name} must be true or false`));
+  });
+
 /**
  * The list's query string as a store query. An explicit `kind` parameter is checked, since a
  * program sent it; one typed into `q` is not, so a half-typed search just matches nothing.
@@ -298,7 +307,7 @@ export const readListQuery = (p: URLSearchParams) =>
     if (parent !== null && parent !== "none" && !NOTE_ID.test(parent))
       return Effect.fail(refuse("invalidParam", 400, "parent must be a note id, or none"));
     const parsed = parseQuery(p.get("q") ?? "");
-    return Effect.succeed({
+    return Effect.map(readFlag(p, "pages", false), (pages) => ({
       q: parsed.text || undefined,
       kind: kind ?? parsed.kind,
       author: p.get("author") ?? parsed.author,
@@ -309,8 +318,9 @@ export const readListQuery = (p: URLSearchParams) =>
       notAuthors: parsed.notAuthors,
       ...(parsed.in !== undefined && { under: parsed.in }),
       ...(parent !== null && { parent }),
+      ...(pages && { pages }),
       ...page(p),
-    });
+    }));
   });
 
 export const readActivityQuery = (p: URLSearchParams) =>

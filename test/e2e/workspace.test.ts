@@ -7,6 +7,7 @@ import {
   eventually,
   openNote,
   rail,
+  row,
   railViews,
   saveView,
   useApp,
@@ -95,6 +96,58 @@ describeE2E("the workspace", () => {
     await page.getByRole("button", { name: "Show sidebar" }).click();
     await rail(page).waitFor();
   });
+
+  test("the rail's Pages holds every page, however many notes sit at the top, asking for pages only (#134)", async () => {
+    const old = await app.api.create({ title: "Oldest page", body: "", tags: [] });
+    await app.api.create({ title: "Under the oldest", body: "", tags: [], parent_id: old.id });
+    // More than the 200 most recently changed notes at the top, all newer than the page.
+    for (let i = 0; i < 201; i++) await app.api.create({ title: `Loose ${i}`, tags: ["loose"] });
+    const tops: string[] = [];
+    const page = await app.open(1280);
+    page.on("request", (r) => {
+      if (/\/api\/notes\?.*parent=none/.test(r.url())) tops.push(r.url());
+    });
+    await page.reload();
+    const pages = rail(page).getByRole("group", { name: "Pages" });
+    await pages.getByRole("link", { name: "Oldest page" }).waitFor();
+    expect(await pages.getByRole("link", { name: /^Loose / }).count()).toBe(0);
+    // What the rail reads of the top is its pages, never every note there.
+    expect(tops.length).toBeGreaterThan(0);
+    expect(tops.filter((url) => !url.includes("pages=true"))).toEqual([]);
+  }, 60_000);
+
+  test("closing a note brings the list back where it was scrolled to, not to the top (#134)", async () => {
+    for (let i = 0; i < 60; i++) await app.api.create({ title: `Kept ${i}`, tags: ["kept"] });
+    const page = await app.open(1280, "/?q=%23kept");
+    await row(page, "Kept 59").waitFor();
+    const body = page.locator("[data-slot=pad-page-body]");
+    await body.evaluate((el) => {
+      el.scrollTop = 1500;
+    });
+    const before = await body.evaluate((el) => el.scrollTop);
+    expect(before).toBeGreaterThan(1000);
+    // A note in view there, opened: it takes the canvas, the list goes.
+    const title = await page.evaluate(() => {
+      const top = document.querySelector("[data-slot=pad-page-body]")!.getBoundingClientRect().top;
+      const items = [...document.querySelectorAll("nav[aria-label=Notes] li")];
+      const seen = items.find((li) => li.getBoundingClientRect().top > top + 40);
+      return seen?.querySelector("button")?.textContent ?? "";
+    });
+    expect(title).toStartWith("Kept ");
+    await openNote(page, title);
+    await page.getByPlaceholder("Title").waitFor();
+    await page.getByRole("button", { name: "Back to list" }).click();
+    await row(page, title).waitFor();
+    await eventually(async () =>
+      expect(Math.abs((await body.evaluate((el) => el.scrollTop)) - before)).toBeLessThanOrEqual(2),
+    );
+    // From a note, another search (the same 60 notes, asked another way) starts at its top.
+    await openNote(page, title);
+    await page.getByPlaceholder("Title").waitFor();
+    await rail(page).getByRole("combobox", { name: "Search" }).fill("Kept #kept");
+    await row(page, "Kept 59").waitFor();
+    expect(await body.evaluate((el) => el.scrollTop)).toBe(0);
+  }, 60_000);
 
   test("a note opened takes the whole canvas beside the rail; the rail's search brings the list back", async () => {
     await app.api.create({ title: "Canvas note", body: "hello", tags: [] });

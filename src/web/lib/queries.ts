@@ -19,8 +19,9 @@ export const keys = {
   /** How many notes a search finds, every page of them. */
   count: (q: string) => [server, "notes", "count", q] as const,
   note: (id: string) => [server, "notes", "one", id] as const,
-  /** The notes under a page (`none`: at the top). */
-  children: (parent: string) => [server, "notes", "children", parent] as const,
+  /** The notes under a page (`none`: at the top); with `pages`, only those that are pages. */
+  children: (parent: string, pages = false) =>
+    [server, "notes", "children", parent, ...(pages ? ["pages"] : [])] as const,
   /** The notes linking to a note. */
   backlinks: (id: string) => [server, "notes", "backlinks", id] as const,
   /** The links in a note, each with the note it names or null. */

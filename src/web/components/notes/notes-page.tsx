@@ -46,6 +46,8 @@ export function NotesPage() {
         />
       }
       toolbar={<NotesToolbar shown={shown} />}
+      // Closing a note mounts the list again: it comes back where it was, for the same search.
+      keepPlace={`notes ${q}`}
     >
       <Notes />
     </Page>
