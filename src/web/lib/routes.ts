@@ -1,5 +1,6 @@
 // The PWA's addresses, read and built in one place: the page (shared/pages.ts) and, on the notes,
-// what they show: `?q=…&layout=…&note=…&view=…`. A link or a reload reopens the same view from them.
+// what they show: `?view=…&q=…&layout=…&space=…&note=…`. A link or a reload reopens the same view
+// from them, shown the same way and kept to the same Space.
 // Measured against TanStack Router (+28 KB gz, about a fifth of the app): this is all it needed.
 import { type Page, pageOf, PAGES } from "@/shared/pages";
 
@@ -11,11 +12,13 @@ export type Route = {
   layout: string | null;
   /** The open note's id. */
   note: string | null;
-  /** Saved view id or name from a direct link (`/?view=…` or `/notes?view=…`). */
+  /** A saved view's name (or id), standing for its search: the view's search while it is in force. */
   view: string | null;
+  /** The Space the notes keep to (a Space note's id), or `none` for those in no Space. */
+  space: string | null;
 };
 
-const none = { q: "", layout: null, note: null, view: null };
+const none = { q: "", layout: null, note: null, view: null, space: null };
 
 /**
  * What an address says. Notes parameters live on `/notes`, and legacy/direct links on `/`
@@ -30,18 +33,21 @@ export function routeOf({ pathname, search }: { pathname: string; search: string
   const layout = p.get("layout") || null;
   const note = p.get("note") || null;
   const view = p.get("view") || null;
-  if (page === "home" && !q && !layout && !note && !view) return { page: "home", ...none };
-  return { page: "notes", q, layout, note, view };
+  const space = p.get("space") || null;
+  if (page === "home" && !q && !layout && !note && !view && !space)
+    return { page: "home", ...none };
+  return { page: "notes", q, layout, note, view, space };
 }
 
-/** The address for `route`, leaving out what is empty. */
-export function hrefOf(route: Omit<Route, "view"> & { view?: string | null }): string {
+/** The address for `route`, leaving out what is empty: the view first, as one reads a link. */
+export function hrefOf(route: Pick<Route, "page"> & Partial<Route>): string {
   if (route.page !== "notes") return PAGES[route.page];
   const p = new URLSearchParams();
-  if (route.q.trim()) p.set("q", route.q);
-  if (route.layout) p.set("layout", route.layout);
-  if (route.note) p.set("note", route.note);
   if (route.view) p.set("view", route.view);
+  if (route.q?.trim()) p.set("q", route.q);
+  if (route.layout) p.set("layout", route.layout);
+  if (route.space) p.set("space", route.space);
+  if (route.note) p.set("note", route.note);
   const search = p.toString();
   return search ? `${PAGES.notes}?${search}` : PAGES.notes;
 }

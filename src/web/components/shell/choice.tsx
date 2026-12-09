@@ -108,16 +108,34 @@ export function Segmented<T extends string = string>({
   );
 }
 
-/** A segment of a `Segmented` track: text, or an icon with its `aria-label`. */
-export function SegmentedItem({ className, ...props }: Omit<RadioItemProps, "variant" | "size">) {
+/**
+ * A segment of a `Segmented` track: text, or an icon with its `aria-label`. `mark` sets one
+ * segment apart whether chosen or not, with a dot under it (the view's own layout, #25); its name
+ * says so too.
+ */
+export function SegmentedItem({
+  className,
+  mark = false,
+  children,
+  ...props
+}: Omit<RadioItemProps, "variant" | "size"> & { mark?: boolean }) {
   return (
     <SingleChoiceItem
       data-slot="pad-segment"
       className={cn(
-        "h-7 min-w-7 rounded-sm px-2.5 text-caption hover:bg-card",
+        "relative h-7 min-w-7 rounded-sm px-2.5 text-caption hover:bg-card",
         typeof className === "string" ? className : undefined,
       )}
       {...props}
-    />
+    >
+      {children}
+      {mark && (
+        <span
+          aria-hidden
+          data-slot="pad-segment-mark"
+          className="pointer-events-none absolute bottom-0.5 left-1/2 size-1 -translate-x-1/2 rounded-full bg-primary group-aria-checked/toggle:bg-background"
+        />
+      )}
+    </SingleChoiceItem>
   );
 }

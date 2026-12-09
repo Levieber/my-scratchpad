@@ -1,63 +1,108 @@
-import { type Layout, shownLayout } from "@/shared/layouts";
+import { isLayout, type Layout, shownLayout } from "@/shared/layouts";
 import { currentRoute } from "@/web/hooks/route.hook";
 import { useSearch } from "@/web/hooks/search.hook";
 import { useStore } from "@/web/hooks/store.hook";
 import { usePickedOptions } from "@/web/hooks/view-option.hook";
-import { isSaving, sameQuery, useActiveView, useViewMutations } from "@/web/hooks/views.hook";
+import { sameQuery, useActiveView, useViewMutations, viewOf } from "@/web/hooks/views.hook";
 import type { NewView, View } from "@/web/lib/api";
-import { preferredLayout } from "@/web/lib/layout-prefs";
+import { chosenLayout, keepViewLayout, preferredLayout, viewLayouts } from "@/web/lib/layout-prefs";
+import type { Route } from "@/web/lib/routes";
 import { Store } from "@/web/lib/store";
 
+type Picked = Pick<Route, "q" | "view"> & { layout: string };
+
 /**
- * A layout picked on this page, or named by the address it was opened at, for the search it was
- * picked with. It wins over the view's and the device's while that search is in force, so a
+ * A layout named by the address the page was opened at or gone back to, for the view or search it
+ * names, or picked here for a search no view keeps. It wins while that search is in force, so a
  * shared link shows what its sender saw, and a pick shows at once even offline.
  */
-const picked = new Store<{ q: string; layout: string } | null>(
-  currentRoute().layout ? { q: currentRoute().q, layout: currentRoute().layout! } : null,
-);
+const picked = new Store<Picked | null>(null);
 
-/** Syncs the URL-picked layout when `popstate` restores a history entry. */
-export function syncPickedLayout(q: string, layout: string | null) {
-  picked.set(layout ? { q, layout } : null);
-}
+/** Shows a route's search, or the view it names, in the layout it names, if it names one. */
+export const pickLayout = ({ q, view, layout }: Pick<Route, "q" | "view" | "layout">) =>
+  picked.set(layout ? { q, view, layout } : null);
 
-/** Computes the address layout for `q` up front so pushing a view needs no follow-up `replaceState`. */
+pickLayout(currentRoute());
+
+/** Whether `pick` was for the search in force: its view by name or id, or else its words. */
+const isFor = (pick: Picked, q: string, view: View | undefined) =>
+  pick.view
+    ? view !== undefined && (view.id === pick.view || sameQuery(view.name, pick.view))
+    : sameQuery(pick.q, q);
+
+/** How `q`, saved as `view` if it is, is shown: here, so the list and its address agree. */
+const shownFor = (
+  q: string,
+  view: View | undefined,
+  pick: Picked | null,
+  mine: Record<string, Layout>,
+  preference: Layout,
+) =>
+  shownLayout(
+    chosenLayout({
+      picked: pick && isFor(pick, q, view) ? pick.layout : null,
+      view,
+      mine: view && mine[view.id],
+    }),
+    preference,
+  );
+
+/** Computes the address layout for `q` up front so pushing it needs no follow-up `replaceState`. */
 export function layoutFor(q: string, views: readonly View[]): string {
-  const pick = picked.get();
-  const view = views.find((v) => !isSaving(v) && sameQuery(v.query, q));
-  const chosen = pick && sameQuery(pick.q, q) ? pick.layout : (view?.layout ?? null);
-  const { layout, unknown } = shownLayout(chosen, preferredLayout.get());
+  const { layout, unknown } = shownFor(
+    q,
+    viewOf(views, q),
+    picked.get(),
+    viewLayouts.get(),
+    preferredLayout.get(),
+  );
   return unknown ?? layout;
 }
 
 /**
- * How the search in force is shown: what was picked for it, else its view's layout, else this
- * device's preference. `unknown` is a layout from a newer app, shown as the list.
+ * How the search in force is shown (layout-prefs.ts chosenLayout), and `own`, its view's own
+ * layout when it has one this app knows, for the picker to mark and offer to go back to.
+ * `unknown` is a layout from a newer app, shown as the list.
  */
 export function useLayout() {
   const { q } = useSearch();
   const view = useActiveView();
   const preference = useStore(preferredLayout);
+  const mine = useStore(viewLayouts);
   const pick = useStore(picked);
-  const chosen = pick && sameQuery(pick.q, q) ? pick.layout : (view?.layout ?? null);
-  return shownLayout(chosen, preference);
+  const own = isLayout(view?.layout) ? view.layout : null;
+  return { ...shownFor(q, view, pick, mine, preference), own };
 }
 
 /**
- * Picking a layout: it shows at once, and is kept by the search's view if it has one, or else
- * as this device's preference. Null, for a view, leaves it to each device again: the pick is
- * forgotten, so this device's preference shows.
+ * The layout picker's choice: this device's own, never the view's. For a view it is kept per
+ * view (the view's own layout goes back to it); otherwise it is this device's preference.
  */
 export function useChooseLayout() {
   const { q } = useSearch();
   const view = useActiveView();
-  const { update } = useViewMutations();
-  return (layout: Layout | null) => {
-    picked.set(layout ? { q, layout } : null);
+  return (layout: Layout) => {
     if (view) {
-      if (view.layout !== layout) update(view, { layout });
-    } else if (layout) preferredLayout.set(layout);
+      picked.set(null);
+      keepViewLayout(view.id, layout === view.layout ? null : layout);
+    } else {
+      picked.set({ q, view: null, layout });
+      preferredLayout.set(layout);
+    }
+  };
+}
+
+/**
+ * A view's own layout, for every device (its menu's Layout): null leaves it to each. This
+ * device shows it at once, letting go of its own choice for the view.
+ */
+export function useSetViewLayout() {
+  const { update } = useViewMutations();
+  return (view: View, layout: Layout | null) => {
+    const pick = picked.get();
+    if (pick?.view && (pick.view === view.id || sameQuery(pick.view, view.name))) picked.set(null);
+    keepViewLayout(view.id, null);
+    if (view.layout !== layout) update(view, { layout });
   };
 }
 
@@ -70,5 +115,5 @@ export function usePickedFor(): Pick<NewView, "layout" | "options"> {
   const pick = useStore(picked);
   const layout = useLayout().layout;
   const options = usePickedOptions();
-  return { ...(pick && sameQuery(pick.q, q) && { layout }), ...options };
+  return { ...(pick && !pick.view && sameQuery(pick.q, q) && { layout }), ...options };
 }

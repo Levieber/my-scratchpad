@@ -1,6 +1,7 @@
 import { useState } from "react";
 
-import { DEFAULT_GROUP_BY, type GroupBy } from "@/shared/layouts";
+import { DEFAULT_GROUP_BY, type GroupBy, type GroupRules } from "@/shared/layouts";
+import { BoardRows, GroupRulesTable } from "@/web/components/notes/group-rules";
 import { Button } from "@/web/components/shell/button";
 import { Checkbox } from "@/web/components/shell/checkbox";
 import { ChipSelect } from "@/web/components/shell/chip";
@@ -9,6 +10,7 @@ import { FormField } from "@/web/components/shell/form-field";
 import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/shell/popover";
 import { Input } from "@/web/components/shell/text-input";
 import { noneLabel } from "@/web/lib/board";
+import { draftOf, groupsOf, rulesFromDraft } from "@/web/lib/groups";
 
 const MODES = [
   ["prefix", "Tag prefix"],
@@ -28,18 +30,28 @@ const list = (text: string) => [
 export const describeGroupBy = (g: GroupBy) =>
   g.by === "prefix" ? `${g.prefix}…` : g.by === "tags" ? g.tags.join(", ") : "checklist";
 
-type PickerProps = { value: GroupBy; onChange: (next: GroupBy) => void };
+type PickerProps = {
+  value: GroupBy;
+  onChange: (next: GroupBy) => void;
+  /** Each group's rules (at most, show latest): left out where they can't be set. */
+  rules?: Record<string, GroupRules>;
+  onRulesChange?: (next: Record<string, GroupRules>) => void;
+  /** A board's rows: left out for Sections. */
+  rowsBy?: "space" | null;
+  onRowsByChange?: (next: "space" | null) => void;
+};
 
 /**
- * Choosing a board's columns: a tag prefix and its first columns, a list of tags, or the checklist;
- * and, but for the checklist, whether to show the column for notes in none of them. The draft
- * starts again from the value whenever it changes elsewhere (another device, a view's switch).
+ * Choosing how notes are grouped, on a Board or in Sections: a tag prefix and its first groups, a
+ * list of tags, or the checklist; but for the checklist, whether to show the group for notes in
+ * none of them; each group's rules; and a board's rows. The draft starts again from the value
+ * whenever it changes elsewhere (another device, a view's switch).
  */
 export function GroupByPicker(props: PickerProps) {
-  return <Picker key={JSON.stringify(props.value)} {...props} />;
+  return <Picker key={JSON.stringify([props.value, props.rules, props.rowsBy])} {...props} />;
 }
 
-function Picker({ value, onChange }: PickerProps) {
+function Picker({ value, onChange, rules, onRulesChange, rowsBy, onRowsByChange }: PickerProps) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<GroupBy["by"]>(value.by);
   // Starting another kind of grouping from the default's prefix and columns.
@@ -48,6 +60,8 @@ function Picker({ value, onChange }: PickerProps) {
   const [columns, setColumns] = useState((start.columns ?? []).join(", "));
   const [tags, setTags] = useState(value.by === "tags" ? value.tags.join(", ") : "");
   const [showNone, setShowNone] = useState(value.by === "checklist" || !value.hideNone);
+  const [draft, setDraft] = useState(() => draftOf(rules ?? {}));
+  const [rows, setRows] = useState(rowsBy ?? null);
   const hidden = !showNone && { hideNone: true };
   const next = (): GroupBy | null => {
     if (mode === "checklist") return { by: "checklist" };
@@ -70,6 +84,9 @@ function Picker({ value, onChange }: PickerProps) {
             e.preventDefault();
             if (!chosen) return;
             onChange(chosen);
+            const typed = rulesFromDraft(draft);
+            if (JSON.stringify(typed) !== JSON.stringify(rules ?? {})) onRulesChange?.(typed);
+            if (rows !== (rowsBy ?? null)) onRowsByChange?.(rows);
             setOpen(false);
           }}
         >
@@ -116,6 +133,10 @@ function Picker({ value, onChange }: PickerProps) {
               ticking them.
             </p>
           )}
+          {chosen && onRulesChange && (
+            <GroupRulesTable groups={groupsOf(chosen)} draft={draft} onDraftChange={setDraft} />
+          )}
+          {onRowsByChange && <BoardRows value={rows} onValueChange={setRows} />}
           <Button type="submit" size="sm" className="self-end" disabled={!chosen}>
             Show
           </Button>

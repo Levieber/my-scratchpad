@@ -1,6 +1,7 @@
+import type { Layout } from "@/shared/layouts";
 import { useEditor } from "@/web/hooks/editor.hook";
 import { focusSearch, newNote } from "@/web/hooks/focus";
-import { layoutFor } from "@/web/hooks/layout.hook";
+import { layoutFor, pickLayout } from "@/web/hooks/layout.hook";
 import { useViews } from "@/web/hooks/notes.hook";
 import {
   currentRouterState,
@@ -8,19 +9,35 @@ import {
   navigateNotes,
   usePage,
 } from "@/web/hooks/route.hook";
-import { applySearch } from "@/web/hooks/search.hook";
+import { applySearch, currentSearch } from "@/web/hooks/search.hook";
+import { viewOf } from "@/web/hooks/views.hook";
 import { session } from "@/web/lib/session";
 
 /**
  * Navigates to the notes list for All notes or a saved view, closing any open note, applying the
- * query immediately, and pushing a single browser history entry with the resolved layout.
+ * query immediately, and pushing a single browser history entry with the resolved layout. The
+ * Space stays as it is.
  */
 export function useShowNotes() {
   const views = useViews();
   return (q: string) => {
     if (session.getSnapshot().open) session.close();
     applySearch(q);
-    navigateNotes(q, layoutFor(q, views));
+    const view = viewOf(views, q)?.name ?? null;
+    const { space } = currentSearch();
+    navigateNotes({ q: view ? "" : q, view, layout: layoutFor(q, views), space });
+  };
+}
+
+/**
+ * Opens `q` shown as `layout`, for this search only: a group's "All N in …" opens it as a list,
+ * leaving this device's preference and the view as they are.
+ */
+export function useOpenAs() {
+  const show = useShowNotes();
+  return (q: string, layout: Layout) => {
+    pickLayout({ q, view: null, layout });
+    show(q);
   };
 }
 

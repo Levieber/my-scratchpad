@@ -1,0 +1,123 @@
+// What a Board's columns and the Sections' groups share beyond their notes (#25): each group's
+// rules (at most so many notes, show only the latest), the search that opens one group whole, and
+// the Spaces the notes sit in, for the Space track and a board's lanes. Pure, so tested without React.
+import { type GroupBy, type GroupRules, isObject, ROWS_BY } from "@/shared/layouts";
+import type { Note } from "@/web/lib/api";
+import { type Column, columnsOf } from "@/web/lib/board";
+
+const count = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null);
+
+/** A view's `options.groups`, by group, keeping only the rules this app can apply. */
+export function readGroupRules(value: unknown): Record<string, GroupRules> {
+  if (!isObject(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value).flatMap(([group, rules]) => {
+      if (!isObject(rules)) return [];
+      const limit = count(rules["limit"]);
+      const latest = count(rules["latest"]);
+      if (!limit && !latest) return [];
+      return [[group.toLowerCase(), { ...(limit && { limit }), ...(latest && { latest }) }]];
+    }),
+  );
+}
+
+/** The groups a grouping declares, for the Columns picker's rules: not the one for notes in none. */
+export const groupsOf = (g: GroupBy) =>
+  columnsOf([], g)
+    .filter((c) => c.key !== "" && (g.by === "checklist" || c.tag))
+    .map(({ key, label }) => ({ key, label }));
+
+/** What the picker's fields hold for each group's rules: text, as typed. */
+export type RulesDraft = Record<string, { limit: string; latest: string }>;
+
+export const draftOf = (rules: Record<string, GroupRules>): RulesDraft =>
+  Object.fromEntries(
+    Object.entries(rules).map(([k, r]) => [
+      k,
+      { limit: r.limit ? String(r.limit) : "", latest: r.latest ? String(r.latest) : "" },
+    ]),
+  );
+
+/** The rules typed: whole counts above 0; a group with neither is left out. */
+export const rulesFromDraft = (draft: RulesDraft) =>
+  readGroupRules(
+    Object.fromEntries(
+      Object.entries(draft).map(([k, d]) => [
+        k,
+        { limit: Number(d.limit.trim() || NaN), latest: Number(d.latest.trim() || NaN) },
+      ]),
+    ),
+  );
+
+/** A board's `options.rowsBy`, if this app knows it. */
+export const readRowsBy = (value: unknown): (typeof ROWS_BY)[number] | null =>
+  ROWS_BY.find((r) => r === value) ?? null;
+
+/** The rules for `column`, named by its value (`doing` for `#status:doing`). */
+export const rulesFor = (groups: Record<string, GroupRules>, column: Column): GroupRules =>
+  groups[column.key.toLowerCase()] ?? {};
+
+/** Whether `column` holds more than its limit: said, never enforced. */
+export const overLimit = (column: Column, rules: GroupRules) =>
+  rules.limit !== undefined && column.notes.length > rules.limit;
+
+/** The notes a group shows: with `latest`, the most recently changed, and how many more it holds. */
+export function latestOf(column: Column, rules: GroupRules) {
+  if (rules.latest === undefined || column.notes.length <= rules.latest)
+    return { notes: column.notes, more: 0 };
+  const notes = column.notes
+    .toSorted((a, b) => b.updated_at.localeCompare(a.updated_at))
+    .slice(0, rules.latest);
+  return { notes, more: column.notes.length - rules.latest };
+}
+
+/**
+ * `q` narrowed to `column`'s notes, to open the group whole: its tag, or none of the groups' tags.
+ * Null for the checklist, whose groups come from checkboxes that no search names.
+ */
+export function groupSearch(q: string, g: GroupBy, column: Column): string | null {
+  if (g.by === "checklist") return null;
+  const narrowing = column.tag
+    ? [`#${column.tag}`]
+    : g.by === "prefix"
+      ? [`-#${g.prefix}*`]
+      : g.tags.map((t) => `-#${t}`);
+  return [q.trim(), ...narrowing].filter(Boolean).join(" ");
+}
+
+export const NO_SPACE = "No space";
+const nameOf = (names: ReadonlyMap<string, string>, id: string) => names.get(id) || "A Space";
+const byLabel = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label);
+
+/** A board's lanes: a row per Space, by name, then the notes in none. */
+export function lanesOf(notes: readonly Note[], names: ReadonlyMap<string, string>) {
+  const lanes = new Map<string, Note[]>();
+  for (const n of notes) {
+    const key = n.space_id ?? "none";
+    lanes.set(key, [...(lanes.get(key) ?? []), n]);
+  }
+  const spaces = [...lanes]
+    .filter(([key]) => key !== "none")
+    .map(([key, held]) => ({ key, label: nameOf(names, key), notes: held }))
+    .toSorted(byLabel);
+  const none = lanes.get("none");
+  return none ? [...spaces, { key: "none", label: NO_SPACE, notes: none }] : spaces;
+}
+
+/**
+ * What the Space track offers for the notes a search holds (in every Space): each of their
+ * Spaces by name, and whether any is in none. Null when there is nothing to choose between; the
+ * Space chosen stays a choice even when the search no longer holds it, so it can be undone.
+ */
+export function spaceChoices(
+  notes: readonly Note[],
+  names: ReadonlyMap<string, string>,
+  chosen: string | null,
+) {
+  const ids = new Set(notes.flatMap((n) => (n.space_id ? [n.space_id] : [])));
+  if (chosen && chosen !== "none") ids.add(chosen);
+  const none = chosen === "none" || notes.some((n) => !n.space_id);
+  if (!chosen && ids.size + (none ? 1 : 0) < 2) return null;
+  const spaces = [...ids].map((id) => ({ id, label: nameOf(names, id) })).toSorted(byLabel);
+  return { spaces, none };
+}

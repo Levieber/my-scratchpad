@@ -85,6 +85,7 @@ function Shown({
             sections: false,
             roomy: false,
             compact: true,
+            query,
             columns: TABLE_COLUMNS,
             options,
           }}

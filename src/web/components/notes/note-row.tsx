@@ -13,12 +13,15 @@ export function NoteRow({
   note: n,
   inPinned,
   current,
+  menu,
 }: {
   note: Note;
   /** Listed under Pinned, which says so already. */
   inPinned: boolean;
   /** The note open in the editor. */
   current: boolean;
+  /** Entries of the layout showing it in its menu (Sections' "Move to"). */
+  menu?: React.ReactNode;
 }) {
   const { editable, roomy } = useLayoutSettings();
   const p = preview(n);
@@ -50,7 +53,9 @@ export function NoteRow({
         <NoteMenu
           note={n}
           className="relative z-10 mt-1 mr-0.5 desktop-mouse:mt-2 desktop-mouse:mr-1.5"
-        />
+        >
+          {menu}
+        </NoteMenu>
       )}
     </Row>
   );

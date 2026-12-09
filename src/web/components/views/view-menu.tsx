@@ -14,13 +14,12 @@ import {
   MenuTrigger,
   RowMenuButton,
 } from "@/web/components/shell/menu";
-import { useChooseLayout } from "@/web/hooks/layout.hook";
+import { useSetViewLayout } from "@/web/hooks/layout.hook";
 import {
   changingSearch,
   deletingView,
   isSaving,
   renamingView,
-  useActiveView,
   useViewMutations,
 } from "@/web/hooks/views.hook";
 import type { View } from "@/web/lib/api";
@@ -35,14 +34,9 @@ export const layoutLabel = (layout: string | null) =>
  * delete.
  */
 export function ViewMenu({ view: v }: { view: View }) {
-  const { update, duplicate } = useViewMutations();
-  const choose = useChooseLayout();
-  const inForce = useActiveView()?.id === v.id;
-  const setLayout = (layout: Layout | null) => {
-    // The view in force shows the layout at once, as the picker does; another just keeps it.
-    if (inForce) choose(layout);
-    else if (v.layout !== layout) update(v, { layout });
-  };
+  const { duplicate } = useViewMutations();
+  const setViewLayout = useSetViewLayout();
+  const setLayout = (layout: Layout | null) => setViewLayout(v, layout);
   return (
     <Menu
       onAction={(action) => {

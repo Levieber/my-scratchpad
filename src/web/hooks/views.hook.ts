@@ -35,13 +35,17 @@ export const sameQuery = (a: string, b: string) =>
   a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /**
- * The view whose search is in force, if any. One still being saved isn't yet: it may be refused,
- * and the form naming it stays until it is.
+ * The view that saves the search `q`, if any. One still being saved isn't it yet: it may be
+ * refused, and the form naming it stays until it is.
  */
+export const viewOf = (views: readonly View[], q: string) =>
+  views.find((v) => !isSaving(v) && sameQuery(v.query, q));
+
+/** The view whose search is in force, if any. */
 export function useActiveView() {
   const views = useViews();
   const { q } = useSearch();
-  return views.find((v) => !isSaving(v) && sameQuery(v.query, q));
+  return viewOf(views, q);
 }
 
 /** `view` as `patch` leaves it: the server merges options the same way (shared/layouts.ts). */

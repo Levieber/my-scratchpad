@@ -5,95 +5,73 @@ import { hrefOf, type Route, routeOf } from "@/web/lib/routes";
 
 const at = (href: string) => routeOf(new URL(href, "https://pad.test"));
 
+const empty = { q: "", layout: null, note: null, view: null, space: null };
+
 describe("routes", () => {
   test("bare / opens Home, while /notes opens All notes", () => {
-    expect(at("/")).toEqual({ page: "home", q: "", layout: null, note: null, view: null });
-    expect(at("/notes")).toEqual({ page: "notes", q: "", layout: null, note: null, view: null });
+    expect(at("/")).toEqual({ page: "home", ...empty });
+    expect(at("/notes")).toEqual({ page: "notes", ...empty });
   });
 
   test("reads the search, the layout, the view and the open note from /notes and legacy /?… links", () => {
-    expect(at("/notes?q=%23work%20kind%3Areference&layout=table&note=abc12345")).toEqual({
+    const route: Route = {
       page: "notes",
-      q: "#work kind:reference",
+      ...empty,
+      q: "#work -#log",
       layout: "table",
       note: "abc12345",
-      view: null,
-    });
-    expect(at("/?q=%23work%20kind%3Areference&layout=table&note=abc12345")).toEqual({
+    };
+    expect(at("/notes?q=%23work%20-%23log&layout=table&note=abc12345")).toEqual(route);
+    expect(at("/?q=%23work%20-%23log&layout=table&note=abc12345")).toEqual(route);
+    expect(at("/?note=abc12345")).toEqual({ page: "notes", ...empty, note: "abc12345" });
+    expect(at("/?view=Tasks")).toEqual({ page: "notes", ...empty, view: "Tasks" });
+    expect(at("/?layout=board")).toEqual({ page: "notes", ...empty, layout: "board" });
+  });
+
+  test("a view, how it is shown and the Space it keeps to open from one link", () => {
+    expect(at("/notes?view=Tasks&layout=sections&space=launch01")).toEqual({
       page: "notes",
-      q: "#work kind:reference",
-      layout: "table",
-      note: "abc12345",
-      view: null,
-    });
-    expect(at("/?note=abc12345")).toEqual({
-      page: "notes",
-      q: "",
-      layout: null,
-      note: "abc12345",
-      view: null,
-    });
-    expect(at("/?view=Tasks")).toEqual({
-      page: "notes",
-      q: "",
-      layout: null,
-      note: null,
+      ...empty,
       view: "Tasks",
+      layout: "sections",
+      space: "launch01",
     });
-    expect(at("/?layout=board")).toEqual({
-      page: "notes",
-      q: "",
-      layout: "board",
-      note: null,
-      view: null,
-    });
+    expect(at("/?space=none")).toEqual({ page: "notes", ...empty, space: "none" });
+    expect(
+      hrefOf({ page: "notes", ...empty, view: "Tasks", layout: "sections", space: "launch01" }),
+    ).toBe("/notes?view=Tasks&layout=sections&space=launch01");
   });
 
   test("another page has no parameters", () => {
     for (const page of ["shared", "trash", "settings"] as const)
-      expect(at(`/${page}?q=x&note=y&view=v`)).toEqual({
-        page,
-        q: "",
-        layout: null,
-        note: null,
-        view: null,
-      });
+      expect(at(`/${page}?q=x&note=y&view=v&space=s`)).toEqual({ page, ...empty });
   });
 
   test("leaves out what is empty", () => {
-    expect(hrefOf({ page: "home", q: "x", layout: "grid", note: "n", view: "v" })).toBe(PAGES.home);
-    expect(hrefOf({ page: "notes", q: "  ", layout: null, note: null, view: null })).toBe(
-      PAGES.notes,
-    );
-    expect(hrefOf({ page: "notes", q: "", layout: "grid", note: null, view: null })).toBe(
-      "/notes?layout=grid",
-    );
-    expect(hrefOf({ page: "shared", q: "x", layout: "grid", note: "n", view: null })).toBe(
-      PAGES.shared,
-    );
-    expect(hrefOf({ page: "trash", q: "x", layout: "grid", note: "n", view: null })).toBe(
-      PAGES.trash,
-    );
-    expect(hrefOf({ page: "settings", q: "x", layout: "grid", note: "n", view: null })).toBe(
-      PAGES.settings,
-    );
+    const set = { q: "x", layout: "grid", note: "n", view: "v", space: "s" };
+    expect(hrefOf({ page: "home", ...set })).toBe(PAGES.home);
+    expect(hrefOf({ page: "notes", ...empty, q: "  " })).toBe(PAGES.notes);
+    expect(hrefOf({ page: "notes", ...empty, layout: "grid" })).toBe("/notes?layout=grid");
+    for (const page of ["shared", "trash", "settings"] as const)
+      expect(hrefOf({ page, ...set })).toBe(PAGES[page]);
   });
 
   test("an address built from a route reads back as it", () => {
     const routes: Route[] = [
-      { page: "home", q: "", layout: null, note: null, view: null },
+      { page: "home", ...empty },
       {
         page: "notes",
+        ...empty,
         q: "#todo author:agent & more?",
         layout: "calendar",
         note: "a_b-c123",
-        view: null,
       },
-      { page: "notes", q: "", layout: null, note: "only-a-note", view: null },
-      { page: "notes", q: "", layout: null, note: null, view: "Tasks" },
-      { page: "shared", q: "", layout: null, note: null, view: null },
-      { page: "trash", q: "", layout: null, note: null, view: null },
-      { page: "settings", q: "", layout: null, note: null, view: null },
+      { page: "notes", ...empty, note: "only-a-note" },
+      { page: "notes", ...empty, view: "Tasks" },
+      { page: "notes", ...empty, view: "Tasks", layout: "board", space: "none" },
+      { page: "shared", ...empty },
+      { page: "trash", ...empty },
+      { page: "settings", ...empty },
     ];
     for (const route of routes) expect(at(hrefOf(route))).toEqual(route);
   });

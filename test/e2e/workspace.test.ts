@@ -73,7 +73,9 @@ describeE2E("the workspace", () => {
       "page",
     );
     await page.locator("nav[aria-label=Notes][data-layout=board]").waitFor();
-    await eventually(() => expect(new URL(page.url()).searchParams.get("q")).toBe("#task"));
+    // The address names the view, which stands for its search.
+    await eventually(() => expect(new URL(page.url()).searchParams.get("view")).toBe("Tasks"));
+    expect(new URL(page.url()).searchParams.get("q")).toBeNull();
     await views.getByRole("link", { name: "All notes" }).click();
     await eventually(async () => expect(await title.textContent()).toBe("All notes"));
 

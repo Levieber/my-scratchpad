@@ -1,5 +1,5 @@
 // The search query in force (`q`), its debounced value for list fetches and URL updates (`asked`),
-// and the pagination limit. Plain class so `popstate` and view navigation can update `q` and
+// the Space it keeps to, and the pagination limit. Plain class so `popstate` and view navigation can update `q` and
 // `asked` synchronously (cancelling any pending debounce) without a React render gap.
 const PAGE = 50;
 const DEBOUNCE_MS = 200;
@@ -10,6 +10,8 @@ export type SearchState = {
   /** `q` once typing pauses (or immediately on view/popstate navigation). */
   asked: string;
   limit: number;
+  /** The Space the notes keep to (a Space note's id), `none` for those in none; null for all. */
+  space: string | null;
 };
 
 export class SearchStore {
@@ -18,8 +20,8 @@ export class SearchStore {
   private debounceMs: number;
   private listeners = new Set<() => void>();
 
-  constructor(initialQ = "", debounceMs = DEBOUNCE_MS) {
-    this.state = { q: initialQ, asked: initialQ, limit: PAGE };
+  constructor(initialQ = "", debounceMs = DEBOUNCE_MS, space: string | null = null) {
+    this.state = { q: initialQ, asked: initialQ, limit: PAGE, space };
     this.debounceMs = debounceMs;
   }
 
@@ -48,7 +50,14 @@ export class SearchStore {
     clearTimeout(this.timer);
     this.timer = undefined;
     if (this.state.q === next && this.state.asked === next && this.state.limit === PAGE) return;
-    this.state = { q: next, asked: next, limit: PAGE };
+    this.state = { ...this.state, q: next, asked: next, limit: PAGE };
+    this.emit();
+  };
+
+  /** Keeps the notes to a Space, whichever search or view is in force. */
+  setSpace = (space: string | null) => {
+    if (this.state.space === space) return;
+    this.state = { ...this.state, space, limit: PAGE };
     this.emit();
   };
 

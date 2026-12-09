@@ -11,18 +11,19 @@ import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
  * read, so an answer from before an edit never shows over it). While a new search, or a longer
  * page of it, loads, the last one stays on screen (`loading`).
  */
-export function useNotes(q: string, limit: number) {
+export function useNotes(q: string, limit: number, space: string | null = null) {
   const pending = usePending();
   const select = useCallback(
     (list: Note[]) => ({
-      notes: withPending(list, pending, !q),
+      // A note made here has no Space the server has said yet: it shows with every Space.
+      notes: withPending(list, pending, !q && !space),
       canLoadMore: list.length >= limit,
     }),
-    [pending, q, limit],
+    [pending, q, limit, space],
   );
   const { data, isPlaceholderData } = useQuery({
-    queryKey: keys.list(q, limit),
-    queryFn: () => api.list({ q, limit }),
+    queryKey: keys.list(q, limit, space),
+    queryFn: () => api.list({ q, limit, space }),
     placeholderData: keepPreviousData,
     refetchInterval: POLL_MS,
     select,

@@ -36,6 +36,13 @@ export type LayoutSettings = (
   compact: boolean;
   /** The page's toolbar holds the board's Columns picker (the main list), not the board. */
   columnsInToolbar?: boolean;
+  /**
+   * The search these notes are, which a group's "All N in …" narrows to open it whole; left out
+   * where no search opens from (a shared note's page).
+   */
+  query?: string;
+  /** A board may lay its notes in a row per Space: the main list on a wide screen, every Space shown. */
+  lanes?: boolean;
   /** The table's columns, in order. */
   columns: readonly TableColumn[];
   options: LayoutOptions;

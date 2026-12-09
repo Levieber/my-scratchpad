@@ -4,16 +4,18 @@ import { GroupByPicker } from "@/web/components/notes/group-by";
 import { LayoutPicker } from "@/web/components/notes/layout-picker";
 import { QueryChips } from "@/web/components/notes/query-chips";
 import { SearchBox } from "@/web/components/notes/search-box";
+import { SpaceTrack } from "@/web/components/notes/space-track";
 import { TagChips } from "@/web/components/notes/tag-chips";
 import { PageToolbar } from "@/web/components/shell/page";
 import { useWorkspace } from "@/web/components/shell/workspace-rail";
 import { useListOptions } from "@/web/hooks/view-option.hook";
 import { readGroupBy } from "@/web/lib/board";
+import { readGroupRules, readRowsBy } from "@/web/lib/groups";
 
 /**
  * What shapes the notes: the search first unless the rail beside the page holds it, then the
- * kind and author tracks and the layout; under them the tags, the operators typed in the search
- * and, for a board, its columns. Every row wraps, so nothing scrolls sideways at 320 px.
+ * author and Space tracks and the layout; under them the tags, the operators typed in the search
+ * and, for a Board or Sections, its groups. Every row wraps, so nothing scrolls sideways at 320 px.
  */
 export function NotesToolbar({ shown }: { shown: Layout }) {
   const { railBeside } = useWorkspace();
@@ -26,24 +28,31 @@ export function NotesToolbar({ shown }: { shown: Layout }) {
       )}
       <div className="flex flex-wrap items-center gap-2">
         <Filters />
+        <SpaceTrack />
         <LayoutPicker className="ml-auto" />
       </div>
       <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
         <TagChips />
         <QueryChips />
-        {shown === "board" && <BoardColumns />}
+        {(shown === "board" || shown === "sections") && <Groups board={shown === "board"} />}
       </div>
     </PageToolbar>
   );
 }
 
-/** The board's Columns picker, for the search in force: kept by its view, as the board's own. */
-function BoardColumns() {
+/** The groups' picker, for the search in force: kept by its view, as the layout's own. */
+function Groups({ board }: { board: boolean }) {
   const options = useListOptions();
   return (
     <GroupByPicker
       value={readGroupBy(options.get("groupBy"))}
       onChange={(next) => options.set("groupBy", next)}
+      rules={readGroupRules(options.get("groups"))}
+      onRulesChange={(next) => options.set("groups", Object.keys(next).length ? next : null)}
+      {...(board && {
+        rowsBy: readRowsBy(options.get("rowsBy")),
+        onRowsByChange: (next: "space" | null) => options.set("rowsBy", next),
+      })}
     />
   );
 }

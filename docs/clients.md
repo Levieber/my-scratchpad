@@ -64,34 +64,36 @@ Restoring and permanently deleting saved views from Recently deleted are in [Vie
 
 ## Views
 
-| Feature                                         | API                            | PWA                                                                        | `pad`                               | MCP                                                                       | `pad-view` block                                                                  |
-| ----------------------------------------------- | ------------------------------ | -------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| List the saved views                            | `GET /api/views`               | the rail's Views, Home's Views strip                                       | `pad views`                         | `scratchpad_views`                                                        | n/a: a block shows one view, by `view: <name>`                                    |
-| Save a search as a view                         | `POST /api/views`              | Save this search                                                           | `pad views add`                     | `scratchpad_save_view`                                                    | n/a: a block's `query:` is its own search                                         |
-| Rename it, change its search, layout or options | `PATCH /api/views/{id}`        | the view's menu (Rename…, Change search…, Layout) and the layout's pickers | `pad views rename`, `pad views set` | `scratchpad_update_view`                                                  | n/a: `layout:` and the options below change what that block shows, never the view |
-| Duplicate it                                    | `POST /api/views/{id}/copy`    | the view's menu: Duplicate                                                 | `pad views copy`                    | `scratchpad_duplicate_view`                                               | n/a                                                                               |
-| Delete it, to Recently deleted                  | `DELETE /api/views/{id}`       | the view's menu: Delete view…                                              | `pad views rm`                      | `scratchpad_delete_view`                                                  | n/a                                                                               |
-| Restore it from Recently deleted                | `POST /api/views/{id}/restore` | Undo; Trash (`/trash`)                                                     | `pad trash restore`                 | `scratchpad_restore_view`                                                 | n/a                                                                               |
-| Delete it for good                              | `DELETE /api/trash/views/{id}` | Trash (`/trash`)                                                           | `pad trash purge`                   | **No**: ending something for good is the person's to do, never an agent's | n/a                                                                               |
+| Feature                                         | API                            | PWA                                                                      | `pad`                               | MCP                                                                       | `pad-view` block                                                                  |
+| ----------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------ | ----------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| List the saved views                            | `GET /api/views`               | the rail's Views, Home's Views strip                                     | `pad views`                         | `scratchpad_views`                                                        | n/a: a block shows one view, by `view: <name>`                                    |
+| Save a search as a view                         | `POST /api/views`              | Save this search                                                         | `pad views add`                     | `scratchpad_save_view`                                                    | n/a: a block's `query:` is its own search                                         |
+| Rename it, change its search, layout or options | `PATCH /api/views/{id}`        | the view's menu (Rename…, Change search…, Layout) and the Columns picker | `pad views rename`, `pad views set` | `scratchpad_update_view`                                                  | n/a: `layout:` and the options below change what that block shows, never the view |
+| Duplicate it                                    | `POST /api/views/{id}/copy`    | the view's menu: Duplicate                                               | `pad views copy`                    | `scratchpad_duplicate_view`                                               | n/a                                                                               |
+| Delete it, to Recently deleted                  | `DELETE /api/views/{id}`       | the view's menu: Delete view…                                            | `pad views rm`                      | `scratchpad_delete_view`                                                  | n/a                                                                               |
+| Restore it from Recently deleted                | `POST /api/views/{id}/restore` | Undo; Trash (`/trash`)                                                   | `pad trash restore`                 | `scratchpad_restore_view`                                                 | n/a                                                                               |
+| Delete it for good                              | `DELETE /api/trash/views/{id}` | Trash (`/trash`)                                                         | `pad trash purge`                   | **No**: ending something for good is the person's to do, never an agent's | n/a                                                                               |
 
 A view's layout can be cleared, back to each device's choice, everywhere: "Each device's choice" in the PWA's Layout menu, `pad views set --layout none`, and `layout: null` in MCP.
+
+The PWA's layout picker is this device's, deliberately: on a view it shows the view another way here, kept per view on the device, and leaves the view's own layout (marked under its icon) as it is; "The view's: …" goes back to it. A link naming a layout (`?view=…&layout=…`) shows it the same way. `pad` and MCP have no screen of their own to keep a layout for, so what they set is the view's, as the view's menu does in the PWA.
 
 ## View options
 
 How a view is shown (`options` on a view, `LAYOUT_OPTIONS` in `src/shared/domain.ts`). `pad` (`--options`) and MCP (`options`) take any of them as a merge patch, merged as the server merges it (`mergeViewOptions` in `src/shared/layouts.ts`: a `groupBy` that names its `by` replaces the old one, as Kubernetes' `retainKeys` does; one without `by` merges, over the default status board when the view had none; everything else is RFC 7396).
 
-| Option             | PWA                                          | `pad-view` block |
-| ------------------ | -------------------------------------------- | ---------------- |
-| `sort.by`          | a table's column headers                     | `sort:`          |
-| `sort.desc`        | a column header pressed again                | `sort:`          |
-| `groupBy.by`       | the board's Columns picker                   | `group:`         |
-| `groupBy.prefix`   | the board's Columns picker                   | `group:`         |
-| `groupBy.columns`  | the board's Columns picker                   | `columns:`       |
-| `groupBy.tags`     | the board's Columns picker                   | `columns:`       |
-| `groupBy.hideNone` | the board's Columns picker: Show "No status" | `none:`          |
-| `groups.limit`     | the Columns picker: a group's At most        | `limit:`         |
-| `groups.latest`    | the Columns picker: a group's Show latest    | `latest:`        |
-| `rowsBy`           | the Columns picker: Board rows               | `rows:`          |
+| Option             | PWA                                       | `pad-view` block |
+| ------------------ | ----------------------------------------- | ---------------- |
+| `sort.by`          | a table's column headers                  | `sort:`          |
+| `sort.desc`        | a column header pressed again             | `sort:`          |
+| `groupBy.by`       | the Columns picker                        | `group:`         |
+| `groupBy.prefix`   | the Columns picker                        | `group:`         |
+| `groupBy.columns`  | the Columns picker                        | `columns:`       |
+| `groupBy.tags`     | the Columns picker                        | `columns:`       |
+| `groupBy.hideNone` | the Columns picker: Show "No status"      | `none:`          |
+| `groups.limit`     | the Columns picker: a group's At most     | `limit:`         |
+| `groups.latest`    | the Columns picker: a group's Show latest | `latest:`        |
+| `rowsBy`           | the Columns picker: Board rows            | `rows:`          |
 
 ## Data and the server
 

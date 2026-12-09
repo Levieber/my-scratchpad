@@ -73,7 +73,7 @@ describeE2E("browser Back and Forward navigation", () => {
     await page.locator("nav[aria-label=Notes][data-layout=board]").waitFor();
     const tasksHref = pathAndSearch(page);
     expect(new URL(page.url()).pathname).toBe("/notes");
-    expect(new URL(page.url()).searchParams.get("q")).toBe("#task");
+    expect(new URL(page.url()).searchParams.get("view")).toBe("Tasks");
     expect(new URL(page.url()).searchParams.get("layout")).toBe("board");
 
     // Tasks -> Note A
@@ -87,7 +87,7 @@ describeE2E("browser Back and Forward navigation", () => {
     );
     const noteAHref = pathAndSearch(page);
     expect(new URL(page.url()).searchParams.get("note")).toBe(noteA.id);
-    expect(new URL(page.url()).searchParams.get("q")).toBe("#task");
+    expect(new URL(page.url()).searchParams.get("view")).toBe("Tasks");
 
     // Note A -> Note B via [[Note B]] link
     await page.getByRole("button", { name: "Note B", exact: true }).click();
@@ -236,6 +236,47 @@ describeE2E("browser Back and Forward navigation", () => {
     );
     await page.goBack();
     await page.getByRole("heading", { level: 1, name: "Home" }).waitFor();
+  }, 30_000);
+
+  test("Back and Forward restore a view in a Space, named by the address, and typing after it is kept", async () => {
+    const space = await app.api.create({ title: "Launch", body: "", tags: ["space"] });
+    await app.api.create({ title: "In Launch", body: "", tags: ["todo"], parent_id: space.id });
+    await app.api.create({ title: "Elsewhere", body: "", tags: ["todo"] });
+    await app.api.saveView({ name: "Todos", query: "#todo", layout: "sections" });
+    const ctx = await app.context(1280);
+    const page = await ctx.newPage();
+    await trackHistory(page);
+    await page.goto(`/notes?view=Todos&layout=list&space=${space.id}`);
+    await page.getByRole("heading", { level: 1, name: "Todos" }).waitFor();
+    const shown = page.getByRole("navigation", { name: "Notes" });
+    await shown.getByRole("button", { name: "In Launch", exact: true }).waitFor();
+    expect(await shown.getByRole("button", { name: "Elsewhere", exact: true }).count()).toBe(0);
+    const viewHref = pathAndSearch(page);
+    expect(viewHref).toBe(`/notes?view=Todos&layout=list&space=${space.id}`);
+
+    // Another page, then a search of its own: two steps on.
+    await rail(page).getByRole("link", { name: "Settings" }).click();
+    await page.getByRole("heading", { level: 1, name: "Settings" }).waitFor();
+    await railViews(page).getByRole("link", { name: "All notes" }).click();
+    await page.getByRole("heading", { level: 1, name: "All notes" }).waitFor();
+    const search = rail(page).getByRole("combobox", { name: "Search" });
+    await search.fill("elsewhere");
+    await eventually(() => expect(new URL(page.url()).searchParams.get("q")).toBe("elsewhere"));
+
+    await clearHistoryLog(page);
+    await page.goBack();
+    await page.goBack();
+    await page.getByRole("heading", { level: 1, name: "Todos" }).waitFor();
+    await shown.getByRole("button", { name: "In Launch", exact: true }).waitFor();
+    expect(await search.inputValue()).toBe("#todo");
+    expect(pathAndSearch(page)).toBe(viewHref);
+    expect((await historyLog(page)).filter((e) => e.kind !== "pop")).toEqual([]);
+
+    // The address still names the view, which must not put its search back over what is typed.
+    await search.fill("launch");
+    await eventually(() => expect(new URL(page.url()).searchParams.get("q")).toBe("launch"));
+    expect(new URL(page.url()).searchParams.get("view")).toBeNull();
+    expect(await search.inputValue()).toBe("launch");
   }, 30_000);
 
   test("live search typing updates URL in place without polluting history, and Back restores query and layout", async () => {

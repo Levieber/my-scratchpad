@@ -20,8 +20,8 @@ export type Listed = {
 
 /** What the main list shows: the search in force, page by page. */
 export function useListed(): Listed {
-  const { q, asked, limit, loadMore } = useSearch();
-  const { notes, canLoadMore, loading } = useNotes(asked, limit);
+  const { q, asked, limit, loadMore, space } = useSearch();
+  const { notes, canLoadMore, loading } = useNotes(asked, limit, space);
   const pinned = usePins();
   const currentId = useEditor().current?.id;
   const searching = q !== "";

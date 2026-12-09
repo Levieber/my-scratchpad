@@ -13,14 +13,17 @@ const PAGES = ["home", "notes", "shared", "trash", "settings"] as const;
 const QUERIES = ["", "#task", "#work", "alpha"] as const;
 const LAYOUTS = ["list", "grid", "board", "table"] as const;
 const NOTES = ["n1", "n2", "n3"] as const;
+const VIEWS = [null, "Tasks"] as const;
+const SPACES = [null, "s1", "none"] as const;
 
 type Op =
   | { type: "go"; page: Page }
-  | { type: "showNotes"; q: string; layout: string }
+  | { type: "showNotes"; q: string; view: string | null; layout: string; space: string | null }
   | { type: "openNote"; id: string }
   | { type: "closeNote" }
   | { type: "replaceQuery"; q: string }
   | { type: "replaceLayout"; layout: string }
+  | { type: "replaceSpace"; space: string | null }
   | { type: "back" }
   | { type: "forward" };
 
@@ -29,12 +32,15 @@ const opArb: fc.Arbitrary<Op> = fc.oneof(
   fc.record({
     type: fc.constant("showNotes" as const),
     q: fc.constantFrom(...QUERIES),
+    view: fc.constantFrom(...VIEWS),
     layout: fc.constantFrom(...LAYOUTS),
+    space: fc.constantFrom(...SPACES),
   }),
   fc.record({ type: fc.constant("openNote" as const), id: fc.constantFrom(...NOTES) }),
   fc.constant({ type: "closeNote" as const }),
   fc.record({ type: fc.constant("replaceQuery" as const), q: fc.constantFrom(...QUERIES) }),
   fc.record({ type: fc.constant("replaceLayout" as const), layout: fc.constantFrom(...LAYOUTS) }),
+  fc.record({ type: fc.constant("replaceSpace" as const), space: fc.constantFrom(...SPACES) }),
   fc.constant({ type: "back" as const }),
   fc.constant({ type: "forward" as const }),
 );
@@ -93,22 +99,23 @@ function parseHref(href: string) {
             ? "settings"
             : "home";
   if (page !== "notes" && page !== "home")
-    return { page, q: "", layout: null, note: null, view: null };
+    return { page, q: "", layout: null, note: null, view: null, space: null };
   const q = url.searchParams.get("q") ?? "";
   const layout = url.searchParams.get("layout") || null;
   const note = url.searchParams.get("note") || null;
   const view = url.searchParams.get("view") || null;
-  if (page === "home" && !q && !layout && !note && !view)
-    return { page: "home" as const, q: "", layout: null, note: null, view: null };
-  return { page: "notes" as const, q, layout, note, view };
+  const space = url.searchParams.get("space") || null;
+  if (page === "home" && !q && !layout && !note && !view && !space)
+    return { page: "home" as const, q: "", layout: null, note: null, view: null, space: null };
+  return { page: "notes" as const, q, layout, note, view, space };
 }
 
 law(
   "router: history entries never duplicate on push, replace never pushes, and Back/Forward round-trips",
   {
     statement:
-      "Every push navigation to a new URL appends one history entry (truncating forward entries); navigating to the current URL never pushes a duplicate; in-place query/layout replacements never change stack length and are ignored off /notes; every popstate restores the exact route of location without emitting push or replace, and walking Back to the start and Forward to the end visits every entry cleanly.",
-    authority: "#148; src/web/lib/router.ts",
+      "Every push navigation to a new URL appends one history entry (truncating forward entries); navigating to the current URL never pushes a duplicate; in-place query/layout/Space replacements never change stack length and are ignored off /notes; opening and closing a note keeps the search, view and Space it was opened from; a view is pending only when an address named it (opened at, or popped to), never because an in-app navigation did; every popstate restores the exact route of location without emitting push or replace, and walking Back to the start and Forward to the end visits every entry cleanly.",
+    authority: "#148, #25; src/web/lib/router.ts",
     limits:
       "Single tab, pure Router state machine against FakeHistory (browser DOM/React wiring is in test/e2e/navigation.test.ts).",
     inputs: fc.record({
@@ -117,6 +124,7 @@ law(
         "/notes",
         "/notes?layout=list",
         "/notes?q=%23task&layout=board",
+        "/notes?view=Tasks&layout=sections&space=s1",
         "/?note=n1",
         "/settings",
       ),
@@ -130,6 +138,8 @@ law(
       "popped-forward",
       "off-notes-replace-ignored",
       "legacy-initial",
+      "view-kept-by-note",
+      "view-popped-to",
     ],
     constructed: [
       {
@@ -141,8 +151,8 @@ law(
             { type: "go", page: "home" },
             { type: "go", page: "settings" },
             { type: "go", page: "settings" },
-            { type: "showNotes", q: "#task", layout: "board" },
-            { type: "showNotes", q: "#task", layout: "board" },
+            { type: "showNotes", q: "", view: "Tasks", layout: "board", space: null },
+            { type: "showNotes", q: "", view: "Tasks", layout: "board", space: null },
           ],
         },
       },
@@ -165,13 +175,26 @@ law(
         input: {
           initial: "/",
           ops: [
-            { type: "showNotes", q: "#task", layout: "board" },
+            { type: "showNotes", q: "", view: "Tasks", layout: "board", space: null },
             { type: "openNote", id: "n1" },
             { type: "openNote", id: "n2" },
             { type: "back" },
             { type: "forward" },
             { type: "back" },
             { type: "go", page: "trash" },
+          ],
+        },
+      },
+      {
+        name: "a note opened from a view in a Space keeps both, and Back to the view has it applied again",
+        enters: ["view-kept-by-note", "view-popped-to"],
+        input: {
+          initial: "/",
+          ops: [
+            { type: "showNotes", q: "", view: "Tasks", layout: "board", space: "s1" },
+            { type: "openNote", id: "n1" },
+            { type: "closeNote" },
+            { type: "back" },
           ],
         },
       },
@@ -199,6 +222,7 @@ law(
         const beforePushes = fake.pushes;
         const beforeReplaces = fake.replaces;
         const beforePopSeq = router.get().popSeq;
+        const beforePending = router.get().pendingView;
         const wasNotes = router.currentRoute().page === "notes";
 
         switch (op.type) {
@@ -206,19 +230,26 @@ law(
             router.go(op.page, fallback);
             break;
           case "showNotes":
-            router.showNotes(op.q, op.layout);
+            router.showNotes({ q: op.q, view: op.view, layout: op.layout, space: op.space });
+            expect(router.get().pendingView).toBeNull();
             break;
           case "openNote":
-            router.openNote(op.id, fallback);
+          case "closeNote": {
+            const { q, view, space } = router.notesRoute();
+            if (op.type === "openNote") router.openNote(op.id, fallback);
+            else router.closeNote(fallback);
+            expect(router.currentRoute()).toMatchObject({ q, view, space });
+            if (view) reach("view-kept-by-note");
             break;
-          case "closeNote":
-            router.closeNote(fallback);
-            break;
+          }
           case "replaceQuery":
             router.replaceNotes({ q: op.q });
             break;
           case "replaceLayout":
             router.replaceNotes({ layout: op.layout });
+            break;
+          case "replaceSpace":
+            router.replaceNotes({ space: op.space });
             break;
           case "back":
             if (fake.back()) {
@@ -243,7 +274,14 @@ law(
         // Every route matches location after every operation.
         expect(router.currentRoute()).toEqual(parseHref(fake.href()));
 
-        if (op.type === "replaceQuery" || op.type === "replaceLayout") {
+        const popped = router.get().popSeq > beforePopSeq;
+        if (popped) expect(router.get().pendingView).toBe(router.currentRoute().view);
+        else if (beforePending === null) expect(router.get().pendingView).toBeNull();
+        if (popped && router.get().pendingView) reach("view-popped-to");
+        router.settleView();
+        expect(router.get().pendingView).toBeNull();
+
+        if (op.type.startsWith("replace")) {
           // In-place updates NEVER push.
           expect(fake.pushes).toBe(beforePushes);
           expect(fake.stack.length).toBe(beforeStackLen);
@@ -292,17 +330,19 @@ describe("Router helpers", () => {
   test("replaceRoute updates href in place without pushing and updates notesRoute", () => {
     const fake = new FakeHistory("/?text=shared");
     const router = new Router(fake);
-    router.replaceRoute({ page: "notes", q: "", layout: "list", note: null, view: null });
-    expect(fake.pushes).toBe(0);
-    expect(fake.replaces).toBe(1);
-    expect(fake.href()).toBe("/notes?layout=list");
-    expect(router.notesRoute()).toEqual({
-      page: "notes",
+    const route = {
+      page: "notes" as const,
       q: "",
       layout: "list",
       note: null,
       view: null,
-    });
+      space: null,
+    };
+    router.replaceRoute(route);
+    expect(fake.pushes).toBe(0);
+    expect(fake.replaces).toBe(1);
+    expect(fake.href()).toBe("/notes?layout=list");
+    expect(router.notesRoute()).toEqual(route);
   });
 
   test("finishOpening only clears the matching note id", () => {

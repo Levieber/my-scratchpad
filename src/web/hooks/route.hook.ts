@@ -40,11 +40,9 @@ export function go(next: Page) {
 }
 
 /** Navigates to the notes list for All notes or a saved view, pushing one history entry. */
-export function navigateNotes(q: string, layout: string | null) {
-  return router.showNotes(q, layout);
-}
+export const navigateNotes = router.showNotes;
 
-/** Navigates to a note on `/notes` (keeping list query/layout), pushing one history entry. */
+/** Navigates to a note on `/notes` (keeping what the list shows), pushing one history entry. */
 export function navigateToNote(id: string) {
   return router.openNote(id, fallbackLayout());
 }
@@ -62,6 +60,7 @@ export function replaceToNotes() {
     layout: fallbackLayout(),
     note: null,
     view: null,
+    space: null,
   });
 }
 
@@ -71,5 +70,6 @@ export function showInAddress(patch: Partial<Omit<Route, "page">>) {
 }
 
 export const popRoute = router.pop;
+export const settleView = router.settleView;
 export const setOpeningNote = router.setOpening;
 export const finishOpeningNote = router.finishOpening;
