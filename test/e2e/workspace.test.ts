@@ -241,15 +241,102 @@ describeE2E("the workspace", () => {
     await rail(page).getByRole("link", { name: "Tracked things" }).waitFor();
   });
 
-  test("the list keeps a reading column; the grid, the table and the board take the canvas", async () => {
-    await app.api.create({ title: "Wide or not", body: "", tags: [] });
+  // #133 put the header and toolbar in the list's column too, so they jumped whenever the layout
+  // changed; the prototype keeps them still on the canvas and narrows only what is read.
+  test("the header and toolbar never move between layouts; the list and the pages read in a column, the grid, the table and the board fill the canvas", async () => {
+    const top = await app.api.create({ title: "Wide or not", body: "", tags: [] });
+    await app.api.create({ title: "Under it", body: "", tags: [], parent_id: top.id });
     const page = await app.open(1280);
-    await page.locator("nav[aria-label=Notes][data-layout=list]").waitFor();
-    const listWidth = (await box(page, "nav[aria-label=Notes]"))!.width;
-    expect(listWidth).toBeLessThanOrEqual(840);
-    await page.getByRole("radio", { name: "Grid" }).click();
-    await page.locator("nav[aria-label=Notes][data-layout=grid]").waitFor();
-    expect((await box(page, "nav[aria-label=Notes]"))!.width).toBeGreaterThan(900);
+    const frame = () =>
+      Promise.all([
+        box(page, "[data-slot=pad-page-header] h1"),
+        box(page, "[data-slot=pad-page-toolbar]"),
+        box(page, "[data-slot=pad-page-toolbar] [role=radiogroup][aria-label=Layout]"),
+      ]);
+    const widths: Record<string, number> = {};
+    let first: Awaited<ReturnType<typeof frame>> | null = null;
+    for (const [name, layout] of [
+      ["List", "list"],
+      ["Grid", "grid"],
+      ["Table", "table"],
+      ["Board", "board"],
+      ["Pages", "pages"],
+    ] as const) {
+      await page.getByRole("radio", { name }).click();
+      await page.locator(`nav[aria-label=Notes][data-layout=${layout}]`).waitFor();
+      const now = await frame();
+      first ??= now;
+      expect(now).toEqual(first);
+      widths[layout] = (await box(page, "[data-slot=pad-page-body]"))!.width;
+    }
+    // The toolbar spans the canvas beside the rail, whatever is shown under it.
+    expect(first![1]!.width).toBeGreaterThan(900);
+    for (const layout of ["list", "pages"]) expect(widths[layout]).toBeLessThanOrEqual(840);
+    for (const layout of ["grid", "table", "board"]) expect(widths[layout]).toBeGreaterThan(900);
+    // A column is centred on the canvas, under the toolbar.
+    await page.getByRole("radio", { name: "List" }).click();
+    const body = (await box(page, "[data-slot=pad-page-body]"))!;
+    const bar = first![1]!;
+    expect(Math.abs(body.left + body.right - (bar.left + bar.right)) / 2).toBeLessThanOrEqual(2);
+
+    // On a large screen the frame stops at 1440 px, centred on the canvas, so the title and the
+    // Layout picker stay near what they shape; the list's column stays centred under them.
+    await page.setViewportSize({ width: 2560, height: 1440 });
+    const main = (await box(page, "[data-slot=pad-page]"))!;
+    const wide = (await box(page, "[data-slot=pad-page-toolbar]"))!;
+    expect(wide.width).toBeLessThanOrEqual(1440);
+    expect(Math.abs(wide.left + wide.right - (main.left + main.right)) / 2).toBeLessThanOrEqual(2);
+    const column = (await box(page, "[data-slot=pad-page-body]"))!;
+    expect(Math.abs(column.left + column.right - (wide.left + wide.right)) / 2).toBeLessThanOrEqual(
+      2,
+    );
+    await page.getByRole("radio", { name: "Table" }).click();
+    await page.locator("nav[aria-label=Notes][data-layout=table]").waitFor();
+    expect((await box(page, "[data-slot=pad-page-body]"))!.width).toBeLessThanOrEqual(1440);
+  });
+
+  test("the table is one framed sheet, and the pages are framed rows under a labelled section", async () => {
+    const top = await app.api.create({ title: "Framed page", body: "", tags: ["sheet"] });
+    await app.api.create({ title: "Framed child", body: "", tags: [], parent_id: top.id });
+    const page = await app.open(1280, "/?layout=table&q=%23sheet");
+    await page.locator("nav[aria-label=Notes][data-layout=table]").waitFor();
+    const table = await page.evaluate(() => {
+      const sheet = document.querySelector("[data-slot=pad-table]")!;
+      const s = getComputedStyle(sheet);
+      const th = getComputedStyle(sheet.querySelector("th button")!);
+      const head = getComputedStyle(sheet.querySelector("thead tr")!);
+      const card = getComputedStyle(document.querySelector("[data-slot=pad-page-body]")!);
+      return {
+        border: s.borderTopWidth,
+        radius: parseFloat(s.borderTopLeftRadius),
+        background: s.backgroundColor,
+        page: card.backgroundColor,
+        headBackground: head.backgroundColor,
+        transform: th.textTransform,
+        tag:
+          sheet.querySelector("td[data-column=tags] [data-slot=pad-meta-badge]")?.textContent ??
+          null,
+      };
+    });
+    expect(table.border).toBe("1px");
+    expect(table.radius).toBeGreaterThan(0);
+    // A card's surface on the page, the column names on a muted band, in capitals.
+    expect(table.background).not.toBe(table.page);
+    expect(table.headBackground).not.toBe(table.background);
+    expect(table.transform).toBe("uppercase");
+    expect(table.tag).toBe("#sheet");
+
+    await page.getByRole("radio", { name: "Pages" }).click();
+    const tree = page.getByRole("region", { name: /^Pages/ });
+    await tree.getByRole("list", { name: "Pages" }).waitFor();
+    const node = tree.locator("[data-slot=pad-row]").filter({ hasText: "Framed page" });
+    expect(await node.textContent()).toContain("1 page");
+    const framed = await node.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { border: s.borderTopWidth, color: s.borderTopColor, transparent: "rgba(0, 0, 0, 0)" };
+    });
+    expect(framed.border).toBe("1px");
+    expect(framed.color).not.toBe(framed.transparent);
   });
 
   test("grid cards in a row are one height, their meta at the bottom in two lines at most", async () => {

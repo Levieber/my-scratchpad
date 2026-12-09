@@ -1,5 +1,6 @@
 import { BookmarkPlusIcon, PlusIcon } from "lucide-react";
 
+import type { Layout } from "@/shared/layouts";
 import { useShownLayout } from "@/web/components/notes/note-layout";
 import { Notes } from "@/web/components/notes/notes";
 import { NotesToolbar } from "@/web/components/notes/notes-toolbar";
@@ -10,10 +11,14 @@ import { useSearch } from "@/web/hooks/search.hook";
 import { startNote } from "@/web/hooks/show-notes.hook";
 import { namingView, useActiveView } from "@/web/hooks/views.hook";
 
+/** The layouts read down a column rather than scanned across the canvas. */
+const READ: ReadonlySet<Layout> = new Set(["list", "pages"]);
+
 /**
  * The notes on one page: its title (every note, a saved view's name, or a search), what shapes
- * them, then the notes. A list keeps a reading column; cards, a table, a board and the pages'
- * tree take the canvas.
+ * them, then the notes. The title and what shapes them span the canvas (up to `wide`, centred on a
+ * large screen) whatever the layout, so switching never moves them; what is read (the list, the
+ * pages' tree) keeps a column centred under them, while cards, a table and a board take their width.
  */
 export function NotesPage() {
   const { q } = useSearch();
@@ -33,7 +38,8 @@ export function NotesPage() {
   ];
   return (
     <Page
-      width={shown === "list" ? "list" : "full"}
+      width="wide"
+      bodyWidth={READ.has(shown) ? "list" : undefined}
       header={
         <PageHeader
           title={view ? view.name : searching ? "Search" : "All notes"}

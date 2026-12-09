@@ -30,12 +30,13 @@ describeE2E("scrolling", () => {
     expect(body!.right - body!.left).toBeLessThanOrEqual(840);
     expect(body!.left).toBeGreaterThan(248);
     expect(body!.scrollbar).toBeGreaterThan(0);
-    // The toolbar keeps the same gutter, so a row ends where the layout picker does.
-    const edge = async (el: ReturnType<typeof page.locator>) =>
-      Math.round((await el.boundingBox())!.x + (await el.boundingBox())!.width);
-    expect(await edge(list.getByRole("listitem").first())).toBe(
-      await edge(page.getByRole("radiogroup", { name: "Layout" })),
-    );
+    // #113: the toolbar spans the canvas in every layout, so it stays put when the layout
+    // changes; the list's column is centred under it.
+    const toolbar = (await page.locator("[data-slot=pad-page-toolbar]").boundingBox())!;
+    expect(toolbar.width).toBeGreaterThan(840);
+    expect(
+      Math.abs(body!.left + body!.right - (2 * toolbar.x + toolbar.width)) / 2,
+    ).toBeLessThanOrEqual(2);
   }, 30_000);
 
   test("a note open on the canvas: the page itself never scrolls", async () => {
