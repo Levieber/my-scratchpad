@@ -260,8 +260,8 @@ describeE2E("the workspace", () => {
   });
 
   // #133 put the header and toolbar in the list's column too, so they jumped whenever the layout
-  // changed; the prototype keeps them still on the canvas and narrows only what is read.
-  test("the header and toolbar never move between layouts; the list and the pages read in a column, the grid, the table and the board fill the canvas", async () => {
+  // changed. Now one frame holds every layout: it's centred already, so none sits narrower in it.
+  test("the header and toolbar never move between layouts, and every layout fills the frame under them", async () => {
     const top = await app.api.create({ title: "Wide or not", body: "", tags: [] });
     await app.api.create({ title: "Under it", body: "", tags: [], parent_id: top.id });
     const page = await app.open(1280);
@@ -271,46 +271,44 @@ describeE2E("the workspace", () => {
         box(page, "[data-slot=pad-page-toolbar]"),
         box(page, "[data-slot=pad-page-toolbar] [role=radiogroup][aria-label=Layout]"),
       ]);
-    const widths: Record<string, number> = {};
-    let first: Awaited<ReturnType<typeof frame>> | null = null;
-    for (const [name, layout] of [
+    /** The body's edges are the toolbar's: the layout fills the frame. */
+    const fills = async () => {
+      const [body, bar] = [
+        (await box(page, "[data-slot=pad-page-body]"))!,
+        (await box(page, "[data-slot=pad-page-toolbar]"))!,
+      ];
+      expect(Math.abs(body.left - bar.left)).toBeLessThanOrEqual(1);
+      expect(Math.abs(body.right - bar.right)).toBeLessThanOrEqual(1);
+    };
+    const layouts = [
       ["List", "list"],
       ["Grid", "grid"],
       ["Table", "table"],
       ["Board", "board"],
       ["Pages", "pages"],
-    ] as const) {
+    ] as const;
+    const first = await frame();
+    for (const [name, layout] of layouts) {
       await page.getByRole("radio", { name }).click();
       await page.locator(`nav[aria-label=Notes][data-layout=${layout}]`).waitFor();
-      const now = await frame();
-      first ??= now;
-      expect(now).toEqual(first);
-      widths[layout] = (await box(page, "[data-slot=pad-page-body]"))!.width;
+      expect(await frame()).toEqual(first);
+      await fills();
     }
     // The toolbar spans the canvas beside the rail, whatever is shown under it.
-    expect(first![1]!.width).toBeGreaterThan(900);
-    for (const layout of ["list", "pages"]) expect(widths[layout]).toBeLessThanOrEqual(840);
-    for (const layout of ["grid", "table", "board"]) expect(widths[layout]).toBeGreaterThan(900);
-    // A column is centred on the canvas, under the toolbar.
-    await page.getByRole("radio", { name: "List" }).click();
-    const body = (await box(page, "[data-slot=pad-page-body]"))!;
-    const bar = first![1]!;
-    expect(Math.abs(body.left + body.right - (bar.left + bar.right)) / 2).toBeLessThanOrEqual(2);
+    expect(first[1]!.width).toBeGreaterThan(900);
 
     // On a large screen the frame stops at 1440 px, centred on the canvas, so the title and the
-    // Layout picker stay near what they shape; the list's column stays centred under them.
+    // Layout picker stay near what they shape; every layout still fills it.
     await page.setViewportSize({ width: 2560, height: 1440 });
     const main = (await box(page, "[data-slot=pad-page]"))!;
     const wide = (await box(page, "[data-slot=pad-page-toolbar]"))!;
     expect(wide.width).toBeLessThanOrEqual(1440);
     expect(Math.abs(wide.left + wide.right - (main.left + main.right)) / 2).toBeLessThanOrEqual(2);
-    const column = (await box(page, "[data-slot=pad-page-body]"))!;
-    expect(Math.abs(column.left + column.right - (wide.left + wide.right)) / 2).toBeLessThanOrEqual(
-      2,
-    );
-    await page.getByRole("radio", { name: "Table" }).click();
-    await page.locator("nav[aria-label=Notes][data-layout=table]").waitFor();
-    expect((await box(page, "[data-slot=pad-page-body]"))!.width).toBeLessThanOrEqual(1440);
+    for (const [name, layout] of layouts) {
+      await page.getByRole("radio", { name }).click();
+      await page.locator(`nav[aria-label=Notes][data-layout=${layout}]`).waitFor();
+      await fills();
+    }
   });
 
   test("the table is one framed sheet, and the pages are framed rows under a labelled section", async () => {

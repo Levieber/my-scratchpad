@@ -12,9 +12,9 @@ import { namingView, useActiveView } from "@/web/hooks/views.hook";
 
 /**
  * The notes on one page: its title (every note, a saved view's name, or a search), what shapes
- * them, then the notes. The title and what shapes them span the canvas (up to `wide`, centred on a
- * large screen) whatever the layout, so switching never moves them; what is read (the list, the
- * pages' tree) keeps a column centred under them, while cards, a table and a board take their width.
+ * them, then the notes. All three span the canvas (up to `wide`, centred on a large screen) in
+ * every layout: switching never moves the title or the controls, and no layout sits narrower in a
+ * frame that is centred already.
  */
 export function NotesPage() {
   const { q } = useSearch();
@@ -35,8 +35,6 @@ export function NotesPage() {
   return (
     <Page
       width="wide"
-      // What is read down (the list, the pages) keeps a column; the rest takes the width.
-      bodyWidth={shown === "list" || shown === "pages" ? "list" : undefined}
       header={
         <PageHeader
           title={view ? view.name : searching ? "Search" : "All notes"}

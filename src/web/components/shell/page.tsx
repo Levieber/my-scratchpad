@@ -21,13 +21,10 @@ const WIDTH = {
 /**
  * One screen of the app: its header, an optional toolbar, then its body, the one column that
  * scrolls. The three share the column's width and gutter, so their edges line up, and the page
- * itself never scrolls (`h-full`, the shell's row). A page whose body changes shape (the notes,
- * by layout) keeps its header and toolbar at `width` and narrows its body alone (`bodyWidth`),
- * centred under them, so they never move when it does.
+ * itself never scrolls (`h-full`, the shell's row).
  */
 export function Page({
   width,
-  bodyWidth,
   header,
   toolbar,
   keepPlace,
@@ -35,8 +32,6 @@ export function Page({
   children,
 }: {
   width: keyof typeof WIDTH;
-  /** The body's own column, centred under a wider header and toolbar; `width` when left out. */
-  bodyWidth?: keyof typeof WIDTH | undefined;
   /** A `PageHeader`. */
   header: ReactNode;
   /** A `PageToolbar`, between the header and the body. */
@@ -65,7 +60,6 @@ export function Page({
         data-slot="pad-page-body"
         className={cn(
           "flex min-h-0 flex-1 scroll-column flex-col gap-6 pt-2 pb-6 max-wide:gap-5",
-          bodyWidth && WIDTH[bodyWidth],
           className,
         )}
       >
