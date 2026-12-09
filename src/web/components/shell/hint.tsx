@@ -9,6 +9,8 @@ import {
 } from "@/web/components/ui/tooltip";
 import { keysOf } from "@/web/lib/keys";
 
+export { Kbd };
+
 export function TooltipProvider(props: ComponentProps<typeof BaseTooltipProvider>) {
   return <BaseTooltipProvider {...props} />;
 }

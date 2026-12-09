@@ -44,7 +44,7 @@ function PromptBody({
   return (
     <section
       aria-label="Update links"
-      className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-caption"
+      className="flex flex-wrap items-center gap-2 rounded-lg border border-border border-l-3 border-l-primary bg-card px-3 py-2 text-caption"
     >
       <Checkbox
         fieldClassName="min-w-0 flex-1"

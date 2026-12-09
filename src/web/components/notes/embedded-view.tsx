@@ -11,6 +11,7 @@ import { useEmbedOptions } from "@/web/hooks/view-option.hook";
 import { useWide } from "@/web/hooks/wide.hook";
 import type { View } from "@/web/lib/api";
 import { session } from "@/web/lib/session";
+import { cn } from "@/web/lib/utils";
 
 /**
  * A `pad-view` block (shared/embeds.ts) shown live in the Read view: its search's notes, in its
@@ -27,7 +28,7 @@ export function EmbeddedView({ embed }: { embed: Embed }) {
   return (
     <section
       aria-label={`Embedded view: ${label}`}
-      className="my-3 rounded-lg border border-border p-2 text-base/normal"
+      className="my-3 overflow-hidden rounded-lg border border-border bg-background text-base/normal"
     >
       {query === undefined ? (
         <ListMessage className="p-1">No saved view is named “{embed.view}”.</ListMessage>
@@ -55,8 +56,13 @@ function Shown({
   const wide = useWide();
   return (
     <>
-      <header className="mb-1 flex items-center gap-2 px-1">
-        <h3 className="min-w-0 flex-1 truncate text-xs font-semibold text-muted-foreground">
+      <header className="flex items-center gap-2 border-b border-border px-3 py-1.5">
+        <h3
+          className={cn(
+            "min-w-0 flex-1 truncate text-xs font-semibold text-muted-foreground",
+            !embed.view && "font-mono",
+          )}
+        >
           {label}
         </h3>
         <QuietButton
@@ -69,19 +75,21 @@ function Shown({
           Open as search
         </QuietButton>
       </header>
-      <NoteLayout
-        layout={shownLayout(embed.layout ?? view?.layout ?? null).layout}
-        listed={listed}
-        settings={{
-          editable: true,
-          here: listed.currentId,
-          sections: false,
-          roomy: false,
-          compact: true,
-          columns: TABLE_COLUMNS,
-          options,
-        }}
-      />
+      <div className="p-2">
+        <NoteLayout
+          layout={shownLayout(embed.layout ?? view?.layout ?? null).layout}
+          listed={listed}
+          settings={{
+            editable: true,
+            here: listed.currentId,
+            sections: false,
+            roomy: false,
+            compact: true,
+            columns: TABLE_COLUMNS,
+            options,
+          }}
+        />
+      </div>
     </>
   );
 }

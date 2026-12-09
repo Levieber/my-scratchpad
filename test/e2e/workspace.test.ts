@@ -297,13 +297,14 @@ describeE2E("the workspace", () => {
     // The toolbar spans the canvas beside the rail, whatever is shown under it.
     expect(first[1]!.width).toBeGreaterThan(900);
 
-    // On a large screen the frame stops at 1440 px, centred on the canvas, so the title and the
-    // Layout picker stay near what they shape; every layout still fills it.
+    // On a large screen the frame fills the canvas beside the rail rather than capping and
+    // centring; every layout stretches cleanly across it.
     await page.setViewportSize({ width: 2560, height: 1440 });
     const main = (await box(page, "[data-slot=pad-page]"))!;
     const wide = (await box(page, "[data-slot=pad-page-toolbar]"))!;
-    expect(wide.width).toBeLessThanOrEqual(1440);
-    expect(Math.abs(wide.left + wide.right - (main.left + main.right)) / 2).toBeLessThanOrEqual(2);
+    expect(wide.width).toBeGreaterThan(1800);
+    expect(Math.abs(wide.left - main.left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(wide.right - main.right)).toBeLessThanOrEqual(1);
     for (const [name, layout] of layouts) {
       await page.getByRole("radio", { name }).click();
       await page.locator(`nav[aria-label=Notes][data-layout=${layout}]`).waitFor();

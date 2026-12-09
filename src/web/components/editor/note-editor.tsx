@@ -41,7 +41,7 @@ function ReadView({ value, onChange, readOnly, noteId }: NoteEditorProps) {
     [value, onChange],
   );
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-1.5 py-1 text-base/[1.6] wrap-break-word">
+    <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4 text-base/[1.6] wrap-break-word max-wide:px-3.5 max-wide:py-3">
       {value.trim() ? (
         <Suspense fallback={<p className="text-xs text-muted-foreground">Loading…</p>}>
           <NoteMarkdown

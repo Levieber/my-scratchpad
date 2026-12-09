@@ -27,7 +27,7 @@ import { session } from "@/web/lib/session";
  * same rules, as the toolbar shows on a wide screen (editor-toolbar.tsx).
  */
 export function EditorMenu({ className }: { className?: string }) {
-  const { draft, current, showHistory } = useEditor();
+  const { draft, current } = useEditor();
   const pin = usePinOf()(current?.id);
   const togglePin = usePinToggle();
   const shared = useShareOf()(current?.id) !== undefined;
@@ -40,6 +40,7 @@ export function EditorMenu({ className }: { className?: string }) {
       onAction={(action) => {
         if (action === "pin" && current) togglePin(current);
         else if (action === "share" && current) shareNote(current);
+        else if (action === "history") void session.toggleHistory();
         else if (action === "delete") removeNote();
       }}
     >
@@ -65,16 +66,11 @@ export function EditorMenu({ className }: { className?: string }) {
           <Link2Icon />
           {shared ? "Shared link…" : "Share…"}
         </MenuItem>
-        {/* Unlike Reference, a setting of the note, History opens a screen: the menu goes. */}
-        <MenuCheckboxItem
-          closeOnClick
-          value={showHistory}
-          disabled={notOnServer}
-          onValueChange={() => void session.toggleHistory()}
-        >
+        {/* History opens a page of its own: a navigation item, not a toggle. */}
+        <MenuItem value="history" disabled={notOnServer}>
           <HistoryIcon />
           History
-        </MenuCheckboxItem>
+        </MenuItem>
         <MenuSeparator />
         <MenuItem value="delete" destructive>
           <Trash2Icon />

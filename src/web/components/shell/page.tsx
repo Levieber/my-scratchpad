@@ -5,19 +5,19 @@ import { Hint } from "@/web/components/shell/hint";
 import { Menu, MenuContent, MenuItem, MoreActionsTrigger } from "@/web/components/shell/menu";
 import { SectionLabel } from "@/web/components/shell/section-label";
 import { useKeptPlace } from "@/web/hooks/kept-place.hook";
+import { useWide } from "@/web/hooks/wide.hook";
 import { ariaKeysOf } from "@/web/lib/keys";
 import { cn } from "@/web/lib/utils";
 
 const APP = "Scratchpad";
 
-// How wide a page's column grows: a reading sheet, a list, or the canvas up to where a board or a
-// table spreads too far from the title and controls to read as one. A screen that isn't a Page
-// (the open note, the shared page) reads its column from here too, so a note reads the same
-// everywhere.
+// How wide a page's column grows: a reading sheet (Settings, a standalone shared page), a compact
+// list, or the full canvas beside the rail (notes in every layout, the note editor, History) so
+// grids, tables, lists and writing stretch naturally on large monitors.
 export const WIDTH = {
   reading: "[--column:740px]",
   list: "[--column:840px]",
-  wide: "[--column:1440px]",
+  wide: "[--column:none]",
 } as const;
 
 /** The space between a column's edge and its text: less on a phone. */
@@ -125,6 +125,7 @@ export function PageHeader({
     heading.current?.focus();
   }, []);
 
+  const wide = useWide();
   const primary = actions.filter((a) => a.primary);
   const rest = actions.filter((a) => !a.primary);
   const button = (a: PageAction) => {
@@ -150,48 +151,51 @@ export function PageHeader({
     );
   };
 
+  const crumbs = breadcrumbs && (
+    <nav aria-label="Breadcrumbs" className="flex min-w-0 items-center text-caption">
+      {breadcrumbs}
+    </nav>
+  );
+
   return (
     <header
       data-slot="pad-page-header"
-      className="flex aligned-column items-center gap-2 pt-3.5 pb-2.5 max-wide:pt-2.5 max-wide:pb-2"
+      className="flex aligned-column flex-col gap-1 pt-3.5 pb-2.5 max-wide:pt-2.5 max-wide:pb-2"
     >
-      {leading}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {breadcrumbs && (
-          <nav aria-label="Breadcrumbs" className="flex min-w-0 text-caption">
-            {breadcrumbs}
-          </nav>
+      {/* On a phone breadcrumbs take their own line above so the title and action keep the row. */}
+      {!wide && crumbs}
+      <div className="flex min-w-0 items-center gap-2">
+        {leading}
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1">
+          {wide && crumbs}
+          <h1
+            ref={heading}
+            tabIndex={-1}
+            className="min-w-0 truncate text-title font-bold outline-none max-wide:text-base"
+          >
+            {title}
+          </h1>
+        </div>
+        {rest.length > 0 && (
+          <div className="flex flex-none items-center gap-1 max-wide:hidden">
+            {rest.map(button)}
+          </div>
         )}
-        <h1
-          ref={heading}
-          tabIndex={-1}
-          className="truncate text-title font-bold outline-none max-wide:text-base"
-        >
-          {title}
-        </h1>
+        {primary.map(button)}
+        {rest.length > 0 && (
+          <Menu onAction={onAction}>
+            <MoreActionsTrigger className="wide:hidden" />
+            <MenuContent align="end" className="w-auto min-w-48">
+              {rest.map(({ value, label, icon, destructive, disabled }) => (
+                <MenuItem key={value} value={value} destructive={destructive} disabled={disabled}>
+                  {icon}
+                  {label}
+                </MenuItem>
+              ))}
+            </MenuContent>
+          </Menu>
+        )}
       </div>
-      {rest.length > 0 && (
-        <div className="flex flex-none items-center gap-1 max-wide:hidden">{rest.map(button)}</div>
-      )}
-      {primary.map(button)}
-      {rest.length > 0 && (
-        <Menu onAction={onAction}>
-          <MoreActionsTrigger className="wide:hidden" />
-          <MenuContent align="end" className="w-auto min-w-48">
-            {rest.map((a) => (
-              <MenuItem
-                key={a.value}
-                value={a.value}
-                destructive={a.destructive}
-                disabled={a.disabled}
-              >
-                {a.icon}
-                {a.label}
-              </MenuItem>
-            ))}
-          </MenuContent>
-        </Menu>
-      )}
     </header>
   );
 }

@@ -13,7 +13,7 @@ import { cn } from "@/web/lib/utils";
 // muted and struck. The bar sits in the article's padding, so marked text lines up with the text
 // around it; a mark's first and last block keep no outer margin, so the bar fits what it marks.
 const MARK =
-  "-mx-2 my-1 block border-l-3 pr-2 pl-[calc(--spacing(2)-3px)] *:first:mt-0 *:last:mb-0";
+  "-mx-3 my-1.5 block border-l-3 pr-3 pl-[calc(--spacing(3)-3px)] *:first:mt-0 *:last:mb-0";
 const BAR = {
   added: "border-success no-underline",
   removed: "border-destructive text-muted-foreground line-through decoration-destructive",
@@ -44,7 +44,7 @@ export function HistoryChanges({
     () => markChanges(previous?.body ?? "", revision.body),
     [previous?.body, revision.body],
   );
-  // A blank run renders as nothing (a tint around nothing would read as a change to nothing), so a
+  // A blank run renders as nothing (a bar beside nothing would read as a change to nothing), so a
   // change of only blank lines is said rather than shown.
   const shown = runs.filter((r) => r.lines.some((l) => l.trim()));
   const message = !runs.some((r) => r.mark !== "kept")

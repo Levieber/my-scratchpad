@@ -23,15 +23,15 @@ export function SnapshotSuspense({ children }: { children: ReactNode }) {
   );
 }
 
-/** How each mark looks, in the header and the text alike. */
-export const MARK_TINT: Record<Mark, string> = {
+/** How each mark looks on badges in a revision's header. */
+const MARK_TINT: Record<Mark, string> = {
   kept: "",
   removed: "bg-destructive/14 line-through decoration-destructive",
   added: "bg-success/14 no-underline",
 };
 
 const MARKED_BADGE: Record<Mark, { render?: ReactElement; className: string }> = {
-  kept: { className: "" },
+  kept: { className: "bg-muted text-muted-foreground" },
   removed: { render: <del />, className: cn(MARK_TINT.removed, "text-destructive") },
   added: { render: <ins />, className: cn(MARK_TINT.added, "text-success") },
 };
@@ -84,8 +84,7 @@ function RevisionHeader({
               variant="outline"
               {...MARKED_BADGE[mark]}
               className={cn(
-                mark === "kept" && "text-muted-foreground",
-                MARKED_BADGE[mark].className,
+                mark === "kept" ? "text-muted-foreground" : MARKED_BADGE[mark].className,
               )}
             >
               {label}
@@ -115,10 +114,7 @@ export function RevisionArticle({
   children: ReactNode;
 }) {
   return (
-    <article
-      aria-label={label}
-      className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-border bg-card px-3.5 py-2.5 text-base/[1.6] wrap-break-word"
-    >
+    <article aria-label={label} className="text-base/[1.6] wrap-break-word">
       <RevisionHeader revision={revision} changes={changes} />
       {children}
     </article>
