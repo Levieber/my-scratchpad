@@ -41,6 +41,8 @@ test("what opens later is a chunk of its own, not part of what loads at once", (
   expect(entry).toBeDefined();
   for (const lazy of [
     "src/web/components/settings/settings.tsx",
+    "src/web/components/share/shares-page.tsx",
+    "src/web/components/trash/trash-page.tsx",
     "src/web/components/editor/history.tsx",
     "src/web/components/notes/note-table.tsx",
     "src/web/components/editor/note-markdown.tsx",

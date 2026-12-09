@@ -28,6 +28,12 @@ export const ago = (iso: string) => {
   return new Date(iso).toLocaleDateString();
 };
 
+/** How many whole days remain until `iso` (rounding up); "gone today" once reached. */
+export const daysLeft = (iso: string, now = Date.now()) => {
+  const days = Math.ceil((Date.parse(iso) - now) / 86_400_000);
+  return days <= 0 ? "gone today" : `${plural(days, "day", "days")} left`;
+};
+
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /**

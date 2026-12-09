@@ -23,17 +23,27 @@ describeE2E("contrast", () => {
   const app = useApp();
 
   for (const scheme of ["light", "dark"] as const)
-    test(`in ${scheme}: the list, a note and Settings`, async () => {
-      const [note] = await Promise.all([
+    test(`in ${scheme}: the list, a note, Shared, Trash, Settings and public /s/:token`, async () => {
+      const [note, doomed] = await Promise.all([
         app.api.create({
           title: `Contrast ${scheme}`,
-          body: "Some text, a [link](https://example.com).\n\n- [ ] to do\n- [x] done",
+          body: "# Contrast\n\nSome text, a [link](https://example.com), [[Unshared target]].\n\n- [ ] to do\n- [x] done",
           tags: ["contrast", "status:todo"],
           kind: "reference",
         }),
+        app.api.create({ title: `Deleted ${scheme}`, body: "gone" }),
         app.api.saveView({ name: `View ${scheme}`, query: "#contrast" }),
       ]);
-      await app.api.update(note.id, { body: "Changed." }, "someone-else");
+      await app.api.update(
+        note.id,
+        { body: `# Contrast\n\nChanged. [[Unshared target]]\n\n- [ ] to do\n- [x] done` },
+        "someone-else",
+      );
+      const { share } = await app.api.share(note.id);
+      await fetch(new URL(`/api/notes/${doomed.id}`, app.server.url), {
+        method: "DELETE",
+        headers: { "x-pad-author": "claude" },
+      });
       const page = await (await app.context(1280)).newPage();
       await page.emulateMedia({ colorScheme: scheme });
       const check = async (screen: string) =>
@@ -54,10 +64,22 @@ describeE2E("contrast", () => {
       await page.getByRole("tab", { name: "Read" }).waitFor();
       await check("history");
 
+      await page.goto("/shared");
+      await page.getByRole("button", { name: `Contrast ${scheme}`, exact: true }).waitFor();
+      await check("shared");
+
+      await page.goto("/trash");
+      await page.getByText(`Deleted ${scheme}`).waitFor();
+      await check("trash");
+
       await page.goto("/settings");
       await page.getByRole("heading", { name: "Data" }).waitFor();
       await check("settings");
-    }, 30_000);
+
+      await page.goto(share.path);
+      await page.getByRole("heading", { name: "Contrast" }).waitFor();
+      await check("public-share");
+    }, 40_000);
 
   test("focus-ring check catches a low-contrast transitioning ring without waiting out its transition", async () => {
     const page = await (await app.context(600)).newPage();

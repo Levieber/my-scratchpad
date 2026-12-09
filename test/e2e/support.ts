@@ -18,7 +18,7 @@ import {
   type Route,
 } from "playwright-core";
 
-import type { NewView, Note, NoteInput, View } from "@/shared/domain";
+import type { NewView, Note, NoteInput, ShareResult, View } from "@/shared/domain";
 
 const chrome = findChrome();
 
@@ -46,7 +46,7 @@ export type App = {
     append: (id: string, text: string) => Promise<Note>;
     saveView: (view: NewView) => Promise<View>;
     /** Shares the note by link (its embeds left out). */
-    share: (id: string) => Promise<unknown>;
+    share: (id: string) => Promise<ShareResult>;
   };
 };
 

@@ -27,18 +27,22 @@ const iconOnly = (page: Page) =>
 describeE2E("consistency", () => {
   const app = useApp();
 
-  test("the rail's Export, Settings and API look alike", async () => {
+  test("the rail's Shared, Trash, Settings, Export and API look alike", async () => {
     await app.api.create({ title: "Footer" });
     const page = await app.open();
-    // The footer's links moved into the rail (#113), as its places.
+    // The utility links sit together in the rail (#113, #115).
     const footer = rail(page);
-    const [exportAll, settings, api] = await Promise.all(
+    const [shared, trash, settings, exportAll, api] = await Promise.all(
       [
-        footer.getByRole("button", { name: "Export all" }),
+        footer.getByRole("link", { name: "Shared" }),
+        footer.getByRole("link", { name: "Trash" }),
         footer.getByRole("link", { name: "Settings" }),
+        footer.getByRole("button", { name: "Export all" }),
         footer.getByRole("link", { name: "API" }),
       ].map(look),
     );
+    expect(shared).toEqual(settings);
+    expect(trash).toEqual(settings);
     expect(exportAll).toEqual(settings);
     expect(api).toEqual(settings);
   });
@@ -89,6 +93,8 @@ describeE2E("consistency", () => {
   for (const [name, path] of [
     ["the list", "/"],
     ["a note", "/?note="],
+    ["Shared", "/shared"],
+    ["Trash", "/trash"],
     ["Settings", "/settings"],
   ] as const)
     test(`every icon-only button in ${name} explains itself on hover`, async () => {

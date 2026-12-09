@@ -22,7 +22,7 @@ const BUILDS = {
   server: (out = "dist/pad-server") => executable("src/server.ts", out, { split: true }),
   mcp: (out = "dist/pad-mcp") => executable("src/mcp-http.ts", out),
   services: (out = "dist/pad-services") => executable("src/services.ts", out, { split: true }),
-  web: () => web("dist/web"),
+  web: (out = "dist/web") => web(out),
 };
 
 const target = positionals[0] ?? "pad";

@@ -41,20 +41,23 @@ describeE2E("focus and keys", () => {
     await page.getByRole("dialog", { name: /Share/ }).waitFor();
   });
 
-  test("opened at Settings, Back to notes shows the list", async () => {
-    await app.api.create({ title: "Seen from the list", body: "x" });
-    const page = await app.open(1280, "/settings");
-    await page.getByRole("button", { name: "Back to notes" }).click();
-    await page.getByRole("button", { name: "Seen from the list", exact: true }).waitFor();
-    expect(new URL(page.url()).pathname).toBe("/");
-  });
+  for (const path of ["/settings", "/shared", "/trash"] as const)
+    test(`opened at ${path}, Back to notes shows the list`, async () => {
+      const title = `Seen from ${path}`;
+      await app.api.create({ title, body: "x" });
+      const page = await app.open(1280, path);
+      await page.getByRole("button", { name: "Back to notes" }).click();
+      await page.getByRole("button", { name: title, exact: true }).waitFor();
+      expect(new URL(page.url()).pathname).toBe("/");
+    });
 
-  test("opened at Settings, a note opened from Shared shows that note", async () => {
-    const note = await app.api.create({ title: "Shared from Settings", body: "the shared body" });
+  test("opened at Shared, a note opened from Shared shows that note", async () => {
+    const note = await app.api.create({ title: "Shared from Shared", body: "the shared body" });
     await app.api.share(note.id);
-    const page = await app.open(1280, "/settings");
-    await page.getByRole("button", { name: "Shared from Settings", exact: true }).click();
+    // Shared was promoted out of /settings into its own /shared page in #115.
+    const page = await app.open(1280, "/shared");
+    await page.getByRole("button", { name: "Shared from Shared", exact: true }).click();
     await page.getByRole("tabpanel").getByText("the shared body").waitFor();
-    expect(await page.getByPlaceholder("Title").inputValue()).toBe("Shared from Settings");
+    expect(await page.getByPlaceholder("Title").inputValue()).toBe("Shared from Shared");
   });
 });

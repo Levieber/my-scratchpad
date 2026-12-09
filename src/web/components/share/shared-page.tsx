@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo } from "react";
 
 import { ListMessage } from "@/web/components/shell/list-message";
+import { MetaBadge } from "@/web/components/shell/meta-badge";
 import { GUTTER, WIDTH } from "@/web/components/shell/page";
 import { useSharedNote } from "@/web/hooks/shares.hook";
 import { ago } from "@/web/lib/listing";
@@ -16,9 +17,10 @@ const NoteMarkdown = lazy(() =>
 );
 
 /**
- * A shared note, for whoever holds its link: the note and nothing of the app around it (no list,
- * no token, no service worker, web/main.tsx). A link to another note, and an embedded view's
- * notes, lead to their own pages when those are shared too; what isn't is said once, under it.
+ * A shared note, for whoever holds its link: a standalone Warm Notebook reading sheet in the
+ * centred reading column (960 px) with no workspace rail or app chrome (web/main.tsx). A link to
+ * another note, and an embedded view's notes, lead to their own pages when those are shared too;
+ * what isn't is said once, under it.
  */
 export function SharedPage({ token }: { token: string }) {
   const { note, problem } = useSharedNote(token);
@@ -28,29 +30,46 @@ export function SharedPage({ token }: { token: string }) {
   }, [note]);
 
   return (
-    // The note's own column (`reading`), so a visitor reads it as its owner does.
+    // The note's own column (`reading`), centred without a workspace rail.
     <main
       data-slot="pad-shared"
-      className={cn("h-dvh scroll-column py-8 max-wide:py-5", GUTTER, WIDTH.reading)}
+      className={cn(
+        "flex h-dvh scroll-column flex-col gap-4 py-6 max-wide:gap-3 max-wide:py-4",
+        GUTTER,
+        WIDTH.reading,
+      )}
     >
       {note ? (
-        <article className="flex flex-col gap-1">
-          <p className="text-xs text-muted-foreground">
-            Shared note · updated {ago(note.updated_at)}
-          </p>
-          <div className="text-base/relaxed">
-            <Suspense fallback={<ListMessage className="p-0">Loading…</ListMessage>}>
-              <NoteMarkdown
-                body={note.body}
-                linkTo={(target) => paths.get(target) ?? null}
-                renderEmbed={(embed) => <SharedEmbed embed={embed} found={note.embeds} />}
-              />
-            </Suspense>
-          </div>
-          {leavesOut(note) && <LeftOut />}
-        </article>
+        <>
+          <header className="flex flex-wrap items-center justify-between gap-2">
+            <MetaBadge variant="muted">Shared note</MetaBadge>
+            <span className="text-xs text-muted-foreground">Updated {ago(note.updated_at)}</span>
+          </header>
+          <article
+            data-slot="pad-shared-sheet"
+            className="flex min-w-0 flex-col gap-1 rounded-lg border border-border bg-card p-6 max-wide:p-4"
+          >
+            <div className="min-w-0 text-base/relaxed">
+              <Suspense fallback={<ListMessage className="p-0">Loading…</ListMessage>}>
+                <NoteMarkdown
+                  body={note.body}
+                  linkTo={(target) => paths.get(target) ?? null}
+                  renderEmbed={(embed) => <SharedEmbed embed={embed} found={note.embeds} />}
+                />
+              </Suspense>
+            </div>
+            {leavesOut(note) && <LeftOut />}
+          </article>
+          <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
+            <span>Shared from Scratchpad</span>
+            <span>Updated {new Date(note.updated_at).toLocaleDateString()}</span>
+          </footer>
+        </>
       ) : problem ? (
-        <section className="flex flex-col gap-2 pt-[20vh] text-center">
+        <section
+          data-slot="pad-shared-sheet"
+          className="my-auto flex flex-col gap-2 rounded-lg border border-border bg-card p-6 text-center max-wide:p-4"
+        >
           <h1 className="text-title font-bold">
             {problem === "gone" ? "This link doesn't work" : "Can't load this note"}
           </h1>
@@ -63,7 +82,7 @@ export function SharedPage({ token }: { token: string }) {
           </p>
         </section>
       ) : (
-        <ListMessage className="pt-[20vh] text-center">Loading…</ListMessage>
+        <ListMessage className="my-auto text-center">Loading…</ListMessage>
       )}
     </main>
   );

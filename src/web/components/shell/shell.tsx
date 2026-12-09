@@ -10,16 +10,22 @@ import { useEditor } from "@/web/hooks/editor.hook";
 import { usePage } from "@/web/hooks/route.hook";
 import { useShortcuts } from "@/web/hooks/shortcuts.hook";
 
-// Most visits never open Settings: a chunk of its own, loaded when opened, wherever the
-// bundler splits (Bun.build with `splitting`). Bun.serve's HTML import doesn't split yet, so the
-// server still sends it in the one chunk (docs/architecture.md, "State in the PWA").
+// Most visits never open Settings, Shared or Trash: chunks of their own, loaded when opened,
+// wherever the bundler splits (Bun.build with `splitting`). Bun.serve's HTML import doesn't split
+// yet, so the server still sends them in the one chunk (docs/architecture.md, "State in the PWA").
 const Settings = lazy(() =>
   import("@/web/components/settings/settings").then((m) => ({ default: m.Settings })),
 );
+const SharesPage = lazy(() =>
+  import("@/web/components/share/shares-page").then((m) => ({ default: m.SharesPage })),
+);
+const TrashPage = lazy(() =>
+  import("@/web/components/trash/trash-page").then((m) => ({ default: m.TrashPage })),
+);
 
 /**
- * The page's frame: the workspace rail beside one page, which is Settings, the open note, or the
- * notes. A note takes the whole canvas, as any page does; the rail is how to move elsewhere.
+ * The page's frame: the workspace rail beside one page, which is Shared, Trash, Settings, the open
+ * note, or the notes. A note takes the whole canvas, as any page does; the rail is how to move.
  */
 export function Shell() {
   useShortcuts();
@@ -33,7 +39,15 @@ export function Shell() {
     <div className="h-dvh pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
       <Workspace>
         <AppRail />
-        {page === "settings" ? (
+        {page === "shared" ? (
+          <Suspense>
+            <SharesPage />
+          </Suspense>
+        ) : page === "trash" ? (
+          <Suspense>
+            <TrashPage />
+          </Suspense>
+        ) : page === "settings" ? (
           <Suspense>
             <Settings />
           </Suspense>

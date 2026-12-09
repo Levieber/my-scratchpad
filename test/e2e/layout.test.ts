@@ -19,12 +19,18 @@ describeE2E("layout", () => {
 
   for (const width of WIDTHS)
     test(`at ${width} px: no sideways scroll, 24 px targets, 16 px fields`, async () => {
-      await app.api.create({
+      const created = await app.api.create({
         title: `A long title that has to wrap somewhere on a phone ${width}`,
         body: "- [ ] one\n- [x] two",
         tags: ["layout", "a-rather-long-tag-name"],
         kind: "reference",
       });
+      const deleted = await app.api.create({
+        title: `Deleted long title on phone ${width}`,
+        body: "x",
+      });
+      await app.api.share(created.id);
+      await fetch(new URL(`/api/notes/${deleted.id}`, app.server.url), { method: "DELETE" });
       const page = await app.open(width);
       const screens: Record<string, string[]> = {};
       screens["list"] = await violations(page);
@@ -83,6 +89,14 @@ describeE2E("layout", () => {
       await page.getByRole("article", { name: "Changes in this version" }).waitFor();
       screens["history changes"] = await violations(page);
 
+      await page.goto("/shared");
+      await page.getByRole("heading", { level: 1, name: "Shared" }).waitFor();
+      screens["shared"] = await violations(page);
+
+      await page.goto("/trash");
+      await page.getByRole("heading", { level: 1, name: "Trash" }).waitFor();
+      screens["trash"] = await violations(page);
+
       await page.goto("/settings");
       await page.getByRole("heading", { name: "Settings" }).waitFor();
       await page.getByRole("heading", { name: "Data" }).waitFor();
@@ -98,6 +112,8 @@ describeE2E("layout", () => {
         history: [],
         "history read": [],
         "history changes": [],
+        shared: [],
+        trash: [],
         settings: [],
       });
       // Every screen of the app, one after the other: past the default 5 s on a CI runner.

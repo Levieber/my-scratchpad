@@ -17,17 +17,15 @@ describe("routes", () => {
   });
 
   test("another page has no parameters", () => {
-    expect(at("/settings?q=x&note=y")).toEqual({
-      page: "settings",
-      q: "",
-      layout: null,
-      note: null,
-    });
+    for (const page of ["shared", "trash", "settings"] as const)
+      expect(at(`/${page}?q=x&note=y`)).toEqual({ page, q: "", layout: null, note: null });
   });
 
   test("leaves out what is empty", () => {
     expect(hrefOf({ page: "notes", q: "  ", layout: null, note: null })).toBe("/");
     expect(hrefOf({ page: "notes", q: "", layout: "grid", note: null })).toBe("/?layout=grid");
+    expect(hrefOf({ page: "shared", q: "x", layout: "grid", note: "n" })).toBe(PAGES.shared);
+    expect(hrefOf({ page: "trash", q: "x", layout: "grid", note: "n" })).toBe(PAGES.trash);
     expect(hrefOf({ page: "settings", q: "x", layout: "grid", note: "n" })).toBe(PAGES.settings);
   });
 
@@ -35,6 +33,8 @@ describe("routes", () => {
     const routes: Route[] = [
       { page: "notes", q: "#todo author:agent & more?", layout: "calendar", note: "a_b-c123" },
       { page: "notes", q: "", layout: null, note: "only-a-note" },
+      { page: "shared", q: "", layout: null, note: null },
+      { page: "trash", q: "", layout: null, note: null },
       { page: "settings", q: "", layout: null, note: null },
     ];
     for (const route of routes) expect(at(hrefOf(route))).toEqual(route);

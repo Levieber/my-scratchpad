@@ -43,6 +43,8 @@ export const keys = {
   shares: [server, "shares"] as const,
   /** Recently deleted. */
   trash: [server, "trash"] as const,
+  /** Recent activity entries, used to show who deleted an item in Trash. */
+  activity: [server, "activity"] as const,
   /** A note's link and what its embedded views would share with it. */
   sharePreview: (id: string) => [server, "shares", "preview", id] as const,
   /** A shared note as a visitor reads it. */
@@ -98,7 +100,7 @@ export function settle(outcome: Outcome) {
 /** After a sync run: what the server now has, asked again. */
 export const refetchNotes = () =>
   Promise.all(
-    [keys.notes, keys.tags, keys.views, keys.pins, keys.trash].map((queryKey) =>
+    [keys.notes, keys.tags, keys.views, keys.pins, keys.trash, keys.activity].map((queryKey) =>
       queryClient.invalidateQueries({ queryKey }),
     ),
   );

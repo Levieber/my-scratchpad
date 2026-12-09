@@ -1,18 +1,48 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { toast } from "sonner";
 
 import { openNote } from "@/web/hooks/editor.hook";
-import { api, type Note } from "@/web/lib/api";
+import { api, isApiError, type Note, type Trash } from "@/web/lib/api";
 import { handle } from "@/web/lib/failures";
 import { keys, POLL_MS, refetchNotes } from "@/web/lib/queries";
 import { session } from "@/web/lib/session";
 
-/** How long a delete offers Undo; Settings › Recently deleted has it for 30 days after. */
+/** How long a delete offers Undo; Trash (/trash) keeps it for 30 days after. */
 const UNDO_MS = 10_000;
 
 /** Recently deleted: polled, as an agent or the CLI may delete or restore too. */
 export const useTrash = () =>
   useQuery({ queryKey: keys.trash, queryFn: api.trash, refetchInterval: POLL_MS }).data;
+
+/** How many notes and views are in Trash; undefined while the first read is in flight. */
+export function useTrashCount() {
+  const trash = useTrash();
+  return trash ? trash.notes.length + trash.views.length : undefined;
+}
+
+/**
+ * Who deleted each item in Trash, keyed by `${kind}:${id}`, from the existing activity log.
+ * Entries arrive newest first, so the first matching delete entry for a target is its author.
+ */
+export function useTrashAuthors(enabled: boolean): ReadonlyMap<string, string> {
+  const { data } = useQuery({
+    queryKey: keys.activity,
+    queryFn: enabled ? () => api.activity({ limit: 200 }) : skipToken,
+    refetchInterval: POLL_MS,
+  });
+  return useMemo(() => {
+    const authors = new Map<string, string>();
+    for (const entry of data ?? []) {
+      const kind =
+        entry.action === "note.delete" ? "note" : entry.action === "view.delete" ? "view" : null;
+      if (!kind) continue;
+      const key = `${kind}:${entry.target}`;
+      if (!authors.has(key)) authors.set(key, entry.author);
+    }
+    return authors;
+  }, [data]);
+}
 
 /**
  * A toast saying what was deleted, with Undo for a few seconds. `undo` runs once the delete has
@@ -60,5 +90,18 @@ export function useTrashActions() {
     restoreView: (id: string) => mutate(() => api.restoreView(id)),
     purgeNote: (id: string) => mutate(() => api.purge(id)),
     purgeView: (id: string) => mutate(() => api.purgeView(id)),
+    emptyTrash: (trash: Trash) =>
+      mutate(async () => {
+        const results = await Promise.allSettled([
+          ...trash.notes.map((n) => api.purge(n.id)),
+          ...trash.views.map((v) => api.purgeView(v.id)),
+        ]);
+        const failure = results.find(
+          (r): r is PromiseRejectedResult =>
+            r.status === "rejected" &&
+            !(isApiError(r.reason, "noteNotFound") || isApiError(r.reason, "viewNotFound")),
+        );
+        if (failure) throw failure.reason;
+      }),
   };
 }

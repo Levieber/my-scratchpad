@@ -1,45 +1,32 @@
-import { ArrowLeftIcon } from "lucide-react";
-
 import { AboutSection } from "@/web/components/settings/about-section";
 import { DataSection } from "@/web/components/settings/data-section";
 import { SettingsSection } from "@/web/components/settings/settings-section";
-import { SharesSection } from "@/web/components/settings/shares-section";
-import { TrashSection } from "@/web/components/settings/trash-section";
-import { IconButton } from "@/web/components/shell/icon-button";
 import { Page, PageHeader } from "@/web/components/shell/page";
 import { ThemeSwitcher } from "@/web/components/shell/theme-switcher";
-import { go } from "@/web/hooks/route.hook";
+import { PageNav } from "@/web/components/workspace/page-nav";
 
 /**
- * The settings page: this device's theme, the notes shared by link, what was deleted lately,
- * taking the notes out or in, and which version this is.
+ * The settings page: this device's theme, taking the notes out or in, and which version this is.
+ * Shared links and Recently deleted have their own pages in the workspace rail (/shared, /trash).
  */
 export function Settings() {
   return (
-    <Page
-      width="reading"
-      header={
-        <PageHeader
-          title="Settings"
-          leading={
-            <IconButton label="Back to notes" onClick={() => go("notes")}>
-              <ArrowLeftIcon />
-            </IconButton>
-          }
-        />
-      }
-    >
+    <Page width="wide" header={<PageHeader title="Settings" leading={<PageNav />} />}>
       <SettingsSection
         id="appearance"
         title="Appearance"
         description="Theme on this device: its own setting, or always light or dark."
       >
-        <ThemeSwitcher className="self-start" />
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-4 max-wide:p-3">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-sm font-semibold">Theme</span>
+            <span className="text-caption text-muted-foreground">
+              System, or always Light or Dark.
+            </span>
+          </div>
+          <ThemeSwitcher />
+        </div>
       </SettingsSection>
-
-      <SharesSection />
-
-      <TrashSection />
 
       <DataSection />
 
