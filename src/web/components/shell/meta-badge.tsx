@@ -22,7 +22,7 @@ export function MetaBadge({
       // A muted one is an outline badge filled in: outline's hover is for links only, where
       // ghost's would lift a tag that does nothing when pressed.
       variant={muted ? "outline" : variant}
-      // An outline badge labels rather than stands out (reference, current): quiet text.
+      // An outline badge labels rather than stands out (current): quiet text.
       className={cn(
         "h-4 px-1.5 text-label",
         (variant === "outline" || muted) && "text-muted-foreground",

@@ -1,15 +1,7 @@
-import {
-  BookMarkedIcon,
-  HistoryIcon,
-  Link2Icon,
-  PinIcon,
-  PinOffIcon,
-  Trash2Icon,
-} from "lucide-react";
+import { HistoryIcon, Link2Icon, PinIcon, PinOffIcon, Trash2Icon } from "lucide-react";
 
 import {
   Menu,
-  MenuCheckboxItem,
   MenuContent,
   MenuItem,
   MenuSeparator,
@@ -19,7 +11,6 @@ import { removeNote, useEditor } from "@/web/hooks/editor.hook";
 import { useUnsyncedIds } from "@/web/hooks/pending.hook";
 import { usePinOf, usePinToggle } from "@/web/hooks/pins.hook";
 import { shareNote, useShareOf } from "@/web/hooks/shares.hook";
-import { draftIsReference, referenceTags } from "@/web/lib/draft";
 import { session } from "@/web/lib/session";
 
 /**
@@ -28,7 +19,7 @@ import { session } from "@/web/lib/session";
  * same rules, as the toolbar shows on a wide screen (editor-toolbar.tsx).
  */
 export function EditorMenu({ className }: { className?: string }) {
-  const { draft, current } = useEditor();
+  const { current } = useEditor();
   const pin = usePinOf()(current?.id);
   const togglePin = usePinToggle();
   const shared = useShareOf()(current?.id) !== undefined;
@@ -47,13 +38,6 @@ export function EditorMenu({ className }: { className?: string }) {
     >
       <MoreActionsTrigger className={className} />
       <MenuContent align="end" className="w-auto min-w-48">
-        <MenuCheckboxItem
-          value={draftIsReference(draft)}
-          onValueChange={(on) => session.edit({ tags: referenceTags(draft, on) })}
-        >
-          <BookMarkedIcon />
-          Reference
-        </MenuCheckboxItem>
         <MenuItem value="pin" disabled={pin.disabled}>
           {pin.pinned ? <PinOffIcon /> : <PinIcon />}
           <span>
