@@ -42,7 +42,6 @@ export const useCount = (q: string | null, space: string | null = null) =>
 
 const EMPTY: never[] = [];
 
-/** The pinned notes, as they will be once the outbox is sent. */
 /**
  * The pinned notes' ids, where the notes are yours to ask about: a shared note's page has no
  * token, so there it asks nothing and none are pinned.
@@ -58,6 +57,7 @@ export function usePinnedIds(yours: boolean): ReadonlySet<string> {
   return useMemo(() => new Set(data), [data]);
 }
 
+/** The pinned notes, as they will be once the outbox is sent. */
 export function usePins() {
   const pending = usePending();
   const select = useCallback((pins: Note[]) => withPending(pins, pending, false), [pending]);

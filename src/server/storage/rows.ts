@@ -31,11 +31,6 @@ const RevisionRow = Schema.Struct({
 });
 
 /**
- * A note's columns from `notes n`, with what is derived from other rows. A page in the trash isn't
- * one: what is under it reads as at the top, and its subpages count only what isn't in the trash.
- * The stored parent stays, so restoring the page puts them back under it.
- */
-/**
  * A note's (`n`) Space (shared/domain.ts Note.space_id): up from it through live pages, as its
  * `parent_id` reads them, to the nearest tagged `space`. Deep enough for any tree a person makes;
  * the bound only stops a loop an old database might hold.
@@ -48,6 +43,11 @@ export const SPACE_OF = `(WITH RECURSIVE up(id, parent_id, depth) AS (
   WHERE EXISTS (SELECT 1 FROM json_each(s.tags) WHERE value = '${SPACE_TAG}')
   ORDER BY up.depth LIMIT 1)`;
 
+/**
+ * A note's columns from `notes n`, with what is derived from other rows. A page in the trash isn't
+ * one: what is under it reads as at the top, and its subpages count only what isn't in the trash.
+ * The stored parent stays, so restoring the page puts them back under it.
+ */
 export const NOTE_COLUMNS = `n.id, n.title, n.body, n.tags, n.author, n.created_at, n.updated_at,
   CASE WHEN EXISTS (SELECT 1 FROM notes p WHERE p.id = n.parent_id AND p.deleted_at IS NULL)
     THEN n.parent_id END AS parent_id,

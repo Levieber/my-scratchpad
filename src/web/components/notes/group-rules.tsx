@@ -1,3 +1,4 @@
+import type { RowsBy } from "@/shared/layouts";
 import { SingleChoice, SingleChoiceItem } from "@/web/components/shell/choice";
 import { Input } from "@/web/components/shell/text-input";
 import type { RulesDraft } from "@/web/lib/groups";
@@ -67,8 +68,8 @@ export function BoardRows({
   value,
   onValueChange,
 }: {
-  value: "space" | null;
-  onValueChange: (next: "space" | null) => void;
+  value: RowsBy | null;
+  onValueChange: (next: RowsBy | null) => void;
 }) {
   return (
     <div className="flex flex-col gap-1">

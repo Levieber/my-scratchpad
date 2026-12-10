@@ -1,13 +1,12 @@
 import { TriangleAlertIcon } from "lucide-react";
 
-import type { GroupBy, GroupRules } from "@/shared/layouts";
+import type { GroupBy } from "@/shared/layouts";
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { QuietLink } from "@/web/components/shell/quiet";
 import { SectionLabel } from "@/web/components/shell/section-label";
 import { useSearch } from "@/web/hooks/search.hook";
 import { useOpenAs } from "@/web/hooks/show-notes.hook";
-import type { Column } from "@/web/lib/board";
-import { groupSearch, overLimit } from "@/web/lib/groups";
+import { type Group, groupSearch, overLimit } from "@/web/lib/groups";
 import { hrefOf, opensElsewhere } from "@/web/lib/routes";
 import { cn } from "@/web/lib/utils";
 
@@ -16,29 +15,22 @@ import { cn } from "@/web/lib/utils";
  * limit when it has one. Over it, the count turns `destructive` with an icon and a line says by
  * how much: a warning, never a block (#25).
  */
-export function GroupHeading({
-  column,
-  rules,
-  className,
-}: {
-  column: Column;
-  rules: GroupRules;
-  className?: string;
-}) {
-  const n = column.notes.length;
-  const over = overLimit(column, rules);
+export function GroupHeading({ group, className }: { group: Group; className?: string }) {
+  const { label, notes, shown, rules } = group;
+  const over = overLimit(group);
   return (
     <div className={cn("mx-1", className)}>
       <SectionLabel className="flex items-baseline justify-between gap-1.5">
-        <span className="min-w-0 wrap-anywhere">{column.label}</span>
+        <span className="min-w-0 wrap-anywhere">{label}</span>
         <span
           className={cn(
-            "flex flex-none items-center gap-1 font-normal tabular-nums",
-            over && "text-destructive",
+            "flex flex-none items-baseline gap-1 font-normal normal-case tabular-nums",
+            over > 0 && "text-destructive",
           )}
         >
-          {over && <TriangleAlertIcon aria-hidden className="size-3.5 self-center" />}
-          {n}
+          {over > 0 && <TriangleAlertIcon aria-hidden className="size-3.5 self-center" />}
+          {rules.limit === undefined && shown.length < notes.length && <>{shown.length} of </>}
+          {notes.length}
           {rules.limit !== undefined && (
             <>
               <span aria-hidden> / </span>
@@ -48,9 +40,9 @@ export function GroupHeading({
           )}
         </span>
       </SectionLabel>
-      {over && (
+      {over > 0 && (
         <p className="text-caption text-destructive">
-          {n - rules.limit!} over its limit of {rules.limit}
+          {over} over its limit of {rules.limit}
         </p>
       )}
     </div>
@@ -62,36 +54,36 @@ export function GroupHeading({
  * group, opened as a list. Where no search opens from, or the group is the checklist's, a count.
  */
 export function GroupMore({
-  column,
+  group,
   groupBy,
-  more,
-  space: lane,
+  className,
 }: {
-  column: Column;
+  group: Group;
   groupBy: GroupBy;
-  more: number;
-  /** A board lane's Space: its count is the lane's, so the group opens kept to it. */
-  space?: string | undefined;
+  className?: string;
 }) {
   const { query } = useLayoutSettings();
   const openAs = useOpenAs();
-  const search = useSearch();
-  const space = lane ?? search.space;
-  if (more <= 0) return null;
-  const q = query === undefined ? null : groupSearch(query, groupBy, column);
-  const all = column.notes.length;
-  if (q === null) return <p className="mx-1 text-caption text-muted-foreground">and {more} more</p>;
+  const { space } = useSearch();
+  const all = group.notes.length;
+  const more = all - group.shown.length;
+  if (more === 0) return null;
+  const q = query === undefined ? null : groupSearch(query, groupBy, group);
+  if (q === null)
+    return (
+      <p className={cn("mx-1 text-caption text-muted-foreground", className)}>and {more} more</p>
+    );
   return (
     <QuietLink
-      className="mx-1 text-caption"
+      className={cn("mx-1 text-caption", className)}
       href={hrefOf({ page: "notes", q, layout: "list", space })}
       onClick={(e) => {
         if (opensElsewhere(e)) return;
         e.preventDefault();
-        openAs(q, "list", space);
+        openAs(q, "list");
       }}
     >
-      All {all} in {column.label} →
+      All {all} in {group.label} →
     </QuietLink>
   );
 }

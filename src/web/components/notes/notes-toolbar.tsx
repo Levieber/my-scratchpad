@@ -1,6 +1,6 @@
 import type { Layout } from "@/shared/layouts";
 import { Filters } from "@/web/components/notes/filters";
-import { GroupByPicker } from "@/web/components/notes/group-by";
+import { GroupsPicker } from "@/web/components/notes/groups-picker";
 import { LayoutPicker } from "@/web/components/notes/layout-picker";
 import { QueryChips } from "@/web/components/notes/query-chips";
 import { SearchBox } from "@/web/components/notes/search-box";
@@ -9,8 +9,6 @@ import { TagChips } from "@/web/components/notes/tag-chips";
 import { PageToolbar } from "@/web/components/shell/page";
 import { useWorkspace } from "@/web/components/shell/workspace-rail";
 import { useListOptions } from "@/web/hooks/view-option.hook";
-import { readGroupBy } from "@/web/lib/board";
-import { readGroupRules, readRowsBy, rulesPatch } from "@/web/lib/groups";
 
 /**
  * What shapes the notes: the search first unless the rail beside the page holds it, then the
@@ -19,6 +17,7 @@ import { readGroupRules, readRowsBy, rulesPatch } from "@/web/lib/groups";
  */
 export function NotesToolbar({ shown }: { shown: Layout }) {
   const { railBeside } = useWorkspace();
+  const options = useListOptions();
   return (
     <PageToolbar aria-label="Filters and layout">
       {!railBeside && (
@@ -34,26 +33,10 @@ export function NotesToolbar({ shown }: { shown: Layout }) {
       <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
         <TagChips />
         <QueryChips />
-        {(shown === "board" || shown === "sections") && <Groups board={shown === "board"} />}
+        {(shown === "board" || shown === "sections") && (
+          <GroupsPicker layout={shown} options={options} />
+        )}
       </div>
     </PageToolbar>
-  );
-}
-
-/** The groups' picker, for the search in force: kept by its view, as the layout's own. */
-function Groups({ board }: { board: boolean }) {
-  const options = useListOptions();
-  const rules = readGroupRules(options.get("groups"));
-  return (
-    <GroupByPicker
-      value={readGroupBy(options.get("groupBy"))}
-      onChange={(next) => options.set("groupBy", next)}
-      rules={rules}
-      onRulesChange={(next) => options.set("groups", rulesPatch(rules, next))}
-      {...(board && {
-        rowsBy: readRowsBy(options.get("rowsBy")),
-        onRowsByChange: (next: "space" | null) => options.set("rowsBy", next),
-      })}
-    />
   );
 }

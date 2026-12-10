@@ -117,9 +117,8 @@ export function readEmbed(code: string, meta?: string): Embed | null {
   const sort = readSort(fields.get("sort"));
   const rows = fields.get("rows")?.toLowerCase();
   const groups = readGroups(fields.get("limit"), fields.get("latest"));
-  const columns = (fields.get("columns") ?? "")
-    .split(",")
-    .map((c) => c.trim().replace(/^#/, "").toLowerCase())
+  const columns = parts(fields.get("columns"))
+    .map((c) => c.replace(/^#/, "").toLowerCase())
     .filter(Boolean);
   return {
     ...(query && { query }),

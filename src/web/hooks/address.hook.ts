@@ -12,7 +12,7 @@ import {
   useRouterState,
 } from "@/web/hooks/route.hook";
 import { applySearch, setSpace, useSearch } from "@/web/hooks/search.hook";
-import { sameQuery, viewOf } from "@/web/hooks/views.hook";
+import { isNamed, viewOf } from "@/web/hooks/views.hook";
 import { session } from "@/web/lib/session";
 
 /**
@@ -64,7 +64,7 @@ export function useAddress() {
 
   useEffect(() => {
     if (!pendingView || !views) return;
-    const named = views.find((v) => v.id === pendingView || sameQuery(v.name, pendingView));
+    const named = views.find((v) => isNamed(v, pendingView));
     applySearch(named ? named.query : currentRoute().q);
     settleView();
   }, [pendingView, views]);

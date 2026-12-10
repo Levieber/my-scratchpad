@@ -3,7 +3,13 @@ import { currentRoute } from "@/web/hooks/route.hook";
 import { useSearch } from "@/web/hooks/search.hook";
 import { useStore } from "@/web/hooks/store.hook";
 import { usePickedOptions } from "@/web/hooks/view-option.hook";
-import { sameQuery, useActiveView, useViewMutations, viewOf } from "@/web/hooks/views.hook";
+import {
+  isNamed,
+  sameQuery,
+  useActiveView,
+  useViewMutations,
+  viewOf,
+} from "@/web/hooks/views.hook";
 import type { NewView, View } from "@/web/lib/api";
 import { chosenLayout, keepViewLayout, preferredLayout, viewLayouts } from "@/web/lib/layout-prefs";
 import type { Route } from "@/web/lib/routes";
@@ -26,9 +32,7 @@ pickLayout(currentRoute());
 
 /** Whether `pick` was for the search in force: its view by name or id, or else its words. */
 const isFor = (pick: Picked, q: string, view: View | undefined) =>
-  pick.view
-    ? view !== undefined && (view.id === pick.view || sameQuery(view.name, pick.view))
-    : sameQuery(pick.q, q);
+  pick.view ? view !== undefined && isNamed(view, pick.view) : sameQuery(pick.q, q);
 
 /** How `q`, saved as `view` if it is, is shown: here, so the list and its address agree. */
 const shownFor = (
@@ -100,7 +104,7 @@ export function useSetViewLayout() {
   const { update } = useViewMutations();
   return (view: View, layout: Layout | null) => {
     const pick = picked.get();
-    if (pick?.view && (pick.view === view.id || sameQuery(pick.view, view.name))) picked.set(null);
+    if (pick?.view && isNamed(view, pick.view)) picked.set(null);
     keepViewLayout(view.id, null);
     if (view.layout !== layout) update(view, { layout });
   };

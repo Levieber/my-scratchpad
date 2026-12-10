@@ -71,6 +71,8 @@ export type GroupRules = { limit?: number; latest?: number };
 /** What a board can make a row of (`options.rowsBy`, since v3): one per Space, under Space=All. */
 export const ROWS_BY = ["space"] as const;
 
+export type RowsBy = (typeof ROWS_BY)[number];
+
 /**
  * `patch` applied to `target` as a JSON Merge Patch (RFC 7396): objects merge key by key, null
  * removes a key, anything else replaces. A view's options are edited this way, so a client that

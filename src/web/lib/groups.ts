@@ -1,7 +1,14 @@
 // What a Board's columns and the Sections' groups share beyond their notes (#25): each group's
 // rules (at most so many notes, show only the latest), the search that opens one group whole, and
 // the Spaces the notes sit in, for the Space track and a board's lanes. Pure, so tested without React.
-import { type GroupBy, type GroupRules, isObject, isTableColumn, ROWS_BY } from "@/shared/layouts";
+import {
+  type GroupBy,
+  type GroupRules,
+  isObject,
+  isTableColumn,
+  ROWS_BY,
+  type RowsBy,
+} from "@/shared/layouts";
 import type { Note } from "@/web/lib/api";
 import { type Column, columnsOf } from "@/web/lib/board";
 import { tableValue } from "@/web/lib/listing";
@@ -70,18 +77,17 @@ export function rulesPatch(
 }
 
 /** A board's `options.rowsBy`, if this app knows it. */
-export const readRowsBy = (value: unknown): (typeof ROWS_BY)[number] | null =>
+export const readRowsBy = (value: unknown): RowsBy | null =>
   ROWS_BY.find((r) => r === value) ?? null;
 
 /** The rules for `column`, named by its value (`doing` for `#status:doing`). */
 export const rulesFor = (groups: Record<string, GroupRules>, column: Column): GroupRules =>
   groups[column.key.toLowerCase()] ?? {};
 
-/** Whether `column` holds more than its limit: said, never enforced. */
-export const overLimit = (column: Column, rules: GroupRules) =>
-  rules.limit !== undefined && column.notes.length > rules.limit;
+/** How many notes past its limit a group holds: said, never enforced. */
+export const overLimit = ({ notes, rules }: Pick<Group, "notes" | "rules">) =>
+  Math.max(0, notes.length - (rules.limit ?? Infinity));
 
-/** The notes a group shows: with `latest`, the most recently changed, and how many more it holds. */
 const compare = (a: string | number, b: string | number) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
@@ -100,13 +106,23 @@ export function inGroupOrder(notes: readonly Note[], sort: unknown, pinned: Read
   );
 }
 
-export function latestOf(column: Column, rules: GroupRules) {
-  if (rules.latest === undefined || column.notes.length <= rules.latest)
-    return { notes: column.notes, more: 0 };
-  const notes = column.notes
-    .toSorted((a, b) => b.updated_at.localeCompare(a.updated_at))
-    .slice(0, rules.latest);
-  return { notes, more: column.notes.length - rules.latest };
+/** The notes a group shows, in its order: all, or with `latest` only the most recently changed. */
+export function latestOf(column: Column, rules: GroupRules): Note[] {
+  if (rules.latest === undefined) return column.notes;
+  const latest = new Set(
+    column.notes
+      .toSorted((a, b) => b.updated_at.localeCompare(a.updated_at))
+      .slice(0, rules.latest),
+  );
+  return column.notes.filter((n) => latest.has(n));
+}
+
+/** A column with its rules, and the notes it shows under them. */
+export type Group = Column & { rules: GroupRules; shown: Note[] };
+
+export function groupOf(column: Column, groups: Record<string, GroupRules>): Group {
+  const rules = rulesFor(groups, column);
+  return { ...column, rules, shown: latestOf(column, rules) };
 }
 
 /**
@@ -129,11 +145,7 @@ const byLabel = (a: { label: string }, b: { label: string }) => a.label.localeCo
 
 /** A board's lanes: a row per Space, by name, then the notes in none. */
 export function lanesOf(notes: readonly Note[], names: ReadonlyMap<string, string>) {
-  const lanes = new Map<string, Note[]>();
-  for (const n of notes) {
-    const key = n.space_id ?? "none";
-    lanes.set(key, [...(lanes.get(key) ?? []), n]);
-  }
+  const lanes = Map.groupBy(notes, (n) => n.space_id ?? "none");
   const spaces = [...lanes]
     .filter(([key]) => key !== "none")
     .map(([key, held]) => ({ key, label: nameOf(names, key), notes: held }))

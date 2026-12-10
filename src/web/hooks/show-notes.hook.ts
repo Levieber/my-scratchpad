@@ -9,7 +9,7 @@ import {
   navigateNotes,
   usePage,
 } from "@/web/hooks/route.hook";
-import { applySearch, currentSearch, setSpace } from "@/web/hooks/search.hook";
+import { applySearch, currentSearch } from "@/web/hooks/search.hook";
 import { viewOf } from "@/web/hooks/views.hook";
 import { session } from "@/web/lib/session";
 
@@ -31,12 +31,11 @@ export function useShowNotes() {
 
 /**
  * Opens `q` shown as `layout`, for this search only: a group's "All N in …" opens it as a list,
- * leaving this device's preference and the view as they are, kept to `space`.
+ * leaving this device's preference and the view as they are.
  */
 export function useOpenAs() {
   const show = useShowNotes();
-  return (q: string, layout: Layout, space: string | null) => {
-    setSpace(space);
+  return (q: string, layout: Layout) => {
     pickLayout({ q, view: null, layout });
     show(q);
   };

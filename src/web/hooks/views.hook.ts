@@ -34,6 +34,9 @@ export const isSaving = (view: View) => view.id.startsWith(SAVING);
 export const sameQuery = (a: string, b: string) =>
   a.trim().toLowerCase() === b.trim().toLowerCase();
 
+/** Whether `name` names `view`, as an address does: by its name or its id. */
+export const isNamed = (view: View, name: string) => view.id === name || sameQuery(view.name, name);
+
 /**
  * The view that saves the search `q`, if any. One still being saved isn't it yet: it may be
  * refused, and the form naming it stays until it is.

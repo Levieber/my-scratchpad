@@ -187,22 +187,45 @@ describeE2E("sections, Spaces and a view's address", () => {
       parent_id: home.id,
     });
     await app.api.create({ title: "Stray", tags: ["sec-lanes", "status:todo"] });
+    await app.api.create({ title: "Loose end", tags: ["sec-lanes", "status:doing"] });
     await app.api.saveView({
       name: "Lanes",
       query: "#sec-lanes",
       layout: "board",
-      options: { groupBy: STATUS, rowsBy: "space" },
+      options: {
+        groupBy: STATUS,
+        rowsBy: "space",
+        groups: { doing: { limit: 1, latest: 1 } },
+      },
     });
     const page = await app.open(1280);
     await openView(page, "Lanes");
     await shownAs(page, "board");
     const lane = notes(page).getByRole("region", { name: "Home", exact: true });
+    const none = notes(page).getByRole("region", { name: "No space" });
+    await none.getByRole("region", { name: "Todo" }).getByText("Stray").waitFor();
+
+    // The columns are headed once, over the rows, and a column's rules are for all of it: its two
+    // notes pass its limit of one though no Space holds two, and it shows its latest of the two.
+    expect(
+      await notes(page)
+        .getByRole("heading", { name: /^Doing/ })
+        .count(),
+    ).toBe(1);
+    await notes(page).getByText("1 over its limit of 1").waitFor();
+    await none.getByRole("region", { name: "Doing" }).getByText("Loose end").waitFor();
+    expect(await notes(page).getByText("Fix the tap").count()).toBe(0);
+    await none.getByRole("link", { name: "All 2 in Doing →" }).click();
+    await shownAs(page, "list");
+    await notes(page).getByText("Fix the tap").waitFor();
+    await page.goBack();
+    await shownAs(page, "board");
+
+    // Every note shown again, each is in its Space's row.
+    await page.getByRole("button", { name: /^Columns/ }).click();
+    await page.getByRole("textbox", { name: "Show the latest in Doing" }).fill("");
+    await page.getByRole("button", { name: "Show", exact: true }).click();
     await lane.getByRole("region", { name: "Doing" }).getByText("Fix the tap").waitFor();
-    await notes(page)
-      .getByRole("region", { name: "No space" })
-      .getByRole("region", { name: "Todo" })
-      .getByText("Stray")
-      .waitFor();
 
     // A phone has no room for rows of columns: one board.
     const phone = await app.open(390, "/notes?view=Lanes");

@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
-import { type GroupBy, mergeViewOptions } from "@/shared/layouts";
+import { type GroupBy, type GroupRules, mergeViewOptions } from "@/shared/layouts";
 import type { Note } from "@/web/lib/api";
 import { columnsOf } from "@/web/lib/board";
 import {
   draftOf,
+  groupOf,
   groupSearch,
   groupsOf,
   inGroupOrder,
@@ -57,27 +58,28 @@ describe("a group's rules", () => {
       status,
     );
     expect(rulesFor({ doing: { limit: 2 } }, doing!)).toEqual({ limit: 2 });
-    expect(overLimit(doing!, { limit: 2 })).toBe(true);
-    expect(overLimit(doing!, { limit: 3 })).toBe(false);
-    expect(overLimit(doing!, {})).toBe(false);
+    const over = (rules: GroupRules) => overLimit(groupOf(doing!, { doing: rules }));
+    expect(over({ limit: 2 })).toBe(1);
+    expect(over({ limit: 3 })).toBe(0);
+    expect(over({})).toBe(0);
   });
 
-  test("the latest N are the most recently changed, and the rest are counted", () => {
+  test("the latest N are the most recently changed, in the group's own order", () => {
     const at = (day: number) => ({ updated_at: `2026-01-0${day}T00:00:00.000Z` });
     const [, , done] = columnsOf(
       [
+        note("mid", ["status:done"], at(2)),
         note("old", ["status:done"], at(1)),
         note("new", ["status:done"], at(3)),
-        note("mid", ["status:done"], at(2)),
       ],
       status,
     );
-    expect(latestOf(done!, { latest: 2 })).toEqual({
-      notes: [expect.objectContaining({ id: "new" }), expect.objectContaining({ id: "mid" })],
-      more: 1,
-    });
-    expect(latestOf(done!, {}).more).toBe(0);
-    expect(latestOf(done!, { latest: 5 }).notes.map((n) => n.id)).toEqual(["old", "new", "mid"]);
+    const shown = (rules: GroupRules) => latestOf(done!, rules).map((n) => n.id);
+    expect(shown({ latest: 2 })).toEqual(["mid", "new"]);
+    expect(shown({})).toEqual(["mid", "old", "new"]);
+    expect(shown({ latest: 5 })).toEqual(["mid", "old", "new"]);
+    const group = groupOf(done!, { done: { latest: 2 } });
+    expect([group.shown.length, group.notes.length]).toEqual([2, 3]);
   });
 });
 

@@ -1,29 +1,28 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
-import type { GroupBy, GroupRules } from "@/shared/layouts";
+import type { GroupBy } from "@/shared/layouts";
 import { BoardCard, DRAGGED } from "@/web/components/notes/board-card";
-import { GroupHeading, GroupMore } from "@/web/components/notes/group-parts";
 import type { Note } from "@/web/lib/api";
 import { type Column, isGrouping } from "@/web/lib/board";
-import { latestOf } from "@/web/lib/groups";
 import { cn } from "@/web/lib/utils";
 
 /**
- * One column of a board: its heading (against its limit), its cards (only the latest, with "All
- * N in …", when it keeps a few), and somewhere to drop a card dragged from another column.
+ * One column of a board, or of one of its rows: its `cards` between what goes above and below
+ * them, and somewhere to drop a card dragged from another column.
  */
 export function BoardColumn({
   column: c,
-  rules,
+  cards,
   groupBy,
   targets,
   currentId,
   noteOf,
   onMove,
-  space,
+  above,
+  below,
 }: {
   column: Column;
-  rules: GroupRules;
+  cards: readonly Note[];
   groupBy: GroupBy;
   /** Where its notes can be moved to; none when the board's columns can't be changed from here. */
   targets: readonly Column[];
@@ -31,11 +30,10 @@ export function BoardColumn({
   /** The note dragged here, by id, and the column it came from. */
   noteOf: (id: string) => { note: Note; from: Column } | undefined;
   onMove: (note: Note, to: Column) => void;
-  /** The lane's Space (`none` for no Space), when the board lays a row per Space. */
-  space?: string | undefined;
+  above?: ReactNode;
+  below?: ReactNode;
 }) {
   const [over, setOver] = useState(false);
-  const { notes, more } = latestOf(c, rules);
   return (
     <section
       aria-label={c.label}
@@ -58,9 +56,9 @@ export function BoardColumn({
         if (dragged && dragged.from.key !== c.key) onMove(dragged.note, c);
       }}
     >
-      <GroupHeading column={c} rules={rules} className="mb-2" />
+      {above}
       <ul className="flex flex-col gap-2">
-        {notes.map((n) => (
+        {cards.map((n) => (
           <BoardCard
             key={n.id}
             note={n}
@@ -72,11 +70,7 @@ export function BoardColumn({
           />
         ))}
       </ul>
-      {more > 0 && (
-        <div className="mt-2">
-          <GroupMore column={c} groupBy={groupBy} more={more} space={space} />
-        </div>
-      )}
+      {below}
     </section>
   );
 }

@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { DEFAULT_GROUP_BY, type GroupBy, type GroupRules } from "@/shared/layouts";
+import { DEFAULT_GROUP_BY, type GroupBy, type GroupRules, type RowsBy } from "@/shared/layouts";
 import { BoardRows, GroupRulesTable } from "@/web/components/notes/group-rules";
 import { Button } from "@/web/components/shell/button";
 import { Checkbox } from "@/web/components/shell/checkbox";
@@ -31,14 +31,16 @@ export const describeGroupBy = (g: GroupBy) =>
   g.by === "prefix" ? `${g.prefix}…` : g.by === "tags" ? g.tags.join(", ") : "checklist";
 
 type PickerProps = {
+  /** What the groups are where they are shown. */
+  label: "Columns" | "Sections";
   value: GroupBy;
   onChange: (next: GroupBy) => void;
   /** Each group's rules (at most, show latest): left out where they can't be set. */
   rules?: Record<string, GroupRules>;
   onRulesChange?: (next: Record<string, GroupRules>) => void;
   /** A board's rows: left out for Sections. */
-  rowsBy?: "space" | null;
-  onRowsByChange?: (next: "space" | null) => void;
+  rowsBy?: RowsBy | null;
+  onRowsByChange?: (next: RowsBy | null) => void;
 };
 
 /**
@@ -51,7 +53,15 @@ export function GroupByPicker(props: PickerProps) {
   return <Picker key={JSON.stringify([props.value, props.rules, props.rowsBy])} {...props} />;
 }
 
-function Picker({ value, onChange, rules, onRulesChange, rowsBy, onRowsByChange }: PickerProps) {
+function Picker({
+  label,
+  value,
+  onChange,
+  rules,
+  onRulesChange,
+  rowsBy,
+  onRowsByChange,
+}: PickerProps) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<GroupBy["by"]>(value.by);
   // Starting another kind of grouping from the default's prefix and columns.
@@ -74,10 +84,10 @@ function Picker({ value, onChange, rules, onRulesChange, rowsBy, onRowsByChange 
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<ChipSelect label="Columns" />}>
+      <PopoverTrigger render={<ChipSelect label={label} />}>
         {describeGroupBy(value)}
       </PopoverTrigger>
-      <PopoverContent align="start" aria-label="Columns">
+      <PopoverContent align="start" aria-label={label}>
         <form
           className="flex flex-col gap-2.5"
           onSubmit={(e) => {
@@ -91,16 +101,16 @@ function Picker({ value, onChange, rules, onRulesChange, rowsBy, onRowsByChange 
           }}
         >
           <SingleChoice<GroupBy["by"]>
-            aria-label="Columns from"
+            aria-label={`${label} from`}
             variant="outline"
             size="sm"
             spacing={0}
             value={mode}
             onValueChange={setMode}
           >
-            {MODES.map(([key, label]) => (
+            {MODES.map(([key, name]) => (
               <SingleChoiceItem key={key} value={key} className="h-8 px-2.5 text-xs">
-                {label}
+                {name}
               </SingleChoiceItem>
             ))}
           </SingleChoice>
