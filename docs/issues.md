@@ -16,17 +16,27 @@ An issue is the contract its pull request is checked against. Write it so that s
 
 The body, in this order:
 
-| Section        | Holds                                                                                                                                                                                                                                                                                                 |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `## Objective` | One or two sentences: what a person can do once it is done, and why.                                                                                                                                                                                                                                  |
-| `## Context`   | Optional. The terms the issue uses and what exists today, with the files that hold it, so the reader starts from the code.                                                                                                                                                                            |
-| `## Done when` | A checklist (`- [ ]`), each item observable and testable on its own: what a person sees or does, or what the API answers. A new capability lists its API (method, path, what it takes and answers) and the clients that get it (PWA, `pad`, MCP), since the API comes first.                          |
-| `## Decisions` | What is settled and not reopened, each with its reason: where data lives, what a refusal answers (a code from `src/shared/errors.ts`), whether it needs a migration (then it is a [risky change](risky-changes.md)), what it leaves out. Dependencies as "Depends on #N", each also in a series line. |
-| `## Prototype` | Optional, for what the PWA shows: "A sketch with sample data, not the final design.", then each image with an italic caption.                                                                                                                                                                         |
+| Section        | Holds                                                                                                                                                                                                                                                                                                                                                              |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `## Objective` | One or two sentences: what a person can do once it is done, and why.                                                                                                                                                                                                                                                                                               |
+| `## Context`   | Optional. The terms the issue uses and what exists today, with the files that hold it, so the reader starts from the code.                                                                                                                                                                                                                                         |
+| `## Done when` | A checklist (`- [ ]`), each item observable and testable on its own: what a person sees or does, or what the API answers. A new capability lists its API (method, path, what it takes and answers) and the clients that get it (PWA, `pad`, MCP), since the API comes first. A change to something the README pictures has a [README item](#the-readmes-pictures). |
+| `## Decisions` | What is settled and not reopened, each with its reason: where data lives, what a refusal answers (a code from `src/shared/errors.ts`), whether it needs a migration (then it is a [risky change](risky-changes.md)), what it leaves out. Dependencies as "Depends on #N", each also in a series line.                                                              |
+| `## Prototype` | Optional, for what the PWA shows: "A sketch with sample data, not the final design.", then each image with an italic caption.                                                                                                                                                                                                                                      |
 
 A bug reads the same way: the Objective is what goes wrong and what should happen instead, Context has the steps that show it, and the first Done when item is a test that fails today.
 
 After a `---`, each series the issue is in lists its build order on a line of its own: `Part of a planned series, in build order: #21 → #22 → …`. The issue waits for the open issues before it in every one of them, whatever their priority, and the pick order follows that ([implementing.md](implementing.md#picking-the-next-one)). So an issue that depends on another names it in a series line, even a series of two.
+
+### The README's pictures
+
+The README shows the app as it is, and nothing in CI notices when a picture no longer does. So an issue that changes something one of them shows ([which there are](screenshots.md#the-readmes)) ends its Done when with an item saying so, naming what changes in them:
+
+```
+- [ ] **README:** the pictures this changes show it (the board, its cards showing a property), rebuilt with `bun run build:screenshots` and their descriptions checked (`docs/screenshots.md`).
+```
+
+One that adds a screen worth showing there says instead what its new picture shows. One whose change no picture shows (an API, a dialog, an option that is off by default) has no such item.
 
 ## Prototypes
 

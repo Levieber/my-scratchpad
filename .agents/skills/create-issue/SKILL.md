@@ -14,7 +14,7 @@ The detail is in `docs/issues.md`. Update it in the same change when something h
    - Title: the outcome in plain words, no prefix.
    - `## Objective`: one or two sentences, what a person can do and why.
    - `## Context` (optional): terms and what exists today, with file paths.
-   - `## Done when`: `- [ ]` items, each observable and testable. A new capability lists its API (method, path, input, answer) and which clients get it (PWA, `pad`, MCP).
+   - `## Done when`: `- [ ]` items, each observable and testable. A new capability lists its API (method, path, input, answer) and which clients get it (PWA, `pad`, MCP). A change to something the README pictures (`docs/screenshots.md`) ends with a `**README:**` item naming the pictures to rebuild, or the new screen's picture.
    - `## Decisions`: settled choices with reasons; error codes from `src/shared/errors.ts`; "needs a migration" makes it a risky change (`docs/risky-changes.md`); "Depends on #N", also in a series line.
    - `## Prototype`, only for PWA changes: **offer** to make one. If wanted: a sketch with made-up data (the `screenshots` skill), uploaded only after the user approves the draft, with `bun run pr:assets --folder issue-prototypes <png>...`; section starts "A sketch with sample data, not the final design.", each image with an italic caption.
    - A bug: Objective is what goes wrong and what should happen; Context has the steps; the first Done when is a test that fails today.
