@@ -4,6 +4,7 @@
 // made up, and written by a person and two agents, as the scratchpad is used.
 import { join } from "node:path";
 
+import { openPages, openRail } from "@test/e2e/steps";
 import type { Api } from "@test/support";
 import type { Page } from "playwright-core";
 
@@ -19,26 +20,25 @@ async function seed(api: Api) {
 
   await note(
     "# Reading list\n\n- Designing Data-Intensive Applications\n- The Pragmatic Programmer",
-    ["books"],
-    { kind: "reference" },
+    ["books", "reference"],
   );
   await note("# Groceries\n\n- [x] Coffee\n- [ ] Lemons\n- [ ] Oat milk", ["home"]);
   await note(
     "# Effect patterns\n\nPrefer `Effect.fn` for traced functions; keep services small.",
-    ["effect", "checklist"],
-    { kind: "reference" },
+    ["effect", "reference"],
+    {},
     "claude-code",
   );
 
-  for (const [title, status] of [
-    ["Write the announcement post", "doing"],
+  for (const [title, status, author] of [
+    ["Write the announcement post", "doing", "claude-code"],
     ["Record a two-minute demo", "todo"],
     ["Email the beta testers", "todo"],
     ["Fix the onboarding bug", "doing"],
     ["Update the docs site", "done"],
     ["Set up the status page", "done"],
   ] as const)
-    await note(`# ${title}`, ["launch", `status:${status}`]);
+    await note(`# ${title}`, ["launch", `status:${status}`], {}, author);
 
   const plan = await note(
     "# Launch plan\n\nShip the public beta on **December 4**. Owner: me; agents keep the notes below current.\n\n## Checklist\n\n- [x] Freeze features\n- [ ] Draft the [[Release notes]]\n- [ ] Final pass on pricing\n- [ ] Announce\n\n## In progress\n\n```pad-view\nquery: #status:doing\n```",
@@ -51,7 +51,7 @@ async function seed(api: Api) {
     "claude-code",
   );
   await note(
-    "# Beta feedback\n\n- 14 testers, 9 replied\n- Most asked for: offline on phones ✅\n- Confusing: the Reference toggle\n\nTracked in [[Launch plan]].",
+    "# Beta feedback\n\n- 14 testers, 9 replied\n- Most asked for: offline on phones ✅\n- Confusing: where a deleted note goes\n\nTracked in [[Launch plan]].",
     ["launch"],
     { parent_id: plan.id },
     "claude",
@@ -79,7 +79,14 @@ async function seed(api: Api) {
     name: "Launch board",
     query: "#launch",
     layout: "board",
-    options: { groupBy: { by: "prefix", prefix: "status:", columns: ["todo", "doing", "done"] } },
+    options: {
+      groupBy: {
+        by: "prefix",
+        prefix: "status:",
+        columns: ["todo", "doing", "done"],
+        hideNone: true,
+      },
+    },
   });
   const { share } = await api<{ share: { path: string } }>("POST", `/api/notes/${notes.id}/share`);
   return { plan: plan.id, notes: notes.id, shared: share.path };
@@ -93,56 +100,62 @@ const scenario: Scenario<Awaited<ReturnType<typeof seed>>> = {
   seed,
   shots: ({ plan, notes, shared }): Shot[] => {
     const openPlan = {
-      path: `/?note=${plan}`,
+      path: `/notes?note=${plan}`,
       act: (page: Page) =>
         page
           .getByRole("region", { name: /Embedded view/ })
           .getByText("Fix the onboarding bug")
           .waitFor(),
     };
+    // The same beside the rail, its page open onto those under it.
+    const app = {
+      ...openPlan,
+      act: async (page: Page) => {
+        await openPlan.act(page);
+        const shown = await openRail(page);
+        await openPages(shown, ["Launch plan"]);
+        await shown.getByRole("link", { name: "Release notes", exact: true }).waitFor();
+        // Off the control just clicked, which would be drawn as hovered.
+        await page.mouse.move(640, 0);
+      },
+    };
     // Shown about 420 px wide in the README's gallery: twice the pixels would only weigh more.
     const gallery = { scale: 1 };
     return [
-      { name: "app", ...openPlan },
-      { name: "app-dark", ...openPlan, dark: true },
+      { name: "app", ...app },
+      { name: "app-dark", ...app, dark: true },
       {
         name: "pages",
         ...gallery,
-        path: `/?layout=pages&note=${notes}`,
-        height: 640,
+        path: "/notes?layout=pages",
+        height: 720,
         act: async (page) => {
-          const tree = page.getByRole("list", { name: "Pages" });
-          await tree.getByText("Launch plan").waitFor();
-          for (const title of ["Launch plan", "Press kit"]) {
-            const open = tree.getByRole("button", { name: `Open the pages under "${title}"` });
-            if (await open.count()) await open.click();
-            await tree.getByRole("button", { name: `Close the pages under "${title}"` }).waitFor();
-          }
-          await tree.getByText("Logos").waitFor();
-          await reads("Beta 0.9")(page);
+          const tree = page.getByRole("navigation", { name: "Notes" });
+          await openPages(tree, ["Launch plan", "Press kit"]);
+          await tree.getByText("Logos", { exact: true }).waitFor();
+          await page.mouse.move(640, 0);
         },
       },
       {
         name: "links",
         ...gallery,
-        path: `/?note=${notes}`,
+        path: `/notes?note=${notes}`,
         height: 560,
         // Following `[[Beta feedback]]` from the release notes: where a link leads, and what links
-        // back, with the list put away.
+        // back.
         act: async (page) => {
           await page.getByRole("tabpanel").getByRole("button", { name: "Beta feedback" }).click();
           await page
             .getByRole("navigation", { name: "Linked from" })
             .getByText("Release notes")
             .waitFor();
-          await page.getByRole("button", { name: "Hide note list" }).click();
           await page.getByRole("tabpanel").getByRole("button", { name: "Launch plan" }).waitFor();
         },
       },
       {
         name: "history",
         ...gallery,
-        path: `/?note=${plan}`,
+        path: `/notes?note=${plan}`,
         height: 640,
         act: async (page) => {
           await reads("Freeze features")(page);
@@ -158,8 +171,8 @@ const scenario: Scenario<Awaited<ReturnType<typeof seed>>> = {
       {
         name: "board",
         ...gallery,
-        path: "/?q=%23launch&layout=board",
-        height: 680,
+        path: "/notes?q=%23launch&layout=board",
+        height: 560,
         act: (page) => page.getByText("Set up the status page").waitFor(),
       },
       { name: "phone", ...openPlan, width: 390, height: 844, scale: 1 },
