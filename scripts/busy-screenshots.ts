@@ -73,6 +73,15 @@ const scenario: Scenario<Busy> = {
         act: rail(above, above[1]!),
       }),
       ...at([390, 1280], {
+        name: "rail-collapsed-views",
+        path: "/notes",
+        act: async (page) => {
+          const shown = await openRail(page);
+          await shown.getByRole("button", { name: "Views", exact: true }).click();
+          await shown.getByRole("link", { name: hub.title, exact: true }).waitFor();
+        },
+      }),
+      ...at([390, 1280], {
         name: "home",
         path: "/",
         act: (page) =>

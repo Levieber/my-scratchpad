@@ -2,9 +2,11 @@ import { ListIcon, SearchIcon } from "lucide-react";
 
 import { isLayout } from "@/shared/layouts";
 import { LayoutIcon } from "@/web/components/notes/layout-icon";
-import { RailGroup, RailItem } from "@/web/components/shell/rail-item";
+import { RailGroup } from "@/web/components/shell/rail-group";
+import { RailItem } from "@/web/components/shell/rail-item";
 import { ViewMenu } from "@/web/components/views/view-menu";
 import { useCount, useViews } from "@/web/hooks/notes.hook";
+import { useRailGroup } from "@/web/hooks/rail-group.hook";
 import { useSearch } from "@/web/hooks/search.hook";
 import { useListShown, useShowNotes } from "@/web/hooks/show-notes.hook";
 import { useActiveView } from "@/web/hooks/views.hook";
@@ -24,8 +26,9 @@ export function RailViews() {
   const active = useActiveView();
   const listShown = useListShown();
   const show = useShowNotes();
+  const group = useRailGroup("views");
   return (
-    <RailGroup label="Views">
+    <RailGroup label="Views" count={views.length} {...group}>
       <RailItem
         href={addressOf("")}
         icon={<ListIcon />}

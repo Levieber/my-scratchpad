@@ -47,7 +47,9 @@ import {
 } from "@/web/components/shell/menu";
 import { Page, PageHeader, PageSection, PageToolbar } from "@/web/components/shell/page";
 import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/shell/popover";
-import { RailButton, RailGroup, RailItem } from "@/web/components/shell/rail-item";
+import { RailBranch, RailMore } from "@/web/components/shell/rail-branch";
+import { RailGroup } from "@/web/components/shell/rail-group";
+import { RailButton, RailItem } from "@/web/components/shell/rail-item";
 import { Switch } from "@/web/components/shell/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/web/components/shell/tabs";
 import { Input, Textarea } from "@/web/components/shell/text-input";
@@ -260,7 +262,36 @@ describe("design layer", () => {
     expect(html).toMatch(/<button(?=[^>]*aria-label="Hide sidebar")[^>]*aria-expanded="true"/);
   });
 
-  test("a rail tree: an entry indents, holds its disclosure and menu beside its link; an action looks like a place", () => {
+  test("a collapsible rail group: its label opens and closes it, and its count describes it", () => {
+    const group = (open: boolean) =>
+      renderToStaticMarkup(
+        <TooltipProvider>
+          <Workspace>
+            <WorkspaceRail>
+              <RailGroup label="Views" count={12} open={open} onOpenChange={() => {}}>
+                <span>Tasks</span>
+              </RailGroup>
+            </WorkspaceRail>
+          </Workspace>
+        </TooltipProvider>,
+      );
+    const shown = group(true);
+    expect(shown).toMatch(/<button[^>]*aria-expanded="true"/);
+    expect(shown).toContain(">Tasks<");
+    const hidden = group(false);
+    expect(hidden).toMatch(/<button[^>]*aria-expanded="false"/);
+    expect(hidden).not.toContain(">Tasks<");
+    for (const html of [shown, hidden]) {
+      expect(slotsOf(html).filter((s) => !s.startsWith("pad-"))).toEqual([]);
+      // The group is named by the label alone; the count says more, in the rail's quiet figures.
+      expect(html).toMatch(/<fieldset[^>]*aria-labelledby="([^"]+)"[\s\S]*id="\1"[^>]*>Views</);
+      expect(html).toMatch(
+        /<button(?=[^>]*aria-describedby="([^"]+)")[\s\S]*<span(?=[^>]*id="\1")[^>]*data-slot="pad-rail-count"[^>]*>12</,
+      );
+    }
+  });
+
+  test("a rail tree: a branch indents behind a guide until it is too deep, an entry holds its disclosure and menu beside its link; an action looks like a place", () => {
     const html = renderToStaticMarkup(
       <TooltipProvider>
         <Workspace>
@@ -275,15 +306,19 @@ describe("design layer", () => {
             }
           >
             <RailGroup label="Pages">
-              <RailItem
-                href="/?note=n1"
-                icon={<span />}
-                depth={2}
-                before={<button type="button">Open the pages under</button>}
-                after={<button type="button">Options for</button>}
-              >
-                Garden
-              </RailItem>
+              <RailBranch depth={1}>
+                <RailItem
+                  href="/?note=n1"
+                  icon={<span />}
+                  before={<button type="button">Open the pages under</button>}
+                  after={<button type="button">Options for</button>}
+                >
+                  Garden
+                </RailItem>
+                <RailBranch depth={6}>
+                  <RailMore href="/notes?q=in:n1">View all 12 in Garden</RailMore>
+                </RailBranch>
+              </RailBranch>
             </RailGroup>
           </WorkspaceRail>
         </Workspace>
@@ -293,8 +328,15 @@ describe("design layer", () => {
     // A link can't hold a button: the disclosure and the menu are its siblings, in one entry,
     // which is the row (its surface takes them in).
     expect(html).toMatch(
-      /<div(?=[^>]*data-slot="pad-rail-entry")(?=[^>]*--depth:2)[^>]*><button[^>]*>Open the pages under<\/button><a[^>]*data-slot="pad-rail-item"[\s\S]*?<\/a><span[^>]*><button[^>]*>Options for<\/button><\/span><\/div>/,
+      /<div(?=[^>]*data-slot="pad-rail-entry")[^>]*><button[^>]*>Open the pages under<\/button><a[^>]*data-slot="pad-rail-item"[\s\S]*?<\/a><span[^>]*><button[^>]*>Options for<\/button><\/span><\/div>/,
     );
+    const branches = [
+      ...html.matchAll(/<div[^>]*data-slot="pad-rail-branch"[^>]*class="([^"]+)"/g),
+    ].map(([, c]) => c);
+    expect(branches).toHaveLength(2);
+    expect(branches[0]).toContain("border-l border-border");
+    expect(branches[1]).not.toContain("border-l");
+    expect(html).toMatch(/<a[^>]*data-slot="pad-rail-more"[^>]*href="\/notes\?q=in:n1"/);
     expect(html).toMatch(/<button[^>]*type="button"[^>]*data-slot="pad-rail-button"/);
     // Drawn as the places are: the same row look.
     const looks = [
