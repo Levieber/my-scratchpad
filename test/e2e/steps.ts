@@ -2,14 +2,17 @@
 // script can run it.
 import type { Locator, Page } from "playwright-core";
 
+/** The workspace rail (#113): beside the page from `wide` up; on a phone, the drawer behind ☰. */
+export const rail = (page: Page) => page.getByRole("complementary", { name: "Workspace" });
+
 /** The workspace rail in sight: beside the page, or in the drawer it opens on a phone. */
 export async function openRail(page: Page): Promise<Locator> {
-  const rail = page.getByRole("complementary", { name: "Workspace" });
+  const shown = rail(page);
   const toggle = page.getByRole("button", { name: "Open navigation" });
-  await rail.or(toggle).first().waitFor();
+  await shown.or(toggle).first().waitFor();
   if (await toggle.isVisible()) await toggle.click();
-  await rail.waitFor();
-  return rail;
+  await shown.waitFor();
+  return shown;
 }
 
 /** Opens each page of `titles` in a tree of pages (the rail's, the Pages layout's), in order. */

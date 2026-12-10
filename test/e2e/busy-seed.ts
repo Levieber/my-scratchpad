@@ -4,8 +4,9 @@
 // Imports nothing of bun:test, so a script can run it.
 import type { Api } from "@test/support";
 
-import type { Note, NoteInput } from "@/shared/domain";
+import type { NewView, Note, NoteInput } from "@/shared/domain";
 import { MAX_PINS } from "@/shared/pins";
+import { SPACE_TAG } from "@/shared/spaces";
 
 /** A chain of pages, each under the one before: its titles are what breadcrumbs have to hold. */
 const CHAIN = [
@@ -127,10 +128,17 @@ const AUTHORS = ["human", "claude-code", "human", "codex-cli"] as const;
 const BOARD = "Delivery board";
 const SWIMLANES = "Delivery by Space";
 
-const VIEWS = [
-  { name: BOARD, query: "#task", layout: "board", options: {} },
+const BY_STATUS = { by: "prefix", prefix: "status:", columns: STATUSES, hideNone: true };
+
+const VIEWS: NewView[] = [
+  { name: BOARD, query: "#task", layout: "board", options: { groupBy: BY_STATUS } },
   // Another search than the board's, since a view is also found by its search.
-  { name: SWIMLANES, query: "#sprint", layout: "board", options: { rowsBy: "space" } },
+  {
+    name: SWIMLANES,
+    query: "#sprint",
+    layout: "board",
+    options: { rowsBy: "space", groupBy: BY_STATUS },
+  },
   { name: "Blocked right now", query: "#status:blocked" },
   { name: "Sprint, by status", query: "#sprint #task", layout: "sections" },
   { name: "Written by agents this month", query: "author:agent", layout: "table" },
@@ -141,14 +149,14 @@ const VIEWS = [
   { name: "Recipes", query: "#recipes", layout: "grid" },
   { name: "Open questions", query: "#questions" },
   { name: "Everything under way", query: "#status:doing" },
-] as const;
+];
 
 /** What a test or a shot needs to find its way in the workspace. */
 export type Busy = {
   /** The Space with dozens of notes under it and linking to it. */
-  hub: Note;
+  hub: Pick<Note, "id" | "title">;
   /** The note at the end of the chain, revised again and again. */
-  deep: Note;
+  deep: Pick<Note, "id" | "title">;
   /** The titles of the pages above `deep`, from the top down: the hub's first. */
   above: readonly string[];
   /** The saved board of six columns, and the one with a row per Space, by name. */
@@ -177,7 +185,7 @@ export async function seedBusy(api: Api): Promise<Busy> {
   let tasks = 0;
   for (const [title, { about, notes, tasks: todo }] of Object.entries(SPACES)) {
     const body = `# ${title}\n\n${about}`;
-    const space = await note({ title, body, tags: ["space"] });
+    const space = await note({ title, body, tags: [SPACE_TAG] });
     spaces.push(space);
     for (const [i, name] of notes.entries()) {
       // Under the hub, each also links back to it.
@@ -209,24 +217,15 @@ export async function seedBusy(api: Api): Promise<Busy> {
       step % 2 ? "claude-code" : "human",
     );
 
-  for (const { name, query, ...shown } of VIEWS) {
-    const options =
-      "options" in shown
-        ? {
-            ...shown.options,
-            groupBy: { by: "prefix", prefix: "status:", columns: STATUSES, hideNone: true },
-          }
-        : {};
-    await api("POST", "/api/views", { name, query, ...shown, options });
-  }
+  for (const view of VIEWS) await api("POST", "/api/views", view);
 
   // Every pin the API allows: the chain's long titles, then Spaces.
   for (const { id } of [...chain.slice(-3), ...spaces].slice(0, MAX_PINS))
     await api("PUT", `/api/pins/${id}`);
 
   return {
-    hub: await api<Note>("GET", `/api/notes/${hub.id}`),
-    deep: await api<Note>("GET", `/api/notes/${deep.id}`),
+    hub,
+    deep,
     above: CHAIN.slice(0, -1),
     board: BOARD,
     swimlanes: SWIMLANES,

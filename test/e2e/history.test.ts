@@ -3,6 +3,7 @@
 // ticked, followed or run, and restoring one reads it once.
 import { expect, test } from "bun:test";
 
+import { openHistory as openShownHistory } from "@test/e2e/steps";
 import { describeE2E, eventually, holdNext, openNote, type App, useApp } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
@@ -102,8 +103,7 @@ function watchRevisions(page: Page) {
 /** Opens the note's History, on its list of revisions. */
 async function openHistory(page: Page, title: string) {
   await openNote(page, title);
-  await historyButton(page).click();
-  await history(page).getByRole("listitem").first().waitFor();
+  await openShownHistory(page);
 }
 
 describeE2E("history", () => {

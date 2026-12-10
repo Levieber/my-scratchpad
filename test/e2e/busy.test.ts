@@ -125,7 +125,8 @@ describeE2E("a busy workspace", () => {
       const page = await app.open(width, "/");
       const screens: Record<string, string[]> = {};
       const check = async (name: string) => {
-        screens[name] = [...(await violations(page)), ...(await headerProblems(page))];
+        const problems = [...(await violations(page)), ...(await headerProblems(page))];
+        if (problems.length > 0) screens[name] = problems;
       };
 
       await page.getByRole("region", { name: "Spaces" }).getByRole("link").nth(9).waitFor();
@@ -153,17 +154,17 @@ describeE2E("a busy workspace", () => {
       const rail = await openRail(page);
       await openPages(rail, busy.above);
       await rail.getByRole("link", { name: busy.deep.title, exact: true }).waitFor();
-      screens["rail"] = await violations(page);
+      await check("rail");
 
       await page.goto(`/notes?note=${busy.deep.id}`);
       await openHistory(page);
       await page.getByRole("figure", { name: "Changes to the text" }).waitFor();
       await check("history");
 
-      expect(screens).toEqual(Object.fromEntries(Object.keys(screens).map((s) => [s, []])));
+      expect(screens).toEqual({});
     }, 30_000);
 
-  test("headerProblems names a title squeezed and controls that overlap, and nothing else", async () => {
+  test("headerProblems names a title squeezed and controls that overlap or run off its side, and nothing else", async () => {
     const note = await app.api.create({ title: "A header to break" });
     const page = await app.open(1280, `/?note=${note.id}`);
     const title = page.getByPlaceholder("Title");
@@ -173,6 +174,10 @@ describeE2E("a busy workspace", () => {
     const pin = page.getByRole("button", { name: "Pin", exact: true });
     await pin.evaluate((el) => (el.style.translate = "2rem 0"));
     expect(await headerProblems(page)).toEqual(['button "Pin" overlaps button "Share"']);
+    // Out of reach, and nothing scrolls sideways to say so.
+    await pin.evaluate((el) => (el.style.translate = "20rem 0"));
+    expect(await violations(page)).toEqual([]);
+    expect(await headerProblems(page)).toEqual(['button "Pin" runs past the header\'s side']);
     await pin.evaluate((el) => (el.style.translate = ""));
 
     await title.evaluate((el) => (el.style.maxWidth = "100px"));

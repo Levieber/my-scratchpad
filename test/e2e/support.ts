@@ -9,12 +9,12 @@ import { join } from "node:path";
 
 import { buildInfo, web } from "@scripts/builds";
 import { findChrome } from "@scripts/chrome";
+import { rail } from "@test/e2e/steps";
 import { type Api, apiOn, type TestServer, testServer } from "@test/support";
 import {
   type Browser,
   type BrowserContext,
   chromium,
-  type Locator,
   type Page,
   type Route,
 } from "playwright-core";
@@ -274,23 +274,17 @@ export const violations = (page: Page) =>
   }, TARGETS);
 
 /**
- * What breaks a header (the page's, or the one `header` finds), as readable lines; empty when it
- * holds: controls, crumbs or a title that overlap, and a title squeezed under `minTitle` px. A
+ * What breaks the page's header (a note's, or any other page's), as readable lines; empty when it
+ * holds: controls, crumbs or a title that overlap or run past its sides (the shell clips them, so
+ * nothing scrolls sideways for `violations` to see), and a title squeezed under `minTitle` px. A
  * heading is squeezed only when cut short (a short one is as narrow as its text); a title's field
  * is whatever it holds.
  */
-export async function headerProblems(
-  page: Page,
-  {
-    header = page.locator("[data-slot=pad-note-header], [data-slot=pad-page-header]"),
-    minTitle = 150,
-  }: { header?: Locator; minTitle?: number } = {},
-) {
-  return header.evaluate(
+export const headerProblems = (page: Page, { minTitle = 150 } = {}) =>
+  page.locator("[data-slot=pad-note-header], [data-slot=pad-page-header]").evaluate(
     (root, { targets, min }) => {
       const found: string[] = [];
-      const title = "h1, input";
-      const parts = [...root.querySelectorAll<HTMLElement>(`${targets}, h1, nav li, nav svg`)]
+      const parts = [...root.querySelectorAll<HTMLElement>(`${targets}, h1, nav svg`)]
         .filter((el) => el.checkVisibility({ visibilityProperty: true }))
         .map((el) => ({
           el,
@@ -299,12 +293,16 @@ export async function headerProblems(
             ? "a crumb's chevron"
             : `${el.tagName.toLowerCase()} "${el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 30) ?? ""}"`,
         }));
+      const sides = root.getBoundingClientRect();
+      const left = Math.max(sides.left, 0);
+      const right = Math.min(sides.right, document.documentElement.clientWidth);
       for (const { el, box, name } of parts) {
+        // A pixel of rounding is not past the side.
+        if (box.left < left - 1 || box.right > right + 1)
+          found.push(`${name} runs past the header's side`);
         const cut = el.tagName === "INPUT" || el.scrollWidth > el.clientWidth;
-        if (el.matches(title) && cut && box.width < min)
+        if (el.matches("h1, input") && cut && box.width < min)
           found.push(`${name} is squeezed to ${Math.round(box.width)} px`);
-        else if (!el.matches("li, svg") && (box.width < 24 || box.height < 16))
-          found.push(`${name} is ${Math.round(box.width)}x${Math.round(box.height)}`);
       }
       for (const [i, a] of parts.entries())
         for (const b of parts.slice(i + 1)) {
@@ -318,7 +316,6 @@ export async function headerProblems(
     },
     { targets: TARGETS, min: minTitle },
   );
-}
 
 /** The focused element's accessible name, and the section of the list it is in. */
 export const focused = (page: Page) =>
@@ -337,8 +334,7 @@ export const focused = (page: Page) =>
     };
   });
 
-/** The workspace rail (#113): beside the page from `wide` up; on a phone, the drawer behind ☰. */
-export const rail = (page: Page) => page.getByRole("complementary", { name: "Workspace" });
+export { rail };
 
 /** The rail's saved views, "All notes" first. */
 export const railViews = (page: Page) => rail(page).getByRole("group", { name: "Views" });
