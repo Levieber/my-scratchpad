@@ -18,6 +18,7 @@
     "build:pad": "bun scripts/build.ts pad",
     "mcp": "bun src/mcp.ts",
     "pr:assets": "bun scripts/pr-assets.ts",
+    "screenshots:busy": "bun scripts/busy-screenshots.ts",
     "start:mcp": "sh scripts/start.sh mcp",
     "typecheck": "tsc --noEmit",
     "lint": "bun run --parallel \"lint:check:*\"",

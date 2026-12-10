@@ -3,6 +3,7 @@
 // wash. Measured on the rendered page, at the sizes where each rule changes.
 import { expect, test } from "bun:test";
 
+import { openHistory } from "@test/e2e/steps";
 import { describeE2E, type App, useApp } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
@@ -23,15 +24,6 @@ async function plan(app: App, title: string): Promise<Note> {
     parent_id: parent.id,
   });
   return app.api.update(note.id, { body: "Kept line.\n\nNew line." }, "someone-else");
-}
-
-async function openHistory(page: Page, width: number) {
-  if (width >= 721) await page.getByRole("button", { name: "History", exact: true }).click();
-  else {
-    await page.getByRole("button", { name: "More actions" }).click();
-    await page.getByRole("menuitem", { name: "History" }).click();
-  }
-  await history(page).getByRole("listitem").first().waitFor();
 }
 
 describeE2E("note page", () => {
@@ -99,7 +91,7 @@ describeE2E("note page", () => {
       const note = await plan(app, `History page ${width}`);
       const page = await app.open(width, `/?note=${note.id}`);
       await page.getByPlaceholder("Title").waitFor();
-      await openHistory(page, width);
+      await openHistory(page);
 
       const header = page.locator('[data-slot="pad-page-header"]');
       await header.getByRole("heading", { level: 1, name: "History" }).waitFor();
@@ -136,7 +128,7 @@ describeE2E("note page", () => {
     const note = await plan(app, "Bars");
     const page = await app.open(1280, `/?note=${note.id}`);
     await page.getByPlaceholder("Title").waitFor();
-    await openHistory(page, 1280);
+    await openHistory(page);
 
     const diff = history(page).getByLabel("Changes to the text");
     const added = diff.locator('[data-diff="add"]');

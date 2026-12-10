@@ -1,8 +1,17 @@
 // A scratchpad in use for months: more notes than a page loads, a long tail of tags, more saved
 // views than fit on a line. The list keeps the screen and every note, tag and view stays in reach.
-import { expect, test } from "bun:test";
+import { beforeAll, expect, test } from "bun:test";
 
-import { describeE2E, eventually, railViews, useApp, violations } from "@test/e2e/support";
+import { type Busy, seedBusy } from "@test/e2e/busy-seed";
+import { openHistory, openPages, openRail } from "@test/e2e/steps";
+import {
+  describeE2E,
+  eventually,
+  headerProblems,
+  railViews,
+  useApp,
+  violations,
+} from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
 /** The notes the list shows (each a row). */
@@ -11,13 +20,6 @@ const rows = (page: Page) =>
 
 describeE2E("a busy scratchpad", () => {
   const app = useApp();
-  const call = (method: string, path: string, body: unknown) =>
-    fetch(new URL(path, app.server.url), {
-      method,
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-
   // More than two pages of the list (50 each), under a tag of their own.
   const MANY = 120;
   let seeded: Promise<unknown> | null = null;
@@ -82,7 +84,7 @@ describeE2E("a busy scratchpad", () => {
   // behind a "+N views" chip any more.
   test("every saved view is a place in the rail, and the one in force is the current one", async () => {
     for (let i = 1; i <= 9; i++)
-      await call("POST", "/api/views", { name: `Busy view ${i}`, query: `#busy-${i}` });
+      await app.api.saveView({ name: `Busy view ${i}`, query: `#busy-${i}` });
     const page = await app.open(1280);
     const last = railViews(page).getByRole("link", { name: "Busy view 9", exact: true });
     await last.click();
@@ -107,4 +109,79 @@ describeE2E("a busy scratchpad", () => {
       await page.getByRole("searchbox", { name: "Find a tag" }).waitFor();
       expect(await violations(page)).toEqual([]);
     }, 30_000);
+});
+
+// Every screen of the shared busy workspace (busy-seed.ts) keeps a phone's rules and a header that
+// holds. A screen not listed here is one that breaks today, with an issue of its own.
+describeE2E("a busy workspace", () => {
+  const app = useApp();
+  let busy: Busy;
+  beforeAll(async () => {
+    busy = await seedBusy(app.call);
+  }, 30_000);
+
+  for (const width of [320, 390, 721, 1280])
+    test(`at ${width} px: Home, the notes, the rail and History hold`, async () => {
+      const page = await app.open(width, "/");
+      const screens: Record<string, string[]> = {};
+      const check = async (name: string) => {
+        const problems = [...(await violations(page)), ...(await headerProblems(page))];
+        if (problems.length > 0) screens[name] = problems;
+      };
+
+      await page.getByRole("region", { name: "Spaces" }).getByRole("link").nth(9).waitFor();
+      await page.getByRole("region", { name: "Views" }).getByRole("link").nth(12).waitFor();
+      await page.getByRole("region", { name: "Recent" }).getByRole("listitem").nth(9).waitFor();
+      await check("home");
+
+      const notes = page.getByRole("navigation", { name: "Notes" });
+      for (const layout of ["list", "grid", "table", "pages"]) {
+        await page.goto(`/notes?layout=${layout}`);
+        await notes
+          .getByRole(layout === "table" && width >= 721 ? "row" : "listitem")
+          .nth(9)
+          .waitFor();
+        await check(layout);
+      }
+      for (const view of [busy.board, busy.swimlanes]) {
+        await page.goto(`/notes?view=${encodeURIComponent(view)}`);
+        await page.getByRole("heading", { level: 1, name: view }).waitFor();
+        await notes.getByText("Fix the kitchen tap").waitFor();
+        await check(view);
+      }
+
+      await page.goto("/notes");
+      const rail = await openRail(page);
+      await openPages(rail, busy.above);
+      await rail.getByRole("link", { name: busy.deep.title, exact: true }).waitFor();
+      await check("rail");
+
+      await page.goto(`/notes?note=${busy.deep.id}`);
+      await openHistory(page);
+      await page.getByRole("figure", { name: "Changes to the text" }).waitFor();
+      await check("history");
+
+      expect(screens).toEqual({});
+    }, 30_000);
+
+  test("headerProblems names a title squeezed and controls that overlap or run off its side, and nothing else", async () => {
+    const note = await app.api.create({ title: "A header to break" });
+    const page = await app.open(1280, `/?note=${note.id}`);
+    const title = page.getByPlaceholder("Title");
+    await title.waitFor();
+    expect(await headerProblems(page)).toEqual([]);
+
+    const pin = page.getByRole("button", { name: "Pin", exact: true });
+    await pin.evaluate((el) => (el.style.translate = "2rem 0"));
+    expect(await headerProblems(page)).toEqual(['button "Pin" overlaps button "Share"']);
+    // Out of reach, and nothing scrolls sideways to say so.
+    await pin.evaluate((el) => (el.style.translate = "20rem 0"));
+    expect(await violations(page)).toEqual([]);
+    expect(await headerProblems(page)).toEqual(['button "Pin" runs past the header\'s side']);
+    await pin.evaluate((el) => (el.style.translate = ""));
+
+    await title.evaluate((el) => (el.style.maxWidth = "100px"));
+    expect(await headerProblems(page)).toEqual(['input "Title" is squeezed to 100 px']);
+    expect(await headerProblems(page, { minTitle: 90 })).toEqual([]);
+  });
 });

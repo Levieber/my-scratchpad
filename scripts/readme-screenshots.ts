@@ -4,9 +4,10 @@
 // made up, and written by a person and two agents, as the scratchpad is used.
 import { join } from "node:path";
 
+import type { Api } from "@test/support";
 import type { Page } from "playwright-core";
 
-import { type Api, type Scenario, type Shot, shoot } from "./screenshots";
+import { type Scenario, type Shot, shoot } from "./screenshots";
 
 const OUT = join(import.meta.dir, "..", "docs", "images");
 
