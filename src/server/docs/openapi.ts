@@ -45,11 +45,7 @@ const Note = {
     id: { type: "string" },
     title: { type: "string" },
     body: { type: "string", description: DIALECT },
-    tags: {
-      type: "array",
-      items: { type: "string" },
-      description: `A reference (rules to check work against, never done) is tagged \`${REFERENCE_TAG}\``,
-    },
+    tags: { type: "array", items: { type: "string" } },
     author: {
       type: "string",
       description: "Who created it: 'human', 'claude-code', ... (from X-Pad-Author)",
@@ -523,7 +519,7 @@ const listFilters = [
     in: "query",
     schema: { type: "string" },
     description:
-      "Full-text search. `author:<who>` and `#<tag>` narrow it, e.g. `#reference #launch seo` or `author:agent`. `#status:*` is any value of a tag prefix, `#a|#b` either tag, `in:<page id or title>` the notes under a page at any depth (a title names the latest updated note with it; quote one with spaces), and a leading `-` excludes: `-#log`, `-#reference`, `-author:human`. The retired `kind:reference` still reads as `#reference`, and `kind:note` as `-#reference`",
+      "Full-text search. `author:<who>` and `#<tag>` narrow it, e.g. `#checklist #launch seo` or `author:agent`. `#status:*` is any value of a tag prefix, `#a|#b` either tag, `in:<page id or title>` the notes under a page at any depth (a title names the latest updated note with it; quote one with spaces), and a leading `-` excludes: `-#log`, `-author:human`. The retired `kind:reference` still reads as `#reference`, and `kind:note` as `-#reference`",
   },
   {
     name: "kind",

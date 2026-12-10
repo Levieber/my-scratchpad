@@ -7,10 +7,6 @@ import { editTags } from "./tags";
 
 export const REFERENCE_TAG = "reference";
 
-/** What the tag says about a note, for people and agents deciding whether to add it. */
-export const REFERENCE_MEANING =
-  "Reusable rules to check work against, never done: best practices, principles, checklists.";
-
 /** The kinds that were. Anything else was never a kind, and is refused or ignored. */
 export const LEGACY_KINDS = ["note", "reference"] as const;
 

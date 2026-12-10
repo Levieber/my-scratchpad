@@ -15,7 +15,7 @@ const described = <S extends Schema.Top>(schema: S, description: string) =>
 const tags = Schema.optional(
   described(
     Schema.mutable(Schema.Array(Schema.String)),
-    "Lowercase tags, e.g. ['project-x', 'todo']; `reference` marks reusable rules to check work against (practices, principles, checklists)",
+    "Lowercase tags, e.g. ['project-x', 'todo']",
   ),
 );
 const limit = Schema.optional(
@@ -69,7 +69,7 @@ const Search = tool(
     query: Schema.optional(
       described(
         Schema.String,
-        "Full-text search terms; omit to list recent notes. Also takes `author:agent` and `#tag` operators (`#reference` for the references), `#status:*` (any value of a tag prefix), `#a|#b` (either tag), `in:<page id or title>` (under a page, at any depth) and a leading `-` to exclude (`-#log`, `-#reference`, `-author:human`)",
+        "Full-text search terms; omit to list recent notes. Also takes `author:agent` and `#tag` operators, `#status:*` (any value of a tag prefix), `#a|#b` (either tag), `in:<page id or title>` (under a page, at any depth) and a leading `-` to exclude (`-#log`, `-author:human`)",
       ),
     ),
     ...searchFilters,

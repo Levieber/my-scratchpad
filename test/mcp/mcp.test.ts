@@ -48,13 +48,15 @@ const call = (name: string, args: Record<string, unknown>) => callWith(mcp, name
 
 describe("MCP server", () => {
   test("tells the agent what the scratchpad is for", () => {
-    expect(mcp.getInstructions()).toContain(
-      "a launch checklist is tagged reference, checklist, launch",
-    );
     expect(mcp.getInstructions()).toContain(server.url.origin);
     expect(mcp.getInstructions()).toContain("your client's own name");
     expect(mcp.getInstructions()).toContain("`author:agent`");
     expect(mcp.getInstructions()).not.toContain("claude-code");
+  });
+
+  test("suggests no tag for references: which tags mean what is the person's to say", async () => {
+    expect(mcp.getInstructions()).not.toMatch(/reference/i);
+    expect(JSON.stringify(await mcp.listTools())).not.toMatch(/reference/i);
   });
 
   test("lists every tool with its hints", async () => {
