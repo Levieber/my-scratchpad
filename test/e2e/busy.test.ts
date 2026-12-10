@@ -206,31 +206,52 @@ describeE2E("a busy workspace", () => {
       await eventually(async () => expect(await links("Pages")).toBe(0));
     });
 
-    test(`at ${width} px: the rail's utilities scroll with its places, under a header and footer that stay`, async () => {
+    test(`at ${width} px: in the rail only Views and Pages scroll, and nothing shifts as they start to`, async () => {
       const page = await app.open(width);
       const shown = await openRail(page);
-      await shown.getByRole("group", { name: "Pages" }).getByRole("link").nth(9).waitFor();
+      const group = (name: string) => shown.getByRole("group", { name, exact: true });
+      const heading = group("Views").getByRole("button", { name: "Views", exact: true });
+      const pages = group("Pages").getByRole("button", { name: "Pages", exact: true });
       const places = shown.locator("[data-slot=pad-rail-groups]");
-      const settings = places.getByRole("link", { name: "Settings", exact: true });
+      const overflows = () => places.evaluate((el) => el.scrollHeight - el.clientHeight);
       const fixed = [
         shown.getByRole("button", { name: "New" }),
         shown.getByRole("combobox", { name: "Search" }),
+        shown.getByRole("link", { name: "Home", exact: true }),
+        shown.getByRole("link", { name: "Shared", exact: true }),
+        shown.getByRole("link", { name: "API", exact: true }),
         shown.getByRole("radiogroup", { name: "Theme" }),
       ];
-      const tops = () => Promise.all(fixed.map(async (l) => (await l.boundingBox())!.y));
+      // Whole pixels: the drawer's slide can end a fraction of one short.
+      const boxes = () =>
+        Promise.all(
+          fixed.map(async (l) => {
+            const { x, y, width: w, height } = (await l.boundingBox())!;
+            return { x: Math.round(x), y: Math.round(y), width: Math.round(w), height };
+          }),
+        );
+      await group("Pages").getByRole("link").nth(9).waitFor();
 
-      const before = await tops();
-      const start = (await settings.boundingBox())!.y;
-      const scrolled = await places.evaluate((el) => {
-        el.scrollTo(0, el.scrollHeight);
-        return el.scrollTop;
-      });
-      expect(scrolled).toBeGreaterThan(0);
-      const end = (await settings.boundingBox())!;
-      expect(Math.abs(start - scrolled - end.y)).toBeLessThanOrEqual(1);
-      const box = (await places.boundingBox())!;
-      expect(end.y + end.height).toBeLessThanOrEqual(box.y + box.height);
-      expect(await tops()).toEqual(before);
+      const before = await boxes();
+      expect(await overflows()).toBeGreaterThan(0);
+      const full = (await heading.boundingBox())!;
+      const last = group("Pages").getByRole("link").last();
+      await places.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+      await eventually(async () => expect(await last.isVisible()).toBe(true));
+      const end = (await last.boundingBox())!;
+      expect(end.y + end.height).toBeLessThanOrEqual(before[3]!.y);
+      expect(await boxes()).toEqual(before);
+
+      // Short enough not to scroll, the rows are where they were: no scrollbar pushed them.
+      await places.evaluate((el) => el.scrollTo(0, 0));
+      await heading.click();
+      await pages.click();
+      await eventually(async () => expect(await overflows()).toBe(0));
+      const short = (await heading.boundingBox())!;
+      expect([short.x, short.width]).toEqual([full.x, full.width]);
+      expect(short.x + short.width).toBe(before[2]!.x + before[2]!.width);
+      expect(await boxes()).toEqual(before);
+      expect(await violations(page)).toEqual([]);
     });
 
     test(`at ${width} px: a busy page shows ten notes in the rail, its pages first, and the rest one link away`, async () => {

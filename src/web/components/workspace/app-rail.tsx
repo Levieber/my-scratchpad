@@ -59,19 +59,21 @@ export function AppRail() {
           {(railBeside || inDrawer) && <SearchBox onEnter={inDrawer ? closeDrawer : undefined} />}
         </>
       }
+      lead={
+        <RailGroup>
+          <RailItem
+            href={PAGES.home}
+            icon={<HomeIcon />}
+            current={page === "home"}
+            onNavigate={() => go("home")}
+          >
+            Home
+          </RailItem>
+        </RailGroup>
+      }
       utilities={<Utilities />}
       footer={<RailStatus />}
     >
-      <RailGroup>
-        <RailItem
-          href={PAGES.home}
-          icon={<HomeIcon />}
-          current={page === "home"}
-          onNavigate={() => go("home")}
-        >
-          Home
-        </RailItem>
-      </RailGroup>
       <RailViews />
       <RailPages />
     </WorkspaceRail>

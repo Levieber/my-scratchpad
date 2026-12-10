@@ -145,6 +145,9 @@
    reads as 721 px: at exactly 721 px both sides held and the rail filled the window. */
 @custom-variant max-wide (@media not all and (min-width: 721px));
 
+/* A window too short for a column between parts that stay put (a phone on its side). */
+@custom-variant short (@media (height < 34rem));
+
 /* The focus ring every control shows, shadcn's (a 3 px halo of the ring color), for the controls
    made here. `-inset` draws it inside the edge, for a row flush with a scrolling list, whose edge
    would clip a halo; `-cover` draws it on the ::after that stretches a button over its card. */

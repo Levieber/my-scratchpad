@@ -62,20 +62,28 @@ export function Workspace({ className, children }: { className?: string; childre
   );
 }
 
+// What stays put above and below the places keeps the gutter of their scrollbar, as aligned-column
+// does for a page's header, so every row and count in the rail lines up.
+const BESIDE_PLACES =
+  "flex flex-none flex-col overflow-hidden scrollbar-gutter-stable px-2 short:overflow-visible";
+
 /**
- * The workspace rail: capture and search at the top (`header`), the navigation that scrolls
- * (`children`: `RailGroup`s, then the utility links, `utilities`), and status and the theme under
- * it (`footer`). Beside the page from `wide` up, collapsible (hidden, not unmounted, so its scroll
- * and open pages stay); a drawer behind the header's ☰ below, as a modal dialog (focus kept
- * inside, Escape and a tap outside close it).
+ * The workspace rail: capture and search at the top (`header`), the navigation, and status and the
+ * theme under it (`footer`). In the navigation the places that grow (`children`: `RailGroup`s)
+ * scroll, between the first (`lead`: Home) and the utility links (`utilities`), which stay put;
+ * in a window too short to leave them room, it scrolls as one. Beside the page from `wide` up,
+ * collapsible (hidden, not unmounted, so its scroll and open pages stay); a drawer behind the
+ * header's ☰ below, as a modal dialog (focus kept inside, Escape and a tap outside close it).
  */
 export function WorkspaceRail({
   header,
+  lead,
   utilities,
   footer,
   children,
 }: {
   header?: ReactNode;
+  lead?: ReactNode;
   utilities?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
@@ -95,20 +103,22 @@ export function WorkspaceRail({
       className="flex h-full min-h-0 w-62 flex-none flex-col overflow-hidden border-r border-border bg-rail max-wide:w-full"
     >
       {header && <div className="flex flex-none flex-col gap-2.5 p-3 pb-2.5">{header}</div>}
-      <nav aria-label="Workspace navigation" className="flex min-h-0 flex-1 flex-col">
+      <nav
+        aria-label="Workspace navigation"
+        className="flex min-h-0 flex-1 flex-col short:overflow-y-auto short:scrollbar-gutter-stable"
+      >
+        {lead && <div className={cn(BESIDE_PLACES, "pt-1 pb-2")}>{lead}</div>}
         <div
           data-slot="pad-rail-groups"
-          className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-2 pt-0.5 pb-1.5"
+          className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto scrollbar-gutter-stable px-2 pt-1.5 pb-2 short:flex-none short:overflow-visible"
         >
           {children}
-          {utilities && (
-            // At the rail's end while it has room to spare, else after the places, scrolling with
-            // them: places most come to rarely never take room from the ones they come to often.
-            <div className="-mx-2 mt-auto flex flex-none flex-col border-t border-border px-2 pt-1.5">
-              {utilities}
-            </div>
-          )}
         </div>
+        {utilities && (
+          <div className={cn(BESIDE_PLACES, "border-t border-border py-1.5 short:mt-auto")}>
+            {utilities}
+          </div>
+        )}
       </nav>
       {footer && (
         <footer className="flex flex-none flex-col gap-1 border-t border-border px-3.5 py-2 text-xs text-muted-foreground">
