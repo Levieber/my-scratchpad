@@ -93,6 +93,28 @@ type LogEntry = {
 
 export type TestServer = Awaited<ReturnType<typeof testServer>>;
 
+/** The API as a test or a scenario calls it: JSON in, JSON out, no token; a refusal throws. */
+export type Api = <T = any>(
+  method: string,
+  path: string,
+  body?: unknown,
+  author?: string,
+) => Promise<T>;
+
+/** The API of the server at `url`, written as `by` unless a call names its author. */
+export const apiOn =
+  (url: URL, by = "human"): Api =>
+  async (method, path, body, author = by) => {
+    const init: RequestInit = {
+      method,
+      headers: { "content-type": "application/json", "x-pad-author": author },
+    };
+    if (body !== undefined) init.body = JSON.stringify(body);
+    const res = await fetch(new URL(path, url), init);
+    if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${await res.text()}`);
+    return res.status === 204 ? undefined : res.json();
+  };
+
 /** A bucket in memory, for backups: `objects` is what it holds, `down` makes every call fail. */
 export function memoryBucket() {
   const objects = new Map<string, Uint8Array>();

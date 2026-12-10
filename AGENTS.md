@@ -19,6 +19,7 @@ bun run setup --agent <name>  # user-scope wiring for a coding agent (integratio
 bun run build:pad    # recompile dist/pad (= ~/.local/bin/pad) after changing code
 bun run build:icons  # re-render the PWA icons (public/*.png) from the SVGs; needs Chrome
 bun run build:screenshots  # re-render the README's screenshots (docs/images/); needs Chrome
+bun run screenshots:busy  # a busy workspace's screens, to look at (dist/busy-screenshots/); needs Chrome
 bun run pr:assets <png>... # put a PR's screenshots on the `assets` branch, print their Markdown
 ```
 

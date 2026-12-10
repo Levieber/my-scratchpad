@@ -58,10 +58,16 @@ What makes a good set:
 - **Real-looking notes**: a few with tags, a checklist, a note by an agent (`api(..., "claude-code")`). Never a person's real data.
 - **Short viewports for small things**: a dialog or a short page in 1280×800 is mostly empty space; lower `height` instead of cropping by hand.
 
+## A busy workspace
+
+`bun run screenshots:busy` shoots the app as a year of use leaves it: a rail, lists, boards and headers that hold far more than a scenario's few notes (`scripts/busy-screenshots.ts`, on the seed the busy tests use, `test/e2e/busy-seed.ts`). It writes to `dist/busy-screenshots/`, which git ignores and each run empties first.
+
+Run it, and look at every picture, when a change touches the navigation, a list, a toolbar, a layout, a header or Home. The ones that show what the change does go in the pull request with the others, under `## Screenshots`. A screen the change adds gets a shot there.
+
 ## A pull request's
 
 1. Write a scenario for the change, outside the repository (or in the git-ignored `dist/`), and run it.
-2. Look at the pictures.
+2. Look at the pictures, and at the [busy workspace's](#a-busy-workspace) when the change touches a screen it shows.
 3. `bun run pr:assets <png>...` commits them to the `assets` branch, in a folder named after the current branch (`--folder <name>` for another), pushes it, and prints an `<img>` line per file.
 4. Put those lines in the description, in tables: one row per state, a column per viewport or per side (owner, visitor). Say in a line what each shows.
 

@@ -11,18 +11,10 @@
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { testServer } from "@test/support";
+import { type Api, apiOn, testServer } from "@test/support";
 import { type BrowserContext, chromium, type Page } from "playwright-core";
 
 import { findChrome } from "./chrome";
-
-/** The API as the scenario's seed uses it: JSON in, JSON out, no token, written as `author`. */
-export type Api = <T = any>(
-  method: string,
-  path: string,
-  body?: unknown,
-  author?: string,
-) => Promise<T>;
 
 export type Shot = {
   /** The file's name, without `.png`. */
@@ -62,16 +54,7 @@ function requireChrome() {
 export async function shoot<S>(scenario: Scenario<S>, out: string): Promise<string[]> {
   mkdirSync(out, { recursive: true });
   const server = await testServer();
-  const api: Api = async (method, path, body, author = "human") => {
-    const init: RequestInit = {
-      method,
-      headers: { "content-type": "application/json", "x-pad-author": author },
-    };
-    if (body !== undefined) init.body = JSON.stringify(body);
-    const res = await fetch(new URL(path, server.url), init);
-    if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${await res.text()}`);
-    return res.status === 204 ? undefined : res.json();
-  };
+  const api = apiOn(server.url);
   const browser = await chromium.launch({ executablePath: requireChrome() });
   const written: string[] = [];
   try {

@@ -1,0 +1,33 @@
+// What a test and a screenshot both do on a page, at any width. Imports nothing of bun:test, so a
+// script can run it.
+import type { Locator, Page } from "playwright-core";
+
+/** The workspace rail in sight: beside the page, or in the drawer it opens on a phone. */
+export async function openRail(page: Page): Promise<Locator> {
+  const rail = page.getByRole("complementary", { name: "Workspace" });
+  const toggle = page.getByRole("button", { name: "Open navigation" });
+  await rail.or(toggle).first().waitFor();
+  if (await toggle.isVisible()) await toggle.click();
+  await rail.waitFor();
+  return rail;
+}
+
+/** Opens each page of `titles` in a tree of pages (the rail's, the Pages layout's), in order. */
+export async function openPages(tree: Locator, titles: readonly string[]) {
+  for (const title of titles)
+    await tree
+      .getByRole("button", { name: `Open the pages under "${title}"`, exact: true })
+      .click();
+}
+
+/** Opens the open note's history: a button on a wide screen, in the "More actions" menu on a phone. */
+export async function openHistory(page: Page) {
+  await page.getByPlaceholder("Title").waitFor();
+  const button = page.getByRole("button", { name: "History", exact: true });
+  if (await button.isVisible()) await button.click();
+  else {
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "History" }).click();
+  }
+  await page.getByRole("region", { name: "History" }).getByRole("listitem").first().waitFor();
+}

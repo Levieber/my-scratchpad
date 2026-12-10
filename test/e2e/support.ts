@@ -9,11 +9,12 @@ import { join } from "node:path";
 
 import { buildInfo, web } from "@scripts/builds";
 import { findChrome } from "@scripts/chrome";
-import { type TestServer, testServer } from "@test/support";
+import { type Api, apiOn, type TestServer, testServer } from "@test/support";
 import {
   type Browser,
   type BrowserContext,
   chromium,
+  type Locator,
   type Page,
   type Route,
 } from "playwright-core";
@@ -37,6 +38,8 @@ export type App = {
   context: (width?: number) => Promise<BrowserContext>;
   /** A page on the app, loaded and showing its list. */
   open: (width?: number, path?: string) => Promise<Page>;
+  /** Any request to the API, by an agent unless it names its author. */
+  call: Api;
   /** The API as an agent uses it, beside the browser. */
   api: {
     create: (input: NoteInput) => Promise<Note>;
@@ -97,20 +100,8 @@ export function useApp({ prebuilt }: { prebuilt?: () => Promise<string> } = {}):
     await app.server?.stop();
   });
 
-  const call = async <T>(
-    method: string,
-    path: string,
-    body?: unknown,
-    author = "agent",
-  ): Promise<T> => {
-    const res = await fetch(new URL(path, app.server.url), {
-      method,
-      headers: { "content-type": "application/json", "x-pad-author": author },
-      ...(body !== undefined && { body: JSON.stringify(body) }),
-    });
-    if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${await res.text()}`);
-    return (await res.json()) as T;
-  };
+  app.call = (...args) => apiOn(app.server.url, "agent")(...args);
+  const { call } = app;
   app.api = {
     create: (input) => call("POST", "/api/notes", input),
     update: (id, patch, author) => call("PATCH", `/api/notes/${id}`, patch, author),
@@ -281,6 +272,53 @@ export const violations = (page: Page) =>
     }
     return found;
   }, TARGETS);
+
+/**
+ * What breaks a header (the page's, or the one `header` finds), as readable lines; empty when it
+ * holds: controls, crumbs or a title that overlap, and a title squeezed under `minTitle` px. A
+ * heading is squeezed only when cut short (a short one is as narrow as its text); a title's field
+ * is whatever it holds.
+ */
+export async function headerProblems(
+  page: Page,
+  {
+    header = page.locator("[data-slot=pad-note-header], [data-slot=pad-page-header]"),
+    minTitle = 150,
+  }: { header?: Locator; minTitle?: number } = {},
+) {
+  return header.evaluate(
+    (root, { targets, min }) => {
+      const found: string[] = [];
+      const title = "h1, input";
+      const parts = [...root.querySelectorAll<HTMLElement>(`${targets}, h1, nav li, nav svg`)]
+        .filter((el) => el.checkVisibility({ visibilityProperty: true }))
+        .map((el) => ({
+          el,
+          box: el.getBoundingClientRect(),
+          name: el.matches("svg")
+            ? "a crumb's chevron"
+            : `${el.tagName.toLowerCase()} "${el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 30) ?? ""}"`,
+        }));
+      for (const { el, box, name } of parts) {
+        const cut = el.tagName === "INPUT" || el.scrollWidth > el.clientWidth;
+        if (el.matches(title) && cut && box.width < min)
+          found.push(`${name} is squeezed to ${Math.round(box.width)} px`);
+        else if (!el.matches("li, svg") && (box.width < 24 || box.height < 16))
+          found.push(`${name} is ${Math.round(box.width)}x${Math.round(box.height)}`);
+      }
+      for (const [i, a] of parts.entries())
+        for (const b of parts.slice(i + 1)) {
+          if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+          const x = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
+          const y = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
+          // A pixel of rounding, or of a ring, is not one thing over another.
+          if (x > 1 && y > 1) found.push(`${a.name} overlaps ${b.name}`);
+        }
+      return found;
+    },
+    { targets: TARGETS, min: minTitle },
+  );
+}
 
 /** The focused element's accessible name, and the section of the list it is in. */
 export const focused = (page: Page) =>
