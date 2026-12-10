@@ -210,13 +210,16 @@ describeE2E("share links", () => {
     await section.getByRole("button", { name: "Menu shared", exact: true }).waitFor();
     // At 320 px all row actions wrap inside the card without overflowing its right edge.
     await page.setViewportSize({ width: 320, height: 568 });
-    const fits = await page.evaluate(() => {
-      const card = document.querySelector("main li")!.getBoundingClientRect();
-      return [...document.querySelectorAll("main li a, main li button")].every(
-        (el) => el.getBoundingClientRect().right <= card.right + 1,
-      );
+    // Waited for: the rail leaves a narrow window a render after the resize, not with it.
+    await eventually(async () => {
+      const fits = await page.evaluate(() => {
+        const card = document.querySelector("main li")!.getBoundingClientRect();
+        return [...document.querySelectorAll("main li a, main li button")].every(
+          (el) => el.getBoundingClientRect().right <= card.right + 1,
+        );
+      });
+      expect(fits).toBe(true);
     });
-    expect(fits).toBe(true);
     await page.setViewportSize({ width: 1280, height: 800 });
     await section.getByRole("button", { name: "Under Share space", exact: true }).waitFor();
     await section.getByRole("link", { name: 'Preview "Menu shared"' }).waitFor();

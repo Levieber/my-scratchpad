@@ -137,7 +137,7 @@ describeE2E("layout", () => {
     for (const control of [title, more])
       expect(Math.abs((await middle(control)) - (await middle(back)))).toBeLessThan(4);
     expect((await title.boundingBox())!.width).toBeGreaterThan(150);
-    for (const name of ["Reference", "Pin", "History", "Delete"])
+    for (const name of ["Pin", "History", "Delete"])
       expect(await page.getByRole("button", { name, exact: true }).count()).toBe(0);
 
     await more.click();
@@ -145,13 +145,13 @@ describeE2E("layout", () => {
     await page.getByRole("menuitem", { name: "Pin" }).click();
     await more.click();
     await page.getByRole("menuitem", { name: "Unpin" }).waitFor();
-    await page.keyboard.press("Escape");
-    await more.click();
-    await page.getByRole("menuitemcheckbox", { name: "Reference" }).click();
-    await eventually(
-      async () => expect((await app.api.get(note.id)).tags).toContain("reference"),
-      8_000,
-    );
+    // Every action, and none for a tag: `reference` is written in Tags like any other.
+    expect(await page.getByRole("menu").locator("[role^=menuitem]").allTextContents()).toEqual([
+      "Unpin",
+      "Share…",
+      "History",
+      "Delete",
+    ]);
   }, 20_000);
 
   test("keyboard only: from the list to the editor, then delete the note", async () => {
