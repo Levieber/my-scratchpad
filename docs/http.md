@@ -12,22 +12,22 @@ The HTTP API follows HTTP's standards so generic clients, caches, proxies and ag
 
 ## Status codes (RFC 9110 §15)
 
-| Status                       | Meaning here                                                                                                                | Reference                        |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| `200 OK`                     | Read, update, restore, already-shared link, import result                                                                   | RFC 9110 §15.3.1                 |
-| `201 Created`                | New resource created; always carries a `Location` header                                                                    | RFC 9110 §10.2.2, §15.3.2        |
-| `204 No Content`             | Delete, unshare, pin/unpin; empty body                                                                                      | RFC 9110 §15.3.5                 |
-| `304 Not Modified`           | Conditional `GET` whose `If-None-Match` matches the current `ETag`; carries `ETag`, no body                                 | RFC 9110 §15.4.5                 |
-| `400 Bad Request`            | Malformed JSON, wrong body shape, invalid query parameter, invalid parent/kind/layout/options                               | RFC 9110 §15.5.1                 |
-| `401 Unauthorized`           | Missing or wrong bearer token (checked before preconditions so unauthenticated callers never get `304` or `412`)            | RFC 9110 §15.5.2                 |
-| `404 Not Found`              | Unknown path or missing/trashed resource                                                                                    | RFC 9110 §15.5.5                 |
-| `405 Method Not Allowed`     | Method not defined on that path; carries `Allow`                                                                            | RFC 9110 §15.5.6                 |
-| `409 Conflict`               | Duplicate id or view name, pin limit, or failed `replace` match                                                             | RFC 9110 §15.5.10                |
-| `412 Precondition Failed`    | `If-Match` did not match the note's current `ETag` (`noteChanged`)                                                          | RFC 9110 §15.5.13                |
-| `413 Content Too Large`      | Import body exceeds the configured byte limit (`payloadTooLarge`)                                                           | RFC 9110 §15.5.14                |
-| `415 Unsupported Media Type` | Unknown `Content-Type` on a request body (`unsupportedMediaType`), naming accepted types; `PATCH` also sends `Accept-Patch` | RFC 9110 §15.5.16, RFC 5789 §3.1 |
-| `422 Unprocessable Content`  | Well-formed export archive from a newer format version (`unsupportedFormat`)                                                | RFC 9110 §15.5.21                |
-| `500` / `502` / `503`        | Unhandled defect (`internal`), unreachable backup bucket (`backupsUnavailable`), unreachable database (`unavailable`)       | RFC 9110 §15.6                   |
+| Status                       | Meaning here                                                                                                                             | Reference                        |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `200 OK`                     | Read, update, restore, already-shared link, import result                                                                                | RFC 9110 §15.3.1                 |
+| `201 Created`                | New resource created; always carries a `Location` header                                                                                 | RFC 9110 §10.2.2, §15.3.2        |
+| `204 No Content`             | Delete, unshare, pin/unpin; empty body                                                                                                   | RFC 9110 §15.3.5                 |
+| `304 Not Modified`           | Conditional `GET` whose `If-None-Match` matches the current `ETag`; carries `ETag`, no body                                              | RFC 9110 §15.4.5                 |
+| `400 Bad Request`            | Malformed JSON, wrong body shape, invalid query parameter, invalid parent/layout/options, a retired `kind` other than `note`/`reference` | RFC 9110 §15.5.1                 |
+| `401 Unauthorized`           | Missing or wrong bearer token (checked before preconditions so unauthenticated callers never get `304` or `412`)                         | RFC 9110 §15.5.2                 |
+| `404 Not Found`              | Unknown path or missing/trashed resource                                                                                                 | RFC 9110 §15.5.5                 |
+| `405 Method Not Allowed`     | Method not defined on that path; carries `Allow`                                                                                         | RFC 9110 §15.5.6                 |
+| `409 Conflict`               | Duplicate id or view name, pin limit, or failed `replace` match                                                                          | RFC 9110 §15.5.10                |
+| `412 Precondition Failed`    | `If-Match` did not match the note's current `ETag` (`noteChanged`)                                                                       | RFC 9110 §15.5.13                |
+| `413 Content Too Large`      | Import body exceeds the configured byte limit (`payloadTooLarge`)                                                                        | RFC 9110 §15.5.14                |
+| `415 Unsupported Media Type` | Unknown `Content-Type` on a request body (`unsupportedMediaType`), naming accepted types; `PATCH` also sends `Accept-Patch`              | RFC 9110 §15.5.16, RFC 5789 §3.1 |
+| `422 Unprocessable Content`  | Well-formed export archive from a newer format version (`unsupportedFormat`)                                                             | RFC 9110 §15.5.21                |
+| `500` / `502` / `503`        | Unhandled defect (`internal`), unreachable backup bucket (`backupsUnavailable`), unreachable database (`unavailable`)                    | RFC 9110 §15.6                   |
 
 ## Conditional requests (RFC 9110 §13)
 

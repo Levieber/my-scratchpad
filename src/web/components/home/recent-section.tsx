@@ -33,7 +33,6 @@ export function RecentSection() {
             rest: notes,
             searching: false,
             currentId: undefined,
-            kind: "",
             canLoadMore: false,
             loading,
             loadMore: noop,

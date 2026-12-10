@@ -39,7 +39,7 @@ describeE2E("recently deleted", () => {
   test("a view in the rail has no one-click delete: its menu asks first, naming the search and layout, then offers Undo", async () => {
     await api("POST", "/api/views", {
       name: "Checklists",
-      query: "#home kind:reference",
+      query: "#home #reference",
       layout: "grid",
     });
     const page = await app.open(1280);
@@ -55,7 +55,7 @@ describeE2E("recently deleted", () => {
     const dialog = page.getByRole("alertdialog");
     await dialog.getByText('Delete the view "Checklists"?').waitFor();
     const said = await dialog.textContent();
-    expect(said).toContain("#home kind:reference");
+    expect(said).toContain("#home #reference");
     expect(said).toContain("as a grid");
     expect(said).toContain("Your notes stay");
     await dialog.getByRole("button", { name: "Delete view" }).click();

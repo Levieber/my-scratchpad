@@ -73,7 +73,9 @@ describeE2E("the workspace", () => {
       "page",
     );
     await page.locator("nav[aria-label=Notes][data-layout=board]").waitFor();
-    await eventually(() => expect(new URL(page.url()).searchParams.get("q")).toBe("#task"));
+    // The address names the view, which stands for its search.
+    await eventually(() => expect(new URL(page.url()).searchParams.get("view")).toBe("Tasks"));
+    expect(new URL(page.url()).searchParams.get("q")).toBeNull();
     await views.getByRole("link", { name: "All notes" }).click();
     await eventually(async () => expect(await title.textContent()).toBe("All notes"));
 
@@ -258,12 +260,12 @@ describeE2E("the workspace", () => {
     await app.api.create({ title: "Tracked", body: "", tags: ["status:todo", "toolbar"] });
     const page = await app.open(1280);
     const toolbar = page.locator("[data-slot=pad-page-toolbar]");
-    for (const name of ["Kind", "Author", "Layout"])
+    for (const name of ["Author", "Layout"])
       await toolbar.getByRole("radiogroup", { name }).waitFor();
     await toolbar.getByRole("group", { name: "Tags" }).waitFor();
     // A track: one muted surface, its chosen segment filled.
     const track = await toolbar
-      .getByRole("radiogroup", { name: "Kind" })
+      .getByRole("radiogroup", { name: "Author" })
       .evaluate((el) => el.getAttribute("data-slot"));
     expect(track).toBe("pad-segmented");
 

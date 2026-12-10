@@ -11,7 +11,6 @@ describe("revisionContent", () => {
       title: "Earlier title",
       body: "Earlier body",
       tags: ["alpha", "beta"],
-      kind: "reference",
       author: "claude-code",
       updated_at: "2026-01-02T03:04:05.000Z",
       added: 2,
@@ -22,7 +21,6 @@ describe("revisionContent", () => {
       title: "Earlier title",
       body: "Earlier body",
       tags: ["alpha", "beta"],
-      kind: "reference",
     });
     expect(patch.tags).not.toBe(rev.tags);
   });

@@ -5,7 +5,7 @@
 // Additive only, like the markdown dialect: a new layout, or a new option for one, gets the next
 // LAYOUTS_VERSION. Renaming a layout or changing what an option means is a breaking change.
 
-export const LAYOUTS_VERSION = 2;
+export const LAYOUTS_VERSION = 3;
 
 /** Every layout, in the order a picker shows them. `since` is the LAYOUTS_VERSION that added it. */
 export const LAYOUTS = [
@@ -13,6 +13,7 @@ export const LAYOUTS = [
   { key: "grid", label: "Grid", since: 1 },
   { key: "table", label: "Table", since: 1 },
   { key: "board", label: "Board", since: 1 },
+  { key: "sections", label: "Sections", since: 3 },
   { key: "pages", label: "Pages", since: 1 },
 ] as const;
 
@@ -40,7 +41,7 @@ export function shownLayout(
 }
 
 /** The table's columns, which are also what it sorts by (`options.sort.by`). */
-export const TABLE_COLUMNS = ["title", "kind", "tags", "author", "progress", "updated"] as const;
+export const TABLE_COLUMNS = ["title", "tags", "author", "progress", "updated"] as const;
 
 export type TableColumn = (typeof TABLE_COLUMNS)[number];
 
@@ -58,6 +59,19 @@ export type GroupBy =
   | { by: "tags"; tags: readonly string[]; hideNone?: boolean }
   /** By the note's checklist: no tasks, to do, under way, done. Read from the body, so fixed. */
   | { by: "checklist" };
+
+/**
+ * A group's own rules (`options.groups`, keyed by the group: a column's key on a board, such as
+ * `doing` or a tag), shared by the board and Sections (since v3). `limit` is how many it should
+ * hold: passing it is shown, never refused. `latest` shows only that many of its notes, the
+ * latest updated, with a way to the rest.
+ */
+export type GroupRules = { limit?: number; latest?: number };
+
+/** What a board can make a row of (`options.rowsBy`, since v3): one per Space, under Space=All. */
+export const ROWS_BY = ["space"] as const;
+
+export type RowsBy = (typeof ROWS_BY)[number];
 
 /**
  * `patch` applied to `target` as a JSON Merge Patch (RFC 7396): objects merge key by key, null

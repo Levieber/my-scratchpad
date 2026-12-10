@@ -81,6 +81,7 @@ const importNotesOneByOne = Effect.fnUntraced(function* (data: unknown) {
     failed: [...parsed.archive.rejected],
   };
   for (const [i, note] of parsed.archive.notes.entries()) {
+    // `kind` too: a server old enough to lack /api/import still stores it, a newer one reads it as the tag.
     const { id, title, body, tags, kind } = note;
     yield* client.create({ id, title, body, tags, kind }).pipe(
       Effect.match({

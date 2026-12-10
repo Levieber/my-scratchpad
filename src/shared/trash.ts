@@ -11,7 +11,7 @@ export const purgeAt = (deletedAt: string) =>
 type InTrash = { deleted_at: string; purge_at: string };
 
 /** A note in the trash, as the trash lists it: enough to recognise it, not its body. */
-export type TrashedNote = Pick<Note, "id" | "title" | "kind" | "tags" | "updated_at"> & InTrash;
+export type TrashedNote = Pick<Note, "id" | "title" | "tags" | "updated_at"> & InTrash;
 
 export type TrashedView = View & InTrash;
 

@@ -7,6 +7,7 @@ import {
 } from "@/web/components/notes/layout-settings";
 import { NoteBoard } from "@/web/components/notes/note-board";
 import { NoteList } from "@/web/components/notes/note-list";
+import { NoteSections } from "@/web/components/notes/note-sections";
 import { PageTree } from "@/web/components/notes/page-tree";
 import { ParentTitles } from "@/web/components/notes/parent-page";
 import type { Listed } from "@/web/hooks/listed.hook";
@@ -52,6 +53,8 @@ export function NoteLayout({
           <PageTree listed={listed} />
         ) : shown === "board" ? (
           <NoteBoard listed={listed} />
+        ) : shown === "sections" ? (
+          <NoteSections listed={listed} />
         ) : shown === "table" ? (
           <Suspense>
             <NoteTable listed={listed} />

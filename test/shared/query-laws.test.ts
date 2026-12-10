@@ -130,8 +130,8 @@ const render = ({ clauses, gaps, open }: Query) => {
 
 law("parseQuery: each operator lands in its field", {
   statement:
-    "A query of words and operators parses to: the words, in order, as text; the last kind, author and page; plain tags in `tags`; prefixes and OR groups in `anyTags`; exclusions in `notTags`, `notKinds` and `notAuthors`; operators, tags and kinds lowercased, page titles kept as written; half-typed operators nowhere.",
-  authority: "#81; src/shared/query.ts parseQuery",
+    "A query of words and operators parses to: the words, in order, as text; the last author and page; plain tags in `tags`; prefixes and OR groups in `anyTags`; exclusions in `notTags` and `notAuthors`; a retired `kind:` as the `reference` tag (`kind:reference` and `-kind:note` need it, once; `kind:note` and `-kind:reference` exclude it, once); operators and tags lowercased, page titles kept as written; half-typed operators nowhere.",
+  authority: "#81, #25 (kind retired); src/shared/query.ts parseQuery",
   limits:
     "Quotes appear only around page titles (a quote elsewhere pairs with the next one: the previous law covers that); any whitespace separates.",
   inputs: fc
@@ -153,7 +153,7 @@ law("parseQuery: each operator lands in its field", {
       return { ...q, gaps, open: q.open && last?.op === "in" && last.quoted };
     }),
   runs: 500,
-  states: ["prefix", "group", "negated", "quoted-in", "open-in", "half-typed", "last-wins"],
+  states: ["prefix", "group", "negated", "quoted-in", "open-in", "half-typed", "kind-twice"],
   constructed: [
     {
       name: "every operator once",
@@ -186,8 +186,8 @@ law("parseQuery: each operator lands in its field", {
       },
     },
     {
-      name: "half-typed operators, and the last kind winning",
-      enters: ["half-typed", "last-wins"],
+      name: "half-typed operators, and a kind given twice",
+      enters: ["half-typed", "kind-twice"],
       input: {
         clauses: [
           { op: "kind", value: "note" },
@@ -206,9 +206,7 @@ law("parseQuery: each operator lands in its field", {
     const tags: string[] = [];
     const anyTags: string[][] = [];
     const notTags: string[] = [];
-    const notKinds: string[] = [];
     const notAuthors: string[] = [];
-    let kind: string | undefined;
     let author: string | undefined;
     let page: string | undefined;
     for (const c of clauses) {
@@ -219,22 +217,22 @@ law("parseQuery: each operator lands in its field", {
       } else if (c.op === "not-tag") notTags.push(lower(c.value));
       else if (c.op === "group") anyTags.push(c.values.map(lower));
       else if (c.op === "not-group") notTags.push(...c.values.map(lower));
-      else if (c.op === "kind") kind = lower(c.value);
-      else if (c.op === "not-kind") notKinds.push(lower(c.value));
-      else if (c.op === "author") author = lower(c.value);
+      else if (c.op === "kind" || c.op === "not-kind") {
+        const needs = (lower(c.value) === "reference") === (c.op === "kind");
+        const list = needs ? tags : notTags;
+        if (!list.includes("reference")) list.push("reference");
+      } else if (c.op === "author") author = lower(c.value);
       else if (c.op === "not-author") notAuthors.push(lower(c.value));
       // An open title runs to the end of the query, which is where it ends here.
       else if (c.op === "in") page = c.value;
     }
     return {
       text: words.join(" "),
-      ...(kind && { kind }),
       ...(author && { author }),
       tags,
       ...(page && { in: page }),
       ...(anyTags.length && { anyTags }),
       ...(notTags.length && { notTags }),
-      ...(notKinds.length && { notKinds }),
       ...(notAuthors.length && { notAuthors }),
     };
   },
@@ -247,7 +245,8 @@ law("parseQuery: each operator lands in its field", {
     if (clauses.some((c) => c.op === "in" && c.quoted) && !q.open) reach("quoted-in");
     if (q.open) reach("open-in");
     if (clauses.some((c) => c.op === "half-typed")) reach("half-typed");
-    if (clauses.filter((c) => c.op === "kind").length > 1) reach("last-wins");
+    if (clauses.filter((c) => c.op === "kind" || c.op === "not-kind").length > 1)
+      reach("kind-twice");
     return parseQuery(render(q));
   },
 });

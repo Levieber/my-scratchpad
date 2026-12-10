@@ -21,12 +21,10 @@ export function NoteCard({
   note: n,
   inPinned,
   current,
-  kind,
 }: {
   note: Note;
   inPinned: boolean;
   current: boolean;
-  kind: string;
 }) {
   const { editable } = useLayoutSettings();
   const body = cardBody(n);
@@ -50,7 +48,7 @@ export function NoteCard({
           </Suspense>
         </div>
       )}
-      <CardMeta note={n} inPinned={inPinned} kind={kind} />
+      <CardMeta note={n} inPinned={inPinned} />
     </ClickableCard>
   );
 }

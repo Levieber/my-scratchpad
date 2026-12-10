@@ -1,5 +1,6 @@
 // How `pad` prints a note for a person. Pure, so it can be tested without a terminal.
 import type { FullRevision, Note, Space } from "@/shared/domain";
+import { isReference } from "@/shared/reference";
 
 const ago = (iso: string) => {
   const s = (Date.now() - Date.parse(iso)) / 1000;
@@ -11,14 +12,14 @@ const ago = (iso: string) => {
 
 // Progress means something on a to-do list; on a reference checklist it's just the item count.
 const done = (n: Note) =>
-  n.kind === "note" && n.progress.total ? ` ${n.progress.done}/${n.progress.total}` : "";
+  !isReference(n.tags) && n.progress.total ? ` ${n.progress.done}/${n.progress.total}` : "";
 
 // A page with notes under it says how many, for `pad ls --parent <id>` to open next.
 const under = (n: Note) => (n.subpages ? ` +${n.subpages} under` : "");
 
 /** One line per note, for lists. */
 export const line = (n: Note) =>
-  `${n.id}  ${n.title}${done(n)}${under(n)}${n.kind === "note" ? "" : ` [${n.kind}]`}${n.tags.length ? "  #" + n.tags.join(" #") : ""}  (${ago(n.updated_at)}, ${n.author})`;
+  `${n.id}  ${n.title}${done(n)}${under(n)}${n.tags.length ? "  #" + n.tags.join(" #") : ""}  (${ago(n.updated_at)}, ${n.author})`;
 
 /** A note with its header and body, for reading. */
 export const full = (n: Note) =>
@@ -28,9 +29,7 @@ export const full = (n: Note) =>
 
 /** One past revision with its header and body, for reading. */
 export const fullRevision = (r: FullRevision) =>
-  `${r.title}\nid: ${r.note_id} · rev ${r.id} · by ${r.author} · ${r.updated_at}${
-    r.kind === "note" ? "" : ` [${r.kind}]`
-  }${r.tags.length ? " · #" + r.tags.join(" #") : ""}\n\n${r.body}`;
+  `${r.title}\nid: ${r.note_id} · rev ${r.id} · by ${r.author} · ${r.updated_at}${r.tags.length ? " · #" + r.tags.join(" #") : ""}\n\n${r.body}`;
 
 /** One line per Space, for `pad spaces`. */
 export const spaceLine = (s: Space) => {

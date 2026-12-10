@@ -37,7 +37,7 @@ const MARKED_BADGE: Record<Mark, { render?: ReactElement; className: string }> =
 };
 
 /**
- * A revision's own title, kind and tags (the toolbar shows today's), with what it changed of them
+ * A revision's own title and tags (the toolbar shows today's), with what it changed of them
  * marked: the old title struck before the new one, removed tags struck, added ones green.
  */
 function RevisionHeader({
@@ -49,12 +49,6 @@ function RevisionHeader({
 }) {
   const title = revision.title || "Untitled";
   const before = changes.tags ? (changes.tags.from ?? []) : revision.tags;
-  const kinds: [string, Mark][] = [
-    ...(revision.kind === "reference"
-      ? [["Reference", changes.kind ? "added" : "kept"] as [string, Mark]]
-      : []),
-    ...(changes.kind?.from === "reference" ? [["Reference", "removed"] as [string, Mark]] : []),
-  ];
   const tags: [string, Mark][] = [
     ...revision.tags.map((t): [string, Mark] => [t, before.includes(t) ? "kept" : "added"]),
     ...before.filter((t) => !revision.tags.includes(t)).map((t): [string, Mark] => [t, "removed"]),
@@ -76,20 +70,8 @@ function RevisionHeader({
           title
         )}
       </h2>
-      {kinds.length + tags.length > 0 && (
+      {tags.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
-          {kinds.map(([label, mark]) => (
-            <Badge
-              key={mark}
-              variant="outline"
-              {...MARKED_BADGE[mark]}
-              className={cn(
-                mark === "kept" ? "text-muted-foreground" : MARKED_BADGE[mark].className,
-              )}
-            >
-              {label}
-            </Badge>
-          ))}
           {tags.map(([t, mark]) => (
             <Badge key={t} variant="secondary" {...MARKED_BADGE[mark]}>
               #{t}

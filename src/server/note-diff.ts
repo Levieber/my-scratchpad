@@ -30,8 +30,7 @@ function change<F extends ChangedField>(
 function fieldChanges(from: FullRevision | null, to: FullRevision): NoteDiff["changes"] {
   const title = change("title", from, to);
   const tags = change("tags", from, to);
-  const kind = change("kind", from, to);
-  return { ...(title && { title }), ...(tags && { tags }), ...(kind && { kind }) };
+  return { ...(title && { title }), ...(tags && { tags }) };
 }
 
 const revisionLabel = (r: FullRevision | null) =>

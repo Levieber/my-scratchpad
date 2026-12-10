@@ -3,7 +3,7 @@ import { ChevronRightIcon, FileTextIcon, FolderIcon } from "lucide-react";
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { ListEnd } from "@/web/components/notes/list-end";
 import { NoteMenu } from "@/web/components/notes/note-menu";
-import { NoteBadges, NoteMarks } from "@/web/components/notes/note-meta";
+import { AuthorBadge, NoteMarks } from "@/web/components/notes/note-meta";
 import { NoteOpen } from "@/web/components/notes/note-open";
 import { DisclosureButton } from "@/web/components/shell/disclosure-button";
 import { Hint } from "@/web/components/shell/hint";
@@ -36,8 +36,8 @@ export function PageTree({ listed }: { listed: Listed }) {
  */
 function Counted({ listed }: { listed: Listed }) {
   const { searching } = listed;
-  const { asked } = useSearch();
-  const found = useCount(searching ? asked : null);
+  const { asked, space } = useSearch();
+  const found = useCount(searching ? asked : null, space);
   const atTop = useSubpages(null, { enabled: !searching });
   const count = searching ? found : atTop.length;
   const more = !searching && cutShort(atTop) ? "+" : "";
@@ -49,13 +49,13 @@ function Counted({ listed }: { listed: Listed }) {
 }
 
 function Tree({ listed }: { listed: Listed }) {
-  const { searching, top, rest, currentId, kind } = listed;
+  const { searching, top, rest, currentId } = listed;
   return (
     <>
       <ul aria-label="Pages" className="flex flex-col gap-1.5">
         {searching ? (
           [...top, ...rest].map((n) => (
-            <PageNode key={n.id} note={n} depth={0} currentId={currentId} kind={kind} />
+            <PageNode key={n.id} note={n} depth={0} currentId={currentId} />
           ))
         ) : (
           <Branch parent={null} depth={0} currentId={currentId} />
@@ -92,13 +92,10 @@ function PageNode({
   note: n,
   depth,
   currentId,
-  kind = "",
 }: {
   note: Note;
   depth: number;
   currentId: string | undefined;
-  /** The kind filter in force over a search's results, so it isn't repeated on every page. */
-  kind?: string;
 }) {
   const { editable } = useLayoutSettings();
   const open = usePageOpen(n.id) && editable;
@@ -145,7 +142,7 @@ function PageNode({
           </NoteOpen>
           {/* How many pages are under it, or, with none, when it last changed. */}
           <span className="flex flex-none items-center gap-1.5 text-xs text-muted-foreground tabular-nums max-wide:pb-1.5 max-wide:pl-7.5">
-            <NoteBadges note={n} kind={kind} />
+            <AuthorBadge note={n} />
             {n.subpages > 0 ? plural(n.subpages, "page", "pages") : ago(n.updated_at)}
           </span>
         </div>

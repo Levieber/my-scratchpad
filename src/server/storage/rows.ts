@@ -3,7 +3,9 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { progress } from "@/shared/checklist";
-import { FullRevision, Kind, type Note } from "@/shared/domain";
+import { FullRevision, type Note } from "@/shared/domain";
+import { withStoredKind } from "@/shared/reference";
+import { SPACE_TAG } from "@/shared/spaces";
 
 // Tags are a JSON array in one column; the rest of a row is already the API's shape.
 const StoredTags = Schema.fromJsonString(Schema.mutable(Schema.Array(Schema.String)));
@@ -12,24 +14,45 @@ const NoteRow = Schema.Struct({
   title: Schema.String,
   body: Schema.String,
   tags: StoredTags,
-  kind: Kind,
   author: Schema.String,
   created_at: Schema.String,
   updated_at: Schema.String,
   parent_id: Schema.NullOr(Schema.String),
   subpages: Schema.Number,
+  space_id: Schema.NullOr(Schema.String),
 });
-const RevisionRow = Schema.Struct({ ...FullRevision.fields, tags: StoredTags });
+// A revision from before kinds were retired says `reference` in its kind column, not its tags.
+// The column is still written on every write (kindOf), notes' and revisions', in step with the
+// tags, so code from before #25 still reads the right kind after a revert.
+const RevisionRow = Schema.Struct({
+  ...FullRevision.fields,
+  tags: StoredTags,
+  kind: Schema.String,
+});
+
+/**
+ * A note's (`n`) Space (shared/domain.ts Note.space_id): up from it through live pages, as its
+ * `parent_id` reads them, to the nearest tagged `space`. Deep enough for any tree a person makes;
+ * the bound only stops a loop an old database might hold.
+ */
+export const SPACE_OF = `(WITH RECURSIVE up(id, parent_id, depth) AS (
+    SELECT n.id, n.parent_id, 0
+    UNION ALL SELECT p.id, p.parent_id, up.depth + 1 FROM notes p JOIN up ON p.id = up.parent_id
+      WHERE p.deleted_at IS NULL AND up.depth < 64)
+  SELECT up.id FROM up JOIN notes s ON s.id = up.id
+  WHERE EXISTS (SELECT 1 FROM json_each(s.tags) WHERE value = '${SPACE_TAG}')
+  ORDER BY up.depth LIMIT 1)`;
 
 /**
  * A note's columns from `notes n`, with what is derived from other rows. A page in the trash isn't
  * one: what is under it reads as at the top, and its subpages count only what isn't in the trash.
  * The stored parent stays, so restoring the page puts them back under it.
  */
-export const NOTE_COLUMNS = `n.id, n.title, n.body, n.tags, n.kind, n.author, n.created_at, n.updated_at,
+export const NOTE_COLUMNS = `n.id, n.title, n.body, n.tags, n.author, n.created_at, n.updated_at,
   CASE WHEN EXISTS (SELECT 1 FROM notes p WHERE p.id = n.parent_id AND p.deleted_at IS NULL)
     THEN n.parent_id END AS parent_id,
-  (SELECT COUNT(*) FROM notes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL) AS subpages`;
+  (SELECT COUNT(*) FROM notes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL) AS subpages,
+  ${SPACE_OF} AS space_id`;
 
 /** The condition a note (`n`) meets while it isn't in the trash. */
 export const ALIVE = "n.deleted_at IS NULL";
@@ -41,4 +64,7 @@ export const decodeNote = (row: unknown): Effect.Effect<Note> =>
     Effect.orDie,
   );
 export const decodeRevision = (row: unknown): Effect.Effect<FullRevision> =>
-  Schema.decodeUnknownEffect(RevisionRow)(row).pipe(Effect.orDie);
+  Schema.decodeUnknownEffect(RevisionRow)(row).pipe(
+    Effect.map(({ kind, ...r }) => ({ ...r, tags: withStoredKind(r.tags, kind) })),
+    Effect.orDie,
+  );

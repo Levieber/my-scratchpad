@@ -12,7 +12,7 @@ import type * as HelpDoc from "effect/cli/HelpDoc";
 import { commands } from "@/cli/commands/all";
 import { Notes } from "@/mcp/tools";
 import { openapi } from "@/server/docs/openapi";
-import { GROUP_BY_SHAPES, KnownViewOptions, SortOption } from "@/shared/domain";
+import { GROUP_BY_SHAPES, GroupRulesOption, KnownViewOptions, SortOption } from "@/shared/domain";
 import { embedOptions, readEmbed } from "@/shared/embeds";
 
 const doc = readFileSync(join(ROOT, "docs/clients.md"), "utf8");
@@ -148,6 +148,8 @@ function optionFields() {
   const shapes: Record<string, readonly { fields: Record<string, unknown> }[]> = {
     sort: [SortOption],
     groupBy: GROUP_BY_SHAPES,
+    // Keyed by group, each the same shape.
+    groups: [GroupRulesOption],
   };
   return Object.keys(KnownViewOptions.fields).flatMap((option) => {
     const known = shapes[option];
@@ -167,6 +169,9 @@ const BLOCKS: Record<string, string> = {
   "groupBy.columns": "group: status\ncolumns: todo",
   "groupBy.tags": "group: tags\ncolumns: urgent",
   "groupBy.hideNone": "group: status\nnone: hide",
+  "groups.limit": "limit: doing=2",
+  "groups.latest": "latest: done=10",
+  rowsBy: "rows: space",
 };
 
 describe("docs/clients.md: view options", () => {
@@ -186,11 +191,14 @@ describe("docs/clients.md: view options", () => {
       const blockKey = `${block.split("\n").at(-1)?.split(":")[0]}:`;
       expect([field, blockKey]).toEqual([field, quoted(cell!)[0] ?? "no key"]);
       const embed = readEmbed(`query: x\n${block}`)!;
-      const [name, key] = field.split(".") as [string, string];
-      const set = (embedOptions(embed) as Record<string, Record<string, unknown> | undefined>)[
-        name
-      ];
-      expect([field, set && key in set]).toEqual([field, true]);
+      const [name, key] = field.split(".") as [string, string | undefined];
+      const set = embedOptions(embed)[name];
+      // `groups` is keyed by group: the field is in one of them.
+      const fields = name === "groups" ? Object.values(set ?? {}) : [set];
+      const has = fields.some(
+        (f) => f !== undefined && (key === undefined || key in (f as object)),
+      );
+      expect([field, has]).toEqual([field, true]);
     }
   });
 });

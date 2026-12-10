@@ -1,20 +1,22 @@
+import { kindNeedsTag, REFERENCE_TAG } from "./reference";
+
 /**
  * The search box's small language, shared by the server (which runs it) and the PWA (which edits
  * it when a chip is clicked or a suggestion picked). Every word that isn't an operator is
  * full-text search. The operators:
  *
- * - `kind:<kind>`, `author:<who>`: one kind, one author. `author:` takes `human`, `agent` (anyone
- *   who isn't the human) or an author's name, e.g. `author:claude-code`. A kind for a use case
- *   isn't needed: `kind:reference #launch` finds launch checklists.
+ * - `author:<who>`: one author: `human`, `agent` (anyone who isn't the human) or an author's
+ *   name, e.g. `author:claude-code`.
  * - `#tag`: every one must be on the note. `#status:*` matches any value of the prefix `status:`,
  *   and `#a|#b` either tag (a group may mix in a prefix: `#status:*|#urgent`).
  * - `in:<page>`: the notes under a page, at any depth; a page id, or a title (`in:"Two words"`),
  *   which names the page a link with that title opens.
- * - A leading `-` excludes: `-#tag`, `-#status:*`, `-kind:reference`, `-author:human`.
+ * - A leading `-` excludes: `-#tag`, `-#status:*`, `-author:human`.
+ * - `kind:` is retired (shared/reference.ts) and read as the tag it became: `kind:reference` is
+ *   `#reference`, `kind:note` is `-#reference`, and a leading `-` turns them round.
  */
 export type ParsedQuery = {
   text: string;
-  kind?: string;
   author?: string;
   /** Plain `#tag`s, the ones a tag chip shows pressed. */
   tags: string[];
@@ -22,7 +24,6 @@ export type ParsedQuery = {
   /** Every other tag condition: one of each group; a pattern ending in `*` is a prefix. */
   anyTags?: string[][];
   notTags?: string[];
-  notKinds?: string[];
   notAuthors?: string[];
 };
 
@@ -54,15 +55,19 @@ export function parseQuery(q: string): ParsedQuery {
   const tags: string[] = [];
   const anyTags: string[][] = [];
   const notTags: string[] = [];
-  const notKinds: string[] = [];
   const notAuthors: string[] = [];
-  let kind: string | undefined;
+  // A retired `kind:` is the tag it became, once, whichever way round it is written.
+  const kind = (value: string, excluded: boolean) => {
+    const needs = kindNeedsTag(value, excluded);
+    const list = needs === null ? null : needs ? tags : notTags;
+    if (list && !list.includes(REFERENCE_TAG)) list.push(REFERENCE_TAG);
+  };
   let author: string | undefined;
   let page: string | undefined;
   for (const token of tokens(q)) {
     const lower = token.toLowerCase();
     // A bare `#`, `-` or `kind:` is a half-typed operator, not a search word.
-    if (lower.startsWith("kind:")) kind = lower.slice(5) || kind;
+    if (lower.startsWith("kind:")) kind(lower.slice(5), false);
     else if (lower.startsWith("author:")) author = lower.slice(7) || author;
     else if (lower.startsWith("in:")) page = unquote(token.slice(3)) || page;
     else if (token.startsWith("#")) {
@@ -71,22 +76,19 @@ export function parseQuery(q: string): ParsedQuery {
       if (patterns.length === 1 && !isPrefix(patterns[0]!) && !token.includes("|"))
         tags.push(patterns[0]!);
       else if (patterns.length) anyTags.push(patterns);
-    } else if (lower.startsWith("-kind:")) {
-      if (lower.length > 6) notKinds.push(lower.slice(6));
-    } else if (lower.startsWith("-author:")) {
+    } else if (lower.startsWith("-kind:")) kind(lower.slice(6), true);
+    else if (lower.startsWith("-author:")) {
       if (lower.length > 8) notAuthors.push(lower.slice(8));
     } else if (token.startsWith("-#")) notTags.push(...tagPatterns(token.slice(1)));
     else if (token !== "-") words.push(token);
   }
   return {
     text: words.join(" "),
-    ...(kind && { kind }),
     ...(author && { author }),
     tags,
     ...(page && { in: page }),
     ...(anyTags.length > 0 && { anyTags }),
     ...(notTags.length > 0 && { notTags }),
-    ...(notKinds.length > 0 && { notKinds }),
     ...(notAuthors.length > 0 && { notAuthors }),
   };
 }
@@ -104,14 +106,14 @@ export function toggleToken(q: string, token: string): string {
   return hasToken(q, token) ? removeToken(q, token) : [...tokens(q), token].join(" ");
 }
 
-/** The value of an operator such as `kind` in `q`, or "" when it isn't there. */
-export const operatorValue = (q: string, name: "kind" | "author") => parseQuery(q)[name] ?? "";
+/** The value of an operator such as `author` in `q`, or "" when it isn't there. */
+export const operatorValue = (q: string, name: "author") => parseQuery(q)[name] ?? "";
 
 /**
  * Sets `name:value` in `q`, replacing any earlier one; an empty value clears it. Unlike a tag,
  * an operator has one value, so its chips behave like a radio group.
  */
-export function setOperator(q: string, name: "kind" | "author", value: string): string {
+export function setOperator(q: string, name: "author", value: string): string {
   const prefix = `${name}:`;
   const rest = tokens(q).filter((t) => !t.toLowerCase().startsWith(prefix));
   return (value ? [...rest, prefix + value] : rest).join(" ");

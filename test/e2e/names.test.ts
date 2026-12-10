@@ -26,7 +26,7 @@ describeE2E("accessible names", () => {
           body: "- [ ] one\n- [x] two",
           tags: [tag, "status:todo", "shared-tag"],
         }),
-        app.api.create({ title: `Third ${layout}`, body: "y", tags: [tag], kind: "reference" }),
+        app.api.create({ title: `Third ${layout}`, body: "y", tags: [tag, "reference"] }),
       ]);
       await app.api.create({
         title: `Child ${layout}`,

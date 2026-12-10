@@ -13,15 +13,18 @@ export function NoteRow({
   note: n,
   inPinned,
   current,
-  kind,
+  menu,
+  tags,
 }: {
   note: Note;
   /** Listed under Pinned, which says so already. */
   inPinned: boolean;
   /** The note open in the editor. */
   current: boolean;
-  /** The kind filter in force, so it isn't repeated on every row. */
-  kind: string;
+  /** Entries of the layout showing it in its menu (Sections' "Move to"). */
+  menu?: React.ReactNode;
+  /** Its tags, but those its group already says (Sections). */
+  tags?: readonly string[];
 }) {
   const { editable, roomy } = useLayoutSettings();
   const p = preview(n);
@@ -47,13 +50,15 @@ export function NoteRow({
             {p}
           </span>
         )}
-        <NoteMeta note={n} inPinned={inPinned} kind={kind} className="mt-0.5" />
+        <NoteMeta note={n} inPinned={inPinned} {...(tags && { tags })} className="mt-0.5" />
       </div>
       {editable && (
         <NoteMenu
           note={n}
           className="relative z-10 mt-1 mr-0.5 desktop-mouse:mt-2 desktop-mouse:mr-1.5"
-        />
+        >
+          {menu}
+        </NoteMenu>
       )}
     </Row>
   );

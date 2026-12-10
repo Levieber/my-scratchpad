@@ -28,11 +28,17 @@ export const PAD_EXTENSIONS: readonly { since: number; syntax: string; meaning: 
     since: 5,
     syntax: "```pad-view none: sort:",
     meaning:
-      "in a `pad-view` block, `none: hide` (or `show`) leaves out (or shows) a board's column for notes in none of its columns, and `sort: <column> [desc]` orders a table by one of title, kind, tags, author, progress, updated, each over the saved view's",
+      "in a `pad-view` block, `none: hide` (or `show`) leaves out (or shows) a board's column for notes in none of its columns, and `sort: <column> [desc]` orders a table by one of title, tags, author, progress, updated (and kind, until v6), each over the saved view's",
+  },
+  {
+    since: 6,
+    syntax: "```pad-view rows: limit: latest:",
+    meaning:
+      "in a `pad-view` block, `layout: sections` shows a board's groups stacked as lists; `rows: space` gives a board one row per Space (`rows: none` takes its view's away); `limit: <group>=<n>` (beside the block's own `limit: <n>`, comma separated) marks a group holding more than n, never refusing it; `latest: <group>=<n>` shows only a group's n latest updated notes, with a link to the rest; each over the saved view's",
   },
 ];
 
-export const DIALECT_VERSION = 5;
+export const DIALECT_VERSION = 6;
 
 export const DIALECT = [
   `Markdown, dialect v${DIALECT_VERSION}: CommonMark, plus GFM task lists (\`- [ ]\`, \`- [x]\`), tables, strikethrough and autolinks.`,

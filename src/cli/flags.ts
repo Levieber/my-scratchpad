@@ -2,8 +2,6 @@
 import * as Argument from "effect/cli/Argument";
 import * as Flag from "effect/cli/Flag";
 
-import { KIND_NAMES } from "@/shared/kinds";
-
 export const json = Flag.Boolean("json").pipe(
   Flag.withDescription("Machine-readable output"),
   Flag.withDefault(false),
@@ -12,13 +10,17 @@ export const json = Flag.Boolean("json").pipe(
 export const many = (name: string, description: string) =>
   Flag.String(name).pipe(Flag.atLeast(0), Flag.withDescription(description));
 export const tag = many("tag", "Repeatable");
-export const kind = Flag.Literals("kind", KIND_NAMES).pipe(Flag.optional);
 export const author = Flag.String("author").pipe(
   Flag.withDescription("human, agent, or an author's name"),
   Flag.optional,
 );
 export const limit = Flag.Int("limit").pipe(Flag.withAlias("n"), Flag.optional);
 export const title = Flag.String("title").pipe(Flag.withAlias("t"), Flag.optional);
+/** The Space a search keeps to, or (`none`) the notes in none. */
+export const space = Flag.String("space").pipe(
+  Flag.withDescription("A Space's note id: only the notes in it; none for those in no Space"),
+  Flag.optional,
+);
 /** The page a note goes under, or (`none`) the top. */
 export const parent = Flag.String("parent").pipe(
   Flag.withDescription("A page's id to put it under, or none for the top"),

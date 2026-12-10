@@ -2,14 +2,13 @@
 // client (PWA, `pad`, MCP) so they always restore the exact same fields and keep its page.
 import type { FullRevision, NoteInput } from "./domain";
 
-export type RevisionContent = Required<Pick<NoteInput, "title" | "body" | "tags" | "kind">>;
+export type RevisionContent = Required<Pick<NoteInput, "title" | "body" | "tags">>;
 
 /** The content fields of a revision (or note) to restore with `PATCH /api/notes/{id}`. */
 export const revisionContent = (
-  revision: Pick<FullRevision, "title" | "body" | "tags" | "kind">,
+  revision: Pick<FullRevision, "title" | "body" | "tags">,
 ): RevisionContent => ({
   title: revision.title,
   body: revision.body,
   tags: [...revision.tags],
-  kind: revision.kind,
 });

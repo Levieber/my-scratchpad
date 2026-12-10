@@ -34,11 +34,11 @@ export const sharedListed = (notes: readonly SharedListedNote[]): Listed => ({
     created_at: n.updated_at,
     parent_id: null,
     subpages: 0,
+    space_id: null,
   })),
   searching: true,
   canLoadMore: false,
   loadMore: () => {},
   loading: false,
   currentId: undefined,
-  kind: "",
 });

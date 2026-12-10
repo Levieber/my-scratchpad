@@ -4,10 +4,12 @@ import * as Schema from "effect/Schema";
 
 import { ACTIVITY_ACTIONS } from "./activity";
 import { NOTE_ID } from "./ids";
-import { KIND_NAMES } from "./kinds";
-import { type Layout, TABLE_COLUMNS } from "./layouts";
+import { type Layout, ROWS_BY, TABLE_COLUMNS } from "./layouts";
+import { LEGACY_KINDS } from "./reference";
 
-export const Kind = Schema.Literals(KIND_NAMES);
+/** Retired (#25): what an older client may still send, read as the `reference` tag. */
+export const LegacyKind = Schema.Literals(LEGACY_KINDS);
+export type LegacyKind = typeof LegacyKind.Type;
 
 export const NoteId = Schema.String.pipe(Schema.check(Schema.isPattern(NOTE_ID)));
 
@@ -21,7 +23,6 @@ export const Note = Schema.Struct({
   title: Schema.String,
   body: Schema.String,
   tags: Tags,
-  kind: Kind,
   author: Schema.String,
   created_at: Schema.String,
   updated_at: Schema.String,
@@ -31,6 +32,11 @@ export const Note = Schema.Struct({
   parent_id: Schema.NullOr(Schema.String),
   /** How many notes are under it, counted on every read. */
   subpages: Schema.Number,
+  /**
+   * Its Space: the nearest note tagged `space` from it up through its pages, itself included;
+   * null in none. Read on every read, like `subpages`, so moving a page moves what is under it.
+   */
+  space_id: Schema.NullOr(Schema.String),
 });
 export type Note = typeof Note.Type;
 
@@ -40,7 +46,8 @@ export const NoteInput = Schema.Struct({
   title: Schema.optionalKey(Schema.String),
   body: Schema.optionalKey(Schema.String),
   tags: Schema.optionalKey(Tags),
-  kind: Schema.optionalKey(Kind),
+  /** Retired: `reference` adds the `reference` tag, `note` removes it (shared/reference.ts). */
+  kind: Schema.optionalKey(LegacyKind),
   /** The page to put it under; null moves it to the top. Not itself, nor a page under it. */
   parent_id: Schema.optionalKey(Schema.NullOr(NoteId)),
 });
@@ -55,7 +62,6 @@ export const Revision = Schema.Struct({
   note_id: Schema.String,
   title: Schema.String,
   tags: Tags,
-  kind: Kind,
   /** Who made the change (X-Pad-Author), unlike the note's author, who created it. */
   author: Schema.String,
   updated_at: Schema.String,
@@ -95,6 +101,18 @@ export const GROUP_BY_SHAPES = [
   Schema.Struct({ by: Schema.Literal("checklist") }),
 ] as const;
 
+const Count = Schema.Int.pipe(Schema.check(Schema.isGreaterThanOrEqualTo(1)));
+
+/** A group's rules (`options.groups[<group>]`, shared/layouts.ts GroupRules). */
+export const GroupRulesOption = Schema.Struct({
+  limit: Schema.optionalKey(Count),
+  latest: Schema.optionalKey(Count),
+});
+
+// One schema per option, so a layout that shares an option shares its meaning (layouts.test.ts).
+const groupBy = Schema.optionalKey(Schema.Union(GROUP_BY_SHAPES));
+const groups = Schema.optionalKey(Schema.Record(Schema.String, GroupRulesOption));
+
 /**
  * The options each layout (shared/layouts.ts) understands, all optional. They share one object on
  * a view, so a view keeps a layout's options while it shows another; an option's name therefore
@@ -104,7 +122,8 @@ export const LAYOUT_OPTIONS = {
   list: {},
   grid: {},
   table: { sort: Schema.optionalKey(SortOption) },
-  board: { groupBy: Schema.optionalKey(Schema.Union(GROUP_BY_SHAPES)) },
+  board: { groupBy, groups, rowsBy: Schema.optionalKey(Schema.Literals(ROWS_BY)) },
+  sections: { groupBy, groups },
   pages: {},
 } satisfies Record<Layout, Schema.Struct.Fields>;
 
@@ -117,6 +136,7 @@ export const KnownViewOptions = Schema.Struct({
   ...LAYOUT_OPTIONS.grid,
   ...LAYOUT_OPTIONS.table,
   ...LAYOUT_OPTIONS.board,
+  ...LAYOUT_OPTIONS.sections,
   ...LAYOUT_OPTIONS.pages,
 });
 export type KnownViewOptions = typeof KnownViewOptions.Type;
@@ -173,7 +193,7 @@ export type LinkedNote = { id: string; title: string };
  */
 export type ResolvedLink = { target: string; text: string; note: LinkedNote | null };
 
-export type ChangedField = "title" | "tags" | "kind";
+export type ChangedField = "title" | "tags";
 /** A field's value before and after; `from` is null for the first revision. */
 export type FieldChange<F extends ChangedField> = {
   from: FullRevision[F] | null;
@@ -224,10 +244,9 @@ export type SharePreview = {
  * A note an embedded view shows on a shared note's page, as its layout needs it: no id, author or
  * history; `path` is its own page.
  */
-export type SharedListedNote = Pick<
-  Note,
-  "title" | "body" | "tags" | "kind" | "progress" | "updated_at"
-> & { path: string };
+export type SharedListedNote = Pick<Note, "title" | "body" | "tags" | "progress" | "updated_at"> & {
+  path: string;
+};
 
 /**
  * `GET /api/shared/:token`, what a visitor sees: the note as it is now, without its tags, author or

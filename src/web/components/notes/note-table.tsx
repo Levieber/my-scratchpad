@@ -33,7 +33,6 @@ const helper = createColumnHelper<typeof features, Note>();
 
 const LABELS: Record<TableColumn, string> = {
   title: "Title",
-  kind: "Kind",
   tags: "Tags",
   author: "Author",
   progress: "Progress",

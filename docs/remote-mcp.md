@@ -75,7 +75,7 @@ Claude Code also loads the connectors of the claude.ai account it is signed in w
 
 ## The skill and the instructions
 
-The server sends its instructions (what the scratchpad is for, the kinds, tags) on every connection, as the stdio server does. In Claude, the `scratchpad` skill (`integrations/agents/skill/`) can be uploaded in **Settings → Capabilities → Skills** as a zip of that folder, but it talks about `pad` too, which a remote client doesn't have.
+The server sends its instructions (what the scratchpad is for, references, tags) on every connection, as the stdio server does. In Claude, the `scratchpad` skill (`integrations/agents/skill/`) can be uploaded in **Settings → Capabilities → Skills** as a zip of that folder, but it talks about `pad` too, which a remote client doesn't have.
 
 ## Logs
 

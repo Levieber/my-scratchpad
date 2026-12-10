@@ -2,7 +2,7 @@
 // so nothing typed is lost to a dropped connection, a closed tab, or someone else's write: an
 // edit carries the version it started from, and if the note changed since, the two are merged
 // (sync.ts). Kept apart from React so it can be tested directly.
-import type { Kind } from "@/shared/kinds";
+import { withStoredKind } from "@/shared/reference";
 import type { Note } from "@/web/lib/api";
 
 /**
@@ -13,7 +13,6 @@ export type Fields = {
   title: string;
   body: string;
   tags: string[];
-  kind: Kind;
   parent_id?: string | null;
 };
 
@@ -29,7 +28,6 @@ export const fieldsOf = (n: Fields): Fields => ({
   title: n.title,
   body: n.body,
   tags: n.tags,
-  kind: n.kind,
   ...(n.parent_id !== undefined && { parent_id: n.parent_id }),
 });
 export const baseOf = (n: Note): Base => ({ ...fieldsOf(n), updated_at: n.updated_at });
@@ -38,6 +36,26 @@ export const baseOf = (n: Note): Base => ({ ...fieldsOf(n), updated_at: n.update
 const STALE = "stale";
 
 type Storage = Pick<globalThis.Storage, "getItem" | "setItem">;
+
+/**
+ * Fields as this device stored them. An edit queued before kinds were retired (#25) carries a
+ * `kind` beside tags read before the migration gave every reference its tag: the kind becomes the
+ * tag again, or sending those tags would take it off.
+ */
+const current = ({ kind, ...rest }: Fields & { kind?: unknown }): Fields => ({
+  ...rest,
+  tags: withStoredKind(rest.tags, kind),
+});
+
+function upgraded(p: Pending): Pending {
+  if (p.op !== "save") return p;
+  const { base } = p;
+  return {
+    ...p,
+    fields: current(p.fields),
+    base: base && { ...current(base), updated_at: base.updated_at },
+  };
+}
 
 export class Outbox {
   private entries = new Map<string, Pending>();
@@ -52,7 +70,7 @@ export class Outbox {
   ) {
     try {
       for (const p of JSON.parse(storage?.getItem(key) ?? "[]") as Pending[]) {
-        this.entries.set(p.id, p);
+        this.entries.set(p.id, upgraded(p));
         this.seq = Math.max(this.seq, p.seq);
       }
     } catch {}

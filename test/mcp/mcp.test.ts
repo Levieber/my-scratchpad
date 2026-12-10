@@ -48,7 +48,9 @@ const call = (name: string, args: Record<string, unknown>) => callWith(mcp, name
 
 describe("MCP server", () => {
   test("tells the agent what the scratchpad is for", () => {
-    expect(mcp.getInstructions()).toContain("kind reference + tags checklist, launch");
+    expect(mcp.getInstructions()).toContain(
+      "a launch checklist is tagged reference, checklist, launch",
+    );
     expect(mcp.getInstructions()).toContain(server.url.origin);
     expect(mcp.getInstructions()).toContain("your client's own name");
     expect(mcp.getInstructions()).toContain("`author:agent`");
@@ -117,7 +119,7 @@ describe("MCP server", () => {
 
     // Every page of what a search finds, counted: the same search, as a number.
     expect((await call("scratchpad_count", { query: "hello" })).data).toEqual({ count: 1 });
-    expect((await call("scratchpad_count", { tags: ["mcp"], kind: "reference" })).data).toEqual({
+    expect((await call("scratchpad_count", { tags: ["mcp", "reference"] })).data).toEqual({
       count: 0,
     });
 
@@ -393,8 +395,7 @@ describe("MCP server", () => {
     const created = await call("scratchpad_create", {
       title: "First title",
       body: "First body",
-      tags: ["v1"],
-      kind: "reference",
+      tags: ["v1", "reference"],
       parent_id: parent.data.id,
     });
     // Write as a second agent so a new revision is recorded immediately.
@@ -405,7 +406,6 @@ describe("MCP server", () => {
         title: "Second title",
         body: "Second body",
         tags: ["v2"],
-        kind: "note",
       });
       const history = (await call("scratchpad_history", { id: created.data.id })).data as {
         id: number;
@@ -419,8 +419,7 @@ describe("MCP server", () => {
         note_id: created.data.id,
         title: "First title",
         body: "First body",
-        tags: ["v1"],
-        kind: "reference",
+        tags: ["v1", "reference"],
       });
 
       const stale = await call("scratchpad_restore_revision", {
@@ -439,8 +438,7 @@ describe("MCP server", () => {
         id: created.data.id,
         title: "First title",
         body: "First body",
-        tags: ["v1"],
-        kind: "reference",
+        tags: ["v1", "reference"],
         parent_id: parent.data.id,
       });
     } finally {
@@ -577,10 +575,12 @@ describe("MCP server", () => {
   });
 
   test("invalid arguments are refused before reaching the API", async () => {
-    const bad = await call("scratchpad_create", { body: "x", kind: "memo" }).catch((e: Error) => ({
-      isError: true,
-      text: e.message,
-    }));
+    const bad = await call("scratchpad_create", { body: "x", tags: "not-a-list" }).catch(
+      (e: Error) => ({
+        isError: true,
+        text: e.message,
+      }),
+    );
     expect(bad.isError).toBe(true);
   });
 

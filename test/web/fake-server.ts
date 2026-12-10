@@ -8,7 +8,6 @@ export const fields = (patch: Partial<Fields> = {}): Fields => ({
   title: "",
   body: "",
   tags: [],
-  kind: "note",
   ...patch,
 });
 
@@ -18,13 +17,13 @@ export const serverNote = (patch: Partial<Note> = {}): Note => ({
   title: "Title",
   body: "",
   tags: [],
-  kind: "note",
   author: "human",
   created_at: "2026-09-25T12:00:00.000Z",
   updated_at: "2026-09-25T12:00:00.000Z",
   progress: { done: 0, total: 0 },
   parent_id: null,
   subpages: 0,
+  space_id: null,
   ...patch,
 });
 
@@ -71,6 +70,7 @@ export function fakeServer() {
           progress: { done: 0, total: 0 },
           parent_id: input.parent_id ?? null,
           subpages: 0,
+          space_id: null,
         };
         notes.set(id, note);
         server.writes.push(`create ${id} ${note.body}`);

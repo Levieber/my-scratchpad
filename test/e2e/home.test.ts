@@ -169,7 +169,9 @@ describeE2E("Home and Spaces hub", () => {
 
     await page.goto("/?q=%23blog&layout=grid");
     await page.locator("nav[aria-label=Notes][data-layout=grid]").waitFor();
-    expect(new URL(page.url()).searchParams.get("q")).toBe("#blog");
+    // #blog is the Tasks view's search: the address names the view, shown as the link asked.
+    await eventually(() => expect(new URL(page.url()).searchParams.get("view")).toBe("Tasks"));
+    expect(new URL(page.url()).searchParams.get("layout")).toBe("grid");
 
     await page.goto("/?view=Tasks");
     await page.getByRole("heading", { level: 1, name: "Tasks" }).waitFor();

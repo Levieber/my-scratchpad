@@ -1,4 +1,3 @@
-import { operatorValue } from "@/shared/query";
 import { useEditor } from "@/web/hooks/editor.hook";
 import { useNotes, usePins } from "@/web/hooks/notes.hook";
 import { useSearch } from "@/web/hooks/search.hook";
@@ -17,17 +16,16 @@ export type Listed = {
   /** A new search, or the next page of this one, is on its way. */
   loading: boolean;
   currentId: string | undefined;
-  /** The kind filter in force, so it isn't repeated on every note. */
-  kind: string;
 };
 
 /** What the main list shows: the search in force, page by page. */
 export function useListed(): Listed {
-  const { q, asked, limit, loadMore } = useSearch();
-  const { notes, canLoadMore, loading } = useNotes(asked, limit);
+  const { q, asked, limit, loadMore, space } = useSearch();
+  const { notes, canLoadMore, loading } = useNotes(asked, limit, space);
   const pinned = usePins();
   const currentId = useEditor().current?.id;
-  const searching = q !== "";
+  // A Space narrows as a search does: what is pinned, and the whole tree, are in every Space.
+  const searching = q !== "" || space !== null;
   const top = searching ? [] : pinned;
   const isTop = new Set(top.map((n) => n.id));
   return {
@@ -38,7 +36,6 @@ export function useListed(): Listed {
     loadMore,
     loading,
     currentId,
-    kind: operatorValue(q, "kind"),
   };
 }
 
@@ -59,6 +56,5 @@ export function useEmbedListed(query: string, limit: number): Listed {
     loadMore: nothing,
     loading,
     currentId,
-    kind: operatorValue(query, "kind"),
   };
 }

@@ -15,6 +15,11 @@ export type RouterState = {
   route: Route;
   /** The note id currently being loaded for `route`, before EditorSession displays it. */
   opening: string | null;
+  /**
+   * The saved view an address was opened or gone back to by, until its search is in force. A route
+   * keeps naming its view after that, so `route.view` alone can't say one is still to be applied.
+   */
+  pendingView: string | null;
   /** Incremented on every `pop()`, so `useAddress` never clobbers a popped history entry. */
   popSeq: number;
 };
@@ -31,7 +36,8 @@ const sameRoute = (a: Route, b: Route) =>
   a.q === b.q &&
   a.layout === b.layout &&
   a.note === b.note &&
-  a.view === b.view;
+  a.view === b.view &&
+  a.space === b.space;
 
 /**
  * Coordinates meaningful navigations (`push`) and incremental address updates (`replace`) against
@@ -52,7 +58,8 @@ export class Router {
       initial.page === "notes" ? initial : routeOf({ pathname: PAGES.notes, search: "" });
     this.state = {
       route: initial,
-      opening: initial.page === "notes" ? initial.note : null,
+      opening: initial.note,
+      pendingView: initial.view,
       popSeq: 0,
     };
   }
@@ -78,22 +85,23 @@ export class Router {
       this.pushRoute(to, to.note);
       return to;
     }
-    const to: Route = { page, q: "", layout: null, note: null, view: null };
+    const to: Route = { page, q: "", layout: null, note: null, view: null, space: null };
     this.pushRoute(to, null);
     return to;
   };
 
-  /** Opens the notes list for a saved view or All notes, pushing one history entry. */
-  showNotes = (q: string, layout: string | null) => {
-    const to: Route = { page: "notes", q, layout, note: null, view: null };
+  /** Opens the notes list for a search or a saved view, pushing one history entry. */
+  showNotes = (shown: Pick<Route, "q" | "view" | "layout" | "space">) => {
+    const to: Route = { ...shown, page: "notes", note: null };
+    this.settleView();
     this.pushRoute(to, null);
     return to;
   };
 
-  /** Opens a note on `/notes` (keeping the current list query and layout), pushing one entry. */
+  /** Opens a note on `/notes` (keeping what the list shows), pushing one entry. */
   openNote = (id: string, fallbackLayout: string | null = null) => {
     const layout = this.notes.layout ?? fallbackLayout;
-    const to: Route = { page: "notes", q: this.notes.q, layout, note: id, view: null };
+    const to: Route = { ...this.notes, layout, note: id };
     this.pushRoute(to, id);
     return to;
   };
@@ -101,7 +109,7 @@ export class Router {
   /** Closes the open note back to the notes list, pushing one history entry. */
   closeNote = (fallbackLayout: string | null = null) => {
     const layout = this.notes.layout ?? fallbackLayout;
-    const to: Route = { page: "notes", q: this.notes.q, layout, note: null, view: null };
+    const to: Route = { ...this.notes, layout, note: null };
     this.pushRoute(to, null);
     return to;
   };
@@ -117,7 +125,7 @@ export class Router {
       this.port.replace(nextHref);
       this.href = nextHref;
     }
-    this.update({ route: to, opening: to.page === "notes" ? to.note : null });
+    this.update({ route: to, opening: to.note });
   };
 
   /**
@@ -144,11 +152,19 @@ export class Router {
     if (next.page === "notes") this.notes = next;
     this.state = {
       route: next,
-      opening: next.page === "notes" ? next.note : null,
+      opening: next.note,
+      pendingView: next.view,
       popSeq: this.state.popSeq + 1,
     };
     this.emit();
     return next;
+  };
+
+  /** The view the address named is in force, or there is none by that name. */
+  settleView = () => {
+    if (this.state.pendingView === null) return;
+    this.state = { ...this.state, pendingView: null };
+    this.emit();
   };
 
   setOpening = (id: string | null) => {

@@ -109,9 +109,17 @@ describe("GET /api/export", () => {
     const notes = res.data.notes as (Note & { revisions: unknown[] })[];
     const exported = notes.find((n) => n.id === a.id);
     expect(notes.map((n) => n.id).toSorted()).toEqual([a.id, b.id]);
-    expect(exported).toMatchObject({ author: "human", created_at: a.created_at, tags: ["plan"] });
+    // `kind` is retired, but still written, from the tag, for older readers (export-format.md).
+    expect(exported).toMatchObject({
+      author: "human",
+      created_at: a.created_at,
+      tags: ["plan"],
+      kind: "note",
+    });
     expect(exported).not.toHaveProperty("progress");
-    expect(exported?.revisions).toEqual(await history(call, a.id).then((h) => h.toReversed()));
+    expect(exported?.revisions).toEqual(
+      (await history(call, a.id)).toReversed().map((r) => ({ ...r, kind: "note" })),
+    );
     expect(res.data.views.map((v: { name: string }) => v.name)).toEqual(["Plans"]);
     expect(res.data.pins.map((p: { note_id: string }) => p.note_id)).toEqual([b.id, a.id]);
     expect(res.data).not.toHaveProperty("hook_selections");
@@ -209,14 +217,58 @@ describe("POST /api/import", () => {
     ]);
   });
 
+  test("a reference from before kinds were retired imports tagged, with its history", async () => {
+    const { call } = await boot();
+    const revision = (body: string, kind: string, updated_at: string) => ({
+      title: "Rules",
+      body,
+      tags: ["seo"],
+      kind,
+      author: "human",
+      updated_at,
+    });
+    await call("POST", "/api/import", {
+      format: "pad-export",
+      version: 2,
+      exported_at: "2026-08-04T00:00:00.000Z",
+      notes: [
+        {
+          id: "old-reference-01",
+          title: "Rules",
+          body: "two",
+          tags: ["seo"],
+          kind: "reference",
+          updated_at: "2026-08-03T00:00:00.000Z",
+          revisions: [
+            revision("one", "note", "2026-08-02T00:00:00.000Z"),
+            revision("two", "reference", "2026-08-03T00:00:00.000Z"),
+          ],
+        },
+      ],
+      views: [],
+      pins: [],
+    });
+    expect((await call("GET", "/api/notes/old-reference-01")).data.tags).toEqual([
+      "seo",
+      "reference",
+    ]);
+    const revisions = (await call("GET", "/api/notes/old-reference-01/revisions")).data;
+    expect(revisions.map((r: { tags: string[] }) => r.tags)).toEqual([
+      ["seo", "reference"],
+      ["seo"],
+    ]);
+    expect((await call("GET", "/api/notes?q=%23reference")).data).toHaveLength(1);
+  });
+
   test("a version 1 file still imports, keeping each note's author and dates", async () => {
     const { call } = await boot();
     const result = await call("POST", "/api/import", JSON.parse(await fixture("export-v1.json")));
     expect(result.data).toMatchObject({ created: 2, skipped: 0, failed: [] });
     const note = (await call("GET", "/api/notes/legacy-note-0001")).data as Note;
+    // Its retired kind reads as the tag.
     expect(note).toMatchObject({
       author: "human",
-      kind: "reference",
+      tags: ["launch", "checklist", "reference"],
       created_at: "2026-08-01T09:00:00.000Z",
       updated_at: "2026-08-03T18:30:00.000Z",
       progress: { done: 1, total: 2 },

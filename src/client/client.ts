@@ -34,16 +34,17 @@ import type { Edit } from "@/shared/replace";
 import type { Trash } from "@/shared/trash";
 import { ifMatchHeader } from "@/shared/versions";
 
-/** `GET /api/notes` parameters. `q` may carry `kind:x`, `author:x` and `#tag` operators. */
+/** `GET /api/notes` parameters. `q` may carry `author:x` and `#tag` operators. */
 export type ListParams = {
   q?: string | undefined;
-  kind?: string | undefined;
   /** `human`, `agent` (anyone else), or an author's name. */
   author?: string | undefined;
   /** Notes must carry every one of these. */
   tag?: readonly string[] | undefined;
   /** Only the notes under this page; `none` for those at the top. */
   parent?: string | undefined;
+  /** Only the notes in this Space (by its note's id); `none` for those in none. */
+  space?: string | undefined;
   /** Only the pages: notes with a note under them. */
   pages?: boolean | undefined;
   limit?: number | undefined;

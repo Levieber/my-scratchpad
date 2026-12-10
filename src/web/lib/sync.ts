@@ -21,7 +21,6 @@ export function mergeFields(
       title: pick("title"),
       body: body.text,
       tags: pick("tags"),
-      kind: pick("kind"),
       ...(parent_id !== undefined && { parent_id }),
     },
     conflict: body.conflict,

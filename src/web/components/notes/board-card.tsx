@@ -1,17 +1,9 @@
-import { ArrowRightLeftIcon } from "lucide-react";
-
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
+import { MoveTo } from "@/web/components/notes/move-to";
 import { NoteMenu } from "@/web/components/notes/note-menu";
 import { NoteMeta } from "@/web/components/notes/note-meta";
 import { NoteOpen } from "@/web/components/notes/note-open";
 import { ClickableCard, CoverButton } from "@/web/components/shell/clickable-card";
-import {
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuSub,
-  MenuSubContent,
-  MenuSubTrigger,
-} from "@/web/components/shell/menu";
 import type { Note } from "@/web/lib/api";
 import type { Column } from "@/web/lib/board";
 import { cn } from "@/web/lib/utils";
@@ -27,7 +19,6 @@ export const DRAGGED = "application/x-pad-note";
 export function BoardCard({
   note: n,
   current,
-  kind,
   columns,
   column,
   tags,
@@ -35,7 +26,6 @@ export function BoardCard({
 }: {
   note: Note;
   current: boolean;
-  kind: string;
   /** Where it can be moved to; none when the board's columns can't be changed from here. */
   columns: readonly Column[];
   column: Column;
@@ -63,34 +53,11 @@ export function BoardCard({
         </CoverButton>
         {editable && (
           <NoteMenu note={n} className="relative z-10 -mt-1.5 -mr-1.5">
-            {movable && (
-              // A submenu, so the card's menu stays its size however many columns there are.
-              <MenuSub>
-                <MenuSubTrigger>
-                  <ArrowRightLeftIcon />
-                  Move to
-                </MenuSubTrigger>
-                <MenuSubContent className="max-h-80 overflow-y-auto">
-                  <MenuRadioGroup
-                    value={column.key}
-                    onValueChange={(key) => {
-                      const to = columns.find((c) => c.key === key);
-                      if (to && to !== column) onMove(n, to);
-                    }}
-                  >
-                    {columns.map((c) => (
-                      <MenuRadioItem key={c.key} value={c.key}>
-                        {c.label}
-                      </MenuRadioItem>
-                    ))}
-                  </MenuRadioGroup>
-                </MenuSubContent>
-              </MenuSub>
-            )}
+            {movable && <MoveTo note={n} column={column} columns={columns} onMove={onMove} />}
           </NoteMenu>
         )}
       </div>
-      <NoteMeta note={n} inPinned={false} kind={kind} tags={tags} className="mt-1" />
+      <NoteMeta note={n} inPinned={false} tags={tags} className="mt-1" />
     </ClickableCard>
   );
 }

@@ -213,7 +213,6 @@ describe("share links", () => {
         title: "Bake",
         body: "# Bake\n- [x] flour\n- [ ] oven",
         tags: ["chores", "status:doing"],
-        kind: "note",
         progress: { done: 1, total: 2 },
         updated_at: task.updated_at,
       },

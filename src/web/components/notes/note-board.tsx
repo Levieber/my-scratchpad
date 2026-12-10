@@ -1,112 +1,104 @@
-import { useState } from "react";
-
-import { BoardCard, DRAGGED } from "@/web/components/notes/board-card";
-import { GroupByPicker } from "@/web/components/notes/group-by";
-import { useLayoutOption, useLayoutSettings } from "@/web/components/notes/layout-settings";
+import { BoardColumn } from "@/web/components/notes/board-column";
+import { GroupHeading, GroupMore } from "@/web/components/notes/group-parts";
+import { GroupsBar } from "@/web/components/notes/groups-picker";
+import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { ListEnd } from "@/web/components/notes/list-end";
 import { SectionLabel } from "@/web/components/shell/section-label";
+import { useGroups } from "@/web/hooks/groups.hook";
 import type { Listed } from "@/web/hooks/listed.hook";
-import type { Note } from "@/web/lib/api";
-import {
-  type Column,
-  columnOf,
-  columnsOf,
-  isGrouping,
-  movable,
-  movedTags,
-  readGroupBy,
-} from "@/web/lib/board";
-import { retag } from "@/web/lib/retag";
-import { session } from "@/web/lib/session";
-import { outbox } from "@/web/lib/storage";
+import { useSpaceNames } from "@/web/hooks/spaces.hook";
+import { columnOf } from "@/web/lib/board";
+import { lanesOf } from "@/web/lib/groups";
 import { cn } from "@/web/lib/utils";
 
+/** A row of every column, each as wide as the one above it. */
+const ROW = "grid auto-cols-[minmax(11rem,1fr)] grid-flow-col gap-3";
+
 /**
- * The notes in columns by tag (`options.groupBy`, status:todo / doing / later / done by default). Moving
- * a note changes its tags through the outbox, so it works offline and shows in its history. On a
- * phone the columns stack, and inside a note they wrap. Where the notes aren't yours to change (a
- * shared note's page), the columns that hold notes are only shown: no picker, no drag, no "Move
- * to".
+ * The notes in columns by tag (`options.groupBy`, status:todo / doing / later / done by default),
+ * each against its limit and showing its latest if it keeps a few (`options.groups`). Moving a
+ * note changes its tags through the outbox, so it works offline and shows in its history. On a
+ * phone the columns stack, and inside a note they wrap. On a wide screen with every Space shown,
+ * `options.rowsBy: space` lays them in a row per Space under one heading each: a limit, or the
+ * latest, is for the whole column, whichever Spaces its notes are in. Where the notes aren't yours
+ * to change (a shared note's page), the columns that hold notes are only shown: no picker, no
+ * drag, no "Move to".
  */
 export function NoteBoard({ listed }: { listed: Listed }) {
-  const { top, rest, currentId, kind } = listed;
-  const { editable, compact, columnsInToolbar } = useLayoutSettings();
-  const [groupBy, setGroupBy] = useLayoutOption("groupBy", readGroupBy);
-  // An empty column is somewhere to move a note to; where nothing moves, it says nothing.
-  const columns = columnsOf([...top, ...rest], groupBy).filter(
-    (c) => editable || c.notes.length > 0,
-  );
-  const targets = editable && movable(groupBy) ? columns : [];
-  const [over, setOver] = useState<string | null>(null);
-  const [said, setSaid] = useState("");
-
-  const move = (note: Note, to: Column) => {
-    retag(session, outbox, note, movedTags(note.tags, groupBy, to));
-    setSaid(`Moved “${note.title}” to ${to.label}`);
+  const { top, rest, currentId } = listed;
+  const { compact, lanes } = useLayoutSettings();
+  const g = useGroups([...top, ...rest]);
+  const names = useSpaceNames();
+  const noteOf = (id: string) => {
+    const from = columnOf(g.groups, id);
+    const note = from?.notes.find((n) => n.id === id);
+    return note && from && { note, from };
   };
+  const board = { groupBy: g.groupBy, targets: g.targets, currentId, noteOf, onMove: g.move };
+  const shown = g.groups.flatMap((c) => c.shown);
+  const rows = lanes && !compact && g.rowsBy === "space" ? lanesOf(shown, names) : [];
 
   return (
     <>
-      {editable && !columnsInToolbar && (
-        <div className="mb-2 flex items-center gap-2">
-          <GroupByPicker value={groupBy} onChange={setGroupBy} />
+      <GroupsBar layout="board" said={g.said} />
+      {rows.length > 0 ? (
+        <div className="flex flex-col gap-3 overflow-x-auto pb-2">
+          <div className={ROW}>
+            {g.groups.map((c) => (
+              <GroupHeading key={c.key} group={c} className="px-2.5" />
+            ))}
+          </div>
+          {rows.map((lane) => (
+            <section key={lane.key} aria-label={lane.label} className="flex flex-col gap-2">
+              <SectionLabel className="mx-1">
+                {lane.label} <span className="font-normal tabular-nums">{lane.notes.length}</span>
+              </SectionLabel>
+              <div className={ROW}>
+                {g.groups.map((c) => {
+                  const cards = c.shown.filter((n) => lane.notes.includes(n));
+                  const more = lane === rows.at(-1) && c.shown.length < c.notes.length;
+                  return (
+                    <BoardColumn
+                      key={c.key}
+                      column={c}
+                      cards={cards}
+                      {...board}
+                      above={
+                        cards.length === 0 &&
+                        !more && (
+                          <p className="mx-1 text-caption text-muted-foreground">Nothing here.</p>
+                        )
+                      }
+                      below={more && <GroupMore group={c} groupBy={g.groupBy} className="mt-2" />}
+                    />
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
+      ) : (
+        <div
+          className={cn(
+            compact
+              ? // Inside a note, which can't scroll sideways without hiding a column: they wrap.
+                "grid grid-cols-[repeat(auto-fill,minmax(min(13rem,100%),1fr))] gap-3"
+              : // Narrow enough that a status board's five fit a laptop beside the rail; more scroll.
+                "flex flex-col gap-3 wide:grid wide:auto-cols-[minmax(11rem,1fr)] wide:grid-flow-col wide:overflow-x-auto wide:pb-2",
+          )}
+        >
+          {g.groups.map((c) => (
+            <BoardColumn
+              key={c.key}
+              column={c}
+              cards={c.shown}
+              {...board}
+              above={<GroupHeading group={c} className="mb-2" />}
+              below={<GroupMore group={c} groupBy={g.groupBy} className="mt-2" />}
+            />
+          ))}
         </div>
       )}
-      <output className="sr-only">{said}</output>
-      <div
-        className={cn(
-          compact
-            ? // Inside a note, which can't scroll sideways without hiding a column: they wrap.
-              "grid grid-cols-[repeat(auto-fill,minmax(min(13rem,100%),1fr))] gap-3"
-            : // Narrow enough that a status board's five fit a laptop beside the rail; more scroll.
-              "flex flex-col gap-3 wide:grid wide:auto-cols-[minmax(11rem,1fr)] wide:grid-flow-col wide:overflow-x-auto wide:pb-2",
-        )}
-      >
-        {columns.map((c) => (
-          <section
-            key={c.key}
-            aria-label={c.label}
-            className={cn(
-              "flex min-w-0 flex-col rounded-lg border border-transparent bg-muted p-2.5",
-              over === c.key && "border-primary",
-            )}
-            onDragOver={(e) => {
-              if (!targets.length || !e.dataTransfer.types.includes(DRAGGED)) return;
-              e.preventDefault();
-              setOver(c.key);
-            }}
-            onDragLeave={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null);
-            }}
-            onDrop={(e) => {
-              e.preventDefault();
-              setOver(null);
-              const id = e.dataTransfer.getData(DRAGGED);
-              const note = columnOf(columns, id)?.notes.find((n) => n.id === id);
-              if (note && columnOf(columns, id) !== c) move(note, c);
-            }}
-          >
-            <SectionLabel className="mx-1 mb-2 flex items-baseline justify-between gap-1.5">
-              <span className="min-w-0 wrap-anywhere">{c.label}</span>
-              <span className="font-normal tabular-nums">{c.notes.length}</span>
-            </SectionLabel>
-            <ul className="flex flex-col gap-2">
-              {c.notes.map((n) => (
-                <BoardCard
-                  key={n.id}
-                  note={n}
-                  current={currentId === n.id}
-                  kind={kind}
-                  columns={targets}
-                  column={c}
-                  tags={n.tags.filter((t) => !isGrouping(groupBy, t))}
-                  onMove={move}
-                />
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
       <ListEnd listed={listed} />
     </>
   );

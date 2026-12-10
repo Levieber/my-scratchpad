@@ -138,3 +138,54 @@ describe("GET /api/spaces", () => {
     expect(cached.headers.get("etag")).toBe(etag);
   });
 });
+
+describe("a note's Space", () => {
+  test("is its nearest Space, itself included, through live pages; the list narrows to one or to none", async () => {
+    // A server of its own: these Spaces would change what the test above lists.
+    const own = await testServer();
+    const call = async (path: string, init?: RequestInit) => {
+      const res = await fetch(new URL(path, own.url), init);
+      const text = await res.text();
+      return { status: res.status, data: text ? JSON.parse(text) : null };
+    };
+    const make = async (title: string, tags: string[], parent_id?: string) =>
+      (
+        await call("/api/notes", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ title, body: title, tags: [...tags, "t"], parent_id }),
+        })
+      ).data as Note;
+    try {
+      const launch = await make("Launch", ["space"]);
+      const page = await make("Plan", [], launch.id);
+      const task = await make("Task", [], page.id);
+      const inner = await make("Inner", ["space"], task.id);
+      const deep = await make("Deep", [], inner.id);
+      const loose = await make("Loose", []);
+      const gone = await make("Gone page", [], launch.id);
+      const orphan = await make("Orphan", [], gone.id);
+      await call(`/api/notes/${gone.id}`, { method: "DELETE" });
+
+      const spaceOf = async (n: Note) => (await call(`/api/notes/${n.id}`)).data.space_id;
+      const notes = [launch, page, task, inner, deep, loose, orphan];
+      expect(await Promise.all(notes.map(spaceOf))).toEqual([
+        launch.id,
+        launch.id,
+        launch.id,
+        inner.id,
+        inner.id,
+        null,
+        null,
+      ]);
+      const titles = async (query: string) =>
+        ((await call(`/api/notes?${query}`)).data as Note[]).map((n) => n.title).toSorted();
+      expect(await titles(`tag=t&space=${launch.id}`)).toEqual(["Launch", "Plan", "Task"]);
+      expect(await titles("tag=t&space=none")).toEqual(["Loose", "Orphan"]);
+      expect((await call(`/api/notes/count?tag=t&space=${inner.id}`)).data).toEqual({ count: 2 });
+      expect((await call("/api/notes?space=nope!")).data.error).toBe("invalidParam");
+    } finally {
+      await own.stop();
+    }
+  });
+});

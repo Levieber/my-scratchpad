@@ -6,7 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import { ClientConfig } from "@/config/client";
-import { KIND_NAMES, KINDS } from "@/shared/kinds";
+import { REFERENCE_MEANING, REFERENCE_TAG } from "@/shared/reference";
 
 /** Who the server says it is, and what it tells the agent, for the app at `url`. */
 export const serverOptions = ({ url }: { url: string }) => ({
@@ -23,7 +23,7 @@ export const serverOptions = ({ url }: { url: string }) => ({
   instructions: `The user's personal scratchpad, shared between them (via a PWA and the \`pad\` CLI) and you.
 Use it to: look up context the user jotted down (search before asking them to repeat themselves), save notes/findings/TODOs they ask you to remember, and keep a running log on long tasks.
 Your writes are recorded under your client's own name (for a connector, the name it registered with; lowercased, e.g. "codex-cli"), or under PAD_AUTHOR when the server sets it; \`author:agent\` finds every agent's notes. Web UI: ${url}
-Every note has a kind: ${KIND_NAMES.map((k) => `\`${k}\` (${KINDS[k]})`).join("; ")} A use case is a tag, not a kind: a launch checklist is kind reference + tags checklist, launch.`,
+A note tagged \`${REFERENCE_TAG}\` is a reference: ${REFERENCE_MEANING} Anything else is used once or finished: to-dos, learnings, logs, reviews. A use case is a tag too: a launch checklist is tagged ${REFERENCE_TAG}, checklist, launch.`,
 });
 
 /** Over stdio, for the app the client config points at. */

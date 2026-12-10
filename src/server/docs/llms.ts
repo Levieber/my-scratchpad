@@ -1,9 +1,9 @@
 // The agent quick-start served at /llms.txt: what an agent needs to use the API without reading
 // the OpenAPI document.
 import { ERROR_CODES } from "@/shared/errors";
-import { KIND_NAMES, KINDS } from "@/shared/kinds";
 import { DIALECT } from "@/shared/markdown";
 import { MAX_PINS } from "@/shared/pins";
+import { REFERENCE_MEANING, REFERENCE_TAG } from "@/shared/reference";
 import { TRASH_DAYS } from "@/shared/trash";
 
 export const llmsTxt = (base: string) => `# Scratchpad
@@ -16,10 +16,10 @@ Auth: if the server has PAD_TOKEN set, send \`Authorization: Bearer <token>\`.
 Attribution: send \`X-Pad-Author: <agent-name>\` on writes.
 
 ## Endpoints
-- GET    /api/notes?q=&kind=&author=&tag=&parent=&limit=&offset=   list / full-text search; parent=<id> (or none) lists the pages under it
-- POST   /api/notes            {title?, body, tags?, kind?, id?, parent_id?}  (or text/plain body)
+- GET    /api/notes?q=&author=&tag=&parent=&limit=&offset=   list / full-text search; parent=<id> (or none) lists the pages under it
+- POST   /api/notes            {title?, body, tags?, id?, parent_id?}  (or text/plain body)
 - GET    /api/notes/{id}
-- PATCH  /api/notes/{id}       {title?, body?, tags?, kind?, parent_id?}  (parent_id null: to the top)
+- PATCH  /api/notes/{id}       {title?, body?, tags?, parent_id?}  (parent_id null: to the top)
 - POST   /api/notes/{id}/append {text}  (or text/plain)
 - POST   /api/notes/{id}/replace {edits: [{old, new, replace_all?}]}   exact-text edits in order, all or none: change a few lines of a long note without sending it whole (409 matchNotFound / ambiguousMatch name the edit)
 - DELETE /api/notes/{id}       to Recently deleted for ${TRASH_DAYS} days (only when the user asks); POST /api/notes/{id}/restore brings it back
@@ -34,7 +34,7 @@ Attribution: send \`X-Pad-Author: <agent-name>\` on writes.
 - GET    /api/tags
 - GET    /api/views, POST /api/views {name, query, layout?}, PATCH /api/views/{id} {name?, query?, layout?, options?}, POST /api/views/{id}/copy {name?}, DELETE /api/views/{id}, POST /api/views/{id}/restore   saved searches and how the app shows them; a name another view has (one deleted too) is refused, never overwritten. \`options\` merge (RFC 7396), but a \`groupBy\` naming its \`by\` replaces the old one
 - GET    /api/trash   Recently deleted notes and views; DELETE /api/trash/notes/{id} or /api/trash/views/{id} ends one for good (only when the user asks)
-- GET    /api/export?q=&kind=&author=&tag=&history=   the user's notes with their history, views and pins, as one JSON archive (a backup; how to move between deployments)
+- GET    /api/export?q=&author=&tag=&history=   the user's notes with their history, views and pins, as one JSON archive (a backup; how to move between deployments)
 - POST   /api/import   an archive from /api/export (or a bare array of notes); notes whose id exists are skipped, so importing twice is safe. GET says how large it may be
 - GET    /api/backups, GET /api/backups/{name}   the server's scheduled backups (export archives, gzipped), newest first; read-only
 - GET    /api/pins, PUT /api/pins/{id}, DELETE /api/pins/{id}   the user's pinned notes (at most ${MAX_PINS}): what matters most right now
@@ -53,9 +53,9 @@ Every change is kept as a revision; saves by one author within 5 minutes are one
 Note responses carry \`ETag: "<updated_at>"\`. Send it back as \`If-Match\` on PATCH, replace, append or DELETE to refuse overwriting or deleting a change made meanwhile (412 noteChanged: fetch, merge, retry), or as \`If-None-Match\` on \`GET /api/notes/{id}\` to get \`304\` when unchanged. Prefer append without \`If-Match\` for logs: it never conflicts.
 List, tags, views, spaces, pins and shares carry a weak \`ETag\`; a client that polls sends it back as \`If-None-Match\` and gets \`304\` with no body while nothing was written.
 
-## Kinds and search
-${KIND_NAMES.map((k) => `- ${k}: ${KINDS[k]}`).join("\n")}
-A use case is a tag, not a kind. \`q\` takes operators: \`kind:reference #checklist #launch\` finds launch checklists; repeat \`tag=\` to require several tags. \`author:human\`, \`author:agent\` (anyone who isn't the human) or \`author:<name>\` narrows by who created the note. \`#status:*\` is any value of a tag prefix, \`#a|#b\` either tag, \`in:<page id or title>\` the notes under a page at any depth (\`in:"Two words"\`; a title names the latest updated note with it), and a leading \`-\` excludes: \`-#log\`, \`-kind:reference\`, \`-author:human\`.
+## References and search
+A note tagged \`#${REFERENCE_TAG}\` is a reference: ${REFERENCE_MEANING} Anything else is a note, used once or finished. A use case is a tag too. (Notes once had a \`kind\`; it is retired, and \`kind=reference\` or \`kind:reference\` still read as the tag.)
+\`q\` takes operators: \`#${REFERENCE_TAG} #checklist #launch\` finds launch checklists; repeat \`tag=\` to require several tags. \`author:human\`, \`author:agent\` (anyone who isn't the human) or \`author:<name>\` narrows by who created the note. \`#status:*\` is any value of a tag prefix, \`#a|#b\` either tag, \`in:<page id or title>\` the notes under a page at any depth (\`in:"Two words"\`; a title names the latest updated note with it), and a leading \`-\` excludes: \`-#log\`, \`-#${REFERENCE_TAG}\`, \`-author:human\`.
 
 ## Errors
 Non-2xx responses are \`{ "error": "<code>", "message": "<english>" }\`. Branch on the code:

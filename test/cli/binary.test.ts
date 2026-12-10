@@ -252,9 +252,11 @@ describe("compiled pad", () => {
     expect((await setNote(id, ["--file", "-"], "From stdin\n")).body).toBe("From stdin");
 
     // Stdin is read only when asked: what a loop or a harness pipes in is never the body.
-    expect(await setNote(id, ["--kind", "reference"], "the rest of a loop's ids\n")).toMatchObject({
+    expect(
+      await setNote(id, ["--add-tag", "reference"], "the rest of a loop's ids\n"),
+    ).toMatchObject({
       body: "From stdin",
-      kind: "reference",
+      tags: ["keep", "new", "reference"],
     });
     expect((await setNote(id, ["--body", ""])).body).toBe("");
   });
@@ -531,7 +533,7 @@ describe("compiled pad", () => {
           "Rev One",
           "--tag",
           "alpha",
-          "--kind",
+          "--tag",
           "reference",
           "--parent",
           parent,
@@ -551,8 +553,6 @@ describe("compiled pad", () => {
             "Second body line",
             "--tag",
             "beta",
-            "--kind",
-            "note",
             "--json",
           ],
           "",
@@ -592,8 +592,7 @@ describe("compiled pad", () => {
         id: created.id,
         title: "Rev One",
         body: "First body line",
-        tags: ["alpha"],
-        kind: "reference",
+        tags: ["alpha", "reference"],
         parent_id: parent,
       }),
     ]);

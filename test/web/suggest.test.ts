@@ -63,22 +63,23 @@ describe("suggest", () => {
     ]);
   });
 
-  test("kind: and author: values, excluded or not", () => {
-    expect(labels("kind:")).toEqual(["kind:note", "kind:reference"]);
-    expect(labels("-kind:r")).toEqual(["-kind:reference"]);
+  test("author: values, excluded or not; the retired kind: isn't offered", () => {
     expect(labels("author:a")).toEqual(["author:agent"]);
+    expect(labels("-author:h")).toEqual(["-author:human"]);
+    expect(labels("kind:")).toEqual([]);
+    expect(labels("ki")).toEqual([]);
   });
 
   test("operators from the start of their name, half-picks keep suggesting", () => {
-    expect(labels("-")).toEqual(["-#", "-kind:", "-author:"]);
-    expect(at("ki")[0]).toMatchObject({ label: "kind:", next: "kind:", more: true });
+    expect(labels("-")).toEqual(["-#", "-author:"]);
+    expect(at("au")[0]).toMatchObject({ label: "author:", next: "author:", more: true });
     expect(labels("in")).toEqual(["in:"]);
     expect(labels("invoice")).toEqual([]);
     expect(labels("")).toEqual([]);
   });
 
   test("what is typed already isn't suggested", () => {
-    expect(labels("kind:note")).toEqual([]);
+    expect(labels("author:human")).toEqual([]);
     expect(labels("#log")).toEqual([]);
     expect(labels("#status:todo")).toEqual([]);
   });

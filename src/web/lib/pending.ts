@@ -18,6 +18,8 @@ export function localNote(id: string, fields: Fields): Note {
     progress: progress(fields.body),
     parent_id: fields.parent_id ?? null,
     subpages: 0,
+    // The server says once it has the note: its Space is its pages'.
+    space_id: null,
   };
 }
 
@@ -44,11 +46,12 @@ export function withPending(notes: Note[], pending: readonly Pending[], withNew:
 }
 
 // What a pending edit doesn't change about a listed note.
-const pick = ({ author, created_at, updated_at, subpages }: Note) => ({
+const pick = ({ author, created_at, updated_at, subpages, space_id }: Note) => ({
   author,
   created_at,
   updated_at,
   subpages,
+  space_id,
 });
 
 /**

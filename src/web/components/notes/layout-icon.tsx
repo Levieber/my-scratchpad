@@ -4,6 +4,7 @@ import {
   ListTreeIcon,
   ListIcon,
   type LucideIcon,
+  Rows3Icon,
   Table2Icon,
 } from "lucide-react";
 
@@ -14,6 +15,7 @@ const ICONS: Record<Layout, LucideIcon> = {
   grid: LayoutGridIcon,
   table: Table2Icon,
   board: KanbanIcon,
+  sections: Rows3Icon,
   pages: ListTreeIcon,
 };
 

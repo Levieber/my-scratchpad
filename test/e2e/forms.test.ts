@@ -31,7 +31,7 @@ describeE2E("forms", () => {
     await (await save("Work")).waitFor({ state: "detached" });
     await railViews(page).getByRole("link", { name: "Work", exact: true }).waitFor();
 
-    await page.getByRole("combobox", { name: "Search" }).fill("#work kind:note");
+    await page.getByRole("combobox", { name: "Search" }).fill("#work -#log");
     const field = await save("Work");
     await page.getByText("A view with this name already exists").waitFor();
     expect(await field.getAttribute("aria-invalid")).toBe("true");

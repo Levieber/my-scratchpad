@@ -142,7 +142,7 @@ describeE2E("WAI-ARIA patterns", () => {
   test("the choices: theme, layout, filters; and the search's combobox", async () => {
     await app.api.create({ title: "Choices", body: "x", tags: ["choice"] });
     const page = await app.open(1280);
-    for (const name of ["Theme", "Layout", "Kind", "Author"])
+    for (const name of ["Theme", "Layout", "Author"])
       expect({
         name,
         problems: await patternProblems(

@@ -5,7 +5,7 @@ import * as Flag from "effect/cli/Flag";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import { author, kind, limit, parent, tag, words } from "@/cli/flags";
+import { author, limit, parent, space, tag, words } from "@/cli/flags";
 import { line } from "@/cli/format";
 import { out, reported, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
@@ -25,9 +25,9 @@ export const ls = Command.make(
   {
     query: words("query"),
     tag,
-    kind,
     author,
     parent,
+    space,
     pages: Flag.Boolean("pages").pipe(
       Flag.withDescription("Only the pages: notes with a note under them"),
       Flag.withDefault(false),
@@ -48,9 +48,9 @@ export const ls = Command.make(
     const search = {
       q: expanded.join(" ") || undefined,
       tag: a.tag,
-      kind: Option.getOrUndefined(a.kind),
       author: Option.getOrUndefined(a.author),
       parent: Option.getOrUndefined(a.parent),
+      space: Option.getOrUndefined(a.space),
       // Left out unless asked, so the address stays as it was for every other search.
       pages: a.pages || undefined,
     };
@@ -95,7 +95,7 @@ const newLayout = Flag.Literals("layout", [...LAYOUT_KEYS, "none"]).pipe(
 
 const options = Flag.String("options").pipe(
   Flag.withDescription(
-    `Its layouts' options as JSON, merged into the view's (RFC 7396: null removes a key; a groupBy with its "by" replaces the view's), e.g. '{"groupBy":{"hideNone":true}}'`,
+    `Its layouts' options as JSON, merged into the view's (RFC 7396: null removes a key; a groupBy with its "by" replaces the view's), e.g. '{"groupBy":{"hideNone":true}}' or '{"groups":{"doing":{"limit":2}},"rowsBy":"space"}'`,
   ),
   Flag.optional,
 );

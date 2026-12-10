@@ -82,7 +82,7 @@ const embedded = (store: Shares, note: Note) =>
         };
         if (query === undefined) return { ...shown, notes: [] as Note[] };
         const search = new URLSearchParams({ q: query, limit: String(embed.limit) });
-        // A query the PWA would show nothing for (a kind it doesn't know) shows nothing here.
+        // A search the server can't read shows nothing here, as a failed embed does in the app.
         const listed = yield* Effect.orElseSucceed(
           Effect.flatMap(readListQuery(search), store.list),
           () => [] as Note[],
@@ -155,8 +155,8 @@ export const sharedNote = (store: Shares, token: string) =>
         notes: notes.flatMap((n) => {
           const path = pathOf(n.id);
           if (!path) return [];
-          const { title, body, tags, kind, progress, updated_at } = n;
-          return [{ path, title, body, tags, kind, progress, updated_at }];
+          const { title, body, tags, progress, updated_at } = n;
+          return [{ path, title, body, tags, progress, updated_at }];
         }),
       })),
       links: [...resolved].flatMap(([target, id]) => {

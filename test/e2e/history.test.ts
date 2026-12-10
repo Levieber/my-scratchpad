@@ -26,14 +26,13 @@ async function launchPlan(app: App, title: string): Promise<Note> {
     app.api.create({
       title: `${title} (draft)`,
       body: DRAFT,
-      tags: ["launch", "beta"],
-      kind: "reference",
+      tags: ["launch", "beta", "reference"],
     }),
     // A note the embedded view would find today, so a live view would show it.
     app.api.create({ title: `${title} task`, body: "x", tags: ["launch"] }),
   ]);
   // Saves by one author close together are one revision: each change by someone else.
-  await app.api.update(note.id, { title, body: "", tags: [], kind: "note" }, "human");
+  await app.api.update(note.id, { title, body: "", tags: [] }, "human");
   return app.api.update(note.id, { body: "Shipped." }, "agent");
 }
 
@@ -72,20 +71,19 @@ const RELEASE = [
 
 /**
  * Three revisions, newest first: one that only added a tag, one that ticked an item, added one and
- * changed the title, kind and tags, and the first, a reference.
+ * changed the title and tags, and the first, a reference.
  */
 async function releasePlan(app: App, title: string): Promise<Note> {
   const note = await app.api.create({
     title: `${title} (draft)`,
     body: RELEASE,
-    tags: ["launch", "beta"],
-    kind: "reference",
+    tags: ["launch", "beta", "reference"],
   });
   const ticked = RELEASE.replace("- [ ] Draft", "- [x] Draft").replace(
     "- [x] Freeze features",
     "- [x] Freeze features\n- [ ] Book the launch call",
   );
-  await app.api.update(note.id, { title, body: ticked, tags: ["launch"], kind: "note" }, "human");
+  await app.api.update(note.id, { title, body: ticked, tags: ["launch"] }, "human");
   return app.api.update(note.id, { tags: ["launch", "q3"] }, "agent");
 }
 
@@ -124,9 +122,9 @@ describeE2E("history", () => {
     await revision(page, 2).click();
     await tab(page, "Read").click();
     const draft = version(page);
-    // Its own title, kind and tags, which the toolbar (the note today) no longer has.
+    // Its own title and tags, which the toolbar (the note today) no longer has.
     await draft.getByRole("heading", { name: "Launch plan (draft)" }).waitFor();
-    await draft.getByText("Reference", { exact: true }).waitFor();
+    await draft.getByText("#reference", { exact: true }).waitFor();
     await draft.getByText("#launch", { exact: true }).waitFor();
     await draft.getByText("#beta", { exact: true }).waitFor();
     // A snapshot: the boxes can't be ticked, the link doesn't leave History, the view isn't run.
@@ -150,7 +148,6 @@ describeE2E("history", () => {
     expect(await selected(page, "Read")).toBe(true);
     await version(page).getByText("This version had no text.").waitFor();
     await version(page).getByRole("heading", { name: "Launch plan", exact: true }).waitFor();
-    expect(await version(page).getByText("Reference", { exact: true }).count()).toBe(0);
     expect(await version(page).getByText(/^#/).count()).toBe(0);
 
     await revision(page, 0).click();
@@ -186,8 +183,7 @@ describeE2E("history", () => {
       expect(saved).toMatchObject({
         title: "Restore plan (draft)",
         body: DRAFT,
-        tags: ["launch", "beta"],
-        kind: "reference",
+        tags: ["launch", "beta", "reference"],
       });
     }, 10_000);
   });
@@ -262,10 +258,10 @@ describeE2E("history", () => {
     await revision(page, 1).click();
     expect(await selected(page, "Changes")).toBe(true);
     const marked = changes(page);
-    // The header: the old title struck before the new one, Reference and #beta struck, #launch kept.
+    // The header: the old title struck before the new one, #beta and #reference struck, #launch kept.
     await deleted(page, "Release plan (draft)").waitFor();
     await inserted(page, "Release plan").waitFor();
-    await deleted(page, "Reference").waitFor();
+    await deleted(page, "#reference").waitFor();
     await deleted(page, "#beta").waitFor();
     await marked.getByText("#launch", { exact: true }).waitFor();
     expect(await inserted(page, "#launch").count()).toBe(0);
@@ -332,7 +328,7 @@ describeE2E("history", () => {
     expect(asked).toHaveLength(2);
     await eventually(async () => {
       const saved = await app.api.get(note.id);
-      expect(saved).toMatchObject({ tags: ["launch"], kind: "note" });
+      expect(saved).toMatchObject({ tags: ["launch"] });
       expect(saved.body).toContain("- [ ] Book the launch call");
     }, 10_000);
   });

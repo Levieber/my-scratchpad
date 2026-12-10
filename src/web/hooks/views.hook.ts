@@ -34,14 +34,21 @@ export const isSaving = (view: View) => view.id.startsWith(SAVING);
 export const sameQuery = (a: string, b: string) =>
   a.trim().toLowerCase() === b.trim().toLowerCase();
 
+/** Whether `name` names `view`, as an address does: by its name or its id. */
+export const isNamed = (view: View, name: string) => view.id === name || sameQuery(view.name, name);
+
 /**
- * The view whose search is in force, if any. One still being saved isn't yet: it may be refused,
- * and the form naming it stays until it is.
+ * The view that saves the search `q`, if any. One still being saved isn't it yet: it may be
+ * refused, and the form naming it stays until it is.
  */
+export const viewOf = (views: readonly View[], q: string) =>
+  views.find((v) => !isSaving(v) && sameQuery(v.query, q));
+
+/** The view whose search is in force, if any. */
 export function useActiveView() {
   const views = useViews();
   const { q } = useSearch();
-  return views.find((v) => !isSaving(v) && sameQuery(v.query, q));
+  return viewOf(views, q);
 }
 
 /** `view` as `patch` leaves it: the server merges options the same way (shared/layouts.ts). */

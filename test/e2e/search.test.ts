@@ -28,8 +28,14 @@ describeE2E("search operators", () => {
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
     expect(await box(page).inputValue()).toBe("#status:* ");
-    await eventually(async () => expect(await row(page, "Unsorted").count()).toBe(0));
-    expect(await row(page, "Renew insurance").count()).toBe(1);
+    // One wait for the whole filtered list: typing "#sta" may have listed that tag's notes, none,
+    // which has no "Unsorted" either.
+    await eventually(async () =>
+      expect({
+        outside: await row(page, "Unsorted").count(),
+        within: await row(page, "Renew insurance").count(),
+      }).toEqual({ outside: 0, within: 1 }),
+    );
 
     const chip = operators(page).getByRole("button", { name: "Remove: any status" });
     await chip.click();
@@ -68,12 +74,12 @@ describeE2E("search operators", () => {
   }, 20_000);
 
   test("an exclusion typed in the box is a struck-through chip", async () => {
-    const page = await app.open(1280, `/?q=${encodeURIComponent("-#log -kind:reference")}`);
+    const page = await app.open(1280, `/?q=${encodeURIComponent("-#log -#reference")}`);
     const chips = operators(page).getByRole("button");
     await eventually(async () =>
       expect(
         await chips.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label"))),
-      ).toEqual(["Remove: without #log", "Remove: without reference"]),
+      ).toEqual(["Remove: without #log", "Remove: without #reference"]),
     );
   });
 });
