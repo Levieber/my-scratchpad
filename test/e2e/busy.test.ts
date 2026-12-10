@@ -9,6 +9,7 @@ import {
   eventually,
   headerProblems,
   railViews,
+  settled,
   useApp,
   violations,
 } from "@test/e2e/support";
@@ -163,6 +164,226 @@ describeE2E("a busy workspace", () => {
 
       expect(screens).toEqual({});
     }, 30_000);
+
+  for (const width of [390, 1280]) {
+    test(`at ${width} px: the rail's Views and Pages collapse from the keyboard, count what they hold, and stay as they were left`, async () => {
+      const page = await app.open(width);
+      let shown = await openRail(page);
+      const group = (name: string) => shown.getByRole("group", { name, exact: true });
+      const toggle = (name: string) => group(name).getByRole("button", { name, exact: true });
+      const links = (name: string) => group(name).getByRole("link").count();
+
+      for (const [name, count] of [
+        ["Views", "12"],
+        ["Pages", "10"],
+      ] as const) {
+        await group(name).getByRole("link").nth(9).waitFor();
+        expect(await toggle(name).getAttribute("aria-expanded")).toBe("true");
+        // The count is the heading's description, so its name stays as it moves.
+        expect(await toggle(name).locator("[data-slot=pad-rail-count]").textContent()).toBe(count);
+      }
+
+      await toggle("Views").focus();
+      await page.keyboard.press("Enter");
+      await eventually(async () => expect(await links("Views")).toBe(0));
+      expect(await toggle("Views").getAttribute("aria-expanded")).toBe("false");
+      // Collapsed, it still says how many it holds, and keeps the focus.
+      expect(await toggle("Views").textContent()).toContain("12");
+      expect(await toggle("Views").evaluate((el) => el === document.activeElement)).toBe(true);
+      expect(await links("Pages")).toBe(10);
+      expect(await violations(page)).toEqual([]);
+
+      await page.reload();
+      shown = await openRail(page);
+      await group("Pages").getByRole("link").nth(9).waitFor();
+      expect(await toggle("Views").getAttribute("aria-expanded")).toBe("false");
+      expect(await links("Views")).toBe(0);
+
+      await toggle("Views").focus();
+      await page.keyboard.press("Space");
+      await eventually(async () => expect(await links("Views")).toBe(13));
+      await toggle("Pages").click();
+      await eventually(async () => expect(await links("Pages")).toBe(0));
+    });
+
+    test(`at ${width} px: the rail's utilities scroll with its places, under a header and footer that stay`, async () => {
+      const page = await app.open(width);
+      const shown = await openRail(page);
+      await shown.getByRole("group", { name: "Pages" }).getByRole("link").nth(9).waitFor();
+      const places = shown.locator("[data-slot=pad-rail-groups]");
+      const settings = places.getByRole("link", { name: "Settings", exact: true });
+      const fixed = [
+        shown.getByRole("button", { name: "New" }),
+        shown.getByRole("combobox", { name: "Search" }),
+        shown.getByRole("radiogroup", { name: "Theme" }),
+      ];
+      const tops = () => Promise.all(fixed.map(async (l) => (await l.boundingBox())!.y));
+
+      const before = await tops();
+      const start = (await settings.boundingBox())!.y;
+      const scrolled = await places.evaluate((el) => {
+        el.scrollTo(0, el.scrollHeight);
+        return el.scrollTop;
+      });
+      expect(scrolled).toBeGreaterThan(0);
+      const end = (await settings.boundingBox())!;
+      expect(Math.abs(start - scrolled - end.y)).toBeLessThanOrEqual(1);
+      const box = (await places.boundingBox())!;
+      expect(end.y + end.height).toBeLessThanOrEqual(box.y + box.height);
+      expect(await tops()).toEqual(before);
+    });
+
+    test(`at ${width} px: a busy page shows ten notes in the rail, its pages first, and the rest one link away`, async () => {
+      const page = await app.open(width);
+      // The rest is a list, whichever layout this device prefers.
+      await page.evaluate(() => localStorage.setItem("pad-layout", "board"));
+      await page.reload();
+      let shown = await openRail(page);
+      await openPages(shown, [busy.hub.title]);
+      const names = () =>
+        shown.locator("[data-slot=pad-rail-branch] [data-slot=pad-rail-item]").allTextContents();
+      const pages = [
+        "API style guide",
+        "Architecture decisions",
+        "Incident reviews",
+        "On-call handbook",
+        "Platform Infrastructure",
+        "Release process",
+        "Search and indexing",
+        "Security reviews",
+        "Testing strategy",
+        "Web client performance",
+      ];
+      await eventually(async () => expect(await names()).toEqual(pages));
+      expect(await violations(page)).toEqual([]);
+
+      // It says how many it opens onto: what `in:` finds, at any depth.
+      const { count } = await app.call<{ count: number }>(
+        "GET",
+        `/api/notes/count?q=in:${busy.hub.id}`,
+      );
+      const all = shown.getByRole("link", { name: `View all ${count} in ${busy.hub.title} →` });
+      expect(await all.getAttribute("href")).toBe(`/notes?q=in%3A${busy.hub.id}&layout=list`);
+      await all.click();
+      await eventually(() => {
+        const at = new URL(page.url());
+        expect([at.pathname, at.searchParams.get("q"), at.searchParams.get("layout")]).toEqual([
+          "/notes",
+          `in:${busy.hub.id}`,
+          "list",
+        ]);
+      });
+      await page
+        .getByRole("navigation", { name: "Notes" })
+        .getByRole("button", { name: "Why the outbox is append-only", exact: true })
+        .first()
+        .waitFor();
+      // Going somewhere closed the drawer.
+      if (width === 390) await shown.waitFor({ state: "hidden" });
+
+      // The note open now is kept, past the tenth as it sorts. (A phone's note has no drawer.)
+      if (width < 721) return;
+      const [open] = await app.call<{ id: string; title: string }[]>(
+        "GET",
+        "/api/notes?q=append-only",
+      );
+      await page.goto(`/notes?note=${open!.id}`);
+      await page.getByPlaceholder("Title").waitFor();
+      shown = await openRail(page);
+      await openPages(shown, [busy.hub.title]);
+      await eventually(async () =>
+        expect(await names()).toEqual([...pages.slice(0, -1), open!.title]),
+      );
+      expect(
+        await shown
+          .getByRole("link", { name: open!.title, exact: true })
+          .getAttribute("aria-current"),
+      ).toBe("page");
+    }, 30_000);
+
+    test(`at ${width} px: a note six pages deep keeps its guides and its title readable in the rail`, async () => {
+      const page = await app.open(width);
+      const shown = await openRail(page);
+      await openPages(shown, busy.above);
+      const deep = shown.getByRole("link", { name: busy.deep.title, exact: true });
+      await deep.waitFor();
+
+      const at = await Promise.all(
+        [...busy.above, busy.deep.title].map(async (name) => {
+          const entry = shown
+            .locator("[data-slot=pad-rail-entry]")
+            .filter({ has: page.getByRole("link", { name, exact: true }) });
+          const box = (await entry.boundingBox())!;
+          const link = (await shown.getByRole("link", { name, exact: true }).boundingBox())!;
+          return { x: Math.round(box.x), room: link.width };
+        }),
+      );
+      // Half a rem a level, to the fifth.
+      expect(at.map(({ x }) => x - at[0]!.x)).toEqual([0, 8, 16, 24, 32, 40, 40]);
+      expect(Math.min(...at.map(({ room }) => room))).toBeGreaterThanOrEqual(150);
+      const guides = await shown.locator("[data-slot=pad-rail-branch]").evaluateAll((els) => {
+        const probe = document.createElement("i");
+        probe.style.color = "var(--border)";
+        els[0]!.append(probe);
+        const border = getComputedStyle(probe).color;
+        probe.remove();
+        return els.map((el) => {
+          const { borderLeftWidth, borderLeftColor } = getComputedStyle(el);
+          return borderLeftWidth === "1px" && borderLeftColor === border;
+        });
+      });
+      expect(guides).toEqual([true, true, true, true, true, false]);
+      expect(await violations(page)).toEqual([]);
+
+      // A title cut short is whole in its hint; one that fits has none.
+      const hint = page.locator("[data-slot=pad-tooltip-content]");
+      await deep.focus();
+      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Tab");
+      await hint.filter({ hasText: busy.deep.title }).waitFor();
+      if (width === 1280) {
+        await deep.blur();
+        await hint.waitFor({ state: "detached" });
+        await shown.getByRole("link", { name: busy.hub.title, exact: true }).hover();
+        await settled(page);
+        expect(await hint.count()).toBe(0);
+        await deep.hover();
+        await hint.filter({ hasText: busy.deep.title }).waitFor();
+      }
+    }, 30_000);
+  }
+
+  test("the branch holding the open note stays in the rail, past the tenth, as one moves within it", async () => {
+    const hub = await app.api.create({ title: "Kept hub" });
+    const pages = [];
+    for (let i = 10; i < 22; i++)
+      pages.push(await app.api.create({ title: `Kept page ${i}`, parent_id: hub.id }));
+    const leaves = [];
+    for (const { id, title } of pages)
+      leaves.push(await app.api.create({ title: `${title}: leaf`, parent_id: id }));
+    const last = pages.at(-1)!;
+    const sub = await app.api.create({ title: "Kept sub", parent_id: leaves.at(-1)!.id });
+
+    const page = await app.open(1280, `/notes?note=${leaves.at(-1)!.id}`);
+    await page.getByPlaceholder("Title").waitFor();
+    const shown = await openRail(page);
+    await openPages(shown, [hub.title, last.title, leaves.at(-1)!.title]);
+    const link = (title: string) => shown.getByRole("link", { name: title, exact: true });
+    await link(sub.title).waitFor();
+    expect(await link("Kept page 18").count()).toBe(1);
+    expect(await link("Kept page 19").count()).toBe(0);
+
+    // Not taken away for a moment and put back while the next note's place is read, which would
+    // drop the focus.
+    const branch = await link(last.title).elementHandle();
+    for (const title of [sub.title, last.title, leaves.at(-1)!.title]) {
+      await link(title).click();
+      await eventually(async () =>
+        expect(await link(title).getAttribute("aria-current")).toBe("page"),
+      );
+      expect(await branch.evaluate((el) => el.isConnected)).toBe(true);
+    }
+  });
 
   test("headerProblems names a title squeezed and controls that overlap or run off its side, and nothing else", async () => {
     const note = await app.api.create({ title: "A header to break" });

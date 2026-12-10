@@ -4,7 +4,7 @@
 // the notes), and Settings scrolled twice, the page and its column, each with its own bar.
 import { expect, test } from "bun:test";
 
-import { describeE2E, eventually, scrollers, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, rail, scrollers, useApp } from "@test/e2e/support";
 
 describeE2E("scrolling", () => {
   const app = useApp();
@@ -50,8 +50,8 @@ describeE2E("scrolling", () => {
     test(`at ${width} px Settings scrolls in one place, its column, never the page`, async () => {
       await seed();
       const page = await app.open(width, "/settings");
-      // Short enough that Settings and the rail's places both scroll, while fitting the rail's
-      // header, utility links and footer.
+      // Short enough that Settings and the rail's places both scroll, the utility links among
+      // them, while fitting the rail's header and footer.
       await page.setViewportSize({ width, height: 360 });
       await page.getByRole("heading", { name: "Data" }).waitFor();
       // Beside it on a wide screen, the rail's places scroll on their own too.
@@ -64,6 +64,27 @@ describeE2E("scrolling", () => {
       const body = (await scrollers(page)).at(-1);
       if (width === 1280) expect(body!.right - body!.left).toBeGreaterThan(900);
     }, 30_000);
+
+  test("the rail's utility links scroll with its places, between a header and a footer that don't", async () => {
+    await seed();
+    const page = await app.open(1280);
+    await page.setViewportSize({ width: 1280, height: 320 });
+    const settings = rail(page).getByRole("link", { name: "Settings", exact: true });
+    await settings.waitFor();
+    const parts = await settings.evaluate((el) => {
+      const aside = el.closest("aside")!;
+      const places = aside.querySelector<HTMLElement>("[data-slot=pad-rail-groups]")!;
+      places.scrollTo(0, places.scrollHeight);
+      const sides = places.getBoundingClientRect();
+      return {
+        inside: places.contains(el),
+        reached: el.getBoundingClientRect().bottom <= sides.bottom,
+        header: places.contains(aside.querySelector("input")),
+        footer: places.contains(aside.querySelector("footer")),
+      };
+    });
+    expect(parts).toEqual({ inside: true, reached: true, header: false, footer: false });
+  });
 
   for (const path of ["/shared", "/trash"] as const)
     test(`at 1280 px ${path} scrolls in its full-canvas column beside the rail`, async () => {

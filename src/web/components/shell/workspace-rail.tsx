@@ -64,8 +64,8 @@ export function Workspace({ className, children }: { className?: string; childre
 
 /**
  * The workspace rail: capture and search at the top (`header`), the navigation that scrolls
- * (`children`: `RailGroup`s), the utility links under it (`utilities`), then status and the theme
- * (`footer`). Beside the page from `wide` up, collapsible (hidden, not unmounted, so its scroll
+ * (`children`: `RailGroup`s, then the utility links, `utilities`), and status and the theme under
+ * it (`footer`). Beside the page from `wide` up, collapsible (hidden, not unmounted, so its scroll
  * and open pages stay); a drawer behind the header's ☰ below, as a modal dialog (focus kept
  * inside, Escape and a tap outside close it).
  */
@@ -98,15 +98,17 @@ export function WorkspaceRail({
       <nav aria-label="Workspace navigation" className="flex min-h-0 flex-1 flex-col">
         <div
           data-slot="pad-rail-groups"
-          className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-2 pt-0.5 pb-3"
+          className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-2 pt-0.5 pb-1.5"
         >
           {children}
+          {utilities && (
+            // At the rail's end while it has room to spare, else after the places, scrolling with
+            // them: places most come to rarely never take room from the ones they come to often.
+            <div className="-mx-2 mt-auto flex flex-none flex-col border-t border-border px-2 pt-1.5">
+              {utilities}
+            </div>
+          )}
         </div>
-        {utilities && (
-          <div className="flex flex-none flex-col border-t border-border px-2 py-1.5">
-            {utilities}
-          </div>
-        )}
       </nav>
       {footer && (
         <footer className="flex flex-none flex-col gap-1 border-t border-border px-3.5 py-2 text-xs text-muted-foreground">

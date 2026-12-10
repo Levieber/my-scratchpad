@@ -3,7 +3,8 @@ import { ChevronRightIcon, PlusIcon } from "lucide-react";
 import { QuietButton, QuietLinkButton } from "@/web/components/shell/quiet";
 import { openNote } from "@/web/hooks/editor.hook";
 import { newNote } from "@/web/hooks/focus";
-import { useBacklinks, usePath, useSubpages } from "@/web/hooks/pages.hook";
+import { useBacklinks, useSubpages } from "@/web/hooks/pages.hook";
+import { usePath } from "@/web/hooks/path.hook";
 import type { Note } from "@/web/lib/api";
 
 type Crumb = { id: string; title: string; open: () => void };

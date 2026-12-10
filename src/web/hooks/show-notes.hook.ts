@@ -9,22 +9,22 @@ import {
   navigateNotes,
   usePage,
 } from "@/web/hooks/route.hook";
-import { applySearch, currentSearch } from "@/web/hooks/search.hook";
+import { applySearch, currentSearch, setSpace } from "@/web/hooks/search.hook";
 import { viewOf } from "@/web/hooks/views.hook";
 import { session } from "@/web/lib/session";
 
 /**
  * Navigates to the notes list for All notes or a saved view, closing any open note, applying the
  * query immediately, and pushing a single browser history entry with the resolved layout. The
- * Space stays as it is.
+ * Space stays as it is, unless `space` names another (null: every one).
  */
 export function useShowNotes() {
   const views = useViews();
-  return (q: string) => {
+  return (q: string, space = currentSearch().space) => {
     if (session.getSnapshot().open) session.close();
     applySearch(q);
+    setSpace(space);
     const view = viewOf(views, q)?.name ?? null;
-    const { space } = currentSearch();
     navigateNotes({ q: view ? "" : q, view, layout: layoutFor(q, views), space });
   };
 }
@@ -35,9 +35,9 @@ export function useShowNotes() {
  */
 export function useOpenAs() {
   const show = useShowNotes();
-  return (q: string, layout: Layout) => {
+  return (q: string, layout: Layout, space?: string | null) => {
     pickLayout({ q, view: null, layout });
-    show(q);
+    show(q, space);
   };
 }
 

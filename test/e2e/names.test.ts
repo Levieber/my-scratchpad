@@ -4,6 +4,7 @@
 import { expect, test } from "bun:test";
 
 import { sameNames } from "@test/e2e/a11y";
+import { openPages, openRail } from "@test/e2e/steps";
 import { describeE2E, useApp } from "@test/e2e/support";
 
 describeE2E("accessible names", () => {
@@ -45,6 +46,32 @@ describeE2E("accessible names", () => {
       await page.getByRole("menu").waitFor();
       expect(await sameNames(page)).toEqual([]);
     });
+
+  test("the rail: its groups' headings and each busy page's View all have names of their own", async () => {
+    const hubs = [];
+    for (const title of ["First hub", "Second hub"]) {
+      const hub = await app.api.create({ title });
+      hubs.push(hub);
+      for (let i = 10; i < 22; i++)
+        await app.api.create({ title: `${title} ${i}`, parent_id: hub.id });
+    }
+    const page = await app.open(1280);
+    const shown = await openRail(page);
+    await openPages(
+      shown,
+      hubs.map((h) => h.title),
+    );
+    for (const { title } of hubs)
+      await shown.getByRole("link", { name: `View all 12 in ${title} →` }).waitFor();
+    expect(await sameNames(page)).toEqual([]);
+
+    for (const name of ["Views", "Pages"])
+      await shown.getByRole("button", { name, exact: true }).click();
+    await shown.getByRole("link", { name: hubs[0]!.title, exact: true }).waitFor({
+      state: "detached",
+    });
+    expect(await sameNames(page)).toEqual([]);
+  });
 
   test("Home, Shared, Trash, Settings and public /s/:token: each control has a unique name", async () => {
     const [a, b, c, d] = await Promise.all([

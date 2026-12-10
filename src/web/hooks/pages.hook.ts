@@ -95,7 +95,8 @@ export function usePageTitle(page: string) {
 }
 
 /** A note as this device read it already: open, or in a list. */
-const cachedNote = (id: string) => queryClient.getQueryData<Note>(keys.note(id)) ?? listedNote(id);
+export const cachedNote = (id: string) =>
+  queryClient.getQueryData<Note>(keys.note(id)) ?? listedNote(id);
 
 /**
  * The titles of the pages listed notes are under (`ids`), by id: what this device read of each
@@ -120,45 +121,6 @@ export function useParentTitles(ids: readonly string[]): ReadonlyMap<string, str
         }),
       ),
   });
-}
-
-// A loop is refused by the server; this only stops a walk through data that predates that.
-const DEEPEST = 32;
-
-/** The note `id` as this device can best know it: the cache, the server, or a list read before. */
-async function noteFor(id: string) {
-  try {
-    return await queryClient.query({
-      queryKey: keys.note(id),
-      queryFn: () => api.get(id),
-      staleTime: POLL_MS,
-    });
-  } catch (e) {
-    const known = listedNote(id);
-    if (known && !(e instanceof Unauthorized)) return known;
-    throw e;
-  }
-}
-
-/** The pages above `note`, from the top down: what its breadcrumbs show. */
-export function usePath(note: Note | null) {
-  const parent = note?.parent_id;
-  const { data } = useQuery({
-    queryKey: keys.path(note?.id ?? "", parent ?? ""),
-    queryFn: parent
-      ? async () => {
-          const path: Note[] = [];
-          for (let id: string | null = parent; id && path.length < DEEPEST;) {
-            const page: Note = await noteFor(id);
-            path.unshift(page);
-            id = page.parent_id;
-          }
-          return path;
-        }
-      : skipToken,
-    refetchInterval: POLL_MS,
-  });
-  return parent ? (data ?? EMPTY) : EMPTY;
 }
 
 // A title is looked up in the search's pages, latest first: a note may be older than a screenful
