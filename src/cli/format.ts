@@ -1,6 +1,5 @@
 // How `pad` prints a note for a person. Pure, so it can be tested without a terminal.
 import type { FullRevision, Note, Space } from "@/shared/domain";
-import { isReference } from "@/shared/reference";
 
 const ago = (iso: string) => {
   const s = (Date.now() - Date.parse(iso)) / 1000;
@@ -10,9 +9,7 @@ const ago = (iso: string) => {
   return `${Math.floor(s / 86400)}d`;
 };
 
-// Progress means something on a to-do list; on a reference checklist it's just the item count.
-const done = (n: Note) =>
-  !isReference(n.tags) && n.progress.total ? ` ${n.progress.done}/${n.progress.total}` : "";
+const done = (n: Note) => (n.progress.total ? ` ${n.progress.done}/${n.progress.total}` : "");
 
 // A page with notes under it says how many, for `pad ls --parent <id>` to open next.
 const under = (n: Note) => (n.subpages ? ` +${n.subpages} under` : "");

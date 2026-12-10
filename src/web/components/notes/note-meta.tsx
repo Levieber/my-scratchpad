@@ -1,6 +1,5 @@
 import { Link2Icon, PinIcon } from "lucide-react";
 
-import { isReference } from "@/shared/reference";
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { ParentPage } from "@/web/components/notes/parent-page";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
@@ -27,10 +26,9 @@ export function ProgressMeter({ done, total }: { done: number; total: number }) 
   );
 }
 
-/** Whether a note's checklist is progress: it has tasks, and isn't a reference (never done). */
-export const hasProgress = (n: Note) => n.progress.total > 0 && !isReference(n.tags);
+export const hasProgress = (n: Note) => n.progress.total > 0;
 
-/** A note's checklist, as a bar and done/total; nothing when it has no tasks or is a reference. */
+/** A note's checklist, as a bar and done/total; nothing when it has no tasks. */
 export function Progress({ note: n }: { note: Note }) {
   if (!hasProgress(n)) return null;
   return <ProgressMeter done={n.progress.done} total={n.progress.total} />;

@@ -9,6 +9,7 @@ import {
   openView,
   rail,
   railViews,
+  row,
   saveView,
   useApp,
   violations,
@@ -49,6 +50,22 @@ describeE2E("layouts", () => {
       }
       expect(found).toEqual(Object.fromEntries(LAYOUTS.map((l) => [l.key, []])));
     }, 20_000);
+
+  test("a note's checklist shows its progress, whatever its tags", async () => {
+    await app.api.create({
+      title: "Release rules",
+      body: "- [x] one\n- [ ] two",
+      tags: ["reference"],
+    });
+    const page = await app.open(1280, "/?q=%23reference");
+    for (const layout of ["List", "Grid"]) {
+      await pick(page, layout);
+      await shownAs(page, layout.toLowerCase());
+      await eventually(async () =>
+        expect(await row(page, "Release rules").textContent()).toContain("1/2"),
+      );
+    }
+  });
 
   test("keyboard only: the picker's arrows, and Space", async () => {
     await app.api.create({ body: "keyboard layouts" });

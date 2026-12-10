@@ -598,6 +598,11 @@ describe("compiled pad", () => {
     ]);
   });
 
+  test("lists a note's checklist progress, whatever its tags", async () => {
+    await run(["add", "Release rules\n\n- [x] one\n- [ ] two", "--tag", "reference"]);
+    expect((await run(["ls", "Release rules"])).out).toContain("Release rules 1/2");
+  });
+
   test("previews what pad share will expose without creating a link", async () => {
     const target = (await run(["add", "Preview linked note"])).out;
     const hub = (await run(["add", `Hub linking [[${target}]]`])).out;
