@@ -12,7 +12,7 @@ import { usePath } from "@/web/hooks/path.hook";
 import { useRailGroup } from "@/web/hooks/rail-group.hook";
 import { usePage } from "@/web/hooks/route.hook";
 import { setSpace } from "@/web/hooks/search.hook";
-import { useShowNotes } from "@/web/hooks/show-notes.hook";
+import { useOpenAs } from "@/web/hooks/show-notes.hook";
 import type { Note } from "@/web/lib/api";
 import { railChildren } from "@/web/lib/rail-tree";
 import { hrefOf } from "@/web/lib/routes";
@@ -101,14 +101,14 @@ function Under({ parent, depth, trail }: InTree & { parent: Note }) {
 function ViewAll({ page }: { page: Note }) {
   const q = `in:${page.id}`;
   const count = useCount(q);
-  const show = useShowNotes();
+  const openAs = useOpenAs();
   return (
     <RailMore
-      href={hrefOf({ page: "notes", q })}
+      href={hrefOf({ page: "notes", q, layout: "list" })}
       onNavigate={() => {
         // The page's notes, whichever Space the list kept to.
         setSpace(null);
-        show(q);
+        openAs(q, "list");
       }}
     >
       View all{count === undefined ? "" : ` ${count}`} in {page.title}

@@ -235,6 +235,9 @@ describeE2E("a busy workspace", () => {
 
     test(`at ${width} px: a busy page shows ten notes in the rail, its pages first, and the rest one link away`, async () => {
       const page = await app.open(width);
+      // The rest is a list, whichever layout this device prefers.
+      await page.evaluate(() => localStorage.setItem("pad-layout", "board"));
+      await page.reload();
       let shown = await openRail(page);
       await openPages(shown, [busy.hub.title]);
       const names = () =>
@@ -260,11 +263,15 @@ describeE2E("a busy workspace", () => {
         `/api/notes/count?q=in:${busy.hub.id}`,
       );
       const all = shown.getByRole("link", { name: `View all ${count} in ${busy.hub.title} →` });
-      expect(await all.getAttribute("href")).toBe(`/notes?q=in%3A${busy.hub.id}`);
+      expect(await all.getAttribute("href")).toBe(`/notes?q=in%3A${busy.hub.id}&layout=list`);
       await all.click();
       await eventually(() => {
         const at = new URL(page.url());
-        expect([at.pathname, at.searchParams.get("q")]).toEqual(["/notes", `in:${busy.hub.id}`]);
+        expect([at.pathname, at.searchParams.get("q"), at.searchParams.get("layout")]).toEqual([
+          "/notes",
+          `in:${busy.hub.id}`,
+          "list",
+        ]);
       });
       await page
         .getByRole("navigation", { name: "Notes" })
