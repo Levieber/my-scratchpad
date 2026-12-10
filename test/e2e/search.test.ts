@@ -28,8 +28,14 @@ describeE2E("search operators", () => {
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
     expect(await box(page).inputValue()).toBe("#status:* ");
-    await eventually(async () => expect(await row(page, "Unsorted").count()).toBe(0));
-    expect(await row(page, "Renew insurance").count()).toBe(1);
+    // One wait for the whole filtered list: typing "#sta" may have listed that tag's notes, none,
+    // which has no "Unsorted" either.
+    await eventually(async () =>
+      expect({
+        outside: await row(page, "Unsorted").count(),
+        within: await row(page, "Renew insurance").count(),
+      }).toEqual({ outside: 0, within: 1 }),
+    );
 
     const chip = operators(page).getByRole("button", { name: "Remove: any status" });
     await chip.click();
