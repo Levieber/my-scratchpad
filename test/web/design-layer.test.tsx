@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { Badge } from "@/web/components/shell/badge";
@@ -225,7 +226,7 @@ describe("design layer", () => {
                 Home
               </RailItem>
             </RailGroup>
-            <RailGroup label="Views">
+            <RailGroup label="Views" count={1} open onOpenChange={() => {}}>
               <RailItem href="/?view=tasks" icon={<span />} count={7}>
                 Tasks
               </RailItem>
@@ -247,7 +248,7 @@ describe("design layer", () => {
     const counts = [
       ...html.matchAll(/<span(?=[^>]*data-slot="pad-rail-count")[^>]*class="([^"]+)"/g),
     ].map(([, c]) => c);
-    expect(counts).toHaveLength(2);
+    expect(counts).toHaveLength(3);
     // The count describes the place; its name stays the place's own as the count moves.
     expect(html).toMatch(
       /<a(?=[^>]*aria-describedby="([^"]+)")[^>]*>[\s\S]*?<span(?=[^>]*id="\1")(?=[^>]*aria-hidden="true")[^>]*data-slot="pad-rail-count"/,
@@ -291,6 +292,12 @@ describe("design layer", () => {
     }
   });
 
+  const Nested = ({ levels, children }: { levels: number; children: ReactNode }) => (
+    <RailBranch>
+      {levels > 1 ? <Nested levels={levels - 1}>{children}</Nested> : children}
+    </RailBranch>
+  );
+
   test("a rail tree: a branch indents behind a guide until it is too deep, an entry holds its disclosure and menu beside its link; an action looks like a place", () => {
     const html = renderToStaticMarkup(
       <TooltipProvider>
@@ -305,8 +312,8 @@ describe("design layer", () => {
               </>
             }
           >
-            <RailGroup label="Pages">
-              <RailBranch depth={1}>
+            <RailGroup label="Pages" count={1} open onOpenChange={() => {}}>
+              <Nested levels={6}>
                 <RailItem
                   href="/?note=n1"
                   icon={<span />}
@@ -315,10 +322,8 @@ describe("design layer", () => {
                 >
                   Garden
                 </RailItem>
-                <RailBranch depth={6}>
-                  <RailMore href="/notes?q=in:n1">View all 12 in Garden</RailMore>
-                </RailBranch>
-              </RailBranch>
+                <RailMore href="/notes?q=in:n1">View all 12 in Garden</RailMore>
+              </Nested>
             </RailGroup>
           </WorkspaceRail>
         </Workspace>
@@ -333,9 +338,15 @@ describe("design layer", () => {
     const branches = [
       ...html.matchAll(/<div[^>]*data-slot="pad-rail-branch"[^>]*class="([^"]+)"/g),
     ].map(([, c]) => c);
-    expect(branches).toHaveLength(2);
-    expect(branches[0]).toContain("border-l border-border");
-    expect(branches[1]).not.toContain("border-l");
+    expect(branches).toHaveLength(6);
+    expect(branches.map((c) => c?.includes("border-l border-border"))).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+    ]);
     expect(html).toMatch(/<a[^>]*data-slot="pad-rail-more"[^>]*href="\/notes\?q=in:n1"/);
     expect(html).toMatch(/<button[^>]*type="button"[^>]*data-slot="pad-rail-button"/);
     // Drawn as the places are: the same row look.

@@ -82,10 +82,10 @@ export function useRailLink({
 }
 
 /** Whether a rail item's name is cut short in the rail. */
-const isCut = (item: Element) =>
-  [...item.querySelectorAll("[data-slot=pad-rail-name]")].some(
-    (name) => name.scrollWidth > name.clientWidth,
-  );
+const isCut = (item: Element) => {
+  const name = item.querySelector("[data-slot=pad-rail-name]");
+  return name !== null && name.scrollWidth > name.clientWidth;
+};
 
 /**
  * A place in the rail: its icon, its name, and how many it holds, every count in the same quiet
@@ -96,7 +96,7 @@ const isCut = (item: Element) =>
  *
  * In a tree (the pages, in `RailBranch`es), `before` holds what opens it (a `DisclosureButton`)
  * and `after` its menu ("Options for …"), each beside the link, since a link can't hold a button.
- * `hint` is its name whole, shown on hover and focus while the rail cuts it short.
+ * Its name is whole in a hint, on hover and focus, while such an entry cuts it short.
  */
 export function RailItem({
   href,
@@ -105,7 +105,6 @@ export function RailItem({
   current = false,
   before,
   after,
-  hint,
   className,
   children,
   onClick,
@@ -120,7 +119,7 @@ export function RailItem({
   current?: boolean;
   before?: ReactNode;
   after?: ReactNode;
-  hint?: string;
+  children: string;
 }) {
   const countId = useId();
   const follow = useRailLink({ onClick, onNavigate });
@@ -143,20 +142,6 @@ export function RailItem({
         {inside}
       </Row>
     );
-  const place = (
-    <a
-      {...link}
-      className={cn(
-        ITEM,
-        "rounded-lg focus-ring-inset group-data-current/row:font-semibold",
-        // What opens it brings room of its own, which a deep name needs more.
-        before && "pl-1",
-        className,
-      )}
-    >
-      {inside}
-    </a>
-  );
   // The entry is the row, so its surface and edge take in the disclosure and the menu too.
   return (
     <Row
@@ -165,14 +150,21 @@ export function RailItem({
       className="relative flex min-w-0 items-center gap-0.5"
     >
       {before}
-      {hint ? (
-        // Beside the rail, so it never covers the rows around it.
-        <Hint label={hint} side="right" when={isCut}>
-          {place}
-        </Hint>
-      ) : (
-        place
-      )}
+      {/* Beside the rail, so it never covers the rows around it. */}
+      <Hint label={children} side="right" when={isCut}>
+        <a
+          {...link}
+          className={cn(
+            ITEM,
+            "rounded-lg focus-ring-inset group-data-current/row:font-semibold",
+            // What opens it brings room of its own, which a deep name needs more.
+            before && "pl-1",
+            className,
+          )}
+        >
+          {inside}
+        </a>
+      </Hint>
       {/* With a mouse the menu shows on hover or focus, over the count, so every count in the
           rail ends at the same edge; a touch screen keeps it beside the count, always there. */}
       {after && (

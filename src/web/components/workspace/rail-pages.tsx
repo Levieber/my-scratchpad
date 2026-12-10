@@ -11,7 +11,6 @@ import { CUT_SHORT, cutShort, useSubpages } from "@/web/hooks/pages.hook";
 import { usePath } from "@/web/hooks/path.hook";
 import { useRailGroup } from "@/web/hooks/rail-group.hook";
 import { usePage } from "@/web/hooks/route.hook";
-import { setSpace } from "@/web/hooks/search.hook";
 import { useOpenAs } from "@/web/hooks/show-notes.hook";
 import type { Note } from "@/web/lib/api";
 import { railChildren } from "@/web/lib/rail-tree";
@@ -33,7 +32,7 @@ export function RailPages() {
   return (
     <RailGroup label="Pages" count={pages.length} {...group}>
       {pages.map((n) => (
-        <PageItem key={n.id} note={n} depth={0} trail={trail} />
+        <PageItem key={n.id} note={n} trail={trail} />
       ))}
       {cutShort(pages) && <RailNote>{CUT_SHORT}</RailNote>}
     </RailGroup>
@@ -41,9 +40,9 @@ export function RailPages() {
 }
 
 /** `trail`: the open note, under the pages it is in from the top down; none open, nothing. */
-type InTree = { depth: number; trail: readonly Note[] };
+type InTree = { trail: readonly Note[] };
 
-function PageItem({ note: n, depth, trail }: InTree & { note: Note }) {
+function PageItem({ note: n, trail }: InTree & { note: Note }) {
   const open = usePageOpen(n.id);
   const isPage = n.subpages > 0;
   return (
@@ -51,7 +50,6 @@ function PageItem({ note: n, depth, trail }: InTree & { note: Note }) {
       <RailItem
         href={hrefOf({ page: "notes", q: "", layout: null, note: n.id })}
         icon={isPage ? <FolderIcon /> : <FileTextIcon />}
-        hint={n.title}
         current={trail.at(-1)?.id === n.id}
         before={
           isPage ? (
@@ -75,12 +73,12 @@ function PageItem({ note: n, depth, trail }: InTree & { note: Note }) {
       >
         {n.title}
       </RailItem>
-      {open && <Under parent={n} depth={depth + 1} trail={trail} />}
+      {open && <Under parent={n} trail={trail} />}
     </>
   );
 }
 
-function Under({ parent, depth, trail }: InTree & { parent: Note }) {
+function Under({ parent, trail }: InTree & { parent: Note }) {
   const notes = useSubpages(parent.id);
   const on = trail.find((n) => n.parent_id === parent.id);
   // Past what the server sends of a huge page, the open note is known only from being open.
@@ -88,9 +86,9 @@ function Under({ parent, depth, trail }: InTree & { parent: Note }) {
   const shown = railChildren(notes, kept);
   if (shown.length === 0) return null;
   return (
-    <RailBranch depth={depth}>
+    <RailBranch>
       {shown.map((n) => (
-        <PageItem key={n.id} note={n} depth={depth} trail={trail} />
+        <PageItem key={n.id} note={n} trail={trail} />
       ))}
       {notes.length > shown.length && <ViewAll page={parent} />}
     </RailBranch>
@@ -105,11 +103,8 @@ function ViewAll({ page }: { page: Note }) {
   return (
     <RailMore
       href={hrefOf({ page: "notes", q, layout: "list" })}
-      onNavigate={() => {
-        // The page's notes, whichever Space the list kept to.
-        setSpace(null);
-        openAs(q, "list");
-      }}
+      // The page's notes, whichever Space the list kept to.
+      onNavigate={() => openAs(q, "list", null)}
     >
       View all{count === undefined ? "" : ` ${count}`} in {page.title}
     </RailMore>

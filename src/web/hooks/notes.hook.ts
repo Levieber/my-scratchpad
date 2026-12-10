@@ -77,7 +77,7 @@ export const useViews = () => useViewsQuery().data ?? EMPTY;
 
 /** A note any list read so far holds, for when the server can't be asked. */
 export const listedNote = (id: string) =>
-  queryClient
-    .getQueriesData<Note[]>({ queryKey: [...keys.notes, "list"] })
+  ["list", "children"]
+    .flatMap((kind) => queryClient.getQueriesData<Note[]>({ queryKey: [...keys.notes, kind] }))
     .flatMap(([, list]) => list ?? [])
     .find((n) => n.id === id);

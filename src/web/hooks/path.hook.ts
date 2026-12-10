@@ -25,17 +25,11 @@ async function noteFor(id: string) {
   }
 }
 
-/** The pages from the top down to `id`, as the lists and trees read before hold them all. */
+/** The pages from the top down to `id`, where this device has read them all. */
 function readPath(id: string) {
-  const lists = [...keys.notes, "children"];
   const path: Note[] = [];
   for (let at: string | null = id; at && path.length < DEEPEST;) {
-    const page: Note | undefined =
-      cachedNote(at) ??
-      queryClient
-        .getQueriesData<Note[]>({ queryKey: lists })
-        .flatMap(([, list]) => list ?? [])
-        .find((n) => n.id === at);
+    const page: Note | undefined = cachedNote(at);
     if (!page) return undefined;
     path.unshift(page);
     at = page.parent_id;

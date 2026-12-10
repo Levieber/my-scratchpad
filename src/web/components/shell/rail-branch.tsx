@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, use } from "react";
 
 import { ListMessage } from "@/web/components/shell/list-message";
 import { QuietLink } from "@/web/components/shell/quiet";
@@ -10,21 +10,25 @@ import { cn } from "@/web/lib/utils";
 /** The levels that indent. Deeper ones stay at the last one's, so the rail keeps room for names. */
 const DEEPEST = 5;
 
+/** How many branches a place in the rail is inside. */
+const Level = createContext(0);
+
 /**
- * What is under an entry of the rail's tree, `depth` levels down: half a rem further in, behind a
- * line that shows how far down it goes.
+ * What is under an entry of the rail's tree: half a rem further in, behind a line that shows how
+ * far down it goes.
  */
-export function RailBranch({ depth, children }: { depth: number; children: ReactNode }) {
+export function RailBranch({ children }: { children: ReactNode }) {
+  const level = use(Level) + 1;
   return (
     <div
       data-slot="pad-rail-branch"
       className={cn(
         "flex min-w-0 flex-col gap-0.5",
         // The line and its margin are the half rem.
-        depth <= DEEPEST && "ml-1.75 border-l border-border",
+        level <= DEEPEST && "ml-1.75 border-l border-border",
       )}
     >
-      {children}
+      <Level value={level}>{children}</Level>
     </div>
   );
 }

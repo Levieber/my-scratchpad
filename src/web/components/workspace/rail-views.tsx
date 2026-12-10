@@ -29,15 +29,7 @@ export function RailViews() {
   const group = useRailGroup("views");
   return (
     <RailGroup label="Views" count={views.length} {...group}>
-      <RailItem
-        href={addressOf("")}
-        icon={<ListIcon />}
-        count={useCount("")}
-        current={listShown && !q.trim()}
-        onNavigate={() => show("")}
-      >
-        All notes
-      </RailItem>
+      <AllNotes current={listShown && !q.trim()} onNavigate={() => show("")} />
       {views.map((v) => (
         <ViewItem
           key={v.id}
@@ -47,6 +39,21 @@ export function RailViews() {
         />
       ))}
     </RailGroup>
+  );
+}
+
+// Of its own, as each view's is, so a collapsed group counts nothing.
+function AllNotes({ current, onNavigate }: { current: boolean; onNavigate: () => void }) {
+  return (
+    <RailItem
+      href={addressOf("")}
+      icon={<ListIcon />}
+      count={useCount("")}
+      current={current}
+      onNavigate={onNavigate}
+    >
+      All notes
+    </RailItem>
   );
 }
 
