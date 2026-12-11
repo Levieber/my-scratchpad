@@ -44,7 +44,7 @@ export function SessionCard({
             aria-expanded={open}
             aria-controls={open ? `${id}-changes` : undefined}
             // Wraps rather than cut an agent's name short on a phone.
-            className="-ml-1.5 h-auto min-h-8 max-w-full justify-start gap-1.5 self-start px-1.5"
+            className="-ml-1.5 h-auto min-h-8 max-w-full justify-start gap-1.5 self-start px-1.5 py-1"
             onClick={() => onOpenChange(!open)}
           >
             <ChevronRightIcon className={cn("text-muted-foreground", open && "rotate-90")} />
