@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { BUILD } from "@/shared/build";
 import { LAYOUTS_VERSION } from "@/shared/layouts";
 import { DIALECT_VERSION } from "@/shared/markdown";
+import { releaseUrl } from "@/shared/release";
+import { VERSION } from "@/shared/version";
 import { SettingsSection } from "@/web/components/settings/settings-section";
 import { AppVersion } from "@/web/components/shell/app-version";
 import { QuietLink } from "@/web/components/shell/quiet";
@@ -46,6 +48,15 @@ export function AboutSection() {
         <table className="self-start text-sm">
           <tbody>
             <Line label="App">
+              <QuietLink
+                href={releaseUrl(`v${VERSION}`)}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Release v${VERSION}`}
+              >
+                v{VERSION}
+              </QuietLink>
+              {" · "}
               <AppVersion />
               {built && ` · built ${built}`}
             </Line>

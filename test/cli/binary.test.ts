@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -13,6 +13,7 @@ import { Store } from "@/server/storage/store";
 import type { ActivitySession } from "@/shared/activity";
 import { shortCommit } from "@/shared/build";
 import type { Note } from "@/shared/domain";
+import { VERSION } from "@/shared/version";
 
 // `pad` as `bun run setup` installs it: one executable with bytecode. What only breaks once
 // compiled (files read from disk, lazy imports, bytecode) breaks here.
@@ -93,7 +94,7 @@ const setNote = async (id: string, flags: string[], stdin = "") => {
 
 describe("compiled pad", () => {
   test("runs commands against the API", async () => {
-    expect((await run(["--version"])).out).toBe("pad v0.1.0");
+    expect((await run(["--version"])).out).toBe(`pad v${VERSION}`);
     // The server's build: run from source here, so dev.
     const status = await run(["status", "--json"]);
     expect(JSON.parse(status.out)).toMatchObject({ reachable: true, version: "dev" });
@@ -743,6 +744,116 @@ describe("compiled pad", () => {
       await proc.exited;
     }
   });
+});
+
+describe("compiled pad: the release check", () => {
+  // What the release workflow runs on each system's binary (scripts/smoke-release.ts).
+  test("passes the release smoke test, and fails it for another version", async () => {
+    const smoke = (version: string) =>
+      Bun.spawn(["bun", "scripts/smoke-release.ts", pad, version], {
+        cwd: ROOT,
+        env: spawnEnv(),
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+    const good = smoke(VERSION);
+    expect(await good.exited).toBe(0);
+    const bad = smoke("0.0.0-wrong");
+    expect(await bad.exited).not.toBe(0);
+    expect(await new Response(bad.stderr).text()).toContain("--version says 0.0.0-wrong");
+  }, 30_000);
+});
+
+describe("compiled pad: updates", () => {
+  // A GitHub that knows one latest release and no attestations at all.
+  const releases = (tag: string) =>
+    Bun.serve({
+      port: 0,
+      fetch: (req) => {
+        const { pathname } = new URL(req.url);
+        if (pathname.endsWith("/releases/latest"))
+          return Response.json({
+            tag_name: tag,
+            body: "### Features\n* **cli:** a thing",
+            assets: [
+              "pad-linux-x64",
+              "pad-linux-arm64",
+              "pad-macos-arm64",
+              "pad-windows-x64.exe",
+              "SHA256SUMS",
+            ].map((name) => ({
+              name,
+              browser_download_url: `http://${req.headers.get("host")}/dl/${name}`,
+            })),
+          });
+        if (pathname.startsWith("/dl/")) return new Response("a different program");
+        return new Response("none", { status: 404 });
+      },
+    });
+  const checking = (api: string, config = mkdtempSync(join(dir, "cfg-"))) => ({
+    PAD_RELEASES_API: api,
+    PAD_NO_UPDATE_CHECK: "",
+    XDG_CONFIG_HOME: config,
+  });
+
+  test("says once a day when a newer release is out, never when turned off", async () => {
+    const github = releases("v99.0.0");
+    try {
+      const env = checking(`http://127.0.0.1:${github.port}`);
+      const first = await run(["spaces"], "", env);
+      expect(first.err).toBe(
+        "pad v99.0.0 is out: https://github.com/Levieber/my-scratchpad/releases/tag/v99.0.0 (pad update)",
+      );
+      expect(first.code).toBe(0);
+      expect((await run(["spaces"], "", env)).err).toBe("");
+      const off = await run(["spaces"], "", {
+        ...checking(env.PAD_RELEASES_API),
+        PAD_NO_UPDATE_CHECK: "1",
+      });
+      expect(off.err).toBe("");
+    } finally {
+      await github.stop(true);
+    }
+  });
+
+  test("never fails a command: an unreachable GitHub is silent", async () => {
+    const r = await run(["spaces"], "", checking("http://127.0.0.1:9"));
+    expect([r.code, r.err]).toEqual([0, ""]);
+  });
+
+  test("does nothing when already on the latest", async () => {
+    const github = releases(`v${VERSION}`);
+    try {
+      const r = await run(["update"], "", checking(`http://127.0.0.1:${github.port}`));
+      expect([r.code, r.out]).toEqual([0, `pad v${VERSION} is the latest.`]);
+    } finally {
+      await github.stop(true);
+    }
+  });
+
+  test("refuses a newer file GitHub has no attestation for, leaving pad as it was", async () => {
+    const github = releases("v99.0.0");
+    const copy = join(dir, "pad-to-update");
+    writeFileSync(copy, readFileSync(pad));
+    chmodSync(copy, 0o755);
+    try {
+      const proc = Bun.spawn([copy, "update"], {
+        env: spawnEnv({
+          ...checking(`http://127.0.0.1:${github.port}`),
+          PAD_URL: server.url.origin,
+        }),
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      const [err, code] = await Promise.all([new Response(proc.stderr).text(), proc.exited]);
+      expect(code).toBe(1);
+      expect(err).toContain("Update stopped:");
+      expect(err).toContain("failed its attestation check");
+      expect(readFileSync(copy)).toEqual(readFileSync(pad));
+    } finally {
+      await github.stop(true);
+    }
+  }, 30_000);
 });
 
 // What production runs (scripts/start.sh): each server built into an executable of its own.

@@ -1,0 +1,105 @@
+# Releases (docs/releases.md). release-please keeps a pull request open with the next version and
+# its changelog; merging it makes a draft release. This workflow then builds `pad` on each system,
+# runs it there, signs the files and only then publishes the draft: a binary that fails stops it.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  # Builds and publishes a draft release again (a failed run), by its tag.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the draft release to build and publish
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      tag: ${{ steps.rp.outputs.tag_name || inputs.tag }}
+    steps:
+      # A token of its own, not GITHUB_TOKEN: a pull request opened with the workflow's token
+      # doesn't run CI, and `main` requires it (docs/releases.md, Setting it up).
+      - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+        id: rp
+        if: github.event_name == 'push'
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+
+  build:
+    name: build (${{ matrix.asset }})
+    needs: release-please
+    if: needs.release-please.outputs.tag != ''
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { os: ubuntu-latest, asset: pad-linux-x64 }
+          - { os: ubuntu-24.04-arm, asset: pad-linux-arm64 }
+          - { os: macos-latest, asset: pad-macos-arm64 }
+          - { os: windows-latest, asset: pad-windows-x64.exe }
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ needs.release-please.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.tag }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - run: bun install --frozen-lockfile
+      - run: bun scripts/build.ts pad --outfile="dist/${{ matrix.asset }}"
+        shell: bash
+      # On the system it was built for: the version it says and a note added, read and listed on a
+      # server of its own. A failure here stops the release before anything is published.
+      - run: bun scripts/smoke-release.ts "dist/${{ matrix.asset }}" "${TAG#v}"
+        shell: bash
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.asset }}
+          path: dist/${{ matrix.asset }}
+          if-no-files-found: error
+
+  publish:
+    needs: [release-please, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the release's files, and publishing it
+      id-token: write # the keyless signature (Sigstore, through GitHub's OIDC identity)
+      attestations: write # recording it as the files' artifact attestation
+    env:
+      TAG: ${{ needs.release-please.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: files
+          merge-multiple: true
+      - name: Checksums
+        working-directory: files
+        run: sha256sum pad-* > SHA256SUMS && cat SHA256SUMS
+      # `pad update` accepts a file only with an attestation from this workflow, for the file and
+      # for SHA256SUMS (src/cli/attestation.ts).
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: files/*
+          # Needs a permission this workflow has no use for: the attestation is what `pad update` reads.
+          create-storage-record: false
+      - name: Publish
+        run: |
+          gh release upload "$TAG" files/* --clobber
+          gh release edit "$TAG" --draft=false

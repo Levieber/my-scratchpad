@@ -15,6 +15,7 @@ import { full, fullRevision, line } from "@/cli/format";
 import { chomp, out, pad, readText, reported, textArg, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
 import { sameTitle } from "@/shared/links";
+import { defaultEditor } from "@/shared/platform";
 import { editTags } from "@/shared/tags";
 import { deriveTitle } from "@/shared/title";
 import { TRASH_DAYS } from "@/shared/trash";
@@ -131,7 +132,7 @@ export const replace = Command.make(
 
 /** `text` as the person leaves it in $VISUAL or $EDITOR, in `file`. */
 const inEditor = (file: string, text: string) => {
-  const editor = process.env["VISUAL"] ?? process.env["EDITOR"] ?? "vi";
+  const editor = process.env["VISUAL"] ?? process.env["EDITOR"] ?? defaultEditor(process.platform);
   return Effect.tryPromise({
     try: async () => {
       await Bun.write(file, text);

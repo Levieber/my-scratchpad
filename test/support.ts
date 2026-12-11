@@ -31,7 +31,8 @@ export function spawnEnv(set: Record<string, string> = {}): Record<string, strin
       entry[0] !== "CLICOLOR_FORCE" &&
       entry[1] !== undefined,
   );
-  return { ...Object.fromEntries(inherited), ...set };
+  // A spawned `pad` never asks GitHub whether it is current, unless a test says it should.
+  return { ...Object.fromEntries(inherited), PAD_NO_UPDATE_CHECK: "1", ...set };
 }
 
 const runner =

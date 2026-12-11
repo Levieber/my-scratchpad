@@ -6,11 +6,12 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import { ClientConfig } from "@/config/client";
+import { VERSION } from "@/shared/version";
 
 /** Who the server says it is, and what it tells the agent, for the app at `url`. */
 export const serverOptions = ({ url }: { url: string }) => ({
   name: "scratchpad",
-  version: "0.1.0",
+  version: VERSION,
   // Newest first; a client asking for an older revision gets that one.
   protocols: [
     McpProtocol.v2026_07_28,

@@ -8,6 +8,7 @@ import { MAX_PINS } from "@/shared/pins";
 import { LEGACY_KINDS, REFERENCE_TAG } from "@/shared/reference";
 import { SPACE_TAG } from "@/shared/spaces";
 import { TRASH_DAYS } from "@/shared/trash";
+import { VERSION } from "@/shared/version";
 
 // Retired (#25): a reference is a note tagged `reference`. Still read where an older client may
 // send it, as that tag; never answered.
@@ -863,7 +864,7 @@ export const openapi = {
   openapi: "3.1.0",
   info: {
     title: "Scratchpad API",
-    version: "0.1.0",
+    version: VERSION,
     description:
       "API-first scratchpad shared by humans and AI agents. Send `X-Pad-Author: <name>` to attribute writes.",
   },

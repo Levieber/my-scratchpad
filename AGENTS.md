@@ -34,6 +34,7 @@ Use Bun for everything: `bun`, `bun test`, `bun install`, `bunx`. No Node, npm, 
 - API errors are `{ error: <code from src/shared/errors.ts>, message }`. Add a code rather than inventing a string.
 - Schema changes append a migration to `src/server/storage/migrations.ts`. Never edit one that has shipped.
 - Import by alias, never `../`: `@/` is `src/`, `@integrations/` is `integrations/`, `@test/` is `test/`; `./` only for a sibling in the same folder. Effect modules by path (`effect/Effect`, not `effect`). Both are checked by `test/architecture.test.ts`.
+- The version in `package.json` (and `.release-please-manifest.json`) is bumped only by the release pull request, never by hand ([docs/releases.md](docs/releases.md#changing-the-version)); a PR title is also its changelog line.
 - Comments explain a decision; don't narrate the code.
 - Never push `main`: it deploys to Railway. Push a branch or open a PR only when the user asks, or when implementing an issue under [docs/implementing.md](docs/implementing.md).
 - Changes that could lose data or break the deploy (migrations, deletes, the export, access, the deploy itself) follow [docs/risky-changes.md](docs/risky-changes.md): migrations only add, a fresh export first, the maintainer merges.

@@ -23,7 +23,8 @@
       "@integrations/*": ["./integrations/*"],
       "@test/*": ["./test/*"],
       "@public/*": ["./public/*"],
-      "@scripts/*": ["./scripts/*"]
+      "@scripts/*": ["./scripts/*"],
+      "@package": ["./package.json"]
     }
   },
   "include": ["src", "integrations", "test", "scripts"]
