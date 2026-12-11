@@ -1,14 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import type { ActivityEntry } from "@/shared/activity";
-import {
-  agentsIn,
-  fieldsOf,
-  keptSessions,
-  revertSummary,
-  targetsIn,
-  touched,
-} from "@/web/lib/agents";
+import { agentsIn, keptSessions, revertSummary, targetsIn, touched } from "@/web/lib/agents";
 
 const START = Date.parse("2026-12-01T10:00:00.000Z");
 let id = 0;
@@ -76,20 +69,6 @@ test("touched names a few things, and counts the rest", () => {
   expect(of("A", "B", "C", "D", "E")).toBe("A, B, C and 2 more");
   expect(of("A", null)).toBe("A and 1 more");
   expect(of(null)).toBe("1 thing deleted for good since");
-});
-
-test("fieldsOf says only what changed of a view's settings and a note's page", () => {
-  const view = { name: "Tasks", query: "#a", layout: null, options: { sort: { by: "title" } } };
-  expect(
-    fieldsOf({ move: null, view: { from: view, to: { ...view, layout: "board", options: {} } } }),
-  ).toEqual({
-    layout: { from: "none", to: "board" },
-    sort: { from: '{"by":"title"}', to: "none" },
-  });
-  expect(fieldsOf({ move: { from: null, to: { id: "x", title: null } }, view: null })).toEqual({
-    page: { from: "the top", to: "a page deleted since" },
-  });
-  expect(fieldsOf({ move: null, view: { from: view, to: null } })).toEqual({});
 });
 
 test("revertSummary says what was undone and what wasn't", () => {

@@ -11,8 +11,8 @@ import { keys, POLL_MS, queryClient, refetchNotes } from "@/web/lib/queries";
 import { session } from "@/web/lib/session";
 import { Store } from "@/web/lib/store";
 
-/** How many changes are read at a time. */
-const PAGE = 200;
+/** How many changes are read at a time: as many as the API answers. */
+const PAGE = 500;
 
 /** How many of the agents' changes nobody has reviewed; undefined until first read. */
 export const useUnreviewedCount = () =>
@@ -49,11 +49,12 @@ export function useAgentActivity() {
   return { entries, hasMore: hasNextPage, loadMore: () => void fetchNextPage() };
 }
 
-/** What a change did, read once it is looked at. */
+/** What a change did, read once, as it is looked at: what it did then doesn't change. */
 export const useChange = (entry: ActivityEntry, enabled: boolean) =>
   useQuery({
     queryKey: keys.change(entry.id, entry.created_at),
     queryFn: () => api.activityChange(entry.id),
+    staleTime: "static",
     enabled,
   });
 
@@ -74,37 +75,44 @@ const settleUnfinished = ({ reverted }: RevertResult) => {
   unfinished.set(was && needs_hand.length ? { ...was, needs_hand } : null);
 };
 
+/** Undoes changes, unless the person has an edit the server doesn't know of. */
+async function revertAll(entries: readonly ActivityEntry[]) {
+  // What the person has written and not sent yet is a later edit too, which the server can't keep
+  // from being overwritten until it knows of it.
+  const sent = await session.sync();
+  if (sent.status !== "done") {
+    // Being offline, or without a token, is on screen already.
+    if (sent.status === "error")
+      toast.error(`Nothing was reverted: an edit of yours couldn't be saved. ${sent.message}`);
+    return;
+  }
+  const result = await api.revertActivity(idsOf(entries));
+  if (result.needs_hand.length) unfinished.set(result);
+  else {
+    settleUnfinished(result);
+    toast(revertSummary(result.reverted.length, 0));
+  }
+}
+
+const refetch = (...stale: (readonly unknown[])[]) =>
+  Promise.all(stale.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+
 /** Reviewing and undoing changes: never optimistic, the server decides. */
 export function useAgentActions() {
-  const { mutate, isPending } = useMutation({
-    mutationFn: (action: () => Promise<unknown>) => action(),
+  const review = useMutation({
+    mutationFn: (entries: readonly ActivityEntry[]) => api.reviewActivity(idsOf(entries)),
+    onError: handle,
+    onSettled: () => refetch(keys.agentActivity, keys.unreviewed),
+  });
+  const revert = useMutation({
+    mutationFn: revertAll,
     onError: handle,
     // What was undone may be anything: notes, views, pins and links alike.
-    onSettled: () =>
-      Promise.all([refetchNotes(), queryClient.invalidateQueries({ queryKey: keys.shares })]),
+    onSettled: () => Promise.all([refetchNotes(), refetch(keys.shares)]),
   });
   return {
-    busy: isPending,
-    review: (entries: readonly ActivityEntry[]) => mutate(() => api.reviewActivity(idsOf(entries))),
-    revert: (entries: readonly ActivityEntry[]) =>
-      mutate(async () => {
-        // What the person has written and not sent yet is a later edit too, which the server
-        // can't keep from being overwritten until it knows of it.
-        const sent = await session.sync();
-        if (sent.status !== "done") {
-          // Being offline, or without a token, is on screen already.
-          if (sent.status === "error")
-            toast.error(
-              `Nothing was reverted: an edit of yours couldn't be saved. ${sent.message}`,
-            );
-          return;
-        }
-        const result = await api.revertActivity(idsOf(entries));
-        if (result.needs_hand.length) unfinished.set(result);
-        else {
-          settleUnfinished(result);
-          toast(revertSummary(result.reverted.length, 0));
-        }
-      }),
+    busy: review.isPending || revert.isPending,
+    review: review.mutate,
+    revert: revert.mutate,
   };
 }

@@ -46,7 +46,7 @@ Adding or removing a few tags (`pad set --add-tag`/`--remove-tag`, from the note
 
 Restoring a past revision reads it and writes back its `title`, `body` and `tags` (`revisionContent` in `src/shared/revisions.ts`), keeping the note's page (`parent_id`) and recording a new revision so history is never erased.
 
-The writes come in sessions, one author's with no gap over 30 minutes (`sessionsOf` in `src/shared/activity.ts`), the same in all three.
+The writes come in sessions, one author's with no gap over 30 minutes (`sessionsOf` in `src/shared/activity.ts`), the same in all three. `pad activity` and `scratchpad_activity` group the entries they asked the API for, so a session is what their filters and `limit` found of it; the PWA, which reviews and undoes a session whole, reads all of it first.
 
 ## Recently deleted
 

@@ -186,15 +186,20 @@ describeE2E("agents", () => {
 
   test("a session longer than is read at a time is there whole", async () => {
     await Promise.all(
-      Array.from({ length: 205 }, (_, i) =>
+      Array.from({ length: 505 }, (_, i) =>
         app.call("POST", "/api/notes", { title: `Bulk ${i}`, body: "bulk" }, "jo"),
       ),
     );
-    const all = await app.call<ActivityEntry[]>("GET", "/api/activity?author=jo&limit=500");
-    await app.call("POST", "/api/activity/reviewed", { ids: all.map((e) => e.id) });
+    for (const offset of [0, 500]) {
+      const some = await app.call<ActivityEntry[]>(
+        "GET",
+        `/api/activity?author=jo&limit=500&offset=${offset}`,
+      );
+      await app.call("POST", "/api/activity/reviewed", { ids: some.map((e) => e.id) });
+    }
     const page = await app.open(1280, "/agents");
     await page.getByRole("button", { name: "Show reviewed" }).click();
-    await sessions(page, "jo").getByText("205 changes").waitFor();
+    await sessions(page, "jo").getByText("505 changes").waitFor();
   });
 
   test("offline, nothing is reviewed or undone", async () => {

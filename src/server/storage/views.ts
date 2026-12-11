@@ -67,6 +67,13 @@ const settingsOf = ({ name, query, layout, options }: ViewSnapshot): ViewSnapsho
   options,
 });
 
+/** Whether two views would show the same: nothing between them to write or undo. */
+export const sameSettings = (a: ViewSnapshot, b: ViewSnapshot) =>
+  a.name === b.name &&
+  a.query === b.query &&
+  a.layout === b.layout &&
+  JSON.stringify(a.options) === JSON.stringify(b.options);
+
 export const makeViews = (sql: SqlClient.SqlClient, activity: ActivityLog) => {
   // Ignoring case, as the column's collation compares. A view in the trash keeps its name.
   const nameTaken = (name: string, except = "") =>
@@ -219,15 +226,7 @@ export const makeViews = (sql: SqlClient.SqlClient, activity: ActivityLog) => {
             options: yield* mergeOptions(current.options, patch.options ?? {}),
           };
           if (view.name !== current.name) yield* checkName(view.name, id);
-          const nextOptions = JSON.stringify(view.options);
-          const prevOptions = JSON.stringify(current.options);
-          if (
-            view.name === current.name &&
-            view.query === current.query &&
-            view.layout === current.layout &&
-            nextOptions === prevOptions
-          )
-            return current;
+          if (sameSettings(view, current)) return current;
           yield* writeSettings(id, view, current, author);
           return view;
         }).pipe(sql.withTransaction),
@@ -237,7 +236,7 @@ export const makeViews = (sql: SqlClient.SqlClient, activity: ActivityLog) => {
     resetView: (id: string, settings: ViewSnapshot, author = "human") =>
       run(
         Effect.gen(function* () {
-          const { id: _, created_at: __, ...current } = yield* liveView(id);
+          const current = yield* liveView(id);
           if (settings.name !== current.name) yield* checkName(settings.name, id);
           yield* writeSettings(id, settings, current, author);
         }).pipe(sql.withTransaction),

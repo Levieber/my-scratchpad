@@ -1,22 +1,24 @@
 import { CheckIcon, Undo2Icon } from "lucide-react";
 
-import { changeWords, isViewChange } from "@/shared/activity";
+import { canRevert, changeWords, isViewChange, REVERT_REASONS } from "@/shared/activity";
 import { ChangeDetail } from "@/web/components/agents/change-detail";
 import { Button } from "@/web/components/shell/button";
 import { QuietButton, QuietLinkButton } from "@/web/components/shell/quiet";
 import { openNote } from "@/web/hooks/editor.hook";
-import { useTrash } from "@/web/hooks/trash.hook";
-import { canRevert } from "@/web/lib/agents";
 import type { ActivityEntry } from "@/web/lib/api";
 import { ago } from "@/web/lib/listing";
 
 /** What a change was made to: the note, to open it, or (a view, or in the trash) its name. */
-function Target({ entry, named }: { entry: ActivityEntry; named: string | null }) {
-  const trash = useTrash();
+function Target({
+  entry,
+  named,
+  trashed,
+}: {
+  entry: ActivityEntry;
+  named: string | null;
+  trashed: boolean;
+}) {
   if (named === null) return isViewChange(entry) ? "a view" : "a note";
-  const trashed = [...(trash?.notes ?? []), ...(trash?.views ?? [])].some(
-    (t) => t.id === entry.target,
-  );
   if (isViewChange(entry) || trashed)
     return (
       <>
@@ -38,6 +40,7 @@ function Target({ entry, named }: { entry: ActivityEntry; named: string | null }
 export function ChangeRow({
   entry,
   name,
+  trashed,
   disabled,
   onReview,
   onRevert,
@@ -45,6 +48,8 @@ export function ChangeRow({
   entry: ActivityEntry;
   /** What tells it from the session's others. */
   name: string;
+  /** Whether what it changed is in the trash now. */
+  trashed: boolean;
   disabled: boolean;
   onReview: () => void;
   onRevert: () => void;
@@ -54,7 +59,7 @@ export function ChangeRow({
     <li className="flex min-w-0 flex-col gap-2 border-t border-border py-2.5">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <p className="min-w-0 flex-1 basis-56 text-sm wrap-anywhere">
-          {verb} <Target entry={entry} named={named} />
+          {verb} <Target entry={entry} named={named} trashed={trashed} />
           {how && ` ${how}`}
           <span className="text-xs text-muted-foreground"> · {ago(entry.created_at)}</span>
         </p>
@@ -88,9 +93,7 @@ export function ChangeRow({
         </span>
       </div>
       {!canRevert(entry) && (
-        <p className="text-xs text-muted-foreground">
-          This can't be reverted: only a backup still has it (docs/backups.md).
-        </p>
+        <p className="text-xs text-muted-foreground">{REVERT_REASONS.deletedForGood}.</p>
       )}
       <ChangeDetail entry={entry} name={name} />
     </li>

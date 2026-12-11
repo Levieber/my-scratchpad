@@ -9,10 +9,12 @@ import { openNote } from "@/web/hooks/editor.hook";
 import { hasMore, revertSummary } from "@/web/lib/agents";
 import { ago } from "@/web/lib/listing";
 
-const OPENABLE = new Set(["changedSince", "noEarlierVersion", "linkGone", "pageGone", "pinLimit"]);
-
-/** A deletion is only left as it is while its note is in the trash, where it doesn't open. */
-const inTrash = ({ entry }: RevertConflict) => entry.action === "note.delete";
+/** Whether there is a note to open: a deletion is only left while its note is in the trash. */
+const opens = ({ entry, reason }: RevertConflict) =>
+  !isViewChange(entry) &&
+  entry.action !== "note.delete" &&
+  reason !== "deletedForGood" &&
+  reason !== "inTrash";
 
 /** After a revert that left something as it is: what, why, and what there is to undo by hand. */
 export function NeedsHand() {
@@ -45,7 +47,7 @@ export function NeedsHand() {
                     ` Changed by ${c.changed.author === "human" ? "you" : c.changed.author} ${ago(c.changed.at)}, after ${c.entry.author}'s change ${ago(c.entry.created_at)}.`}
                 </p>
               </div>
-              {!isViewChange(c.entry) && !inTrash(c) && OPENABLE.has(c.reason) && (
+              {opens(c) && (
                 <Button variant="outline" size="sm" onClick={() => void openNote(c.entry.target)}>
                   <ExternalLinkIcon />
                   Open note

@@ -213,3 +213,37 @@ export function changeNames(entries: readonly ActivityEntry[]): ReadonlyMap<numb
     ),
   );
 }
+
+/** Nothing undoes deleting for good. */
+export const canRevert = ({ action }: Pick<ActivityEntry, "action">) =>
+  action !== "note.purge" && action !== "view.purge";
+
+const shown = (value: unknown) =>
+  value === undefined || value === null || value === ""
+    ? "none"
+    : typeof value === "string"
+      ? value
+      : JSON.stringify(value);
+
+/** What a change did to a note's page and a view's settings: each with its value before and after. */
+export function fieldsOf({ move, view }: Pick<ActivityChange, "move" | "view">) {
+  const fields: Record<string, { from: string; to: string }> = {};
+  const add = (name: string, from: unknown, to: unknown) => {
+    const was = shown(from);
+    const is = shown(to);
+    if (was !== is) fields[name] = { from: was, to: is };
+  };
+  if (move) {
+    const page = (p: typeof move.from) => (p ? (p.title ?? "a page deleted since") : "the top");
+    add("page", page(move.from), page(move.to));
+  }
+  if (view?.to) {
+    const { from, to } = view;
+    add("name", from.name, to.name);
+    add("search", from.query, to.query);
+    add("layout", from.layout, to.layout);
+    for (const key of new Set([...Object.keys(from.options), ...Object.keys(to.options)]))
+      add(key, from.options[key], to.options[key]);
+  }
+  return fields;
+}

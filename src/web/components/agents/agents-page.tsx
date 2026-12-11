@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import type { ActivitySession } from "@/shared/activity";
 import { AgentsToolbar } from "@/web/components/agents/agents-toolbar";
@@ -33,7 +33,7 @@ export function AgentsPage() {
       open ? new Set([...was, ...ids]) : new Set([...was].filter((id) => !ids.includes(id))),
     );
   };
-  const sessions = keptSessions(entries ?? [], filter);
+  const sessions = useMemo(() => keptSessions(entries ?? [], filter), [entries, filter]);
   return (
     <Page
       width="wide"

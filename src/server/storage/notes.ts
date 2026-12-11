@@ -290,7 +290,12 @@ export const makeNotes = (
         };
         const parent_id = patch.parent_id !== undefined ? patch.parent_id : cur.parent_id;
         const contentChanged = !sameContent(cur, fields);
-        const parentChanged = parent_id !== cur.parent_id;
+        // As stored: `cur` reads a note under a page in the trash as at the top, and moving it to
+        // the top is still a move, or restoring that page would take it back.
+        const [stored] = yield* sql<{ parent_id: string | null }>`
+          SELECT parent_id FROM notes WHERE id = ${id}`;
+        const wasUnder = stored!.parent_id;
+        const parentChanged = patch.parent_id !== undefined && parent_id !== wasUnder;
         // A no-op keeps the version, so it doesn't refuse another client's If-Match for nothing.
         if (!contentChanged && !parentChanged) return cur;
         const now = yield* Clock.currentTimeMillis;
@@ -313,7 +318,7 @@ export const makeNotes = (
           ...(patch.parent_id !== undefined && { parent_id: next.parent_id }),
           updated_at: next.updated_at,
         })} WHERE id = ${id}`;
-        const previousParent = parentChanged ? cur.parent_id : undefined;
+        const previousParent = parentChanged ? wasUnder : undefined;
         if (contentChanged) {
           const rev = yield* record(next, author, { fold });
           if (rev.kind === "created")
@@ -336,7 +341,7 @@ export const makeNotes = (
             author,
             action: "note.edit",
             target: id,
-            detail: { previous_parent_id: cur.parent_id },
+            detail: { previous_parent_id: wasUnder },
           });
         }
         // Read back: a new page or a `space` tag changes its Space.

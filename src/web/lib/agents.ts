@@ -1,7 +1,6 @@
 // What the Agents page shows of the agents' changes, apart from React: which sessions its filters
 // keep, what each one touched, and what a change did.
 import {
-  type ActivityChange,
   type ActivityEntry,
   type ActivitySession,
   isAgent,
@@ -69,40 +68,6 @@ export function touched(session: ActivitySession): string {
 /** Whether there is more to a change than its name: its text, its page or its settings. */
 export const hasMore = ({ action, detail }: ActivityEntry) =>
   (action === "note.edit" || action === "view.update") && detail !== null;
-
-/** Nothing undoes deleting for good. */
-export const canRevert = ({ action }: ActivityEntry) =>
-  action !== "note.purge" && action !== "view.purge";
-
-const text = (value: unknown) =>
-  value === undefined || value === null || value === ""
-    ? "none"
-    : typeof value === "string"
-      ? value
-      : JSON.stringify(value);
-
-/** What a change did to a note's page and a view's settings: each with its value before and after. */
-export function fieldsOf({ move, view }: Pick<ActivityChange, "move" | "view">) {
-  const fields: Record<string, { from: string; to: string }> = {};
-  const add = (name: string, from: unknown, to: unknown) => {
-    const was = text(from);
-    const is = text(to);
-    if (was !== is) fields[name] = { from: was, to: is };
-  };
-  if (move) {
-    const page = (p: typeof move.from) => (p ? (p.title ?? "a page deleted since") : "the top");
-    add("page", page(move.from), page(move.to));
-  }
-  if (view?.to) {
-    const { from, to } = view;
-    add("name", from.name, to.name);
-    add("search", from.query, to.query);
-    add("layout", from.layout, to.layout);
-    for (const key of new Set([...Object.keys(from.options), ...Object.keys(to.options)]))
-      add(key, from.options[key], to.options[key]);
-  }
-  return fields;
-}
 
 /** What a revert came to, in a sentence. */
 export const revertSummary = (reverted: number, left: number) =>

@@ -4,26 +4,26 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type * as SqlClient from "effect/sql/SqlClient";
+import type { Fragment } from "effect/sql/Statement";
 
 import type {
   ActivityAction,
   ActivityEntry,
   RevertConflict,
   RevertReason,
-  ViewSnapshot,
 } from "@/shared/activity";
 import { REVERT_REASONS } from "@/shared/activity";
 import type { NoteInput } from "@/shared/domain";
 import { revisionContent } from "@/shared/revisions";
 
-import type { ActivityLog } from "./activity";
+import { type ActivityLog, IS_MOVE } from "./activity";
 import type { makeNotes } from "./notes";
 import type { makePins } from "./pins";
 import { type makeRevisions, sameContent } from "./revisions";
 import { decodeRevision } from "./rows";
 import type { makeShares } from "./shares";
 import { run } from "./sql";
-import type { makeViews } from "./views";
+import { type makeViews, sameSettings } from "./views";
 
 type Parts = {
   activity: ActivityLog;
@@ -44,16 +44,12 @@ class LeftAlone extends Schema.TaggedError<LeftAlone>()("LeftAlone", {
 
 const leave = (reason: RevertReason) => new LeftAlone({ reason, changed: null });
 
-/** Left as it is because of a later change, whose overwriting nobody asked for. */
-const changedBy = (author: string, at: string) =>
-  new LeftAlone({ reason: "changedSince", changed: { author, at } });
+/** Whose a write was, and when. */
+type Write = { author: string; created_at: string };
 
-const sameSettings = (a: ViewSnapshot, b: ViewSnapshot | null) =>
-  b !== null &&
-  a.name === b.name &&
-  a.query === b.query &&
-  a.layout === b.layout &&
-  JSON.stringify(a.options) === JSON.stringify(b.options);
+/** Left as it is because of a later change, whose overwriting nobody asked for. */
+const changedBy = ({ author, created_at }: Write) =>
+  new LeftAlone({ reason: "changedSince", changed: { author, at: created_at } });
 
 /** The actions that each undo another of theirs: in the trash or not, shared or not, pinned or not. */
 const OPPOSITES: readonly (readonly ActivityAction[])[] = [
@@ -103,22 +99,17 @@ export const makeRevert = (
   const isThere = (table: "shares" | "pins", id: string) =>
     Effect.map(sql`SELECT 1 FROM ${sql(table)} WHERE note_id = ${id}`, (rows) => rows.length > 0);
 
+  const MOVES = sql.literal(IS_MOVE);
+
   /**
-   * The latest of `actions` on what `entry` changed, after it and, at the latest, entry `until`:
-   * the last one logged before this revert, whose own writes are not someone's later change.
+   * The latest write `which` picks on what `entry` changed, after it and, at the latest, entry
+   * `until`: the last one logged before this revert, whose own writes are no one's later change.
    */
-  const latestSince = (
-    entry: ActivityEntry,
-    until: number,
-    actions: readonly ActivityAction[],
-    author?: string,
-  ) =>
+  const latestSince = (entry: ActivityEntry, until: number, which: Fragment) =>
     Effect.map(
-      sql<{ author: string; created_at: string }>`
+      sql<Write>`
         SELECT author, created_at FROM activity
-        WHERE target = ${entry.target} AND id > ${entry.id} AND id <= ${until}
-          AND action IN ${sql.in(actions)}
-          AND ${author === undefined ? sql.literal("1") : sql`author = ${author}`}
+        WHERE target = ${entry.target} AND id > ${entry.id} AND id <= ${until} AND ${which}
         ORDER BY id DESC LIMIT 1`,
       ([row]) => row,
     );
@@ -130,8 +121,8 @@ export const makeRevert = (
     actions: readonly ActivityAction[],
   ) =>
     Effect.gen(function* () {
-      const last = yield* latestSince(entry, until, actions);
-      if (last?.author === BY) yield* changedBy(last.author, last.created_at);
+      const last = yield* latestSince(entry, until, sql`action IN ${sql.in(actions)}`);
+      if (last?.author === BY) yield* changedBy(last);
     });
 
   /**
@@ -152,19 +143,14 @@ export const makeRevert = (
         (r, i) =>
           i > base && r.author === BY && !revisions.slice(0, i).some((old) => sameContent(old, r)),
       );
-      if (theirs) yield* changedBy(theirs.author, theirs.updated_at);
+      if (theirs) yield* changedBy({ ...theirs, created_at: theirs.updated_at });
     });
 
   /** Fails when the person has since moved the note elsewhere than where `entry` left it. */
   const unlessMovedSince = (entry: ActivityEntry, until: number, parent: string | null) =>
     Effect.gen(function* () {
-      const moves = yield* sql<{ author: string; created_at: string }>`
-        SELECT author, created_at FROM activity
-        WHERE target = ${entry.target} AND id > ${entry.id} AND id <= ${until}
-          AND author = ${BY} AND json_type(detail, '$.previous_parent_id') IS NOT NULL
-        ORDER BY id DESC LIMIT 1`;
-      if (moves[0] && parent !== (yield* activity.parentAfter(entry)))
-        yield* changedBy(moves[0].author, moves[0].created_at);
+      const move = yield* latestSince(entry, until, sql`author = ${BY} AND ${MOVES}`);
+      if (move && parent !== (yield* activity.parentAfter(entry))) yield* changedBy(move);
     });
 
   /**
@@ -176,19 +162,23 @@ export const makeRevert = (
       const id = entry.target;
       if (!(yield* isThere("shares", id))) return;
       yield* unlessChosenSince(entry, until, SHARING);
-      const brought = yield* sql<{ author: string; created_at: string }>`
+      const brought = yield* sql<Write>`
         SELECT a.author, a.created_at FROM shares s JOIN activity a ON a.target = s.note_id
         WHERE s.via = ${id} AND a.action = 'note.share' AND a.author = ${BY}
           AND a.created_at = s.created_at LIMIT 1`;
-      if (brought[0]) yield* changedBy(brought[0].author, brought[0].created_at);
+      if (brought[0]) yield* changedBy(brought[0]);
     });
 
   const unlessSetSince = (entry: ActivityEntry, until: number) =>
     Effect.gen(function* () {
-      const theirs = yield* latestSince(entry, until, ["view.update"], BY);
+      const theirs = yield* latestSince(
+        entry,
+        until,
+        sql`author = ${BY} AND action = ${"view.update"}`,
+      );
       const now = yield* activity.viewNow(entry.target);
-      if (theirs && now && !sameSettings(now, yield* activity.viewAfter(entry)))
-        yield* changedBy(theirs.author, theirs.created_at);
+      const left = yield* activity.viewAfter(entry);
+      if (theirs && now && !(left && sameSettings(now, left))) yield* changedBy(theirs);
     });
 
   const TRASHING = ["note.delete", "note.restore"] as const;
@@ -197,7 +187,7 @@ export const makeRevert = (
   const VIEW_TRASHING = ["view.delete", "view.restore"] as const;
 
   /** What an edit changed, put back: its content, the page it moved from, or both. */
-  const undoEdit = (entry: ActivityEntry) =>
+  const undoEdit = (entry: ActivityEntry, until: number) =>
     Effect.gen(function* () {
       const id = entry.target;
       const row = yield* live(yield* noteRow(id));
@@ -213,24 +203,18 @@ export const makeRevert = (
         if (sameContent(now, written)) patch = revisionContent(before.value);
         else if (!sameContent(now, before.value)) {
           const latest = Option.getOrElse(yield* history.latestRevision(id), () => written);
-          return yield* changedBy(latest.author, latest.updated_at);
+          return yield* changedBy({ ...latest, created_at: latest.updated_at });
         }
       }
       if (previous_parent_id !== undefined && row.parent_id !== previous_parent_id) {
         if (row.parent_id !== (yield* activity.parentAfter(entry))) {
-          const [move] = yield* sql<{ author: string; created_at: string }>`
-            SELECT author, created_at FROM activity
-            WHERE target = ${id} AND json_type(detail, '$.previous_parent_id') IS NOT NULL
-            ORDER BY id DESC LIMIT 1`;
-          return yield* changedBy(move!.author, move!.created_at);
+          const move = yield* latestSince(entry, until, MOVES);
+          return yield* changedBy(move ?? entry);
         }
         patch = { ...patch, parent_id: previous_parent_id };
       }
       if (Object.keys(patch).length)
         yield* notes.update(id, patch, BY, () => true, { fold: false });
-      // Under a page in the trash it reads as at the top already, so the update left the page
-      // stored, and restoring that page would take the note back under it.
-      if (patch.parent_id === null) yield* sql`UPDATE notes SET parent_id = NULL WHERE id = ${id}`;
       return undefined;
     });
 
@@ -260,11 +244,11 @@ export const makeRevert = (
       const previous = entry.detail?.previous;
       if (!previous) return yield* leave("noEarlierVersion");
       const now = yield* activity.viewNow(entry.target);
-      if (sameSettings(previous, now)) return undefined;
+      if (now && sameSettings(previous, now)) return undefined;
       const after = yield* activity.viewAfter(entry);
-      if (!after || !sameSettings(after, now)) {
-        const last = yield* latestSince(entry, until, ["view.update"]);
-        return yield* changedBy(last?.author ?? BY, last?.created_at ?? entry.created_at);
+      if (!after || !now || !sameSettings(after, now)) {
+        const last = yield* latestSince(entry, until, sql`action = ${"view.update"}`);
+        return yield* changedBy(last ?? { ...entry, author: BY });
       }
       return yield* views.resetView(entry.target, previous, BY);
     });
@@ -275,18 +259,19 @@ export const makeRevert = (
       const id = entry.target;
       switch (entry.action) {
         case "note.create":
-        case "note.import": {
+        case "note.import":
+        case "note.restore": {
           const row = yield* noteRow(id);
           if (!row || row.deleted_at !== null) return;
           yield* unlessChosenSince(entry, until, TRASHING);
           yield* unlessWrittenSince(entry);
-          yield* unlessMovedSince(entry, until, row.parent_id);
+          if (entry.action !== "note.restore") yield* unlessMovedSince(entry, until, row.parent_id);
           yield* unlessSharedSince(entry, until);
           yield* notes.delete(id, BY);
           return;
         }
         case "note.edit":
-          yield* undoEdit(entry);
+          yield* undoEdit(entry, until);
           return;
         case "note.delete": {
           const row = yield* noteRow(id);
@@ -294,15 +279,6 @@ export const makeRevert = (
           if (row?.deleted_at === null) return;
           yield* unlessChosenSince(entry, until, TRASHING);
           yield* notes.restore(id, BY);
-          return;
-        }
-        case "note.restore": {
-          const row = yield* noteRow(id);
-          if (!row || row.deleted_at !== null) return;
-          yield* unlessChosenSince(entry, until, TRASHING);
-          yield* unlessWrittenSince(entry);
-          yield* unlessSharedSince(entry, until);
-          yield* notes.delete(id, BY);
           return;
         }
         case "note.share":
@@ -326,7 +302,8 @@ export const makeRevert = (
           yield* unlessChosenSince(entry, until, PINNING);
           yield* pins.pin(id, BY);
           return;
-        case "view.create": {
+        case "view.create":
+        case "view.restore": {
           const row = yield* viewRow(id);
           if (!row || row.deleted_at !== null) return;
           yield* unlessChosenSince(entry, until, VIEW_TRASHING);
@@ -343,14 +320,6 @@ export const makeRevert = (
           if (row?.deleted_at === null) return;
           yield* unlessChosenSince(entry, until, VIEW_TRASHING);
           yield* views.restoreView(id, BY);
-          return;
-        }
-        case "view.restore": {
-          const row = yield* viewRow(id);
-          if (!row || row.deleted_at !== null) return;
-          yield* unlessChosenSince(entry, until, VIEW_TRASHING);
-          yield* unlessSetSince(entry, until);
-          yield* views.deleteView(id, BY);
           return;
         }
         case "note.purge":
@@ -390,19 +359,17 @@ export const makeRevert = (
           const [last] = yield* sql<{ id: number }>`SELECT MAX(id) AS id FROM activity`;
           const undone: number[] = [];
           const needs_hand: Conflict[] = [];
-          for (const entry of entries)
-            yield* undo(entry, last!.id).pipe(
+          for (const entry of entries) {
+            const left = yield* undo(entry, last!.id).pipe(
               // A transaction within: what a refusal interrupts leaves nothing half done.
               sql.withTransaction,
-              Effect.andThen(Effect.sync(() => void undone.push(entry.id))),
-              Effect.catchTag("LeftAlone", ({ reason, changed }) =>
-                Effect.sync(() => {
-                  if (reason === "changedSince" && decidedBefore(entry, entries))
-                    undone.push(entry.id);
-                  else needs_hand.push({ entry, reason, changed });
-                }),
-              ),
+              Effect.as(null),
+              Effect.catchTag("LeftAlone", Effect.succeed),
             );
+            if (!left || (left.reason === "changedSince" && decidedBefore(entry, entries)))
+              undone.push(entry.id);
+            else needs_hand.push({ entry, reason: left.reason, changed: left.changed });
+          }
           yield* activity.markReviewed(undone);
           const reverted = yield* activity.entriesOf(undone);
           return { reverted, needs_hand };

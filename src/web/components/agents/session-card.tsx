@@ -1,14 +1,15 @@
 import { BotIcon, CheckIcon, ChevronRightIcon, Undo2Icon } from "lucide-react";
 import { useId } from "react";
 
-import { type ActivitySession, changeNames } from "@/shared/activity";
+import { type ActivitySession, canRevert, changeNames } from "@/shared/activity";
 import { ChangeRow } from "@/web/components/agents/change-row";
 import { Button } from "@/web/components/shell/button";
 import { DisclosureButton } from "@/web/components/shell/disclosure-button";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
 import { useAgentActions } from "@/web/hooks/agents.hook";
 import { useOnline } from "@/web/hooks/online.hook";
-import { canRevert, touched, unreviewed } from "@/web/lib/agents";
+import { useTrash } from "@/web/hooks/trash.hook";
+import { touched, unreviewed } from "@/web/lib/agents";
 import { ago, plural } from "@/web/lib/listing";
 import { cn } from "@/web/lib/utils";
 
@@ -31,6 +32,8 @@ export function SessionCard({
   const id = useId();
   const left = unreviewed(entries);
   const names = changeNames(entries);
+  const trash = useTrash();
+  const trashed = new Set([...(trash?.notes ?? []), ...(trash?.views ?? [])].map((t) => t.id));
   return (
     <li className="min-w-0 rounded-lg border border-border bg-card px-3.5 max-wide:px-3">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
@@ -98,6 +101,7 @@ export function SessionCard({
               key={e.id}
               entry={e}
               name={names.get(e.id)!}
+              trashed={trashed.has(e.target)}
               disabled={disabled}
               onReview={() => review([e])}
               onRevert={() => revert([e])}

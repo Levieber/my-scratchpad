@@ -9,6 +9,7 @@ import {
   type ActivityEntry,
   changeName,
   changeNames,
+  fieldsOf,
   inWholeSessions,
   isAgent,
   SESSION_GAP_MS,
@@ -161,4 +162,18 @@ describe("a change's words", () => {
   test("an agent is anyone but the human and the server itself", () => {
     expect(["human", "claude-code", "system"].map(isAgent)).toEqual([false, true, false]);
   });
+});
+
+test("fieldsOf says only what changed of a view's settings and a note's page", () => {
+  const view = { name: "Tasks", query: "#a", layout: null, options: { sort: { by: "title" } } };
+  expect(
+    fieldsOf({ move: null, view: { from: view, to: { ...view, layout: "board", options: {} } } }),
+  ).toEqual({
+    layout: { from: "none", to: "board" },
+    sort: { from: '{"by":"title"}', to: "none" },
+  });
+  expect(fieldsOf({ move: { from: null, to: { id: "x", title: null } }, view: null })).toEqual({
+    page: { from: "the top", to: "a page deleted since" },
+  });
+  expect(fieldsOf({ move: null, view: { from: view, to: null } })).toEqual({});
 });

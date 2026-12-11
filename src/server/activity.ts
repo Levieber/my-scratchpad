@@ -7,7 +7,6 @@ import type { Store } from "@/server/storage/store";
 import {
   type ActivityChange,
   type ActivityEntry,
-  isViewChange,
   REVERT_REASONS,
   type RevertResult,
 } from "@/shared/activity";
@@ -27,12 +26,11 @@ export const activityChange = Effect.fnUntraced(function* (
   store: Store["Service"],
   entry: ActivityEntry,
 ) {
-  const onView = isViewChange(entry);
   return {
     entry,
-    diff: onView ? null : yield* diffOf(store, entry),
-    move: onView ? null : yield* store.pagesOf(entry),
-    view: onView ? yield* store.settingsOf(entry) : null,
+    diff: yield* diffOf(store, entry),
+    move: yield* store.pagesOf(entry),
+    view: yield* store.settingsOf(entry),
   } satisfies ActivityChange;
 });
 

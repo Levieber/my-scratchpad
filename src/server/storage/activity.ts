@@ -51,7 +51,7 @@ const decodeActivity = (row: unknown): Effect.Effect<ActivityEntry> =>
   Schema.decodeUnknownEffect(ActivityRow)(row).pipe(Effect.orDie);
 
 /** A change of a note's page, whichever page it was under before (`null` in JSON: the top). */
-const IS_MOVE = `json_type(detail, '$.previous_parent_id') IS NOT NULL`;
+export const IS_MOVE = `json_type(detail, '$.previous_parent_id') IS NOT NULL`;
 
 // `title` is read from what the entry names, each time: what it is called now, in the trash too.
 const ENTRY_COLUMNS = `*, COALESCE(

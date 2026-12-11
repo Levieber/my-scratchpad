@@ -14,6 +14,7 @@ import {
   type ActivityEntry,
   type ActivitySession,
   changeName,
+  fieldsOf,
   type RevertResult,
   sessionsOf,
 } from "@/shared/activity";
@@ -32,17 +33,12 @@ const formatSession = ({ author: by, started_at, ended_at, entries }: ActivitySe
     ...entries.map(formatEntry),
   ].join("\n");
 
-const page = (p: { id: string; title: string | null } | null) =>
-  p ? (p.title ?? p.id) : "the top";
-
-const formatChange = ({ entry, diff, move, view }: ActivityChange) => {
-  return [
-    `${changeName(entry)}  (${entry.author}, ${entry.created_at})`,
-    ...(move ? [`from ${page(move.from)} to ${page(move.to)}`] : []),
-    ...(view ? [`before: ${JSON.stringify(view.from)}`, `after:  ${JSON.stringify(view.to)}`] : []),
-    ...(diff ? [diffLines(diff)] : []),
+const formatChange = (change: ActivityChange) =>
+  [
+    `${changeName(change.entry)}  (${change.entry.author}, ${change.entry.created_at})`,
+    ...Object.entries(fieldsOf(change)).map(([field, { from, to }]) => `${field}: ${from} → ${to}`),
+    ...(change.diff ? [diffLines(change.diff)] : []),
   ].join("\n");
-};
 
 const formatRevert = ({ reverted, needs_hand }: RevertResult) =>
   [
