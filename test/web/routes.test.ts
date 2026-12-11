@@ -43,7 +43,7 @@ describe("routes", () => {
   });
 
   test("another page has no parameters", () => {
-    for (const page of ["shared", "trash", "settings"] as const)
+    for (const page of ["agents", "shared", "trash", "settings"] as const)
       expect(at(`/${page}?q=x&note=y&view=v&space=s`)).toEqual({ page, ...empty });
   });
 
@@ -52,7 +52,7 @@ describe("routes", () => {
     expect(hrefOf({ page: "home", ...set })).toBe(PAGES.home);
     expect(hrefOf({ page: "notes", ...empty, q: "  " })).toBe(PAGES.notes);
     expect(hrefOf({ page: "notes", ...empty, layout: "grid" })).toBe("/notes?layout=grid");
-    for (const page of ["shared", "trash", "settings"] as const)
+    for (const page of ["agents", "shared", "trash", "settings"] as const)
       expect(hrefOf({ page, ...set })).toBe(PAGES[page]);
   });
 

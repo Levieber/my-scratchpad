@@ -1,4 +1,5 @@
 import {
+  BotIcon,
   BracesIcon,
   DownloadIcon,
   HomeIcon,
@@ -18,6 +19,7 @@ import { useWorkspace, WorkspaceRail } from "@/web/components/shell/workspace-ra
 import { RailPages } from "@/web/components/workspace/rail-pages";
 import { RailStatus } from "@/web/components/workspace/rail-status";
 import { RailViews } from "@/web/components/workspace/rail-views";
+import { useUnreviewedCount } from "@/web/hooks/agents.hook";
 import { useOnline } from "@/web/hooks/online.hook";
 import { go, usePage } from "@/web/hooks/route.hook";
 import { useSearch } from "@/web/hooks/search.hook";
@@ -80,17 +82,27 @@ export function AppRail() {
   );
 }
 
-/** Shared, Trash, Settings, the notes as a file, and the API's description. */
+/** Agents, Shared, Trash, Settings, the notes as a file, and the API's description. */
 function Utilities() {
   const page = usePage();
   const online = useOnline();
   const { asked } = useSearch();
   const { exporting, exportNotes } = useExport();
   const canExport = useImportLimits() !== null;
+  const unreviewed = useUnreviewedCount();
   const shareCount = useShareCount();
   const trashCount = useTrashCount();
   return (
     <>
+      <RailItem
+        href={PAGES.agents}
+        icon={<BotIcon />}
+        count={unreviewed}
+        current={page === "agents"}
+        onNavigate={() => go("agents")}
+      >
+        Agents
+      </RailItem>
       <RailItem
         href={PAGES.shared}
         icon={<Link2Icon />}

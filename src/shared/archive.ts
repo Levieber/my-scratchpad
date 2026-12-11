@@ -94,6 +94,7 @@ export const ArchiveActivityDetail = Schema.Struct({
   ),
   previous_parent_id: Schema.optionalKey(Schema.NullOr(Schema.String)),
   previous: Schema.optionalKey(ViewSnapshot),
+  via: Schema.optionalKey(Schema.String),
 });
 export type ArchiveActivityDetail = typeof ArchiveActivityDetail.Type;
 

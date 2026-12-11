@@ -84,7 +84,7 @@ describeE2E("scrolling", () => {
       expect(await nav.getByRole("radiogroup").count()).toBe(0);
     });
 
-  for (const path of ["/shared", "/trash"] as const)
+  for (const path of ["/agents", "/shared", "/trash"] as const)
     test(`at 1280 px ${path} scrolls in its full-canvas column beside the rail`, async () => {
       await seed();
       const page = await app.open(1280, path);

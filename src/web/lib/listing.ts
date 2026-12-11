@@ -97,22 +97,26 @@ export function tableValue(n: Note, column: TableColumn): string | number {
 
 export type Group = { label: string; notes: Note[] };
 
-/** Splits the API's order (most recently updated first) into labelled sections. */
-export function groupNotes(notes: Note[], now = new Date()): Group[] {
+/** Splits what comes latest first into labelled sections, by when each was (`at`, an ISO time). */
+export function byAge<T>(items: readonly T[], at: (item: T) => string, now = new Date()) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const week = today - 6 * 86_400_000;
-  const groups: Group[] = [
-    { label: "Today", notes: [] },
-    { label: "Previous 7 days", notes: [] },
-    { label: "Earlier", notes: [] },
+  const groups: { label: string; items: T[] }[] = [
+    { label: "Today", items: [] },
+    { label: "Previous 7 days", items: [] },
+    { label: "Earlier", items: [] },
   ];
-  for (const n of notes) {
-    const t = Date.parse(n.updated_at);
+  for (const item of items) {
+    const t = Date.parse(at(item));
     const i = t >= today ? 0 : t >= week ? 1 : 2;
-    groups[i]!.notes.push(n);
+    groups[i]!.items.push(item);
   }
-  return groups.filter((g) => g.notes.length);
+  return groups.filter((g) => g.items.length);
 }
+
+/** Splits the API's order (most recently updated first) into labelled sections. */
+export const groupNotes = (notes: Note[], now = new Date()): Group[] =>
+  byAge(notes, (n) => n.updated_at, now).map(({ label, items }) => ({ label, notes: items }));
 
 /**
  * The first `limit` items (the API sorts tags by use), plus the selected ones wherever they rank:

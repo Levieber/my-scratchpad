@@ -9,6 +9,7 @@
     "test/e2e/links.test.ts": 15373,
     "test/e2e/history.test.ts": 15309,
     "test/e2e/trash.test.ts": 13387,
+    "test/e2e/agents.test.ts": 14490,
     "test/e2e/workspace.test.ts": 13299,
     "test/e2e/share.test.ts": 13168,
     "test/e2e/busy-places.test.ts": 11810,

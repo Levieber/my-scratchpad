@@ -8,6 +8,7 @@ import { makeActivity } from "./activity";
 import { DatabaseUnavailable } from "./errors";
 import { makeNotes } from "./notes";
 import { makePins } from "./pins";
+import { makeRevert } from "./revert";
 import { makeRevisions } from "./revisions";
 import { makeShares } from "./shares";
 import { makeSpaces } from "./spaces";
@@ -24,6 +25,7 @@ const make = Effect.gen(function* () {
   const notes = makeNotes(sql, record, activity);
   const views = makeViews(sql, activity);
   const pins = makePins(sql, activity);
+  const shares = makeShares(sql, activity);
 
   return {
     ...notes,
@@ -31,11 +33,12 @@ const make = Effect.gen(function* () {
     ...views,
     ...pins,
     ...makeSpaces(sql),
-    ...makeShares(sql, activity),
+    ...shares,
     ...makeVersion(sql),
     ...makeTransfer(sql, { ...notes, ...views, ...pins, activity }),
     ...makeTrash(sql, activity),
-    activity: activity.activity,
+    ...activity.reads,
+    ...makeRevert(sql, { activity, notes, history, views, pins, shares }),
 
     /**
      * Reads a row of the notes table: fails when the file can't be read at all, not just when a

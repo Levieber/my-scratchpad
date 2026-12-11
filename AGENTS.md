@@ -13,8 +13,9 @@ bun run test:unit    # everything except test/e2e/, in parallel (quick local loo
 bun run test:e2e     # browser e2e tests in parallel with shared PWA build & Chrome (needs Chrome)
 bun run test:changed # only tests affected by git changes (fast check between edits)
 bun test <file>      # single test file directly (self-contained, no wrapper needed)
-bun run lint         # oxlint + oxfmt + knip   (bun run lint:fix to fix)
-bun run typecheck
+bun run lint         # oxlint (rules and types) + oxfmt + knip   (bun run lint:fix to fix)
+bun run lint:iac     # .railway/, the Dockerfile and shell scripts   (tools from mise.toml)
+bun run lint:actions # the GitHub workflows: actionlint + zizmor      (tools from mise.toml)
 bun run setup --agent <name>  # user-scope wiring for a coding agent (integrations/agents/)
 bun run build:pad    # recompile dist/pad (= ~/.local/bin/pad) after changing code
 bun run build:icons  # re-render the PWA icons (public/*.png) from the SVGs; needs Chrome

@@ -4,7 +4,7 @@
 import { expect, test } from "bun:test";
 
 import { type Contrast, contrastProblems } from "@test/e2e/a11y";
-import { hiddenPages } from "@test/e2e/steps";
+import { hiddenPages, openSession } from "@test/e2e/steps";
 import { describeE2E, useApp } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
@@ -24,7 +24,7 @@ describeE2E("contrast", () => {
   const app = useApp();
 
   for (const scheme of ["light", "dark"] as const)
-    test(`in ${scheme}: Home, the list, a note, Shared, Trash, Settings and public /s/:token`, async () => {
+    test(`in ${scheme}: Home, the list, a note, Agents, Shared, Trash, Settings and public /s/:token`, async () => {
       // Deep enough for the note's breadcrumbs to hide a page in their menu.
       const parent = await app.api.chain([
         `First ${scheme}`,
@@ -46,6 +46,7 @@ describeE2E("contrast", () => {
         { body: `# Contrast\n\nChanged. [[Unshared target]]\n\n- [ ] to do\n- [x] done` },
         "someone-else",
       );
+      await app.api.update(note.id, { tags: ["contrast", "space"] }, "human");
       const { share } = await app.api.share(note.id);
       await fetch(new URL(`/api/notes/${doomed.id}`, app.server.url), {
         method: "DELETE",
@@ -80,6 +81,18 @@ describeE2E("contrast", () => {
       await page.getByRole("button", { name: "History", exact: true }).click();
       await page.getByRole("tab", { name: "Read" }).waitFor();
       await check("history");
+
+      await page.goto("/agents");
+      await openSession(page, "someone-else");
+      await page.getByRole("figure").first().waitFor();
+      await check("agents");
+      // A revert that leaves something to undo by hand.
+      await page
+        .getByRole("button", { name: /^Revert Edited/ })
+        .first()
+        .click();
+      await page.getByRole("heading", { name: /^Needs a hand/ }).waitFor();
+      await check("needs a hand");
 
       await page.goto("/shared");
       await page.getByRole("button", { name: `Contrast ${scheme}`, exact: true }).waitFor();

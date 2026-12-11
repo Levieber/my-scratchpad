@@ -4,7 +4,7 @@
 import { expect, test } from "bun:test";
 
 import { sameNames } from "@test/e2e/a11y";
-import { hiddenPages, openHistory, openPages, openRail } from "@test/e2e/steps";
+import { hiddenPages, openHistory, openPages, openRail, openSession } from "@test/e2e/steps";
 import { describeE2E, useApp } from "@test/e2e/support";
 
 describeE2E("accessible names", () => {
@@ -113,7 +113,7 @@ describeE2E("accessible names", () => {
     }
   });
 
-  test("Home, Shared, Trash, Settings and public /s/:token: each control has a unique name", async () => {
+  test("Home, Agents, Shared, Trash, Settings and public /s/:token: each control has a unique name", async () => {
     const [a, b, c, d] = await Promise.all([
       app.api.create({
         title: "Shared alpha",
@@ -133,6 +133,15 @@ describeE2E("accessible names", () => {
     const page = await app.open(1280, "/");
     await page.getByRole("heading", { level: 1, name: "Home" }).waitFor();
     await page.getByRole("link", { name: "Shared alpha" }).waitFor();
+    expect(await sameNames(page)).toEqual([]);
+
+    // Two edits by one agent of one note, close enough to be in one session, told apart.
+    await app.api.update(a.id, { body: "# Shared alpha\n\none" }, "other-agent");
+    await app.api.update(a.id, { body: "# Shared alpha\n\ntwo" });
+    await app.api.update(a.id, { body: "# Shared alpha\n\nthree" }, "other-agent");
+    await page.goto("/agents");
+    await openSession(page, "other-agent");
+    await page.getByRole("button", { name: 'Revert Edited "Shared alpha" (2 of 2)' }).waitFor();
     expect(await sameNames(page)).toEqual([]);
 
     await page.goto("/shared");

@@ -5,26 +5,45 @@ import { SingleChoice, SingleChoiceItem } from "@/web/components/shell/choice";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/shell/popover";
 import { Input } from "@/web/components/shell/text-input";
-import { NO_SPACE, type SpaceChoices } from "@/web/lib/groups";
 import { matching } from "@/web/lib/listing";
 
+/** What a picker calls what it picks: "Space:", "Pick a Space", "Find a Space"… */
+export type PickerWords = {
+  label: string;
+  pick: string;
+  find: string;
+  /** The list's own name. */
+  list: string;
+  /** Its first choice: none in particular. */
+  all: string;
+  /** Before the name nothing is called: "No Space is called". */
+  missing: string;
+};
+
+type PickerChoice = { id: string; label: string };
+
 /**
- * The Space track's choices as a list to search, where a track of them would run off the toolbar.
+ * A filter track's choices as a list to search, where a track of them would run off the toolbar.
  * Choosing one closes it; the arrow keys choose too, and leave it open to go on.
  */
-export function SpacePicker({
-  choices: { spaces, none },
+export function ChoicePicker({
+  words,
+  choices,
+  last,
   value,
   onValueChange,
 }: {
-  choices: SpaceChoices;
-  /** A Space's id, `none`, or empty for every Space. */
+  words: PickerWords;
+  choices: readonly PickerChoice[];
+  /** A choice that stays at the end whatever is searched for. */
+  last?: PickerChoice | undefined;
+  /** A choice's id, or empty for all of them. */
   value: string;
   onValueChange: (next: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
-  const found = matching(spaces, text, (s) => s.label);
+  const found = matching(choices, text, (c) => c.label);
   const onOpenChange = (next: boolean) => {
     setOpen(next);
     setText("");
@@ -33,15 +52,15 @@ export function SpacePicker({
     onValueChange(id);
     onOpenChange(false);
   };
-  const chosen = spaces.find((s) => s.id === value)?.label ?? (value ? NO_SPACE : "All");
+  const chosen = [...choices, ...(last ? [last] : [])].find((c) => c.id === value)?.label ?? "All";
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverTrigger render={<ChipSelect label="Space:" />}>{chosen}</PopoverTrigger>
-      <PopoverContent align="start" aria-label="Pick a Space" className="gap-2 p-2">
+      <PopoverTrigger render={<ChipSelect label={words.label} />}>{chosen}</PopoverTrigger>
+      <PopoverContent align="start" aria-label={words.pick} className="gap-2 p-2">
         <Input
           type="search"
-          aria-label="Find a Space"
-          placeholder="Find a Space…"
+          aria-label={words.find}
+          placeholder={`${words.find}…`}
           value={text}
           onValueChange={setText}
           onKeyDown={(e) => {
@@ -53,11 +72,11 @@ export function SpacePicker({
         />
         {found.length === 0 && (
           <ListMessage render={<output />} className="block px-2 py-1.5">
-            No Space is called “{text.trim()}”.
+            {words.missing} “{text.trim()}”.
           </ListMessage>
         )}
         <SingleChoice
-          aria-label="Spaces"
+          aria-label={words.list}
           orientation="vertical"
           spacing={0.5}
           className="max-h-72 w-full overflow-y-auto"
@@ -65,16 +84,16 @@ export function SpacePicker({
           onValueChange={onValueChange}
         >
           <Choice value="" onPick={pick}>
-            All spaces
+            {words.all}
           </Choice>
-          {found.map((s) => (
-            <Choice key={s.id} value={s.id} onPick={pick}>
-              {s.label}
+          {found.map((c) => (
+            <Choice key={c.id} value={c.id} onPick={pick}>
+              {c.label}
             </Choice>
           ))}
-          {none && (
-            <Choice value="none" onPick={pick}>
-              {NO_SPACE}
+          {last && (
+            <Choice value={last.id} onPick={pick}>
+              {last.label}
             </Choice>
           )}
         </SingleChoice>

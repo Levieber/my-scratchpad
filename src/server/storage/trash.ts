@@ -1,9 +1,10 @@
-// The trash as a whole: what is in it, and deleting what has been there past its days. Moving one
-// note or view in and out is in notes.ts and views.ts.
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
 
+// The trash as a whole: what is in it, and deleting what has been there past its days. Moving one
+// note or view in and out is in notes.ts and views.ts.
+import { SERVER_AUTHOR } from "@/shared/activity";
 import type { TrashedNote } from "@/shared/trash";
 import { purgeAt, TRASH_DAYS } from "@/shared/trash";
 
@@ -50,14 +51,14 @@ export const makeTrash = (sql: SqlClient.SqlClient, activity: ActivityLog) => ({
       for (const n of notes)
         yield* activity.append({
           created_at: now,
-          author: "system",
+          author: SERVER_AUTHOR,
           action: "note.purge",
           target: n.id,
         });
       for (const v of views)
         yield* activity.append({
           created_at: now,
-          author: "system",
+          author: SERVER_AUTHOR,
           action: "view.purge",
           target: v.id,
         });

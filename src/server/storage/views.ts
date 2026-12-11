@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type * as SqlClient from "effect/sql/SqlClient";
 
+import type { ViewSnapshot } from "@/shared/activity";
 import type { ArchiveView } from "@/shared/archive";
 import { KnownViewOptions, type NewView, View, type ViewPatch } from "@/shared/domain";
 import { newId } from "@/shared/ids";
@@ -59,6 +60,20 @@ const freeCopyName = (name: string, taken: ReadonlySet<string>) => {
   }
 };
 
+const settingsOf = ({ name, query, layout, options }: ViewSnapshot): ViewSnapshot => ({
+  name,
+  query,
+  layout,
+  options,
+});
+
+/** Whether two views would show the same: nothing between them to write or undo. */
+export const sameSettings = (a: ViewSnapshot, b: ViewSnapshot) =>
+  a.name === b.name &&
+  a.query === b.query &&
+  a.layout === b.layout &&
+  JSON.stringify(a.options) === JSON.stringify(b.options);
+
 export const makeViews = (sql: SqlClient.SqlClient, activity: ActivityLog) => {
   // Ignoring case, as the column's collation compares. A view in the trash keeps its name.
   const nameTaken = (name: string, except = "") =>
@@ -106,6 +121,22 @@ export const makeViews = (sql: SqlClient.SqlClient, activity: ActivityLog) => {
         target: view.id,
       });
       return view;
+    });
+
+  /** A view's settings from now on, logged with those it had. */
+  const writeSettings = (id: string, next: ViewSnapshot, current: ViewSnapshot, author: string) =>
+    Effect.gen(function* () {
+      yield* sql`UPDATE views SET ${sql.update({
+        ...settingsOf(next),
+        options: JSON.stringify(next.options),
+      })} WHERE id = ${id}`;
+      yield* activity.append({
+        created_at: yield* nowIso,
+        author,
+        action: "view.update",
+        target: id,
+        detail: { previous: settingsOf(current) },
+      });
     });
 
   // Each view as decoded, beside when it went to the trash (null: it isn't there).
@@ -195,36 +226,19 @@ export const makeViews = (sql: SqlClient.SqlClient, activity: ActivityLog) => {
             options: yield* mergeOptions(current.options, patch.options ?? {}),
           };
           if (view.name !== current.name) yield* checkName(view.name, id);
-          const nextOptions = JSON.stringify(view.options);
-          const prevOptions = JSON.stringify(current.options);
-          if (
-            view.name === current.name &&
-            view.query === current.query &&
-            view.layout === current.layout &&
-            nextOptions === prevOptions
-          )
-            return current;
-          yield* sql`UPDATE views SET ${sql.update({
-            name: view.name,
-            query: view.query,
-            layout: view.layout,
-            options: nextOptions,
-          })} WHERE id = ${id}`;
-          yield* activity.append({
-            created_at: yield* nowIso,
-            author,
-            action: "view.update",
-            target: id,
-            detail: {
-              previous: {
-                name: current.name,
-                query: current.query,
-                layout: current.layout,
-                options: current.options,
-              },
-            },
-          });
+          if (sameSettings(view, current)) return current;
+          yield* writeSettings(id, view, current, author);
           return view;
+        }).pipe(sql.withTransaction),
+      ),
+
+    /** Puts a view's settings back as they were (an undone change's `previous`), whole. */
+    resetView: (id: string, settings: ViewSnapshot, author = "human") =>
+      run(
+        Effect.gen(function* () {
+          const current = yield* liveView(id);
+          if (settings.name !== current.name) yield* checkName(settings.name, id);
+          yield* writeSettings(id, settings, current, author);
         }).pipe(sql.withTransaction),
       ),
 

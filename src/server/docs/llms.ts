@@ -29,7 +29,7 @@ Attribution: send \`X-Pad-Author: <agent-name>\` on writes.
 - GET    /api/notes/{id}/revisions         history, newest first (who changed it, lines +/-)
 - GET    /api/notes/{id}/revisions/{rev}   one revision with its body
 - GET    /api/notes/{id}/diff?from=&to=&since=   unified diff; default the latest change
-- GET    /api/activity?author=&since=&target=&reviewed=&limit=&offset=   activity log of every write, newest first (\`author=agent\` for anyone but human)
+- GET    /api/activity?author=&since=&target=&reviewed=&limit=&offset=   activity log of every write, newest first (\`author=agent\` for anyone but human); /api/activity/count counts them, /api/activity/{id} says what one changed. The user reviews and undoes them: POST /api/activity/reviewed and /api/activity/revert {ids} are theirs, not an agent's
 - GET    /api/tags
 - GET    /api/views, POST /api/views {name, query, layout?}, PATCH /api/views/{id} {name?, query?, layout?, options?}, POST /api/views/{id}/copy {name?}, DELETE /api/views/{id}, POST /api/views/{id}/restore   saved searches and how the app shows them; a name another view has (one deleted too) is refused, never overwritten. \`options\` merge (RFC 7396), but a \`groupBy\` naming its \`by\` replaces the old one
 - GET    /api/trash   Recently deleted notes and views; DELETE /api/trash/notes/{id} or /api/trash/views/{id} ends one for good (only when the user asks)

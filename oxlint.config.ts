@@ -29,6 +29,25 @@ export default defineConfig({
   },
   overrides: [
     {
+      // What the compiler reports itself (`typeCheck` below), so each is said once. They stay on
+      // for JavaScript, which it doesn't read.
+      files: ["**/*.{ts,tsx}"],
+      rules: {
+        "eslint/constructor-super": "off",
+        "eslint/getter-return": "off",
+        "eslint/no-class-assign": "off",
+        "eslint/no-const-assign": "off",
+        "eslint/no-dupe-keys": "off",
+        "eslint/no-func-assign": "off",
+        "eslint/no-import-assign": "off",
+        "eslint/no-new-native-nonconstructor": "off",
+        "eslint/no-obj-calls": "off",
+        "eslint/no-setter-return": "off",
+        "eslint/no-this-before-super": "off",
+        "eslint/no-unsafe-negation": "off",
+      },
+    },
+    {
       // A PWA file over ~200 lines of code is doing two things: split it (issue #3). Comments
       // don't count, so explaining a decision never pushes a file over.
       files: ["src/web/**/*.{ts,tsx}"],
@@ -69,7 +88,9 @@ export default defineConfig({
     },
   ],
   options: {
+    // The type check too, through tsrs: there is no `tsc` step.
     typeAware: true,
+    typeCheck: true,
     maxWarnings: 0,
   },
   env: { builtin: true, es2024: true, browser: true, node: true },

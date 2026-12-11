@@ -192,6 +192,20 @@ describeE2E("WAI-ARIA patterns", () => {
     ).toEqual([]);
   });
 
+  test("Agents' note filter, and a session opened", async () => {
+    await app.api.create({ title: "Pattern by an agent", body: "x" });
+    const page = await app.open(1280, "/agents");
+    await page.getByRole("button", { name: /^Note:/ }).click();
+    await page.getByRole("dialog", { name: "Pick a note or view" }).waitFor();
+    expect(await patternProblems(page, OPEN_DIALOG, "dialog")).toEqual([]);
+    await gone(page);
+    const session = page.getByRole("button", { name: /^agent/ });
+    expect(await session.first().getAttribute("aria-expanded")).toBe("false");
+    await session.first().click();
+    expect(await session.first().getAttribute("aria-expanded")).toBe("true");
+    await page.getByRole("list", { name: "Changes by agent" }).waitFor();
+  });
+
   test("Shared's revoke dialog and Trash's delete/empty dialogs and phone menu", async () => {
     const [shared, trashed] = await Promise.all([
       app.api.create({ title: "Pattern shared", body: "x" }),

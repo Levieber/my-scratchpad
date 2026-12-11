@@ -1,19 +1,21 @@
 # Scratchpad
 
-An API-first scratchpad shared by you and your AI agents. One HTTP API is the source of truth; the React PWA, the `pad` CLI and the MCP server (for Claude Code, and as a connector for Claude on the web, desktop and phone) are thin clients of it, so people and agents read and write the same notes with the same ease. Every change is kept with its author and can be diffed or restored, and the PWA keeps working offline, merging its edits when it reconnects.
+An API-first scratchpad shared by you and your AI agents. One HTTP API is the source of truth; the React PWA, the `pad` CLI and the MCP server (for Claude Code, and as a connector for Claude on the web, desktop and phone) are thin clients of it, so people and agents read and write the same notes with the same ease. Every change is kept with its author and can be diffed or restored, the Agents page shows what your agents changed, session by session, to review or undo in a click, and the PWA keeps working offline, merging its edits when it reconnects.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/app-dark.png">
   <img src="docs/images/app.png" alt="The PWA: the workspace rail, with the pages as a tree, beside an open page with its checklist and an embedded view of the tasks in progress, one of them written by an agent">
 </picture>
 
-| Pages under pages                                                                                                 | Links between notes, both ways                                                                                       |
-| ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| <img src="docs/images/pages.png" alt="The notes as a tree of pages, a launch plan open onto the pages under it">  | <img src="docs/images/links.png" alt="A note reached through a [[link]], with the notes that link to it underneath"> |
-| **History, by who wrote it**                                                                                      | **A search as a board**                                                                                              |
-| <img src="docs/images/history.png" alt="An agent's change to a checklist, as a diff beside the note's revisions"> | <img src="docs/images/board.png" alt="Launch tasks in columns by their status tag">                                  |
-| **On a phone**                                                                                                    | **A note shared by link**                                                                                            |
-| <img src="docs/images/phone.png" width="260" alt="A note open on a phone, its actions in one menu">               | <img src="docs/images/shared.png" width="260" alt="A shared note as someone without access reads it">                |
+| Pages under pages                                                                                                                                                | Links between notes, both ways                                                                                       |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| <img src="docs/images/pages.png" alt="The notes as a tree of pages, a launch plan open onto the pages under it">                                                 | <img src="docs/images/links.png" alt="A note reached through a [[link]], with the notes that link to it underneath"> |
+| **History, by who wrote it**                                                                                                                                     | **A search as a board**                                                                                              |
+| <img src="docs/images/history.png" alt="An agent's change to a checklist, as a diff beside the note's revisions">                                                | <img src="docs/images/board.png" alt="Launch tasks in columns by their status tag">                                  |
+| **What your agents changed, to review or undo**                                                                                                                  | **The same, on a phone**                                                                                             |
+| <img src="docs/images/agents.png" alt="The Agents page: an agent's session open to the diff of a note it edited, with buttons to mark it reviewed or revert it"> | <img src="docs/images/agents-phone.png" width="260" alt="The same session on a phone, its diff underneath">          |
+| **On a phone**                                                                                                                                                   | **A note shared by link**                                                                                            |
+| <img src="docs/images/phone.png" width="260" alt="A note open on a phone, its actions in one menu">                                                              | <img src="docs/images/shared.png" width="260" alt="A shared note as someone without access reads it">                |
 
 <sub>Made by `bun run build:screenshots` from made-up notes; see [docs/screenshots.md](docs/screenshots.md).</sub>
 
@@ -32,7 +34,6 @@ bun install
 bun run dev        # http://127.0.0.1:7777 with HMR
 bun test           # API, migrations and architecture tests
 bun run lint       # oxlint + oxfmt + knip
-bun run typecheck
 bun run build:pad  # compile `pad` after changing code
 ```
 
@@ -44,6 +45,7 @@ pad show <id> [--body] · pad links <id> · pad append <id> [--if-match <updated
 pad set <id> [--body "…" | --file f.md | --file -] [--title t] [--tag x... | --add-tag x... --remove-tag y... | --clear-tags] [--parent <id>|none] [--update-links] [--if-match <updated_at>]   # one revision
 pad show --body <id> | sed 's/old/new/' | pad set <id> --file -   # raw markdown out and back in; set reads stdin only with --file -
 pad views · pad views add <name> <query> [--layout board] [--options '<json>'] · pad views set <name> [--query q] [--layout l|none] [--options '{"groupBy":{"hideNone":true}}'] · pad views copy <name> [new-name]   # saved searches; options merge into the view's
+pad activity [--author agent] [--unreviewed] · pad activity show <id> · pad activity review <id>... · pad activity revert <id>...   # what agents changed, in sessions, to review or undo
 pad trash · pad trash restore <id|view> · pad trash purge <id|view>   # Recently deleted: pad rm and pad views rm keep things there 30 days
 pad share <id> [--preview | --embeds --links] · pad unshare <id> · pad shares   # a read-only link anyone can open without the token
 pad export [file] [--query q] [--tag x] [--parent id] [--no-history] [--deleted] · pad import [file]   # an archive as JSON: notes with their history, views, pins; import skips ids that already exist

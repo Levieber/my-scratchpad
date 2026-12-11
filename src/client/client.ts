@@ -11,7 +11,7 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
 import { ClientConfig } from "@/config/client";
-import type { ActivityEntry } from "@/shared/activity";
+import type { ActivityChange, ActivityEntry, RevertResult } from "@/shared/activity";
 import type { ExportArchive, ImportResult } from "@/shared/archive";
 import type { Health } from "@/shared/build";
 import type {
@@ -235,6 +235,17 @@ const make = Effect.fnUntraced(function* ({
     ) => req<NoteDiff>("GET", `${note(id)}/diff${query(q)}`),
     /** Every write to the scratchpad, newest first. */
     activity: (q: ActivityParams = {}) => req<ActivityEntry[]>("GET", `/api/activity${query(q)}`),
+    /** How many writes `activity` finds, whatever its `limit`. */
+    activityCount: (q: Omit<ActivityParams, "limit" | "offset"> = {}) =>
+      req<{ count: number }>("GET", `/api/activity/count${query(q)}`),
+    /** One write, with what it changed. */
+    activityChange: (id: number) => req<ActivityChange>("GET", `/api/activity/${id}`),
+    /** Marks writes reviewed. */
+    reviewActivity: (ids: readonly number[]) =>
+      req<{ reviewed: ActivityEntry[] }>("POST", "/api/activity/reviewed", { ids }),
+    /** Undoes writes, as the human, but for those changed since. */
+    revertActivity: (ids: readonly number[]) =>
+      req<RevertResult>("POST", "/api/activity/revert", { ids }),
   };
 });
 

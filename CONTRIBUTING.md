@@ -14,7 +14,7 @@ Bun is the only toolchain: no Node, npm, Jest, Vite or Express. Use the version 
 ## Before opening a pull request
 
 ```sh
-bun test && bun run lint && bun run typecheck
+bun test && bun run lint
 ```
 
 `bun run lint:fix` fixes formatting and what oxlint can fix itself. Fix findings rather than disabling rules.

@@ -28,6 +28,8 @@ RUN bun scripts/build.ts server && bun scripts/build.ts services
 # The same Debian the build stage is, so the executables find the C library they were linked
 # against. A shell stays, for a platform that runs the start command through one.
 FROM debian:trixie-slim
+# Unpinned on purpose: the newest certificates are the ones to trust.
+# hadolint ignore=DL3008
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates \
   && rm -rf /var/lib/apt/lists/*

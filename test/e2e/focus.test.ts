@@ -83,7 +83,7 @@ describeE2E("focus and keys", () => {
     await page.locator("[role=menuitem][data-highlighted]").waitFor({ timeout: 500 });
   });
 
-  for (const path of ["/settings", "/shared", "/trash"] as const)
+  for (const path of ["/settings", "/agents", "/shared", "/trash"] as const)
     test(`opened at ${path}, Back to notes shows the list`, async () => {
       const title = `Seen from ${path}`;
       await app.api.create({ title, body: "x" });

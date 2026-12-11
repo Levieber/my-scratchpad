@@ -8,6 +8,7 @@ import * as Schema from "effect/Schema";
 
 import type { ActivityQuery } from "@/server/storage/activity";
 import type {
+  ActivityNotFound,
   DatabaseUnavailable,
   EditRefused,
   InvalidParent,
@@ -49,6 +50,7 @@ export type Failure =
   | NoteExists
   | NoteChanged
   | EditRefused
+  | ActivityNotFound
   | RevisionNotFound
   | ViewNotFound
   | ViewExists
@@ -180,6 +182,18 @@ export const readAppendText = (req: Request) =>
     if (text !== undefined && typeof text !== "string")
       return yield* refuse("invalidBody", 400, "text must be a string");
     return text ?? "";
+  });
+
+const isId = (id: unknown): id is number => Number.isSafeInteger(id) && Number(id) > 0;
+
+/** `POST /api/activity/reviewed` and `/revert`: `{ ids: [1, 2, …] }`, at least one. */
+export const readActivityIds = (req: Request) =>
+  Effect.gen(function* () {
+    const body = yield* readJson(req);
+    const ids: unknown = isObject(body) ? body["ids"] : undefined;
+    if (!Array.isArray(ids) || ids.length === 0 || !ids.every(isId))
+      return yield* refuse("invalidBody", 400, "ids must be a non-empty array of entry ids");
+    return ids;
   });
 
 /** `POST /api/notes/:id/links/rename`: `{ from: "<old title>" }`, non-empty. */

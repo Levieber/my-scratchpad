@@ -18,7 +18,7 @@ src/
   server/       The HTTP API: routes.ts (one `resource` per path), resource.ts, http.ts (reading requests, answering),
                 docs/ (openapi.ts at /openapi.json, llms.ts at /llms.txt), pages.ts (the PWA under its CSP).
     storage/    SQLite + FTS5 through effect/sql, the only code that touches the database; knows nothing about HTTP.
-                One file per area (notes, revisions, views, pins, shares, trash, transfer), composed by store.ts; migrations.ts.
+                One file per area (notes, revisions, views, pins, shares, trash, transfer, activity, revert), composed by store.ts; migrations.ts.
   client/       The `Client` service over HTTP, used by the CLI and the MCP server.
   config/       Every env var and file under ~/.config/scratchpad, as Effect Config.
   cli/          `pad` (effect/cli): commands/ holds one file per area.
@@ -91,6 +91,10 @@ Schema changes are named migrations in `src/server/storage/migrations.ts`, appli
 
 Every create and content change (title, body, tags; not pinning, which lives in `pins` and leaves `updated_at` alone) is written to `note_revisions` in the same transaction, attributed to the request's `X-Pad-Author`. Saves by one author within `REVISION_WINDOW_MS` (5 minutes) fold into the latest revision, so autosave records sessions, not keystrokes. Each revision stores its full content, so diffs are computed on read and any revision can be restored with a plain PATCH.
 
+### Reverting
+
+`POST /api/activity/revert` (`server/storage/revert.ts`) undoes activity entries, newest first, each by its inverse through the same storage functions a person's write uses, as `human`. It never overwrites a later change: an entry is undone only while what it left is still there (an edit's revision is the note's content, a move's page is its page, a view has its settings), and a delete, share or pin only while the person hasn't chosen again since. A note whose link came with another's (`via`) is shared again only by that one's. What is already as it was counts as undone, so asking twice is safe. Anything else is left whole and answered in `needs_hand` with a reason (`REVERT_REASONS` in `shared/activity.ts`), and the rest still goes. A new kind of activity entry needs its inverse here: the `switch` on its action doesn't compile without one.
+
 ### The trash
 
 A delete never removes a row: it stamps `deleted_at` on the note or view, and only `DELETE /api/trash/{notes,views}/:id` or `TRASH_DAYS` (30, `shared/trash.ts`) removes it, swept hourly. **Every storage read of notes or views says `deleted_at IS NULL`** (`ALIVE` in `storage/rows.ts`); new queries must too. A note in the trash reads as not found everywhere but restore and purge, and its id (or a view's name) stays taken. A page in the trash reads as no parent for what was under it, while the stored `parent_id` stays, so a restore puts it back; an edit writes `parent_id` only when asked. Deleting a note revokes its share link; its pin stays hidden for the restore. The export leaves the trash out unless `deleted=true`.
@@ -152,8 +156,11 @@ Tailwind v4 utilities on the elements; screens import only the design layer (`sr
 
 ## Tooling
 
-- `bun run lint`: oxlint (type-aware via `tsrs`, `correctness` and `suspicious` categories as `error`, `maxWarnings: 0`, plus selected `pedantic`/`perf` rules: `typescript/switch-exhaustiveness-check`, `typescript/no-misused-promises`, `eslint/eqeqeq`, `eslint/no-promise-executor-return`, `unicorn/prefer-array-find`, `unicorn/prefer-set-has`, `react/jsx-no-constructed-context-values`), oxfmt (formatting, sorted imports), knip (unused files, exports, dependencies). `bun run lint:fix` fixes what it can. No `oxlint-disable` comments: change a rule only with a scoped override in `oxlint.config.ts` and a comment giving the reason.
-- `bun run typecheck`: TypeScript with `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `noFallthroughCasesInSwitch`, `noPropertyAccessFromIndexSignature`, `noImplicitReturns` (the same flags in `.railway/tsconfig.json`).
+- `bun run lint`: oxlint (rules and types in one run, what needs types through `tsrs`: `correctness` and `suspicious` categories as `error`, `maxWarnings: 0`, plus selected `pedantic`/`perf` rules: `typescript/switch-exhaustiveness-check`, `typescript/no-misused-promises`, `eslint/eqeqeq`, `eslint/no-promise-executor-return`, `unicorn/prefer-array-find`, `unicorn/prefer-set-has`, `react/jsx-no-constructed-context-values`), oxfmt (formatting, sorted imports), knip (unused files, exports, dependencies). `bun run lint:fix` fixes what it can, one tool after the other, since both write the same files. No `oxlint-disable` comments: change a rule only with a scoped override in `oxlint.config.ts` and a comment giving the reason.
+- The types are checked by `bun run lint`, with no `tsc`: TypeScript with `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `noFallthroughCasesInSwitch`, `noPropertyAccessFromIndexSignature`, `noImplicitReturns` (the same flags in `.railway/tsconfig.json`). A mistake the compiler reports isn't also a lint rule on TypeScript files.
+- `bun run lint:iac`: what production runs on. `.railway/` (rules and types, apart from the app since it has its own packages: `bun install --cwd .railway` first), the `Dockerfile` (hadolint) and `scripts/*.sh` (shellcheck). CI's `iac-check`.
+- `bun run lint:actions`: the GitHub workflows, for being valid (actionlint) and safe (zizmor: actions pinned to a commit, no token left in a checkout, Dependabot's cooldown). CI's `actions-check`.
+- The tools of those two aren't npm packages: `mise.toml` pins them for CI and for `mise install`.
 - Dependencies: [dependencies.md](dependencies.md).
 - `repos/` vendors upstream source for reference: `bun test` runs only `test/`, and every linter ignores it.
 - `test/e2e/` drives the PWA in the system Chrome with `playwright-core`, against `testServer()`, for what a fake DOM can't show (offline, a tab closed mid-edit, late answers, layout). Without Chrome (`CHROME`, or `google-chrome`/`chromium` on the PATH) they are skipped.

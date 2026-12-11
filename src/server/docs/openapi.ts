@@ -1,4 +1,4 @@
-import { ACTIVITY_ACTIONS } from "@/shared/activity";
+import { ACTIVITY_ACTIONS, REVERT_REASONS } from "@/shared/activity";
 import { ARCHIVE_FORMAT, ARCHIVE_VERSION } from "@/shared/archive";
 import { ERROR_CODES } from "@/shared/errors";
 import { NOTE_ID, SHARE_TOKEN } from "@/shared/ids";
@@ -297,23 +297,29 @@ const ActivityEntry = {
   type: "object",
   description:
     "One write to the scratchpad, recorded in the same transaction as the write. Edits folded into one revision are one entry.",
-  required: ["id", "created_at", "author", "action", "target", "detail", "reviewed_at"],
+  required: ["id", "created_at", "author", "action", "target", "title", "detail", "reviewed_at"],
   properties: {
     id: { type: "integer" },
     created_at: { type: "string", format: "date-time" },
     author: { type: "string", description: "Who made the write (from X-Pad-Author)" },
     action: ActivityAction,
     target: { type: "string", description: "The note's or view's id" },
+    title: {
+      type: ["string", "null"],
+      description:
+        "The note's title or the view's name now, in the trash too; null once deleted for good",
+    },
     detail: {
       oneOf: [
         {
           type: "object",
           description:
-            "What undoing this change needs: revision_id for a note edit or creation, previous_parent_id when a note moved pages, or previous (name, query, layout, options) for a view update. Never holds a share token.",
+            "What undoing this change needs: revision_id for a note edit or creation, previous_parent_id when a note moved pages, previous (name, query, layout, options) for a view update, or via (the id of the note whose link had brought this one's in) when a link is revoked. Never holds a share token.",
           properties: {
             revision_id: { type: "integer" },
             previous_parent_id: { type: ["string", "null"] },
             previous: ViewSnapshot,
+            via: { type: "string" },
           },
         },
         { type: "null" },
@@ -323,6 +329,114 @@ const ActivityEntry = {
       type: ["string", "null"],
       format: "date-time",
       description: "When the change was marked reviewed; null until then",
+    },
+  },
+};
+
+const activityIds = {
+  required: true,
+  ...json({
+    type: "object",
+    required: ["ids"],
+    properties: {
+      ids: {
+        type: "array",
+        minItems: 1,
+        items: { type: "integer", minimum: 1 },
+        description: "Ids of activity entries",
+      },
+    },
+  }),
+};
+const activityFilters = [
+  {
+    name: "author",
+    in: "query",
+    schema: { type: "string" },
+    description:
+      "`human`, `agent` (anyone who isn't the human) or an author's name such as `claude-code`",
+  },
+  {
+    name: "since",
+    in: "query",
+    schema: { type: "string", format: "date-time" },
+    description: "Only entries at or after this ISO date-time",
+  },
+  {
+    name: "target",
+    in: "query",
+    schema: { type: "string" },
+    description: "Only entries for this note or view id",
+  },
+  {
+    name: "reviewed",
+    in: "query",
+    schema: { type: "boolean" },
+    description: "`true` for reviewed entries, `false` for unreviewed",
+  },
+];
+const movedPage = {
+  type: ["object", "null"],
+  description: "null: the top",
+  required: ["id", "title"],
+  properties: {
+    id: { type: "string" },
+    title: { type: ["string", "null"], description: "null once deleted for good" },
+  },
+};
+const activityChange = {
+  type: "object",
+  required: ["entry", "diff", "move", "view"],
+  properties: {
+    entry: { $ref: "#/components/schemas/ActivityEntry" },
+    diff: {
+      description: "A note's creation or edit: its revision against the one before it",
+      oneOf: [{ $ref: "#/components/schemas/Diff" }, { type: "null" }],
+    },
+    move: {
+      description: "A note moved to another page",
+      oneOf: [
+        {
+          type: "object",
+          required: ["from", "to"],
+          properties: { from: movedPage, to: movedPage },
+        },
+        { type: "null" },
+      ],
+    },
+    view: {
+      description: "A view's settings before and after (null once it is deleted for good)",
+      oneOf: [
+        {
+          type: "object",
+          required: ["from", "to"],
+          properties: { from: ViewSnapshot, to: { oneOf: [ViewSnapshot, { type: "null" }] } },
+        },
+        { type: "null" },
+      ],
+    },
+  },
+};
+const revertConflict = {
+  ...activityChange,
+  required: [...activityChange.required, "reason", "message", "changed"],
+  properties: {
+    ...activityChange.properties,
+    reason: { type: "string", enum: Object.keys(REVERT_REASONS) },
+    message: { type: "string", description: "The reason, for people" },
+    changed: {
+      description: "With `changedSince`: whose later change was kept, and when it was made",
+      oneOf: [
+        {
+          type: "object",
+          required: ["author", "at"],
+          properties: {
+            author: { type: "string" },
+            at: { type: "string", format: "date-time" },
+          },
+        },
+        { type: "null" },
+      ],
     },
   },
 };
@@ -345,6 +459,7 @@ const ExportedActivity = {
             revision_index: { type: "integer", minimum: 0 },
             previous_parent_id: { type: ["string", "null"] },
             previous: ViewSnapshot,
+            via: { type: "string" },
           },
         },
         { type: "null" },
@@ -1108,31 +1223,7 @@ export const openapi = {
         operationId: "listActivity",
         summary: "Activity log: every write to the scratchpad, newest first",
         parameters: [
-          {
-            name: "author",
-            in: "query",
-            schema: { type: "string" },
-            description:
-              "`human`, `agent` (anyone who isn't the human) or an author's name such as `claude-code`",
-          },
-          {
-            name: "since",
-            in: "query",
-            schema: { type: "string", format: "date-time" },
-            description: "Only entries at or after this ISO date-time",
-          },
-          {
-            name: "target",
-            in: "query",
-            schema: { type: "string" },
-            description: "Only entries for this note or view id",
-          },
-          {
-            name: "reviewed",
-            in: "query",
-            schema: { type: "boolean" },
-            description: "`true` for reviewed entries, `false` for unreviewed",
-          },
+          ...activityFilters,
           { name: "limit", in: "query", schema: { type: "integer", default: 50, maximum: 500 } },
           { name: "offset", in: "query", schema: { type: "integer", default: 0 } },
           ifNoneMatch,
@@ -1143,6 +1234,80 @@ export const openapi = {
             items: { $ref: "#/components/schemas/ActivityEntry" },
           }),
           400: error("Bad since time or reviewed flag (invalidParam)"),
+        },
+      },
+    },
+    "/api/activity/count": {
+      get: {
+        operationId: "countActivity",
+        summary: "How many entries of the activity log a query finds, every page of them",
+        parameters: [...activityFilters, ifNoneMatch],
+        responses: {
+          ...polledResponses("Count", {
+            type: "object",
+            required: ["count"],
+            properties: { count: { type: "integer" } },
+          }),
+          400: error("Bad since time or reviewed flag (invalidParam)"),
+        },
+      },
+    },
+    "/api/activity/{id}": {
+      parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+      get: {
+        operationId: "getActivity",
+        summary: "One entry of the activity log, with what it changed",
+        responses: {
+          200: { description: "Change", ...json(activityChange) },
+          404: error("No such entry (activityNotFound)"),
+        },
+      },
+    },
+    "/api/activity/reviewed": {
+      post: {
+        operationId: "reviewActivity",
+        summary: "Mark entries of the activity log reviewed",
+        description: "For the person whose scratchpad this is: an agent doesn't review its own.",
+        requestBody: activityIds,
+        responses: {
+          200: {
+            description: "The entries, newest first; one already reviewed keeps when it was",
+            ...json({
+              type: "object",
+              required: ["reviewed"],
+              properties: {
+                reviewed: { type: "array", items: { $ref: "#/components/schemas/ActivityEntry" } },
+              },
+            }),
+          },
+          400: error("Bad body (invalidJson, invalidBody)"),
+          404: error("No such entry; none is marked (activityNotFound)"),
+          415: unsupportedMediaType(["application/json"]),
+        },
+      },
+    },
+    "/api/activity/revert": {
+      post: {
+        operationId: "revertActivity",
+        summary: "Undo entries of the activity log",
+        description:
+          "Each by its inverse, newest first, as a write by `human`, and marks those reviewed. An edit goes back to the revision before it; a created note or view goes to Recently deleted and a deleted one comes back; a share, a pin and a view's settings are put back. One whose undoing would overwrite a later change, or that can't be undone, is left as it is and listed in `needs_hand`; the rest still go. Undoing one twice is safe.",
+        requestBody: activityIds,
+        responses: {
+          200: {
+            description: "What was undone, and what needs a hand",
+            ...json({
+              type: "object",
+              required: ["reverted", "needs_hand"],
+              properties: {
+                reverted: { type: "array", items: { $ref: "#/components/schemas/ActivityEntry" } },
+                needs_hand: { type: "array", items: revertConflict },
+              },
+            }),
+          },
+          400: error("Bad body (invalidJson, invalidBody)"),
+          404: error("No such entry; nothing is undone (activityNotFound)"),
+          415: unsupportedMediaType(["application/json"]),
         },
       },
     },

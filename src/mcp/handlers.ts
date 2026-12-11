@@ -2,6 +2,7 @@
 import * as Effect from "effect/Effect";
 
 import { ApiError, Client } from "@/client/client";
+import { sessionsOf } from "@/shared/activity";
 import type { Note } from "@/shared/domain";
 import { sameTitle } from "@/shared/links";
 import { revisionContent } from "@/shared/revisions";
@@ -83,7 +84,10 @@ export const Handlers = Notes.toLayer(
         ),
       scratchpad_diff: ({ id, ...q }) => client.diff(id, q),
       scratchpad_activity: ({ author, since, target, reviewed, limit, offset }) =>
-        client.activity({ author, since, target, reviewed, limit: limit ?? 20, offset }),
+        Effect.map(
+          client.activity({ author, since, target, reviewed, limit: limit ?? 20, offset }),
+          sessionsOf,
+        ),
       scratchpad_delete: ({ id, if_match }) =>
         Effect.as(client.delete(id, { ifMatch: if_match }), {
           deleted: id,

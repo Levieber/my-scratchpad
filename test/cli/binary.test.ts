@@ -10,6 +10,7 @@ import { ROOT, spawnEnv, type TestServer, testServer } from "@test/support";
 import * as Effect from "effect/Effect";
 
 import { Store } from "@/server/storage/store";
+import type { ActivitySession } from "@/shared/activity";
 import { shortCommit } from "@/shared/build";
 import type { Note } from "@/shared/domain";
 
@@ -646,18 +647,58 @@ describe("compiled pad", () => {
 
     const asJson = await run(["activity", "--target", id, "--json"]);
     expect(asJson.code).toBe(0);
-    const entries = JSON.parse(asJson.out) as { action: string; author: string; target: string }[];
-    expect(entries.map((e) => [e.action, e.author, e.target])).toEqual([
-      ["note.pin", "cli-agent", id],
-      ["note.create", "cli-agent", id],
+    const sessions = JSON.parse(asJson.out) as ActivitySession[];
+    expect(sessions).toMatchObject([
+      {
+        author: "cli-agent",
+        entries: [
+          { action: "note.pin", target: id },
+          { action: "note.create", target: id },
+        ],
+      },
     ]);
+    expect(text.out.split("\n")[0]).toContain("cli-agent · 2 changes");
 
     const reviewed = await run(["activity", "--target", id, "--reviewed"]);
     expect([reviewed.code, reviewed.out]).toEqual([0, "(no activity)"]);
 
+    const count = await run(["activity", "--target", id, "--count"]);
+    expect([count.code, count.out]).toEqual([0, "2"]);
+
     const conflict = await run(["activity", "--reviewed", "--unreviewed"]);
     expect(conflict.code).toBe(1);
     expect(conflict.err).toContain("--reviewed");
+  });
+
+  test("shows, reviews and reverts changes by their ids in the activity log", async () => {
+    const id = (await run(["add", "Undo me"], "", { PAD_AUTHOR: "cli-agent" })).out;
+    const mine = (await run(["add", "Keep this"])).out;
+    await run(["set", mine, "--title", "Keep that"], "", { PAD_AUTHOR: "cli-agent" });
+    await run(["append", mine, "my own"]);
+    const idsOf = async (target: string) => {
+      const log = await run(["activity", "--target", target, "--author", "agent", "--json"]);
+      return (JSON.parse(log.out) as ActivitySession[]).flatMap((s) => s.entries.map((e) => e.id));
+    };
+    const [created] = await idsOf(id);
+    const [edited] = await idsOf(mine);
+
+    const shown = await run(["activity", "show", `${created}`]);
+    expect([shown.code, shown.out]).toEqual([0, expect.stringContaining('Created "Undo me"')]);
+    expect(shown.out).toContain("+Undo me");
+
+    const reviewed = await run(["activity", "review", `${created}`]);
+    expect([reviewed.code, reviewed.out]).toEqual([0, 'reviewed Created "Undo me"']);
+    expect((await run(["activity", "--target", id, "--reviewed"])).out).toContain("[reviewed]");
+
+    const reverted = await run(["activity", "revert", `${created}`, `${edited}`]);
+    expect(reverted.code).toBe(0);
+    expect(reverted.out).toContain('reverted Created "Undo me"');
+    expect(reverted.out).toContain('needs a hand: Edited "Keep that"');
+    expect((await run(["trash"])).out).toContain(id);
+    expect((await run(["show", mine])).out).toContain("my own");
+
+    const unknown = await run(["activity", "revert", "999999"]);
+    expect([unknown.code, unknown.err]).toEqual([1, expect.stringContaining("No activity entry")]);
   });
 
   test("serves the PWA and its root files from inside the executable", async () => {

@@ -14,13 +14,14 @@ import {
   listBackups,
   readBackup,
 } from "@/server/backups";
-import { RevisionNotFound } from "@/server/storage/errors";
+import { ActivityNotFound, RevisionNotFound } from "@/server/storage/errors";
 import { Store } from "@/server/storage/store";
 import { DEFAULT_MAX_IMPORT_BYTES } from "@/shared/archive";
 import { BUILD, shortCommit } from "@/shared/build";
 import type { ShareResult } from "@/shared/domain";
 import { purgeAt, type Trash, TRASH_DAYS } from "@/shared/trash";
 
+import { activityChange, revertActivity } from "./activity";
 import { llmsTxt } from "./docs/llms";
 import { openapi } from "./docs/openapi";
 import {
@@ -33,6 +34,7 @@ import {
   noteJson,
   page,
   polled,
+  readActivityIds,
   readActivityQuery,
   readAppendText,
   readEdits,
@@ -298,6 +300,38 @@ export const routes = (
               return yield* store.activity(yield* readActivityQuery(searchParams(req)));
             }),
           ),
+        }),
+
+        // Every page of what a query of the log finds, counted.
+        resource("/api/activity/count", {
+          GET: polled(
+            store.version,
+            Effect.gen(function* () {
+              const query = yield* readActivityQuery(searchParams(yield* request));
+              return { count: yield* store.activityCount(query) };
+            }),
+          ),
+        }),
+
+        resource("/api/activity/reviewed", {
+          POST: Effect.gen(function* () {
+            const ids = yield* readActivityIds(yield* request);
+            return json({ reviewed: yield* store.reviewActivity(ids) });
+          }),
+        }),
+
+        resource("/api/activity/revert", {
+          POST: Effect.gen(function* () {
+            return json(yield* revertActivity(store, yield* readActivityIds(yield* request)));
+          }),
+        }),
+
+        resource("/api/activity/:id", {
+          GET: Effect.gen(function* () {
+            const id = Number(yield* routeId);
+            if (!Number.isSafeInteger(id)) return yield* new ActivityNotFound({ id });
+            return json(yield* activityChange(store, yield* store.activityEntry(id)));
+          }),
         }),
 
         resource("/api/tags", { GET: polled(store.version, store.tags) }),

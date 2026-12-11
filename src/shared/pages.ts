@@ -5,6 +5,7 @@
 export const PAGES = {
   home: "/",
   notes: "/notes",
+  agents: "/agents",
   shared: "/shared",
   trash: "/trash",
   settings: "/settings",

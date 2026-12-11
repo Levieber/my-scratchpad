@@ -32,15 +32,21 @@ Adding or removing a few tags (`pad set --add-tag`/`--remove-tag`, from the note
 
 ## History
 
-| Feature                    | API                                                            | PWA                           | `pad`            | MCP                           |
-| -------------------------- | -------------------------------------------------------------- | ----------------------------- | ---------------- | ----------------------------- |
-| List a note's revisions    | `GET /api/notes/{id}/revisions`                                | History panel                 | `pad history`    | `scratchpad_history`          |
-| Read a past revision whole | `GET /api/notes/{id}/revisions/{rev}`                          | History: Read, Changes        | `pad show --rev` | `scratchpad_revision`         |
-| Diff two revisions         | `GET /api/notes/{id}/diff`                                     | History: Diff, Changes        | `pad diff`       | `scratchpad_diff`             |
-| Restore a past revision    | `GET /api/notes/{id}/revisions/{rev}`, `PATCH /api/notes/{id}` | History: Restore this version | `pad revert`     | `scratchpad_restore_revision` |
-| List writes (activity log) | `GET /api/activity`                                            | **No**: not built yet (#30)   | `pad activity`   | `scratchpad_activity`         |
+| Feature                    | API                                                            | PWA                                                                 | `pad`                  | MCP                                                                                                                           |
+| -------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| List a note's revisions    | `GET /api/notes/{id}/revisions`                                | History panel                                                       | `pad history`          | `scratchpad_history`                                                                                                          |
+| Read a past revision whole | `GET /api/notes/{id}/revisions/{rev}`                          | History: Read, Changes                                              | `pad show --rev`       | `scratchpad_revision`                                                                                                         |
+| Diff two revisions         | `GET /api/notes/{id}/diff`                                     | History: Diff, Changes                                              | `pad diff`             | `scratchpad_diff`                                                                                                             |
+| Restore a past revision    | `GET /api/notes/{id}/revisions/{rev}`, `PATCH /api/notes/{id}` | History: Restore this version                                       | `pad revert`           | `scratchpad_restore_revision`                                                                                                 |
+| List writes (activity log) | `GET /api/activity`                                            | Agents (`/agents`), of agents only: the person's own need no review | `pad activity`         | `scratchpad_activity`                                                                                                         |
+| Count writes               | `GET /api/activity/count`                                      | the rail: the count beside Agents                                   | `pad activity --count` | **No**: an agent has no use for the count; `scratchpad_activity` lists them                                                   |
+| What one write changed     | `GET /api/activity/{id}`                                       | Agents: a change opened                                             | `pad activity show`    | **No**: `scratchpad_diff` shows a note's edit, and `scratchpad_activity` a view's settings before one                         |
+| Mark writes reviewed       | `POST /api/activity/reviewed`                                  | Agents: Mark reviewed, of a session or a change                     | `pad activity review`  | **No**: reviewing what agents change is the person's                                                                          |
+| Undo writes                | `POST /api/activity/revert`                                    | Agents: Revert, of a session or a change                            | `pad activity revert`  | **No**: it writes as the person; an agent undoes its own with `scratchpad_restore_revision`, `scratchpad_delete` and the rest |
 
 Restoring a past revision reads it and writes back its `title`, `body` and `tags` (`revisionContent` in `src/shared/revisions.ts`), keeping the note's page (`parent_id`) and recording a new revision so history is never erased.
+
+The writes come in sessions, one author's with no gap over 30 minutes (`sessionsOf` in `src/shared/activity.ts`), the same in all three. `pad activity` and `scratchpad_activity` group the entries they asked the API for, so a session is what their filters and `limit` found of it; the PWA, which reviews and undoes a session whole, reads all of it first.
 
 ## Recently deleted
 

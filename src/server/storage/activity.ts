@@ -3,13 +3,22 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type * as SqlClient from "effect/sql/SqlClient";
 
-import type { ActivityAction, ActivityDetail, ActivityEntry } from "@/shared/activity";
+import type {
+  ActivityAction,
+  ActivityDetail,
+  ActivityEntry,
+  MovedPage,
+  ViewSnapshot,
+} from "@/shared/activity";
+import { SERVER_AUTHOR } from "@/shared/activity";
 import {
   ActivityDetail as ActivityDetailSchema,
   ActivityEntry as ActivityEntrySchema,
+  ViewSnapshot as ViewSnapshotSchema,
 } from "@/shared/domain";
 
-import { run } from "./sql";
+import { ActivityNotFound } from "./errors";
+import { nowIso, run } from "./sql";
 
 export type ActivityQuery = {
   /** `human`, `agent` (anyone else), or an author's name. */
@@ -41,10 +50,25 @@ const ActivityRow = Schema.Struct({
 const decodeActivity = (row: unknown): Effect.Effect<ActivityEntry> =>
   Schema.decodeUnknownEffect(ActivityRow)(row).pipe(Effect.orDie);
 
+/** A change of a note's page, whichever page it was under before (`null` in JSON: the top). */
+export const IS_MOVE = `json_type(detail, '$.previous_parent_id') IS NOT NULL`;
+
+// `title` is read from what the entry names, each time: what it is called now, in the trash too.
+const ENTRY_COLUMNS = `*, COALESCE(
+  (SELECT n.title FROM notes n WHERE n.id = activity.target),
+  (SELECT v.name FROM views v WHERE v.id = activity.target)) AS title`;
+
+const SnapshotRow = Schema.Struct({
+  ...ViewSnapshotSchema.fields,
+  options: Schema.fromJsonString(ViewSnapshotSchema.fields.options),
+});
+
 const serializeDetail = (detail: ActivityDetail | null | undefined) =>
   detail === null || detail === undefined ? null : JSON.stringify(detail);
 
 export const makeActivity = (sql: SqlClient.SqlClient) => {
+  const ENTRY = sql.literal(ENTRY_COLUMNS);
+
   /** Low-level insert for callers already inside a write transaction. */
   const append = ({
     created_at,
@@ -65,7 +89,7 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
 
   const findByRevision = (target: string, revisionId: number) =>
     Effect.flatMap(
-      sql`SELECT * FROM activity
+      sql`SELECT ${ENTRY} FROM activity
           WHERE target = ${target} AND json_extract(detail, '$.revision_id') = ${revisionId}
           ORDER BY id DESC LIMIT 1`,
       (rows) => (rows[0] ? decodeActivity(rows[0]) : Effect.succeed(undefined)),
@@ -103,9 +127,11 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
           previous_parent_id: previousParentId,
         }),
     };
+    // What it was reviewed as is no longer what it changed.
     yield* sql`UPDATE activity SET ${sql.update({
       created_at: updatedAt,
       detail: serializeDetail(detail),
+      reviewed_at: null,
     })} WHERE id = ${existing.id}`;
   });
 
@@ -121,12 +147,15 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
     previousParentId?: string | null,
   ) {
     const existing = yield* findByRevision(target, revisionId);
-    const parent = existing?.detail?.previous_parent_id ?? previousParentId;
+    // Null is a page too (the top), so it isn't what is missing.
+    const logged = existing?.detail?.previous_parent_id;
+    const parent = logged === undefined ? previousParentId : logged;
     if (existing) {
       if (parent !== undefined) {
         yield* sql`UPDATE activity SET ${sql.update({
           created_at: updatedAt,
           detail: serializeDetail({ previous_parent_id: parent }),
+          reviewed_at: null,
         })} WHERE id = ${existing.id}`;
       } else {
         yield* sql`DELETE FROM activity WHERE id = ${existing.id}`;
@@ -144,39 +173,111 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
     }
   });
 
-  const activity = ({
-    author,
-    since,
-    target,
-    reviewed,
-    limit = 50,
-    offset = 0,
-  }: ActivityQuery = {}): Effect.Effect<ActivityEntry[]> => {
+  const filterOf = ({ author, since, target, reviewed }: ActivityQuery) => {
     const where = [];
     if (author)
       where.push(
         author.toLowerCase() === "agent"
-          ? sql`author <> 'human'`
+          ? sql`author NOT IN ('human', ${SERVER_AUTHOR})`
           : sql`lower(author) = ${author.toLowerCase()}`,
       );
     if (since) where.push(sql`created_at >= ${since}`);
     if (target) where.push(sql`target = ${target}`);
     if (reviewed !== undefined)
       where.push(reviewed ? sql`reviewed_at IS NOT NULL` : sql`reviewed_at IS NULL`);
-    const filter = where.length ? sql`WHERE ${sql.and(where)}` : sql.literal("");
-    return run(
+    return where.length ? sql`WHERE ${sql.and(where)}` : sql.literal("");
+  };
+
+  const activity = ({ limit = 50, offset = 0, ...query }: ActivityQuery = {}): Effect.Effect<
+    ActivityEntry[]
+  > =>
+    run(
       Effect.flatMap(
-        sql`SELECT * FROM activity ${filter}
+        sql`SELECT ${ENTRY} FROM activity ${filterOf(query)}
             ORDER BY created_at DESC, id DESC
             LIMIT ${Math.max(1, Math.min(limit, 500))} OFFSET ${Math.max(0, offset)}`,
         (rows) => Effect.forEach(rows, decodeActivity),
       ),
     );
-  };
+
+  /** How many entries a query finds, every page of them. */
+  const activityCount = (query: ActivityQuery = {}): Effect.Effect<number> =>
+    Effect.map(
+      run(sql<{ count: number }>`SELECT COUNT(*) AS count FROM activity ${filterOf(query)}`),
+      ([row]) => row?.count ?? 0,
+    );
+
+  // One parameter however many ids there are: SQLite counts those.
+  const listed = (ids: readonly number[]) =>
+    sql`(SELECT value FROM json_each(${JSON.stringify(ids)}))`;
+
+  /** The entries with these ids, newest first; fails when one isn't there. */
+  const entriesOf = (ids: readonly number[]) =>
+    Effect.gen(function* () {
+      const rows = yield* sql`SELECT ${ENTRY} FROM activity WHERE id IN ${listed(ids)}
+                              ORDER BY created_at DESC, id DESC`;
+      const entries = yield* Effect.forEach(rows, decodeActivity);
+      const found = new Set(entries.map((e) => e.id));
+      const missing = ids.find((id) => !found.has(id));
+      if (missing !== undefined) return yield* new ActivityNotFound({ id: missing });
+      return entries;
+    });
+
+  /** Marks entries reviewed; one already marked keeps when it first was. */
+  const markReviewed = (ids: readonly number[]) =>
+    Effect.flatMap(
+      nowIso,
+      (now) => sql`UPDATE activity SET reviewed_at = ${now}
+                   WHERE id IN ${listed(ids)} AND reviewed_at IS NULL`,
+    );
+
+  const reviewActivity = (ids: readonly number[]) =>
+    run(
+      Effect.gen(function* () {
+        yield* entriesOf(ids);
+        yield* markReviewed(ids);
+        return yield* entriesOf(ids);
+      }).pipe(sql.withTransaction),
+    );
+
+  /**
+   * The page a move put its note under: the one the next move took it from, else where it is now.
+   * As stored, so one in the trash too; null at the top.
+   */
+  const parentAfter = (move: ActivityEntry) =>
+    Effect.gen(function* () {
+      const [next] = yield* sql<{ parent: string | null }>`
+        SELECT json_extract(detail, '$.previous_parent_id') AS parent FROM activity
+        WHERE target = ${move.target} AND id > ${move.id} AND ${sql.literal(IS_MOVE)}
+        ORDER BY id LIMIT 1`;
+      if (next) return next.parent;
+      const [note] = yield* sql<{ parent_id: string | null }>`
+        SELECT parent_id FROM notes WHERE id = ${move.target}`;
+      return note?.parent_id ?? null;
+    });
+
+  const viewNow = (id: string) =>
+    Effect.flatMap(
+      sql`SELECT name, query, layout, options FROM views WHERE id = ${id}`,
+      (rows): Effect.Effect<ViewSnapshot | null> =>
+        rows[0]
+          ? Effect.orDie(Schema.decodeUnknownEffect(SnapshotRow)(rows[0]))
+          : Effect.succeed(null),
+    );
+
+  /** A view's settings right after `entry`: those the next change took it from, else its own now. */
+  const viewAfter = (entry: ActivityEntry) =>
+    Effect.gen(function* () {
+      const rows = yield* sql`SELECT ${ENTRY} FROM activity
+        WHERE target = ${entry.target} AND id > ${entry.id} AND action = 'view.update'
+        ORDER BY id LIMIT 1`;
+      const next = rows[0] ? yield* decodeActivity(rows[0]) : undefined;
+      return next?.detail?.previous ?? (yield* viewNow(entry.target));
+    });
 
   /** Every entry, oldest first, as written to an export archive. */
   const allActivity: Effect.Effect<ActivityEntry[]> = run(
-    Effect.flatMap(sql`SELECT * FROM activity ORDER BY created_at ASC, id ASC`, (rows) =>
+    Effect.flatMap(sql`SELECT ${ENTRY} FROM activity ORDER BY created_at ASC, id ASC`, (rows) =>
       Effect.forEach(rows, decodeActivity),
     ),
   );
@@ -210,7 +311,56 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
       }).pipe(sql.withTransaction),
     );
 
-  return { append, foldRevision, dropRevision, activity, allActivity, importActivities };
+  const pageNamed = (id: string | null) =>
+    id === null
+      ? Effect.succeed(null)
+      : Effect.map(
+          sql<{ title: string }>`SELECT title FROM notes WHERE id = ${id}`,
+          ([page]): MovedPage => ({ id, title: page?.title ?? null }),
+        );
+
+  return {
+    append,
+    foldRevision,
+    dropRevision,
+    allActivity,
+    importActivities,
+    entriesOf,
+    markReviewed,
+    parentAfter,
+    viewAfter,
+    viewNow,
+
+    /** What the store offers of the log: reading it, and marking it reviewed. */
+    reads: {
+      activity,
+      activityCount,
+      reviewActivity,
+      activityEntry: (id: number) => run(Effect.map(entriesOf([id]), ([entry]) => entry!)),
+
+      /** The pages a move took its note from and to; null for an entry that isn't one. */
+      pagesOf: (entry: ActivityEntry) =>
+        run(
+          Effect.gen(function* () {
+            const from = entry.detail?.previous_parent_id;
+            if (from === undefined) return null;
+            return {
+              from: yield* pageNamed(from),
+              to: yield* pageNamed(yield* parentAfter(entry)),
+            };
+          }),
+        ),
+
+      /** A view's settings before and after a change of them; null for an entry that isn't one. */
+      settingsOf: (entry: ActivityEntry) =>
+        run(
+          Effect.gen(function* () {
+            const from = entry.detail?.previous;
+            return from ? { from, to: yield* viewAfter(entry) } : null;
+          }),
+        ),
+    },
+  };
 };
 
 export type ActivityLog = ReturnType<typeof makeActivity>;

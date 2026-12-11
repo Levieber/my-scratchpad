@@ -44,31 +44,48 @@ const SIGN_TONE: Record<Kind, string> = {
 
 const meta = "text-xs text-muted-foreground";
 
+export type FromTo = { from: unknown; to: unknown };
+
 // A changed title, kind or tag list as text.
 const show = (v: unknown): string => {
   if (Array.isArray(v)) return v.map((t) => `#${String(t)}`).join(" ") || "none";
   return typeof v === "string" ? v : "none";
 };
 
-/** What a revision changed, as History's Diff: its title, kind or tags, then its text's diff. */
-export function HistoryDiff({ diff }: { diff: NoteDiff }) {
-  const fields = Object.entries(diff.changes);
+/** What became of things that have a value before and after: a title, the tags, a view's layout. */
+export function FieldChanges({ changes }: { changes: Record<string, FromTo> }) {
+  const fields = Object.entries(changes);
+  if (fields.length === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-border bg-background px-3 py-1.5 text-xs text-muted-foreground">
+      {fields.map(([field, c]) => (
+        <p key={field} className="wrap-anywhere">
+          {field}: <del className="text-destructive">{show(c.from)}</del> →{" "}
+          <ins className="font-semibold text-success no-underline">{show(c.to)}</ins>
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * What a revision changed, as History's Diff: its title, kind or tags, then its text's diff, whose
+ * `label` tells it from others on the page.
+ */
+export function HistoryDiff({
+  diff,
+  label = "Changes to the text",
+}: {
+  diff: NoteDiff;
+  label?: string;
+}) {
   return (
     <>
-      {fields.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-border bg-background px-3 py-1.5 text-xs text-muted-foreground">
-          {fields.map(([field, c]) => (
-            <p key={field}>
-              {field}: <del className="text-destructive">{show(c.from)}</del> →{" "}
-              <ins className="font-semibold text-success no-underline">{show(c.to)}</ins>
-            </p>
-          ))}
-        </div>
-      )}
+      <FieldChanges changes={diff.changes} />
       {diff.diff ? (
         <figure
           className="m-0 overflow-auto rounded-md border border-border bg-background font-mono text-caption"
-          aria-label="Changes to the text"
+          aria-label={label}
         >
           {diffRows(diff.diff).map((row, i) =>
             row.kind === "hunk" ? (

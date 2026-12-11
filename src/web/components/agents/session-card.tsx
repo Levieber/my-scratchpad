@@ -1,0 +1,114 @@
+import { BotIcon, CheckIcon, ChevronRightIcon, Undo2Icon } from "lucide-react";
+import { useId } from "react";
+
+import { type ActivitySession, canRevert, changeNames } from "@/shared/activity";
+import { ChangeRow } from "@/web/components/agents/change-row";
+import { Button } from "@/web/components/shell/button";
+import { DisclosureButton } from "@/web/components/shell/disclosure-button";
+import { MetaBadge } from "@/web/components/shell/meta-badge";
+import { useAgentActions } from "@/web/hooks/agents.hook";
+import { useOnline } from "@/web/hooks/online.hook";
+import { useTrash } from "@/web/hooks/trash.hook";
+import { touched, unreviewed } from "@/web/lib/agents";
+import { ago, plural } from "@/web/lib/listing";
+import { cn } from "@/web/lib/utils";
+
+/**
+ * One agent's changes made together: who, how many, when and to what; opened, each change. It is
+ * reviewed or undone whole from here, opened or not.
+ */
+export function SessionCard({
+  session,
+  open,
+  onOpenChange,
+}: {
+  session: ActivitySession;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { author, entries, ended_at } = session;
+  const { busy, review, revert } = useAgentActions();
+  const disabled = !useOnline() || busy;
+  const id = useId();
+  const left = unreviewed(entries);
+  const names = changeNames(entries);
+  const trash = useTrash();
+  const trashed = new Set([...(trash?.notes ?? []), ...(trash?.views ?? [])].map((t) => t.id));
+  return (
+    <li className="min-w-0 rounded-lg border border-border bg-card px-3.5 max-wide:px-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+        <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
+          <DisclosureButton
+            id={id}
+            size="sm"
+            aria-expanded={open}
+            aria-controls={open ? `${id}-changes` : undefined}
+            // Wraps rather than cut an agent's name short on a phone.
+            className="-ml-1.5 h-auto min-h-8 max-w-full justify-start gap-1.5 self-start px-1.5 py-1"
+            onClick={() => onOpenChange(!open)}
+          >
+            <ChevronRightIcon className={cn("text-muted-foreground", open && "rotate-90")} />
+            <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+              <MetaBadge variant="secondary" className="max-w-44 min-w-0">
+                <BotIcon />
+                <span className="min-w-0 truncate">{author}</span>
+              </MetaBadge>
+              <span className="text-caption font-normal text-muted-foreground tabular-nums">
+                {plural(entries.length, "change", "changes")} · {ago(ended_at)}
+              </span>
+            </span>
+          </DisclosureButton>
+          <p className="pl-6 text-sm wrap-anywhere">{touched(session)}</p>
+        </div>
+        <span className="flex max-w-full flex-wrap items-center gap-1.5">
+          {left.length > 0 ? (
+            <Button
+              variant="outline"
+              size="sm"
+              aria-describedby={id}
+              disabled={disabled}
+              onClick={() => review(left)}
+            >
+              <CheckIcon />
+              <span>
+                Mark <span className="max-wide:sr-only">session</span> reviewed
+              </span>
+            </Button>
+          ) : (
+            <span className="px-1 text-xs text-muted-foreground">Reviewed</span>
+          )}
+          {entries.some(canRevert) && (
+            <Button
+              variant="outline"
+              size="sm"
+              destructive
+              aria-describedby={id}
+              disabled={disabled}
+              onClick={() => revert(entries)}
+            >
+              <Undo2Icon />
+              <span>
+                Revert <span className="max-wide:sr-only">session</span>
+              </span>
+            </Button>
+          )}
+        </span>
+      </div>
+      {open && (
+        <ul id={`${id}-changes`} aria-label={`Changes by ${author}`} className="min-w-0">
+          {entries.map((e) => (
+            <ChangeRow
+              key={e.id}
+              entry={e}
+              name={names.get(e.id)!}
+              trashed={trashed.has(e.target)}
+              disabled={disabled}
+              onReview={() => review([e])}
+              onRevert={() => revert([e])}
+            />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}

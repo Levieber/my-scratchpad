@@ -262,13 +262,17 @@ describe("activity log: every write recorded", () => {
     expect(all.map((e) => [e.action, e.author, e.target])).toEqual([
       ["note.unpin", "human", hub.id],
       ["note.pin", "claude-code", hub.id],
-      ["note.unshare", "human", linked.id],
       ["note.unshare", "human", hub.id],
+      ["note.unshare", "human", linked.id],
       ["note.share", "claude-code", linked.id],
       ["note.share", "claude-code", hub.id],
       ["note.create", "human", hub.id],
       ["note.create", "human", linked.id],
     ]);
+
+    // What brought a link in is kept, for undoing: it goes with that one.
+    expect(all[2]!.detail).toBeNull();
+    expect(all[3]!.detail).toEqual({ via: hub.id });
 
     // Share tokens must NEVER appear anywhere in activity entries
     const serialized = JSON.stringify(all);
@@ -345,6 +349,8 @@ describe("activity log: folding and expiry", () => {
 
     await advance((TRASH_DAYS + 1) * 24 * 60 * 60 * 1000);
     expect(await store((s) => s.purgeExpired)).toEqual({ notes: 1, views: 1 });
+    // The server's own doing, which no agent has to answer for.
+    expect(await store((s) => s.activityCount({ author: "agent" }))).toBe(0);
 
     const all = await store((s) => s.activity());
     expect(all.slice(0, 2).map((e) => [e.action, e.target])).toEqual(

@@ -46,3 +46,15 @@ export async function openHistory(page: Page) {
   }
   await page.getByRole("region", { name: "History" }).getByRole("listitem").first().waitFor();
 }
+
+/** Opens the latest session of `author`'s changes on the Agents page. */
+export async function openSession(page: Page, author: string) {
+  await page
+    .getByRole("button", { name: new RegExp(`^${author} `) })
+    .first()
+    .click();
+  await page
+    .getByRole("list", { name: `Changes by ${author}` })
+    .first()
+    .waitFor();
+}

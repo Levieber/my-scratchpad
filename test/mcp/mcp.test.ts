@@ -497,13 +497,14 @@ describe("MCP server", () => {
 
     const byTarget = await call("scratchpad_activity", { target: note.data.id, author: "agent" });
     expect(byTarget.isError).toBe(false);
-    expect(
-      byTarget.data.map((e: { action: string; author: string }) => [e.action, e.author]),
-    ).toEqual([
-      ["note.pin", "claude-code"],
-      ["note.create", "claude-code"],
+    // One session: the same grouping as `pad activity` and the PWA (shared/activity.ts).
+    const [session] = byTarget.data;
+    expect(byTarget.data).toHaveLength(1);
+    expect(session.author).toBe("claude-code");
+    expect(session.entries).toMatchObject([
+      { action: "note.pin", title: "Activity MCP", reviewed_at: null },
+      { action: "note.create", title: "Activity MCP", reviewed_at: null },
     ]);
-    expect(byTarget.data[0].reviewed_at).toBeNull();
 
     const reviewed = await call("scratchpad_activity", { target: note.data.id, reviewed: true });
     expect(reviewed.data).toEqual([]);
