@@ -85,7 +85,7 @@ describeE2E("the workspace", () => {
     await pages.getByRole("link", { name: "Tomatoes" }).waitFor();
 
     // The links under the navigation, then the status and the theme.
-    for (const name of ["Shared", "Trash", "Settings", "API"])
+    for (const name of ["Agents", "Shared", "Trash", "Settings", "API"])
       await rail(page).getByRole("link", { name }).waitFor();
     await rail(page).getByRole("button", { name: "Export all" }).waitFor();
     await rail(page).getByRole("radiogroup", { name: "Theme" }).waitFor();

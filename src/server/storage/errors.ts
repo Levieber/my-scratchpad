@@ -18,6 +18,10 @@ export class EditRefused extends Schema.TaggedError<EditRefused>()("EditRefused"
   index: Schema.Number,
   count: Schema.optionalKey(Schema.Number),
 }) {}
+/** No activity entry has this id: never written, or an edit taken back since (it is dropped). */
+export class ActivityNotFound extends Schema.TaggedError<ActivityNotFound>()("ActivityNotFound", {
+  id: Schema.Number,
+}) {}
 export class RevisionNotFound extends Schema.TaggedError<RevisionNotFound>()("RevisionNotFound", {
   id: Schema.Number,
 }) {}

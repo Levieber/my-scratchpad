@@ -9,7 +9,7 @@ import * as fc from "fast-check";
 import type { Page } from "@/shared/pages";
 import { type HistoryPort, Router } from "@/web/lib/router";
 
-const PAGES = ["home", "notes", "shared", "trash", "settings"] as const;
+const PAGES = ["home", "notes", "agents", "shared", "trash", "settings"] as const;
 const QUERIES = ["", "#task", "#work", "alpha"] as const;
 const LAYOUTS = ["list", "grid", "board", "table"] as const;
 const NOTES = ["n1", "n2", "n3"] as const;
@@ -91,13 +91,15 @@ function parseHref(href: string) {
   const page: Page =
     url.pathname === "/notes"
       ? "notes"
-      : url.pathname === "/shared"
-        ? "shared"
-        : url.pathname === "/trash"
-          ? "trash"
-          : url.pathname === "/settings"
-            ? "settings"
-            : "home";
+      : url.pathname === "/agents"
+        ? "agents"
+        : url.pathname === "/shared"
+          ? "shared"
+          : url.pathname === "/trash"
+            ? "trash"
+            : url.pathname === "/settings"
+              ? "settings"
+              : "home";
   if (page !== "notes" && page !== "home")
     return { page, q: "", layout: null, note: null, view: null, space: null };
   const q = url.searchParams.get("q") ?? "";

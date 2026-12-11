@@ -6,7 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import { id, ifMatch, limit } from "@/cli/flags";
-import { line } from "@/cli/format";
+import { diffLines, line } from "@/cli/format";
 import { out, reported } from "@/cli/root";
 import { Client } from "@/client/client";
 import { revisionContent } from "@/shared/revisions";
@@ -41,10 +41,7 @@ export const diff = Command.make(
       to: Option.getOrUndefined(a.to),
       since: Option.getOrUndefined(a.since),
     });
-    const fields = Object.entries(d.changes).map(
-      ([field, c]) => `${field}: ${JSON.stringify(c.from)} → ${JSON.stringify(c.to)}`,
-    );
-    yield* out(d, () => [...fields, d.diff.trimEnd()].filter(Boolean).join("\n") || "(no changes)");
+    yield* out(d, () => diffLines(d) || "(no changes)");
   }, reported),
 ).pipe(Command.withDescription("What changed (default: the latest change)"));
 

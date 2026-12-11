@@ -18,7 +18,7 @@ src/
   server/       The HTTP API: routes.ts (one `resource` per path), resource.ts, http.ts (reading requests, answering),
                 docs/ (openapi.ts at /openapi.json, llms.ts at /llms.txt), pages.ts (the PWA under its CSP).
     storage/    SQLite + FTS5 through effect/sql, the only code that touches the database; knows nothing about HTTP.
-                One file per area (notes, revisions, views, pins, shares, trash, transfer), composed by store.ts; migrations.ts.
+                One file per area (notes, revisions, views, pins, shares, trash, transfer, activity, revert), composed by store.ts; migrations.ts.
   client/       The `Client` service over HTTP, used by the CLI and the MCP server.
   config/       Every env var and file under ~/.config/scratchpad, as Effect Config.
   cli/          `pad` (effect/cli): commands/ holds one file per area.
@@ -90,6 +90,10 @@ Schema changes are named migrations in `src/server/storage/migrations.ts`, appli
 ## History
 
 Every create and content change (title, body, tags; not pinning, which lives in `pins` and leaves `updated_at` alone) is written to `note_revisions` in the same transaction, attributed to the request's `X-Pad-Author`. Saves by one author within `REVISION_WINDOW_MS` (5 minutes) fold into the latest revision, so autosave records sessions, not keystrokes. Each revision stores its full content, so diffs are computed on read and any revision can be restored with a plain PATCH.
+
+### Reverting
+
+`POST /api/activity/revert` (`server/storage/revert.ts`) undoes activity entries, newest first, each by its inverse through the same storage functions a person's write uses, as `human`. It never overwrites a later change: an entry is undone only while what it left is still there (an edit's revision is the note's content, a move's page is its page, a view has its settings), and a delete, share or pin only while the person hasn't chosen again since. What is already as it was counts as undone, so asking twice is safe. Anything else is left whole and answered in `needs_hand` with a reason (`REVERT_REASONS` in `shared/activity.ts`), and the rest still goes. A new kind of activity entry needs its inverse here: the `switch` on its action doesn't compile without one.
 
 ### The trash
 

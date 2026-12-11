@@ -10,6 +10,7 @@ describe("pageOf", () => {
     expect(pageOf("/notes/")).toBe("notes");
     expect(pageOf("/shared")).toBe("shared");
     expect(pageOf("/shared/")).toBe("shared");
+    expect(pageOf("/agents")).toBe("agents");
     expect(pageOf("/trash")).toBe("trash");
     expect(pageOf("/trash/")).toBe("trash");
     expect(pageOf("/settings")).toBe("settings");
@@ -35,6 +36,7 @@ describe("shareTokenOf", () => {
       "/",
       "/notes",
       "/shared",
+      "/agents",
       "/trash",
       "/settings",
       "/s/",

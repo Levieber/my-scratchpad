@@ -274,6 +274,8 @@ export const makeNotes = (
     author = "human",
     /** Checked inside the write's transaction, so no other write can slip past it. */
     ifMatch: (current: Note) => boolean = () => true,
+    /** `fold: false`: a revision of its own, however soon after its author's last. */
+    { fold = true }: { fold?: boolean } = {},
   ) =>
     run(
       Effect.gen(function* () {
@@ -313,7 +315,7 @@ export const makeNotes = (
         })} WHERE id = ${id}`;
         const previousParent = parentChanged ? cur.parent_id : undefined;
         if (contentChanged) {
-          const rev = yield* record(next, author);
+          const rev = yield* record(next, author, { fold });
           if (rev.kind === "created")
             yield* activity.append({
               created_at: next.updated_at,

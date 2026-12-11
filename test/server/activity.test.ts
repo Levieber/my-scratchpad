@@ -345,6 +345,8 @@ describe("activity log: folding and expiry", () => {
 
     await advance((TRASH_DAYS + 1) * 24 * 60 * 60 * 1000);
     expect(await store((s) => s.purgeExpired)).toEqual({ notes: 1, views: 1 });
+    // The server's own doing, which no agent has to answer for.
+    expect(await store((s) => s.activityCount({ author: "agent" }))).toBe(0);
 
     const all = await store((s) => s.activity());
     expect(all.slice(0, 2).map((e) => [e.action, e.target])).toEqual(

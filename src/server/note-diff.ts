@@ -36,6 +36,15 @@ function fieldChanges(from: FullRevision | null, to: FullRevision): NoteDiff["ch
 const revisionLabel = (r: FullRevision | null) =>
   r ? `revision ${r.id} (${r.updated_at}, ${r.author})` : "empty";
 
+/** `to` against `from` (null: the empty note before any), as a diff. */
+export const revisionDiff = (from: FullRevision | null, to: FullRevision): NoteDiff => ({
+  note_id: to.note_id,
+  from: from && withoutBody(from),
+  to: withoutBody(to),
+  changes: fieldChanges(from, to),
+  diff: unifiedDiff(from?.body ?? "", to.body, [revisionLabel(from), revisionLabel(to)]),
+});
+
 /**
  * Two revisions of a note: `to` (default the latest) against `from` (default the one before
  * `to`), or against the note as it was at `since`, to see what changed after a given time.
@@ -72,11 +81,5 @@ export const noteDiff = Effect.fnUntraced(function* (
             ? store.latestRevision(noteId, new Date(sinceTime).toISOString())
             : store.previousRevision(noteId, to.id),
         );
-  return {
-    note_id: noteId,
-    from: from && withoutBody(from),
-    to: withoutBody(to),
-    changes: fieldChanges(from, to),
-    diff: unifiedDiff(from?.body ?? "", to.body, [revisionLabel(from), revisionLabel(to)]),
-  } satisfies NoteDiff;
+  return revisionDiff(from, to);
 });

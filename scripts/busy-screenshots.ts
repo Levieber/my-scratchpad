@@ -7,7 +7,7 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { type Busy, seedBusy } from "@test/e2e/busy-seed";
-import { openHistory, openPages, openRail, still } from "@test/e2e/steps";
+import { openHistory, openPages, openRail, openSession, still } from "@test/e2e/steps";
 import type { Page } from "playwright-core";
 
 import { type Scenario, type Shot, shoot } from "./screenshots";
@@ -128,6 +128,14 @@ const scenario: Scenario<Busy> = {
           await page.getByRole("figure", { name: "Changes to the text" }).waitFor();
         }),
       ),
+      ...at([320, 1280, 1920], {
+        name: "agents",
+        path: "/agents",
+        act: async (page) => {
+          await openSession(page, "claude-code");
+          await page.getByRole("figure").first().waitFor();
+        },
+      }),
     ];
   },
 };

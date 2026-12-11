@@ -205,7 +205,7 @@ const Diff = tool(
 
 const Activity = tool(
   "scratchpad_activity",
-  "List writes to the scratchpad (notes, views, shares, pins), newest first: who changed what, when, and whether it has been reviewed.",
+  "List writes to the scratchpad (notes, views, shares, pins), newest first: who changed what, when, and whether the user has reviewed it. They come as sessions: one author's writes with no gap over 30 minutes. `limit` and `offset` count writes, so the last session may go on past them.",
   {
     author: Schema.optional(
       described(Schema.String, "human, agent (anyone who isn't the human), or an author's name"),

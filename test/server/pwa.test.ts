@@ -118,7 +118,7 @@ describe("PWA icons", () => {
 describe("PWA pages", () => {
   test("each page's address serves the app, so a reload or a bookmark opens it", async () => {
     const home = await (await get("/")).text();
-    for (const path of ["/shared", "/trash", "/settings"]) {
+    for (const path of ["/agents", "/shared", "/trash", "/settings"]) {
       const res = await get(path);
       expect([path, res.status, res.headers.get("content-type")]).toEqual([
         path,

@@ -1,5 +1,5 @@
 // Browser client for the same HTTP API the CLI and agents use.
-import type { ActivityEntry } from "@/shared/activity";
+import type { ActivityChange, ActivityEntry, RevertResult } from "@/shared/activity";
 import type { ExportArchive, ImportLimits, ImportResult } from "@/shared/archive";
 import type { Health } from "@/shared/build";
 import type {
@@ -24,6 +24,7 @@ import { ifMatchHeader } from "@/shared/versions";
 import { exportPath } from "@/web/lib/transfer";
 
 export type {
+  ActivityChange,
   ActivityEntry,
   FullRevision,
   NewView,
@@ -31,6 +32,7 @@ export type {
   NoteDiff,
   NoteInput,
   ResolvedLink,
+  RevertResult,
   Revision,
   Share,
   SharedNote,
@@ -137,17 +139,18 @@ type ListArgs = Partial<Record<"q" | "parent" | "space", string | null>> & {
   offset?: number;
 };
 
-const listParams = (q: ListArgs) =>
+/** The arguments given, as a query string's. */
+const params = (q: Record<string, string | number | boolean | null | undefined>) =>
   new URLSearchParams(Object.entries(q).flatMap(([k, v]) => (v ? [[k, String(v)]] : [])));
 
 export const api = {
   // Author and tags travel inside `q` as operators (shared/query.ts). `parent`: only the notes
   // under that page, `space` in that Space; `none` for those at the top, or in no Space. What is
   // empty (or 0, or false) is left out.
-  list: (q: ListArgs) => req<Note[]>("GET", `/api/notes?${listParams(q)}`),
+  list: (q: ListArgs) => req<Note[]>("GET", `/api/notes?${params(q)}`),
   /** How many notes the search finds, every page of them. */
   count: (q: string, space: string | null = null) =>
-    req<{ count: number }>("GET", `/api/notes/count?${listParams({ q, space })}`),
+    req<{ count: number }>("GET", `/api/notes/count?${params({ q, space })}`),
   get: (id: string) => req<Note>("GET", `/api/notes/${id}`),
   backlinks: (id: string) => req<Note[]>("GET", `/api/notes/${id}/backlinks`),
   links: (id: string) => req<ResolvedLink[]>("GET", `/api/notes/${id}/links`),
@@ -205,34 +208,21 @@ export const api = {
   revision: (id: string, rev: number) =>
     req<FullRevision>("GET", `/api/notes/${id}/revisions/${rev}`),
   diff: (id: string, to: number) => req<NoteDiff>("GET", `/api/notes/${id}/diff?to=${to}`),
-  activity: (q: { limit?: number } = {}) => {
-    const p = new URLSearchParams();
-    if (q.limit) p.set("limit", String(q.limit));
-    const search = p.toString();
+  activity: (q: { author?: string; limit?: number; offset?: number } = {}) => {
+    const search = params(q).toString();
     return req<ActivityEntry[]>("GET", search ? `/api/activity?${search}` : "/api/activity");
   },
+  /** How many of the agents' changes nobody has reviewed. */
+  unreviewedCount: () =>
+    req<{ count: number }>("GET", "/api/activity/count?author=agent&reviewed=false"),
+  activityChange: (id: number) => req<ActivityChange>("GET", `/api/activity/${id}`),
+  reviewActivity: (ids: readonly number[]) =>
+    req<{ reviewed: ActivityEntry[] }>("POST", "/api/activity/reviewed", { ids }),
+  revertActivity: (ids: readonly number[]) =>
+    req<RevertResult>("POST", "/api/activity/revert", { ids }),
   /** Every note a search lists (all, for none), with their history unless off, the trash if asked. */
   exportArchive: (q: string, history: boolean, deleted = false) =>
     req<ExportArchive>("GET", exportPath(q, history, deleted)),
   importLimits: () => req<ImportLimits>("GET", "/api/import"),
   importArchive: (archive: unknown) => req<ImportResult>("POST", "/api/import", archive),
 };
-
-/**
- * A shared note, as anyone holding its link reads it: no token, no author, nothing to report
- * about the connection, since the page that asks shows no app (components/share/shared-page.tsx).
- */
-export async function sharedNote(shareToken: string): Promise<SharedNote> {
-  let res: Response;
-  try {
-    res = await fetch(`/api/shared/${encodeURIComponent(shareToken)}`);
-  } catch {
-    throw new Offline();
-  }
-  const data: unknown = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const { code, message } = readError(data);
-    throw new ApiError(res.status, code, message ?? code ?? res.statusText);
-  }
-  return data as SharedNote;
-}

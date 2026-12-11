@@ -49,6 +49,7 @@ export const resourceWith = (token: Redacted.Redacted | undefined) => {
               `edits[${e.index}]: its old text ${e.count ? `is in the note ${e.count} times` : "isn't in the note"}`,
             ),
           ),
+        ActivityNotFound: () => Effect.succeed(errorJson("activityNotFound", 404)),
         RevisionNotFound: () => Effect.succeed(errorJson("revisionNotFound", 404)),
         ViewNotFound: () => Effect.succeed(errorJson("viewNotFound", 404)),
         ViewExists: () => Effect.succeed(errorJson("viewExists", 409)),

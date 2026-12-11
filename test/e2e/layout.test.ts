@@ -2,6 +2,7 @@
 // approximated from the CSS (test/web/styles.test.ts holds what the CSS alone can prove).
 import { expect, test } from "bun:test";
 
+import { openSession } from "@test/e2e/steps";
 import {
   describeE2E,
   eventually,
@@ -92,6 +93,10 @@ describeE2E("layout", () => {
       await page.getByRole("heading", { level: 1, name: "Home" }).waitFor();
       screens["home"] = await violations(page);
 
+      await page.goto("/agents");
+      await openSession(page, "agent");
+      screens["agents"] = await violations(page);
+
       await page.goto("/shared");
       await page.getByRole("heading", { level: 1, name: "Shared" }).waitFor();
       screens["shared"] = await violations(page);
@@ -116,6 +121,7 @@ describeE2E("layout", () => {
         "history read": [],
         "history changes": [],
         home: [],
+        agents: [],
         shared: [],
         trash: [],
         settings: [],

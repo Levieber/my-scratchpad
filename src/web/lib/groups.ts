@@ -174,5 +174,3 @@ export function spaceChoices(
   const spaces = [...ids].map((id) => ({ id, label: nameOf(names, id) })).toSorted(byLabel);
   return { spaces, none };
 }
-
-export type SpaceChoices = NonNullable<ReturnType<typeof spaceChoices>>;

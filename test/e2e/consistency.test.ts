@@ -27,13 +27,14 @@ const iconOnly = (page: Page) =>
 describeE2E("consistency", () => {
   const app = useApp();
 
-  test("the rail's Shared, Trash, Settings, Export and API look alike", async () => {
+  test("the rail's Agents, Shared, Trash, Settings, Export and API look alike", async () => {
     await app.api.create({ title: "Footer" });
     const page = await app.open();
     // The utility links sit together in the rail (#113, #115).
     const footer = rail(page);
-    const [shared, trash, settings, exportAll, api] = await Promise.all(
+    const [agents, shared, trash, settings, exportAll, api] = await Promise.all(
       [
+        footer.getByRole("link", { name: "Agents" }),
         footer.getByRole("link", { name: "Shared" }),
         footer.getByRole("link", { name: "Trash" }),
         footer.getByRole("link", { name: "Settings" }),
@@ -41,6 +42,7 @@ describeE2E("consistency", () => {
         footer.getByRole("link", { name: "API" }),
       ].map(look),
     );
+    expect(agents).toEqual(settings);
     expect(shared).toEqual(settings);
     expect(trash).toEqual(settings);
     expect(exportAll).toEqual(settings);
@@ -94,6 +96,7 @@ describeE2E("consistency", () => {
     ["Home", "/"],
     ["the list", "/notes"],
     ["a note", "/?note="],
+    ["Agents", "/agents"],
     ["Shared", "/shared"],
     ["Trash", "/trash"],
     ["Settings", "/settings"],

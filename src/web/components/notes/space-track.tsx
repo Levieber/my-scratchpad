@@ -1,10 +1,19 @@
-import { SpacePicker } from "@/web/components/notes/space-picker";
 import { Segmented, SegmentedItem } from "@/web/components/shell/choice";
+import { ChoicePicker } from "@/web/components/shell/choice-picker";
 import { useNotes } from "@/web/hooks/notes.hook";
 import { useSearch } from "@/web/hooks/search.hook";
 import { useSpaceNames } from "@/web/hooks/spaces.hook";
 import { useWide } from "@/web/hooks/wide.hook";
 import { NO_SPACE, spaceChoices } from "@/web/lib/groups";
+
+const WORDS = {
+  label: "Space:",
+  pick: "Pick a Space",
+  find: "Find a Space",
+  list: "Spaces",
+  all: "All spaces",
+  missing: "No Space is called",
+};
 
 /**
  * Which Space the notes keep to (#25): All, each Space the search holds notes in, or the notes in
@@ -23,7 +32,16 @@ export function SpaceTrack() {
     value: space ?? "",
     onValueChange: (next: string) => setSpace(next || null),
   };
-  if (choices.spaces.length > most) return <SpacePicker choices={choices} {...choice} />;
+  if (choices.spaces.length > most) {
+    return (
+      <ChoicePicker
+        words={WORDS}
+        choices={choices.spaces}
+        last={choices.none ? { id: "none", label: NO_SPACE } : undefined}
+        {...choice}
+      />
+    );
+  }
   return (
     // Short of room, its names are cut short rather than run past its end.
     <Segmented aria-label="Space" className="max-w-full flex-initial" {...choice}>

@@ -1,8 +1,29 @@
-// A shared note as its page shows it: where each link leads, whether anything is left out, and
+// A shared note as its page reads and shows it: where each link leads, whether anything is left out, and
 // its embedded views' notes as the layouts take them.
 import type { SharedListedNote, SharedNote } from "@/shared/domain";
+import { readError } from "@/shared/errors";
 import { noteLinks } from "@/shared/links";
 import type { Listed } from "@/web/hooks/listed.hook";
+import { ApiError, Offline } from "@/web/lib/api";
+
+/**
+ * A shared note, as anyone holding its link reads it: no token, no author, nothing to report
+ * about the connection, since the page that asks shows no app (components/share/shared-page.tsx).
+ */
+export async function sharedNote(shareToken: string): Promise<SharedNote> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/shared/${encodeURIComponent(shareToken)}`);
+  } catch {
+    throw new Offline();
+  }
+  const data: unknown = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const { code, message } = readError(data);
+    throw new ApiError(res.status, code, message ?? code ?? res.statusText);
+  }
+  return data as SharedNote;
+}
 
 /** The page each `[[target]]` leads to; a target that isn't here leads nowhere. */
 export const linkPaths = (note: SharedNote) =>

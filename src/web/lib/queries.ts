@@ -47,6 +47,11 @@ export const keys = {
   trash: [server, "trash"] as const,
   /** Recent activity entries, used to show who deleted an item in Trash. */
   activity: [server, "activity"] as const,
+  /** The agents' changes, every page read so far. */
+  agentActivity: [server, "activity", "agents"] as const,
+  unreviewed: [server, "activity", "unreviewed"] as const,
+  /** What a change did, as it was at `at` (an edit made again within the window moves it). */
+  change: (id: number, at: string) => [server, "activity", "change", id, at] as const,
   /** A note's link and what its embedded views would share with it. */
   sharePreview: (id: string) => [server, "shares", "preview", id] as const,
   /** A shared note as a visitor reads it. */

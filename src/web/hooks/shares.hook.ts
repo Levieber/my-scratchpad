@@ -4,17 +4,10 @@ import { toast } from "sonner";
 
 import { listedNote } from "@/web/hooks/notes.hook";
 import { useParentTitles } from "@/web/hooks/pages.hook";
-import {
-  api,
-  ApiError,
-  type Note,
-  Offline,
-  type Share,
-  sharedNote,
-  unlessGone,
-} from "@/web/lib/api";
+import { api, ApiError, type Note, Offline, type Share, unlessGone } from "@/web/lib/api";
 import { handle } from "@/web/lib/failures";
 import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
+import { sharedNote } from "@/web/lib/shared-note";
 import { Store } from "@/web/lib/store";
 
 const EMPTY: Share[] = [];

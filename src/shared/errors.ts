@@ -21,6 +21,7 @@ export const ERROR_MESSAGES = {
   ambiguousMatch:
     "An edit's old text is in the note more than once; add context to it, or send replace_all: true",
   revisionNotFound: "Revision not found",
+  activityNotFound: "No activity entry has this id; nothing was changed",
   viewNotFound: "View not found",
   viewExists: "A view with this name already exists",
   viewNameInTrash:

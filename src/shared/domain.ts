@@ -292,6 +292,7 @@ export const ActivityEntry = Schema.Struct({
   author: Schema.String,
   action: ActivityAction,
   target: Schema.String,
+  title: Schema.NullOr(Schema.String),
   detail: Schema.NullOr(ActivityDetail),
   reviewed_at: Schema.NullOr(Schema.String),
 });

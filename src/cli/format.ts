@@ -1,5 +1,5 @@
 // How `pad` prints a note for a person. Pure, so it can be tested without a terminal.
-import type { FullRevision, Note, Space } from "@/shared/domain";
+import type { FullRevision, Note, NoteDiff, Space } from "@/shared/domain";
 
 const ago = (iso: string) => {
   const s = (Date.now() - Date.parse(iso)) / 1000;
@@ -27,6 +27,17 @@ export const full = (n: Note) =>
 /** One past revision with its header and body, for reading. */
 export const fullRevision = (r: FullRevision) =>
   `${r.title}\nid: ${r.note_id} · rev ${r.id} · by ${r.author} · ${r.updated_at}${r.tags.length ? " · #" + r.tags.join(" #") : ""}\n\n${r.body}`;
+
+/** What changed between two revisions: its fields, then its text. */
+export const diffLines = (d: NoteDiff) =>
+  [
+    ...Object.entries(d.changes).map(
+      ([field, c]) => `${field}: ${JSON.stringify(c.from)} → ${JSON.stringify(c.to)}`,
+    ),
+    d.diff.trimEnd(),
+  ]
+    .filter(Boolean)
+    .join("\n");
 
 /** One line per Space, for `pad spaces`. */
 export const spaceLine = (s: Space) => {

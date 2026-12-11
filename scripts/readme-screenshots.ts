@@ -4,7 +4,7 @@
 // made up, and written by a person and two agents, as the scratchpad is used.
 import { join } from "node:path";
 
-import { openPages, openRail } from "@test/e2e/steps";
+import { openPages, openRail, openSession } from "@test/e2e/steps";
 import type { Api } from "@test/support";
 import type { Page } from "playwright-core";
 
@@ -121,6 +121,16 @@ const scenario: Scenario<Awaited<ReturnType<typeof seed>>> = {
     };
     // Shown about 420 px wide in the README's gallery: twice the pixels would only weigh more.
     const gallery = { scale: 1 };
+    // What an agent changed in a session, open to its edit's diff.
+    const agents = {
+      ...gallery,
+      path: "/agents",
+      act: async (page: Page) => {
+        await openSession(page, "claude-code");
+        await page.getByRole("figure").first().waitFor();
+        await page.mouse.move(640, 0);
+      },
+    };
     return [
       { name: "app", ...app },
       { name: "app-dark", ...app, dark: true },
@@ -175,6 +185,8 @@ const scenario: Scenario<Awaited<ReturnType<typeof seed>>> = {
         height: 560,
         act: (page) => page.getByText("Set up the status page").waitFor(),
       },
+      { name: "agents", ...agents, height: 720 },
+      { name: "agents-phone", ...agents, width: 390, height: 844 },
       { name: "phone", ...openPlan, width: 390, height: 844, scale: 1 },
       {
         name: "shared",
