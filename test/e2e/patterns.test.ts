@@ -39,6 +39,19 @@ describeE2E("WAI-ARIA patterns", () => {
     expect(await patternProblems(page, OPEN_MENU, "menu")).toEqual([]);
   });
 
+  test("the menu of a deep note's hidden pages", async () => {
+    let parent: string | null = null;
+    for (const title of ["Path one", "Path two", "Path three", "Path four"])
+      parent = (await app.api.create({ title, parent_id: parent })).id;
+    const page = await app.open(1280, `/?note=${parent}`);
+    await page.getByRole("button", { name: "Hidden pages in path" }).waitFor();
+    // The page its first item opens never arrives: once there, with one page above it, no page is
+    // hidden and the trigger is gone, so where an item's Enter puts focus couldn't be read.
+    await page.route(/\/api\/notes\/[^/?]+$/, () => {});
+    await page.getByRole("button", { name: "Hidden pages in path" }).click();
+    expect(await patternProblems(page, OPEN_MENU, "menu")).toEqual([]);
+  });
+
   test("a view's menu", async () => {
     await app.api.saveView({ name: "Menu view", query: "#x" });
     const page = await app.open(1280);

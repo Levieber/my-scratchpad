@@ -107,6 +107,7 @@ export function History({
                   {
                     value: "restore",
                     label: "Restore this version",
+                    short: "Restore",
                     icon: <RotateCcwIcon />,
                     primary: !railBeside,
                   },

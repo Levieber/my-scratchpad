@@ -5,7 +5,6 @@ import { Hint } from "@/web/components/shell/hint";
 import { Menu, MenuContent, MenuItem, MoreActionsTrigger } from "@/web/components/shell/menu";
 import { SectionLabel } from "@/web/components/shell/section-label";
 import { useKeptPlace } from "@/web/hooks/kept-place.hook";
-import { useWide } from "@/web/hooks/wide.hook";
 import { ariaKeysOf } from "@/web/lib/keys";
 import { cn } from "@/web/lib/utils";
 
@@ -77,6 +76,8 @@ export function Page({
 export type PageAction = {
   value: string;
   label: string;
+  /** What a phone's button shows of `label` (still its name), where the whole would cut the title. */
+  short?: string;
   icon?: ReactNode;
   /** The screen's one main action: a `default` button, kept out of the phone's menu. */
   primary?: boolean;
@@ -87,8 +88,8 @@ export type PageAction = {
 };
 
 /**
- * A page's top row: what leads it (the rail's toggle, or a way back), its breadcrumbs and title,
- * and its actions. The title is the page's `h1`: it names the tab (`document.title`) and takes
+ * A page's header: its breadcrumbs, then a row of what leads it (the rail's toggle, or a way back),
+ * its title and its actions. The title is the page's `h1`: it names the tab (`document.title`) and takes
  * focus on arrival, so a screen reader says where the person landed. Below `wide`, every action
  * but the primary one folds into one "More actions" menu, which a 320 px row has room for.
  */
@@ -102,7 +103,7 @@ export function PageHeader({
   title: string;
   /** A `RailToggle`, or an `IconButton` back. */
   leading?: ReactNode;
-  /** Where the page sits, above its title: quiet links. */
+  /** Where the page sits, on a line above its title: quiet links. */
   breadcrumbs?: ReactNode;
   actions?: PageAction[];
   onAction?: (value: string) => void;
@@ -125,7 +126,6 @@ export function PageHeader({
     heading.current?.focus();
   }, []);
 
-  const wide = useWide();
   const primary = actions.filter((a) => a.primary);
   const rest = actions.filter((a) => !a.primary);
   const button = (a: PageAction) => {
@@ -135,11 +135,15 @@ export function PageHeader({
         variant={a.primary ? "default" : "outline"}
         destructive={a.destructive}
         disabled={a.disabled}
+        aria-label={a.short && a.label}
         aria-keyshortcuts={a.keys && ariaKeysOf(a.keys)}
         onClick={() => onAction?.(a.value)}
       >
-        {a.icon}
-        {a.label}
+        <span className={cn("contents", a.short && "max-wide:hidden")}>
+          {a.icon}
+          {a.label}
+        </span>
+        {a.short && <span className="wide:hidden">{a.short}</span>}
       </Button>
     );
     return a.keys ? (
@@ -151,31 +155,25 @@ export function PageHeader({
     );
   };
 
-  const crumbs = breadcrumbs && (
-    <nav aria-label="Breadcrumbs" className="flex min-w-0 items-center text-caption">
-      {breadcrumbs}
-    </nav>
-  );
-
   return (
     <header
       data-slot="pad-page-header"
       className="flex aligned-column flex-col gap-1 pt-3.5 pb-2.5 max-wide:pt-2.5 max-wide:pb-2"
     >
-      {/* On a phone breadcrumbs take their own line above so the title and action keep the row. */}
-      {!wide && crumbs}
+      {breadcrumbs && (
+        <nav aria-label="Breadcrumbs" className="flex min-w-0 items-center text-caption">
+          {breadcrumbs}
+        </nav>
+      )}
       <div className="flex min-w-0 items-center gap-2">
         {leading}
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1">
-          {wide && crumbs}
-          <h1
-            ref={heading}
-            tabIndex={-1}
-            className="min-w-0 truncate text-title font-bold outline-none max-wide:text-base"
-          >
-            {title}
-          </h1>
-        </div>
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="min-w-0 flex-1 truncate text-title font-bold outline-none max-wide:text-base"
+        >
+          {title}
+        </h1>
         {rest.length > 0 && (
           <div className="flex flex-none items-center gap-1 max-wide:hidden">
             {rest.map(button)}

@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, Link2Icon, PinIcon, Trash2Icon } from "lucide-react";
+import { ArrowLeftIcon, HistoryIcon, Link2Icon, PinIcon, Trash2Icon } from "lucide-react";
 
 import { EditorMenu } from "@/web/components/editor/editor-menu";
 import { Breadcrumbs } from "@/web/components/editor/page-links";
@@ -17,9 +17,10 @@ import { session } from "@/web/lib/session";
 import { cn } from "@/web/lib/utils";
 
 /**
- * The editor's top row: back, the rail (hidden for focus on a wide screen), the title, and what
- * can be done to the note: as buttons on a wide screen, in one menu on a phone (editor-menu.tsx),
- * so the title keeps the row.
+ * The editor's header: the pages the note is under, then a row of back, the rail (hidden for focus
+ * on a wide screen), the title, and what can be done to the note: as buttons on a wide screen (their
+ * icons alone where the rail leaves little room), in one menu on a phone (editor-menu.tsx), so the
+ * title keeps the row.
  */
 export function EditorToolbar() {
   const wide = useWide();
@@ -37,18 +38,17 @@ export function EditorToolbar() {
       data-slot="pad-note-header"
       className="flex aligned-column flex-col gap-1 pt-3.5 pb-2.5 max-wide:pt-2.5 max-wide:pb-2"
     >
-      {/* On a phone breadcrumbs take their own compact line so the title keeps the row. */}
-      {!wide && <Breadcrumbs note={current} />}
-      <div className="flex items-center gap-1">
+      {/* On a line of their own at every width: beside the actions, they would leave the title no room. */}
+      <Breadcrumbs note={current} />
+      <div className="@container flex items-center gap-1">
         {/* Rail toggle first at wide:, in the same spot as PageHeader on every other screen. */}
         {wide && <RailToggle />}
         <IconButton label="Back to list" onClick={closeNote}>
           <ArrowLeftIcon />
         </IconButton>
-        <div className="flex min-w-0 flex-1 items-center gap-1 pl-1">
-          {wide && <Breadcrumbs note={current} />}
+        <div className="min-w-0 flex-1 pl-1">
           <Input
-            className="h-9 min-w-0 flex-1 border-transparent bg-transparent px-1 text-title font-bold shadow-none max-wide:text-base dark:bg-transparent"
+            className="h-9 border-transparent bg-transparent px-1 text-title font-bold shadow-none max-wide:text-base dark:bg-transparent"
             aria-label="Title"
             placeholder="Title"
             value={draft.title}
@@ -80,13 +80,17 @@ export function EditorToolbar() {
           <Button
             variant="ghost"
             size={shared ? "default" : "icon"}
-            className={cn("max-wide:hidden", shared && "gap-1 px-2 text-caption")}
+            className={cn(
+              "max-wide:hidden",
+              // Its color says it is shared where the word doesn't fit.
+              shared && "gap-1 px-2 text-caption @max-lg:text-primary",
+            )}
             aria-label={shared ? "Shared link" : "Share"}
             disabled={noHistory}
             onClick={() => current && shareNote(current)}
           >
             <Link2Icon />
-            {shared && "Shared"}
+            {shared && <span className="@max-lg:hidden">Shared</span>}
           </Button>
         </Hint>
         <Hint
@@ -99,7 +103,8 @@ export function EditorToolbar() {
             disabled={noHistory}
             onClick={() => void session.toggleHistory()}
           >
-            History
+            <HistoryIcon className="@lg:hidden" />
+            <span className="@max-lg:sr-only">History</span>
           </Button>
         </Hint>
         <IconButton

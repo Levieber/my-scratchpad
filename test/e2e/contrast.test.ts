@@ -68,6 +68,17 @@ describeE2E("contrast", () => {
       await page.getByRole("tab", { name: "Read" }).waitFor();
       await check("history");
 
+      // A note deep enough for its breadcrumbs to hide pages, in their menu.
+      let parent = note.id;
+      for (const title of ["Second", "Third", "Fourth"])
+        parent = (await app.api.create({ title: `${title} ${scheme}`, parent_id: parent })).id;
+      await page.goto(`/?note=${parent}`);
+      await page.getByRole("button", { name: "Hidden pages in path" }).waitFor();
+      await check("breadcrumbs");
+      await page.getByRole("button", { name: "Hidden pages in path" }).click();
+      await page.getByRole("menuitem", { name: `Second ${scheme}` }).waitFor();
+      await check("hidden breadcrumbs");
+
       await page.goto("/shared");
       await page.getByRole("button", { name: `Contrast ${scheme}`, exact: true }).waitFor();
       await check("shared");
