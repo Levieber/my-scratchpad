@@ -18,9 +18,11 @@ import { ClientConfig } from "@/config/client";
 import { VERSION } from "@/shared/version";
 
 // Once a day, a line on stderr when a newer release is out. Never for `serve`, which runs for
-// days and has a log of its own, and never able to fail the command.
+// days and has a log of its own, nor where it would be noise (`update` says it itself, and
+// --version and --help are asked for), and never able to fail the command.
+const QUIET = new Set(["serve", "update", "--version", "--help", "-h"]);
 const notice = Effect.gen(function* () {
-  if (process.argv[2] === "serve") return;
+  if (process.argv.slice(2).some((a) => QUIET.has(a))) return;
   const { path } = yield* ClientConfig;
   const line = yield* Effect.promise(() =>
     updateCheck({

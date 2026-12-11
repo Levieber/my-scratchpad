@@ -13,9 +13,9 @@ the rules below that a file can show.
   publish has time to be pulled first. Dependabot waits longer (its `cooldown`), so what it proposes
   installs.
 - **Few runtime dependencies.** A new one has to earn its place: `effect` replaced a stack of them
+  (`docs/effect.md`). knip (`bun run lint`) fails on one nothing imports.
 - **`sigstore` is the one runtime dependency `pad` carries for its own safety**: `pad update` uses it to check a release's attestation (`src/cli/attestation.ts`, `docs/releases.md`). It is loaded only by that command.
 - **One test runner.** Everything runs under `bun test`. A test tool that needs another runner (Vitest, Vite, Node) or bundles its own TypeScript stays out; property tests use `fast-check` directly.
-  (`docs/effect.md`). knip (`bun run lint`) fails on one nothing imports.
 - **Test tools are devDependencies, and stay out of `src/`.** `@ui-sdk/core` is one only for its
   checker (`@ui-sdk/core/testing`'s `checkPattern`, which the e2e tests bundle and run in the real
   browser, `test/e2e/a11y.ts`): it has no dependencies of its own and needs no other runner. Nothing

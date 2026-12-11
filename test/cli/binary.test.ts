@@ -746,7 +746,6 @@ describe("compiled pad", () => {
   });
 });
 
-// What production runs (scripts/start.sh): each server built into an executable of its own.
 describe("compiled pad: the release check", () => {
   // What the release workflow runs on each system's binary (scripts/smoke-release.ts).
   test("passes the release smoke test, and fails it for another version", async () => {
@@ -857,6 +856,7 @@ describe("compiled pad: updates", () => {
   }, 30_000);
 });
 
+// What production runs (scripts/start.sh): each server built into an executable of its own.
 describe("the servers as executables", () => {
   test("the API serves the PWA it carries, its lazy chunks prefetched and served", async () => {
     const port = "7797";
