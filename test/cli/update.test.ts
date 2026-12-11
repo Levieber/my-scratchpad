@@ -95,6 +95,25 @@ describe("pad update", () => {
     expect(readFileSync(exe, "utf8")).toBe("old pad program");
   });
 
+  test("reads an attestation GitHub keeps apart, compressed, behind a bundle_url", async () => {
+    const stored = readFileSync(
+      join(import.meta.dir, "..", "fixtures", "attestation-bundle.json.sn"),
+    );
+    const seen: Bundle[][] = [];
+    const fetchFn = async (url: string) =>
+      url === "https://blob/bundle.sn"
+        ? new Response(stored)
+        : url.includes("/attestations/")
+          ? json({ attestations: [{ bundle: null, bundle_url: "https://blob/bundle.sn" }] })
+          : github().fetchFn(url);
+    const { run } = install({
+      fetchFn,
+      attest: async (_digest, bundles) => void seen.push(bundles),
+    });
+    await run();
+    expect(seen[0]![0]!.dsseEnvelope!.payload).toBeString();
+  });
+
   test("checks the attestation of the file and of the checksums, by their digests", async () => {
     const asked: string[] = [];
     const { run } = install({ attest: async (digest) => void asked.push(digest) });

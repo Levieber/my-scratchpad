@@ -6,6 +6,7 @@ import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import { basename, dirname, join } from "node:path";
 
 import { type Bundle, verifyAttestation } from "@/cli/attestation";
+import { snappyDecode } from "@/cli/snappy";
 import {
   assetName,
   checkDue,
@@ -103,8 +104,19 @@ const attestationsOf = async (fetchFn: Fetch, api: string, digest: string) => {
   });
   if (res.status === 404) return [];
   if (!res.ok) throw new Error(`GitHub answered ${res.status} for the attestations`);
-  const json = (await res.json()) as { attestations?: { bundle: Bundle }[] };
-  return (json.attestations ?? []).map((a) => a.bundle);
+  // GitHub sends the bundle inline, or a `bundle_url` to it, compressed with snappy.
+  const json = (await res.json()) as {
+    attestations?: { bundle: Bundle | null; bundle_url?: string }[];
+  };
+  return Promise.all(
+    (json.attestations ?? []).map(async ({ bundle, bundle_url }): Promise<Bundle> => {
+      if (bundle) return bundle;
+      if (!bundle_url) throw new Error("an attestation has no bundle");
+      return JSON.parse(
+        new TextDecoder().decode(snappyDecode(await download(fetchFn, bundle_url))),
+      );
+    }),
+  );
 };
 
 export type Updated =
