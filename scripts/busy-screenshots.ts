@@ -7,7 +7,7 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { type Busy, seedBusy } from "@test/e2e/busy-seed";
-import { openHistory, openPages, openRail } from "@test/e2e/steps";
+import { openHistory, openPages, openRail, still } from "@test/e2e/steps";
 import type { Page } from "playwright-core";
 
 import { type Scenario, type Shot, shoot } from "./screenshots";
@@ -94,15 +94,7 @@ const scenario: Scenario<Busy> = {
           await page.getByRole("button", { name: /^Space/ }).click();
           const find = page.getByRole("searchbox", { name: "Find a Space" });
           await find.waitFor();
-          // Its opening animation over.
-          await find.evaluate((el) =>
-            Promise.all(
-              el
-                .closest("[role=dialog]")!
-                .getAnimations()
-                .map((a) => a.finished),
-            ),
-          );
+          await still(find);
         },
       }),
       ...at([320, 1280], layout("table")),

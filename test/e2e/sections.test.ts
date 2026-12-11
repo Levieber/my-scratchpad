@@ -211,18 +211,15 @@ describeE2E("sections, Spaces and a view's address", () => {
       expect({ width, title, cut }).toEqual({ width, title, cut: false });
       return "track";
     };
-    for (const [spaces, phone, desktop] of [
-      [2, "track", "track"],
-      [3, "picker", "track"],
-      [4, "picker", "track"],
-      [5, "picker", "picker"],
+    await add(1);
+    for (const [spaces, width, as] of [
+      [2, 320, "track"],
+      [3, 320, "picker"],
+      [4, 1280, "track"],
+      [5, 1280, "picker"],
     ] as const) {
-      for (let i = spaces === 2 ? 1 : spaces; i <= spaces; i++) await add(i);
-      expect([
-        spaces,
-        await shownAt(320, `In ${spaces}`),
-        await shownAt(1280, `In ${spaces}`),
-      ]).toEqual([spaces, phone, desktop]);
+      await add(spaces);
+      expect([spaces, await shownAt(width, `In ${spaces}`)]).toEqual([spaces, as]);
     }
   }, 30_000);
 

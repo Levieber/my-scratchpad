@@ -1,11 +1,14 @@
 import { useState } from "react";
 
+import { useWide } from "@/web/hooks/wide.hook";
+
 /**
- * The first `limit` of `items`, until asked for all of them: what a list too long for its place
- * shows, with `ShowAll` (shell/show-all.tsx) to ask. Forgotten on leaving the screen, since
+ * A few of `items`, fewer on a phone, until asked for all of them: what a list too long for its
+ * place shows, with `ShowAll` (shell/show-all.tsx) to ask. Forgotten on leaving the screen, since
  * every one of them is a search away.
  */
-export function useShowAll<T>(items: readonly T[], limit: number) {
+export function useShowAll<T>(items: readonly T[]) {
+  const limit = useWide() ? 8 : 4;
   const [open, onOpenChange] = useState(false);
   return {
     shown: open ? items : items.slice(0, limit),

@@ -6,13 +6,12 @@ type Scroll = { top: number; left: number };
 // time, so one place is enough: a page coming back with the same `place` returns there.
 let left = { place: "", scrolls: new Map<string, Scroll>() };
 
-/** What scrolls on the page, by name: its body, and whatever in it says so (`data-keep-scroll`). */
-const scrollers = (body: HTMLElement): [string, HTMLElement][] => [
-  ["", body],
-  ...[...body.querySelectorAll<HTMLElement>("[data-keep-scroll]")].map(
-    (el) => [`in ${el.dataset["keepScroll"]}`, el] as [string, HTMLElement],
-  ),
+/** What scrolls on the page: its body, and whatever in it says so, by name (`data-keep-scroll`). */
+const scrollers = (body: HTMLElement) => [
+  body,
+  ...body.querySelectorAll<HTMLElement>("[data-keep-scroll]"),
 ];
+const nameOf = (el: HTMLElement) => el.dataset["keepScroll"] ?? "";
 
 /**
  * A ref for the column that scrolls: unmounted and mounted again with the same `place`, it comes
@@ -25,16 +24,15 @@ export function useKeptPlace(place: string | undefined) {
     const el = body.current;
     if (place === undefined || !el) return undefined;
     if (left.place === place)
-      for (const [name, scroller] of scrollers(el)) {
-        const was = left.scrolls.get(name);
+      for (const scroller of scrollers(el)) {
+        const was = left.scrolls.get(nameOf(scroller));
         if (was) scroller.scrollTo(was);
       }
     return () => {
-      const scrolls = scrollers(el).map(
-        ([name, { scrollTop, scrollLeft }]) =>
-          [name, { top: scrollTop, left: scrollLeft }] as const,
+      const scrolls = new Map(
+        scrollers(el).map((s) => [nameOf(s), { top: s.scrollTop, left: s.scrollLeft }]),
       );
-      left = { place, scrolls: new Map(scrolls) };
+      left = { place, scrolls };
     };
   }, [place]);
   return body;

@@ -9,7 +9,6 @@ import { newNote } from "@/web/hooks/focus";
 import { CUT_SHORT, cutShort, useBacklinks, useSubpages } from "@/web/hooks/pages.hook";
 import { useShowAll } from "@/web/hooks/show-all.hook";
 import { useOpenAs } from "@/web/hooks/show-notes.hook";
-import { useWide } from "@/web/hooks/wide.hook";
 import type { Note } from "@/web/lib/api";
 import { hrefOf, opensElsewhere } from "@/web/lib/routes";
 import { cn } from "@/web/lib/utils";
@@ -34,7 +33,7 @@ function LinkedNotes({
   /** Where else to see them, at the line's end. */
   open?: ReactNode;
 }) {
-  const { shown, cut, toggle } = useShowAll(notes, useWide() ? 8 : 4);
+  const { shown, cut, toggle } = useShowAll(notes);
   return (
     <nav aria-label={label} className="flex flex-col gap-0.5 text-xs">
       {notes.length === 0 ? (

@@ -8,12 +8,11 @@ import { useColumnsEnd } from "@/web/hooks/columns-end.hook";
 import { useGroups } from "@/web/hooks/groups.hook";
 import type { Listed } from "@/web/hooks/listed.hook";
 import { useSpaceNames } from "@/web/hooks/spaces.hook";
-import { useWide } from "@/web/hooks/wide.hook";
 import { columnOf } from "@/web/lib/board";
 import { lanesOf } from "@/web/lib/groups";
 import { cn } from "@/web/lib/utils";
 
-/** A row of every column, each as wide as the one above it. */
+/** A row of every column, narrow enough that a status board's five fit a laptop beside the rail. */
 const ROW = "grid auto-cols-[minmax(11rem,1fr)] grid-flow-col gap-3";
 
 /**
@@ -30,7 +29,7 @@ const ROW = "grid auto-cols-[minmax(11rem,1fr)] grid-flow-col gap-3";
  */
 export function NoteBoard({ listed }: { listed: Listed }) {
   const { top, rest, currentId } = listed;
-  const { compact, lanes } = useLayoutSettings();
+  const { compact, fills = false, lanes } = useLayoutSettings();
   const g = useGroups([...top, ...rest]);
   const names = useSpaceNames();
   const noteOf = (id: string) => {
@@ -40,11 +39,9 @@ export function NoteBoard({ listed }: { listed: Listed }) {
   };
   const board = { groupBy: g.groupBy, targets: g.targets, currentId, noteOf, onMove: g.move };
   const shown = g.groups.flatMap((c) => c.shown);
-  const fitted = useWide() && !compact;
   const rows = lanes && !compact && g.rowsBy === "space" ? lanesOf(shown, names) : [];
 
-  const columns = fitted && rows.length === 0;
-  const columnsEnd = useColumnsEnd(listed, columns);
+  const columnsEnd = useColumnsEnd(listed, fills);
 
   return (
     <>
@@ -101,13 +98,17 @@ export function NoteBoard({ listed }: { listed: Listed }) {
           ref={columnsEnd}
           data-slot="pad-board"
           data-keep-scroll="board"
-          className={cn(
+          className={
             compact
               ? // Inside a note, which can't scroll sideways without hiding a column: they wrap.
                 "grid grid-cols-[repeat(auto-fill,minmax(min(13rem,100%),1fr))] gap-3"
-              : // Narrow enough that a status board's five fit a laptop beside the rail; more scroll.
-                "flex flex-col gap-3 wide:grid wide:min-h-0 wide:flex-1 wide:auto-cols-[minmax(11rem,1fr)] wide:grid-flow-col wide:grid-rows-[minmax(0,1fr)] wide:overflow-x-auto wide:overflow-y-hidden wide:pb-2",
-          )}
+              : fills
+                ? cn(
+                    ROW,
+                    "min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-x-auto overflow-y-hidden pb-2",
+                  )
+                : "flex flex-col gap-3"
+          }
         >
           {g.groups.map((c) => (
             <BoardColumn
@@ -115,14 +116,14 @@ export function NoteBoard({ listed }: { listed: Listed }) {
               column={c}
               cards={c.shown}
               {...board}
-              scrolls={columns}
+              scrolls={fills}
               above={<GroupHeading group={c} className="mb-2" />}
               below={<GroupMore group={c} groupBy={g.groupBy} className="mt-2" />}
             />
           ))}
         </div>
       )}
-      {rows.length === 0 && <ListEnd listed={listed} pressed={columns} />}
+      {rows.length === 0 && <ListEnd listed={listed} pressed={fills} />}
     </>
   );
 }

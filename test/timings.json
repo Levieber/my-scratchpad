@@ -1,6 +1,7 @@
 {
   "version": 1,
   "files": {
+    "test/e2e/busy.test.ts": 32160,
     "test/e2e/layouts.test.ts": 19654,
     "test/e2e/patterns.test.ts": 18283,
     "test/cli/binary.test.ts": 16800,
@@ -10,10 +11,10 @@
     "test/e2e/trash.test.ts": 13387,
     "test/e2e/workspace.test.ts": 13299,
     "test/e2e/share.test.ts": 13168,
+    "test/e2e/busy-places.test.ts": 11810,
     "test/e2e/embeds.test.ts": 10041,
     "test/e2e/read-mode.test.ts": 7586,
     "test/e2e/consistency.test.ts": 7541,
-    "test/e2e/busy.test.ts": 6846,
     "test/e2e/freshness.test.ts": 6656,
     "test/e2e/parent-page.test.ts": 6415,
     "test/web/styles.test.ts": 6314,

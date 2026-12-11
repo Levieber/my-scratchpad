@@ -41,6 +41,8 @@ export type LayoutSettings = (
    * where no search opens from (a shared note's page).
    */
   query?: string;
+  /** The place gives a board a height of its own to fill and scroll in: the main list on a wide screen. */
+  fills?: boolean;
   /** A board may lay its notes in a row per Space: the main list on a wide screen, every Space shown. */
   lanes?: boolean;
   /** The table's columns, in order. */

@@ -11,7 +11,6 @@ import { openNote } from "@/web/hooks/editor.hook";
 import { useShowAll } from "@/web/hooks/show-all.hook";
 import { startNote } from "@/web/hooks/show-notes.hook";
 import { useSpacesData } from "@/web/hooks/spaces.hook";
-import { useWide } from "@/web/hooks/wide.hook";
 import type { Space } from "@/web/lib/api";
 import { ago, plural } from "@/web/lib/listing";
 import { hrefOf, opensElsewhere } from "@/web/lib/routes";
@@ -23,7 +22,7 @@ import { hrefOf, opensElsewhere } from "@/web/lib/routes";
 export function SpacesSection() {
   const loaded = useSpacesData();
   const spaces = loaded ?? [];
-  const { shown, cut, toggle } = useShowAll(spaces, useWide() ? 8 : 4);
+  const { shown, cut, toggle } = useShowAll(spaces);
   return (
     <PageSection id="spaces" title="Spaces">
       {!loaded ? (

@@ -1,7 +1,7 @@
 import { tokenSpans } from "@/shared/query";
 
 import type { Tag } from "./api";
-import { matchTags } from "./listing";
+import { matching, matchTags } from "./listing";
 
 export type PageChoice = { id: string; title: string };
 
@@ -101,12 +101,8 @@ function candidates(
 
   if (lower.startsWith("in:")) {
     if (neg) return [];
-    const typed = body.slice(3).replace(/"/g, "").trim().toLowerCase();
-    const starting = data.pages.filter((p) => p.title.toLowerCase().startsWith(typed));
-    const holding = data.pages.filter(
-      (p) => !starting.includes(p) && p.title.toLowerCase().includes(typed),
-    );
-    return [...starting, ...holding]
+    const typed = body.slice(3).replace(/"/g, "");
+    return matching(data.pages, typed, (p) => p.title)
       .slice(0, LIMIT)
       .map((p) => ({ label: p.title, detail: "page", page: true, ...pick(`in:${p.id}`, false) }));
   }

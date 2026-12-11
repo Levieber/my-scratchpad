@@ -8,7 +8,6 @@ import { ShowAll } from "@/web/components/shell/show-all";
 import { useViews } from "@/web/hooks/notes.hook";
 import { useShowAll } from "@/web/hooks/show-all.hook";
 import { useShowNotes } from "@/web/hooks/show-notes.hook";
-import { useWide } from "@/web/hooks/wide.hook";
 import { hrefOf, opensElsewhere } from "@/web/lib/routes";
 
 const addressOf = (q: string) => hrefOf({ page: "notes", q, layout: null, note: null, view: null });
@@ -16,7 +15,7 @@ const addressOf = (q: string) => hrefOf({ page: "notes", q, layout: null, note: 
 /** Quick-jump pills for All notes and the saved views, each with its layout icon: a few, then all. */
 export function ViewsSection() {
   const views = useViews();
-  const { shown, cut, toggle } = useShowAll(views, useWide() ? 8 : 4);
+  const { shown, cut, toggle } = useShowAll(views);
   const show = useShowNotes();
   const jump = (q: string) => (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (opensElsewhere(event)) return;

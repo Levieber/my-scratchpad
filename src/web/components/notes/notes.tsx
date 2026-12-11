@@ -15,12 +15,13 @@ export function Notes() {
   const options = useListOptions();
   const { asked, space } = useSearch();
   const wide = useWide();
+  const fills = shown === "board" && wide;
   return (
     <nav
       aria-label="Notes"
       data-layout={shown}
       // A board takes the room left on the screen and scrolls in it, in a window tall enough.
-      className={cn(shown === "board" && wide && "flex min-h-80 flex-1 flex-col")}
+      className={cn(fills && "flex min-h-80 flex-1 flex-col")}
     >
       {unknown && (
         <p className="mb-2 text-xs text-muted-foreground" role="note">
@@ -38,6 +39,7 @@ export function Notes() {
           compact: false,
           columnsInToolbar: true,
           query: asked,
+          fills,
           lanes: wide && space === null,
           columns: TABLE_COLUMNS,
           options,
