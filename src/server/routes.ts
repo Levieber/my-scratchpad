@@ -19,6 +19,7 @@ import { Store } from "@/server/storage/store";
 import { DEFAULT_MAX_IMPORT_BYTES } from "@/shared/archive";
 import { BUILD, shortCommit } from "@/shared/build";
 import type { ShareResult } from "@/shared/domain";
+import { linksById, targetsIn } from "@/shared/links";
 import { purgeAt, type Trash, TRASH_DAYS } from "@/shared/trash";
 
 import { activityChange, revertActivity } from "./activity";
@@ -80,6 +81,15 @@ export const routes = (
 
       const origin = Effect.map(request, (req) => publicUrl ?? new URL(req.originalUrl).origin);
 
+      // `?links=id` on a write: the links in the text the caller wrote name their notes by id
+      // (`[[id|Title]]`), resolved as backlinks read them. Text sent without it is stored as typed.
+      const linkedById = (req: HttpServerRequest.HttpServerRequest, text: string) =>
+        searchParams(req).get("links") === "id" && text.includes("[[")
+          ? Effect.map(store.notesNamed(targetsIn(text)), (named) =>
+              linksById(text, (target) => named.get(target)),
+            )
+          : Effect.succeed(text);
+
       // Annotated: inferred from a mixed list, the requirements would widen to any.
       const all: ReadonlyArray<HttpRouter.Route<never, HttpPlatform.HttpPlatform>> = [
         // Open to anyone, since a platform's checker has no token; it only says whether the
@@ -103,7 +113,10 @@ export const routes = (
             const req = yield* request;
             const input = yield* readInput(req);
             if (!input.body?.trim() && !input.title?.trim()) return yield* refuse("emptyNote", 400);
-            const created = yield* store.create(input, authorOf(req));
+            const created = yield* store.create(
+              { ...input, ...(input.body && { body: yield* linkedById(req, input.body) }) },
+              authorOf(req),
+            );
             return noteJson(created, 201, {
               location: `/api/notes/${encodeURIComponent(created.id)}`,
             });
@@ -134,7 +147,11 @@ export const routes = (
           }),
           PATCH: Effect.gen(function* () {
             const req = yield* request;
-            const { id: _, ...patch } = yield* readInput(req);
+            const { id: _, ...input } = yield* readInput(req);
+            const patch = {
+              ...input,
+              ...(input.body !== undefined && { body: yield* linkedById(req, input.body) }),
+            };
             return noteJson(
               yield* store.update(yield* routeId, patch, authorOf(req), ifMatchOf(req)),
             );
@@ -160,7 +177,12 @@ export const routes = (
             const text = yield* readAppendText(req);
             if (!text) return yield* refuse("emptyAppend", 400);
             return noteJson(
-              yield* store.append(yield* routeId, text, authorOf(req), ifMatchOf(req)),
+              yield* store.append(
+                yield* routeId,
+                yield* linkedById(req, text),
+                authorOf(req),
+                ifMatchOf(req),
+              ),
             );
           }),
         }),
@@ -168,7 +190,9 @@ export const routes = (
         resource("/api/notes/:id/replace", {
           POST: Effect.gen(function* () {
             const req = yield* request;
-            const edits = yield* readEdits(req);
+            const edits = yield* Effect.forEach(yield* readEdits(req), (e) =>
+              Effect.map(linkedById(req, e.new), (text) => ({ ...e, new: text })),
+            );
             return noteJson(
               yield* store.replace(yield* routeId, edits, authorOf(req), ifMatchOf(req)),
             );

@@ -264,6 +264,18 @@ describe("share links", () => {
     expect(left.map((s) => s.note_id)).toEqual([packing.id]);
   });
 
+  test("a link by id to a note that isn't shared reads as its label: the visitor never gets its id", async () => {
+    const hidden = await post("# Private");
+    const open = await post("# Open");
+    const page = await post(`See [[${hidden.id}|Private]] and [[${open.id}|Open]].`);
+    const { share: own } = await share(open.id);
+    const { share: mine } = await share(page.id);
+    const seen = (await visit(mine.path)).data as SharedNote;
+    expect(seen.body).toBe(`See [[Private]] and [[${open.id}|Open]].`);
+    expect(seen.body).not.toContain(hidden.id);
+    expect(seen.links).toEqual([{ target: open.id, path: own.path }]);
+  });
+
   test("links are on the configured public origin when there is one", async () => {
     server = await testServer({ token: TOKEN, publicUrl: "https://pad.example.com" });
     const { share: s } = await share((await post("# Public")).id);

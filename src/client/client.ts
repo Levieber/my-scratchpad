@@ -98,6 +98,11 @@ const note = (id: string) => `/api/notes/${encodeURIComponent(id)}`;
 /** A write that must be based on the note's current version: refused with 412 noteChanged if not. */
 export type IfMatch = { ifMatch?: string | undefined };
 
+/** On a write: `links: "id"` has the server store the links in the text sent as `[[id|Title]]`. */
+export type LinkIds = { links?: "id" | undefined };
+
+const linkIds = ({ links }: LinkIds = {}) => (links ? `?links=${links}` : "");
+
 const ifMatching = ({ ifMatch }: IfMatch = {}): Record<string, string> =>
   ifMatch ? { "if-match": ifMatchHeader(ifMatch) } : {};
 
@@ -155,14 +160,15 @@ const make = Effect.fnUntraced(function* ({
     /** Rewrites every live note's `[[from]]` / `[[from|text]]` to this note's current title. */
     renameLinks: (id: string, from: string, options?: IfMatch) =>
       req<Note[]>("POST", `${note(id)}/links/rename`, { from }, ifMatching(options)),
-    create: (input: OptionalUndefined<NoteInput>) => req<Note>("POST", "/api/notes", input),
-    update: (id: string, patch: OptionalUndefined<NoteInput>, options?: IfMatch) =>
-      req<Note>("PATCH", note(id), patch, ifMatching(options)),
-    append: (id: string, text: string, options?: IfMatch) =>
-      req<Note>("POST", `${note(id)}/append`, { text }, ifMatching(options)),
+    create: (input: OptionalUndefined<NoteInput>, options?: LinkIds) =>
+      req<Note>("POST", `/api/notes${linkIds(options)}`, input),
+    update: (id: string, patch: OptionalUndefined<NoteInput>, options?: IfMatch & LinkIds) =>
+      req<Note>("PATCH", `${note(id)}${linkIds(options)}`, patch, ifMatching(options)),
+    append: (id: string, text: string, options?: IfMatch & LinkIds) =>
+      req<Note>("POST", `${note(id)}/append${linkIds(options)}`, { text }, ifMatching(options)),
     /** Exact-text edits of its body, in order, all or none (`POST …/replace`). */
-    replace: (id: string, edits: readonly Edit[], options?: IfMatch) =>
-      req<Note>("POST", `${note(id)}/replace`, { edits }, ifMatching(options)),
+    replace: (id: string, edits: readonly Edit[], options?: IfMatch & LinkIds) =>
+      req<Note>("POST", `${note(id)}/replace${linkIds(options)}`, { edits }, ifMatching(options)),
     /** To the trash, for TRASH_DAYS; `restore` brings it back. */
     delete: (id: string, options?: IfMatch) =>
       req<void>("DELETE", note(id), undefined, ifMatching(options)),

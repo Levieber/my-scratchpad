@@ -16,7 +16,7 @@ import {
   type View,
 } from "@/shared/domain";
 import { type Embed, EMBED_LANG, embedKey, readEmbed } from "@/shared/embeds";
-import { sameTitle, targetsIn } from "@/shared/links";
+import { sameTitle, targetsIn, withoutIds } from "@/shared/links";
 import { sharePath } from "@/shared/pages";
 
 import { readListQuery } from "./http";
@@ -148,7 +148,8 @@ export const sharedNote = (store: Shares, token: string) =>
     };
     return {
       title: note.title,
-      body: note.body,
+      // A link by id to a note that isn't shared reads as its label alone: its id stays out too.
+      body: withoutIds(note.body, (id) => resolved.get(id) === id && !pathOf(id)),
       updated_at: note.updated_at,
       embeds: lists.map(({ notes, ...shown }) => ({
         ...shown,

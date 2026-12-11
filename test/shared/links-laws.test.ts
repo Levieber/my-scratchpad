@@ -7,7 +7,7 @@ import { law } from "@test/laws";
 import * as fc from "fast-check";
 
 import { inFences } from "@/shared/checklist";
-import { noteLinks, rewriteLinks, sameTitle } from "@/shared/links";
+import { linksById, noteLinks, rewriteLinks, sameTitle } from "@/shared/links";
 
 const TITLES = ["Alpha", "Beta", "Café", "Plan $& $1", "Two words"] as const;
 const title = fc.constantFrom(...TITLES);
@@ -107,3 +107,32 @@ law(
     },
   },
 );
+
+const KNOWN = new Map(TITLES.map((t, i) => [t.toLowerCase(), { id: `id${i}`, title: t }]));
+const resolveKnown = (target: string) => KNOWN.get(target.trim().toLowerCase());
+
+law("linksById: names the same notes by id, keeps text and code, and is idempotent", {
+  statement:
+    "For any markdown body, linksById keeps the number of links and each link's visible text, makes every link to a known note name it by id, leaves code lines untouched, and a second pass changes nothing.",
+  authority: "#27; src/shared/links.ts",
+  limits: "Bodies up to 8 lines over 5 titles that all resolve; resolution itself is the server's.",
+  inputs: body,
+  runs: 300,
+  check: (input) => {
+    const out = linksById(input, resolveKnown);
+    const before = noteLinks(input);
+    const after = noteLinks(out);
+    expect(after.length).toBe(before.length);
+    after.forEach((a, i) => {
+      const b = before[i]!;
+      expect(resolveKnown(b.target)?.id).toBe(a.target);
+      // A bare link reads as the note's title, which may differ from the case typed.
+      if (b.text !== b.target) expect(a.text).toBe(b.text);
+    });
+    const lines = input.split("\n");
+    const fenced = inFences(lines);
+    const outLines = out.split("\n");
+    for (let i = 0; i < lines.length; i++) if (fenced[i]) expect(outLines[i]).toBe(lines[i]);
+    expect(linksById(out, resolveKnown)).toBe(out);
+  },
+});

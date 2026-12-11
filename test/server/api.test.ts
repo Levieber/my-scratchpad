@@ -1574,3 +1574,44 @@ describe("HTTP standards", () => {
     expect([plainImport.status, plainImport.data.created]).toEqual([200, 1]);
   });
 });
+
+describe("links=id on a write (#27)", () => {
+  const withTarget = async () => {
+    const target: Note = (await call("POST", "/api/notes", { title: "Launch plan", body: "x" }))
+      .data;
+    return target;
+  };
+
+  test("create, patch, append and replace name the notes they link to by id", async () => {
+    const t = await withTarget();
+    const ref = `[[${t.id}|Launch plan]]`;
+
+    const made = (await call("POST", "/api/notes?links=id", { body: "See [[launch plan]]." })).data;
+    expect(made.body).toBe(`See ${ref}.`);
+
+    const patched = (
+      await call("PATCH", `/api/notes/${made.id}?links=id`, { body: "Now [[Launch plan|it]]" })
+    ).data;
+    expect(patched.body).toBe(`Now [[${t.id}|it]]`);
+
+    const appended = (
+      await call("POST", `/api/notes/${made.id}/append?links=id`, { text: "and [[Launch plan]]" })
+    ).data;
+    expect(appended.body).toBe(`Now [[${t.id}|it]]\nand ${ref}`);
+
+    const replaced = (
+      await call("POST", `/api/notes/${made.id}/replace?links=id`, {
+        edits: [{ old: "and ", new: "plus [[Launch Plan]] and [[Nobody]] " }],
+      })
+    ).data;
+    expect(replaced.body).toBe(`Now [[${t.id}|it]]\nplus ${ref} and [[Nobody]] ${ref}`);
+  });
+
+  test("without it, links stay as typed; links already by id are not touched", async () => {
+    const t = await withTarget();
+    const typed = (await call("POST", "/api/notes", { body: "See [[Launch plan]]." })).data;
+    expect(typed.body).toBe("See [[Launch plan]].");
+    const byId = (await call("POST", "/api/notes?links=id", { body: `[[${t.id}]]` })).data;
+    expect(byId.body).toBe(`[[${t.id}]]`);
+  });
+});

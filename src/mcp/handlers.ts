@@ -10,6 +10,9 @@ import { TRASH_DAYS } from "@/shared/trash";
 
 import { Notes } from "./tools";
 
+// Links an agent writes name their notes by id, so a rename leaves them pointing at them (#27).
+const byId = { links: "id" } as const;
+
 // Keep list output compact; full bodies only via scratchpad_get.
 const summary = (n: Note) => ({
   id: n.id,
@@ -58,13 +61,14 @@ export const Handlers = Notes.toLayer(
           },
           { concurrency: 2 },
         ),
-      scratchpad_create: (input) => client.create(input),
-      scratchpad_append: ({ id, text, if_match }) => client.append(id, text, { ifMatch: if_match }),
+      scratchpad_create: (input) => client.create(input, byId),
+      scratchpad_append: ({ id, text, if_match }) =>
+        client.append(id, text, { ifMatch: if_match, ...byId }),
       scratchpad_update: ({ id, if_match, update_links, ...patch }) =>
         update_links
           ? Effect.gen(function* () {
               const before = yield* client.get(id);
-              const updated = yield* client.update(id, patch, { ifMatch: if_match });
+              const updated = yield* client.update(id, patch, { ifMatch: if_match, ...byId });
               const linked = !sameTitle(before.title, updated.title)
                 ? yield* client.renameLinks(id, before.title, { ifMatch: updated.updated_at })
                 : [];
@@ -73,9 +77,9 @@ export const Handlers = Notes.toLayer(
                 updated_links: linked.map((n) => ({ id: n.id, title: n.title })),
               };
             })
-          : client.update(id, patch, { ifMatch: if_match }),
+          : client.update(id, patch, { ifMatch: if_match, ...byId }),
       scratchpad_replace: ({ id, edits, if_match }) =>
-        client.replace(id, edits, { ifMatch: if_match }),
+        client.replace(id, edits, { ifMatch: if_match, ...byId }),
       scratchpad_history: ({ id, limit }) => client.revisions(id, { limit: limit ?? 20 }),
       scratchpad_revision: ({ id, rev }) => client.revision(id, rev),
       scratchpad_restore_revision: ({ id, rev, if_match }) =>

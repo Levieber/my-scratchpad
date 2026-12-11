@@ -64,6 +64,59 @@ export function rewriteLinks(body: string, from: string, to: string): string {
   return changed ? out.join("\n") : body;
 }
 
+/** A link to `note` that names it by id and reads as its title, so a rename leaves it pointing at it. */
+export const linkTo = (note: { id: string; title: string }) =>
+  isValidLinkTarget(note.title) ? `[[${note.id}|${note.title.trim()}]]` : `[[${note.id}]]`;
+
+/** Rewrites each link outside code by `change(target, text)`, which answers the link's new form, or undefined to keep it. */
+function mapLinks(
+  body: string,
+  change: (target: string, text: string | undefined) => string | undefined,
+): string {
+  if (!body.includes("[[")) return body;
+  const lines = body.split("\n");
+  const fenced = inFences(lines);
+  return lines
+    .map((line, i) => {
+      if (fenced[i] || !line.includes("[[")) return line;
+      return line.replace(
+        INLINE_OR_LINK,
+        (
+          match,
+          code: string | undefined,
+          rawTarget: string | undefined,
+          rawText: string | undefined,
+        ) => {
+          if (code !== undefined || rawTarget === undefined) return match;
+          const target = rawTarget.trim();
+          return (target ? change(target, rawText) : undefined) ?? match;
+        },
+      );
+    })
+    .join("\n");
+}
+
+/**
+ * Rewrites every `[[Title]]` / `[[Title|text]]` in `body` (outside code) that `resolve` finds a
+ * note for to `[[id|Title]]` / `[[id|text]]`; a link already naming its note by id, or naming none,
+ * stays as written.
+ */
+export const linksById = (
+  body: string,
+  resolve: (target: string) => { id: string; title: string } | undefined,
+) =>
+  mapLinks(body, (target, text) => {
+    const note = resolve(target);
+    if (!note || note.id === target) return undefined;
+    return text === undefined ? linkTo(note) : `[[${note.id}|${text}]]`;
+  });
+
+/** `[[id|text]]` for each id `hidden` says, as `[[text]]`: the label stays, the id doesn't. */
+export const withoutIds = (body: string, hidden: (id: string) => boolean) =>
+  mapLinks(body, (target, text) =>
+    text !== undefined && hidden(target) ? `[[${text}]]` : undefined,
+  );
+
 /** The targets written in a body, once each, in order. */
 export const targetsIn = (body: string) => [...new Set(noteLinks(body).map((l) => l.target))];
 
