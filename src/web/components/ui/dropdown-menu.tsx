@@ -42,6 +42,8 @@ function DropdownMenuPortal({ ...props }: MenuPrimitive.Portal.Props) {
   return <MenuPrimitive.Portal data-slot="pad-menu-portal" {...props} />;
 }
 
+const isExpanded = (trigger: Element) => trigger.getAttribute("aria-expanded") === "true";
+
 /**
  * `focusKey` names what the trigger stands for (a note's Options: "note-menu:<id>"). An item that
  * draws it elsewhere (Pin into Pinned, Move to another column) remounts the trigger, and focus
@@ -52,6 +54,8 @@ function DropdownMenuTrigger({
   focusKey,
   ref,
   render,
+  onMouseDown,
+  onClick,
   ...props
 }: MenuPrimitive.Trigger.Props & { focusKey?: string }) {
   const triggerRef = React.use(FollowedTrigger);
@@ -63,6 +67,10 @@ function DropdownMenuTrigger({
     },
     [focusKey, triggerRef],
   );
+  // Pressed with a mouse or a finger, the menu opens only on the next frame: if the click comes
+  // first, its keys are held from there (not from the press, which moves focus to the trigger). A
+  // press that lasted has opened it by then, and one that closes it opens nothing.
+  const opening = React.useRef(false);
   return (
     <MenuPrimitive.Trigger
       data-slot="pad-menu-trigger"
@@ -70,6 +78,15 @@ function DropdownMenuTrigger({
       render={(triggerProps, state) => (
         <OpenStateSlot render={render} props={triggerProps} open={state.open} />
       )}
+      onMouseDown={(event) => {
+        opening.current = event.button === 0 && !isExpanded(event.currentTarget);
+        onMouseDown?.(event);
+      }}
+      onClick={(event) => {
+        if (opening.current && !isExpanded(event.currentTarget)) holdKeysUntilFocusMoves();
+        opening.current = false;
+        onClick?.(event);
+      }}
       {...props}
     />
   );

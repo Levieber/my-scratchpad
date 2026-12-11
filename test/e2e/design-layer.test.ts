@@ -24,6 +24,8 @@ describeE2E("design layer DOM contract", () => {
     const menu = page.getByRole("menu");
     await menu.waitFor();
     await page.keyboard.press("ArrowDown");
+    // Pressed before focus reached the menu, the key is held until it does (lib/held-keys.ts).
+    await page.locator("[data-slot=pad-menu-item][data-highlighted]").waitFor();
 
     const check = await page.evaluate(() => {
       const slots = [...document.querySelectorAll("[data-slot]")].map(

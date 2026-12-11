@@ -463,6 +463,14 @@ describeE2E("a busy workspace", () => {
       await history.getByRole("listitem").nth(1).getByRole("button").click();
       await page.getByRole("button", { name: "Restore this version" }).waitFor();
       expect(await header(page, page.getByRole("heading", { level: 1 }))).toEqual([]);
+      // Its sheet has room for its tabs and its lines, beside the revisions or under them.
+      const sheet = page.locator("[data-slot=pad-history-sheet]");
+      await sheet.locator("[data-diff=add]").first().waitFor();
+      const { x, width: room } = (await sheet.boundingBox())!;
+      const tab = (await sheet.getByRole("tab", { name: "Read" }).boundingBox())!;
+      expect(tab.x + tab.width).toBeLessThanOrEqual(x + room);
+      const line = (await sheet.locator("[data-diff=add] > :last-child").first().boundingBox())!;
+      expect(line.width).toBeGreaterThanOrEqual(150);
       expect(await trail(page, "Breadcrumbs")).toEqual({
         shown: [busy.above[0]!, "", busy.deep.title],
         items: busy.above.slice(1),
