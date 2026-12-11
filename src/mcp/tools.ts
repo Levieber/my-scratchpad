@@ -106,7 +106,7 @@ const Links = tool(
 
 const Create = tool(
   "scratchpad_create",
-  "Create a scratchpad note (markdown). Title defaults to the body's first line.",
+  "Create a scratchpad note (markdown). Title defaults to the body's first line. A [[Title]] link in the body is stored as [[id|Title]], so it keeps pointing at that note after a rename.",
   { body: Schema.String, title: Schema.optional(Schema.String), tags, parent_id: parentId },
 ).annotate(Tool.Title, "Create note");
 
@@ -119,7 +119,7 @@ const ifMatch = Schema.optional(
 
 const Append = tool(
   "scratchpad_append",
-  "Append text to an existing note on a new line. Prefer this for logs, journals and running lists.",
+  "Append text to an existing note on a new line. Prefer this for logs, journals and running lists. [[Title]] links in the text are stored as [[id|Title]].",
   { id, text: Schema.String, if_match: ifMatch },
 ).annotate(Tool.Title, "Append to note");
 

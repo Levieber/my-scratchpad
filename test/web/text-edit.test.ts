@@ -1,6 +1,14 @@
 import { describe, expect, test } from "bun:test";
 
-import { continueList, link, setLines, type TextSel, wrap } from "@/web/lib/text-edit";
+import {
+  continueList,
+  link,
+  linkQuery,
+  pickLink,
+  setLines,
+  type TextSel,
+  wrap,
+} from "@/web/lib/text-edit";
 
 /** A selection written inline: `[` and `]` mark it, `|` a cursor. */
 const sel = (marked: string): TextSel => {
@@ -86,5 +94,21 @@ describe("continueList", () => {
     expect(continueList(sel("plain|"))).toBeNull();
     expect(continueList(sel("|- item"))).toBeNull();
     expect(continueList(sel("- [it]em"))).toBeNull();
+  });
+});
+
+describe("link picking", () => {
+  test("a `[[` before the cursor is a link being written", () => {
+    expect(linkQuery({ value: "See [[lau", start: 9, end: 9 })).toEqual({ from: 4, query: "lau" });
+    expect(linkQuery({ value: "See [[a]] x", start: 11, end: 11 })).toBeNull();
+    expect(linkQuery({ value: "See [[lau", start: 5, end: 9 })).toBeNull();
+  });
+
+  test("picking replaces it, and a closing `]]` already there", () => {
+    expect(pickLink({ value: "See [[lau]] now", start: 9, end: 9 }, 4, "[[n1|Launch]]")).toEqual({
+      value: "See [[n1|Launch]] now",
+      start: 17,
+      end: 17,
+    });
   });
 });

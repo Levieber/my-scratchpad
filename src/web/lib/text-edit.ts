@@ -113,3 +113,20 @@ export function continueList({ value, start, end }: TextSel): TextSel | null {
   const at = start + insert.length;
   return { value: value.slice(0, start) + insert + value.slice(start), start: at, end: at };
 }
+
+/** The `[[` the cursor is inside and what is typed after it, where a link to a note is being written. */
+export function linkQuery({ value, start, end }: TextSel): { from: number; query: string } | null {
+  if (start !== end) return null;
+  // The target can't hold a newline: only the line the caret is on is read.
+  const lineFrom = value.lastIndexOf("\n", start - 1) + 1;
+  const m = /\[\[([^[\]|\n]*)$/.exec(value.slice(lineFrom, start));
+  return m ? { from: start - m[0].length, query: m[1]! } : null;
+}
+
+/** The link being written (`[[` and what follows it) replaced by `picked`, the cursor after it. */
+export function pickLink({ value, start }: TextSel, from: number, picked: string): TextSel {
+  // A `]]` already there (a link being edited) is part of the one picked.
+  const tail = value.slice(start).replace(/^\]\]/, "");
+  const at = from + picked.length;
+  return { value: value.slice(0, from) + picked + tail, start: at, end: at };
+}

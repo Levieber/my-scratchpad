@@ -238,4 +238,24 @@ describeE2E("links between notes", () => {
     await settled(page);
     expect(await page.getByRole("region", { name: "Update links" }).count()).toBe(0);
   }, 20_000);
+
+  test("a link picked after typing [[ names its note by id; one typed by hand stays as typed", async () => {
+    const target = await app.api.create({ title: "Picker target", body: "here" });
+    await app.api.create({ title: "Picker source", body: "" });
+    const page = await app.open();
+    await openNote(page, "Picker source");
+    await page.getByRole("tab", { name: "Write" }).click();
+    await page.getByLabel("Body").click();
+    await page.keyboard.type("Typed [[By hand]] and picked [[Picker tar");
+    const option = page.getByRole("list", { name: "Link to a note" }).getByRole("button", {
+      name: "Picker target",
+    });
+    await eventually(async () => expect(await option.count()).toBe(1));
+    await option.click();
+    await eventually(async () =>
+      expect(await page.getByLabel("Body").inputValue()).toBe(
+        `Typed [[By hand]] and picked [[${target.id}|Picker target]]`,
+      ),
+    );
+  }, 30_000);
 });
