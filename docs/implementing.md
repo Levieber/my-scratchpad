@@ -68,6 +68,7 @@ Its title becomes the squashed commit's title on `main`, so it follows [Conventi
 - **type**: `feat` (something a person can do that they couldn't), `fix`, `refactor`, `perf`, `test`, `docs`, `build`, `ci`, `chore`.
 - **scope**: the area, named after its folder where there is one (`web`, `server`, `cli`, `mcp`, `shared`), or `deploy`, `deps`, `e2e`; left out when the change spans several.
 - The title is also the line the changelog shows for `feat`, `fix` and `perf` ([releases.md](releases.md)): write it for the person who will read it there, and name the part in the scope.
+- Never change the version in `package.json` in a pull request: the release pull request does it ([releases.md](releases.md#changing-the-version)).
 - GitHub appends ` (#<pr>)` when it squashes: `feat(web): due dates on rows and cards (#52)`.
 
 Its description becomes the commit's body:

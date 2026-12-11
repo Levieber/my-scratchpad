@@ -25,6 +25,12 @@ One version for everything, since the PWA, `pad` and the MCP server live in one 
 
 While it is `0.x`, a feature or a breaking change raises the middle number and a fix the last (`0.3.1` → `0.4.0` → `0.4.1`). A breaking change is marked `!` in its title and shows under **BREAKING CHANGES** in the changelog. `1.0` is the maintainer's to call.
 
+## Changing the version
+
+Nobody edits `version` in `package.json` or `.release-please-manifest.json` by hand, and an ordinary pull request never touches them: the release pull request is the only thing that bumps them, together, from the commit titles since the last release. They must stay equal (`test/releases.test.ts`).
+
+To force a version (the `1.0` the maintainer calls, say), put a `Release-As: 1.0.0` footer in the body of a commit that reaches `main`, for example an empty one in a pull request; release-please then proposes exactly that version.
+
 ## Installing `pad`
 
 The README says how for each system. Windows and macOS show a warning for a program without their own certificate, which costs money every year: these binaries are unsigned, and the release's signature (below) is what proves where a file came from.
