@@ -15,4 +15,4 @@ The detail is in `docs/dependencies.md`. Update it in the same change when somet
 - `bun test` fails when `bun.lock` holds a second copy of a direct dependency or of a peer (`<member>/<package> → …`): bump the rest of the family on the same branch, then `bun install`.
 - One Bun: `packageManager` in `package.json` (CI reads it) equals the `Dockerfile`'s `oven/bun` tag; bump `@types/bun` with them. The image's runtime stage is the Debian release `oven/bun` is built on; move it when that moves.
 - After an `effect` major, refresh `repos/effect` to the same release.
-- Checks after any change: `bun test && bun run lint && bun run typecheck`; for `.railway/`, `node_modules/.bin/tsc -p .railway`. A major gets its release notes read and its own commit.
+- Checks after any change: `bun test && bun run lint`; for `.railway/`, `bun run lint:railway`. A major gets its release notes read and its own commit.

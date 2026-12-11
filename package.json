@@ -20,13 +20,13 @@
     "pr:assets": "bun scripts/pr-assets.ts",
     "screenshots:busy": "bun scripts/busy-screenshots.ts",
     "start:mcp": "sh scripts/start.sh mcp",
-    "typecheck": "tsc --noEmit",
     "lint": "bun run --parallel \"lint:check:*\"",
-    "lint:check:quality": "oxlint --disable-nested-config",
+    "lint:check:quality": "oxlint --disable-nested-config --ignore-pattern=\".railway/**\"",
     "lint:check:styles": "oxfmt --check",
     "lint:check:deps": "knip-bun",
-    "lint:fix": "bun run --parallel \"lint:fix:*\"",
-    "lint:fix:quality": "oxlint --disable-nested-config --fix",
+    "lint:railway": "oxlint --disable-nested-config .railway",
+    "lint:fix": "bun run --sequential --no-exit-on-error \"lint:fix:*\"",
+    "lint:fix:quality": "oxlint --disable-nested-config --ignore-pattern=\".railway/**\" --fix",
     "lint:fix:styles": "oxfmt",
     "test": "bun scripts/run-tests.ts all",
     "test:unit": "bun test --parallel --timings=test/timings.json --path-ignore-patterns=\"test/e2e/**\"",
@@ -66,8 +66,7 @@
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
     "playwright-core": "1.65.2",
-    "tsrs": "7.1.0-beta.tsrs9",
-    "typescript": "7.0.2"
+    "tsrs": "7.1.0-beta.tsrs9"
   },
   "packageManager": "bun@1.4.5"
 }

@@ -32,7 +32,7 @@ the rules below that a file can show.
 
 Dependabot opens the pull requests, monthly, and CI checks them like any other. Each ecosystem gets
 its own: the app's packages (`bun`, at the root), the Railway IaC DSL in `.railway/` (its own
-lockfile; CI installs and typechecks it), GitHub Actions, and the Bun image the `Dockerfile` builds
+lockfile; CI installs and checks it), GitHub Actions, and the Bun image the `Dockerfile` builds
 from.
 
 Minor and patch updates are grouped into one pull request per ecosystem, so a month of releases is one
@@ -55,7 +55,7 @@ Some packages are released together and only work together: `effect` and `@effec
 2. **The shared core is duplicated.** The bumped member needs a newer copy of what the family shares,
    Bun nests one under it, and leaves the other members on the copy already in the lockfile. Nothing
    fails at install, but two copies of `effect` or `react` split their state, and a value from one is
-   typed against the other, so `tsc` rejects code several layers from the cause.
+   typed against the other, so the type check rejects code several layers from the cause.
 
 Each family has a group in `.github/dependabot.yml`. Minor and patch updates already travel together
 in the catch-all; the family group keeps a major update in one pull request too.
@@ -92,11 +92,11 @@ package. Duplicates of anything else (two copies of a small transitive helper) a
 
 1. Upgrade a family as one step, every member to the same release: `bun update <member>... --latest`,
    or `bun outdated` to see what's behind.
-2. Run the checks: `bun test && bun run lint && bun run typecheck`. The lockfile guard runs with the
+2. Run the checks: `bun test && bun run lint`. The lockfile guard runs with the
    tests.
 3. A major update gets its release notes read and its own commit, so a revert stays small.
-4. For the Railway DSL, run `bun update --cwd .railway` and typecheck it with
-   `node_modules/.bin/tsc -p .railway`; `railway config plan` shows whether the new DSL changes what
+4. For the Railway DSL, run `bun update --cwd .railway` and check it with
+   `bun run lint:railway`; `railway config plan` shows whether the new DSL changes what
    would be applied (`docs/deployment.md`).
 5. A new Bun: bump the `Dockerfile`'s image and `packageManager` together, and `@types/bun`. The
    image's runtime stage is the Debian release the `oven/bun` image is built on

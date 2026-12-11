@@ -51,13 +51,14 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run lint
 
+  # The app's types are checked by `lint`. This is the Railway IaC DSL's check, linted and typed
+  # apart since it has its own lockfile, which Dependabot updates apart from the app's. The name is
+  # one the ruleset on `main` requires.
   typecheck:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
-      - run: bun run typecheck
-      # The Railway IaC DSL has its own lockfile, which Dependabot updates apart from the app's.
       - run: bun install --cwd .railway --frozen-lockfile
-      - run: node_modules/.bin/tsc -p .railway
+      - run: bun run lint:railway

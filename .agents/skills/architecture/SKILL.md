@@ -51,7 +51,7 @@ A promise that must hold for any input (the outbox's, a merge's, a parser's roun
 ## Check
 
 ```bash
-bun test && bun run lint && bun run typecheck
+bun test && bun run lint
 ```
 
-Fix lint findings rather than adding `oxlint-disable` comments (`oxlint` runs type-aware via `tsrs` with `correctness` + `suspicious`, `maxWarnings: 0`, and selected `pedantic`/`perf` rules, while TypeScript enforces `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `noFallthroughCasesInSwitch`, `noPropertyAccessFromIndexSignature`, and `noImplicitReturns`); a rule changes only through a scoped override in `oxlint.config.ts` with a comment giving the reason.
+Fix lint findings rather than adding `oxlint-disable` comments (`oxlint` checks rules and types via `tsrs`, with `correctness` + `suspicious`, `maxWarnings: 0`, and selected `pedantic`/`perf` rules, while TypeScript enforces `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `noFallthroughCasesInSwitch`, `noPropertyAccessFromIndexSignature`, and `noImplicitReturns`); a rule changes only through a scoped override in `oxlint.config.ts` with a comment giving the reason.
