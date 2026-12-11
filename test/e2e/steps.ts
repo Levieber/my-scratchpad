@@ -5,15 +5,24 @@ import type { Locator, Page } from "playwright-core";
 /** The workspace rail (#113): beside the page from `wide` up; on a phone, the drawer behind ☰. */
 export const rail = (page: Page) => page.getByRole("complementary", { name: "Workspace" });
 
-/** The workspace rail in sight: beside the page, or in the drawer it opens on a phone. */
+/** The workspace rail in sight and still: beside the page, or in the drawer it opens on a phone. */
 export async function openRail(page: Page): Promise<Locator> {
   const shown = rail(page);
   const toggle = page.getByRole("button", { name: "Open navigation" });
   await shown.or(toggle).first().waitFor();
   if (await toggle.isVisible()) await toggle.click();
   await shown.waitFor();
+  // The drawer slides in: measured before it ends, everything in it is a few pixels off.
+  await shown.evaluate(async (el) => {
+    for (let at: Element | null = el; at; at = at.parentElement)
+      await Promise.all(at.getAnimations().map((a) => a.finished.catch(() => undefined)));
+  });
   return shown;
 }
+
+/** What opens the pages a deep note's breadcrumbs hide. */
+export const hiddenPages = (page: Page) =>
+  page.getByRole("button", { name: "Hidden pages in path" });
 
 /** Opens each page of `titles` in a tree of pages (the rail's, the Pages layout's), in order. */
 export async function openPages(tree: Locator, titles: readonly string[]) {

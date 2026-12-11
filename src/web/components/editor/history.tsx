@@ -33,7 +33,7 @@ const PANEL =
 /**
  * A note's revisions, and the chosen one: what it changed (Diff), the note with its changes marked
  * (Changes) or the note as it was (Read); a way back to any of them. A page of its own across the
- * canvas beside the rail: revisions on the left, one sheet on the right (stacked on a phone).
+ * canvas beside the rail: revisions on the left, one sheet on the right (stacked where it is narrow).
  */
 export function History({
   note,
@@ -89,7 +89,7 @@ export function History({
   const page = (body: ReactNode) => (
     <Page
       width="wide"
-      className="gap-3 max-wide:gap-3"
+      className="@container gap-3 max-wide:gap-3"
       header={
         <PageHeader
           title="History"
@@ -107,6 +107,7 @@ export function History({
                   {
                     value: "restore",
                     label: "Restore this version",
+                    short: "Restore",
                     icon: <RotateCcwIcon />,
                     primary: !railBeside,
                   },
@@ -129,12 +130,13 @@ export function History({
     error ? <p className={meta}>{historyError(error)}</p> : null;
 
   return page(
-    // Revisions on the left, the selected change on the right; stacked on a phone.
+    // Revisions on the left, the selected change on the right; stacked where the page is narrow: on
+    // a phone, or beside the rail on a small window.
     <section
-      className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-3 wide:grid-cols-[minmax(180px,260px)_minmax(0,1fr)] wide:grid-rows-none wide:gap-5"
+      className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-3 @min-[40rem]:grid-cols-[minmax(180px,260px)_minmax(0,1fr)] @min-[40rem]:grid-rows-none @min-[40rem]:gap-5"
       aria-label="History"
     >
-      <div className="flex min-h-0 flex-col gap-2 max-wide:max-h-[30dvh]">
+      <div className="flex min-h-0 flex-col gap-2 @max-[40rem]:max-h-[30dvh]">
         <SectionLabel>Revisions · {revisions.length}</SectionLabel>
         <ol className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
           {revisions.map((r, i) => (

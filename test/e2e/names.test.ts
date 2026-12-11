@@ -4,7 +4,7 @@
 import { expect, test } from "bun:test";
 
 import { sameNames } from "@test/e2e/a11y";
-import { openPages, openRail } from "@test/e2e/steps";
+import { hiddenPages, openHistory, openPages, openRail } from "@test/e2e/steps";
 import { describeE2E, useApp } from "@test/e2e/support";
 
 describeE2E("accessible names", () => {
@@ -71,6 +71,21 @@ describeE2E("accessible names", () => {
       state: "detached",
     });
     expect(await sameNames(page)).toEqual([]);
+  });
+
+  test("a deep note and its History: the menu of the pages its breadcrumbs hide included", async () => {
+    const deep = await app.api.chain(["Names one", "Names two", "Names three", "Names four"]);
+    const page = await app.open(1280, `/?note=${deep.id}`);
+    for (const screen of ["note", "history"]) {
+      if (screen === "history") await openHistory(page);
+      await hiddenPages(page).waitFor();
+      expect({ screen, problems: await sameNames(page) }).toEqual({ screen, problems: [] });
+      await hiddenPages(page).click();
+      await page.getByRole("menu").waitFor();
+      expect({ screen, problems: await sameNames(page) }).toEqual({ screen, problems: [] });
+      await page.keyboard.press("Escape");
+      await page.getByRole("menu").waitFor({ state: "detached" });
+    }
   });
 
   test("Home, Shared, Trash, Settings and public /s/:token: each control has a unique name", async () => {

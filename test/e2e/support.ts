@@ -43,6 +43,8 @@ export type App = {
   /** The API as an agent uses it, beside the browser. */
   api: {
     create: (input: NoteInput) => Promise<Note>;
+    /** A note for each of `titles`, each under the one before; answers the last. */
+    chain: (titles: [string, ...string[]]) => Promise<Note>;
     /** A change by `author`: saves by one author close together fold into one revision. */
     update: (id: string, patch: NoteInput, author?: string) => Promise<Note>;
     get: (id: string) => Promise<Note>;
@@ -104,6 +106,11 @@ export function useApp({ prebuilt }: { prebuilt?: () => Promise<string> } = {}):
   const { call } = app;
   app.api = {
     create: (input) => call("POST", "/api/notes", input),
+    chain: async ([top, ...under]) => {
+      let last = await app.api.create({ title: top });
+      for (const title of under) last = await app.api.create({ title, parent_id: last.id });
+      return last;
+    },
     update: (id, patch, author) => call("PATCH", `/api/notes/${id}`, patch, author),
     get: (id) => call("GET", `/api/notes/${id}`),
     append: (id, text) => call("POST", `/api/notes/${id}/append`, { text }),
@@ -273,6 +280,10 @@ export const violations = (page: Page) =>
     return found;
   }, TARGETS);
 
+/** The page's header: a note's, or any other page's. */
+export const pageHeader = (page: Page) =>
+  page.locator("[data-slot=pad-note-header], [data-slot=pad-page-header]");
+
 /**
  * What breaks the page's header (a note's, or any other page's), as readable lines; empty when it
  * holds: controls, crumbs or a title that overlap or run past its sides (the shell clips them, so
@@ -281,7 +292,7 @@ export const violations = (page: Page) =>
  * is whatever it holds.
  */
 export const headerProblems = (page: Page, { minTitle = 150 } = {}) =>
-  page.locator("[data-slot=pad-note-header], [data-slot=pad-page-header]").evaluate(
+  pageHeader(page).evaluate(
     (root, { targets, min }) => {
       const found: string[] = [];
       const parts = [...root.querySelectorAll<HTMLElement>(`${targets}, h1, nav svg`)]

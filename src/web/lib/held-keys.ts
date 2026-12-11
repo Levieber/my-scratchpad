@@ -1,8 +1,9 @@
 // Base UI mounts a menu, then moves focus into it on the next animation frame (floating-ui's
 // enqueueFocus). A key pressed in between lands on the trigger: Enter then ArrowDown at once moves
 // nothing, and an arrow after opening a submenu moves in the parent menu instead. A fast keyboard
-// or a screen reader hits that, not only a test. So from the moment a menu opens until focus has
-// gone somewhere, keys are held, then replayed in order where focus landed.
+// or a screen reader hits that, not only a test. So from the moment a menu opens (or is clicked: it
+// opens a frame later) until focus has gone somewhere, keys are held, then replayed in order where
+// focus landed.
 
 /** Long enough for any frame; if focus never moves, the keys go back to where they were. */
 const GIVE_UP_MS = 1_000;

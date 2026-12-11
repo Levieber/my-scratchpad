@@ -3,17 +3,18 @@
 import { beforeAll, expect, test } from "bun:test";
 
 import { type Busy, seedBusy } from "@test/e2e/busy-seed";
-import { openHistory, openPages, openRail } from "@test/e2e/steps";
+import { hiddenPages, openHistory, openPages, openRail } from "@test/e2e/steps";
 import {
   describeE2E,
   eventually,
   headerProblems,
+  pageHeader,
   railViews,
   settled,
   useApp,
   violations,
 } from "@test/e2e/support";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 
 /** The notes the list shows (each a row). */
 const rows = (page: Page) =>
@@ -405,6 +406,89 @@ describeE2E("a busy workspace", () => {
       expect(await branch.evaluate((el) => el.isConnected)).toBe(true);
     }
   });
+
+  for (const width of [320, 390, 721, 1280]) {
+    /** What breaks the open page's header, its `crumbs` on one line above everything else in it. */
+    const header = async (page: Page, title: Locator) => {
+      const root = pageHeader(page);
+      const crumbs = (await root.getByRole("navigation").boundingBox())!;
+      const below = (await title.boundingBox())!;
+      const tops = await root
+        .getByRole("button")
+        .evaluateAll((els) =>
+          els
+            .filter((el) => !el.closest("nav") && el.checkVisibility())
+            .map((el) => el.getBoundingClientRect().top),
+        );
+      const problems = [
+        ...(await violations(page)),
+        ...(await headerProblems(page, { minTitle: width < 721 ? 150 : 160 })),
+      ];
+      if (crumbs.height > 28) problems.push(`breadcrumbs ${crumbs.height} px tall`);
+      const end = crumbs.y + crumbs.height;
+      if (Math.min(below.y, ...tops) < end) problems.push("the breadcrumbs share the title's row");
+      return problems;
+    };
+    /** The crumbs in sight, the hidden ones' menu among them, and what that menu holds. */
+    const trail = async (page: Page, name: string) => {
+      const nav = page.getByRole("navigation", { name, exact: true });
+      const shown = await nav.getByRole("button").allTextContents();
+      await hiddenPages(page).click();
+      await page.getByRole("menu").waitFor();
+      const items = await page.getByRole("menuitem").allTextContents();
+      const problems = await violations(page);
+      await page.keyboard.press("Escape");
+      await page.getByRole("menu").waitFor({ state: "detached" });
+      return { shown, items, problems };
+    };
+
+    test(`at ${width} px: a note six pages deep has its breadcrumbs on one line above its title, the middle ones in a menu`, async () => {
+      // Shared, which its header says too.
+      await app.api.share(busy.deep.id);
+      const page = await app.open(width, `/notes?note=${busy.deep.id}`);
+      const nav = page.getByRole("navigation", { name: "Breadcrumb", exact: true });
+      const title = page.getByPlaceholder("Title");
+      await nav.getByText(busy.hub.title).waitFor();
+      if (width >= 721) await page.getByRole("button", { name: "Shared link" }).waitFor();
+      expect(await header(page, title)).toEqual([]);
+      expect(await trail(page, "Breadcrumb")).toEqual({
+        shown: [busy.above[0]!, "", busy.above.at(-1)!],
+        items: busy.above.slice(1, -1),
+        problems: [],
+      });
+
+      // An older version, so its header has Restore too.
+      await openHistory(page);
+      const history = page.getByRole("region", { name: "History" });
+      await history.getByRole("listitem").nth(1).getByRole("button").click();
+      await page.getByRole("button", { name: "Restore this version" }).waitFor();
+      expect(await header(page, page.getByRole("heading", { level: 1 }))).toEqual([]);
+      // Its sheet has room for its tabs and its lines, beside the revisions or under them.
+      const sheet = page.locator("[data-slot=pad-history-sheet]");
+      await sheet.locator("[data-diff=add]").first().waitFor();
+      const { x, width: room } = (await sheet.boundingBox())!;
+      const tab = (await sheet.getByRole("tab", { name: "Read" }).boundingBox())!;
+      expect(tab.x + tab.width).toBeLessThanOrEqual(x + room);
+      const line = (await sheet.locator("[data-diff=add] > :last-child").first().boundingBox())!;
+      expect(line.width).toBeGreaterThanOrEqual(150);
+      expect(await trail(page, "Breadcrumbs")).toEqual({
+        shown: [busy.above[0]!, "", busy.deep.title],
+        items: busy.above.slice(1),
+        problems: [],
+      });
+
+      // From the keyboard, the second of those hidden: the same at any width, so at the narrowest.
+      if (width !== 320) return;
+      await hiddenPages(page).focus();
+      for (const key of ["Enter", "ArrowDown", "Enter"]) await page.keyboard.press(key);
+      await eventually(async () => expect(await title.inputValue()).toBe(busy.above[2]!));
+      // Two pages above it: both in sight, and no menu.
+      await eventually(async () =>
+        expect(await nav.getByRole("button").allTextContents()).toEqual(busy.above.slice(0, 2)),
+      );
+      expect(await header(page, title)).toEqual([]);
+    }, 30_000);
+  }
 
   test("headerProblems names a title squeezed and controls that overlap or run off its side, and nothing else", async () => {
     const note = await app.api.create({ title: "A header to break" });

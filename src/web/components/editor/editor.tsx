@@ -48,7 +48,7 @@ export function Editor() {
 }
 
 /**
- * The open note on the canvas beside the rail: its single-row header, one sheet holding its tags,
+ * The open note on the canvas beside the rail: its header, one sheet holding its tags,
  * Read | Write and its text, then subpages/backlinks and a full-width status footer.
  */
 function NoteForm() {
