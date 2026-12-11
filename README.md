@@ -29,6 +29,26 @@ An API-first scratchpad shared by you and your AI agents. One HTTP API is the so
 
 **Stack:** Bun (runtime, bundler, tests, SQLite), Effect 4 (HTTP server and client, SQL, config, CLI, MCP server), React 19 for the PWA; oxlint, oxfmt and knip.
 
+### Install `pad`
+
+Download the file for your system from the [latest release](https://github.com/Levieber/my-scratchpad/releases/latest), make it executable and put it on your `PATH`; `pad update` keeps it current after that.
+
+| System                | File                  |
+| --------------------- | --------------------- |
+| Linux (x64)           | `pad-linux-x64`       |
+| Linux (arm64)         | `pad-linux-arm64`     |
+| macOS (Apple silicon) | `pad-macos-arm64`     |
+| Windows (x64)         | `pad-windows-x64.exe` |
+
+```sh
+install -m 755 pad-linux-x64 ~/.local/bin/pad   # Linux, macOS: or chmod +x and move it
+pad --version
+```
+
+On Windows, put `pad-windows-x64.exe` in a folder on your `PATH` and rename it `pad.exe`. The programs aren't signed with a Windows or macOS certificate (those cost money every year), so the first run shows a warning: Windows SmartScreen says "Windows protected your PC" (More info → Run anyway); macOS says it can't verify the developer (System Settings → Privacy & Security → Open Anyway, or `xattr -d com.apple.quarantine pad-macos-arm64`). Each release is signed another way, which `pad update` checks and you can too ([docs/releases.md](docs/releases.md)).
+
+### From source
+
 ```sh
 bun install
 bun run dev        # http://127.0.0.1:7777 with HMR
@@ -70,6 +90,7 @@ API summary for agents: `GET /llms.txt`; full contract: `GET /openapi.json`.
 - [docs/remote-mcp.md](docs/remote-mcp.md) — the MCP server over HTTP for hosted clients (Claude's connectors, ChatGPT…): what a client needs, `PAD_OAUTH_REDIRECTS`, and its OAuth.
 - [docs/issues.md](docs/issues.md) — how an issue is written: objective, done criteria, decisions, prototype.
 - [docs/implementing.md](docs/implementing.md) — taking an issue to a merged pull request, by a person or an agent: tests first, review, a Conventional Commits title, squash.
+- [docs/releases.md](docs/releases.md) — how a release is made, what its version means, installing and updating `pad`, and moving between versions.
 - [docs/risky-changes.md](docs/risky-changes.md) — changes that could lose data or break the deploy: a fresh export, a revert plan, a manual merge.
 
 ## Contributing and license

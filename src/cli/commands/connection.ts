@@ -11,6 +11,7 @@ import * as Redacted from "effect/Redacted";
 import { Author, out, reported, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
 import { ClientConfig } from "@/config/client";
+import { openCommand } from "@/shared/platform";
 
 export const status = Command.make(
   "status",
@@ -97,7 +98,6 @@ export const open = Command.make(
   {},
   Effect.fn(function* () {
     const { url } = yield* ClientConfig;
-    const opener = process.platform === "darwin" ? "open" : "xdg-open";
-    yield* Effect.sync(() => Bun.spawn([opener, url]));
+    yield* Effect.sync(() => Bun.spawn(openCommand(process.platform, url)));
   }, reported),
 ).pipe(Command.withDescription("Open the PWA in a browser"));

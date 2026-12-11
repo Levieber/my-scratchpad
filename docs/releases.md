@@ -1,0 +1,68 @@
+# Releases
+
+A release is a version number, a changelog entry and `pad` for four systems, published on [GitHub Releases](https://github.com/Levieber/my-scratchpad/releases). The server and the PWA don't wait for one: every merge to `main` still deploys to Railway ([deployment.md](deployment.md)). A release gives a version and binaries to what is already live.
+
+## How a release is made
+
+1. **Pull request titles are the changelog.** They are Conventional Commits ([implementing.md](implementing.md)) and become the commits on `main`. [release-please](https://github.com/googleapis/release-please-action) reads them after each merge and keeps one **release pull request** open, holding the next version (in `package.json`, `.release-please-manifest.json`) and its notes (`CHANGELOG.md`).
+2. **The changelog** lists `feat` (Features), `fix` (Bug Fixes) and `perf` (Performance), each as `**scope:** title` with a link to its pull request, so the part that changed (`web`, `cli`, `mcp`, `server`) shows. `docs`, `test`, `ci`, `build`, `chore` and `refactor` stay out (`release-please-config.json`).
+3. **The maintainer merges the release pull request.** release-please tags `v<version>` and makes a _draft_ release with the notes.
+4. **`.github/workflows/release.yml` builds and checks it**, on each system's own runner: Linux x64 and arm64, macOS arm64, Windows x64. Each binary runs `scripts/smoke-release.ts`: `pad --version` says the release's version, then it adds, reads and lists a note on a `pad serve` of its own. One failure and nothing is published.
+5. **It signs and publishes.** The files and `SHA256SUMS` get a keyless signature (Sigstore, through GitHub's OIDC identity), recorded as a GitHub artifact attestation; then the draft is published with the files. There is no key to store, rotate or leak.
+
+A run that fails after step 3 leaves the draft: fix the cause and run the workflow again from the Actions tab (_Run workflow_, with the tag).
+
+## Setting it up (once)
+
+GitHub doesn't run CI on a pull request opened with a workflow's own token, and `main` requires CI. So release-please opens its pull request with a token of the maintainer's:
+
+1. Create a fine-grained personal access token limited to this repository, with _Contents_ and _Pull requests_ read and write.
+2. Add it as the repository secret `RELEASE_PLEASE_TOKEN` (Settings › Secrets and variables › Actions).
+
+## What the version means
+
+One version for everything, since the PWA, `pad` and the MCP server live in one package and ship together. It is written once, in `package.json`; `pad --version`, the MCP server, `/openapi.json` and Settings › About read it (`src/shared/version.ts`).
+
+While it is `0.x`, a feature or a breaking change raises the middle number and a fix the last (`0.3.1` → `0.4.0` → `0.4.1`). A breaking change is marked `!` in its title and shows under **BREAKING CHANGES** in the changelog. `1.0` is the maintainer's to call.
+
+## Installing `pad`
+
+The README says how for each system. Windows and macOS show a warning for a program without their own certificate, which costs money every year: these binaries are unsigned, and the release's signature (below) is what proves where a file came from.
+
+To check a download by hand with the [GitHub CLI](https://cli.github.com):
+
+```sh
+gh attestation verify pad-linux-x64 --repo Levieber/my-scratchpad \
+  --signer-workflow Levieber/my-scratchpad/.github/workflows/release.yml
+sha256sum --check --ignore-missing SHA256SUMS
+```
+
+## Updates
+
+`pad` says, at most once a day, when a newer release is out: one line on stderr with its version and its release page. `PAD_NO_UPDATE_CHECK=1` turns it off. It never runs in `pad serve` or the MCP server over stdio, and never fails a command.
+
+`pad update` installs it, and only then; nothing replaces the program otherwise. It:
+
+1. reads the latest release and stops when `pad` is already current;
+2. downloads the file for this system and `SHA256SUMS`;
+3. checks each one's **GitHub artifact attestation**: a Sigstore signature, whose certificate must name this repository's `release.yml` running on `main` (pinned in `src/shared/release.ts`, with the digest the attestation is about), checked by `sigstore` (`src/cli/attestation.ts`);
+4. checks the file against `SHA256SUMS`;
+5. replaces the running program (on Windows the old file is moved to `pad.exe.old`, since a running program can't be overwritten), and prints the release notes.
+
+Any step failing stops the update with the reason and leaves `pad` as it was.
+
+## Upgrading
+
+**`pad`.** Run `pad update`, or download the file from the release and replace the old one. `pad` and the server are separate: a `pad` newer than its server works with what the server's API has, and an unknown field is ignored; update the server by deploying (Railway does on every merge; a self-hosted one by pulling and restarting).
+
+**A server.** Deploy the newer commit. Its version is in `GET /api/health` (the commit) and Settings › About (the version).
+
+**What a `0.x` bump may break.** Any bump may change what a client or the API sends; a breaking one says so under **BREAKING CHANGES** in `CHANGELOG.md`. Read the entries between the version you run and the one you move to.
+
+**Which versions change stored data.** One that adds a migration (`src/server/storage/migrations.ts`) writes the new schema when the server starts, and the old code can't always read it back. Before moving a server to such a version, take a fresh JSON export with the trash (`pad export --deleted <file>`, [risky-changes.md](risky-changes.md)). To see whether a range adds one:
+
+```sh
+git diff v0.3.0 v0.4.0 -- src/server/storage/migrations.ts
+```
+
+**Going back.** `pad`: download the previous release's file and replace the program by hand (`pad update` only goes forward). A server: deploy the previous commit. A migration stays applied, so the older code must run on the newer schema; if a release added one and that fails, restore the export from before ([backups.md](backups.md) says how).

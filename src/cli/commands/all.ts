@@ -11,6 +11,7 @@ import { share, shares, unshare } from "./shares";
 import { spaces } from "./spaces";
 import { exportCmd, importCmd } from "./transfer";
 import { trash } from "./trash";
+import { update } from "./update";
 
 export const commands = [
   add,
@@ -43,4 +44,5 @@ export const commands = [
   logout,
   serve,
   open,
+  update,
 ] as const;

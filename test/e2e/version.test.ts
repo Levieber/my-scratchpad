@@ -9,6 +9,8 @@ import { ARCHIVE_VERSION } from "@/shared/archive";
 import { shortCommit } from "@/shared/build";
 import { LAYOUTS_VERSION } from "@/shared/layouts";
 import { DIALECT_VERSION } from "@/shared/markdown";
+import { RELEASE_REPO } from "@/shared/release";
+import { VERSION } from "@/shared/version";
 
 const head = gitHead() ?? "dev";
 const short = shortCommit(head);
@@ -43,13 +45,17 @@ describeE2E("the version", () => {
         ),
     );
     expect(rows).toMatchObject({
-      App: expect.stringContaining(short),
+      App: expect.stringContaining(`v${VERSION} · ${short}`),
       Server: "dev",
       Bun: Bun.version,
       "Note format": `v${DIALECT_VERSION}`,
       "Layout options": `v${LAYOUTS_VERSION}`,
       "Export archive": `v${ARCHIVE_VERSION}`,
     });
+    // The version links to its release, beside the commit it was built from.
+    expect(
+      await about.getByRole("link", { name: `Release v${VERSION}` }).getAttribute("href"),
+    ).toBe(`https://github.com/${RELEASE_REPO}/releases/tag/v${VERSION}`);
     // A server run from source isn't another deploy: nothing to reload for.
     expect(await page.getByText(/another version/).count()).toBe(0);
   }, 20_000);
