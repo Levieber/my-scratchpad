@@ -131,8 +131,13 @@ describeE2E("a busy workspace", () => {
         if (problems.length > 0) screens[name] = problems;
       };
 
-      await page.getByRole("region", { name: "Spaces" }).getByRole("link").nth(9).waitFor();
-      await page.getByRole("region", { name: "Views" }).getByRole("link").nth(12).waitFor();
+      const few = width >= 721 ? 8 : 4;
+      const links = (name: string) => page.getByRole("region", { name }).getByRole("link");
+      await links("Spaces")
+        .nth(few - 1)
+        .waitFor();
+      // All notes, then the saved views.
+      await links("Views").nth(few).waitFor();
       await page.getByRole("region", { name: "Recent" }).getByRole("listitem").nth(9).waitFor();
       await check("home");
 

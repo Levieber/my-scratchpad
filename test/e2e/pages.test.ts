@@ -28,6 +28,7 @@ describeE2E("pages tree", () => {
       });
     const page = await app.open(390, `/?note=${project.id}`);
     const subpages = page.getByRole("navigation", { name: "Subpages" });
+    await subpages.getByRole("button", { name: "Show all 30" }).click();
     await subpages.getByRole("button", { name: /^Plan 29/ }).waitFor();
     const editor = await page.getByRole("tabpanel").boundingBox();
     expect(editor!.height).toBeGreaterThan(200);

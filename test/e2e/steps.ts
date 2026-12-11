@@ -5,6 +5,13 @@ import type { Locator, Page } from "playwright-core";
 /** The workspace rail (#113): beside the page from `wide` up; on a phone, the drawer behind ☰. */
 export const rail = (page: Page) => page.getByRole("complementary", { name: "Workspace" });
 
+/** Waits out `l` sliding or fading in: measured before that ends, it is a few pixels off. */
+export const still = (l: Locator) =>
+  l.evaluate(async (el) => {
+    for (let at: Element | null = el; at; at = at.parentElement)
+      await Promise.all(at.getAnimations().map((a) => a.finished.catch(() => undefined)));
+  });
+
 /** The workspace rail in sight and still: beside the page, or in the drawer it opens on a phone. */
 export async function openRail(page: Page): Promise<Locator> {
   const shown = rail(page);
@@ -12,11 +19,7 @@ export async function openRail(page: Page): Promise<Locator> {
   await shown.or(toggle).first().waitFor();
   if (await toggle.isVisible()) await toggle.click();
   await shown.waitFor();
-  // The drawer slides in: measured before it ends, everything in it is a few pixels off.
-  await shown.evaluate(async (el) => {
-    for (let at: Element | null = el; at; at = at.parentElement)
-      await Promise.all(at.getAnimations().map((a) => a.finished.catch(() => undefined)));
-  });
+  await still(shown);
   return shown;
 }
 

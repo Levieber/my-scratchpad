@@ -158,16 +158,21 @@ export function lanesOf(notes: readonly Note[], names: ReadonlyMap<string, strin
  * What the Space track offers for the notes a search holds (in every Space): each of their
  * Spaces by name, and whether any is in none. Null when there is nothing to choose between; the
  * Space chosen stays a choice even when the search no longer holds it, so it can be undone.
+ * `everyNote`: no search, so every Space is one, whichever of the notes have loaded.
  */
 export function spaceChoices(
   notes: readonly Note[],
   names: ReadonlyMap<string, string>,
   chosen: string | null,
+  everyNote = false,
 ) {
   const ids = new Set(notes.flatMap((n) => (n.space_id ? [n.space_id] : [])));
+  if (everyNote) for (const id of names.keys()) ids.add(id);
   if (chosen && chosen !== "none") ids.add(chosen);
   const none = chosen === "none" || notes.some((n) => !n.space_id);
   if (!chosen && ids.size + (none ? 1 : 0) < 2) return null;
   const spaces = [...ids].map((id) => ({ id, label: nameOf(names, id) })).toSorted(byLabel);
   return { spaces, none };
 }
+
+export type SpaceChoices = NonNullable<ReturnType<typeof spaceChoices>>;

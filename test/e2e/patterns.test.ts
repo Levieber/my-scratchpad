@@ -142,6 +142,19 @@ describeE2E("WAI-ARIA patterns", () => {
     expect(await patternProblems(page, OPEN_DIALOG, "dialog")).toEqual([]);
   });
 
+  test("the Space picker: its popover, and the choice in it", async () => {
+    for (let i = 0; i < 5; i++) {
+      const space = await app.api.create({ title: `Pattern space ${i}`, tags: ["space"] });
+      await app.api.create({ title: `In ${i}`, tags: ["spaced"], parent_id: space.id });
+    }
+    const page = await app.open(1280, "/notes?q=%23spaced");
+    await page.getByRole("button", { name: /^Space/ }).click();
+    expect(
+      await patternProblems(page, '[role=radiogroup][aria-label="Spaces"]', "radio-group"),
+    ).toEqual([]);
+    expect(await patternProblems(page, OPEN_DIALOG, "dialog")).toEqual([]);
+  });
+
   test("History's tabs", async () => {
     const note = await app.api.create({ title: "Tabs", body: "one" });
     await app.api.update(note.id, { body: "two" }, "someone-else");

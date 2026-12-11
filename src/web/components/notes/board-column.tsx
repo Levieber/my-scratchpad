@@ -18,6 +18,7 @@ export function BoardColumn({
   currentId,
   noteOf,
   onMove,
+  scrolls = false,
   above,
   below,
 }: {
@@ -30,6 +31,8 @@ export function BoardColumn({
   /** The note dragged here, by id, and the column it came from. */
   noteOf: (id: string) => { note: Note; from: Column } | undefined;
   onMove: (note: Note, to: Column) => void;
+  /** Its cards scroll between what is above and below them, no taller than the board. */
+  scrolls?: boolean;
   above?: ReactNode;
   below?: ReactNode;
 }) {
@@ -57,7 +60,16 @@ export function BoardColumn({
       }}
     >
       {above}
-      <ul className="flex flex-col gap-2">
+      <ul
+        data-slot="pad-board-cards"
+        // Told from the board's own ("board"), whatever the column's tag.
+        data-keep-scroll={scrolls ? `column ${c.key}` : undefined}
+        className={cn(
+          "flex flex-col gap-2",
+          // As wide as the column: its scrollbar is at the column's edge.
+          scrolls && "-mx-2.5 min-h-0 overflow-y-auto px-2.5",
+        )}
+      >
         {cards.map((n) => (
           <BoardCard
             key={n.id}

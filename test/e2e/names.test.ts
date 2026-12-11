@@ -73,6 +73,31 @@ describeE2E("accessible names", () => {
     expect(await sameNames(page)).toEqual([]);
   });
 
+  test("the Space picker, and a hub's subpages and links, each list shown whole", async () => {
+    const hub = await app.api.create({ title: "Named hub", tags: ["space"] });
+    for (let i = 0; i < 10; i++) {
+      const space = await app.api.create({ title: `Named space ${i}`, tags: ["space"] });
+      await app.api.create({ title: `In ${i}`, tags: ["named"], parent_id: space.id });
+      await app.api.create({
+        title: `Under ${i}`,
+        body: "Part of [[Named hub]]",
+        parent_id: hub.id,
+      });
+    }
+    const page = await app.open(1280, "/notes?q=%23named");
+    await page.getByRole("button", { name: /^Space/ }).click();
+    await page.getByRole("dialog", { name: "Pick a Space" }).waitFor();
+    expect(await sameNames(page)).toEqual([]);
+
+    await page.goto(`/notes?note=${hub.id}`);
+    for (const name of ["Subpages", "Linked from"])
+      await page
+        .getByRole("navigation", { name, exact: true })
+        .getByRole("button", { name: "Show all 10" })
+        .click();
+    expect(await sameNames(page)).toEqual([]);
+  });
+
   test("a deep note and its History: the menu of the pages its breadcrumbs hide included", async () => {
     const deep = await app.api.chain(["Names one", "Names two", "Names three", "Names four"]);
     const page = await app.open(1280, `/?note=${deep.id}`);

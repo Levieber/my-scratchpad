@@ -4,15 +4,18 @@ import { isLayout } from "@/shared/layouts";
 import { LayoutIcon } from "@/web/components/notes/layout-icon";
 import { LinkButton } from "@/web/components/shell/button";
 import { PageSection } from "@/web/components/shell/page";
+import { ShowAll } from "@/web/components/shell/show-all";
 import { useViews } from "@/web/hooks/notes.hook";
+import { useShowAll } from "@/web/hooks/show-all.hook";
 import { useShowNotes } from "@/web/hooks/show-notes.hook";
 import { hrefOf, opensElsewhere } from "@/web/lib/routes";
 
 const addressOf = (q: string) => hrefOf({ page: "notes", q, layout: null, note: null, view: null });
 
-/** Quick-jump pills for All notes and every saved view, each with its layout icon. */
+/** Quick-jump pills for All notes and the saved views, each with its layout icon: a few, then all. */
 export function ViewsSection() {
   const views = useViews();
+  const { shown, cut, toggle } = useShowAll(views);
   const show = useShowNotes();
   const jump = (q: string) => (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (opensElsewhere(event)) return;
@@ -32,7 +35,7 @@ export function ViewsSection() {
           <ListIcon />
           All notes
         </LinkButton>
-        {views.map((view) => (
+        {shown.map((view) => (
           <LinkButton
             key={view.id}
             variant="outline"
@@ -45,6 +48,14 @@ export function ViewsSection() {
             {view.name}
           </LinkButton>
         ))}
+        {cut && (
+          <ShowAll
+            all={`Show all ${views.length} views`}
+            fewer="Show fewer"
+            className="self-center"
+            {...toggle}
+          />
+        )}
       </div>
     </PageSection>
   );

@@ -1,12 +1,10 @@
-import { ChevronRightIcon, EllipsisIcon, PlusIcon } from "lucide-react";
+import { ChevronRightIcon, EllipsisIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Button } from "@/web/components/shell/button";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/web/components/shell/menu";
-import { QuietButton, QuietLinkButton } from "@/web/components/shell/quiet";
+import { QuietLinkButton } from "@/web/components/shell/quiet";
 import { openNote } from "@/web/hooks/editor.hook";
-import { newNote } from "@/web/hooks/focus";
-import { useBacklinks, useSubpages } from "@/web/hooks/pages.hook";
 import { usePath } from "@/web/hooks/path.hook";
 import type { Note } from "@/web/lib/api";
 
@@ -89,41 +87,6 @@ export function Breadcrumbs({ note }: { note: Note | null }) {
   return (
     <nav aria-label="Breadcrumb">
       <Trail crumbs={crumbs} />
-    </nav>
-  );
-}
-
-/** The notes under the open note, each opening, and a new one under it. */
-export function Subpages({ note }: { note: Note }) {
-  const subpages = useSubpages(note.id, { enabled: note.subpages > 0 });
-  return (
-    <nav aria-label="Subpages" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-      {subpages.length > 0 && <span className="text-muted-foreground">Subpages:</span>}
-      {subpages.map((page) => (
-        <QuietLinkButton key={page.id} className="max-w-56" onClick={() => void openNote(page.id)}>
-          {page.title}
-        </QuietLinkButton>
-      ))}
-      <QuietButton onClick={() => newNote("", note.id)}>
-        <PlusIcon />
-        Subpage
-      </QuietButton>
-    </nav>
-  );
-}
-
-/** The notes that link to the open note; nothing when none does. */
-export function LinkedFrom({ note }: { note: Note }) {
-  const linking = useBacklinks(note);
-  if (!linking.length) return null;
-  return (
-    <nav aria-label="Linked from" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-      <span className="text-muted-foreground">Linked from:</span>
-      {linking.map((n) => (
-        <QuietLinkButton key={n.id} className="max-w-56" onClick={() => void openNote(n.id)}>
-          {n.title}
-        </QuietLinkButton>
-      ))}
     </nav>
   );
 }

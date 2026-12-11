@@ -7,7 +7,7 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { type Busy, seedBusy } from "@test/e2e/busy-seed";
-import { openHistory, openPages, openRail } from "@test/e2e/steps";
+import { openHistory, openPages, openRail, still } from "@test/e2e/steps";
 import type { Page } from "playwright-core";
 
 import { type Scenario, type Shot, shoot } from "./screenshots";
@@ -88,6 +88,15 @@ const scenario: Scenario<Busy> = {
           page.getByRole("region", { name: "Recent" }).getByRole("listitem").first().waitFor(),
       }),
       ...at([320, 1280], layout("list")),
+      ...at([320, 1280], {
+        ...view("space-picker", board),
+        act: async (page) => {
+          await page.getByRole("button", { name: /^Space/ }).click();
+          const find = page.getByRole("searchbox", { name: "Find a Space" });
+          await find.waitFor();
+          await still(find);
+        },
+      }),
       ...at([320, 1280], layout("table")),
       ...at([320, 1280], view("board", board)),
       ...at([320, 1280], view("swimlanes", swimlanes)),
@@ -106,7 +115,10 @@ const scenario: Scenario<Busy> = {
         [390, 1280],
         note("hub-note", hub.id, async (page) => {
           for (const name of ["Subpages", "Linked from"])
-            await page.getByRole("navigation", { name }).getByText("Release process").waitFor();
+            await page
+              .getByRole("navigation", { name })
+              .getByText(/^Show all/)
+              .waitFor();
         }),
       ),
       ...at(
