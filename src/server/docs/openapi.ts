@@ -258,7 +258,7 @@ const linksParam = {
   in: "query",
   schema: { type: "string", enum: ["id"] },
   description:
-    "`id`: the `[[Title]]` / `[[Title|text]]` links in the text sent become `[[id|Title]]` / `[[id|text]]` where a note is named, so they keep pointing at it after a rename; links naming no note, and any text sent without this, are stored as written",
+    "`id`: the `[[Title]]` / `[[Title|text]]` links in the text sent become `[[id|Title]]` / `[[id|text]]` where a note is named, so they keep pointing at it after a rename; links naming no note, and any text sent without this, are stored as written. On `replace`, each edit's `new` text is converted as it is sent, so a later edit's `old` must quote the stored `[[id|Title]]` form",
 };
 const json = (schema: object) => ({ content: { "application/json": { schema } } });
 const notFound = { description: "Not found", ...json({ $ref: "#/components/schemas/Error" }) };

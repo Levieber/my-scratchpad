@@ -137,19 +137,31 @@ export const sharedNote = (store: Shares, token: string) =>
   Effect.gen(function* () {
     const note = yield* store.sharedNote(token);
     const lists = yield* embedded(store, note);
-    const resolved = yield* store.resolveLinks(targetsIn(note.body));
+    // The links of the note and of the notes an embedded view shows, read for the ids they name.
+    const own = targetsIn(note.body);
+    const resolvedAll = yield* store.resolveLinks([
+      ...new Set([
+        ...own,
+        ...lists.flatMap(({ notes }) => notes.flatMap((n) => targetsIn(n.body))),
+      ]),
+    ]);
+    const resolved = new Map(
+      own.flatMap((t) => (resolvedAll.has(t) ? [[t, resolvedAll.get(t)!]] : [])),
+    );
     const tokens = yield* store.tokensOf([
       ...distinct(lists),
-      ...[...resolved.values()].map((id) => ({ id })),
+      ...[...resolvedAll.values()].map((id) => ({ id })),
     ]);
     const pathOf = (id: string) => {
       const t = tokens.get(id);
       return t ? sharePath(t) : undefined;
     };
+    const hideUnshared = (body: string) =>
+      withoutIds(body, (id) => resolvedAll.get(id) === id && !pathOf(id));
     return {
       title: note.title,
-      // A link by id to a note that isn't shared reads as its label alone: its id stays out too.
-      body: withoutIds(note.body, (id) => resolved.get(id) === id && !pathOf(id)),
+      // A link by id to a note that isn't shared reads as its label alone, not a link: its id stays out too.
+      body: hideUnshared(note.body),
       updated_at: note.updated_at,
       embeds: lists.map(({ notes, ...shown }) => ({
         ...shown,
@@ -157,7 +169,7 @@ export const sharedNote = (store: Shares, token: string) =>
           const path = pathOf(n.id);
           if (!path) return [];
           const { title, body, tags, progress, updated_at } = n;
-          return [{ path, title, body, tags, progress, updated_at }];
+          return [{ path, title, body: hideUnshared(body), tags, progress, updated_at }];
         }),
       })),
       links: [...resolved].flatMap(([target, id]) => {

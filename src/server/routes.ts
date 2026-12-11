@@ -81,14 +81,14 @@ export const routes = (
 
       const origin = Effect.map(request, (req) => publicUrl ?? new URL(req.originalUrl).origin);
 
-      // `?links=id` on a write: the links in the text the caller wrote name their notes by id
-      // (`[[id|Title]]`), resolved as backlinks read them. Text sent without it is stored as typed.
-      const linkedById = (req: HttpServerRequest.HttpServerRequest, text: string) =>
-        searchParams(req).get("links") === "id" && text.includes("[[")
-          ? Effect.map(store.notesNamed(targetsIn(text)), (named) =>
-              linksById(text, (target) => named.get(target)),
+      // `?links=id` on a write: the links in the texts the caller wrote name their notes by id
+      // (`[[id|Title]]`), resolved as backlinks read them, in one lookup. Without it, as typed.
+      const linkedById = (req: HttpServerRequest.HttpServerRequest, texts: readonly string[]) =>
+        searchParams(req).get("links") === "id" && texts.some((t) => t.includes("[["))
+          ? Effect.map(store.notesNamed([...new Set(texts.flatMap(targetsIn))]), (named) =>
+              texts.map((t) => linksById(t, (target) => named.get(target))),
             )
-          : Effect.succeed(text);
+          : Effect.succeed(texts);
 
       // Annotated: inferred from a mixed list, the requirements would widen to any.
       const all: ReadonlyArray<HttpRouter.Route<never, HttpPlatform.HttpPlatform>> = [
@@ -114,7 +114,12 @@ export const routes = (
             const input = yield* readInput(req);
             if (!input.body?.trim() && !input.title?.trim()) return yield* refuse("emptyNote", 400);
             const created = yield* store.create(
-              { ...input, ...(input.body && { body: yield* linkedById(req, input.body) }) },
+              {
+                ...input,
+                ...(input.body !== undefined && {
+                  body: (yield* linkedById(req, [input.body]))[0]!,
+                }),
+              },
               authorOf(req),
             );
             return noteJson(created, 201, {
@@ -150,7 +155,7 @@ export const routes = (
             const { id: _, ...input } = yield* readInput(req);
             const patch = {
               ...input,
-              ...(input.body !== undefined && { body: yield* linkedById(req, input.body) }),
+              ...(input.body !== undefined && { body: (yield* linkedById(req, [input.body]))[0]! }),
             };
             return noteJson(
               yield* store.update(yield* routeId, patch, authorOf(req), ifMatchOf(req)),
@@ -179,7 +184,7 @@ export const routes = (
             return noteJson(
               yield* store.append(
                 yield* routeId,
-                yield* linkedById(req, text),
+                (yield* linkedById(req, [text]))[0]!,
                 authorOf(req),
                 ifMatchOf(req),
               ),
@@ -190,9 +195,12 @@ export const routes = (
         resource("/api/notes/:id/replace", {
           POST: Effect.gen(function* () {
             const req = yield* request;
-            const edits = yield* Effect.forEach(yield* readEdits(req), (e) =>
-              Effect.map(linkedById(req, e.new), (text) => ({ ...e, new: text })),
+            const read = yield* readEdits(req);
+            const texts = yield* linkedById(
+              req,
+              read.map((e) => e.new),
             );
+            const edits = read.map((e, i) => ({ ...e, new: texts[i]! }));
             return noteJson(
               yield* store.replace(yield* routeId, edits, authorOf(req), ifMatchOf(req)),
             );

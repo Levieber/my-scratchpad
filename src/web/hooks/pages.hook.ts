@@ -73,6 +73,16 @@ export function usePageChoices(text: string | null) {
   return data ?? EMPTY;
 }
 
+/** The notes a `[[` can link to, for what is typed after it; none asked for while `text` is null. */
+export function useLinkChoices(text: string | null) {
+  const { data } = useQuery({
+    queryKey: keys.linkChoices(text ?? ""),
+    queryFn: text === null ? skipToken : () => api.list({ q: text, limit: 8 }),
+    placeholderData: keepPreviousData,
+  });
+  return text === null ? EMPTY : (data ?? EMPTY);
+}
+
 // A title can look like an id (`in:renovation`): no note with it is an answer, not an error.
 const titleOf = (id: string) =>
   api.get(id).then(

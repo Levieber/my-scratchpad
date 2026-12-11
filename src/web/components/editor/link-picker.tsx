@@ -1,28 +1,27 @@
 // The notes a `[[` in the Write view can link to, as a list under the toolbar: picking one writes
 // `[[id|Title]]`, which keeps pointing at the note after a rename (#27).
-import { useNotes } from "@/web/hooks/notes.hook";
 import type { Note } from "@/web/lib/api";
 import { cn } from "@/web/lib/utils";
-
-export const PICKER_LIMIT = 8;
-
-/** The notes matching what is typed after `[[`, as the picker lists them. */
-export const useLinkChoices = (query: string | null) =>
-  useNotes(query ?? "", PICKER_LIMIT).notes.slice(0, PICKER_LIMIT);
 
 export function LinkPicker({
   notes,
   active,
   onPick,
+  low,
 }: {
   notes: readonly Note[];
   active: number;
   onPick: (note: Note) => void;
+  /** At the bottom of the text, when the caret is in its top half. */
+  low: boolean;
 }) {
   return (
     <ul
       aria-label="Link to a note"
-      className="absolute inset-x-4 top-0 z-20 max-h-64 list-none overflow-y-auto rounded-md bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 max-wide:inset-x-2"
+      className={cn(
+        "absolute inset-x-4 z-20 max-h-64 list-none overflow-y-auto rounded-md bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 max-wide:inset-x-2",
+        low ? "bottom-0" : "top-0",
+      )}
     >
       {notes.map((n, i) => (
         <li key={n.id}>

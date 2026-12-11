@@ -11,13 +11,14 @@ import { type KeyboardEvent, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { linkTo } from "@/shared/links";
-import { LinkPicker, useLinkChoices } from "@/web/components/editor/link-picker";
+import { LinkPicker } from "@/web/components/editor/link-picker";
 import type { NoteEditorProps } from "@/web/components/editor/note-editor";
 import { Hint } from "@/web/components/shell/hint";
 import { IconButton } from "@/web/components/shell/icon-button";
 import { Textarea } from "@/web/components/shell/text-input";
 import { Toggle } from "@/web/components/shell/toggle";
 import { bodyRef } from "@/web/hooks/focus";
+import { useLinkChoices } from "@/web/hooks/pages.hook";
 import { useStore } from "@/web/hooks/store.hook";
 import type { Note } from "@/web/lib/api";
 import { editorFont } from "@/web/lib/editor-prefs";
@@ -53,22 +54,38 @@ const KEYS: Record<string, Edit> = {
 export function WriteView({ value, onChange, readOnly }: NoteEditorProps) {
   const font = useStore(editorFont);
   // Where the `[[` being written starts, and which choice is lit; `dismissed` is a `[[` Escape closed.
-  const [writing, setWriting] = useState<{ from: number; query: string } | null>(null);
+  const [writing, setWriting] = useState<{ from: number; query: string; low: boolean } | null>(
+    null,
+  );
   const [active, setActive] = useState(0);
   const [dismissed, setDismissed] = useState<number | null>(null);
-  const choices = useLinkChoices(writing && writing.from !== dismissed ? writing.query : null);
-  const picking = writing !== null && writing.from !== dismissed && choices.length > 0;
+  const open = writing && writing.from !== dismissed ? writing : null;
+  const choices = useLinkChoices(open && open.query);
+  const picking = open !== null && choices.length > 0;
 
   const track = (el: HTMLTextAreaElement) => {
-    const next = readOnly
+    const found = readOnly
       ? null
       : linkQuery({ value: el.value, start: el.selectionStart, end: el.selectionEnd });
-    setWriting(next);
+    if (!found) {
+      setWriting(null);
+      setDismissed(null);
+      return;
+    }
+    // The list opens on the half of the text the caret isn't in (by lines, wrapping aside), so
+    // it never covers the link being written.
+    const line = el.value.slice(0, el.selectionStart).split("\n").length;
+    const caretY = line * parseFloat(getComputedStyle(el).lineHeight) - el.scrollTop;
+    setWriting({ ...found, low: caretY < el.clientHeight / 2 });
     setActive(0);
   };
 
   const pick = (note: Note) => {
-    if (writing) apply((s) => pickLink(s, writing.from, linkTo(note)));
+    // Where the `[[` is now, not where it was last tracked: the caret may have moved since.
+    apply((s) => {
+      const now = linkQuery(s);
+      return now ? pickLink(s, now.from, linkTo(note)) : null;
+    });
     setWriting(null);
   };
 
@@ -101,7 +118,7 @@ export function WriteView({ value, onChange, readOnly }: NoteEditorProps) {
       }
       if (pressed === "Escape") {
         e.preventDefault();
-        setDismissed(writing.from);
+        setDismissed(open.from);
         return;
       }
     }
@@ -148,7 +165,7 @@ export function WriteView({ value, onChange, readOnly }: NoteEditorProps) {
         </Hint>
       </div>
       <div className="relative flex min-h-0 flex-1 flex-col">
-        {picking && <LinkPicker notes={choices} active={active} onPick={pick} />}
+        {picking && <LinkPicker notes={choices} active={active} onPick={pick} low={open.low} />}
         <Textarea
           ref={bodyRef}
           className={cn(
@@ -163,7 +180,7 @@ export function WriteView({ value, onChange, readOnly }: NoteEditorProps) {
           onValueChange={onChange}
           onKeyDown={onKeyDown}
           onInput={(e) => track(e.currentTarget)}
-          onClick={(e) => track(e.currentTarget)}
+          onSelect={(e) => track(e.currentTarget)}
           onBlur={() => setWriting(null)}
         />
       </div>

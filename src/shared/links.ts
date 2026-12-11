@@ -41,27 +41,13 @@ export function noteLinks(body: string): NoteLink[] {
 export function rewriteLinks(body: string, from: string, to: string): string {
   const next = to.trim();
   if (!from.trim() || !isValidLinkTarget(next) || sameTitle(from, next)) return body;
-  const lines = body.split("\n");
-  const fenced = inFences(lines);
-  let changed = false;
-  const out = lines.map((line, i) => {
-    if (fenced[i] || !line.includes("[[")) return line;
-    return line.replace(
-      INLINE_OR_LINK,
-      (
-        match,
-        code: string | undefined,
-        rawTarget: string | undefined,
-        rawText: string | undefined,
-      ) => {
-        if (code !== undefined || rawTarget === undefined || !sameTitle(rawTarget, from))
-          return match;
-        changed = true;
-        return rawText === undefined ? `[[${next}]]` : `[[${next}|${rawText}]]`;
-      },
-    );
-  });
-  return changed ? out.join("\n") : body;
+  return mapLinks(body, (target, text) =>
+    sameTitle(target, from)
+      ? text === undefined
+        ? `[[${next}]]`
+        : `[[${next}|${text}]]`
+      : undefined,
+  );
 }
 
 /** A link to `note` that names it by id and reads as its title, so a rename leaves it pointing at it. */
@@ -111,11 +97,9 @@ export const linksById = (
     return text === undefined ? linkTo(note) : `[[${note.id}|${text}]]`;
   });
 
-/** `[[id|text]]` for each id `hidden` says, as `[[text]]`: the label stays, the id doesn't. */
+/** A link by an id `hidden` says, as its label in plain text: the label stays, the id and the link don't. */
 export const withoutIds = (body: string, hidden: (id: string) => boolean) =>
-  mapLinks(body, (target, text) =>
-    text !== undefined && hidden(target) ? `[[${text}]]` : undefined,
-  );
+  mapLinks(body, (target, text) => (text !== undefined && hidden(target) ? text : undefined));
 
 /** The targets written in a body, once each, in order. */
 export const targetsIn = (body: string) => [...new Set(noteLinks(body).map((l) => l.target))];

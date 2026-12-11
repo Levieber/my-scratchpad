@@ -117,7 +117,9 @@ export function continueList({ value, start, end }: TextSel): TextSel | null {
 /** The `[[` the cursor is inside and what is typed after it, where a link to a note is being written. */
 export function linkQuery({ value, start, end }: TextSel): { from: number; query: string } | null {
   if (start !== end) return null;
-  const m = /\[\[([^[\]|\n]*)$/.exec(value.slice(0, start));
+  // The target can't hold a newline: only the line the caret is on is read.
+  const lineFrom = value.lastIndexOf("\n", start - 1) + 1;
+  const m = /\[\[([^[\]|\n]*)$/.exec(value.slice(lineFrom, start));
   return m ? { from: start - m[0].length, query: m[1]! } : null;
 }
 

@@ -271,9 +271,20 @@ describe("share links", () => {
     const { share: own } = await share(open.id);
     const { share: mine } = await share(page.id);
     const seen = (await visit(mine.path)).data as SharedNote;
-    expect(seen.body).toBe(`See [[Private]] and [[${open.id}|Open]].`);
+    expect(seen.body).toBe(`See Private and [[${open.id}|Open]].`);
     expect(seen.body).not.toContain(hidden.id);
     expect(seen.links).toEqual([{ target: open.id, path: own.path }]);
+  });
+
+  test("nor does a note an embedded view shows give away the id of one that isn't shared", async () => {
+    const hidden = await post("# Private");
+    const shown = await post(`# Shown\nSee [[${hidden.id}|Private]].`, ["pub"]);
+    const host = await post("# Host\n```pad-view\nquery: #pub\n```");
+    await share(shown.id);
+    const { share: mine } = await share(host.id, { embeds: true });
+    const seen = (await visit(mine.path)).data as SharedNote;
+    expect(seen.embeds[0]!.notes.map((n) => n.body)).toEqual(["# Shown\nSee Private."]);
+    expect(JSON.stringify(seen)).not.toContain(hidden.id);
   });
 
   test("links are on the configured public origin when there is one", async () => {
