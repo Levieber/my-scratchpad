@@ -5,8 +5,9 @@ import type { Listed } from "@/web/hooks/listed.hook";
 /** A column's cards, where they scroll apart from the other columns'. */
 const CARDS = "[data-slot=pad-board-cards]";
 
-/** Whether less than a columnful of it is left to scroll. */
-const nearEnd = (el: Element) => el.scrollHeight - el.scrollTop - el.clientHeight < el.clientHeight;
+/** Whether no more than a columnful of it is left to scroll: none is, of an empty one. */
+const nearEnd = (el: Element) =>
+  el.scrollHeight - el.scrollTop - el.clientHeight <= el.clientHeight;
 
 /**
  * A ref for a board whose columns scroll each on its own. It has no one end for `ListEnd` to

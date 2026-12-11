@@ -17,8 +17,8 @@ import { ago, plural } from "@/web/lib/listing";
 import { hrefOf, opensElsewhere } from "@/web/lib/routes";
 
 /**
- * Top-level `#space` cards on Home: 2 columns on a phone, up to 4 across wide monitors. Two rows
- * of them, so that what is recent stays near; the rest at a press.
+ * Top-level `#space` cards on Home: 2 columns on a phone, up to 4 across wide monitors. A few of
+ * them, so that what is recent stays near; the rest at a press.
  */
 export function SpacesSection() {
   const loaded = useSpacesData();

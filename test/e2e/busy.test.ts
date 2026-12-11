@@ -566,6 +566,14 @@ describeE2E("a busy workspace", () => {
       await find.fill("no space is called this");
       await picker.getByText("No Space is called").waitFor();
       await find.fill("trav");
+      // An Enter that ends an IME's composing is the IME's.
+      await find.evaluate((el) =>
+        el.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Enter", bubbles: true, isComposing: true }),
+        ),
+      );
+      await settled(page);
+      expect(await picker.isVisible()).toBe(true);
       await find.press("Enter");
       await picker.waitFor({ state: "detached" });
       await says("Space:Travel Planning");
@@ -819,6 +827,43 @@ describeE2E("a busy workspace", () => {
     await page.getByPlaceholder("Title").waitFor();
     await page.getByRole("button", { name: "Back to list" }).click();
     await eventually(async () => expect(await todo.evaluate((el) => el.scrollTop)).toBe(place));
+  }, 30_000);
+
+  test("a board's columns load more while none has much left to scroll, one of them empty", async () => {
+    for (let i = 0; i < 60; i++)
+      await app.api.create({
+        title: `Short ${i}`,
+        tags: ["short-cards", `status:${i % 2 ? "todo" : "doing"}`],
+      });
+    const page = await app.open(1280, "/");
+    // Tall enough for all its cards: there is no scrolling to ask for more with.
+    await page.setViewportSize({ width: 1280, height: 4000 });
+    await page.goto("/notes?q=%23short-cards&layout=board");
+    const cards = page.locator("[data-slot=pad-board-cards] > li");
+    await eventually(async () => expect(await cards.count()).toBe(60));
+  }, 30_000);
+
+  test("the Space picker stays, as it was opened, when what loaded past the first page offered its Spaces", async () => {
+    for (let i = 0; i < 5; i++) {
+      const space = await app.api.create({ title: `Far space ${i}`, tags: ["space"] });
+      await app.api.create({ title: `Far ${i}`, tags: ["far-spaces"], parent_id: space.id });
+    }
+    for (let i = 0; i < 50; i++) await app.api.create({ title: `Near ${i}`, tags: ["far-spaces"] });
+    const page = await app.open(1280, "/notes?q=%23far-spaces&layout=list");
+    const body = page.locator("[data-slot=pad-page-body]");
+    const chip = page.getByRole("button", { name: /^Space:/ });
+    await eventually(async () => expect(await rows(page)).toBe(50));
+    await body.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await chip.click();
+    const picker = page.getByRole("dialog", { name: "Pick a Space" });
+    await picker.getByRole("radio", { name: "All spaces" }).focus();
+    await page.keyboard.press("ArrowDown");
+    await eventually(async () => expect(await chip.textContent()).toBe("Space:Far space 0"));
+    await settled(page);
+    expect(await picker.isVisible()).toBe(true);
+    await page.keyboard.press("Enter");
+    await picker.waitFor({ state: "detached" });
+    expect(await chip.evaluate((el) => el === document.activeElement)).toBe(true);
   }, 30_000);
 
   test("headerProblems names a title squeezed and controls that overlap or run off its side, and nothing else", async () => {

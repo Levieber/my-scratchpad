@@ -46,6 +46,8 @@ export function SpacePicker({
           onValueChange={setText}
           onKeyDown={(e) => {
             const [first] = found;
+            // While an IME composes, Enter takes what it offers.
+            if (e.nativeEvent.isComposing) return;
             if (e.key === "Enter" && text.trim() && first) pick(first.id);
           }}
         />

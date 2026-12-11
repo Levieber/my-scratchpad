@@ -62,7 +62,8 @@ export function BoardColumn({
       {above}
       <ul
         data-slot="pad-board-cards"
-        data-keep-scroll={scrolls ? c.key : undefined}
+        // Told from the board's own ("board"), whatever the column's tag.
+        data-keep-scroll={scrolls ? `column ${c.key}` : undefined}
         className={cn(
           "flex flex-col gap-2",
           // As wide as the column: its scrollbar is at the column's edge.
