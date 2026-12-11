@@ -76,7 +76,7 @@ export function Page({
 export type PageAction = {
   value: string;
   label: string;
-  /** What a phone's button shows of `label` (still its name), where the whole would cut the title. */
+  /** What a primary one's button shows of `label` (still its name) on a phone, so the title fits. */
   short?: string;
   icon?: ReactNode;
   /** The screen's one main action: a `default` button, kept out of the phone's menu. */
@@ -129,6 +129,12 @@ export function PageHeader({
   const primary = actions.filter((a) => a.primary);
   const rest = actions.filter((a) => !a.primary);
   const button = (a: PageAction) => {
+    const whole = (
+      <>
+        {a.icon}
+        {a.label}
+      </>
+    );
     const b = (
       <Button
         key={a.value}
@@ -139,10 +145,7 @@ export function PageHeader({
         aria-keyshortcuts={a.keys && ariaKeysOf(a.keys)}
         onClick={() => onAction?.(a.value)}
       >
-        <span className={cn("contents", a.short && "max-wide:hidden")}>
-          {a.icon}
-          {a.label}
-        </span>
+        {a.short ? <span className="contents max-wide:hidden">{whole}</span> : whole}
         {a.short && <span className="wide:hidden">{a.short}</span>}
       </Button>
     );
@@ -160,11 +163,7 @@ export function PageHeader({
       data-slot="pad-page-header"
       className="flex aligned-column flex-col gap-1 pt-3.5 pb-2.5 max-wide:pt-2.5 max-wide:pb-2"
     >
-      {breadcrumbs && (
-        <nav aria-label="Breadcrumbs" className="flex min-w-0 items-center text-caption">
-          {breadcrumbs}
-        </nav>
-      )}
+      {breadcrumbs && <nav aria-label="Breadcrumbs">{breadcrumbs}</nav>}
       <div className="flex min-w-0 items-center gap-2">
         {leading}
         <h1

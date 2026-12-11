@@ -3,11 +3,12 @@
 import { beforeAll, expect, test } from "bun:test";
 
 import { type Busy, seedBusy } from "@test/e2e/busy-seed";
-import { openHistory, openPages, openRail } from "@test/e2e/steps";
+import { hiddenPages, openHistory, openPages, openRail } from "@test/e2e/steps";
 import {
   describeE2E,
   eventually,
   headerProblems,
+  pageHeader,
   railViews,
   settled,
   useApp,
@@ -409,7 +410,7 @@ describeE2E("a busy workspace", () => {
   for (const width of [320, 390, 721, 1280]) {
     /** What breaks the open page's header, its `crumbs` on one line above everything else in it. */
     const header = async (page: Page, title: Locator) => {
-      const root = page.locator("[data-slot=pad-note-header], [data-slot=pad-page-header]");
+      const root = pageHeader(page);
       const crumbs = (await root.getByRole("navigation").boundingBox())!;
       const below = (await title.boundingBox())!;
       const tops = await root
@@ -431,9 +432,8 @@ describeE2E("a busy workspace", () => {
     /** The crumbs in sight, the hidden ones' menu among them, and what that menu holds. */
     const trail = async (page: Page, name: string) => {
       const nav = page.getByRole("navigation", { name, exact: true });
-      const hidden = nav.getByRole("button", { name: "Hidden pages in path" });
       const shown = await nav.getByRole("button").allTextContents();
-      await hidden.click();
+      await hiddenPages(page).click();
       await page.getByRole("menu").waitFor();
       const items = await page.getByRole("menuitem").allTextContents();
       const problems = await violations(page);
@@ -469,8 +469,9 @@ describeE2E("a busy workspace", () => {
         problems: [],
       });
 
-      // From the keyboard, the second of those hidden.
-      await page.getByRole("button", { name: "Hidden pages in path" }).focus();
+      // From the keyboard, the second of those hidden: the same at any width, so at the narrowest.
+      if (width !== 320) return;
+      await hiddenPages(page).focus();
       for (const key of ["Enter", "ArrowDown", "Enter"]) await page.keyboard.press(key);
       await eventually(async () => expect(await title.inputValue()).toBe(busy.above[2]!));
       // Two pages above it: both in sight, and no menu.

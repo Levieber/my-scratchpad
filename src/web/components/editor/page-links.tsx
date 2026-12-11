@@ -61,7 +61,7 @@ export function Trail({ crumbs }: { crumbs: Crumb[] }) {
   const last = rest.at(-1);
   const hidden = rest.slice(0, -1);
   return (
-    <ol className="flex min-w-0 flex-1 flex-nowrap items-center gap-x-1 text-xs text-muted-foreground">
+    <ol className="flex min-w-0 flex-nowrap items-center gap-x-1 text-xs text-muted-foreground">
       {first && <CrumbLink key={first.id} crumb={first} />}
       {hidden.length > 0 && (
         <CrumbItem>

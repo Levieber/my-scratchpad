@@ -4,6 +4,7 @@
 import { expect, test } from "bun:test";
 
 import { type Contrast, contrastProblems } from "@test/e2e/a11y";
+import { hiddenPages } from "@test/e2e/steps";
 import { describeE2E, useApp } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
@@ -24,11 +25,18 @@ describeE2E("contrast", () => {
 
   for (const scheme of ["light", "dark"] as const)
     test(`in ${scheme}: Home, the list, a note, Shared, Trash, Settings and public /s/:token`, async () => {
+      // Deep enough for the note's breadcrumbs to hide a page in their menu.
+      const parent = await app.api.chain([
+        `First ${scheme}`,
+        `Second ${scheme}`,
+        `Third ${scheme}`,
+      ]);
       const [note, doomed] = await Promise.all([
         app.api.create({
           title: `Contrast ${scheme}`,
           body: "# Contrast\n\nSome text, a [link](https://example.com), [[Unshared target]].\n\n- [ ] to do\n- [x] done",
           tags: ["contrast", "status:todo", "space", "reference"],
+          parent_id: parent.id,
         }),
         app.api.create({ title: `Deleted ${scheme}`, body: "gone" }),
         app.api.saveView({ name: `View ${scheme}`, query: "#contrast" }),
@@ -62,22 +70,16 @@ describeE2E("contrast", () => {
       await check("search");
 
       await page.goto(`/?note=${note.id}`);
-      await page.getByPlaceholder("Title").waitFor();
+      await hiddenPages(page).waitFor();
       await check("note");
+      await hiddenPages(page).click();
+      await page.getByRole("menuitem", { name: `Second ${scheme}` }).waitFor();
+      await check("hidden breadcrumbs");
+      await page.keyboard.press("Escape");
+      await page.getByRole("menu").waitFor({ state: "detached" });
       await page.getByRole("button", { name: "History", exact: true }).click();
       await page.getByRole("tab", { name: "Read" }).waitFor();
       await check("history");
-
-      // A note deep enough for its breadcrumbs to hide pages, in their menu.
-      let parent = note.id;
-      for (const title of ["Second", "Third", "Fourth"])
-        parent = (await app.api.create({ title: `${title} ${scheme}`, parent_id: parent })).id;
-      await page.goto(`/?note=${parent}`);
-      await page.getByRole("button", { name: "Hidden pages in path" }).waitFor();
-      await check("breadcrumbs");
-      await page.getByRole("button", { name: "Hidden pages in path" }).click();
-      await page.getByRole("menuitem", { name: `Second ${scheme}` }).waitFor();
-      await check("hidden breadcrumbs");
 
       await page.goto("/shared");
       await page.getByRole("button", { name: `Contrast ${scheme}`, exact: true }).waitFor();

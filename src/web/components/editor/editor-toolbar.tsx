@@ -46,15 +46,13 @@ export function EditorToolbar() {
         <IconButton label="Back to list" onClick={closeNote}>
           <ArrowLeftIcon />
         </IconButton>
-        <div className="min-w-0 flex-1 pl-1">
-          <Input
-            className="h-9 border-transparent bg-transparent px-1 text-title font-bold shadow-none max-wide:text-base dark:bg-transparent"
-            aria-label="Title"
-            placeholder="Title"
-            value={draft.title}
-            onValueChange={(title) => session.edit({ title })}
-          />
-        </div>
+        <Input
+          className="ml-1 h-9 min-w-0 flex-1 border-transparent bg-transparent px-1 text-title font-bold shadow-none max-wide:text-base dark:bg-transparent"
+          aria-label="Title"
+          placeholder="Title"
+          value={draft.title}
+          onValueChange={(title) => session.edit({ title })}
+        />
         <Hint label={pin.hint} disabled={pin.disabled}>
           <Toggle
             className="max-wide:hidden"

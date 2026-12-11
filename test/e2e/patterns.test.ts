@@ -4,6 +4,7 @@
 import { expect, test } from "bun:test";
 
 import { patternProblems } from "@test/e2e/a11y";
+import { hiddenPages } from "@test/e2e/steps";
 import { describeE2E, openNote, saveViewDialog, useApp } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
@@ -40,15 +41,13 @@ describeE2E("WAI-ARIA patterns", () => {
   });
 
   test("the menu of a deep note's hidden pages", async () => {
-    let parent: string | null = null;
-    for (const title of ["Path one", "Path two", "Path three", "Path four"])
-      parent = (await app.api.create({ title, parent_id: parent })).id;
-    const page = await app.open(1280, `/?note=${parent}`);
-    await page.getByRole("button", { name: "Hidden pages in path" }).waitFor();
+    const deep = await app.api.chain(["Path one", "Path two", "Path three", "Path four"]);
+    const page = await app.open(1280, `/?note=${deep.id}`);
+    await hiddenPages(page).waitFor();
     // The page its first item opens never arrives: once there, with one page above it, no page is
     // hidden and the trigger is gone, so where an item's Enter puts focus couldn't be read.
     await page.route(/\/api\/notes\/[^/?]+$/, () => {});
-    await page.getByRole("button", { name: "Hidden pages in path" }).click();
+    await hiddenPages(page).click();
     expect(await patternProblems(page, OPEN_MENU, "menu")).toEqual([]);
   });
 
