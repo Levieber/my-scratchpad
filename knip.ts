@@ -23,6 +23,8 @@ const knipConfig = {
   ignoreIssues: { "src/web/components/ui/**": ["exports"] },
   // oxlint detects tsrs at runtime for type-aware rules and the type check; knip's oxlint plugin still looks for oxlint-tsgolint.
   ignoreDependencies: ["tsrs"],
+  // Not npm packages: mise.toml pins them.
+  ignoreBinaries: ["actionlint", "hadolint", "shellcheck", "zizmor"],
 } satisfies KnipConfig;
 
 export default knipConfig;

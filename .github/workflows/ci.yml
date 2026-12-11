@@ -14,10 +14,12 @@ jobs:
   unit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       # No bun-version: it reads `packageManager` from package.json, the version the Dockerfile builds
       # with (test/dependencies.test.ts keeps the two equal).
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       - run: bun install --frozen-lockfile
       - run: bun run test:unit --coverage --coverage-reporter=text --coverage-reporter=lcov
         # The suite passes whatever PAD_* the shell exports: what a spawned server or `pad` would
@@ -38,27 +40,52 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     steps:
-      - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       - run: bun install --frozen-lockfile
       - run: bun run test:e2e --shard=${{ matrix.shard }}/4
 
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       - run: bun install --frozen-lockfile
       - run: bun run lint
 
-  # The app's types are checked by `lint`. This is the Railway IaC DSL's check, linted and typed
-  # apart since it has its own lockfile, which Dependabot updates apart from the app's. The name is
-  # one the ruleset on `main` requires.
-  typecheck:
+  # What production runs on: the Railway IaC DSL, linted and typed apart from the app since it has
+  # its own lockfile, which Dependabot updates apart too; the Dockerfile; and the shell scripts.
+  iac-check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       - run: bun install --frozen-lockfile
       - run: bun install --cwd .railway --frozen-lockfile
-      - run: bun run lint:railway
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: hadolint shellcheck
+      - run: bun run lint:iac
+
+  # The workflows themselves: that they are valid, and that they are safe.
+  actions-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          # actionlint checks the steps' scripts with shellcheck.
+          install_args: actionlint shellcheck zizmor
+      - run: bun run lint:actions
+        # Lets zizmor ask GitHub whether the pinned actions are what they say, and known safe.
+        env:
+          GH_TOKEN: ${{ github.token }}

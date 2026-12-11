@@ -27,6 +27,12 @@ the rules below that a file can show.
 - **One Bun.** `packageManager` in `package.json` names the Bun that CI installs (`oven-sh/setup-bun`
   reads it), and the `Dockerfile` builds production with the same one; the test fails when they differ.
   Locally, use that version or a newer patch.
+- **GitHub Actions by commit.** A workflow names an action by its full commit, with the release in a
+  comment, since a tag can be moved to other code. Dependabot bumps both; `bun run lint:actions` fails
+  on a tag.
+- **Checkers that aren't npm packages** (actionlint, hadolint, shellcheck, zizmor) are pinned in
+  `mise.toml`, with their checksums in `mise.lock`. Dependabot isn't set up for them: `mise up --bump`,
+  then `mise lock --platform linux-x64,linux-arm64,macos-arm64`.
 
 ## How updates arrive
 
@@ -96,7 +102,7 @@ package. Duplicates of anything else (two copies of a small transitive helper) a
    tests.
 3. A major update gets its release notes read and its own commit, so a revert stays small.
 4. For the Railway DSL, run `bun update --cwd .railway` and check it with
-   `bun run lint:railway`; `railway config plan` shows whether the new DSL changes what
+   `bun run lint:iac`; `railway config plan` shows whether the new DSL changes what
    would be applied (`docs/deployment.md`).
 5. A new Bun: bump the `Dockerfile`'s image and `packageManager` together, and `@types/bun`. The
    image's runtime stage is the Debian release the `oven/bun` image is built on

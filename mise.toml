@@ -1,0 +1,7 @@
+# The checkers CI runs on what isn't TypeScript, at the versions it runs. Optional on your machine:
+# `mise install`, then `bun run lint:actions` and `bun run lint:iac`.
+[tools]
+actionlint = "1.7.12"
+hadolint = "2.16.1"
+shellcheck = "0.12.0"
+zizmor = "1.33.1"
