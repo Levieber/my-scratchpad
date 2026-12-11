@@ -55,6 +55,26 @@ const sameSettings = (a: ViewSnapshot, b: ViewSnapshot | null) =>
   a.layout === b.layout &&
   JSON.stringify(a.options) === JSON.stringify(b.options);
 
+/** The actions that each undo another of theirs: in the trash or not, shared or not, pinned or not. */
+const OPPOSITES: readonly (readonly ActivityAction[])[] = [
+  ["note.create", "note.import", "note.delete", "note.restore"],
+  ["note.share", "note.unshare"],
+  ["note.pin", "note.unpin"],
+  ["view.create", "view.delete", "view.restore"],
+];
+
+/**
+ * Whether `entries`, undone together, hold an older one that decides what `entry` would be undone
+ * to: a note's deletion says nothing once its creation is undone too. Without this, undoing the
+ * two again would take the revert that did for a later change by the person.
+ */
+const decidedBefore = (entry: ActivityEntry, entries: readonly ActivityEntry[]) => {
+  const opposites = OPPOSITES.find((actions) => actions.includes(entry.action));
+  return entries.some(
+    (e) => e.target === entry.target && e.id < entry.id && opposites?.includes(e.action),
+  );
+};
+
 // Undoing is the person's doing, whoever sent the request for it.
 const BY = "human";
 
@@ -147,6 +167,22 @@ export const makeRevert = (
         yield* changedBy(moves[0].author, moves[0].created_at);
     });
 
+  /**
+   * Fails when the person shares the note by a link of theirs, or added a note to what its link
+   * brought in: revoking it, as the trash does too, would revoke those for good.
+   */
+  const unlessSharedSince = (entry: ActivityEntry, until: number) =>
+    Effect.gen(function* () {
+      const id = entry.target;
+      if (!(yield* isThere("shares", id))) return;
+      yield* unlessChosenSince(entry, until, SHARING);
+      const brought = yield* sql<{ author: string; created_at: string }>`
+        SELECT a.author, a.created_at FROM shares s JOIN activity a ON a.target = s.note_id
+        WHERE s.via = ${id} AND a.action = 'note.share' AND a.author = ${BY}
+          AND a.created_at = s.created_at LIMIT 1`;
+      if (brought[0]) yield* changedBy(brought[0].author, brought[0].created_at);
+    });
+
   const unlessSetSince = (entry: ActivityEntry, until: number) =>
     Effect.gen(function* () {
       const theirs = yield* latestSince(entry, until, ["view.update"], BY);
@@ -192,6 +228,9 @@ export const makeRevert = (
       }
       if (Object.keys(patch).length)
         yield* notes.update(id, patch, BY, () => true, { fold: false });
+      // Under a page in the trash it reads as at the top already, so the update left the page
+      // stored, and restoring that page would take the note back under it.
+      if (patch.parent_id === null) yield* sql`UPDATE notes SET parent_id = NULL WHERE id = ${id}`;
       return undefined;
     });
 
@@ -199,14 +238,20 @@ export const makeRevert = (
     Effect.gen(function* () {
       const id = entry.target;
       if (!(yield* isThere("shares", id))) return;
-      yield* unlessChosenSince(entry, until, SHARING);
-      // Revoking a link revokes those it brought in: one the person added there is theirs.
-      const brought = yield* sql<{ author: string; created_at: string }>`
-        SELECT a.author, a.created_at FROM shares s JOIN activity a ON a.target = s.note_id
-        WHERE s.via = ${id} AND a.action = 'note.share' AND a.author = ${BY}
-          AND a.created_at = s.created_at LIMIT 1`;
-      if (brought[0]) yield* changedBy(brought[0].author, brought[0].created_at);
+      yield* unlessSharedSince(entry, until);
       yield* shares.unshare(id, BY);
+    });
+
+  /**
+   * A note shared by another's link is shared by that link again, or not at all: on a link of its
+   * own it would stay public once the other is revoked.
+   */
+  const shareAgain = ({ target, detail }: ActivityEntry) =>
+    Effect.gen(function* () {
+      const via = detail?.via;
+      if (via === undefined) yield* shares.share(target, [], BY);
+      else if (yield* isThere("shares", via)) yield* shares.share(via, [target], BY);
+      else yield* leave("linkGone");
     });
 
   const undoViewUpdate = (entry: ActivityEntry, until: number) =>
@@ -233,8 +278,10 @@ export const makeRevert = (
         case "note.import": {
           const row = yield* noteRow(id);
           if (!row || row.deleted_at !== null) return;
+          yield* unlessChosenSince(entry, until, TRASHING);
           yield* unlessWrittenSince(entry);
           yield* unlessMovedSince(entry, until, row.parent_id);
+          yield* unlessSharedSince(entry, until);
           yield* notes.delete(id, BY);
           return;
         }
@@ -254,6 +301,7 @@ export const makeRevert = (
           if (!row || row.deleted_at !== null) return;
           yield* unlessChosenSince(entry, until, TRASHING);
           yield* unlessWrittenSince(entry);
+          yield* unlessSharedSince(entry, until);
           yield* notes.delete(id, BY);
           return;
         }
@@ -264,7 +312,7 @@ export const makeRevert = (
           yield* live(yield* noteRow(id));
           if (yield* isThere("shares", id)) return;
           yield* unlessChosenSince(entry, until, SHARING);
-          yield* shares.share(id, [], BY);
+          yield* shareAgain(entry);
           return;
         case "note.pin":
           if (!(yield* isThere("pins", id))) return;
@@ -281,6 +329,7 @@ export const makeRevert = (
         case "view.create": {
           const row = yield* viewRow(id);
           if (!row || row.deleted_at !== null) return;
+          yield* unlessChosenSince(entry, until, VIEW_TRASHING);
           yield* unlessSetSince(entry, until);
           yield* views.deleteView(id, BY);
           return;
@@ -335,7 +384,9 @@ export const makeRevert = (
     revert: (ids: readonly number[]) =>
       run(
         Effect.gen(function* () {
-          const entries = yield* activity.entriesOf(ids);
+          // In the order they were first made: an edit folded into an earlier one moves that one's
+          // date past what was done in between, which has to be undone before it.
+          const entries = (yield* activity.entriesOf(ids)).toSorted((a, b) => b.id - a.id);
           const [last] = yield* sql<{ id: number }>`SELECT MAX(id) AS id FROM activity`;
           const undone: number[] = [];
           const needs_hand: Conflict[] = [];
@@ -345,7 +396,11 @@ export const makeRevert = (
               sql.withTransaction,
               Effect.andThen(Effect.sync(() => void undone.push(entry.id))),
               Effect.catchTag("LeftAlone", ({ reason, changed }) =>
-                Effect.sync(() => void needs_hand.push({ entry, reason, changed })),
+                Effect.sync(() => {
+                  if (reason === "changedSince" && decidedBefore(entry, entries))
+                    undone.push(entry.id);
+                  else needs_hand.push({ entry, reason, changed });
+                }),
               ),
             );
           yield* activity.markReviewed(undone);

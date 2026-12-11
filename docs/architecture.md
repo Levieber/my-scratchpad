@@ -93,7 +93,7 @@ Every create and content change (title, body, tags; not pinning, which lives in 
 
 ### Reverting
 
-`POST /api/activity/revert` (`server/storage/revert.ts`) undoes activity entries, newest first, each by its inverse through the same storage functions a person's write uses, as `human`. It never overwrites a later change: an entry is undone only while what it left is still there (an edit's revision is the note's content, a move's page is its page, a view has its settings), and a delete, share or pin only while the person hasn't chosen again since. What is already as it was counts as undone, so asking twice is safe. Anything else is left whole and answered in `needs_hand` with a reason (`REVERT_REASONS` in `shared/activity.ts`), and the rest still goes. A new kind of activity entry needs its inverse here: the `switch` on its action doesn't compile without one.
+`POST /api/activity/revert` (`server/storage/revert.ts`) undoes activity entries, newest first, each by its inverse through the same storage functions a person's write uses, as `human`. It never overwrites a later change: an entry is undone only while what it left is still there (an edit's revision is the note's content, a move's page is its page, a view has its settings), and a delete, share or pin only while the person hasn't chosen again since. A note whose link came with another's (`via`) is shared again only by that one's. What is already as it was counts as undone, so asking twice is safe. Anything else is left whole and answered in `needs_hand` with a reason (`REVERT_REASONS` in `shared/activity.ts`), and the rest still goes. A new kind of activity entry needs its inverse here: the `switch` on its action doesn't compile without one.
 
 ### The trash
 

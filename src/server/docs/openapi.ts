@@ -314,11 +314,12 @@ const ActivityEntry = {
         {
           type: "object",
           description:
-            "What undoing this change needs: revision_id for a note edit or creation, previous_parent_id when a note moved pages, or previous (name, query, layout, options) for a view update. Never holds a share token.",
+            "What undoing this change needs: revision_id for a note edit or creation, previous_parent_id when a note moved pages, previous (name, query, layout, options) for a view update, or via (the id of the note whose link had brought this one's in) when a link is revoked. Never holds a share token.",
           properties: {
             revision_id: { type: "integer" },
             previous_parent_id: { type: ["string", "null"] },
             previous: ViewSnapshot,
+            via: { type: "string" },
           },
         },
         { type: "null" },
@@ -458,6 +459,7 @@ const ExportedActivity = {
             revision_index: { type: "integer", minimum: 0 },
             previous_parent_id: { type: ["string", "null"] },
             previous: ViewSnapshot,
+            via: { type: "string" },
           },
         },
         { type: "null" },

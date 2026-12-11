@@ -284,6 +284,7 @@ export const ActivityDetail = Schema.Struct({
   revision_id: Schema.optionalKey(Schema.Number),
   previous_parent_id: Schema.optionalKey(Schema.NullOr(Schema.String)),
   previous: Schema.optionalKey(ViewSnapshot),
+  via: Schema.optionalKey(Schema.String),
 });
 
 export const ActivityEntry = Schema.Struct({

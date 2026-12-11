@@ -40,6 +40,8 @@ export type ActivityDetail = {
   previous_parent_id?: string | null;
   /** For `view.update`: the view's name, query, layout and options before the change. */
   previous?: ViewSnapshot;
+  /** For `note.unshare`: the note whose link had brought this one's in, which revokes it too. */
+  via?: string;
 };
 
 /** One entry of the activity log (`GET /api/activity`). */
@@ -79,6 +81,7 @@ export const REVERT_REASONS = {
     "It was deleted for good, which can't be reverted: only a backup still has it (docs/backups.md)",
   inTrash: "It is in Recently deleted: restore it first",
   noEarlierVersion: "The scratchpad has no version from before this change",
+  linkGone: "The link that brought it in is gone: share this one by hand",
   pageGone: "The page it was under is gone, or is under it now",
   pinLimit: "Every pin is taken: unpin a note first",
   nameTaken: "Another view has its name now",
@@ -143,6 +146,21 @@ export function sessionsOf(entries: readonly ActivityEntry[]): ActivitySession[]
     latest.set(e.author, session);
   }
   return sessions;
+}
+
+/**
+ * Of a log read from its newest entry, and not yet to its end: those in sessions read whole. What
+ * is older may still belong to the sessions at the end.
+ */
+export function inWholeSessions(entries: readonly ActivityEntry[]): ActivityEntry[] {
+  const sessions = sessionsOf(entries);
+  const end = Math.min(...sessions.map((s) => Date.parse(s.started_at)));
+  const cut = new Set(
+    sessions
+      .filter((s) => Date.parse(s.started_at) - end <= SESSION_GAP_MS)
+      .flatMap((s) => s.entries),
+  );
+  return entries.filter((e) => !cut.has(e));
 }
 
 export const isViewChange = (entry: Pick<ActivityEntry, "action">) =>

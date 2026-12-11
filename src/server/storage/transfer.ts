@@ -78,6 +78,7 @@ const exportDetail = (
       previous_parent_id: detail.previous_parent_id,
     }),
     ...(detail.previous !== undefined && { previous: detail.previous }),
+    ...(detail.via !== undefined && { via: detail.via }),
   };
   return Object.keys(out).length ? out : null;
 };
@@ -341,6 +342,7 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
                 previous_parent_id: entry.detail.previous_parent_id,
               }),
               ...(entry.detail.previous !== undefined && { previous: entry.detail.previous }),
+              ...(entry.detail.via !== undefined && { via: entry.detail.via }),
             };
             if (Object.keys(mapped).length) detail = mapped;
           }

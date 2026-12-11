@@ -262,13 +262,17 @@ describe("activity log: every write recorded", () => {
     expect(all.map((e) => [e.action, e.author, e.target])).toEqual([
       ["note.unpin", "human", hub.id],
       ["note.pin", "claude-code", hub.id],
-      ["note.unshare", "human", linked.id],
       ["note.unshare", "human", hub.id],
+      ["note.unshare", "human", linked.id],
       ["note.share", "claude-code", linked.id],
       ["note.share", "claude-code", hub.id],
       ["note.create", "human", hub.id],
       ["note.create", "human", linked.id],
     ]);
+
+    // What brought a link in is kept, for undoing: it goes with that one.
+    expect(all[2]!.detail).toBeNull();
+    expect(all[3]!.detail).toEqual({ via: hub.id });
 
     // Share tokens must NEVER appear anywhere in activity entries
     const serialized = JSON.stringify(all);

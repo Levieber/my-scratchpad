@@ -1,6 +1,6 @@
 import { ExternalLinkIcon } from "lucide-react";
 
-import { changeName, changeNames, isViewChange } from "@/shared/activity";
+import { changeName, changeNames, isViewChange, type RevertConflict } from "@/shared/activity";
 import { ChangeParts } from "@/web/components/agents/change-detail";
 import { Button } from "@/web/components/shell/button";
 import { PageSection } from "@/web/components/shell/page";
@@ -9,7 +9,10 @@ import { openNote } from "@/web/hooks/editor.hook";
 import { hasMore, revertSummary } from "@/web/lib/agents";
 import { ago } from "@/web/lib/listing";
 
-const OPENABLE = new Set(["changedSince", "noEarlierVersion", "pageGone", "pinLimit"]);
+const OPENABLE = new Set(["changedSince", "noEarlierVersion", "linkGone", "pageGone", "pinLimit"]);
+
+/** A deletion is only left as it is while its note is in the trash, where it doesn't open. */
+const inTrash = ({ entry }: RevertConflict) => entry.action === "note.delete";
 
 /** After a revert that left something as it is: what, why, and what there is to undo by hand. */
 export function NeedsHand() {
@@ -42,7 +45,7 @@ export function NeedsHand() {
                     ` Changed by ${c.changed.author === "human" ? "you" : c.changed.author} ${ago(c.changed.at)}, after ${c.entry.author}'s change ${ago(c.entry.created_at)}.`}
                 </p>
               </div>
-              {!isViewChange(c.entry) && OPENABLE.has(c.reason) && (
+              {!isViewChange(c.entry) && !inTrash(c) && OPENABLE.has(c.reason) && (
                 <Button variant="outline" size="sm" onClick={() => void openNote(c.entry.target)}>
                   <ExternalLinkIcon />
                   Open note

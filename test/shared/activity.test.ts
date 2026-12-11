@@ -9,6 +9,7 @@ import {
   type ActivityEntry,
   changeName,
   changeNames,
+  inWholeSessions,
   isAgent,
   SESSION_GAP_MS,
   sessionsOf,
@@ -53,6 +54,36 @@ describe("sessionsOf", () => {
   });
 
   test("nothing is no session", () => expect(sessionsOf([])).toEqual([]));
+});
+
+describe("inWholeSessions", () => {
+  test("leaves out what may go on past the last entry read", () => {
+    const read = [entry(4, "codex", 90), entry(3, "claude", 70), entry(2, "codex", 40)];
+    expect(inWholeSessions([...read, entry(1, "claude", 30)]).map((e) => e.id)).toEqual([4, 3]);
+    expect(inWholeSessions([])).toEqual([]);
+  });
+});
+
+law("whole sessions", {
+  statement:
+    "Wherever a log is cut, the sessions kept of what was read are the whole log's, each with all of its changes.",
+  authority: "Reverting a session undoes all of it (#30)",
+  limits:
+    "Doesn't say how many are kept: a log that is one session has none until all of it is read.",
+  inputs: fc.tuple(
+    fc.array(fc.tuple(fc.constantFrom("claude", "codex"), fc.integer({ min: 0, max: 900 })), {
+      maxLength: 40,
+    }),
+    fc.nat(40),
+  ),
+  check: ([changes, read]: [[string, number][], number]) => {
+    const all = changes
+      .map(([author, minutes], i) => entry(i + 1, author, minutes))
+      .toSorted((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
+    const whole = sessionsOf(all);
+    for (const s of sessionsOf(inWholeSessions(all.slice(0, read))))
+      expect(whole).toContainEqual(s);
+  },
 });
 
 law("sessions", {

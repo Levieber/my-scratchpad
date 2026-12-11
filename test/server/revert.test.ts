@@ -144,6 +144,67 @@ describe("reverting", () => {
     expect((await log()).length).toBe(before);
   });
 
+  test("an edit folded into an earlier one doesn't put what came between out of order", async () => {
+    const [a, b] = [await create("# A"), await create("# B")];
+    const [made, n] = [await create("made", AGENT), await create("n")];
+    await store((s) => s.update(n.id, { body: "n2", parent_id: a.id }, AGENT));
+    await fixture.advance(MINUTE);
+    await store((s) => s.pin(made.id, AGENT));
+    await store((s) => s.update(n.id, { parent_id: b.id }, AGENT));
+    await fixture.advance(MINUTE);
+    await store((s) => s.update(made.id, { body: "made, more" }, AGENT));
+    await store((s) => s.update(n.id, { body: "n3" }, AGENT));
+    expect((await revert(...(await byAgent()))).needs_hand).toEqual([]);
+    expect(await note(n.id)).toMatchObject({ body: "n", parent_id: null });
+    expect(await trashed()).toEqual([made.id]);
+  });
+
+  test("a move undone under a page in the trash stays undone once it is restored", async () => {
+    const [a, n] = [await create("# A"), await create("n")];
+    await store((s) => s.update(n.id, { parent_id: a.id }, AGENT));
+    await store((s) => s.delete(a.id));
+    expect((await revert(...(await byAgent()))).needs_hand).toEqual([]);
+    await store((s) => s.restore(a.id));
+    expect((await note(n.id)).parent_id).toBeNull();
+  });
+
+  test("what an agent made, then the person restored or shared, stays", async () => {
+    const [restored, shared] = [await create("restored", AGENT), await create("shared", AGENT)];
+    const v = await store((s) => s.createView({ name: "V", query: "" }, AGENT));
+    await store((s) => s.delete(restored.id, AGENT));
+    await store((s) => s.deleteView(v.id, AGENT));
+    await store((s) => s.restore(restored.id, "human"));
+    await store((s) => s.restoreView(v.id, "human"));
+    await store((s) => s.share(shared.id, [], "human"));
+    const made = (await byAgent()).filter((e) => e.action.endsWith(".create"));
+    expect(reasons(await revert(...made))).toEqual([
+      ["view.create", "changedSince"],
+      ["note.create", "changedSince"],
+      ["note.create", "changedSince"],
+    ]);
+    expect(await trashed()).toEqual([]);
+    expect(await store((s) => s.shares)).toHaveLength(1);
+  });
+
+  test("a session of opposite changes, reverted twice, needs no hand", async () => {
+    const [made, n] = [await create("made", AGENT), await create("n")];
+    const v = await store((s) => s.createView({ name: "V", query: "" }, AGENT));
+    await store((s) => s.delete(made.id, AGENT));
+    await store((s) => s.deleteView(v.id, AGENT));
+    await store((s) => s.pin(n.id, AGENT));
+    await store((s) => s.unpin(n.id, AGENT));
+    await store((s) => s.share(n.id, [], AGENT));
+    await store((s) => s.unshare(n.id, AGENT));
+    const entries = await byAgent();
+    expect((await revert(...entries)).needs_hand).toEqual([]);
+    const before = (await log()).length;
+    expect((await revert(...entries)).needs_hand).toEqual([]);
+    expect((await log()).length).toBe(before);
+    expect(await trashed()).toEqual([made.id]);
+    expect(await store((s) => s.shares)).toEqual([]);
+    expect(await store((s) => s.pins)).toEqual([]);
+  });
+
   test("a move goes back to the page before, unless the note was moved since", async () => {
     const [a, b, n] = [await create("# A"), await create("# B"), await create("# N")];
     await store((s) => s.update(n.id, { parent_id: a.id }, "human"));
@@ -294,6 +355,27 @@ describe("reverting", () => {
     const [again] = await shares();
     expect(again!.note_id).toBe(hub.id);
     expect(again!.token).not.toBe(share.token);
+  });
+
+  test("a note another's link brought in is shared again by it, or not at all", async () => {
+    const [hub, linked] = [await create("hub"), await create("linked")];
+    const shared = async () => (await store((s) => s.shares)).map((s) => [s.note_id, s.via]);
+    await store((s) => s.share(hub.id, [linked.id], "human"));
+    await store((s) => s.unshare(hub.id, AGENT));
+    const own = await entryOf("note.unshare", linked.id);
+    expect(reasons(await revert(own))).toEqual([["note.unshare", "linkGone"]]);
+    expect(await shared()).toEqual([]);
+
+    expect((await revert(...(await byAgent()))).needs_hand).toEqual([]);
+    expect(await shared()).toEqual([
+      [hub.id, null],
+      [linked.id, hub.id],
+    ]);
+    await later();
+    await store((s) => s.unshare(linked.id, AGENT));
+    expect((await revert(await entryOf("note.unshare", linked.id))).needs_hand).toEqual([]);
+    await store((s) => s.unshare(hub.id, "human"));
+    expect(await shared()).toEqual([]);
   });
 
   test("a share the person made or added to since stays", async () => {

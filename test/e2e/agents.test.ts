@@ -87,8 +87,15 @@ describeE2E("agents", () => {
     await app.api.update(mine.id, { body: "one\nagent\nthree" }, "cleo");
     await app.api.update(other.id, { body: "agent" }, "cleo");
     await app.api.update(mine.id, { body: "one\nagent\nthree\nme" }, "human");
+    await app.call("POST", "/api/notes", { title: "Unrelated" }, "cy");
     const page = await app.open(1280, "/agents");
-    await page.getByRole("button", { name: "Revert session" }).click();
+    const revert = (author: string) =>
+      page
+        .getByRole("listitem")
+        .filter({ has: sessions(page, author) })
+        .getByRole("button", { name: "Revert session" })
+        .click();
+    await revert("cleo");
     const left = page.getByRole("region", { name: "Needs a hand · 1" });
     await left
       .getByText("1 change reverted. 1 change was left untouched, to undo by hand.")
@@ -101,7 +108,12 @@ describeE2E("agents", () => {
       .waitFor();
     expect((await app.api.get(mine.id)).body).toBe("one\nagent\nthree\nme");
     expect((await app.api.get(other.id)).body).toBe("one\ntwo\nthree");
+    await eventually(async () => expect(await count(page)).toBe("2"));
+
+    // Reverting something else, whole, doesn't make it done.
+    await revert("cy");
     await eventually(async () => expect(await count(page)).toBe("1"));
+    await left.waitFor();
 
     // Gone to undo it, and back: it still says what.
     await left.getByRole("button", { name: "Open note" }).click();
@@ -170,6 +182,19 @@ describeE2E("agents", () => {
     const purge = list.getByRole("listitem").filter({ hasText: "Deleted a note for good" });
     await purge.getByText(/can't be reverted.*docs\/backups\.md/).waitFor();
     expect(await purge.getByRole("button", { name: /^Revert/ }).count()).toBe(0);
+  });
+
+  test("a session longer than is read at a time is there whole", async () => {
+    await Promise.all(
+      Array.from({ length: 205 }, (_, i) =>
+        app.call("POST", "/api/notes", { title: `Bulk ${i}`, body: "bulk" }, "jo"),
+      ),
+    );
+    const all = await app.call<ActivityEntry[]>("GET", "/api/activity?author=jo&limit=500");
+    await app.call("POST", "/api/activity/reviewed", { ids: all.map((e) => e.id) });
+    const page = await app.open(1280, "/agents");
+    await page.getByRole("button", { name: "Show reviewed" }).click();
+    await sessions(page, "jo").getByText("205 changes").waitFor();
   });
 
   test("offline, nothing is reviewed or undone", async () => {

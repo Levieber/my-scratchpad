@@ -73,6 +73,7 @@ const pin = fc.record(
 const activityDetail = fc.oneof(
   fc.constant(null),
   fc.record({ revision_index: fc.nat(4) }),
+  fc.record({ via: fc.constant("note-0001") }),
   fc.record({ previous_parent_id: fc.option(fc.constant("note-0001"), { nil: null }) }),
   fc.record({
     previous: fc.record({
