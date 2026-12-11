@@ -88,6 +88,23 @@ const scenario: Scenario<Busy> = {
           page.getByRole("region", { name: "Recent" }).getByRole("listitem").first().waitFor(),
       }),
       ...at([320, 1280], layout("list")),
+      ...at([320, 1280], {
+        ...view("space-picker", board),
+        act: async (page) => {
+          await page.getByRole("button", { name: /^Space/ }).click();
+          const find = page.getByRole("searchbox", { name: "Find a Space" });
+          await find.waitFor();
+          // Its opening animation over.
+          await find.evaluate((el) =>
+            Promise.all(
+              el
+                .closest("[role=dialog]")!
+                .getAnimations()
+                .map((a) => a.finished),
+            ),
+          );
+        },
+      }),
       ...at([320, 1280], layout("table")),
       ...at([320, 1280], view("board", board)),
       ...at([320, 1280], view("swimlanes", swimlanes)),
@@ -106,7 +123,10 @@ const scenario: Scenario<Busy> = {
         [390, 1280],
         note("hub-note", hub.id, async (page) => {
           for (const name of ["Subpages", "Linked from"])
-            await page.getByRole("navigation", { name }).getByText("Release process").waitFor();
+            await page
+              .getByRole("navigation", { name })
+              .getByText(/^Show all/)
+              .waitFor();
         }),
       ),
       ...at(

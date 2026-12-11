@@ -2,8 +2,8 @@ import { TagIcon } from "lucide-react";
 import { lazy, Suspense } from "react";
 
 import { EditorToolbar } from "@/web/components/editor/editor-toolbar";
+import { LinkedFrom, Subpages } from "@/web/components/editor/linked-notes";
 import { NoteEditor } from "@/web/components/editor/note-editor";
-import { LinkedFrom, Subpages } from "@/web/components/editor/page-links";
 import { RenameLinksBanner } from "@/web/components/editor/rename-links-banner";
 import { GUTTER, WIDTH } from "@/web/components/shell/page";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/web/components/shell/tabs";
@@ -106,8 +106,8 @@ function NoteForm() {
             data-slot="pad-note-links"
             className="-m-1 flex max-h-[30dvh] flex-none flex-col gap-1.5 overflow-y-auto border-t border-border p-1 pt-2.5"
           >
-            <Subpages note={current} />
-            <LinkedFrom note={current} />
+            <Subpages key={`subpages ${current.id}`} note={current} />
+            <LinkedFrom key={`linked ${current.id}`} note={current} />
           </div>
         )}
       </div>

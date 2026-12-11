@@ -6,17 +6,24 @@ import { Button } from "@/web/components/shell/button";
 import { ClickableCard, CoverButton } from "@/web/components/shell/clickable-card";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { PageSection } from "@/web/components/shell/page";
+import { ShowAll } from "@/web/components/shell/show-all";
 import { openNote } from "@/web/hooks/editor.hook";
+import { useShowAll } from "@/web/hooks/show-all.hook";
 import { startNote } from "@/web/hooks/show-notes.hook";
 import { useSpacesData } from "@/web/hooks/spaces.hook";
+import { useWide } from "@/web/hooks/wide.hook";
 import type { Space } from "@/web/lib/api";
 import { ago, plural } from "@/web/lib/listing";
 import { hrefOf, opensElsewhere } from "@/web/lib/routes";
 
-/** Top-level `#space` cards on Home: 2 columns on a phone, up to 4 across wide monitors. */
+/**
+ * Top-level `#space` cards on Home: 2 columns on a phone, up to 4 across wide monitors. Two rows
+ * of them, so that what is recent stays near; the rest at a press.
+ */
 export function SpacesSection() {
   const loaded = useSpacesData();
   const spaces = loaded ?? [];
+  const { shown, cut, toggle } = useShowAll(spaces, useWide() ? 8 : 4);
   return (
     <PageSection id="spaces" title="Spaces">
       {!loaded ? (
@@ -38,10 +45,18 @@ export function SpacesSection() {
           data-slot="pad-spaces-grid"
           className="grid grid-cols-2 items-stretch gap-3 max-wide:gap-2.5 lg:grid-cols-4"
         >
-          {spaces.map((space) => (
+          {shown.map((space) => (
             <SpaceCard key={space.id} space={space} />
           ))}
         </ul>
+      )}
+      {cut && (
+        <ShowAll
+          all={`Show all ${spaces.length} spaces`}
+          fewer="Show fewer"
+          className="-ml-2 self-start"
+          {...toggle}
+        />
       )}
     </PageSection>
   );

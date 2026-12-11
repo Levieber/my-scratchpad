@@ -123,18 +123,23 @@ export function visibleFirst<T>(items: T[], limit: number, selected: (item: T) =
 }
 
 /**
- * The tags holding `text` (a leading `#` is the tag's mark), whatever its case: those starting
- * with it first, each part keeping the API's order (most used first).
+ * The items whose name holds `text`, whatever its case: those starting with it first, each part
+ * keeping the order it came in.
  */
-export function matchTags(tags: Tag[], text: string): Tag[] {
-  const t = text.trim().replace(/^#/, "").toLowerCase();
-  if (!t) return tags;
-  const starting = tags.filter((x) => x.tag.toLowerCase().startsWith(t));
-  const holding = tags.filter(
-    (x) => !x.tag.toLowerCase().startsWith(t) && x.tag.toLowerCase().includes(t),
-  );
-  return [...starting, ...holding];
+export function matching<T>(
+  items: readonly T[],
+  text: string,
+  nameOf: (item: T) => string,
+): readonly T[] {
+  const t = text.trim().toLowerCase();
+  if (!t) return items;
+  const at = (item: T) => nameOf(item).toLowerCase().indexOf(t);
+  return [...items.filter((x) => at(x) === 0), ...items.filter((x) => at(x) > 0)];
 }
+
+/** The tags holding `text` (a leading `#` is the tag's mark), the API's order kept: most used first. */
+export const matchTags = (tags: readonly Tag[], text: string) =>
+  matching(tags, text.trim().replace(/^#/, ""), (t) => t.tag);
 
 /** The one value a toggle group's change pressed or released: in one list and not the other. */
 export const toggled = <T>(before: readonly T[], after: readonly T[]): T | undefined =>

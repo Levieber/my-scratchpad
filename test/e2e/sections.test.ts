@@ -179,6 +179,53 @@ describeE2E("sections, Spaces and a view's address", () => {
     expect(await notes(linked).getByText("Loose idea").count()).toBe(0);
   });
 
+  test("the Space track is a picker past four Spaces, or past two on a phone, and never cuts a name mid-word", async () => {
+    const add = async (i: number) => {
+      const space = await app.api.create({
+        title: `Space number ${i}, its name a long one`,
+        tags: ["space"],
+      });
+      await app.api.create({ title: `In ${i}`, tags: ["sec-many"], parent_id: space.id });
+    };
+    await app.api.create({ title: "In none", tags: ["sec-many"] });
+    const shownAt = async (width: number, title: string) => {
+      const page = await app.open(width, `/notes?q=${encodeURIComponent("#sec-many")}`);
+      await notes(page).getByText(title).waitFor();
+      const track = page.getByRole("radiogroup", { name: "Space" });
+      const picker = page.getByRole("button", { name: /^Space/ });
+      await track.or(picker).waitFor();
+      expect(await violations(page)).toEqual([]);
+      if (await picker.isVisible()) return "picker";
+      // Each name whole, or cut short with an ellipsis: nothing runs off the track.
+      const cut = await track.evaluate((el) => {
+        const { left, right } = el.getBoundingClientRect();
+        return (
+          el.scrollWidth > el.clientWidth ||
+          right > innerWidth ||
+          [...el.querySelectorAll("[role=radio]")].some((r) => {
+            const box = r.getBoundingClientRect();
+            return box.left < left || box.right > right || r.scrollWidth > r.clientWidth;
+          })
+        );
+      });
+      expect({ width, title, cut }).toEqual({ width, title, cut: false });
+      return "track";
+    };
+    for (const [spaces, phone, desktop] of [
+      [2, "track", "track"],
+      [3, "picker", "track"],
+      [4, "picker", "track"],
+      [5, "picker", "picker"],
+    ] as const) {
+      for (let i = spaces === 2 ? 1 : spaces; i <= spaces; i++) await add(i);
+      expect([
+        spaces,
+        await shownAt(320, `In ${spaces}`),
+        await shownAt(1280, `In ${spaces}`),
+      ]).toEqual([spaces, phone, desktop]);
+    }
+  }, 30_000);
+
   test("a board in rows by Space, on a wide screen while every Space shows", async () => {
     const home = await app.api.create({ title: "Home", tags: ["space"] });
     await app.api.create({

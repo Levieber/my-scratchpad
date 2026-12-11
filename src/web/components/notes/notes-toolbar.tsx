@@ -25,7 +25,7 @@ export function NotesToolbar({ shown }: { shown: Layout }) {
           <SearchBox />
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 max-wide:gap-1.5">
         <Filters />
         <SpaceTrack />
         <LayoutPicker className="ml-auto" />

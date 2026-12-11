@@ -7,16 +7,17 @@ import type { Listed } from "@/web/hooks/listed.hook";
 /**
  * Below any layout: why it is empty, or more to load. The next page loads by itself as the end of
  * the list nears (a screenful early); the button stays for the keyboard, and where it doesn't.
+ * `pressed`: only when the button is, below what loads as it scrolls itself (a board's columns).
  */
-export function ListEnd({ listed }: { listed: Listed }) {
+export function ListEnd({ listed, pressed = false }: { listed: Listed; pressed?: boolean }) {
   const { top, rest, searching, canLoadMore, loadMore, loading } = listed;
   const more = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const el = more.current;
-    if (!canLoadMore || loading || !el) return undefined;
-    // The list scrolls in its page's body (the design layer's pad-page-body); the page itself
-    // doesn't. Elsewhere (an embedded view) the viewport is the root.
-    const root = el.closest("[data-slot=pad-page-body]");
+    if (pressed || !canLoadMore || loading || !el) return undefined;
+    // The list scrolls in its page's body (the design layer's pad-page-body), or a board's lanes in
+    // the board; the page itself doesn't. Elsewhere (an embedded view) the viewport is the root.
+    const root = el.closest("[data-slot=pad-board], [data-slot=pad-page-body]");
     const seen = new IntersectionObserver(
       (entries) => {
         // Chromium can batch an initial off-screen entry and a quick scroll into one callback;
@@ -27,7 +28,7 @@ export function ListEnd({ listed }: { listed: Listed }) {
     );
     seen.observe(el);
     return () => seen.disconnect();
-  }, [canLoadMore, loading, loadMore]);
+  }, [pressed, canLoadMore, loading, loadMore]);
   return (
     <>
       {rest.length === 0 && top.length === 0 && !loading && (

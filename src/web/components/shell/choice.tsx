@@ -123,7 +123,7 @@ export function SegmentedItem({
     <SingleChoiceItem
       data-slot="pad-segment"
       className={cn(
-        "relative h-7 min-w-7 rounded-sm px-2.5 text-caption hover:bg-card",
+        "relative h-7 min-w-7 rounded-sm px-2.5 text-caption hover:bg-card max-wide:px-2",
         typeof className === "string" ? className : undefined,
       )}
       {...props}

@@ -134,6 +134,15 @@ describe("Spaces", () => {
     expect(spaceChoices([note("c", [])], names, null)).toBeNull();
   });
 
+  test("without a search, every Space is a choice, whichever of its notes have loaded", () => {
+    const loaded = [note("a", [], { space_id: "s-home" })];
+    expect(spaceChoices(loaded, names, null, true)?.spaces.map((s) => s.label)).toEqual([
+      "Home",
+      "Launch",
+    ]);
+    expect(spaceChoices([], new Map(), null, true)).toBeNull();
+  });
+
   test("the Space chosen stays a choice, even once the search holds none of it", () => {
     expect(spaceChoices([note("c", [])], names, "s-home")).toEqual({
       spaces: [{ id: "s-home", label: "Home" }],
