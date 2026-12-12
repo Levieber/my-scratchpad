@@ -38,6 +38,9 @@ export function BoardColumn({
 }) {
   const [over, setOver] = useState(false);
   return (
+    // Dragging is the pointer's shortcut; keyboard and touch use each card's "Move to" menu, so
+    // the column needs no handler of its own for them.
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <section
       aria-label={c.label}
       className={cn(

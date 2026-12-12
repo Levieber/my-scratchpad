@@ -533,6 +533,7 @@ export const makeNotes = (
     previewRenameLinks,
     renameLinks,
     resolveLinks,
+    notesNamed,
     checkParent,
     get: (id: string) => run(getNote(id)),
     create,

@@ -5,7 +5,7 @@ import { expect, test } from "bun:test";
 
 import { patternProblems } from "@test/e2e/a11y";
 import { hiddenPages } from "@test/e2e/steps";
-import { describeE2E, openNote, saveViewDialog, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, openNote, saveViewDialog, useApp } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
 const OPEN_MENU = "[role=menu]";
@@ -179,6 +179,27 @@ describeE2E("WAI-ARIA patterns", () => {
     // Its suggestions open on what is typed: tags after a #.
     await page.getByRole("combobox", { name: "Search" }).fill("#");
     expect(await patternProblems(page, "[role=combobox]", "combobox")).toEqual([]);
+  });
+
+  test("the [[ link list, which the textarea drives", async () => {
+    await app.api.create({ title: "Linkable", body: "x" });
+    await app.api.create({ title: "Linking", body: "" });
+    const page = await app.open(1280);
+    await openNote(page, "Linking");
+    await page.getByRole("tab", { name: "Write" }).click();
+    await page.getByLabel("Body").click();
+    await page.keyboard.type("[[Link");
+    const list = page.getByRole("listbox", { name: "Link to a note" });
+    await eventually(async () => expect(await list.count()).toBe(1));
+    expect(await page.getByLabel("Body").getAttribute("aria-controls")).toBe(
+      await list.getAttribute("id"),
+    );
+    // Focus never leaves the textarea, which points at the lit option (links.test.ts), so the
+    // list and its options take none. Everything else of the pattern holds.
+    expect(await patternProblems(page, "[role=listbox]", "listbox")).toEqual([
+      expect.stringContaining("has no tab stop"),
+      expect.stringContaining("can't take focus"),
+    ]);
   });
 
   test("the editor's rename-links prompt checkbox", async () => {

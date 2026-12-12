@@ -49,6 +49,8 @@ The user reads notes rendered and ticks checkboxes there: a tick changes only th
 
 ## History and concurrent edits
 Every change is kept as a revision; saves by one author within 5 minutes are one revision. To see what the user changed since you last read a note, \`GET /api/notes/{id}/diff?since=<the updated_at you read>\`.
+On POST /api/notes, PATCH, append and replace, \`?links=id\` stores the [[Title]] links in the text sent as [[id|Title]] (a link naming no note stays as written; without it, text is stored as typed); an id keeps the link on its note after a rename.
+
 Note responses carry \`ETag: "<updated_at>"\`. Send it back as \`If-Match\` on PATCH, replace, append or DELETE to refuse overwriting or deleting a change made meanwhile (412 noteChanged: fetch, merge, retry), or as \`If-None-Match\` on \`GET /api/notes/{id}\` to get \`304\` when unchanged. Prefer append without \`If-Match\` for logs: it never conflicts.
 List, tags, views, spaces, pins and shares carry a weak \`ETag\`; a client that polls sends it back as \`If-None-Match\` and gets \`304\` with no body while nothing was written.
 

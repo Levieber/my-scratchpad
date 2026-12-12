@@ -112,9 +112,14 @@ describe("MCP handlers (in-process)", () => {
       parent_id: parent.id,
     });
 
-    const ref = (await call("scratchpad_create", {
-      body: "# Ref to Linked\nSee [[Linked]] and [[Linked|it]].",
-    })) as Note;
+    // Typed by hand, outside MCP (which stores links by id): the kind a rename rewrites.
+    const ref = (await (
+      await fetch(new URL("/api/notes", server.url), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ body: "# Ref to Linked\nSee [[Linked]] and [[Linked|it]]." }),
+      })
+    ).json()) as Note;
     const renamed = (await call(
       "scratchpad_update",
       { id: target.id, title: "Linked v2", update_links: true },

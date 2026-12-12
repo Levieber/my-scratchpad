@@ -534,7 +534,8 @@ describe("MCP server", () => {
     expect(result.data.backlinks[0].body).toBeUndefined();
     expect(result.data.links).toEqual([
       {
-        target: "Links MCP target",
+        // Written through MCP, so stored by id.
+        target: target.data.id,
         text: "the target",
         note: { id: target.data.id, title: "Links MCP target" },
       },
@@ -547,9 +548,21 @@ describe("MCP server", () => {
 
   test("scratchpad_update with update_links rewrites links after a title change", async () => {
     const target = await call("scratchpad_create", { body: "# Rename target\nhello" });
-    const linker = await call("scratchpad_create", {
-      body: "# Rename linker\nSee [[Rename target]] and [[Rename target|alias]].",
+    // Typed by hand, outside MCP, so stored as written: only those need rewriting on a rename.
+    const linker = (await (
+      await fetch(new URL("/api/notes", server.url), {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-pad-author": "human" },
+        body: JSON.stringify({
+          body: "# Rename linker\nSee [[Rename target]] and [[Rename target|alias]].",
+        }),
+      })
+    ).json()) as { id: string };
+    // Linked through MCP: stored by id, so a rename leaves it alone.
+    const byId = await call("scratchpad_create", {
+      body: "# Linked by id\nSee [[Rename target]].",
     });
+    expect(byId.data.body).toBe(`# Linked by id\nSee [[${target.data.id}|Rename target]].`);
 
     const renamed = await call("scratchpad_update", {
       id: target.data.id,
@@ -560,14 +573,14 @@ describe("MCP server", () => {
     expect(renamed.data).toMatchObject({
       id: target.data.id,
       title: "Renamed target",
-      updated_links: [{ id: linker.data.id, title: "Rename linker" }],
+      updated_links: [{ id: linker.id, title: "Rename linker" }],
     });
 
-    const updatedLinker = await call("scratchpad_get", { id: linker.data.id });
+    const updatedLinker = await call("scratchpad_get", { id: linker.id });
     expect(updatedLinker.data.body).toBe(
       "# Rename linker\nSee [[Renamed target]] and [[Renamed target|alias]].",
     );
-    const revs = await call("scratchpad_history", { id: linker.data.id });
+    const revs = await call("scratchpad_history", { id: linker.id });
     expect(revs.data).toHaveLength(2);
     expect(revs.data[0].author).toBe("claude-code");
   });

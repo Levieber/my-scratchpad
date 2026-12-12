@@ -238,4 +238,49 @@ describeE2E("links between notes", () => {
     await settled(page);
     expect(await page.getByRole("region", { name: "Update links" }).count()).toBe(0);
   }, 20_000);
+
+  test("a link picked after typing [[ names its note by id; one typed by hand stays as typed", async () => {
+    const target = await app.api.create({ title: "Picker target", body: "here" });
+    await app.api.create({ title: "Picker source", body: "" });
+    const page = await app.open();
+    await openNote(page, "Picker source");
+    await page.getByRole("tab", { name: "Write" }).click();
+    await page.getByLabel("Body").click();
+    await page.keyboard.type("Typed [[By hand]] and picked [[Picker tar");
+    const option = page.getByRole("listbox", { name: "Link to a note" }).getByRole("option", {
+      name: "Picker target",
+    });
+    await eventually(async () => expect(await option.count()).toBe(1));
+    // Under the line being typed, not at an edge of the text box.
+    const area = (await page.getByLabel("Body").boundingBox())!;
+    const list = (await page.getByRole("listbox").boundingBox())!;
+    expect(list.y - area.y).toBeGreaterThan(20);
+    expect(list.y - area.y).toBeLessThan(90);
+    // The textarea keeps focus and says which option is lit.
+    expect(await page.getByLabel("Body").getAttribute("aria-activedescendant")).toBe(
+      await option.getAttribute("id"),
+    );
+    await option.click();
+    await eventually(async () =>
+      expect(await page.getByLabel("Body").inputValue()).toBe(
+        `Typed [[By hand]] and picked [[${target.id}|Picker target]]`,
+      ),
+    );
+
+    // At the end of a long note there is no room under the line for a long list, which goes over
+    // it. Escape closes it and leaves the text.
+    for (let i = 2; i <= 7; i++) await app.api.create({ title: `Picker target ${i}`, body: "" });
+    await page.keyboard.type(`${"\n".repeat(60)}[[Picker tar`);
+    await eventually(async () => expect(await page.getByRole("option").count()).toBeGreaterThan(5));
+    await eventually(async () => {
+      const text = (await page.getByLabel("Body").boundingBox())!;
+      const over = (await page.getByRole("listbox").boundingBox())!;
+      // Above the last line, and still next to it.
+      expect(over.y + over.height).toBeLessThan(text.y + text.height - 20);
+      expect(over.y + over.height).toBeGreaterThan(text.y + text.height - 100);
+    });
+    await page.keyboard.press("Escape");
+    await eventually(async () => expect(await page.getByRole("option").count()).toBe(0));
+    expect(await page.getByLabel("Body").inputValue()).toEndWith("[[Picker tar");
+  }, 30_000);
 });

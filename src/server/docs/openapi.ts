@@ -253,6 +253,13 @@ const ifMatchHeader = {
   schema: { type: "string" },
   description: "The note's ETag (or bare updated_at) the edit is based on; `*` matches any version",
 };
+const linksParam = {
+  name: "links",
+  in: "query",
+  schema: { type: "string", enum: ["id"] },
+  description:
+    "`id`: the `[[Title]]` / `[[Title|text]]` links in the text sent become `[[id|Title]]` / `[[id|text]]` where a note is named, so they keep pointing at it after a rename; links naming no note, and any text sent without this, are stored as written. On `replace`, each edit's `new` text is converted as it is sent, so a later edit's `old` must quote the stored `[[id|Title]]` form",
+};
 const json = (schema: object) => ({ content: { "application/json": { schema } } });
 const notFound = { description: "Not found", ...json({ $ref: "#/components/schemas/Error" }) };
 const noteEtag = {
@@ -915,6 +922,7 @@ export const openapi = {
       post: {
         operationId: "createNote",
         summary: "Create a note. Also accepts text/plain (the body becomes the note body).",
+        parameters: [linksParam],
         requestBody: {
           required: true,
           content: {
@@ -964,7 +972,7 @@ export const openapi = {
         operationId: "updateNote",
         summary:
           "Update fields of a note (omitted fields are unchanged). A no-op keeps updated_at and ETag and records no revision. Send If-Match with the updated_at you edited to refuse overwriting someone else's change.",
-        parameters: [ifMatchHeader],
+        parameters: [ifMatchHeader, linksParam],
         requestBody: {
           required: true,
           content: {
@@ -1005,7 +1013,7 @@ export const openapi = {
       post: {
         operationId: "appendToNote",
         summary: "Append text to a note body on a new line (good for logs/journals)",
-        parameters: [ifMatchHeader],
+        parameters: [ifMatchHeader, linksParam],
         requestBody: {
           required: true,
           content: {
@@ -1035,7 +1043,7 @@ export const openapi = {
           "Exact-text edits of a note's body, in order, all or none: change a few lines of a long note without sending it whole",
         description:
           "Each edit replaces its `old` text (exact, not a pattern) by `new`, in the text the edits before it left. An old text found more than once is refused unless `replace_all` is true. If any edit fails, nothing changes; if all succeed, they are one write and one revision (if the body comes out the same, no write: no revision, and `updated_at` is kept).",
-        parameters: [ifMatchHeader],
+        parameters: [ifMatchHeader, linksParam],
         requestBody: {
           required: true,
           ...json({

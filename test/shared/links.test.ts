@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { namesNote, noteLinks, rewriteLinks } from "@/shared/links";
+import { linksById, linkTo, namesNote, noteLinks, rewriteLinks } from "@/shared/links";
 
 describe("noteLinks", () => {
   test("reads a title, an id, and a link with its own text", () => {
@@ -78,5 +78,29 @@ describe("rewriteLinks", () => {
     expect(rewriteLinks(body, "Old", "Bad [title]")).toBe(body);
     expect(rewriteLinks(body, "Old", "Bad|title")).toBe(body);
     expect(rewriteLinks(body, "Old", "Line1\nLine2")).toBe(body);
+  });
+});
+
+describe("linksById", () => {
+  const notes = [
+    { id: "n1", title: "Launch plan" },
+    { id: "n2", title: "Spec" },
+  ];
+  const resolve = (t: string) =>
+    notes.find((n) => n.id === t || n.title.toLowerCase() === t.toLowerCase());
+
+  test("names a note by its id, reading as its title or as the text written", () => {
+    expect(linksById("See [[launch PLAN]] and [[Spec|the spec]].", resolve)).toBe(
+      "See [[n1|Launch plan]] and [[n2|the spec]].",
+    );
+  });
+
+  test("leaves ids, unknown notes and code as written", () => {
+    const body = "[[n1]] [[Nobody]] `[[Spec]]`\n```\n[[Spec]]\n```";
+    expect(linksById(body, resolve)).toBe(body);
+  });
+
+  test("linkTo writes the id and the title", () => {
+    expect(linkTo({ id: "n1", title: " Launch plan " })).toBe("[[n1|Launch plan]]");
   });
 });
