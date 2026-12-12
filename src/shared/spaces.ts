@@ -19,7 +19,9 @@ const stripMarkdown = (line: string) =>
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/\*\*|__|`/g, "")
     .replace(/(^|\W)[*_]([^*_]+)[*_](?=\W|$)/g, "$1$2")
-    .trim();
+    .trim()
+    // Last: what wrapped a heading (a list marker, emphasis, a link) is gone only now.
+    .replace(/^(#{1,6}\s+)+/, "");
 
 const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
