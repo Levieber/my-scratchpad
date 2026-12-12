@@ -19,6 +19,11 @@ describe("shared/spaces", () => {
     expect(isSpaceNote({ tags: [] })).toBe(false);
   });
 
+  test("spaceDescription drops heading marks that other markdown wrapped", () => {
+    for (const line of ["- [x] # Plan", "> ## Plan", "**# Plan**", "[# Plan](https://example.com)"])
+      expect({ line, description: spaceDescription(line) }).toEqual({ line, description: "Plan" });
+  });
+
   test("spaceDescription picks the first non-heading preview line", () => {
     expect(
       spaceDescription("# Blog\n\nDrafts, outlines & published posts\n\n## Drafts", "Blog"),

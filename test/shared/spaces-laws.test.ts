@@ -38,6 +38,11 @@ law("spaceDescription: single-line, bounded, never a heading or code fence", {
   states: ["empty", "truncated", "skips-heading", "skips-fence"],
   constructed: [
     {
+      name: "heading marks under a list marker",
+      enters: [],
+      input: { body: "- [x] # !", title: "", max: 10 },
+    },
+    {
       name: "only headings",
       enters: ["empty", "skips-heading"],
       input: { body: "# A\n## B", title: "A", max: 80 },
