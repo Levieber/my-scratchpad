@@ -53,7 +53,6 @@ export function CaretList<Item extends { id: string }>({
         finalFocus={false}
         // The popup is the list itself, not a dialog around one.
         id={id}
-        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a textarea's suggestions have no native element
         role="listbox"
         aria-label={label}
         className="max-h-[min(--spacing(64),var(--available-height))] gap-0 overflow-y-auto overscroll-contain p-1"
@@ -61,13 +60,10 @@ export function CaretList<Item extends { id: string }>({
         onMouseDown={(e) => e.preventDefault()}
       >
         {items.map((item, i) => (
-          // The keys are the textarea's (aria-activedescendant).
-          // oxlint-disable-next-line jsx-a11y/click-events-have-key-events
           <div
             key={item.id}
             id={caretOptionId(id, i)}
             ref={i === active ? lit : undefined}
-            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- as the listbox
             role="option"
             tabIndex={-1}
             aria-selected={i === active}

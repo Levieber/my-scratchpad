@@ -64,6 +64,15 @@ export default defineConfig({
       rules: { "jsx-a11y/no-noninteractive-element-interactions": "off" },
     },
     {
+      // A textarea's suggestions have no native element: a listbox the textarea drives with
+      // aria-activedescendant, so the keys are its own and an option needs no handler for them.
+      files: ["src/web/components/shell/caret-list.tsx"],
+      rules: {
+        "jsx-a11y/prefer-tag-over-role": "off",
+        "jsx-a11y/click-events-have-key-events": "off",
+      },
+    },
+    {
       // WAI-ARIA's window splitter is a focusable separator (an <hr>'s own role) carrying a value,
       // so keyboard and screen reader users can resize the list too; jsx-a11y treats every separator
       // as non-interactive.
