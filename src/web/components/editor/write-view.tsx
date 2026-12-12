@@ -7,12 +7,12 @@ import {
   TypeIcon,
   type LucideIcon,
 } from "lucide-react";
-import { type KeyboardEvent, useState } from "react";
+import { type KeyboardEvent, useId, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { linkTo } from "@/shared/links";
-import { LinkPicker } from "@/web/components/editor/link-picker";
 import type { NoteEditorProps } from "@/web/components/editor/note-editor";
+import { CaretList, caretOptionId } from "@/web/components/shell/caret-list";
 import { Hint } from "@/web/components/shell/hint";
 import { IconButton } from "@/web/components/shell/icon-button";
 import { Textarea } from "@/web/components/shell/text-input";
@@ -54,14 +54,16 @@ const KEYS: Record<string, Edit> = {
 export function WriteView({ value, onChange, readOnly }: NoteEditorProps) {
   const font = useStore(editorFont);
   // Where the `[[` being written starts, and which choice is lit; `dismissed` is a `[[` Escape closed.
-  const [writing, setWriting] = useState<{ from: number; query: string; low: boolean } | null>(
-    null,
-  );
+  const [writing, setWriting] = useState<{ from: number; query: string } | null>(null);
   const [active, setActive] = useState(0);
   const [dismissed, setDismissed] = useState<number | null>(null);
   const open = writing && writing.from !== dismissed ? writing : null;
   const choices = useLinkChoices(open && open.query);
   const picking = open !== null && choices.length > 0;
+  // The choices can shrink under the lit one.
+  const lit = Math.min(active, choices.length - 1);
+  const listId = useId();
+  const [scrolled, setScrolled] = useState(0);
 
   const track = (el: HTMLTextAreaElement) => {
     const found = readOnly
@@ -72,11 +74,8 @@ export function WriteView({ value, onChange, readOnly }: NoteEditorProps) {
       setDismissed(null);
       return;
     }
-    // The list opens on the half of the text the caret isn't in (by lines, wrapping aside), so
-    // it never covers the link being written.
-    const line = el.value.slice(0, el.selectionStart).split("\n").length;
-    const caretY = line * parseFloat(getComputedStyle(el).lineHeight) - el.scrollTop;
-    setWriting({ ...found, low: caretY < el.clientHeight / 2 });
+    setWriting(found);
+    setScrolled(el.scrollTop);
     setActive(0);
   };
 
@@ -113,7 +112,7 @@ export function WriteView({ value, onChange, readOnly }: NoteEditorProps) {
       }
       if (pressed === "Enter" || pressed === "Tab") {
         e.preventDefault();
-        pick(choices[Math.min(active, choices.length - 1)]!);
+        pick(choices[lit]!);
         return;
       }
       if (pressed === "Escape") {
@@ -164,26 +163,40 @@ export function WriteView({ value, onChange, readOnly }: NoteEditorProps) {
           </Toggle>
         </Hint>
       </div>
-      <div className="relative flex min-h-0 flex-1 flex-col">
-        {picking && <LinkPicker notes={choices} active={active} onPick={pick} low={open.low} />}
-        <Textarea
-          ref={bodyRef}
-          className={cn(
-            // On the note's sheet, which is its frame: no box of its own but the focus ring.
-            "min-h-0 flex-1 resize-none border-transparent bg-transparent px-6 py-4 text-base/[1.6] tab-4 shadow-none field-sizing-fixed max-wide:px-3.5 max-wide:py-3 dark:bg-transparent",
-            font === "mono" ? "font-mono" : "font-sans",
-          )}
-          aria-label="Body"
-          placeholder="Write anything. Markdown welcome."
-          value={value}
-          readOnly={readOnly}
-          onValueChange={onChange}
-          onKeyDown={onKeyDown}
-          onInput={(e) => track(e.currentTarget)}
-          onSelect={(e) => track(e.currentTarget)}
-          onBlur={() => setWriting(null)}
+      <Textarea
+        ref={bodyRef}
+        className={cn(
+          // On the note's sheet, which is its frame: no box of its own but the focus ring.
+          "min-h-0 flex-1 resize-none border-transparent bg-transparent px-6 py-4 text-base/[1.6] tab-4 shadow-none field-sizing-fixed max-wide:px-3.5 max-wide:py-3 dark:bg-transparent",
+          font === "mono" ? "font-mono" : "font-sans",
+        )}
+        aria-label="Body"
+        placeholder="Write anything. Markdown welcome."
+        value={value}
+        readOnly={readOnly}
+        onValueChange={onChange}
+        onKeyDown={onKeyDown}
+        onInput={(e) => track(e.currentTarget)}
+        onSelect={(e) => track(e.currentTarget)}
+        onBlur={() => setWriting(null)}
+        onScroll={(e) => setScrolled(e.currentTarget.scrollTop)}
+        aria-autocomplete="list"
+        aria-controls={picking ? listId : undefined}
+        aria-activedescendant={picking ? caretOptionId(listId, lit) : undefined}
+      />
+      {picking && (
+        <CaretList
+          id={listId}
+          label="Link to a note"
+          textarea={bodyRef}
+          from={open.from}
+          scrolled={scrolled}
+          items={choices}
+          itemLabel={(n) => n.title}
+          active={lit}
+          onPick={pick}
         />
-      </div>
+      )}
     </>
   );
 }
