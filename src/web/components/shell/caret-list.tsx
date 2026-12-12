@@ -40,7 +40,7 @@ export function CaretList<Item extends { id: string }>({
     return el && { contextElement: el, getBoundingClientRect: () => caretRect(el, from, scrolled) };
   }, [textarea, from, scrolled]);
   const lit = useCallback(
-    (el: HTMLDivElement | null) => el?.scrollIntoView({ block: "nearest" }),
+    (el: HTMLButtonElement | null) => el?.scrollIntoView({ block: "nearest" }),
     [],
   );
 
@@ -53,6 +53,7 @@ export function CaretList<Item extends { id: string }>({
         finalFocus={false}
         // The popup is the list itself, not a dialog around one.
         id={id}
+        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <select> and <datalist> can't follow a textarea's caret
         role="listbox"
         aria-label={label}
         className="max-h-[min(--spacing(64),var(--available-height))] gap-0 overflow-y-auto overscroll-contain p-1"
@@ -60,21 +61,23 @@ export function CaretList<Item extends { id: string }>({
         onMouseDown={(e) => e.preventDefault()}
       >
         {items.map((item, i) => (
-          <div
+          <button
+            type="button"
             key={item.id}
             id={caretOptionId(id, i)}
             ref={i === active ? lit : undefined}
+            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <option> lives only in a <select> or <datalist>
             role="option"
             tabIndex={-1}
             aria-selected={i === active}
             onClick={() => onPick(item)}
             className={cn(
-              "flex min-h-8 cursor-default items-center rounded-sm px-2 py-1.5 select-none",
+              "flex min-h-8 w-full cursor-default text-left items-center rounded-sm px-2 py-1.5 select-none",
               i === active && "bg-accent text-accent-foreground",
             )}
           >
             <span className="truncate">{itemLabel(item)}</span>
-          </div>
+          </button>
         ))}
       </PopoverContent>
     </Popover>

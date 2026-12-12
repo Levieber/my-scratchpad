@@ -58,31 +58,6 @@ export default defineConfig({
       },
     },
     {
-      // A board's columns take a dragged card. Dragging is the pointer's shortcut; the keyboard
-      // and touch way is each card's "Move to" menu, so a column needs no handler of its own.
-      files: ["src/web/components/notes/board-column.tsx"],
-      rules: { "jsx-a11y/no-noninteractive-element-interactions": "off" },
-    },
-    {
-      // A textarea's suggestions have no native element: a listbox the textarea drives with
-      // aria-activedescendant, so the keys are its own and an option needs no handler for them.
-      files: ["src/web/components/shell/caret-list.tsx"],
-      rules: {
-        "jsx-a11y/prefer-tag-over-role": "off",
-        "jsx-a11y/click-events-have-key-events": "off",
-      },
-    },
-    {
-      // WAI-ARIA's window splitter is a focusable separator (an <hr>'s own role) carrying a value,
-      // so keyboard and screen reader users can resize the list too; jsx-a11y treats every separator
-      // as non-interactive.
-      files: ["src/web/components/shell/splitter.tsx"],
-      rules: {
-        "jsx-a11y/no-noninteractive-element-interactions": "off",
-        "jsx-a11y/no-noninteractive-tabindex": "off",
-      },
-    },
-    {
       // shadcn's components, copied whole from its registry (see knip.ts).
       files: ["src/web/components/ui/**"],
       rules: {
