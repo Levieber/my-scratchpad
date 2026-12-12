@@ -283,4 +283,23 @@ describeE2E("links between notes", () => {
     await eventually(async () => expect(await page.getByRole("option").count()).toBe(0));
     expect(await page.getByLabel("Body").inputValue()).toEndWith("[[Picker tar");
   }, 30_000);
+  test("the note being written is not offered as a link to itself", async () => {
+    await app.api.create({ title: "Mirror other", body: "here" });
+    await app.api.create({ title: "Mirror self", body: "" });
+    const page = await app.open();
+    await openNote(page, "Mirror self");
+    await page.getByRole("tab", { name: "Write" }).click();
+    await page.getByLabel("Body").click();
+    // Saved first: from then on the search finds this note by what is being typed.
+    await page.keyboard.type("Mirror ");
+    await eventually(async () => {
+      const found = (await (
+        await fetch(new URL("/api/notes?q=Mirror", app.server.url))
+      ).json()) as Note[];
+      expect(found.find((n) => n.title === "Mirror self")?.body).toContain("Mirror");
+    }, 10_000);
+    await page.keyboard.type("[[Mirror");
+    const options = page.getByRole("option");
+    await eventually(async () => expect(await options.allTextContents()).toEqual(["Mirror other"]));
+  }, 30_000);
 });

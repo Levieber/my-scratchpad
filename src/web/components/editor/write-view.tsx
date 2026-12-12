@@ -51,14 +51,14 @@ const KEYS: Record<string, Edit> = {
 };
 
 /** The markdown itself, in a textarea, with helpers for those who don't know it. */
-export function WriteView({ value, onChange, readOnly }: NoteEditorProps) {
+export function WriteView({ value, onChange, readOnly, noteId }: NoteEditorProps) {
   const font = useStore(editorFont);
   // Where the `[[` being written starts, and which choice is lit; `dismissed` is a `[[` Escape closed.
   const [writing, setWriting] = useState<{ from: number; query: string } | null>(null);
   const [active, setActive] = useState(0);
   const [dismissed, setDismissed] = useState<number | null>(null);
   const open = writing && writing.from !== dismissed ? writing : null;
-  const choices = useLinkChoices(open && open.query);
+  const choices = useLinkChoices(open && open.query, noteId);
   const picking = open !== null && choices.length > 0;
   // The choices can shrink under the lit one.
   const lit = Math.min(active, choices.length - 1);

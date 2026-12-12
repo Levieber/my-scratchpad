@@ -1,5 +1,5 @@
 import { keepPreviousData, skipToken, useQueries, useQuery } from "@tanstack/react-query";
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 
 import { NOTE_ID } from "@/shared/ids";
 import { sameTitle } from "@/shared/links";
@@ -73,14 +73,20 @@ export function usePageChoices(text: string | null) {
   return data ?? EMPTY;
 }
 
-/** The notes a `[[` can link to, for what is typed after it; none asked for while `text` is null. */
-export function useLinkChoices(text: string | null) {
+/**
+ * The notes a `[[` can link to, for what is typed after it; none asked for while `text` is null.
+ * Never `self`, the note being written: the search reads bodies, so it finds what is being typed.
+ */
+export function useLinkChoices(text: string | null, self: string | undefined) {
   const { data } = useQuery({
     queryKey: keys.linkChoices(text ?? ""),
-    queryFn: text === null ? skipToken : () => api.list({ q: text, limit: 8 }),
+    queryFn: text === null ? skipToken : () => api.list({ q: text, limit: 9 }),
     placeholderData: keepPreviousData,
   });
-  return text === null ? EMPTY : (data ?? EMPTY);
+  return useMemo(
+    () => (text === null || !data ? EMPTY : data.filter((n) => n.id !== self).slice(0, 8)),
+    [text, data, self],
+  );
 }
 
 // A title can look like an id (`in:renovation`): no note with it is an answer, not an error.
