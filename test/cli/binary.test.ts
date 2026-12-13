@@ -485,6 +485,12 @@ describe("compiled pad", () => {
     expect(await titles(["#rank<100", "--sort=-rank"])).toEqual(["Rank 10", "Rank 2", "Rank -1"]);
   });
 
+  test("reads relative dates in the zone --tz names", async () => {
+    expect((await run(["ls", "#rank<today", "--tz", "Asia/Tokyo"])).code).toBe(0);
+    const refused = await run(["ls", "#rank<today", "--tz", "Nowhere/Here"]);
+    expect([refused.code, refused.err]).toEqual([1, expect.stringContaining("time zone")]);
+  });
+
   test("files a note under a page, lists what is under it, and moves it to the top", async () => {
     const page = (await run(["add", "Project page"])).out;
     const sub = (await run(["add", "A subpage", "--parent", page])).out;

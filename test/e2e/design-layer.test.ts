@@ -87,8 +87,8 @@ describeE2E("design layer DOM contract", () => {
         title: "Settings",
         focused: true,
         // Shared and Trash are their own pages, /shared and /trash.
-        sections: ["Appearance", "Data", "About"],
-        labels: ["uppercase", "uppercase", "uppercase"],
+        sections: ["Appearance", "Dates", "Data", "About"],
+        labels: ["uppercase", "uppercase", "uppercase", "uppercase"],
       });
       expect(shape.documentTitle).toStartWith("Settings · ");
       // Header's leading controls line up with the sections' column edge.

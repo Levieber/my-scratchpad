@@ -26,6 +26,13 @@ export const parent = Flag.String("parent").pipe(
   Flag.withDescription("A page's id to put it under, or none for the top"),
   Flag.optional,
 );
+/** The zone relative dates are read in, in place of this device's. */
+export const tz = Flag.String("tz").pipe(
+  Flag.withDescription(
+    "The IANA time zone today and 7d are read in (Europe/Lisbon); this device's without it",
+  ),
+  Flag.optional,
+);
 export const id = Argument.String("id");
 export const words = (name: string) => Argument.String(name).pipe(Argument.variadic());
 /** A write based on the note's version (its updated_at): refused if the note changed since. */

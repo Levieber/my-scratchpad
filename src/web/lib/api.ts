@@ -20,10 +20,10 @@ import type {
   ViewPatch,
 } from "@/shared/domain";
 import { readError } from "@/shared/errors";
-import { deviceTimeZone } from "@/shared/properties";
 import { timeZoneFor } from "@/shared/query";
 import type { Trash } from "@/shared/trash";
 import { ifMatchHeader } from "@/shared/versions";
+import { timeZone } from "@/web/lib/time-zone";
 import { exportPath } from "@/web/lib/transfer";
 
 export type {
@@ -151,10 +151,13 @@ export const api = {
   // under that page, `space` in that Space; `none` for those at the top, or in no Space. What is
   // empty (or 0, or false) is left out.
   list: (q: ListArgs) =>
-    req<Note[]>("GET", `/api/notes?${params({ ...q, tz: timeZoneFor(q.q ?? "") })}`),
+    req<Note[]>("GET", `/api/notes?${params({ ...q, tz: timeZoneFor(q.q ?? "", timeZone()) })}`),
   /** How many notes the search finds, every page of them. */
   count: (q: string, space: string | null = null) =>
-    req<{ count: number }>("GET", `/api/notes/count?${params({ q, space, tz: timeZoneFor(q) })}`),
+    req<{ count: number }>(
+      "GET",
+      `/api/notes/count?${params({ q, space, tz: timeZoneFor(q, timeZone()) })}`,
+    ),
   get: (id: string) => req<Note>("GET", `/api/notes/${id}`),
   backlinks: (id: string) => req<Note[]>("GET", `/api/notes/${id}/backlinks`),
   links: (id: string) => req<ResolvedLink[]>("GET", `/api/notes/${id}/links`),
@@ -200,12 +203,12 @@ export const api = {
   unpin: (id: string) => req<void>("DELETE", `/api/pins/${id}`),
   shares: () => req<Share[]>("GET", "/api/shares"),
   sharePreview: (id: string) =>
-    req<SharePreview>("GET", `/api/notes/${id}/share?${params({ tz: deviceTimeZone() })}`),
+    req<SharePreview>("GET", `/api/notes/${id}/share?${params({ tz: timeZone() })}`),
   /** The same link if it has one; `embeds` and `links` also share what its views show and links name. */
   share: (id: string, with_: { embeds: boolean; links: boolean }) =>
     req<ShareResult>(
       "POST",
-      `/api/notes/${id}/share?${params({ tz: deviceTimeZone() })}`,
+      `/api/notes/${id}/share?${params({ tz: timeZone() })}`,
       with_.embeds || with_.links ? with_ : undefined,
     ),
   unshare: (id: string) => req<void>("DELETE", `/api/notes/${id}/share`),

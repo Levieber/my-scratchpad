@@ -16,6 +16,8 @@ export type PickerWords = {
   list: string;
   /** Its first choice: none in particular. */
   all: string;
+  /** What the chip says while all is chosen; "All" without it. */
+  chosenAll?: string;
   /** Before the name nothing is called: "No Space is called". */
   missing: string;
 };
@@ -52,7 +54,10 @@ export function ChoicePicker({
     onValueChange(id);
     onOpenChange(false);
   };
-  const chosen = [...choices, ...(last ? [last] : [])].find((c) => c.id === value)?.label ?? "All";
+  const chosen =
+    [...choices, ...(last ? [last] : [])].find((c) => c.id === value)?.label ??
+    words.chosenAll ??
+    "All";
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger render={<ChipSelect label={words.label} />}>{chosen}</PopoverTrigger>

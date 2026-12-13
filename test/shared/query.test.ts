@@ -6,6 +6,7 @@ import {
   parseQuery,
   removeToken,
   setOperator,
+  timeZoneFor,
   toggleToken,
   tokens,
 } from "@/shared/query";
@@ -156,6 +157,13 @@ describe("operators for views", () => {
 
   test("setOperator leaves an exclusion alone", () => {
     expect(setOperator("-author:human", "author", "agent")).toBe("-author:human author:agent");
+  });
+});
+
+describe("timeZoneFor", () => {
+  test("is the zone given, only for a search that reads the day", () => {
+    expect(timeZoneFor("#due<today", "Asia/Tokyo")).toBe("Asia/Tokyo");
+    expect(timeZoneFor("#due<2026-01-01", "Asia/Tokyo")).toBeUndefined();
   });
 });
 

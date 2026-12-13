@@ -6,7 +6,7 @@ import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import { author, parent, space, tag } from "@/cli/flags";
+import { author, parent, space, tag, tz } from "@/cli/flags";
 import { out, readText, reported, usage } from "@/cli/root";
 import { exportNotes, importFile } from "@/client/transfer";
 import type { ImportResult, ImportTally } from "@/shared/archive";
@@ -28,6 +28,7 @@ export const exportCmd = Command.make(
     author,
     parent,
     space,
+    tz,
     noHistory: Flag.Boolean("no-history").pipe(
       Flag.withDescription("Leave each note's revisions out (a smaller file)"),
       Flag.withDefault(false),
@@ -45,7 +46,7 @@ export const exportCmd = Command.make(
         author: Option.getOrUndefined(a.author),
         parent: Option.getOrUndefined(a.parent),
         space: Option.getOrUndefined(a.space),
-        tz: timeZoneFor(Option.getOrElse(a.query, () => "")),
+        tz: Option.getOrUndefined(a.tz) ?? timeZoneFor(Option.getOrElse(a.query, () => "")),
       },
       { history: !a.noHistory, deleted: a.deleted },
     );

@@ -105,9 +105,12 @@ export function parseQuery(q: string): ParsedQuery {
 export const isDayRelative = ({ anyTags = [], notTags = [] }: ParsedQuery) =>
   [...anyTags.flat(), ...notTags].some(usesToday);
 
-/** The `tz` a client sends with `q`: its device's, when what `q` finds depends on the day. */
-export const timeZoneFor = (q: string) =>
-  isDayRelative(parseQuery(q)) ? deviceTimeZone() : undefined;
+/**
+ * The `tz` a client sends with `q`, when what `q` finds depends on the day: `zone`, the one the
+ * person chose, or the device's.
+ */
+export const timeZoneFor = (q: string, zone = deviceTimeZone()) =>
+  isDayRelative(parseQuery(q)) ? zone : undefined;
 
 export const hasToken = (q: string, token: string) =>
   tokens(q).some((t) => t.toLowerCase() === token.toLowerCase());

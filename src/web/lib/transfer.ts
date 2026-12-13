@@ -3,6 +3,7 @@
 import type { ImportResult, ImportTally } from "@/shared/archive";
 import { timeZoneFor } from "@/shared/query";
 import { plural } from "@/web/lib/listing";
+import { timeZone } from "@/web/lib/time-zone";
 
 const MIB = 1024 * 1024;
 
@@ -13,7 +14,7 @@ const MIB = 1024 * 1024;
 export function exportPath(q: string, history: boolean, deleted = false) {
   const params = new URLSearchParams();
   if (q.trim()) params.set("q", q.trim());
-  const zone = timeZoneFor(q);
+  const zone = timeZoneFor(q, timeZone());
   if (zone) params.set("tz", zone);
   if (!history) params.set("history", "false");
   if (deleted) params.set("deleted", "true");
