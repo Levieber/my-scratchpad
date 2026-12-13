@@ -22,7 +22,12 @@ export type PickerWords = {
   missing: string;
 };
 
-type PickerChoice = { id: string; label: string };
+type PickerChoice = {
+  id: string;
+  label: string;
+  /** What a search looks in, when it is more than the label. */
+  find?: string;
+};
 
 /**
  * A filter track's choices as a list to search, where a track of them would run off the toolbar.
@@ -45,7 +50,7 @@ export function ChoicePicker({
 }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
-  const found = matching(choices, text, (c) => c.label);
+  const found = matching(choices, text, (c) => c.find ?? c.label);
   const onOpenChange = (next: boolean) => {
     setOpen(next);
     setText("");

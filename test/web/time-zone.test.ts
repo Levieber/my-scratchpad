@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
 import { deviceTimeZone } from "@/shared/properties";
-import { chosenTimeZone, storedZone, timeZone } from "@/web/lib/time-zone";
+import { matching } from "@/web/lib/listing";
+import { chosenTimeZone, storedZone, timeZone, zoneChoices } from "@/web/lib/time-zone";
 
 const before = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
 const holding = (value: string | null) =>
@@ -30,5 +31,27 @@ describe("the time zone a device reads today in", () => {
     expect(timeZone()).toBe(deviceTimeZone());
     chosenTimeZone.set("Asia/Tokyo");
     expect(timeZone()).toBe("Asia/Tokyo");
+  });
+});
+
+describe("the zones to choose from", () => {
+  const ids = (chosen: string, listed: string[]) => zoneChoices(chosen, listed).map((z) => z.id);
+  const found = (text: string, listed: string[]) =>
+    matching(zoneChoices("", listed), text, (z) => z.find).map((z) => z.id);
+
+  test("have UTC, listed by the engine or not", () => {
+    expect(ids("", ["Asia/Tokyo"])).toEqual(["UTC", "Asia/Tokyo"]);
+    expect(ids("", ["UTC"])).toEqual(["UTC"]);
+  });
+
+  test("have the chosen one, so it is never shown as Automatic", () => {
+    expect(ids("Asia/Kolkata", ["Asia/Calcutta"])).toContain("Asia/Kolkata");
+  });
+
+  test("are found by their name, by words and by a city's current name", () => {
+    const listed = ["America/New_York", "Europe/Kiev"];
+    for (const text of ["new_york", "new york"])
+      expect(found(text, listed)).toEqual(["America/New_York"]);
+    for (const text of ["kiev", "kyiv"]) expect(found(text, listed)).toEqual(["Europe/Kiev"]);
   });
 });

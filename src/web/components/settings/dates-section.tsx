@@ -5,9 +5,7 @@ import { SettingsSection } from "@/web/components/settings/settings-section";
 import { ChoicePicker } from "@/web/components/shell/choice-picker";
 import { useStore } from "@/web/hooks/store.hook";
 import { keys } from "@/web/lib/queries";
-import { chosenTimeZone } from "@/web/lib/time-zone";
-
-const ZONES = Intl.supportedValuesOf("timeZone").map((zone) => ({ id: zone, label: zone }));
+import { chosenTimeZone, zoneChoices } from "@/web/lib/time-zone";
 
 /** Which time zone this device reads "today" in. */
 export function DatesSection() {
@@ -37,7 +35,7 @@ export function DatesSection() {
             chosenAll: automatic,
             missing: "No time zone is called",
           }}
-          choices={ZONES}
+          choices={zoneChoices(chosen)}
           value={chosen}
           onValueChange={(zone) => {
             chosenTimeZone.set(zone);

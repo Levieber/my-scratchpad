@@ -61,7 +61,7 @@ export const ls = Command.make(
       space: Option.getOrUndefined(a.space),
       // Left out unless asked, so the address stays as it was for every other search.
       pages: a.pages || undefined,
-      tz: Option.getOrUndefined(a.tz) ?? timeZoneFor(expanded.join(" ")),
+      tz: Option.getOrUndefined(a.tz) || timeZoneFor(expanded.join(" ")),
     };
     const client = yield* Client;
     if (a.count) {

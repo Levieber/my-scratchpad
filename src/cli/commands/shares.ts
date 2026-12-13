@@ -55,7 +55,7 @@ export const share = Command.make(
   },
   Effect.fn(function* (a) {
     const client = yield* Client;
-    const zone = Option.getOrUndefined(a.tz) ?? deviceTimeZone();
+    const zone = Option.getOrUndefined(a.tz) || deviceTimeZone();
     if (a.preview) {
       const p = yield* client.sharePreview(a.id, zone);
       yield* out(p, () => previewLines(p));

@@ -46,7 +46,7 @@ export const exportCmd = Command.make(
         author: Option.getOrUndefined(a.author),
         parent: Option.getOrUndefined(a.parent),
         space: Option.getOrUndefined(a.space),
-        tz: Option.getOrUndefined(a.tz) ?? timeZoneFor(Option.getOrElse(a.query, () => "")),
+        tz: Option.getOrUndefined(a.tz) || timeZoneFor(Option.getOrElse(a.query, () => "")),
       },
       { history: !a.noHistory, deleted: a.deleted },
     );

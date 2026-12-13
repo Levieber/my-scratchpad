@@ -22,5 +22,36 @@ chosenTimeZone.subscribe(() => {
   } catch {}
 });
 
+// Cities some engines (Chrome) still list under a former name, so the current one finds them too.
+const RENAMED: Partial<Record<string, string>> = {
+  "Africa/Asmera": "Asmara",
+  "America/Coral_Harbour": "Atikokan",
+  "America/Godthab": "Nuuk",
+  "Asia/Calcutta": "Kolkata",
+  "Asia/Katmandu": "Kathmandu",
+  "Asia/Rangoon": "Yangon",
+  "Asia/Saigon": "Ho Chi Minh",
+  "Atlantic/Faeroe": "Faroe",
+  "Europe/Kiev": "Kyiv",
+  "Pacific/Enderbury": "Kanton",
+  "Pacific/Ponape": "Pohnpei",
+  "Pacific/Truk": "Chuuk",
+};
+
+/** What finds a zone: its name, the same in words, and its city's current name. */
+const searchedBy = (zone: string) =>
+  [zone, zone.replaceAll("_", " "), RENAMED[zone] ?? ""].join(" ");
+
+/**
+ * The zones to choose from: UTC, which not every engine lists, the engine's, and the chosen one
+ * even when the engine no longer lists it by that name.
+ */
+export const zoneChoices = (chosen: string, listed = Intl.supportedValuesOf("timeZone")) =>
+  [...new Set(["UTC", ...listed, ...(chosen ? [chosen] : [])])].map((id) => ({
+    id,
+    label: id,
+    find: searchedBy(id),
+  }));
+
 /** The zone to send with a request. */
 export const timeZone = () => chosenTimeZone.get() || deviceTimeZone();
