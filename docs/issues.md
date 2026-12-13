@@ -12,7 +12,7 @@ An issue is the contract its pull request is checked against. Write it so that s
 
 - **One issue, one pull request.** Bigger work becomes a series of issues, each shippable alone.
 - **Title**: the outcome in plain words, as a person would ask for it ("Due dates", "Links that survive renames"); no prefix.
-- **Labels** (what each means: [implementing.md](implementing.md#labels)): the kind (`enhancement`, `bug`, `documentation`, plus `accessibility` where it applies); a priority (`P1`, `P2`, `P3`), which the maintainer sets; `ready` only when nothing is left to decide, else `needs-decision`; `blocked` only while it waits on something no open issue here tracks (access, a release outside the repo), since a wait on another issue is a series line (below).
+- **Labels** (what each means: [implementing.md](implementing.md#labels)): the kind (`enhancement`, `bug`, `documentation`, plus `accessibility` where it applies); a priority (`P1`, `P2`, `P3`), which the maintainer sets, as they set its milestone (the goals, numbered in the order they are worked on); `ready` only when nothing is left to decide, else `needs-decision`; `blocked` only while it waits on something no open issue here tracks (access, a release outside the repo), since a wait on another issue is a series line (below).
 
 The body, in this order:
 
@@ -26,7 +26,7 @@ The body, in this order:
 
 A bug reads the same way: the Objective is what goes wrong and what should happen instead, Context has the steps that show it, and the first Done when item is a test that fails today.
 
-After a `---`, each series the issue is in lists its build order on a line of its own: `Part of a planned series, in build order: #21 → #22 → …`. The issue waits for the open issues before it in every one of them, whatever their priority, and the pick order follows that ([implementing.md](implementing.md#picking-the-next-one)). So an issue that depends on another names it in a series line, even a series of two.
+After a `---`, each series the issue is in lists its build order on a line of its own: `Part of a planned series, in build order: #21 → #22 → …`. The issue waits for the open issues before it in every one of them, whatever their milestone or priority, and the pick order follows that ([implementing.md](implementing.md#picking-the-next-one)). So an issue that depends on another names it in a series line, even a series of two.
 
 ### The README's pictures
 

@@ -12,14 +12,19 @@ What an issue's labels say about whether it can be taken:
 | `in progress`           | Someone has taken it. Don't start it too.                                                                                                                                                                                     |
 | `needs-decision`        | A choice is open; the maintainer answers in the issue or its draft pull request. Not takeable until it's removed.                                                                                                             |
 | `blocked`               | Waits on something no open issue here tracks: access nobody working on it has, or a release outside the repo. Waiting on another issue is a series line instead ([issues.md](issues.md#shape)), which the pick order follows. |
-| `P1`, `P2`, `P3`        | Priority: `P1` first. An issue without one comes after those with one.                                                                                                                                                        |
+| `P1`, `P2`, `P3`        | Priority within a milestone: `P1` first. An issue without one comes after those with one.                                                                                                                                     |
 | `enhancement`, `bug`, … | The kind of work, not whether it can be taken.                                                                                                                                                                                |
 
 ## Picking the next one
 
-The next issue is the open one labelled `ready`, without `in progress`, `needs-decision` or `blocked`, with the highest priority; within a priority, the build order of its series, then the lowest number.
+The next issue is the open one labelled `ready`, without `in progress`, `needs-decision` or `blocked`, taken in this order:
 
-Build order beats priority. An issue waits for the open issues before it in every series it is in (one `build order:` line each), whatever their priority: those are taken first, and an issue that waits for one nobody can take yet (`in progress`, `needs-decision`) can't be taken either. Once an issue it waits for has a pull request, it can be stacked on it instead ([Stacked pull requests](#stacked-pull-requests)).
+1. A `bug`, before anything else.
+2. The milestone, by the number its title starts with (`1 · …` first); an issue without one comes after those with one.
+3. The priority.
+4. The build order of its series, then the lowest number.
+
+Build order beats all of these. An issue waits for the open issues before it in every series it is in (one `build order:` line each), whatever their label, milestone or priority: those are taken first, and an issue that waits for one nobody can take yet (`in progress`, `needs-decision`) can't be taken either. Once an issue it waits for has a pull request, it can be stacked on it instead ([Stacked pull requests](#stacked-pull-requests)).
 
 `.github/issue-order.toml` holds the same rule for [`issue-order`](https://github.com/Levieber/dotfiles#issue-order), which applies it; change both together.
 
