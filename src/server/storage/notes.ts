@@ -140,15 +140,25 @@ export const makeNotes = (
   const meeting = (patterns: readonly string[], today: string | undefined) =>
     Effect.gen(function* () {
       const met = new Map<string, string>();
-      for (const pattern of new Set(patterns)) {
+      const conditions = [...new Set(patterns)].flatMap((pattern) => {
         const condition = parseCondition(pattern);
-        if (!condition) continue;
-        const day = today ?? (yield* nowIso).slice(0, 10);
-        const rows = yield* run(sql<{ tag: string }>`
-          SELECT DISTINCT t.value AS tag FROM notes n, json_each(n.tags) t
-          WHERE instr(t.value, ${`${condition.name}:`}) = 1`);
-        const meets = matcherOf(condition, day);
-        met.set(pattern, JSON.stringify(rows.map((r) => r.tag).filter(meets)));
+        return condition ? [{ pattern, condition }] : [];
+      });
+      if (!conditions.length) return met;
+      // Only a relative condition reads the day, and its caller says which; see readListQuery.
+      const day = today ?? (yield* nowIso).slice(0, 10);
+      // One scan of the tags per property, however many conditions name it.
+      const stored = new Map<string, readonly string[]>();
+      for (const { pattern, condition } of conditions) {
+        let tags = stored.get(condition.name);
+        if (!tags) {
+          const rows = yield* run(sql<{ tag: string }>`
+            SELECT DISTINCT t.value AS tag FROM notes n, json_each(n.tags) t
+            WHERE instr(t.value, ${`${condition.name}:`}) = 1`);
+          tags = rows.map((r) => r.tag);
+          stored.set(condition.name, tags);
+        }
+        met.set(pattern, JSON.stringify(tags.filter(matcherOf(condition, day))));
       }
       return met;
     });
@@ -160,11 +170,11 @@ export const makeNotes = (
     none: A,
   ): Effect.Effect<A> =>
     Effect.gen(function* () {
+      const page = query.under === undefined ? undefined : yield* pageOf(query.under);
+      if (query.under !== undefined && !page) return none;
       const patterns = [...(query.anyTags ?? []).flat(), ...(query.notTags ?? [])];
       const met = yield* meeting(patterns, query.today);
-      if (query.under === undefined) return yield* read(...filterOf(query, met));
-      const page = yield* pageOf(query.under);
-      return page ? yield* read(...filterOf(query, met, page)) : none;
+      return yield* read(...filterOf(query, met, page));
     });
 
   const latestFirst = sql.literal("ORDER BY n.updated_at DESC, n.rowid DESC");

@@ -49,7 +49,7 @@ export const tokens = (q: string) => tokenSpans(q).map((t) => t.text);
 const unquote = (value: string) => value.replace(/"/g, "");
 
 /** The tag patterns of `#a|#b`, lowercased; empty for a half-typed `#` or `#|`. */
-const tagPatterns = (token: string) =>
+export const tagPatterns = (token: string) =>
   token
     .toLowerCase()
     .split("|")

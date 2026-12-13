@@ -5,7 +5,7 @@ import { readError } from "@/shared/errors";
 import { noteLinks } from "@/shared/links";
 import { deviceTimeZone } from "@/shared/properties";
 import type { Listed } from "@/web/hooks/listed.hook";
-import { ApiError, Offline } from "@/web/lib/api";
+import { ApiError, Offline, params } from "@/web/lib/api";
 
 /**
  * A shared note, as anyone holding its link reads it: no token, no author, nothing to report
@@ -15,9 +15,8 @@ export async function sharedNote(shareToken: string): Promise<SharedNote> {
   let res: Response;
   try {
     // The visitor's time zone, for a view that shows what is due today.
-    const zone = deviceTimeZone();
-    const query = zone ? `?tz=${encodeURIComponent(zone)}` : "";
-    res = await fetch(`/api/shared/${encodeURIComponent(shareToken)}${query}`);
+    const query = params({ tz: deviceTimeZone() });
+    res = await fetch(`/api/shared/${encodeURIComponent(shareToken)}?${query}`);
   } catch {
     throw new Offline();
   }

@@ -1,5 +1,5 @@
-import { isHalfCondition, parseCondition } from "@/shared/properties";
-import { tokens } from "@/shared/query";
+import { parseCondition } from "@/shared/properties";
+import { tagPatterns, tokens } from "@/shared/query";
 import { kindNeedsTag, REFERENCE_TAG } from "@/shared/reference";
 
 export type OperatorChip = {
@@ -10,13 +10,6 @@ export type OperatorChip = {
   /** For `in:`, the page's id or title, so the chip can show its title. */
   page?: string;
 };
-
-const tagPatterns = (token: string) =>
-  token
-    .toLowerCase()
-    .split("|")
-    .map((part) => part.replace(/^#/, ""))
-    .filter((part) => part && !isHalfCondition(part));
 
 const tagLabel = (patterns: string[]) =>
   patterns

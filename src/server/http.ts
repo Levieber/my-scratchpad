@@ -331,6 +331,8 @@ export const readTimeZone = (p: URLSearchParams) =>
       : Effect.fail(refuse("invalidParam", 400, "tz must be an IANA time zone name"));
   });
 
+type Read = { pages: boolean; timeZone: string; now: number };
+
 /**
  * The list's query string as a store query. The retired `kind` parameter is still read, as the
  * `reference` tag (shared/reference.ts), and checked, since a program sent it; a `kind:` typed
@@ -354,7 +356,7 @@ export const readListQuery = (p: URLSearchParams) =>
       );
     const parsed = parseQuery(p.get("q") ?? "");
     const needsReference = kind === null ? null : kindNeedsTag(kind, false);
-    const listed = (pages: boolean, timeZone: string, now: number): ListQuery => ({
+    const listed = ({ pages, timeZone, now }: Read): ListQuery => ({
       q: parsed.text || undefined,
       author: p.get("author") ?? parsed.author,
       tags: [...p.getAll("tag"), ...parsed.tags, ...(needsReference ? [REFERENCE_TAG] : [])],
@@ -371,8 +373,12 @@ export const readListQuery = (p: URLSearchParams) =>
       ...page(p),
     });
     return Effect.map(
-      Effect.all([readFlag(p, "pages", false), readTimeZone(p), Clock.currentTimeMillis]),
-      (read) => listed(...read),
+      Effect.all({
+        pages: readFlag(p, "pages", false),
+        timeZone: readTimeZone(p),
+        now: Clock.currentTimeMillis,
+      }),
+      listed,
     );
   });
 

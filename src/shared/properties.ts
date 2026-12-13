@@ -67,7 +67,8 @@ type Range = (typeof RANGES)[number];
 /** What a search asks of a property: a comparison, or a named range of dates. */
 export type Condition = { name: string; op: Op; operand: string } | { name: string; range: Range };
 
-const COMPARISON = /^([^:<>]+)(<=|>=|<|>)(.*)$/;
+// A name doesn't end in `-` or `=`, so an arrow (`a->`, `v1=>2`) stays a tag.
+const COMPARISON = /^([^:<>]*[^:<>=-])(<=|>=|<|>)(.*)$/;
 const RANGE = new RegExp(`^([^:<>]+):(${RANGES.join("|")})$`);
 /** `today`, or days from it (`7d`, `-7d`); five digits keep the result a date. */
 const RELATIVE = /^(?:today|(-?\d{1,5})d)$/;
@@ -83,11 +84,8 @@ export function parseCondition(pattern: string): Condition | null {
     : null;
 }
 
-/** A comparison whose right side isn't typed yet (`due<`); an arrow (`a->`, `=>`) is a tag. */
-export const isHalfCondition = (pattern: string) => {
-  const [, name = "", , operand] = COMPARISON.exec(pattern) ?? [];
-  return operand === "" && !/[-=]$/.test(name);
-};
+/** A comparison whose right side isn't typed yet (`due<`). */
+export const isHalfCondition = (pattern: string) => COMPARISON.exec(pattern)?.[3] === "";
 
 /** Whether what a pattern matches changes with the day. */
 export function usesToday(pattern: string): boolean {
@@ -124,17 +122,17 @@ function compares(value: Value, op: Op, operand: Value): boolean {
   return operand.type === "number" && holds(value.number, op, operand.number);
 }
 
-/** Which tags meet a condition, on the day `today`. */
-export function matcherOf(condition: Condition, today: string): (tag: string) => boolean {
-  const valueOf = (tag: string) => {
-    const property = propertyOf(tag);
-    return property?.name === condition.name ? property.value : null;
-  };
+/** A tag's value of the property `name`, or null when it isn't one. */
+const valueOf = (tag: string, name: string) => {
+  const property = propertyOf(tag);
+  return property?.name === name ? property.value : null;
+};
+
+/** Whether a property's value, as text, meets a condition on the day `today`. */
+function testOf(condition: Condition, today: string): (text: string) => boolean {
   if ("range" in condition) {
     const [from, to] = rangeOf(condition.range, today);
-    return (tag) => {
-      const text = valueOf(tag);
-      if (text === null) return false;
+    return (text) => {
       const value = readValue(text);
       // A tag spelled like the range itself is what it always was.
       return (
@@ -145,9 +143,15 @@ export function matcherOf(condition: Condition, today: string): (tag: string) =>
   }
   const days = RELATIVE.exec(condition.operand);
   const operand = readValue(days ? addDays(today, Number(days[1] ?? 0)) : condition.operand);
+  return (text) => compares(readValue(text), condition.op, operand);
+}
+
+/** Which tags meet a condition, on the day `today`. */
+export function matcherOf(condition: Condition, today: string): (tag: string) => boolean {
+  const test = testOf(condition, today);
   return (tag) => {
-    const text = valueOf(tag);
-    return text !== null && compares(readValue(text), condition.op, operand);
+    const text = valueOf(tag, condition.name);
+    return text !== null && test(text);
   };
 }
 
@@ -182,8 +186,8 @@ export function sortNotes<N extends { tags: readonly string[] }>(
     note,
     key: note.tags
       .flatMap((tag) => {
-        const property = propertyOf(tag);
-        return property?.name === by ? [readValue(property.value)] : [];
+        const text = valueOf(tag, by);
+        return text === null ? [] : [readValue(text)];
       })
       .toSorted((a, b) => compareValues(a, b, 1))[0],
   }));
@@ -194,22 +198,13 @@ export function sortNotes<N extends { tags: readonly string[] }>(
     .map(({ note }) => note);
 }
 
-// Building one is slow enough to keep the last few zones asked for.
-const formats = new Map<string, Intl.DateTimeFormat>();
-const formatIn = (timeZone: string) => {
-  let format = formats.get(timeZone);
-  if (!format) {
-    format = new Intl.DateTimeFormat("en-US", {
-      timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    });
-    if (formats.size >= 100) formats.clear();
-    formats.set(timeZone, format);
-  }
-  return format;
-};
+const formatIn = (timeZone: string) =>
+  new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
 
 export function isTimeZone(timeZone: string): boolean {
   try {

@@ -143,7 +143,7 @@ type ListArgs = Partial<Record<"q" | "parent" | "space", string | null>> & {
 };
 
 /** The arguments given, as a query string's. */
-const params = (q: Record<string, string | number | boolean | null | undefined>) =>
+export const params = (q: Record<string, string | number | boolean | null | undefined>) =>
   new URLSearchParams(Object.entries(q).flatMap(([k, v]) => (v ? [[k, String(v)]] : [])));
 
 export const api = {

@@ -1,7 +1,7 @@
 // Search comparisons and sorting by property through the API.
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 
-import { type TestServer, testServer } from "@test/support";
+import { apiOn, type TestServer, testServer } from "@test/support";
 
 import type { Note } from "@/shared/domain";
 
@@ -24,12 +24,9 @@ const get = async (path: string, headers: Record<string, string> = {}) => {
 
 async function seed(notes: Record<string, string[]>) {
   server = await testServer();
+  const call = apiOn(server.url);
   for (const [title, tags] of Object.entries(notes))
-    await fetch(new URL("/api/notes", server.url), {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ title, body: title, tags }),
-    });
+    await call("POST", "/api/notes", { title, body: title, tags });
 }
 
 const titles = async (params: Record<string, string>) => {
