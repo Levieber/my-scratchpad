@@ -474,6 +474,17 @@ describe("compiled pad", () => {
     expect((await noteOf(editLinker)).body).toBe("# Edit CLI linker\nSee [[Final CLI target]].");
   });
 
+  test("compares and sorts by a property", async () => {
+    for (const n of ["10", "2", "-1"]) await run(["add", `Rank ${n}`, "--tag", `rank:${n}`]);
+    const titles = async (args: string[]) => {
+      const listed = await run(["ls", ...args, "--json"]);
+      expect([args, listed.code, listed.err]).toEqual([args, 0, ""]);
+      return (JSON.parse(listed.out) as Note[]).map((n) => n.title);
+    };
+    expect(await titles(["#rank>0", "--sort", "rank"])).toEqual(["Rank 2", "Rank 10"]);
+    expect(await titles(["#rank<100", "--sort=-rank"])).toEqual(["Rank 10", "Rank 2", "Rank -1"]);
+  });
+
   test("files a note under a page, lists what is under it, and moves it to the top", async () => {
     const page = (await run(["add", "Project page"])).out;
     const sub = (await run(["add", "A subpage", "--parent", page])).out;

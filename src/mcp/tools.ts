@@ -42,6 +42,13 @@ const tool = <const Name extends string, Fields extends Schema.Struct.Fields>(
     failure: ApiError,
   });
 
+const tz = Schema.optional(
+  described(
+    Schema.String,
+    "The IANA time zone relative dates (`today`, `7d`, `this-week`) are read in; UTC without one",
+  ),
+);
+
 /** What narrows a search besides its words: scratchpad_search's and scratchpad_count's. */
 const searchFilters = {
   tags: Schema.optional(described(Schema.Array(Schema.String), "Notes must carry all of these")),
@@ -60,19 +67,26 @@ const searchFilters = {
   pages: Schema.optional(
     described(Schema.Boolean, "true: only the pages, notes with a note under them"),
   ),
+  tz,
 };
 
 const Search = tool(
   "scratchpad_search",
-  "List or full-text search the user's scratchpad notes. Most recently updated first. Returns previews; use scratchpad_get for the full body.",
+  "List or full-text search the user's scratchpad notes. Most recently updated first, unless `sort` names a property. Returns previews; use scratchpad_get for the full body.",
   {
     query: Schema.optional(
       described(
         Schema.String,
-        "Full-text search terms; omit to list recent notes. Also takes `author:agent` and `#tag` operators, `#status:*` (any value of a tag prefix), `#a|#b` (either tag), `in:<page id or title>` (under a page, at any depth) and a leading `-` to exclude (`-#log`, `-author:human`)",
+        "Full-text search terms; omit to list recent notes. Also takes `author:agent` and `#tag` operators, `#status:*` (any value of a tag prefix), `#a|#b` (either tag), property comparisons `#amount<0`, `#pages>=300`, `#due<2026-12-20`, `#amount<brl-100`, `#due<today`, `#due<=7d` (within a week) and ranges `#date:this-week` / `this-month` / `last-month` / `this-year`, `in:<page id or title>` (under a page, at any depth) and a leading `-` to exclude (`-#log`, `-author:human`)",
       ),
     ),
     ...searchFilters,
+    sort: Schema.optional(
+      described(
+        Schema.String,
+        "Order by a property (`due`, or `-due` for descending): the tags `due:<value>`; notes without it come last",
+      ),
+    ),
     limit,
   },
 )
@@ -283,7 +297,7 @@ const Unpin = tool(
 const SharePreview = tool(
   "scratchpad_share_preview",
   "Check a note's share link (if any) and which notes its embedded views show or it links to — what sharing with `embeds` or `links` would also make public — without sharing anything.",
-  { id },
+  { id, tz },
 )
   .annotate(Tool.Title, "Preview share")
   .annotate(Tool.Readonly, true);
@@ -305,6 +319,7 @@ const Share = tool(
         "Also share the notes it links to with [[…]]; otherwise only links to notes already shared can be followed",
       ),
     ),
+    tz,
   },
 )
   .annotate(Tool.Title, "Share note")

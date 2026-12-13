@@ -1,6 +1,7 @@
 // What the app does around export and import that isn't drawing: what to ask for, what to check
 // before sending a file, and how to word the server's answer.
 import type { ImportResult, ImportTally } from "@/shared/archive";
+import { timeZoneFor } from "@/shared/query";
 import { plural } from "@/web/lib/listing";
 
 const MIB = 1024 * 1024;
@@ -12,6 +13,8 @@ const MIB = 1024 * 1024;
 export function exportPath(q: string, history: boolean, deleted = false) {
   const params = new URLSearchParams();
   if (q.trim()) params.set("q", q.trim());
+  const zone = timeZoneFor(q);
+  if (zone) params.set("tz", zone);
   if (!history) params.set("history", "false");
   if (deleted) params.set("deleted", "true");
   const query = params.toString();

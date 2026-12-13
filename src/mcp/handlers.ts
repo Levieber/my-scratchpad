@@ -45,13 +45,23 @@ const named = <V extends { name: string }>(views: readonly V[], name: string, wh
 export const Handlers = Notes.toLayer(
   Effect.map(Client, (client) =>
     Notes.of({
-      scratchpad_search: ({ query, tags, author, parent, space, pages, limit }) =>
+      scratchpad_search: ({ query, tags, author, parent, space, pages, limit, sort, tz }) =>
         Effect.map(
-          client.list({ q: query, tag: tags, author, parent, space, pages, limit: limit ?? 20 }),
+          client.list({
+            q: query,
+            tag: tags,
+            author,
+            parent,
+            space,
+            pages,
+            sort,
+            tz,
+            limit: limit ?? 20,
+          }),
           (notes) => notes.map(summary),
         ),
-      scratchpad_count: ({ query, tags, author, parent, space, pages }) =>
-        client.count({ q: query, tag: tags, author, parent, space, pages }),
+      scratchpad_count: ({ query, tags, author, parent, space, pages, tz }) =>
+        client.count({ q: query, tag: tags, author, parent, space, pages, tz }),
       scratchpad_get: ({ id }) => client.get(id),
       scratchpad_links: ({ id }) =>
         Effect.all(
@@ -127,8 +137,8 @@ export const Handlers = Notes.toLayer(
           Effect.flatMap(client.trash(), (trash) => named(trash.views, name, "scratchpad_trash")),
           (view) => client.restoreView(view.id),
         ),
-      scratchpad_share_preview: ({ id }) => client.sharePreview(id),
-      scratchpad_share: ({ id, embeds, links }) => client.share(id, { embeds, links }),
+      scratchpad_share_preview: ({ id, tz }) => client.sharePreview(id, tz),
+      scratchpad_share: ({ id, embeds, links, tz }) => client.share(id, { embeds, links, tz }),
       scratchpad_unshare: ({ id }) => Effect.as(client.unshare(id), { unshared: id }),
       scratchpad_shares: () => client.shares(),
     }),

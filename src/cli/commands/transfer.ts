@@ -10,6 +10,7 @@ import { author, parent, space, tag } from "@/cli/flags";
 import { out, readText, reported, usage } from "@/cli/root";
 import { exportNotes, importFile } from "@/client/transfer";
 import type { ImportResult, ImportTally } from "@/shared/archive";
+import { timeZoneFor } from "@/shared/query";
 
 const OLDER_SERVER =
   "this server is older and has no archive: only the notes are moved, without history, views or pins";
@@ -44,6 +45,7 @@ export const exportCmd = Command.make(
         author: Option.getOrUndefined(a.author),
         parent: Option.getOrUndefined(a.parent),
         space: Option.getOrUndefined(a.space),
+        tz: timeZoneFor(Option.getOrElse(a.query, () => "")),
       },
       { history: !a.noHistory, deleted: a.deleted },
     );

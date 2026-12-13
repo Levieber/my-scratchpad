@@ -158,3 +158,22 @@ describe("operators for views (#24)", () => {
     expect(setOperator("-author:human", "author", "agent")).toBe("-author:human author:agent");
   });
 });
+
+describe("property conditions", () => {
+  test("are searched as patterns, never as the plain tag a chip toggles", () => {
+    expect(parseQuery("#Due<today -#amount>=0 #date:this-week")).toEqual({
+      text: "",
+      tags: [],
+      anyTags: [["due<today"], ["date:this-week"]],
+      notTags: ["amount>=0"],
+    });
+  });
+
+  test("one still being typed is ignored", () => {
+    expect(parseQuery("#due< -#n>= seo")).toEqual({ text: "seo", tags: [] });
+  });
+
+  test("an unreadable operand leaves a plain tag", () => {
+    expect(parseQuery("#a<b")).toEqual({ text: "", tags: ["a<b"] });
+  });
+});

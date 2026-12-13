@@ -47,6 +47,10 @@ export type ListParams = {
   space?: string | undefined;
   /** Only the pages: notes with a note under them. */
   pages?: boolean | undefined;
+  /** By a property (`due`, or `-due` for descending); the latest updated first without one. */
+  sort?: string | undefined;
+  /** The IANA time zone `q`'s relative dates are read in; UTC without one. */
+  tz?: string | undefined;
   limit?: number | undefined;
   offset?: number | undefined;
 };
@@ -150,7 +154,7 @@ const make = Effect.fnUntraced(function* ({
   return {
     list: (q: ListParams = {}) => req<Note[]>("GET", `/api/notes${query(q)}`),
     /** How many notes the search finds, every page of them. */
-    count: (q: Omit<ListParams, "limit" | "offset"> = {}) =>
+    count: (q: Omit<ListParams, "limit" | "offset" | "sort"> = {}) =>
       req<{ count: number }>("GET", `/api/notes/count${query(q)}`),
     get: (id: string) => req<Note>("GET", note(id)),
     /** The notes linking to it with `[[its title]]` or `[[its id]]`. */
@@ -200,15 +204,27 @@ const make = Effect.fnUntraced(function* ({
     /** Every note shared by link, in the order shared. */
     shares: () => req<Share[]>("GET", "/api/shares"),
     /** The note's link, if any, and the notes its embedded views show and it links to now. */
-    sharePreview: (id: string) => req<SharePreview>("GET", `${note(id)}/share`),
+    sharePreview: (id: string, tz?: string) =>
+      req<SharePreview>("GET", `${note(id)}/share${query({ tz })}`),
     /**
      * A read-only link to the note (the same one if it has one); `embeds` also shares what its
      * embedded views show, `links` the notes it links to.
      */
-    share: (id: string, { embeds = false, links = false } = {}) =>
+    share: (
+      id: string,
+      {
+        embeds = false,
+        links = false,
+        tz,
+      }: {
+        embeds?: boolean | undefined;
+        links?: boolean | undefined;
+        tz?: string | undefined;
+      } = {},
+    ) =>
       req<ShareResult>(
         "POST",
-        `${note(id)}/share`,
+        `${note(id)}/share${query({ tz })}`,
         embeds || links ? { embeds, links } : undefined,
       ),
     /** Revokes its link, and those it brought in. */

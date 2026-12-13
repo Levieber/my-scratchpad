@@ -11,6 +11,7 @@ import { out, reported, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
 import type { View } from "@/shared/domain";
 import { isObject, LAYOUT_KEYS } from "@/shared/layouts";
+import { timeZoneFor } from "@/shared/query";
 import { TRASH_DAYS } from "@/shared/trash";
 
 const findView = Effect.fn(function* (name: string) {
@@ -33,6 +34,12 @@ export const ls = Command.make(
       Flag.withDefault(false),
     ),
     limit,
+    sort: Flag.String("sort").pipe(
+      Flag.withDescription(
+        "By a property: due, or -due for descending (--sort=-due); notes without it come last",
+      ),
+      Flag.optional,
+    ),
     count: Flag.Boolean("count").pipe(
       Flag.withDescription("Print how many notes the search finds (every page), not the notes"),
       Flag.withDefault(false),
@@ -53,13 +60,18 @@ export const ls = Command.make(
       space: Option.getOrUndefined(a.space),
       // Left out unless asked, so the address stays as it was for every other search.
       pages: a.pages || undefined,
+      tz: timeZoneFor(expanded.join(" ")),
     };
     const client = yield* Client;
     if (a.count) {
       const counted = yield* client.count(search);
       yield* out(counted, () => String(counted.count));
     } else {
-      const notes = yield* client.list({ ...search, limit: Option.getOrUndefined(a.limit) });
+      const notes = yield* client.list({
+        ...search,
+        sort: Option.getOrUndefined(a.sort),
+        limit: Option.getOrUndefined(a.limit),
+      });
       yield* out(notes, () => notes.map(line).join("\n") || "(no notes)");
     }
   }, reported),

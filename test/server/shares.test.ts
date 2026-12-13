@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 
 import { type TestServer, testServer } from "@test/support";
 
@@ -7,6 +7,7 @@ import type { Note, Share, SharedNote, SharePreview, ShareResult } from "@/share
 let server: TestServer | undefined;
 
 afterEach(async () => {
+  setSystemTime();
   await server?.stop();
   server = undefined;
 });
@@ -303,4 +304,17 @@ describe("share links", () => {
     const body = doc.paths["/api/notes/{id}/share"].post.requestBody.content["application/json"];
     expect(Object.keys(body.schema.properties)).toEqual(["embeds", "links"]);
   });
+});
+
+test("an embedded view's relative dates are read in the visitor's time zone", async () => {
+  setSystemTime(new Date("2026-12-13T01:00:00Z"));
+  const due = await post("# Due", ["due:2026-12-12"]);
+  await share(due.id);
+  const note = await post("# Board\n\n```pad-view\nquery: #due<today\n```");
+  const { share: s } = await share(note.id);
+  const shown = async (query: string) =>
+    ((await visit(`${s.path}${query}`)).data as SharedNote).embeds[0]!.notes.length;
+  expect(await shown("")).toBe(1);
+  expect(await shown("?tz=America%2FSao_Paulo")).toBe(0);
+  expect((await visit(`${s.path}?tz=Nowhere`)).status).toBe(400);
 });

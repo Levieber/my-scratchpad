@@ -40,3 +40,13 @@ describe("operatorChips", () => {
     ]);
   });
 });
+
+describe("operatorChips, property conditions", () => {
+  test("a comparison or range is a chip; one half typed isn't", () => {
+    expect(operatorChips("#due<today #date:this-week -#amount>=0 #pages<")).toEqual([
+      { token: "#due<today", label: "#due<today", excluded: false },
+      { token: "#date:this-week", label: "#date:this-week", excluded: false },
+      { token: "-#amount>=0", label: "#amount>=0", excluded: true },
+    ]);
+  });
+});

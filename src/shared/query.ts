@@ -1,3 +1,4 @@
+import { deviceTimeZone, isHalfCondition, parseCondition, usesToday } from "./properties";
 import { kindNeedsTag, REFERENCE_TAG } from "./reference";
 
 /**
@@ -9,6 +10,10 @@ import { kindNeedsTag, REFERENCE_TAG } from "./reference";
  *   name, e.g. `author:claude-code`.
  * - `#tag`: every one must be on the note. `#status:*` matches any value of the prefix `status:`,
  *   and `#a|#b` either tag (a group may mix in a prefix: `#status:*|#urgent`).
+ * - `#amount<0`, `#pages>=300`, `#due<2026-12-20`: a property's value compared (`<`, `<=`, `>`,
+ *   `>=`) with a date, a number or money (shared/properties.ts); a number fits money in any
+ *   currency, money only its own. A date may be `today`, `7d` or `-7d` (days from today).
+ *   `#date:this-week`, `this-month`, `last-month` and `this-year` match a date in that range.
  * - `in:<page>`: the notes under a page, at any depth; a page id, or a title (`in:"Two words"`),
  *   which names the page a link with that title opens.
  * - A leading `-` excludes: `-#tag`, `-#status:*`, `-author:human`.
@@ -21,7 +26,10 @@ export type ParsedQuery = {
   /** Plain `#tag`s, the ones a tag chip shows pressed. */
   tags: string[];
   in?: string;
-  /** Every other tag condition: one of each group; a pattern ending in `*` is a prefix. */
+  /**
+   * Every other tag condition: one of each group; a pattern ending in `*` is a prefix, and one
+   * may be a property condition (shared/properties.ts parseCondition).
+   */
   anyTags?: string[][];
   notTags?: string[];
   notAuthors?: string[];
@@ -46,7 +54,7 @@ const tagPatterns = (token: string) =>
     .toLowerCase()
     .split("|")
     .map((part) => (part.startsWith("#") ? part.slice(1) : part))
-    .filter(Boolean);
+    .filter((part) => part && !isHalfCondition(part));
 
 const isPrefix = (pattern: string) => pattern.endsWith("*");
 
@@ -73,8 +81,8 @@ export function parseQuery(q: string): ParsedQuery {
     else if (token.startsWith("#")) {
       const patterns = tagPatterns(token);
       // `#a|` is a group still being typed, not the plain tag a tag chip would toggle.
-      if (patterns.length === 1 && !isPrefix(patterns[0]!) && !token.includes("|"))
-        tags.push(patterns[0]!);
+      const plain = patterns[0] && !isPrefix(patterns[0]) && !parseCondition(patterns[0]);
+      if (patterns.length === 1 && plain && !token.includes("|")) tags.push(patterns[0]!);
       else if (patterns.length) anyTags.push(patterns);
     } else if (lower.startsWith("-kind:")) kind(lower.slice(6), true);
     else if (lower.startsWith("-author:")) {
@@ -92,6 +100,14 @@ export function parseQuery(q: string): ParsedQuery {
     ...(notAuthors.length > 0 && { notAuthors }),
   };
 }
+
+/** Whether what a search finds changes with the day (`#due<today`, `#date:this-week`). */
+export const isDayRelative = ({ anyTags = [], notTags = [] }: ParsedQuery) =>
+  [...anyTags.flat(), ...notTags].some(usesToday);
+
+/** The `tz` a client sends with `q`: its device's, when what `q` finds depends on the day. */
+export const timeZoneFor = (q: string) =>
+  isDayRelative(parseQuery(q)) ? deviceTimeZone() : undefined;
 
 export const hasToken = (q: string, token: string) =>
   tokens(q).some((t) => t.toLowerCase() === token.toLowerCase());

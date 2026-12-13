@@ -15,7 +15,7 @@ Auth: if the server has PAD_TOKEN set, send \`Authorization: Bearer <token>\`.
 Attribution: send \`X-Pad-Author: <agent-name>\` on writes.
 
 ## Endpoints
-- GET    /api/notes?q=&author=&tag=&parent=&limit=&offset=   list / full-text search; parent=<id> (or none) lists the pages under it
+- GET    /api/notes?q=&author=&tag=&parent=&sort=&tz=&limit=&offset=   list / full-text search; parent=<id> (or none) lists the pages under it
 - POST   /api/notes            {title?, body, tags?, id?, parent_id?}  (or text/plain body)
 - GET    /api/notes/{id}
 - PATCH  /api/notes/{id}       {title?, body?, tags?, parent_id?}  (parent_id null: to the top)
@@ -56,6 +56,8 @@ List, tags, views, spaces, pins and shares carry a weak \`ETag\`; a client that 
 
 ## Search
 \`q\` takes operators: \`#checklist #launch\` finds launch checklists; repeat \`tag=\` to require several tags. \`author:human\`, \`author:agent\` (anyone who isn't the human) or \`author:<name>\` narrows by who created the note. \`#status:*\` is any value of a tag prefix, \`#a|#b\` either tag, \`in:<page id or title>\` the notes under a page at any depth (\`in:"Two words"\`; a title names the latest updated note with it), and a leading \`-\` excludes: \`-#log\`, \`-author:human\`.
+
+A prefixed tag is a property (\`due:2026-12-20\`, \`pages:320\`, \`amount:brl-42.50\`): a date, a number, money (ISO 4217 code, then the amount, with a decimal point) or text. \`#amount<0\`, \`#pages>=300\`, \`#due<2026-12-20\`, \`#amount<brl-100\` compare it (a plain number fits money in any currency, money only its own); \`#due<today\` is overdue and \`#due<=7d\` due within a week; \`#date:this-week\`, \`this-month\`, \`last-month\`, \`this-year\` are ranges. Send \`tz=<IANA name>\` for those relative to today (UTC without). \`sort=due\` or \`sort=-due\` orders by a property, notes without it last.
 
 ## Errors
 Non-2xx responses are \`{ "error": "<code>", "message": "<english>" }\`. Branch on the code:
