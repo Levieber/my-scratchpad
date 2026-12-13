@@ -1,4 +1,6 @@
 // What the routes share: how a request is read and how a response or a refusal is written.
+
+import * as Clock from "effect/Clock";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as HttpRouter from "effect/http/HttpRouter";
@@ -28,7 +30,8 @@ import { type Note, NoteInput } from "@/shared/domain";
 import { ERROR_MESSAGES, type ErrorBody, type ErrorCode } from "@/shared/errors";
 import { NOTE_ID } from "@/shared/ids";
 import { isObject } from "@/shared/layouts";
-import { parseQuery } from "@/shared/query";
+import { dayIn, isTimeZone, readSort } from "@/shared/properties";
+import { isDayRelative, parseQuery } from "@/shared/query";
 import { isLegacyKind, kindNeedsTag, LEGACY_KINDS, REFERENCE_TAG } from "@/shared/reference";
 import type { Edit } from "@/shared/replace";
 import { failedField, inputProblem } from "@/shared/validation";
@@ -301,10 +304,14 @@ export const positiveInt = (p: URLSearchParams, name: string) =>
 export const authorOf = (req: Request) =>
   req.headers["x-pad-author"]?.trim().slice(0, 64) || "human";
 
-export const page = (p: URLSearchParams) => ({
-  limit: Number(p.get("limit") ?? 50) || 50,
-  offset: Number(p.get("offset") ?? 0) || 0,
-});
+// A negative limit is no limit to SQLite, which would pass the cap, so it reads as none given.
+export const page = (p: URLSearchParams) => {
+  const limit = Number(p.get("limit") ?? 50);
+  return {
+    limit: limit > 0 ? limit : 50,
+    offset: Math.max(Number(p.get("offset") ?? 0) || 0, 0),
+  };
+};
 
 /** A true-or-false parameter, `fallback` when absent; anything else is a mistake. */
 export const readFlag = (p: URLSearchParams, name: string, fallback: boolean) =>
@@ -314,6 +321,17 @@ export const readFlag = (p: URLSearchParams, name: string, fallback: boolean) =>
     if (value === "true" || value === "false") return Effect.succeed(value === "true");
     return Effect.fail(refuse("invalidParam", 400, `${name} must be true or false`));
   });
+
+/** The `tz` a request reads its days in, UTC when it names none. */
+export const readTimeZone = (p: URLSearchParams) =>
+  Effect.suspend(() => {
+    const timeZone = p.get("tz") ?? "UTC";
+    return isTimeZone(timeZone)
+      ? Effect.succeed(timeZone)
+      : Effect.fail(refuse("invalidParam", 400, "tz must be an IANA time zone name"));
+  });
+
+type Read = { pages: boolean; timeZone: string; now: number };
 
 /**
  * The list's query string as a store query. The retired `kind` parameter is still read, as the
@@ -330,9 +348,15 @@ export const readListQuery = (p: URLSearchParams) =>
     const space = p.get("space");
     if (space !== null && space !== "none" && !NOTE_ID.test(space))
       return Effect.fail(refuse("invalidParam", 400, "space must be a Space's note id, or none"));
+    const sortParam = p.get("sort");
+    const sort = sortParam === null ? null : readSort(sortParam);
+    if (sortParam !== null && !sort)
+      return Effect.fail(
+        refuse("invalidParam", 400, "sort must be a property name, or - and one for descending"),
+      );
     const parsed = parseQuery(p.get("q") ?? "");
     const needsReference = kind === null ? null : kindNeedsTag(kind, false);
-    return Effect.map(readFlag(p, "pages", false), (pages) => ({
+    const listed = ({ pages, timeZone, now }: Read): ListQuery => ({
       q: parsed.text || undefined,
       author: p.get("author") ?? parsed.author,
       tags: [...p.getAll("tag"), ...parsed.tags, ...(needsReference ? [REFERENCE_TAG] : [])],
@@ -343,8 +367,19 @@ export const readListQuery = (p: URLSearchParams) =>
       ...(parent !== null && { parent }),
       ...(space !== null && { space }),
       ...(pages && { pages }),
+      // Only a search that reads the day says it, so the rest don't change at midnight.
+      ...(isDayRelative(parsed) && { today: dayIn(timeZone, now) }),
+      ...(sort && { sort }),
       ...page(p),
-    }));
+    });
+    return Effect.map(
+      Effect.all({
+        pages: readFlag(p, "pages", false),
+        timeZone: readTimeZone(p),
+        now: Clock.currentTimeMillis,
+      }),
+      listed,
+    );
   });
 
 export const readActivityQuery = (p: URLSearchParams) =>

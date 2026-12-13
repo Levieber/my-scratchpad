@@ -129,7 +129,7 @@ describeE2E("export and import", () => {
     expect(await page.getByRole("button", { name: /Export/ }).count()).toBe(0);
   });
 
-  // The rail's since #113: Settings' own Export all is the page's (main), this one the rail's.
+  // The rail's: Settings' own Export all is the page's (main), this one the rail's.
   test("the rail exports what the search lists", async () => {
     const zebra = await app.api.create({ title: "Zebra crossing", body: "stripes" });
     await app.api.create({ title: "Unrelated thing", body: "plain" });

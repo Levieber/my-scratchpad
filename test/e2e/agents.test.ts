@@ -1,4 +1,4 @@
-// The Agents page (#30): what agents change, in sessions, marked reviewed and undone.
+// The Agents page: what agents change, in sessions, marked reviewed and undone.
 import { beforeEach, expect, test } from "bun:test";
 
 import { openSession, rail } from "@test/e2e/steps";

@@ -6,6 +6,7 @@ import {
   parseQuery,
   removeToken,
   setOperator,
+  timeZoneFor,
   toggleToken,
   tokens,
 } from "@/shared/query";
@@ -27,7 +28,7 @@ describe("parseQuery", () => {
   });
 });
 
-// Kinds were retired (#25): a reference is a note tagged `reference`. A `kind:` already written
+// Kinds were retired: a reference is a note tagged `reference`. A `kind:` already written
 // (a saved view, a pad-view block in a note, a link) still finds what it found, as that tag.
 describe("kind:, read as the reference tag", () => {
   test("kind:reference needs the tag, kind:note leaves it out", () => {
@@ -88,7 +89,7 @@ describe("toggleToken", () => {
   });
 });
 
-describe("operators for views (#24)", () => {
+describe("operators for views", () => {
   test("in: takes a page id or title, quoted when it has spaces", () => {
     expect(parseQuery("in:abc123 seo")).toEqual({ text: "seo", in: "abc123", tags: [] });
     expect(parseQuery('in:"Home renovation" #todo')).toEqual({
@@ -156,5 +157,31 @@ describe("operators for views (#24)", () => {
 
   test("setOperator leaves an exclusion alone", () => {
     expect(setOperator("-author:human", "author", "agent")).toBe("-author:human author:agent");
+  });
+});
+
+describe("timeZoneFor", () => {
+  test("is the zone given, only for a search that reads the day", () => {
+    expect(timeZoneFor("#due<today", "Asia/Tokyo")).toBe("Asia/Tokyo");
+    expect(timeZoneFor("#due<2026-01-01", "Asia/Tokyo")).toBeUndefined();
+  });
+});
+
+describe("property conditions", () => {
+  test("are searched as patterns, never as the plain tag a chip toggles", () => {
+    expect(parseQuery("#Due<today -#amount>=0 #date:this-week")).toEqual({
+      text: "",
+      tags: [],
+      anyTags: [["due<today"], ["date:this-week"]],
+      notTags: ["amount>=0"],
+    });
+  });
+
+  test("one still being typed is ignored", () => {
+    expect(parseQuery("#due< -#n>= seo")).toEqual({ text: "seo", tags: [] });
+  });
+
+  test("an unreadable operand leaves a plain tag", () => {
+    expect(parseQuery("#a<b")).toEqual({ text: "", tags: ["a<b"] });
   });
 });

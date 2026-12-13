@@ -47,7 +47,7 @@ describeE2E("a slow network", () => {
     expect(await body.inputValue()).toBe("first draft");
 
     // A refresh starts, and its answers (the note as it was) are slow to arrive. With the note on
-    // the canvas (#113) the list isn't there to ask; the rail's pages are, a list holding it too.
+    // the canvas the list isn't there to ask; the rail's pages are, a list holding it too.
     const noteUrl = new RegExp(`/api/notes/${note.id}$`);
     const anyList = /\/api\/notes\?/;
     const staleList = await holdNext(page, anyList);
@@ -77,7 +77,7 @@ describeE2E("a slow network", () => {
     const counter = row(page, "Chores");
     await counter.getByText("0/2").waitFor();
     // Every value the row's details take, in order, however briefly: the row is drawn again when
-    // the list comes back from the note, which takes the canvas (#113), so the page is watched.
+    // the list comes back from the note, which takes the canvas, so the page is watched.
     await page.evaluate(() => {
       const seen: string[] = [];
       (window as unknown as { seen: string[] }).seen = seen;

@@ -73,7 +73,7 @@ describeE2E("WAI-ARIA patterns", () => {
     expect(await patternProblems(page, "[role=alertdialog]", "alertdialog")).toEqual([]);
     await gone(page);
 
-    // The note takes the canvas (#113): its row's menu is back in the list.
+    // The note takes the canvas: its row's menu is back in the list.
     await page.getByRole("button", { name: "Back to list" }).click();
     await page.getByRole("button", { name: 'Options for "Dialogs"' }).click();
     await page.getByRole("menuitem", { name: "Share…" }).click();
@@ -128,7 +128,7 @@ describeE2E("WAI-ARIA patterns", () => {
     await gone(page);
 
     await page.getByRole("combobox", { name: "Search" }).fill("Popover");
-    // A dialog since #113: the header's Save view folds into a phone's menu, which can't anchor a
+    // A dialog: the header's Save view folds into a phone's menu, which can't anchor a
     // popover.
     await saveViewDialog(page);
     expect(await patternProblems(page, OPEN_DIALOG, "dialog")).toEqual([]);
@@ -151,6 +151,17 @@ describeE2E("WAI-ARIA patterns", () => {
     await page.getByRole("button", { name: /^Space/ }).click();
     expect(
       await patternProblems(page, '[role=radiogroup][aria-label="Spaces"]', "radio-group"),
+    ).toEqual([]);
+    expect(await patternProblems(page, OPEN_DIALOG, "dialog")).toEqual([]);
+  });
+
+  test("Settings' time zone picker: its popover, and the choice in it", async () => {
+    const page = await app.open(1280, "/settings");
+    await page.getByRole("button", { name: /^Time zone/ }).click();
+    // Narrowed: the check walks every radio with the arrow keys.
+    await page.getByRole("searchbox", { name: "Find a time zone" }).fill("europe/l");
+    expect(
+      await patternProblems(page, '[role=radiogroup][aria-label="Time zones"]', "radio-group"),
     ).toEqual([]);
     expect(await patternProblems(page, OPEN_DIALOG, "dialog")).toEqual([]);
   });

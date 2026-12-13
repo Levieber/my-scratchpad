@@ -36,6 +36,7 @@ Use Bun for everything: `bun`, `bun test`, `bun install`, `bunx`. No Node, npm, 
 - Import by alias, never `../`: `@/` is `src/`, `@integrations/` is `integrations/`, `@test/` is `test/`; `./` only for a sibling in the same folder. Effect modules by path (`effect/Effect`, not `effect`). Both are checked by `test/architecture.test.ts`.
 - The version in `package.json` (and `.release-please-manifest.json`) is bumped only by the release pull request, never by hand ([docs/releases.md](docs/releases.md#changing-the-version)); a PR title is also its changelog line.
 - Comments explain a decision; don't narrate the code.
+- Comments, test names and docs stand alone and are timeless: no issue or pull request numbers (the history links them).
 - Never push `main`: it deploys to Railway. Push a branch or open a PR only when the user asks, or when implementing an issue under [docs/implementing.md](docs/implementing.md).
 - Changes that could lose data or break the deploy (migrations, deletes, the export, access, the deploy itself) follow [docs/risky-changes.md](docs/risky-changes.md): migrations only add, a fresh export first, the maintainer merges.
 - Docs and skills hold what every session needs: rules, contracts, decisions. Measurements and the story of a change go in its PR, its issue or the scratchpad.

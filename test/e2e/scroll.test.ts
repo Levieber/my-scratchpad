@@ -15,7 +15,7 @@ describeE2E("scrolling", () => {
         await app.api.create({ title: `Scrolling ${i}`, body: "A line.\n\nAnother.", tags: ["s"] });
     })());
 
-  // Since #113 the notes are a Page: the list scrolls in its body, as Settings does.
+  // The notes are a Page: the list scrolls in its body, as Settings does.
   test("the list scrolls in its page's column, lined up with the toolbar above it", async () => {
     await seed();
     const page = await app.open(1280);
@@ -28,7 +28,7 @@ describeE2E("scrolling", () => {
     // The page's column beside the rail, not the window: its scrollbar beside the notes.
     expect(body!.left).toBeGreaterThanOrEqual(248);
     expect(body!.scrollbar).toBeGreaterThan(0);
-    // #113: the toolbar spans the canvas in every layout, and the list fills the frame under it.
+    // The toolbar spans the canvas in every layout, and the list fills the frame under it.
     const toolbar = (await page.locator("[data-slot=pad-page-toolbar]").boundingBox())!;
     expect(toolbar.width).toBeGreaterThan(840);
     expect(Math.abs(body!.left - toolbar.x)).toBeLessThanOrEqual(1);

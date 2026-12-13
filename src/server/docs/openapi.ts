@@ -10,7 +10,7 @@ import { SPACE_TAG } from "@/shared/spaces";
 import { TRASH_DAYS } from "@/shared/trash";
 import { VERSION } from "@/shared/version";
 
-// Retired (#25): a reference is a note tagged `reference`. Still read where an older client may
+// Retired: a reference is a note tagged `reference`. Still read where an older client may
 // send it, as that tag; never answered.
 const legacyKind = {
   type: "string",
@@ -635,6 +635,14 @@ const unsupportedMediaType = (accepted: readonly string[], patch = false) => ({
   ...json({ $ref: "#/components/schemas/Error" }),
 });
 
+const tzParam = {
+  name: "tz",
+  in: "query",
+  schema: { type: "string" },
+  description:
+    "The IANA time zone relative dates in a search (`today`, `7d`, `this-week`) are read in; UTC without one",
+};
+
 // What narrows the list; the export takes the same, so "export these notes" is the current search.
 const listFilters = [
   {
@@ -642,7 +650,7 @@ const listFilters = [
     in: "query",
     schema: { type: "string" },
     description:
-      "Full-text search. `author:<who>` and `#<tag>` narrow it, e.g. `#checklist #launch seo` or `author:agent`. `#status:*` is any value of a tag prefix, `#a|#b` either tag, `in:<page id or title>` the notes under a page at any depth (a title names the latest updated note with it; quote one with spaces), and a leading `-` excludes: `-#log`, `-author:human`. The retired `kind:reference` still reads as `#reference`, and `kind:note` as `-#reference`",
+      "Full-text search. `author:<who>` and `#<tag>` narrow it, e.g. `#checklist #launch seo` or `author:agent`. `#status:*` is any value of a tag prefix, `#a|#b` either tag, a property's value compared (`#amount<0`, `#pages>=300`, `#due<2026-12-20`, `#amount<brl-100`: `<`, `<=`, `>`, `>=` with a date, a number or money; a number fits money in any currency, money only its own; a date may be `today`, `7d` or `-7d`) or a range of dates (`#date:this-week`, `this-month`, `last-month`, `this-year`; weeks start on Monday), `in:<page id or title>` the notes under a page at any depth (a title names the latest updated note with it; quote one with spaces), and a leading `-` excludes: `-#log`, `-author:human`. The retired `kind:reference` still reads as `#reference`, and `kind:note` as `-#reference`",
   },
   {
     name: "kind",
@@ -684,6 +692,7 @@ const listFilters = [
     description:
       "`true`: only the pages, notes with a note under them (`subpages` above 0); with `parent=none`, the pages at the top",
   },
+  tzParam,
 ];
 
 const Space = {
@@ -910,6 +919,13 @@ export const openapi = {
         summary: "List or full-text search notes (most recently updated first)",
         parameters: [
           ...listFilters,
+          {
+            name: "sort",
+            in: "query",
+            schema: { type: "string" },
+            description:
+              "Order by a property (the tags `<property>:<value>`), `-<property>` for descending: dates, then numbers, then money by currency code, then text; a note with several values sorts by the earliest, and notes without the property come last. Without it, the latest updated first, which also breaks ties",
+          },
           { name: "limit", in: "query", schema: { type: "integer", default: 50, maximum: 500 } },
           { name: "offset", in: "query", schema: { type: "integer", default: 0 } },
           ifNoneMatch,
@@ -1556,6 +1572,7 @@ export const openapi = {
         operationId: "sharePreview",
         summary:
           "The note's share link, if any, and the notes its embedded views show and it links to now",
+        parameters: [tzParam],
         responses: {
           200: {
             description:
@@ -1570,6 +1587,7 @@ export const openapi = {
               },
             }),
           },
+          400: error("invalidParam"),
           404: notFound,
         },
       },
@@ -1579,6 +1597,7 @@ export const openapi = {
           "Make a read-only link anyone can open without the token. Ask the user first: the note becomes public to whoever has the link",
         description:
           "One link per note: sharing again answers the same one. With `embeds: true`, each note its embedded views (`pad-view`) show now is shared too, and with `links: true` each note it links to (`[[…]]`), brought in by this one (`via`), unless it is shared already. The link shows the note as it is now, until it is revoked or the note deleted. Doesn't change the note.",
+        parameters: [tzParam],
         requestBody: {
           required: false,
           content: {
@@ -1607,7 +1626,7 @@ export const openapi = {
             "Shared: a new link",
             locationHeader("Path of the note's share (`/api/notes/{id}/share`)"),
           ),
-          400: error("invalidJson or invalidBody"),
+          400: error("invalidJson, invalidBody or invalidParam"),
           404: notFound,
           415: unsupportedMediaType(["application/json"]),
         },
@@ -1635,9 +1654,12 @@ export const openapi = {
         operationId: "readShared",
         summary: "A shared note, for anyone holding its link: no token needed",
         description:
-          "What the page `/s/<token>` shows. Answered with `Cache-Control: no-store`, so a revoked link stops working everywhere at once.",
+          "What the page `/s/<token>` shows. A `tz` the server doesn't know reads as UTC. Answered with `Cache-Control: no-store`, so a revoked link stops working everywhere at once.",
         security: [{}],
-        parameters: [{ name: "token", in: "path", required: true, schema: { type: "string" } }],
+        parameters: [
+          { name: "token", in: "path", required: true, schema: { type: "string" } },
+          tzParam,
+        ],
         responses: {
           200: {
             description: "The note as it is now",

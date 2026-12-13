@@ -66,7 +66,7 @@ const layoutOptions = (view: View | undefined) =>
  * with the block's layout or the view's. The note itself is left out, as is a view that no longer
  * exists.
  */
-const embedded = (store: Shares, note: Note) =>
+const embedded = (store: Shares, note: Note, timeZone: string) =>
   Effect.gen(function* () {
     const embeds = embedsIn(note.body);
     if (!embeds.length) return [];
@@ -81,7 +81,7 @@ const embedded = (store: Shares, note: Note) =>
           options: layoutOptions(view),
         };
         if (query === undefined) return { ...shown, notes: [] as Note[] };
-        const search = new URLSearchParams({ q: query, limit: String(embed.limit) });
+        const search = new URLSearchParams({ q: query, limit: String(embed.limit), tz: timeZone });
         // A search the server can't read shows nothing here, as a failed embed does in the app.
         const listed = yield* Effect.orElseSucceed(
           Effect.flatMap(readListQuery(search), store.list),
@@ -97,9 +97,9 @@ const distinct = (lists: { notes: Note[] }[]) => [
 ];
 
 /** The notes its embedded views show now, one each, to share along with it. */
-export const embeddedNotes = (store: Shares, id: string) =>
+export const embeddedNotes = (store: Shares, id: string, timeZone: string) =>
   Effect.map(
-    Effect.flatMap(store.get(id), (note) => embedded(store, note)),
+    Effect.flatMap(store.get(id), (note) => embedded(store, note, timeZone)),
     distinct,
   );
 
@@ -118,12 +118,12 @@ const candidates = (store: Shares, notes: readonly Note[]) =>
   );
 
 /** `GET /api/notes/:id/share`: its link, if any, and what sharing its embeds and links would add. */
-export const sharePreview = (store: Shares, id: string, origin: string) =>
+export const sharePreview = (store: Shares, id: string, origin: string, timeZone: string) =>
   Effect.gen(function* () {
     const share = yield* store.shareOf(id);
     return {
       share: share._tag === "Some" ? shareOf(share.value, origin) : null,
-      embedded: yield* candidates(store, yield* embeddedNotes(store, id)),
+      embedded: yield* candidates(store, yield* embeddedNotes(store, id, timeZone)),
       linked: yield* candidates(store, yield* linkedNotes(store, id)),
     } satisfies SharePreview;
   });
@@ -133,10 +133,10 @@ export const sharePreview = (store: Shares, id: string, origin: string) =>
  * the links that name a shared note. The rest stay out: a visitor learns nothing of a note nobody
  * shared, not even that it is there.
  */
-export const sharedNote = (store: Shares, token: string) =>
+export const sharedNote = (store: Shares, token: string, timeZone: string) =>
   Effect.gen(function* () {
     const note = yield* store.sharedNote(token);
-    const lists = yield* embedded(store, note);
+    const lists = yield* embedded(store, note, timeZone);
     // The links of the note and of the notes an embedded view shows, read for the ids they name.
     const own = targetsIn(note.body);
     const resolvedAll = yield* store.resolveLinks([

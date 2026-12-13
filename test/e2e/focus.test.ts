@@ -96,7 +96,7 @@ describeE2E("focus and keys", () => {
   test("opened at Shared, a note opened from Shared shows that note", async () => {
     const note = await app.api.create({ title: "Shared from Shared", body: "the shared body" });
     await app.api.share(note.id);
-    // Shared was promoted out of /settings into its own /shared page in #115.
+    // Shared is its own page, /shared.
     const page = await app.open(1280, "/shared");
     await page.getByRole("button", { name: "Shared from Shared", exact: true }).click();
     await page.getByRole("tabpanel").getByText("the shared body").waitFor();

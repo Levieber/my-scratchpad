@@ -122,7 +122,7 @@ const RULES: Rule[] = [
       {
         specifier: /^@ui-sdk\//,
         because:
-          "@ui-sdk/core is a devDependency for its pattern checker in the e2e tests; the app's controls are Base UI's (docs/dependencies.md, #90)",
+          "@ui-sdk/core is a devDependency for its pattern checker in the e2e tests; the app's controls are Base UI's (docs/dependencies.md)",
       },
     ],
   },

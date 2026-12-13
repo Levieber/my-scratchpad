@@ -1,0 +1,127 @@
+// Search comparisons and sorting by property through the API.
+import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
+
+import { apiOn, type TestServer, testServer } from "@test/support";
+
+import type { Note } from "@/shared/domain";
+
+let server: TestServer | undefined;
+
+afterEach(async () => {
+  setSystemTime();
+  await server?.stop();
+  server = undefined;
+});
+
+const get = async (path: string, headers: Record<string, string> = {}) => {
+  const res = await fetch(new URL(path, server!.url), { headers });
+  return {
+    status: res.status,
+    headers: res.headers,
+    data: res.status === 304 ? null : await res.json(),
+  };
+};
+
+async function seed(notes: Record<string, string[]>) {
+  server = await testServer();
+  const call = apiOn(server.url);
+  for (const [title, tags] of Object.entries(notes))
+    await call("POST", "/api/notes", { title, body: title, tags });
+}
+
+const titles = async (params: Record<string, string>) => {
+  const { status, data } = await get(`/api/notes?${new URLSearchParams(params)}`);
+  expect(status).toBe(200);
+  return (data as Note[]).map((n) => n.title);
+};
+const found = async (q: string, more: Record<string, string> = {}) =>
+  (await titles({ q, ...more })).toSorted();
+
+describe("comparisons", () => {
+  test("match, exclude and combine with other tags", async () => {
+    await seed({
+      rent: ["amount:brl-1500", "due:2026-12-01"],
+      salary: ["amount:brl5000"],
+      domain: ["amount:usd-12", "due:2026-12-20", "due:2027-01-01"],
+      book: ["pages:320"],
+      urgent: ["urgent"],
+    });
+    expect(await found("#amount<0")).toEqual(["domain", "rent"]);
+    expect(await found("#amount<brl-100")).toEqual(["rent"]);
+    expect(await found("#pages>=300")).toEqual(["book"]);
+    expect(await found("#due<2026-12-20")).toEqual(["rent"]);
+    expect(await found("#pages<0|#urgent")).toEqual(["urgent"]);
+    expect(await found("#amount<0 -#due<2026-12-10")).toEqual(["domain"]);
+    expect(await found("#nothing<0")).toEqual([]);
+    expect(await found("#amount<0 rent")).toEqual(["rent"]);
+    const { data } = await get(`/api/notes/count?${new URLSearchParams({ q: "#amount<0" })}`);
+    expect(data).toEqual({ count: 2 });
+  });
+
+  test("relative dates are read in the time zone asked for, UTC without one", async () => {
+    setSystemTime(new Date("2026-12-13T01:00:00Z"));
+    await seed({ yesterday: ["due:2026-12-12"], today: ["due:2026-12-13"] });
+    expect(await found("#due<today")).toEqual(["yesterday"]);
+    expect(await found("#due<today", { tz: "America/Sao_Paulo" })).toEqual([]);
+    expect(await found("#due:this-month", { tz: "America/Sao_Paulo" })).toEqual([
+      "today",
+      "yesterday",
+    ]);
+    const bad = await get("/api/notes?tz=Mars/Olympus");
+    expect(bad.status).toBe(400);
+    expect(bad.data).toMatchObject({ error: "invalidParam" });
+  });
+
+  test("a poll is answered again once the day changes, with nothing written", async () => {
+    setSystemTime(new Date("2026-12-13T12:00:00Z"));
+    await seed({ a: ["due:2026-12-13"] });
+    for (const path of ["/api/notes?q=%23due%3Ctoday", "/api/notes/count?q=%23due%3Ctoday"]) {
+      setSystemTime(new Date("2026-12-13T12:00:00Z"));
+      const etag = (await get(path)).headers.get("etag")!;
+      expect((await get(path, { "if-none-match": etag })).status).toBe(304);
+      setSystemTime(new Date("2026-12-14T12:00:00Z"));
+      expect((await get(path, { "if-none-match": etag })).status).toBe(200);
+    }
+  });
+
+  test("an export is narrowed by them", async () => {
+    await seed({ a: ["n:1"], b: ["n:5"] });
+    const { data } = await get(`/api/export?${new URLSearchParams({ q: "#n>3" })}`);
+    expect((data as { notes: Note[] }).notes.map((n) => n.title)).toEqual(["b"]);
+  });
+});
+
+describe("sort", () => {
+  test("by a property both ways, a page at a time", async () => {
+    await seed({
+      none: [],
+      ten: ["n:10"],
+      two: ["n:2"],
+      five: ["n:5", "n:30"],
+    });
+    expect(await titles({ sort: "n" })).toEqual(["two", "five", "ten", "none"]);
+    expect(await titles({ sort: "-n" })).toEqual(["ten", "five", "two", "none"]);
+    expect(await titles({ sort: "n", limit: "2", offset: "1" })).toEqual(["five", "ten"]);
+    expect(await titles({ sort: "n", q: "#n>2" })).toEqual(["five", "ten"]);
+    expect(await titles({ sort: "n", q: "ten" })).toEqual(["ten"]);
+  });
+
+  test("a negative limit or offset reads as none given, sorted or not", async () => {
+    await seed({ ten: ["n:10"], two: ["n:2"], five: ["n:5"] });
+    for (const sort of [{}, { sort: "n" }]) {
+      const all = await titles(sort);
+      expect(all).toHaveLength(3);
+      expect(await titles({ ...sort, limit: "-1" })).toEqual(all);
+      expect(await titles({ ...sort, offset: "-1" })).toEqual(all);
+    }
+  });
+
+  test("a sort that names no property is refused", async () => {
+    server = await testServer();
+    for (const sort of ["", "-", "--a", "a:b"]) {
+      const res = await get(`/api/notes?${new URLSearchParams({ sort })}`);
+      expect(res.status).toBe(400);
+      expect(res.data).toMatchObject({ error: "invalidParam" });
+    }
+  });
+});

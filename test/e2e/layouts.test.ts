@@ -70,7 +70,7 @@ describeE2E("layouts", () => {
   test("keyboard only: the picker's arrows, and Space", async () => {
     await app.api.create({ body: "keyboard layouts" });
     const page = await app.open();
-    // The search is the rail's since #113, so Tab from it goes through the rail: the picker is one
+    // The search is the rail's, so Tab from it goes through the rail: the picker is one
     // tab stop of the page's toolbar, its chosen layout the one focused.
     await page.getByRole("radio", { name: "List" }).focus();
     expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe(
@@ -206,7 +206,7 @@ describeE2E("layouts", () => {
       .locator("svg")
       .getAttribute("class");
     expect(await icon("Iconed")).toBe(board);
-    // A rail's places line up by their icons (#113): a view leaving the layout to each device
+    // A rail's places line up by their icons: a view leaving the layout to each device
     // shows it is a search, not a layout it doesn't have.
     expect(await icon("Plain")).toContain("lucide-search");
   }, 20_000);
@@ -244,9 +244,9 @@ describeE2E("layouts", () => {
     await page.locator("nav[aria-label=Notes]").getByText("Unsorted", { exact: true }).waitFor();
   }, 20_000);
 
-  // #133's board hid its fifth column past the canvas's edge on a laptop: 15rem columns need
+  // A board once hid its fifth column past the canvas's edge on a laptop: 15rem columns need
   // 1248 px, and beside the rail the canvas has about 980.
-  // #113's table header left the body's top padding open above it, rows showing through as they
+  // A table header once left the body's top padding open above it, rows showing through as they
   // scrolled by, and a parent's link (lifted over the row's cover) drew over the header.
   test("table: the header sticks flush to the top of the scroll, over everything in the rows", async () => {
     const parent = await app.api.create({ title: "Sticky parent", body: "", tags: ["stuck"] });
@@ -379,7 +379,7 @@ describeE2E("layouts", () => {
     const p = await app.open(1280, "/?layout=pages");
     await shownAs(p, "pages");
     // Its name says what it will do next, so it is found by the part that stays.
-    // The layout's tree, not the rail's (#113), which holds the same page.
+    // The layout's tree, not the rail's, which holds the same page.
     const toggle = p
       .getByRole("list", { name: "Pages" })
       .getByRole("button", { name: /the pages under "Pages project"/ });
@@ -387,7 +387,7 @@ describeE2E("layouts", () => {
     await p.keyboard.press("Enter");
     await eventually(async () => expect(await toggle.getAttribute("aria-expanded")).toBe("true"));
     await p.getByRole("button", { name: "Pages spec", exact: true }).click();
-    // The note takes the canvas (#113); the rail's tree is how one moves between pages.
+    // The note takes the canvas; the rail's tree is how one moves between pages.
     await rail(p).getByRole("link", { name: "Pages project" }).waitFor();
 
     const crumbs = p.getByRole("navigation", { name: "Breadcrumb" });

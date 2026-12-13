@@ -204,7 +204,7 @@ describeE2E("share links", () => {
 
     await openNote(page, "Menu shared");
     await page.getByRole("button", { name: "Shared link" }).waitFor();
-    // Shared was promoted out of /settings into its own /shared page in #115.
+    // Shared is its own page, /shared.
     await page.goto("/shared");
     const section = page.getByRole("region", { name: /^Active links/ });
     await section.getByRole("button", { name: "Menu shared", exact: true }).waitFor();

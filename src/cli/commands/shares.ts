@@ -2,11 +2,13 @@
 import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 
-import { id } from "@/cli/flags";
+import { id, tz } from "@/cli/flags";
 import { out, reported } from "@/cli/root";
 import { Client } from "@/client/client";
 import type { Share, ShareCandidate, SharePreview } from "@/shared/domain";
+import { deviceTimeZone } from "@/shared/properties";
 
 const shareLine = (s: Share) => `${s.url}  ${s.title}${s.via ? `  (with ${s.via})` : ""}`;
 
@@ -43,6 +45,7 @@ export const share = Command.make(
       Flag.withDescription("Also share the notes it links to with [[…]]"),
       Flag.withDefault(false),
     ),
+    tz,
     preview: Flag.Boolean("preview").pipe(
       Flag.withDescription(
         "Show the note's link (if any) and what --embeds and --links would share, without sharing anything",
@@ -52,12 +55,17 @@ export const share = Command.make(
   },
   Effect.fn(function* (a) {
     const client = yield* Client;
+    const zone = Option.getOrUndefined(a.tz) || deviceTimeZone();
     if (a.preview) {
-      const p = yield* client.sharePreview(a.id);
+      const p = yield* client.sharePreview(a.id, zone);
       yield* out(p, () => previewLines(p));
       return;
     }
-    const result = yield* client.share(a.id, { embeds: a.embeds, links: a.links });
+    const result = yield* client.share(a.id, {
+      embeds: a.embeds,
+      links: a.links,
+      tz: zone,
+    });
     // A note both linked and shown by a view is listed once.
     const members = new Map([...result.embedded, ...result.linked].map((s) => [s.note_id, s]));
     yield* out(result, () =>

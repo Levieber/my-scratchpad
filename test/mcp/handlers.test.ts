@@ -147,4 +147,20 @@ describe("MCP handlers (in-process)", () => {
       }),
     );
   });
+
+  test("search compares, sorts and reads relative dates in the time zone given", async () => {
+    for (const n of ["10", "2"])
+      await call("scratchpad_create", { body: `# Seat ${n}`, tags: [`seat:${n}`] });
+    const titles = async (params: Record<string, unknown>) =>
+      ((await call("scratchpad_search", params)) as Note[]).map((n) => n.title);
+    expect(await titles({ query: "#seat>0", sort: "seat" })).toEqual(["Seat 2", "Seat 10"]);
+    expect(await titles({ query: "#seat>0", sort: "-seat" })).toEqual(["Seat 10", "Seat 2"]);
+    expect(await call("scratchpad_count", { query: "#seat<today", tz: "Asia/Tokyo" })).toEqual({
+      count: 0,
+    });
+    const refused = await call("scratchpad_search", { query: "#seat>0", tz: "Nowhere/Here" }).catch(
+      (error: unknown) => error,
+    );
+    expect(refused).toMatchObject({ code: "invalidParam" });
+  });
 });

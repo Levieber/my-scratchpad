@@ -9,7 +9,7 @@ const RULES = [
 ] as const;
 
 /**
- * The Columns picker's table of each group's rules (#25): at most so many notes (over it, the
+ * The Columns picker's table of each group's rules: at most so many notes (over it, the
  * group says so) and how many of the latest to show. Empty is no rule.
  */
 export function GroupRulesTable({

@@ -8,7 +8,7 @@ import type { Listed } from "@/web/hooks/listed.hook";
 import { isGrouping } from "@/web/lib/board";
 
 /**
- * Sections (#25): the board's groups stacked, each a sheet holding a compact list, which reads on
+ * Sections: the board's groups stacked, each a sheet holding a compact list, which reads on
  * a phone as well as on a wide screen. A group with nothing in it isn't shown, yet a note can
  * still be moved to it from its menu's "Move to". The same rules as a board: each group against
  * its limit, and its latest only, with "All N in …", when it keeps a few.

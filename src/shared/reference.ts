@@ -1,4 +1,4 @@
-// Notes once had a kind, `note` or `reference`; #25 retired it. A reference is now a note tagged
+// Notes once had a kind, `note` or `reference`, since retired. A reference is now a note tagged
 // `reference`, found by `#reference` like any other tag. What still says `kind` is read as that
 // tag here, once for every place it can come from: an older client's request, a `kind:` already
 // written in a saved view, a link or a pad-view block (note bodies are never rewritten), an

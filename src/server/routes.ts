@@ -15,6 +15,7 @@ import {
   readBackup,
 } from "@/server/backups";
 import { ActivityNotFound, RevisionNotFound } from "@/server/storage/errors";
+import type { ListQuery } from "@/server/storage/notes";
 import { Store } from "@/server/storage/store";
 import { DEFAULT_MAX_IMPORT_BYTES } from "@/shared/archive";
 import { BUILD, shortCommit } from "@/shared/build";
@@ -41,6 +42,7 @@ import {
   readEdits,
   readInput,
   readListQuery,
+  readTimeZone,
   readRenameFrom,
   readShareInput,
   refuse,
@@ -81,6 +83,17 @@ export const routes = (
 
       const origin = Effect.map(request, (req) => publicUrl ?? new URL(req.originalUrl).origin);
 
+      // A search, polled. What it finds may change with the day alone, so then the day is part of
+      // the version and a client holding yesterday's answer isn't told it still stands.
+      const searched = <E, R>(read: (query: ListQuery) => Effect.Effect<unknown, E, R>) =>
+        Effect.gen(function* () {
+          const query = yield* readListQuery(searchParams(yield* request));
+          const version = query.today
+            ? Effect.map(store.version, (v) => `${v}-${query.today}`)
+            : store.version;
+          return yield* polled(version, read(query));
+        });
+
       // `?links=id` on a write: the links in the texts the caller wrote name their notes by id
       // (`[[id|Title]]`), resolved as backlinks read them, in one lookup. Without it, as typed.
       const linkedById = (req: HttpServerRequest.HttpServerRequest, texts: readonly string[]) =>
@@ -102,13 +115,7 @@ export const routes = (
         ),
 
         resource("/api/notes", {
-          GET: polled(
-            store.version,
-            Effect.gen(function* () {
-              const req = yield* request;
-              return yield* store.list(yield* readListQuery(searchParams(req)));
-            }),
-          ),
+          GET: searched(store.list),
           POST: Effect.gen(function* () {
             const req = yield* request;
             const input = yield* readInput(req);
@@ -130,13 +137,7 @@ export const routes = (
 
         // Every page of what a search finds, counted: the same search as `GET /api/notes`.
         resource("/api/notes/count", {
-          GET: polled(
-            store.version,
-            Effect.gen(function* () {
-              const req = yield* request;
-              return { count: yield* store.count(yield* readListQuery(searchParams(req))) };
-            }),
-          ),
+          GET: searched((query) => Effect.map(store.count(query), (count) => ({ count }))),
         }),
 
         resource("/api/notes/:id", {
@@ -260,13 +261,15 @@ export const routes = (
         // retries either blindly.
         resource("/api/notes/:id/share", {
           GET: Effect.gen(function* () {
-            return json(yield* sharePreview(store, yield* routeId, yield* origin));
+            const zone = yield* readTimeZone(searchParams(yield* request));
+            return json(yield* sharePreview(store, yield* routeId, yield* origin, zone));
           }),
           POST: Effect.gen(function* () {
             const req = yield* request;
             const id = yield* routeId;
             const asked = yield* readShareInput(req);
-            const embedded = asked.embeds ? yield* embeddedNotes(store, id) : [];
+            const zone = yield* readTimeZone(searchParams(req));
+            const embedded = asked.embeds ? yield* embeddedNotes(store, id, zone) : [];
             const linked = asked.links ? yield* linkedNotes(store, id) : [];
             const result = yield* store.share(
               id,
@@ -316,7 +319,11 @@ export const routes = (
           {
             GET: Effect.gen(function* () {
               const { token: shared = "" } = yield* HttpRouter.params;
-              return HttpServerResponse.jsonUnsafe(yield* sharedNote(store, shared), {
+              // A visitor can't correct the zone their browser names, so one unknown here is UTC.
+              const zone = yield* readTimeZone(searchParams(yield* request)).pipe(
+                Effect.orElseSucceed(() => "UTC"),
+              );
+              return HttpServerResponse.jsonUnsafe(yield* sharedNote(store, shared, zone), {
                 headers: { "cache-control": "no-store" },
               });
             }),

@@ -1,12 +1,13 @@
 import { AboutSection } from "@/web/components/settings/about-section";
 import { DataSection } from "@/web/components/settings/data-section";
+import { DatesSection } from "@/web/components/settings/dates-section";
 import { SettingsSection } from "@/web/components/settings/settings-section";
 import { Page, PageHeader } from "@/web/components/shell/page";
 import { ThemeSwitcher } from "@/web/components/shell/theme-switcher";
 import { PageNav } from "@/web/components/workspace/page-nav";
 
 /**
- * The settings page: this device's theme, taking the notes out or in, and which version this is.
+ * The settings page: this device's theme and time zone, taking the notes out or in, and which version this is.
  * Shared links and Recently deleted have their own pages in the workspace rail (/shared, /trash).
  */
 export function Settings() {
@@ -27,6 +28,8 @@ export function Settings() {
           <ThemeSwitcher />
         </div>
       </SettingsSection>
+
+      <DatesSection />
 
       <DataSection />
 

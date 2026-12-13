@@ -1,4 +1,4 @@
-// The search box's operators (#24): typing suggests them, a tag prefix with its values and counts,
+// The search box's operators: typing suggests them, a tag prefix with its values and counts,
 // a page for `in:` by its title, and what was typed shows as chips a press takes out.
 import { expect, test } from "bun:test";
 

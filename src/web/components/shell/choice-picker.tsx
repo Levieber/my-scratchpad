@@ -16,11 +16,18 @@ export type PickerWords = {
   list: string;
   /** Its first choice: none in particular. */
   all: string;
+  /** What the chip says while all is chosen; "All" without it. */
+  chosenAll?: string;
   /** Before the name nothing is called: "No Space is called". */
   missing: string;
 };
 
-type PickerChoice = { id: string; label: string };
+type PickerChoice = {
+  id: string;
+  label: string;
+  /** What a search looks in, when it is more than the label. */
+  find?: string;
+};
 
 /**
  * A filter track's choices as a list to search, where a track of them would run off the toolbar.
@@ -43,7 +50,7 @@ export function ChoicePicker({
 }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
-  const found = matching(choices, text, (c) => c.label);
+  const found = matching(choices, text, (c) => c.find ?? c.label);
   const onOpenChange = (next: boolean) => {
     setOpen(next);
     setText("");
@@ -52,7 +59,10 @@ export function ChoicePicker({
     onValueChange(id);
     onOpenChange(false);
   };
-  const chosen = [...choices, ...(last ? [last] : [])].find((c) => c.id === value)?.label ?? "All";
+  const chosen =
+    [...choices, ...(last ? [last] : [])].find((c) => c.id === value)?.label ??
+    words.chosenAll ??
+    "All";
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger render={<ChipSelect label={words.label} />}>{chosen}</PopoverTrigger>

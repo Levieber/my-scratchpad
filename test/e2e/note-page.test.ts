@@ -1,4 +1,4 @@
-// The open note and its History on the Warm Notebook guidelines (#114): the note's sheet, its
+// The open note and its History on the Warm Notebook guidelines: the note's sheet, its
 // header, History as a page of its own, and a revision's changes marked by a bar rather than a
 // wash. Measured on the rendered page, at the sizes where each rule changes.
 import { expect, test } from "bun:test";

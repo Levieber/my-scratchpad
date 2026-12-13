@@ -13,7 +13,7 @@ import { cn } from "@/web/lib/utils";
 /**
  * A group's heading on a Board or in Sections: its name and how many notes it holds, against its
  * limit when it has one. Over it, the count turns `destructive` with an icon and a line says by
- * how much: a warning, never a block (#25).
+ * how much: a warning, never a block.
  */
 export function GroupHeading({ group, className }: { group: Group; className?: string }) {
   const { label, notes, shown, rules } = group;

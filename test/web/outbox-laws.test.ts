@@ -77,7 +77,7 @@ type Write =
 law("outbox: every write accepted offline reaches the server once, in order", {
   statement:
     "Each note's last queued write reaches the server exactly once, notes in the order they were first queued since the last send; a new note left empty is never created, a delete of a missing note is not an error, and a create whose answer was lost is not made twice.",
-  authority: "#67, #79; src/web/lib/outbox.ts and sync.ts",
+  authority: "src/web/lib/outbox.ts and sync.ts",
   limits:
     "One tab, no writes from elsewhere (the next law has those), the in-memory server of test/web/fake-server.ts.",
   inputs: fc.record({
@@ -213,7 +213,7 @@ type Typing =
 law("outbox: a write's final text is what the person last typed", {
   statement:
     "Once everything is sent, the note's first line is what the person last typed and every line an agent appended meanwhile is kept, in order, without a conflict.",
-  authority: "#67, #79; src/web/lib/outbox.ts settle() and sync.ts mergeFields",
+  authority: "src/web/lib/outbox.ts settle() and sync.ts mergeFields",
   limits:
     "One note whose first line only the person edits and whose end only agents append to, past a line neither touches (edits to the same lines conflict by design: test/web/sync.test.ts). The editor shows the server's note whenever nothing of it is waiting and it is online.",
   inputs: fc.array<Typing>(
@@ -366,7 +366,7 @@ const shown = (waiting: { id: string; body: string | null }[]) =>
 law("outbox: nothing is lost when the tab closes with writes pending", {
   statement:
     "A reopened tab finds every write that was waiting, as it was and in the same order, and numbers new writes after them; a mangled store opens empty rather than failing, and what waits after a reopen still reaches the server.",
-  authority: "#67, #79; src/web/lib/outbox.ts constructor and persist()",
+  authority: "src/web/lib/outbox.ts constructor and persist()",
   limits:
     "localStorage is the in-memory stand-in from test/web/fake-server.ts; two tabs sharing one store at once are not modelled.",
   inputs: fc.array<Session>(

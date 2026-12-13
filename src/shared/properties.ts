@@ -1,0 +1,232 @@
+/**
+ * Properties: a prefixed tag read as a name and a typed value (`amount:brl-42.50`), and how
+ * search compares and sorts them. A value's type comes from its text alone, so nothing is
+ * configured and there is nothing to migrate.
+ */
+
+export type Value =
+  | { type: "date"; date: string }
+  | { type: "number"; number: number }
+  | { type: "money"; currency: string; number: number }
+  | { type: "text"; text: string };
+
+// ISO 4217's current codes, listed here since each engine's `Intl.supportedValuesOf` differs.
+const CURRENCIES = new Set(
+  (
+    "aed afn all amd ang aoa ars aud awg azn bam bbd bdt bgn bhd bif bmd bnd bob bov brl bsd btn " +
+    "bwp byn bzd cad cdf che chf chw clf clp cny cop cou crc cuc cup cve czk djf dkk dop dzd egp " +
+    "ern etb eur fjd fkp gbp gel ghs gip gmd gnf gtq gyd hkd hnl htg huf idr ils inr iqd irr isk " +
+    "jmd jod jpy kes kgs khr kmf kpw krw kwd kyd kzt lak lbp lkr lrd lsl lyd mad mdl mga mkd mmk " +
+    "mnt mop mru mur mvr mwk mxn mxv myr mzn nad ngn nio nok npr nzd omr pab pen pgk php pkr pln " +
+    "pyg qar ron rsd rub rwf sar sbd scr sdg sek sgd shp sle sos srd ssp stn svc syp szl thb tjs " +
+    "tmt tnd top try ttd twd tzs uah ugx usd usn uyi uyu uyw uzs ved ves vnd vuv wst xaf xag xau " +
+    "xba xbb xbc xbd xcd xcg xdr xof xpd xpf xpt xsu xts xua xxx yer zar zmw zwg"
+  ).split(" "),
+);
+
+const NUMBER = /^-?\d+(?:\.\d+)?$/;
+const MONEY = /^([a-z]{3})(.+)$/;
+const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** `YYYY-MM-DD` of the UTC day `year`-`month`-`day`, days past a month's end running on. */
+const dayOf = (year: number, month: number, day: number) => {
+  const date = new Date(0);
+  // Not Date.UTC, which reads the years 0 to 99 as 1900 to 1999.
+  date.setUTCFullYear(year, month - 1, day);
+  return date.toISOString().slice(0, 10);
+};
+
+/** `day` moved by `days`, on the calendar: no time of day, so no daylight saving. */
+const addDays = (day: string, days: number) =>
+  dayOf(Number(day.slice(0, 4)), Number(day.slice(5, 7)), Number(day.slice(8)) + days);
+
+export function readValue(text: string): Value {
+  const date = DATE.exec(text);
+  // A day that isn't on the calendar (2026-02-30) runs on into another, so it doesn't read back.
+  if (date && dayOf(Number(date[1]), Number(date[2]), Number(date[3])) === text)
+    return { type: "date", date: text };
+  if (NUMBER.test(text)) return { type: "number", number: Number(text) };
+  const [, currency, amount] = MONEY.exec(text) ?? [];
+  if (currency && amount && CURRENCIES.has(currency) && NUMBER.test(amount))
+    return { type: "money", currency, number: Number(amount) };
+  return { type: "text", text };
+}
+
+/** The property a tag is, or null for a plain tag. */
+export function propertyOf(tag: string): { name: string; value: string } | null {
+  const at = tag.indexOf(":");
+  return at > 0 && at < tag.length - 1
+    ? { name: tag.slice(0, at), value: tag.slice(at + 1) }
+    : null;
+}
+
+type Op = "<" | "<=" | ">" | ">=";
+const RANGES = ["this-week", "this-month", "last-month", "this-year"] as const;
+type Range = (typeof RANGES)[number];
+
+/** What a search asks of a property: a comparison, or a named range of dates. */
+export type Condition = { name: string; op: Op; operand: string } | { name: string; range: Range };
+
+// A name doesn't end in `-` or `=`, so an arrow (`a->`, `v1=>2`) stays a tag.
+const COMPARISON = /^([^:<>]*[^:<>=-])(<=|>=|<|>)(.*)$/;
+const RANGE = new RegExp(`^([^:<>]+):(${RANGES.join("|")})$`);
+/** `today`, or days from it (`7d`, `-7d`); five digits keep the result a date. */
+const RELATIVE = /^(?:today|(-?\d{1,5})d)$/;
+
+/** A search pattern (a `#` token without the `#`) as a condition, or null for a tag or prefix. */
+export function parseCondition(pattern: string): Condition | null {
+  const range = RANGE.exec(pattern);
+  if (range) return { name: range[1]!, range: range[2] as Range };
+  const [, name, op, operand = ""] = COMPARISON.exec(pattern) ?? [];
+  if (!name) return null;
+  return RELATIVE.test(operand) || readValue(operand).type !== "text"
+    ? { name, op: op as Op, operand }
+    : null;
+}
+
+/** A comparison whose right side isn't typed yet (`due<`). */
+export const isHalfCondition = (pattern: string) => COMPARISON.exec(pattern)?.[3] === "";
+
+/** Whether what a pattern matches changes with the day. */
+export function usesToday(pattern: string): boolean {
+  const condition = parseCondition(pattern);
+  return condition !== null && ("range" in condition || RELATIVE.test(condition.operand));
+}
+
+/** The first and last days of a range, the week starting on Monday. */
+function rangeOf(range: Range, today: string): [from: string, to: string] {
+  const year = Number(today.slice(0, 4));
+  const month = Number(today.slice(5, 7));
+  if (range === "this-week") {
+    const monday = addDays(today, -((new Date(today).getUTCDay() + 6) % 7));
+    return [monday, addDays(monday, 6)];
+  }
+  if (range === "this-year") return [dayOf(year, 1, 1), dayOf(year, 12, 31)];
+  const first = range === "this-month" ? month : month - 1;
+  return [dayOf(year, first, 1), dayOf(year, first + 1, 0)];
+}
+
+const holds = (a: number | string, op: Op, b: number | string) =>
+  op === "<" ? a < b : op === "<=" ? a <= b : op === ">" ? a > b : a >= b;
+
+/** Whether a value meets a comparison with `operand`; false for a type it doesn't fit. */
+function compares(value: Value, op: Op, operand: Value): boolean {
+  if (operand.type === "date") return value.type === "date" && holds(value.date, op, operand.date);
+  if (value.type !== "number" && value.type !== "money") return false;
+  if (operand.type === "money")
+    return (
+      value.type === "money" &&
+      value.currency === operand.currency &&
+      holds(value.number, op, operand.number)
+    );
+  return operand.type === "number" && holds(value.number, op, operand.number);
+}
+
+/** A tag's value of the property `name`, or null when it isn't one. */
+const valueOf = (tag: string, name: string) => {
+  const property = propertyOf(tag);
+  return property?.name === name ? property.value : null;
+};
+
+/** Whether a property's value, as text, meets a condition on the day `today`. */
+function testOf(condition: Condition, today: string): (text: string) => boolean {
+  if ("range" in condition) {
+    const [from, to] = rangeOf(condition.range, today);
+    return (text) => {
+      const value = readValue(text);
+      // A tag spelled like the range itself is what it always was.
+      return (
+        text === condition.range ||
+        (value.type === "date" && value.date >= from && value.date <= to)
+      );
+    };
+  }
+  const days = RELATIVE.exec(condition.operand);
+  const operand = readValue(days ? addDays(today, Number(days[1] ?? 0)) : condition.operand);
+  return (text) => compares(readValue(text), condition.op, operand);
+}
+
+/** Which tags meet a condition, on the day `today`. */
+export function matcherOf(condition: Condition, today: string): (tag: string) => boolean {
+  const test = testOf(condition, today);
+  return (tag) => {
+    const text = valueOf(tag, condition.name);
+    return text !== null && test(text);
+  };
+}
+
+export type PropertySort = { by: string; desc: boolean };
+
+/** `due` or `-due` as a sort, or null when it names no property. */
+export function readSort(text: string): PropertySort | null {
+  const desc = text.startsWith("-");
+  const by = (desc ? text.slice(1) : text).trim().toLowerCase();
+  return by && !by.startsWith("-") && !by.includes(":") ? { by, desc } : null;
+}
+
+const RANK = { date: 0, number: 1, money: 2, text: 3 } as const;
+const order = (a: number | string, b: number | string) => (a < b ? -1 : a > b ? 1 : 0);
+const sortable = (v: Value) => (v.type === "date" ? v.date : v.type === "text" ? v.text : v.number);
+
+/** Dates, numbers, money by currency, then text; `turn` -1 reverses values within each. */
+const compareValues = (a: Value, b: Value, turn: 1 | -1) =>
+  RANK[a.type] - RANK[b.type] ||
+  (a.type === "money" && b.type === "money" ? order(a.currency, b.currency) : 0) ||
+  order(sortable(a), sortable(b)) * turn;
+
+/**
+ * `notes` sorted by a property: each by its earliest value, those without it last in both
+ * directions, and equal ones kept in the order given.
+ */
+export function sortNotes<N extends { tags: readonly string[] }>(
+  notes: readonly N[],
+  { by, desc }: PropertySort,
+): N[] {
+  const keyed = notes.map((note) => ({
+    note,
+    key: note.tags
+      .flatMap((tag) => {
+        const text = valueOf(tag, by);
+        return text === null ? [] : [readValue(text)];
+      })
+      .toSorted((a, b) => compareValues(a, b, 1))[0],
+  }));
+  return keyed
+    .toSorted((a, b) =>
+      a.key && b.key ? compareValues(a.key, b.key, desc ? -1 : 1) : Number(!a.key) - Number(!b.key),
+    )
+    .map(({ note }) => note);
+}
+
+const formatIn = (timeZone: string) =>
+  new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+
+export function isTimeZone(timeZone: string): boolean {
+  try {
+    formatIn(timeZone);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The day it is at `now` in the time zone `timeZone` (an IANA name isTimeZone accepts). */
+export function dayIn(timeZone: string, now: number): string {
+  const parts = Object.fromEntries(
+    formatIn(timeZone)
+      .formatToParts(now)
+      .map((p) => [p.type, p.value]),
+  );
+  return `${parts["year"]}-${parts["month"]}-${parts["day"]}`;
+}
+
+/** This device's time zone, for the clients to send; undefined when it has none to name. */
+export function deviceTimeZone(): string | undefined {
+  const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return zone && isTimeZone(zone) ? zone : undefined;
+}

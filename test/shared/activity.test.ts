@@ -68,7 +68,7 @@ describe("inWholeSessions", () => {
 law("whole sessions", {
   statement:
     "Wherever a log is cut, the sessions kept of what was read are the whole log's, each with all of its changes.",
-  authority: "Reverting a session undoes all of it (#30)",
+  authority: "Reverting a session undoes all of it",
   limits:
     "Doesn't say how many are kept: a log that is one session has none until all of it is read.",
   inputs: fc.tuple(
@@ -90,7 +90,7 @@ law("whole sessions", {
 law("sessions", {
   statement:
     "Every change is in one session, newest first; a session is one author's with no gap over 30 minutes, and two of one author's are further apart than that.",
-  authority: "Issue #30, Done when: session grouping",
+  authority: "src/shared/activity.ts sessionsOf",
   limits: "Doesn't say how a session is shown, nor what a page of the log cut off.",
   inputs: fc.array(
     fc.tuple(fc.constantFrom("claude", "codex", "human"), fc.integer({ min: 0, max: 400 })),

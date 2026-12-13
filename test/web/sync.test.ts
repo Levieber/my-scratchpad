@@ -24,7 +24,7 @@ describe("Outbox", () => {
     });
   });
 
-  // Kinds were retired (#25) while an edit may have waited on this device; dropping its kind would
+  // Kinds were retired while an edit may have waited on this device; dropping its kind would
   // send tags from before the migration that added `reference`, and take the tag off again.
   test("an edit queued with a kind comes back with it as the reference tag, in both sides", () => {
     const storage = memoryStorage();

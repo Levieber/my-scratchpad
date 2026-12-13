@@ -20,7 +20,7 @@ describe("operatorChips", () => {
     ]);
   });
 
-  // Kinds are retired (#25), but old views and note bodies still say `kind:`: it reads as the tag,
+  // Kinds are retired, but old views and note bodies still say `kind:`: it reads as the tag,
   // and with no Kind filter left to show it, a chip does.
   test("a retired kind shows as the tag it reads as; a kind that never was, as nothing", () => {
     expect(operatorChips("kind:Reference -kind:note kind:recipe")).toEqual([
@@ -37,6 +37,16 @@ describe("operatorChips", () => {
     expect(operatorChips("#a|#b -author:human -# in: #")).toEqual([
       { token: "#a|#b", label: "#a or #b", excluded: false },
       { token: "-author:human", label: "by human", excluded: true },
+    ]);
+  });
+});
+
+describe("operatorChips, property conditions", () => {
+  test("a comparison or range is a chip; one half typed isn't", () => {
+    expect(operatorChips("#due<today #date:this-week -#amount>=0 #pages<")).toEqual([
+      { token: "#due<today", label: "#due<today", excluded: false },
+      { token: "#date:this-week", label: "#date:this-week", excluded: false },
+      { token: "-#amount>=0", label: "#amount>=0", excluded: true },
     ]);
   });
 });

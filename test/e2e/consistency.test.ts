@@ -30,7 +30,7 @@ describeE2E("consistency", () => {
   test("the rail's Agents, Shared, Trash, Settings, Export and API look alike", async () => {
     await app.api.create({ title: "Footer" });
     const page = await app.open();
-    // The utility links sit together in the rail (#113, #115).
+    // The utility links sit together in the rail.
     const footer = rail(page);
     const [agents, shared, trash, settings, exportAll, api] = await Promise.all(
       [
@@ -76,7 +76,7 @@ describeE2E("consistency", () => {
     expect(await shape(columns)).toEqual(await shape(tag));
   });
 
-  // Only the whole-screen list since #113: a note open takes the canvas, without the list beside.
+  // Only the whole-screen list: a note open takes the canvas, without the list beside.
   test("in the list, a pinned note's row looks like any other note's", async () => {
     const body = "The same body, so the two rows have the same preview to show.";
     const pinned = await app.api.create({ title: "Twin pinned", body });

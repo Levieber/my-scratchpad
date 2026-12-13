@@ -1,4 +1,4 @@
-// Deleting in the app (#21): a view's delete asks first and lives in its menu, every delete offers
+// Deleting in the app: a view's delete asks first and lives in its menu, every delete offers
 // Undo, and Settings › Recently deleted restores or ends what was deleted.
 import { expect, test } from "bun:test";
 
@@ -31,7 +31,7 @@ describeE2E("recently deleted", () => {
   const views = () => api<View[]>("GET", "/api/views");
   const trash = () => api<Trash>("GET", "/api/trash");
 
-  // The rail's views since #113, where a view is a place: a link.
+  // The rail's views, where a view is a place: a link.
   const viewsGroup = railViews;
   const menuOf = (page: Page, name: string) =>
     page.getByRole("button", { name: `Options for the view "${name}"` });
@@ -159,7 +159,7 @@ describeE2E("recently deleted", () => {
     await row(page, "Undo me").waitFor({ state: "detached" });
     await page.getByText('Deleted "Undo me"').waitFor();
     await page.getByRole("button", { name: "Undo" }).click();
-    // Back open, on the canvas (#113): the list gives way to it.
+    // Back open, on the canvas: the list gives way to it.
     await eventually(async () =>
       expect(await page.getByPlaceholder("Title").inputValue()).toBe("Undo me"),
     );
@@ -174,7 +174,7 @@ describeE2E("recently deleted", () => {
     const view = await api<View>("POST", "/api/views", { name: "End me", query: "#end" });
     await api("DELETE", `/api/views/${view.id}`);
 
-    // Trash was promoted out of /settings into its own /trash page in #115.
+    // Trash is its own page, /trash.
     const page = await app.open(320, "/trash");
     const section = page.getByRole("region", { name: /^Recently deleted/ });
     await section.getByText("Restore me").waitFor();
@@ -231,7 +231,7 @@ describeE2E("recently deleted", () => {
   test("a phone shows a view's menu and its dialogs within the screen", async () => {
     await api("POST", "/api/views", { name: "Phone view", query: "#phone" });
     const page = await app.open(320);
-    // A phone's views are in the drawer behind ☰ (#113).
+    // A phone's views are in the drawer behind ☰.
     await page.getByRole("button", { name: "Open navigation" }).click();
     await menuOf(page, "Phone view").click();
     await page.getByRole("menu").waitFor();

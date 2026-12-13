@@ -16,6 +16,7 @@ import {
   targetsIn,
   titleKey,
 } from "@/shared/links";
+import { matcherOf, parseCondition, type PropertySort, sortNotes } from "@/shared/properties";
 import { kindOf, tagsForKind } from "@/shared/reference";
 import { applyEdits, type Edit } from "@/shared/replace";
 import { normTags } from "@/shared/tags";
@@ -34,7 +35,10 @@ export type ListQuery = {
   author?: string | undefined;
   /** Notes must carry every one of these. */
   tags?: readonly string[] | undefined;
-  /** Notes must carry one tag of each group; a pattern ending in `*` is a prefix (`status:*`). */
+  /**
+   * Notes must carry one tag of each group; a pattern ending in `*` is a prefix (`status:*`), and
+   * one may be a property condition (shared/properties.ts).
+   */
   anyTags?: readonly (readonly string[])[] | undefined;
   /** Tags (or prefixes, as in anyTags) the notes must not carry. */
   notTags?: readonly string[] | undefined;
@@ -48,6 +52,10 @@ export type ListQuery = {
   pages?: boolean | undefined;
   /** Only the notes in this Space (a note's `space_id`); `none` for those in none. */
   space?: string | undefined;
+  /** The day relative conditions count from, `YYYY-MM-DD`; UTC's today without one. */
+  today?: string | undefined;
+  /** By a property; the latest updated first without one, and among equal values. */
+  sort?: PropertySort | undefined;
   limit?: number | undefined;
   offset?: number | undefined;
   /** The notes in the trash too, as an export that includes them reads them. */
@@ -125,6 +133,36 @@ export const makeNotes = (
       return byId.length ? under : (yield* resolveLinks([under])).get(under);
     });
 
+  /**
+   * For each property condition among `patterns`, the stored tags that meet it. Values are read
+   * by the one code in shared/properties.ts, and SQL only looks the tags up.
+   */
+  const meeting = (patterns: readonly string[], today: string | undefined) =>
+    Effect.gen(function* () {
+      const met = new Map<string, string>();
+      const conditions = [...new Set(patterns)].flatMap((pattern) => {
+        const condition = parseCondition(pattern);
+        return condition ? [{ pattern, condition }] : [];
+      });
+      if (!conditions.length) return met;
+      // Only a relative condition reads the day, and its caller says which; see readListQuery.
+      const day = today ?? (yield* nowIso).slice(0, 10);
+      // One scan of the tags per property, however many conditions name it.
+      const stored = new Map<string, readonly string[]>();
+      for (const { pattern, condition } of conditions) {
+        let tags = stored.get(condition.name);
+        if (!tags) {
+          const rows = yield* run(sql<{ tag: string }>`
+            SELECT DISTINCT t.value AS tag FROM notes n, json_each(n.tags) t
+            WHERE instr(t.value, ${`${condition.name}:`}) = 1`);
+          tags = rows.map((r) => r.tag);
+          stored.set(condition.name, tags);
+        }
+        met.set(pattern, JSON.stringify(tags.filter(matcherOf(condition, day))));
+      }
+      return met;
+    });
+
   /** The notes a search finds, as `filterOf` reads them, or none when `in:` names no page. */
   const searching = <A>(
     query: ListQuery,
@@ -132,24 +170,58 @@ export const makeNotes = (
     none: A,
   ): Effect.Effect<A> =>
     Effect.gen(function* () {
-      if (query.under === undefined) return yield* read(...filterOf(query));
-      const page = yield* pageOf(query.under);
-      return page ? yield* read(...filterOf(query, page)) : none;
+      const page = query.under === undefined ? undefined : yield* pageOf(query.under);
+      if (query.under !== undefined && !page) return none;
+      const patterns = [...(query.anyTags ?? []).flat(), ...(query.notTags ?? [])];
+      const met = yield* meeting(patterns, query.today);
+      return yield* read(...filterOf(query, met, page));
     });
 
-  const list = ({ limit = 50, offset = 0, ...query }: ListQuery = {}): Effect.Effect<Note[]> =>
-    searching(
+  const latestFirst = sql.literal("ORDER BY n.updated_at DESC, n.rowid DESC");
+
+  /**
+   * A page of the matches ordered by a property: all of their tags are read and sorted here
+   * (shared/properties.ts), then only the page's notes whole.
+   */
+  const pageByProperty = (
+    from: Fragment,
+    filter: Fragment,
+    by: PropertySort,
+    [start, end]: [number, number],
+  ) =>
+    Effect.gen(function* () {
+      const matches = yield* sql<{ id: string; tags: string }>`
+        SELECT n.id, n.tags FROM ${from} ${filter} ${latestFirst}`;
+      const ids = sortNotes(
+        matches.map((m) => ({ id: m.id, tags: JSON.parse(m.tags) as string[] })),
+        by,
+      )
+        .slice(start, end)
+        .map((m) => m.id);
+      // `key` is each id's place in the array.
+      return yield* sql`SELECT ${sql.literal(NOTE_COLUMNS)}
+        FROM json_each(${JSON.stringify(ids)}) p JOIN notes n ON n.id = p.value ORDER BY p.key`;
+    });
+
+  const list = ({ limit = 50, offset = 0, sort, ...query }: ListQuery = {}): Effect.Effect<
+    Note[]
+  > => {
+    const size = Math.min(limit, 500);
+    return searching(
       query,
       (from, filter) =>
         run(
           Effect.flatMap(
-            sql`SELECT ${sql.literal(NOTE_COLUMNS)} FROM ${from} ${filter}
-                ORDER BY n.updated_at DESC, n.rowid DESC LIMIT ${Math.min(limit, 500)} OFFSET ${offset}`,
+            sort
+              ? pageByProperty(from, filter, sort, [offset, offset + size])
+              : sql`SELECT ${sql.literal(NOTE_COLUMNS)} FROM ${from} ${filter} ${latestFirst}
+                    LIMIT ${size} OFFSET ${offset}`,
             (rows) => Effect.forEach(rows, decodeNote),
           ),
         ),
       [],
     );
+  };
 
   /** How many notes a search finds, every page of them. */
   const count = (query: ListQuery = {}): Effect.Effect<number> =>
@@ -176,6 +248,7 @@ export const makeNotes = (
       space,
       trash = false,
     }: ListQuery,
+    met: ReadonlyMap<string, string>,
     page?: string,
   ): [from: Fragment, filter: Fragment] => {
     const where = trash ? [] : [sql.literal(ALIVE)];
@@ -193,8 +266,16 @@ export const makeNotes = (
     if (author) where.push(authorIs(author));
     for (const a of notAuthors) where.push(sql`NOT (${authorIs(a)})`);
     for (const tag of tags) where.push(tagIs(tag));
-    for (const group of anyTags) where.push(sql.or(group.map(hasTag)));
-    for (const tag of notTags) where.push(sql`NOT ${hasTag(tag)}`);
+    // A property condition is met by one of the tags `meeting` found for it.
+    const carries = (pattern: string) => {
+      const found = met.get(pattern);
+      return found === undefined
+        ? hasTag(pattern)
+        : sql`EXISTS (SELECT 1 FROM json_each(n.tags)
+                WHERE value IN (SELECT value FROM json_each(${found})))`;
+    };
+    for (const group of anyTags) where.push(sql.or(group.map(carries)));
+    for (const tag of notTags) where.push(sql`NOT ${carries(tag)}`);
     // Down from the page, not through one in the trash (NOTE_COLUMNS reads its children as at
     // the top, so they are no longer under the page), unless the trash is asked for too.
     const alive = trash ? sql.literal("") : sql.literal("AND deleted_at IS NULL");
@@ -510,7 +591,7 @@ export const makeNotes = (
             updated_at: next.updated_at,
           })} WHERE id = ${note.id}`;
           // Always a distinct revision, never folded into an earlier edit: every rewrite shows in
-          // history and can be restored independently (#53).
+          // history and can be restored independently.
           const rev = yield* record(next, author, { fold: false });
           yield* activity.append({
             created_at: next.updated_at,

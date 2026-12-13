@@ -27,7 +27,7 @@ const body = fc.array(line, { maxLength: 15 }).map((lines) => lines.join("\n"));
 law("spaceDescription: single-line, bounded, never a heading or code fence", {
   statement:
     "For any markdown body, title and positive max length, spaceDescription never throws, returns a single trimmed line of at most max characters, never starts with markdown heading marks, and never duplicates the title alone.",
-  authority: "#26; src/shared/spaces.ts",
+  authority: "src/shared/spaces.ts",
   limits: "Bodies up to 15 lines, max up to 160.",
   inputs: fc.record({
     body,
@@ -100,7 +100,7 @@ const spaceArb: fc.Arbitrary<Space> = fc.record({
 law("sortSpaces: pinned first, then most recent activity, idempotent and non-mutating", {
   statement:
     "For any list of spaces, sortSpaces preserves every element, leaves the input untouched, is idempotent, places every pinned space before every unpinned space, and orders equal pin states by last_activity_at descending.",
-  authority: "#26; src/shared/spaces.ts",
+  authority: "src/shared/spaces.ts",
   limits: "Lists up to 25 spaces.",
   inputs: fc.array(spaceArb, { maxLength: 25 }),
   runs: 300,
@@ -172,7 +172,7 @@ law("sortSpaces: pinned first, then most recent activity, idempotent and non-mut
 law("summarizeSpace: checklist only when the space body has tasks and activity >= updated_at", {
   statement:
     "For any space body and timestamps, checklist is null iff the space note itself has zero markdown tasks, and last_activity_at is always at least both updated_at and max_descendant_updated_at.",
-  authority: "#26; src/shared/spaces.ts",
+  authority: "src/shared/spaces.ts",
   limits: "Bodies up to 15 lines.",
   inputs: fc.record({
     body,

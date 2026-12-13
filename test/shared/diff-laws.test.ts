@@ -1,4 +1,4 @@
-// Line diffs, three-way merges and unified diffs (src/shared/diff/) as laws (#80): generated texts
+// Line diffs, three-way merges and unified diffs (src/shared/diff/) as laws: generated texts
 // and edits, checked against models below that share no code with diff/.
 import { expect } from "bun:test";
 
@@ -66,7 +66,7 @@ const large = fc
 law("diffLines: replaying the diff turns a into b, with the fewest edits", {
   statement:
     "Replaying diffLines(a, b) against a consumes all of a and yields b; its equal lines are a longest common subsequence unless a and b differ by more than 1000 lines, where it keeps only the common head and tail; diffStats counts its inserts and deletes.",
-  authority: "#80; src/shared/diff/lines.ts",
+  authority: "src/shared/diff/lines.ts",
   limits: "Texts of up to 12 lines from a small alphabet, plus a few past the edit limit.",
   inputs: fc.oneof({ arbitrary: pair, weight: 30 }, { arbitrary: large, weight: 1 }),
   runs: 200,
@@ -144,7 +144,7 @@ const triple = text.chain((base) =>
 law("merge3: nothing either side added is lost", {
   statement:
     "merge3(b, b, x), merge3(b, x, b) and merge3(b, x, x) are x without a conflict; otherwise every line either side added is in the result, every line of the result comes from base, a side or a conflict marker, and markers appear exactly when a conflict is reported.",
-  authority: "#80; src/shared/diff/merge.ts merge3",
+  authority: "src/shared/diff/merge.ts merge3",
   limits:
     "Texts of up to 12 lines from a small alphabet without marker lines; where lines land is the next law's.",
   inputs: triple,
@@ -287,7 +287,7 @@ function edited({ base, sites }: Placed, who: "mine" | "theirs"): string {
 law("merge3: edits apart are kept, edits to the same lines are marked", {
   statement:
     "Edits to lines with an untouched line between them are all kept, in place, without a conflict; two inserts at one spot keep both, theirs first; edits to the same or overlapping lines are kept between conflict markers, mine then theirs, each with the base lines its side left in that stretch; a line both sides deleted is gone.",
-  authority: "#80; src/shared/diff/merge.ts merge3",
+  authority: "src/shared/diff/merge.ts merge3",
   limits:
     "Lines are unique, so the diff has one alignment (the previous law covers repeated lines); edits on neighbouring lines are only checked by one constructed input.",
   inputs: placed,
@@ -464,7 +464,7 @@ function contextFaults(hunks: Hunk[], length: number): string[] {
 law("unifiedDiff: the diff patches a into b", {
   statement:
     "unifiedDiff(a, b) is empty exactly when a equals b, never throws, and applied as a patch (headers, line numbers and context checked) turns a into b; each hunk has three lines of context, fewer only at an end of the text, and hunks whose context would touch are one.",
-  authority: "#80; src/shared/diff/unified.ts",
+  authority: "src/shared/diff/unified.ts",
   limits:
     "Texts of up to 12 lines, including lines that look like diff syntax; `\\ No newline at end of file` is not part of this format (a trailing newline is an empty last line).",
   inputs: pair,

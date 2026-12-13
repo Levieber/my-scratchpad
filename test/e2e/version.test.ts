@@ -20,7 +20,7 @@ describeE2E("the version", () => {
 
   test("the rail's footer names the commit the app was built from, linking to it", async () => {
     const page = await app.open(390);
-    // A phone's rail is the drawer behind ☰ (#113).
+    // A phone's rail is the drawer behind ☰.
     await page.getByRole("button", { name: "Open navigation" }).click();
     const link = rail(page)
       .locator("footer")
