@@ -1,5 +1,6 @@
-import * as Clock from "effect/Clock";
 // What the routes share: how a request is read and how a response or a refusal is written.
+
+import * as Clock from "effect/Clock";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as HttpRouter from "effect/http/HttpRouter";
@@ -303,10 +304,14 @@ export const positiveInt = (p: URLSearchParams, name: string) =>
 export const authorOf = (req: Request) =>
   req.headers["x-pad-author"]?.trim().slice(0, 64) || "human";
 
-export const page = (p: URLSearchParams) => ({
-  limit: Number(p.get("limit") ?? 50) || 50,
-  offset: Number(p.get("offset") ?? 0) || 0,
-});
+// A negative limit is no limit to SQLite, which would pass the cap, so it reads as none given.
+export const page = (p: URLSearchParams) => {
+  const limit = Number(p.get("limit") ?? 50);
+  return {
+    limit: limit > 0 ? limit : 50,
+    offset: Math.max(Number(p.get("offset") ?? 0) || 0, 0),
+  };
+};
 
 /** A true-or-false parameter, `fallback` when absent; anything else is a mistake. */
 export const readFlag = (p: URLSearchParams, name: string, fallback: boolean) =>

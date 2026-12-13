@@ -1,3 +1,5 @@
+// Browser client for the same HTTP API the CLI and agents use.
+
 import type { ActivityChange, ActivityEntry, RevertResult } from "@/shared/activity";
 import type { ExportArchive, ImportLimits, ImportResult } from "@/shared/archive";
 import type { Health } from "@/shared/build";
@@ -18,7 +20,6 @@ import type {
   ViewPatch,
 } from "@/shared/domain";
 import { readError } from "@/shared/errors";
-// Browser client for the same HTTP API the CLI and agents use.
 import { deviceTimeZone } from "@/shared/properties";
 import { timeZoneFor } from "@/shared/query";
 import type { Trash } from "@/shared/trash";

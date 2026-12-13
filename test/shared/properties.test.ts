@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import {
   dayIn,
+  isHalfCondition,
   isTimeZone,
   matcherOf,
   parseCondition,
@@ -45,6 +46,11 @@ describe("conditions", () => {
   test("only a readable operand makes a comparison", () => {
     for (const pattern of ["a<b", "a<", "amount:brl<0", "status:done", "<3", "a<999999999d"])
       expect(parseCondition(pattern)).toBeNull();
+  });
+
+  test("an arrow is a tag, not a comparison being typed", () => {
+    for (const pattern of ["a<", "a<=", "a>"]) expect(isHalfCondition(pattern)).toBe(true);
+    for (const pattern of ["a->", "=>", "a<b"]) expect(isHalfCondition(pattern)).toBe(false);
   });
 
   test("numbers and money", () => {

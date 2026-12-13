@@ -83,8 +83,11 @@ export function parseCondition(pattern: string): Condition | null {
     : null;
 }
 
-/** A comparison whose right side isn't typed yet (`due<`). */
-export const isHalfCondition = (pattern: string) => COMPARISON.exec(pattern)?.[3] === "";
+/** A comparison whose right side isn't typed yet (`due<`); an arrow (`a->`, `=>`) is a tag. */
+export const isHalfCondition = (pattern: string) => {
+  const [, name = "", , operand] = COMPARISON.exec(pattern) ?? [];
+  return operand === "" && !/[-=]$/.test(name);
+};
 
 /** Whether what a pattern matches changes with the day. */
 export function usesToday(pattern: string): boolean {
@@ -154,7 +157,7 @@ export type PropertySort = { by: string; desc: boolean };
 export function readSort(text: string): PropertySort | null {
   const desc = text.startsWith("-");
   const by = (desc ? text.slice(1) : text).trim().toLowerCase();
-  return by && !by.includes(":") ? { by, desc } : null;
+  return by && !by.startsWith("-") && !by.includes(":") ? { by, desc } : null;
 }
 
 const RANK = { date: 0, number: 1, money: 2, text: 3 } as const;
