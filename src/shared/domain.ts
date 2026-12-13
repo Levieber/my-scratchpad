@@ -7,7 +7,7 @@ import { NOTE_ID } from "./ids";
 import { type Layout, ROWS_BY, TABLE_COLUMNS } from "./layouts";
 import { LEGACY_KINDS } from "./reference";
 
-/** Retired (#25): what an older client may still send, read as the `reference` tag. */
+/** Retired: what an older client may still send, read as the `reference` tag. */
 export const LegacyKind = Schema.Literals(LEGACY_KINDS);
 export type LegacyKind = typeof LegacyKind.Type;
 

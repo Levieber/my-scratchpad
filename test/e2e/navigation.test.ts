@@ -1,4 +1,4 @@
-// Browser Back and Forward navigation (#148): stepping through pages, saved views, spaces,
+// Browser Back and Forward navigation: stepping through pages, saved views, spaces,
 // opening/closing notes, and following [[links]] while keeping URL and screen in sync without
 // polluting history on live search typing or clobbering popped entries.
 import { expect, test } from "bun:test";

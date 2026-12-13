@@ -1,4 +1,4 @@
-// Reviewing and undoing what agents change (#30): POST /api/activity/reviewed and /revert, and
+// Reviewing and undoing what agents change: POST /api/activity/reviewed and /revert, and
 // what each kind of change goes back to.
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 

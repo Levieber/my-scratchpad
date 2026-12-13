@@ -147,7 +147,7 @@ export function useApp({ prebuilt }: { prebuilt?: () => Promise<string> } = {}):
 
 /**
  * The list's requests (`GET /api/notes?…`): not a single note's, nor the pages under a page (the
- * rail's tree asks for the notes at the top, `?parent=none`, since #113).
+ * rail's tree asks for the notes at the top, `?parent=none`).
  */
 export const LIST = /\/api\/notes\?(?!.*parent=)/;
 
@@ -196,7 +196,7 @@ export const row = (page: Page, title: string) =>
     .filter({ has: page.getByRole("button", { name: title, exact: true }) });
 
 /**
- * Opens the note from its row in the list. A note takes the whole canvas (#113), so with one open
+ * Opens the note from its row in the list. A note takes the whole canvas, so with one open
  * the list is first brought back.
  */
 export async function openNote(page: Page, title: string) {
@@ -334,7 +334,7 @@ export const focused = (page: Page) =>
     const el = document.activeElement as HTMLElement | null;
     return {
       name: el?.getAttribute("aria-label") ?? el?.innerText ?? "",
-      // Named by its label, or by its heading (a PageSection's, since #113).
+      // Named by its label, or by its heading (a PageSection's).
       section: (() => {
         const s = el?.closest("section");
         const by = s?.getAttribute("aria-labelledby");

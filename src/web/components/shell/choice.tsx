@@ -110,7 +110,7 @@ export function Segmented<T extends string = string>({
 
 /**
  * A segment of a `Segmented` track: text, or an icon with its `aria-label`. `mark` sets one
- * segment apart whether chosen or not, with a dot under it (the view's own layout, #25); its name
+ * segment apart whether chosen or not, with a dot under it (the view's own layout); its name
  * says so too.
  */
 export function SegmentedItem({

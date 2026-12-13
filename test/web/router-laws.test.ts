@@ -1,4 +1,4 @@
-// Router laws (#148): arbitrary histories of page switches, saved views, opening/closing notes,
+// Router laws: arbitrary histories of page switches, saved views, opening/closing notes,
 // in-place search/layout replacements, and browser Back/Forward pops must keep the history stack
 // free of consecutive duplicates, never push on replace, and restore the exact route on every pop.
 import { describe, expect, test } from "bun:test";
@@ -117,7 +117,7 @@ law(
   {
     statement:
       "Every push navigation to a new URL appends one history entry (truncating forward entries); navigating to the current URL never pushes a duplicate; in-place query/layout/Space replacements never change stack length and are ignored off /notes; opening and closing a note keeps the search, view and Space it was opened from; a view is pending only when an address named it (opened at, or popped to), never because an in-app navigation did; every popstate restores the exact route of location without emitting push or replace, and walking Back to the start and Forward to the end visits every entry cleanly.",
-    authority: "#148, #25; src/web/lib/router.ts",
+    authority: "src/web/lib/router.ts",
     limits:
       "Single tab, pure Router state machine against FakeHistory (browser DOM/React wiring is in test/e2e/navigation.test.ts).",
     inputs: fc.record({

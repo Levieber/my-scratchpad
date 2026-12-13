@@ -202,7 +202,7 @@ export const MIGRATIONS: Migration[] = [
     ],
   },
   {
-    // Kinds are retired (#25): a reference is a note tagged `reference`. The tag is only added,
+    // Kinds are retired: a reference is a note tagged `reference`. The tag is only added,
     // after the others, and nothing else moves (not updated_at: no one edited the note). The kind
     // column stays, kept in step with the tag on every write, so the code before this still reads
     // the right kind; revisions keep theirs, and reading one adds the tag (shared/reference.ts).

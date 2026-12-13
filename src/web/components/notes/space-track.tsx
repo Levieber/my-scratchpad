@@ -16,7 +16,7 @@ const WORDS = {
 };
 
 /**
- * Which Space the notes keep to (#25): All, each Space the search holds notes in, or the notes in
+ * Which Space the notes keep to: All, each Space the search holds notes in, or the notes in
  * none. Shown only when there are two to choose between. Its choices come from the search in
  * every Space, as far as it was read before one was chosen (so cached): choosing one keeps the
  * others; the server narrows (`space=`), and the address keeps it. A track of more than a few

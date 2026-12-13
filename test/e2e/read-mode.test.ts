@@ -22,7 +22,7 @@ describeE2E("Read and Write", () => {
         "Trip\n\n- [ ] passport\n- [ ]\n- [x] charger\n\nend",
       ),
     );
-    // The note has the canvas (#113): its row, with the count, is back in the list.
+    // The note has the canvas: its row, with the count, is back in the list.
     await page.getByRole("button", { name: "Back to list" }).click();
     await row(page, "Trip").getByText("1/2").waitFor();
   });

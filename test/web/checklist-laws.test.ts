@@ -95,7 +95,7 @@ function expectedTasks(rows: Row[], reach: (state: State) => void = () => {}) {
 law("checklists: the tasks are the checkboxes outside code, and a tick changes only its own", {
   statement:
     "tasks() lists every checkbox item with text outside code fences, in order; progress counts them; toggleTask(body, n) flips the nth task's box and changes no other byte, changing `done` by one; toggling twice gives the body back, except that a box ticked as [X] comes back as [x]; any other n changes nothing (null).",
-  authority: "#81; src/shared/checklist.ts, src/web/lib/checklist-edit.ts",
+  authority: "src/shared/checklist.ts, src/web/lib/checklist-edit.ts",
   limits:
     "Bodies of up to 14 lines from a fixed set whose role is known; fences start at the line's first column.",
   inputs: fc.array(anyRow, { maxLength: 14 }),

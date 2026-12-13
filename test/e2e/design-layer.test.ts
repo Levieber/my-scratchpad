@@ -13,7 +13,7 @@ describeE2E("design layer DOM contract", () => {
       body: "- [x] Done\n- [ ] Todo",
       tags: ["contract", "status:todo"],
     });
-    // The list, then the note: since #113 a note takes the canvas, without the list beside it.
+    // The list, then the note: a note takes the canvas, without the list beside it.
     const page = await app.open(1280, "/?q=%23contract");
 
     // Open a note menu to verify data-open on both the trigger and popup, and data-highlighted.
@@ -48,7 +48,7 @@ describeE2E("design layer DOM contract", () => {
     expect(check.highlighted).toBe(true);
     expect(check.radioChecked).toBe(true);
 
-    // The note, on its own canvas (#113): its ticked box and its Read / Write tabs.
+    // The note, on its own canvas: its ticked box and its Read / Write tabs.
     await page.keyboard.press("Escape");
     await openNote(page, "Contract note");
     await page.getByPlaceholder("Title").waitFor();
@@ -86,7 +86,7 @@ describeE2E("design layer DOM contract", () => {
       expect(shape).toMatchObject({
         title: "Settings",
         focused: true,
-        // Shared and Trash moved to /shared and /trash in #115.
+        // Shared and Trash are their own pages, /shared and /trash.
         sections: ["Appearance", "Data", "About"],
         labels: ["uppercase", "uppercase", "uppercase"],
       });

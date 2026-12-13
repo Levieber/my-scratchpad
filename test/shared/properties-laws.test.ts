@@ -1,4 +1,4 @@
-// Comparisons and sorting of properties (src/shared/properties.ts, #28) as laws: values are
+// Comparisons and sorting of properties (src/shared/properties.ts) as laws: values are
 // generated as what they mean and spelled into tags, so the model never reads a tag back.
 import { expect } from "bun:test";
 
@@ -36,7 +36,7 @@ const holds = (a: number | string, op: (typeof OPS)[number], b: number | string)
 law("a comparison matches the values of a type it fits, and only those", {
   statement:
     "A date compares with dates; a plain number with numbers and money of any currency; money with money of its own currency.",
-  authority: "#28, Done when",
+  authority: "src/shared/properties.ts",
   limits: "February 2026 and amounts from -5 to 5; relative operands are example tests.",
   inputs: fc.record({ held: value, op: fc.constantFrom(...OPS), operand: value }),
   runs: 500,
@@ -64,7 +64,7 @@ const compare = (a: Meant, b: Meant, turn: 1 | -1): number => {
 law("a sort orders by each note's first value, ties as they came, without it last", {
   statement:
     "Notes order by their earliest value (dates, numbers, money by currency), descending turning values only; notes without the property come last; equal notes keep their order.",
-  authority: "#28, Done when and Decisions",
+  authority: "src/shared/properties.ts",
   limits: "Up to 8 notes of up to 2 values; text values are example tests.",
   inputs: fc.record({
     notes: fc.array(fc.array(value, { maxLength: 2 }), { maxLength: 8 }),
@@ -89,7 +89,7 @@ law("a sort orders by each note's first value, ties as they came, without it las
 
 law("readValue reads back what a date, number or amount was spelled from", {
   statement: "Spelling a value and reading it gives its type and value.",
-  authority: "#28, Done when",
+  authority: "src/shared/properties.ts",
   limits: "Two currencies, amounts with two decimals.",
   inputs: value,
   check: (v) => {

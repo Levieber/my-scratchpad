@@ -198,7 +198,7 @@ function data({ form, notes, views, pins, activity: acts, parts }: Input): unkno
 law("parseArchive: a good archive reads back whole, and a bad item costs only itself", {
   statement:
     "Every archive form this code knows (a version 1 array, a version 1 or 2 object) reads back with each good note, view and pin as written, minus fields it doesn't know, in order; each bad item is rejected alone, named by its part and position; a newer version is refused as unsupported, anything not an archive as invalid.",
-  authority: "#81; src/shared/archive.ts parseArchive, docs/export-format.md",
+  authority: "src/shared/archive.ts parseArchive, docs/export-format.md",
   limits:
     "Items from generators of every field's shape, and a fixed set of bad items; messages aren't compared, only which items were rejected.",
   inputs: fc.record<Input>({
@@ -382,7 +382,7 @@ law("parseArchive: a good archive reads back whole, and a bad item costs only it
 law("parseArchive: any JSON is read or refused, never thrown", {
   statement:
     "For any JSON value, and any object shaped like an archive with arbitrary parts, parseArchive returns an answer: refused as invalid or unsupported, or read with every item of every list either kept or rejected.",
-  authority: "#81; src/shared/archive.ts parseArchive",
+  authority: "src/shared/archive.ts parseArchive",
   limits: "JSON values (what an upload parses to); no getters or prototypes.",
   inputs: fc.oneof(
     fc.jsonValue(),

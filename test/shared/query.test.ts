@@ -27,7 +27,7 @@ describe("parseQuery", () => {
   });
 });
 
-// Kinds were retired (#25): a reference is a note tagged `reference`. A `kind:` already written
+// Kinds were retired: a reference is a note tagged `reference`. A `kind:` already written
 // (a saved view, a pad-view block in a note, a link) still finds what it found, as that tag.
 describe("kind:, read as the reference tag", () => {
   test("kind:reference needs the tag, kind:note leaves it out", () => {
@@ -88,7 +88,7 @@ describe("toggleToken", () => {
   });
 });
 
-describe("operators for views (#24)", () => {
+describe("operators for views", () => {
   test("in: takes a page id or title, quoted when it has spaces", () => {
     expect(parseQuery("in:abc123 seo")).toEqual({ text: "seo", in: "abc123", tags: [] });
     expect(parseQuery('in:"Home renovation" #todo')).toEqual({

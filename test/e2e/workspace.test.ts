@@ -1,4 +1,4 @@
-// The 1 + 3 Hybrid frame around the notes (#113): the workspace rail beside one page from `wide`
+// The 1 + 3 Hybrid frame around the notes: the workspace rail beside one page from `wide`
 // up, a drawer behind ☰ below it, and the notes views on `Page` (header, toolbar, one column).
 import { expect, test } from "bun:test";
 
@@ -118,7 +118,7 @@ describeE2E("the workspace", () => {
     await rail(page).waitFor();
   });
 
-  test("the rail's Pages holds every page, however many notes sit at the top, asking for pages only (#134)", async () => {
+  test("the rail's Pages holds every page, however many notes sit at the top, asking for pages only", async () => {
     const old = await app.api.create({ title: "Oldest page", body: "", tags: [] });
     await app.api.create({ title: "Under the oldest", body: "", tags: [], parent_id: old.id });
     // More than the 200 most recently changed notes at the top, all newer than the page.
@@ -137,7 +137,7 @@ describeE2E("the workspace", () => {
     expect(tops.filter((url) => !url.includes("pages=true"))).toEqual([]);
   }, 60_000);
 
-  test("closing a note brings the list back where it was scrolled to, not to the top (#134)", async () => {
+  test("closing a note brings the list back where it was scrolled to, not to the top", async () => {
     for (let i = 0; i < 60; i++) await app.api.create({ title: `Kept ${i}`, tags: ["kept"] });
     const page = await app.open(1280, "/?q=%23kept");
     await row(page, "Kept 59").waitFor();
@@ -183,7 +183,7 @@ describeE2E("the workspace", () => {
     expect(await page.getByPlaceholder("Title").count()).toBe(0);
   });
 
-  // #133's rail filled the window at exactly 721 px: `max-wide:` was built as
+  // The rail once filled the window at exactly 721 px: `max-wide:` was built as
   // `max-width: 720.999px`, which Chrome rounds to 721 px, so the phone's rules held there too.
   test("at 720 px the rail is a drawer, at 721 px it sits beside the page; neither scrolls sideways", async () => {
     const page = await app.open(720);
@@ -280,7 +280,7 @@ describeE2E("the workspace", () => {
     await rail(page).getByRole("link", { name: "Tracked things" }).waitFor();
   });
 
-  // #133 put the header and toolbar in the list's column too, so they jumped whenever the layout
+  // An earlier layout put the header and toolbar in the list's column too, so they jumped whenever the layout
   // changed. Now one frame holds every layout: it's centred already, so none sits narrower in it.
   test("the header and toolbar never move between layouts, and every layout fills the frame under them", async () => {
     const top = await app.api.create({ title: "Wide or not", body: "", tags: [] });

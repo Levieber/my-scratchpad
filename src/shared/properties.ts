@@ -1,5 +1,5 @@
 /**
- * Properties (#28): a prefixed tag read as a name and a typed value (`amount:brl-42.50`), and how
+ * Properties: a prefixed tag read as a name and a typed value (`amount:brl-42.50`), and how
  * search compares and sorts them. A value's type comes from its text alone, so nothing is
  * configured and there is nothing to migrate.
  */

@@ -1,4 +1,4 @@
-// What a Board's columns and the Sections' groups share beyond their notes (#25): each group's
+// What a Board's columns and the Sections' groups share beyond their notes: each group's
 // rules (at most so many notes, show only the latest), the search that opens one group whole, and
 // the Spaces the notes sit in, for the Space track and a board's lanes. Pure, so tested without React.
 import {

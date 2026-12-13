@@ -10,7 +10,7 @@ import { SPACE_TAG } from "@/shared/spaces";
 import { TRASH_DAYS } from "@/shared/trash";
 import { VERSION } from "@/shared/version";
 
-// Retired (#25): a reference is a note tagged `reference`. Still read where an older client may
+// Retired: a reference is a note tagged `reference`. Still read where an older client may
 // send it, as that tag; never answered.
 const legacyKind = {
   type: "string",

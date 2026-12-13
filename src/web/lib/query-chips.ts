@@ -46,7 +46,7 @@ export function operatorChips(q: string): OperatorChip[] {
       if (/[|*]/.test(token) || patterns.some(parseCondition)) add(tagLabel(patterns), false);
     } else if (token.startsWith("-#")) add(tagLabel(tagPatterns(token.slice(1))), true);
     else if (/^-?kind:/.test(lower)) {
-      // Retired (#25): read as the tag, as the search reads it.
+      // Retired: read as the tag, as the search reads it.
       const excluded = lower.startsWith("-");
       const needsTag = kindNeedsTag(lower.slice(excluded ? 6 : 5), excluded);
       if (needsTag !== null) add(`#${REFERENCE_TAG}`, !needsTag);

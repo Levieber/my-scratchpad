@@ -2,7 +2,7 @@
 // script can run it.
 import type { Locator, Page } from "playwright-core";
 
-/** The workspace rail (#113): beside the page from `wide` up; on a phone, the drawer behind ☰. */
+/** The workspace rail: beside the page from `wide` up; on a phone, the drawer behind ☰. */
 export const rail = (page: Page) => page.getByRole("complementary", { name: "Workspace" });
 
 /** Waits out `l` sliding or fading in: measured before that ends, it is a few pixels off. */

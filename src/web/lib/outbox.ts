@@ -38,7 +38,7 @@ const STALE = "stale";
 type Storage = Pick<globalThis.Storage, "getItem" | "setItem">;
 
 /**
- * Fields as this device stored them. An edit queued before kinds were retired (#25) carries a
+ * Fields as this device stored them. An edit queued before kinds were retired carries a
  * `kind` beside tags read before the migration gave every reference its tag: the kind becomes the
  * tag again, or sending those tags would take it off.
  */

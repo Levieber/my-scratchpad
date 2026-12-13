@@ -1,5 +1,5 @@
 // The layouts this device keeps: the one it shows a search in when no view chose one, and, for
-// each saved view, the one this device shows it in instead of the view's own (#25). Per device,
+// each saved view, the one this device shows it in instead of the view's own. Per device,
 // like the editor's mode; storage failing (private mode) means the defaults.
 import { DEFAULT_LAYOUT, isLayout, isObject, type Layout } from "@/shared/layouts";
 import { Store } from "@/web/lib/store";

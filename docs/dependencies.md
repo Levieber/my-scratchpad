@@ -20,7 +20,7 @@ the rules below that a file can show.
   checker (`@ui-sdk/core/testing`'s `checkPattern`, which the e2e tests bundle and run in the real
   browser, `test/e2e/a11y.ts`): it has no dependencies of its own and needs no other runner. Nothing
   in `src/` imports it (`test/architecture.test.ts` fails if something does); the library itself is
-  reconsidered at its 1.0 (#90). It is a beta, so its exact pin matters more than most: a bump that
+  reconsidered at its 1.0. It is a beta, so its exact pin matters more than most: a bump that
   changes what the checker reports shows in `test/e2e/patterns.test.ts`.
 - **No install scripts.** Bun runs a dependency's lifecycle scripts only when `trustedDependencies` in
   `package.json` names it; nothing does today (`bun pm untrusted` lists the candidates). Trusting one

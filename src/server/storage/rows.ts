@@ -23,7 +23,7 @@ const NoteRow = Schema.Struct({
 });
 // A revision from before kinds were retired says `reference` in its kind column, not its tags.
 // The column is still written on every write (kindOf), notes' and revisions', in step with the
-// tags, so code from before #25 still reads the right kind after a revert.
+// tags, so code from before kinds were retired still reads the right kind after a revert.
 const RevisionRow = Schema.Struct({
   ...FullRevision.fields,
   tags: StoredTags,

@@ -10,7 +10,7 @@ import { TRASH_DAYS } from "@/shared/trash";
 
 import { Notes } from "./tools";
 
-// Links an agent writes name their notes by id, so a rename leaves them pointing at them (#27).
+// Links an agent writes name their notes by id, so a rename leaves them pointing at them.
 const byId = { links: "id" } as const;
 
 // Keep list output compact; full bodies only via scratchpad_get.

@@ -48,7 +48,7 @@ export default defineConfig({
       },
     },
     {
-      // A PWA file over ~200 lines of code is doing two things: split it (issue #3). Comments
+      // A PWA file over ~200 lines of code is doing two things: split it. Comments
       // don't count, so explaining a decision never pushes a file over.
       files: ["src/web/**/*.{ts,tsx}"],
       rules: {

@@ -134,7 +134,7 @@ describe("notes API", () => {
     expect((await call("GET", "/api/notes")).data[0].progress).toEqual({ done: 2, total: 3 });
   });
 
-  // Kinds were retired (#25): a reference is a note tagged `reference`. An older client may still
+  // Kinds were retired: a reference is a note tagged `reference`. An older client may still
   // send `kind`, and it means that tag; nothing answers with one.
   test("no note has a kind; a request's kind adds or removes the reference tag", async () => {
     const { data: n } = await call("POST", "/api/notes", { body: "a note", tags: ["seo"] });
@@ -1575,7 +1575,7 @@ describe("HTTP standards", () => {
   });
 });
 
-describe("links=id on a write (#27)", () => {
+describe("links=id on a write", () => {
   const withTarget = async () => {
     const target: Note = (await call("POST", "/api/notes", { title: "Launch plan", body: "x" }))
       .data;

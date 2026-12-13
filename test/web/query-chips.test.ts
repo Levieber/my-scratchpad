@@ -20,7 +20,7 @@ describe("operatorChips", () => {
     ]);
   });
 
-  // Kinds are retired (#25), but old views and note bodies still say `kind:`: it reads as the tag,
+  // Kinds are retired, but old views and note bodies still say `kind:`: it reads as the tag,
   // and with no Kind filter left to show it, a chip does.
   test("a retired kind shows as the tag it reads as; a kind that never was, as nothing", () => {
     expect(operatorChips("kind:Reference -kind:note kind:recipe")).toEqual([

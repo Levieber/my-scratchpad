@@ -1,4 +1,4 @@
-// #25 in a real browser: the Sections layout, a group's limit and latest, "Move to", a view's
+// In a real browser: the Sections layout, a group's limit and latest, "Move to", a view's
 // layout kept per device, the Space track, a board's rows by Space, and the address that opens
 // all of it again.
 import { expect, test } from "bun:test";

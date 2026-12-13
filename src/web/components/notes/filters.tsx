@@ -2,7 +2,7 @@ import { operatorValue, setOperator } from "@/shared/query";
 import { Segmented, SegmentedItem } from "@/web/components/shell/choice";
 import { useSearch } from "@/web/hooks/search.hook";
 
-// Each filter is an operator and its values: "author:" is anyone. (A reference is a tag, #25:
+// Each filter is an operator and its values: "author:" is anyone. (A reference is a tag:
 // the tag filter below finds them.)
 const FILTERS = [
   {

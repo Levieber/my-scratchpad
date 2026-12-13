@@ -100,7 +100,7 @@ describe("revisions", () => {
     expect(n.created_at).toBe("2026-09-29T10:00:01.000Z");
   });
 
-  // Kinds were retired (#25), but the column stays and follows the tag, so code from before still
+  // Kinds were retired, but the column stays and follows the tag, so code from before still
   // reads the right kind after a revert.
   test("the retired kind column keeps step with the reference tag, on notes and revisions", async () => {
     const { store, advance } = await clockedStore();

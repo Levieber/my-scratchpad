@@ -18,7 +18,7 @@ type Check<I, O, S> =
 type Law<I, O, S extends string> = Check<I, O, S> & {
   /** What the law claims. */
   statement: string;
-  /** On whose word: an issue, a doc, the module's own contract. */
+  /** On whose word: a doc, or the module's own contract. */
   authority: string;
   /** What it doesn't cover, so a passing run isn't read as more than it is. */
   limits: string;

@@ -35,7 +35,7 @@ describeE2E("a busy scratchpad", () => {
     await seedMany();
     const page = await app.open(1280, "/?q=%23scroll");
     await eventually(async () => expect(await rows(page)).toBe(50));
-    // The notes' page body is what scrolls (#113), the list in it.
+    // The notes' page body is what scrolls, the list in it.
     const body = page.locator("[data-slot=pad-page-body]");
     await eventually(async () => {
       await body.evaluate((el) => el.scrollTo(0, el.scrollHeight));
@@ -82,7 +82,7 @@ describeE2E("a busy scratchpad", () => {
     expect(await inline.filter({ hasText: "#tail-25" }).getAttribute("aria-pressed")).toBe("true");
   }, 30_000);
 
-  // Since #113 the views are the rail's places, every one of them: the rail scrolls, so none is
+  // The views are the rail's places, every one of them: the rail scrolls, so none is
   // behind a "+N views" chip any more.
   test("every saved view is a place in the rail, and the one in force is the current one", async () => {
     for (let i = 1; i <= 9; i++)

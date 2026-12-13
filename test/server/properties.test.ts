@@ -1,4 +1,4 @@
-// Search comparisons and sorting by property through the API (#28).
+// Search comparisons and sorting by property through the API.
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 
 import { type TestServer, testServer } from "@test/support";

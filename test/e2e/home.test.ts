@@ -1,4 +1,4 @@
-// Home and Spaces hub (#26): `/` front door with quick-search, Spaces cards, Views strip and
+// Home and Spaces hub: `/` front door with quick-search, Spaces cards, Views strip and
 // Recent notes; `/notes` for All notes; legacy `/?…` links preserved; every screen size checked.
 import { expect, test } from "bun:test";
 

@@ -581,7 +581,7 @@ export const makeNotes = (
             updated_at: next.updated_at,
           })} WHERE id = ${note.id}`;
           // Always a distinct revision, never folded into an earlier edit: every rewrite shows in
-          // history and can be restored independently (#53).
+          // history and can be restored independently.
           const rev = yield* record(next, author, { fold: false });
           yield* activity.append({
             created_at: next.updated_at,
