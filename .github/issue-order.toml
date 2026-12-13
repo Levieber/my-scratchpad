@@ -8,13 +8,24 @@
 labels = ["ready"]
 exclude_labels = ["in progress", "needs-decision", "blocked"]
 
-# Priority: P1 first; an issue without one comes after those with one.
+# Bugs before everything else.
+[[sort]]
+by = "label"
+labels = ["bug"]
+
+# Then the milestone, ordered by the number its title starts with
+# ("1 · …", "2 · …"); an issue without one comes after those with one.
+[[sort]]
+by = "milestone"
+order_by = "title"
+
+# Within a milestone, priority: P1 first; an issue without one comes after.
 [[sort]]
 by = "label"
 labels = ["P1", "P2", "P3"]
 
 # Within a priority, the build order of its series ("in build order: #a → #b"
-# after the body's ---, one line per series). It beats priority: an issue waits
+# after the body's ---, one line per series). It beats all of the above: an issue waits
 # for the open issues before it in every series, which come first, and one that
 # waits for an issue the filter skips is skipped too.
 [[sort]]
