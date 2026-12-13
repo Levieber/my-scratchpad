@@ -1,7 +1,6 @@
 // Settings' time zone: what today means in a search, from the device's zone or one chosen here.
 import { expect, test } from "bun:test";
 
-import { patternProblems } from "@test/e2e/a11y";
 import { describeE2E, eventually, useApp } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
@@ -41,16 +40,5 @@ describeE2E("time zone", () => {
     await pick(page, "tokyo", "Asia/Tokyo");
     await pick(page, "", /^Automatic/);
     expect(await picker(page).textContent()).toContain("Automatic");
-  });
-
-  test("the picker holds its patterns", async () => {
-    const page = await app.open(1280, "/settings");
-    await picker(page).click();
-    // Narrowed: the check walks every radio with the arrow keys.
-    await page.getByRole("searchbox", { name: "Find a time zone" }).fill("europe/l");
-    expect(
-      await patternProblems(page, '[role=radiogroup][aria-label="Time zones"]', "radio-group"),
-    ).toEqual([]);
-    expect(await patternProblems(page, "[role=dialog]", "dialog")).toEqual([]);
   });
 });

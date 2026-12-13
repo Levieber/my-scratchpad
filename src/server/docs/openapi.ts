@@ -1654,7 +1654,7 @@ export const openapi = {
         operationId: "readShared",
         summary: "A shared note, for anyone holding its link: no token needed",
         description:
-          "What the page `/s/<token>` shows. Answered with `Cache-Control: no-store`, so a revoked link stops working everywhere at once.",
+          "What the page `/s/<token>` shows. A `tz` the server doesn't know reads as UTC. Answered with `Cache-Control: no-store`, so a revoked link stops working everywhere at once.",
         security: [{}],
         parameters: [
           { name: "token", in: "path", required: true, schema: { type: "string" } },
@@ -1665,7 +1665,6 @@ export const openapi = {
             description: "The note as it is now",
             ...json({ $ref: "#/components/schemas/SharedNote" }),
           },
-          400: error("invalidParam"),
           404: error("shareNotFound: revoked, the note deleted, or never a link"),
         },
       },

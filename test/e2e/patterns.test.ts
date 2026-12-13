@@ -155,6 +155,17 @@ describeE2E("WAI-ARIA patterns", () => {
     expect(await patternProblems(page, OPEN_DIALOG, "dialog")).toEqual([]);
   });
 
+  test("Settings' time zone picker: its popover, and the choice in it", async () => {
+    const page = await app.open(1280, "/settings");
+    await page.getByRole("button", { name: /^Time zone/ }).click();
+    // Narrowed: the check walks every radio with the arrow keys.
+    await page.getByRole("searchbox", { name: "Find a time zone" }).fill("europe/l");
+    expect(
+      await patternProblems(page, '[role=radiogroup][aria-label="Time zones"]', "radio-group"),
+    ).toEqual([]);
+    expect(await patternProblems(page, OPEN_DIALOG, "dialog")).toEqual([]);
+  });
+
   test("History's tabs", async () => {
     const note = await app.api.create({ title: "Tabs", body: "one" });
     await app.api.update(note.id, { body: "two" }, "someone-else");

@@ -316,5 +316,6 @@ test("an embedded view's relative dates are read in the visitor's time zone", as
     ((await visit(`${s.path}${query}`)).data as SharedNote).embeds[0]!.notes.length;
   expect(await shown("")).toBe(1);
   expect(await shown("?tz=America%2FSao_Paulo")).toBe(0);
-  expect((await visit(`${s.path}?tz=Nowhere`)).status).toBe(400);
+  // A visitor can't correct the zone their browser names, so one the server lacks reads as UTC.
+  expect(await shown("?tz=Nowhere")).toBe(1);
 });

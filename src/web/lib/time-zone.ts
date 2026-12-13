@@ -5,7 +5,7 @@ import { Store } from "@/web/lib/store";
 
 const KEY = "pad-time-zone";
 
-const stored = () => {
+export const storedZone = () => {
   try {
     const zone = localStorage.getItem(KEY);
     return zone && isTimeZone(zone) ? zone : "";
@@ -15,7 +15,7 @@ const stored = () => {
 };
 
 /** The zone chosen on this device; empty for the device's own. */
-export const chosenTimeZone = new Store<string>(stored());
+export const chosenTimeZone = new Store<string>(storedZone());
 chosenTimeZone.subscribe(() => {
   try {
     localStorage.setItem(KEY, chosenTimeZone.get());

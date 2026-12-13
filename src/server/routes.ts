@@ -319,7 +319,10 @@ export const routes = (
           {
             GET: Effect.gen(function* () {
               const { token: shared = "" } = yield* HttpRouter.params;
-              const zone = yield* readTimeZone(searchParams(yield* request));
+              // A visitor can't correct the zone their browser names, so one unknown here is UTC.
+              const zone = yield* readTimeZone(searchParams(yield* request)).pipe(
+                Effect.orElseSucceed(() => "UTC"),
+              );
               return HttpServerResponse.jsonUnsafe(yield* sharedNote(store, shared, zone), {
                 headers: { "cache-control": "no-store" },
               });
