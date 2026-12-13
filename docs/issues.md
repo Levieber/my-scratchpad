@@ -11,6 +11,7 @@ An issue is the contract its pull request is checked against. Write it so that s
 ## Shape
 
 - **One issue, one pull request.** Bigger work becomes a series of issues, each shippable alone.
+- **Nothing put off is left in passing.** What an issue, or the work on it, leaves for later is either filed as its own issue and linked (`#N`), or written as not wanted. A "later" with neither is lost once the issue closes.
 - **Title**: the outcome in plain words, as a person would ask for it ("Due dates", "Links that survive renames"); no prefix.
 - **Labels** (what each means: [implementing.md](implementing.md#labels)): the kind (`enhancement`, `bug`, `documentation`, plus `accessibility` where it applies); a priority (`P1`, `P2`, `P3`), which the maintainer sets; `ready` only when nothing is left to decide, else `needs-decision`; `blocked` only while it waits on something no open issue here tracks (access, a release outside the repo), since a wait on another issue is a series line (below).
 
