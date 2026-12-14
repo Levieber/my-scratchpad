@@ -20,7 +20,7 @@
     "pr:assets": "bun scripts/pr-assets.ts",
     "screenshots:busy": "bun scripts/busy-screenshots.ts",
     "start:mcp": "sh scripts/start.sh mcp",
-    "lint": "bun run --parallel \"lint:check:*\"",
+    "lint": "bun run --parallel --no-exit-on-error \"lint:check:*\"",
     "lint:check:quality": "oxlint --disable-nested-config --ignore-pattern=\".railway/**\"",
     "lint:check:styles": "oxfmt --check",
     "lint:check:deps": "knip-bun",
