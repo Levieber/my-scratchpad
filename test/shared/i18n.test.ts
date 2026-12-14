@@ -14,6 +14,25 @@ const missing = (a: unknown, b: unknown) => {
   return shape(a).filter((text) => !has.has(text));
 };
 
+/** What the texts that need more than numbers are filled with. */
+const ARGS: Record<string, unknown[]> = {
+  "transfer.tally": ["note", 2, 2],
+  "transfer.tooLarge": ["70.5", "64.0"],
+  "views.aLayout": ["board"],
+  "agents.list": [["«a»", "«b»"]],
+};
+
+/** Each text's path and words, the parameterised ones filled in with `n`. */
+const texts = (value: unknown, n: number, path = ""): [string, string][] => {
+  if (typeof value === "string") return [[path, value]];
+  if (typeof value === "function") {
+    const args = ARGS[path] ?? Array.from({ length: value.length }, () => n);
+    return [[path, String((value as (...all: unknown[]) => unknown)(...args))]];
+  }
+  if (typeof value !== "object" || value === null) return [];
+  return Object.entries(value).flatMap(([key, v]) => texts(v, n, path ? `${path}.${key}` : key));
+};
+
 describe("dictionaries", () => {
   test("the comparison finds a text one side lacks", () => {
     expect(missing({ a: "x", b: { c: "y" } }, { a: "x", b: {} })).toEqual([".b.c:string"]);
@@ -35,30 +54,30 @@ describe("dictionaries", () => {
       "settings.app",
       "home.spaces",
       "notes.space",
-      "notes.spaces",
       "notes.spaceLabel",
       "views.layout",
       "views.layoutIs",
       "groups.checklist",
       "groups.columnsExample",
       "groups.tagsExample",
-      "write.checklist",
-      "write.link",
       "history.diff",
+      "shell.emptySearch",
+      "editor.item",
     ]);
-    /** Each plain text's path and words. */
-    const texts = (value: unknown, path: string): [string, string][] =>
-      typeof value === "string"
-        ? [[path, value]]
-        : typeof value === "object" && value !== null
-          ? Object.entries(value).flatMap(([key, v]) => texts(v, path ? `${path}.${key}` : key))
-          : [];
-    const english = new Map(texts(en.web, ""));
+    const english = new Map(texts(en.web, 2));
     expect(
-      texts(ptBR.web, "").flatMap(([path, text]) =>
+      texts(ptBR.web, 2).flatMap(([path, text]) =>
         text === english.get(path) && !borrowed.has(path) ? [`${path}: ${text}`] : [],
       ),
     ).toEqual([]);
+  });
+
+  test("the PWA's parameterised texts fill in, for one and for several", () => {
+    for (const t of [en, ptBR])
+      for (const n of [0, 1, 2]) {
+        const broken = texts(t.web, n).filter(([, text]) => /undefined|NaN|\[object/.test(text));
+        expect(broken).toEqual([]);
+      }
   });
 
   test("every error code has a text in every language", () => {
