@@ -1,7 +1,11 @@
+import { activity as words } from "@/shared/i18n/en/activity";
+
 // The activity log: every write to the scratchpad, recorded with who made it, when, what it
 // touched, and what undoing it needs; how its entries group into sessions and what each is called.
 // Pure, safe for the PWA too.
 import type { LinkedNote, NoteDiff } from "./domain";
+
+type Words = typeof words;
 
 /** Every write the activity log records. */
 export const ACTIVITY_ACTIONS = [
@@ -75,19 +79,18 @@ export type ActivityChange = {
 };
 
 /** Why a change wasn't undone, as a person reads it. */
-export const REVERT_REASONS = {
-  changedSince: "It was changed again since: undo this one by hand",
-  deletedForGood:
-    "It was deleted for good, which can't be reverted: only a backup still has it (docs/backups.md)",
-  inTrash: "It is in Recently deleted: restore it first",
-  noEarlierVersion: "The scratchpad has no version from before this change",
-  linkGone: "The link that brought it in is gone: share this one by hand",
-  pageGone: "The page it was under is gone, or is under it now",
-  pinLimit: "Every pin is taken: unpin a note first",
-  nameTaken: "Another view has its name now",
-} as const;
+export const REVERT_REASONS = words.reasons;
 
-export type RevertReason = keyof typeof REVERT_REASONS;
+/** Each is a `reason` of the API; the dictionaries word them all. */
+export type RevertReason =
+  | "changedSince"
+  | "deletedForGood"
+  | "inTrash"
+  | "noEarlierVersion"
+  | "linkGone"
+  | "pageGone"
+  | "pinLimit"
+  | "nameTaken";
 
 /** A change left as it is, for a person to undo by hand: why, and what it did. */
 export type RevertConflict = ActivityChange & {
@@ -166,50 +169,39 @@ export function inWholeSessions(entries: readonly ActivityEntry[]): ActivityEntr
 export const isViewChange = (entry: Pick<ActivityEntry, "action">) =>
   entry.action.startsWith("view.");
 
-/** What was done, then (for some) how, around what it was done to. */
-const VERBS: Record<ActivityAction, [verb: string, how?: string]> = {
-  "note.create": ["Created"],
-  "note.import": ["Imported"],
-  "note.edit": ["Edited"],
-  "note.delete": ["Deleted"],
-  "note.restore": ["Restored"],
-  "note.purge": ["Deleted", "for good"],
-  "note.share": ["Shared"],
-  "note.unshare": ["Stopped sharing"],
-  "note.pin": ["Pinned"],
-  "note.unpin": ["Unpinned"],
-  "view.create": ["Created the view"],
-  "view.update": ["Changed the view"],
-  "view.delete": ["Deleted the view"],
-  "view.restore": ["Restored the view"],
-  "view.purge": ["Deleted the view", "for good"],
-};
-
 /** A change in words, in parts: `Edited`, `"Plan"` (or `a note`, its name gone), and how. */
-export function changeWords(entry: Pick<ActivityEntry, "action" | "detail" | "title">) {
-  const [verb, how] = VERBS[entry.action];
+export function changeWords(
+  entry: Pick<ActivityEntry, "action" | "detail" | "title">,
+  t: Words = words,
+) {
+  const [verb, how] = t.verbs[entry.action];
   const moved =
     entry.action === "note.edit" &&
     entry.detail?.revision_id === undefined &&
     entry.detail?.previous_parent_id !== undefined;
-  const named = entry.title === null ? null : entry.title || "Untitled";
-  return { verb: moved ? "Moved" : verb, named, how };
+  const named = entry.title === null ? null : entry.title || t.untitled;
+  return { verb: moved ? t.moved : verb, named, how };
 }
 
 /** A change in words: `Edited "Plan"`. */
-export function changeName(entry: Pick<ActivityEntry, "action" | "detail" | "title">) {
-  const { verb, named, how } = changeWords(entry);
-  const what =
-    named !== null ? `"${named}"` : isViewChange(entry) ? "(its name is gone)" : "a note";
+export function changeName(
+  entry: Pick<ActivityEntry, "action" | "detail" | "title">,
+  t: Words = words,
+) {
+  const { verb, named, how } = changeWords(entry, t);
+  const what = named !== null ? `"${named}"` : isViewChange(entry) ? t.nameGone : t.aNote;
   return [verb, what, how].filter(Boolean).join(" ");
 }
 
 /** Changes' names by their ids, each its own among them: `Edited "Plan" (2 of 3)`. */
-export function changeNames(entries: readonly ActivityEntry[]): ReadonlyMap<number, string> {
-  const alike = Map.groupBy(entries, changeName);
+export function changeNames(
+  entries: readonly ActivityEntry[],
+  t: Words = words,
+): ReadonlyMap<number, string> {
+  const alike = Map.groupBy(entries, (e) => changeName(e, t));
   return new Map(
     [...alike].flatMap(([name, same]) =>
-      same.map((e, i) => [e.id, same.length > 1 ? `${name} (${i + 1} of ${same.length})` : name]),
+      same.map((e, i) => [e.id, same.length > 1 ? t.numbered(name, i + 1, same.length) : name]),
     ),
   );
 }
@@ -218,30 +210,30 @@ export function changeNames(entries: readonly ActivityEntry[]): ReadonlyMap<numb
 export const canRevert = ({ action }: Pick<ActivityEntry, "action">) =>
   action !== "note.purge" && action !== "view.purge";
 
-const shown = (value: unknown) =>
+const shown = (value: unknown, t: Words) =>
   value === undefined || value === null || value === ""
-    ? "none"
+    ? t.none
     : typeof value === "string"
       ? value
       : JSON.stringify(value);
 
 /** What a change did to a note's page and a view's settings: each with its value before and after. */
-export function fieldsOf({ move, view }: Pick<ActivityChange, "move" | "view">) {
+export function fieldsOf({ move, view }: Pick<ActivityChange, "move" | "view">, t: Words = words) {
   const fields: Record<string, { from: string; to: string }> = {};
   const add = (name: string, from: unknown, to: unknown) => {
-    const was = shown(from);
-    const is = shown(to);
+    const was = shown(from, t);
+    const is = shown(to, t);
     if (was !== is) fields[name] = { from: was, to: is };
   };
   if (move) {
-    const page = (p: typeof move.from) => (p ? (p.title ?? "a page deleted since") : "the top");
-    add("page", page(move.from), page(move.to));
+    const page = (p: typeof move.from) => (p ? (p.title ?? t.pageDeleted) : t.top);
+    add(t.fields.page, page(move.from), page(move.to));
   }
   if (view?.to) {
     const { from, to } = view;
-    add("name", from.name, to.name);
-    add("search", from.query, to.query);
-    add("layout", from.layout, to.layout);
+    add(t.fields.name, from.name, to.name);
+    add(t.fields.search, from.query, to.query);
+    add(t.fields.layout, from.layout, to.layout);
     for (const key of new Set([...Object.keys(from.options), ...Object.keys(to.options)]))
       add(key, from.options[key], to.options[key]);
   }

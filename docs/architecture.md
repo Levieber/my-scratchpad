@@ -13,7 +13,7 @@ src/
   server.ts, cli.ts, mcp.ts, mcp-http.ts   The API, `pad`, the MCP server over stdio (coding agents) and over HTTP (hosted clients).
   services.ts   The API and the MCP server over HTTP in one process, the latter calling the API over loopback: what Railway runs.
   shared/       Pure code every process uses, the PWA included: the API's shapes as Schemas (domain.ts), error codes (errors.ts),
-                the export archive (archive.ts), the search language (query.ts), the markdown dialect (markdown.ts), checklists,
+                the texts of each language (i18n/), the export archive (archive.ts), the search language (query.ts), the markdown dialect (markdown.ts), checklists,
                 links, embeds, layouts, diffs and merges. Imports no process and no node:/bun.
   server/       The HTTP API: routes.ts (one `resource` per path), resource.ts, http.ts (reading requests, answering),
                 docs/ (openapi.ts at /openapi.json, llms.ts at /llms.txt), pages.ts (the PWA under its CSP).
@@ -65,6 +65,10 @@ Every non-2xx body is `{ "error": "<code>", "message": "<english>" }`. The code 
 - A defect (a bug, a broken database) is logged and answered with `500 internal`.
 
 Clients get `ApiError` (`client/client.ts`) carrying the status and code; the PWA reads bodies with `readError()`.
+
+## Languages
+
+The server answers in English; a client words what it shows from `shared/i18n/`: a typed dictionary per language (`en/`, `pt-BR/`), no library, plurals by `Intl.PluralRules`. A new text is added to both (the types and `test/shared/i18n.test.ts` refuse one missing), and a new error code gets one in each. An error is worded from its code (`wordError`), the server's message following when it says more; one a client makes itself carries its own wording (`ApiError.text`), its `message` staying English for `--json` and MCP.
 
 ## Observability
 

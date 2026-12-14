@@ -4,6 +4,7 @@ import { type TestServer, testServer } from "@test/support";
 import * as Effect from "effect/Effect";
 
 import { type ApiError, Client } from "@/client/client";
+import { ptBR } from "@/shared/i18n";
 
 let server: TestServer;
 let layer: ReturnType<typeof Client.layerWith>;
@@ -101,5 +102,41 @@ describe("Client: replace and If-Match", () => {
         checklist: null,
       }),
     );
+  });
+});
+
+describe("Client: a server that never answers", () => {
+  const silent = () =>
+    Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Promise<Response>(() => {}) });
+
+  const failed = async <A>(call: Call<A>) => {
+    const mute = silent();
+    try {
+      return await Effect.runPromise(
+        Effect.flatMap(Client, call).pipe(
+          Effect.flip,
+          Effect.provide(
+            Client.layerWith({ url: mute.url.origin, author: "tester", timeout: "200 millis" }),
+          ),
+        ),
+      );
+    } finally {
+      await mute.stop(true);
+    }
+  };
+
+  test("is given up on, and reported as not answering", async () => {
+    const read = await failed((c) => c.list());
+    expect([read.status, read.message]).toEqual([
+      0,
+      expect.stringContaining("didn't answer in 0.2 s"),
+    ]);
+    expect(read.message).not.toContain("may or may not");
+  });
+
+  test("says a write may have been made all the same", async () => {
+    const write = await failed((c) => c.create({ body: "x" }));
+    expect(write.message).toContain("may or may not have been made");
+    expect(write.text?.(ptBR)).toContain("pode ou não ter sido feita");
   });
 });

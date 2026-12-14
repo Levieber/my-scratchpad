@@ -72,9 +72,3 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Whether the last check is a day old (or there was none, or its clock is in the future). */
 export const checkDue = (lastChecked: number | null, now: number) =>
   lastChecked === null || lastChecked > now || now - lastChecked >= DAY_MS;
-
-/** The line `pad` prints when a newer release is out. */
-export const updateNotice = (latest: string) => {
-  const tag = latest.startsWith("v") ? latest : `v${latest}`;
-  return `pad ${tag} is out: ${releaseUrl(tag)} (pad update)`;
-};

@@ -1,6 +1,7 @@
 // Typed client over the HTTP API, as an Effect service. The CLI and MCP server both use
 // this — never the DB directly.
 import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
@@ -30,6 +31,7 @@ import type {
   ViewPatch,
 } from "@/shared/domain";
 import { readError } from "@/shared/errors";
+import { en, number, type Text } from "@/shared/i18n";
 import type { PropertyUse } from "@/shared/properties";
 import type { Edit } from "@/shared/replace";
 import type { Trash } from "@/shared/trash";
@@ -77,7 +79,19 @@ export class ApiError extends Schema.TaggedError<ApiError>()("ApiError", {
   message: Schema.String,
   /** The API's stable error code (see shared/errors.ts), when the server sent one. */
   code: Schema.optional(Schema.String),
+  /** For an error this client makes itself, how to say it in another language than `message`'s. */
+  text: Schema.optional(Schema.declare((u): u is Text => typeof u === "function")),
 }) {}
+
+/** An error a client makes itself: English in `message` (what --json and MCP give), else `text`'s. */
+export const failure = (status: number, text: Text, code?: string) =>
+  new ApiError({ status, code, message: text(en), text });
+
+// How long a request may take before the server counts as not answering: a network that drops
+// packets refuses nothing, and fetch would wait for good. An archive moves a whole scratchpad, and
+// gets longer.
+const TIMEOUT: Duration.Input = "30 seconds";
+const ARCHIVE_TIMEOUT: Duration.Input = "10 minutes";
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -115,16 +129,15 @@ const make = Effect.fnUntraced(function* ({
   url,
   author,
   token,
+  timeout,
 }: {
   url: string;
   author: string;
   token: Option.Option<Redacted.Redacted>;
+  timeout?: Duration.Input | undefined;
 }) {
   const http = yield* HttpClient.HttpClient;
-  const unreachable = new ApiError({
-    status: 0,
-    message: `Scratchpad server not reachable at ${url}. Start it with \`pad serve\` or \`systemctl --user start scratchpad\`.`,
-  });
+  const unreachable = failure(0, (t) => t.cli.unreachable(url));
 
   // Responses are trusted, not decoded: the CLI and a deployed server are often different
   // versions, and a field one side doesn't know about shouldn't turn into a failure.
@@ -133,8 +146,11 @@ const make = Effect.fnUntraced(function* ({
     path: string,
     body?: unknown,
     headers: Record<string, string> = {},
-  ) =>
-    Effect.gen(function* () {
+    within: Duration.Input = TIMEOUT,
+  ) => {
+    const limit = timeout ?? within;
+    const seconds = Duration.toMillis(Duration.fromInputUnsafe(limit)) / 1000;
+    return Effect.gen(function* () {
       let request = HttpClientRequest.make(method)(url + path).pipe(
         HttpClientRequest.setHeaders(headers),
         HttpClientRequest.setHeader("x-pad-author", (yield* WritingAs) ?? author),
@@ -150,7 +166,19 @@ const make = Effect.fnUntraced(function* ({
         return yield* new ApiError({ status: res.status, message: message ?? code ?? "", code });
       }
       return data as T;
-    });
+    }).pipe(
+      Effect.timeoutOrElse({
+        duration: limit,
+        orElse: () =>
+          Effect.fail(
+            failure(0, (t) => {
+              const said = t.cli.timedOut(url, number(t, seconds));
+              return method === "GET" ? said : `${said} ${t.cli.mayHaveWritten}`;
+            }),
+          ),
+      }),
+    );
+  };
 
   return {
     list: (q: ListParams = {}) => req<Note[]>("GET", `/api/notes${query(q)}`),
@@ -243,9 +271,13 @@ const make = Effect.fnUntraced(function* ({
       req<ExportArchive>(
         "GET",
         `/api/export${query({ ...q, history: history ? undefined : false, deleted: deleted || undefined })}`,
+        undefined,
+        {},
+        ARCHIVE_TIMEOUT,
       ),
     /** An archive, or an array of notes (version 1), as parsed JSON; the server reads it. */
-    importArchive: (archive: unknown) => req<ImportResult>("POST", "/api/import", archive),
+    importArchive: (archive: unknown) =>
+      req<ImportResult>("POST", "/api/import", archive, {}, ARCHIVE_TIMEOUT),
     /** Whether it answers, and the commit it was built from (absent from an older server). */
     health: () => req<Health>("GET", "/api/health"),
     /** A note's history, newest first. */
@@ -281,6 +313,8 @@ export class Client extends Context.Service<Client, Effect.Success<ReturnType<ty
     url: string;
     author: string;
     token?: Option.Option<Redacted.Redacted>;
+    /** In place of each request's own limit. */
+    timeout?: Duration.Input;
   }) =>
     Layer.effect(Client, make({ token: Option.none(), ...options })).pipe(
       Layer.provide(FetchHttpClient.layer),
