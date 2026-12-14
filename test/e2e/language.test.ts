@@ -46,7 +46,7 @@ describeE2E("language", () => {
       mimeType: "application/json",
       buffer: Buffer.from(JSON.stringify([{ id: "x", body: "bad id" }])),
     });
-    await page.getByText("nota 1: O arquivo não é uma exportação").waitFor();
+    await page.getByText("nota 1: formato errado: id must be").waitFor();
   });
 
   test("words the server's refusal in it", async () => {

@@ -13,6 +13,15 @@ const FIELD_RULES: Record<string, string> = {
   created_at: "created_at must be a date",
   updated_at: "updated_at must be a date",
   revisions: "revisions must be a list of {title, body, tags, kind, author, updated_at}",
+  parent_id: "parent_id must be a string or null",
+  deleted_at: "deleted_at must be a date or null",
+  layout: "layout must be a string or null",
+  options: "options must be an object",
+  pinned_at: "pinned_at must be a date",
+  action: "action must be a known activity action",
+  target: "target must be a string",
+  detail: "detail must be an object or null",
+  reviewed_at: "reviewed_at must be a date or null",
 };
 
 /** The top-level field a decoding failure is about, or undefined when the value isn't an object. */

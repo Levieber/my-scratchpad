@@ -132,7 +132,7 @@ describe("an import's failures", () => {
 
   test("name the part and the item, by position or id", () => {
     const wrong = { message: "needs a body or a title", error: "invalidImport" } as const;
-    const said = ptBR.errors.invalidImport;
+    const said = "formato errado";
     expect(wordImportFailure(ptBR, { ...wrong, item: "note 3", part: "note", position: 3 })).toBe(
       `nota 3: ${said}: needs a body or a title`,
     );
@@ -156,7 +156,7 @@ describe("an import's failures", () => {
         message: `At most ${MAX_PINS} notes can be pinned`,
         error: "pinLimit",
       }),
-    ).toBe(`fixação abc: ${ptBR.errors.pinLimit}`);
+    ).toBe(`fixação abc: o limite de ${MAX_PINS} notas fixadas foi atingido`);
   });
 
   test("of a part this build doesn't know stay as they came", () => {

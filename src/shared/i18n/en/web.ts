@@ -3,6 +3,7 @@
 import { counter } from "@/shared/i18n/count";
 import type { ImportPart } from "@/shared/import-parts";
 import type { Layout } from "@/shared/layouts";
+import { MAX_PINS } from "@/shared/pins";
 
 const count = counter("en");
 
@@ -119,6 +120,9 @@ export const web = {
     notJson: "This is not a JSON file. Choose one made by Export.",
     nothing: "Nothing to import.",
     /** What an import couldn't take: one item of a part, or the whole part without `ref`. */
+    /** An item's reason where its code's own text is about something wider. */
+    badItem: "wrong shape",
+    pinsFull: `the limit of ${MAX_PINS} pinned notes is reached`,
     failedItem: (part: ImportPart, ref?: string | number) => {
       if (part === "parent") return ref === undefined ? "parents" : `parent of ${ref}`;
       const [one, many] = nouns[part];

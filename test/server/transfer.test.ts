@@ -583,6 +583,48 @@ describe("POST /api/import", () => {
     ]);
   });
 
+  test("a wrong field is the one named, in every part", async () => {
+    const { call } = await boot();
+    const entry = { created_at: "2026-01-01", author: "a", action: "note.import", target: "t" };
+    const res = await call("POST", "/api/import", {
+      format: "pad-export",
+      version: ARCHIVE_VERSION,
+      notes: [
+        { body: "x", parent_id: 1 },
+        { body: "x", deleted_at: "nope" },
+      ],
+      views: [
+        { name: "a", query: "b", id: 1 },
+        { name: "a", query: "b", layout: 1 },
+        { name: "a", query: "b", options: 1 },
+        { name: "a", query: "b", deleted_at: "nope" },
+        { name: "", query: "b" },
+      ],
+      pins: [{ note_id: "n", pinned_at: "nope" }, { note_id: 1 }],
+      activity: [
+        { ...entry, action: "nope" },
+        { ...entry, target: 1 },
+        { ...entry, detail: 1 },
+        { ...entry, reviewed_at: "nope" },
+      ],
+    });
+    expect(res.data.failed.map((f: { message: string }) => f.message)).toEqual([
+      "parent_id must be a string or null",
+      "deleted_at must be a date or null",
+      "id must be a string",
+      "layout must be a string or null",
+      "options must be an object",
+      "deleted_at must be a date or null",
+      "name and query must be non-empty strings",
+      "pinned_at must be a date",
+      "note_id must be a string",
+      "action must be a known activity action",
+      "target must be a string",
+      "detail must be an object or null",
+      "reviewed_at must be a date or null",
+    ]);
+  });
+
   test("a body over the operator's limit is payloadTooLarge, and nothing is imported", async () => {
     const { call } = await boot({ maxImportBytes: 200 });
     const res = await call("POST", "/api/import", [

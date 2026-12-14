@@ -37,6 +37,9 @@ export const wordImportFailure = (
   if (t.lang === "en" || !part || !IMPORT_PARTS.includes(part) || !error)
     return `${f.item}: ${f.message}`;
   const item = t.web.transfer.failedItem(part, f.id ?? f.position);
+  // Two codes are worded for one item here: their own texts speak of the file, or say to unpin.
+  if (error === "invalidImport") return `${item}: ${t.web.transfer.badItem}: ${f.message}`;
+  if (error === "pinLimit") return `${item}: ${t.web.transfer.pinsFull}`;
   const message = REPEATS.has(f.message) ? "" : f.message;
   return `${item}: ${wordError(t, { code: error, message })}`;
 };

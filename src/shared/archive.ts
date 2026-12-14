@@ -199,6 +199,15 @@ const refuse = (code: ArchiveRefusal["code"], message: string): ParsedArchive =>
 const isObject = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value);
 
+/** Names the field that is wrong; `usual` covers the ones a part can't do without, and no object. */
+const explainBeside =
+  (required: string[], usual: string) => (_: unknown, error: Schema.SchemaError) => {
+    const field = failedField(error);
+    if (field === undefined || required.includes(field)) return usual;
+    // A view's id is any string, unlike a note's.
+    return field === "id" ? "id must be a string" : inputProblem(error);
+  };
+
 /** One kind of item: how it decodes, what its rejection says, and the rule beyond its shape. */
 type Part<A> = {
   label: Exclude<ImportPart, "parent">;
@@ -224,12 +233,12 @@ const parts = {
   view: {
     label: "view",
     decode: Schema.decodeUnknownResult(ArchiveView),
-    explain: () => "name and query must be non-empty strings",
+    explain: explainBeside(["name", "query"], "name and query must be non-empty strings"),
   } satisfies Part<ArchiveView>,
   pin: {
     label: "pin",
     decode: Schema.decodeUnknownResult(ArchivePin),
-    explain: () => "note_id must be a string",
+    explain: explainBeside(["note_id"], "note_id must be a string"),
   } satisfies Part<ArchivePin>,
   activity: {
     label: "activity",
