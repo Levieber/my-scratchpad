@@ -1,123 +1,185 @@
-import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
-import { useState } from "react";
+import { CalendarIcon } from "lucide-react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/web/components/shell/button";
-import { IconButton } from "@/web/components/shell/icon-button";
+import { FIELD_LOOK } from "@/web/components/shell/input-group";
 import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/shell/popover";
+import {
+  addDays,
+  addMonths,
+  addYears,
+  daysInMonth,
+  endOfWeek,
+  formatIso,
+  formatLongDate,
+  parseIso,
+  startOfWeek,
+  todayIso,
+  type WeekStart,
+} from "@/web/lib/calendar";
 import { cn } from "@/web/lib/utils";
 
-const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
+import { CalendarMonths, CalendarYears } from "./calendar-jump";
+import { CalendarDays } from "./calendar-views";
 
-/** A calendar day as `YYYY-MM-DD`, in UTC so no device's zone moves it. */
-const isoOf = (time: number) => new Date(time).toISOString().slice(0, 10);
-const timeOf = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
+type CalendarView = "days" | "months" | "years";
 
-/** The narrow weekday names, Sunday first (January 4, 2026 was a Sunday). */
-const weekday = (d: number) =>
-  new Intl.DateTimeFormat(undefined, { weekday: "narrow", timeZone: "UTC" }).format(
-    Date.UTC(2026, 0, 4 + d),
-  );
-
-const longDate = (iso: string) =>
-  new Intl.DateTimeFormat(undefined, { dateStyle: "long", timeZone: "UTC" }).format(timeOf(iso));
+export type DateFieldProps = {
+  label: string;
+  value: string;
+  onValueChange: (iso: string) => void;
+  /** BCP 47 locale tag for weekday, month, and date formatting (defaults to device locale). */
+  locale?: string | undefined;
+  /** First day of the week (0 = Sunday .. 6 = Saturday). Defaults to Sunday (`0`). */
+  weekStart?: WeekStart | undefined;
+  placeholder?: string | undefined;
+  disabled?: boolean | undefined;
+  invalid?: boolean | undefined;
+  className?: string | undefined;
+};
 
 /**
- * A date as a button that opens a month calendar: the day is picked with a click or Enter, and
- * the popup closes. Built here, not the platform's date input, so it looks and works the same on
- * every browser and device.
+ * Custom calendar date field behind a `shell/` contract: consistent across browsers, UTC-based so
+ * time zones never shift a chosen day, with full keyboard grid navigation, quick month/year
+ * switching, and locale/week-start hooks.
  */
 export function DateField({
   label,
   value,
   onValueChange,
+  locale,
+  weekStart = 0,
+  placeholder = "Pick a date",
+  disabled = false,
+  invalid = false,
   className,
-}: {
-  label: string;
-  value: string;
-  onValueChange: (iso: string) => void;
-  className?: string;
-}) {
+}: DateFieldProps) {
   const [open, setOpen] = useState(false);
-  const [month, setMonth] = useState(() => (value || isoOf(Date.now())).slice(0, 7));
-  const [year, mon] = month.split("-").map(Number) as [number, number];
-  const first = Date.UTC(year, mon - 1, 1);
-  const days = new Date(Date.UTC(year, mon, 0)).getUTCDate();
-  const shift = (by: number) => {
-    const d = new Date(Date.UTC(year, mon - 1 + by, 1));
-    setMonth(isoOf(d.getTime()).slice(0, 7));
+  const [view, setView] = useState<CalendarView>("days");
+  const [focused, setFocused] = useState(() => (parseIso(value) ? value : todayIso()));
+  const focusPendingRef = useRef(false);
+  const gridRef = useRef<HTMLTableElement | null>(null);
+
+  const active = parseIso(focused) ?? parseIso(todayIso())!;
+  const { year, month, day } = active;
+
+  useEffect(() => {
+    if (!open || view !== "days" || !focusPendingRef.current) return;
+    focusPendingRef.current = false;
+    gridRef.current?.querySelector<HTMLButtonElement>(`[data-date="${focused}"]`)?.focus();
+  }, [open, view, focused]);
+
+  const moveFocus = (next: string, focusButton = true) => {
+    focusPendingRef.current = focusButton;
+    setFocused(next);
   };
-  const monthName = new Intl.DateTimeFormat(undefined, {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(first);
-  const cells: (string | null)[] = [
-    ...Array.from({ length: new Date(first).getUTCDay() }, () => null),
-    ...Array.from({ length: days }, (_, i) => isoOf(first + i * 86_400_000)),
-  ];
+
+  const setYearMonth = (nextYear: number, nextMonth: number, focusButton = false) => {
+    const clampedDay = Math.min(day, daysInMonth(nextYear, nextMonth));
+    focusPendingRef.current = focusButton;
+    setFocused(formatIso(nextYear, nextMonth, clampedDay));
+  };
+
+  const onGridKeyDown = (e: KeyboardEvent<HTMLTableElement>) => {
+    const moves: Record<string, string | undefined> = {
+      ArrowRight: addDays(focused, 1),
+      ArrowLeft: addDays(focused, -1),
+      ArrowDown: addDays(focused, 7),
+      ArrowUp: addDays(focused, -7),
+      Home: startOfWeek(focused, weekStart),
+      End: endOfWeek(focused, weekStart),
+      PageUp: e.shiftKey ? addYears(focused, -1) : addMonths(focused, -1),
+      PageDown: e.shiftKey ? addYears(focused, 1) : addMonths(focused, 1),
+    };
+    const next = moves[e.key];
+    if (!next) return;
+    e.preventDefault();
+    moveFocus(next);
+  };
+
+  const shownDate = parseIso(value) ? formatLongDate(value, locale) : "";
 
   return (
     <Popover
-      open={open}
+      open={open && !disabled}
       onOpenChange={(next) => {
+        if (disabled) return;
         setOpen(next);
-        if (next) setMonth((value || isoOf(Date.now())).slice(0, 7));
+        if (next) {
+          setView("days");
+          setFocused(parseIso(value) ? value : todayIso());
+        }
       }}
     >
       <PopoverTrigger
+        data-slot="pad-date-field"
+        disabled={disabled}
         render={
           <Button
+            data-disabled={disabled ? "" : undefined}
             variant="outline"
+            disabled={disabled}
+            aria-invalid={invalid || undefined}
             className={cn(
-              "h-9 min-w-0 justify-start rounded-md border-input bg-transparent font-normal tabular-nums shadow-xs dark:bg-input/15",
+              "h-9 min-w-0 justify-start font-normal tabular-nums",
+              FIELD_LOOK,
+              !shownDate && "text-muted-foreground",
               className,
             )}
-            aria-label={`${label}: ${value ? longDate(value) : "no date"}, change`}
+            aria-label={`${label}: ${shownDate || "no date"}, change`}
           />
         }
       >
         <CalendarIcon aria-hidden="true" className="text-muted-foreground" />
-        <span className="truncate">{value ? longDate(value) : "Pick a date"}</span>
+        <span className="truncate">{shownDate || placeholder}</span>
       </PopoverTrigger>
-      <PopoverContent aria-label={`${label}, calendar`} className="w-72 gap-2 p-3">
-        <div className="flex items-center justify-between gap-2">
-          <IconButton label="Previous month" size="icon-sm" onClick={() => shift(-1)}>
-            <ChevronLeftIcon />
-          </IconButton>
-          <span className="text-sm font-medium" aria-live="polite">
-            {monthName}
-          </span>
-          <IconButton label="Next month" size="icon-sm" onClick={() => shift(1)}>
-            <ChevronRightIcon />
-          </IconButton>
-        </div>
-        <section aria-label={monthName} className="grid grid-cols-7 gap-0.5 text-center">
-          {WEEKDAYS.map((d) => (
-            <span key={d} aria-hidden="true" className="py-1 text-xs text-muted-foreground">
-              {weekday(d)}
-            </span>
-          ))}
-          {cells.map((iso, i) =>
-            iso === null ? (
-              <span key={`blank-${i}`} aria-hidden="true" />
-            ) : (
-              <Button
-                key={iso}
-                variant={iso === value ? "default" : "ghost"}
-                size="icon-sm"
-                className="font-normal tabular-nums"
-                aria-label={longDate(iso)}
-                aria-current={iso === value ? "date" : undefined}
-                onClick={() => {
-                  onValueChange(iso);
-                  setOpen(false);
-                }}
-              >
-                {Number(iso.slice(8))}
-              </Button>
-            ),
-          )}
-        </section>
+      <PopoverContent
+        data-slot="pad-calendar"
+        aria-label={`${label}, calendar`}
+        className="w-72 gap-2 p-3"
+      >
+        {view === "days" && (
+          <CalendarDays
+            year={year}
+            month={month}
+            value={value}
+            focused={focused}
+            locale={locale}
+            weekStart={weekStart}
+            gridRef={gridRef}
+            onStepMonth={(delta) => moveFocus(addMonths(focused, delta), false)}
+            onOpenMonths={() => setView("months")}
+            onGridKeyDown={onGridKeyDown}
+            onFocusDay={setFocused}
+            onSelectDay={(iso) => {
+              onValueChange(iso);
+              setOpen(false);
+            }}
+          />
+        )}
+        {view === "months" && (
+          <CalendarMonths
+            year={year}
+            month={month}
+            locale={locale}
+            onStepYear={(delta) => setYearMonth(year + delta, month)}
+            onOpenYears={() => setView("years")}
+            onSelectMonth={(nextMonth) => {
+              setYearMonth(year, nextMonth, true);
+              setView("days");
+            }}
+          />
+        )}
+        {view === "years" && (
+          <CalendarYears
+            year={year}
+            onStepBlock={(delta) => setYearMonth(year + delta, month)}
+            onSelectYear={(nextYear) => {
+              setYearMonth(nextYear, month);
+              setView("months");
+            }}
+          />
+        )}
       </PopoverContent>
     </Popover>
   );

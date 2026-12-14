@@ -22,6 +22,7 @@ import {
   ComboboxList,
 } from "@/web/components/shell/combobox";
 import { ConfirmDialog } from "@/web/components/shell/confirm-dialog";
+import { DateField } from "@/web/components/shell/date-field";
 import {
   Dialog,
   DialogContent,
@@ -33,6 +34,7 @@ import {
 import { FormField } from "@/web/components/shell/form-field";
 import { Hint, TooltipProvider } from "@/web/components/shell/hint";
 import { IconButton } from "@/web/components/shell/icon-button";
+import { InputGroup } from "@/web/components/shell/input-group";
 import {
   Menu,
   MenuCheckboxItem,
@@ -46,11 +48,13 @@ import {
   MenuSubTrigger,
   MenuTrigger,
 } from "@/web/components/shell/menu";
+import { FilterMultiSelect, MultiSelect } from "@/web/components/shell/multi-select";
 import { Page, PageHeader, PageSection, PageToolbar } from "@/web/components/shell/page";
 import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/shell/popover";
 import { RailBranch, RailMore } from "@/web/components/shell/rail-branch";
 import { RailGroup } from "@/web/components/shell/rail-group";
 import { RailButton, RailItem } from "@/web/components/shell/rail-item";
+import { FilterSelect, InputGroupSelect, Select } from "@/web/components/shell/select";
 import { Switch } from "@/web/components/shell/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/web/components/shell/tabs";
 import { Input, Textarea } from "@/web/components/shell/text-input";
@@ -415,5 +419,77 @@ describe("design layer", () => {
     // On a wide screen every action is a button beside the title.
     expect(html).toMatch(/<button[^>]*>New<\/button>/);
     expect(html).toMatch(/<button[^>]*>Export<\/button>/);
+  });
+
+  test("standardized pickers and calendar emit pad- slots and the app's state attributes", () => {
+    const options = [
+      { value: "eng", label: "Engineering" },
+      { value: "design", label: "Design" },
+    ];
+    const html = renderToStaticMarkup(
+      <TooltipProvider>
+        <Select label="Kind" options={options} value="eng" onValueChange={() => {}} />
+        <Select
+          label="Invalid kind"
+          options={options}
+          value=""
+          placeholder="Pick one"
+          invalid
+          disabled
+          onValueChange={() => {}}
+        />
+        <FilterSelect
+          label="Space:"
+          options={options}
+          allOption={{ label: "All spaces" }}
+          value="eng"
+          onValueChange={() => {}}
+          search={{ label: "Find a Space", empty: "No Space is called" }}
+        />
+        <InputGroup>
+          <InputGroupSelect
+            label="Currency"
+            options={[{ value: "usd", label: "USD" }]}
+            value="usd"
+            onValueChange={() => {}}
+            search={{ label: "Find a currency", empty: "No currency is called" }}
+          />
+          <Input aria-label="Amount" value="10" onValueChange={() => {}} />
+        </InputGroup>
+        <MultiSelect
+          label="Labels"
+          options={options}
+          value={["eng"]}
+          onValueChange={() => {}}
+          search={{ label: "Find a label", empty: "No label holds" }}
+        />
+        <FilterMultiSelect
+          label="All 2 tags"
+          popupLabel="Pick tags"
+          listLabel="All tags"
+          options={[{ value: "work", label: "#work", meta: 4 }]}
+          value={["work"]}
+          onValueChange={() => {}}
+          search={{ label: "Find a tag", empty: "No tag holds" }}
+        />
+        <DateField
+          label="Due"
+          value="2026-12-20"
+          locale="en-US"
+          weekStart={1}
+          onValueChange={() => {}}
+        />
+        <DateField label="Locked" value="" disabled invalid onValueChange={() => {}} />
+      </TooltipProvider>,
+    );
+    expect(slotsOf(html).filter((s) => !s.startsWith("pad-"))).toEqual([]);
+    expect(html).toContain('data-slot="pad-select-trigger"');
+    expect(html).toContain('data-slot="pad-chip-select"');
+    expect(html).toContain('data-slot="pad-multi-select-trigger"');
+    expect(html).toContain('data-slot="pad-chip-button"');
+    expect(html).toContain('data-slot="pad-date-field"');
+    expect(html).toContain('aria-invalid="true"');
+    expect(html).toContain("data-disabled");
+    expect(html).toContain("December 20, 2026");
   });
 });

@@ -66,6 +66,23 @@ describeE2E("dev workbench in development", () => {
     await page.keyboard.press("Escape");
     await page.getByRole("dialog", { name: "Sample dialog" }).waitFor({ state: "hidden" });
 
+    // Localized Monday-first calendar renders Montag as the first column header.
+    await page.getByRole("button", { name: /^German calendar:/ }).click();
+    const deCal = page.getByRole("dialog", { name: "German calendar, calendar" });
+    await deCal.waitFor();
+    expect(await deCal.getByRole("columnheader").first().getAttribute("aria-label")).toBe("Montag");
+    await page.keyboard.press("Escape");
+    await deCal.waitFor({ state: "detached" });
+
+    // MultiSelect opens, toggles an option, and stays open.
+    await page.getByRole("button", { name: /^Tags field:/ }).click();
+    const multi = page.getByRole("dialog", { name: "Pick sample tags" });
+    await multi.waitFor();
+    await multi.getByRole("button", { name: /#archive/ }).click();
+    expect(await multi.isVisible()).toBe(true);
+    await page.keyboard.press("Escape");
+    await multi.waitFor({ state: "detached" });
+
     // Navigation between /_dev/components and /_dev/prototypes and a prototype screen.
     await rail.getByRole("link", { name: "Prototypes" }).click();
     await page.getByRole("heading", { level: 1, name: "Prototypes" }).waitFor();

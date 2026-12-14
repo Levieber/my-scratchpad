@@ -19,6 +19,8 @@ const SUGGESTIONS = [
   { label: "in:engineering", next: "in:engineering" },
 ];
 
+const CATEGORIES = ["architecture", "design-system", "operations", "personal"];
+
 const CARET_ITEMS = [
   { id: "n1", title: "Design tokens" },
   { id: "n2", title: "Release checklist" },
@@ -27,7 +29,7 @@ const CARET_ITEMS = [
 
 export function CompletionCards() {
   const [query, setQuery] = useState("");
-  const [comboOpen, setComboOpen] = useState(false);
+  const [category, setCategory] = useState("des");
   const [caretText, setCaretText] = useState("See [[");
   const [caretOpen, setCaretOpen] = useState(false);
   const [caretActive, setCaretActive] = useState(0);
@@ -38,22 +40,24 @@ export function CompletionCards() {
     ? SUGGESTIONS.filter((s) => s.label.toLowerCase().includes(query.trim().toLowerCase()))
     : SUGGESTIONS;
 
+  const matchedCategories = category.trim()
+    ? CATEGORIES.filter(
+        (c) => c.toLowerCase().includes(category.trim().toLowerCase()) && c !== category.trim(),
+      )
+    : CATEGORIES;
+
   return (
     <>
-      <ShowcaseCard title="Combobox" note="search with suggestions">
+      <ShowcaseCard title="Combobox" note="focus-gated popups, empty, disabled, invalid">
         <FormField label="Filter query">
           <Combobox
             items={filtered}
             itemToStringValue={(item) => item.next}
             value={query}
-            open={comboOpen && filtered.length > 0}
-            onOpenChange={setComboOpen}
-            onValueChange={(next) => {
-              setQuery(next);
-              setComboOpen(true);
-            }}
+            openOnFocus
+            onValueChange={(next) => setQuery(next)}
           >
-            <ComboboxInput placeholder="Type #design or in:…" onFocus={() => setComboOpen(true)} />
+            <ComboboxInput placeholder="Type #design or in:…" />
             <ComboboxContent aria-label="Sample suggestions">
               <ComboboxList>
                 {(item: (typeof SUGGESTIONS)[number]) => (
@@ -65,6 +69,38 @@ export function CompletionCards() {
             </ComboboxContent>
           </Combobox>
         </FormField>
+        <FormField label="Category (adjacent focus switch)">
+          <Combobox
+            items={matchedCategories}
+            itemToStringValue={(item) => item}
+            value={category}
+            openOnFocus
+            onValueChange={(next) => setCategory(next)}
+          >
+            <ComboboxInput placeholder="Focus to see suggestions…" />
+            <ComboboxContent aria-label="Category suggestions">
+              <ComboboxList>
+                {(item: string) => (
+                  <ComboboxItem key={item} value={item}>
+                    {item}
+                  </ComboboxItem>
+                )}
+              </ComboboxList>
+            </ComboboxContent>
+          </Combobox>
+        </FormField>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <FormField label="Disabled combobox">
+            <Combobox items={[]} itemToStringValue={(s: string) => s} value="Locked">
+              <ComboboxInput disabled readOnly />
+            </Combobox>
+          </FormField>
+          <FormField label="Invalid combobox" error="Unknown value.">
+            <Combobox items={[]} itemToStringValue={(s: string) => s} value="bad">
+              <ComboboxInput aria-invalid={true} />
+            </Combobox>
+          </FormField>
+        </div>
       </ShowcaseCard>
 
       <ShowcaseCard title="CaretList" note="inline wiki-link completion">

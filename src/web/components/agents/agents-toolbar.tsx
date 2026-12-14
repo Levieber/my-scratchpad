@@ -1,28 +1,10 @@
 import { ChipToggle } from "@/web/components/shell/chip";
 import { MultiChoice, Segmented, SegmentedItem } from "@/web/components/shell/choice";
-import { ChoicePicker } from "@/web/components/shell/choice-picker";
 import { PageToolbar } from "@/web/components/shell/page";
+import { FilterSelect } from "@/web/components/shell/select";
 import { useWide } from "@/web/hooks/wide.hook";
 import { type AgentFilter, agentsIn, targetsIn } from "@/web/lib/agents";
 import type { ActivityEntry } from "@/web/lib/api";
-
-const AGENT_WORDS = {
-  label: "Agent:",
-  pick: "Pick an agent",
-  find: "Find an agent",
-  list: "Agents",
-  all: "All agents",
-  missing: "No agent is called",
-};
-
-const NOTE_WORDS = {
-  label: "Note:",
-  pick: "Pick a note or view",
-  find: "Find a note or view",
-  list: "Notes and views",
-  all: "All notes and views",
-  missing: "No note or view changed is called",
-};
 
 /** Whose changes the page lists, to what, and whether those reviewed are among them. */
 export function AgentsToolbar({
@@ -44,9 +26,13 @@ export function AgentsToolbar({
     <PageToolbar aria-label="Filter changes">
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
         {agents.length > most ? (
-          <ChoicePicker
-            words={AGENT_WORDS}
-            choices={agents.map((a) => ({ id: a, label: a }))}
+          <FilterSelect
+            label="Agent:"
+            popupLabel="Pick an agent"
+            listLabel="Agents"
+            allOption={{ label: "All agents" }}
+            options={agents.map((a) => ({ value: a, label: a }))}
+            search={{ label: "Find an agent", empty: "No agent is called" }}
             {...agent}
           />
         ) : (
@@ -59,9 +45,13 @@ export function AgentsToolbar({
             ))}
           </Segmented>
         )}
-        <ChoicePicker
-          words={NOTE_WORDS}
-          choices={targetsIn(entries)}
+        <FilterSelect
+          label="Note:"
+          popupLabel="Pick a note or view"
+          listLabel="Notes and views"
+          allOption={{ label: "All notes and views" }}
+          options={targetsIn(entries).map((t) => ({ value: t.id, label: t.label }))}
+          search={{ label: "Find a note or view", empty: "No note or view changed is called" }}
           value={filter.target}
           onValueChange={(target) => onFilterChange({ ...filter, target })}
         />

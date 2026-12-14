@@ -4,7 +4,6 @@ import { useRef, useState } from "react";
 import type { PropertyUse, Value } from "@/shared/properties";
 import { suggestionsFor } from "@/web/components/editor/note-property-fields";
 import { Button } from "@/web/components/shell/button";
-import { ChoicePicker } from "@/web/components/shell/choice-picker";
 import {
   Combobox,
   ComboboxContent,
@@ -12,23 +11,16 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@/web/components/shell/combobox";
+import { Select } from "@/web/components/shell/select";
 
 export type Kind = Value["type"];
 
-const KINDS: { id: Kind; label: string }[] = [
-  { id: "text", label: "Text" },
-  { id: "number", label: "Number" },
-  { id: "money", label: "Money" },
-  { id: "date", label: "Date" },
+const KINDS: { value: Kind; label: string }[] = [
+  { value: "text", label: "Text" },
+  { value: "number", label: "Number" },
+  { value: "money", label: "Money" },
+  { value: "date", label: "Date" },
 ];
-
-const TYPE_WORDS = {
-  label: "Type",
-  pick: "Pick a type",
-  find: "Find a type",
-  list: "Types",
-  missing: "No type is called",
-};
 
 /** A property's name as a tag spells it: no colons or commas, which separate names and values. */
 const nameOf = (text: string) => text.trim().toLowerCase().replace(/[:,]/g, "").trim();
@@ -55,7 +47,7 @@ export function AddProperty({
       items={matches}
       itemToStringValue={(s: string) => s}
       value={text}
-      open={matches.length > 0}
+      openOnFocus
       onValueChange={(next) => setText(next)}
     >
       <form
@@ -69,13 +61,14 @@ export function AddProperty({
       >
         {existing ? (
           <span className="flex h-9 shrink-0 items-center rounded-md border border-input px-2.5 font-normal text-muted-foreground shadow-xs dark:bg-input/15">
-            {KINDS.find((k) => k.id === existing.types[0])?.label ?? "Text"}
+            {KINDS.find((k) => k.value === existing.types[0])?.label ?? "Text"}
           </span>
         ) : (
-          <ChoicePicker
-            variant="field"
-            words={TYPE_WORDS}
-            choices={KINDS.map((k) => ({ id: k.id, label: k.label }))}
+          <Select
+            label="Type"
+            popupLabel="Pick a type"
+            listLabel="Types"
+            options={KINDS}
             value={askedKind}
             onValueChange={(next) => setAskedKind(next as Kind)}
           />
