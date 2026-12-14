@@ -12,7 +12,6 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@/web/components/shell/combobox";
-import { GROUP_INPUT, InputGroup } from "@/web/components/shell/input-group";
 
 export type Kind = Value["type"];
 
@@ -68,27 +67,25 @@ export function AddProperty({
           setText("");
         }}
       >
+        {existing ? (
+          <span className="flex h-9 shrink-0 items-center rounded-md border border-input px-2.5 font-normal text-muted-foreground shadow-xs dark:bg-input/15">
+            {KINDS.find((k) => k.id === existing.types[0])?.label ?? "Text"}
+          </span>
+        ) : (
+          <ChoicePicker
+            variant="field"
+            words={TYPE_WORDS}
+            choices={KINDS.map((k) => ({ id: k.id, label: k.label }))}
+            value={askedKind}
+            onValueChange={(next) => setAskedKind(next as Kind)}
+          />
+        )}
         <div ref={anchor} className="min-w-0 flex-1">
-          <InputGroup>
-            <ComboboxInput
-              aria-label="Property name"
-              placeholder="Add property…"
-              className={GROUP_INPUT}
-            />
-            {existing ? (
-              <span className="flex h-full shrink-0 items-center border-e border-input px-2.5 text-muted-foreground">
-                {KINDS.find((k) => k.id === existing.types[0])?.label ?? "Text"}
-              </span>
-            ) : (
-              <ChoicePicker
-                variant="addon"
-                words={TYPE_WORDS}
-                choices={KINDS.map((k) => ({ id: k.id, label: k.label }))}
-                value={askedKind}
-                onValueChange={(next) => setAskedKind(next as Kind)}
-              />
-            )}
-          </InputGroup>
+          <ComboboxInput
+            aria-label="Property name"
+            placeholder="Add property…"
+            className="h-9 w-full min-w-0"
+          />
         </div>
         <Button type="submit" variant="outline" size="sm" className="h-9" disabled={!name}>
           Add

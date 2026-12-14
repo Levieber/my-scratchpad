@@ -4,10 +4,12 @@ import { type ComponentProps, useState } from "react";
 import { Button } from "@/web/components/shell/button";
 import { ChipSelect } from "@/web/components/shell/chip";
 import { SingleChoice, SingleChoiceItem } from "@/web/components/shell/choice";
+import { FIELD_LOOK } from "@/web/components/shell/input-group";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/shell/popover";
 import { Input } from "@/web/components/shell/text-input";
 import { matching } from "@/web/lib/listing";
+import { cn } from "@/web/lib/utils";
 
 /** What a picker calls what it picks: "Space:", "Pick a Space", "Find a Space"… */
 export type PickerWords = {
@@ -50,8 +52,8 @@ export function ChoicePicker({
   /** A choice's id, or empty for all of them. */
   value: string;
   onValueChange: (next: string) => void;
-  /** A chip of its own, or the edge of an `InputGroup` it belongs to. */
-  variant?: "chip" | "addon";
+  /** A chip of its own, a select with a field's border beside an input, or the edge of an `InputGroup`. */
+  variant?: "chip" | "field" | "addon";
 }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -72,7 +74,16 @@ export function ChoicePicker({
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger
         render={
-          variant === "addon" ? (
+          variant === "field" ? (
+            <Button
+              variant="outline"
+              className={cn(
+                "h-9 shrink-0 gap-1.5 px-2.5 font-normal text-muted-foreground",
+                FIELD_LOOK,
+              )}
+              aria-label={`${words.label}: ${chosen}`}
+            />
+          ) : variant === "addon" ? (
             <Button
               variant="ghost"
               size="sm"
@@ -85,7 +96,7 @@ export function ChoicePicker({
         }
       >
         {chosen}
-        {variant === "addon" && <ChevronDownIcon aria-hidden="true" />}
+        {variant !== "chip" && <ChevronDownIcon aria-hidden="true" />}
       </PopoverTrigger>
       <PopoverContent align="start" aria-label={words.pick} className="gap-2 p-2">
         <Input
