@@ -1,5 +1,6 @@
 // What the editor form holds while a note is being written, and how it maps to a note's fields.
 import { revisionContent } from "@/shared/revisions";
+import { t } from "@/web/lib/lang";
 import type { Fields } from "@/web/lib/outbox";
 
 export type Draft = { title: string; body: string; tags: string };
@@ -14,7 +15,7 @@ export const toDraft = (n: Fields): Draft => {
 const tagsOf = (text: string) =>
   text
     .split(",")
-    .map((t) => t.trim())
+    .map((x) => x.trim())
     .filter(Boolean);
 
 export const fromDraft = (d: Draft): Fields => ({
@@ -38,10 +39,10 @@ export const saveLabel = (state: SaveState, error: string) =>
   ({
     "": "",
     pending: "…",
-    saving: "saving…",
-    saved: "saved",
-    local: "saved on this device · syncs when online",
-    merged: "merged with changes made elsewhere",
-    conflict: "edited elsewhere too: both versions kept between <<<<<<< and >>>>>>>",
-    error: `not saved: ${error}`,
+    saving: t.editor.status.saving,
+    saved: t.editor.status.saved,
+    local: t.editor.status.local,
+    merged: t.editor.status.merged,
+    conflict: t.editor.status.conflict,
+    error: t.editor.status.error(error),
   })[state];

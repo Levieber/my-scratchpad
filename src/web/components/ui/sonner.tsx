@@ -9,12 +9,15 @@ import {
 } from "lucide-react";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 
+import { t } from "@/web/lib/lang";
+
 const Toaster = ({ ...props }: ToasterProps) => {
   // The system theme unless the app passes the one chosen on this device (app.tsx, lib/theme.ts).
   return (
     <Sonner
       theme="system"
       className="toaster group"
+      containerAriaLabel={t.shell.notifications}
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,
@@ -31,6 +34,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
         } as React.CSSProperties
       }
       toastOptions={{
+        closeButtonAriaLabel: t.shell.closeToast,
         classNames: {
           toast: "cn-toast",
           // Undo and the like: the toast's one action, in the primary color. Sonner's own colors

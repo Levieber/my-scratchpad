@@ -3,6 +3,7 @@ import { NoteLayout } from "@/web/components/notes/note-layout";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { PageSection } from "@/web/components/shell/page";
 import { useNotes } from "@/web/hooks/notes.hook";
+import { t } from "@/web/lib/lang";
 
 const RECENT_LIMIT = 10;
 
@@ -21,9 +22,9 @@ const noop = () => {};
 export function RecentSection() {
   const { notes, loading } = useNotes("", RECENT_LIMIT);
   return (
-    <PageSection id="recent" title="Recent">
+    <PageSection id="recent" title={t.home.recent}>
       {notes.length === 0 ? (
-        <ListMessage className="p-0">No notes yet.</ListMessage>
+        <ListMessage className="p-0">{t.notes.noNotes}</ListMessage>
       ) : (
         <NoteLayout
           layout="list"

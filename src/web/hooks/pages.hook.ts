@@ -15,19 +15,18 @@ import {
   Unauthorized,
   unlessGone,
 } from "@/web/lib/api";
+import { locale, t } from "@/web/lib/lang";
 import { LINK_CHOICE_LIMIT, LINK_FETCH_LIMIT, rankLinkChoices } from "@/web/lib/link-picker";
 import { pendingUnder } from "@/web/lib/pending";
 import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
 
 const EMPTY: never[] = [];
+const TITLES = new Intl.Collator(locale, { sensitivity: "base", numeric: true });
 
 // A page holds few notes; more than this and a page has become a list, which a search serves.
 export const MOST = 200;
 
-const byTitle = (notes: Note[]) =>
-  notes.toSorted((a, b) =>
-    a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true }),
-  );
+const byTitle = (notes: Note[]) => notes.toSorted((a, b) => TITLES.compare(a.title, b.title));
 
 /**
  * The notes under `parent` (`none`: at the top), by title, including those not synced yet. With
@@ -59,7 +58,7 @@ export function useSubpages(
 /** Whether a page's list stopped at `MOST`: the server sends the latest, the rest unsaid. */
 export const cutShort = (notes: readonly Note[]) => notes.length >= MOST;
 
-export const CUT_SHORT = `The ${MOST} most recently changed are shown here: search for the rest.`;
+export const CUT_SHORT = t.notes.cutShort(MOST);
 
 /**
  * The pages (notes with notes under them) a search for `text` finds, most recently updated

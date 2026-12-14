@@ -8,6 +8,7 @@ import { bodyRef } from "@/web/hooks/focus";
 import { useLinkChoices, useParentTitles } from "@/web/hooks/pages.hook";
 import { useSpaceNames } from "@/web/hooks/spaces.hook";
 import type { Note } from "@/web/lib/api";
+import { t } from "@/web/lib/lang";
 import { insertNoteLink, linkQuery, pickLink } from "@/web/lib/link-edit";
 import { noteLinkContext, stepCaretIndex } from "@/web/lib/link-picker";
 import { parentsOf } from "@/web/lib/listing";
@@ -20,7 +21,7 @@ export type PendingInsert = { start: number; end: number; openFrom: number | nul
 const INLINE_TAG_LIMIT = 3;
 
 function formatSecondary(place: string | null, tags: readonly string[]): string | undefined {
-  const shown = tags.slice(0, INLINE_TAG_LIMIT).map((t) => `#${t}`);
+  const shown = tags.slice(0, INLINE_TAG_LIMIT).map((x) => `#${x}`);
   const extra = tags.length - shown.length;
   const tagText = shown.length > 0 ? `${shown.join(" ")}${extra > 0 ? ` +${extra}` : ""}` : "";
   if (place && tagText) return `${place} · ${tagText}`;
@@ -165,16 +166,16 @@ export function useWriteLinks({
       {picking && (
         <CaretList
           id={listId}
-          label="Link to a note"
+          label={t.write.linkToANote}
           textarea={bodyRef}
           from={open.from}
           scrolled={scrolled}
           items={options}
           active={lit}
-          emptyMessage="No matching notes"
+          emptyMessage={t.write.noMatchingNotes}
           onPick={pickInline}
           footer={{
-            label: "Browse all…",
+            label: t.write.browseAll,
             icon: <SearchIcon />,
             onAction: () => openPicker({ query: open.query, openFrom: open.from }),
           }}

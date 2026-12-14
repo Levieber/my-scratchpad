@@ -1,4 +1,5 @@
 import { DisclosureButton } from "@/web/components/shell/disclosure-button";
+import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
 /**
@@ -7,7 +8,7 @@ import { cn } from "@/web/lib/utils";
  */
 export function ShowAll({
   all,
-  fewer = "Show less",
+  fewer = t.common.showLess,
   open,
   onOpenChange,
   className,

@@ -11,6 +11,7 @@ import { useSearch } from "@/web/hooks/search.hook";
 import { useListShown, useShowNotes } from "@/web/hooks/show-notes.hook";
 import { useActiveView } from "@/web/hooks/views.hook";
 import type { View } from "@/web/lib/api";
+import { t } from "@/web/lib/lang";
 import { hrefOf } from "@/web/lib/routes";
 
 const addressOf = (q: string) => hrefOf({ page: "notes", q, layout: null, note: null });
@@ -28,7 +29,7 @@ export function RailViews() {
   const show = useShowNotes();
   const group = useRailGroup("views");
   return (
-    <RailGroup label="Views" count={views.length} {...group}>
+    <RailGroup label={t.shell.views} count={views.length} {...group}>
       <AllNotes current={listShown && !q.trim()} onNavigate={() => show("")} />
       {views.map((v) => (
         <ViewItem
@@ -52,7 +53,7 @@ function AllNotes({ current, onNavigate }: { current: boolean; onNavigate: () =>
       current={current}
       onNavigate={onNavigate}
     >
-      All notes
+      {t.notes.allNotes}
     </RailItem>
   );
 }

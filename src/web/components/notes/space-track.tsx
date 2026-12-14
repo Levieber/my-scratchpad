@@ -5,6 +5,7 @@ import { useSearch } from "@/web/hooks/search.hook";
 import { useSpaceNames } from "@/web/hooks/spaces.hook";
 import { useWide } from "@/web/hooks/wide.hook";
 import { NO_SPACE, spaceChoices } from "@/web/lib/groups";
+import { t } from "@/web/lib/lang";
 
 /**
  * Which Space the notes keep to: All, each Space the search holds notes in, or the notes in
@@ -26,21 +27,21 @@ export function SpaceTrack() {
   if (choices.spaces.length > most) {
     return (
       <FilterSelect
-        label="Space:"
-        popupLabel="Pick a Space"
-        listLabel="Spaces"
-        allOption={{ label: "All spaces" }}
+        label={t.notes.spaceLabel}
+        popupLabel={t.notes.pickSpace}
+        listLabel={t.home.spaces}
+        allOption={{ label: t.notes.allSpaces, triggerLabel: t.notes.anySpace }}
         options={choices.spaces.map((s) => ({ value: s.id, label: s.label }))}
         pinnedOption={choices.none ? { value: "none", label: NO_SPACE } : undefined}
-        search={{ label: "Find a Space", empty: "No Space is called" }}
+        search={{ label: t.notes.findSpace, empty: t.notes.noSpaceCalled }}
         {...choice}
       />
     );
   }
   return (
     // Short of room, its names are cut short rather than run past its end.
-    <Segmented aria-label="Space" className="max-w-full flex-initial" {...choice}>
-      <SegmentedItem value="">All</SegmentedItem>
+    <Segmented aria-label={t.notes.space} className="max-w-full flex-initial" {...choice}>
+      <SegmentedItem value="">{t.notes.anySpace}</SegmentedItem>
       {choices.spaces.map((s) => (
         <SegmentedItem key={s.id} value={s.id} className="max-w-40 shrink">
           <span className="min-w-0 truncate">{s.label}</span>

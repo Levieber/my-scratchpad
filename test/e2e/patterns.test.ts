@@ -168,16 +168,20 @@ describeE2E("WAI-ARIA patterns", () => {
     expect(await patternProblems(page, OPEN_DIALOG, "dialog")).toEqual([]);
   });
 
-  test("Settings' time zone picker: its popover, and the choice in it", async () => {
-    const page = await app.open(1280, "/settings");
-    await page.getByRole("button", { name: /^Time zone/ }).click();
-    // Narrowed: the check walks every radio with the arrow keys.
-    await page.getByRole("searchbox", { name: "Find a time zone" }).fill("europe/l");
-    expect(
-      await patternProblems(page, '[role=radiogroup][aria-label="Time zones"]', "radio-group"),
-    ).toEqual([]);
-    expect(await patternProblems(page, OPEN_DIALOG, "dialog")).toEqual([]);
-  });
+  // At the shorter height the popover opens to the side. The check tabs out of it, then focuses back
+  // into it: a popover that lingers after closing takes the focus, and drops it to the body.
+  for (const height of [800, 650])
+    test(`Settings' time zone picker at ${height} px: its popover, and the choice in it`, async () => {
+      const page = await app.open(1280, "/settings");
+      await page.setViewportSize({ width: 1280, height });
+      await page.getByRole("button", { name: /^Time zone/ }).click();
+      // Narrowed: the check walks every radio with the arrow keys.
+      await page.getByRole("searchbox", { name: "Find a time zone" }).fill("europe/l");
+      expect(
+        await patternProblems(page, '[role=radiogroup][aria-label="Time zones"]', "radio-group"),
+      ).toEqual([]);
+      expect(await patternProblems(page, OPEN_DIALOG, "dialog")).toEqual([]);
+    });
 
   test("History's tabs", async () => {
     const note = await app.api.create({ title: "Tabs", body: "one" });

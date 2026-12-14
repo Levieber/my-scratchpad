@@ -14,6 +14,7 @@ import { useRailGroup } from "@/web/hooks/rail-group.hook";
 import { usePage } from "@/web/hooks/route.hook";
 import { useOpenAs } from "@/web/hooks/show-notes.hook";
 import type { Note } from "@/web/lib/api";
+import { t } from "@/web/lib/lang";
 import { railChildren } from "@/web/lib/rail-tree";
 import { hrefOf } from "@/web/lib/routes";
 import { cn } from "@/web/lib/utils";
@@ -31,7 +32,7 @@ export function RailPages() {
   if (pages.length === 0) return null;
   const trail = shown ? [...above, shown] : above;
   return (
-    <RailGroup label="Pages" count={pages.length} {...group}>
+    <RailGroup label={t.shell.pages} count={pages.length} {...group}>
       {pages.map((n) => (
         <PageItem key={n.id} note={n} trail={trail} />
       ))}
@@ -59,7 +60,7 @@ function PageItem({ note: n, trail }: InTree & { note: Note }) {
                 size="icon-xs"
                 className="flex-none text-muted-foreground"
                 aria-expanded={open}
-                label={`${open ? "Close" : "Open"} the pages under "${n.title}"`}
+                label={t.notes.togglePages(open, n.title)}
                 onClick={() => togglePage(n.id)}
               >
                 <ChevronRightIcon className={cn("transition-transform", open && "rotate-90")} />
@@ -110,7 +111,7 @@ function ViewAll({ page }: { page: Note }) {
       // The page's notes, whichever Space the list kept to.
       onNavigate={() => openAs(q, "list", null)}
     >
-      View all{count === undefined ? "" : ` ${count}`} in {page.title}
+      {t.shell.viewAll(count, page.title)}
     </RailMore>
   );
 }

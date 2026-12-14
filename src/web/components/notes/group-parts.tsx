@@ -7,6 +7,7 @@ import { SectionLabel } from "@/web/components/shell/section-label";
 import { useSearch } from "@/web/hooks/search.hook";
 import { useOpenAs } from "@/web/hooks/show-notes.hook";
 import { type Group, groupSearch, overLimit } from "@/web/lib/groups";
+import { t } from "@/web/lib/lang";
 import { hrefOf, opensElsewhere } from "@/web/lib/routes";
 import { cn } from "@/web/lib/utils";
 
@@ -29,21 +30,23 @@ export function GroupHeading({ group, className }: { group: Group; className?: s
           )}
         >
           {over > 0 && <TriangleAlertIcon aria-hidden className="size-3.5 self-center" />}
-          {rules.limit === undefined && shown.length < notes.length && <>{shown.length} of </>}
+          {rules.limit === undefined && shown.length < notes.length && (
+            <>
+              {shown.length} {t.groups.of}{" "}
+            </>
+          )}
           {notes.length}
           {rules.limit !== undefined && (
             <>
               <span aria-hidden> / </span>
-              <span className="sr-only"> of at most </span>
+              <span className="sr-only"> {t.groups.ofAtMost} </span>
               {rules.limit}
             </>
           )}
         </span>
       </SectionLabel>
       {over > 0 && (
-        <p className="text-caption text-destructive">
-          {over} over its limit of {rules.limit}
-        </p>
+        <p className="text-caption text-destructive">{t.groups.overLimit(over, rules.limit!)}</p>
       )}
     </div>
   );
@@ -71,7 +74,9 @@ export function GroupMore({
   const q = query === undefined ? null : groupSearch(query, groupBy, group);
   if (q === null)
     return (
-      <p className={cn("mx-1 text-caption text-muted-foreground", className)}>and {more} more</p>
+      <p className={cn("mx-1 text-caption text-muted-foreground", className)}>
+        {t.groups.andMore(more)}
+      </p>
     );
   return (
     <QuietLink
@@ -83,7 +88,7 @@ export function GroupMore({
         openAs(q, "list");
       }}
     >
-      All {all} in {group.label} →
+      {t.groups.allIn(all, group.label)}
     </QuietLink>
   );
 }

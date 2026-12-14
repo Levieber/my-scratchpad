@@ -11,7 +11,7 @@ describeE2E("the PWA in chunks", () => {
   test("the Read view, History and Settings open offline, though never opened online", async () => {
     await app.api.create({ body: "Chunked\n\n- [ ] a box" });
     // Service workers allowed, unlike the other tests' contexts.
-    const context = await app.browser.newContext({ baseURL: app.server.url.href });
+    const context = await app.browser.newContext({ baseURL: app.server.url.href, locale: "en-US" });
     const page = await context.newPage();
     await page.goto("/notes");
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));

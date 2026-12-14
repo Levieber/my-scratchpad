@@ -1,14 +1,15 @@
 import { Undo2Icon } from "lucide-react";
 
-import { isLayout, LAYOUTS } from "@/shared/layouts";
+import { isLayout, LAYOUTS, type Layout } from "@/shared/layouts";
 import { LayoutIcon } from "@/web/components/notes/layout-icon";
 import { Segmented, SegmentedItem } from "@/web/components/shell/choice";
 import { Hint } from "@/web/components/shell/hint";
 import { QuietButton } from "@/web/components/shell/quiet";
 import { useChooseLayout, useLayout } from "@/web/hooks/layout.hook";
+import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
-const labelOf = (key: string) => LAYOUTS.find((l) => l.key === key)?.label ?? key;
+const labelOf = (key: Layout) => t.views.layouts[key];
 
 /**
  * How the search in force is shown on this device: every layout this app knows
@@ -24,18 +25,19 @@ export function LayoutPicker({ className }: { className?: string }) {
       {own && own !== layout && (
         <QuietButton onClick={() => choose(own)}>
           <Undo2Icon />
-          The view's: {labelOf(own)}
+          {t.views.theViews(labelOf(own))}
         </QuietButton>
       )}
       <Segmented
-        aria-label="Layout"
+        aria-label={t.views.layout}
         value={layout}
         onValueChange={(next) => {
           if (isLayout(next)) choose(next);
         }}
       >
-        {LAYOUTS.map(({ key, label }) => {
-          const name = key === own ? `${label} (the view's)` : label;
+        {LAYOUTS.map(({ key }) => {
+          const label = labelOf(key);
+          const name = key === own ? t.views.ofTheView(label) : label;
           return (
             <Hint key={key} label={name}>
               <SegmentedItem value={key} aria-label={name} mark={key === own} className="px-2">

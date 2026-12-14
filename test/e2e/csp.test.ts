@@ -12,7 +12,7 @@ describeE2E("Content-Security-Policy", () => {
       body: "CSP check\n\n- [ ] a box\n\n<script>window.ran = true</script>\n\n![pic](https://example.com/x.png)",
     });
     // Service workers allowed, unlike the other tests' contexts.
-    const context = await app.browser.newContext({ baseURL: app.server.url.href });
+    const context = await app.browser.newContext({ baseURL: app.server.url.href, locale: "en-US" });
     const page = await context.newPage();
     const refused: string[] = [];
     page.on("console", (m) => {

@@ -6,6 +6,7 @@ import { Menu, MenuContent, MenuItem, MoreActionsTrigger } from "@/web/component
 import { SectionLabel } from "@/web/components/shell/section-label";
 import { useKeptPlace } from "@/web/hooks/kept-place.hook";
 import { ariaKeysOf } from "@/web/lib/keys";
+import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
 const APP = "Scratchpad";
@@ -163,7 +164,7 @@ export function PageHeader({
       data-slot="pad-page-header"
       className="flex aligned-column flex-col gap-1 pt-3.5 pb-2.5 max-wide:pt-2.5 max-wide:pb-2"
     >
-      {breadcrumbs && <nav aria-label="Breadcrumbs">{breadcrumbs}</nav>}
+      {breadcrumbs && <nav aria-label={t.shell.breadcrumbs}>{breadcrumbs}</nav>}
       <div className="flex min-w-0 items-center gap-2">
         {leading}
         <h1

@@ -28,6 +28,7 @@ import { startNote } from "@/web/hooks/show-notes.hook";
 import { useExport, useImportLimits } from "@/web/hooks/transfer.hook";
 import { useTrashCount } from "@/web/hooks/trash.hook";
 import { ariaKeysOf } from "@/web/lib/keys";
+import { t } from "@/web/lib/lang";
 
 /**
  * The app's workspace rail: New and the search at the top, the views and the pages, the links
@@ -43,7 +44,7 @@ export function AppRail() {
         <>
           <div className="flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate pl-1 text-title font-bold">Scratchpad</span>
-            <Hint label="New note" keys="Ctrl+Alt+N">
+            <Hint label={t.shell.newNote} keys="Ctrl+Alt+N">
               <Button
                 aria-keyshortcuts={ariaKeysOf("Ctrl+Alt+N")}
                 onClick={() => {
@@ -52,7 +53,7 @@ export function AppRail() {
                 }}
               >
                 <PlusIcon />
-                New
+                {t.common.new}
               </Button>
             </Hint>
           </div>
@@ -69,7 +70,7 @@ export function AppRail() {
             current={page === "home"}
             onNavigate={() => go("home")}
           >
-            Home
+            {t.shell.home}
           </RailItem>
         </RailGroup>
       }
@@ -101,7 +102,7 @@ function Utilities() {
         current={page === "agents"}
         onNavigate={() => go("agents")}
       >
-        Agents
+        {t.shell.agents}
       </RailItem>
       <RailItem
         href={PAGES.shared}
@@ -110,7 +111,7 @@ function Utilities() {
         current={page === "shared"}
         onNavigate={() => go("shared")}
       >
-        Shared
+        {t.shell.shared}
       </RailItem>
       <RailItem
         href={PAGES.trash}
@@ -119,7 +120,7 @@ function Utilities() {
         current={page === "trash"}
         onNavigate={() => go("trash")}
       >
-        Trash
+        {t.shell.trash}
       </RailItem>
       <RailItem
         href={PAGES.settings}
@@ -127,7 +128,7 @@ function Utilities() {
         current={page === "settings"}
         onNavigate={() => go("settings")}
       >
-        Settings
+        {t.settings.title}
       </RailItem>
       {canExport && (
         // What the list shows, as a file: the search in force, or everything without one.
@@ -136,7 +137,7 @@ function Utilities() {
           disabled={!online || exporting}
           onClick={() => exportNotes(asked, true)}
         >
-          {asked.trim() ? "Export these" : "Export all"}
+          {asked.trim() ? t.settings.exportThese : t.settings.exportAll}
         </RailButton>
       )}
       <RailItem href="/openapi.json" target="_blank" icon={<BracesIcon />}>

@@ -44,6 +44,8 @@ The HTTP API is the only way in. `shared/` is pure (no process, no `node:`/`bun`
 - **Browser behaviour** (offline, tab close, late answers, layout at 320/390/1280 px and a width rule up to 2560 px, keyboard) is tested in `test/e2e/` on the system Chrome. A visual change is looked at from 320 px to 2560 px (`docs/design-system.md`, Screen sizes).
 - **Accessibility** is checked there too (`test/e2e/a11y.ts`): a new menu, dialog, popover or choice gets a `checkPattern` check in `patterns.test.ts`; contrast (text 4.5:1; edges, states and the focus ring 3:1, so a control's edge is `border-input`) and unique names per row are measured on every screen. A single choice is `SingleChoice`; a popover gets an `aria-label`; a menu whose action redraws its trigger elsewhere gives `MenuTrigger` a `focusKey`, and focus follows it.
 
+PWA texts: `t` (and `locale` for dates and numbers) from `web/lib/lang.ts`, each added to `shared/i18n/en/web.ts` and `pt-BR/web.ts` as a whole sentence; tags, operators and what a person wrote stay as they are. Tests refuse text written out in `src/web/` (`docs/architecture.md`, Languages).
+
 ## Laws
 
 A promise that must hold for any input (the outbox's, a merge's, a parser's round trip) is a law: `law()` from `test/laws.ts` on fast-check, under `bun test` only. It states `statement`/`authority`/`limits`, generates `inputs`, and either asserts (`check`) or compares `run` with a `model` that imports nothing from the code; rare paths are `states` entered by `constructed` inputs. Copy `test/web/outbox-laws.test.ts`; a failure prints a replay line.

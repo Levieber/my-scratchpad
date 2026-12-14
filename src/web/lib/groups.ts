@@ -11,6 +11,7 @@ import {
 } from "@/shared/layouts";
 import type { Note } from "@/web/lib/api";
 import { type Column, columnsOf } from "@/web/lib/board";
+import { locale, t } from "@/web/lib/lang";
 import { tableValue } from "@/web/lib/listing";
 
 const count = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null);
@@ -135,13 +136,14 @@ export function groupSearch(q: string, g: GroupBy, column: Column): string | nul
     ? [`#${column.tag}`]
     : g.by === "prefix"
       ? [`-#${g.prefix}*`]
-      : g.tags.map((t) => `-#${t}`);
+      : g.tags.map((x) => `-#${x}`);
   return [q.trim(), ...narrowing].filter(Boolean).join(" ");
 }
 
-export const NO_SPACE = "No space";
-const nameOf = (names: ReadonlyMap<string, string>, id: string) => names.get(id) || "A Space";
-const byLabel = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label);
+export const NO_SPACE = t.notes.noSpace;
+const nameOf = (names: ReadonlyMap<string, string>, id: string) => names.get(id) || t.notes.aSpace;
+const byLabel = (a: { label: string }, b: { label: string }) =>
+  a.label.localeCompare(b.label, locale);
 
 /** A board's lanes: a row per Space, by name, then the notes in none. */
 export function lanesOf(notes: readonly Note[], names: ReadonlyMap<string, string>) {

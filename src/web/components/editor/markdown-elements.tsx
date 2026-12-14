@@ -12,6 +12,7 @@ import {
 import type { Embed } from "@/shared/embeds";
 import { Checkbox } from "@/web/components/shell/checkbox";
 import { Hint } from "@/web/components/shell/hint";
+import { t } from "@/web/lib/lang";
 import { NOTE_LINK_TAG } from "@/web/lib/note-links";
 import { EMBED_TAG, TASK_TAG } from "@/web/lib/note-markdown";
 
@@ -54,7 +55,7 @@ function TaskBox(props: TaskProps) {
   return (
     <Checkbox
       className="mr-1.5 inline-flex size-6 align-middle"
-      aria-label={props["aria-label"] || `Item ${n + 1}`}
+      aria-label={props["aria-label"] || t.editor.item(n + 1)}
       value={props["data-checked"] === "true"}
       disabled={!actions}
       onValueChange={() => actions?.toggle(n)}
@@ -78,7 +79,7 @@ function Link({ href, children, ...props }: ComponentProps<"a">) {
 }
 
 const DOTTED = "rounded-sm underline decoration-dotted underline-offset-2 focus-ring";
-const MISSING_HINT = "No note yet: click to create it";
+const MISSING_HINT = t.editor.createLinked;
 
 // A link to another note opens it here, unlike an address: dotted, to tell the two apart.
 function NoteLink({
@@ -106,7 +107,7 @@ function NoteLink({
       <span className="text-muted-foreground">
         {children}
         <LockIcon className="ml-0.5 inline size-3 align-[-1px]" aria-hidden />
-        <span className="sr-only"> (not shared)</span>
+        <span className="sr-only"> {t.visitor.notShared}</span>
       </span>
     );
   }
@@ -128,7 +129,7 @@ function NoteLink({
 // An image would load from wherever the body points (the CSP allows only this site): a link to it
 // says what it is without fetching it.
 function Image({ src, alt }: ComponentProps<"img">) {
-  return <Link href={typeof src === "string" ? src : undefined}>{alt || "image"}</Link>;
+  return <Link href={typeof src === "string" ? src : undefined}>{alt || t.editor.image}</Link>;
 }
 
 /** The element the renderer asked for, with the app's styling in place of none. */

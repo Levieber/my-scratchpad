@@ -4,6 +4,7 @@ import { AppVersion } from "@/web/components/shell/app-version";
 import { ThemeSwitcher } from "@/web/components/shell/theme-switcher";
 import { useOnline } from "@/web/hooks/online.hook";
 import { usePending } from "@/web/hooks/pending.hook";
+import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
 // Online saves settle in a moment (and the editor already shows "saving…"): wait before showing
@@ -37,11 +38,7 @@ export function RailStatus() {
 
   return (
     <>
-      {showPending && (
-        <output className="truncate tabular-nums">
-          {pending} {pending === 1 ? "change" : "changes"} to sync
-        </output>
-      )}
+      {showPending && <output className="truncate tabular-nums">{t.shell.toSync(pending)}</output>}
       <div className="flex min-w-0 items-center gap-2">
         <output className="flex flex-none items-center gap-1.5 whitespace-nowrap">
           <span
@@ -51,7 +48,7 @@ export function RailStatus() {
               online ? "bg-success" : "bg-destructive",
             )}
           />
-          {online ? "online" : "offline"}
+          {online ? t.shell.online : t.shell.offlineState}
         </output>
         <AppVersion />
         <ThemeSwitcher className="ml-auto" />

@@ -3,6 +3,7 @@ import { toast } from "sonner";
 
 import { BUILD, runsAnother, shortCommit } from "@/shared/build";
 import { useServerVersion } from "@/web/hooks/version.hook";
+import { t } from "@/web/lib/lang";
 
 const ID = "version";
 
@@ -22,11 +23,11 @@ export function VersionNotice() {
       toast.dismiss(ID);
       return;
     }
-    toast(`The server runs another version (${server}): reload to get it.`, {
+    toast(t.shell.otherVersion(server), {
       id: ID,
       duration: Infinity,
       closeButton: true,
-      action: { label: "Reload", onClick: () => location.reload() },
+      action: { label: t.common.reload, onClick: () => location.reload() },
     });
   }, [server]);
   return null;

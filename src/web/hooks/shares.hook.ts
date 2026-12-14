@@ -6,6 +6,7 @@ import { listedNote } from "@/web/hooks/notes.hook";
 import { useParentTitles } from "@/web/hooks/pages.hook";
 import { api, ApiError, type Note, Offline, type Share, unlessGone } from "@/web/lib/api";
 import { handle } from "@/web/lib/failures";
+import { t } from "@/web/lib/lang";
 import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
 import { sharedNote } from "@/web/lib/shared-note";
 import { Store } from "@/web/lib/store";
@@ -104,9 +105,9 @@ export function useShareActions() {
 export async function copyLink(url: string) {
   try {
     await navigator.clipboard.writeText(url);
-    toast("Link copied", { id: "link-copied" });
+    toast(t.share.copied, { id: "link-copied" });
   } catch {
-    toast.error("Couldn't copy: select the link and copy it", { id: "link-copied" });
+    toast.error(t.share.copyFailed, { id: "link-copied" });
   }
 }
 

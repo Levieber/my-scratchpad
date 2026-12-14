@@ -6,6 +6,7 @@ import { ListMessage } from "@/web/components/shell/list-message";
 import { useChange } from "@/web/hooks/agents.hook";
 import { hasMore } from "@/web/lib/agents";
 import type { ActivityChange, ActivityEntry } from "@/web/lib/api";
+import { dictionary, t } from "@/web/lib/lang";
 
 /** What a change did: the page a note was moved from, a view's settings, and the text's diff. */
 export function ChangeParts({
@@ -15,14 +16,14 @@ export function ChangeParts({
   change: Pick<ActivityChange, "diff" | "move" | "view">;
   name: string;
 }) {
-  const fields = fieldsOf(change);
+  const fields = fieldsOf(change, dictionary.activity);
   const { diff } = change;
   return (
     <>
       <FieldChanges changes={fields} />
-      {diff && <HistoryDiff diff={diff} label={`Changes to the text: ${name}`} />}
+      {diff && <HistoryDiff diff={diff} label={t.agents.textChanges(name)} />}
       {!diff && Object.keys(fields).length === 0 && (
-        <ListMessage className="p-0">What it changed is no longer known.</ListMessage>
+        <ListMessage className="p-0">{t.agents.changeUnknown}</ListMessage>
       )}
     </>
   );
@@ -44,7 +45,7 @@ export const ChangeDetail = memo(function ChangeDetail({
   if (!data)
     return (
       <ListMessage className="p-0">
-        {isError ? "What it changed couldn't be read." : "Loading…"}
+        {isError ? t.agents.changeFailed : t.common.loading}
       </ListMessage>
     );
   return <ChangeParts change={data} name={name} />;

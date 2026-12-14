@@ -23,7 +23,8 @@ import {
 } from "@/web/hooks/shares.hook";
 import { useStore } from "@/web/hooks/store.hook";
 import type { Note } from "@/web/lib/api";
-import { notesCount, shareSet } from "@/web/lib/share-set";
+import { t } from "@/web/lib/lang";
+import { shareSet } from "@/web/lib/share-set";
 
 /**
  * A note's read-only link: made, copied, revoked. Making one is a choice the person makes here,
@@ -53,23 +54,20 @@ function ShareBody({ note }: { note: Note }) {
   return (
     <div className="flex flex-col gap-4">
       <DialogHeader>
-        <DialogTitle className="wrap-anywhere">Share "{note.title}"</DialogTitle>
+        <DialogTitle className="wrap-anywhere">{t.share.title(note.title)}</DialogTitle>
         <DialogDescription>
-          {share
-            ? "Anyone with this link can read the note as it is now, without your token. "
-            : "Make a link anyone can open to read this note as it is now, without your token. "}
-          They don't see its tags, author or history.
+          {share ? t.share.existing : t.share.offer} {t.share.hidden}
         </DialogDescription>
       </DialogHeader>
 
       {share && (
         <div className="flex items-end gap-2">
-          <FormField label="Link" className="min-w-0 flex-1">
+          <FormField label={t.common.link} className="min-w-0 flex-1">
             <Input readOnly value={share.url} onFocus={(e) => e.currentTarget.select()} />
           </FormField>
           <Button variant="outline" onClick={() => void copyLink(share.url)}>
             <CopyIcon />
-            Copy
+            {t.common.copy}
           </Button>
         </div>
       )}
@@ -82,32 +80,28 @@ function ShareBody({ note }: { note: Note }) {
           onValueChange={setAlong}
           label={
             <span>
-              Also share the {notesCount(set.count)} {set.from}
-              <span className="block text-xs text-muted-foreground">
-                Otherwise only notes shared already can be opened from it; the page says the rest
-                aren't shared.
-              </span>
+              {t.share.also(set.count, set.flags.links, set.flags.embeds)}
+              <span className="block text-xs text-muted-foreground">{t.share.otherwise}</span>
             </span>
           }
         />
       )}
       {set.count > 0 && share && (
         <p className="text-sm text-muted-foreground">
-          {notesCount(set.count)} {set.from} {set.count === 1 ? "isn't" : "aren't"} shared, so the
-          page leaves {set.count === 1 ? "it" : "them"} out.{" "}
+          {t.share.leftOut(set.count, set.flags.links, set.flags.embeds)}{" "}
           <Button
             variant="link"
             className="h-auto p-0"
             disabled={disabled}
             onClick={() => void makeLink(note.id, set.flags)}
           >
-            Share them too
+            {t.share.shareThem}
           </Button>
         </p>
       )}
 
       <DialogFooter>
-        {!online && <p className="mr-auto text-sm text-destructive">Sharing needs the server.</p>}
+        {!online && <p className="mr-auto text-sm text-destructive">{t.share.offline}</p>}
         {share ? (
           <Button
             destructive
@@ -117,7 +111,7 @@ function ShareBody({ note }: { note: Note }) {
               sharing.set(null);
             }}
           >
-            Stop sharing
+            {t.share.stop}
           </Button>
         ) : (
           <Button
@@ -126,7 +120,7 @@ function ShareBody({ note }: { note: Note }) {
               void makeLink(note.id, along ? set.flags : { embeds: false, links: false })
             }
           >
-            Create link
+            {t.share.create}
           </Button>
         )}
       </DialogFooter>

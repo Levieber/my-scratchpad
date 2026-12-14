@@ -9,12 +9,12 @@ export const LAYOUTS_VERSION = 3;
 
 /** Every layout, in the order a picker shows them. `since` is the LAYOUTS_VERSION that added it. */
 export const LAYOUTS = [
-  { key: "list", label: "List", since: 1 },
-  { key: "grid", label: "Grid", since: 1 },
-  { key: "table", label: "Table", since: 1 },
-  { key: "board", label: "Board", since: 1 },
-  { key: "sections", label: "Sections", since: 3 },
-  { key: "pages", label: "Pages", since: 1 },
+  { key: "list", since: 1 },
+  { key: "grid", since: 1 },
+  { key: "table", since: 1 },
+  { key: "board", since: 1 },
+  { key: "sections", since: 3 },
+  { key: "pages", since: 1 },
 ] as const;
 
 export type Layout = (typeof LAYOUTS)[number]["key"];

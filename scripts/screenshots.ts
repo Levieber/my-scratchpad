@@ -74,6 +74,7 @@ export async function shoot<S>(scenario: Scenario<S>, out: string): Promise<stri
       let context: BrowserContext | undefined;
       try {
         context = await browser.newContext({
+          locale: "en-US",
           baseURL: server.url.href,
           viewport: { width: shot.width ?? 1280, height: shot.height ?? 800 },
           deviceScaleFactor: shot.scale ?? 2,

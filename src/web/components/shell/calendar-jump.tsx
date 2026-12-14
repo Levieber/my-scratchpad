@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/web/components/shell/button";
 import { IconButton } from "@/web/components/shell/icon-button";
 import { monthNames, yearRange } from "@/web/lib/calendar";
+import { t } from "@/web/lib/lang";
 
 export function CalendarHeader({
   prevLabel,
@@ -49,8 +50,8 @@ export function CalendarMonths({
   return (
     <div data-slot="pad-calendar-months" className="flex flex-col gap-2">
       <CalendarHeader
-        prevLabel="Previous year"
-        nextLabel="Next year"
+        prevLabel={t.calendar.previousYear}
+        nextLabel={t.calendar.nextYear}
         onPrev={() => onStepYear(-1)}
         onNext={() => onStepYear(1)}
         center={
@@ -58,7 +59,7 @@ export function CalendarMonths({
             variant="ghost"
             size="sm"
             className="gap-1 font-medium tabular-nums"
-            aria-label={`${year}, choose year`}
+            aria-label={t.calendar.chooseYear(year)}
             onClick={onOpenYears}
           >
             <span>{year}</span>
@@ -98,8 +99,8 @@ export function CalendarYears({
   return (
     <div data-slot="pad-calendar-years" className="flex flex-col gap-2">
       <CalendarHeader
-        prevLabel="Previous 12 years"
-        nextLabel="Next 12 years"
+        prevLabel={t.calendar.previousYears}
+        nextLabel={t.calendar.nextYears}
         onPrev={() => onStepBlock(-12)}
         onNext={() => onStepBlock(12)}
         center={

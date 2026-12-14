@@ -2,6 +2,7 @@
 // edit started. Kept apart from React so it can be tested directly.
 import { merge3 } from "@/shared/diff/merge";
 import { isApiError, Offline, Unauthorized, type Note, type NoteInput } from "@/web/lib/api";
+import { t } from "@/web/lib/lang";
 import type { Fields, Outbox, Pending } from "@/web/lib/outbox";
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -109,7 +110,7 @@ async function push(entry: Pending, remote: Remote): Promise<Outcome> {
       merged = true;
     }
   }
-  throw new Error("The note keeps changing elsewhere; will retry");
+  throw new Error(t.editor.status.keepsChanging);
 }
 
 export type SyncResult =

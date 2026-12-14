@@ -9,6 +9,7 @@ import { Page, type PageAction, PageHeader } from "@/web/components/shell/page";
 import { RailToggle, useWorkspace } from "@/web/components/shell/workspace-rail";
 import { openSearch, startNote } from "@/web/hooks/show-notes.hook";
 import { ariaKeysOf, shortcutText } from "@/web/lib/keys";
+import { t } from "@/web/lib/lang";
 
 /**
  * The Home front-door page (`/`): full-canvas overview of Spaces (`#space`), saved Views and
@@ -19,13 +20,21 @@ export function HomePage() {
   // One primary action per screen: the rail holds New while it sits beside the page.
   const actions: PageAction[] = railBeside
     ? []
-    : [{ value: "new", label: "New", icon: <PlusIcon />, primary: true, keys: "Ctrl+Alt+N" }];
+    : [
+        {
+          value: "new",
+          label: t.common.new,
+          icon: <PlusIcon />,
+          primary: true,
+          keys: "Ctrl+Alt+N",
+        },
+      ];
   return (
     <Page
       width="wide"
       header={
         <PageHeader
-          title="Home"
+          title={t.shell.home}
           leading={<RailToggle />}
           actions={actions}
           onAction={(action) => {
@@ -42,7 +51,7 @@ export function HomePage() {
         onClick={openSearch}
       >
         <SearchIcon className="flex-none" />
-        <span className="min-w-0 flex-1 truncate text-left">Search notes, spaces, or views…</span>
+        <span className="min-w-0 flex-1 truncate text-left">{t.home.searchPrompt}</span>
         <Kbd aria-hidden="true" className="flex-none max-wide:hidden">
           {shortcutText("Mod+K")}
         </Kbd>

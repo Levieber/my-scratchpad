@@ -11,28 +11,33 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/shell/
 import { Input } from "@/web/components/shell/text-input";
 import { noneLabel } from "@/web/lib/board";
 import { draftOf, groupsOf, rulesFromDraft } from "@/web/lib/groups";
+import { t } from "@/web/lib/lang";
 
 const MODES = [
-  ["prefix", "Tag prefix"],
-  ["tags", "Tags"],
-  ["checklist", "Checklist"],
+  ["prefix", t.groups.tagPrefix],
+  ["tags", t.common.tags],
+  ["checklist", t.groups.checklist],
 ] as const;
 
 const list = (text: string) => [
   ...new Set(
     text
       .split(",")
-      .map((t) => t.trim().toLowerCase())
+      .map((tag) => tag.trim().toLowerCase())
       .filter(Boolean),
   ),
 ];
 
 export const describeGroupBy = (g: GroupBy) =>
-  g.by === "prefix" ? `${g.prefix}…` : g.by === "tags" ? g.tags.join(", ") : "checklist";
+  g.by === "prefix"
+    ? `${g.prefix}…`
+    : g.by === "tags"
+      ? g.tags.join(", ")
+      : t.groups.checklist.toLowerCase();
 
 type PickerProps = {
   /** What the groups are where they are shown. */
-  label: "Columns" | "Sections";
+  label: string;
   value: GroupBy;
   onChange: (next: GroupBy) => void;
   /** Each group's rules (at most, show latest): left out where they can't be set. */
@@ -101,7 +106,7 @@ function Picker({
           }}
         >
           <SingleChoice<GroupBy["by"]>
-            aria-label={`${label} from`}
+            aria-label={t.groups.from(label)}
             variant="outline"
             size="sm"
             spacing={0}
@@ -116,17 +121,21 @@ function Picker({
           </SingleChoice>
           {mode === "prefix" && (
             <>
-              <FormField label="Tags starting with">
+              <FormField label={t.groups.prefix}>
                 <Input value={prefix} onValueChange={setPrefix} />
               </FormField>
-              <FormField label="First columns, in order">
-                <Input value={columns} placeholder="todo, doing, done" onValueChange={setColumns} />
+              <FormField label={t.groups.firstColumns}>
+                <Input
+                  value={columns}
+                  placeholder={t.groups.columnsExample}
+                  onValueChange={setColumns}
+                />
               </FormField>
             </>
           )}
           {mode === "tags" && (
-            <FormField label="A column per tag, in order">
-              <Input value={tags} placeholder="urgent, later" onValueChange={setTags} />
+            <FormField label={t.groups.columnTags}>
+              <Input value={tags} placeholder={t.groups.tagsExample} onValueChange={setTags} />
             </FormField>
           )}
           {chosen && chosen.by !== "checklist" && (
@@ -134,21 +143,18 @@ function Picker({
               className="size-5"
               value={showNone}
               onValueChange={setShowNone}
-              label={`Show “${noneLabel(chosen)}”`}
+              label={t.groups.showNone(noneLabel(chosen))}
             />
           )}
           {mode === "checklist" && (
-            <p className="text-xs text-muted-foreground">
-              No tasks, to do, under way, done: read from each note's checkboxes, so notes move by
-              ticking them.
-            </p>
+            <p className="text-xs text-muted-foreground">{t.groups.checklistHelp}</p>
           )}
           {chosen && onRulesChange && (
             <GroupRulesTable groups={groupsOf(chosen)} draft={draft} onDraftChange={setDraft} />
           )}
           {onRowsByChange && <BoardRows value={rows} onValueChange={setRows} />}
           <Button type="submit" size="sm" className="self-end" disabled={!chosen}>
-            Show
+            {t.groups.show}
           </Button>
         </form>
       </PopoverContent>

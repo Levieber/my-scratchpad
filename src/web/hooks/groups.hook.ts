@@ -5,6 +5,7 @@ import { usePinnedIds } from "@/web/hooks/notes.hook";
 import type { Note } from "@/web/lib/api";
 import { type Column, columnsOf, movable, movedTags, readGroupBy } from "@/web/lib/board";
 import { groupOf, inGroupOrder, readGroupRules, readRowsBy } from "@/web/lib/groups";
+import { t } from "@/web/lib/lang";
 import { retag } from "@/web/lib/retag";
 import { session } from "@/web/lib/session";
 import { outbox } from "@/web/lib/storage";
@@ -33,7 +34,7 @@ export function useGroups(notes: readonly Note[]) {
     targets: editable && movable(groupBy) ? groups : [],
     move: (note: Note, to: Column) => {
       retag(session, outbox, note, movedTags(note.tags, groupBy, to));
-      setSaid(`Moved “${note.title}” to ${to.label}`);
+      setSaid(t.notes.moved(note.title, to.label));
     },
     said,
   };

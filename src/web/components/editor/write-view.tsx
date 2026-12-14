@@ -20,6 +20,7 @@ import { Toggle } from "@/web/components/shell/toggle";
 import { bodyRef } from "@/web/hooks/focus";
 import { useStore } from "@/web/hooks/store.hook";
 import { editorFont } from "@/web/lib/editor-prefs";
+import { t } from "@/web/lib/lang";
 import {
   continueList,
   indent,
@@ -36,11 +37,11 @@ import { cn } from "@/web/lib/utils";
 type Edit = (sel: TextSel) => TextSel | null;
 
 const TOOLS: { label: string; keys?: string; icon: LucideIcon; edit: Edit }[] = [
-  { label: "Bold", keys: "Mod+B", icon: BoldIcon, edit: (s) => wrap(s, "**") },
-  { label: "Heading", icon: HeadingIcon, edit: (s) => setLines(s, "heading") },
-  { label: "Bulleted list", icon: ListIcon, edit: (s) => setLines(s, "bullet") },
-  { label: "Checklist", icon: ListTodoIcon, edit: (s) => setLines(s, "task") },
-  { label: "Link", keys: "Mod+K", icon: LinkIcon, edit: link },
+  { label: t.write.bold, keys: "Mod+B", icon: BoldIcon, edit: (s) => wrap(s, "**") },
+  { label: t.write.heading, icon: HeadingIcon, edit: (s) => setLines(s, "heading") },
+  { label: t.write.bulletedList, icon: ListIcon, edit: (s) => setLines(s, "bullet") },
+  { label: t.groups.checklist, icon: ListTodoIcon, edit: (s) => setLines(s, "task") },
+  { label: t.common.link, keys: "Mod+K", icon: LinkIcon, edit: link },
 ];
 
 /** Null when there was no indent to take, so the note isn't marked as edited. */
@@ -130,7 +131,7 @@ export function WriteView({ value, onChange, readOnly, noteId }: NoteEditorProps
       <div
         className="flex flex-wrap items-center gap-0.5 px-4 pt-2 max-wide:px-2"
         role="toolbar"
-        aria-label="Formatting"
+        aria-label={t.write.formatting}
       >
         {TOOLS.map(({ label, keys, icon: Icon, edit }) => (
           <IconButton
@@ -145,7 +146,7 @@ export function WriteView({ value, onChange, readOnly, noteId }: NoteEditorProps
           </IconButton>
         ))}
         <IconButton
-          label="Link to note"
+          label={t.write.linkToNote}
           keys="Mod+Shift+K"
           size="icon-sm"
           disabled={readOnly}
@@ -153,11 +154,11 @@ export function WriteView({ value, onChange, readOnly, noteId }: NoteEditorProps
         >
           <FileSymlinkIcon />
         </IconButton>
-        <Hint label="Proportional font">
+        <Hint label={t.write.proportionalFont}>
           <Toggle
             size="sm"
             className="ml-auto"
-            aria-label="Proportional font"
+            aria-label={t.write.proportionalFont}
             value={font === "sans"}
             onValueChange={(on) => editorFont.set(on ? "sans" : "mono")}
           >
@@ -172,11 +173,9 @@ export function WriteView({ value, onChange, readOnly, noteId }: NoteEditorProps
           "min-h-0 flex-1 resize-none border-transparent bg-transparent px-6 py-4 text-base/[1.6] tab-4 shadow-none field-sizing-fixed max-wide:px-3.5 max-wide:py-3 dark:bg-transparent",
           font === "mono" ? "font-mono" : "font-sans",
         )}
-        aria-label="Body"
-        aria-description={
-          readOnly ? undefined : "Tab indents a list item. To move on, press Escape, then Tab."
-        }
-        placeholder="Write anything. Markdown welcome."
+        aria-label={t.write.body}
+        aria-description={readOnly ? undefined : t.write.tabHelp}
+        placeholder={t.write.placeholder}
         value={value}
         readOnly={readOnly}
         onValueChange={onChange}

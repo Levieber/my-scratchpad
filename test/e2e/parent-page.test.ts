@@ -6,6 +6,7 @@ import { describeE2E, eventually, useApp, violations } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
 import type { ShareResult } from "@/shared/domain";
+import { en } from "@/shared/i18n";
 import { LAYOUTS } from "@/shared/layouts";
 
 const block = (lines: string) => "```pad-view\n" + lines + "\n```";
@@ -29,7 +30,8 @@ describeE2E("the page a note is under", () => {
     await app.api.create({ title: "Ideas for the weekend", body: "Hike", tags: ["parent-e2e"] });
     const page = await app.open(1280);
     await page.getByRole("combobox", { name: "Search" }).fill("#parent-e2e");
-    for (const { key, label } of LAYOUTS.filter((l) => l.key !== "pages")) {
+    for (const { key } of LAYOUTS.filter((l) => l.key !== "pages")) {
+      const label = en.web.views.layouts[key];
       await pick(page, label);
       await page.locator(`nav[aria-label=Notes][data-layout=${key}]`).waitFor();
       const under = notes(page).getByRole("button", { name: /^Under / });

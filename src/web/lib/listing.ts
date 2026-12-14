@@ -3,6 +3,7 @@ import { unclosedFence } from "@/shared/checklist";
 import type { Note } from "@/shared/domain";
 import { EMBED_LANG } from "@/shared/embeds";
 import type { TableColumn } from "@/shared/layouts";
+import { locale, t } from "@/web/lib/lang";
 
 import type { Tag } from "./api";
 
@@ -16,22 +17,22 @@ const stripLine = (line: string) =>
     .replace(/(^|\W)[*_]([^*_]+)[*_](?=\W|$)/g, "$1$2")
     .trim();
 
-/** `n` with its noun: "1 page", "3 pages". */
-export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/** The day and time of `iso`, as the app's language writes them. */
+export const dateTime = (iso: string) => new Date(iso).toLocaleString(locale);
 
 /** How long ago `iso` was, briefly; a date once it's more than a day. */
 export const ago = (iso: string) => {
   const s = (Date.now() - Date.parse(iso)) / 1000;
-  if (s < 60) return "just now";
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-  return new Date(iso).toLocaleDateString();
+  if (s < 60) return t.time.justNow;
+  if (s < 3600) return t.time.minutesAgo(Math.floor(s / 60));
+  if (s < 86400) return t.time.hoursAgo(Math.floor(s / 3600));
+  return new Date(iso).toLocaleDateString(locale);
 };
 
 /** How many whole days remain until `iso` (rounding up); "gone today" once reached. */
 export const daysLeft = (iso: string, now = Date.now()) => {
   const days = Math.ceil((Date.parse(iso) - now) / 86_400_000);
-  return days <= 0 ? "gone today" : `${plural(days, "day", "days")} left`;
+  return days <= 0 ? t.time.goneToday : t.time.daysLeft(days);
 };
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -102,13 +103,13 @@ export function byAge<T>(items: readonly T[], at: (item: T) => string, now = new
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const week = today - 6 * 86_400_000;
   const groups: { label: string; items: T[] }[] = [
-    { label: "Today", items: [] },
-    { label: "Previous 7 days", items: [] },
-    { label: "Earlier", items: [] },
+    { label: t.time.today, items: [] },
+    { label: t.time.previousWeek, items: [] },
+    { label: t.time.earlier, items: [] },
   ];
   for (const item of items) {
-    const t = Date.parse(at(item));
-    const i = t >= today ? 0 : t >= week ? 1 : 2;
+    const x = Date.parse(at(item));
+    const i = x >= today ? 0 : x >= week ? 1 : 2;
     groups[i]!.items.push(item);
   }
   return groups.filter((g) => g.items.length);
@@ -135,15 +136,15 @@ export function matching<T>(
   text: string,
   nameOf: (item: T) => string,
 ): readonly T[] {
-  const t = text.trim().toLowerCase();
-  if (!t) return items;
-  const at = (item: T) => nameOf(item).toLowerCase().indexOf(t);
+  const typed = text.trim().toLowerCase();
+  if (!typed) return items;
+  const at = (item: T) => nameOf(item).toLowerCase().indexOf(typed);
   return [...items.filter((x) => at(x) === 0), ...items.filter((x) => at(x) > 0)];
 }
 
 /** The tags holding `text` (a leading `#` is the tag's mark), the API's order kept: most used first. */
 export const matchTags = (tags: readonly Tag[], text: string) =>
-  matching(tags, text.trim().replace(/^#/, ""), (t) => t.tag);
+  matching(tags, text.trim().replace(/^#/, ""), (x) => x.tag);
 
 /** The one value a toggle group's change pressed or released: in one list and not the other. */
 export const toggled = <T>(before: readonly T[], after: readonly T[]): T | undefined =>

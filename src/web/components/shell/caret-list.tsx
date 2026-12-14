@@ -3,6 +3,7 @@ import { type ReactNode, type RefObject, useCallback } from "react";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { Popover, PopoverContent } from "@/web/components/shell/popover";
 import { caretRect } from "@/web/lib/caret";
+import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
 /** The id of an option, for the textarea's `aria-activedescendant`. */
@@ -71,7 +72,7 @@ export function CaretList<Item extends CaretListOption>({
   items,
   active,
   onPick,
-  emptyMessage = "No matches.",
+  emptyMessage = t.shell.noMatches,
   footer,
   className,
 }: CaretListProps<Item>) {

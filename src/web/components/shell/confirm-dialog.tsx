@@ -10,6 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/web/components/ui/alert-dialog";
+import { t } from "@/web/lib/lang";
 
 export type ConfirmDialogProps = {
   open: boolean;
@@ -29,7 +30,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
-  cancelLabel = "Cancel",
+  cancelLabel = t.common.cancel,
   destructive = false,
   onConfirm,
 }: ConfirmDialogProps) {

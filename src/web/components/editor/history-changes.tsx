@@ -7,6 +7,7 @@ import {
 } from "@/web/components/editor/history-version";
 import type { FullRevision, NoteDiff } from "@/web/lib/api";
 import { markChanges, type MarkedRun } from "@/web/lib/changes";
+import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
 // GitHub's way: a 3 px bar beside what changed, the prose itself uncoloured; a removed block also
@@ -48,12 +49,12 @@ export function HistoryChanges({
   // change of only blank lines is said rather than shown.
   const shown = runs.filter((r) => r.lines.some((l) => l.trim()));
   const message = !runs.some((r) => r.mark !== "kept")
-    ? "The text didn't change."
+    ? t.history.unchanged
     : !shown.some((r) => r.mark !== "kept")
-      ? "Only blank lines changed."
+      ? t.history.blankOnly
       : null;
   return (
-    <RevisionArticle label="Changes in this version" revision={revision} changes={changes}>
+    <RevisionArticle label={t.history.changesIn} revision={revision} changes={changes}>
       {message ? (
         <p className="text-muted-foreground">{message}</p>
       ) : (

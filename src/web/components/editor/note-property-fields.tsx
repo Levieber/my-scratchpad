@@ -14,6 +14,7 @@ import { GROUP_INPUT, InputGroup } from "@/web/components/shell/input-group";
 import { InputGroupSelect } from "@/web/components/shell/select";
 import { Input } from "@/web/components/shell/text-input";
 import { lastCurrency, rememberCurrency } from "@/web/lib/editor-prefs";
+import { locale, t } from "@/web/lib/lang";
 
 /** How many suggestions a field offers under it. */
 export const MAX_SUGGESTIONS = 6;
@@ -24,7 +25,7 @@ const formatters = new Map<string, Intl.NumberFormat>();
 const moneyFormat = (currency: string) => {
   let format = formatters.get(currency);
   if (!format) {
-    format = new Intl.NumberFormat(undefined, { style: "currency", currency });
+    format = new Intl.NumberFormat(locale, { style: "currency", currency });
     formatters.set(currency, format);
   }
   return format;
@@ -55,9 +56,9 @@ function useTyped(
     setSeen(value);
     if (value !== valid(typed)) setTyped(value);
   }
-  const onChange = (t: string) => {
-    setTyped(t);
-    const next = valid(t);
+  const onChange = (x: string) => {
+    setTyped(x);
+    const next = valid(x);
     if (next !== null && next !== value) onSet(next);
   };
   return [typed, onChange] as const;
@@ -87,9 +88,9 @@ export function MoneyField({
     <div className="flex min-w-0 flex-col gap-1">
       <InputGroup>
         <InputGroupSelect
-          label={`${name} currency`}
-          popupLabel="Pick a currency"
-          listLabel="Currencies"
+          label={t.properties.currency(name)}
+          popupLabel={t.properties.pickCurrency}
+          listLabel={t.properties.currencies}
           options={CURRENCY_CHOICES}
           value={currency}
           onValueChange={(next) => {
@@ -97,7 +98,7 @@ export function MoneyField({
             rememberCurrency(next);
             if (amount !== null) onSet(moneyOf(next, amount));
           }}
-          search={{ label: "Find a currency", empty: "No currency is called" }}
+          search={{ label: t.properties.findCurrency, empty: t.properties.noCurrency }}
         />
         <Input
           aria-label={name}
@@ -152,7 +153,7 @@ export function TextField({
       <div ref={anchor} className="min-w-0">
         <ComboboxInput aria-label={name} className="h-9 w-full min-w-0" />
       </div>
-      <ComboboxContent container={anchor} aria-label={`${name} values`}>
+      <ComboboxContent container={anchor} aria-label={t.properties.values(name)}>
         <ComboboxList>
           {(s: string) => (
             <ComboboxItem key={s} value={s}>

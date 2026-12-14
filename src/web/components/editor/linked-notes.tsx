@@ -10,6 +10,7 @@ import { CUT_SHORT, cutShort, useBacklinks, useSubpages } from "@/web/hooks/page
 import { useShowAll } from "@/web/hooks/show-all.hook";
 import { useOpenAs } from "@/web/hooks/show-notes.hook";
 import type { Note } from "@/web/lib/api";
+import { t } from "@/web/lib/lang";
 import { hrefOf, opensElsewhere } from "@/web/lib/routes";
 import { cn } from "@/web/lib/utils";
 
@@ -46,7 +47,7 @@ function LinkedNotes({
             </SectionLabel>
             {action}
             <div className="ml-auto flex items-center gap-x-2">
-              {cut && <ShowAll all={`Show all ${count}`} className="last:-mr-2" {...toggle} />}
+              {cut && <ShowAll all={t.common.showAll(count)} className="last:-mr-2" {...toggle} />}
               {open}
             </div>
           </div>
@@ -78,13 +79,13 @@ export function Subpages({ note }: { note: Note }) {
   const under = `in:${note.id}`;
   return (
     <LinkedNotes
-      label="Subpages"
+      label={t.editor.subpages}
       notes={subpages}
       {...(cutShort(subpages) && { count: Math.max(note.subpages, subpages.length) })}
       action={
         <QuietButton onClick={() => newNote({ parent: note.id })}>
           <PlusIcon />
-          Subpage
+          {t.editor.subpage}
         </QuietButton>
       }
       open={
@@ -97,7 +98,7 @@ export function Subpages({ note }: { note: Note }) {
             openAs(under, "list", null);
           }}
         >
-          Open in list →
+          {t.editor.openInList}
         </QuietLink>
       }
     />
@@ -107,5 +108,5 @@ export function Subpages({ note }: { note: Note }) {
 /** The notes that link to the open note; nothing when none does. */
 export function LinkedFrom({ note }: { note: Note }) {
   const linking = useBacklinks(note);
-  return linking.length > 0 && <LinkedNotes label="Linked from" notes={linking} />;
+  return linking.length > 0 && <LinkedNotes label={t.editor.linkedFrom} notes={linking} />;
 }

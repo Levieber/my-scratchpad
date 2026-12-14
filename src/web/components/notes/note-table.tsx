@@ -21,6 +21,7 @@ import { Button } from "@/web/components/shell/button";
 import { SectionLabel } from "@/web/components/shell/section-label";
 import type { Listed } from "@/web/hooks/listed.hook";
 import type { Note } from "@/web/lib/api";
+import { t } from "@/web/lib/lang";
 import { tableValue } from "@/web/lib/listing";
 import { cn } from "@/web/lib/utils";
 
@@ -32,11 +33,11 @@ const features = tableFeatures({
 const helper = createColumnHelper<typeof features, Note>();
 
 const LABELS: Record<TableColumn, string> = {
-  title: "Title",
-  tags: "Tags",
-  author: "Author",
-  progress: "Progress",
-  updated: "Updated",
+  title: t.common.title,
+  tags: t.common.tags,
+  author: t.notes.author,
+  progress: t.notes.progress,
+  updated: t.notes.updated,
 };
 
 const allColumns = helper.columns(
@@ -141,7 +142,7 @@ export function NoteTable({ listed }: { listed: Listed }) {
               })}
               {editable && (
                 <th className="border-b border-border">
-                  <span className="sr-only">Options</span>
+                  <span className="sr-only">{t.notes.options}</span>
                 </th>
               )}
             </tr>
@@ -174,18 +175,18 @@ export function NoteTable({ listed }: { listed: Listed }) {
                   )}
                 </>
               );
-              const trClass =
+              const rowClassName =
                 "group/row relative last:*:border-b-0 hover:bg-muted/50 aria-current:bg-muted/50";
               return editable ? (
                 <NoteContextMenu
                   key={row.id}
                   note={row.original}
-                  render={<tr aria-current={currentId === row.id} className={trClass} />}
+                  render={<tr aria-current={currentId === row.id} className={rowClassName} />}
                 >
                   {cells}
                 </NoteContextMenu>
               ) : (
-                <tr key={row.id} aria-current={currentId === row.id} className={trClass}>
+                <tr key={row.id} aria-current={currentId === row.id} className={rowClassName}>
                   {cells}
                 </tr>
               );

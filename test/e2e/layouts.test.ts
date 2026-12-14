@@ -17,6 +17,7 @@ import {
 import type { Page } from "playwright-core";
 
 import type { View } from "@/shared/domain";
+import { en } from "@/shared/i18n";
 import { LAYOUTS } from "@/shared/layouts";
 
 const WIDTHS = [320, 390, 1280];
@@ -42,7 +43,8 @@ describeE2E("layouts", () => {
       });
       const page = await app.open(width);
       const found: Record<string, string[]> = {};
-      for (const { key, label } of LAYOUTS) {
+      for (const { key } of LAYOUTS) {
+        const label = en.web.views.layouts[key];
         await pick(page, label);
         // A phone has no room for the table: it shows the list.
         await shownAs(page, key === "table" && width < 721 ? "list" : key);
@@ -114,7 +116,8 @@ describeE2E("layouts", () => {
     const page = await app.open();
     await page.getByRole("button", { name: /^offline layouts/ }).waitFor();
     await page.context().setOffline(true);
-    for (const { key, label } of [...LAYOUTS].toReversed()) {
+    for (const { key } of [...LAYOUTS].toReversed()) {
+      const label = en.web.views.layouts[key];
       await pick(page, label);
       await shownAs(page, key);
     }
