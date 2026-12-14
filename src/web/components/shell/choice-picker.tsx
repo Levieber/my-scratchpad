@@ -1,11 +1,15 @@
+import { ChevronDownIcon } from "lucide-react";
 import { type ComponentProps, useState } from "react";
 
+import { Button } from "@/web/components/shell/button";
 import { ChipSelect } from "@/web/components/shell/chip";
 import { SingleChoice, SingleChoiceItem } from "@/web/components/shell/choice";
+import { FIELD_LOOK } from "@/web/components/shell/input-group";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/shell/popover";
 import { Input } from "@/web/components/shell/text-input";
 import { matching } from "@/web/lib/listing";
+import { cn } from "@/web/lib/utils";
 
 /** What a picker calls what it picks: "Space:", "Pick a Space", "Find a Space"… */
 export type PickerWords = {
@@ -14,8 +18,8 @@ export type PickerWords = {
   find: string;
   /** The list's own name. */
   list: string;
-  /** Its first choice: none in particular. */
-  all: string;
+  /** Its first choice, for picking none in particular; without it every choice is one of the list. */
+  all?: string;
   /** What the chip says while all is chosen; "All" without it. */
   chosenAll?: string;
   /** Before the name nothing is called: "No Space is called". */
@@ -39,6 +43,7 @@ export function ChoicePicker({
   last,
   value,
   onValueChange,
+  variant = "chip",
 }: {
   words: PickerWords;
   choices: readonly PickerChoice[];
@@ -47,6 +52,8 @@ export function ChoicePicker({
   /** A choice's id, or empty for all of them. */
   value: string;
   onValueChange: (next: string) => void;
+  /** A chip of its own, a select with a field's border beside an input, or the edge of an `InputGroup`. */
+  variant?: "chip" | "field" | "addon";
 }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -65,7 +72,32 @@ export function ChoicePicker({
     "All";
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverTrigger render={<ChipSelect label={words.label} />}>{chosen}</PopoverTrigger>
+      <PopoverTrigger
+        render={
+          variant === "field" ? (
+            <Button
+              variant="outline"
+              className={cn(
+                "h-9 shrink-0 gap-1.5 px-2.5 font-normal text-muted-foreground",
+                FIELD_LOOK,
+              )}
+              aria-label={`${words.label}: ${chosen}`}
+            />
+          ) : variant === "addon" ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-full shrink-0 rounded-none border-0 border-e border-input px-2.5 font-normal text-muted-foreground"
+              aria-label={`${words.label}: ${chosen}`}
+            />
+          ) : (
+            <ChipSelect label={words.label} />
+          )
+        }
+      >
+        {chosen}
+        {variant !== "chip" && <ChevronDownIcon aria-hidden="true" />}
+      </PopoverTrigger>
       <PopoverContent align="start" aria-label={words.pick} className="gap-2 p-2">
         <Input
           type="search"
@@ -93,9 +125,11 @@ export function ChoicePicker({
           value={value}
           onValueChange={onValueChange}
         >
-          <Choice value="" onPick={pick}>
-            {words.all}
-          </Choice>
+          {words.all !== undefined && (
+            <Choice value="" onPick={pick}>
+              {words.all}
+            </Choice>
+          )}
           {found.map((c) => (
             <Choice key={c.id} value={c.id} onPick={pick}>
               {c.label}

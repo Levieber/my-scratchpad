@@ -1,5 +1,6 @@
 // How this device likes the editor: the mode an existing note opens in, and the Write view's font.
 // Per-device conveniences, like the sidebar's width: storage failing (private mode) means the default.
+import { currencyCodes } from "@/shared/properties";
 import type { EditorMode } from "@/web/lib/editor-session";
 import { Store } from "@/web/lib/store";
 
@@ -31,3 +32,10 @@ export const editorModes = {
 
 export const editorFont = new Store<EditorFont>(read(FONT_KEY, ["mono", "sans"], "mono"));
 editorFont.subscribe(() => write(FONT_KEY, editorFont.get()));
+
+const CURRENCY_KEY = "pad-last-currency";
+
+/** The currency a new money property starts in: the one used last on this device. */
+export const lastCurrency = (): string => read(CURRENCY_KEY, currencyCodes, "usd");
+
+export const rememberCurrency = (code: string) => write(CURRENCY_KEY, code);

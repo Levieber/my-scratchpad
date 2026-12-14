@@ -270,6 +270,15 @@ const Tags = Tool.make("scratchpad_tags", {
   .annotate(Tool.Title, "List tags")
   .annotate(Tool.Readonly, true);
 
+const Properties = Tool.make("scratchpad_properties", {
+  description:
+    "List the properties in use across notes (tags `name:value`, such as `amount:brl-42.50` or `due:2026-12-20`): each name with its types (date, number, money, text), how many notes use it and its most used values. Use it to reuse an existing name and value before making a new one.",
+  success: Schema.Unknown,
+  failure: ApiError,
+})
+  .annotate(Tool.Title, "List properties")
+  .annotate(Tool.Readonly, true);
+
 const Pins = Tool.make("scratchpad_pins", {
   description: `List the user's pinned notes (at most ${MAX_PINS}), in the order they were pinned. Returns previews; use scratchpad_get for the full body.`,
   success: Schema.Unknown,
@@ -464,6 +473,7 @@ export const Notes = Toolkit.make(
   Restore,
   Trash,
   Tags,
+  Properties,
   Spaces,
   Pins,
   Pin,

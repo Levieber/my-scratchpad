@@ -375,6 +375,8 @@ export const routes = (
 
         resource("/api/tags", { GET: polled(store.version, store.tags) }),
 
+        resource("/api/properties", { GET: polled(store.version, store.properties) }),
+
         resource("/api/views", {
           GET: polled(store.version, store.views),
           POST: Effect.gen(function* () {

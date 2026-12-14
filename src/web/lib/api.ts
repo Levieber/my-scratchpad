@@ -20,6 +20,7 @@ import type {
   ViewPatch,
 } from "@/shared/domain";
 import { readError } from "@/shared/errors";
+import type { PropertyUse } from "@/shared/properties";
 import { timeZoneFor } from "@/shared/query";
 import type { Trash } from "@/shared/trash";
 import { ifMatchHeader } from "@/shared/versions";
@@ -183,6 +184,7 @@ export const api = {
   delete: (id: string) => req<void>("DELETE", `/api/notes/${id}`),
   restore: (id: string) => req<Note>("POST", `/api/notes/${id}/restore`),
   tags: () => req<Tag[]>("GET", "/api/tags"),
+  properties: () => req<PropertyUse[]>("GET", "/api/properties"),
   /** The commit the server was built from; absent from an older server. */
   health: () => req<Health>("GET", "/api/health"),
   views: () => req<View[]>("GET", "/api/views"),

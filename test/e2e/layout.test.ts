@@ -183,7 +183,10 @@ describeE2E("layout", () => {
     // A dialog of the page (not the browser's confirm): focus moves into it and stays there.
     const dialog = page.getByRole("alertdialog");
     await dialog.waitFor();
-    expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+    // Focus moves into the dialog a frame after it appears, so wait for it rather than sample once.
+    await eventually(async () =>
+      expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true),
+    );
     await tabTo((name) => name === "Delete");
     expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
     await page.keyboard.press("Enter");

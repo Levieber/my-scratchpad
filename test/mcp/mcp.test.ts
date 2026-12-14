@@ -74,6 +74,7 @@ describe("MCP server", () => {
         "scratchpad_links",
         "scratchpad_pin",
         "scratchpad_pins",
+        "scratchpad_properties",
         "scratchpad_replace",
         "scratchpad_restore",
         "scratchpad_restore_revision",

@@ -1350,6 +1350,36 @@ export const openapi = {
         }),
       },
     },
+    "/api/properties": {
+      get: {
+        operationId: "listProperties",
+        summary:
+          "Properties in use: each name with its types, the notes using it and its most used values",
+        parameters: [ifNoneMatch],
+        responses: polledResponses("Properties", {
+          type: "array",
+          items: {
+            type: "object",
+            required: ["name", "types", "notes", "values"],
+            properties: {
+              name: { type: "string" },
+              types: {
+                type: "array",
+                items: { enum: ["date", "number", "money", "text"] },
+              },
+              notes: { type: "integer" },
+              values: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: { value: { type: "string" }, count: { type: "integer" } },
+                },
+              },
+            },
+          },
+        }),
+      },
+    },
     "/api/views": {
       get: {
         operationId: "listViews",
