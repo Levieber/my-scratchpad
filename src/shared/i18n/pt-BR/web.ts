@@ -4,6 +4,14 @@ import type { Layout } from "@/shared/layouts";
 
 const count = counter("pt-BR");
 
+// What an import's parts are called, and whether the noun is feminine.
+const nouns = {
+  note: { one: "nota", many: "notas", fem: true },
+  view: { one: "busca salva", many: "buscas salvas", fem: true },
+  pin: { one: "fixação", many: "fixações", fem: true },
+  activity: { one: "registro de atividade", many: "registros de atividade", fem: false },
+};
+
 const layouts: Record<Layout, string> = {
   list: "Lista",
   grid: "Grade",
@@ -112,22 +120,12 @@ export const web: typeof en = {
     notJson: "Este não é um arquivo JSON. Escolha um feito por Exportar.",
     nothing: "Nada para importar.",
     failedItem: (part, ref) => {
-      const [one, all] = {
-        note: ["nota", "notas"],
-        view: ["busca salva", "buscas salvas"],
-        pin: ["fixação", "fixações"],
-        activity: ["registro de atividade", "registros de atividade"],
-        parent: ["página acima de", "páginas acima"],
-      }[part] as [string, string];
-      return ref === undefined ? all : `${one} ${ref}`;
+      if (part === "parent") return ref === undefined ? "páginas acima" : `página acima de ${ref}`;
+      const { one, many } = nouns[part];
+      return ref === undefined ? many : `${one} ${ref}`;
     },
     tally: (kind, created, skipped) => {
-      const { one, many, fem } = {
-        note: { one: "nota", many: "notas", fem: true },
-        view: { one: "busca salva", many: "buscas salvas", fem: true },
-        pin: { one: "fixação", many: "fixações", fem: true },
-        activity: { one: "registro de atividade", many: "registros de atividade", fem: false },
-      }[kind];
+      const { one, many, fem } = nouns[kind];
       const done = (n: number) => `importad${fem ? "a" : "o"}${n === 1 ? "" : "s"}`;
       const kept =
         kind === "note" ? (skipped === 1 ? " e ficou como está" : " e ficaram como estão") : "";

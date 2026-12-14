@@ -2,6 +2,7 @@ import { ACTIVITY_ACTIONS, REVERT_REASONS } from "@/shared/activity";
 import { ARCHIVE_FORMAT, ARCHIVE_VERSION } from "@/shared/archive";
 import { ERROR_CODES } from "@/shared/errors";
 import { NOTE_ID, SHARE_TOKEN } from "@/shared/ids";
+import { IMPORT_PARTS } from "@/shared/import-parts";
 import { LAYOUT_KEYS, LAYOUTS_VERSION, ROWS_BY, TABLE_COLUMNS } from "@/shared/layouts";
 import { DIALECT } from "@/shared/markdown";
 import { MAX_PINS } from "@/shared/pins";
@@ -598,7 +599,7 @@ const ImportResult = {
           error: { type: "string", enum: ERROR_CODES, description: "Stable code to branch on" },
           part: {
             type: "string",
-            enum: ["note", "view", "pin", "activity", "parent"],
+            enum: IMPORT_PARTS,
             description: "What failed; `parent` is a note's place under its page",
           },
           position: {

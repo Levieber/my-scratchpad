@@ -6,6 +6,7 @@ import * as Schema from "effect/Schema";
 
 import { ActivityAction, LegacyKind, type Note, NoteId, type View, ViewSnapshot } from "./domain";
 import type { ErrorCode } from "./errors";
+import type { ImportPart } from "./import-parts";
 import { LEGACY_KINDS } from "./reference";
 import { failedField, inputProblem } from "./validation";
 
@@ -149,9 +150,6 @@ export type ImportLimits = {
 
 /** How a part of an import went: what was written, and what was left as it was. */
 export type ImportTally = { created: number; skipped: number };
-
-/** The part of an import that failed; `parent` is the place of a note under its page. */
-export type ImportPart = "note" | "view" | "pin" | "activity" | "parent";
 
 /**
  * One item that could not be imported. `item` and `message` say it in English; the rest says it

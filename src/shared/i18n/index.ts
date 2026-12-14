@@ -1,6 +1,7 @@
 // The texts of each language, for what a person reads in their own.
-import type { ImportFailure, ImportPart } from "@/shared/archive";
+import type { ImportFailure } from "@/shared/archive";
 import { ERROR_MESSAGES, isErrorCode } from "@/shared/errors";
+import { IMPORT_PARTS, PIN_FAILURES } from "@/shared/import-parts";
 
 import { type Dictionary, en } from "./en";
 import { ptBR } from "./pt-BR";
@@ -21,16 +22,7 @@ export const wordError = (t: Dictionary, e: { code?: string | undefined; message
   return !e.message || e.message === ERROR_MESSAGES[code] ? said : `${said}: ${e.message}`;
 };
 
-// Codes whose message in an import says no more than the code does, in other words than its own.
-const PLAIN = new Set(["noteNotFound", "pinLimit"]);
-
-const PARTS: Record<ImportPart, true> = {
-  note: true,
-  view: true,
-  pin: true,
-  activity: true,
-  parent: true,
-};
+const REPEATS = new Set<string>(Object.values(PIN_FAILURES));
 
 /**
  * A line of an import's `failed` in `t`'s language: the item from `part` and `position` or `id`,
@@ -42,9 +34,9 @@ export const wordImportFailure = (
   f: Pick<ImportFailure, "item" | "message"> & Partial<ImportFailure>,
 ) => {
   const { part, error } = f;
-  if (t.lang === "en" || !part || !Object.hasOwn(PARTS, part) || !error)
+  if (t.lang === "en" || !part || !IMPORT_PARTS.includes(part) || !error)
     return `${f.item}: ${f.message}`;
   const item = t.web.transfer.failedItem(part, f.id ?? f.position);
-  const message = PLAIN.has(error) ? "" : f.message;
+  const message = REPEATS.has(f.message) ? "" : f.message;
   return `${item}: ${wordError(t, { code: error, message })}`;
 };

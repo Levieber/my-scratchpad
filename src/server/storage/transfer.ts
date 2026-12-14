@@ -17,7 +17,7 @@ import type {
 } from "@/shared/archive";
 import { diffStats } from "@/shared/diff/lines";
 import { newId } from "@/shared/ids";
-import { MAX_PINS } from "@/shared/pins";
+import { PIN_FAILURES } from "@/shared/import-parts";
 import { kindOf, withStoredKind } from "@/shared/reference";
 import { normTags } from "@/shared/tags";
 import { deriveTitle } from "@/shared/title";
@@ -300,13 +300,10 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
           );
 
         for (const pin of archive.pins) {
-          const failed = (error: "noteNotFound" | "pinLimit") =>
+          const failed = (error: keyof typeof PIN_FAILURES) =>
             void result.failed.push({
               item: `pin ${pin.note_id}`,
-              message:
-                error === "pinLimit"
-                  ? `At most ${MAX_PINS} notes can be pinned`
-                  : "No note with this id",
+              message: PIN_FAILURES[error],
               error,
               part: "pin",
               id: pin.note_id,

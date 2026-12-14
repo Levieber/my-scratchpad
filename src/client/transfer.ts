@@ -91,11 +91,10 @@ const importNotesOneByOne = Effect.fnUntraced(function* (data: unknown) {
   // The notes read leave out the rejected ones, and a failure names its place in the file.
   const { notes, rejected } = parsed.archive;
   const unread = new Set(rejected.filter((f) => f.part === "note").map((f) => f.position));
-  const positions = Array.from({ length: notes.length + unread.size }, (_, i) => i + 1).filter(
-    (position) => !unread.has(position),
-  );
-  for (const [i, note] of notes.entries()) {
-    const position = positions[i]!;
+  let position = 0;
+  for (const note of notes) {
+    do position++;
+    while (unread.has(position));
     // `kind` too: a server old enough to lack /api/import still stores it, a newer one reads it as the tag.
     const { id, title, body, tags, kind } = note;
     yield* client.create({ id, title, body, tags, kind }).pipe(

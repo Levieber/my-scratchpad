@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { ERROR_CODES, ERROR_MESSAGES } from "@/shared/errors";
 import { DICTIONARIES, en, ptBR, wordError, wordImportFailure } from "@/shared/i18n";
+import { MAX_PINS } from "@/shared/pins";
 
 /** Each text's path and what it is. */
 const shape = (value: unknown, path = ""): string[] =>
@@ -152,7 +153,7 @@ describe("an import's failures", () => {
     expect(
       wordImportFailure(ptBR, {
         ...pin,
-        message: "At most 9 notes can be pinned",
+        message: `At most ${MAX_PINS} notes can be pinned`,
         error: "pinLimit",
       }),
     ).toBe(`fixação abc: ${ptBR.errors.pinLimit}`);
