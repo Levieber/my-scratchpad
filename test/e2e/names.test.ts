@@ -96,6 +96,15 @@ describeE2E("accessible names", () => {
         .getByRole("button", { name: "Show all 10" })
         .click();
     expect(await sameNames(page)).toEqual([]);
+
+    await page.getByRole("tab", { name: "Write" }).click();
+    await page.getByLabel("Body").click();
+    await page.keyboard.type("[[In ");
+    await page.getByRole("listbox", { name: "Link to a note" }).waitFor();
+    expect(await sameNames(page)).toEqual([]);
+    await page.getByRole("button", { name: "Browse all…" }).click();
+    await page.getByRole("dialog", { name: "Link to note" }).waitFor();
+    expect(await sameNames(page)).toEqual([]);
   });
 
   test("a deep note and its History: the menu of the pages its breadcrumbs hide included", async () => {

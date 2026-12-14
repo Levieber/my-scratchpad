@@ -80,6 +80,8 @@ describe("dev workbench", () => {
     expect(html).toContain('aria-invalid="true"');
     expect(html).toContain("Delete");
     expect(html).toContain("No matches.");
+    expect(html).toContain("Show caret list");
+    expect(html).toContain("Show empty state");
   });
 
   test("prototypes registry includes a starter prototype and renders its index and screen", () => {

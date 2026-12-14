@@ -73,6 +73,17 @@ describeE2E("contrast", () => {
       await page.goto(`/?note=${note.id}`);
       await hiddenPages(page).waitFor();
       await check("note");
+      await page.getByRole("tab", { name: "Write" }).click();
+      await page.getByLabel("Body").click();
+      await page.keyboard.type(`\n[[First ${scheme}`);
+      await page.getByRole("listbox", { name: "Link to a note" }).waitFor();
+      await check("caret-list");
+      // The rings check blurs the textarea (closing the caret list), so open the dialog via the toolbar.
+      await page.getByRole("button", { name: "Link to note" }).click();
+      await page.getByRole("dialog", { name: "Link to note" }).waitFor();
+      await check("note-link-dialog");
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog", { name: "Link to note" }).waitFor({ state: "detached" });
       await hiddenPages(page).click();
       await page.getByRole("menuitem", { name: `Second ${scheme}` }).waitFor();
       await check("hidden breadcrumbs");

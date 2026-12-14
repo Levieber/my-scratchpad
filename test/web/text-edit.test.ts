@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import {
   continueList,
+  insertNoteLink,
   link,
   linkQuery,
   pickLink,
@@ -106,6 +107,24 @@ describe("link picking", () => {
 
   test("picking replaces it, and a closing `]]` already there", () => {
     expect(pickLink({ value: "See [[lau]] now", start: 9, end: 9 }, 4, "[[n1|Launch]]")).toEqual({
+      value: "See [[n1|Launch]] now",
+      start: 17,
+      end: 17,
+    });
+  });
+
+  test("insertNoteLink replaces an open `[[` query, a selection, or inserts at the cursor", () => {
+    expect(insertNoteLink(sel("See [[lau| now"), "[[n1|Launch]]")).toEqual({
+      value: "See [[n1|Launch]] now",
+      start: 17,
+      end: 17,
+    });
+    expect(insertNoteLink(sel("See |now"), "[[n1|Launch]]")).toEqual({
+      value: "See [[n1|Launch]]now",
+      start: 17,
+      end: 17,
+    });
+    expect(insertNoteLink(sel("See [old text] now"), "[[n1|Launch]]")).toEqual({
       value: "See [[n1|Launch]] now",
       start: 17,
       end: 17,

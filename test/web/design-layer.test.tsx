@@ -5,6 +5,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { Badge } from "@/web/components/shell/badge";
 import { Button } from "@/web/components/shell/button";
+import {
+  caretActiveId,
+  caretFooterId,
+  CaretList,
+  caretOptionId,
+} from "@/web/components/shell/caret-list";
 import { Checkbox } from "@/web/components/shell/checkbox";
 import {
   MultiChoice,
@@ -491,5 +497,30 @@ describe("design layer", () => {
     expect(html).toContain('aria-invalid="true"');
     expect(html).toContain("data-disabled");
     expect(html).toContain("December 20, 2026");
+  });
+
+  test("CaretList ids and SSR render follow the design-layer contract", () => {
+    expect(caretOptionId("cl", 2)).toBe("cl-2");
+    expect(caretFooterId("cl")).toBe("cl-footer");
+    expect(caretActiveId("cl", 1, 3, true)).toBe("cl-1");
+    expect(caretActiveId("cl", 3, 3, true)).toBe("cl-footer");
+    expect(caretActiveId("cl", 0, 0, true)).toBe("cl-footer");
+    expect(caretActiveId("cl", 0, 0, false)).toBeUndefined();
+
+    const html = renderToStaticMarkup(
+      <CaretList
+        id="cl"
+        label="Link to a note"
+        textarea={{ current: null }}
+        from={0}
+        scrolled={0}
+        items={[{ id: "n1", label: "Plan", secondary: "Engineering · #q4" }]}
+        active={0}
+        emptyMessage="No matching notes"
+        onPick={() => {}}
+        footer={{ label: "Browse all…", onAction: () => {} }}
+      />,
+    );
+    expect(slotsOf(html).filter((s) => !s.startsWith("pad-"))).toEqual([]);
   });
 });

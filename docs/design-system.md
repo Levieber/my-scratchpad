@@ -138,32 +138,33 @@ Where it stands: Home (`/`), All notes (`/notes`), the note editor, History, Age
 
 ## Choosing a component
 
-| The person needs to…                         | Use                                                                                                    |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| do the screen's main thing                   | the one `Button` (`default`), or `PageHeader`'s `primary` action                                       |
-| do something else                            | `Button` `outline` or `ghost`; `IconButton` with an icon only                                          |
-| do one of several things to an item          | `Menu` ("Options for …"), items by `value`                                                             |
-| confirm something that can't be undone       | `ConfirmDialog` (`destructive`)                                                                        |
-| go to another place in the app               | `RailItem` in the rail; `QuietLink` in the chrome                                                      |
-| pick one of a few, always one chosen         | `Segmented` (a filter track, the layout); `SingleChoice` (theme)                                       |
-| pick one in a form (compact or searchable)   | `Select` (omit `search` for short lists like Type; pass `search` for long lists like Time zone)        |
-| pick one attached to an input (`InputGroup`) | `InputGroupSelect` (currency beside a money amount)                                                    |
-| filter a toolbar by one of many              | `FilterSelect` (`Space: … ⌄`, `Agent: … ⌄`, `Note: … ⌄`)                                               |
-| pick any number of a few                     | `MultiChoice` (tags); `ChipToggle` inside it                                                           |
-| pick several from a searchable list          | `MultiSelect` (form field) or `FilterMultiSelect` (toolbar chip, e.g. `TagPicker`)                     |
-| pick a calendar date                         | `DateField` (UTC custom calendar with keyboard grid navigation, month/year jump, `locale`/`weekStart`) |
-| type free text with live suggestions         | `Combobox` (search box, property names/values; focus-gated popup that closes immediately on blur)      |
-| complete a word while writing                | `CaretList`, under the line being typed (`[[` in a note)                                               |
-| switch one thing on or off                   | `Toggle` (a pressed state, like Pin); `Switch` for a setting                                           |
-| agree to one option in a form                | `Checkbox` with its `label`                                                                            |
-| type a value                                 | `FormField` around `Input` or `Textarea`                                                               |
-| choose what is shown, not a value            | `Tabs` (Read / Changes / Diff)                                                                         |
-| show or hide something beside it             | `DisclosureButton` (`aria-expanded`); `RailToggle` for the rail                                        |
-| see the rest of a list kept to a few         | `ShowAll` with `useShowAll` ("Show all 36", "Show less")                                               |
-| open one item from a list or grid            | `Row` (a list), `ClickableCard` + `CoverButton` (a card)                                               |
-| read where a part of the page begins         | `PageSection` on a page; `SectionLabel` inside a list                                                  |
-| be told that something happened              | `Toaster` (a toast); `ListMessage` for a list's own words                                              |
-| see a status or a mark                       | `Badge`, `MetaBadge`                                                                                   |
+| The person needs to…                         | Use                                                                                                        |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| do the screen's main thing                   | the one `Button` (`default`), or `PageHeader`'s `primary` action                                           |
+| do something else                            | `Button` `outline` or `ghost`; `IconButton` with an icon only                                              |
+| do one of several things to an item          | `Menu` ("Options for …"), items by `value`                                                                 |
+| confirm something that can't be undone       | `ConfirmDialog` (`destructive`)                                                                            |
+| go to another place in the app               | `RailItem` in the rail; `QuietLink` in the chrome                                                          |
+| pick one of a few, always one chosen         | `Segmented` (a filter track, the layout); `SingleChoice` (theme)                                           |
+| pick one in a form (compact or searchable)   | `Select` (omit `search` for short lists like Type; pass `search` for long lists like Time zone)            |
+| pick one attached to an input (`InputGroup`) | `InputGroupSelect` (currency beside a money amount)                                                        |
+| filter a toolbar by one of many              | `FilterSelect` (`Space: … ⌄`, `Agent: … ⌄`, `Note: … ⌄`)                                                   |
+| pick any number of a few                     | `MultiChoice` (tags); `ChipToggle` inside it                                                               |
+| pick several from a searchable list          | `MultiSelect` (form field) or `FilterMultiSelect` (toolbar chip, e.g. `TagPicker`)                         |
+| pick a calendar date                         | `DateField` (UTC custom calendar with keyboard grid navigation, month/year jump, `locale`/`weekStart`)     |
+| type free text with live suggestions         | `Combobox` (search box, property names/values; focus-gated popup that closes immediately on blur)          |
+| complete a word while writing                | `CaretList`, under the line being typed (`[[` in a note; structured options, empty state, footer)          |
+| insert a note link with Space & tag filters  | `NoteLinkDialog` (`Dialog` + search + `FilterSelect` + `FilterMultiSelect`, `Mod+Shift+K` / `Browse all…`) |
+| switch one thing on or off                   | `Toggle` (a pressed state, like Pin); `Switch` for a setting                                               |
+| agree to one option in a form                | `Checkbox` with its `label`                                                                                |
+| type a value                                 | `FormField` around `Input` or `Textarea`                                                                   |
+| choose what is shown, not a value            | `Tabs` (Read / Changes / Diff)                                                                             |
+| show or hide something beside it             | `DisclosureButton` (`aria-expanded`); `RailToggle` for the rail                                            |
+| see the rest of a list kept to a few         | `ShowAll` with `useShowAll` ("Show all 36", "Show less")                                                   |
+| open one item from a list or grid            | `Row` (a list), `ClickableCard` + `CoverButton` (a card)                                                   |
+| read where a part of the page begins         | `PageSection` on a page; `SectionLabel` inside a list                                                      |
+| be told that something happened              | `Toaster` (a toast); `ListMessage` for a list's own words                                                  |
+| see a status or a mark                       | `Badge`, `MetaBadge`                                                                                       |
 
 ## Names: every control findable
 
@@ -253,7 +254,8 @@ The page itself never scrolls (the shell is one row, the screen's height). What 
 - **DateField** (`shell/date-field.tsx`, backed by pure UTC helpers in `lib/calendar.ts`): a date as a button (`pad-date-field`) that opens a custom month calendar (`pad-calendar`) of day buttons (`pad-calendar-day`), each named by its full localized date. Built in `shell/` instead of the platform's date input so it looks and works alike on every browser and device. Days are UTC dates (`YYYY-MM-DD`), so no time zone moves one. Supports full keyboard grid navigation (`Arrow*`, `Home`/`End` by week, `PageUp`/`PageDown` by month, `Shift+PageUp`/`Shift+PageDown` by year, `Enter`/`Space` to pick), quick in-popover month and year switching, `disabled`/`invalid` states, and `locale` / `weekStart` (0 = Sunday default) options for localization.
 - **Selects and multi-select pickers** (`shell/select.tsx`, `shell/multi-select.tsx`): custom `shell/` contracts built on `Popover` + `SingleChoice`/`MultiChoice` with `pad-select-*` and `pad-multi-select-*` slots and dedicated trigger components per role instead of one overloaded variant prop: `Select` (form field, compact when `search` is omitted or searchable when `search` is provided, supporting `disabled`/`invalid`), `InputGroupSelect` (leading edge addon inside an `InputGroup`), `FilterSelect` (toolbar `ChipSelect` with optional `allOption`/`pinnedOption`), `MultiSelect` (form field searchable multi-select), and `FilterMultiSelect` (toolbar dashed `ChipButton` multi-select used by `TagPicker`).
 - **Choices**: `SingleChoice` with `SingleChoiceItem`s when one is always chosen (the theme, the layout, each filter, the board's "Columns from"): a radio group, so a screen reader says "1 of 5". `Segmented` with `SegmentedItem`s (`pad-segmented`, `pad-segment`) is one drawn as a filter track (each filter, the layout). `MultiChoice` with `MultiChoiceItem`s for a multi-select row or column (tags). Both use `value`/`defaultValue`/`onValueChange`, are one tab stop with arrow keys inside, and handle `orientation="vertical"` inside the layer. `Checkbox` (`shell/checkbox.tsx`) and `Switch` (`shell/switch.tsx`) take `value`/`defaultValue`/`onValueChange` and an optional associated `label`. `Tabs` (`shell/tabs.tsx`) aren't a choice of a value but of what is shown: they are underlined (`TabsList`'s `line` look, its default), and handle `data-orientation` inside the layer.
-- **Overlays**: `Popover` (`shell/popover.tsx`, requiring `aria-label` on `PopoverContent`) for a small form or a list to pick from; `Combobox` (`shell/combobox.tsx`) for text inputs with live suggestions (nothing highlighted until an arrow key, so Enter and typing stay the input's; focus-gated inside `shell/combobox.tsx` so popups only open while the input is focused/interacted with and close immediately with no lingering `animate-out` phase); `Menu` (`shell/menu.tsx`, whose `MenuItem`s carry `value` and dispatch through `onAction(value)`, with `destructive`, `MenuCheckboxItem`, `MenuRadioGroup`, `MenuSub`); `Dialog` (`shell/dialog.tsx`, with `dismissible={false}` for blocking dialogs); `ConfirmDialog` (`shell/confirm-dialog.tsx`, `role="alertdialog"`, with `destructive` and `onConfirm`); `CaretList` (`shell/caret-list.tsx`) for completing what is being written in a textarea, placed at the caret's line, focus and keys staying in the text; tooltips through `Hint` / `IconButton`; `Toaster` (`shell/toaster.tsx`) for toasts.
+- **Overlays**: `Popover` (`shell/popover.tsx`, requiring `aria-label` on `PopoverContent`) for a small form or a list to pick from; `Combobox` (`shell/combobox.tsx`) for text inputs with live suggestions (nothing highlighted until an arrow key, so Enter and typing stay the input's; focus-gated inside `shell/combobox.tsx` so popups only open while the input is focused/interacted with and close immediately with no lingering `animate-out` phase); `Menu` (`shell/menu.tsx`, whose `MenuItem`s carry `value` and dispatch through `onAction(value)`, with `destructive`, `MenuCheckboxItem`, `MenuRadioGroup`, `MenuSub`); `Dialog` (`shell/dialog.tsx`, with `dismissible={false}` for blocking dialogs); `ConfirmDialog` (`shell/confirm-dialog.tsx`, `role="alertdialog"`, with `destructive` and `onConfirm`); `CaretList` (`shell/caret-list.tsx`, `pad-caret-*` slots) for completing what is being written in a textarea, placed at the caret's line with structured options (`label`, optional `secondary`, `icon`, `badge`), smooth scrolling past 8 items, full keyboard navigation (`ArrowUp`, `ArrowDown`, `PageUp`, `PageDown`, `Enter`, `Tab`, `Escape`), an empty state, and an optional sticky footer action (`"Browse all…"`), while focus and typing stay in the textarea via WAI-ARIA listbox semantics (`aria-controls`, `aria-activedescendant`, `aria-selected`); tooltips through `Hint` / `IconButton`; `Toaster` (`shell/toaster.tsx`) for toasts.
+- **Note-link pickers** (`editor/write-links.tsx`, `editor/note-link-dialog.tsx`, backed by pure helpers in `lib/link-picker.ts`): typing `[[` opens `CaretList` with title-first ranking (exact title, title prefix, title substring, then body/other matches, excluding the open note itself) up to 50 scrollable matches, disambiguating Space/parent and quiet tags on each row, `"No matching notes"` when empty, and a keyboard- and click-accessible `"Browse all…"` footer that hands off the query into the Insert Link dialog. The Insert Link dialog (`Link to note` toolbar button, `Mod+Shift+K`, or `"Browse all…"`) composes `Dialog`, `Input`, `FilterSelect` (Space), and `FilterMultiSelect` (tags) to filter and insert `[[id|title]]` cleanly at the cursor or over an open `[[…` query, leaving `Mod+K` for external `[text](url)` Markdown links.
 - **Overlays behave as their WAI-ARIA pattern says** (`test/e2e/patterns.test.ts`):
   - Keys pressed as a menu opens are held until focus is in it, then replayed there (`lib/held-keys.ts`, wired in `ui/dropdown-menu.tsx`): Base UI moves focus a frame after opening, and Enter then ArrowDown at once would otherwise move nothing.
   - Menus, dialogs, popovers, combobox popups and tooltips open with an animation but close at once: while one faded out it still took clicks and read as open, and focus came back to its trigger only when it had gone; a tooltip shown again while it faded stayed where its control had been, if the control had moved (a layout picker's arrows change the layout, which moves the picker).
@@ -283,19 +285,20 @@ Six notes hide what a hundred break, so a screen is tested and looked at in both
 
 ### Limits
 
-| What                | How many                                     | Where                                 |
-| ------------------- | -------------------------------------------- | ------------------------------------- |
-| Pinned notes        | 8 (the API refuses a 9th: `pinLimit`)        | `MAX_PINS`, `src/shared/pins.ts`      |
-| A page of the list  | 50, then 50 more each time                   | `PAGE`, `hooks/search.hook.tsx`       |
-| Tags shown as chips | 8 wide, 2 on a phone, plus selected ones     | `components/notes/tag-chips.tsx`      |
-| Spaces in a track   | 4 wide, 2 on a phone, then a picker          | `components/notes/space-track.tsx`    |
-| Saved views shown   | all, in the rail                             | `components/workspace/rail-views.tsx` |
-| Views on Home       | a few: 8 wide, 4 on a phone, then "Show all" | `hooks/show-all.hook.ts`              |
-| Spaces on Home      | the same                                     | `hooks/show-all.hook.ts`              |
-| Links under a note  | the same                                     | `hooks/show-all.hook.ts`              |
-| Pages under a page  | the 200 latest; the tree says so past that   | `MOST`, `hooks/pages.hook.ts`         |
-| Those in the rail   | 10, then "View all"                          | `RAIL_CHILDREN`, `lib/rail-tree.ts`   |
-| An embedded view    | its `limit` (10 by default)                  | `src/shared/embeds.ts`                |
+| What                | How many                                     | Where                                     |
+| ------------------- | -------------------------------------------- | ----------------------------------------- |
+| Pinned notes        | 8 (the API refuses a 9th: `pinLimit`)        | `MAX_PINS`, `src/shared/pins.ts`          |
+| A page of the list  | 50, then 50 more each time                   | `PAGE`, `hooks/search.hook.tsx`           |
+| Tags shown as chips | 8 wide, 2 on a phone, plus selected ones     | `components/notes/tag-chips.tsx`          |
+| Spaces in a track   | 4 wide, 2 on a phone, then a picker          | `components/notes/space-track.tsx`        |
+| Saved views shown   | all, in the rail                             | `components/workspace/rail-views.tsx`     |
+| Views on Home       | a few: 8 wide, 4 on a phone, then "Show all" | `hooks/show-all.hook.ts`                  |
+| Spaces on Home      | the same                                     | `hooks/show-all.hook.ts`                  |
+| Links under a note  | the same                                     | `hooks/show-all.hook.ts`                  |
+| Pages under a page  | the 200 latest; the tree says so past that   | `MOST`, `hooks/pages.hook.ts`             |
+| Those in the rail   | 10, then "View all"                          | `RAIL_CHILDREN`, `lib/rail-tree.ts`       |
+| Link picker choices | 50 ranked from 100 candidates                | `LINK_CHOICE_LIMIT`, `lib/link-picker.ts` |
+| An embedded view    | its `limit` (10 by default)                  | `src/shared/embeds.ts`                    |
 
 ## Dev workbench
 

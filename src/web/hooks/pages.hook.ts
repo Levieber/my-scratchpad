@@ -15,6 +15,7 @@ import {
   Unauthorized,
   unlessGone,
 } from "@/web/lib/api";
+import { LINK_CHOICE_LIMIT, LINK_FETCH_LIMIT, rankLinkChoices } from "@/web/lib/link-picker";
 import { pendingUnder } from "@/web/lib/pending";
 import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
 
@@ -75,18 +76,19 @@ export function usePageChoices(text: string | null) {
 
 /**
  * The notes a `[[` can link to, for what is typed after it; none asked for while `text` is null.
- * Never `self`, the note being written: the search reads bodies, so it finds what is being typed.
+ * Title matches rank first (exact, prefix, substring), then body/other matches, excluding `self`.
  */
 export function useLinkChoices(text: string | null, self: string | undefined) {
-  const { data } = useQuery({
+  const { data, isPending } = useQuery({
     queryKey: keys.linkChoices(text ?? ""),
-    queryFn: text === null ? skipToken : () => api.list({ q: text, limit: 9 }),
+    queryFn: text === null ? skipToken : () => api.list({ q: text, limit: LINK_FETCH_LIMIT }),
     placeholderData: keepPreviousData,
   });
-  return useMemo(
-    () => (text === null || !data ? EMPTY : data.filter((n) => n.id !== self).slice(0, 8)),
+  const choices = useMemo(
+    () => (text === null || !data ? EMPTY : rankLinkChoices(data, text, self, LINK_CHOICE_LIMIT)),
     [text, data, self],
   );
+  return { choices, loading: text !== null && isPending };
 }
 
 // A title can look like an id (`in:renovation`): no note with it is an answer, not an error.
