@@ -31,7 +31,6 @@ import type {
   ViewPatch,
 } from "@/shared/domain";
 import { readError } from "@/shared/errors";
-import { en, number, type Text } from "@/shared/i18n";
 import type { PropertyUse } from "@/shared/properties";
 import type { Edit } from "@/shared/replace";
 import type { Trash } from "@/shared/trash";
@@ -79,13 +78,7 @@ export class ApiError extends Schema.TaggedError<ApiError>()("ApiError", {
   message: Schema.String,
   /** The API's stable error code (see shared/errors.ts), when the server sent one. */
   code: Schema.optional(Schema.String),
-  /** For an error this client makes itself, how to say it in another language than `message`'s. */
-  text: Schema.optional(Schema.declare((u): u is Text => typeof u === "function")),
 }) {}
-
-/** An error a client makes itself: English in `message` (what --json and MCP give), else `text`'s. */
-export const failure = (status: number, text: Text, code?: string) =>
-  new ApiError({ status, code, message: text(en), text });
 
 // How long a request may take before the server counts as not answering: a network that drops
 // packets refuses nothing, and fetch would wait for good. An archive moves a whole scratchpad, and
@@ -137,7 +130,10 @@ const make = Effect.fnUntraced(function* ({
   timeout?: Duration.Input | undefined;
 }) {
   const http = yield* HttpClient.HttpClient;
-  const unreachable = failure(0, (t) => t.cli.unreachable(url));
+  const unreachable = new ApiError({
+    status: 0,
+    message: `Scratchpad server not reachable at ${url}. Start it with \`pad serve\` or \`systemctl --user start scratchpad\`.`,
+  });
 
   // Responses are trusted, not decoded: the CLI and a deployed server are often different
   // versions, and a field one side doesn't know about shouldn't turn into a failure.
@@ -150,6 +146,11 @@ const make = Effect.fnUntraced(function* ({
   ) => {
     const limit = timeout ?? within;
     const seconds = Duration.toMillis(Duration.fromInputUnsafe(limit)) / 1000;
+    // A write given up on may have reached the server all the same.
+    const unsure =
+      method === "GET"
+        ? ""
+        : " The change may or may not have been made: check before repeating it.";
     return Effect.gen(function* () {
       let request = HttpClientRequest.make(method)(url + path).pipe(
         HttpClientRequest.setHeaders(headers),
@@ -171,9 +172,9 @@ const make = Effect.fnUntraced(function* ({
         duration: limit,
         orElse: () =>
           Effect.fail(
-            failure(0, (t) => {
-              const said = t.cli.timedOut(url, number(t, seconds));
-              return method === "GET" ? said : `${said} ${t.cli.mayHaveWritten}`;
+            new ApiError({
+              status: 0,
+              message: `Scratchpad server at ${url} didn't answer in ${seconds} s.${unsure}`,
             }),
           ),
       }),

@@ -5,15 +5,12 @@ import { dirname, join } from "node:path";
 
 import * as BunRuntime from "@effect/platform-bun/BunRuntime";
 import * as BunServices from "@effect/platform-bun/BunServices";
-import * as CliOutput from "effect/cli/CliOutput";
 import * as Command from "effect/cli/Command";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
-import { formatter } from "@/cli/chrome";
 import { commands } from "@/cli/commands/all";
-import { t } from "@/cli/i18n";
 import { Author, pad } from "@/cli/root";
 import { updateCheck, RELEASES_API } from "@/cli/update";
 import { Client } from "@/client/client";
@@ -29,7 +26,6 @@ const notice = Effect.gen(function* () {
   const { path } = yield* ClientConfig;
   const line = yield* Effect.promise(() =>
     updateCheck({
-      text: t,
       statePath: join(dirname(path), "update-check.json"),
       current: VERSION,
       env: process.env,
@@ -46,8 +42,6 @@ pad.pipe(
   (run) => Effect.andThen(notice, run),
   Effect.provide(
     Layer.mergeAll(
-      // English is what Effect writes by itself.
-      t.lang === "en" ? Layer.empty : CliOutput.layer(formatter(t)),
       Layer.unwrap(
         Effect.gen(function* () {
           return Client.layer(yield* Author);

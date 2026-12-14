@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect";
 import { type ExportArchive, type ImportResult, parseArchive } from "@/shared/archive";
 import type { Note } from "@/shared/domain";
 
-import { ApiError, Client, failure, type ListParams } from "./client";
+import { ApiError, Client, type ListParams } from "./client";
 
 // The API's page cap (see Store.list).
 const PAGE = 500;
@@ -106,7 +106,7 @@ const importNotesOneByOne = Effect.fnUntraced(function* (data: unknown) {
 export const importFile = Effect.fnUntraced(function* (text: string) {
   const data: unknown = yield* Effect.try({
     try: () => JSON.parse(text),
-    catch: () => failure(400, (t) => t.cli.notJson, "invalidJson"),
+    catch: () => invalid("Not valid JSON. Import a file made by `pad export`.", "invalidJson"),
   });
   const client = yield* Client;
   return yield* client.importArchive(data).pipe(

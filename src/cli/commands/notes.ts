@@ -12,10 +12,8 @@ import * as Option from "effect/Option";
 
 import { id, ifMatch, many, parent, tag, title, words } from "@/cli/flags";
 import { full, fullRevision, line } from "@/cli/format";
-import { t } from "@/cli/i18n";
 import { chomp, out, pad, readText, reported, textArg, usage } from "@/cli/root";
-import { Client, failure } from "@/client/client";
-import { plural, sayError, whyOf } from "@/shared/i18n";
+import { ApiError, Client } from "@/client/client";
 import { sameTitle } from "@/shared/links";
 import { defaultEditor } from "@/shared/platform";
 import { editTags } from "@/shared/tags";
@@ -30,11 +28,14 @@ const parentOf = (flag: Option.Option<string>) =>
   Option.match(flag, { onNone: () => undefined, onSome: (p) => (p === "none" ? null : p) });
 
 const updateLinks = Flag.Boolean("update-links").pipe(
-  Flag.withDescription(t.cli.help.updateLinks),
+  Flag.withDescription(
+    "After a title change, rewrite [[Old title]] links in other live notes to the new title",
+  ),
   Flag.withDefault(false),
 );
 
-const updatedLinksLine = (n: number) => plural(t, t.cli.updatedLinks, n);
+const updatedLinksLine = (count: number) =>
+  `updated links in ${count} ${count === 1 ? "note" : "notes"}`;
 
 export const add = Command.make(
   "add",
@@ -42,7 +43,7 @@ export const add = Command.make(
   Effect.fn(function* (a) {
     const body = yield* textArg(a.text);
     if (!body && Option.isNone(a.title)) {
-      yield* usage((d) => d.cli.nothingToAdd);
+      yield* usage("Nothing to add: pass text or pipe stdin.");
       return;
     }
     const n = yield* (yield* Client).create({
@@ -53,21 +54,24 @@ export const add = Command.make(
     });
     yield* out(n, () => n.id);
   }, reported),
-).pipe(Command.withAlias("new"), Command.withDescription(t.cli.help.add));
+).pipe(Command.withAlias("new"), Command.withDescription("Create a note (text or stdin)"));
 
 export const show = Command.make(
   "show",
   {
     id,
-    rev: Flag.Int("rev").pipe(Flag.withDescription(t.cli.help.showRev), Flag.optional),
+    rev: Flag.Int("rev").pipe(
+      Flag.withDescription("Read a past revision whole (id from `pad history`)"),
+      Flag.optional,
+    ),
     body: Flag.Boolean("body").pipe(
-      Flag.withDescription(t.cli.help.showBody),
+      Flag.withDescription("Only its markdown body, raw: pad show --body <id> | … | pad set <id>"),
       Flag.withDefault(false),
     ),
   },
   Effect.fn(function* (a) {
     if (a.body && (yield* pad).json) {
-      yield* usage((d) => d.cli.bodyWithJson);
+      yield* usage("--body prints the raw markdown; --json has it as body.");
       return;
     }
     const client = yield* Client;
@@ -79,7 +83,10 @@ export const show = Command.make(
     const n = yield* client.get(a.id);
     yield* a.body ? Console.log(n.body) : out(n, () => full(n));
   }, reported),
-).pipe(Command.withAlias("cat"), Command.withDescription(t.cli.help.show));
+).pipe(
+  Command.withAlias("cat"),
+  Command.withDescription("Print a note (or a past revision with --rev)"),
+);
 
 export const append = Command.make(
   "append",
@@ -87,7 +94,7 @@ export const append = Command.make(
   Effect.fn(function* (a) {
     const text = yield* textArg(a.text);
     if (!text) {
-      yield* usage((d) => d.cli.nothingToAppend);
+      yield* usage("Nothing to append.");
       return;
     }
     const n = yield* (yield* Client).append(a.id, text, {
@@ -95,7 +102,7 @@ export const append = Command.make(
     });
     yield* out(n, () => n.id);
   }, reported),
-).pipe(Command.withDescription(t.cli.help.append));
+).pipe(Command.withDescription("Append a line (text or stdin)"));
 
 export const replace = Command.make(
   "replace",
@@ -104,14 +111,14 @@ export const replace = Command.make(
     old: Argument.String("old"),
     new: Argument.String("new"),
     all: Flag.Boolean("all").pipe(
-      Flag.withDescription(t.cli.help.replaceAll),
+      Flag.withDescription("Replace every occurrence; without it, old must be there exactly once"),
       Flag.withDefault(false),
     ),
     ifMatch,
   },
   Effect.fn(function* (a) {
     if (!a.old) {
-      yield* usage((d) => d.cli.nothingToReplace);
+      yield* usage("Nothing to replace: old is empty.");
       return;
     }
     const n = yield* (yield* Client).replace(
@@ -121,7 +128,7 @@ export const replace = Command.make(
     );
     yield* out(n, () => n.id);
   }, reported),
-).pipe(Command.withDescription(t.cli.help.replace));
+).pipe(Command.withDescription("Replace exact text in a note's body (all or none)"));
 
 /** `text` as the person leaves it in $VISUAL or $EDITOR, in `file`. */
 const inEditor = (file: string, text: string) => {
@@ -134,11 +141,15 @@ const inEditor = (file: string, text: string) => {
       });
       return { code: await editing.exited, edited: await Bun.file(file).text() };
     },
-    catch: (e) => failure(1, (d) => d.cli.cantOpenEditor(file, editor, whyOf(e, d))),
+    catch: (e) =>
+      new ApiError({
+        status: 1,
+        message: `Couldn't open ${file} in ${editor} (${e instanceof Error ? e.message : String(e)}); note unchanged.`,
+      }),
   }).pipe(
     Effect.filterOrFail(
       ({ code }) => code === 0,
-      () => failure(1, (d) => d.cli.editorFailed),
+      () => new ApiError({ status: 1, message: "Editor exited with an error; note unchanged." }),
     ),
     Effect.map(({ edited }) => edited),
   );
@@ -155,7 +166,7 @@ export const edit = Command.make(
     const body = yield* inEditor(file, n.body).pipe(Effect.onError(() => removed));
     if (body === n.body) {
       yield* removed;
-      yield* out(n, () => t.cli.unchanged);
+      yield* out(n, () => "unchanged");
       return;
     }
     // When the note's title came from its first line, changing that line in $EDITOR renames it.
@@ -167,16 +178,14 @@ export const edit = Command.make(
     // Based on the version opened: a change made while the editor was open is refused, not
     // overwritten. Whatever refuses the write, the file stays, so the text written isn't lost.
     const u = yield* c.update(n.id, patch, { ifMatch: n.updated_at }).pipe(
-      Effect.mapError((e) =>
-        failure(
-          e.status,
-          (d) => {
-            const why = e.code === "noteChanged" ? d.cli.changedWhileEditing : sayError(d, e);
+      Effect.mapError(
+        (e) =>
+          new ApiError({
+            status: e.status,
+            code: e.code,
             // The API's messages end without a full stop, and a sentence follows.
-            return `${why.replace(/\.?$/, ".")} ${d.cli.nothingSaved(file, n.id)}`;
-          },
-          e.code,
-        ),
+            message: `${e.code === "noteChanged" ? "The note changed while you were editing it." : e.message.replace(/\.?$/, ".")} Nothing was saved; your text is in ${file}: pad set ${n.id} --file ${file} puts it in place.`,
+          }),
       ),
     );
     yield* removed;
@@ -191,7 +200,11 @@ export const edit = Command.make(
     }
     yield* out(u, () => u.id);
   }, reported),
-).pipe(Command.withDescription(t.cli.help.edit));
+).pipe(
+  Command.withDescription(
+    "Edit the body in $VISUAL or $EDITOR; refused, your text kept, if the note changes meanwhile",
+  ),
+);
 
 /**
  * The new body from --body or --file (`-` for stdin), not both; neither leaves it be. Stdin is read
@@ -199,7 +212,8 @@ export const edit = Command.make(
  * closes, must not take what is piped there as the body.
  */
 const newBody = Effect.fn(function* (flag: Option.Option<string>, file: Option.Option<string>) {
-  if (Option.isSome(flag) && Option.isSome(file)) return yield* usage((d) => d.cli.oneBody);
+  if (Option.isSome(flag) && Option.isSome(file))
+    return yield* usage("One body at a time: got --body and --file.");
   if (Option.isNone(file)) return Option.getOrUndefined(flag);
   return chomp(yield* readText(file.value === "-" ? undefined : file.value));
 });
@@ -208,14 +222,20 @@ export const set = Command.make(
   "set",
   {
     id,
-    body: Flag.String("body").pipe(Flag.withDescription(t.cli.help.setBody), Flag.optional),
-    file: Flag.String("file").pipe(Flag.withDescription(t.cli.help.setFile), Flag.optional),
+    body: Flag.String("body").pipe(
+      Flag.withDescription('Its new body ("" empties it)'),
+      Flag.optional,
+    ),
+    file: Flag.String("file").pipe(
+      Flag.withDescription("A file whose text is its new body; - reads it from stdin"),
+      Flag.optional,
+    ),
     title,
-    tag: many("tag", t.cli.help.setTag),
-    addTag: many("add-tag", t.cli.help.addTag),
-    removeTag: many("remove-tag", t.cli.help.removeTag),
+    tag: many("tag", "Its tags, in place of the ones it has (repeatable)"),
+    addTag: many("add-tag", "A tag to add to the ones it has (repeatable)"),
+    removeTag: many("remove-tag", "A tag to take off (repeatable)"),
     clearTags: Flag.Boolean("clear-tags").pipe(
-      Flag.withDescription(t.cli.help.clearTags),
+      Flag.withDescription("Take off every tag"),
       Flag.withDefault(false),
     ),
     parent,
@@ -225,13 +245,15 @@ export const set = Command.make(
   Effect.fn(function* (a) {
     const editing = a.addTag.length > 0 || a.removeTag.length > 0;
     if ([a.tag.length > 0, a.clearTags, editing].filter(Boolean).length > 1) {
-      yield* usage((d) => d.cli.oneTagChange);
+      yield* usage("Pass --tag, --clear-tags, or --add-tag/--remove-tag, not more than one.");
       return;
     }
     const body = yield* newBody(a.body, a.file);
     const hasTagChange = editing || a.clearTags || a.tag.length > 0;
     if (!hasTagChange && body === undefined && Option.isNone(a.title) && Option.isNone(a.parent)) {
-      yield* usage((d) => d.cli.nothingToSet);
+      yield* usage(
+        "Nothing to set: pass --body, --file (- for stdin), --title, a tag flag or --parent.",
+      );
       return;
     }
     const c = yield* Client;
@@ -264,13 +286,24 @@ export const set = Command.make(
     }
     yield* out(n, () => line(n));
   }, reported),
-).pipe(Command.withDescription(t.cli.help.set));
+).pipe(
+  Command.withDescription(
+    "Change a note's body (--body, or --file, - for stdin), title, tags or page (--parent), in one revision",
+  ),
+);
 
 export const rm = Command.make(
   "rm",
   { id, ifMatch },
   Effect.fn(function* (a) {
     yield* (yield* Client).delete(a.id, { ifMatch: Option.getOrUndefined(a.ifMatch) });
-    yield* out({ deleted: a.id, trash: true }, () => t.cli.movedNote(a.id, TRASH_DAYS));
+    yield* out(
+      { deleted: a.id, trash: true },
+      () =>
+        `moved ${a.id} to Recently deleted for ${TRASH_DAYS} days (pad trash restore ${a.id} brings it back)`,
+    );
   }, reported),
-).pipe(Command.withAlias("delete"), Command.withDescription(t.cli.help.rm(TRASH_DAYS)));
+).pipe(
+  Command.withAlias("delete"),
+  Command.withDescription(`Delete a note: to Recently deleted for ${TRASH_DAYS} days (pad trash)`),
+);

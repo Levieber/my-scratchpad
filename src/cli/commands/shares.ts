@@ -5,25 +5,23 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import { id, tz } from "@/cli/flags";
-import { t } from "@/cli/i18n";
 import { out, reported } from "@/cli/root";
 import { Client } from "@/client/client";
 import type { Share, ShareCandidate, SharePreview } from "@/shared/domain";
 import { deviceTimeZone } from "@/shared/properties";
 
-const shareLine = (s: Share) => `${s.url}  ${s.title}${s.via ? `  ${t.cli.with(s.via)}` : ""}`;
+const shareLine = (s: Share) => `${s.url}  ${s.title}${s.via ? `  (with ${s.via})` : ""}`;
 
 const candidateLines = (label: string, items: readonly ShareCandidate[]) =>
   items.map(
-    (c) =>
-      `  ${label}: ${c.id}  ${c.title}  (${c.shared ? t.cli.alreadyShared : t.cli.notSharedYet})`,
+    (c) => `  ${label}: ${c.id}  ${c.title}  (${c.shared ? "already shared" : "not shared yet"})`,
   );
 
 const previewLines = (p: SharePreview) =>
   [
-    p.share ? p.share.url : t.cli.notShared,
-    ...candidateLines(t.cli.embeds, p.embedded),
-    ...candidateLines(t.cli.links, p.linked),
+    p.share ? p.share.url : "(not shared)",
+    ...candidateLines("embeds", p.embedded),
+    ...candidateLines("links", p.linked),
   ].join("\n");
 
 export const shares = Command.make(
@@ -31,25 +29,27 @@ export const shares = Command.make(
   {},
   Effect.fn(function* () {
     const all = yield* (yield* Client).shares();
-    yield* out(all, () => all.map(shareLine).join("\n") || t.cli.noShares);
+    yield* out(all, () => all.map(shareLine).join("\n") || "(no shared notes)");
   }, reported),
-).pipe(Command.withDescription(t.cli.help.shares));
+).pipe(Command.withDescription("List the notes shared by link"));
 
 export const share = Command.make(
   "share",
   {
     id,
     embeds: Flag.Boolean("embeds").pipe(
-      Flag.withDescription(t.cli.help.shareEmbeds),
+      Flag.withDescription("Also share the notes its embedded views show"),
       Flag.withDefault(false),
     ),
     links: Flag.Boolean("links").pipe(
-      Flag.withDescription(t.cli.help.shareLinks),
+      Flag.withDescription("Also share the notes it links to with [[…]]"),
       Flag.withDefault(false),
     ),
     tz,
     preview: Flag.Boolean("preview").pipe(
-      Flag.withDescription(t.cli.help.sharePreview),
+      Flag.withDescription(
+        "Show the note's link (if any) and what --embeds and --links would share, without sharing anything",
+      ),
       Flag.withDefault(false),
     ),
   },
@@ -72,13 +72,19 @@ export const share = Command.make(
       [result.share.url, ...[...members.values()].map((s) => `  ${shareLine(s)}`)].join("\n"),
     );
   }, reported),
-).pipe(Command.withDescription(t.cli.help.share));
+).pipe(
+  Command.withDescription(
+    "Make a read-only link to a note that anyone can open without the token (the same link if it has one)",
+  ),
+);
 
 export const unshare = Command.make(
   "unshare",
   { id },
   Effect.fn(function* (a) {
     yield* (yield* Client).unshare(a.id);
-    yield* out({ unshared: a.id }, () => t.cli.unsharedNote(a.id));
+    yield* out({ unshared: a.id }, () => `unshared ${a.id}`);
   }, reported),
-).pipe(Command.withDescription(t.cli.help.unshare));
+).pipe(
+  Command.withDescription("Revoke a note's link, and those it brought in with --embeds or --links"),
+);

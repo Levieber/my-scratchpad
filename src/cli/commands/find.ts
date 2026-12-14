@@ -7,11 +7,9 @@ import * as Option from "effect/Option";
 
 import { author, limit, parent, space, tag, tz, words } from "@/cli/flags";
 import { line } from "@/cli/format";
-import { count, t } from "@/cli/i18n";
 import { out, reported, usage } from "@/cli/root";
-import { Client, failure } from "@/client/client";
+import { ApiError, Client } from "@/client/client";
 import type { View } from "@/shared/domain";
-import { plural } from "@/shared/i18n";
 import { isObject, LAYOUT_KEYS } from "@/shared/layouts";
 import { timeZoneFor } from "@/shared/query";
 import { TRASH_DAYS } from "@/shared/trash";
@@ -19,7 +17,7 @@ import { TRASH_DAYS } from "@/shared/trash";
 const findView = Effect.fn(function* (name: string) {
   const views = yield* (yield* Client).views();
   const view = views.find((v) => v.name.toLowerCase() === name.toLowerCase());
-  if (!view) return yield* failure(404, (d) => d.cli.noView(name));
+  if (!view) return yield* new ApiError({ status: 404, message: `No saved view named "${name}".` });
   return view;
 });
 
@@ -32,14 +30,19 @@ export const ls = Command.make(
     parent,
     space,
     pages: Flag.Boolean("pages").pipe(
-      Flag.withDescription(t.cli.help.lsPages),
+      Flag.withDescription("Only the pages: notes with a note under them"),
       Flag.withDefault(false),
     ),
     limit,
     tz,
-    sort: Flag.String("sort").pipe(Flag.withDescription(t.cli.help.lsSort), Flag.optional),
+    sort: Flag.String("sort").pipe(
+      Flag.withDescription(
+        "By a property: due, or -due for descending (--sort=-due); notes without it come last",
+      ),
+      Flag.optional,
+    ),
     count: Flag.Boolean("count").pipe(
-      Flag.withDescription(t.cli.help.lsCount),
+      Flag.withDescription("Print how many notes the search finds (every page), not the notes"),
       Flag.withDefault(false),
     ),
   },
@@ -63,7 +66,6 @@ export const ls = Command.make(
     const client = yield* Client;
     if (a.count) {
       const counted = yield* client.count(search);
-      // Bare, not written as a number of this language: scripts read it.
       yield* out(counted, () => String(counted.count));
     } else {
       const notes = yield* client.list({
@@ -71,22 +73,22 @@ export const ls = Command.make(
         sort: Option.getOrUndefined(a.sort),
         limit: Option.getOrUndefined(a.limit),
       });
-      yield* out(notes, () => notes.map(line).join("\n") || t.cli.noNotes);
+      yield* out(notes, () => notes.map(line).join("\n") || "(no notes)");
     }
   }, reported),
-).pipe(Command.withAlias("list"), Command.withDescription(t.cli.help.ls));
+).pipe(
+  Command.withAlias("list"),
+  Command.withDescription("List / search; `@<view>` runs a saved search"),
+);
 
 export const tags = Command.make(
   "tags",
   {},
   Effect.fn(function* () {
     const all = yield* (yield* Client).tags();
-    yield* out(
-      all,
-      () => all.map((used) => `#${used.tag} (${count(used.count)})`).join("\n") || t.cli.noTags,
-    );
+    yield* out(all, () => all.map((t) => `#${t.tag} (${t.count})`).join("\n") || "(no tags)");
   }, reported),
-).pipe(Command.withDescription(t.cli.help.tags));
+).pipe(Command.withDescription("List tags"));
 
 export const properties = Command.make(
   "properties",
@@ -99,31 +101,33 @@ export const properties = Command.make(
         all
           .map(
             (p) =>
-              `${p.name} (${p.types.join("/")}, ${plural(t, t.cli.notes, p.notes)})${p.values.length ? `: ${p.values.map((v) => v.value).join(", ")}` : ""}`,
+              `${p.name} (${p.types.join("/")}, ${p.notes} notes)${p.values.length ? `: ${p.values.map((v) => v.value).join(", ")}` : ""}`,
           )
-          .join("\n") || t.cli.noProperties,
+          .join("\n") || "(no properties)",
     );
   }, reported),
-).pipe(Command.withDescription(t.cli.help.properties));
+).pipe(Command.withDescription("List properties: each name, its types, its notes and values"));
 
 // The terminal shows every view as a list (`pad ls @name`); the layout is said, not drawn.
 const shownAs = (v: View) => (v.layout ? `  [${v.layout}]` : "");
 const viewLine = (v: View) => `@${v.name}  ${v.query}${shownAs(v)}`;
-const savedLine = (v: View) => `${t.cli.saved(v.name, v.query)}${shownAs(v)}`;
+const savedLine = (v: View) => `saved ${v.name}: ${v.query}${shownAs(v)}`;
 
 const layout = Flag.Literals("layout", LAYOUT_KEYS).pipe(
-  Flag.withDescription(t.cli.help.layout),
+  Flag.withDescription("How the app shows it; default: each device's own choice"),
   Flag.optional,
 );
 
 // `none` sends null: the layout goes back to each device's choice, as the PWA and MCP can do.
 const newLayout = Flag.Literals("layout", [...LAYOUT_KEYS, "none"]).pipe(
-  Flag.withDescription(t.cli.help.newLayout),
+  Flag.withDescription("How the app shows it; none: each device's own choice"),
   Flag.optional,
 );
 
 const options = Flag.String("options").pipe(
-  Flag.withDescription(t.cli.help.options),
+  Flag.withDescription(
+    `Its layouts' options as JSON, merged into the view's (RFC 7396: null removes a key; a groupBy with its "by" replaces the view's), e.g. '{"groupBy":{"hideNone":true}}' or '{"groups":{"doing":{"limit":2}},"rowsBy":"space"}'`,
+  ),
   Flag.optional,
 );
 
@@ -133,9 +137,9 @@ const readOptions = (text: Option.Option<string>) =>
     if (Option.isNone(text)) return undefined;
     const parsed: unknown = yield* Effect.try({
       try: () => JSON.parse(text.value),
-      catch: () => usage((d) => d.cli.optionsNotJson(text.value)),
+      catch: () => usage(`--options is not JSON: ${text.value}`),
     });
-    if (!isObject(parsed)) return yield* usage((d) => d.cli.optionsNotObject);
+    if (!isObject(parsed)) return yield* usage("--options must be a JSON object");
     return parsed;
   });
 
@@ -144,10 +148,10 @@ export const views = Command.make(
   {},
   Effect.fn(function* () {
     const all = yield* (yield* Client).views();
-    yield* out(all, () => all.map(viewLine).join("\n") || t.cli.noViews);
+    yield* out(all, () => all.map(viewLine).join("\n") || "(no views)");
   }, reported),
 ).pipe(
-  Command.withDescription(t.cli.help.views),
+  Command.withDescription("List, save, rename or delete saved searches"),
   Command.withSubcommands([
     Command.make(
       "add",
@@ -166,22 +170,19 @@ export const views = Command.make(
         });
         yield* out(v, () => savedLine(v));
       }, reported),
-    ).pipe(Command.withDescription(t.cli.help.viewsAdd)),
+    ).pipe(Command.withDescription("Save a search")),
     Command.make(
       "set",
       {
         name: Argument.String("name"),
-        query: Flag.String("query").pipe(
-          Flag.withDescription(t.cli.help.viewsSetQuery),
-          Flag.optional,
-        ),
+        query: Flag.String("query").pipe(Flag.withDescription("Its new search"), Flag.optional),
         layout: newLayout,
         options,
       },
       Effect.fn(function* (a) {
         const patch = yield* readOptions(a.options);
         if (Option.isNone(a.query) && Option.isNone(a.layout) && !patch)
-          yield* usage((d) => d.cli.nothingToChange);
+          yield* usage("Nothing to change: give --query, --layout or --options");
         const view = yield* findView(a.name);
         const chosen = Option.getOrUndefined(a.layout);
         const v = yield* (yield* Client).updateView(view.id, {
@@ -191,7 +192,11 @@ export const views = Command.make(
         });
         yield* out(v, () => savedLine(v));
       }, reported),
-    ).pipe(Command.withDescription(t.cli.help.viewsSet)),
+    ).pipe(
+      Command.withDescription(
+        "Change a saved search's query, layout or layout options; only what is given changes",
+      ),
+    ),
     Command.make(
       "copy",
       { name: Argument.String("name"), to: Argument.String("new-name").pipe(Argument.optional) },
@@ -200,26 +205,35 @@ export const views = Command.make(
         const v = yield* (yield* Client).copyView(view.id, Option.getOrUndefined(a.to));
         yield* out(v, () => savedLine(v));
       }, reported),
-    ).pipe(Command.withDescription(t.cli.help.viewsCopy)),
+    ).pipe(
+      Command.withDescription(
+        'Save a search again under another name; without one, the first free "<name> copy"',
+      ),
+    ),
     Command.make(
       "rm",
       { name: Argument.String("name") },
       Effect.fn(function* (a) {
         const view = yield* findView(a.name);
         yield* (yield* Client).deleteView(view.id);
-        yield* out({ deleted: view.name, trash: true }, () =>
-          t.cli.movedView(view.name, TRASH_DAYS),
+        yield* out(
+          { deleted: view.name, trash: true },
+          () =>
+            `moved ${view.name} to Recently deleted for ${TRASH_DAYS} days (pad trash restore "${view.name}" brings it back)`,
         );
       }, reported),
-    ).pipe(Command.withAlias("delete"), Command.withDescription(t.cli.help.viewsRm(TRASH_DAYS))),
+    ).pipe(
+      Command.withAlias("delete"),
+      Command.withDescription(`Delete a saved search: to Recently deleted for ${TRASH_DAYS} days`),
+    ),
     Command.make(
       "rename",
       { name: Argument.String("name"), to: Argument.String("new-name") },
       Effect.fn(function* (a) {
         const view = yield* findView(a.name);
         const renamed = yield* (yield* Client).updateView(view.id, { name: a.to });
-        yield* out(renamed, () => t.cli.renamed(view.name, renamed.name));
+        yield* out(renamed, () => `renamed ${view.name} to ${renamed.name}`);
       }, reported),
-    ).pipe(Command.withDescription(t.cli.help.viewsRename)),
+    ).pipe(Command.withDescription("Rename a saved search; a name another view has is refused")),
   ]),
 );
