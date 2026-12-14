@@ -614,7 +614,7 @@ describe("POST /api/import", () => {
       ],
     });
     expect(res.data.failed.map((f: { message: string }) => f.message)).toEqual([
-      "parent_id must be a string or null",
+      "parent_id must be a note's id or null",
       "deleted_at must be a date or null",
       "id must be a string",
       "layout must be a string or null",
@@ -625,7 +625,7 @@ describe("POST /api/import", () => {
       "note_id must be a string",
       "action must be a known activity action",
       "target must be a string",
-      "detail must be an object or null",
+      "detail must be null or a {revision_index, previous_parent_id, previous, via} object",
       "reviewed_at must be a date or null",
     ]);
   });

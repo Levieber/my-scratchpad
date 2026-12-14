@@ -14,14 +14,15 @@ export const RULES = {
   created_at: () => "created_at must be a date",
   updated_at: () => "updated_at must be a date",
   revisions: () => "revisions must be a list of {title, body, tags, kind, author, updated_at}",
-  parent_id: () => "parent_id must be a string or null",
+  parent_id: () => "parent_id must be a note's id or null",
   deleted_at: () => "deleted_at must be a date or null",
   layout: () => "layout must be a string or null",
   options: () => "options must be an object",
   pinned_at: () => "pinned_at must be a date",
   action: () => "action must be a known activity action",
   target: () => "target must be a string",
-  detail: () => "detail must be an object or null",
+  detail: () =>
+    "detail must be null or a {revision_index, previous_parent_id, previous, via} object",
   reviewed_at: () => "reviewed_at must be a date or null",
   // An item as a whole.
   notAnObject: () => "Expected a JSON object",

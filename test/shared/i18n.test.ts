@@ -147,7 +147,7 @@ describe("an import's failures", () => {
         error: "invalidParent",
         ...ruled("parentMissing", "xyz"),
       }),
-    ).toBe("página acima de abc: nenhuma nota tem o id xyz");
+    ).toBe("página acima de abc: Nenhuma nota tem o id xyz");
     expect(wordImportFailure(ptBR, full)).toBe(
       `fixação abc: o limite de ${MAX_PINS} notas fixadas foi atingido`,
     );

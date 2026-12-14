@@ -183,7 +183,7 @@ describe("against a server from before archives", () => {
     const { result } = await run(importFile(file));
     expect(result.failed).toMatchObject([
       { item: "note 1", position: 1 },
-      { item: "note 2", position: 2, error: "internal" },
+      { item: "note 2", position: 2, error: "internal", message: "The server answered 500" },
     ]);
   });
 

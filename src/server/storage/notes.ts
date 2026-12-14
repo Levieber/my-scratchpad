@@ -73,12 +73,9 @@ export type ListQuery = {
 const requestedTags = (tags: string[], { kind }: NoteInput) =>
   kind === undefined ? tags : tagsForKind(tags, kind);
 
-const invalidParent = (
-  rule: "parentSelf" | "parentMissing" | "parentLoop",
-  ...params: string[]
-) => {
+const invalidParent = (rule: NonNullable<InvalidParent["rule"]>, ...params: string[]) => {
   const { message: reason } = ruled(rule, ...params);
-  return new InvalidParent({ reason, rule, ...(params.length && { params }) });
+  return new InvalidParent({ reason, rule, ...(params.length > 0 && { params }) });
 };
 
 export const makeNotes = (

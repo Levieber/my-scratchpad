@@ -107,7 +107,8 @@ const importNotesOneByOne = Effect.fnUntraced(function* (data: unknown) {
           else
             result.failed.push({
               item: `note ${note.id ?? position}`,
-              message: e.message,
+              // A proxy's error page, say, has no message of the server's to repeat.
+              message: e.message || `The server answered ${e.status}`,
               error: failureCode(e),
               part: "note",
               ...(note.id ? { id: note.id } : { position }),
