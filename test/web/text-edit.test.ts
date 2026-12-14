@@ -225,3 +225,21 @@ describe("unindent on a line with no indent", () => {
       expect(show(unindent(sel(marked)))).toBe(marked);
   });
 });
+
+describe("in a code fence", () => {
+  test("Tab on a line that looks like a list item moves focus", () => {
+    expect(tabIndents(sel("```\n- a|\n```"))).toBe(false);
+    expect(tabIndents(sel("```\n- a\n```\n- b|"))).toBe(true);
+  });
+
+  test("indenting keeps numbers, and two spaces", () => {
+    expect(indent(sel("```\n1. a\n2. b|\n```")).value).toBe("```\n1. a\n  2. b\n```");
+    expect(unindent(sel("```\n1. a\n  5. b|\n```")).value).toBe("```\n1. a\n5. b\n```");
+  });
+
+  test("a list after a fence doesn't count the items inside it", () => {
+    expect(indent(sel("1. a\n```\n   1. x\n```\n2. b|")).value).toBe(
+      "1. a\n```\n   1. x\n```\n   1. b",
+    );
+  });
+});
