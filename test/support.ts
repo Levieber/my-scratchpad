@@ -58,12 +58,14 @@ export async function testStore(start = "2026-09-29T10:00:00.000Z") {
  */
 export async function testServer({
   token,
+  development,
   prebuilt,
   maxImportBytes,
   publicUrl,
   bucket,
 }: {
   token?: string | undefined;
+  development?: boolean | undefined;
   prebuilt?: string | undefined;
   maxImportBytes?: number | undefined;
   publicUrl?: string | undefined;
@@ -74,6 +76,7 @@ export async function testServer({
   const runtime = ManagedRuntime.make(
     serverLayer({
       token: token === undefined ? undefined : Redacted.make(token),
+      development,
       prebuilt,
       maxImportBytes,
       publicUrl,

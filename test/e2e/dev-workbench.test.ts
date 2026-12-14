@@ -1,0 +1,116 @@
+import { afterAll, afterEach, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+
+import { findChrome } from "@scripts/chrome";
+import { describeE2E, headerProblems, useApp, violations } from "@test/e2e/support";
+import { type TestServer, testServer } from "@test/support";
+import { type Browser, type BrowserContext, chromium } from "playwright-core";
+
+describeE2E("dev workbench in development", () => {
+  const chrome = findChrome();
+  let server: TestServer;
+  let browser: Browser;
+  const contexts: BrowserContext[] = [];
+  setDefaultTimeout(25_000);
+
+  beforeAll(async () => {
+    // Development mode: Bun bundles the PWA with NODE_ENV !== "production" and serves `/_dev/*`.
+    server = await testServer({ development: true });
+    const ws = process.env["E2E_BROWSER_WS"];
+    browser = ws
+      ? await chromium.connect(ws)
+      : await chromium.launch({
+          executablePath: chrome!,
+          ignoreDefaultArgs: ["--hide-scrollbars"],
+        });
+  }, 30_000);
+
+  afterEach(async () => {
+    await Promise.all(contexts.splice(0).map((c) => c.close().catch(() => {})));
+  });
+
+  afterAll(async () => {
+    await Promise.all(contexts.splice(0).map((c) => c.close().catch(() => {})));
+    await browser?.close();
+    await server?.stop();
+  });
+
+  const open = async (width: number, path: string, dark = false) => {
+    const context = await browser.newContext({
+      baseURL: server.url.href,
+      viewport: { width, height: 800 },
+      colorScheme: dark ? "dark" : "light",
+      serviceWorkers: "block",
+    });
+    context.setDefaultTimeout(10_000);
+    contexts.push(context);
+    const page = await context.newPage();
+    await page.goto(path);
+    return page;
+  };
+
+  test("/_dev redirects to /_dev/components, toggles theme, and navigates to /_dev/prototypes", async () => {
+    const page = await open(1280, "/_dev");
+    await page.getByRole("heading", { level: 1, name: "Components" }).waitFor();
+    expect(new URL(page.url()).pathname).toBe("/_dev/components");
+
+    // Theme toggle switches html[data-theme] cleanly between dark and light.
+    const rail = page.getByRole("complementary", { name: "Workspace" });
+    await rail.getByRole("radio", { name: "Dark" }).click();
+    expect(await page.evaluate(() => document.documentElement.dataset["theme"])).toBe("dark");
+    await rail.getByRole("radio", { name: "Light" }).click();
+    expect(await page.evaluate(() => document.documentElement.dataset["theme"])).toBe("light");
+
+    // Interactive overlays open and close cleanly.
+    await page.getByRole("button", { name: "Open dialog" }).click();
+    await page.getByRole("dialog", { name: "Sample dialog" }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog", { name: "Sample dialog" }).waitFor({ state: "hidden" });
+
+    // Navigation between /_dev/components and /_dev/prototypes and a prototype screen.
+    await rail.getByRole("link", { name: "Prototypes" }).click();
+    await page.getByRole("heading", { level: 1, name: "Prototypes" }).waitFor();
+    expect(new URL(page.url()).pathname).toBe("/_dev/prototypes");
+
+    await page
+      .getByRole("main")
+      .getByRole("link", { name: /Starter/ })
+      .click();
+    await page.getByRole("heading", { level: 1, name: "Project brief" }).waitFor();
+    expect(new URL(page.url()).pathname).toBe("/_dev/prototypes/starter");
+  });
+
+  test("components and starter prototype hold layout rules from 320 px to 2560 px, light and dark", async () => {
+    for (const width of [320, 390, 1280, 2560]) {
+      const page = await open(width, "/_dev/components");
+      await page.getByRole("heading", { level: 1, name: "Components" }).waitFor();
+      expect([width, await violations(page)]).toEqual([width, []]);
+      expect([width, await headerProblems(page)]).toEqual([width, []]);
+    }
+
+    for (const dark of [false, true]) {
+      const page = await open(390, "/_dev/prototypes/starter?bare=1", dark);
+      await page.getByRole("heading", { level: 1, name: "Project brief" }).waitFor();
+      expect(await page.getByRole("complementary", { name: "Workspace" }).count()).toBe(0);
+      expect([dark, await violations(page)]).toEqual([dark, []]);
+      expect([dark, await headerProblems(page)]).toEqual([dark, []]);
+    }
+  });
+});
+
+describeE2E("dev workbench excluded in production", () => {
+  const app = useApp();
+
+  test("/_dev routes return 404 against the production prebuilt bundle", async () => {
+    const context = await app.context(1280);
+    const page = await context.newPage();
+    for (const path of [
+      "/_dev",
+      "/_dev/components",
+      "/_dev/prototypes",
+      "/_dev/prototypes/starter",
+    ]) {
+      const res = await page.goto(path);
+      expect([path, res?.status()]).toEqual([path, 404]);
+    }
+  });
+});

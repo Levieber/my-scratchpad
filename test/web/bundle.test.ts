@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -55,4 +55,16 @@ test("what opens later is a chunk of its own, not part of what loads at once", (
 
 test("Query's devtools stay out of the production build", () => {
   expect(bundled().filter((i) => i.includes("react-query-devtools"))).toEqual([]);
+});
+
+test("the dev workbench and prototypes stay out of the production build", () => {
+  expect(bundled().filter((i) => i.includes("src/web/components/dev/"))).toEqual([]);
+  const jsFiles = outputs.filter((o) => o.file.endsWith(".js")).map((o) => o.file);
+  expect(jsFiles.length).toBeGreaterThan(0);
+  for (const file of jsFiles) {
+    const code = readFileSync(join(dir, file), "utf8");
+    expect(code).not.toContain("/_dev/components");
+    expect(code).not.toContain("/_dev/prototypes");
+    expect(code).not.toContain("dev-workbench");
+  }
 });

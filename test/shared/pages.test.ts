@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { pageOf, PAGES, sharePath, shareTokenOf } from "@/shared/pages";
+import { DEV_PAGES, devRouteOf, pageOf, PAGES, sharePath, shareTokenOf } from "@/shared/pages";
 
 describe("pageOf", () => {
   test("names the page an address is for, with or without a trailing slash", () => {
@@ -53,5 +53,47 @@ describe("shareTokenOf", () => {
 
   test("a shared note's address is no page of the app", () => {
     expect(pageOf(sharePath(token))).toBe("home");
+  });
+});
+
+describe("devRouteOf", () => {
+  test("parses dev workbench routes with or without trailing slashes", () => {
+    expect(devRouteOf("/_dev")).toEqual({ view: "index" });
+    expect(devRouteOf("/_dev/")).toEqual({ view: "index" });
+    expect(devRouteOf("/_dev/components")).toEqual({ view: "components" });
+    expect(devRouteOf("/_dev/components/")).toEqual({ view: "components" });
+    expect(devRouteOf("/_dev/prototypes")).toEqual({ view: "prototypes", slug: null });
+    expect(devRouteOf("/_dev/prototypes/")).toEqual({ view: "prototypes", slug: null });
+    expect(devRouteOf("/_dev/prototypes/starter")).toEqual({
+      view: "prototypes",
+      slug: "starter",
+    });
+    expect(devRouteOf("/_dev/prototypes/starter/")).toEqual({
+      view: "prototypes",
+      slug: "starter",
+    });
+    expect(devRouteOf("/_dev/prototypes/my%20proto")).toEqual({
+      view: "prototypes",
+      slug: "my proto",
+    });
+  });
+
+  test("returns null for app pages and malformed dev paths", () => {
+    for (const path of [
+      "/",
+      "/notes",
+      "/settings",
+      "/dev/components",
+      "/_dev/unknown",
+      "/_dev/components/extra",
+      "/_dev/prototypes/a/b",
+    ])
+      expect([path, devRouteOf(path)]).toEqual([path, null]);
+  });
+
+  test("dev routes stay separate from production PAGES", () => {
+    const prod = new Set<string>(Object.values(PAGES));
+    for (const path of DEV_PAGES) expect(prod.has(path)).toBe(false);
+    expect(pageOf("/_dev/components")).toBe("home");
   });
 });

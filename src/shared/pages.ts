@@ -33,3 +33,34 @@ export const sharePath = (token: string) => SHARE_PAGE.replace(":token", token);
 export function shareTokenOf(pathname: string): string | null {
   return /^\/s\/([^/]+)\/?$/.exec(pathname)?.[1] ?? null;
 }
+
+/**
+ * Dev-only workbench addresses (`/_dev/*`), served only outside production builds and never part
+ * of `PAGES` or the shipped bundle.
+ */
+export const DEV_PAGES = [
+  "/_dev",
+  "/_dev/components",
+  "/_dev/prototypes",
+  "/_dev/prototypes/:slug",
+] as const;
+
+export type DevRoute =
+  | { view: "index" }
+  | { view: "components" }
+  | { view: "prototypes"; slug: string | null };
+
+/** Parses a dev-only `/_dev` address, or `null` for any other path. */
+export function devRouteOf(pathname: string): DevRoute | null {
+  const clean = pathname.replace(/\/+$/, "");
+  if (clean === "/_dev") return { view: "index" };
+  if (clean === "/_dev/components") return { view: "components" };
+  if (clean === "/_dev/prototypes") return { view: "prototypes", slug: null };
+  const match = /^\/_dev\/prototypes\/([^/]+)$/.exec(clean);
+  if (!match?.[1]) return null;
+  try {
+    return { view: "prototypes", slug: decodeURIComponent(match[1]) };
+  } catch {
+    return { view: "prototypes", slug: match[1] };
+  }
+}

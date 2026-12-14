@@ -7,7 +7,7 @@ import { inflateSync } from "node:zlib";
 import { ROOT, type TestServer, testServer } from "@test/support";
 import * as Effect from "effect/Effect";
 
-import { contentSecurityPolicy } from "@/server/pages";
+import { contentSecurityPolicy, pageRoutes } from "@/server/pages";
 import { buildPwaTo, PREBUILT } from "@/server/pwa-build";
 import { PAGES, sharePath } from "@/shared/pages";
 
@@ -138,6 +138,48 @@ describe("PWA pages", () => {
     expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow");
     expect((await get("/")).headers.get("referrer-policy")).toBeNull();
   });
+
+  test("dev workbench addresses serve the app only in development mode", async () => {
+    for (const path of [
+      "/_dev",
+      "/_dev/components",
+      "/_dev/prototypes",
+      "/_dev/prototypes/starter",
+    ]) {
+      const res = await get(path);
+      expect([path, res.status]).toEqual([path, 404]);
+    }
+
+    const devServer = await testServer({ development: true });
+    try {
+      const home = await (await fetch(new URL("/", devServer.url))).text();
+      for (const path of [
+        "/_dev",
+        "/_dev/components",
+        "/_dev/prototypes",
+        "/_dev/prototypes/starter",
+      ]) {
+        const res = await fetch(new URL(path, devServer.url));
+        expect([path, res.status, res.headers.get("content-type")]).toEqual([
+          path,
+          200,
+          "text/html;charset=utf-8",
+        ]);
+        expect(await res.text()).toBe(home);
+      }
+    } finally {
+      await devServer.stop();
+    }
+
+    const prev = process.env.NODE_ENV;
+    process.env.NODE_ENV = "production";
+    try {
+      expect(Object.keys(pageRoutes(true)).filter((r) => r.startsWith("/_dev"))).toEqual([]);
+    } finally {
+      if (prev === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = prev;
+    }
+  });
 });
 
 describe("PWA Content-Security-Policy", () => {
@@ -264,6 +306,22 @@ describe("a prebuilt PWA", () => {
 
   test("a file neither the page nor its scripts name is not served", async () => {
     for (const path of ["/pad", "/chunk-d4d4.js"]) {
+      const res = await fetchPrebuilt(path);
+      expect([path, res.status, ((await res.json()) as { error: string }).error]).toEqual([
+        path,
+        404,
+        "notFound",
+      ]);
+    }
+  });
+
+  test("dev workbench addresses are unreachable on a prebuilt production server", async () => {
+    for (const path of [
+      "/_dev",
+      "/_dev/components",
+      "/_dev/prototypes",
+      "/_dev/prototypes/starter",
+    ]) {
       const res = await fetchPrebuilt(path);
       expect([path, res.status, ((await res.json()) as { error: string }).error]).toEqual([
         path,

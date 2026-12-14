@@ -15,7 +15,7 @@ import { dirname, join } from "node:path";
 
 import type { Server } from "bun";
 
-import { PAGES, SHARE_PAGE } from "@/shared/pages";
+import { DEV_PAGES, PAGES, SHARE_PAGE } from "@/shared/pages";
 import homepage from "@/web/index.html";
 
 const POLICY = {
@@ -143,9 +143,15 @@ export function pageRoutes(development: boolean, prebuilt?: string) {
       for (const [name, value] of Object.entries(extra)) headers.set(name, value);
       return new Response(res.body, { status: res.status, headers });
     };
+  // Dev workbench routes are served only by the dev server, never in production or prebuilt bundles.
+  const devRoutes =
+    development && process.env.NODE_ENV !== "production"
+      ? Object.fromEntries(DEV_PAGES.map((path) => [path, page()]))
+      : {};
   return {
     [bundle]: homepage,
     ...Object.fromEntries(Object.values(PAGES).map((path) => [path, page()])),
+    ...devRoutes,
     [SHARE_PAGE]: page(SHARED),
   };
 }
