@@ -125,3 +125,56 @@ describe("sort", () => {
     }
   });
 });
+
+describe("the properties in use", () => {
+  test("GET /api/properties lists each with its types, the notes using it and its most used values", async () => {
+    server = await testServer();
+    const call = apiOn(server.url);
+    await call("POST", "/api/notes", {
+      title: "rent",
+      body: "rent",
+      tags: ["amount:brl-1500", "category:rent"],
+    });
+    await call("POST", "/api/notes", {
+      title: "pay",
+      body: "pay",
+      tags: ["amount:brl5000", "category:rent"],
+    });
+    const gone = await call("POST", "/api/notes", {
+      title: "gone",
+      body: "gone",
+      tags: ["secret:1"],
+    });
+    await call("DELETE", `/api/notes/${gone.id}`);
+
+    const { status, data } = await get("/api/properties");
+    expect(status).toBe(200);
+    expect(data).toEqual([
+      {
+        name: "amount",
+        types: ["money"],
+        notes: 2,
+        values: [
+          { value: "brl-1500", count: 1 },
+          { value: "brl5000", count: 1 },
+        ],
+      },
+      {
+        name: "category",
+        types: ["text"],
+        notes: 2,
+        values: [{ value: "rent", count: 2 }],
+      },
+    ]);
+  });
+
+  test("a poll is answered from the ETag while no note changes", async () => {
+    server = await testServer();
+    const first = await get("/api/properties");
+    const etag = first.headers.get("etag")!;
+    const again = await fetch(new URL("/api/properties", server.url), {
+      headers: { "if-none-match": etag },
+    });
+    expect(again.status).toBe(304);
+  });
+});

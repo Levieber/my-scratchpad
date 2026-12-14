@@ -30,6 +30,7 @@ import type {
   ViewPatch,
 } from "@/shared/domain";
 import { readError } from "@/shared/errors";
+import type { PropertyUse } from "@/shared/properties";
 import type { Edit } from "@/shared/replace";
 import type { Trash } from "@/shared/trash";
 import { ifMatchHeader } from "@/shared/versions";
@@ -178,6 +179,7 @@ const make = Effect.fnUntraced(function* ({
       req<void>("DELETE", note(id), undefined, ifMatching(options)),
     restore: (id: string) => req<Note>("POST", `${note(id)}/restore`),
     tags: () => req<Tag[]>("GET", "/api/tags"),
+    properties: () => req<PropertyUse[]>("GET", "/api/properties"),
     views: () => req<View[]>("GET", "/api/views"),
     createView: (view: OptionalUndefined<ViewPatch> & { name: string; query: string }) =>
       req<View>("POST", "/api/views", view),

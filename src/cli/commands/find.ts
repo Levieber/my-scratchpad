@@ -90,6 +90,24 @@ export const tags = Command.make(
   }, reported),
 ).pipe(Command.withDescription("List tags"));
 
+export const properties = Command.make(
+  "properties",
+  {},
+  Effect.fn(function* () {
+    const all = yield* (yield* Client).properties();
+    yield* out(
+      all,
+      () =>
+        all
+          .map(
+            (p) =>
+              `${p.name} (${p.types.join("/")}, ${p.notes} notes)${p.values.length ? `: ${p.values.map((v) => v.value).join(", ")}` : ""}`,
+          )
+          .join("\n") || "(no properties)",
+    );
+  }, reported),
+).pipe(Command.withDescription("List properties: each name, its types, its notes and values"));
+
 // The terminal shows every view as a list (`pad ls @name`); the layout is said, not drawn.
 const shownAs = (v: View) => (v.layout ? `  [${v.layout}]` : "");
 const viewLine = (v: View) => `@${v.name}  ${v.query}${shownAs(v)}`;

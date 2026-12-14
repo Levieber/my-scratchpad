@@ -230,3 +230,54 @@ export function deviceTimeZone(): string | undefined {
   const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
   return zone && isTimeZone(zone) ? zone : undefined;
 }
+
+/** What a property's values read as, from the rest of the notes: its name, its types, how many notes use it and its most used values. */
+export type PropertyUse = {
+  name: string;
+  types: Value["type"][];
+  notes: number;
+  values: { value: string; count: number }[];
+};
+
+const VALUES_SHOWN = 10;
+
+/** The properties the notes' tags name, most used first; each note counts once for each name. */
+export function propertiesIn(notes: readonly { tags: readonly string[] }[]): PropertyUse[] {
+  const byName = new Map<
+    string,
+    { notes: number; types: Set<Value["type"]>; values: Map<string, number> }
+  >();
+  for (const { tags } of notes) {
+    const named = new Set<string>();
+    for (const tag of new Set(tags)) {
+      const property = propertyOf(tag);
+      if (!property) continue;
+      const entry = byName.get(property.name) ?? {
+        notes: 0,
+        types: new Set<Value["type"]>(),
+        values: new Map<string, number>(),
+      };
+      byName.set(property.name, entry);
+      entry.types.add(readValue(property.value).type);
+      entry.values.set(property.value, (entry.values.get(property.value) ?? 0) + 1);
+      if (!named.has(property.name)) {
+        named.add(property.name);
+        entry.notes++;
+      }
+    }
+  }
+  return [...byName]
+    .map(([name, { notes: count, types, values }]) => ({
+      name,
+      types: [...types].toSorted((a, b) => RANK[a] - RANK[b]),
+      notes: count,
+      values: [...values]
+        .map(([value, n]) => ({ value, count: n }))
+        .toSorted((a, b) => b.count - a.count || order(a.value, b.value))
+        .slice(0, VALUES_SHOWN),
+    }))
+    .toSorted((a, b) => b.notes - a.notes || order(a.name, b.name));
+}
+
+/** The currency codes a money value may name (ISO 4217, lowercase). */
+export const currencyCodes: readonly string[] = [...CURRENCIES];

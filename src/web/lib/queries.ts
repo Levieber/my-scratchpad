@@ -40,6 +40,7 @@ export const keys = {
   /** A revision whole, as it was at `at` (its updated_at). */
   revision: (id: string, rev: number, at: string) => [server, "revisions", id, rev, at] as const,
   tags: [server, "tags"] as const,
+  properties: [server, "properties"] as const,
   views: [server, "views"] as const,
   pins: [server, "pins"] as const,
   spaces: [server, "spaces"] as const,
@@ -109,7 +110,14 @@ export function settle(outcome: Outcome) {
 /** After a sync run: what the server now has, asked again. */
 export const refetchNotes = () =>
   Promise.all(
-    [keys.notes, keys.tags, keys.views, keys.pins, keys.spaces, keys.trash, keys.activity].map(
-      (queryKey) => queryClient.invalidateQueries({ queryKey }),
-    ),
+    [
+      keys.notes,
+      keys.tags,
+      keys.properties,
+      keys.views,
+      keys.pins,
+      keys.spaces,
+      keys.trash,
+      keys.activity,
+    ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
   );

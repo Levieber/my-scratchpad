@@ -16,7 +16,13 @@ import {
   targetsIn,
   titleKey,
 } from "@/shared/links";
-import { matcherOf, parseCondition, type PropertySort, sortNotes } from "@/shared/properties";
+import {
+  matcherOf,
+  parseCondition,
+  type PropertySort,
+  propertiesIn,
+  sortNotes,
+} from "@/shared/properties";
 import { kindOf, tagsForKind } from "@/shared/reference";
 import { applyEdits, type Edit } from "@/shared/replace";
 import { normTags } from "@/shared/tags";
@@ -682,5 +688,19 @@ export const makeNotes = (
                WHERE notes.deleted_at IS NULL
                GROUP BY value ORDER BY count DESC, tag`,
     ).pipe(Effect.map((rows) => [...rows])),
+
+    /** The properties the live notes' tags name, read by shared/properties.ts. */
+    /** Only the prefixed tags are read, in SQL; grouped per note here for shared/properties.ts. */
+    properties: run(
+      sql<{ id: string; tag: string }>`SELECT n.id AS id, t.value AS tag
+               FROM notes n, json_each(n.tags) t
+               WHERE n.deleted_at IS NULL AND instr(t.value, ':') > 0`,
+    ).pipe(
+      Effect.map((rows) => {
+        const byNote = new Map<string, string[]>();
+        for (const r of rows) byNote.set(r.id, [...(byNote.get(r.id) ?? []), r.tag]);
+        return propertiesIn([...byNote.values()].map((tags) => ({ tags })));
+      }),
+    ),
   };
 };

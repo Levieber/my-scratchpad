@@ -4,6 +4,7 @@ import { lazy, Suspense } from "react";
 import { EditorToolbar } from "@/web/components/editor/editor-toolbar";
 import { LinkedFrom, Subpages } from "@/web/components/editor/linked-notes";
 import { NoteEditor } from "@/web/components/editor/note-editor";
+import { NoteProperties } from "@/web/components/editor/note-properties";
 import { RenameLinksBanner } from "@/web/components/editor/rename-links-banner";
 import { GUTTER, WIDTH } from "@/web/components/shell/page";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/web/components/shell/tabs";
@@ -12,6 +13,7 @@ import { useEditor, useLiveOpenNote } from "@/web/hooks/editor.hook";
 import { saveLabel } from "@/web/lib/draft";
 import type { EditorMode } from "@/web/lib/editor-session";
 import { ago } from "@/web/lib/listing";
+import { editPlainTags, plainTagsText } from "@/web/lib/note-properties";
 import { session } from "@/web/lib/session";
 import { cn } from "@/web/lib/utils";
 
@@ -77,10 +79,13 @@ function NoteForm() {
                   className="h-8 min-w-0 flex-1 border-transparent bg-transparent px-1 text-muted-foreground shadow-none dark:bg-transparent"
                   aria-label="Tags"
                   placeholder="tags, comma separated"
-                  value={draft.tags}
-                  onValueChange={(tags) => session.edit({ tags })}
+                  value={plainTagsText(draft.tags)}
+                  onValueChange={(typed) =>
+                    session.edit({ tags: editPlainTags(draft.tags, typed) })
+                  }
                 />
               </div>
+              <NoteProperties />
               <TabsList>
                 <TabsTrigger value="read">Read</TabsTrigger>
                 <TabsTrigger value="write">Write</TabsTrigger>

@@ -14,8 +14,8 @@ export type PickerWords = {
   find: string;
   /** The list's own name. */
   list: string;
-  /** Its first choice: none in particular. */
-  all: string;
+  /** Its first choice, for picking none in particular; without it every choice is one of the list. */
+  all?: string;
   /** What the chip says while all is chosen; "All" without it. */
   chosenAll?: string;
   /** Before the name nothing is called: "No Space is called". */
@@ -93,9 +93,11 @@ export function ChoicePicker({
           value={value}
           onValueChange={onValueChange}
         >
-          <Choice value="" onPick={pick}>
-            {words.all}
-          </Choice>
+          {words.all !== undefined && (
+            <Choice value="" onPick={pick}>
+              {words.all}
+            </Choice>
+          )}
           {found.map((c) => (
             <Choice key={c.id} value={c.id} onPick={pick}>
               {c.label}

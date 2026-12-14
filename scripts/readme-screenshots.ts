@@ -42,7 +42,7 @@ async function seed(api: Api) {
 
   const plan = await note(
     "# Launch plan\n\nShip the public beta on **December 4**. Owner: me; agents keep the notes below current.\n\n## Checklist\n\n- [x] Freeze features\n- [ ] Draft the [[Release notes]]\n- [ ] Final pass on pricing\n- [ ] Announce\n\n## In progress\n\n```pad-view\nquery: #status:doing\n```",
-    ["launch", "project"],
+    ["launch", "project", "due:2026-12-04", "budget:usd1200"],
   );
   const notes = await note(
     "# Release notes\n\n## Beta 0.9\n\n- **Share links**: send a read-only link to anyone, no account needed.\n- **Boards**: group a search into columns by tag.\n- Faster search on large scratchpads.\n\nWhat testers asked for is in [[Beta feedback]]; the logos are in [[Press kit]].\n\n_Drafted from the merged pull requests._",

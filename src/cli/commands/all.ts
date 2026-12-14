@@ -2,7 +2,7 @@
 // pad can do is readable without running it (test/clients.test.ts checks docs/clients.md by it).
 import { activity } from "./activity";
 import { login, logout, open, serve, status } from "./connection";
-import { ls, tags, views } from "./find";
+import { ls, properties, tags, views } from "./find";
 import { diff, history, revert } from "./history";
 import { links } from "./links";
 import { add, append, edit, replace, rm, set, show } from "./notes";
@@ -37,6 +37,7 @@ export const commands = [
   exportCmd,
   importCmd,
   tags,
+  properties,
   views,
   spaces,
   status,
