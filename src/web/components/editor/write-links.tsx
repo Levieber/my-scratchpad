@@ -8,9 +8,10 @@ import { bodyRef } from "@/web/hooks/focus";
 import { useLinkChoices, useParentTitles } from "@/web/hooks/pages.hook";
 import { useSpaceNames } from "@/web/hooks/spaces.hook";
 import type { Note } from "@/web/lib/api";
+import { insertNoteLink, linkQuery, pickLink } from "@/web/lib/link-edit";
 import { noteLinkContext, stepCaretIndex } from "@/web/lib/link-picker";
 import { parentsOf } from "@/web/lib/listing";
-import { insertNoteLink, linkQuery, pickLink, type TextSel } from "@/web/lib/text-edit";
+import type { TextSel } from "@/web/lib/text-edit";
 
 type Edit = (sel: TextSel) => TextSel | null;
 type LinkOption = CaretListOption & { note: Note };
@@ -138,7 +139,8 @@ export function useWriteLinks({
         setActive((a) => stepCaretIndex(a, pressed, options.length, true));
         return true;
       }
-      if (pressed === "Enter" || pressed === "Tab") {
+      // Shift+Tab is left to the body, where it outdents or moves back.
+      if (pressed === "Enter" || (pressed === "Tab" && !e.shiftKey)) {
         e.preventDefault();
         if (lit === options.length) openPicker({ query: open.query, openFrom: open.from });
         else pickInline(options[lit]!);
@@ -193,6 +195,8 @@ export function useWriteLinks({
     track,
     openPicker,
     handleKeyDown,
+    /** The text before the cursor grew by `by`: a dismissed `[[` moved with it. */
+    shift: (by: number) => setDismissed((at) => (at === null ? null : at + by)),
     onBlur: () => setWriting(null),
     onScroll: (top: number) => setScrolled(top),
     ariaControls: picking ? listId : undefined,

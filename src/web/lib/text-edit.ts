@@ -5,7 +5,9 @@
 /** A textarea's text and selection. */
 export type TextSel = { value: string; start: number; end: number };
 
-const lineStart = (value: string, at: number) => value.lastIndexOf("\n", at - 1) + 1;
+// `lastIndexOf` reads a negative index as 0, which would find a newline at the very start.
+const lineStart = (value: string, at: number) =>
+  at === 0 ? 0 : value.lastIndexOf("\n", at - 1) + 1;
 const lineEnd = (value: string, at: number) => {
   const i = value.indexOf("\n", at);
   return i === -1 ? value.length : i;
@@ -48,6 +50,127 @@ export function link({ value, start, end }: TextSel): TextSel {
   return { value: `${head}[${inner}](url)${tail}`, start: at, end: at + 3 };
 }
 
+const INDENT = "  ";
+
+/** The whole lines a selection touches; one it only reaches the start of isn't touched. */
+function touched({ value, start, end }: TextSel) {
+  const from = lineStart(value, start);
+  const to = lineEnd(value, end > start ? end - 1 : start);
+  return { from, to, lines: value.slice(from, to).split("\n") };
+}
+
+const leadOf = (line: string) => /^[ \t]*/.exec(line)![0].length;
+
+/** The nearest line with text above that is indented `width` or less. */
+const lineAbove = (above: string[], width: number) =>
+  above.findLast((l) => l.trim() !== "" && leadOf(l) <= width);
+
+/** The list item a line indented `width` follows, if it follows one. */
+function itemAbove(above: string[], width: number) {
+  const line = lineAbove(above, width);
+  return line === undefined ? null : ITEM.exec(line);
+}
+
+/** Where a numbered item's text starts, which is where markdown nests under it. */
+function numberedTextAt(line: string) {
+  const [, lead = "", marker = "", gap = ""] = ITEM.exec(line) ?? [];
+  return /^\d/.test(marker) ? lead.length + marker.length + gap.length : null;
+}
+
+/**
+ * How far a list item moves to nest under the one above: to that item's text when it is numbered
+ * ("1. " takes three spaces, "10. " four), else two.
+ */
+function stepAt(above: string[], width: number) {
+  const column = numberedTextAt(lineAbove(above, width) ?? "");
+  return column === null ? INDENT.length : Math.max(INDENT.length, column - width);
+}
+
+/** The number after that of the item at `width` in the list still open there. */
+function nextNumber(above: string[], width: number) {
+  const [, lead, marker = ""] = itemAbove(above, width) ?? [];
+  const n = Number.parseInt(marker, 10);
+  return lead?.length === width && !Number.isNaN(n) ? n + 1 : null;
+}
+
+/**
+ * Moves each touched line by `shift(line)` columns, renumbering from `number` the numbered items
+ * that were level with the first; the selection stays on the same characters.
+ */
+function moveLines(sel: TextSel, shift: (line: string) => number, number: number | null): TextSel {
+  const { value, start, end } = sel;
+  const { from, to, lines } = touched(sel);
+  const level = leadOf(lines[0]!);
+  let next = number;
+  const moved = lines.map((line) => {
+    const by = shift(line);
+    const lead = leadOf(line);
+    let text = by > 0 ? " ".repeat(by) + line : line.slice(-by);
+    const digits = lead === level ? /^\d+(?=[.)]\s)/.exec(line.slice(lead))?.[0] : undefined;
+    let grown = 0;
+    if (digits !== undefined && next !== null) {
+      const now = String(next++);
+      grown = now.length - digits.length;
+      text = text.slice(0, lead + by) + now + text.slice(lead + by + digits.length);
+    }
+    const column = (at: number) => (at > lead ? at + by + grown : Math.max(0, at + by));
+    return { was: line, text, column };
+  });
+  const block = moved.map((l) => l.text).join("\n");
+  const place = (at: number) => {
+    if (at < from) return at;
+    if (at > to) return at + block.length - (to - from);
+    let was = from;
+    let now = from;
+    for (const line of moved) {
+      if (at <= was + line.was.length) return now + line.column(at - was);
+      was += line.was.length + 1;
+      now += line.text.length + 1;
+    }
+    return from + block.length;
+  };
+  return {
+    value: value.slice(0, from) + block + value.slice(to),
+    start: place(start),
+    end: place(end),
+  };
+}
+
+const linesAbove = (value: string, from: number) =>
+  from === 0 ? [] : value.slice(0, from - 1).split("\n");
+
+/** Nests each line the selection touches one level: two spaces, or what a numbered list needs. */
+export function indent(sel: TextSel): TextSel {
+  const { from, lines } = touched(sel);
+  const above = linesAbove(sel.value, from);
+  const first = lines[0]!;
+  const width = leadOf(first);
+  const step = ITEM.test(first) ? stepAt(above, width) : INDENT.length;
+  // A list's first item has nothing to nest under, so it keeps its number.
+  const number = itemAbove(above, width) ? (nextNumber(above, width + step) ?? 1) : null;
+  return moveLines(sel, () => step, number);
+}
+
+/**
+ * Takes one level (or a tab) off each line the selection touches; a cursor inside what goes ends
+ * up at its line's start.
+ */
+export function unindent(sel: TextSel): TextSel {
+  const { from, lines } = touched(sel);
+  const above = linesAbove(sel.value, from);
+  const first = lines[0]!;
+  const width = leadOf(first);
+  // Wider than two only under a numbered item's text, where `indent` puts it: back to its level.
+  const parent = lineAbove(above, width - 1) ?? "";
+  const under = numberedTextAt(parent) === width;
+  const step = ITEM.test(first) && under ? width - leadOf(parent) : INDENT.length;
+  const cut = (line: string) =>
+    line.startsWith("\t") ? 1 : Math.min(step, /^ */.exec(line)![0].length);
+  // A first line with nothing to take stays in its list, so its number stays as written.
+  const number = cut(first) ? nextNumber(above, width - cut(first)) : null;
+  return moveLines(sel, (line) => -cut(line), number);
+}
+
 export type LineKind = "heading" | "bullet" | "task";
 
 const PREFIX: Record<LineKind, string> = { heading: "## ", bullet: "- ", task: "- [ ] " };
@@ -68,17 +191,15 @@ const kindOf = (line: string): LineKind | null => {
  */
 export function setLines(sel: TextSel, kind: LineKind): TextSel {
   const { value, start, end } = sel;
-  const from = lineStart(value, start);
-  const to = lineEnd(value, Math.max(start, end - (end > start ? 1 : 0)));
-  const lines = value.slice(from, to).split("\n");
+  const { from, to, lines } = touched(sel);
   const off = lines.every((l) => kindOf(l) === kind);
   const deltas: number[] = [];
   const next = lines.map((line) => {
-    const [whole = "", indent = ""] = LINE.exec(line) ?? [];
+    const [whole = "", lead = ""] = LINE.exec(line) ?? [];
     // A heading has no indent of its own; a list item keeps its nesting.
-    const keep = kind === "heading" ? "" : indent;
+    const keep = kind === "heading" ? "" : lead;
     const out = off
-      ? indent + line.slice(whole.length)
+      ? lead + line.slice(whole.length)
       : keep + PREFIX[kind] + line.slice(whole.length);
     deltas.push(out.length - line.length);
     return out;
@@ -104,55 +225,21 @@ export function continueList({ value, start, end }: TextSel): TextSel | null {
   const line = value.slice(from, to);
   const m = ITEM.exec(line);
   if (!m || start - from < m[0].length) return null;
-  const [marker, indent = "", bullet = "-", gap = " ", box] = m;
+  const [marker, lead = "", bullet = "-", gap = " ", box] = m;
   if (!line.slice(marker.length).trim())
     return { value: value.slice(0, from) + value.slice(to), start: from, end: from };
   const n = Number.parseInt(bullet, 10);
   const next = Number.isNaN(n) ? bullet : `${n + 1}${bullet.slice(-1)}`;
-  const insert = `\n${indent}${next}${gap}${box ? "[ ] " : ""}`;
+  const insert = `\n${lead}${next}${gap}${box ? "[ ] " : ""}`;
   const at = start + insert.length;
   return { value: value.slice(0, start) + insert + value.slice(start), start: at, end: at };
 }
 
-/** The `[[` the cursor is inside and what is typed after it, where a link to a note is being written. */
-export function linkQuery({ value, start, end }: TextSel): { from: number; query: string } | null {
-  if (start !== end) return null;
-  // The target can't hold a newline: only the line the caret is on is read.
-  const lineFrom = value.lastIndexOf("\n", start - 1) + 1;
-  const m = /\[\[([^[\]|\n]*)$/.exec(value.slice(lineFrom, start));
-  return m ? { from: start - m[0].length, query: m[1]! } : null;
-}
+// `- - -` and `* * *` start like a list item but draw a line.
+const RULE = /^\s*([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 
-/** The link being written (`[[` and what follows it) replaced by `picked`, the cursor after it. */
-export function pickLink({ value, end }: TextSel, from: number, picked: string): TextSel {
-  // A `]]` already there (a link being edited) is part of the one picked.
-  const tail = value.slice(end).replace(/^\]\]/, "");
-  const at = from + picked.length;
-  return { value: value.slice(0, from) + picked + tail, start: at, end: at };
-}
-
-/**
- * Inserts a picked note link (`[[id|title]]`): replaces an open `[[…` query (at the cursor or at
- * `openFrom`) cleanly, or replaces the current selection / inserts at the cursor, leaving the
- * cursor immediately after the inserted link.
- */
-export function insertNoteLink(sel: TextSel, picked: string, openFrom?: number | null): TextSel {
-  const active = linkQuery(sel);
-  if (active) return pickLink(sel, active.from, picked);
-  if (
-    openFrom !== null &&
-    openFrom !== undefined &&
-    openFrom >= 0 &&
-    openFrom <= sel.start &&
-    sel.value.slice(openFrom, openFrom + 2) === "[[" &&
-    !/[[\]|\n]/.test(sel.value.slice(openFrom + 2, sel.start))
-  ) {
-    return pickLink(sel, openFrom, picked);
-  }
-  const at = sel.start + picked.length;
-  return {
-    value: sel.value.slice(0, sel.start) + picked + sel.value.slice(sel.end),
-    start: at,
-    end: at,
-  };
+/** Whether Tab indents here rather than moving focus: on a list item, or over several lines. */
+export function tabIndents(sel: TextSel) {
+  const { lines } = touched(sel);
+  return lines.length > 1 || (ITEM.test(lines[0]!) && !RULE.test(lines[0]!));
 }

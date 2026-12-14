@@ -5,6 +5,7 @@ import { describe, expect, test } from "bun:test";
 import { law } from "@test/laws";
 import * as fc from "fast-check";
 
+import { insertNoteLink, linkQuery, pickLink } from "@/web/lib/link-edit";
 import {
   buildNoteLinkQuery,
   CARET_PAGE_STEP,
@@ -12,7 +13,6 @@ import {
   rankLinkChoices,
   stepCaretIndex,
 } from "@/web/lib/link-picker";
-import { insertNoteLink, linkQuery, pickLink } from "@/web/lib/text-edit";
 
 type StubNote = { id: string; title: string };
 

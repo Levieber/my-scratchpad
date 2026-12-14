@@ -8,7 +8,7 @@ import {
   TypeIcon,
   type LucideIcon,
 } from "lucide-react";
-import type { KeyboardEvent } from "react";
+import { type KeyboardEvent, useRef } from "react";
 import { flushSync } from "react-dom";
 
 import type { NoteEditorProps } from "@/web/components/editor/note-editor";
@@ -20,7 +20,16 @@ import { Toggle } from "@/web/components/shell/toggle";
 import { bodyRef } from "@/web/hooks/focus";
 import { useStore } from "@/web/hooks/store.hook";
 import { editorFont } from "@/web/lib/editor-prefs";
-import { continueList, link, setLines, type TextSel, wrap } from "@/web/lib/text-edit";
+import {
+  continueList,
+  indent,
+  link,
+  setLines,
+  tabIndents,
+  type TextSel,
+  unindent,
+  wrap,
+} from "@/web/lib/text-edit";
 import { cn } from "@/web/lib/utils";
 
 type Edit = (sel: TextSel) => TextSel | null;
@@ -33,11 +42,19 @@ const TOOLS: { label: string; keys?: string; icon: LucideIcon; edit: Edit }[] = 
   { label: "Link", keys: "Mod+K", icon: LinkIcon, edit: link },
 ];
 
+/** Null when there was no indent to take, so the note isn't marked as edited. */
+function outdent(sel: TextSel): TextSel | null {
+  const next = unindent(sel);
+  return next.value === sel.value ? null : next;
+}
+
 // Ctrl/⌘ + a key, in the body only. K here is an external link; elsewhere it stays the search (shortcuts.hook.ts).
 const KEYS: Record<string, Edit> = {
   b: (s) => wrap(s, "**"),
   i: (s) => wrap(s, "_"),
   k: link,
+  "]": indent,
+  "[": outdent,
 };
 
 /** The markdown itself, in a textarea, with helpers for those who don't know it. */
@@ -52,22 +69,48 @@ export function WriteView({ value, onChange, readOnly, noteId }: NoteEditorProps
     const end = saved ? saved.end : el.selectionEnd;
     const next = edit({ value: el.value, start, end });
     if (!next) return false;
+    // Which end of the selection Shift+arrows move.
+    const direction = el.selectionDirection;
     // Rendered before the selection is set, or the new text would put the cursor at its end.
     flushSync(() => onChange(next.value));
     el.focus();
-    el.setSelectionRange(next.start, next.end);
+    el.setSelectionRange(next.start, next.end, direction);
     return true;
   };
 
   const links = useWriteLinks({ value, readOnly, noteId, apply });
 
+  /** Indents or outdents; a `[[` dismissed with Escape stays dismissed where that moves it. */
+  const move = (edit: Edit) => {
+    const el = bodyRef.current;
+    if (!el) return;
+    const before = el.selectionStart;
+    if (apply(edit)) links.shift(el.selectionStart - before);
+  };
+
+  // Escape lets the next Tab move focus on, so a list line isn't a keyboard trap.
+  const tabLeaves = useRef(false);
+
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (links.handleKeyDown(e)) return;
+    const leaving = tabLeaves.current;
+    // Shift is held on the way to Shift+Tab, so it doesn't call the leaving off.
+    if (e.key !== "Shift") tabLeaves.current = e.key === "Escape" && !e.nativeEvent.isComposing;
     const key = e.key.toLowerCase();
     const edit = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey ? KEYS[key] : undefined;
     if (edit) {
+      // Taken even with nothing to do, or while an IME composes: on a Mac ⌘[ and ⌘] are the
+      // browser's back and forward, and a Ctrl+K left alone opens the search.
       e.preventDefault();
-      apply(edit);
+      if (e.nativeEvent.isComposing) return;
+      if (edit === indent || edit === outdent) move(edit);
+      else apply(edit);
+    } else if (e.key === "Tab" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const { value: text, selectionStart: start, selectionEnd: end } = e.currentTarget;
+      if (leaving || e.nativeEvent.isComposing || readOnly) return;
+      if (!tabIndents({ value: text, start, end })) return;
+      e.preventDefault();
+      move(e.shiftKey ? outdent : indent);
     } else if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
       // While an IME composes, Enter picks a candidate.
       if (!e.nativeEvent.isComposing && apply(continueList)) e.preventDefault();
@@ -122,6 +165,9 @@ export function WriteView({ value, onChange, readOnly, noteId }: NoteEditorProps
           font === "mono" ? "font-mono" : "font-sans",
         )}
         aria-label="Body"
+        aria-description={
+          readOnly ? undefined : "Tab indents a list item. To move on, press Escape, then Tab."
+        }
         placeholder="Write anything. Markdown welcome."
         value={value}
         readOnly={readOnly}
@@ -129,7 +175,10 @@ export function WriteView({ value, onChange, readOnly, noteId }: NoteEditorProps
         onKeyDown={onKeyDown}
         onInput={(e) => links.track(e.currentTarget)}
         onSelect={(e) => links.track(e.currentTarget)}
-        onBlur={links.onBlur}
+        onBlur={() => {
+          tabLeaves.current = false;
+          links.onBlur();
+        }}
         onScroll={(e) => links.onScroll(e.currentTarget.scrollTop)}
         aria-autocomplete="list"
         aria-controls={links.ariaControls}

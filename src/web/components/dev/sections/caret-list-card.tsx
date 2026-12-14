@@ -74,7 +74,7 @@ export function CaretListCard() {
               setCaretActive((i) =>
                 stepCaretIndex(i, e.key as CaretNavKey, caretItems.length, true),
               );
-            } else if (e.key === "Enter" || e.key === "Tab") {
+            } else if (e.key === "Enter" || (e.key === "Tab" && !e.shiftKey)) {
               e.preventDefault();
               if (caretLit === caretItems.length) {
                 setCaretStatus("Opened Browse all…");
