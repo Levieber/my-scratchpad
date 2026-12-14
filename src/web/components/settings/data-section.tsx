@@ -1,13 +1,14 @@
 import { useRef, useState } from "react";
 
 import type { ImportResult } from "@/shared/archive";
+import { wordImportFailure } from "@/shared/i18n";
 import { SettingsSection } from "@/web/components/settings/settings-section";
 import { Button } from "@/web/components/shell/button";
 import { Checkbox } from "@/web/components/shell/checkbox";
 import { useOnline } from "@/web/hooks/online.hook";
 import { useExport, useImport, useImportLimits } from "@/web/hooks/transfer.hook";
 import { refusal } from "@/web/lib/failures";
-import { t } from "@/web/lib/lang";
+import { dictionary, t } from "@/web/lib/lang";
 import { importSummary, readImportFile, tooLarge } from "@/web/lib/transfer";
 
 type Outcome = { result: ImportResult } | { error: string } | null;
@@ -123,10 +124,9 @@ function ImportOutcome({ result }: { result: ImportResult }) {
         <>
           <span className="text-destructive">{t.settings.importFailed(result.failed.length)}</span>
           <ul className="list-disc pl-5 text-destructive">
-            {result.failed.map((f) => (
-              <li key={`${f.item}:${f.message}`}>
-                {f.item}: {f.message}
-              </li>
+            {result.failed.map((f, i) => (
+              // Two entries of a file can fail alike, and the list never changes under its keys.
+              <li key={`${i}:${f.item}`}>{wordImportFailure(dictionary, f)}</li>
             ))}
           </ul>
         </>

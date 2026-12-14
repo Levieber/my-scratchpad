@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 
 import { type ExportArchive, type ImportResult, parseArchive } from "@/shared/archive";
 import type { Note } from "@/shared/domain";
+import { type ErrorCode, isErrorCode } from "@/shared/errors";
 
 import { ApiError, Client, type ListParams } from "./client";
 
@@ -64,6 +65,13 @@ export type Imported = {
 const invalid = (message: string, code = "invalidImport") =>
   new ApiError({ status: 400, message, code });
 
+// A server this old may send no code, or one since gone; one out of reach sends none.
+const failureCode = ({ code, status }: ApiError): ErrorCode => {
+  if (isErrorCode(code)) return code;
+  if (status === 0) return "unavailable";
+  return status >= 500 ? "internal" : "invalidImport";
+};
+
 /**
  * What a server without `POST /api/import` can still do: create each note with its id, so
  * importing twice changes nothing. History, authors, dates, views and pins can't be written
@@ -80,7 +88,13 @@ const importNotesOneByOne = Effect.fnUntraced(function* (data: unknown) {
     pins: { created: 0, skipped: 0 },
     failed: [...parsed.archive.rejected],
   };
-  for (const [i, note] of parsed.archive.notes.entries()) {
+  // The notes read leave out the rejected ones, and a failure names its place in the file.
+  const { notes, rejected } = parsed.archive;
+  const unread = new Set(rejected.filter((f) => f.part === "note").map((f) => f.position));
+  let position = 0;
+  for (const note of notes) {
+    do position++;
+    while (unread.has(position));
     // `kind` too: a server old enough to lack /api/import still stores it, a newer one reads it as the tag.
     const { id, title, body, tags, kind } = note;
     yield* client.create({ id, title, body, tags, kind }).pipe(
@@ -90,7 +104,15 @@ const importNotesOneByOne = Effect.fnUntraced(function* (data: unknown) {
         },
         onFailure: (e) => {
           if (e.code === "noteExists") result.skipped++;
-          else result.failed.push({ item: `note ${note.id ?? i + 1}`, message: e.message });
+          else
+            result.failed.push({
+              item: `note ${note.id ?? position}`,
+              // A proxy's error page, say, has no message of the server's to repeat.
+              message: e.message || `The server answered ${e.status}`,
+              error: failureCode(e),
+              part: "note",
+              ...(note.id ? { id: note.id } : { position }),
+            });
         },
       }),
     );

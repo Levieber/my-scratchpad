@@ -1,9 +1,10 @@
 import { MAX_PINS } from "./pins";
+import { isRuleName, type Said } from "./rules";
 
 /**
  * Every error the API can answer with. Responses carry the stable `error` code for programs to
  * branch on, plus an English `message` for people and agents reading raw responses. A client that
- * shows errors in another language words them from the code, never from the message.
+ * shows errors in another language words them from the code and any `rule` sent with it (shared/rules.ts), never from the message.
  */
 export const ERROR_MESSAGES = {
   invalidJson: "Request body is not valid JSON",
@@ -45,16 +46,23 @@ export const ERROR_MESSAGES = {
 
 export type ErrorCode = keyof typeof ERROR_MESSAGES;
 
-export type ErrorBody = { error: ErrorCode; message: string };
+/** `rule` and `params` name what `message` says beyond the code (shared/rules.ts). */
+export type ErrorBody = Said & { error: ErrorCode; message: string };
 
 export const ERROR_CODES = Object.keys(ERROR_MESSAGES);
 
+export const isErrorCode = (code: string | undefined): code is ErrorCode =>
+  code !== undefined && Object.hasOwn(ERROR_MESSAGES, code);
+
 /** Reads an error response of unknown shape (older servers sent only `{ error: <sentence> }`). */
-export function readError(data: unknown): { code?: string; message?: string } {
+export function readError(data: unknown): Said & { code?: string; message?: string } {
   if (!data || typeof data !== "object") return {};
   const code = "error" in data && typeof data.error === "string" ? data.error : undefined;
   const message = "message" in data && typeof data.message === "string" ? data.message : undefined;
+  const rule = "rule" in data && typeof data.rule === "string" ? data.rule : undefined;
+  const params = "params" in data && Array.isArray(data.params) ? data.params.map(String) : [];
   return {
+    ...(isRuleName(rule) && { rule, ...(params.length > 0 && { params }) }),
     ...(code !== undefined && { code }),
     ...(message !== undefined && { message }),
   };

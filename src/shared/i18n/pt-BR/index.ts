@@ -2,6 +2,7 @@ import type { Dictionary } from "@/shared/i18n/en";
 import { MAX_PINS } from "@/shared/pins";
 
 import { activity } from "./activity";
+import { rules } from "./rules";
 import { web } from "./web";
 
 const errors: Dictionary["errors"] = {
@@ -42,4 +43,4 @@ const errors: Dictionary["errors"] = {
   unavailable: "O banco de dados está inacessível",
 };
 
-export const ptBR: Dictionary = { lang: "pt-BR", errors, activity, web };
+export const ptBR: Dictionary = { lang: "pt-BR", errors, rules, activity, web };

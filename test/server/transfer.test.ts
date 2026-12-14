@@ -364,7 +364,14 @@ describe("POST /api/import", () => {
     const result = (await call("POST", "/api/import", archive)).data;
     expect(result).toMatchObject({ created: 4 });
     expect(result.failed).toEqual([
-      { item: "parent of loop-b-0001", message: "That page is under this note already" },
+      {
+        item: "parent of loop-b-0001",
+        message: "That page is under this note already",
+        rule: "parentLoop",
+        error: "invalidParent",
+        part: "parent",
+        id: "loop-b-0001",
+      },
     ]);
     expect((await call("GET", "/api/notes/child-00001")).data.parent_id).toBe("parent-0001");
     expect((await call("GET", "/api/notes/loop-a-0001")).data.parent_id).toBe("loop-b-0001");
@@ -531,6 +538,112 @@ describe("POST /api/import", () => {
     expect(res.data.failed).toMatchObject([
       { item: `pin pinned-note-${MAX_PINS}000`, message: expect.stringContaining("pinned") },
     ]);
+  });
+
+  test("each failure also says its code, and which part and item it was", async () => {
+    const { call } = await boot();
+    const notes = Array.from({ length: MAX_PINS + 1 }, (_, i) => ({
+      id: `coded-note-${i}000`,
+      body: `n${i}`,
+    }));
+    const res = await call("POST", "/api/import", {
+      format: "pad-export",
+      version: ARCHIVE_VERSION,
+      notes: [...notes, { id: "x", body: "bad id" }],
+      views: "none",
+      pins: [...notes.map((n) => ({ note_id: n.id })), { note_id: "missing-note-0001" }],
+    });
+    expect(res.data.failed).toEqual([
+      {
+        item: `note ${MAX_PINS + 2}`,
+        message: expect.stringContaining("id must be"),
+        rule: "id",
+        error: "invalidImport",
+        part: "note",
+        position: MAX_PINS + 2,
+      },
+      {
+        item: "view",
+        message: "views must be a list",
+        rule: "viewList",
+        error: "invalidImport",
+        part: "view",
+      },
+      {
+        item: `pin coded-note-${MAX_PINS}000`,
+        message: `At most ${MAX_PINS} notes can be pinned`,
+        rule: "pinsFull",
+        error: "pinLimit",
+        part: "pin",
+        id: `coded-note-${MAX_PINS}000`,
+      },
+      {
+        item: "pin missing-note-0001",
+        message: "No note with this id",
+        rule: "noteMissing",
+        error: "noteNotFound",
+        part: "pin",
+        id: "missing-note-0001",
+      },
+    ]);
+  });
+
+  test("a wrong field is the one named, in every part", async () => {
+    const { call } = await boot();
+    const entry = { created_at: "2026-01-01", author: "a", action: "note.import", target: "t" };
+    const res = await call("POST", "/api/import", {
+      format: "pad-export",
+      version: ARCHIVE_VERSION,
+      notes: [
+        { body: "x", parent_id: 1 },
+        { body: "x", deleted_at: "nope" },
+      ],
+      views: [
+        { name: "a", query: "b", id: 1 },
+        { name: "a", query: "b", layout: 1 },
+        { name: "a", query: "b", options: 1 },
+        { name: "a", query: "b", deleted_at: "nope" },
+        { name: "", query: "b" },
+      ],
+      pins: [{ note_id: "n", pinned_at: "nope" }, { note_id: 1 }],
+      activity: [
+        { ...entry, action: "nope" },
+        { ...entry, target: 1 },
+        { ...entry, detail: 1 },
+        { ...entry, reviewed_at: "nope" },
+      ],
+    });
+    expect(res.data.failed.map((f: { message: string }) => f.message)).toEqual([
+      "parent_id must be a note's id or null",
+      "deleted_at must be a date or null",
+      "id must be a string",
+      "layout must be a string or null",
+      "options must be an object",
+      "deleted_at must be a date or null",
+      "name and query must be non-empty strings",
+      "pinned_at must be a date",
+      "note_id must be a string",
+      "action must be a known activity action",
+      "target must be a string",
+      "detail must be null or a {revision_index, previous_parent_id, previous, via} object",
+      "reviewed_at must be a date or null",
+    ]);
+  });
+
+  test("a refusal beyond its code names the rule and what the sentence says", async () => {
+    const { call } = await boot();
+    const newer = await call("POST", "/api/import", {
+      format: "pad-export",
+      version: ARCHIVE_VERSION + 1,
+      notes: [],
+    });
+    expect(newer.data).toMatchObject({
+      rule: "newerVersion",
+      params: [`${ARCHIVE_VERSION + 1}`, `${ARCHIVE_VERSION}`],
+    });
+    const note = (await call("POST", "/api/notes", { body: "x" })).data as Note;
+    const under = await call("PATCH", `/api/notes/${note.id}`, { parent_id: note.id });
+    expect(under.data).toMatchObject({ error: "invalidParent", rule: "parentSelf" });
   });
 
   test("a body over the operator's limit is payloadTooLarge, and nothing is imported", async () => {

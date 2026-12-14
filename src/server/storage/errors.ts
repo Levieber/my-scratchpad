@@ -43,6 +43,9 @@ export class ViewInTrash extends Schema.TaggedError<ViewInTrash>()("ViewInTrash"
 /** A parent that doesn't exist, or would put a note under itself. */
 export class InvalidParent extends Schema.TaggedError<InvalidParent>()("InvalidParent", {
   reason: Schema.String,
+  /** Which rule `reason` says, and what it names (shared/rules.ts). */
+  rule: Schema.optionalKey(Schema.Literals(["parentSelf", "parentMissing", "parentLoop"])),
+  params: Schema.optionalKey(Schema.Array(Schema.String)),
 }) {}
 /** A view's options, as written or as an edit would leave them, that its layouts can't read. */
 export class InvalidViewOptions extends Schema.TaggedError<InvalidViewOptions>()(

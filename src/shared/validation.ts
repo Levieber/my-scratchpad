@@ -2,18 +2,7 @@
 import type * as Schema from "effect/Schema";
 import type * as SchemaIssue from "effect/SchemaIssue";
 
-// One line per field, worded for whoever reads the raw error: Schema's own messages name the
-// innermost failure ("Expected string at ["tags"][0]"), which says less than the field's rule.
-const FIELD_RULES: Record<string, string> = {
-  id: "id must be 8-64 letters, digits, '-' or '_'",
-  title: "title must be a string",
-  body: "body must be a string",
-  tags: "tags must be an array of strings",
-  author: "author must be a string",
-  created_at: "created_at must be a date",
-  updated_at: "updated_at must be a date",
-  revisions: "revisions must be a list of {title, body, tags, kind, author, updated_at}",
-};
+import { isRuleName, type RuleName, RULES, sayRule } from "./rules";
 
 /** The top-level field a decoding failure is about, or undefined when the value isn't an object. */
 export function failedField(error: Schema.SchemaError): string | undefined {
@@ -25,8 +14,11 @@ export function failedField(error: Schema.SchemaError): string | undefined {
   return find(error.issue);
 }
 
-/** A failure to decode a note input, as the sentence the API and `pad import` report. */
-export const inputProblem = (error: Schema.SchemaError) => {
+/** The rule a decoding failure of an input breaks: its field's, when the field has one. */
+export const inputRule = (error: Schema.SchemaError): RuleName => {
   const field = failedField(error);
-  return (field && FIELD_RULES[field]) ?? "Expected a JSON object";
+  return isRuleName(field) ? field : "notAnObject";
 };
+
+/** A failure to decode a note input, as the sentence the API and `pad import` report. */
+export const inputProblem = (error: Schema.SchemaError) => sayRule(RULES, inputRule(error));

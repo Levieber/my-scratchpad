@@ -28,7 +28,7 @@ The HTTP API is the only way in. `shared/` is pure (no process, no `node:`/`bun`
 
 ## Errors, deletes, migrations
 
-- Bodies are `{ error: code, message }`, codes in `src/shared/errors.ts` (add one there, never a bare string).
+- Bodies are `{ error: code, message }`, codes in `src/shared/errors.ts` (add one there, never a bare string). A refused import or parent also sends `rule` and `params`: the sentence goes in `src/shared/rules.ts` and `src/shared/i18n/pt-BR/rules.ts`.
 - Deletes are soft (`deleted_at`); every read of notes or views filters it (`ALIVE` in `storage/rows.ts`).
 - Append `{ id: "000N.name", statements }` to `MIGRATIONS`; never edit a shipped one; no `IF NOT EXISTS`; a data transform gets a test in `test/server/migrations.test.ts`. Migrations and stored data are risky changes: load the `risky-change` skill.
 

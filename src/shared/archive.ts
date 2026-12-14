@@ -5,8 +5,10 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
 import { ActivityAction, LegacyKind, type Note, NoteId, type View, ViewSnapshot } from "./domain";
-import { LEGACY_KINDS } from "./reference";
-import { failedField, inputProblem } from "./validation";
+import type { ErrorCode } from "./errors";
+import type { ImportPart } from "./import-parts";
+import { type RuleName, ruled, type Said } from "./rules";
+import { failedField, inputRule } from "./validation";
 
 export const ARCHIVE_FORMAT = "pad-export";
 /** The newest version this code reads and writes. Version 1 was a bare array of notes. */
@@ -149,12 +151,29 @@ export type ImportLimits = {
 /** How a part of an import went: what was written, and what was left as it was. */
 export type ImportTally = { created: number; skipped: number };
 
+/**
+ * One item that could not be imported. `item` and `message` say it in English; the rest says it
+ * for a program or another language. `position` counts from 1 within the file's list, `id` is the
+ * note's; a part that couldn't be read at all has neither.
+ */
+export type ImportFailure = {
+  item: string;
+  message: string;
+  error: ErrorCode;
+  part: ImportPart;
+  /** The rule broken and what its sentence names (shared/rules.ts), when the server has one. */
+  rule?: RuleName;
+  params?: readonly string[];
+  position?: number;
+  id?: string;
+};
+
 /** `POST /api/import`'s answer. `failed` names each item that could not be imported and why. */
 export type ImportResult = ImportTally & {
   views: ImportTally;
   pins: ImportTally;
   activity?: ImportTally;
-  failed: { item: string; message: string }[];
+  failed: ImportFailure[];
 };
 
 /** What `parseArchive` reads: every part is a list, empty when the file has none of it. */
@@ -167,59 +186,72 @@ export type Archive = {
   /** True when the archive carried an `activity` list (even if empty); false on v1 or older v2. */
   hasActivity: boolean;
   /** Items that could not be read, each by its position ("note 3"): a bad one costs only itself. */
-  rejected: { item: string; message: string }[];
+  rejected: ImportFailure[];
 };
 
-export type ArchiveRefusal = { code: "invalidImport" | "unsupportedFormat"; message: string };
+export type ArchiveRefusal = Said & {
+  code: "invalidImport" | "unsupportedFormat";
+  message: string;
+};
 
 export type ParsedArchive = { ok: true; archive: Archive } | ({ ok: false } & ArchiveRefusal);
 
-const refuse = (code: ArchiveRefusal["code"], message: string): ParsedArchive => ({
-  ok: false,
-  code,
-  message,
-});
+const refuse = (
+  code: ArchiveRefusal["code"],
+  rule: RuleName,
+  ...params: string[]
+): ParsedArchive => ({ ok: false, code, ...ruled(rule, ...params) });
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value);
 
-/** One kind of item: how it decodes, what its rejection says, and the rule beyond its shape. */
+/** The field that is wrong; `usual` covers the ones a part can't do without, and no object. */
+const ruleBeside =
+  (required: string[], usual: RuleName) =>
+  (_: unknown, error: Schema.SchemaError): RuleName => {
+    const field = failedField(error);
+    if (field === undefined || required.includes(field)) return usual;
+    // A view's id is any string, unlike a note's.
+    return field === "id" ? "viewId" : inputRule(error);
+  };
+
+/** One kind of item: how it decodes, the rule its rejection breaks, and the one beyond its shape. */
 type Part<A> = {
-  label: string;
-  plural?: string;
+  label: Exclude<ImportPart, "parent">;
+  list: RuleName;
   decode: (item: unknown) => Result.Result<A, Schema.SchemaError>;
-  explain: (item: unknown, error: Schema.SchemaError) => string;
-  check?: (read: A) => string | undefined;
+  explain: (item: unknown, error: Schema.SchemaError) => RuleName;
+  check?: (read: A) => RuleName | undefined;
 };
 
 const parts = {
   note: {
     label: "note",
+    list: "noteList",
     decode: Schema.decodeUnknownResult(ArchiveNote),
     explain: (item, error) => {
-      if (!isObject(item)) return "not a note object";
-      return failedField(error) === "kind"
-        ? `kind must be one of: ${LEGACY_KINDS.join(", ")}`
-        : inputProblem(error);
+      if (!isObject(item)) return "notANote";
+      return failedField(error) === "kind" ? "kind" : inputRule(error);
     },
-    check: (note) =>
-      note.body?.trim() || note.title?.trim() ? undefined : "needs a body or a title",
+    check: (note) => (note.body?.trim() || note.title?.trim() ? undefined : "noteEmpty"),
   } satisfies Part<ArchiveNote>,
   view: {
     label: "view",
+    list: "viewList",
     decode: Schema.decodeUnknownResult(ArchiveView),
-    explain: () => "name and query must be non-empty strings",
+    explain: ruleBeside(["name", "query"], "viewNameQuery"),
   } satisfies Part<ArchiveView>,
   pin: {
     label: "pin",
+    list: "pinList",
     decode: Schema.decodeUnknownResult(ArchivePin),
-    explain: () => "note_id must be a string",
+    explain: ruleBeside(["note_id"], "pinNoteId"),
   } satisfies Part<ArchivePin>,
   activity: {
     label: "activity",
-    plural: "activity",
+    list: "activityList",
     decode: Schema.decodeUnknownResult(ArchiveActivity),
-    explain: (item, error) => (isObject(item) ? inputProblem(error) : "not an activity object"),
+    explain: (item, error) => (isObject(item) ? inputRule(error) : "notAnActivity"),
   } satisfies Part<ArchiveActivity>,
 };
 
@@ -229,18 +261,27 @@ function readItems<A>(part: Part<A>, list: unknown, rejected: Archive["rejected"
   if (!Array.isArray(list)) {
     rejected.push({
       item: part.label,
-      message: `${part.plural ?? `${part.label}s`} must be a list`,
+      ...ruled(part.list),
+      error: "invalidImport",
+      part: part.label,
     });
     return [];
   }
   const read: A[] = [];
   list.forEach((item: unknown, i) => {
     const decoded = part.decode(item);
-    const message = Result.isFailure(decoded)
+    const rule = Result.isFailure(decoded)
       ? part.explain(item, decoded.failure)
       : part.check?.(decoded.success);
-    if (Result.isSuccess(decoded) && message === undefined) read.push(decoded.success);
-    else rejected.push({ item: `${part.label} ${i + 1}`, message: message ?? "" });
+    if (Result.isSuccess(decoded) && rule === undefined) read.push(decoded.success);
+    else
+      rejected.push({
+        item: `${part.label} ${i + 1}`,
+        ...ruled(rule!),
+        error: "invalidImport",
+        part: part.label,
+        position: i + 1,
+      });
   });
   return read;
 }
@@ -270,23 +311,15 @@ export function parseArchive(data: unknown): ParsedArchive {
       },
     };
   }
-  if (!isObject(data))
-    return refuse("invalidImport", "Expected a file made by `pad export`: an archive or an array.");
+  if (!isObject(data)) return refuse("invalidImport", "notArchive");
   if (data["format"] !== ARCHIVE_FORMAT)
-    return refuse(
-      "invalidImport",
-      `Not a ${ARCHIVE_FORMAT} archive: its format is missing or wrong.`,
-    );
+    return refuse("invalidImport", "wrongFormat", ARCHIVE_FORMAT);
   const { version } = data;
   if (typeof version !== "number" || !Number.isInteger(version) || version < 1)
-    return refuse("invalidImport", "The archive's version must be a whole number.");
+    return refuse("invalidImport", "badVersion");
   if (version > ARCHIVE_VERSION)
-    return refuse(
-      "unsupportedFormat",
-      `This archive is version ${version}; this server reads up to version ${ARCHIVE_VERSION}. Update the server, or export again from one that writes a version it reads.`,
-    );
-  if (!Array.isArray(data["notes"]))
-    return refuse("invalidImport", "The archive's notes must be a list.");
+    return refuse("unsupportedFormat", "newerVersion", `${version}`, `${ARCHIVE_VERSION}`);
+  if (!Array.isArray(data["notes"])) return refuse("invalidImport", "noteList");
   return {
     ok: true,
     archive: {

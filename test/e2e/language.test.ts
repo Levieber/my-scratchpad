@@ -39,6 +39,26 @@ describeE2E("language", () => {
     await page.getByRole("heading", { name: "Settings" }).waitFor();
   });
 
+  test("words what an import couldn't take in it", async () => {
+    const page = await openPtBr(app, "/settings");
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "notes.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify([{ id: "x", body: "bad id" }])),
+    });
+    await page.getByText("nota 1: id precisa ter").waitFor();
+  });
+
+  test("words a refused file in it, the reason too", async () => {
+    const page = await openPtBr(app, "/settings");
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "future.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify({ format: "pad-export", version: 99, notes: [] })),
+    });
+    await page.getByRole("alert").filter({ hasText: "Este arquivo é da versão 99" }).waitFor();
+  });
+
   test("words the server's refusal in it", async () => {
     const view = { name: "Taken", query: "bread" };
     await app.api.saveView(view);

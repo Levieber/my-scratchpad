@@ -1,9 +1,18 @@
 // The PWA's own texts (src/web/). What a person wrote (titles, tags), search operators and the
 // API's names stay as they are in every language.
 import { counter } from "@/shared/i18n/count";
+import type { ImportPart } from "@/shared/import-parts";
 import type { Layout } from "@/shared/layouts";
 
 const count = counter("en");
+
+// What an import's parts are called, one and many.
+const nouns = {
+  note: ["note", "notes"],
+  view: ["saved search", "saved searches"],
+  pin: ["pin", "pins"],
+  activity: ["activity entry", "activity entries"],
+} as const;
 
 const layouts: Record<Layout, string> = {
   list: "List",
@@ -109,14 +118,14 @@ export const web = {
       `This file is ${size} MB; the server takes at most ${max} MB.`,
     notJson: "This is not a JSON file. Choose one made by Export.",
     nothing: "Nothing to import.",
+    /** What an import couldn't take: one item of a part, or the whole part without `ref`. */
+    failedItem: (part: ImportPart, ref?: string | number) => {
+      if (part === "parent") return ref === undefined ? "parents" : `parent of ${ref}`;
+      const [one, many] = nouns[part];
+      return ref === undefined ? many : `${one} ${ref}`;
+    },
     /** A part of the server's answer: what was added, and what was here already. */
     tally: (kind: "note" | "view" | "pin" | "activity", created: number, skipped: number) => {
-      const nouns = {
-        note: ["note", "notes"],
-        view: ["saved search", "saved searches"],
-        pin: ["pin", "pins"],
-        activity: ["activity entry", "activity entries"],
-      } as const;
       const [one, many] = nouns[kind];
       const kept =
         kind === "note" ? (skipped === 1 ? " and left as it is" : " and left as they are") : "";
