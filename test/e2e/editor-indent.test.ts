@@ -125,6 +125,16 @@ describeE2E("editor indent", () => {
     expect(await field.inputValue()).toBe("    - see [[Mile");
   });
 
+  test("Tab in a code fence moves focus on, and leaves the code alone", async () => {
+    const { page, field } = await write("Code", "```\n- a\n```");
+
+    await select(page, "- a");
+    await page.keyboard.press("Tab");
+
+    expect(await focusedBody(page)).toBe(false);
+    expect(await field.inputValue()).toBe("```\n- a\n```");
+  });
+
   test("Tab still picks the link suggested after [[", async () => {
     await app.api.create({ title: "Roadmap" });
     const { page, field } = await write("Links", "- see ");

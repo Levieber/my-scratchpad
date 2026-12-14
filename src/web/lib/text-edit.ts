@@ -2,6 +2,8 @@
 // Pure, so they are tested without a textarea; each returns the new text and where the selection
 // goes, and writes only the markdown a person would have typed.
 
+import { inFences } from "@/shared/checklist";
+
 /** A textarea's text and selection. */
 export type TextSel = { value: string; start: number; end: number };
 
@@ -93,6 +95,19 @@ function nextNumber(above: string[], width: number) {
   return lead?.length === width && !Number.isNaN(n) ? n + 1 : null;
 }
 
+/** Whether each line from the one starting at `from` on is code, which holds no list. */
+function codeLines(value: string, from: number) {
+  return inFences(value.split("\n")).slice(value.slice(0, from).split("\n").length - 1);
+}
+
+/** The lines before `from` that a list can be made of: code is left out. */
+function linesAbove(value: string, from: number) {
+  if (from === 0) return [];
+  const lines = value.slice(0, from - 1).split("\n");
+  const code = inFences(lines);
+  return lines.filter((_, i) => !code[i]);
+}
+
 /**
  * Moves each touched line by `shift(line)` columns, renumbering from `number` the numbered items
  * that were level with the first; the selection stays on the same characters.
@@ -101,12 +116,14 @@ function moveLines(sel: TextSel, shift: (line: string) => number, number: number
   const { value, start, end } = sel;
   const { from, to, lines } = touched(sel);
   const level = leadOf(lines[0]!);
+  const code = codeLines(value, from);
   let next = number;
-  const moved = lines.map((line) => {
+  const moved = lines.map((line, i) => {
     const by = shift(line);
     const lead = leadOf(line);
     let text = by > 0 ? " ".repeat(by) + line : line.slice(-by);
-    const digits = lead === level ? /^\d+(?=[.)]\s)/.exec(line.slice(lead))?.[0] : undefined;
+    const digits =
+      lead === level && !code[i] ? /^\d+(?=[.)]\s)/.exec(line.slice(lead))?.[0] : undefined;
     let grown = 0;
     if (digits !== undefined && next !== null) {
       const now = String(next++);
@@ -136,18 +153,16 @@ function moveLines(sel: TextSel, shift: (line: string) => number, number: number
   };
 }
 
-const linesAbove = (value: string, from: number) =>
-  from === 0 ? [] : value.slice(0, from - 1).split("\n");
-
 /** Nests each line the selection touches one level: two spaces, or what a numbered list needs. */
 export function indent(sel: TextSel): TextSel {
   const { from, lines } = touched(sel);
   const above = linesAbove(sel.value, from);
   const first = lines[0]!;
   const width = leadOf(first);
-  const step = ITEM.test(first) ? stepAt(above, width) : INDENT.length;
+  const item = ITEM.test(first) && !codeLines(sel.value, from)[0];
+  const step = item ? stepAt(above, width) : INDENT.length;
   // A list's first item has nothing to nest under, so it keeps its number.
-  const number = itemAbove(above, width) ? (nextNumber(above, width + step) ?? 1) : null;
+  const number = item && itemAbove(above, width) ? (nextNumber(above, width + step) ?? 1) : null;
   return moveLines(sel, () => step, number);
 }
 
@@ -163,7 +178,8 @@ export function unindent(sel: TextSel): TextSel {
   // Wider than two only under a numbered item's text, where `indent` puts it: back to its level.
   const parent = lineAbove(above, width - 1) ?? "";
   const under = numberedTextAt(parent) === width;
-  const step = ITEM.test(first) && under ? width - leadOf(parent) : INDENT.length;
+  const item = ITEM.test(first) && !codeLines(sel.value, from)[0];
+  const step = item && under ? width - leadOf(parent) : INDENT.length;
   const cut = (line: string) =>
     line.startsWith("\t") ? 1 : Math.min(step, /^ */.exec(line)![0].length);
   // A first line with nothing to take stays in its list, so its number stays as written.
@@ -240,6 +256,8 @@ const RULE = /^\s*([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 
 /** Whether Tab indents here rather than moving focus: on a list item, or over several lines. */
 export function tabIndents(sel: TextSel) {
-  const { lines } = touched(sel);
-  return lines.length > 1 || (ITEM.test(lines[0]!) && !RULE.test(lines[0]!));
+  const { from, lines } = touched(sel);
+  if (lines.length > 1) return true;
+  const line = lines[0]!;
+  return ITEM.test(line) && !RULE.test(line) && !codeLines(sel.value, from)[0];
 }
