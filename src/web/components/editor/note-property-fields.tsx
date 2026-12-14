@@ -3,7 +3,6 @@
 import { useRef, useState } from "react";
 
 import { currencyCodes, readValue } from "@/shared/properties";
-import { ChoicePicker, type PickerWords } from "@/web/components/shell/choice-picker";
 import {
   Combobox,
   ComboboxContent,
@@ -12,21 +11,14 @@ import {
   ComboboxList,
 } from "@/web/components/shell/combobox";
 import { GROUP_INPUT, InputGroup } from "@/web/components/shell/input-group";
+import { InputGroupSelect } from "@/web/components/shell/select";
 import { Input } from "@/web/components/shell/text-input";
 import { lastCurrency, rememberCurrency } from "@/web/lib/editor-prefs";
 
 /** How many suggestions a field offers under it. */
 export const MAX_SUGGESTIONS = 6;
 
-const CURRENCY_CHOICES = currencyCodes.map((c) => ({ id: c, label: c.toUpperCase() }));
-
-const CURRENCY_WORDS: PickerWords = {
-  label: "Currency",
-  pick: "Pick a currency",
-  find: "Find a currency",
-  list: "Currencies",
-  missing: "No currency is called",
-};
+const CURRENCY_CHOICES = currencyCodes.map((c) => ({ value: c, label: c.toUpperCase() }));
 
 const formatters = new Map<string, Intl.NumberFormat>();
 const moneyFormat = (currency: string) => {
@@ -94,16 +86,18 @@ export function MoneyField({
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <InputGroup>
-        <ChoicePicker
-          variant="addon"
-          words={{ ...CURRENCY_WORDS, label: `${name} currency` }}
-          choices={CURRENCY_CHOICES}
+        <InputGroupSelect
+          label={`${name} currency`}
+          popupLabel="Pick a currency"
+          listLabel="Currencies"
+          options={CURRENCY_CHOICES}
           value={currency}
           onValueChange={(next) => {
             setCurrency(next);
             rememberCurrency(next);
             if (amount !== null) onSet(moneyOf(next, amount));
           }}
+          search={{ label: "Find a currency", empty: "No currency is called" }}
         />
         <Input
           aria-label={name}
@@ -124,10 +118,6 @@ export function MoneyField({
   );
 }
 
-/**
- * The suggestions for what is typed, as buttons under the field: the names or values already in use
- * that contain it. A plain list, not a combobox, so it works the same on every device and in a dialog.
- */
 /** The names or values that contain what is typed, without the exact typed text, at most `MAX_SUGGESTIONS`. */
 export function suggestionsFor(options: readonly string[], typed: string): string[] {
   const query = typed.trim().toLowerCase();
@@ -156,7 +146,7 @@ export function TextField({
       items={matches}
       itemToStringValue={(s: string) => s}
       value={typed}
-      open={matches.length > 0}
+      openOnFocus
       onValueChange={(next) => onChange(next)}
     >
       <div ref={anchor} className="min-w-0">

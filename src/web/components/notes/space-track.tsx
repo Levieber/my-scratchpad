@@ -1,19 +1,10 @@
 import { Segmented, SegmentedItem } from "@/web/components/shell/choice";
-import { ChoicePicker } from "@/web/components/shell/choice-picker";
+import { FilterSelect } from "@/web/components/shell/select";
 import { useNotes } from "@/web/hooks/notes.hook";
 import { useSearch } from "@/web/hooks/search.hook";
 import { useSpaceNames } from "@/web/hooks/spaces.hook";
 import { useWide } from "@/web/hooks/wide.hook";
 import { NO_SPACE, spaceChoices } from "@/web/lib/groups";
-
-const WORDS = {
-  label: "Space:",
-  pick: "Pick a Space",
-  find: "Find a Space",
-  list: "Spaces",
-  all: "All spaces",
-  missing: "No Space is called",
-};
 
 /**
  * Which Space the notes keep to: All, each Space the search holds notes in, or the notes in
@@ -34,10 +25,14 @@ export function SpaceTrack() {
   };
   if (choices.spaces.length > most) {
     return (
-      <ChoicePicker
-        words={WORDS}
-        choices={choices.spaces}
-        last={choices.none ? { id: "none", label: NO_SPACE } : undefined}
+      <FilterSelect
+        label="Space:"
+        popupLabel="Pick a Space"
+        listLabel="Spaces"
+        allOption={{ label: "All spaces" }}
+        options={choices.spaces.map((s) => ({ value: s.id, label: s.label }))}
+        pinnedOption={choices.none ? { value: "none", label: NO_SPACE } : undefined}
+        search={{ label: "Find a Space", empty: "No Space is called" }}
         {...choice}
       />
     );

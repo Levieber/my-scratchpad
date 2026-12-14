@@ -82,4 +82,21 @@ describeE2E("search operators", () => {
       ).toEqual(["Remove: without #log", "Remove: without #reference"]),
     );
   });
+
+  test("the search combobox closes immediately when focus leaves the input", async () => {
+    await app.api.create({ title: "Tagged", tags: ["status:todo"] });
+    const page = await app.open(1280);
+
+    await box(page).click();
+    await box(page).pressSequentially("#sta");
+    await suggestions(page).first().waitFor();
+
+    // Tabbing away closes the suggestion popup immediately.
+    await page.keyboard.press("Tab");
+    await page
+      .locator('[data-slot="pad-combobox-content"]')
+      .first()
+      .waitFor({ state: "detached", timeout: 1000 });
+    expect(await page.locator('[data-slot="pad-combobox-content"]').count()).toBe(0);
+  });
 });

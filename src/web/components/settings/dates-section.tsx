@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { deviceTimeZone } from "@/shared/properties";
 import { SettingsSection } from "@/web/components/settings/settings-section";
-import { ChoicePicker } from "@/web/components/shell/choice-picker";
+import { Select } from "@/web/components/shell/select";
 import { useStore } from "@/web/hooks/store.hook";
 import { keys } from "@/web/lib/queries";
 import { chosenTimeZone, zoneChoices } from "@/web/lib/time-zone";
@@ -25,23 +25,19 @@ export function DatesSection() {
             The device's own, or always the same one.
           </span>
         </div>
-        <ChoicePicker
-          words={{
-            label: "Time zone:",
-            pick: "Pick a time zone",
-            find: "Find a time zone",
-            list: "Time zones",
-            all: automatic,
-            chosenAll: automatic,
-            missing: "No time zone is called",
-          }}
-          choices={zoneChoices(chosen)}
+        <Select
+          label="Time zone"
+          popupLabel="Pick a time zone"
+          listLabel="Time zones"
+          allOption={{ label: automatic, triggerLabel: automatic }}
+          options={zoneChoices(chosen).map((z) => ({ value: z.id, label: z.label }))}
           value={chosen}
           onValueChange={(zone) => {
             chosenTimeZone.set(zone);
             // What today's searches found was for the zone before.
             void queryClient.invalidateQueries({ queryKey: keys.notes });
           }}
+          search={{ label: "Find a time zone", empty: "No time zone is called" }}
         />
       </div>
     </SettingsSection>

@@ -284,6 +284,36 @@ describe("design system", () => {
     expect(rules().some((r) => r.selector.includes(".focus-ring"))).toBe(true);
   });
 
+  test("Input, Textarea and InputGroup transition border-color and box-shadow together", () => {
+    for (const file of [
+      join("components", "ui", "input.tsx"),
+      join("components", "ui", "textarea.tsx"),
+      join("components", "shell", "input-group.tsx"),
+    ]) {
+      const text = source(file);
+      expect([file, text.includes("transition-[color,border-color,box-shadow]")]).toEqual([
+        file,
+        true,
+      ]);
+      expect([file, text.includes("transition-[color,box-shadow]")]).toEqual([file, false]);
+    }
+  });
+
+  test("popups close immediately without lingering animate-out phases", () => {
+    for (const file of [
+      join("components", "ui", "autocomplete.tsx"),
+      join("components", "ui", "popover.tsx"),
+      join("components", "ui", "dropdown-menu.tsx"),
+      join("components", "ui", "dialog.tsx"),
+    ]) {
+      const text = source(file);
+      expect([file, /data-closed:(animate-out|fade-out|zoom-out)/.test(text)]).toEqual([
+        file,
+        false,
+      ]);
+    }
+  });
+
   test("a pressed toggle looks the same everywhere: the look is Toggle's, not each use's", () => {
     // The chips add a primary border to it (shell/chip.tsx); nothing else restyles it. A chosen
     // radio of a RadioToggleGroup is a pressed toggle too.

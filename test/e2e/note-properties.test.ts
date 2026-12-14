@@ -115,6 +115,119 @@ describeE2E("note properties", () => {
     await page.getByRole("option", { name: `cafe-${stamp}`, exact: true }).waitFor();
   });
 
+  test("combobox popups only open while focused, close immediately on focus switch, and inputs sync border/ring transitions", async () => {
+    const stamp = Date.now().toString(36);
+    await app.api.create({
+      title: `Other ${stamp}`,
+      body: "Body.",
+      tags: [`category:food-${stamp}`, `place:cafe-${stamp}`, `priority-${stamp}:high`],
+    });
+    const note = await app.api.create({
+      title: `Focus ${stamp}`,
+      body: "Body.",
+      tags: ["category:food", "place:cafe", "amount:usd-10"],
+    });
+    const page = await app.open(1280, `/?note=${note.id}`);
+    await page.getByPlaceholder("Title").waitFor();
+    await openProperties(page);
+
+    // Neither text field has focus on drawer open, so no combobox popup may be open.
+    expect(await page.locator('[data-slot="pad-combobox-content"]').count()).toBe(0);
+
+    // Input and InputGroup transition border-color together with box-shadow (no trailing ring).
+    const transitions = await page.evaluate(() => {
+      const input = document.querySelector<HTMLElement>('[data-slot="pad-input"]');
+      const group = document.querySelector<HTMLElement>('[data-slot="pad-input-group"]');
+      return [input, group].map((el) => {
+        const s = el ? getComputedStyle(el) : null;
+        return s ? { props: s.transitionProperty, durations: s.transitionDuration } : null;
+      });
+    });
+    for (const t of transitions) {
+      expect(t?.props).toContain("border-color");
+      expect(t?.props).toContain("box-shadow");
+    }
+
+    // Focusing category opens its suggestions; switching focus to place closes category's immediately.
+    const category = drawer(page).getByLabel("category", { exact: true });
+    const place = drawer(page).getByLabel("place", { exact: true });
+    const addName = drawer(page).getByLabel("Property name", { exact: true });
+
+    await category.click();
+    await page.getByRole("option", { name: `food-${stamp}`, exact: true }).waitFor();
+
+    await place.click();
+    await page
+      .getByRole("option", { name: `food-${stamp}`, exact: true })
+      .waitFor({ state: "detached", timeout: 1000 });
+    await page.getByRole("option", { name: `cafe-${stamp}`, exact: true }).waitFor();
+
+    // Typing in AddProperty opens its popup; clicking away closes it immediately with no lingering exit animation.
+    await addName.fill("priority");
+    await page.getByRole("option", { name: `priority-${stamp}`, exact: true }).waitFor();
+    await category.click();
+    await page
+      .getByRole("option", { name: `priority-${stamp}`, exact: true })
+      .waitFor({ state: "detached", timeout: 1000 });
+
+    // Escape closes the open combobox popup without closing the Properties drawer.
+    await page.getByRole("option", { name: `food-${stamp}`, exact: true }).waitFor();
+    await page.keyboard.press("Escape");
+    await page
+      .locator('[data-slot="pad-combobox-content"]')
+      .first()
+      .waitFor({ state: "detached", timeout: 1000 });
+    expect(await page.locator('[data-slot="pad-combobox-content"]').count()).toBe(0);
+    expect(await drawer(page).isVisible()).toBe(true);
+  });
+
+  test("calendar supports keyboard grid navigation and quick month/year switching", async () => {
+    const stamp = Date.now().toString(36);
+    const due = `due-${stamp}`;
+    const note = await app.api.create({
+      title: `Calendar ${stamp}`,
+      body: "Body.",
+      tags: [`${due}:2026-12-20`],
+    });
+    const page = await app.open(1280, `/?note=${note.id}`);
+    await page.getByPlaceholder("Title").waitFor();
+    await openProperties(page);
+
+    await drawer(page)
+      .getByRole("button", { name: `${due}: ${longDate("2026-12-20")}, change` })
+      .click();
+    const cal = page.getByRole("dialog", { name: `${due}, calendar` });
+    await cal.waitFor();
+
+    // Focus the selected day and navigate via ArrowRight (+1d), ArrowDown (+7d), and PageUp (-1m).
+    const day20 = cal.getByRole("button", { name: longDate("2026-12-20"), exact: true });
+    await day20.focus();
+    await page.keyboard.press("ArrowRight");
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe(
+      longDate("2026-12-21"),
+    );
+    await page.keyboard.press("ArrowDown");
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe(
+      longDate("2026-12-28"),
+    );
+    await page.keyboard.press("PageUp");
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe(
+      longDate("2026-11-28"),
+    );
+
+    // Quick month/year switcher jumps straight to another month and year, then Enter selects a day.
+    await cal.getByRole("button", { name: /November 2026/ }).click();
+    await cal.getByRole("button", { name: "2026, choose year" }).click();
+    await cal.getByRole("button", { name: "Next 12 years" }).click();
+    await cal.getByRole("button", { name: "2028", exact: true }).click();
+    await cal.getByRole("button", { name: /March 2028/ }).click();
+    const mar15 = cal.getByRole("button", { name: longDate("2028-03-15"), exact: true });
+    await mar15.focus();
+    await page.keyboard.press("Enter");
+
+    await waitForTags(app, note.id, (tags) => tags.includes(`${due}:2028-03-15`));
+  });
+
   test("a new note keeps its rows and the field being typed in through its first save", async () => {
     // Fresh names per run: a name the server already knows shows no type choice.
     const stamp = Date.now().toString(36);
