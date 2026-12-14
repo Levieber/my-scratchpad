@@ -82,12 +82,34 @@ package. Duplicates of anything else (two copies of a small transitive helper) a
 
 ## Upgrading
 
-### Upgrading `tsrs`
+### Validating an upgrade
 
-`tsrs` is the only type check (through `bun run lint`), and it is a port: after bumping it, compare it
-once with the compiler it ports. `bunx tsrs --version` prints that TypeScript version; run
-`bunx --package typescript@<version> tsc -p tsconfig.json --noEmit` and `bunx tsrs -p tsconfig.json
---noEmit` and expect the same findings. `typescript` is not added to the manifest.
+Green checks say the code compiles and the tests pass, not that nothing else moved. For any upgrade,
+Dependabot's or by hand, and say in the pull request what was checked:
+
+1. **Read the changelog** of every version crossed: breaking changes, changed defaults, deprecations.
+2. **Collect what was waiting for it.** Search the repository for the package's name (`rg -i <name>`):
+   a TODO, a workaround, a lint disable or a documented limit that the release fixes goes in the same
+   pull request.
+3. **Run the package's own check**, where it has one:
+
+| Package           | Check                                                                                   |
+| ----------------- | --------------------------------------------------------------------------------------- |
+| `tsrs`            | It agrees with the compiler it ports (below).                                           |
+| Bun               | The image's Debian release (By hand, step 5).                                           |
+| `.railway/`'s DSL | `railway config plan` shows whether it changes what would be applied (By hand, step 4). |
+
+A package whose upgrade needs a check of its own gets a row here.
+
+#### `tsrs` against `tsc`
+
+`tsrs` is the only type check (through `bun run lint`), and it is a port. `bunx tsrs --version` prints
+the TypeScript version it ports; run `bunx --package typescript@<version> tsc -p tsconfig.json
+--noEmit` and `bunx tsrs -p tsconfig.json --noEmit` and expect the same findings. `typescript` is not
+added to the manifest.
+
+`--fast` (or `TSRS_FAST=1`, which `oxlint` passes on) is quicker but may differ from `tsc`, so compare
+without it. `bun run lint` leaves it off: on a project this size it saves too little to matter.
 
 ### Reviewing a Dependabot pull request
 
