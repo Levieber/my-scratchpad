@@ -111,6 +111,16 @@ export const web: typeof en = {
       `Este arquivo tem ${size.replace(".", ",")} MB; o servidor aceita no máximo ${max.replace(".", ",")} MB.`,
     notJson: "Este não é um arquivo JSON. Escolha um feito por Exportar.",
     nothing: "Nada para importar.",
+    failedItem: (part, ref) => {
+      const [one, all] = {
+        note: ["nota", "notas"],
+        view: ["busca salva", "buscas salvas"],
+        pin: ["fixação", "fixações"],
+        activity: ["registro de atividade", "registros de atividade"],
+        parent: ["página acima de", "páginas acima"],
+      }[part] as [string, string];
+      return ref === undefined ? all : `${one} ${ref}`;
+    },
     tally: (kind, created, skipped) => {
       const { one, many, fem } = {
         note: { one: "nota", many: "notas", fem: true },

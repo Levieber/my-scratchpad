@@ -281,7 +281,14 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
             Effect.andThen(sql`UPDATE notes SET parent_id = ${note.parent_id} WHERE id = ${id}`),
             Effect.catchTag("InvalidParent", (e) =>
               Effect.sync(
-                () => void result.failed.push({ item: `parent of ${id}`, message: e.reason }),
+                () =>
+                  void result.failed.push({
+                    item: `parent of ${id}`,
+                    message: e.reason,
+                    error: "invalidParent",
+                    part: "parent",
+                    id,
+                  }),
               ),
             ),
           );
@@ -293,11 +300,21 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
           );
 
         for (const pin of archive.pins) {
-          const item = `pin ${pin.note_id}`;
+          const failed = (error: "noteNotFound" | "pinLimit") =>
+            void result.failed.push({
+              item: `pin ${pin.note_id}`,
+              message:
+                error === "pinLimit"
+                  ? `At most ${MAX_PINS} notes can be pinned`
+                  : "No note with this id",
+              error,
+              part: "pin",
+              id: pin.note_id,
+            });
           if (!imported.has(pin.note_id)) {
             const known = yield* sql`SELECT 1 FROM notes WHERE id = ${pin.note_id}`;
             if (known.length) count(result.pins, "skipped");
-            else result.failed.push({ item, message: "No note with this id" });
+            else failed("noteNotFound");
             continue;
           }
           yield* parts
@@ -306,13 +323,7 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
               Effect.match({
                 onSuccess: (outcome) => count(result.pins, outcome),
                 onFailure: (e: NoteNotFound | PinLimit) =>
-                  void result.failed.push({
-                    item,
-                    message:
-                      e._tag === "PinLimit"
-                        ? `At most ${MAX_PINS} notes can be pinned`
-                        : "No note with this id",
-                  }),
+                  failed(e._tag === "PinLimit" ? "pinLimit" : "noteNotFound"),
               }),
             );
         }

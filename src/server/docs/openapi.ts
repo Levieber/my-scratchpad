@@ -591,10 +591,21 @@ const ImportResult = {
       description: "Items that could not be imported, each alone: the rest were",
       items: {
         type: "object",
-        required: ["item", "message"],
+        required: ["item", "message", "error", "part"],
         properties: {
           item: { type: "string", description: "e.g. `note 3` or `pin <note id>`" },
-          message: { type: "string" },
+          message: { type: "string", description: "Why, in English" },
+          error: { type: "string", enum: ERROR_CODES, description: "Stable code to branch on" },
+          part: {
+            type: "string",
+            enum: ["note", "view", "pin", "activity", "parent"],
+            description: "What failed; `parent` is a note's place under its page",
+          },
+          position: {
+            type: "integer",
+            description: "The item's place in the file's list of that part, counted from 1",
+          },
+          id: { type: "string", description: "The note's id, when the item is named by it" },
         },
       },
     },

@@ -145,6 +145,17 @@ describe("compiled pad", () => {
     ]);
   });
 
+  test("says why an item didn't import in English, whatever the machine's language", async () => {
+    const file = join(dir, "bad.json");
+    await Bun.write(file, JSON.stringify([{ id: "x", body: "bad id" }]));
+    const imported = await run(["import", file], "", {
+      LANG: "pt_BR.UTF-8",
+      LC_ALL: "pt_BR.UTF-8",
+    });
+    expect(imported.out).toContain("note 1: id must be");
+    expect(imported.code).toBe(1);
+  });
+
   test("saves a view with its layout and lists it", async () => {
     const added = await run(["views", "add", "Todo", "#todo", "--layout", "board"]);
     expect([added.code, added.out]).toEqual([0, "saved Todo: #todo  [board]"]);

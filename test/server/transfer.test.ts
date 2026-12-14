@@ -364,7 +364,13 @@ describe("POST /api/import", () => {
     const result = (await call("POST", "/api/import", archive)).data;
     expect(result).toMatchObject({ created: 4 });
     expect(result.failed).toEqual([
-      { item: "parent of loop-b-0001", message: "That page is under this note already" },
+      {
+        item: "parent of loop-b-0001",
+        message: "That page is under this note already",
+        error: "invalidParent",
+        part: "parent",
+        id: "loop-b-0001",
+      },
     ]);
     expect((await call("GET", "/api/notes/child-00001")).data.parent_id).toBe("parent-0001");
     expect((await call("GET", "/api/notes/loop-a-0001")).data.parent_id).toBe("loop-b-0001");
@@ -530,6 +536,50 @@ describe("POST /api/import", () => {
     expect(res.data).toMatchObject({ created: MAX_PINS + 1, pins: { created: MAX_PINS } });
     expect(res.data.failed).toMatchObject([
       { item: `pin pinned-note-${MAX_PINS}000`, message: expect.stringContaining("pinned") },
+    ]);
+  });
+
+  test("each failure also says its code, and which part and item it was", async () => {
+    const { call } = await boot();
+    const notes = Array.from({ length: MAX_PINS + 1 }, (_, i) => ({
+      id: `coded-note-${i}000`,
+      body: `n${i}`,
+    }));
+    const res = await call("POST", "/api/import", {
+      format: "pad-export",
+      version: ARCHIVE_VERSION,
+      notes: [...notes, { id: "x", body: "bad id" }],
+      views: "none",
+      pins: [...notes.map((n) => ({ note_id: n.id })), { note_id: "missing-note-0001" }],
+    });
+    expect(res.data.failed).toEqual([
+      {
+        item: `note ${MAX_PINS + 2}`,
+        message: expect.stringContaining("id must be"),
+        error: "invalidImport",
+        part: "note",
+        position: MAX_PINS + 2,
+      },
+      {
+        item: "view",
+        message: "views must be a list",
+        error: "invalidImport",
+        part: "view",
+      },
+      {
+        item: `pin coded-note-${MAX_PINS}000`,
+        message: `At most ${MAX_PINS} notes can be pinned`,
+        error: "pinLimit",
+        part: "pin",
+        id: `coded-note-${MAX_PINS}000`,
+      },
+      {
+        item: "pin missing-note-0001",
+        message: "No note with this id",
+        error: "noteNotFound",
+        part: "pin",
+        id: "missing-note-0001",
+      },
     ]);
   });
 

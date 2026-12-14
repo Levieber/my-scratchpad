@@ -167,7 +167,9 @@ describe("against a server from before archives", () => {
     const { result, fallback } = await run(importFile(file));
     expect(fallback).toBe(true);
     expect(result).toMatchObject({ created: 1, skipped: 1 });
-    expect(result.failed).toMatchObject([{ item: "note 3" }]);
+    expect(result.failed).toMatchObject([
+      { item: "note 3", error: "invalidImport", part: "note", position: 3 },
+    ]);
     const note = await run(Effect.flatMap(client, (c) => c.get("old-note-0001")));
     // Its retired kind, sent along, comes back as the tag.
     expect([note.body, note.tags]).toEqual(["a", ["t", "reference"]]);

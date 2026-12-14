@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { ERROR_CODES, ERROR_MESSAGES } from "@/shared/errors";
-import { DICTIONARIES, en, ptBR, wordError } from "@/shared/i18n";
+import { DICTIONARIES, en, ptBR, wordError, wordImportFailure } from "@/shared/i18n";
 
 /** Each text's path and what it is. */
 const shape = (value: unknown, path = ""): string[] =>
@@ -17,6 +17,7 @@ const missing = (a: unknown, b: unknown) => {
 /** What the texts that need more than numbers are filled with. */
 const ARGS: Record<string, unknown[]> = {
   "transfer.tally": ["note", 2, 2],
+  "transfer.failedItem": ["note", 2],
   "transfer.tooLarge": ["70.5", "64.0"],
   "views.aLayout": ["board"],
   "agents.list": [["«a»", "«b»"]],
@@ -116,6 +117,50 @@ describe("an error worded from its code", () => {
     );
     expect(wordError(ptBR, { message: "An older server's sentence" })).toBe(
       "An older server's sentence",
+    );
+  });
+});
+
+describe("an import's failures", () => {
+  const pin = { item: "pin abc", part: "pin", id: "abc" } as const;
+
+  test("in English are the server's own words", () => {
+    const failure = { ...pin, message: "No note with this id", error: "noteNotFound" } as const;
+    expect(wordImportFailure(en, failure)).toBe("pin abc: No note with this id");
+  });
+
+  test("name the part and the item, by position or id", () => {
+    const wrong = { message: "needs a body or a title", error: "invalidImport" } as const;
+    const said = ptBR.errors.invalidImport;
+    expect(wordImportFailure(ptBR, { ...wrong, item: "note 3", part: "note", position: 3 })).toBe(
+      `nota 3: ${said}: needs a body or a title`,
+    );
+    expect(wordImportFailure(ptBR, { ...wrong, item: "view", part: "view" })).toBe(
+      `buscas salvas: ${said}: needs a body or a title`,
+    );
+    const parent = { item: "parent of abc", part: "parent", id: "abc" } as const;
+    const loop = "That page is under this note already";
+    expect(wordImportFailure(ptBR, { ...parent, message: loop, error: "invalidParent" })).toBe(
+      `página acima de abc: ${ptBR.errors.invalidParent}: ${loop}`,
+    );
+  });
+
+  test("add no English where the message only repeats the code", () => {
+    expect(
+      wordImportFailure(ptBR, { ...pin, message: "No note with this id", error: "noteNotFound" }),
+    ).toBe(`fixação abc: ${ptBR.errors.noteNotFound}`);
+    expect(
+      wordImportFailure(ptBR, {
+        ...pin,
+        message: "At most 9 notes can be pinned",
+        error: "pinLimit",
+      }),
+    ).toBe(`fixação abc: ${ptBR.errors.pinLimit}`);
+  });
+
+  test("from a server that sends only item and message stay as they came", () => {
+    expect(wordImportFailure(ptBR, { item: "note 1", message: "not a note object" })).toBe(
+      "note 1: not a note object",
     );
   });
 });

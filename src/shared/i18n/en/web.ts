@@ -109,6 +109,17 @@ export const web = {
       `This file is ${size} MB; the server takes at most ${max} MB.`,
     notJson: "This is not a JSON file. Choose one made by Export.",
     nothing: "Nothing to import.",
+    /** What an import couldn't take: one item of a part, or the whole part without `ref`. */
+    failedItem: (part: "note" | "view" | "pin" | "activity" | "parent", ref?: string | number) => {
+      const [one, all] = {
+        note: ["note", "notes"],
+        view: ["saved search", "saved searches"],
+        pin: ["pin", "pins"],
+        activity: ["activity entry", "activity entries"],
+        parent: ["parent of", "parents"],
+      }[part] as [string, string];
+      return ref === undefined ? all : `${one} ${ref}`;
+    },
     /** A part of the server's answer: what was added, and what was here already. */
     tally: (kind: "note" | "view" | "pin" | "activity", created: number, skipped: number) => {
       const nouns = {

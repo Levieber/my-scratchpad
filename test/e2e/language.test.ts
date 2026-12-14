@@ -39,6 +39,16 @@ describeE2E("language", () => {
     await page.getByRole("heading", { name: "Settings" }).waitFor();
   });
 
+  test("words what an import couldn't take in it", async () => {
+    const page = await openPtBr(app, "/settings");
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "notes.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify([{ id: "x", body: "bad id" }])),
+    });
+    await page.getByText("nota 1: O arquivo não é uma exportação").waitFor();
+  });
+
   test("words the server's refusal in it", async () => {
     const view = { name: "Taken", query: "bread" };
     await app.api.saveView(view);

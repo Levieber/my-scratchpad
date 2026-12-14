@@ -49,6 +49,9 @@ export type ErrorBody = { error: ErrorCode; message: string };
 
 export const ERROR_CODES = Object.keys(ERROR_MESSAGES);
 
+export const isErrorCode = (code: string | undefined): code is ErrorCode =>
+  code !== undefined && Object.hasOwn(ERROR_MESSAGES, code);
+
 /** Reads an error response of unknown shape (older servers sent only `{ error: <sentence> }`). */
 export function readError(data: unknown): { code?: string; message?: string } {
   if (!data || typeof data !== "object") return {};

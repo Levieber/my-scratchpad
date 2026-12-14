@@ -5,6 +5,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
 import { ActivityAction, LegacyKind, type Note, NoteId, type View, ViewSnapshot } from "./domain";
+import type { ErrorCode } from "./errors";
 import { LEGACY_KINDS } from "./reference";
 import { failedField, inputProblem } from "./validation";
 
@@ -149,12 +150,29 @@ export type ImportLimits = {
 /** How a part of an import went: what was written, and what was left as it was. */
 export type ImportTally = { created: number; skipped: number };
 
+/** The part of an import that failed; `parent` is the place of a note under its page. */
+export type ImportPart = "note" | "view" | "pin" | "activity" | "parent";
+
+/**
+ * One item that could not be imported. `item` and `message` say it in English; the rest says it
+ * for a program or another language. `position` counts from 1 within the file's list, `id` is the
+ * note's; a part that couldn't be read at all has neither.
+ */
+export type ImportFailure = {
+  item: string;
+  message: string;
+  error: ErrorCode;
+  part: ImportPart;
+  position?: number;
+  id?: string;
+};
+
 /** `POST /api/import`'s answer. `failed` names each item that could not be imported and why. */
 export type ImportResult = ImportTally & {
   views: ImportTally;
   pins: ImportTally;
   activity?: ImportTally;
-  failed: { item: string; message: string }[];
+  failed: ImportFailure[];
 };
 
 /** What `parseArchive` reads: every part is a list, empty when the file has none of it. */
@@ -167,7 +185,7 @@ export type Archive = {
   /** True when the archive carried an `activity` list (even if empty); false on v1 or older v2. */
   hasActivity: boolean;
   /** Items that could not be read, each by its position ("note 3"): a bad one costs only itself. */
-  rejected: { item: string; message: string }[];
+  rejected: ImportFailure[];
 };
 
 export type ArchiveRefusal = { code: "invalidImport" | "unsupportedFormat"; message: string };
@@ -185,7 +203,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 /** One kind of item: how it decodes, what its rejection says, and the rule beyond its shape. */
 type Part<A> = {
-  label: string;
+  label: Exclude<ImportPart, "parent">;
   plural?: string;
   decode: (item: unknown) => Result.Result<A, Schema.SchemaError>;
   explain: (item: unknown, error: Schema.SchemaError) => string;
@@ -230,6 +248,8 @@ function readItems<A>(part: Part<A>, list: unknown, rejected: Archive["rejected"
     rejected.push({
       item: part.label,
       message: `${part.plural ?? `${part.label}s`} must be a list`,
+      error: "invalidImport",
+      part: part.label,
     });
     return [];
   }
@@ -240,7 +260,14 @@ function readItems<A>(part: Part<A>, list: unknown, rejected: Archive["rejected"
       ? part.explain(item, decoded.failure)
       : part.check?.(decoded.success);
     if (Result.isSuccess(decoded) && message === undefined) read.push(decoded.success);
-    else rejected.push({ item: `${part.label} ${i + 1}`, message: message ?? "" });
+    else
+      rejected.push({
+        item: `${part.label} ${i + 1}`,
+        message: message ?? "",
+        error: "invalidImport",
+        part: part.label,
+        position: i + 1,
+      });
   });
   return read;
 }

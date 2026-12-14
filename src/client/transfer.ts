@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 
 import { type ExportArchive, type ImportResult, parseArchive } from "@/shared/archive";
 import type { Note } from "@/shared/domain";
+import { isErrorCode } from "@/shared/errors";
 
 import { ApiError, Client, type ListParams } from "./client";
 
@@ -90,7 +91,15 @@ const importNotesOneByOne = Effect.fnUntraced(function* (data: unknown) {
         },
         onFailure: (e) => {
           if (e.code === "noteExists") result.skipped++;
-          else result.failed.push({ item: `note ${note.id ?? i + 1}`, message: e.message });
+          else
+            result.failed.push({
+              item: `note ${note.id ?? i + 1}`,
+              message: e.message,
+              // A server this old may send no code, or one since gone.
+              error: isErrorCode(e.code) ? e.code : "invalidImport",
+              part: "note",
+              ...(note.id ? { id: note.id } : { position: i + 1 }),
+            });
         },
       }),
     );

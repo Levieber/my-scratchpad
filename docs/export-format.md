@@ -78,7 +78,7 @@ These are what keep old files working, so they are tested against committed fixt
 
 - **A newer version is refused, whole, before anything is written**: `422 unsupportedFormat`, naming the newest version the server reads. Reading it might misread what a later version changed.
 - **Fields a reader doesn't know are left out, never fatal**, in the archive and in each item, so a newer deployment's extra data doesn't stop an older one from importing the rest.
-- **A bad item fails alone.** It is listed in `failed` (`{ item, message }`, e.g. `note 3`) and the rest import. An archive that isn't one at all (`format` missing or wrong, notes not a list) is `400 invalidImport`.
+- **A bad item fails alone.** It is listed in `failed` (`{ item, message }`, e.g. `note 3`, plus `error`, a stable code, `part`, and the item's `position` or note `id`) and the rest import. An archive that isn't one at all (`format` missing or wrong, notes not a list) is `400 invalidImport`.
 - **Only a note's content is required**: a body or a title. What an archive leaves out of a note is filled in (a new id, the sender as author, the time of the import as its dates).
 - **An id that already exists is skipped** and left exactly as it is, so importing a file twice changes nothing. A note in the trash exists: restore it rather than import it. A view whose name exists is skipped the same way. Pins apply only to notes this import created. Pins past the limit are reported in `failed`, not fatal.
 - **Each note is one transaction**, with its revisions inserted as they are (no folding of saves close together, which live edits get). The full-text index follows through the table's triggers.
