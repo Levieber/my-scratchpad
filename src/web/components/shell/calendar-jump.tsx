@@ -73,7 +73,7 @@ export function CalendarMonths({
             data-checked={m.month === month ? "" : undefined}
             variant={m.month === month ? "default" : "ghost"}
             size="sm"
-            className="font-normal"
+            className="font-normal transition-none"
             aria-label={`${m.long} ${year}`}
             onClick={() => onSelectMonth(m.month)}
           >
@@ -115,7 +115,7 @@ export function CalendarYears({
             data-checked={y === year ? "" : undefined}
             variant={y === year ? "default" : "ghost"}
             size="sm"
-            className="font-normal tabular-nums"
+            className="font-normal tabular-nums transition-none"
             onClick={() => onSelectYear(y)}
           >
             {y}
