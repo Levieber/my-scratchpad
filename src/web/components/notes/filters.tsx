@@ -1,17 +1,18 @@
 import { operatorValue, setOperator } from "@/shared/query";
 import { Segmented, SegmentedItem } from "@/web/components/shell/choice";
 import { useSearch } from "@/web/hooks/search.hook";
+import { t } from "@/web/lib/lang";
 
 // Each filter is an operator and its values: "author:" is anyone. (A reference is a tag:
 // the tag filter below finds them.)
 const FILTERS = [
   {
     operator: "author",
-    name: "Author",
+    name: t.notes.author,
     values: [
-      ["", "Anyone"],
-      ["human", "Me"],
-      ["agent", "Agents"],
+      ["", t.notes.anyone],
+      ["human", t.notes.me],
+      ["agent", t.notes.agents],
     ],
   },
 ] as const;

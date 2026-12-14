@@ -15,6 +15,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/web/components/ui/dropdown-menu";
+import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
 /** Shared action dispatcher context used by both `Menu` and `ContextMenu`. */
@@ -55,7 +56,7 @@ export function MoreActionsTrigger({ className }: { className?: string | undefin
   return (
     <MenuTrigger
       render={<Button variant="ghost" size="icon" className={className} />}
-      aria-label="More actions"
+      aria-label={t.shell.moreActions}
     >
       <EllipsisVerticalIcon />
     </MenuTrigger>

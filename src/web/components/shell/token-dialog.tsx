@@ -12,6 +12,7 @@ import { FormField } from "@/web/components/shell/form-field";
 import { Input } from "@/web/components/shell/text-input";
 import { useStore } from "@/web/hooks/store.hook";
 import { needsToken } from "@/web/lib/failures";
+import { t } from "@/web/lib/lang";
 import { provideToken } from "@/web/lib/session";
 
 /**
@@ -33,13 +34,13 @@ export function TokenDialog() {
           }}
         >
           <DialogHeader>
-            <DialogTitle>Access token</DialogTitle>
-            <DialogDescription>This scratchpad requires an access token.</DialogDescription>
+            <DialogTitle>{t.shell.accessToken}</DialogTitle>
+            <DialogDescription>{t.shell.accessTokenNeeded}</DialogDescription>
           </DialogHeader>
-          <FormField label="Access token" labelHidden>
+          <FormField label={t.shell.accessToken} labelHidden>
             <Input type="password" placeholder="PAD_TOKEN" value={value} onValueChange={setValue} />
           </FormField>
-          <Button type="submit">Save</Button>
+          <Button type="submit">{t.common.save}</Button>
         </form>
       </DialogContent>
     </Dialog>

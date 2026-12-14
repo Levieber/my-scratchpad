@@ -10,6 +10,7 @@ import type { Listed } from "@/web/hooks/listed.hook";
 import { useSpaceNames } from "@/web/hooks/spaces.hook";
 import { columnOf } from "@/web/lib/board";
 import { lanesOf } from "@/web/lib/groups";
+import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
 /** A row of every column, narrow enough that a status board's five fit a laptop beside the rail. */
@@ -78,7 +79,9 @@ export function NoteBoard({ listed }: { listed: Listed }) {
                         above={
                           cards.length === 0 &&
                           !more && (
-                            <p className="mx-1 text-caption text-muted-foreground">Nothing here.</p>
+                            <p className="mx-1 text-caption text-muted-foreground">
+                              {t.groups.nothingHere}
+                            </p>
                           )
                         }
                         below={more && <GroupMore group={c} groupBy={g.groupBy} className="mt-2" />}

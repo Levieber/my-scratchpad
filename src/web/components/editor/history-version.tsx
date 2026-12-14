@@ -4,6 +4,7 @@ import { Badge } from "@/web/components/shell/badge";
 import { ListMessage } from "@/web/components/shell/list-message";
 import type { FullRevision, NoteDiff } from "@/web/lib/api";
 import type { Mark } from "@/web/lib/changes";
+import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
 // The renderer is the Read view's own chunk: loaded with the first revision read, if ever. Given
@@ -19,7 +20,9 @@ export const SnapshotMarkdown = lazy(() =>
 /** Where snapshots render, saying so while the renderer loads. */
 export function SnapshotSuspense({ children }: { children: ReactNode }) {
   return (
-    <Suspense fallback={<ListMessage className="p-0">Loading…</ListMessage>}>{children}</Suspense>
+    <Suspense fallback={<ListMessage className="p-0">{t.common.loading}</ListMessage>}>
+      {children}
+    </Suspense>
   );
 }
 
@@ -47,11 +50,11 @@ function RevisionHeader({
   revision: FullRevision;
   changes?: NoteDiff["changes"] | undefined;
 }) {
-  const title = revision.title || "Untitled";
+  const title = revision.title || t.common.untitled;
   const before = changes.tags ? (changes.tags.from ?? []) : revision.tags;
   const tags: [string, Mark][] = [
-    ...revision.tags.map((t): [string, Mark] => [t, before.includes(t) ? "kept" : "added"]),
-    ...before.filter((t) => !revision.tags.includes(t)).map((t): [string, Mark] => [t, "removed"]),
+    ...revision.tags.map((x): [string, Mark] => [x, before.includes(x) ? "kept" : "added"]),
+    ...before.filter((x) => !revision.tags.includes(x)).map((x): [string, Mark] => [x, "removed"]),
   ];
   return (
     <header className="mb-2.5 flex flex-col gap-1.5 border-b border-border pb-2.5">
@@ -61,7 +64,7 @@ function RevisionHeader({
             {/* The first revision had no title before it, not an empty one. */}
             {changes.title.from !== null && (
               <del className="mr-2 font-normal text-muted-foreground decoration-destructive">
-                {changes.title.from || "Untitled"}
+                {changes.title.from || t.common.untitled}
               </del>
             )}
             <ins className="rounded-sm text-success no-underline">{title}</ins>
@@ -72,9 +75,9 @@ function RevisionHeader({
       </h2>
       {tags.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
-          {tags.map(([t, mark]) => (
-            <Badge key={t} variant="secondary" {...MARKED_BADGE[mark]}>
-              #{t}
+          {tags.map(([x, mark]) => (
+            <Badge key={x} variant="secondary" {...MARKED_BADGE[mark]}>
+              #{x}
             </Badge>
           ))}
         </div>
@@ -106,13 +109,13 @@ export function RevisionArticle({
 /** A revision as it was, in History's Read. */
 export function HistoryVersion({ revision }: { revision: FullRevision }) {
   return (
-    <RevisionArticle label="This version" revision={revision}>
+    <RevisionArticle label={t.history.thisVersion} revision={revision}>
       {revision.body.trim() ? (
         <SnapshotSuspense>
           <SnapshotMarkdown body={revision.body} />
         </SnapshotSuspense>
       ) : (
-        <p className="text-muted-foreground">This version had no text.</p>
+        <p className="text-muted-foreground">{t.history.noText}</p>
       )}
     </RevisionArticle>
   );

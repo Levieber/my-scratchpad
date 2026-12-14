@@ -3,6 +3,7 @@ import { createContext, useContext } from "react";
 import { QuietLinkButton } from "@/web/components/shell/quiet";
 import { openNote } from "@/web/hooks/editor.hook";
 import type { Note } from "@/web/lib/api";
+import { t } from "@/web/lib/lang";
 
 /** The titles of the pages a layout's notes are under, by id: those it names (NoteLayout). */
 export const ParentTitles = createContext<ReadonlyMap<string, string>>(new Map());
@@ -26,7 +27,7 @@ export function ParentPage({ note, suffix }: { note: Note; suffix?: string }) {
           void openNote(id);
         }}
       >
-        <span className="sr-only">Under </span>
+        <span className="sr-only">{t.common.under} </span>
         {title}
       </QuietLinkButton>
       {suffix}

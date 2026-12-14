@@ -20,6 +20,7 @@ import {
   useRevisions,
 } from "@/web/hooks/history.hook";
 import type { FullRevision, Note } from "@/web/lib/api";
+import { locale, t } from "@/web/lib/lang";
 import { ago } from "@/web/lib/listing";
 import { cn } from "@/web/lib/utils";
 
@@ -83,7 +84,7 @@ export function History({
   // The note's own pages, then the note, which leads back to it.
   const crumbs = [
     ...usePathCrumbs(note),
-    { id: note.id, title: note.title || "Untitled", open: onBack },
+    { id: note.id, title: note.title || t.common.untitled, open: onBack },
   ];
   const restorable = !!entry && entry.id !== revisions?.[0]?.id;
   const page = (body: ReactNode) => (
@@ -92,9 +93,9 @@ export function History({
       className="@container gap-3 max-wide:gap-3"
       header={
         <PageHeader
-          title="History"
+          title={t.editor.history}
           leading={
-            <IconButton label="Back to note" onClick={onBack}>
+            <IconButton label={t.history.backToNote} onClick={onBack}>
               <ArrowLeftIcon />
             </IconButton>
           }
@@ -106,8 +107,8 @@ export function History({
               ? [
                   {
                     value: "restore",
-                    label: "Restore this version",
-                    short: "Restore",
+                    label: t.history.restoreThis,
+                    short: t.common.restore,
                     icon: <RotateCcwIcon />,
                     primary: !railBeside,
                   },
@@ -123,7 +124,7 @@ export function History({
   );
 
   if (listError) return page(<p className={cn("flex-1", meta)}>{historyError(listError)}</p>);
-  if (!revisions) return page(<p className={cn("flex-1", meta)}>Loading history…</p>);
+  if (!revisions) return page(<p className={cn("flex-1", meta)}>{t.editor.loadingHistory}</p>);
 
   // Said where the revision would be, so another one, or the other mode, can still be chosen.
   const problem = (error: unknown) =>
@@ -134,10 +135,10 @@ export function History({
     // a phone, or beside the rail on a small window.
     <section
       className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-3 @min-[40rem]:grid-cols-[minmax(180px,260px)_minmax(0,1fr)] @min-[40rem]:grid-rows-none @min-[40rem]:gap-5"
-      aria-label="History"
+      aria-label={t.editor.history}
     >
       <div className="flex min-h-0 flex-col gap-2 @max-[40rem]:max-h-[30dvh]">
-        <SectionLabel>Revisions · {revisions.length}</SectionLabel>
+        <SectionLabel>{t.history.revisions(revisions.length)}</SectionLabel>
         <ol className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
           {revisions.map((r, i) => (
             <li key={r.id}>
@@ -153,7 +154,7 @@ export function History({
               >
                 <span className="flex items-center justify-between gap-2 text-sm font-semibold">
                   <span>{ago(r.updated_at)}</span>
-                  {i === 0 && <MetaBadge variant="muted">current</MetaBadge>}
+                  {i === 0 && <MetaBadge variant="muted">{t.history.current}</MetaBadge>}
                 </span>
                 <span className={cn(meta, "flex flex-wrap items-center gap-1")}>
                   {r.author && r.author !== "human" ? (
@@ -179,20 +180,17 @@ export function History({
           <Tabs<Mode>
             className="flex min-h-0 min-w-0 flex-1 gap-0"
             value={mode}
-            onValueChange={(v) => {
-              setMode(v);
-              setRestoreError(null);
-            }}
+            onValueChange={(v) => (setMode(v), setRestoreError(null))}
           >
             <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-2 max-wide:px-3.5">
               <span className={meta}>
-                {new Date(entry.updated_at).toLocaleString()} by {entry.author}
-                {diff && !diff.from && " · created"}
+                {t.history.by(new Date(entry.updated_at).toLocaleString(locale), entry.author)}
+                {diff && !diff.from && ` · ${t.history.created}`}
               </span>
-              <TabsList aria-label="Show this version as">
-                <TabsTrigger value="diff">Diff</TabsTrigger>
-                <TabsTrigger value="changes">Changes</TabsTrigger>
-                <TabsTrigger value="read">Read</TabsTrigger>
+              <TabsList aria-label={t.history.showAs}>
+                <TabsTrigger value="diff">{t.history.diff}</TabsTrigger>
+                <TabsTrigger value="changes">{t.history.changes}</TabsTrigger>
+                <TabsTrigger value="read">{t.editor.read}</TabsTrigger>
               </TabsList>
             </header>
             <TabsContent value="diff" className={PANEL}>
@@ -207,7 +205,7 @@ export function History({
                     changes={diff.changes}
                   />
                 ) : (
-                  <p className={meta}>Loading this version…</p>
+                  <p className={meta}>{t.history.loadingVersion}</p>
                 ))}
             </TabsContent>
             <TabsContent value="read" className={PANEL}>
@@ -215,7 +213,7 @@ export function History({
                 (version ? (
                   <HistoryVersion revision={version} />
                 ) : (
-                  <p className={meta}>Loading this version…</p>
+                  <p className={meta}>{t.history.loadingVersion}</p>
                 ))}
             </TabsContent>
           </Tabs>

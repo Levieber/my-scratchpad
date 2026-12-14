@@ -24,6 +24,43 @@ describe("dictionaries", () => {
     expect(missing(ptBR, en)).toEqual([]);
   });
 
+  // A text copied over in English passes both the type and the comparison above.
+  test("the PWA's Portuguese says nothing just as English does", () => {
+    // Words both languages use.
+    const borrowed = new Set([
+      "common.tags",
+      "common.link",
+      "shell.online",
+      "shell.offlineState",
+      "settings.app",
+      "home.spaces",
+      "notes.space",
+      "notes.spaces",
+      "notes.spaceLabel",
+      "views.layout",
+      "views.layoutIs",
+      "groups.checklist",
+      "groups.columnsExample",
+      "groups.tagsExample",
+      "write.checklist",
+      "write.link",
+      "history.diff",
+    ]);
+    /** Each plain text's path and words. */
+    const texts = (value: unknown, path: string): [string, string][] =>
+      typeof value === "string"
+        ? [[path, value]]
+        : typeof value === "object" && value !== null
+          ? Object.entries(value).flatMap(([key, v]) => texts(v, path ? `${path}.${key}` : key))
+          : [];
+    const english = new Map(texts(en.web, ""));
+    expect(
+      texts(ptBR.web, "").flatMap(([path, text]) =>
+        text === english.get(path) && !borrowed.has(path) ? [`${path}: ${text}`] : [],
+      ),
+    ).toEqual([]);
+  });
+
   test("every error code has a text in every language", () => {
     for (const [lang, t] of Object.entries(DICTIONARIES))
       for (const code of ERROR_CODES)

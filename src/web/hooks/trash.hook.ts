@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { openNote } from "@/web/hooks/editor.hook";
 import { api, isApiError, type Note, type Trash } from "@/web/lib/api";
 import { handle } from "@/web/lib/failures";
+import { t } from "@/web/lib/lang";
 import { keys, POLL_MS, refetchNotes } from "@/web/lib/queries";
 import { session } from "@/web/lib/session";
 
@@ -58,7 +59,7 @@ export function offerUndo(
   toast(message, {
     duration: UNDO_MS,
     action: {
-      label: "Undo",
+      label: t.common.undo,
       onClick: () =>
         void deleted
           .then(undo)
@@ -71,7 +72,7 @@ export function offerUndo(
 /** After the person confirmed a note's delete (delete-dialog.tsx): it goes, with Undo offered. */
 export function deleteNote(note: Note) {
   session.remove(note);
-  offerUndo(`Deleted "${note.title || "Untitled"}"`, session.sync(), async () => {
+  offerUndo(t.notes.deleted(note.title || t.common.untitled), session.sync(), async () => {
     await api.restore(note.id);
     void openNote(note.id);
   });

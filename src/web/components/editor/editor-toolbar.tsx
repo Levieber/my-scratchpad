@@ -13,6 +13,7 @@ import { useUnsyncedIds } from "@/web/hooks/pending.hook";
 import { usePinOf, usePinToggle } from "@/web/hooks/pins.hook";
 import { shareNote, useShareOf } from "@/web/hooks/shares.hook";
 import { useWide } from "@/web/hooks/wide.hook";
+import { t } from "@/web/lib/lang";
 import { session } from "@/web/lib/session";
 import { cn } from "@/web/lib/utils";
 
@@ -43,13 +44,13 @@ export function EditorToolbar() {
       <div className="@container flex items-center gap-1">
         {/* Rail toggle first at wide:, in the same spot as PageHeader on every other screen. */}
         {wide && <RailToggle />}
-        <IconButton label="Back to list" onClick={closeNote}>
+        <IconButton label={t.editor.backToList} onClick={closeNote}>
           <ArrowLeftIcon />
         </IconButton>
         <Input
           className="ml-1 h-9 min-w-0 flex-1 border-transparent bg-transparent px-1 text-title font-bold shadow-none max-wide:text-base dark:bg-transparent"
-          aria-label="Title"
-          placeholder="Title"
+          aria-label={t.common.title}
+          placeholder={t.common.title}
           value={draft.title}
           onValueChange={(title) => session.edit({ title })}
         />
@@ -57,7 +58,7 @@ export function EditorToolbar() {
           <Toggle
             className="max-wide:hidden"
             // One name, pressed or not: a toggle's state is aria-pressed, not a new name.
-            aria-label="Pin"
+            aria-label={t.notes.pin}
             value={pin.pinned}
             disabled={pin.disabled}
             onValueChange={() => current && togglePin(current)}
@@ -67,11 +68,7 @@ export function EditorToolbar() {
         </Hint>
         <Hint
           label={
-            unsynced
-              ? "A link can be made once the note has synced"
-              : shared
-                ? "Shared: anyone with the link can read it"
-                : "Share a read-only link"
+            unsynced ? t.editor.linkOnceSynced : shared ? t.editor.sharedHint : t.editor.shareHint
           }
           disabled={noHistory}
         >
@@ -83,16 +80,16 @@ export function EditorToolbar() {
               // Its color says it is shared where the word doesn't fit.
               shared && "gap-1 px-2 text-caption @max-lg:text-primary",
             )}
-            aria-label={shared ? "Shared link" : "Share"}
+            aria-label={shared ? t.editor.sharedLink : t.common.share}
             disabled={noHistory}
             onClick={() => current && shareNote(current)}
           >
             <Link2Icon />
-            {shared && <span className="@max-lg:hidden">Shared</span>}
+            {shared && <span className="@max-lg:hidden">{t.editor.shared}</span>}
           </Button>
         </Hint>
         <Hint
-          label={unsynced ? "History starts once the note has synced" : "What changed, and when"}
+          label={unsynced ? t.editor.historyOnceSynced : t.editor.whatChanged}
           disabled={noHistory}
         >
           <Button
@@ -102,11 +99,11 @@ export function EditorToolbar() {
             onClick={() => void session.toggleHistory()}
           >
             <HistoryIcon className="@lg:hidden" />
-            <span className="@max-lg:sr-only">History</span>
+            <span className="@max-lg:sr-only">{t.editor.history}</span>
           </Button>
         </Hint>
         <IconButton
-          label="Delete"
+          label={t.common.delete}
           destructive
           className="max-wide:hidden"
           onClick={() => removeNote()}

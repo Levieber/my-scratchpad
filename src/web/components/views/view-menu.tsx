@@ -36,11 +36,12 @@ import {
   useViewMutations,
 } from "@/web/hooks/views.hook";
 import type { View } from "@/web/lib/api";
+import { t } from "@/web/lib/lang";
 import { hrefOf } from "@/web/lib/routes";
 
 /** What a view's layout is called; null is each device's own choice. */
 export const layoutLabel = (layout: string | null) =>
-  LAYOUTS.find((l) => l.key === layout)?.label ?? (layout ? layout : "Each device's choice");
+  isLayout(layout) ? t.views.layouts[layout] : (layout ?? t.views.eachDeviceChoice);
 
 function useViewMenuActions(v: View) {
   const { duplicate } = useViewMutations();
@@ -67,21 +68,21 @@ function ViewMenuItems({ view: v, openInNewTab = false }: { view: View; openInNe
         <>
           <MenuItem value="open-new-tab">
             <ExternalLinkIcon />
-            Open in new tab
+            {t.notes.openInNewTab}
           </MenuItem>
           <MenuSeparator />
         </>
       )}
       <MenuItem value="rename">
         <PencilIcon />
-        Rename…
+        {t.views.renameEllipsis}
       </MenuItem>
       <MenuItem value="search">
         <SearchIcon />
-        Change search…
+        {t.views.changeSearch}
       </MenuItem>
       <MenuSub>
-        <MenuSubTrigger>Layout: {layoutLabel(v.layout).toLowerCase()}</MenuSubTrigger>
+        <MenuSubTrigger>{t.views.layoutIs(layoutLabel(v.layout).toLowerCase())}</MenuSubTrigger>
         <MenuSubContent>
           <MenuRadioGroup
             value={v.layout ?? ""}
@@ -90,11 +91,11 @@ function ViewMenuItems({ view: v, openInNewTab = false }: { view: View; openInNe
               else if (isLayout(next)) setLayout(next);
             }}
           >
-            <MenuRadioItem value="">Each device's choice</MenuRadioItem>
+            <MenuRadioItem value="">{t.views.eachDeviceChoice}</MenuRadioItem>
             <MenuSeparator />
-            {LAYOUTS.map(({ key, label }) => (
+            {LAYOUTS.map(({ key }) => (
               <MenuRadioItem key={key} value={key}>
-                {label}
+                {t.views.layouts[key]}
               </MenuRadioItem>
             ))}
           </MenuRadioGroup>
@@ -102,12 +103,12 @@ function ViewMenuItems({ view: v, openInNewTab = false }: { view: View; openInNe
       </MenuSub>
       <MenuItem value="duplicate">
         <CopyIcon />
-        Duplicate
+        {t.views.duplicate}
       </MenuItem>
       <MenuSeparator />
       <MenuItem value="delete" destructive>
         <Trash2Icon />
-        Delete view…
+        {t.views.deleteEllipsis}
       </MenuItem>
     </>
   );
@@ -125,7 +126,7 @@ export function ViewMenu({ view: v }: { view: View }) {
       <MenuTrigger
         disabled={isSaving(v)}
         render={<RowMenuButton size="icon-xs" className="flex-none" />}
-        aria-label={`Options for the view "${v.name}"`}
+        aria-label={t.views.optionsFor(v.name)}
       >
         <EllipsisIcon />
       </MenuTrigger>

@@ -5,6 +5,7 @@ import { useViews } from "@/web/hooks/notes.hook";
 import { useSearch } from "@/web/hooks/search.hook";
 import { api, isApiError, type NewView, type View, type ViewPatch } from "@/web/lib/api";
 import { handle } from "@/web/lib/failures";
+import { t } from "@/web/lib/lang";
 import { keys, queryClient } from "@/web/lib/queries";
 import { Store } from "@/web/lib/store";
 
@@ -155,7 +156,7 @@ export function useViewMutations() {
     },
     /** To Recently deleted, with Undo offered for a few seconds. */
     remove: (view: View) =>
-      offerUndo(`Deleted the view "${view.name}"`, remove.mutateAsync(view), () =>
+      offerUndo(t.views.deleted(view.name), remove.mutateAsync(view), () =>
         api.restoreView(view.id),
       ),
   };

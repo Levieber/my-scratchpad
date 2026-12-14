@@ -6,6 +6,7 @@ import { ListMessage } from "@/web/components/shell/list-message";
 import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/shell/popover";
 import { type SelectSearch } from "@/web/components/shell/select";
 import { Input } from "@/web/components/shell/text-input";
+import { t } from "@/web/lib/lang";
 import { matching } from "@/web/lib/listing";
 
 export type MultiSelectOption = {
@@ -56,7 +57,7 @@ export function MultiSelectPopover({
   onValueChange,
   search,
   filter,
-  emptyListMessage = "No options.",
+  emptyListMessage = t.shell.noOptions,
   disabled = false,
   trigger,
   triggerSlot,

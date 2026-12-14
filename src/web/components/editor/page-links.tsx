@@ -7,6 +7,7 @@ import { QuietLinkButton } from "@/web/components/shell/quiet";
 import { openNote } from "@/web/hooks/editor.hook";
 import { usePath } from "@/web/hooks/path.hook";
 import type { Note } from "@/web/lib/api";
+import { t } from "@/web/lib/lang";
 
 type Crumb = { id: string; title: string; open: () => void };
 
@@ -34,7 +35,7 @@ function HiddenCrumbs({ crumbs }: { crumbs: Crumb[] }) {
     <Menu onAction={(id) => crumbs.find((c) => c.id === id)?.open()}>
       <MenuTrigger
         render={<Button variant="ghost" size="icon-xs" />}
-        aria-label="Hidden pages in path"
+        aria-label={t.editor.hiddenPages}
       >
         <EllipsisIcon />
       </MenuTrigger>
@@ -85,7 +86,7 @@ export function Breadcrumbs({ note }: { note: Note | null }) {
   const crumbs = usePathCrumbs(note);
   if (!crumbs.length) return null;
   return (
-    <nav aria-label="Breadcrumb">
+    <nav aria-label={t.editor.breadcrumb}>
       <Trail crumbs={crumbs} />
     </nav>
   );

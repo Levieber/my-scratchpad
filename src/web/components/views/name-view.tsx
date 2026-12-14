@@ -8,6 +8,7 @@ import { refusedName } from "@/web/components/views/view-dialogs";
 import { usePickedFor } from "@/web/hooks/layout.hook";
 import { useStore } from "@/web/hooks/store.hook";
 import { type NameRefusal, namingView, useViewMutations } from "@/web/hooks/views.hook";
+import { t } from "@/web/lib/lang";
 
 /**
  * Names the search in force (the notes' header's Save view). A name already taken is the one
@@ -46,11 +47,11 @@ export function NameViewDialog() {
           }}
         >
           <DialogHeader>
-            <DialogTitle>Save this search</DialogTitle>
+            <DialogTitle>{t.views.saveSearch}</DialogTitle>
           </DialogHeader>
-          <FormField label="View name" error={refusedName(refusal)}>
+          <FormField label={t.views.viewName} error={refusedName(refusal)}>
             <Input
-              placeholder="Name this view"
+              placeholder={t.views.namePlaceholder}
               value={name}
               onValueChange={(next) => {
                 setRefusal(null);
@@ -59,7 +60,7 @@ export function NameViewDialog() {
             />
           </FormField>
           <Button type="submit" className="self-end">
-            Save
+            {t.common.save}
           </Button>
         </form>
       </DialogContent>

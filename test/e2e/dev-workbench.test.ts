@@ -36,6 +36,7 @@ describeE2E("dev workbench in development", () => {
 
   const open = async (width: number, path: string, dark = false) => {
     const context = await browser.newContext({
+      locale: "en-US",
       baseURL: server.url.href,
       viewport: { width, height: 800 },
       colorScheme: dark ? "dark" : "light",

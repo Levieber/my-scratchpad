@@ -17,6 +17,7 @@ import {
   todayIso,
   type WeekStart,
 } from "@/web/lib/calendar";
+import { locale as appLocale, t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
 import { CalendarMonths, CalendarYears } from "./calendar-jump";
@@ -28,7 +29,7 @@ export type DateFieldProps = {
   label: string;
   value: string;
   onValueChange: (iso: string) => void;
-  /** BCP 47 locale tag for weekday, month, and date formatting (defaults to device locale). */
+  /** BCP 47 locale tag for weekday, month, and date formatting (defaults to the app's). */
   locale?: string | undefined;
   /** First day of the week (0 = Sunday .. 6 = Saturday). Defaults to Sunday (`0`). */
   weekStart?: WeekStart | undefined;
@@ -47,9 +48,9 @@ export function DateField({
   label,
   value,
   onValueChange,
-  locale,
+  locale = appLocale,
   weekStart = 0,
-  placeholder = "Pick a date",
+  placeholder = t.calendar.pickDate,
   disabled = false,
   invalid = false,
   className,
@@ -126,7 +127,7 @@ export function DateField({
               !shownDate && "text-muted-foreground",
               className,
             )}
-            aria-label={`${label}: ${shownDate || "no date"}, change`}
+            aria-label={t.calendar.field(label, shownDate)}
           />
         }
       >
@@ -135,7 +136,7 @@ export function DateField({
       </PopoverTrigger>
       <PopoverContent
         data-slot="pad-calendar"
-        aria-label={`${label}, calendar`}
+        aria-label={t.calendar.popup(label)}
         className="w-72 gap-2 p-3"
       >
         {view === "days" && (

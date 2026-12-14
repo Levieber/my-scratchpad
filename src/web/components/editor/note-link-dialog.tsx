@@ -14,8 +14,9 @@ import { useTags } from "@/web/hooks/notes.hook";
 import { useParentTitles } from "@/web/hooks/pages.hook";
 import { useSpaceNames, useSpacesData } from "@/web/hooks/spaces.hook";
 import type { Note } from "@/web/lib/api";
+import { t } from "@/web/lib/lang";
 import { type CaretNavKey, stepCaretIndex } from "@/web/lib/link-picker";
-import { parentsOf, plural } from "@/web/lib/listing";
+import { parentsOf } from "@/web/lib/listing";
 
 export type NoteLinkDialogProps = {
   open: boolean;
@@ -59,8 +60,8 @@ export function NoteLinkDialog({
         className="flex max-h-[min(85dvh,36rem)] max-w-[calc(100%-2rem)] flex-col gap-3 overflow-hidden p-4 sm:max-w-lg sm:p-5"
       >
         <DialogHeader className="flex-none gap-1 pr-8">
-          <DialogTitle>Link to note</DialogTitle>
-          <DialogDescription>Find a note to insert a link at the cursor.</DialogDescription>
+          <DialogTitle>{t.write.linkToNote}</DialogTitle>
+          <DialogDescription>{t.write.findNote}</DialogDescription>
         </DialogHeader>
         {open && (
           <NoteLinkPickerBody
@@ -125,10 +126,10 @@ function NoteLinkPickerBody({
   };
 
   const countText = loading
-    ? "Searching…"
+    ? t.write.searching
     : capped
-      ? `${notes.length}+ notes`
-      : plural(notes.length, "note", "notes");
+      ? t.write.moreThan(notes.length)
+      : t.write.noteCount(notes.length);
 
   return (
     <>
@@ -136,8 +137,8 @@ function NoteLinkPickerBody({
         ref={searchRef}
         data-slot="pad-note-link-search"
         type="search"
-        aria-label="Search notes"
-        placeholder="Search by title or text…"
+        aria-label={t.write.searchNotes}
+        placeholder={t.write.searchByText}
         value={query}
         onValueChange={(next) => {
           setQuery(next);

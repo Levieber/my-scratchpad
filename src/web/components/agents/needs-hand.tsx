@@ -7,6 +7,7 @@ import { PageSection } from "@/web/components/shell/page";
 import { dismissRevert, useUnfinishedRevert } from "@/web/hooks/agents.hook";
 import { openNote } from "@/web/hooks/editor.hook";
 import { hasMore, revertSummary } from "@/web/lib/agents";
+import { dictionary, t } from "@/web/lib/lang";
 import { ago } from "@/web/lib/listing";
 
 /** Whether there is a note to open: a deletion is only left while its note is in the trash. */
@@ -21,15 +22,18 @@ export function NeedsHand() {
   const result = useUnfinishedRevert();
   if (!result) return null;
   const { reverted, needs_hand } = result;
-  const names = changeNames(needs_hand.map((c) => c.entry));
+  const names = changeNames(
+    needs_hand.map((c) => c.entry),
+    dictionary.activity,
+  );
   return (
-    <PageSection id="needs-hand" title={`Needs a hand · ${needs_hand.length}`}>
+    <PageSection id="needs-hand" title={t.agents.needsHand(needs_hand.length)}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-l-3 border-border border-l-destructive bg-card p-3.5 max-wide:p-3">
         <output className="min-w-0 flex-1 basis-56 text-sm">
           {revertSummary(reverted.length, needs_hand.length)}
         </output>
         <Button variant="outline" size="sm" onClick={dismissRevert}>
-          Dismiss
+          {t.common.dismiss}
         </Button>
       </div>
       <ul className="flex flex-col gap-2">
@@ -40,17 +44,24 @@ export function NeedsHand() {
           >
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
-                <p className="text-sm font-semibold wrap-anywhere">{changeName(c.entry)}</p>
+                <p className="text-sm font-semibold wrap-anywhere">
+                  {changeName(c.entry, dictionary.activity)}
+                </p>
                 <p className="text-xs text-muted-foreground">
-                  {c.message}.
+                  {dictionary.activity.reasons[c.reason]}.
                   {c.changed &&
-                    ` Changed by ${c.changed.author === "human" ? "you" : c.changed.author} ${ago(c.changed.at)}, after ${c.entry.author}'s change ${ago(c.entry.created_at)}.`}
+                    ` ${t.agents.changedBy(
+                      c.changed.author === "human" ? null : c.changed.author,
+                      ago(c.changed.at),
+                      c.entry.author,
+                      ago(c.entry.created_at),
+                    )}`}
                 </p>
               </div>
               {opens(c) && (
                 <Button variant="outline" size="sm" onClick={() => void openNote(c.entry.target)}>
                   <ExternalLinkIcon />
-                  Open note
+                  {t.agents.openNote}
                 </Button>
               )}
             </div>

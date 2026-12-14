@@ -1,4 +1,5 @@
 import type { NoteDiff } from "@/web/lib/api";
+import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
 type Kind = "hunk" | "add" | "del" | "ctx";
@@ -48,7 +49,7 @@ export type FromTo = { from: unknown; to: unknown };
 
 // A changed title, kind or tag list as text.
 const show = (v: unknown): string => {
-  if (Array.isArray(v)) return v.map((t) => `#${String(t)}`).join(" ") || "none";
+  if (Array.isArray(v)) return v.map((x) => `#${String(x)}`).join(" ") || "none";
   return typeof v === "string" ? v : "none";
 };
 
@@ -74,7 +75,7 @@ export function FieldChanges({ changes }: { changes: Record<string, FromTo> }) {
  */
 export function HistoryDiff({
   diff,
-  label = "Changes to the text",
+  label = t.history.textChanges,
 }: {
   diff: NoteDiff;
   label?: string;
@@ -130,7 +131,7 @@ export function HistoryDiff({
           )}
         </figure>
       ) : (
-        <p className={meta}>The text didn't change.</p>
+        <p className={meta}>{t.history.unchanged}</p>
       )}
     </>
   );

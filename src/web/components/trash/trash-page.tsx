@@ -9,7 +9,7 @@ import { layoutLabel } from "@/web/components/views/view-menu";
 import { PageNav } from "@/web/components/workspace/page-nav";
 import { useOnline } from "@/web/hooks/online.hook";
 import { useTrash, useTrashActions, useTrashAuthors } from "@/web/hooks/trash.hook";
-import { plural } from "@/web/lib/listing";
+import { t } from "@/web/lib/lang";
 
 import { type TrashItem, TrashRow } from "./trash-row";
 
@@ -59,14 +59,14 @@ export function TrashPage() {
       width="wide"
       header={
         <PageHeader
-          title="Trash"
+          title={t.shell.trash}
           leading={<PageNav />}
           actions={
             items.length > 0
               ? [
                   {
                     value: "empty",
-                    label: "Empty trash",
+                    label: t.trash.emptyTrash,
                     icon: <Trash2Icon />,
                     destructive: true,
                     disabled: !online || actions.busy,
@@ -82,20 +82,18 @@ export function TrashPage() {
     >
       <PageSection
         id="trash"
-        title={items.length > 0 ? `Recently deleted · ${items.length}` : "Recently deleted"}
-        description={`Notes and views deleted in the last ${days} days. Restore one as it was, with its history; after ${days} days it is deleted for good.`}
+        title={
+          items.length > 0 ? t.trash.recentlyDeletedCount(items.length) : t.trash.recentlyDeleted
+        }
+        description={t.trash.description(days)}
       >
-        {!online && (
-          <output className="text-sm text-destructive">Restoring needs the server.</output>
-        )}
+        {!online && <output className="text-sm text-destructive">{t.trash.offline}</output>}
         {!trash ? (
-          <ListMessage className="p-0">Loading…</ListMessage>
+          <ListMessage className="p-0">{t.common.loading}</ListMessage>
         ) : items.length === 0 ? (
           <div className="rounded-lg border border-border bg-card p-6 text-center max-wide:p-4">
-            <p className="text-sm font-semibold">Trash is empty</p>
-            <ListMessage className="mt-1 p-0">
-              Deleted notes and views stay here for {days} days.
-            </ListMessage>
+            <p className="text-sm font-semibold">{t.trash.empty}</p>
+            <ListMessage className="mt-1 p-0">{t.trash.emptyHint(days)}</ListMessage>
           </div>
         ) : (
           <ul className="flex flex-col gap-2">
@@ -115,16 +113,13 @@ export function TrashPage() {
       <ConfirmDialog
         open={ending !== null}
         onOpenChange={(open) => !open && setEnding(null)}
-        title={`Delete "${named?.name}" forever?`}
+        title={t.trash.foreverTitle(named?.name)}
         description={
           <>
-            {named?.kind === "view"
-              ? "It can't be restored from here, and its name is free again."
-              : "It can't be restored from here, nor its history."}{" "}
-            It stays in the server's backups until they expire.
+            {named?.kind === "view" ? t.trash.viewGone : t.trash.noteGone} {t.trash.backups}
           </>
         }
-        confirmLabel="Delete forever"
+        confirmLabel={t.trash.forever}
         destructive
         onConfirm={() => {
           if (ending) purge(ending);
@@ -133,9 +128,9 @@ export function TrashPage() {
       <ConfirmDialog
         open={emptying}
         onOpenChange={setEmptying}
-        title="Empty trash?"
-        description={`Permanently delete ${plural(items.length, "item", "items")}? They can't be restored from here, nor their history. They stay in the server's backups until they expire.`}
-        confirmLabel="Empty trash"
+        title={t.trash.emptyTitle}
+        description={t.trash.emptyDescription(items.length)}
+        confirmLabel={t.trash.emptyTrash}
         destructive
         onConfirm={() => {
           if (trash) actions.emptyTrash(trash);

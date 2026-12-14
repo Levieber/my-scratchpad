@@ -1,10 +1,12 @@
 import { AboutSection } from "@/web/components/settings/about-section";
 import { DataSection } from "@/web/components/settings/data-section";
 import { DatesSection } from "@/web/components/settings/dates-section";
+import { LanguageSection } from "@/web/components/settings/language-section";
 import { SettingsSection } from "@/web/components/settings/settings-section";
 import { Page, PageHeader } from "@/web/components/shell/page";
 import { ThemeSwitcher } from "@/web/components/shell/theme-switcher";
 import { PageNav } from "@/web/components/workspace/page-nav";
+import { t } from "@/web/lib/lang";
 
 /**
  * The settings page: this device's theme and time zone, taking the notes out or in, and which version this is.
@@ -12,22 +14,24 @@ import { PageNav } from "@/web/components/workspace/page-nav";
  */
 export function Settings() {
   return (
-    <Page width="wide" header={<PageHeader title="Settings" leading={<PageNav />} />}>
+    <Page width="wide" header={<PageHeader title={t.settings.title} leading={<PageNav />} />}>
       <SettingsSection
         id="appearance"
-        title="Appearance"
-        description="Theme on this device: its own setting, or always light or dark."
+        title={t.settings.appearance}
+        description={t.settings.appearanceDescription}
       >
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-4 max-wide:p-3">
           <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="text-sm font-semibold">Theme</span>
+            <span className="text-sm font-semibold">{t.settings.theme}</span>
             <span className="text-caption text-muted-foreground">
-              System, or always Light or Dark.
+              {t.settings.themeDescription}
             </span>
           </div>
           <ThemeSwitcher />
         </div>
       </SettingsSection>
+
+      <LanguageSection />
 
       <DatesSection />
 

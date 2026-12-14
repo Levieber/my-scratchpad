@@ -7,8 +7,7 @@ import {
   isViewChange,
   sessionsOf,
 } from "@/shared/activity";
-
-import { plural } from "./listing";
+import { t } from "@/web/lib/lang";
 
 export type AgentFilter = {
   /** An agent's name, or empty for all. */
@@ -37,7 +36,8 @@ export const keptSessions = (
     return [{ ...s, entries: kept }];
   });
 
-const nameOf = (e: ActivityEntry) => e.title && (isViewChange(e) ? `${e.title} (view)` : e.title);
+const nameOf = (e: ActivityEntry) =>
+  e.title && (isViewChange(e) ? t.agents.viewName(e.title) : e.title);
 
 /** The agents to choose between, by name, whoever is chosen included. */
 export const agentsIn = (entries: readonly ActivityEntry[], chosen: string) =>
@@ -49,20 +49,20 @@ export const agentsIn = (entries: readonly ActivityEntry[], chosen: string) =>
 export const targetsIn = (entries: readonly ActivityEntry[]) =>
   [
     ...new Map(entries.flatMap((e) => (isAgent(e.author) ? [[e.target, nameOf(e)] as const] : []))),
-  ].flatMap(([id, label]) => (label === null ? [] : [{ id, label: label || "Untitled" }]));
+  ].flatMap(([id, label]) => (label === null ? [] : [{ id, label: label || t.common.untitled }]));
 
 /** How many of what a session touched its line names before it only counts the rest. */
 const NAMED = 4;
 
 /** What a session touched, in words: "Plan, Budget and 2 more". */
 export function touched(session: ActivitySession): string {
-  const all = targetsIn(session.entries).map((t) => t.label);
+  const all = targetsIn(session.entries).map((x) => x.label);
   const named = all.slice(0, all.length > NAMED ? NAMED - 1 : NAMED);
   const gone = new Set(session.entries.filter((e) => e.title === null).map((e) => e.target)).size;
   const more = all.length - named.length + gone;
-  if (named.length === 0) return `${plural(more, "thing", "things")} deleted for good since`;
-  if (more > 0) return `${named.join(", ")} and ${more} more`;
-  return named.length < 2 ? named.join("") : `${named.slice(0, -1).join(", ")} and ${named.at(-1)}`;
+  if (named.length === 0) return t.agents.deletedSince(more);
+  if (more > 0) return t.agents.andMore(named.join(", "), more);
+  return t.agents.list(named);
 }
 
 /** Whether there is more to a change than its name: its text, its page or its settings. */
@@ -71,9 +71,6 @@ export const hasMore = ({ action, detail }: ActivityEntry) =>
 
 /** What a revert came to, in a sentence. */
 export const revertSummary = (reverted: number, left: number) =>
-  [
-    reverted > 0 && `${plural(reverted, "change", "changes")} reverted.`,
-    left > 0 && `${plural(left, "change was", "changes were")} left untouched, to undo by hand.`,
-  ]
+  [reverted > 0 && t.agents.reverted(reverted), left > 0 && t.agents.leftUntouched(left)]
     .filter(Boolean)
     .join(" ");

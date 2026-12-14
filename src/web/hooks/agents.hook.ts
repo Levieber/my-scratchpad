@@ -7,6 +7,7 @@ import { useStore } from "@/web/hooks/store.hook";
 import { revertSummary, unreviewed } from "@/web/lib/agents";
 import { type ActivityEntry, api, type RevertResult } from "@/web/lib/api";
 import { handle } from "@/web/lib/failures";
+import { t } from "@/web/lib/lang";
 import { keys, POLL_MS, queryClient, refetchNotes } from "@/web/lib/queries";
 import { session } from "@/web/lib/session";
 import { Store } from "@/web/lib/store";
@@ -82,8 +83,7 @@ async function revertAll(entries: readonly ActivityEntry[]) {
   const sent = await session.sync();
   if (sent.status !== "done") {
     // Being offline, or without a token, is on screen already.
-    if (sent.status === "error")
-      toast.error(`Nothing was reverted: an edit of yours couldn't be saved. ${sent.message}`);
+    if (sent.status === "error") toast.error(t.agents.notReverted(sent.message));
     return;
   }
   const result = await api.revertActivity(idsOf(entries));

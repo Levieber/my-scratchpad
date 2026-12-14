@@ -26,6 +26,7 @@ import { useUnsyncedIds } from "@/web/hooks/pending.hook";
 import { usePinOf, usePinToggle } from "@/web/hooks/pins.hook";
 import { shareNote, useShareOf } from "@/web/hooks/shares.hook";
 import type { Note } from "@/web/lib/api";
+import { t } from "@/web/lib/lang";
 import { hrefOf } from "@/web/lib/routes";
 import { cn } from "@/web/lib/utils";
 
@@ -59,7 +60,7 @@ function NoteMenuItems({
         <>
           <MenuItem value="open-new-tab">
             <ExternalLinkIcon />
-            Open in new tab
+            {t.notes.openInNewTab}
           </MenuItem>
           <MenuSeparator />
         </>
@@ -67,18 +68,18 @@ function NoteMenuItems({
       <MenuItem value="pin" disabled={pin.disabled}>
         {pin.pinned ? <PinOffIcon /> : <PinIcon />}
         <span>
-          {pin.pinned ? "Unpin" : "Pin"}
+          {pin.pinned ? t.notes.unpin : t.notes.pin}
           {pin.disabled && <span className="block text-xs text-muted-foreground">{pin.hint}</span>}
         </span>
       </MenuItem>
       <MenuItem value="share" disabled={unsynced}>
         <Link2Icon />
-        {shared ? "Shared link…" : "Share…"}
+        {shared ? t.notes.sharedLink : t.notes.shareEllipsis}
       </MenuItem>
       {children}
       <MenuItem value="delete" destructive>
         <Trash2Icon />
-        Delete
+        {t.common.delete}
       </MenuItem>
     </>
   );
@@ -114,7 +115,7 @@ export function NoteMenu({
             className={cn(size === "icon" && "desktop-mouse:size-7", className)}
           />
         }
-        aria-label={`Options for "${n.title}"`}
+        aria-label={t.notes.optionsFor(n.title)}
       >
         <EllipsisIcon />
       </MenuTrigger>

@@ -12,14 +12,15 @@ import {
   ComboboxList,
 } from "@/web/components/shell/combobox";
 import { Select } from "@/web/components/shell/select";
+import { t } from "@/web/lib/lang";
 
 export type Kind = Value["type"];
 
 const KINDS: { value: Kind; label: string }[] = [
-  { value: "text", label: "Text" },
-  { value: "number", label: "Number" },
-  { value: "money", label: "Money" },
-  { value: "date", label: "Date" },
+  { value: "text", label: t.properties.text },
+  { value: "number", label: t.properties.number },
+  { value: "money", label: t.properties.money },
+  { value: "date", label: t.properties.date },
 ];
 
 /** A property's name as a tag spells it: no colons or commas, which separate names and values. */
@@ -61,13 +62,13 @@ export function AddProperty({
       >
         {existing ? (
           <span className="flex h-9 shrink-0 items-center rounded-md border border-input px-2.5 font-normal text-muted-foreground shadow-xs dark:bg-input/15">
-            {KINDS.find((k) => k.value === existing.types[0])?.label ?? "Text"}
+            {KINDS.find((k) => k.value === existing.types[0])?.label ?? t.properties.text}
           </span>
         ) : (
           <Select
-            label="Type"
-            popupLabel="Pick a type"
-            listLabel="Types"
+            label={t.properties.type}
+            popupLabel={t.properties.pickType}
+            listLabel={t.properties.types}
             options={KINDS}
             value={askedKind}
             onValueChange={(next) => setAskedKind(next as Kind)}
@@ -75,15 +76,15 @@ export function AddProperty({
         )}
         <div ref={anchor} className="min-w-0 flex-1">
           <ComboboxInput
-            aria-label="Property name"
-            placeholder="Add property…"
+            aria-label={t.properties.name}
+            placeholder={t.properties.add}
             className="h-9 w-full min-w-0"
           />
         </div>
         <Button type="submit" variant="outline" size="sm" className="h-9" disabled={!name}>
-          Add
+          {t.common.add}
         </Button>
-        <ComboboxContent container={anchor} aria-label="Property names">
+        <ComboboxContent container={anchor} aria-label={t.properties.names}>
           <ComboboxList>
             {(s: string) => (
               <ComboboxItem key={s} value={s}>

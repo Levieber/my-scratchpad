@@ -4,6 +4,7 @@ import { SingleChoice, SingleChoiceItem } from "@/web/components/shell/choice";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/shell/popover";
 import { Input } from "@/web/components/shell/text-input";
+import { t } from "@/web/lib/lang";
 import { matching } from "@/web/lib/listing";
 
 export type SelectOption = {
@@ -50,9 +51,9 @@ export function chosenLabel(
   const hit = all.find((o) => o.value === props.value);
   if (hit) return { text: hit.label, isPlaceholder: false };
   if (props.allOption) {
-    return { text: props.allOption.triggerLabel ?? "All", isPlaceholder: false };
+    return { text: props.allOption.triggerLabel ?? t.common.all, isPlaceholder: false };
   }
-  return { text: props.placeholder ?? "Select…", isPlaceholder: true };
+  return { text: props.placeholder ?? t.shell.select, isPlaceholder: true };
 }
 
 export function SelectPopover({
@@ -117,7 +118,9 @@ export function SelectPopover({
         )}
         {found.length === 0 && (query.trim() || (!allOption && !pinnedOption)) && (
           <ListMessage render={<output />} className="block px-2 py-1.5">
-            {search && query.trim() ? `${search.empty} “${query.trim()}”.` : "No options."}
+            {search && query.trim()
+              ? t.shell.emptySearch(search.empty, query.trim())
+              : t.shell.noOptions}
           </ListMessage>
         )}
         <SingleChoice

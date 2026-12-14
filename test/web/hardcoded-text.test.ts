@@ -1,0 +1,90 @@
+// What a person reads in the PWA comes from the dictionaries (src/shared/i18n/): a text written
+// out in src/web/ would stay in one language.
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+
+import { literals } from "@test/web/literals";
+import { Glob } from "bun";
+
+/** What the scan takes for text and isn't, or reads the same in every language. */
+const SAME_EVERYWHERE: Record<string, string[]> = {
+  // An author's name, as `author:human` searches it.
+  "src/web/components/editor/history.tsx": ["human"],
+  // Attributes of the rendered markdown.
+  "src/web/components/editor/markdown-elements.tsx": ["data-source", "aria-label"],
+  // Keys, spelled the same on every keyboard.
+  "src/web/components/home/home-page.tsx": ["Mod+K"],
+  "src/web/components/notes/search-box.tsx": ["Mod+K"],
+  "src/web/lib/keys.ts": ["Ctrl", "Control", "Mod", "Meta"],
+  // A tag.
+  "src/web/components/home/spaces-section.tsx": ["#space"],
+  "src/web/components/notes/note-table.tsx": [
+    "group/row relative last:*:border-b-0 hover:bg-muted/50 aria-current:bg-muted/50",
+  ],
+  // Names of things.
+  "src/web/components/settings/about-section.tsx": ["Bun", "llms.txt"],
+  "src/web/components/shell/page.tsx": ["Scratchpad"],
+  "src/web/components/shell/token-dialog.tsx": ["PAD_TOKEN"],
+  "src/web/components/workspace/app-rail.tsx": ["Scratchpad", "API"],
+  "src/web/lib/api.ts": ["Bearer"],
+  // Each language by its own name.
+  "src/web/components/settings/language-section.tsx": ["English", "Português (Brasil)"],
+  // Query keys and a note's field.
+  "src/web/lib/queries.ts": ["notes", "title"],
+  "src/web/lib/sync.ts": ["title"],
+  // Cities, as time zones name them.
+  "src/web/lib/time-zone.ts": [
+    "Asmara",
+    "Atikokan",
+    "Nuuk",
+    "Kolkata",
+    "Kathmandu",
+    "Yangon",
+    "Ho Chi Minh",
+    "Faroe",
+    "Kyiv",
+    "Kanton",
+    "Pohnpei",
+    "Chuuk",
+  ],
+};
+
+const found = (path: string, source: string) => literals(path, source).map((l) => l.text);
+
+describe("the PWA's texts", () => {
+  test("the scan finds text in JSX, in an attribute and in a sentence", () => {
+    expect(found("a.tsx", "const a = <p>Hello there</p>;")).toEqual(["Hello there"]);
+    expect(found("a.tsx", 'const a = <input placeholder="search" />;')).toEqual(["search"]);
+    expect(found("a.ts", "const a = (n) => `${n} notes were found.`;")).toEqual([
+      "notes were found.",
+    ]);
+    expect(found("a.ts", 'const a = ok ? "A view has it" : "name it has";')).toEqual([
+      "A view has it",
+      "name it has",
+    ]);
+    expect(found("a.tsx", 'const a = <p>{version ?? "unknown"}</p>;')).toEqual(["unknown"]);
+  });
+
+  test("the scan passes over classes, keys and what only a developer reads", () => {
+    const code = `
+      const a = <p className="flex items-center gap-2" data-slot="pad-rail" />;
+      const b = cn("text-sm font-semibold", "rounded-md");
+      if (a === "note.edit") console.error("Something went wrong here.");
+      throw new Error("This should never happen.");
+    `;
+    expect(found("a.tsx", code)).toEqual([]);
+  });
+
+  test("none is written out in the code", () => {
+    const written = [...new Glob("src/web/**/*.{ts,tsx}").scanSync(".")]
+      // The dev-only workbench, which no build ships.
+      .filter((path) => !path.includes("/dev/"))
+      .toSorted()
+      .flatMap((path) =>
+        literals(path, readFileSync(path, "utf8"))
+          .filter((l) => !SAME_EVERYWHERE[path]?.includes(l.text))
+          .map((l) => `${path}:${l.line} ${l.text}`),
+      );
+    expect(written).toEqual([]);
+  });
+});

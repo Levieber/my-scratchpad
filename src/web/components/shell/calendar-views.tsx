@@ -9,6 +9,7 @@ import {
   type WeekStart,
   weekdayNames,
 } from "@/web/lib/calendar";
+import { t } from "@/web/lib/lang";
 
 import { CalendarHeader } from "./calendar-jump";
 
@@ -46,8 +47,8 @@ export function CalendarDays({
   return (
     <>
       <CalendarHeader
-        prevLabel="Previous month"
-        nextLabel="Next month"
+        prevLabel={t.calendar.previousMonth}
+        nextLabel={t.calendar.nextMonth}
         onPrev={() => onStepMonth(-1)}
         onNext={() => onStepMonth(1)}
         center={
@@ -55,7 +56,7 @@ export function CalendarDays({
             variant="ghost"
             size="sm"
             className="gap-1 font-medium"
-            aria-label={`${monthLabel}, choose month and year`}
+            aria-label={t.calendar.chooseMonth(monthLabel)}
             aria-live="polite"
             onClick={onOpenMonths}
           >

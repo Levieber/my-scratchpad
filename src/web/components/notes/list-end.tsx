@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { ChipButton } from "@/web/components/shell/chip";
 import { ListMessage } from "@/web/components/shell/list-message";
 import type { Listed } from "@/web/hooks/listed.hook";
+import { t } from "@/web/lib/lang";
 
 /**
  * Below any layout: why it is empty, or more to load. The next page loads by itself as the end of
@@ -32,15 +33,15 @@ export function ListEnd({ listed, pressed = false }: { listed: Listed; pressed?:
   return (
     <>
       {rest.length === 0 && top.length === 0 && !loading && (
-        <ListMessage>{searching ? "No matches." : "No notes yet."}</ListMessage>
+        <ListMessage>{searching ? t.notes.noMatches : t.notes.noNotes}</ListMessage>
       )}
       {/* Always there, so a screen reader hears it fill; it takes room only when it says something. */}
       <output className="block text-center text-xs text-muted-foreground not-empty:p-2.5">
-        {loading ? "Loading…" : ""}
+        {loading ? t.common.loading : ""}
       </output>
       {canLoadMore && (
         <ChipButton ref={more} className="mx-auto my-2 flex" onClick={loadMore}>
-          Load more
+          {t.notes.loadMore}
         </ChipButton>
       )}
     </>

@@ -7,6 +7,7 @@ import { renderEmbed } from "@/web/components/notes/embedded-view";
 import { openLink, useNoteLinks } from "@/web/hooks/pages.hook";
 import { toggleTask } from "@/web/lib/checklist-edit";
 import type { EditorMode } from "@/web/lib/editor-session";
+import { t } from "@/web/lib/lang";
 
 export type NoteEditorProps = {
   /** The body, markdown byte for byte: no mode may rewrite what it doesn't change. */
@@ -43,7 +44,7 @@ function ReadView({ value, onChange, readOnly, noteId }: NoteEditorProps) {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4 text-base/[1.6] wrap-break-word max-wide:px-3.5 max-wide:py-3">
       {value.trim() ? (
-        <Suspense fallback={<p className="text-xs text-muted-foreground">Loading…</p>}>
+        <Suspense fallback={<p className="text-xs text-muted-foreground">{t.common.loading}</p>}>
           <NoteMarkdown
             body={value}
             onToggle={readOnly ? undefined : toggle}
@@ -53,7 +54,7 @@ function ReadView({ value, onChange, readOnly, noteId }: NoteEditorProps) {
           />
         </Suspense>
       ) : (
-        <p className="text-muted-foreground">Nothing here yet: open Write to start.</p>
+        <p className="text-muted-foreground">{t.editor.nothingYet}</p>
       )}
     </div>
   );

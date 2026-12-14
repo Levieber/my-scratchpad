@@ -9,6 +9,7 @@ import { useLayout } from "@/web/hooks/layout.hook";
 import { useSearch } from "@/web/hooks/search.hook";
 import { startNote } from "@/web/hooks/show-notes.hook";
 import { namingView, useActiveView } from "@/web/hooks/views.hook";
+import { t } from "@/web/lib/lang";
 
 /**
  * The notes on one page: its title (every note, a saved view's name, or a search), what shapes
@@ -25,18 +26,26 @@ export function NotesPage() {
   // New is the rail's while it is beside the page: one primary action on the screen either way.
   const actions: PageAction[] = [
     ...(searching && !view
-      ? [{ value: "save", label: "Save view", icon: <BookmarkPlusIcon /> }]
+      ? [{ value: "save", label: t.notes.saveView, icon: <BookmarkPlusIcon /> }]
       : []),
     ...(railBeside
       ? []
-      : [{ value: "new", label: "New", icon: <PlusIcon />, primary: true, keys: "Ctrl+Alt+N" }]),
+      : [
+          {
+            value: "new",
+            label: t.common.new,
+            icon: <PlusIcon />,
+            primary: true,
+            keys: "Ctrl+Alt+N",
+          },
+        ]),
   ];
   return (
     <Page
       width="wide"
       header={
         <PageHeader
-          title={view ? view.name : searching ? "Search" : "All notes"}
+          title={view ? view.name : searching ? t.common.search : t.notes.allNotes}
           leading={<RailToggle />}
           actions={actions}
           onAction={(action) => {

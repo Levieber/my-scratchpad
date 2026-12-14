@@ -10,7 +10,8 @@ import { useAgentActions } from "@/web/hooks/agents.hook";
 import { useOnline } from "@/web/hooks/online.hook";
 import { useTrash } from "@/web/hooks/trash.hook";
 import { touched, unreviewed } from "@/web/lib/agents";
-import { ago, plural } from "@/web/lib/listing";
+import { dictionary, t } from "@/web/lib/lang";
+import { ago } from "@/web/lib/listing";
 import { cn } from "@/web/lib/utils";
 
 /**
@@ -31,9 +32,9 @@ export function SessionCard({
   const disabled = !useOnline() || busy;
   const id = useId();
   const left = unreviewed(entries);
-  const names = changeNames(entries);
+  const names = changeNames(entries, dictionary.activity);
   const trash = useTrash();
-  const trashed = new Set([...(trash?.notes ?? []), ...(trash?.views ?? [])].map((t) => t.id));
+  const trashed = new Set([...(trash?.notes ?? []), ...(trash?.views ?? [])].map((x) => x.id));
   return (
     <li className="min-w-0 rounded-lg border border-border bg-card px-3.5 max-wide:px-3">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
@@ -54,7 +55,7 @@ export function SessionCard({
                 <span className="min-w-0 truncate">{author}</span>
               </MetaBadge>
               <span className="text-caption font-normal text-muted-foreground tabular-nums">
-                {plural(entries.length, "change", "changes")} · {ago(ended_at)}
+                {t.agents.changeCount(entries.length)} · {ago(ended_at)}
               </span>
             </span>
           </DisclosureButton>
@@ -71,11 +72,12 @@ export function SessionCard({
             >
               <CheckIcon />
               <span>
-                Mark <span className="max-wide:sr-only">session</span> reviewed
+                {t.agents.mark[0]} <span className="max-wide:sr-only">{t.agents.mark[1]}</span>{" "}
+                {t.agents.mark[2]}
               </span>
             </Button>
           ) : (
-            <span className="px-1 text-xs text-muted-foreground">Reviewed</span>
+            <span className="px-1 text-xs text-muted-foreground">{t.agents.reviewed}</span>
           )}
           {entries.some(canRevert) && (
             <Button
@@ -88,14 +90,15 @@ export function SessionCard({
             >
               <Undo2Icon />
               <span>
-                Revert <span className="max-wide:sr-only">session</span>
+                {t.agents.revertSession[0]}{" "}
+                <span className="max-wide:sr-only">{t.agents.revertSession[1]}</span>
               </span>
             </Button>
           )}
         </span>
       </div>
       {open && (
-        <ul id={`${id}-changes`} aria-label={`Changes by ${author}`} className="min-w-0">
+        <ul id={`${id}-changes`} aria-label={t.agents.changesBy(author)} className="min-w-0">
           {entries.map((e) => (
             <ChangeRow
               key={e.id}

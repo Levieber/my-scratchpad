@@ -124,6 +124,8 @@ export function useApp({ prebuilt }: { prebuilt?: () => Promise<string> } = {}):
       viewport: { width, height: 800 },
       // The service worker caches the app and the API; these tests are about the app itself.
       serviceWorkers: "block",
+      // The app follows the browser's language: the same on every machine.
+      locale: "en-US",
     });
     // Under every test's timeout (20 s, setDefaultTimeout above): a step that can't happen fails
     // naming its locator, and the browser stays up for the next test, instead of bun killing it

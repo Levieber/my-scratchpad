@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/web/components/shell/button";
 import { ChipButton } from "@/web/components/shell/chip";
 import { FIELD_LOOK } from "@/web/components/shell/input-group";
+import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
 import {
@@ -29,7 +30,7 @@ export type FilterMultiSelectProps = MultiSelectCoreProps & {
  * the same border, radius, height, invalid, and disabled look as `Input` and `Select`.
  */
 export function MultiSelect({
-  placeholder = "Select…",
+  placeholder = t.shell.select,
   invalid = false,
   disabled = false,
   className,
