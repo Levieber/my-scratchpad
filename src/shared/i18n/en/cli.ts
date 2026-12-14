@@ -175,6 +175,9 @@ Env (overrides \`pad login\`): PAD_URL, PAD_TOKEN, PAD_AUTHOR. PAD_LANG (en, pt-
   // Errors pad makes itself.
   unreachable: (url: string) =>
     `Scratchpad server not reachable at ${url}. Start it with \`pad serve\` or \`systemctl --user start scratchpad\`.`,
+  timedOut: (url: string, seconds: string) =>
+    `Scratchpad server at ${url} didn't answer in ${seconds} s.`,
+  mayHaveWritten: "The change may or may not have been made: check before repeating it.",
   cannotReach: (url: string) => `Cannot reach ${url}`,
   tokenRejected: "Server rejected the token.",
   cantRead: (what: string) => `Can't read ${what}.`,

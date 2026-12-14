@@ -17,8 +17,23 @@ describeE2E("picker focus ring", () => {
     await sheet.getByRole("button", { name: /^Properties/ }).click();
     const drawer = page.getByRole("dialog", { name: "Properties" });
     await drawer.getByRole("button", { name: /^Type: / }).click();
-    await page.getByRole("radio", { name: "Text", exact: true }).waitFor();
+    // The picker focuses an option a frame after showing them, and an arrow key meant for the
+    // options must not reach the button that opened it, which does animate.
+    const focused = () =>
+      page.evaluate(() =>
+        document.activeElement?.getAttribute("role") === "radio"
+          ? document.activeElement.textContent
+          : null,
+      );
+    await page.waitForFunction(() => document.activeElement?.getAttribute("role") === "radio");
+    const first = await focused();
     await page.keyboard.press("ArrowDown");
+    await page.waitForFunction(
+      (before) =>
+        document.activeElement?.getAttribute("role") === "radio" &&
+        document.activeElement.textContent !== before,
+      first,
+    );
     expect(await animated()).toBe("0s");
   });
 });

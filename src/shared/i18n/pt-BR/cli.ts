@@ -187,6 +187,8 @@ Ambiente (vale mais que \`pad login\`): PAD_URL, PAD_TOKEN, PAD_AUTHOR. PAD_LANG
 
   unreachable: (url) =>
     `Não foi possível alcançar o servidor do scratchpad em ${url}. Inicie-o com \`pad serve\` ou \`systemctl --user start scratchpad\`.`,
+  timedOut: (url, seconds) => `O servidor do scratchpad em ${url} não respondeu em ${seconds} s.`,
+  mayHaveWritten: "A alteração pode ou não ter sido feita: confira antes de repetir.",
   cannotReach: (url) => `Não foi possível alcançar ${url}`,
   tokenRejected: "O servidor recusou o token.",
   cantRead: (what) => `Não foi possível ler ${what}.`,
