@@ -6,6 +6,7 @@ import { ListMessage } from "@/web/components/shell/list-message";
 import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/shell/popover";
 import { type SelectSearch } from "@/web/components/shell/select";
 import { Input } from "@/web/components/shell/text-input";
+import { t } from "@/web/lib/lang";
 import { matching } from "@/web/lib/listing";
 
 export type MultiSelectOption = {
@@ -42,7 +43,7 @@ export function summarizeSelected(
 ) {
   if (value.length === 0) return { text: placeholder, isPlaceholder: true };
   const chosen = options.filter((o) => value.includes(o.value)).map((o) => o.label);
-  if (chosen.length === 0) return { text: `${value.length} selected`, isPlaceholder: false };
+  if (chosen.length === 0) return { text: t.shell.selected(value.length), isPlaceholder: false };
   if (chosen.length <= 2) return { text: chosen.join(", "), isPlaceholder: false };
   return { text: `${chosen[0]}, ${chosen[1]} +${chosen.length - 2}`, isPlaceholder: false };
 }
@@ -56,7 +57,7 @@ export function MultiSelectPopover({
   onValueChange,
   search,
   filter,
-  emptyListMessage = "No options.",
+  emptyListMessage = t.shell.noOptions,
   disabled = false,
   trigger,
   triggerSlot,

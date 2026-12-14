@@ -11,11 +11,12 @@ import { PageNav } from "@/web/components/workspace/page-nav";
 import { useAgentActivity } from "@/web/hooks/agents.hook";
 import { useOnline } from "@/web/hooks/online.hook";
 import { type AgentFilter, keptSessions, unreviewed } from "@/web/lib/agents";
-import { byAge, plural } from "@/web/lib/listing";
+import { t } from "@/web/lib/lang";
+import { byAge } from "@/web/lib/listing";
 
 const sectionTitle = (label: string, group: readonly ActivitySession[]) => {
   const left = group.filter((s) => unreviewed(s.entries).length > 0).length;
-  return left ? `${label} · ${plural(left, "unreviewed session", "unreviewed sessions")}` : label;
+  return left ? t.agents.unreviewed(label, left) : label;
 };
 
 const EVERYTHING: AgentFilter = { agent: "", target: "", reviewed: false };
@@ -38,10 +39,10 @@ export function AgentsPage() {
     <Page
       width="wide"
       keepPlace="agents"
-      header={<PageHeader title="Agents" leading={<PageNav />} />}
+      header={<PageHeader title={t.shell.agents} leading={<PageNav />} />}
       toolbar={<AgentsToolbar entries={entries ?? []} filter={filter} onFilterChange={setFilter} />}
     >
-      {!online && <output className="text-sm text-destructive">Reviewing needs the server.</output>}
+      {!online && <output className="text-sm text-destructive">{t.agents.offline}</output>}
       <NeedsHand />
       {byAge(sessions, (s) => s.ended_at).map(({ label, items }) => (
         <PageSection key={label} title={sectionTitle(label, items)}>
@@ -59,13 +60,13 @@ export function AgentsPage() {
         </PageSection>
       ))}
       {!entries ? (
-        <ListMessage className="p-0">Loading…</ListMessage>
+        <ListMessage className="p-0">{t.common.loading}</ListMessage>
       ) : (
         sessions.length === 0 && <NothingHere entries={entries.length} filter={filter} />
       )}
       {hasMore && (
         <ChipButton className="self-center" onClick={loadMore}>
-          Load older changes
+          {t.agents.loadOlder}
         </ChipButton>
       )}
     </Page>
@@ -75,10 +76,10 @@ export function AgentsPage() {
 function NothingHere({ entries, filter }: { entries: number; filter: AgentFilter }) {
   const [title, detail] =
     entries === 0
-      ? ["No changes yet", "What agents write, edit, delete or share shows here to look over."]
+      ? [t.agents.noChanges, t.agents.noChangesHint]
       : filter.agent || filter.target
-        ? ["No changes match", "Try another agent or note, or show those reviewed."]
-        : ["All reviewed", "Show reviewed lists what you have looked over."];
+        ? [t.agents.noMatch, t.agents.noMatchHint]
+        : [t.agents.allReviewed, t.agents.allReviewedHint];
   return (
     <div className="rounded-lg border border-border bg-card p-6 text-center max-wide:p-4">
       <p className="text-sm font-semibold">{title}</p>

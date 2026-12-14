@@ -10,6 +10,7 @@ import { AppVersion } from "@/web/components/shell/app-version";
 import { QuietLink } from "@/web/components/shell/quiet";
 import { useImportLimits } from "@/web/hooks/transfer.hook";
 import { useServerVersion } from "@/web/hooks/version.hook";
+import { locale, t } from "@/web/lib/lang";
 
 const Line = ({ label, children }: { label: string; children: ReactNode }) => (
   <tr>
@@ -34,42 +35,42 @@ export function AboutSection() {
   const archive = useImportLimits()?.formats.at(-1);
   const built =
     BUILD.built_at &&
-    new Date(BUILD.built_at).toLocaleString(undefined, {
+    new Date(BUILD.built_at).toLocaleString(locale, {
       dateStyle: "medium",
       timeStyle: "short",
     });
   return (
-    <SettingsSection
-      id="about"
-      title="About"
-      description="Which version this is: the app on this device, the server it talks to, and the formats they read and write."
-    >
+    <SettingsSection id="about" title={t.settings.about} description={t.settings.aboutDescription}>
       <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 max-wide:p-3">
         <table className="self-start text-sm">
           <tbody>
-            <Line label="App">
+            <Line label={t.settings.app}>
               <QuietLink
                 href={releaseUrl(`v${VERSION}`)}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label={`Release v${VERSION}`}
+                aria-label={t.settings.release(VERSION)}
               >
                 v{VERSION}
               </QuietLink>
               {" · "}
               <AppVersion />
-              {built && ` · built ${built}`}
+              {built && ` · ${t.settings.built(built)}`}
             </Line>
-            <Line label="Server">{server === undefined ? "…" : (server ?? "unknown")}</Line>
-            <Line label="Bun">{BUILD.bun ?? "unknown"}</Line>
-            <Line label="Note format">v{DIALECT_VERSION}</Line>
-            <Line label="Layout options">v{LAYOUTS_VERSION}</Line>
-            <Line label="Export archive">{archive ? `v${archive}` : "unknown"}</Line>
+            <Line label={t.settings.server}>
+              {server === undefined ? "…" : (server ?? t.settings.unknown)}
+            </Line>
+            <Line label="Bun">{BUILD.bun ?? t.settings.unknown}</Line>
+            <Line label={t.settings.noteFormat}>v{DIALECT_VERSION}</Line>
+            <Line label={t.settings.layoutOptions}>v{LAYOUTS_VERSION}</Line>
+            <Line label={t.settings.exportArchive}>
+              {archive ? `v${archive}` : t.settings.unknown}
+            </Line>
           </tbody>
         </table>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border pt-2.5 text-caption">
           <QuietLink href="/openapi.json" target="_blank" rel="noopener noreferrer">
-            OpenAPI docs
+            {t.settings.openApiDocs}
           </QuietLink>
           <QuietLink href="/llms.txt" target="_blank" rel="noopener noreferrer">
             llms.txt

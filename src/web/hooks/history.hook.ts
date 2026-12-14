@@ -1,6 +1,7 @@
 import { queryOptions, skipToken, useQuery } from "@tanstack/react-query";
 
 import { api, Offline, type Revision } from "@/web/lib/api";
+import { t } from "@/web/lib/lang";
 import { keys, queryClient } from "@/web/lib/queries";
 
 // History is read when asked for, never polled: it opens on what was just saved (the editor
@@ -38,4 +39,4 @@ export const loadRevision = (id: string, rev: RevisionRef) => queryClient.query(
 
 /** Why history isn't shown, for the person. */
 export const historyError = (e: unknown) =>
-  e instanceof Offline ? "History needs a connection." : e instanceof Error ? e.message : String(e);
+  e instanceof Offline ? t.history.offline : e instanceof Error ? e.message : String(e);

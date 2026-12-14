@@ -6,6 +6,7 @@ import { NoteLayout } from "@/web/components/notes/note-layout";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { usePageOptions } from "@/web/hooks/view-option.hook";
 import type { SharedNote } from "@/web/lib/api";
+import { t } from "@/web/lib/lang";
 import { sharedListed } from "@/web/lib/shared-note";
 
 // A visitor isn't told who wrote a note.
@@ -26,13 +27,13 @@ export function SharedEmbed({ embed, found }: { embed: Embed; found: SharedNote[
   const label = embed.view ?? embed.query ?? "";
   return (
     <section
-      aria-label={`Embedded view: ${label}`}
+      aria-label={t.notes.embeddedView(label)}
       className="my-3 rounded-lg border border-border bg-background p-2.5 text-base/normal max-wide:p-2"
     >
       {shown.notes.length === 0 ? (
         <ListMessage className="flex items-center gap-1.5 p-1">
           <LockIcon className="size-3.5 shrink-0" aria-hidden />
-          This view's notes aren't shared.
+          {t.visitor.viewNotShared}
         </ListMessage>
       ) : (
         <NoteLayout

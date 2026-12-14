@@ -15,6 +15,7 @@ import { usePageChoices } from "@/web/hooks/pages.hook";
 import { useSearch } from "@/web/hooks/search.hook";
 import { toNotesList } from "@/web/hooks/show-notes.hook";
 import { ariaKeysOf, shortcutText } from "@/web/lib/keys";
+import { t } from "@/web/lib/lang";
 import { type Suggestion, suggest, tokenAt } from "@/web/lib/suggest";
 import { cn } from "@/web/lib/utils";
 
@@ -88,8 +89,8 @@ export function SearchBox({ onEnter }: { onEnter?: (() => void) | undefined }) {
           className={cn("min-w-0 flex-1 bg-card pl-8 dark:bg-card", !q && "wide:pr-16")}
           ref={ref}
           type="search"
-          aria-label="Search"
-          placeholder="Search…"
+          aria-label={t.common.search}
+          placeholder={t.notes.searchPlaceholder}
           aria-keyshortcuts={ariaKeysOf("Mod+K")}
           onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? q.length)}
           onKeyDown={(e) => {
@@ -104,7 +105,7 @@ export function SearchBox({ onEnter }: { onEnter?: (() => void) | undefined }) {
           </Kbd>
         )}
       </div>
-      <ComboboxContent aria-label="Suggestions">
+      <ComboboxContent aria-label={t.notes.suggestions}>
         <ComboboxList>
           {(s: Suggestion) => (
             <ComboboxItem key={s.next} value={s}>

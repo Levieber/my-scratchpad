@@ -1,11 +1,11 @@
 import { useState } from "react";
 
+import { isLayout } from "@/shared/layouts";
 import { Button } from "@/web/components/shell/button";
 import { ConfirmDialog } from "@/web/components/shell/confirm-dialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/web/components/shell/dialog";
 import { FormField } from "@/web/components/shell/form-field";
 import { Input } from "@/web/components/shell/text-input";
-import { layoutLabel } from "@/web/components/views/view-menu";
 import { useSearch } from "@/web/hooks/search.hook";
 import { useStore } from "@/web/hooks/store.hook";
 import {
@@ -17,13 +17,14 @@ import {
   useViewMutations,
 } from "@/web/hooks/views.hook";
 import type { View } from "@/web/lib/api";
+import { dictionary, t } from "@/web/lib/lang";
 
 /** Why a view's name was refused, in words the person can act on. */
 export const refusedName = (refusal: NameRefusal | null) =>
   refusal === "taken"
-    ? "A view with this name already exists"
+    ? dictionary.errors.viewExists
     : refusal === "inTrash"
-      ? "A view in Recently deleted has this name: restore it, or delete it permanently in Settings"
+      ? t.views.nameInTrash
       : undefined;
 
 /** Keeps the last view a dialog showed while it animates out. */
@@ -67,9 +68,9 @@ export function RenameViewDialog() {
           }}
         >
           <DialogHeader>
-            <DialogTitle className="wrap-anywhere">Rename "{shown?.name}"</DialogTitle>
+            <DialogTitle className="wrap-anywhere">{t.views.renameTitle(shown?.name)}</DialogTitle>
           </DialogHeader>
-          <FormField label="View name" error={refusedName(refusal)}>
+          <FormField label={t.views.viewName} error={refusedName(refusal)}>
             <Input
               value={name}
               maxLength={64}
@@ -80,7 +81,7 @@ export function RenameViewDialog() {
             />
           </FormField>
           <Button type="submit" className="self-end">
-            Rename
+            {t.views.rename}
           </Button>
         </form>
       </DialogContent>
@@ -119,14 +120,14 @@ export function ChangeSearchDialog() {
         >
           <DialogHeader>
             <DialogTitle className="wrap-anywhere">
-              Change the search of "{shown?.name}"
+              {t.views.changeSearchTitle(shown?.name)}
             </DialogTitle>
           </DialogHeader>
-          <FormField label="Search">
+          <FormField label={t.common.search}>
             <Input value={query} className="font-mono" onValueChange={setQuery} />
           </FormField>
           <Button type="submit" className="self-end" disabled={!query.trim()}>
-            Save
+            {t.common.save}
           </Button>
         </form>
       </DialogContent>
@@ -142,15 +143,18 @@ export function DeleteViewDialog() {
     <ConfirmDialog
       open={view !== null}
       onOpenChange={(open) => !open && deletingView.set(null)}
-      title={`Delete the view "${shown?.name}"?`}
+      title={t.views.deleteTitle(shown?.name)}
       description={
         <>
-          It shows <code className="font-mono wrap-anywhere">{shown?.query}</code> as{" "}
-          {shown?.layout ? `a ${layoutLabel(shown.layout).toLowerCase()}` : "each device chooses"}.
-          Your notes stay; only this saved view goes. You can undo, or restore it for 30 days.
+          {t.views.itShows} <code className="font-mono wrap-anywhere">{shown?.query}</code>{" "}
+          {t.views.as}{" "}
+          {isLayout(shown?.layout)
+            ? t.views.aLayout(shown.layout)
+            : (shown?.layout ?? t.views.eachDevice)}
+          . {t.views.deleteRest}
         </>
       }
-      confirmLabel="Delete view"
+      confirmLabel={t.views.delete}
       destructive
       onConfirm={() => {
         if (view) remove(view);

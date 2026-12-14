@@ -6,6 +6,7 @@ import { MetaBadge } from "@/web/components/shell/meta-badge";
 import { usePinOf } from "@/web/hooks/pins.hook";
 import { useShareOf } from "@/web/hooks/shares.hook";
 import type { Note } from "@/web/lib/api";
+import { t } from "@/web/lib/lang";
 import { ago } from "@/web/lib/listing";
 import { cn } from "@/web/lib/utils";
 
@@ -47,9 +48,9 @@ function OwnMarks({ note: n, inPinned }: { note: Note; inPinned: boolean }) {
   const shared = useShareOf()(n.id) !== undefined;
   return (
     <>
-      {pinned && <PinIcon className="mr-1 inline size-3 align-[-1px]" aria-label="Pinned" />}
+      {pinned && <PinIcon className="mr-1 inline size-3 align-[-1px]" aria-label={t.home.pinned} />}
       {shared && (
-        <Link2Icon className="mr-1 inline size-3 align-[-1px]" aria-label="Shared by link" />
+        <Link2Icon className="mr-1 inline size-3 align-[-1px]" aria-label={t.notes.sharedByLink} />
       )}
     </>
   );

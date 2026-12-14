@@ -7,6 +7,7 @@ import { useOnline } from "@/web/hooks/online.hook";
 import { useStore } from "@/web/hooks/store.hook";
 import { api, unlessGone } from "@/web/lib/api";
 import { handle } from "@/web/lib/failures";
+import { t } from "@/web/lib/lang";
 import { keys, queryClient, refetchNotes } from "@/web/lib/queries";
 import { nextPendingRename, type PendingRename } from "@/web/lib/rename-links";
 import { session } from "@/web/lib/session";
@@ -90,13 +91,7 @@ export function useRenameLinksPrompt() {
         queryClient.invalidateQueries({ queryKey: keys.backlinks(active.noteId) }),
         ...changed.map((n) => queryClient.invalidateQueries({ queryKey: keys.revisions(n.id) })),
       ]);
-      toast(
-        changed.length === 1
-          ? "Updated links in 1 note"
-          : changed.length > 1
-            ? `Updated links in ${changed.length} notes`
-            : "No links needed updating",
-      );
+      toast(t.editor.updatedLinks(changed.length));
     } catch (e) {
       handle(e);
     } finally {

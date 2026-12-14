@@ -7,6 +7,7 @@ import { Checkbox } from "@/web/components/shell/checkbox";
 import { useOnline } from "@/web/hooks/online.hook";
 import { useExport, useImport, useImportLimits } from "@/web/hooks/transfer.hook";
 import { refusal } from "@/web/lib/failures";
+import { t } from "@/web/lib/lang";
 import { importSummary, readImportFile, tooLarge } from "@/web/lib/transfer";
 
 type Outcome = { result: ImportResult } | { error: string } | null;
@@ -51,9 +52,9 @@ export function DataSection() {
   return (
     <SettingsSection
       id="data"
-      title="Data"
-      description="Your notes are yours. Export them all, with their history, saved searches and pins, to keep a backup or to move to another server; importing a file adds what it has and never changes a note that is already here."
-      unavailable={!online && "Export and import need the server."}
+      title={t.settings.data}
+      description={t.settings.dataDescription}
+      unavailable={!online && t.settings.dataOffline}
     >
       <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 max-wide:p-3">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -62,19 +63,19 @@ export function DataSection() {
             disabled={!online || exporting}
             onClick={() => exportNotes("", history, deleted)}
           >
-            Export all
+            {t.settings.exportAll}
           </Button>
           <Checkbox
             className="size-6"
             value={history}
             onValueChange={setHistory}
-            label="Include history"
+            label={t.settings.includeHistory}
           />
           <Checkbox
             className="size-6"
             value={deleted}
             onValueChange={setDeleted}
-            label="Include recently deleted"
+            label={t.settings.includeDeleted}
           />
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-3">
@@ -83,13 +84,13 @@ export function DataSection() {
             disabled={!online || importing}
             onClick={() => fileInput.current?.click()}
           >
-            Import…
+            {t.settings.import}
           </Button>
           <input
             ref={fileInput}
             type="file"
             accept=".json,application/json"
-            aria-label="Import file"
+            aria-label={t.settings.importFile}
             className="hidden"
             onChange={(e) => {
               void choose(e.target.files?.[0]);
@@ -98,8 +99,7 @@ export function DataSection() {
             }}
           />
           <span className="text-xs text-muted-foreground">
-            A file made by Export (or `pad export`), up to{" "}
-            {Math.floor(limits.max_bytes / 1024 ** 2)} MB.
+            {t.settings.importHint(Math.floor(limits.max_bytes / 1024 ** 2))}
           </span>
         </div>
         {outcome && "error" in outcome && (
@@ -121,10 +121,7 @@ function ImportOutcome({ result }: { result: ImportResult }) {
       ))}
       {result.failed.length > 0 && (
         <>
-          <span className="text-destructive">
-            {result.failed.length === 1 ? "1 item" : `${result.failed.length} items`} could not be
-            imported:
-          </span>
+          <span className="text-destructive">{t.settings.importFailed(result.failed.length)}</span>
           <ul className="list-disc pl-5 text-destructive">
             {result.failed.map((f) => (
               <li key={`${f.item}:${f.message}`}>

@@ -8,6 +8,7 @@ import { ShowAll } from "@/web/components/shell/show-all";
 import { useViews } from "@/web/hooks/notes.hook";
 import { useShowAll } from "@/web/hooks/show-all.hook";
 import { useShowNotes } from "@/web/hooks/show-notes.hook";
+import { t } from "@/web/lib/lang";
 import { hrefOf, opensElsewhere } from "@/web/lib/routes";
 
 const addressOf = (q: string) => hrefOf({ page: "notes", q, layout: null, note: null, view: null });
@@ -23,7 +24,7 @@ export function ViewsSection() {
     show(q);
   };
   return (
-    <PageSection id="views" title="Views">
+    <PageSection id="views" title={t.shell.views}>
       <div className="flex flex-wrap gap-2">
         <LinkButton
           variant="outline"
@@ -33,7 +34,7 @@ export function ViewsSection() {
           onClick={jump("")}
         >
           <ListIcon />
-          All notes
+          {t.notes.allNotes}
         </LinkButton>
         {shown.map((view) => (
           <LinkButton
@@ -50,8 +51,8 @@ export function ViewsSection() {
         ))}
         {cut && (
           <ShowAll
-            all={`Show all ${views.length} views`}
-            fewer="Show fewer"
+            all={t.home.showAllViews(views.length)}
+            fewer={t.common.showFewer}
             className="self-center"
             {...toggle}
           />

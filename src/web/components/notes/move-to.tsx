@@ -9,6 +9,7 @@ import {
 } from "@/web/components/shell/menu";
 import type { Note } from "@/web/lib/api";
 import type { Column } from "@/web/lib/board";
+import { t } from "@/web/lib/lang";
 
 /**
  * "Move to" in a note's menu on a Board or in Sections: a submenu of the groups, the one it is in
@@ -30,7 +31,7 @@ export function MoveTo({
     <MenuSub>
       <MenuSubTrigger>
         <ArrowRightLeftIcon />
-        Move to
+        {t.notes.moveTo}
       </MenuSubTrigger>
       <MenuSubContent className="max-h-80 overflow-y-auto">
         <MenuRadioGroup

@@ -12,7 +12,8 @@ import { useShowAll } from "@/web/hooks/show-all.hook";
 import { startNote } from "@/web/hooks/show-notes.hook";
 import { useSpacesData } from "@/web/hooks/spaces.hook";
 import type { Space } from "@/web/lib/api";
-import { ago, plural } from "@/web/lib/listing";
+import { t } from "@/web/lib/lang";
+import { ago } from "@/web/lib/listing";
 import { hrefOf, opensElsewhere } from "@/web/lib/routes";
 
 /**
@@ -24,19 +25,20 @@ export function SpacesSection() {
   const spaces = loaded ?? [];
   const { shown, cut, toggle } = useShowAll(spaces);
   return (
-    <PageSection id="spaces" title="Spaces">
+    <PageSection id="spaces" title={t.home.spaces}>
       {!loaded ? (
-        <ListMessage className="p-0">Loading…</ListMessage>
+        <ListMessage className="p-0">{t.common.loading}</ListMessage>
       ) : spaces.length === 0 ? (
         <div className="flex flex-col items-center gap-2.5 rounded-lg border border-dashed border-border bg-card p-6 text-center max-wide:p-4">
-          <p className="text-sm font-semibold">No spaces yet</p>
+          <p className="text-sm font-semibold">{t.home.noSpaces}</p>
           <p className="max-w-sm text-caption text-muted-foreground">
-            Tag any page <code className="rounded-sm bg-muted px-1 py-0.5 font-mono">#space</code>{" "}
-            to pin it here.
+            {t.home.tagToPin[0]}{" "}
+            <code className="rounded-sm bg-muted px-1 py-0.5 font-mono">#space</code>{" "}
+            {t.home.tagToPin[1]}
           </p>
           <Button variant="outline" size="sm" onClick={() => startNote(SPACE_TAG)}>
             <PlusIcon />
-            New space
+            {t.home.newSpace}
           </Button>
         </div>
       ) : (
@@ -51,8 +53,8 @@ export function SpacesSection() {
       )}
       {cut && (
         <ShowAll
-          all={`Show all ${spaces.length} spaces`}
-          fewer="Show fewer"
+          all={t.home.showAllSpaces(spaces.length)}
+          fewer={t.common.showFewer}
           className="-ml-2 self-start"
           {...toggle}
         />
@@ -88,7 +90,10 @@ function SpaceCard({ space }: { space: Space }) {
           <span className="line-clamp-2 text-sm">{space.title}</span>
         </CoverButton>
         {space.pinned && (
-          <PinIcon aria-label="Pinned" className="mt-1 size-3.5 flex-none text-muted-foreground" />
+          <PinIcon
+            aria-label={t.home.pinned}
+            className="mt-1 size-3.5 flex-none text-muted-foreground"
+          />
         )}
       </div>
       {space.description && (
@@ -97,7 +102,7 @@ function SpaceCard({ space }: { space: Space }) {
         </p>
       )}
       <div className="mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-border pt-2 text-xs text-muted-foreground tabular-nums">
-        <span>{plural(space.note_count, "note", "notes")}</span>
+        <span>{t.home.noteCount(space.note_count)}</span>
         <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
           {space.checklist && (
             <ProgressMeter done={space.checklist.done} total={space.checklist.total} />

@@ -5,6 +5,7 @@ import { NoteRow } from "@/web/components/notes/note-row";
 import { PageSection } from "@/web/components/shell/page";
 import type { Listed } from "@/web/hooks/listed.hook";
 import type { Note } from "@/web/lib/api";
+import { t } from "@/web/lib/lang";
 import { groupNotes } from "@/web/lib/listing";
 
 /**
@@ -25,7 +26,7 @@ export function NoteList({ listed, grid }: { listed: Listed; grid: boolean }) {
     : undefined;
   const notes = [...top, ...rest];
   const sections = [
-    ...(top.length ? [{ label: "Pinned", notes: top, pinned: true }] : []),
+    ...(top.length ? [{ label: t.notes.pinned, notes: top, pinned: true }] : []),
     ...groupNotes(rest).map((g) => ({ ...g, pinned: false })),
   ];
 

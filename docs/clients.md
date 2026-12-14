@@ -117,7 +117,7 @@ How a view is shown (`options` on a view, `LAYOUT_OPTIONS` in `src/shared/domain
 
 `pad` and MCP give up on a server that doesn't answer in 30 seconds (10 minutes for an export or an import), saying a write may have been made all the same; the limit is in `src/client/client.ts`. The PWA sets none, deliberately: it works from what it holds and its outbox sends again.
 
-`pad` is in English, deliberately: its commands, flags and search operators are English words, agents run it as much as people do, and Effect's CLI writes part of its help and errors itself.
+The PWA is in English or Portuguese (pt-BR), its errors included; it is the only client a person alone reads. `pad` is in English, deliberately: its commands, flags and search operators are English words, agents run it as much as people do, and Effect's CLI writes part of its help and errors itself.
 
 `pad update`, and the once-a-day notice that a newer release is out, have no API endpoint, PWA screen or MCP tool, deliberately: they are about the program, not the notes, and read GitHub Releases instead of the server ([releases.md](releases.md)). The PWA is the server's, so a deploy reaches it by reload (a toast says when the server runs another build; Settings › About links the version's release); the MCP server runs from the checkout (`bun src/mcp.ts`, as `bun run setup` wires it) or from the hosted service, which `git pull` or a deploy updates.
 

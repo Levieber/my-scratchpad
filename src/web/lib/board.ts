@@ -3,6 +3,7 @@
 // notes, the API and an export stay as they are.
 import { DEFAULT_GROUP_BY, type GroupBy, isObject } from "@/shared/layouts";
 import type { Note } from "@/web/lib/api";
+import { t } from "@/web/lib/lang";
 
 const STATUS = "status:";
 
@@ -38,16 +39,20 @@ export const movable = (g: GroupBy) => g.by !== "checklist";
 const NONE = "";
 
 const CHECKLIST = [
-  { key: "none", label: "No tasks", has: (n: Note) => n.progress.total === 0 },
-  { key: "todo", label: "To do", has: (n: Note) => n.progress.total > 0 && n.progress.done === 0 },
+  { key: "none", label: t.groups.noTasks, has: (n: Note) => n.progress.total === 0 },
+  {
+    key: "todo",
+    label: t.groups.toDo,
+    has: (n: Note) => n.progress.total > 0 && n.progress.done === 0,
+  },
   {
     key: "doing",
-    label: "Under way",
+    label: t.groups.underWay,
     has: (n: Note) => n.progress.done > 0 && n.progress.done < n.progress.total,
   },
   {
     key: "done",
-    label: "Done",
+    label: t.groups.done,
     has: (n: Note) => n.progress.total > 0 && n.progress.done === n.progress.total,
   },
 ];
@@ -74,8 +79,8 @@ export function columnsOf(notes: readonly Note[], g: GroupBy): Column[] {
       ? unique([
           ...(g.columns ?? []),
           ...notes
-            .flatMap((n) => n.tags.filter((t) => t.startsWith(g.prefix)))
-            .map((t) => t.slice(g.prefix.length))
+            .flatMap((n) => n.tags.filter((x) => x.startsWith(g.prefix)))
+            .map((x) => x.slice(g.prefix.length))
             .filter(Boolean)
             .toSorted(),
         ])
@@ -100,14 +105,14 @@ const labelOf = (value: string) => value.charAt(0).toUpperCase() + value.slice(1
 
 /** The heading of the column for notes in none of the others ("No status"). */
 export const noneLabel = (g: GroupBy) =>
-  g.by === "prefix" ? `No ${g.prefix.replace(/[:/=-]+$/, "")}` : "None of these";
+  g.by === "prefix" ? t.groups.noValue(g.prefix.replace(/[:/=-]+$/, "")) : t.groups.noneOfThese;
 
 /**
  * A note's tags once moved to `column`: the tags that placed it in a column go, and the column's
  * own comes in. Every other tag stays where it was.
  */
 export function movedTags(tags: readonly string[], g: GroupBy, column: Column): string[] {
-  const kept = tags.filter((t) => !isGrouping(g, t));
+  const kept = tags.filter((x) => !isGrouping(g, x));
   return column.tag ? [...kept, column.tag] : kept;
 }
 

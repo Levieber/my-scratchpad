@@ -9,6 +9,7 @@ import { TagChips } from "@/web/components/notes/tag-chips";
 import { PageToolbar } from "@/web/components/shell/page";
 import { useWorkspace } from "@/web/components/shell/workspace-rail";
 import { useListOptions } from "@/web/hooks/view-option.hook";
+import { t } from "@/web/lib/lang";
 
 /**
  * What shapes the notes: the search first unless the rail beside the page holds it, then the
@@ -19,7 +20,7 @@ export function NotesToolbar({ shown }: { shown: Layout }) {
   const { railBeside } = useWorkspace();
   const options = useListOptions();
   return (
-    <PageToolbar aria-label="Filters and layout">
+    <PageToolbar aria-label={t.notes.filtersAndLayout}>
       {!railBeside && (
         <div className="flex">
           <SearchBox />

@@ -24,6 +24,7 @@ import type { PropertyUse } from "@/shared/properties";
 import { timeZoneFor } from "@/shared/query";
 import type { Trash } from "@/shared/trash";
 import { ifMatchHeader } from "@/shared/versions";
+import { ApiError, Offline, Unauthorized } from "@/web/lib/api-error";
 import { timeZone } from "@/web/lib/time-zone";
 import { exportPath } from "@/web/lib/transfer";
 
@@ -47,34 +48,7 @@ export type {
   ViewPatch,
 };
 export type Tag = { tag: string; count: number };
-
-export class Unauthorized extends Error {}
-
-/** The server couldn't be reached, and the service worker had nothing cached for the request. */
-export class Offline extends Error {}
-
-export class ApiError extends Error {
-  constructor(
-    public status: number,
-    /** The API's stable error code (shared/errors.ts). */
-    public code: string | undefined,
-    message: string,
-  ) {
-    super(message);
-  }
-}
-
-export const isApiError = (e: unknown, code: string) => e instanceof ApiError && e.code === code;
-
-/**
- * A poll's read of a note, answered with `gone` once the note is deleted elsewhere: there is
- * nothing to tell the person at every poll, as "Note not found" would.
- */
-export const unlessGone = <T, G>(read: Promise<T>, gone: G) =>
-  read.catch((e: unknown): G => {
-    if (isApiError(e, "noteNotFound")) return gone;
-    throw e;
-  });
+export * from "@/web/lib/api-error";
 
 const TOKEN_KEY = "pad-token";
 

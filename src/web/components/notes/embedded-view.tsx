@@ -11,6 +11,7 @@ import { useSearch } from "@/web/hooks/search.hook";
 import { useEmbedOptions } from "@/web/hooks/view-option.hook";
 import { useWide } from "@/web/hooks/wide.hook";
 import type { View } from "@/web/lib/api";
+import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
 /**
@@ -27,11 +28,11 @@ export function EmbeddedView({ embed }: { embed: Embed }) {
   const label = embed.view ?? embed.query ?? "";
   return (
     <section
-      aria-label={`Embedded view: ${label}`}
+      aria-label={t.notes.embeddedView(label)}
       className="my-3 overflow-hidden rounded-lg border border-border bg-background text-base/normal"
     >
       {query === undefined ? (
-        <ListMessage className="p-1">No saved view is named “{embed.view}”.</ListMessage>
+        <ListMessage className="p-1">{t.notes.noSavedView(embed.view ?? "")}</ListMessage>
       ) : (
         <Shown embed={embed} query={query} view={view} />
       )}
@@ -72,7 +73,7 @@ function Shown({
             if (!wide) closeNote();
           }}
         >
-          Open as search
+          {t.notes.openAsSearch}
         </QuietButton>
       </header>
       <div className="p-2">

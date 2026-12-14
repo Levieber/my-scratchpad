@@ -2,10 +2,11 @@ import type { RowsBy } from "@/shared/layouts";
 import { SingleChoice, SingleChoiceItem } from "@/web/components/shell/choice";
 import { Input } from "@/web/components/shell/text-input";
 import type { RulesDraft } from "@/web/lib/groups";
+import { t } from "@/web/lib/lang";
 
 const RULES = [
-  ["limit", "At most", (label: string) => `At most in ${label}`],
-  ["latest", "Show latest", (label: string) => `Show the latest in ${label}`],
+  ["limit", t.groups.atMost, t.groups.atMostIn],
+  ["latest", t.groups.showLatest, t.groups.showLatestIn],
 ] as const;
 
 /**
@@ -26,7 +27,7 @@ export function GroupRulesTable({
     <table className="w-full text-caption">
       <thead className="text-left text-muted-foreground">
         <tr>
-          <th className="pb-1 font-medium">Group</th>
+          <th className="pb-1 font-medium">{t.groups.group}</th>
           {RULES.map(([key, heading]) => (
             <th key={key} className="pb-1 pl-2 font-medium">
               {heading}
@@ -73,11 +74,9 @@ export function BoardRows({
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-caption text-muted-foreground">
-        Board rows, while every Space shows
-      </span>
+      <span className="text-caption text-muted-foreground">{t.groups.boardRowsSpaces}</span>
       <SingleChoice
-        aria-label="Board rows"
+        aria-label={t.groups.boardRows}
         variant="outline"
         size="sm"
         spacing={0}
@@ -85,10 +84,10 @@ export function BoardRows({
         onValueChange={(next) => onValueChange(next === "space" ? "space" : null)}
       >
         <SingleChoiceItem value="" className="h-8 px-2.5 text-xs">
-          None
+          {t.groups.none}
         </SingleChoiceItem>
         <SingleChoiceItem value="space" className="h-8 px-2.5 text-xs">
-          A row per Space
+          {t.groups.rowPerSpace}
         </SingleChoiceItem>
       </SingleChoice>
     </div>

@@ -16,7 +16,8 @@ import { togglePage, usePageOpen } from "@/web/hooks/open-pages.hook";
 import { CUT_SHORT, cutShort, useSubpages } from "@/web/hooks/pages.hook";
 import { useSearch } from "@/web/hooks/search.hook";
 import type { Note } from "@/web/lib/api";
-import { ago, plural } from "@/web/lib/listing";
+import { t } from "@/web/lib/lang";
+import { ago } from "@/web/lib/listing";
 import { cn } from "@/web/lib/utils";
 
 /**
@@ -42,7 +43,7 @@ function Counted({ listed }: { listed: Listed }) {
   const count = searching ? found : atTop.length;
   const more = !searching && cutShort(atTop) ? "+" : "";
   return (
-    <PageSection title={count ? `Pages · ${count}${more}` : "Pages"}>
+    <PageSection title={count ? t.notes.pagesCount(`${count}${more}`) : t.shell.pages}>
       <Tree listed={listed} />
     </PageSection>
   );
@@ -52,7 +53,7 @@ function Tree({ listed }: { listed: Listed }) {
   const { searching, top, rest, currentId } = listed;
   return (
     <>
-      <ul aria-label="Pages" className="flex flex-col gap-1.5">
+      <ul aria-label={t.shell.pages} className="flex flex-col gap-1.5">
         {searching ? (
           [...top, ...rest].map((n) => (
             <PageNode key={n.id} note={n} depth={0} currentId={currentId} />
@@ -77,7 +78,7 @@ function Branch({
 }) {
   const notes = useSubpages(parent);
   if (parent === null && notes.length === 0)
-    return <ListMessage render={<li />}>No notes yet.</ListMessage>;
+    return <ListMessage render={<li />}>{t.notes.noNotes}</ListMessage>;
   return (
     <>
       {notes.map((n) => (
@@ -107,12 +108,12 @@ function PageNode({
   const rowContent = (
     <>
       {editable && n.subpages > 0 ? (
-        <Hint label={open ? "Hide the pages under it" : "Show the pages under it"}>
+        <Hint label={open ? t.notes.hidePagesUnder : t.notes.showPagesUnder}>
           <DisclosureButton
             size="icon-sm"
             className="text-muted-foreground"
             aria-expanded={open}
-            aria-label={`${open ? "Close" : "Open"} the pages under "${n.title}"`}
+            aria-label={t.notes.togglePages(open, n.title)}
             onClick={() => togglePage(n.id)}
           >
             <ChevronRightIcon className={cn("transition-transform", open && "rotate-90")} />
@@ -138,7 +139,7 @@ function PageNode({
         {/* How many pages are under it, or, with none, when it last changed. */}
         <span className="flex flex-none items-center gap-1.5 text-xs text-muted-foreground tabular-nums max-wide:pb-1.5 max-wide:pl-7.5">
           <AuthorBadge note={n} />
-          {n.subpages > 0 ? plural(n.subpages, "page", "pages") : ago(n.updated_at)}
+          {n.subpages > 0 ? t.notes.subpageCount(n.subpages) : ago(n.updated_at)}
         </span>
       </div>
       {editable && <NoteMenu note={n} />}

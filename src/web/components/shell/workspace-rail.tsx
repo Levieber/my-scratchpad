@@ -4,6 +4,7 @@ import { createContext, type ReactNode, use, useEffect, useMemo, useState } from
 import { Dialog, DialogContent } from "@/web/components/shell/dialog";
 import { DisclosureButton } from "@/web/components/shell/disclosure-button";
 import { useWide } from "@/web/hooks/wide.hook";
+import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
 type RailState = {
@@ -98,13 +99,13 @@ export function WorkspaceRail({
   const body = (
     <aside
       data-slot="pad-rail"
-      aria-label="Workspace"
+      aria-label={t.shell.workspace}
       hidden={wide && collapsed}
       className="flex h-full min-h-0 w-62 flex-none flex-col overflow-hidden border-r border-border bg-rail max-wide:w-full"
     >
       {header && <div className="flex flex-none flex-col gap-2.5 p-3 pb-2.5">{header}</div>}
       <nav
-        aria-label="Workspace navigation"
+        aria-label={t.shell.workspaceNavigation}
         className="flex min-h-0 flex-1 flex-col short:overflow-y-auto short:scrollbar-gutter-stable"
       >
         {lead && <div className={cn(BESIDE_PLACES, "pt-1 pb-2")}>{lead}</div>}
@@ -132,7 +133,7 @@ export function WorkspaceRail({
   return (
     <Dialog open={drawerOpen} onOpenChange={setDrawerOpen}>
       <DialogContent
-        aria-label="Workspace"
+        aria-label={t.shell.workspace}
         showCloseButton={false}
         className="top-0 left-0 block h-dvh w-68 max-w-[85vw] translate-x-0 translate-y-0 rounded-none p-0 ring-0 data-open:zoom-in-100 data-open:slide-in-from-left"
       >
@@ -151,7 +152,7 @@ export function RailToggle() {
   if (!useWide())
     return (
       <DisclosureButton
-        aria-label="Open navigation"
+        aria-label={t.shell.openNavigation}
         aria-expanded={drawerOpen}
         onClick={() => setDrawerOpen(true)}
       >
@@ -160,7 +161,7 @@ export function RailToggle() {
     );
   return (
     <DisclosureButton
-      label={collapsed ? "Show sidebar" : "Hide sidebar"}
+      label={collapsed ? t.shell.showSidebar : t.shell.hideSidebar}
       aria-expanded={!collapsed}
       onClick={() => setCollapsed(!collapsed)}
     >

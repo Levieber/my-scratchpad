@@ -1,5 +1,6 @@
 import { BUILD, commitUrl, shortCommit } from "@/shared/build";
 import { QuietLink } from "@/web/components/shell/quiet";
+import { t } from "@/web/lib/lang";
 
 /** The commit this app was built from, linking to it when it can. */
 export function AppVersion() {
@@ -10,7 +11,7 @@ export function AppVersion() {
       href={url}
       target="_blank"
       rel="noreferrer"
-      aria-label={`Version ${short}`}
+      aria-label={t.settings.version(short)}
       className="min-w-0"
     >
       {short}

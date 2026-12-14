@@ -28,15 +28,13 @@ describe("what sharing a note brings along", () => {
     expect(set).toEqual({
       count: 2,
       flags: { embeds: true, links: true },
-      from: "it links to or its embedded views show",
     });
   });
 
-  test("names only where they come from", () => {
+  test("asks only for the links when nothing is embedded", () => {
     expect(shareSet(preview({ linked: [{ id: "a", title: "A", shared: false }] }))).toMatchObject({
       count: 1,
       flags: { embeds: false, links: true },
-      from: "it links to",
     });
     expect(shareSet(undefined).count).toBe(0);
   });

@@ -1,6 +1,7 @@
 import { parseCondition } from "@/shared/properties";
 import { tagPatterns, tokens } from "@/shared/query";
 import { kindNeedsTag, REFERENCE_TAG } from "@/shared/reference";
+import { t } from "@/web/lib/lang";
 
 export type OperatorChip = {
   /** The token in the search box, which removing the chip takes out. */
@@ -13,8 +14,8 @@ export type OperatorChip = {
 
 const tagLabel = (patterns: string[]) =>
   patterns
-    .map((p) => (p.endsWith("*") ? `any ${p.slice(0, -1).replace(/:$/, "")}` : `#${p}`))
-    .join(" or ");
+    .map((p) => (p.endsWith("*") ? t.query.any(p.slice(0, -1).replace(/:$/, "")) : `#${p}`))
+    .join(t.query.or);
 
 /**
  * A chip for each operator in `q` that the Filters and Tags rows can't already show pressed: a
@@ -32,7 +33,7 @@ export function operatorChips(q: string): OperatorChip[] {
     };
     if (lower.startsWith("in:")) {
       const page = token.slice(3).replace(/"/g, "");
-      if (page) chips.push({ token, label: `in ${page}`, excluded: false, page });
+      if (page) chips.push({ token, label: t.query.in(page), excluded: false, page });
     } else if (token.startsWith("#")) {
       // One plain tag is the Tags row's to show.
       const patterns = tagPatterns(token);
@@ -43,7 +44,8 @@ export function operatorChips(q: string): OperatorChip[] {
       const excluded = lower.startsWith("-");
       const needsTag = kindNeedsTag(lower.slice(excluded ? 6 : 5), excluded);
       if (needsTag !== null) add(`#${REFERENCE_TAG}`, !needsTag);
-    } else if (lower.startsWith("-author:") && lower.length > 8) add(`by ${lower.slice(8)}`, true);
+    } else if (lower.startsWith("-author:") && lower.length > 8)
+      add(t.query.by(lower.slice(8)), true);
   }
   return chips;
 }

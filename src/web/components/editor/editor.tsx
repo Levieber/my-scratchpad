@@ -12,6 +12,7 @@ import { Input } from "@/web/components/shell/text-input";
 import { useEditor, useLiveOpenNote } from "@/web/hooks/editor.hook";
 import { saveLabel } from "@/web/lib/draft";
 import type { EditorMode } from "@/web/lib/editor-session";
+import { t } from "@/web/lib/lang";
 import { ago } from "@/web/lib/listing";
 import { editPlainTags, plainTagsText } from "@/web/lib/note-properties";
 import { session } from "@/web/lib/session";
@@ -36,7 +37,9 @@ export function Editor() {
   if (showHistory && current)
     return (
       <Suspense
-        fallback={<p className="flex-1 p-5 text-xs text-muted-foreground">Loading history…</p>}
+        fallback={
+          <p className="flex-1 p-5 text-xs text-muted-foreground">{t.editor.loadingHistory}</p>
+        }
       >
         <History
           key={current.id}
@@ -77,8 +80,8 @@ function NoteForm() {
                 <TagIcon aria-hidden="true" className="size-3.5 flex-none text-muted-foreground" />
                 <Input
                   className="h-8 min-w-0 flex-1 border-transparent bg-transparent px-1 text-muted-foreground shadow-none dark:bg-transparent"
-                  aria-label="Tags"
-                  placeholder="tags, comma separated"
+                  aria-label={t.common.tags}
+                  placeholder={t.editor.tagsPlaceholder}
                   value={plainTagsText(draft.tags)}
                   onValueChange={(typed) =>
                     session.edit({ tags: editPlainTags(draft.tags, typed) })
@@ -89,8 +92,8 @@ function NoteForm() {
                 <NoteProperties />
               </div>
               <TabsList>
-                <TabsTrigger value="read">Read</TabsTrigger>
-                <TabsTrigger value="write">Write</TabsTrigger>
+                <TabsTrigger value="read">{t.editor.read}</TabsTrigger>
+                <TabsTrigger value="write">{t.editor.write}</TabsTrigger>
               </TabsList>
             </div>
             <TabsContent value={mode} className="flex min-h-0 flex-col rounded-b-lg focus-ring">
@@ -121,8 +124,8 @@ function NoteForm() {
       <footer className="flex flex-none justify-between gap-2 border-t border-border px-(--gutter) py-2 text-xs text-muted-foreground">
         <span>
           {current
-            ? `by ${current.author} · created ${ago(current.created_at)} · updated ${ago(current.updated_at)}`
-            : "new note"}
+            ? t.history.byline(current.author, ago(current.created_at), ago(current.updated_at))
+            : t.editor.newNote}
         </span>
         {/* Announced, since it can say an edit is only on this device or conflicted. */}
         <output>{saveLabel(saveState, saveError)}</output>

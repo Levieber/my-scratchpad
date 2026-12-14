@@ -3,6 +3,7 @@ import { GroupByPicker } from "@/web/components/notes/group-by";
 import { type LayoutOptions, useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { readGroupBy } from "@/web/lib/board";
 import { readGroupRules, readRowsBy, rulesPatch } from "@/web/lib/groups";
+import { t } from "@/web/lib/lang";
 
 /** The layouts that show notes in groups. */
 type GroupedLayout = Extract<Layout, "board" | "sections">;
@@ -18,7 +19,7 @@ export function GroupsPicker({
   const rules = readGroupRules(options.get("groups"));
   return (
     <GroupByPicker
-      label={layout === "board" ? "Columns" : "Sections"}
+      label={layout === "board" ? t.groups.columns : t.groups.sections}
       value={readGroupBy(options.get("groupBy"))}
       onChange={(next) => options.set("groupBy", next)}
       rules={rules}

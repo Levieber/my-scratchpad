@@ -1,6 +1,7 @@
 import { FilterMultiSelect } from "@/web/components/shell/multi-select";
 import { useTags } from "@/web/hooks/notes.hook";
 import { useTagFilter } from "@/web/hooks/tag-filter.hook";
+import { t } from "@/web/lib/lang";
 import { matchTags } from "@/web/lib/listing";
 
 /**
@@ -10,27 +11,27 @@ import { matchTags } from "@/web/lib/listing";
 export function TagPicker() {
   const tags = useTags();
   const { selected, onValueChange } = useTagFilter();
-  const options = tags.map((t) => ({
-    value: t.tag,
-    label: `#${t.tag}`,
-    keywords: t.tag,
-    meta: t.count,
+  const options = tags.map((x) => ({
+    value: x.tag,
+    label: `#${x.tag}`,
+    keywords: x.tag,
+    meta: x.count,
   }));
   return (
     <FilterMultiSelect
-      label={`All ${tags.length} tags`}
-      popupLabel="Pick tags"
-      listLabel="All tags"
+      label={t.notes.allTagsCount(tags.length)}
+      popupLabel={t.notes.pickTags}
+      listLabel={t.notes.allTags}
       options={options}
       value={selected}
       onValueChange={onValueChange}
-      search={{ label: "Find a tag", empty: "No tag holds" }}
+      search={{ label: t.notes.findTag, empty: t.notes.noTag }}
       filter={(_opts, query) =>
-        matchTags(tags, query).map((t) => ({
-          value: t.tag,
-          label: `#${t.tag}`,
-          keywords: t.tag,
-          meta: t.count,
+        matchTags(tags, query).map((x) => ({
+          value: x.tag,
+          label: `#${x.tag}`,
+          keywords: x.tag,
+          meta: x.count,
         }))
       }
     />

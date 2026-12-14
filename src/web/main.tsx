@@ -3,6 +3,7 @@ import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 
 import { devRouteOf, shareTokenOf } from "@/shared/pages";
+import { lang } from "@/web/lib/lang";
 import { queryClient } from "@/web/lib/queries";
 import { startTheme } from "@/web/lib/theme";
 
@@ -40,6 +41,7 @@ for (const [rel, href] of [
 
 // Before the first render, so a chosen theme paints from the start.
 startTheme();
+document.documentElement.lang = lang;
 
 createRoot(document.getElementById("root")!).render(
   dev && DevWorkbench ? (

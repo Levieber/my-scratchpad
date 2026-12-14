@@ -2,6 +2,7 @@ import type { Dictionary } from "@/shared/i18n/en";
 import { MAX_PINS } from "@/shared/pins";
 
 import { activity } from "./activity";
+import { web } from "./web";
 
 const errors: Dictionary["errors"] = {
   invalidJson: "O corpo da requisição não é um JSON válido",
@@ -41,4 +42,4 @@ const errors: Dictionary["errors"] = {
   unavailable: "O banco de dados está inacessível",
 };
 
-export const ptBR: Dictionary = { lang: "pt-BR", errors, activity };
+export const ptBR: Dictionary = { lang: "pt-BR", errors, activity, web };

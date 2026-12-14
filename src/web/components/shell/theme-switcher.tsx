@@ -3,13 +3,14 @@ import { type LucideIcon, MonitorIcon, MoonIcon, SunIcon } from "lucide-react";
 import { SingleChoice, SingleChoiceItem } from "@/web/components/shell/choice";
 import { Hint } from "@/web/components/shell/hint";
 import { useStore } from "@/web/hooks/store.hook";
+import { t } from "@/web/lib/lang";
 import { type Theme, theme, THEMES } from "@/web/lib/theme";
 import { cn } from "@/web/lib/utils";
 
 const OPTIONS: Record<Theme, { label: string; hint: string; Icon: LucideIcon }> = {
-  system: { label: "System", hint: "Follow this device's setting", Icon: MonitorIcon },
-  light: { label: "Light", hint: "Light", Icon: SunIcon },
-  dark: { label: "Dark", hint: "Dark", Icon: MoonIcon },
+  system: { label: t.theme.system, hint: t.theme.systemHint, Icon: MonitorIcon },
+  light: { label: t.theme.light, hint: t.theme.light, Icon: SunIcon },
+  dark: { label: t.theme.dark, hint: t.theme.dark, Icon: MoonIcon },
 };
 
 /**
@@ -21,17 +22,17 @@ export function ThemeSwitcher({ className }: { className?: string }) {
   return (
     <SingleChoice<Theme>
       data-slot="pad-theme-switcher"
-      aria-label="Theme"
+      aria-label={t.settings.theme}
       spacing={0}
       className={cn("flex-none", className)}
       value={chosen}
       onValueChange={(next) => theme.set(next)}
     >
-      {THEMES.map((t) => {
-        const { label, hint, Icon } = OPTIONS[t];
+      {THEMES.map((name) => {
+        const { label, hint, Icon } = OPTIONS[name];
         return (
-          <Hint key={t} label={hint}>
-            <SingleChoiceItem value={t} aria-label={label} className="h-6 min-w-6 px-1">
+          <Hint key={name} label={hint}>
+            <SingleChoiceItem value={name} aria-label={label} className="h-6 min-w-6 px-1">
               <Icon className="size-3.5" />
             </SingleChoiceItem>
           </Hint>

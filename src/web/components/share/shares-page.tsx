@@ -11,7 +11,8 @@ import { openNote } from "@/web/hooks/editor.hook";
 import { useOnline } from "@/web/hooks/online.hook";
 import { copyLink, useShareActions, useShareParents, useSharesData } from "@/web/hooks/shares.hook";
 import type { Share } from "@/web/lib/api";
-import { ago, plural } from "@/web/lib/listing";
+import { t } from "@/web/lib/lang";
+import { ago } from "@/web/lib/listing";
 
 /** Every note readable by link, to open it, preview what a visitor sees, copy or revoke it. */
 export function SharesPage() {
@@ -24,31 +25,29 @@ export function SharesPage() {
   const [named, setNamed] = useState<Share | null>(null);
   if (revoking && revoking !== named) setNamed(revoking);
 
-  const titles = new Map(shares.map((s) => [s.note_id, s.title || "Untitled"]));
-  const namedTitle = named ? named.title || "Untitled" : "";
+  const titles = new Map(shares.map((s) => [s.note_id, s.title || t.common.untitled]));
+  const namedTitle = named ? named.title || t.common.untitled : "";
   const dependents = named ? shares.filter((s) => s.via === named.note_id).length : 0;
 
   return (
-    <Page width="wide" header={<PageHeader title="Shared" leading={<PageNav />} />}>
+    <Page width="wide" header={<PageHeader title={t.shell.shared} leading={<PageNav />} />}>
       <PageSection
         id="shares"
-        title={shares.length > 0 ? `Active links · ${shares.length}` : "Active links"}
-        description="Notes anyone with their link can read, without your token. Revoking a note's link ends it immediately, and the links of notes shared with it."
+        title={shares.length > 0 ? t.share.activeLinksCount(shares.length) : t.share.activeLinks}
+        description={t.share.description}
       >
-        {!online && <output className="text-sm text-destructive">Sharing needs the server.</output>}
+        {!online && <output className="text-sm text-destructive">{t.share.offline}</output>}
         {!loaded ? (
-          <ListMessage className="p-0">Loading…</ListMessage>
+          <ListMessage className="p-0">{t.common.loading}</ListMessage>
         ) : shares.length === 0 ? (
           <div className="rounded-lg border border-border bg-card p-6 text-center max-wide:p-4">
-            <p className="text-sm font-semibold">No shared notes</p>
-            <ListMessage className="mt-1 p-0">
-              Open any note and click Share to create a read-only public link.
-            </ListMessage>
+            <p className="text-sm font-semibold">{t.share.none}</p>
+            <ListMessage className="mt-1 p-0">{t.share.noneHint}</ListMessage>
           </div>
         ) : (
           <ul className="flex flex-col gap-2">
             {shares.map((s) => {
-              const title = s.title || "Untitled";
+              const title = s.title || t.common.untitled;
               const parent = parents.get(s.note_id);
               return (
                 <li
@@ -73,19 +72,15 @@ export function SharesPage() {
                               void openNote(parent.id);
                             }}
                           >
-                            <span className="sr-only">Under </span>
-                            {parent.title || "Untitled"}
+                            <span className="sr-only">{t.common.under} </span>
+                            {parent.title || t.common.untitled}
                           </QuietLinkButton>
                           <span aria-hidden>·</span>
                         </>
                       )}
-                      <span>Shared {ago(s.created_at)}</span>
+                      <span>{t.share.sharedAgo(ago(s.created_at))}</span>
                       <span aria-hidden>·</span>
-                      <span>
-                        {s.via
-                          ? `with ${titles.get(s.via) ?? "another note"}`
-                          : "Public read-only link"}
-                      </span>
+                      <span>{s.via ? t.share.with(titles.get(s.via)) : t.share.publicLink}</span>
                     </span>
                   </span>
                   <span className="flex max-w-full flex-wrap items-center gap-1.5">
@@ -95,29 +90,29 @@ export function SharesPage() {
                       href={s.path}
                       target="_blank"
                       rel="noopener noreferrer"
-                      aria-label={`Preview "${title}"`}
+                      aria-label={t.share.previewOf(title)}
                     >
                       <ExternalLinkIcon />
-                      Preview
+                      {t.share.preview}
                     </LinkButton>
                     <Button
                       variant="outline"
                       size="sm"
-                      aria-label={`Copy link for "${title}"`}
+                      aria-label={t.share.copyLinkOf(title)}
                       onClick={() => void copyLink(s.url)}
                     >
                       <CopyIcon />
-                      Copy link
+                      {t.share.copyLink}
                     </Button>
                     <Button
                       variant="outline"
                       size="sm"
                       destructive
-                      aria-label={`Revoke "${title}"`}
+                      aria-label={t.share.revokeOf(title)}
                       disabled={!online || busy}
                       onClick={() => setRevoking(s)}
                     >
-                      Revoke
+                      {t.share.revoke}
                     </Button>
                   </span>
                 </li>
@@ -129,15 +124,14 @@ export function SharesPage() {
       <ConfirmDialog
         open={revoking !== null}
         onOpenChange={(open) => !open && setRevoking(null)}
-        title={`Revoke link for "${namedTitle}"?`}
+        title={t.share.revokeTitle(namedTitle)}
         description={
           <>
-            Anyone with this link will no longer be able to read it.
-            {dependents > 0 &&
-              ` ${plural(dependents, "other note", "other notes")} shared with it will stop being shared too.`}
+            {t.share.revokeDescription}
+            {dependents > 0 && ` ${t.share.revokeDependents(dependents)}`}
           </>
         }
-        confirmLabel="Revoke"
+        confirmLabel={t.share.revoke}
         destructive
         onConfirm={() => {
           if (revoking) unshare(revoking.note_id);

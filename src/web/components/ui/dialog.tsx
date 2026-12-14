@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { Button } from "@/web/components/ui/button";
 import { OpenStateSlot } from "@/web/components/ui/render";
+import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
@@ -69,7 +70,7 @@ function DialogContent({
             render={<Button variant="ghost" className="absolute top-4 right-4" size="icon-sm" />}
           >
             <XIcon />
-            <span className="sr-only">Close</span>
+            <span className="sr-only">{t.common.close}</span>
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Popup>
@@ -103,7 +104,9 @@ function DialogFooter({
     >
       {children}
       {showCloseButton && (
-        <DialogPrimitive.Close render={<Button variant="outline" />}>Close</DialogPrimitive.Close>
+        <DialogPrimitive.Close render={<Button variant="outline" />}>
+          {t.common.close}
+        </DialogPrimitive.Close>
       )}
     </div>
   );

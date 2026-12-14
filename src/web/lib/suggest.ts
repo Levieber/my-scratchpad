@@ -1,4 +1,5 @@
 import { tokenSpans } from "@/shared/query";
+import { t } from "@/web/lib/lang";
 
 import type { Tag } from "./api";
 import { matching, matchTags } from "./listing";
@@ -26,7 +27,7 @@ const LIMIT = 8;
  * search reads words (`in:"Two words"` is one); an empty one at the caret between words.
  */
 export const tokenAt = (q: string, caret: number) =>
-  tokenSpans(q).find((t) => t.start <= caret && caret <= t.end) ?? {
+  tokenSpans(q).find((x) => x.start <= caret && caret <= x.end) ?? {
     start: caret,
     end: caret,
     text: "",
@@ -35,25 +36,23 @@ export const tokenAt = (q: string, caret: number) =>
 /** Each tag prefix (`status:`) and its values, most used first, as the API sorts tags. */
 export function tagPrefixes(tags: Tag[]): Map<string, Tag[]> {
   const prefixes = new Map<string, Tag[]>();
-  for (const t of tags) {
-    const colon = t.tag.indexOf(":");
+  for (const x of tags) {
+    const colon = x.tag.indexOf(":");
     if (colon < 1) continue;
-    const prefix = t.tag.slice(0, colon + 1);
-    prefixes.set(prefix, [...(prefixes.get(prefix) ?? []), t]);
+    const prefix = x.tag.slice(0, colon + 1);
+    prefixes.set(prefix, [...(prefixes.get(prefix) ?? []), x]);
   }
   return prefixes;
 }
 
-const plural = (n: number) => `${n} value${n === 1 ? "" : "s"}`;
-
 /** The operator names a plain word may be starting, and what each does. */
 const OPERATORS: [string, string][] = [
-  ["in:", "under a page, at any depth"],
-  ["author:", "who wrote it"],
+  ["in:", t.query.underPage],
+  ["author:", t.query.whoWrote],
 ];
 const EXCLUSIONS: [string, string][] = [
-  ["-#", "without a tag"],
-  ["-author:", "without an author"],
+  ["-#", t.query.withoutTag],
+  ["-author:", t.query.withoutAuthor],
 ];
 
 function candidates(
@@ -84,17 +83,17 @@ function candidates(
     const values = prefixes.get(typed);
     if (values) {
       return [
-        tag(`${typed}*`, { detail: "any value of a tag prefix", count: plural(values.length) }),
+        tag(`${typed}*`, { detail: t.query.anyValue, count: t.query.valueCount(values.length) }),
         ...values.map((v) => tag(v.tag, { count: String(v.count) })),
       ];
     }
     const anyOf = [...prefixes]
       .filter(([prefix]) => prefix.startsWith(typed))
       .map(([prefix, vals]) =>
-        tag(`${prefix}*`, { detail: "any value of a tag prefix", count: plural(vals.length) }),
+        tag(`${prefix}*`, { detail: t.query.anyValue, count: t.query.valueCount(vals.length) }),
       );
-    const exact = matchTags(data.tags, typed).map((t) =>
-      tag(t.tag, { count: String(t.count), ...(neg && { detail: "without this tag" }) }),
+    const exact = matchTags(data.tags, typed).map((x) =>
+      tag(x.tag, { count: String(x.count), ...(neg && { detail: t.query.withoutThisTag }) }),
     );
     return [...anyOf, ...exact].slice(0, LIMIT);
   }
@@ -104,7 +103,12 @@ function candidates(
     const typed = body.slice(3).replace(/"/g, "");
     return matching(data.pages, typed, (p) => p.title)
       .slice(0, LIMIT)
-      .map((p) => ({ label: p.title, detail: "page", page: true, ...pick(`in:${p.id}`, false) }));
+      .map((p) => ({
+        label: p.title,
+        detail: t.query.page,
+        page: true,
+        ...pick(`in:${p.id}`, false),
+      }));
   }
 
   for (const [name, values] of [["author:", ["human", "agent"]]] as const) {

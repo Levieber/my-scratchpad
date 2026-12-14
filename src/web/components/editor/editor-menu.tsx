@@ -11,6 +11,7 @@ import { removeNote, useEditor } from "@/web/hooks/editor.hook";
 import { useUnsyncedIds } from "@/web/hooks/pending.hook";
 import { usePinOf, usePinToggle } from "@/web/hooks/pins.hook";
 import { shareNote, useShareOf } from "@/web/hooks/shares.hook";
+import { t } from "@/web/lib/lang";
 import { session } from "@/web/lib/session";
 
 /**
@@ -41,7 +42,7 @@ export function EditorMenu({ className }: { className?: string }) {
         <MenuItem value="pin" disabled={pin.disabled}>
           {pin.pinned ? <PinOffIcon /> : <PinIcon />}
           <span>
-            {pin.pinned ? "Unpin" : "Pin"}
+            {pin.pinned ? t.notes.unpin : t.notes.pin}
             {pin.disabled && (
               <span className="block text-xs text-muted-foreground">{pin.hint}</span>
             )}
@@ -49,17 +50,17 @@ export function EditorMenu({ className }: { className?: string }) {
         </MenuItem>
         <MenuItem value="share" disabled={notOnServer}>
           <Link2Icon />
-          {shared ? "Shared link…" : "Share…"}
+          {shared ? t.notes.sharedLink : t.notes.shareEllipsis}
         </MenuItem>
         {/* History opens a page of its own: a navigation item, not a toggle. */}
         <MenuItem value="history" disabled={notOnServer}>
           <HistoryIcon />
-          History
+          {t.editor.history}
         </MenuItem>
         <MenuSeparator />
         <MenuItem value="delete" destructive>
           <Trash2Icon />
-          Delete
+          {t.common.delete}
         </MenuItem>
       </MenuContent>
     </Menu>

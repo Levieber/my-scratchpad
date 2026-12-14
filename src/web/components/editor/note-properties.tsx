@@ -13,6 +13,7 @@ import { Drawer, DrawerContent } from "@/web/components/shell/drawer";
 import { IconButton } from "@/web/components/shell/icon-button";
 import { useEditor } from "@/web/hooks/editor.hook";
 import { useProperties } from "@/web/hooks/notes.hook";
+import { t } from "@/web/lib/lang";
 import { propertyRows, setPropertyTag } from "@/web/lib/note-properties";
 import { session } from "@/web/lib/session";
 
@@ -39,7 +40,7 @@ function PropertyRow({
     <div data-slot="pad-property" className="flex min-w-0 flex-col gap-1.5">
       <div className="flex min-w-0 items-center justify-between gap-2">
         <span className="min-w-0 truncate text-xs font-medium text-muted-foreground">{name}</span>
-        <IconButton label={`Remove ${name}`} size="icon-sm" onClick={onRemove}>
+        <IconButton label={t.properties.remove(name)} size="icon-sm" onClick={onRemove}>
           <XIcon />
         </IconButton>
       </div>
@@ -112,15 +113,15 @@ export function NoteProperties() {
         onClick={() => setOpen(true)}
       >
         <SlidersHorizontalIcon aria-hidden="true" />
-        <span className="max-wide:sr-only">Properties</span>
+        <span className="max-wide:sr-only">{t.properties.title}</span>
         {rows.length > 0 && (
           <span className="text-muted-foreground tabular-nums">{rows.length}</span>
         )}
       </Button>
       <Drawer open={open} onOpenChange={setOpen}>
-        <DrawerContent aria-label="Properties">
+        <DrawerContent aria-label={t.properties.title}>
           <DialogHeader className="border-b border-border p-4">
-            <DialogTitle>Properties</DialogTitle>
+            <DialogTitle>{t.properties.title}</DialogTitle>
           </DialogHeader>
           <div className="border-b border-border p-4">
             <AddProperty
@@ -136,7 +137,7 @@ export function NoteProperties() {
           </div>
           <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
             {rows.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No properties yet.</p>
+              <p className="text-sm text-muted-foreground">{t.properties.none}</p>
             ) : (
               rows.map(renderRow)
             )}

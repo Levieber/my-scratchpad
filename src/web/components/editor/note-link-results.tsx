@@ -7,17 +7,18 @@ import { FilterMultiSelect } from "@/web/components/shell/multi-select";
 import { FilterSelect } from "@/web/components/shell/select";
 import type { Note, Space, Tag } from "@/web/lib/api";
 import { NO_SPACE } from "@/web/lib/groups";
+import { t } from "@/web/lib/lang";
 import { noteLinkContext } from "@/web/lib/link-picker";
 import { matchTags } from "@/web/lib/listing";
 import { cn } from "@/web/lib/utils";
 
 const VISIBLE_TAGS = 4;
 
-const toTagOption = (t: Tag) => ({
-  value: t.tag,
-  label: `#${t.tag}`,
-  keywords: t.tag,
-  meta: t.count,
+const toTagOption = (x: Tag) => ({
+  value: x.tag,
+  label: `#${x.tag}`,
+  keywords: x.tag,
+  meta: x.count,
 });
 
 export function NoteLinkFilters({
@@ -46,40 +47,41 @@ export function NoteLinkFilters({
     <div className="flex flex-none flex-wrap items-center gap-1.5">
       {spaces.length > 0 && (
         <FilterSelect
-          label="Space:"
-          popupLabel="Filter by Space"
-          listLabel="Spaces"
-          allOption={{ label: "All spaces" }}
+          label={t.notes.spaceLabel}
+          popupLabel={t.write.filterBySpace}
+          listLabel={t.home.spaces}
+          allOption={{ label: t.notes.allSpaces, triggerLabel: t.notes.anySpace }}
           pinnedOption={{ value: "none", label: NO_SPACE }}
           options={spaces.map((s) => ({ value: s.id, label: s.title }))}
-          search={{ label: "Find a Space", empty: "No Space is called" }}
+          search={{ label: t.notes.findSpace, empty: t.notes.noSpaceCalled }}
           value={space ?? ""}
           onValueChange={(next) => onSpaceChange(next || null)}
         />
       )}
       {allTags.length > 0 && (
         <FilterMultiSelect
-          label="Tags"
-          popupLabel="Filter by tags"
-          listLabel="Filter tags"
+          label={t.common.tags}
+          popupLabel={t.write.filterByTags}
+          listLabel={t.write.filterTags}
           options={tagOptions}
           value={tags}
           onValueChange={onTagsChange}
-          search={{ label: "Find a tag", empty: "No tag holds" }}
+          search={{ label: t.notes.findTag, empty: t.notes.noTag }}
           filter={(_opts, q) => matchTags(allTags, q).map(toTagOption)}
         >
           {tags.length > 0 ? (
             <>
-              Tags <span className="text-muted-foreground tabular-nums">({tags.length})</span>
+              {t.common.tags}{" "}
+              <span className="text-muted-foreground tabular-nums">({tags.length})</span>
             </>
           ) : (
-            "Tags"
+            t.common.tags
           )}
         </FilterMultiSelect>
       )}
       {hasFilters && (
         <Button variant="ghost" size="sm" onClick={onClear}>
-          Clear filters
+          {t.write.clearFilters}
         </Button>
       )}
       <span className="ml-auto text-xs text-muted-foreground tabular-nums">{countText}</span>
@@ -112,7 +114,7 @@ export function NoteLinkResults({
     return (
       <div className="py-6 text-center">
         <ListMessage render={<output />} className="block">
-          {loading ? "Searching…" : "No matching notes."}
+          {loading ? t.write.searching : t.notes.noMatchingNotes}
         </ListMessage>
       </div>
     );
@@ -120,7 +122,7 @@ export function NoteLinkResults({
 
   return (
     <ul
-      aria-label="Matching notes"
+      aria-label={t.write.matchingNotes}
       data-slot="pad-note-link-list"
       className="min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain pr-1"
     >
