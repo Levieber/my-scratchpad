@@ -1,5 +1,7 @@
+import { ChevronDownIcon } from "lucide-react";
 import { type ComponentProps, useState } from "react";
 
+import { Button } from "@/web/components/shell/button";
 import { ChipSelect } from "@/web/components/shell/chip";
 import { SingleChoice, SingleChoiceItem } from "@/web/components/shell/choice";
 import { ListMessage } from "@/web/components/shell/list-message";
@@ -39,6 +41,7 @@ export function ChoicePicker({
   last,
   value,
   onValueChange,
+  variant = "chip",
 }: {
   words: PickerWords;
   choices: readonly PickerChoice[];
@@ -47,6 +50,8 @@ export function ChoicePicker({
   /** A choice's id, or empty for all of them. */
   value: string;
   onValueChange: (next: string) => void;
+  /** A chip of its own, or the edge of an `InputGroup` it belongs to. */
+  variant?: "chip" | "addon";
 }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -65,7 +70,23 @@ export function ChoicePicker({
     "All";
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverTrigger render={<ChipSelect label={words.label} />}>{chosen}</PopoverTrigger>
+      <PopoverTrigger
+        render={
+          variant === "addon" ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-full shrink-0 rounded-none border-0 border-e border-input px-2.5 font-normal text-muted-foreground"
+              aria-label={`${words.label}: ${chosen}`}
+            />
+          ) : (
+            <ChipSelect label={words.label} />
+          )
+        }
+      >
+        {chosen}
+        {variant === "addon" && <ChevronDownIcon aria-hidden="true" />}
+      </PopoverTrigger>
       <PopoverContent align="start" aria-label={words.pick} className="gap-2 p-2">
         <Input
           type="search"

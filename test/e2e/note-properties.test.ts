@@ -24,6 +24,13 @@ async function waitForTags(app: App, id: string, ok: (tags: string[]) => boolean
   });
 }
 
+async function pickType(page: Page, kind: string) {
+  await drawer(page)
+    .getByRole("button", { name: /^Type: / })
+    .click();
+  await page.getByRole("radio", { name: kind, exact: true }).click();
+}
+
 /** The long date a calendar day is named by, in the browser's own locale. */
 const longDate = (iso: string) =>
   new Intl.DateTimeFormat(undefined, { dateStyle: "long", timeZone: "UTC" }).format(
@@ -59,7 +66,7 @@ describeE2E("note properties", () => {
 
     // A new property asks for its type, then gets a date picked from the calendar.
     await drawer(page).getByLabel("Property name", { exact: true }).fill(due);
-    await drawer(page).getByRole("radio", { name: "Date" }).click();
+    await pickType(page, "Date");
     await drawer(page).getByRole("button", { name: "Add", exact: true }).click();
     await drawer(page)
       .getByRole("button", { name: `${due}: no date, change` })
@@ -121,7 +128,7 @@ describeE2E("note properties", () => {
     await page.getByPlaceholder("Title").waitFor();
     await openProperties(page);
     await drawer(page).getByLabel("Property name", { exact: true }).fill(due);
-    await drawer(page).getByRole("radio", { name: "Date" }).click();
+    await pickType(page, "Date");
     await drawer(page).getByRole("button", { name: "Add", exact: true }).click();
     await drawer(page)
       .getByRole("button", { name: `${due}: no date, change` })
@@ -131,7 +138,7 @@ describeE2E("note properties", () => {
       .getByRole("button", { name: longDate("2026-12-20"), exact: true })
       .click();
     await drawer(page).getByLabel("Property name", { exact: true }).fill(cat);
-    await drawer(page).getByRole("radio", { name: "Text" }).click();
+    await pickType(page, "Text");
     await drawer(page).getByRole("button", { name: "Add", exact: true }).click();
     await drawer(page).getByLabel(cat, { exact: true }).fill("food");
     await page.keyboard.press("Escape");

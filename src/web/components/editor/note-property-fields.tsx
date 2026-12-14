@@ -5,6 +5,7 @@ import { useState } from "react";
 import { currencyCodes, readValue } from "@/shared/properties";
 import { Button } from "@/web/components/shell/button";
 import { ChoicePicker, type PickerWords } from "@/web/components/shell/choice-picker";
+import { GROUP_INPUT, InputGroup } from "@/web/components/shell/input-group";
 import { Input } from "@/web/components/shell/text-input";
 import { lastCurrency, rememberCurrency } from "@/web/lib/editor-prefs";
 
@@ -86,8 +87,9 @@ export function MoneyField({
   const amount = numberOf(typed);
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <div className="flex min-w-0 items-center gap-2">
+      <InputGroup>
         <ChoicePicker
+          variant="addon"
           words={{ ...CURRENCY_WORDS, label: `${name} currency` }}
           choices={CURRENCY_CHOICES}
           value={currency}
@@ -101,11 +103,11 @@ export function MoneyField({
           aria-label={name}
           aria-invalid={typed.trim() !== "" && amount === null}
           inputMode="decimal"
-          className="h-9 min-w-0 flex-1"
+          className={GROUP_INPUT}
           value={typed}
           onValueChange={onChange}
         />
-      </div>
+      </InputGroup>
       {amount !== null && (
         // Its own line under the controls: the amount never wraps the row.
         <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">

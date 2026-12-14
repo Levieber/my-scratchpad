@@ -4,17 +4,26 @@ import { useState } from "react";
 import type { PropertyUse, Value } from "@/shared/properties";
 import { Suggestions, MAX_SUGGESTIONS } from "@/web/components/editor/note-property-fields";
 import { Button } from "@/web/components/shell/button";
-import { Segmented, SegmentedItem } from "@/web/components/shell/choice";
+import { ChoicePicker } from "@/web/components/shell/choice-picker";
+import { GROUP_INPUT, InputGroup } from "@/web/components/shell/input-group";
 import { Input } from "@/web/components/shell/text-input";
 
 export type Kind = Value["type"];
 
-const KINDS: { kind: Kind; label: string }[] = [
-  { kind: "text", label: "Text" },
-  { kind: "number", label: "Number" },
-  { kind: "money", label: "Money" },
-  { kind: "date", label: "Date" },
+const KINDS: { id: Kind; label: string }[] = [
+  { id: "text", label: "Text" },
+  { id: "number", label: "Number" },
+  { id: "money", label: "Money" },
+  { id: "date", label: "Date" },
 ];
+
+const TYPE_WORDS = {
+  label: "Type",
+  pick: "Pick a type",
+  find: "Find a type",
+  list: "Types",
+  missing: "No type is called",
+};
 
 /** A property's name as a tag spells it: no colons or commas, which separate names and values. */
 const nameOf = (text: string) => text.trim().toLowerCase().replace(/[:,]/g, "").trim();
@@ -46,13 +55,24 @@ export function AddProperty({
       }}
     >
       <div className="flex items-center gap-2">
-        <Input
-          aria-label="Property name"
-          placeholder="Add property…"
-          className="h-9 min-w-0 flex-1"
-          value={text}
-          onValueChange={setText}
-        />
+        <InputGroup className="flex-1">
+          <Input
+            aria-label="Property name"
+            placeholder="Add property…"
+            className={GROUP_INPUT}
+            value={text}
+            onValueChange={setText}
+          />
+          {name && !existing && (
+            <ChoicePicker
+              variant="addon"
+              words={TYPE_WORDS}
+              choices={KINDS.map((k) => ({ id: k.id, label: k.label }))}
+              value={askedKind}
+              onValueChange={(next) => setAskedKind(next as Kind)}
+            />
+          )}
+        </InputGroup>
         <Button type="submit" variant="outline" size="sm" className="h-9" disabled={!name}>
           Add
         </Button>
@@ -62,19 +82,6 @@ export function AddProperty({
         items={matches.map((p) => p.name)}
         onPick={(picked) => setText(picked)}
       />
-      {name && !existing && (
-        <Segmented<Kind>
-          aria-label="Type"
-          value={askedKind}
-          onValueChange={(next) => setAskedKind(next)}
-        >
-          {KINDS.map((k) => (
-            <SegmentedItem key={k.kind} value={k.kind}>
-              {k.label}
-            </SegmentedItem>
-          ))}
-        </Segmented>
-      )}
     </form>
   );
 }

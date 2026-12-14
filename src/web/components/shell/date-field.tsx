@@ -68,7 +68,10 @@ export function DateField({
         render={
           <Button
             variant="outline"
-            className={cn("h-9 min-w-0 justify-start font-normal tabular-nums", className)}
+            className={cn(
+              "h-9 min-w-0 justify-start rounded-md border-input bg-transparent font-normal tabular-nums shadow-xs dark:bg-input/15",
+              className,
+            )}
             aria-label={`${label}: ${value ? longDate(value) : "no date"}, change`}
           />
         }
