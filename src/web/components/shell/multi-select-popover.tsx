@@ -122,7 +122,8 @@ export function MultiSelectPopover({
                 value={o.value}
                 disabled={o.disabled}
                 size="sm"
-                className="w-full justify-start gap-2 font-normal"
+                // No transition: an animated ring trails behind the arrow keys.
+                className="w-full justify-start gap-2 font-normal transition-none"
               >
                 <CheckIcon
                   aria-hidden="true"

@@ -104,7 +104,7 @@ export function CalendarDays({
                       variant={iso === value ? "default" : "ghost"}
                       size="icon-sm"
                       tabIndex={iso === focused ? 0 : -1}
-                      className="font-normal tabular-nums"
+                      className="font-normal tabular-nums transition-none"
                       aria-label={formatLongDate(iso, locale)}
                       aria-current={iso === value ? "date" : undefined}
                       onFocus={() => onFocusDay(iso)}
