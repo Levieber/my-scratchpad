@@ -1,0 +1,149 @@
+import { ArrowLeftIcon, ComponentIcon, FileCodeIcon, LayoutTemplateIcon } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+
+import { devRouteOf } from "@/shared/pages";
+import { ComponentsView } from "@/web/components/dev/components-view";
+import { PrototypesView } from "@/web/components/dev/prototypes-view";
+import { PROTOTYPES, prototypeBySlug } from "@/web/components/dev/prototypes/registry";
+import { TooltipProvider } from "@/web/components/shell/hint";
+import { MetaBadge } from "@/web/components/shell/meta-badge";
+import { RailGroup } from "@/web/components/shell/rail-group";
+import { RailItem } from "@/web/components/shell/rail-item";
+import { ThemeSwitcher } from "@/web/components/shell/theme-switcher";
+import { Toaster } from "@/web/components/shell/toaster";
+import { Workspace, WorkspaceRail } from "@/web/components/shell/workspace-rail";
+import { useStore } from "@/web/hooks/store.hook";
+import { theme } from "@/web/lib/theme";
+
+const readLocation = () => ({ pathname: location.pathname, search: location.search });
+
+/**
+ * Dev-only workbench (`/_dev/components`, `/_dev/prototypes`, `/_dev/prototypes/<slug>`).
+ * Never reaches production builds: main.tsx gates the lazy import behind `NODE_ENV !== "production"`.
+ */
+export function DevWorkbench() {
+  const chosen = useStore(theme);
+  const [loc, setLoc] = useState(readLocation);
+  const [protosOpen, setProtosOpen] = useState(true);
+
+  const navigate = useCallback((path: string) => {
+    if (path !== `${location.pathname}${location.search}`) {
+      history.pushState(null, "", path);
+    }
+    setLoc(readLocation());
+  }, []);
+
+  useEffect(() => {
+    const onPop = () => setLoc(readLocation());
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  const parsed = devRouteOf(loc.pathname) ?? { view: "components" as const };
+
+  // `/_dev` lands on `/_dev/components` cleanly without an extra history entry.
+  useEffect(() => {
+    if (parsed.view === "index") {
+      history.replaceState(null, "", `/_dev/components${loc.search}`);
+    }
+  }, [parsed.view, loc.search]);
+
+  const active = parsed.view === "index" ? { view: "components" as const } : parsed;
+  const bare = new URLSearchParams(loc.search).get("bare") === "1";
+  const prototypeEntry =
+    active.view === "prototypes" && active.slug ? prototypeBySlug(active.slug) : undefined;
+  const fullscreen =
+    active.view === "prototypes" && (bare || prototypeEntry?.frame === "fullscreen");
+
+  const content =
+    active.view === "prototypes" ? (
+      <PrototypesView slug={active.slug} bare={fullscreen} onNavigate={navigate} />
+    ) : (
+      <ComponentsView onNavigate={navigate} />
+    );
+
+  return (
+    <TooltipProvider delay={400}>
+      <div className="h-dvh pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
+        {fullscreen ? (
+          content
+        ) : (
+          <Workspace>
+            <WorkspaceRail
+              header={
+                <div className="flex items-center justify-between gap-2 px-1">
+                  <span className="truncate text-sm font-semibold">Workbench</span>
+                  <MetaBadge variant="secondary">dev</MetaBadge>
+                </div>
+              }
+              lead={
+                <RailGroup>
+                  <RailItem
+                    href="/_dev/components"
+                    icon={<ComponentIcon />}
+                    current={active.view === "components"}
+                    onNavigate={() => navigate("/_dev/components")}
+                  >
+                    Components
+                  </RailItem>
+                  <RailItem
+                    href="/_dev/prototypes"
+                    icon={<LayoutTemplateIcon />}
+                    count={PROTOTYPES.length}
+                    current={active.view === "prototypes" && active.slug === null}
+                    onNavigate={() => navigate("/_dev/prototypes")}
+                  >
+                    Prototypes
+                  </RailItem>
+                </RailGroup>
+              }
+              utilities={
+                <RailItem href="/" icon={<ArrowLeftIcon />}>
+                  Back to app
+                </RailItem>
+              }
+              footer={
+                <div className="flex items-center justify-between gap-2">
+                  <span>Dev only</span>
+                  <ThemeSwitcher />
+                </div>
+              }
+            >
+              <RailGroup
+                label="Prototypes"
+                count={PROTOTYPES.length}
+                open={protosOpen}
+                onOpenChange={setProtosOpen}
+              >
+                {PROTOTYPES.map((entry) => {
+                  const href = `/_dev/prototypes/${encodeURIComponent(entry.slug)}`;
+                  return (
+                    <RailItem
+                      key={entry.slug}
+                      href={href}
+                      icon={<FileCodeIcon />}
+                      current={active.view === "prototypes" && active.slug === entry.slug}
+                      onNavigate={() => navigate(href)}
+                    >
+                      {entry.title}
+                    </RailItem>
+                  );
+                })}
+              </RailGroup>
+            </WorkspaceRail>
+            {content}
+          </Workspace>
+        )}
+      </div>
+      <Toaster
+        theme={chosen}
+        position="bottom-center"
+        mobileOffset={{
+          bottom: "max(16px, env(safe-area-inset-bottom))",
+          left: "max(16px, env(safe-area-inset-left))",
+          right: "max(16px, env(safe-area-inset-right))",
+        }}
+      />
+    </TooltipProvider>
+  );
+}

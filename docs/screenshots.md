@@ -58,6 +58,26 @@ What makes a good set:
 - **Real-looking notes**: a few with tags, a checklist, a note by an agent (`api(..., "claude-code")`). Never a person's real data.
 - **Short viewports for small things**: a dialog or a short page in 1280×800 is mostly empty space; lower `height` instead of cropping by hand.
 
+## Prototypes
+
+Issue prototypes can be built directly with the real design layer (`src/web/components/shell/`) and Warm Notebook tokens inside the dev workbench instead of ad-hoc static sketches:
+
+1. Inspect existing primitives and their states at `/_dev/components` during `bun run dev`.
+2. Copy `src/web/components/dev/prototypes/starter.tsx` to a new file under `src/web/components/dev/prototypes/`, build the screen with made-up data (never touching a real database), and register `{ slug, title, description, Component }` in `src/web/components/dev/prototypes/registry.ts` (set `frame: "fullscreen"` if the prototype renders its own `Workspace`).
+3. Inspect it live at `/_dev/prototypes/<slug>` (or browse the index at `/_dev/prototypes`), and shoot it with `scripts/screenshots.ts` — no `seed` is needed, and appending `?bare=1` hides the workbench rail:
+
+```ts
+export default {
+  shots: [
+    { name: "proto-desktop", path: "/_dev/prototypes/starter?bare=1" },
+    { name: "proto-dark", path: "/_dev/prototypes/starter?bare=1", dark: true },
+    { name: "proto-phone", path: "/_dev/prototypes/starter?bare=1", width: 390, height: 844 },
+  ],
+};
+```
+
+Remove the temporary prototype entry once its feature ships.
+
 ## A busy workspace
 
 `bun run screenshots:busy` shoots the app as a year of use leaves it: a rail, lists, boards and headers that hold far more than a scenario's few notes (`scripts/busy-screenshots.ts`, on the seed the busy tests use, `test/e2e/busy-seed.ts`). It writes to `dist/busy-screenshots/`, which git ignores and each run empties first.

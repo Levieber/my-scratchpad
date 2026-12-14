@@ -1,0 +1,153 @@
+import {
+  ChevronRightIcon,
+  ExternalLinkIcon,
+  InfoIcon,
+  PlusIcon,
+  SearchIcon,
+  Share2Icon,
+  Trash2Icon,
+} from "lucide-react";
+import { useState } from "react";
+
+import { ShowcaseCard, StateRow } from "@/web/components/dev/workbench-frame";
+import { Button, LinkButton } from "@/web/components/shell/button";
+import { DisclosureButton } from "@/web/components/shell/disclosure-button";
+import { Hint, Kbd } from "@/web/components/shell/hint";
+import { IconButton } from "@/web/components/shell/icon-button";
+import { PageSection } from "@/web/components/shell/page";
+import { QuietButton, QuietLink, QuietLinkButton } from "@/web/components/shell/quiet";
+import { ShowAll } from "@/web/components/shell/show-all";
+import { cn } from "@/web/lib/utils";
+
+export function ActionsSection() {
+  const [expanded, setExpanded] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+
+  return (
+    <PageSection
+      id="actions"
+      title="Actions & links"
+      description="Buttons, icon actions, disclosures, quiet chrome links, and keyboard hints."
+    >
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <ShowcaseCard title="Button & LinkButton" note="variants, sizes, destructive, disabled">
+          <StateRow label="Variants">
+            <Button>Primary</Button>
+            <Button variant="outline">Outline</Button>
+            <Button variant="secondary">Secondary</Button>
+            <Button variant="ghost">Ghost</Button>
+            <Button variant="link">Link</Button>
+            <LinkButton href="/_dev/prototypes" variant="outline">
+              <ExternalLinkIcon />
+              LinkButton
+            </LinkButton>
+          </StateRow>
+          <StateRow label="Destructive">
+            <Button destructive>
+              <Trash2Icon />
+              Delete
+            </Button>
+            <Button variant="outline" destructive>
+              Revoke link
+            </Button>
+            <Button variant="ghost" destructive>
+              Remove
+            </Button>
+          </StateRow>
+          <StateRow label="Sizes & disabled">
+            <Button variant="outline" size="xs">
+              Extra small
+            </Button>
+            <Button variant="outline" size="sm">
+              Small
+            </Button>
+            <Button variant="outline" size="default">
+              Default
+            </Button>
+            <Button variant="outline" size="lg">
+              Large
+            </Button>
+            <Button disabled>Disabled primary</Button>
+            <Button variant="outline" disabled>
+              Disabled outline
+            </Button>
+          </StateRow>
+        </ShowcaseCard>
+
+        <ShowcaseCard title="IconButton & Hint" note="default, destructive, disabled, keys">
+          <StateRow label="Icon buttons with tooltips">
+            <IconButton label="New note" keys="Ctrl+Alt+N">
+              <PlusIcon />
+            </IconButton>
+            <IconButton label="Search notes" variant="outline" keys="Mod+K">
+              <SearchIcon />
+            </IconButton>
+            <IconButton label="Share note" variant="outline">
+              <Share2Icon />
+            </IconButton>
+            <IconButton label="Delete item" destructive>
+              <Trash2Icon />
+            </IconButton>
+            <IconButton label="Disabled icon action" disabled>
+              <InfoIcon />
+            </IconButton>
+          </StateRow>
+          <StateRow label="Hint & Kbd">
+            <Hint label="Focus search" keys="Mod+K">
+              <Button variant="outline" size="sm">
+                Hover or focus for hint
+              </Button>
+            </Hint>
+            <span className="inline-flex items-center gap-1 text-caption text-muted-foreground">
+              Shortcut: <Kbd>Ctrl</Kbd> <Kbd>K</Kbd>
+            </span>
+          </StateRow>
+        </ShowcaseCard>
+
+        <ShowcaseCard title="DisclosureButton & ShowAll" note="collapsed, expanded">
+          <StateRow label="Interactive disclosure">
+            <DisclosureButton
+              size="sm"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((v) => !v)}
+            >
+              <ChevronRightIcon className={cn("transition-transform", expanded && "rotate-90")} />
+              {expanded ? "Hide details" : "Show details"}
+            </DisclosureButton>
+            <DisclosureButton
+              label="Toggle branch preview"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((v) => !v)}
+            >
+              <ChevronRightIcon className={cn("transition-transform", expanded && "rotate-90")} />
+            </DisclosureButton>
+            <DisclosureButton size="sm" aria-expanded={false} disabled>
+              Disabled disclosure
+            </DisclosureButton>
+          </StateRow>
+          {expanded && (
+            <p className="text-caption text-muted-foreground">
+              Disclosure content stays flat while expanded (`aria-expanded=&quot;true&quot;`).
+            </p>
+          )}
+          <StateRow label="ShowAll">
+            <ShowAll all="Show all 12 items" open={showAll} onOpenChange={setShowAll} />
+            <ShowAll all="Show all 8 spaces" open onOpenChange={() => {}} />
+          </StateRow>
+        </ShowcaseCard>
+
+        <ShowcaseCard title="Quiet links & buttons" note="chrome links, muted actions">
+          <StateRow label="QuietLink, QuietLinkButton & QuietButton">
+            <QuietLink href="/_dev/prototypes">QuietLink to prototypes</QuietLink>
+            <QuietLinkButton onClick={() => {}}>QuietLinkButton action</QuietLinkButton>
+            <QuietButton>
+              <PlusIcon />
+              QuietButton
+            </QuietButton>
+            <QuietButton disabled>Disabled quiet</QuietButton>
+          </StateRow>
+        </ShowcaseCard>
+      </div>
+    </PageSection>
+  );
+}

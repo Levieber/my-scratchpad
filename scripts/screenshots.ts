@@ -41,6 +41,8 @@ export type Scenario<S = unknown> = {
   /** Writes the notes the shots show; what it returns is handed to `shots`. */
   seed?: (api: Api) => Promise<S>;
   shots: Shot[] | ((seeded: S) => Shot[]);
+  /** Run the server in development mode (auto-enabled when any static shot path starts with `/_dev`). */
+  dev?: boolean;
 };
 
 /** The system Chrome (no download), or CHROME. */
@@ -50,10 +52,17 @@ function requireChrome() {
   return found;
 }
 
+const needsDev = <S>(scenario: Scenario<S>) =>
+  Boolean(scenario.dev) ||
+  (Array.isArray(scenario.shots) &&
+    scenario.shots.some(
+      (s) => typeof s.path === "string" && (s.path === "/_dev" || s.path.startsWith("/_dev/")),
+    ));
+
 /** Runs `scenario` and saves each shot as `<out>/<name>.png`; answers the files written. */
 export async function shoot<S>(scenario: Scenario<S>, out: string): Promise<string[]> {
   mkdirSync(out, { recursive: true });
-  const server = await testServer();
+  const server = await testServer({ development: needsDev(scenario) });
   const api = apiOn(server.url);
   const browser = await chromium.launch({ executablePath: requireChrome() });
   const written: string[] = [];

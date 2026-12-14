@@ -1,0 +1,168 @@
+import { PlusIcon } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { ChipToggle } from "@/web/components/shell/chip";
+import { MultiChoice, Segmented, SegmentedItem } from "@/web/components/shell/choice";
+import { ClickableCard, CoverButton } from "@/web/components/shell/clickable-card";
+import { ListMessage } from "@/web/components/shell/list-message";
+import { MetaBadge } from "@/web/components/shell/meta-badge";
+import { Page, PageHeader, PageSection, PageToolbar } from "@/web/components/shell/page";
+import { Row } from "@/web/components/shell/row";
+import { RailToggle } from "@/web/components/shell/workspace-rail";
+
+type Status = "all" | "active" | "done";
+
+type SampleItem = {
+  id: string;
+  title: string;
+  summary: string;
+  status: Exclude<Status, "all">;
+  tags: string[];
+  author?: string;
+  updated: string;
+};
+
+const ITEMS: SampleItem[] = [
+  {
+    id: "p1",
+    title: "Warm Notebook tokens",
+    summary: "Audit contrast ratios across light and dark surfaces before shipping new pickers.",
+    status: "active",
+    tags: ["design", "a11y"],
+    author: "claude-code",
+    updated: "12m ago",
+  },
+  {
+    id: "p2",
+    title: "Release checklist",
+    summary: "Verify database backup, changelog summary, and mobile smoke tests.",
+    status: "active",
+    tags: ["ops"],
+    updated: "2h ago",
+  },
+  {
+    id: "p3",
+    title: "Calendar keyboard navigation",
+    summary: "Arrow keys step through UTC days and Enter closes the popover onto the trigger.",
+    status: "done",
+    tags: ["design", "a11y"],
+    author: "codex",
+    updated: "Yesterday",
+  },
+];
+
+const TAGS = ["design", "a11y", "ops"] as const;
+
+export type PrototypeProps = {
+  /** True when rendered without the workbench rail (e.g. `?bare=1` for clean screenshots). */
+  bare?: boolean;
+};
+
+/**
+ * Sample starter prototype: copy and adapt this file to build a live issue prototype with real
+ * `components/shell/` primitives, Warm Notebook tokens, and made-up data.
+ */
+export function StarterPrototype({ bare = false }: PrototypeProps) {
+  const [status, setStatus] = useState<Status>("all");
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [current, setCurrent] = useState("p1");
+
+  const visible = ITEMS.filter(
+    (item) =>
+      (status === "all" || item.status === status) &&
+      selectedTags.every((tag) => item.tags.includes(tag)),
+  );
+
+  return (
+    <Page
+      width="wide"
+      header={
+        <PageHeader
+          leading={bare ? undefined : <RailToggle />}
+          title="Project brief"
+          actions={[
+            { value: "export", label: "Export brief" },
+            { value: "new", label: "New item", short: "New", icon: <PlusIcon />, primary: true },
+          ]}
+          onAction={(action) => toast(`Sample action: ${action}`)}
+        />
+      }
+      toolbar={
+        <PageToolbar aria-label="Sample filters">
+          <div className="flex flex-wrap items-center gap-2">
+            <Segmented<Status> aria-label="Status" value={status} onValueChange={setStatus}>
+              <SegmentedItem value="all">All</SegmentedItem>
+              <SegmentedItem value="active">Active</SegmentedItem>
+              <SegmentedItem value="done">Done</SegmentedItem>
+            </Segmented>
+            <MultiChoice
+              aria-label="Tags"
+              value={selectedTags}
+              onValueChange={setSelectedTags}
+              spacing={1.5}
+              className="flex-wrap"
+            >
+              {TAGS.map((tag) => (
+                <ChipToggle key={tag} value={tag}>
+                  #{tag}
+                </ChipToggle>
+              ))}
+            </MultiChoice>
+          </div>
+        </PageToolbar>
+      }
+    >
+      <PageSection
+        id="highlights"
+        title="Highlights"
+        description="Sample cards showing Warm Notebook layout, equal heights, and bottom-anchored metadata."
+      >
+        {visible.length === 0 ? (
+          <ListMessage>No matches.</ListMessage>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {visible.map((item) => (
+              <ClickableCard key={item.id} current={current === item.id} className="gap-2 p-3">
+                <CoverButton onClick={() => setCurrent(item.id)}>{item.title}</CoverButton>
+                <p className="text-caption text-muted-foreground">{item.summary}</p>
+                <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-2">
+                  {item.tags.map((tag) => (
+                    <MetaBadge key={tag} variant="muted">
+                      #{tag}
+                    </MetaBadge>
+                  ))}
+                </div>
+                <div className="flex items-center justify-between border-t border-border pt-2 text-xs text-muted-foreground">
+                  {item.author ? (
+                    <MetaBadge variant="secondary">{item.author}</MetaBadge>
+                  ) : (
+                    <span>You</span>
+                  )}
+                  <span className="tabular-nums">{item.updated}</span>
+                </div>
+              </ClickableCard>
+            ))}
+          </div>
+        )}
+      </PageSection>
+
+      <PageSection id="activity" title="Recent notes">
+        <div className="flex flex-col gap-1">
+          {ITEMS.map((item) => (
+            <Row
+              key={item.id}
+              current={current === item.id}
+              className="relative flex items-center justify-between gap-2 p-2.5"
+            >
+              <CoverButton onClick={() => setCurrent(item.id)}>{item.title}</CoverButton>
+              <span className="flex-none text-xs text-muted-foreground tabular-nums">
+                {item.updated}
+              </span>
+            </Row>
+          ))}
+        </div>
+      </PageSection>
+    </Page>
+  );
+}
