@@ -1,21 +1,28 @@
-// Follows what the PWA reads from its dictionary, through the syntax tree: `t.section.key` from the
-// `t` of src/web/lib/lang, or `dictionary.web.section.key`.
+// Follows what the code reads from the PWA's texts and the activity log's, through the syntax tree:
+// `t.section.key` from the `t` of src/web/lib/lang, `dictionary.web.…` or `dictionary.activity.…`,
+// and the activity words where src/shared/activity.ts reads them.
 import { parseSync } from "oxc-parser";
 
 type Node = { type: string; [key: string]: unknown };
 
-/** The local names a file imports `t` and `dictionary` by: no other `t` is the dictionary. */
-function imported(body: Node[]): Map<string, string> {
-  const names = new Map<string, string>();
+/** What a local name stands for: the path into the dictionary it starts from. */
+type Roots = Record<string, string[]>;
+
+/** The names a file imports the dictionary by, and what each stands for. */
+function imported(body: Node[]): Roots {
+  const at: Record<string, Roots> = {
+    "@/web/lib/lang": { t: ["web"], dictionary: [] },
+    "@/shared/i18n/en/activity": { activity: ["activity"] },
+  };
+  const roots: Roots = {};
   for (const node of body) {
-    if ((node["source"] as { value?: string } | undefined)?.value !== "@/web/lib/lang") continue;
-    for (const s of (node["specifiers"] as Node[] | undefined) ?? [])
-      names.set(
-        (s["local"] as { name: string }).name,
-        (s["imported"] as { name?: string } | undefined)?.name ?? "",
-      );
+    const names = at[(node["source"] as { value?: string } | undefined)?.value ?? ""];
+    for (const s of (names && (node["specifiers"] as Node[] | undefined)) ?? []) {
+      const path = names![(s["imported"] as { name?: string } | undefined)?.name ?? ""];
+      if (path) roots[(s["local"] as { name: string }).name] = path;
+    }
   }
-  return names;
+  return roots;
 }
 
 const FUNCTION = /Function(Expression|Declaration)$/;
@@ -41,13 +48,15 @@ function chain(node: Node): { root: string; names: string[] } | undefined {
 
 /**
  * The paths `source` reads from the dictionary, each as far as it is spelled out: a path that stops
- * at a section (`t.status`, `t.views.layouts[key]`) reads all of it.
+ * at a section (`t.status`, `t.views.layouts[key]`) reads all of it. `params` are names the file
+ * takes the dictionary by without importing it.
  */
-export function reads(path: string, source: string): string[][] {
+export function reads(path: string, source: string, params: Roots = {}): string[][] {
   const { program, errors } = parseSync(path, source);
   if (errors.length) throw new Error(`${path}: ${errors[0]!.message}`);
   const found: string[][] = [];
-  const names = imported(program.body as unknown as Node[]);
+  const imports = imported(program.body as unknown as Node[]);
+  const roots = { ...params, ...imports };
 
   const walk = (node: unknown): void => {
     if (Array.isArray(node)) {
@@ -56,7 +65,7 @@ export function reads(path: string, source: string): string[][] {
     }
     if (!node || typeof node !== "object" || !("type" in node)) return;
     const n = node as Node;
-    if (n.type === "ImportDeclaration" || [...names.keys()].some((name) => declares(n, name)))
+    if (n.type === "ImportDeclaration" || Object.keys(imports).some((name) => declares(n, name)))
       return;
     // Names that are spelled like a read and aren't one.
     if ((n.type === "Property" && !n["computed"]) || n.type === "JSXAttribute") {
@@ -65,10 +74,12 @@ export function reads(path: string, source: string): string[][] {
     }
     if (n.type.startsWith("TS") && !n["expression"]) return;
     const read = chain(n);
-    const root = read && names.get(read.root);
-    if (read && root === "t") found.push(read.names);
-    else if (read && root === "dictionary" && read.names[0] === "web")
-      found.push(read.names.slice(1));
+    if (read && Object.hasOwn(roots, read.root)) {
+      const full = [...roots[read.root]!, ...read.names];
+      // Handed on whole, they don't count as all read: the dictionary goes to `wordError`, which
+      // reads its errors, and the activity words to src/shared/activity.ts, whose reads are followed.
+      if (full.length > 0 && !(full.length === 1 && full[0] === "activity")) found.push(full);
+    }
     if (read) {
       // The chain is taken whole; a worked-out key may still read something itself.
       for (let at = n; at.type === "MemberExpression"; at = at["object"] as Node)
@@ -98,7 +109,8 @@ export function unread(dictionary: object, paths: string[][]): string[] {
       value = (value as Record<string, unknown>)[name];
       at.push(name);
     }
-    used.add(at.join("."));
+    // One that leads outside, such as to the errors, reads nothing here.
+    if (at.length > 0 || path.length === 0) used.add(at.join("."));
   }
   return texts.filter(
     (text) => ![...used].some((read) => !read || text === read || text.startsWith(`${read}.`)),
