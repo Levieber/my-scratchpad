@@ -1,9 +1,22 @@
-import { EllipsisIcon, PinIcon, Share2Icon, Trash2Icon } from "lucide-react";
+import { EllipsisIcon, ExternalLinkIcon, PinIcon, Share2Icon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 
 import { OverlayModalsCard } from "@/web/components/dev/sections/overlay-modals";
 import { ShowcaseCard, StateRow } from "@/web/components/dev/workbench-frame";
 import { Button } from "@/web/components/shell/button";
+import {
+  ContextMenu,
+  ContextMenuCheckboxItem,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuRadioGroup,
+  ContextMenuRadioItem,
+  ContextMenuSeparator,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
+  ContextMenuTrigger,
+} from "@/web/components/shell/context-menu";
 import { FormField } from "@/web/components/shell/form-field";
 import {
   Menu,
@@ -99,6 +112,43 @@ export function OverlaysSection() {
                 <MenuItem value="row-open">Open</MenuItem>
               </MenuContent>
             </Menu>
+          </StateRow>
+
+          <StateRow label="Context menu (right-click, Shift+right-click for native)">
+            <ContextMenu onAction={setLastAction}>
+              <ContextMenuTrigger className="w-full rounded-lg border border-dashed border-border bg-muted/40 px-3 py-2 text-caption text-muted-foreground">
+                Right-click anywhere on this surface
+              </ContextMenuTrigger>
+              <ContextMenuContent className="w-auto min-w-44">
+                <ContextMenuItem value="ctx-open-tab">
+                  <ExternalLinkIcon />
+                  Open in new tab
+                </ContextMenuItem>
+                <ContextMenuSeparator />
+                <ContextMenuItem value="ctx-pin">
+                  <PinIcon />
+                  Pin note
+                </ContextMenuItem>
+                <ContextMenuCheckboxItem value={refFlag} onValueChange={setRefFlag}>
+                  Mark as reference
+                </ContextMenuCheckboxItem>
+                <ContextMenuSub>
+                  <ContextMenuSubTrigger>Move to column</ContextMenuSubTrigger>
+                  <ContextMenuSubContent>
+                    <ContextMenuRadioGroup value={column} onValueChange={setColumn}>
+                      <ContextMenuRadioItem value="todo">To do</ContextMenuRadioItem>
+                      <ContextMenuRadioItem value="doing">In progress</ContextMenuRadioItem>
+                      <ContextMenuRadioItem value="done">Done</ContextMenuRadioItem>
+                    </ContextMenuRadioGroup>
+                  </ContextMenuSubContent>
+                </ContextMenuSub>
+                <ContextMenuSeparator />
+                <ContextMenuItem value="ctx-delete" destructive>
+                  <Trash2Icon />
+                  Delete note
+                </ContextMenuItem>
+              </ContextMenuContent>
+            </ContextMenu>
           </StateRow>
 
           <StateRow label="Popover">

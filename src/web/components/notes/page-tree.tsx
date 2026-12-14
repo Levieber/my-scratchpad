@@ -2,7 +2,7 @@ import { ChevronRightIcon, FileTextIcon, FolderIcon } from "lucide-react";
 
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { ListEnd } from "@/web/components/notes/list-end";
-import { NoteMenu } from "@/web/components/notes/note-menu";
+import { NoteContextMenu, NoteMenu } from "@/web/components/notes/note-menu";
 import { AuthorBadge, NoteMarks } from "@/web/components/notes/note-meta";
 import { NoteOpen } from "@/web/components/notes/note-open";
 import { DisclosureButton } from "@/web/components/shell/disclosure-button";
@@ -101,53 +101,65 @@ function PageNode({
   const open = usePageOpen(n.id) && editable;
   const current = currentId === n.id;
   const Icon = n.subpages > 0 ? FolderIcon : FileTextIcon;
+  const rowStyle = { "--depth": Math.min(depth, 6) } as React.CSSProperties;
+  const rowClass =
+    "ml-[calc(var(--depth)*1.5rem)] flex items-center gap-1 py-0.5 pr-1 pl-1 max-wide:ml-[calc(var(--depth)*0.75rem)]";
+  const rowContent = (
+    <>
+      {editable && n.subpages > 0 ? (
+        <Hint label={open ? "Hide the pages under it" : "Show the pages under it"}>
+          <DisclosureButton
+            size="icon-sm"
+            className="text-muted-foreground"
+            aria-expanded={open}
+            aria-label={`${open ? "Close" : "Open"} the pages under "${n.title}"`}
+            onClick={() => togglePage(n.id)}
+          >
+            <ChevronRightIcon className={cn("transition-transform", open && "rotate-90")} />
+          </DisclosureButton>
+        </Hint>
+      ) : (
+        // Lined up with the pages that can open; a shared note's open none.
+        editable && <span className="size-8 flex-none" />
+      )}
+      {/* Beside the title on a wide screen; under it on a phone, so a title keeps its room. */}
+      <div className="flex min-w-0 flex-1 items-center gap-x-2 max-wide:flex-wrap">
+        <NoteOpen
+          note={n}
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-sm wrap-anywhere focus-ring-inset max-wide:basis-full"
+          aria-current={current}
+        >
+          <Icon className="size-4 flex-none text-muted-foreground" aria-hidden="true" />
+          <span className={cn("min-w-0", (current || depth === 0) && "font-semibold")}>
+            <NoteMarks note={n} inPinned={false} />
+            {n.title}
+          </span>
+        </NoteOpen>
+        {/* How many pages are under it, or, with none, when it last changed. */}
+        <span className="flex flex-none items-center gap-1.5 text-xs text-muted-foreground tabular-nums max-wide:pb-1.5 max-wide:pl-7.5">
+          <AuthorBadge note={n} />
+          {n.subpages > 0 ? plural(n.subpages, "page", "pages") : ago(n.updated_at)}
+        </span>
+      </div>
+      {editable && <NoteMenu note={n} />}
+    </>
+  );
   return (
     <li>
-      <Row
-        framed
-        current={current}
-        // Each level a framed row inset under its page; deep trees stop indenting past a few
-        // levels, so a phone keeps room for the title.
-        style={{ "--depth": Math.min(depth, 6) } as React.CSSProperties}
-        className="ml-[calc(var(--depth)*1.5rem)] flex items-center gap-1 py-0.5 pr-1 pl-1 max-wide:ml-[calc(var(--depth)*0.75rem)]"
-      >
-        {editable && n.subpages > 0 ? (
-          <Hint label={open ? "Hide the pages under it" : "Show the pages under it"}>
-            <DisclosureButton
-              size="icon-sm"
-              className="text-muted-foreground"
-              aria-expanded={open}
-              aria-label={`${open ? "Close" : "Open"} the pages under "${n.title}"`}
-              onClick={() => togglePage(n.id)}
-            >
-              <ChevronRightIcon className={cn("transition-transform", open && "rotate-90")} />
-            </DisclosureButton>
-          </Hint>
-        ) : (
-          // Lined up with the pages that can open; a shared note's open none.
-          editable && <span className="size-8 flex-none" />
-        )}
-        {/* Beside the title on a wide screen; under it on a phone, so a title keeps its room. */}
-        <div className="flex min-w-0 flex-1 items-center gap-x-2 max-wide:flex-wrap">
-          <NoteOpen
-            note={n}
-            className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-sm wrap-anywhere focus-ring-inset max-wide:basis-full"
-            aria-current={current}
-          >
-            <Icon className="size-4 flex-none text-muted-foreground" aria-hidden="true" />
-            <span className={cn("min-w-0", (current || depth === 0) && "font-semibold")}>
-              <NoteMarks note={n} inPinned={false} />
-              {n.title}
-            </span>
-          </NoteOpen>
-          {/* How many pages are under it, or, with none, when it last changed. */}
-          <span className="flex flex-none items-center gap-1.5 text-xs text-muted-foreground tabular-nums max-wide:pb-1.5 max-wide:pl-7.5">
-            <AuthorBadge note={n} />
-            {n.subpages > 0 ? plural(n.subpages, "page", "pages") : ago(n.updated_at)}
-          </span>
-        </div>
-        {editable && <NoteMenu note={n} />}
-      </Row>
+      {editable ? (
+        <NoteContextMenu
+          note={n}
+          // Each level a framed row inset under its page; deep trees stop indenting past a few
+          // levels, so a phone keeps room for the title.
+          render={<Row framed current={current} style={rowStyle} className={rowClass} />}
+        >
+          {rowContent}
+        </NoteContextMenu>
+      ) : (
+        <Row framed current={current} style={rowStyle} className={rowClass}>
+          {rowContent}
+        </Row>
+      )}
       {open && (
         <ul className="mt-1.5 flex flex-col gap-1.5">
           <Branch parent={n.id} depth={depth + 1} currentId={currentId} />

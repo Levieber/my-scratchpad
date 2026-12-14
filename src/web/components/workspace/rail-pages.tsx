@@ -1,5 +1,6 @@
 import { ChevronRightIcon, FileTextIcon, FolderIcon } from "lucide-react";
 
+import { NoteContextMenu, NoteMenu } from "@/web/components/notes/note-menu";
 import { DisclosureButton } from "@/web/components/shell/disclosure-button";
 import { RailBranch, RailMore, RailNote } from "@/web/components/shell/rail-branch";
 import { RailGroup } from "@/web/components/shell/rail-group";
@@ -47,32 +48,35 @@ function PageItem({ note: n, trail }: InTree & { note: Note }) {
   const isPage = n.subpages > 0;
   return (
     <>
-      <RailItem
-        href={hrefOf({ page: "notes", q: "", layout: null, note: n.id })}
-        icon={isPage ? <FolderIcon /> : <FileTextIcon />}
-        current={trail.at(-1)?.id === n.id}
-        before={
-          isPage ? (
-            <DisclosureButton
-              size="icon-xs"
-              className="flex-none text-muted-foreground"
-              aria-expanded={open}
-              label={`${open ? "Close" : "Open"} the pages under "${n.title}"`}
-              onClick={() => togglePage(n.id)}
-            >
-              <ChevronRightIcon className={cn("transition-transform", open && "rotate-90")} />
-            </DisclosureButton>
-          ) : (
-            // Lined up with the pages that can open.
-            <span className="size-6 flex-none" />
-          )
-        }
-        onNavigate={() => {
-          void openNote(n.id);
-        }}
-      >
-        {n.title}
-      </RailItem>
+      <NoteContextMenu note={n} className="min-w-0">
+        <RailItem
+          href={hrefOf({ page: "notes", q: "", layout: null, note: n.id })}
+          icon={isPage ? <FolderIcon /> : <FileTextIcon />}
+          current={trail.at(-1)?.id === n.id}
+          before={
+            isPage ? (
+              <DisclosureButton
+                size="icon-xs"
+                className="flex-none text-muted-foreground"
+                aria-expanded={open}
+                label={`${open ? "Close" : "Open"} the pages under "${n.title}"`}
+                onClick={() => togglePage(n.id)}
+              >
+                <ChevronRightIcon className={cn("transition-transform", open && "rotate-90")} />
+              </DisclosureButton>
+            ) : (
+              // Lined up with the pages that can open.
+              <span className="size-6 flex-none" />
+            )
+          }
+          after={<NoteMenu note={n} size="icon-xs" followFocus={false} className="flex-none" />}
+          onNavigate={() => {
+            void openNote(n.id);
+          }}
+        >
+          {n.title}
+        </RailItem>
+      </NoteContextMenu>
       {open && <Under parent={n} trail={trail} />}
     </>
   );

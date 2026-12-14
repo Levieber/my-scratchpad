@@ -28,6 +28,19 @@ import {
   ComboboxList,
 } from "@/web/components/shell/combobox";
 import { ConfirmDialog } from "@/web/components/shell/confirm-dialog";
+import {
+  ContextMenu,
+  ContextMenuCheckboxItem,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuRadioGroup,
+  ContextMenuRadioItem,
+  ContextMenuSeparator,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
+  ContextMenuTrigger,
+} from "@/web/components/shell/context-menu";
 import { DateField } from "@/web/components/shell/date-field";
 import {
   Dialog,
@@ -142,6 +155,27 @@ describe("design layer", () => {
             </MenuItem>
           </MenuContent>
         </Menu>
+        <ContextMenu onAction={() => {}}>
+          <ContextMenuTrigger>Right click</ContextMenuTrigger>
+          <ContextMenuContent>
+            <ContextMenuItem value="pin">Pin</ContextMenuItem>
+            <ContextMenuCheckboxItem value onValueChange={() => {}}>
+              Reference
+            </ContextMenuCheckboxItem>
+            <ContextMenuSub>
+              <ContextMenuSubTrigger>Move</ContextMenuSubTrigger>
+              <ContextMenuSubContent>
+                <ContextMenuRadioGroup value="a" onValueChange={() => {}}>
+                  <ContextMenuRadioItem value="a">A</ContextMenuRadioItem>
+                </ContextMenuRadioGroup>
+              </ContextMenuSubContent>
+            </ContextMenuSub>
+            <ContextMenuSeparator />
+            <ContextMenuItem value="delete" destructive>
+              Delete
+            </ContextMenuItem>
+          </ContextMenuContent>
+        </ContextMenu>
         <Popover open={false} onOpenChange={() => {}}>
           <PopoverTrigger render={<Button />}>Filter</PopoverTrigger>
           <PopoverContent aria-label="Filter">Content</PopoverContent>

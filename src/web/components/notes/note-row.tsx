@@ -1,5 +1,5 @@
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
-import { NoteMenu } from "@/web/components/notes/note-menu";
+import { NoteContextMenu, NoteMenu } from "@/web/components/notes/note-menu";
 import { NoteMeta } from "@/web/components/notes/note-meta";
 import { NoteOpen } from "@/web/components/notes/note-open";
 import { CoverButton } from "@/web/components/shell/clickable-card";
@@ -30,11 +30,8 @@ export function NoteRow({
   const p = preview(n);
   // A pinned note shows as much as any other (its preview, its meta line): pinned is where it is
   // listed, not a smaller kind of note.
-  return (
-    // The row holds the note's title (a button covering the row, so a click anywhere opens it),
-    // what else opens on its own (the page it is under) and its menu: one button can't hold
-    // another.
-    <Row render={<li />} current={current} className="relative flex items-start">
+  const content = (
+    <>
       <div className="min-w-0 flex-1 p-2.5">
         {/* A real button (or link), so the list works from the keyboard and screen readers. */}
         <CoverButton render={<NoteOpen note={n} />} className="block w-full" aria-current={current}>
@@ -60,6 +57,22 @@ export function NoteRow({
           {menu}
         </NoteMenu>
       )}
+    </>
+  );
+  // The row holds the note's title (a button covering the row, so a click anywhere opens it),
+  // what else opens on its own (the page it is under) and its menu: one button can't hold
+  // another.
+  return editable ? (
+    <NoteContextMenu
+      note={n}
+      extra={menu}
+      render={<Row render={<li />} current={current} className="relative flex items-start" />}
+    >
+      {content}
+    </NoteContextMenu>
+  ) : (
+    <Row render={<li />} current={current} className="relative flex items-start">
+      {content}
     </Row>
   );
 }

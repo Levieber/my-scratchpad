@@ -304,6 +304,7 @@ describe("design system", () => {
       join("components", "ui", "autocomplete.tsx"),
       join("components", "ui", "popover.tsx"),
       join("components", "ui", "dropdown-menu.tsx"),
+      join("components", "ui", "context-menu.tsx"),
       join("components", "ui", "dialog.tsx"),
     ]) {
       const text = source(file);
