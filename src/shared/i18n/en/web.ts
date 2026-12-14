@@ -146,6 +146,8 @@ export const web = {
     noOptions: "No options.",
     noMatches: "No matches.",
     emptySearch: (empty: string, query: string) => `${empty} “${query}”.`,
+    notifications: "Notifications",
+    closeToast: "Close toast",
     online: "online",
     offlineState: "offline",
     toSync: (n: number) => `${count(n, "change", "changes")} to sync`,

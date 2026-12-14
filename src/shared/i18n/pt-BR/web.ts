@@ -147,6 +147,8 @@ export const web: typeof en = {
     noOptions: "Nenhuma opção.",
     noMatches: "Nada encontrado.",
     emptySearch: (empty, query) => `${empty} “${query}”.`,
+    notifications: "Notificações",
+    closeToast: "Fechar aviso",
     online: "online",
     offlineState: "offline",
     toSync: (n) => `${count(n, "alteração", "alterações")} a sincronizar`,

@@ -68,7 +68,11 @@ Clients get `ApiError` (`client/client.ts`) carrying the status and code; the PW
 
 ## Languages
 
-The server, `pad` and MCP speak English. `shared/i18n/` holds the error and activity texts in English and Portuguese (`en/`, `pt-BR/`) for what a person reads in their own language, an error being worded from its code (`wordError`). A new text or error code gets one in each: the types and `test/shared/i18n.test.ts` refuse one missing.
+The server, `pad` and MCP speak English; the PWA is in English or Portuguese (pt-BR). `shared/i18n/` holds the texts of each (`en/`, `pt-BR/`): errors, the activity log's words and the PWA's own (`web.ts`). An error is worded from its code (`wordError`), in `web/lib/api-error.ts`, where every request's failure is made.
+
+The PWA's language is the browser's unless chosen in Settings (`web/lib/lang.ts`). It is resolved once, as the app loads, so `t` is a plain object that a module-level constant may read, and choosing another language reloads the page. Dates, numbers and sorting take `locale` from the same module, never `undefined`.
+
+A new text goes in both dictionaries, as a whole sentence (a function where it holds a value), never joined from parts, since word order differs. What a person wrote, tags, search operators and the API's names are not translated. The types and `test/shared/i18n.test.ts` refuse a missing text or one copied over in English, and `test/web/hardcoded-text.test.ts` one written out in `src/web/`; a name that reads the same everywhere is listed there.
 
 ## Observability
 
