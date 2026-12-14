@@ -192,8 +192,14 @@ describeE2E("WAI-ARIA patterns", () => {
     expect(await patternProblems(page, "[role=combobox]", "combobox")).toEqual([]);
   });
 
-  test("the [[ link list, which the textarea drives", async () => {
-    await app.api.create({ title: "Linkable", body: "x" });
+  test("the [[ link list, which the textarea drives, and the Link to note dialog", async () => {
+    const space = await app.api.create({ title: "Pattern link space", tags: ["space"] });
+    await app.api.create({
+      title: "Linkable",
+      body: "x",
+      parent_id: space.id,
+      tags: ["pat-link"],
+    });
     await app.api.create({ title: "Linking", body: "" });
     const page = await app.open(1280);
     await openNote(page, "Linking");
@@ -211,6 +217,12 @@ describeE2E("WAI-ARIA patterns", () => {
       expect.stringContaining("has no tab stop"),
       expect.stringContaining("can't take focus"),
     ]);
+
+    await page.keyboard.press("Escape");
+    await list.waitFor({ state: "detached" });
+    await page.getByRole("button", { name: "Link to note" }).click();
+    await page.getByRole("dialog", { name: "Link to note" }).waitFor();
+    expect(await patternProblems(page, OPEN_DIALOG, "dialog")).toEqual([]);
   });
 
   test("the editor's rename-links prompt checkbox", async () => {

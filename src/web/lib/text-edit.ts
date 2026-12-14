@@ -124,9 +124,35 @@ export function linkQuery({ value, start, end }: TextSel): { from: number; query
 }
 
 /** The link being written (`[[` and what follows it) replaced by `picked`, the cursor after it. */
-export function pickLink({ value, start }: TextSel, from: number, picked: string): TextSel {
+export function pickLink({ value, end }: TextSel, from: number, picked: string): TextSel {
   // A `]]` already there (a link being edited) is part of the one picked.
-  const tail = value.slice(start).replace(/^\]\]/, "");
+  const tail = value.slice(end).replace(/^\]\]/, "");
   const at = from + picked.length;
   return { value: value.slice(0, from) + picked + tail, start: at, end: at };
+}
+
+/**
+ * Inserts a picked note link (`[[id|title]]`): replaces an open `[[…` query (at the cursor or at
+ * `openFrom`) cleanly, or replaces the current selection / inserts at the cursor, leaving the
+ * cursor immediately after the inserted link.
+ */
+export function insertNoteLink(sel: TextSel, picked: string, openFrom?: number | null): TextSel {
+  const active = linkQuery(sel);
+  if (active) return pickLink(sel, active.from, picked);
+  if (
+    openFrom !== null &&
+    openFrom !== undefined &&
+    openFrom >= 0 &&
+    openFrom <= sel.start &&
+    sel.value.slice(openFrom, openFrom + 2) === "[[" &&
+    !/[[\]|\n]/.test(sel.value.slice(openFrom + 2, sel.start))
+  ) {
+    return pickLink(sel, openFrom, picked);
+  }
+  const at = sel.start + picked.length;
+  return {
+    value: sel.value.slice(0, sel.start) + picked + sel.value.slice(sel.end),
+    start: at,
+    end: at,
+  };
 }
