@@ -91,7 +91,10 @@ Dependabot's or by hand, and say in the pull request what was checked:
 2. **Collect what was waiting for it.** Search the repository for the package's name (`rg -i <name>`):
    a TODO, a workaround, a lint disable or a documented limit that the release fixes goes in the same
    pull request.
-3. **Run the package's own check**, where it has one:
+3. **Suggest what's new**: the features added in those versions that could help here, what each would
+   replace or make possible, and where; or that none apply. They are suggestions: the upgrade doesn't
+   adopt them, and a wanted one gets its own issue.
+4. **Run the package's own check**, where it has one:
 
 | Package           | Check                                                                                   |
 | ----------------- | --------------------------------------------------------------------------------------- |
