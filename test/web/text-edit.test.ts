@@ -218,3 +218,10 @@ describe("indenting numbered lists", () => {
     expect(show(unindent(sel("1. one\n   - two|")))).toBe("1. one\n- two|");
   });
 });
+
+describe("unindent on a line with no indent", () => {
+  test("leaves its number as written", () => {
+    for (const marked of ["1. a\n1. b|", "1. x\n5. y|"])
+      expect(show(unindent(sel(marked)))).toBe(marked);
+  });
+});

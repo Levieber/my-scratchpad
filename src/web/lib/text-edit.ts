@@ -166,7 +166,9 @@ export function unindent(sel: TextSel): TextSel {
   const step = ITEM.test(first) && under ? width - leadOf(parent) : INDENT.length;
   const cut = (line: string) =>
     line.startsWith("\t") ? 1 : Math.min(step, /^ */.exec(line)![0].length);
-  return moveLines(sel, (line) => -cut(line), nextNumber(above, width - cut(first)));
+  // A first line with nothing to take stays in its list, so its number stays as written.
+  const number = cut(first) ? nextNumber(above, width - cut(first)) : null;
+  return moveLines(sel, (line) => -cut(line), number);
 }
 
 export type LineKind = "heading" | "bullet" | "task";
