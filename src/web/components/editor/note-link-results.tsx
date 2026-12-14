@@ -50,7 +50,7 @@ export function NoteLinkFilters({
           label={t.notes.spaceLabel}
           popupLabel={t.write.filterBySpace}
           listLabel={t.notes.spaces}
-          allOption={{ label: t.notes.allSpaces }}
+          allOption={{ label: t.notes.allSpaces, triggerLabel: t.notes.anySpace }}
           pinnedOption={{ value: "none", label: NO_SPACE }}
           options={spaces.map((s) => ({ value: s.id, label: s.title }))}
           search={{ label: t.notes.findSpace, empty: t.notes.noSpaceCalled }}

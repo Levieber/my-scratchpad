@@ -43,7 +43,7 @@ export function summarizeSelected(
 ) {
   if (value.length === 0) return { text: placeholder, isPlaceholder: true };
   const chosen = options.filter((o) => value.includes(o.value)).map((o) => o.label);
-  if (chosen.length === 0) return { text: `${value.length} selected`, isPlaceholder: false };
+  if (chosen.length === 0) return { text: t.shell.selected(value.length), isPlaceholder: false };
   if (chosen.length <= 2) return { text: chosen.join(", "), isPlaceholder: false };
   return { text: `${chosen[0]}, ${chosen[1]} +${chosen.length - 2}`, isPlaceholder: false };
 }

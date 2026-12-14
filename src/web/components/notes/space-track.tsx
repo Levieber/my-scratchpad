@@ -30,7 +30,7 @@ export function SpaceTrack() {
         label={t.notes.spaceLabel}
         popupLabel={t.notes.pickSpace}
         listLabel={t.notes.spaces}
-        allOption={{ label: t.notes.allSpaces }}
+        allOption={{ label: t.notes.allSpaces, triggerLabel: t.notes.anySpace }}
         options={choices.spaces.map((s) => ({ value: s.id, label: s.label }))}
         pinnedOption={choices.none ? { value: "none", label: NO_SPACE } : undefined}
         search={{ label: t.notes.findSpace, empty: t.notes.noSpaceCalled }}
@@ -41,7 +41,7 @@ export function SpaceTrack() {
   return (
     // Short of room, its names are cut short rather than run past its end.
     <Segmented aria-label={t.notes.space} className="max-w-full flex-initial" {...choice}>
-      <SegmentedItem value="">{t.common.all}</SegmentedItem>
+      <SegmentedItem value="">{t.notes.anySpace}</SegmentedItem>
       {choices.spaces.map((s) => (
         <SegmentedItem key={s.id} value={s.id} className="max-w-40 shrink">
           <span className="min-w-0 truncate">{s.label}</span>

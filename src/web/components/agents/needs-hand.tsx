@@ -48,7 +48,11 @@ export function NeedsHand() {
                   {changeName(c.entry, dictionary.activity)}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {dictionary.activity.reasons[c.reason]}.
+                  {/* A newer server may give a reason this build has no words for. */}
+                  {Object.hasOwn(dictionary.activity.reasons, c.reason)
+                    ? dictionary.activity.reasons[c.reason]
+                    : c.message}
+                  .
                   {c.changed &&
                     ` ${t.agents.changedBy(
                       c.changed.author === "human" ? null : c.changed.author,

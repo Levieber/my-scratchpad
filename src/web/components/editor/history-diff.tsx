@@ -1,5 +1,5 @@
 import type { NoteDiff } from "@/web/lib/api";
-import { t } from "@/web/lib/lang";
+import { dictionary, t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
 type Kind = "hunk" | "add" | "del" | "ctx";
@@ -49,8 +49,8 @@ export type FromTo = { from: unknown; to: unknown };
 
 // A changed title, kind or tag list as text.
 const show = (v: unknown): string => {
-  if (Array.isArray(v)) return v.map((x) => `#${String(x)}`).join(" ") || "none";
-  return typeof v === "string" ? v : "none";
+  if (Array.isArray(v)) return v.map((x) => `#${String(x)}`).join(" ") || t.history.noTags;
+  return typeof v === "string" ? v : dictionary.activity.none;
 };
 
 /** What became of things that have a value before and after: a title, the tags, a view's layout. */
@@ -69,6 +69,12 @@ export function FieldChanges({ changes }: { changes: Record<string, FromTo> }) {
   );
 }
 
+/** A note diff's fields, which the API names in English, by what a person calls them. */
+const named = ({ title, tags }: NoteDiff["changes"]) => ({
+  ...(title && { [t.common.title.toLowerCase()]: title }),
+  ...(tags && { [t.common.tags.toLowerCase()]: tags }),
+});
+
 /**
  * What a revision changed, as History's Diff: its title, kind or tags, then its text's diff, whose
  * `label` tells it from others on the page.
@@ -82,7 +88,7 @@ export function HistoryDiff({
 }) {
   return (
     <>
-      <FieldChanges changes={diff.changes} />
+      <FieldChanges changes={named(diff.changes)} />
       {diff.diff ? (
         <figure
           className="m-0 overflow-auto rounded-md border border-border bg-background font-mono text-caption"

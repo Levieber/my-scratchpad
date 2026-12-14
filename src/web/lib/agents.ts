@@ -7,7 +7,7 @@ import {
   isViewChange,
   sessionsOf,
 } from "@/shared/activity";
-import { t } from "@/web/lib/lang";
+import { locale, t } from "@/web/lib/lang";
 
 export type AgentFilter = {
   /** An agent's name, or empty for all. */
@@ -43,7 +43,7 @@ const nameOf = (e: ActivityEntry) =>
 export const agentsIn = (entries: readonly ActivityEntry[], chosen: string) =>
   [
     ...new Set([...entries.map((e) => e.author).filter(isAgent), ...(chosen ? [chosen] : [])]),
-  ].toSorted((a, b) => a.localeCompare(b));
+  ].toSorted((a, b) => a.localeCompare(b, locale));
 
 /** The notes and views to choose between: those changed, the latest changed first. */
 export const targetsIn = (entries: readonly ActivityEntry[]) =>

@@ -31,7 +31,7 @@ export function TrashPage() {
         ...trash.notes.map((n) => ({
           kind: "note" as const,
           id: n.id,
-          name: n.title || "Untitled",
+          name: n.title || t.common.untitled,
           deleted_at: n.deleted_at,
           purge_at: n.purge_at,
         })),

@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import type { Layout } from "@/shared/layouts";
+import { isLayout } from "@/shared/layouts";
 import { Button } from "@/web/components/shell/button";
 import { ConfirmDialog } from "@/web/components/shell/confirm-dialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/web/components/shell/dialog";
@@ -144,8 +144,10 @@ export function DeleteViewDialog() {
         <>
           {t.views.itShows} <code className="font-mono wrap-anywhere">{shown?.query}</code>{" "}
           {t.views.as}{" "}
-          {shown?.layout ? t.views.aLayout(shown.layout as Layout) : t.views.eachDevice}.{" "}
-          {t.views.deleteRest}
+          {isLayout(shown?.layout)
+            ? t.views.aLayout(shown.layout)
+            : (shown?.layout ?? t.views.eachDevice)}
+          . {t.views.deleteRest}
         </>
       }
       confirmLabel={t.views.delete}

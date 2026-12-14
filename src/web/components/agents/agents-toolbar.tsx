@@ -31,14 +31,14 @@ export function AgentsToolbar({
             label={t.agents.agentLabel}
             popupLabel={t.agents.pickAgent}
             listLabel={t.agents.title}
-            allOption={{ label: t.agents.allAgents }}
+            allOption={{ label: t.agents.allAgents, triggerLabel: t.agents.anyAgent }}
             options={agents.map((a) => ({ value: a, label: a }))}
             search={{ label: t.agents.findAgent, empty: t.agents.noAgent }}
             {...agent}
           />
         ) : (
           <Segmented aria-label={t.agents.agent} className="max-w-full flex-initial" {...agent}>
-            <SegmentedItem value="">{t.common.all}</SegmentedItem>
+            <SegmentedItem value="">{t.agents.anyAgent}</SegmentedItem>
             {agents.map((a) => (
               <SegmentedItem key={a} value={a} className="max-w-40 shrink">
                 <span className="min-w-0 truncate">{a}</span>
