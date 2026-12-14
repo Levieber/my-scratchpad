@@ -3,7 +3,6 @@
 // identity), checked against the signer pinned in shared/release.ts. No key is stored anywhere.
 import { X509Certificate } from "node:crypto";
 
-import { Told, whyOf } from "@/shared/i18n";
 import { isReleaseSigner, OIDC_ISSUER } from "@/shared/release";
 
 export type Bundle = {
@@ -69,7 +68,8 @@ export const verifyAttestation = async (
   check: CheckSignature = sigstoreCheck,
 ) => {
   const mine = bundles.filter((b) => isFromRelease(b, digest));
-  if (mine.length === 0) throw new Told((t) => t.cli.update.noAttestation);
+  if (mine.length === 0)
+    throw new Error("no attestation from this project's release workflow covers the file");
   let last: unknown;
   for (const bundle of mine) {
     try {
@@ -79,5 +79,7 @@ export const verifyAttestation = async (
       last = e;
     }
   }
-  throw new Told((t) => t.cli.update.badSignature(whyOf(last, t)));
+  throw new Error(
+    `the attestation's signature is not valid (${last instanceof Error ? last.message : String(last)})`,
+  );
 };

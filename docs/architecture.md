@@ -68,7 +68,7 @@ Clients get `ApiError` (`client/client.ts`) carrying the status and code; the PW
 
 ## Languages
 
-The server answers in English; a client words what it shows from `shared/i18n/`: a typed dictionary per language (`en/`, `pt-BR/`), no library, plurals by `Intl.PluralRules`. A new text is added to both (the types and `test/shared/i18n.test.ts` refuse one missing), and a new error code gets one in each. An error is worded from its code (`wordError`), the server's message following when it says more; one a client makes itself carries its own wording (`ApiError.text`), its `message` staying English for `--json` and MCP.
+The server, `pad` and MCP speak English. `shared/i18n/` holds the error and activity texts in English and Portuguese (`en/`, `pt-BR/`) for what a person reads in their own language, an error being worded from its code (`wordError`). A new text or error code gets one in each: the types and `test/shared/i18n.test.ts` refuse one missing.
 
 ## Observability
 

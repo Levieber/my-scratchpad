@@ -6,9 +6,7 @@ import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 
 import { json } from "@/cli/flags";
-import { said, t } from "@/cli/i18n";
-import { ApiError, failure } from "@/client/client";
-import type { Text } from "@/shared/i18n";
+import { ApiError } from "@/client/client";
 
 // Who `pad` writes as: PAD_AUTHOR (the installer sets it in an agent's shell where the agent has a
 // setting for that), else the human.
@@ -16,10 +14,16 @@ export const Author = Config.String("PAD_AUTHOR").pipe(Config.withDefault("human
 
 export const pad = Command.make("pad").pipe(
   Command.withSharedFlags({ json }),
-  Command.withDescription(t.cli.help.root),
+  Command.withDescription(
+    `pad — scratchpad CLI.
+
+Import keeps ids, authors, dates and history, so re-importing skips notes that exist and changes nothing.
+Search operators: pad ls '#launch' author:agent seo (author: human, agent, or a name); '#status:*' any value of a prefix, '#a|#b' either tag, '#amount<0' or '#due<=7d' compares a property (quote it: < and > are the shell's), '#date:this-month' a range of dates, in:<page id> or 'in:"Page title"' under a page, and a leading - excludes, after -- so it isn't read as a flag: pad ls -- -#log -author:human
+Env (overrides \`pad login\`): PAD_URL, PAD_TOKEN, PAD_AUTHOR. PAD_NO_UPDATE_CHECK=1 turns off the daily look for a newer release.`,
+  ),
 );
 
-export const usage = (text: Text) => failure(400, text);
+export const usage = (message: string) => new ApiError({ status: 400, message });
 
 /** API errors become one line on stderr (or a JSON error with --json) and exit status 1. */
 export const reported = <A, E, R>(effect: Effect.Effect<A, E | ApiError, R>) =>
@@ -28,7 +32,7 @@ export const reported = <A, E, R>(effect: Effect.Effect<A, E | ApiError, R>) =>
     (e): e is ApiError => e instanceof ApiError,
     (e) =>
       Effect.flatMap(pad, ({ json: asJson }) =>
-        Console.error(asJson ? JSON.stringify({ error: e.message }) : `pad: ${said(e)}`),
+        Console.error(asJson ? JSON.stringify({ error: e.message }) : `pad: ${e.message}`),
       ).pipe(Effect.andThen(Effect.sync(() => void (process.exitCode = 1)))),
     Effect.fail,
   );
@@ -43,7 +47,7 @@ export const out = (data: unknown, human: () => string) =>
 export const readText = (path?: string) =>
   Effect.tryPromise({
     try: () => (path === undefined ? Bun.stdin : Bun.file(path)).text(),
-    catch: () => usage((d) => d.cli.cantRead(path ?? d.cli.stdin)),
+    catch: () => usage(`Can't read ${path ?? "stdin"}.`),
   });
 
 /** A file's or a pipe's last newline ends the input, not the note's text. */

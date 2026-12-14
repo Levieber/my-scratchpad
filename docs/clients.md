@@ -33,14 +33,6 @@ Relative dates in a search (`#due<today`) are read in the `tz` a client sends: t
 
 Adding or removing a few tags (`pad set --add-tag`/`--remove-tag`, from the note's tags as `editTags` in `src/shared/tags.ts` computes them, with `If-Match`) has no MCP parameter of its own, deliberately: an agent already holds the note it read and sends `scratchpad_update` the whole list with `if_match`, which is the same write; in a shell, building that list by hand is what the flags save. The PWA edits tags in the editor. `pad show --body` (the raw markdown, for pipes) is the body field that MCP's and the API's JSON already carry.
 
-## Languages
-
-| Feature                                         | PWA                                                                       | `pad`                                | MCP                                                                          |
-| ----------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------- |
-| Help, messages and errors in one's own language | **No**: its texts are written in its code, not read from the dictionaries | `PAD_LANG`, else the system's locale | **No**: its reader is an agent, so tool descriptions and errors stay English |
-
-`pad` speaks English or Portuguese (pt-BR): `PAD_LANG`'s language, else the system locale's, else English, from the dictionaries in `src/shared/i18n/`. Its help, messages, errors, dates and numbers are translated (but for the prompts of Effect's `--wizard`); an error of the API is worded from its `error` code, the server's English following when it says more. Notes, tags, search operators, command and flag names and `--json` output are not, nor are full timestamps a command takes back (`pad show`'s version stays beside its translated date) and the bare numbers of `--count`. The server answers in English to every client.
-
 ## History
 
 | Feature                    | API                                                            | PWA                                                                 | `pad`                  | MCP                                                                                                                           |
@@ -124,6 +116,8 @@ How a view is shown (`options` on a view, `LAYOUT_OPTIONS` in `src/shared/domain
 | Check server health and build version | `GET /api/health`         | Settings, About (and the rail)                                  | `pad status`                                                                                              | **No**: says nothing about notes; an agent that needs it asks `pad status` or HTTP |
 
 `pad` and MCP give up on a server that doesn't answer in 30 seconds (10 minutes for an export or an import), saying a write may have been made all the same; the limit is in `src/client/client.ts`. The PWA sets none, deliberately: it works from what it holds and its outbox sends again.
+
+`pad` is in English, deliberately: its commands, flags and search operators are English words, agents run it as much as people do, and Effect's CLI writes part of its help and errors itself.
 
 `pad update`, and the once-a-day notice that a newer release is out, have no API endpoint, PWA screen or MCP tool, deliberately: they are about the program, not the notes, and read GitHub Releases instead of the server ([releases.md](releases.md)). The PWA is the server's, so a deploy reaches it by reload (a toast says when the server runs another build; Settings › About links the version's release); the MCP server runs from the checkout (`bun src/mcp.ts`, as `bun run setup` wires it) or from the hosted service, which `git pull` or a deploy updates.
 

@@ -7,7 +7,6 @@ import * as Option from "effect/Option";
 
 import { id, ifMatch, limit } from "@/cli/flags";
 import { diffLines, line } from "@/cli/format";
-import { count, t } from "@/cli/i18n";
 import { out, reported } from "@/cli/root";
 import { Client } from "@/client/client";
 import { revisionContent } from "@/shared/revisions";
@@ -21,20 +20,20 @@ export const history = Command.make(
       revs
         .map(
           (r) =>
-            `${String(r.id).padStart(6)}  ${t.cli.date.stamp(r.updated_at)}  +${count(r.added)} -${count(r.removed)}  ${r.author}  ${r.title}`,
+            `${String(r.id).padStart(6)}  ${r.updated_at}  +${r.added} -${r.removed}  ${r.author}  ${r.title}`,
         )
         .join("\n"),
     );
   }, reported),
-).pipe(Command.withAlias("log"), Command.withDescription(t.cli.help.history));
+).pipe(Command.withAlias("log"), Command.withDescription("List a note's revisions"));
 
 export const diff = Command.make(
   "diff",
   {
     id,
-    from: Flag.Int("from").pipe(Flag.withDescription(t.cli.help.revisionId), Flag.optional),
-    to: Flag.Int("to").pipe(Flag.withDescription(t.cli.help.revisionId), Flag.optional),
-    since: Flag.String("since").pipe(Flag.withDescription(t.cli.help.isoTime), Flag.optional),
+    from: Flag.Int("from").pipe(Flag.withDescription("Revision id"), Flag.optional),
+    to: Flag.Int("to").pipe(Flag.withDescription("Revision id"), Flag.optional),
+    since: Flag.String("since").pipe(Flag.withDescription("ISO time"), Flag.optional),
   },
   Effect.fn(function* (a) {
     const d = yield* (yield* Client).diff(a.id, {
@@ -42,15 +41,15 @@ export const diff = Command.make(
       to: Option.getOrUndefined(a.to),
       since: Option.getOrUndefined(a.since),
     });
-    yield* out(d, () => diffLines(d) || t.cli.noChanges);
+    yield* out(d, () => diffLines(d) || "(no changes)");
   }, reported),
-).pipe(Command.withDescription(t.cli.help.diff));
+).pipe(Command.withDescription("What changed (default: the latest change)"));
 
 export const revert = Command.make(
   "revert",
   {
     id,
-    rev: Argument.Int("rev").pipe(Argument.withDescription(t.cli.help.revertRev)),
+    rev: Argument.Int("rev").pipe(Argument.withDescription("Revision id (from `pad history`)")),
     ifMatch,
   },
   Effect.fn(function* (a) {
@@ -61,4 +60,8 @@ export const revert = Command.make(
     });
     yield* out(updated, () => line(updated));
   }, reported),
-).pipe(Command.withDescription(t.cli.help.revert));
+).pipe(
+  Command.withDescription(
+    "Restore a note's title, body and tags to an earlier revision (keeps its page)",
+  ),
+);

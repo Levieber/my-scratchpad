@@ -12,7 +12,6 @@ import {
   type Release,
   replaceExecutable,
   updateCheck,
-  updateNotice,
 } from "@/cli/update";
 
 const dir = mkdtempSync(join(tmpdir(), "pad-update-"));
@@ -359,10 +358,4 @@ describe("attestations", () => {
       ),
     ).toContain("signature is not valid (bad chain)");
   });
-});
-
-test("the notice names the version and its page", () => {
-  expect(updateNotice("v0.2.0")).toBe(
-    "pad v0.2.0 is out: https://github.com/Levieber/my-scratchpad/releases/tag/v0.2.0 (pad update)",
-  );
 });

@@ -72,8 +72,6 @@ pad export [file] [--query q] [--tag x] [--parent id] [--no-history] [--deleted]
 pad status · pad login <url> <token> · pad logout
 ```
 
-`pad` speaks English or Portuguese (pt-BR): `PAD_LANG`, else the system's locale.
-
 API summary for agents: `GET /llms.txt`; full contract: `GET /openapi.json`.
 
 ## Docs

@@ -4,7 +4,6 @@ import { type TestServer, testServer } from "@test/support";
 import * as Effect from "effect/Effect";
 
 import { type ApiError, Client } from "@/client/client";
-import { ptBR } from "@/shared/i18n";
 
 let server: TestServer;
 let layer: ReturnType<typeof Client.layerWith>;
@@ -137,6 +136,5 @@ describe("Client: a server that never answers", () => {
   test("says a write may have been made all the same", async () => {
     const write = await failed((c) => c.create({ body: "x" }));
     expect(write.message).toContain("may or may not have been made");
-    expect(write.text?.(ptBR)).toContain("pode ou não ter sido feita");
   });
 });

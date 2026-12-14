@@ -7,6 +7,7 @@ import {
   isNewer,
   isReleaseSigner,
   parseChecksums,
+  updateNotice,
 } from "@/shared/release";
 
 describe("releases", () => {
@@ -62,5 +63,11 @@ describe("releases", () => {
     expect(checkDue(now - 60_000, now)).toBe(false);
     expect(checkDue(now - 24 * 3_600_000, now)).toBe(true);
     expect(checkDue(now + 1000, now)).toBe(true);
+  });
+
+  test("the notice names the version and its page", () => {
+    expect(updateNotice("v0.2.0")).toBe(
+      "pad v0.2.0 is out: https://github.com/Levieber/my-scratchpad/releases/tag/v0.2.0 (pad update)",
+    );
   });
 });
