@@ -1,13 +1,14 @@
 import { describe, expect, test } from "bun:test";
 
+import { insertNoteLink, linkQuery, pickLink } from "@/web/lib/link-edit";
 import {
   continueList,
-  insertNoteLink,
+  indent,
   link,
-  linkQuery,
-  pickLink,
   setLines,
+  tabIndents,
   type TextSel,
+  unindent,
   wrap,
 } from "@/web/lib/text-edit";
 
@@ -129,5 +130,91 @@ describe("link picking", () => {
       start: 17,
       end: 17,
     });
+  });
+});
+
+describe("indent", () => {
+  test("adds two spaces to the cursor's line, the cursor staying on its character", () => {
+    expect(show(indent(sel("a\n- b|c\nd")))).toBe("a\n  - b|c\nd");
+    expect(show(indent(sel("|- a")))).toBe("  |- a");
+    expect(show(indent(sel("|")))).toBe("  |");
+  });
+
+  test("indents every line the selection touches", () => {
+    expect(show(indent(sel("- a[a\n- b]b\n- c")))).toBe("  - a[a\n  - b]b\n- c");
+  });
+
+  test("leaves out the line a selection only reaches the start of", () => {
+    expect(show(indent(sel("[- a\n]- b")))).toBe("  [- a\n]- b");
+  });
+
+  test("a first line that is empty is still a line", () => {
+    expect(show(indent(sel("|\n- a")))).toBe("  |\n- a");
+  });
+});
+
+describe("unindent", () => {
+  test("takes up to two spaces, or one tab, from each line touched", () => {
+    expect(unindent(sel("[    a\n b\n\tc\nd]")).value).toBe("  a\nb\nc\nd");
+  });
+
+  test("keeps the cursor on its character, or at the line's start when it was in the indent", () => {
+    expect(show(unindent(sel("x\n  - a|b")))).toBe("x\n- a|b");
+    expect(show(unindent(sel("x\n | - a")))).toBe("x\n|- a");
+  });
+
+  test("changes nothing on a line with no indent", () => {
+    expect(show(unindent(sel("- a|")))).toBe("- a|");
+  });
+});
+
+describe("tabIndents", () => {
+  test("on a list item: a bullet, a number or a task", () => {
+    for (const marked of ["- a|", "* a|", "  + a|", "1. a|", "2) a|", "- [ ] a|", "- |", "- [a]"])
+      expect(tabIndents(sel(marked))).toBe(true);
+  });
+
+  test("with a selection over more than one line", () => {
+    expect(tabIndents(sel("[a\nb]"))).toBe(true);
+  });
+
+  test("not with a selection that only reaches the next line's start", () => {
+    expect(tabIndents(sel("[a\n]b"))).toBe(false);
+  });
+
+  test("not on a thematic break, which only looks like a list item", () => {
+    for (const marked of ["- - -|", "* * *|"]) expect(tabIndents(sel(marked))).toBe(false);
+  });
+
+  test("not on a plain line, where Tab moves on", () => {
+    for (const marked of ["a|", "|", "-a|", "---|", "# a|", "[word]", "- a\nplain|"])
+      expect(tabIndents(sel(marked))).toBe(false);
+  });
+});
+
+describe("indenting numbered lists", () => {
+  test("nests under the item above, at its text, restarting at 1", () => {
+    expect(show(indent(sel("1. one\n2. two|")))).toBe("1. one\n   1. two|");
+    expect(show(indent(sel("10. one\n11. two|")))).toBe("10. one\n    1. two|");
+    expect(show(indent(sel("1) one\n- tw|o")))).toBe("1) one\n   - tw|o");
+  });
+
+  test("goes on from the numbers already nested there", () => {
+    expect(indent(sel("1. a\n   1. b\n2. c|")).value).toBe("1. a\n   1. b\n   2. c");
+    expect(indent(sel("1. a\n[2. b\n3. c]")).value).toBe("1. a\n   1. b\n   2. c");
+  });
+
+  test("moves what is selected together, deeper items keeping their numbers", () => {
+    expect(indent(sel("1. a\n[2. b\n   1. c]")).value).toBe("1. a\n   1. b\n      1. c");
+  });
+
+  test("the first item of a list has nothing to nest under: two spaces, same number", () => {
+    expect(show(indent(sel("3. a|")))).toBe("  3. a|");
+  });
+
+  test("unindents back to the parent's level, numbered after it", () => {
+    expect(show(unindent(sel("1. one\n   1. two|")))).toBe("1. one\n2. two|");
+    expect(show(unindent(sel("10. one\n    1. tw|o")))).toBe("10. one\n11. tw|o");
+    expect(show(unindent(sel("1. one\n   - two|")))).toBe("1. one\n- two|");
   });
 });
