@@ -34,4 +34,21 @@ describeE2E("editor undo", () => {
     // What undo brought back is what is saved.
     await eventually(async () => expect((await app.api.get(note.id)).body).toBe("- one\n  - two"));
   });
+
+  test("saves an edit where the browser fires no input event for it", async () => {
+    const note = await app.api.create({ title: "Quiet", body: "- one" });
+    const page = await app.open(1280);
+    await openNote(page, "Quiet");
+    await page.getByRole("tab", { name: "Write" }).click();
+    await page.getByLabel("Body").click();
+    await page.keyboard.press("Control+End");
+    // MDN: `execCommand` may or may not fire `input`, depending on the browser.
+    await page.evaluate(() =>
+      window.addEventListener("input", (e) => e.stopImmediatePropagation(), true),
+    );
+
+    await page.keyboard.press("Tab");
+
+    await eventually(async () => expect((await app.api.get(note.id)).body).toBe("  - one"));
+  });
 });

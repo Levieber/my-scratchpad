@@ -2,13 +2,12 @@
 // `value` from code empties the undo stack, with what was typed before it.
 
 /**
- * Makes `el`'s text `next` by replacing the part that differs. False when the browser didn't
- * (the field isn't focused, or there is no `execCommand`): the caller sets the value itself.
+ * Makes `el`'s text `next` by replacing the part that differs, where it can: the field focused and
+ * the browser with `execCommand`. The caller sets the value either way.
  */
-export function typeInto(el: HTMLTextAreaElement, next: string): boolean {
+export function typeInto(el: HTMLTextAreaElement, next: string): void {
   const was = el.value;
-  if (was === next) return true;
-  if (el.ownerDocument.activeElement !== el) return false;
+  if (was === next || el.ownerDocument.activeElement !== el) return;
   const max = Math.min(was.length, next.length);
   let head = 0;
   while (head < max && was[head] === next[head]) head++;
@@ -19,5 +18,4 @@ export function typeInto(el: HTMLTextAreaElement, next: string): boolean {
   // Deprecated with nothing to replace it: the one way to edit a field that undo knows about.
   // oxlint-disable-next-line typescript/no-deprecated -- see above
   el.ownerDocument.execCommand?.(insert ? "insertText" : "delete", false, insert);
-  return el.value === next;
 }

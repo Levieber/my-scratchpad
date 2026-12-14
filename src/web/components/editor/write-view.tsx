@@ -76,10 +76,11 @@ export function WriteView({ value, onChange, readOnly, noteId }: NoteEditorProps
     // Which end of the selection Shift+arrows move.
     const direction = el.selectionDirection;
     el.focus();
-    // Typed in, so undo takes it back. Where it can't be, the value is set, and rendered before the
-    // selection is, or the new text would put the cursor at its end.
+    // Typed in, so undo takes it back. The value is set too, as a browser may fire no `input` for
+    // that, or not type it at all; rendered before the selection is, or the cursor would end up last.
     applying.current = true;
-    if (!typeInto(el, next.value)) flushSync(() => onChange(next.value));
+    typeInto(el, next.value);
+    flushSync(() => onChange(next.value));
     applying.current = false;
     el.setSelectionRange(next.start, next.end, direction);
     return true;
