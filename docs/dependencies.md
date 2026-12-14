@@ -82,6 +82,13 @@ package. Duplicates of anything else (two copies of a small transitive helper) a
 
 ## Upgrading
 
+### Upgrading `tsrs`
+
+`tsrs` is the only type check (through `bun run lint`), and it is a port: after bumping it, compare it
+once with the compiler it ports. `bunx tsrs --version` prints that TypeScript version; run
+`bunx --package typescript@<version> tsc -p tsconfig.json --noEmit` and `bunx tsrs -p tsconfig.json
+--noEmit` and expect the same findings. `typescript` is not added to the manifest.
+
 ### Reviewing a Dependabot pull request
 
 - **The lockfile guard fails.** A family member moved without the rest. On the pull request's branch,
