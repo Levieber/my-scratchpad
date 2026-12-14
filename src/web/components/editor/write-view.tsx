@@ -30,6 +30,7 @@ import {
   unindent,
   wrap,
 } from "@/web/lib/text-edit";
+import { typeInto } from "@/web/lib/type-into";
 import { cn } from "@/web/lib/utils";
 
 type Edit = (sel: TextSel) => TextSel | null;
@@ -61,6 +62,9 @@ const KEYS: Record<string, Edit> = {
 export function WriteView({ value, onChange, readOnly, noteId }: NoteEditorProps) {
   const font = useStore(editorFont);
 
+  // Typing an edit in fires `input` with the cursor between places: nothing to suggest links from.
+  const applying = useRef(false);
+
   /** Applies `edit` to the body and its selection; false when it had nothing to do. */
   const apply = (edit: Edit, saved?: PendingInsert | null) => {
     const el = bodyRef.current;
@@ -71,9 +75,12 @@ export function WriteView({ value, onChange, readOnly, noteId }: NoteEditorProps
     if (!next) return false;
     // Which end of the selection Shift+arrows move.
     const direction = el.selectionDirection;
-    // Rendered before the selection is set, or the new text would put the cursor at its end.
-    flushSync(() => onChange(next.value));
     el.focus();
+    // Typed in, so undo takes it back. Where it can't be, the value is set, and rendered before the
+    // selection is, or the new text would put the cursor at its end.
+    applying.current = true;
+    if (!typeInto(el, next.value)) flushSync(() => onChange(next.value));
+    applying.current = false;
     el.setSelectionRange(next.start, next.end, direction);
     return true;
   };
@@ -173,7 +180,9 @@ export function WriteView({ value, onChange, readOnly, noteId }: NoteEditorProps
         readOnly={readOnly}
         onValueChange={onChange}
         onKeyDown={onKeyDown}
-        onInput={(e) => links.track(e.currentTarget)}
+        onInput={(e) => {
+          if (!applying.current) links.track(e.currentTarget);
+        }}
         onSelect={(e) => links.track(e.currentTarget)}
         onBlur={() => {
           tabLeaves.current = false;
