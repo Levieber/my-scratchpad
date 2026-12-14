@@ -8,8 +8,9 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 
+import { t } from "@/cli/i18n";
 import { Author, out, reported, usage } from "@/cli/root";
-import { ApiError, Client } from "@/client/client";
+import { Client, failure } from "@/client/client";
 import { ClientConfig } from "@/config/client";
 import { openCommand } from "@/shared/platform";
 
@@ -34,10 +35,10 @@ export const status = Command.make(
     yield* out(
       info,
       () =>
-        `${config.url}  ${ok ? "reachable" : "UNREACHABLE"}${version ? ` (${version})` : ""}${token ? " (token set)" : ""}  as ${who}`,
+        `${config.url}  ${ok ? t.cli.reachable : t.cli.unreachableShort}${version ? ` (${version})` : ""}${token ? ` ${t.cli.tokenSet}` : ""}  ${t.cli.as(who)}`,
     );
   }, reported),
-).pipe(Command.withDescription("Show which server is in use"));
+).pipe(Command.withDescription(t.cli.help.status));
 
 export const login = Command.make(
   "login",
@@ -46,9 +47,9 @@ export const login = Command.make(
     const url = a.url.replace(/\/$/, "");
     const token = Option.filter(
       Option.orElse(a.token, () =>
-        Option.fromNullishOr(process.stdin.isTTY ? prompt("Token (blank for none):") : undefined),
+        Option.fromNullishOr(process.stdin.isTTY ? prompt(t.cli.tokenPrompt) : undefined),
       ),
-      (t) => t !== "",
+      (typed) => typed !== "",
     );
     // Checked through the API itself: a notes request is the first thing that needs the token.
     yield* Effect.flatMap(Effect.service(Client), (c) => c.list({ limit: 1 })).pipe(
@@ -57,9 +58,9 @@ export const login = Command.make(
       ),
       Effect.mapError((e) =>
         e.status === 0
-          ? new ApiError({ status: 0, message: `Cannot reach ${url}` })
+          ? failure(0, (d) => d.cli.cannotReach(url))
           : e.status === 401
-            ? new ApiError({ status: 401, message: "Server rejected the token." })
+            ? failure(401, (d) => d.cli.tokenRejected)
             : e,
       ),
     );
@@ -69,9 +70,9 @@ export const login = Command.make(
       const saved = { url, token: Option.getOrUndefined(token) };
       writeFileSync(path, JSON.stringify(saved, null, 2) + "\n", { mode: 0o600 });
     });
-    yield* out({ url, saved: path }, () => `Now using ${url} (saved to ${path})`);
+    yield* out({ url, saved: path }, () => t.cli.nowUsing(url, path));
   }, reported),
-).pipe(Command.withDescription("Point CLI/MCP at a server (e.g. Railway)"));
+).pipe(Command.withDescription(t.cli.help.login));
 
 export const logout = Command.make(
   "logout",
@@ -79,9 +80,9 @@ export const logout = Command.make(
   Effect.fn(function* () {
     const { path } = yield* ClientConfig;
     yield* Effect.sync(() => rmSync(path, { force: true }));
-    yield* out({ removed: path }, () => "Back to the local server.");
+    yield* out({ removed: path }, () => t.cli.backToLocal);
   }, reported),
-).pipe(Command.withDescription("Back to the local server"));
+).pipe(Command.withDescription(t.cli.help.logout));
 
 export const serve = Command.make(
   "serve",
@@ -89,9 +90,9 @@ export const serve = Command.make(
   Effect.fn(function* () {
     // Loaded only for this command: the rest of the CLI never needs the server's modules.
     const { main } = yield* Effect.promise(() => import("@/server/serve"));
-    return yield* Effect.mapError(main, (e) => usage(e.message));
+    return yield* Effect.mapError(main, (e) => usage(() => e.message));
   }, reported),
-).pipe(Command.withDescription("Run the API + PWA server"));
+).pipe(Command.withDescription(t.cli.help.serve));
 
 export const open = Command.make(
   "open",
@@ -100,4 +101,4 @@ export const open = Command.make(
     const { url } = yield* ClientConfig;
     yield* Effect.sync(() => Bun.spawn(openCommand(process.platform, url)));
   }, reported),
-).pipe(Command.withDescription("Open the PWA in a browser"));
+).pipe(Command.withDescription(t.cli.help.open));

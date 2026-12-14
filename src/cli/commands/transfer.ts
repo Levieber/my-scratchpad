@@ -7,13 +7,12 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import { author, parent, space, tag, tz } from "@/cli/flags";
+import { count, t } from "@/cli/i18n";
 import { out, readText, reported, usage } from "@/cli/root";
 import { exportNotes, importFile } from "@/client/transfer";
 import type { ImportResult, ImportTally } from "@/shared/archive";
+import { plural } from "@/shared/i18n";
 import { timeZoneFor } from "@/shared/query";
-
-const OLDER_SERVER =
-  "this server is older and has no archive: only the notes are moved, without history, views or pins";
 
 export const exportCmd = Command.make(
   "export",
@@ -21,7 +20,7 @@ export const exportCmd = Command.make(
     file: Argument.String("file").pipe(Argument.optional),
     query: Flag.String("query").pipe(
       Flag.withAlias("q"),
-      Flag.withDescription("Full-text search and operators, as `pad ls` takes"),
+      Flag.withDescription(t.cli.help.exportQuery),
       Flag.optional,
     ),
     tag,
@@ -30,11 +29,11 @@ export const exportCmd = Command.make(
     space,
     tz,
     noHistory: Flag.Boolean("no-history").pipe(
-      Flag.withDescription("Leave each note's revisions out (a smaller file)"),
+      Flag.withDescription(t.cli.help.noHistory),
       Flag.withDefault(false),
     ),
     deleted: Flag.Boolean("deleted").pipe(
-      Flag.withDescription("Include the notes and views in Recently deleted (`pad trash`)"),
+      Flag.withDescription(t.cli.help.deleted),
       Flag.withDefault(false),
     ),
   },
@@ -51,7 +50,7 @@ export const exportCmd = Command.make(
       { history: !a.noHistory, deleted: a.deleted },
     );
     // On stderr, so what goes to a pipe or a file is still only the JSON.
-    if (exported.fallback) yield* Console.error(`pad: ${OLDER_SERVER}.`);
+    if (exported.fallback) yield* Console.error(`pad: ${t.cli.olderServer}.`);
     const text = JSON.stringify(exported.data, null, 2) + "\n";
     const file = Option.filter(a.file, (f) => f !== "-");
     if (Option.isNone(file)) {
@@ -64,26 +63,24 @@ export const exportCmd = Command.make(
     yield* out(
       { exported: exported.notes, file: file.value, history: exported.history },
       () =>
-        `exported ${exported.notes} notes to ${file.value}` +
-        (exported.history ? " with their history" : ""),
+        plural(t, t.cli.exported, exported.notes).replace("{file}", () => file.value) +
+        (exported.history ? t.cli.withHistory : ""),
     );
   }, reported),
-).pipe(
-  Command.withDescription(
-    "Write notes, their history, views and pins as a JSON archive (stdout or file)",
-  ),
-);
+).pipe(Command.withDescription(t.cli.help.export));
 
-const tally = (label: string, t: ImportTally) =>
-  t.created || t.skipped ? `\n${label}: created ${t.created}, skipped ${t.skipped} existing` : "";
+const counts = (tally: ImportTally) => t.cli.imported(count(tally.created), count(tally.skipped));
+
+const tallied = (label: string, tally: ImportTally) =>
+  tally.created || tally.skipped ? `\n${label}: ${counts(tally)}` : "";
 
 const describe = (result: ImportResult) =>
-  `created ${result.created}, skipped ${result.skipped} existing` +
-  tally("views", result.views) +
-  tally("pins", result.pins) +
-  (result.activity ? tally("activity", result.activity) : "") +
+  counts(result) +
+  tallied(t.cli.tallies.views, result.views) +
+  tallied(t.cli.tallies.pins, result.pins) +
+  (result.activity ? tallied(t.cli.tallies.activity, result.activity) : "") +
   result.failed.map((f) => `\n${f.item}: ${f.message}`).join("") +
-  (result.failed.length ? `\nfailed ${result.failed.length}` : "");
+  (result.failed.length ? `\n${t.cli.failed(count(result.failed.length))}` : "");
 
 export const importCmd = Command.make(
   "import",
@@ -91,17 +88,13 @@ export const importCmd = Command.make(
   Effect.fn(function* (a) {
     const file = Option.filter(a.file, (f) => f !== "-");
     if (Option.isNone(file) && process.stdin.isTTY) {
-      yield* usage("Usage: pad import <file>, or pipe JSON on stdin.");
+      yield* usage((d) => d.cli.importUsage);
       return;
     }
     const text = yield* readText(Option.getOrUndefined(file));
     const { result, fallback } = yield* importFile(text);
-    if (fallback) yield* Console.error(`pad: ${OLDER_SERVER}.`);
+    if (fallback) yield* Console.error(`pad: ${t.cli.olderServer}.`);
     yield* out(result, () => describe(result));
     if (result.failed.length) process.exitCode = 1;
   }, reported),
-).pipe(
-  Command.withDescription(
-    "Import a `pad export` archive (file or stdin); notes that exist are left as they are",
-  ),
-);
+).pipe(Command.withDescription(t.cli.help.import));

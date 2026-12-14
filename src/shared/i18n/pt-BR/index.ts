@@ -1,0 +1,45 @@
+import type { Dictionary } from "@/shared/i18n/en";
+import { MAX_PINS } from "@/shared/pins";
+
+import { activity } from "./activity";
+import { cli } from "./cli";
+
+const errors: Dictionary["errors"] = {
+  invalidJson: "O corpo da requisição não é um JSON válido",
+  invalidBody: "O corpo da requisição tem o formato errado",
+  unsupportedMediaType: "Tipo de conteúdo não suportado",
+  emptyNote: "Informe um corpo ou um título",
+  emptyAppend: "Informe o texto a acrescentar",
+  invalidKind: "Tipo desconhecido",
+  invalidParam: "Um parâmetro da consulta tem o formato errado",
+  unauthorized: "Token ausente ou inválido",
+  noteNotFound: "Nota não encontrada",
+  noteExists: "Já existe uma nota com este id",
+  noteChanged: "A nota mudou desde a versão do If-Match; busque-a de novo e junte as mudanças",
+  matchNotFound: "O texto antigo de uma edição não está na nota; nada foi mudado",
+  ambiguousMatch:
+    "O texto antigo de uma edição aparece mais de uma vez na nota; acrescente contexto ou envie replace_all: true",
+  revisionNotFound: "Revisão não encontrada",
+  activityNotFound: "Nenhum registro de atividade tem este id; nada foi mudado",
+  viewNotFound: "Visualização não encontrada",
+  viewExists: "Já existe uma visualização com este nome",
+  viewNameInTrash:
+    "Uma visualização em Excluídas recentemente tem este nome: restaure-a, ou exclua-a permanentemente para usar o nome",
+  invalidParent:
+    "A página precisa ser uma nota que existe, e não a própria nota nem uma página dentro dela",
+  invalidLayout: "Layout desconhecido",
+  invalidViewOptions: "As opções de uma visualização têm o formato errado",
+  pinLimit: `No máximo ${MAX_PINS} notas podem ser fixadas; desafixe uma antes`,
+  shareNotFound: "Nada é compartilhado neste link: ele foi revogado, ou a nota foi excluída",
+  invalidImport: "O arquivo não é uma exportação, ou uma parte dele tem o formato errado",
+  unsupportedFormat: "O arquivo é de uma versão mais nova que a que este servidor lê",
+  payloadTooLarge: "A importação é maior do que este servidor aceita",
+  backupNotFound: "Nenhum backup tem este nome",
+  backupsUnavailable: "Não é possível acessar o bucket de backups agora",
+  notFound: "Este endpoint não existe",
+  methodNotAllowed: "Método não permitido",
+  internal: "Erro interno",
+  unavailable: "O banco de dados está inacessível",
+};
+
+export const ptBR: Dictionary = { lang: "pt-BR", errors, activity, cli };

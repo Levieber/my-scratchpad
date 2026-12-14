@@ -31,8 +31,9 @@ export function spawnEnv(set: Record<string, string> = {}): Record<string, strin
       entry[0] !== "CLICOLOR_FORCE" &&
       entry[1] !== undefined,
   );
-  // A spawned `pad` never asks GitHub whether it is current, unless a test says it should.
-  return { ...Object.fromEntries(inherited), PAD_NO_UPDATE_CHECK: "1", ...set };
+  // A spawned `pad` never asks GitHub whether it is current, and speaks English whatever the
+  // developer's locale, unless a test says otherwise.
+  return { ...Object.fromEntries(inherited), PAD_NO_UPDATE_CHECK: "1", PAD_LANG: "en", ...set };
 }
 
 const runner =

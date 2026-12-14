@@ -33,6 +33,14 @@ Relative dates in a search (`#due<today`) are read in the `tz` a client sends: t
 
 Adding or removing a few tags (`pad set --add-tag`/`--remove-tag`, from the note's tags as `editTags` in `src/shared/tags.ts` computes them, with `If-Match`) has no MCP parameter of its own, deliberately: an agent already holds the note it read and sends `scratchpad_update` the whole list with `if_match`, which is the same write; in a shell, building that list by hand is what the flags save. The PWA edits tags in the editor. `pad show --body` (the raw markdown, for pipes) is the body field that MCP's and the API's JSON already carry.
 
+## Languages
+
+| Feature                                         | PWA                                                                       | `pad`                                | MCP                                                                          |
+| ----------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------- |
+| Help, messages and errors in one's own language | **No**: its texts are written in its code, not read from the dictionaries | `PAD_LANG`, else the system's locale | **No**: its reader is an agent, so tool descriptions and errors stay English |
+
+`pad` speaks English or Portuguese (pt-BR): `PAD_LANG`'s language, else the system locale's, else English, from the dictionaries in `src/shared/i18n/`. Its help, messages, errors, dates and numbers are translated (but for the prompts of Effect's `--wizard`); an error of the API is worded from its `error` code, the server's English following when it says more. Notes, tags, search operators, command and flag names and `--json` output are not, nor are full timestamps a command takes back (`pad show`'s version stays beside its translated date) and the bare numbers of `--count`. The server answers in English to every client.
+
 ## History
 
 | Feature                    | API                                                            | PWA                                                                 | `pad`                  | MCP                                                                                                                           |

@@ -30,6 +30,7 @@ import type {
   ViewPatch,
 } from "@/shared/domain";
 import { readError } from "@/shared/errors";
+import { en, type Text } from "@/shared/i18n";
 import type { PropertyUse } from "@/shared/properties";
 import type { Edit } from "@/shared/replace";
 import type { Trash } from "@/shared/trash";
@@ -77,7 +78,13 @@ export class ApiError extends Schema.TaggedError<ApiError>()("ApiError", {
   message: Schema.String,
   /** The API's stable error code (see shared/errors.ts), when the server sent one. */
   code: Schema.optional(Schema.String),
+  /** For an error this client makes itself, how to say it in another language than `message`'s. */
+  text: Schema.optional(Schema.declare((u): u is Text => typeof u === "function")),
 }) {}
+
+/** An error a client makes itself: English in `message` (what --json and MCP give), else `text`'s. */
+export const failure = (status: number, text: Text, code?: string) =>
+  new ApiError({ status, code, message: text(en), text });
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -121,10 +128,7 @@ const make = Effect.fnUntraced(function* ({
   token: Option.Option<Redacted.Redacted>;
 }) {
   const http = yield* HttpClient.HttpClient;
-  const unreachable = new ApiError({
-    status: 0,
-    message: `Scratchpad server not reachable at ${url}. Start it with \`pad serve\` or \`systemctl --user start scratchpad\`.`,
-  });
+  const unreachable = failure(0, (t) => t.cli.unreachable(url));
 
   // Responses are trusted, not decoded: the CLI and a deployed server are often different
   // versions, and a field one side doesn't know about shouldn't turn into a failure.

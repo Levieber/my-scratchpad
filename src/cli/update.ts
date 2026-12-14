@@ -7,16 +7,23 @@ import { basename, dirname, join } from "node:path";
 
 import { type Bundle, verifyAttestation } from "@/cli/attestation";
 import { snappyDecode } from "@/cli/snappy";
+import { type Dictionary, en, Told, whyOf } from "@/shared/i18n";
 import {
   assetName,
   checkDue,
   isNewer,
   parseChecksums,
   RELEASE_REPO,
-  updateNotice,
+  releaseUrl,
 } from "@/shared/release";
 
 export const RELEASES_API = "https://api.github.com";
+
+/** The line `pad` prints when a newer release is out. */
+export const updateNotice = (latest: string, t: Dictionary = en) => {
+  const tag = latest.startsWith("v") ? latest : `v${latest}`;
+  return t.cli.isOut(tag, releaseUrl(tag));
+};
 
 export type Release = { tag: string; body: string; assets: Map<string, string> };
 
@@ -29,13 +36,13 @@ export const latestRelease = async (fetchFn: Fetch, api = RELEASES_API, signal?:
     headers: GITHUB,
     ...(signal && { signal }),
   });
-  if (!res.ok) throw new Error(`GitHub answered ${res.status} for the latest release`);
+  if (!res.ok) throw new Told((t) => t.cli.update.githubRelease(res.status));
   const json = (await res.json()) as {
     tag_name?: string;
     body?: string | null;
     assets?: { name: string; browser_download_url: string }[];
   };
-  if (!json.tag_name) throw new Error("the latest release has no tag");
+  if (!json.tag_name) throw new Told((t) => t.cli.update.noTag);
   return {
     tag: json.tag_name,
     body: json.body ?? "",
@@ -69,6 +76,7 @@ export const updateCheck = async ({
   now = Date.now(),
   api = RELEASES_API,
   timeoutMs = 2000,
+  text = en,
 }: {
   statePath: string;
   current: string;
@@ -77,13 +85,15 @@ export const updateCheck = async ({
   now?: number;
   api?: string;
   timeoutMs?: number;
+  /** The language of the line. */
+  text?: Dictionary;
 }) => {
   try {
     if (checkDisabled(env) || !checkDue(await readChecked(statePath), now)) return null;
     await mkdir(dirname(statePath), { recursive: true });
     await writeFile(statePath, JSON.stringify({ checked_at: now }) + "\n");
     const release = await latestRelease(fetchFn, api, AbortSignal.timeout(timeoutMs));
-    return isNewer(release.tag, current) ? updateNotice(release.tag) : null;
+    return isNewer(release.tag, current) ? updateNotice(release.tag, text) : null;
   } catch {
     return null;
   }
@@ -93,7 +103,8 @@ const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest(
 
 const download = async (fetchFn: Fetch, url: string) => {
   const res = await fetchFn(url);
-  if (!res.ok) throw new Error(`downloading ${basename(new URL(url).pathname)}: ${res.status}`);
+  if (!res.ok)
+    throw new Told((t) => t.cli.update.download(basename(new URL(url).pathname), res.status));
   return new Uint8Array(await res.arrayBuffer());
 };
 
@@ -103,7 +114,7 @@ const attestationsOf = async (fetchFn: Fetch, api: string, digest: string) => {
     headers: GITHUB,
   });
   if (res.status === 404) return [];
-  if (!res.ok) throw new Error(`GitHub answered ${res.status} for the attestations`);
+  if (!res.ok) throw new Told((t) => t.cli.update.githubAttestations(res.status));
   // GitHub sends the bundle inline, or a `bundle_url` to it, compressed with snappy.
   const json = (await res.json()) as {
     attestations?: { bundle: Bundle | null; bundle_url?: string }[];
@@ -111,7 +122,7 @@ const attestationsOf = async (fetchFn: Fetch, api: string, digest: string) => {
   return Promise.all(
     (json.attestations ?? []).map(async ({ bundle, bundle_url }): Promise<Bundle> => {
       if (bundle) return bundle;
-      if (!bundle_url) throw new Error("an attestation has no bundle");
+      if (!bundle_url) throw new Told((t) => t.cli.update.noBundle);
       return JSON.parse(
         new TextDecoder().decode(snappyDecode(await download(fetchFn, bundle_url))),
       );
@@ -148,10 +159,10 @@ export const installRelease = async ({
   attest?: (digest: string, bundles: Bundle[]) => Promise<void>;
 }): Promise<Updated> => {
   const name = assetName(platform, arch);
-  if (!name) throw new Error(`there is no pad release for ${platform} ${arch}`);
+  if (!name) throw new Told((t) => t.cli.update.noBuild(platform, arch));
   if (!isNewer(release.tag, current)) return { status: "current", version: current };
   const urls = { file: release.assets.get(name), sums: release.assets.get("SHA256SUMS") };
-  if (!urls.file || !urls.sums) throw new Error(`${release.tag} has no ${name} or SHA256SUMS`);
+  if (!urls.file || !urls.sums) throw new Told((t) => t.cli.update.noAsset(release.tag, name));
 
   const sums = await download(fetchFn, urls.sums);
   const file = await download(fetchFn, urls.file);
@@ -163,14 +174,11 @@ export const installRelease = async ({
     try {
       await attest(digest, await attestationsOf(fetchFn, api, digest));
     } catch (e) {
-      throw new Error(
-        `${what} failed its attestation check: ${e instanceof Error ? e.message : String(e)}`,
-        { cause: e },
-      );
+      throw new Told((t) => t.cli.update.failedAttestation(what, whyOf(e, t)), { cause: e });
     }
   }
   if (parseChecksums(new TextDecoder().decode(sums)).get(name) !== sha256(file))
-    throw new Error(`${name} doesn't match SHA256SUMS`);
+    throw new Told((t) => t.cli.update.checksum(name));
 
   await replaceExecutable(exe, file, platform);
   return {

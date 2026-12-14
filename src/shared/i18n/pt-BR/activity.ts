@@ -1,0 +1,41 @@
+import type { activity as en } from "@/shared/i18n/en/activity";
+
+export const activity: typeof en = {
+  verbs: {
+    "note.create": ["Criou"],
+    "note.import": ["Importou"],
+    "note.edit": ["Editou"],
+    "note.delete": ["Excluiu"],
+    "note.restore": ["Restaurou"],
+    "note.purge": ["Excluiu", "permanentemente"],
+    "note.share": ["Compartilhou"],
+    "note.unshare": ["Parou de compartilhar"],
+    "note.pin": ["Fixou"],
+    "note.unpin": ["Desafixou"],
+    "view.create": ["Criou a visualização"],
+    "view.update": ["Alterou a visualização"],
+    "view.delete": ["Excluiu a visualização"],
+    "view.restore": ["Restaurou a visualização"],
+    "view.purge": ["Excluiu a visualização", "permanentemente"],
+  },
+  moved: "Moveu",
+  untitled: "Sem título",
+  aNote: "uma nota",
+  nameGone: "(o nome se perdeu)",
+  numbered: (name, i, of) => `${name} (${i} de ${of})`,
+  fields: { page: "página", name: "nome", search: "busca", layout: "layout" },
+  top: "o topo",
+  pageDeleted: "uma página já excluída",
+  none: "nenhum",
+  reasons: {
+    changedSince: "Foi alterada de novo desde então: desfaça esta manualmente",
+    deletedForGood:
+      "Foi excluída permanentemente, o que não dá para reverter: só um backup ainda a tem (docs/backups.md)",
+    inTrash: "Está em Excluídas recentemente: restaure-a primeiro",
+    noEarlierVersion: "O scratchpad não tem uma versão anterior a esta alteração",
+    linkGone: "O link que a trouxe não existe mais: compartilhe esta manualmente",
+    pageGone: "A página em que ela estava não existe mais, ou agora está dentro dela",
+    pinLimit: "Todos os alfinetes estão em uso: desafixe uma nota primeiro",
+    nameTaken: "Outra visualização tem o nome dela agora",
+  },
+};

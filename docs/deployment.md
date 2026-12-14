@@ -14,6 +14,7 @@ Every variable is read in `src/config/` (`env.ts` has what the configs share), a
 | `PAD_PUBLIC_URL`       | `https://$RAILWAY_PUBLIC_DOMAIN`, else each request's address | server: the origin share links are on (no path)                          |
 | `PAD_BACKUP_*`         | – (no backups)                                                | server: the bucket backups go to; see [backups.md](backups.md)           |
 | `PAD_URL`              | from `pad login`, else local                                  | clients only                                                             |
+| `PAD_LANG`             | the system's locale, else English                             | `pad` only: `en` or `pt-BR`                                              |
 | `PAD_AUTHOR`           | `pad`: `human` / `claude-code`; MCP: the client's own name    | attribution on writes; set, it wins over the MCP client's name           |
 | `NODE_ENV`             | –                                                             | `production` disables HMR and builds the PWA at start (see below)        |
 
