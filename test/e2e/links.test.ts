@@ -82,10 +82,16 @@ describeE2E("links between notes", () => {
     await page.mouse.move(0, 0);
 
     await missing.click();
+    // The link's title is the new note's title, and the cursor waits in its empty body.
+    const title = page.getByRole("textbox", { name: "Title" });
+    await eventually(async () => expect(await title.inputValue()).toBe("Garden plan"));
     await eventually(async () =>
       expect(
-        await page.evaluate(() => (document.activeElement as HTMLTextAreaElement | null)?.value),
-      ).toBe("# Garden plan\n\n"),
+        await page.evaluate(() => {
+          const at = document.activeElement as HTMLTextAreaElement | null;
+          return [at?.tagName, at?.value];
+        }),
+      ).toEqual(["TEXTAREA", ""]),
     );
     await page.keyboard.type("beds by the fence");
     await eventually(async () => {
@@ -152,16 +158,17 @@ describeE2E("links between notes", () => {
     await page.getByRole("tabpanel").getByRole("button", { name: "Someday project" }).click();
     // The title is looked up first: type once the new note's body has the cursor.
     await eventually(async () =>
-      expect(
-        await page.evaluate(() => (document.activeElement as HTMLTextAreaElement | null)?.value),
-      ).toBe("# Someday project\n\n"),
+      expect(await page.getByPlaceholder("Title").inputValue()).toBe("Someday project"),
+    );
+    await eventually(async () =>
+      expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("TEXTAREA"),
     );
     await page.keyboard.type("first thought");
     await eventually(async () => {
       const found = (await (
         await fetch(new URL("/api/notes?q=Someday", app.server.url))
       ).json()) as { title: string; body: string }[];
-      expect(found.map((n) => n.title)).toContain("Someday project");
+      expect(found.find((n) => n.title === "Someday project")?.body).toBe("first thought");
     }, 10_000);
   }, 20_000);
 
