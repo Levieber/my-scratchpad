@@ -1,12 +1,18 @@
 // Adding a property by name: a name already in use keeps its type, and a new one asks for one.
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import type { PropertyUse, Value } from "@/shared/properties";
-import { Suggestions, MAX_SUGGESTIONS } from "@/web/components/editor/note-property-fields";
+import { suggestionsFor } from "@/web/components/editor/note-property-fields";
 import { Button } from "@/web/components/shell/button";
 import { ChoicePicker } from "@/web/components/shell/choice-picker";
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@/web/components/shell/combobox";
 import { GROUP_INPUT, InputGroup } from "@/web/components/shell/input-group";
-import { Input } from "@/web/components/shell/text-input";
 
 export type Kind = Value["type"];
 
@@ -38,50 +44,65 @@ export function AddProperty({
 }) {
   const [text, setText] = useState("");
   const [askedKind, setAskedKind] = useState<Kind>("text");
+  const anchor = useRef<HTMLDivElement>(null);
   const name = nameOf(text);
   const existing = known.find((p) => p.name === name);
-  // Suggestions only for what is typed: an empty box would list every name in use.
-  const matches = name
-    ? known.filter((p) => p.name.includes(name) && p.name !== name).slice(0, MAX_SUGGESTIONS)
-    : [];
+  const matches = suggestionsFor(
+    known.map((p) => p.name),
+    name,
+  );
   return (
-    <form
-      className="flex flex-col gap-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!name) return;
-        onAdd(name, existing?.types[0] ?? askedKind);
-        setText("");
-      }}
+    <Combobox
+      items={matches}
+      itemToStringValue={(s: string) => s}
+      value={text}
+      open={matches.length > 0}
+      onValueChange={(next) => setText(next)}
     >
-      <div className="flex items-center gap-2">
-        <InputGroup className="flex-1">
-          <Input
-            aria-label="Property name"
-            placeholder="Add property…"
-            className={GROUP_INPUT}
-            value={text}
-            onValueChange={setText}
-          />
-          {name && !existing && (
-            <ChoicePicker
-              variant="addon"
-              words={TYPE_WORDS}
-              choices={KINDS.map((k) => ({ id: k.id, label: k.label }))}
-              value={askedKind}
-              onValueChange={(next) => setAskedKind(next as Kind)}
+      <form
+        className="flex items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!name) return;
+          onAdd(name, existing?.types[0] ?? askedKind);
+          setText("");
+        }}
+      >
+        <div ref={anchor} className="min-w-0 flex-1">
+          <InputGroup>
+            <ComboboxInput
+              aria-label="Property name"
+              placeholder="Add property…"
+              className={GROUP_INPUT}
             />
-          )}
-        </InputGroup>
+            {existing ? (
+              <span className="flex h-full shrink-0 items-center border-e border-input px-2.5 text-muted-foreground">
+                {KINDS.find((k) => k.id === existing.types[0])?.label ?? "Text"}
+              </span>
+            ) : (
+              <ChoicePicker
+                variant="addon"
+                words={TYPE_WORDS}
+                choices={KINDS.map((k) => ({ id: k.id, label: k.label }))}
+                value={askedKind}
+                onValueChange={(next) => setAskedKind(next as Kind)}
+              />
+            )}
+          </InputGroup>
+        </div>
         <Button type="submit" variant="outline" size="sm" className="h-9" disabled={!name}>
           Add
         </Button>
-      </div>
-      <Suggestions
-        label="Property names"
-        items={matches.map((p) => p.name)}
-        onPick={(picked) => setText(picked)}
-      />
-    </form>
+        <ComboboxContent container={anchor} aria-label="Property names">
+          <ComboboxList>
+            {(s: string) => (
+              <ComboboxItem key={s} value={s}>
+                <span className="min-w-0 truncate">{s}</span>
+              </ComboboxItem>
+            )}
+          </ComboboxList>
+        </ComboboxContent>
+      </form>
+    </Combobox>
   );
 }

@@ -112,10 +112,7 @@ describeE2E("note properties", () => {
 
     // Typing in the text value offers the values other notes already use.
     await drawer(page).getByLabel("place", { exact: true }).fill("cafe");
-    await drawer(page)
-      .getByRole("group", { name: "place values" })
-      .getByRole("button", { name: `cafe-${stamp}`, exact: true })
-      .waitFor();
+    await page.getByRole("option", { name: `cafe-${stamp}`, exact: true }).waitFor();
   });
 
   test("a new note keeps its rows and the field being typed in through its first save", async () => {

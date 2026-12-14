@@ -1,10 +1,16 @@
 // The inputs of a note's properties, one per kind of value. Each keeps what is typed and stores it
 // once it is a valid value of its kind.
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { currencyCodes, readValue } from "@/shared/properties";
-import { Button } from "@/web/components/shell/button";
 import { ChoicePicker, type PickerWords } from "@/web/components/shell/choice-picker";
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@/web/components/shell/combobox";
 import { GROUP_INPUT, InputGroup } from "@/web/components/shell/input-group";
 import { Input } from "@/web/components/shell/text-input";
 import { lastCurrency, rememberCurrency } from "@/web/lib/editor-prefs";
@@ -122,34 +128,15 @@ export function MoneyField({
  * The suggestions for what is typed, as buttons under the field: the names or values already in use
  * that contain it. A plain list, not a combobox, so it works the same on every device and in a dialog.
  */
-export function Suggestions({
-  label,
-  items,
-  onPick,
-}: {
-  label: string;
-  items: readonly string[];
-  onPick: (item: string) => void;
-}) {
-  if (items.length === 0) return null;
-  return (
-    <fieldset aria-label={label} className="flex min-w-0 flex-wrap gap-1.5 border-0 p-0">
-      {items.map((item) => (
-        <Button
-          key={item}
-          variant="outline"
-          size="sm"
-          className="h-7 font-normal"
-          onClick={() => onPick(item)}
-        >
-          {item}
-        </Button>
-      ))}
-    </fieldset>
-  );
+/** The names or values that contain what is typed, without the exact typed text, at most `MAX_SUGGESTIONS`. */
+export function suggestionsFor(options: readonly string[], typed: string): string[] {
+  const query = typed.trim().toLowerCase();
+  if (query === "") return [];
+  return options
+    .filter((s) => s.toLowerCase().includes(query) && s !== typed.trim())
+    .slice(0, MAX_SUGGESTIONS);
 }
 
-/** Text, with the values this property already has offered as suggestions. */
 export function TextField({
   name,
   value,
@@ -162,20 +149,29 @@ export function TextField({
   suggestions: readonly string[];
 }) {
   const [typed, onChange] = useTyped(value, textOf, onSet);
-  const query = typed.trim().toLowerCase();
-  const matches = suggestions
-    .filter((s) => s.toLowerCase().includes(query) && s !== typed)
-    .slice(0, MAX_SUGGESTIONS);
+  const anchor = useRef<HTMLDivElement>(null);
+  const matches = suggestionsFor(suggestions, typed);
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <Input
-        aria-label={name}
-        className="h-9 w-full min-w-0"
-        value={typed}
-        onValueChange={onChange}
-      />
-      <Suggestions label={`${name} values`} items={matches} onPick={(s) => onChange(s)} />
-    </div>
+    <Combobox
+      items={matches}
+      itemToStringValue={(s: string) => s}
+      value={typed}
+      open={matches.length > 0}
+      onValueChange={(next) => onChange(next)}
+    >
+      <div ref={anchor} className="min-w-0">
+        <ComboboxInput aria-label={name} className="h-9 w-full min-w-0" />
+      </div>
+      <ComboboxContent container={anchor} aria-label={`${name} values`}>
+        <ComboboxList>
+          {(s: string) => (
+            <ComboboxItem key={s} value={s}>
+              <span className="min-w-0 truncate">{s}</span>
+            </ComboboxItem>
+          )}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
   );
 }
 

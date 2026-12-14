@@ -73,7 +73,7 @@ function NoteForm() {
             onValueChange={(v) => session.setMode(v)}
           >
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-5 py-1.5 max-wide:px-3">
-              <div className="flex min-w-0 flex-[1_1_8rem] items-center gap-1.5">
+              <div className="flex min-w-0 flex-[1_1_8rem] items-center gap-1.5 max-wide:flex-[1_1_100%]">
                 <TagIcon aria-hidden="true" className="size-3.5 flex-none text-muted-foreground" />
                 <Input
                   className="h-8 min-w-0 flex-1 border-transparent bg-transparent px-1 text-muted-foreground shadow-none dark:bg-transparent"
@@ -85,7 +85,9 @@ function NoteForm() {
                   }
                 />
               </div>
-              <NoteProperties />
+              <div className="max-wide:me-auto">
+                <NoteProperties />
+              </div>
               <TabsList>
                 <TabsTrigger value="read">Read</TabsTrigger>
                 <TabsTrigger value="write">Write</TabsTrigger>
