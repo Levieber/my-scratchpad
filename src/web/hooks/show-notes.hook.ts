@@ -70,5 +70,5 @@ export function openSearch() {
 
 /** A new note, from any page: the notes take the canvas for it. */
 export function startNote(tags = "") {
-  newNote("", null, tags);
+  newNote({ tags });
 }

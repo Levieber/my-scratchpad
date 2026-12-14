@@ -192,7 +192,7 @@ export async function openLink(target: string) {
     await openNote(id);
     return;
   }
-  newNote(`# ${target}\n\n`);
+  newNote({ title: target });
 }
 
 /** The notes linking to `note` (`[[its title]]`, `[[its id]]`), latest first. */

@@ -83,7 +83,7 @@ export function Subpages({ note }: { note: Note }) {
       notes={subpages}
       {...(cutShort(subpages) && { count: Math.max(note.subpages, subpages.length) })}
       action={
-        <QuietButton onClick={() => newNote("", note.id)}>
+        <QuietButton onClick={() => newNote({ parent: note.id })}>
           <PlusIcon />
           {t.editor.subpage}
         </QuietButton>

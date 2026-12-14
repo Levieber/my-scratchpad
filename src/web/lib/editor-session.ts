@@ -176,12 +176,15 @@ export class EditorSession {
     this.set({ saveState: waiting ? "local" : "" });
   };
 
-  /** A new note, empty or holding `body`, at the top or under `parent`, with optional `tags`. */
-  create = (body = "", parent: string | null = null, tags = "") => {
+  /**
+   * A new note, empty or holding `body`, at the top or under `parent`, with optional `tags` and
+   * `title`. Nothing is saved until the person writes in it.
+   */
+  create = (body = "", parent: string | null = null, tags = "", title = "") => {
     this.openSeq++;
     this.flush();
     this.parent = parent;
-    this.display(null, { ...emptyDraft, body, tags });
+    this.display(null, { ...emptyDraft, title, body, tags });
     this.set({ saveState: "" });
   };
 

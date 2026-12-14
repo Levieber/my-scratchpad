@@ -28,14 +28,12 @@ export function focusSearch(): boolean {
 }
 
 /**
- * A new note, holding `body`, under the page `parent` if one is given, with optional comma-separated
- * `tags` and the cursor at the end of its body: rendered first, so the body is there to focus.
+ * A new, empty note with the cursor in its body: rendered first, so the body is there to focus. It
+ * goes under the page `parent` if one is given, with optional comma-separated `tags` and a `title`.
  */
-export function newNote(body = "", parent: string | null = null, tags = "") {
+export function newNote({ parent = null as string | null, tags = "", title = "" } = {}) {
   const route = currentRoute();
   if (route.page !== "notes" || route.note !== null) navigateCloseNote();
-  flushSync(() => session.create(body, parent, tags));
-  const field = bodyRef.current;
-  field?.focus();
-  field?.setSelectionRange(body.length, body.length);
+  flushSync(() => session.create("", parent, tags, title));
+  bodyRef.current?.focus();
 }
