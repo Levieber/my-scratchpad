@@ -1,5 +1,5 @@
 // The texts of each language, for what a person reads in their own.
-import type { ImportFailure } from "@/shared/archive";
+import type { ImportFailure, ImportPart } from "@/shared/archive";
 import { ERROR_MESSAGES, isErrorCode } from "@/shared/errors";
 
 import { type Dictionary, en } from "./en";
@@ -24,16 +24,26 @@ export const wordError = (t: Dictionary, e: { code?: string | undefined; message
 // Codes whose message in an import says no more than the code does, in other words than its own.
 const PLAIN = new Set(["noteNotFound", "pinLimit"]);
 
+const PARTS: Record<ImportPart, true> = {
+  note: true,
+  view: true,
+  pin: true,
+  activity: true,
+  parent: true,
+};
+
 /**
  * A line of an import's `failed` in `t`'s language: the item from `part` and `position` or `id`,
- * the reason as `wordError` words it. An older server says neither, so its words stay.
+ * the reason as `wordError` words it. An older server says neither, and a newer one may name a part
+ * this build doesn't know: their words stay.
  */
 export const wordImportFailure = (
   t: Dictionary,
   f: Pick<ImportFailure, "item" | "message"> & Partial<ImportFailure>,
 ) => {
   const { part, error } = f;
-  if (t.lang === "en" || !part || !error) return `${f.item}: ${f.message}`;
+  if (t.lang === "en" || !part || !Object.hasOwn(PARTS, part) || !error)
+    return `${f.item}: ${f.message}`;
   const item = t.web.transfer.failedItem(part, f.id ?? f.position);
   const message = PLAIN.has(error) ? "" : f.message;
   return `${item}: ${wordError(t, { code: error, message })}`;

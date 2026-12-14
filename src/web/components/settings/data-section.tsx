@@ -124,8 +124,9 @@ function ImportOutcome({ result }: { result: ImportResult }) {
         <>
           <span className="text-destructive">{t.settings.importFailed(result.failed.length)}</span>
           <ul className="list-disc pl-5 text-destructive">
-            {result.failed.map((f) => (
-              <li key={`${f.item}:${f.message}`}>{wordImportFailure(dictionary, f)}</li>
+            {result.failed.map((f, i) => (
+              // Two entries of a file can fail alike, and the list never changes under its keys.
+              <li key={`${i}:${f.item}`}>{wordImportFailure(dictionary, f)}</li>
             ))}
           </ul>
         </>

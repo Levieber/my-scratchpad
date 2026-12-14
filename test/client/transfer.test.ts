@@ -32,17 +32,19 @@ async function boot() {
 
 /**
  * A server from before archives: it answers everything as `server` does, except that it has never
- * heard of /api/export and /api/import.
+ * heard of /api/export and /api/import, and fails, without a code, on a note whose body is `boom`.
  */
 async function bootOlder() {
   const real = await testServer();
   servers.push(real);
   const older = Bun.serve({
     port: 0,
-    fetch: (req) => {
+    fetch: async (req) => {
       const url = new URL(req.url);
       if (/^\/api\/(export|import)/.test(url.pathname))
         return Response.json({ error: "notFound", message: "No such endpoint" }, { status: 404 });
+      if (req.method === "POST" && (await req.clone().text()).includes('"boom"'))
+        return new Response("", { status: 500 });
       return fetch(new URL(url.pathname + url.search, real.url), req);
     },
   });
@@ -173,6 +175,31 @@ describe("against a server from before archives", () => {
     const note = await run(Effect.flatMap(client, (c) => c.get("old-note-0001")));
     // Its retired kind, sent along, comes back as the tag.
     expect([note.body, note.tags]).toEqual(["a", ["t", "reference"]]);
+  });
+
+  test("a note the server fails on is named by its place in the file", async () => {
+    const run = await bootOlder();
+    const file = JSON.stringify([{ id: "x", body: "bad id" }, { body: "boom" }]);
+    const { result } = await run(importFile(file));
+    expect(result.failed).toMatchObject([
+      { item: "note 1", position: 1 },
+      { item: "note 2", position: 2, error: "internal" },
+    ]);
+  });
+
+  test("a rejected view doesn't move a note's place", async () => {
+    const run = await bootOlder();
+    const view = { name: "", query: "" };
+    const file = JSON.stringify({
+      format: "pad-export",
+      version: 2,
+      notes: [{ body: "ok" }, { body: "boom" }],
+      views: [view, view],
+    });
+    const { result } = await run(importFile(file));
+    expect(result.failed.filter((f) => f.part === "note")).toMatchObject([
+      { item: "note 2", position: 2 },
+    ]);
   });
 
   test("a file the fallback can't read is a 400 naming the problem", async () => {

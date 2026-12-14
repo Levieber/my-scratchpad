@@ -158,6 +158,13 @@ describe("an import's failures", () => {
     ).toBe(`fixação abc: ${ptBR.errors.pinLimit}`);
   });
 
+  test("of a part this build doesn't know stay as they came", () => {
+    const failure = { item: "space abc", message: "No such space", error: "noteNotFound" } as const;
+    expect(wordImportFailure(ptBR, { ...failure, part: "space" as "note" })).toBe(
+      "space abc: No such space",
+    );
+  });
+
   test("from a server that sends only item and message stay as they came", () => {
     expect(wordImportFailure(ptBR, { item: "note 1", message: "not a note object" })).toBe(
       "note 1: not a note object",
