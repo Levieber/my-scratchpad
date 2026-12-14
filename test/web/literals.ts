@@ -27,7 +27,7 @@ const TEXT_PROPS = new Set([
 
 /** Attributes and calls whose strings are for the browser, not the person. */
 const CODE_PROPS =
-  /^(className|class|.*[cC]lassName|d|viewBox|data-.*|rel|type|role|autoComplete|transform|strokeDasharray|points|sandbox|accept|style|fill|stroke|to|href|id|htmlFor|key|name)$/;
+  /^(className|class|.*[cC]lassName|d|viewBox|data-.*|rel|type|role|autoComplete|transform|strokeDasharray|points|sandbox|accept|style|fill|stroke|to|href|id|htmlFor|key)$/;
 const CODE_CALLS = new Set([
   "cn",
   "cva",
@@ -107,6 +107,7 @@ export function literals(path: string, source: string): Literal[] {
         if (CODE_CALLS.has(name) || callee.object?.name === "console") return;
         break;
       }
+      // A developer's error. One a person reads is worded from a dictionary where it is thrown.
       case "ThrowStatement":
         return;
       case "BinaryExpression":
