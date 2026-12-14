@@ -33,7 +33,7 @@ export function ListEnd({ listed, pressed = false }: { listed: Listed; pressed?:
   return (
     <>
       {rest.length === 0 && top.length === 0 && !loading && (
-        <ListMessage>{searching ? t.notes.noMatches : t.notes.noNotes}</ListMessage>
+        <ListMessage>{searching ? t.shell.noMatches : t.notes.noNotes}</ListMessage>
       )}
       {/* Always there, so a screen reader hears it fill; it takes room only when it says something. */}
       <output className="block text-center text-xs text-muted-foreground not-empty:p-2.5">

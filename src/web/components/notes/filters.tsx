@@ -12,7 +12,7 @@ const FILTERS = [
     values: [
       ["", t.notes.anyone],
       ["human", t.notes.me],
-      ["agent", t.notes.agents],
+      ["agent", t.shell.agents],
     ],
   },
 ] as const;

@@ -17,11 +17,15 @@ import {
   useViewMutations,
 } from "@/web/hooks/views.hook";
 import type { View } from "@/web/lib/api";
-import { t } from "@/web/lib/lang";
+import { dictionary, t } from "@/web/lib/lang";
 
 /** Why a view's name was refused, in words the person can act on. */
 export const refusedName = (refusal: NameRefusal | null) =>
-  refusal === "taken" ? t.views.nameTaken : refusal === "inTrash" ? t.views.nameInTrash : undefined;
+  refusal === "taken"
+    ? dictionary.errors.viewExists
+    : refusal === "inTrash"
+      ? t.views.nameInTrash
+      : undefined;
 
 /** Keeps the last view a dialog showed while it animates out. */
 function useShown(store: typeof renamingView) {

@@ -71,9 +71,9 @@ export function SessionCard({
               onClick={() => review(left)}
             >
               <CheckIcon />
-              <span>
-                {t.agents.mark[0]} <span className="max-wide:sr-only">{t.agents.mark[1]}</span>{" "}
-                {t.agents.mark[2]}
+              <span className="max-wide:sr-only">{t.agents.markSession}</span>
+              <span aria-hidden className="wide:hidden">
+                {t.agents.markReviewed}
               </span>
             </Button>
           ) : (
@@ -89,9 +89,9 @@ export function SessionCard({
               onClick={() => revert(entries)}
             >
               <Undo2Icon />
-              <span>
-                {t.agents.revertSession[0]}{" "}
-                <span className="max-wide:sr-only">{t.agents.revertSession[1]}</span>
+              <span className="max-wide:sr-only">{t.agents.revertSession}</span>
+              <span aria-hidden className="wide:hidden">
+                {t.agents.revert}
               </span>
             </Button>
           )}

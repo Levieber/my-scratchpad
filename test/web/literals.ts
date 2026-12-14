@@ -91,6 +91,9 @@ export function literals(path: string, source: string): Literal[] {
       case "JSXAttribute":
         walk(n["value"], (n["name"] as { name: string }).name);
         return;
+      case "VariableDeclarator":
+        walk(n["init"], (n["id"] as { name?: string }).name);
+        return;
       case "Property": {
         const key = n["key"] as { name?: string; value?: string };
         walk(n["value"], key.name ?? key.value);

@@ -18,9 +18,6 @@ const SAME_EVERYWHERE: Record<string, string[]> = {
   "src/web/lib/keys.ts": ["Ctrl", "Control", "Mod", "Meta"],
   // A tag.
   "src/web/components/home/spaces-section.tsx": ["#space"],
-  "src/web/components/notes/note-table.tsx": [
-    "group/row relative last:*:border-b-0 hover:bg-muted/50 aria-current:bg-muted/50",
-  ],
   // Names of things.
   "src/web/components/settings/about-section.tsx": ["Bun", "llms.txt"],
   "src/web/components/shell/page.tsx": ["Scratchpad"],
@@ -86,5 +83,13 @@ describe("the PWA's texts", () => {
           .map((l) => `${path}:${l.line} ${l.text}`),
       );
     expect(written).toEqual([]);
+  });
+
+  test("no exception outlives the text it was for", () => {
+    const unused = Object.entries(SAME_EVERYWHERE).flatMap(([path, texts]) => {
+      const written = new Set(found(path, readFileSync(path, "utf8")));
+      return texts.filter((x) => !written.has(x)).map((x) => `${path}: ${x}`);
+    });
+    expect(unused).toEqual([]);
   });
 });

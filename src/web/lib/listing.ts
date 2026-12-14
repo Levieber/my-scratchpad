@@ -17,6 +17,9 @@ const stripLine = (line: string) =>
     .replace(/(^|\W)[*_]([^*_]+)[*_](?=\W|$)/g, "$1$2")
     .trim();
 
+/** The day and time of `iso`, as the app's language writes them. */
+export const dateTime = (iso: string) => new Date(iso).toLocaleString(locale);
+
 /** How long ago `iso` was, briefly; a date once it's more than a day. */
 export const ago = (iso: string) => {
   const s = (Date.now() - Date.parse(iso)) / 1000;

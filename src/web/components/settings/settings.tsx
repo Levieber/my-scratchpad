@@ -31,9 +31,9 @@ export function Settings() {
         </div>
       </SettingsSection>
 
-      <LanguageSection />
-
       <DatesSection />
+
+      <LanguageSection />
 
       <DataSection />
 

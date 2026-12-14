@@ -49,7 +49,7 @@ export function NoteLinkFilters({
         <FilterSelect
           label={t.notes.spaceLabel}
           popupLabel={t.write.filterBySpace}
-          listLabel={t.notes.spaces}
+          listLabel={t.home.spaces}
           allOption={{ label: t.notes.allSpaces, triggerLabel: t.notes.anySpace }}
           pinnedOption={{ value: "none", label: NO_SPACE }}
           options={spaces.map((s) => ({ value: s.id, label: s.title }))}

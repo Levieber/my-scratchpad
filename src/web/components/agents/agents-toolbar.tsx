@@ -30,7 +30,7 @@ export function AgentsToolbar({
           <FilterSelect
             label={t.agents.agentLabel}
             popupLabel={t.agents.pickAgent}
-            listLabel={t.agents.title}
+            listLabel={t.shell.agents}
             allOption={{ label: t.agents.allAgents, triggerLabel: t.agents.anyAgent }}
             options={agents.map((a) => ({ value: a, label: a }))}
             search={{ label: t.agents.findAgent, empty: t.agents.noAgent }}

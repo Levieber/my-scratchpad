@@ -5,16 +5,9 @@ import { type App, describeE2E, useApp } from "@test/e2e/support";
 
 /** A page of a browser set to Portuguese. */
 async function openPtBr(app: App, path: string) {
-  const context = await app.browser.newContext({
-    baseURL: app.server.url.href,
-    viewport: { width: 1280, height: 800 },
-    serviceWorkers: "block",
-    locale: "pt-BR",
-  });
-  context.setDefaultTimeout(10_000);
-  const page = await context.newPage();
+  const page = await (await app.context(1280, "pt-BR")).newPage();
   await page.goto(path);
-  return { context, page };
+  return page;
 }
 
 describeE2E("language", () => {
@@ -22,18 +15,14 @@ describeE2E("language", () => {
 
   test("follows the browser's, leaving what a person wrote and search operators as typed", async () => {
     await app.api.create({ title: "Groceries", body: "Milk", tags: ["shopping"] });
-    const { context, page } = await openPtBr(app, "/notes");
-    try {
-      await page.getByRole("heading", { name: "Todas as notas" }).waitFor();
-      expect(await page.locator("html").getAttribute("lang")).toBe("pt-BR");
-      await page.getByRole("button", { name: "Groceries", exact: true }).waitFor();
-      await page.getByRole("button", { name: "#shopping" }).first().waitFor();
-      const search = page.getByRole("combobox", { name: "Buscar" });
-      await search.fill("author:");
-      await page.getByRole("option", { name: "author:human" }).waitFor();
-    } finally {
-      await context.close();
-    }
+    const page = await openPtBr(app, "/notes");
+    await page.getByRole("heading", { name: "Todas as notas" }).waitFor();
+    expect(await page.locator("html").getAttribute("lang")).toBe("pt-BR");
+    await page.getByRole("button", { name: "Groceries", exact: true }).waitFor();
+    await page.getByRole("button", { name: "#shopping" }).first().waitFor();
+    const search = page.getByRole("combobox", { name: "Buscar" });
+    await search.fill("author:");
+    await page.getByRole("option", { name: "author:human" }).waitFor();
   });
 
   test("is the one chosen in Settings, until the browser's is chosen again", async () => {
@@ -51,17 +40,12 @@ describeE2E("language", () => {
   });
 
   test("words the server's refusal in it", async () => {
-    const { context, page } = await openPtBr(app, "/notes");
-    try {
-      const view = { name: "Taken", query: "bread" };
-      await app.api.saveView(view);
-      await page.goto("/notes?q=milk");
-      await page.getByRole("button", { name: "Salvar visualização" }).click();
-      await page.getByRole("textbox", { name: "Nome da visualização" }).fill(view.name);
-      await page.getByRole("button", { name: "Salvar", exact: true }).click();
-      await page.getByText("Já existe uma visualização com este nome").waitFor();
-    } finally {
-      await context.close();
-    }
+    const view = { name: "Taken", query: "bread" };
+    await app.api.saveView(view);
+    const page = await openPtBr(app, "/notes?q=milk");
+    await page.getByRole("button", { name: "Salvar visualização" }).click();
+    await page.getByRole("textbox", { name: "Nome da visualização" }).fill(view.name);
+    await page.getByRole("button", { name: "Salvar", exact: true }).click();
+    await page.getByText("Já existe uma visualização com este nome").waitFor();
   });
 });

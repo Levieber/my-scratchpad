@@ -21,14 +21,12 @@ import { pendingUnder } from "@/web/lib/pending";
 import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
 
 const EMPTY: never[] = [];
+const TITLES = new Intl.Collator(locale, { sensitivity: "base", numeric: true });
 
 // A page holds few notes; more than this and a page has become a list, which a search serves.
 export const MOST = 200;
 
-const byTitle = (notes: Note[]) =>
-  notes.toSorted((a, b) =>
-    a.title.localeCompare(b.title, locale, { sensitivity: "base", numeric: true }),
-  );
+const byTitle = (notes: Note[]) => notes.toSorted((a, b) => TITLES.compare(a.title, b.title));
 
 /**
  * The notes under `parent` (`none`: at the top), by title, including those not synced yet. With

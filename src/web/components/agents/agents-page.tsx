@@ -39,7 +39,7 @@ export function AgentsPage() {
     <Page
       width="wide"
       keepPlace="agents"
-      header={<PageHeader title={t.agents.title} leading={<PageNav />} />}
+      header={<PageHeader title={t.shell.agents} leading={<PageNav />} />}
       toolbar={<AgentsToolbar entries={entries ?? []} filter={filter} onFilterChange={setFilter} />}
     >
       {!online && <output className="text-sm text-destructive">{t.agents.offline}</output>}

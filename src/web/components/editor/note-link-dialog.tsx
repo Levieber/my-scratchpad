@@ -129,7 +129,7 @@ function NoteLinkPickerBody({
     ? t.write.searching
     : capped
       ? t.write.moreThan(notes.length)
-      : t.write.noteCount(notes.length);
+      : t.home.noteCount(notes.length);
 
   return (
     <>

@@ -20,8 +20,8 @@ import {
   useRevisions,
 } from "@/web/hooks/history.hook";
 import type { FullRevision, Note } from "@/web/lib/api";
-import { locale, t } from "@/web/lib/lang";
-import { ago } from "@/web/lib/listing";
+import { t } from "@/web/lib/lang";
+import { ago, dateTime } from "@/web/lib/listing";
 import { cn } from "@/web/lib/utils";
 
 const meta = "text-xs text-muted-foreground";
@@ -180,12 +180,14 @@ export function History({
           <Tabs<Mode>
             className="flex min-h-0 min-w-0 flex-1 gap-0"
             value={mode}
-            onValueChange={(v) => (setMode(v), setRestoreError(null))}
+            onValueChange={(v) => {
+              setMode(v);
+              setRestoreError(null);
+            }}
           >
             <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-2 max-wide:px-3.5">
               <span className={meta}>
-                {t.history.by(new Date(entry.updated_at).toLocaleString(locale), entry.author)}
-                {diff && !diff.from && ` · ${t.history.created}`}
+                {t.history.by(dateTime(entry.updated_at), entry.author, !!diff && !diff.from)}
               </span>
               <TabsList aria-label={t.history.showAs}>
                 <TabsTrigger value="diff">{t.history.diff}</TabsTrigger>

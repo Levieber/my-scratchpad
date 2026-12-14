@@ -175,18 +175,18 @@ export function NoteTable({ listed }: { listed: Listed }) {
                   )}
                 </>
               );
-              const trClass =
+              const rowClassName =
                 "group/row relative last:*:border-b-0 hover:bg-muted/50 aria-current:bg-muted/50";
               return editable ? (
                 <NoteContextMenu
                   key={row.id}
                   note={row.original}
-                  render={<tr aria-current={currentId === row.id} className={trClass} />}
+                  render={<tr aria-current={currentId === row.id} className={rowClassName} />}
                 >
                   {cells}
                 </NoteContextMenu>
               ) : (
-                <tr key={row.id} aria-current={currentId === row.id} className={trClass}>
+                <tr key={row.id} aria-current={currentId === row.id} className={rowClassName}>
                   {cells}
                 </tr>
               );

@@ -40,8 +40,8 @@ const TOOLS: { label: string; keys?: string; icon: LucideIcon; edit: Edit }[] = 
   { label: t.write.bold, keys: "Mod+B", icon: BoldIcon, edit: (s) => wrap(s, "**") },
   { label: t.write.heading, icon: HeadingIcon, edit: (s) => setLines(s, "heading") },
   { label: t.write.bulletedList, icon: ListIcon, edit: (s) => setLines(s, "bullet") },
-  { label: t.write.checklist, icon: ListTodoIcon, edit: (s) => setLines(s, "task") },
-  { label: t.write.link, keys: "Mod+K", icon: LinkIcon, edit: link },
+  { label: t.groups.checklist, icon: ListTodoIcon, edit: (s) => setLines(s, "task") },
+  { label: t.common.link, keys: "Mod+K", icon: LinkIcon, edit: link },
 ];
 
 /** Null when there was no indent to take, so the note isn't marked as edited. */

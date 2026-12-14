@@ -35,7 +35,7 @@ export type App = {
   server: TestServer;
   browser: Browser;
   /** A browser context of its own (its own localStorage, so its own outbox) at `width` px. */
-  context: (width?: number) => Promise<BrowserContext>;
+  context: (width?: number, locale?: string) => Promise<BrowserContext>;
   /** A page on the app, loaded and showing its list. */
   open: (width?: number, path?: string) => Promise<Page>;
   /** Any request to the API, by an agent unless it names its author. */
@@ -118,14 +118,14 @@ export function useApp({ prebuilt }: { prebuilt?: () => Promise<string> } = {}):
     share: (id) => call("POST", `/api/notes/${id}/share`, { embeds: false }),
   };
 
-  app.context = async (width = 1280) => {
+  app.context = async (width = 1280, locale = "en-US") => {
     const context = await app.browser.newContext({
       baseURL: app.server.url.href,
       viewport: { width, height: 800 },
       // The service worker caches the app and the API; these tests are about the app itself.
       serviceWorkers: "block",
       // The app follows the browser's language: the same on every machine.
-      locale: "en-US",
+      locale,
     });
     // Under every test's timeout (20 s, setDefaultTimeout above): a step that can't happen fails
     // naming its locator, and the browser stays up for the next test, instead of bun killing it

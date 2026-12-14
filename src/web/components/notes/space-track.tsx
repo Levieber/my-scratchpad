@@ -29,7 +29,7 @@ export function SpaceTrack() {
       <FilterSelect
         label={t.notes.spaceLabel}
         popupLabel={t.notes.pickSpace}
-        listLabel={t.notes.spaces}
+        listLabel={t.home.spaces}
         allOption={{ label: t.notes.allSpaces, triggerLabel: t.notes.anySpace }}
         options={choices.spaces.map((s) => ({ value: s.id, label: s.label }))}
         pinnedOption={choices.none ? { value: "none", label: NO_SPACE } : undefined}
