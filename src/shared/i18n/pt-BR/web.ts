@@ -1,7 +1,6 @@
 import { counter } from "@/shared/i18n/count";
 import type { web as en } from "@/shared/i18n/en/web";
 import type { Layout } from "@/shared/layouts";
-import { MAX_PINS } from "@/shared/pins";
 
 const count = counter("pt-BR");
 
@@ -120,8 +119,6 @@ export const web: typeof en = {
       `Este arquivo tem ${size.replace(".", ",")} MB; o servidor aceita no máximo ${max.replace(".", ",")} MB.`,
     notJson: "Este não é um arquivo JSON. Escolha um feito por Exportar.",
     nothing: "Nada para importar.",
-    badItem: "formato errado",
-    pinsFull: `o limite de ${MAX_PINS} notas fixadas foi atingido`,
     failedItem: (part, ref) => {
       if (part === "parent") return ref === undefined ? "páginas acima" : `página acima de ${ref}`;
       const { one, many } = nouns[part];

@@ -37,7 +37,7 @@ export const resourceWith = (token: Redacted.Redacted | undefined) => {
       return yield* handler;
     }).pipe(
       Effect.catchTags({
-        HttpError: (e) => Effect.succeed(errorJson(e.code, e.status, e.message, e.headers)),
+        HttpError: (e) => Effect.succeed(errorJson(e.code, e.status, e.message, e.headers, e.said)),
         NoteNotFound: () => Effect.succeed(errorJson("noteNotFound", 404)),
         NoteExists: () => Effect.succeed(errorJson("noteExists", 409)),
         NoteChanged: () => Effect.succeed(errorJson("noteChanged", 412)),
@@ -54,7 +54,8 @@ export const resourceWith = (token: Redacted.Redacted | undefined) => {
         ViewNotFound: () => Effect.succeed(errorJson("viewNotFound", 404)),
         ViewExists: () => Effect.succeed(errorJson("viewExists", 409)),
         ViewInTrash: () => Effect.succeed(errorJson("viewNameInTrash", 409)),
-        InvalidParent: (e) => Effect.succeed(errorJson("invalidParent", 400, e.reason)),
+        InvalidParent: (e) =>
+          Effect.succeed(errorJson("invalidParent", 400, e.reason, undefined, e)),
         InvalidViewOptions: (e) =>
           Effect.succeed(errorJson("invalidViewOptions", 400, `options: ${e.reason}`)),
         PinLimit: () => Effect.succeed(errorJson("pinLimit", 409)),

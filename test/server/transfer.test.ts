@@ -367,6 +367,7 @@ describe("POST /api/import", () => {
       {
         item: "parent of loop-b-0001",
         message: "That page is under this note already",
+        rule: "parentLoop",
         error: "invalidParent",
         part: "parent",
         id: "loop-b-0001",
@@ -556,6 +557,7 @@ describe("POST /api/import", () => {
       {
         item: `note ${MAX_PINS + 2}`,
         message: expect.stringContaining("id must be"),
+        rule: "id",
         error: "invalidImport",
         part: "note",
         position: MAX_PINS + 2,
@@ -563,12 +565,14 @@ describe("POST /api/import", () => {
       {
         item: "view",
         message: "views must be a list",
+        rule: "viewList",
         error: "invalidImport",
         part: "view",
       },
       {
         item: `pin coded-note-${MAX_PINS}000`,
         message: `At most ${MAX_PINS} notes can be pinned`,
+        rule: "pinsFull",
         error: "pinLimit",
         part: "pin",
         id: `coded-note-${MAX_PINS}000`,
@@ -576,6 +580,7 @@ describe("POST /api/import", () => {
       {
         item: "pin missing-note-0001",
         message: "No note with this id",
+        rule: "noteMissing",
         error: "noteNotFound",
         part: "pin",
         id: "missing-note-0001",
@@ -623,6 +628,22 @@ describe("POST /api/import", () => {
       "detail must be an object or null",
       "reviewed_at must be a date or null",
     ]);
+  });
+
+  test("a refusal beyond its code names the rule and what the sentence says", async () => {
+    const { call } = await boot();
+    const newer = await call("POST", "/api/import", {
+      format: "pad-export",
+      version: ARCHIVE_VERSION + 1,
+      notes: [],
+    });
+    expect(newer.data).toMatchObject({
+      rule: "newerVersion",
+      params: [`${ARCHIVE_VERSION + 1}`, `${ARCHIVE_VERSION}`],
+    });
+    const note = (await call("POST", "/api/notes", { body: "x" })).data as Note;
+    const under = await call("PATCH", `/api/notes/${note.id}`, { parent_id: note.id });
+    expect(under.data).toMatchObject({ error: "invalidParent", rule: "parentSelf" });
   });
 
   test("a body over the operator's limit is payloadTooLarge, and nothing is imported", async () => {

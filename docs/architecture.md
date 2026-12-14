@@ -68,7 +68,7 @@ Clients get `ApiError` (`client/client.ts`) carrying the status and code; the PW
 
 ## Languages
 
-The server, `pad` and MCP speak English; the PWA is in English or Portuguese (pt-BR). `shared/i18n/` holds the texts of each (`en/`, `pt-BR/`): errors, the activity log's words and the PWA's own (`web.ts`). An error is worded from its code (`wordError`), in `web/lib/api-error.ts`, where every request's failure is made.
+The server, `pad` and MCP speak English; the PWA is in English or Portuguese (pt-BR). `shared/i18n/` holds the texts of each (`en/`, `pt-BR/`): errors, the activity log's words and the PWA's own (`web.ts`). An error is worded from its code (`wordError`), in `web/lib/api-error.ts`, where every request's failure is made. What a message says beyond its code is a named rule (`shared/rules.ts`, sent as `rule` and `params`) where an import or a parent is refused, so it is translated too; elsewhere it follows in English.
 
 The PWA's language is the browser's unless chosen in Settings (`web/lib/lang.ts`). It is resolved once, as the app loads, so `t` is a plain object that a module-level constant may read, and choosing another language reloads the page. Dates, numbers and sorting take `locale` from the same module, never `undefined`.
 

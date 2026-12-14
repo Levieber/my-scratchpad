@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { ERROR_CODES, ERROR_MESSAGES } from "@/shared/errors";
 import { DICTIONARIES, en, ptBR, wordError, wordImportFailure } from "@/shared/i18n";
 import { MAX_PINS } from "@/shared/pins";
+import { ruled, type RuleName, RULES, sayRule } from "@/shared/rules";
 
 /** Each text's path and what it is. */
 const shape = (value: unknown, path = ""): string[] =>
@@ -123,46 +124,45 @@ describe("an error worded from its code", () => {
 });
 
 describe("an import's failures", () => {
-  const pin = { item: "pin abc", part: "pin", id: "abc" } as const;
+  const pin = { item: "pin abc", part: "pin", id: "abc", error: "pinLimit" } as const;
+  const full = { ...pin, ...ruled("pinsFull") };
 
   test("in English are the server's own words", () => {
-    const failure = { ...pin, message: "No note with this id", error: "noteNotFound" } as const;
-    expect(wordImportFailure(en, failure)).toBe("pin abc: No note with this id");
+    expect(wordImportFailure(en, full)).toBe(`pin abc: At most ${MAX_PINS} notes can be pinned`);
   });
 
-  test("name the part and the item, by position or id", () => {
-    const wrong = { message: "needs a body or a title", error: "invalidImport" } as const;
-    const said = "formato errado";
-    expect(wordImportFailure(ptBR, { ...wrong, item: "note 3", part: "note", position: 3 })).toBe(
-      `nota 3: ${said}: needs a body or a title`,
+  test("name the item and word its rule, with no English left", () => {
+    const note = { item: "note 3", part: "note", position: 3, error: "invalidImport" } as const;
+    expect(wordImportFailure(ptBR, { ...note, ...ruled("noteEmpty") })).toBe(
+      "nota 3: precisa de um corpo ou um título",
     );
-    expect(wordImportFailure(ptBR, { ...wrong, item: "view", part: "view" })).toBe(
-      `buscas salvas: ${said}: needs a body or a title`,
+    const views = { item: "view", part: "view", error: "invalidImport" } as const;
+    expect(wordImportFailure(ptBR, { ...views, ...ruled("viewList") })).toBe(
+      "buscas salvas: views precisa ser uma lista",
     );
     const parent = { item: "parent of abc", part: "parent", id: "abc" } as const;
-    const loop = "That page is under this note already";
-    expect(wordImportFailure(ptBR, { ...parent, message: loop, error: "invalidParent" })).toBe(
-      `página acima de abc: ${ptBR.errors.invalidParent}: ${loop}`,
+    expect(
+      wordImportFailure(ptBR, {
+        ...parent,
+        error: "invalidParent",
+        ...ruled("parentMissing", "xyz"),
+      }),
+    ).toBe("página acima de abc: nenhuma nota tem o id xyz");
+    expect(wordImportFailure(ptBR, full)).toBe(
+      `fixação abc: o limite de ${MAX_PINS} notas fixadas foi atingido`,
     );
   });
 
-  test("add no English where the message only repeats the code", () => {
-    expect(
-      wordImportFailure(ptBR, { ...pin, message: "No note with this id", error: "noteNotFound" }),
-    ).toBe(`fixação abc: ${ptBR.errors.noteNotFound}`);
-    expect(
-      wordImportFailure(ptBR, {
-        ...pin,
-        message: `At most ${MAX_PINS} notes can be pinned`,
-        error: "pinLimit",
-      }),
-    ).toBe(`fixação abc: o limite de ${MAX_PINS} notas fixadas foi atingido`);
+  test("of a rule this build doesn't know are worded from the code, its message after", () => {
+    const failure = { ...full, rule: "new" as "noteEmpty", message: "Something new" };
+    expect(wordImportFailure(ptBR, failure)).toBe(
+      `fixação abc: ${ptBR.errors.pinLimit}: Something new`,
+    );
   });
 
   test("of a part this build doesn't know stay as they came", () => {
-    const failure = { item: "space abc", message: "No such space", error: "noteNotFound" } as const;
-    expect(wordImportFailure(ptBR, { ...failure, part: "space" as "note" })).toBe(
-      "space abc: No such space",
+    expect(wordImportFailure(ptBR, { ...full, part: "space" as "note" })).toBe(
+      `pin abc: ${full.message}`,
     );
   });
 
@@ -170,5 +170,12 @@ describe("an import's failures", () => {
     expect(wordImportFailure(ptBR, { item: "note 1", message: "not a note object" })).toBe(
       "note 1: not a note object",
     );
+  });
+
+  test("every rule is translated", () => {
+    const said = (rules: typeof RULES) =>
+      Object.keys(RULES).map((name) => sayRule(rules, name as RuleName, ["1", "2"]));
+    const english = said(en.rules);
+    expect(said(ptBR.rules).filter((text, i) => text === english[i])).toEqual([]);
   });
 });

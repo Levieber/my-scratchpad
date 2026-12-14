@@ -1,5 +1,6 @@
 // How a request fails, apart from the client that makes it (api.ts re-exports these).
 import { wordError } from "@/shared/i18n";
+import type { Said } from "@/shared/rules";
 import { dictionary } from "@/web/lib/lang";
 
 export class Unauthorized extends Error {}
@@ -13,8 +14,9 @@ export class ApiError extends Error {
     /** The API's stable error code (shared/errors.ts). */
     public code: string | undefined,
     message: string,
+    said: Said = {},
   ) {
-    super(wordError(dictionary, { code, message })); // the code stays
+    super(wordError(dictionary, { code, message, ...said })); // the code stays
   }
 }
 

@@ -105,8 +105,8 @@ async function req<T>(
   if (res.status === 204) return undefined as T;
   const data = await res.json();
   if (!res.ok) {
-    const { code, message } = readError(data);
-    throw new ApiError(res.status, code, message ?? code ?? res.statusText);
+    const { code, message, ...said } = readError(data);
+    throw new ApiError(res.status, code, message ?? code ?? res.statusText, said);
   }
   return data as T;
 }

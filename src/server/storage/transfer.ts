@@ -17,8 +17,8 @@ import type {
 } from "@/shared/archive";
 import { diffStats } from "@/shared/diff/lines";
 import { newId } from "@/shared/ids";
-import { PIN_FAILURES } from "@/shared/import-parts";
 import { kindOf, withStoredKind } from "@/shared/reference";
+import { ruled } from "@/shared/rules";
 import { normTags } from "@/shared/tags";
 import { deriveTitle } from "@/shared/title";
 
@@ -285,6 +285,8 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
                   void result.failed.push({
                     item: `parent of ${id}`,
                     message: e.reason,
+                    ...(e.rule && { rule: e.rule }),
+                    ...(e.params && { params: [...e.params] }),
                     error: "invalidParent",
                     part: "parent",
                     id,
@@ -300,10 +302,10 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
           );
 
         for (const pin of archive.pins) {
-          const failed = (error: keyof typeof PIN_FAILURES) =>
+          const failed = (error: "noteNotFound" | "pinLimit") =>
             void result.failed.push({
               item: `pin ${pin.note_id}`,
-              message: PIN_FAILURES[error],
+              ...ruled(error === "pinLimit" ? "pinsFull" : "noteMissing"),
               error,
               part: "pin",
               id: pin.note_id,

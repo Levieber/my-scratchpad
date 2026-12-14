@@ -12,6 +12,7 @@ import {
   type ImportLimits,
   parseArchive,
 } from "@/shared/archive";
+import { ruled } from "@/shared/rules";
 
 import { openapi } from "./docs/openapi";
 import {
@@ -67,12 +68,10 @@ export const importLimits = (maxBytes: number) =>
     max_bytes: maxBytes,
   } satisfies ImportLimits);
 
-const tooLarge = (maxBytes: number) =>
-  refuse(
-    "payloadTooLarge",
-    413,
-    `The import is larger than this server accepts (${maxBytes} bytes)`,
-  );
+const tooLarge = (maxBytes: number) => {
+  const { message, ...said } = ruled("tooLarge", `${maxBytes}`);
+  return refuse("payloadTooLarge", 413, message, undefined, said);
+};
 
 /**
  * Reads the archive sent, whole, and imports it as the request's author. The size is checked
@@ -95,6 +94,8 @@ export const importArchive = (store: Store["Service"], req: Request, maxBytes: n
         parsed.code,
         parsed.code === "unsupportedFormat" ? 422 : 400,
         parsed.message,
+        undefined,
+        parsed,
       );
     return json(yield* store.importArchive(parsed.archive, authorOf(req)));
   });

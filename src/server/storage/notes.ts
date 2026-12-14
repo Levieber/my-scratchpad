@@ -25,6 +25,7 @@ import {
 } from "@/shared/properties";
 import { kindOf, tagsForKind } from "@/shared/reference";
 import { applyEdits, type Edit } from "@/shared/replace";
+import { ruled } from "@/shared/rules";
 import { normTags } from "@/shared/tags";
 import { deriveTitle } from "@/shared/title";
 
@@ -72,6 +73,14 @@ export type ListQuery = {
 const requestedTags = (tags: string[], { kind }: NoteInput) =>
   kind === undefined ? tags : tagsForKind(tags, kind);
 
+const invalidParent = (
+  rule: "parentSelf" | "parentMissing" | "parentLoop",
+  ...params: string[]
+) => {
+  const { message: reason } = ruled(rule, ...params);
+  return new InvalidParent({ reason, rule, ...(params.length && { params }) });
+};
+
 export const makeNotes = (
   sql: SqlClient.SqlClient,
   record: ReturnType<typeof makeRevisions>["record"],
@@ -97,11 +106,11 @@ export const makeNotes = (
    */
   const checkParent = (id: string, parent: string, { trash = false } = {}) =>
     Effect.gen(function* () {
-      if (parent === id) yield* new InvalidParent({ reason: "A note can't be under itself" });
+      if (parent === id) yield* invalidParent("parentSelf");
       else {
         const alive = trash ? sql.literal("") : sql.literal("AND deleted_at IS NULL");
         if (!(yield* sql`SELECT 1 FROM notes WHERE id = ${parent} ${alive}`).length)
-          yield* new InvalidParent({ reason: `No note has the id ${parent}` });
+          yield* invalidParent("parentMissing", parent);
         else {
           const above = yield* sql`
             WITH RECURSIVE up(id) AS (
@@ -109,8 +118,7 @@ export const makeNotes = (
               UNION SELECT n.parent_id FROM notes n JOIN up ON n.id = up.id
             )
             SELECT 1 FROM up WHERE id = ${id} LIMIT 1`;
-          if (above.length)
-            yield* new InvalidParent({ reason: "That page is under this note already" });
+          if (above.length) yield* invalidParent("parentLoop");
         }
       }
     });

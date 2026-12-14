@@ -7,6 +7,7 @@ import { LAYOUT_KEYS, LAYOUTS_VERSION, ROWS_BY, TABLE_COLUMNS } from "@/shared/l
 import { DIALECT } from "@/shared/markdown";
 import { MAX_PINS } from "@/shared/pins";
 import { LEGACY_KINDS, REFERENCE_TAG } from "@/shared/reference";
+import { RULES } from "@/shared/rules";
 import { SPACE_TAG } from "@/shared/spaces";
 import { TRASH_DAYS } from "@/shared/trash";
 import { VERSION } from "@/shared/version";
@@ -575,6 +576,16 @@ const tally = (description: string) => ({
   properties: { created: { type: "integer" }, skipped: { type: "integer" } },
 });
 
+/** What `message` says beyond the code, for a client that words it in another language. */
+const SAID = {
+  rule: { type: "string", enum: Object.keys(RULES), description: "The rule `message` says" },
+  params: {
+    type: "array",
+    items: { type: "string" },
+    description: "What the rule's sentence names, in order",
+  },
+};
+
 const ImportResult = {
   type: "object",
   required: ["created", "skipped", "failed", "views", "pins"],
@@ -597,6 +608,7 @@ const ImportResult = {
           item: { type: "string", description: "e.g. `note 3` or `pin <note id>`" },
           message: { type: "string", description: "Why, in English" },
           error: { type: "string", enum: ERROR_CODES, description: "Stable code to branch on" },
+          ...SAID,
           part: {
             type: "string",
             enum: IMPORT_PARTS,
@@ -919,6 +931,7 @@ export const openapi = {
         properties: {
           error: { type: "string", enum: ERROR_CODES, description: "Stable code to branch on" },
           message: { type: "string", description: "English explanation for people and agents" },
+          ...SAID,
         },
       },
     },

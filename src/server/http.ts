@@ -34,6 +34,7 @@ import { dayIn, isTimeZone, readSort } from "@/shared/properties";
 import { isDayRelative, parseQuery } from "@/shared/query";
 import { isLegacyKind, kindNeedsTag, LEGACY_KINDS, REFERENCE_TAG } from "@/shared/reference";
 import type { Edit } from "@/shared/replace";
+import type { Said } from "@/shared/rules";
 import { failedField, inputProblem } from "@/shared/validation";
 
 export type Request = HttpServerRequest.HttpServerRequest;
@@ -44,6 +45,7 @@ export class HttpError extends Data.TaggedError("HttpError")<{
   status: number;
   message: string;
   headers?: Record<string, string> | undefined;
+  said?: Said | undefined;
 }> {}
 
 /** Everything a handler may fail with; each becomes an error response in `guard`. */
@@ -69,7 +71,8 @@ export const refuse = (
   status: number,
   detail?: string,
   headers?: Record<string, string>,
-) => new HttpError({ code, status, message: detail ?? ERROR_MESSAGES[code], headers });
+  said?: Said,
+) => new HttpError({ code, status, message: detail ?? ERROR_MESSAGES[code], headers, said });
 
 export const json = (data: unknown, status = 200, headers?: Record<string, string>) =>
   HttpServerResponse.jsonUnsafe(data, { status, headers });
@@ -84,8 +87,17 @@ export const errorJson = (
   status: number,
   message: string = ERROR_MESSAGES[code],
   headers?: Record<string, string>,
+  { rule, params }: Said = {},
 ) =>
-  HttpServerResponse.jsonUnsafe({ error: code, message } satisfies ErrorBody, { status, headers });
+  HttpServerResponse.jsonUnsafe(
+    {
+      error: code,
+      message,
+      ...(rule && { rule }),
+      ...(params && { params: [...params] }),
+    } satisfies ErrorBody,
+    { status, headers },
+  );
 
 export const noContent = HttpServerResponse.empty({ status: 204 });
 
