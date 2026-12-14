@@ -1,6 +1,6 @@
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { MoveTo } from "@/web/components/notes/move-to";
-import { NoteMenu } from "@/web/components/notes/note-menu";
+import { NoteContextMenu, NoteMenu } from "@/web/components/notes/note-menu";
 import { NoteMeta } from "@/web/components/notes/note-meta";
 import { NoteOpen } from "@/web/components/notes/note-open";
 import { ClickableCard, CoverButton } from "@/web/components/shell/clickable-card";
@@ -35,8 +35,11 @@ export function BoardCard({
 }) {
   const { editable } = useLayoutSettings();
   const movable = columns.length > 0;
-  return (
-    <ClickableCard render={<li />} current={current} className="p-2.5">
+  const moveTo = movable ? (
+    <MoveTo note={n} column={column} columns={columns} onMove={onMove} />
+  ) : undefined;
+  const content = (
+    <>
       <div className="flex items-start gap-1">
         {/* Covering the card, a drag from anywhere moves it too. */}
         <CoverButton
@@ -53,11 +56,24 @@ export function BoardCard({
         </CoverButton>
         {editable && (
           <NoteMenu note={n} className="relative z-10 -mt-1.5 -mr-1.5">
-            {movable && <MoveTo note={n} column={column} columns={columns} onMove={onMove} />}
+            {moveTo}
           </NoteMenu>
         )}
       </div>
       <NoteMeta note={n} inPinned={false} tags={tags} className="mt-1" />
+    </>
+  );
+  return editable ? (
+    <NoteContextMenu
+      note={n}
+      extra={moveTo}
+      render={<ClickableCard render={<li />} current={current} className="p-2.5" />}
+    >
+      {content}
+    </NoteContextMenu>
+  ) : (
+    <ClickableCard render={<li />} current={current} className="p-2.5">
+      {content}
     </ClickableCard>
   );
 }

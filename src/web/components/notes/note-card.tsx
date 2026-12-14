@@ -2,7 +2,7 @@ import { lazy, Suspense } from "react";
 
 import { CardMeta } from "@/web/components/notes/card-meta";
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
-import { NoteMenu } from "@/web/components/notes/note-menu";
+import { NoteContextMenu, NoteMenu } from "@/web/components/notes/note-menu";
 import { NoteOpen } from "@/web/components/notes/note-open";
 import { ClickableCard, CoverButton } from "@/web/components/shell/clickable-card";
 import type { Note } from "@/web/lib/api";
@@ -28,8 +28,8 @@ export function NoteCard({
 }) {
   const { editable } = useLayoutSettings();
   const body = cardBody(n);
-  return (
-    <ClickableCard render={<li />} current={current} className="min-h-36 p-3">
+  const content = (
+    <>
       <div className="flex items-start gap-1">
         <CoverButton render={<NoteOpen note={n} />} aria-current={current}>
           <span className="line-clamp-2">{n.title}</span>
@@ -49,6 +49,18 @@ export function NoteCard({
         </div>
       )}
       <CardMeta note={n} inPinned={inPinned} />
+    </>
+  );
+  return editable ? (
+    <NoteContextMenu
+      note={n}
+      render={<ClickableCard render={<li />} current={current} className="min-h-36 p-3" />}
+    >
+      {content}
+    </NoteContextMenu>
+  ) : (
+    <ClickableCard render={<li />} current={current} className="min-h-36 p-3">
+      {content}
     </ClickableCard>
   );
 }

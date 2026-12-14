@@ -4,7 +4,7 @@ import { isLayout } from "@/shared/layouts";
 import { LayoutIcon } from "@/web/components/notes/layout-icon";
 import { RailGroup } from "@/web/components/shell/rail-group";
 import { RailItem } from "@/web/components/shell/rail-item";
-import { ViewMenu } from "@/web/components/views/view-menu";
+import { ViewContextMenu, ViewMenu } from "@/web/components/views/view-menu";
 import { useCount, useViews } from "@/web/hooks/notes.hook";
 import { useRailGroup } from "@/web/hooks/rail-group.hook";
 import { useSearch } from "@/web/hooks/search.hook";
@@ -67,16 +67,18 @@ function ViewItem({
   onNavigate: () => void;
 }) {
   return (
-    <RailItem
-      href={addressOf(view.query)}
-      // A view leaving the layout to each device is still a search: its icon says so.
-      icon={isLayout(view.layout) ? <LayoutIcon layout={view.layout} /> : <SearchIcon />}
-      count={useCount(view.query)}
-      current={current}
-      after={<ViewMenu view={view} />}
-      onNavigate={onNavigate}
-    >
-      {view.name}
-    </RailItem>
+    <ViewContextMenu view={view} className="min-w-0">
+      <RailItem
+        href={addressOf(view.query)}
+        // A view leaving the layout to each device is still a search: its icon says so.
+        icon={isLayout(view.layout) ? <LayoutIcon layout={view.layout} /> : <SearchIcon />}
+        count={useCount(view.query)}
+        current={current}
+        after={<ViewMenu view={view} />}
+        onNavigate={onNavigate}
+      >
+        {view.name}
+      </RailItem>
+    </ViewContextMenu>
   );
 }

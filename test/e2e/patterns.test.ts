@@ -33,6 +33,19 @@ describeE2E("WAI-ARIA patterns", () => {
     expect(await patternProblems(page, OPEN_MENU, "menu")).toEqual([]);
   });
 
+  test("a note's right-click context menu, on the board", async () => {
+    await app.api.create({
+      title: "Board ctx pattern",
+      body: "x",
+      tags: ["boardctx", "status:todo"],
+    });
+    const page = await app.open(1280, "/?q=%23boardctx&layout=board");
+    await page
+      .locator("[data-slot=pad-card]", { hasText: "Board ctx pattern" })
+      .click({ button: "right" });
+    expect(await patternProblems(page, OPEN_MENU, "menu")).toEqual([]);
+  });
+
   test("the editor's menu, on a phone", async () => {
     const note = await app.api.create({ title: "Phone menu", body: "x" });
     const page = await app.open(390, `/?note=${note.id}`);

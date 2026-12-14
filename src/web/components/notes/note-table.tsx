@@ -15,7 +15,7 @@ import type { KnownViewOptions } from "@/shared/domain";
 import { isObject, TABLE_COLUMNS, type TableColumn } from "@/shared/layouts";
 import { useLayoutOption, useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { ListEnd } from "@/web/components/notes/list-end";
-import { NoteMenu } from "@/web/components/notes/note-menu";
+import { NoteContextMenu, NoteMenu } from "@/web/components/notes/note-menu";
 import { Cell } from "@/web/components/notes/note-table-cell";
 import { Button } from "@/web/components/shell/button";
 import { SectionLabel } from "@/web/components/shell/section-label";
@@ -147,36 +147,49 @@ export function NoteTable({ listed }: { listed: Listed }) {
             </tr>
           </thead>
           <tbody>
-            {table.getRowModel().rows.map((row) => (
-              <tr
-                key={row.id}
-                aria-current={currentId === row.id}
-                className="group/row relative last:*:border-b-0 hover:bg-muted/50 aria-current:bg-muted/50"
-              >
-                {row.getAllCells().map((cell) => (
-                  <td
-                    key={cell.id}
-                    data-column={cell.column.id}
-                    className={cn(
-                      "border-b border-border px-3 py-2.5 align-top",
-                      cell.column.id === "title" ? "min-w-48" : "text-muted-foreground",
-                      cell.column.id === "updated" && "whitespace-nowrap",
-                    )}
-                  >
-                    <Cell
-                      note={row.original}
-                      column={cell.column.id as TableColumn}
-                      inPinned={false}
-                    />
-                  </td>
-                ))}
-                {editable && (
-                  <td className="w-0 border-b border-border py-1.5 pr-1.5 align-top">
-                    <NoteMenu note={row.original} className="relative z-10" />
-                  </td>
-                )}
-              </tr>
-            ))}
+            {table.getRowModel().rows.map((row) => {
+              const cells = (
+                <>
+                  {row.getAllCells().map((cell) => (
+                    <td
+                      key={cell.id}
+                      data-column={cell.column.id}
+                      className={cn(
+                        "border-b border-border px-3 py-2.5 align-top",
+                        cell.column.id === "title" ? "min-w-48" : "text-muted-foreground",
+                        cell.column.id === "updated" && "whitespace-nowrap",
+                      )}
+                    >
+                      <Cell
+                        note={row.original}
+                        column={cell.column.id as TableColumn}
+                        inPinned={false}
+                      />
+                    </td>
+                  ))}
+                  {editable && (
+                    <td className="w-0 border-b border-border py-1.5 pr-1.5 align-top">
+                      <NoteMenu note={row.original} className="relative z-10" />
+                    </td>
+                  )}
+                </>
+              );
+              const trClass =
+                "group/row relative last:*:border-b-0 hover:bg-muted/50 aria-current:bg-muted/50";
+              return editable ? (
+                <NoteContextMenu
+                  key={row.id}
+                  note={row.original}
+                  render={<tr aria-current={currentId === row.id} className={trClass} />}
+                >
+                  {cells}
+                </NoteContextMenu>
+              ) : (
+                <tr key={row.id} aria-current={currentId === row.id} className={trClass}>
+                  {cells}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

@@ -17,7 +17,8 @@ import {
 } from "@/web/components/ui/dropdown-menu";
 import { cn } from "@/web/lib/utils";
 
-const MenuAction = createContext<((value: string) => void) | undefined>(undefined);
+/** Shared action dispatcher context used by both `Menu` and `ContextMenu`. */
+export const MenuAction = createContext<((value: string) => void) | undefined>(undefined);
 
 export type MenuProps = Omit<ComponentProps<typeof DropdownMenu>, "onOpenChange"> & {
   onOpenChange?: ((open: boolean) => void) | undefined;
