@@ -152,12 +152,10 @@ export const readTotalLines = (stored: unknown): string[] =>
     : [];
 
 /**
- * The inputs and per-note formulas a view carries (`options.inputs` and `options.formulas`, since
- * v7): lines like totals'. An input is `name | label | type | value` and a formula is
- * `name = expression` (shared/formula.ts parses both), so a value typed in a view is one line of
- * the view that PATCH replaces, and keeps its history.
+ * The per-note formulas a view carries (`options.formulas`, since v7): lines of
+ * `name = expression` (shared/formula.ts parses them), like totals'. The values they read by name
+ * are the note's own `pad-input` blocks (shared/components.ts), never a view's option.
  */
-export const readInputLines = (stored: unknown): string[] => readTotalLines(stored);
 export const readFormulaLines = (stored: unknown): string[] => readTotalLines(stored);
 
 /**

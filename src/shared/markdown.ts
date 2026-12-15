@@ -68,9 +68,9 @@ export const PAD_EXTENSIONS: readonly { since: number; syntax: string; meaning: 
   },
   {
     since: 12,
-    syntax: "```pad-view v2 inputs = [...] formulas = [...]",
+    syntax: "```pad-view v2 formulas = [...], ```pad-input",
     meaning:
-      'in a TOML `pad-view` component, `inputs = ["usd_brl | USD → BRL | number | 5.40"]` are values typed into the block (name, label, type number, money, date or text, value) and `formulas = ["days_left = days(today(), due)"]` are values computed for each note (docs/formulas.md): a formula reads properties, inputs and earlier formulas, shows as a column or card value when `properties` names it, can be sorted on, and a total can aggregate it (`sum(days_left)`); both replace the saved view\'s; a `pad-input` component (`name`, `label`, `type`, `value`) is an input of the whole note that every view and total in it reads, and a highlight rule may be a formula: `when = "= amount_brl > alert"` with `on = "amount_brl"`',
+      'in a TOML `pad-view` component, `formulas = ["days_left = days(today(), due)"]` are values computed for each note (docs/formulas.md): a formula reads properties, the note\'s inputs and earlier formulas, shows as a column or card value when `properties` names it, can be sorted on, and a total can aggregate it (`sum(days_left)`); they replace the saved view\'s; a `pad-input` component (`name`, `label`, `kind` number, money, date or text, `value`; also an item of a `pad-row`) is an input of the whole note that every view and total in it reads, and a highlight rule may be a formula: `when = "= amount_brl > alert"` with `on = "amount_brl"`',
   },
 ];
 

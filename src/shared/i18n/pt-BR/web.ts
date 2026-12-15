@@ -620,15 +620,11 @@ export const web: typeof en = {
     formulasCount: (n) => (n === 1 ? "1 fórmula" : `${n} fórmulas`),
     formulasLines: "Fórmulas, uma por linha",
     formulasHelp:
-      "Uma por linha, como nome = expressão, calculada para cada nota: dias_restantes = days(today(), due). Elas leem propriedades, entradas e as fórmulas anteriores; liste o nome em Mostrar para virar uma coluna.",
+      "Uma por linha, como nome = expressão, calculada para cada nota: dias_restantes = days(today(), due). Elas leem propriedades, as entradas da nota e as fórmulas anteriores; liste o nome em Mostrar para virar uma coluna.",
     formulasExample: "dias_restantes = days(today(), due)",
-    inputs: "Entradas",
-    inputsCount: (n) => (n === 1 ? "1 entrada" : `${n} entradas`),
-    inputsLines: "Entradas, uma por linha",
-    inputsHelp:
-      "Uma por linha, como nome | rótulo | tipo | valor, sendo o tipo number, money, date ou text: usd_brl | USD → BRL | number | 5.40. Fórmulas e totais as leem pelo nome.",
-    inputsExample: "usd_brl | Dólar → real | number | 5.40",
-    inputsRegion: "Valores desta visão",
+    formulasNoteOnly: (names, many) =>
+      `${names} não ${many === 1 ? "é uma propriedade" : "são propriedades"}: o valor vem de uma entrada da nota, então fica vazio aqui e em qualquer lista fora dessa nota.`,
+    inputsRegion: "Valores desta nota",
     invalidTotal: (line, message, at) => `Linha ${line}, caractere ${at}: ${message}`,
     invalidWhen: "Não é uma comparação de propriedade",
     title: "Propriedades",

@@ -1,6 +1,6 @@
 # Formulas
 
-A view sums up its notes with totals the person writes (`Spent = abs(sum(amount))`, `Bills = count()`), takes values the person types (inputs) and computes a value for each note (formulas). The language is small and safe: no scripts, no names but properties, inputs, formulas and the functions below, nothing that reaches the network or the DOM, and no clock of its own (`today()` is the day the caller hands in), so it runs on shared pages. It is written once (`src/shared/formula.ts`) and the server evaluates it; the PWA, `pad` and MCP show what `GET /api/totals` answers.
+A view sums up its notes with totals the person writes (`Spent = abs(sum(amount))`, `Bills = count()`), reads values typed into its note (inputs) and computes a value for each note (formulas). The language is small and safe: no scripts, no names but properties, inputs, formulas and the functions below, nothing that reaches the network or the DOM, and no clock of its own (`today()` is the day the caller hands in), so it runs on shared pages. It is written once (`src/shared/formula.ts`) and the server evaluates it; the PWA, `pad` and MCP show what `GET /api/totals` answers.
 
 The language is versioned additively like the markdown dialect (`FORMULAS_VERSION`, now 2): a new function or operator gets the next version, and what exists never changes meaning.
 
@@ -16,38 +16,53 @@ Totals are computed over **every** note the search finds, never one page of them
 
 ## Inputs
 
-An input is a value typed into a view, one line `name | label | type | value`, the type being `number`, `money`, `date` or `text`: `usd_brl | USD → BRL | number | 5.40`. A view keeps them in `options.inputs`, a `pad-view` block in `inputs = [...]`; they show above the view as fields, and editing one rewrites its line (a view PATCH, or an edit of the note for a block), so it keeps its history and an agent sees the value. Formulas and totals read an input by its name, anywhere, as a number, money (`usd 10`), a date or text; an empty one reads as nothing. The API takes them as `input=name=value`, typed by what the value looks like.
-
-Conversion rates are typed, never fetched: nothing here makes a network call.
-
-### `pad-input`: a value of the note
-
-A `pad-input` block puts an input in a note, as a field in Read view:
+An input is a value typed into a note, never into a view: a `pad-input` block, which shows as a field in Read view. Its `kind` is `number`, `money`, `date` or `text`:
 
 ````toml
 ```pad-input
 name = "usd_brl"
 label = "USD → BRL"
-type = "number"
+kind = "number"
 value = "5.40"
 ```
 ````
 
-Every `pad-view` and `pad-total` of that note reads it by `name` (a block's own `inputs` of that name win). Editing the field rewrites the block's `value` in the note, as it rewrites an input line of a `pad-view` block (`src/shared/block-inputs.ts`): an ordinary save, so the note keeps its history and an agent sees the value. A shared page computes with the value but shows no field.
+Every `pad-view` and `pad-total` of that note reads it by `name`, as a number, money (`usd 10`), a date or text; an empty one reads as nothing. Editing the field rewrites the block's `value` in the note (`src/shared/block-inputs.ts`): an ordinary save, so the note keeps its history and an agent sees the value. A shared page computes with the value but shows no field. Conversion rates are typed, never fetched: nothing here makes a network call.
+
+Several inputs on one line are items of a `pad-row`, each with `type = "pad-input"` (its `kind` says what it holds):
+
+````toml
+```pad-row
+[[items]]
+type = "pad-input"
+name = "usd_brl"
+label = "USD → BRL"
+kind = "number"
+value = "5.40"
+
+[[items]]
+type = "pad-input"
+name = "alert"
+label = "Alert above"
+kind = "money"
+value = "brl 300"
+```
+````
+
+The API has no notes of this kind: it takes the values a caller hands in as `input=name=value`, typed by what the value looks like.
 
 ## Formulas for each note
 
 A formula for each note is a line `name = expression` (the name one word) in `options.formulas`, or `formulas = [...]` in a block: `days_left = days(today(), due)`, or
 
 ```toml
-inputs = ["usd_brl | USD → BRL | number | 5.40"]
 formulas = [
   'amount_brl = if(currency(amount) == "usd", money("brl", number(amount) * usd_brl), amount)',
 ]
 totals = ["Total in BRL = sum(amount_brl)"]
 ```
 
-It is worked out for every note, reading the note's properties, the inputs and the formulas before or after it (never itself: a loop is an error naming it, `a → b → a`; a name can't be an input's or another formula's). A name resolves as a formula, then an input, then a property. A formula shows as a column or a card value when the view's `properties` names it, can be sorted on (`sort=days_left` over every match, notes with nothing last) and a total can aggregate it (`sum(amount_brl)`). It can't use `sum`, `count` and the like over other notes, except through `total("q", x, match: "p")`, which for a note keeps the other search's notes whose `p` equals this note's.
+It is worked out for every note, reading the note's properties, the note's inputs and the formulas before or after it (never itself: a loop is an error naming it, `a → b → a`; a name can't be an input's or another formula's). A name resolves as a formula, then an input, then a property. A formula shows as a column or a card value when the view's `properties` names it, can be sorted on (`sort=days_left` over every match, notes with nothing last) and a total can aggregate it (`sum(amount_brl)`). It can't use `sum`, `count` and the like over other notes, except through `total("q", x, match: "p")`, which for a note keeps the other search's notes whose `p` equals this note's.
 
 ## Highlighting by a formula
 
@@ -61,7 +76,7 @@ tone = "danger"
 label = "Over the alert"
 ```
 
-The condition reads the note's formulas and the view's inputs like any formula. The server works it out with the view's formulas (as a hidden `_hl<n>` formula for each such rule, `n` being the rule's place), so every client colours the same notes, and a shared page gets the answer, never the formula.
+The condition reads the note's formulas and inputs like any formula. The server works it out with the view's formulas (as a hidden `_hl<n>` formula for each such rule, `n` being the rule's place), so every client colours the same notes, and a shared page gets the answer, never the formula.
 
 ## Values
 
@@ -151,7 +166,7 @@ The same shapes fit pages read per month (`group = "month(finished)"`), the next
 
 A value is `number`, `money` (one `{ currency, amount }` per currency, `amount` an exact decimal text), `date`, `text` or `none`. A formula that doesn't read, or can't be evaluated (two currencies added), is `400 invalidFormula` whose `position` is the character in the line the fault is at; an editor underlines it. `pad totals` and the MCP tool `scratchpad_totals` return the same.
 
-`GET /api/notes` takes the same `formula` and `input` parameters and answers each note with `computed: { name: <value> }`; `sort=<formula name>` orders every match by it before the page is cut. `pad ls` and `pad totals` take `--formula` and `--input`, and `pad ls @view` brings the saved view's own `formulas` and `inputs` along; `scratchpad_search` and `scratchpad_totals` take `formula` and `input`.
+`GET /api/notes` takes the same `formula` and `input` parameters and answers each note with `computed: { name: <value> }`; `sort=<formula name>` orders every match by it before the page is cut. `pad ls` and `pad totals` take `--formula` and `--input`, and `pad ls @view` brings the saved view's own `formulas` along; `scratchpad_search` and `scratchpad_totals` take `formula` and `input`.
 
 ## Time zones
 
@@ -159,4 +174,4 @@ Relative dates in a search (`today`, `7d`, `this-month`) are read in the reader'
 
 ## Shared pages
 
-`GET /api/shared/:token` computes a block's inputs and formulas as written (a visitor can't change an input, and doesn't see the fields: the page carries the values), gives each shown note its `computed` values without the formulas or inputs themselves, and computes a block's totals and each `pad-total` on the server, reading only notes that are shared themselves: the primary search and every `total("q", …)` restrict their candidates to shared notes before anything is added, so a note nobody shared never reaches a figure or a ratio, and a visitor learns nothing from one.
+`GET /api/shared/:token` computes a block's formulas with the note's `pad-input` values as written (a visitor can't change an input, and doesn't see the fields: the page carries the values), gives each shown note its `computed` values without the formulas or inputs themselves, and computes a block's totals and each `pad-total` on the server, reading only notes that are shared themselves: the primary search and every `total("q", …)` restrict their candidates to shared notes before anything is added, so a note nobody shared never reaches a figure or a ratio, and a visitor learns nothing from one.

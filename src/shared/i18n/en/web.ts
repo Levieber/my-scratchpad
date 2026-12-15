@@ -613,15 +613,11 @@ export const web = {
     formulasCount: (n: number) => (n === 1 ? "1 formula" : `${n} formulas`),
     formulasLines: "Formulas, one per line",
     formulasHelp:
-      "One per line, as name = expression, worked out for each note: days_left = days(today(), due). They read properties, inputs and the formulas before them; list a name under Show to make it a column.",
+      "One per line, as name = expression, worked out for each note: days_left = days(today(), due). They read properties, the note's inputs and the formulas before them; list a name under Show to make it a column.",
     formulasExample: "days_left = days(today(), due)",
-    inputs: "Inputs",
-    inputsCount: (n: number) => (n === 1 ? "1 input" : `${n} inputs`),
-    inputsLines: "Inputs, one per line",
-    inputsHelp:
-      "One per line, as name | label | type | value, the type being number, money, date or text: usd_brl | USD → BRL | number | 5.40. Formulas and totals read them by name.",
-    inputsExample: "usd_brl | USD → BRL | number | 5.40",
-    inputsRegion: "Values for this view",
+    formulasNoteOnly: (names: string, many: number) =>
+      `${names} ${many === 1 ? "is" : "are"} not a property: a note's input gives ${many === 1 ? "it its" : "them their"} value, so it is empty here and in any list outside that note.`,
+    inputsRegion: "Values of this note",
     invalidTotal: (line: number, message: string, at: number) =>
       `Line ${line}, character ${at}: ${message}`,
     title: "Properties",

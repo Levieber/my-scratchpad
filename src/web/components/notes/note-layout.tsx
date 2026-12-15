@@ -2,7 +2,6 @@ import { lazy, Suspense } from "react";
 
 import type { Layout } from "@/shared/layouts";
 import { orderNotes, sortOfOption } from "@/shared/sorting";
-import { InputsBar } from "@/web/components/notes/inputs-bar";
 import {
   type LayoutSettings,
   LayoutSettingsProvider,
@@ -64,11 +63,6 @@ export function NoteLayout({
     <LayoutSettingsProvider value={settings}>
       <PropertyContextProvider>
         <ParentTitles value={parents}>
-          <InputsBar
-            options={settings.options}
-            editable={settings.editable}
-            hidden={settings.inputsFromNote}
-          />
           {shown === "pages" ? (
             <PageTree listed={listed} />
           ) : shown === "board" ? (

@@ -12,13 +12,12 @@ const body = [
   "```pad-input",
   'name = "usd_brl"',
   'label = "USD → BRL"',
-  'type = "number"',
+  'kind = "number"',
   'value = "5.40"',
   "```",
   "",
   "```pad-view v2",
   'query = "#bill"',
-  "inputs = [\"limit | Limit | money | usd 10\", 'note | Note | text | hi']",
   "```",
   "",
   "```text",
@@ -34,17 +33,30 @@ describe("setInputValue", () => {
     expect(inputsIn(componentsInBody(next))[0]?.value).toBe("6");
   });
 
-  test("rewrites the value in a pad-view block's inputs line", () => {
-    const next = setInputValue(body, "limit", "usd 25.50")!;
-    expect(next).toContain('"limit | Limit | money | usd 25.50"');
-    expect(next).toContain("'note | Note | text | hi'");
+  test("rewrites an input that is an item of a pad-row, and only that one", () => {
+    const row = [
+      "```pad-row",
+      "[[items]]",
+      'type = "pad-input"',
+      'name = "a"',
+      'kind = "text"',
+      'value = "1"',
+      "",
+      "[[items]]",
+      'type = "pad-input"',
+      'name = "b"',
+      'kind = "text"',
+      "```",
+    ].join("\n");
+    expect(setInputValue(row, "a", "2")).toContain('kind = "text"\nvalue = "2"');
+    const next = setInputValue(row, "b", "x")!;
+    expect(next).toContain('value = "1"');
+    expect(next.endsWith('value = "x"\n```')).toBe(true);
   });
 
-  test("keeps a literal-quoted line literal, and quotes a basic one safely", () => {
-    expect(setInputValue(body, "note", "bye")).toContain("'note | Note | text | bye'");
-    expect(setInputValue(body, "note", "it's")).toBeNull();
-    const quoted = setInputValue(body, "limit", 'a"b')!;
-    expect(quoted).toContain('"limit | Limit | money | a\\"b"');
+  test("quotes a value safely, and refuses one on several lines", () => {
+    expect(setInputValue(body, "usd_brl", 'a"b')).toContain('value = "a\\"b"');
+    expect(setInputValue(body, "usd_brl", "a\nb")).toBeNull();
   });
 
   test("an input no block declares, or one in plain code, is left alone", () => {
@@ -53,7 +65,7 @@ describe("setInputValue", () => {
   });
 
   test("adds a value line to a pad-input block that has none", () => {
-    const bare = ["```pad-input", 'name = "n"', 'type = "text"', "```"].join("\n");
+    const bare = ["```pad-input", 'name = "n"', 'kind = "text"', "```"].join("\n");
     const next = setInputValue(bare, "n", "hello")!;
     expect(inputsIn(componentsInBody(next))[0]?.value).toBe("hello");
   });
@@ -66,42 +78,31 @@ const wordy = fc.string({
 
 law("a rewritten input reads back, and nothing else of the note moves", {
   statement:
-    "After setInputValue the declared input has the new value (trimmed) and every other line of the note is as it was, whichever block declares it.",
+    "After setInputValue the declared input has the new value (trimmed) and every other line of the note is as it was, whether the input is a block of its own or an item of a row.",
   authority: "docs/formulas.md (pad-input)",
   limits:
-    "Text inputs of a pad-input block, and of a basic- or literal-quoted line of a pad-view block; values of up to 20 characters from a small alphabet that includes quotes, backslash and `|`.",
-  inputs: fc.record({ value: wordy, where: fc.constantFrom("pad-input", "basic", "literal") }),
+    "Text inputs; values of up to 20 characters from a small alphabet that includes quotes, backslash and `|`.",
+  inputs: fc.record({ value: wordy, where: fc.constantFrom("block", "row") }),
   runs: 300,
   check: ({ value, where }) => {
     const block =
-      where === "pad-input"
-        ? ["```pad-input", 'name = "n"', 'type = "text"', 'value = "old"', "```"]
+      where === "block"
+        ? ["```pad-input", 'name = "n"', 'kind = "text"', 'value = "old"', "```"]
         : [
-            "```pad-view v2",
-            'query = "#x"',
-            where === "basic"
-              ? 'inputs = ["n | N | text | old"]'
-              : "inputs = ['n | N | text | old']",
+            "```pad-row",
+            "[[items]]",
+            'type = "pad-input"',
+            'name = "n"',
+            'kind = "text"',
+            'value = "old"',
             "```",
           ];
     const before = ["intro", "", ...block, "", "outro"].join("\n");
-    const after = setInputValue(before, "n", value);
-    if (after === null) {
-      // Refused only where no quoting could say it: a literal string can't hold a quote.
-      expect(where === "literal" && value.includes("'")).toBe(true);
-      return;
-    }
-    const changed = after
-      .split("\n")
-      .flatMap((line, i) => (line !== before.split("\n")[i] ? [i] : []));
-    expect(after.split("\n")).toHaveLength(before.split("\n").length);
-    expect(changed).toHaveLength(1);
-    const read = inputsIn(componentsInBody(after).filter(Boolean));
-    const views = componentsInBody(after).flatMap((c) =>
-      c.type === "pad-view" ? (c.data.inputs ?? []) : [],
-    );
-    const got =
-      where === "pad-input" ? read[0]?.value : views[0]?.split("|").slice(3).join("|").trim();
-    expect(got).toBe(value.trim());
+    const after = setInputValue(before, "n", value)!;
+    const was = before.split("\n");
+    const now = after.split("\n");
+    expect(now).toHaveLength(was.length);
+    expect(now.flatMap((line, i) => (line !== was[i] ? [i] : []))).toHaveLength(1);
+    expect(inputsIn(componentsInBody(after))[0]?.value).toBe(value.trim());
   },
 });

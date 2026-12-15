@@ -144,13 +144,11 @@ export const HighlightRuleOption = Schema.Struct({
 const highlight = Schema.optionalKey(Schema.Array(HighlightRuleOption));
 // The totals a view shows, each `Name = formula` (shared/formula.ts), since layouts v5.
 const totals = Schema.optionalKey(Schema.Array(Schema.NonEmptyString));
-// The values typed into a view (`name | label | type | value`) and the formulas computed for each
-// of its notes (`name = expression`), since layouts v7.
-const inputs = Schema.optionalKey(Schema.Array(Schema.NonEmptyString));
+// The formulas computed for each of a view's notes (`name = expression`), since layouts v7.
 const formulas = Schema.optionalKey(Schema.Array(Schema.NonEmptyString));
 // Every layout that shows notes.
 const sort = Schema.optionalKey(SortOption);
-const display = { properties, highlight, totals, inputs, formulas, sort };
+const display = { properties, highlight, totals, formulas, sort };
 
 /**
  * The options each layout (shared/layouts.ts) understands, all optional. They share one object on

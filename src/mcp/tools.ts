@@ -49,14 +49,14 @@ const tz = Schema.optional(
   ),
 );
 
-// A saved view's `options.formulas` and `options.inputs`, passed on so the numbers are the view's.
+// A saved view's `options.formulas`, passed on so the numbers are the view's, and the values they read.
 const formulaParam = described(
   Schema.Array(Schema.String),
-  "Values computed for each note, `name = expression` (`days_left = days(today(), due)`); they read properties, inputs and earlier formulas, and a total can sum them. Notes answer with `computed`",
+  "Values computed for each note, `name = expression` (`days_left = days(today(), due)`); they read properties, input values and earlier formulas, and a total can sum them. Notes answer with `computed`",
 );
 const inputParam = described(
   Schema.Array(Schema.String),
-  "Values the formulas read, `name=value` (`usd_brl=5.40`, `limit=usd 10`, `due=2026-12-31`); a saved view's `options.inputs` are lines `name | label | type | value`",
+  "Values the formulas read, `name=value` (`usd_brl=5.40`, `limit=usd 10`, `due=2026-12-31`), as a note's `pad-input` blocks hold them",
 );
 
 /** What narrows a search besides its words: scratchpad_search's and scratchpad_count's. */

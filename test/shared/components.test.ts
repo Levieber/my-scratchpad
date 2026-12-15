@@ -523,7 +523,7 @@ describe("pad-input and formula highlights", () => {
   test("pad-input reads a typed value, and says what is wrong with one", () => {
     const ok = parse(
       "pad-input",
-      'name = "usd_brl"\nlabel = "USD → BRL"\ntype = "number"\nvalue = 5.4',
+      'name = "usd_brl"\nlabel = "USD → BRL"\nkind = "number"\nvalue = 5.4',
     );
     expect(ok).toEqual({
       status: "ok",
@@ -533,7 +533,7 @@ describe("pad-input and formula highlights", () => {
         data: { name: "usd_brl", label: "USD → BRL", type: "number", value: "5.4" },
       },
     });
-    expect(parse("pad-input", 'name = "x"\ntype = "number"\nvalue = "abc"').status).toBe("error");
+    expect(parse("pad-input", 'name = "x"\nkind = "number"\nvalue = "abc"').status).toBe("error");
     expect(parse("pad-input", 'name = "x"').status).toBe("error");
   });
 

@@ -47,6 +47,8 @@ type LinesProps = {
   label: string;
   help: string;
   example: string;
+  /** A line under the help that says something about what is typed, when there is something. */
+  notice?: string | undefined;
 };
 
 /** A textarea of lines, one a line, each checked as typed: totals, formulas and inputs share it. */
@@ -54,7 +56,7 @@ export function LinesForm(props: LinesProps) {
   return <Form key={JSON.stringify(props.lines)} {...props} />;
 }
 
-function Form({ lines, onChange, onDone, check, label, help, example }: LinesProps) {
+function Form({ lines, onChange, onDone, check, label, help, example, notice }: LinesProps) {
   const [text, setText] = useState(lines.join("\n"));
   const typed = text
     .split("\n")
@@ -72,6 +74,7 @@ function Form({ lines, onChange, onDone, check, label, help, example }: LinesPro
       }}
     >
       <p className="text-xs text-muted-foreground">{help}</p>
+      {notice && <p className="text-xs text-muted-foreground">{notice}</p>}
       <FormField label={label} {...(problem && { error: problem })}>
         <Textarea rows={4} value={text} placeholder={example} onValueChange={setText} />
       </FormField>

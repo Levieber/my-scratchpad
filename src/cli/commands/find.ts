@@ -11,7 +11,7 @@ import { out, reported, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
 import type { View } from "@/shared/domain";
 import { formatResult, inputParams } from "@/shared/formula";
-import { isObject, LAYOUT_KEYS, readFormulaLines, readInputLines } from "@/shared/layouts";
+import { isObject, LAYOUT_KEYS, readFormulaLines } from "@/shared/layouts";
 import { timeZoneFor } from "@/shared/query";
 import { optionOf, readNoteSort, sortOfOption, sortText } from "@/shared/sorting";
 import { TRASH_DAYS } from "@/shared/trash";
@@ -77,17 +77,14 @@ export const ls = Command.make(
           : Effect.succeed({ text: word }),
     );
     const queryWords = expanded.map((w) => w.text);
-    // A saved search's formulas and inputs come with it; `--formula` and `--input` add to or
-    // replace them, so every client shows the same numbers.
+    // A saved search's formulas come with it; `--formula` adds to them and `--input` gives the
+    // values they read, so every client shows the same numbers.
     const views = expanded.flatMap((w) => (w.view ? [w.view] : []));
     const formula = [
       ...views.flatMap((v) => readFormulaLines(v.options["formulas"])),
       ...a.formula,
     ];
-    const input = inputParams(
-      views.flatMap((v) => readInputLines(v.options["inputs"])),
-      a.input,
-    );
+    const input = inputParams([], a.input);
     // The first saved search that has an order gives it; `--sort` is the person's own, and wins.
     const viewSort = expanded.flatMap((w) => sortOfOption(w.view?.options["sort"]) ?? [])[0];
     const search = {

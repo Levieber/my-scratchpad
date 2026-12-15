@@ -29,16 +29,25 @@ type RendererMap = {
 };
 
 /** The grid a `pad-row` lays its items in; wider cards when one of them is a view. */
-function Row({ hasView, children }: { hasView: boolean; children: ReactNode }) {
+function Row({
+  hasView,
+  onlyInputs,
+  children,
+}: {
+  hasView: boolean;
+  onlyInputs: boolean;
+  children: ReactNode;
+}) {
   return (
     <section
       data-slot="pad-row"
       aria-label={t.components.rowRegion}
       className={cn(
-        "my-3 grid grid-cols-1 gap-3",
-        hasView
-          ? "wide:grid-cols-[repeat(auto-fit,minmax(18rem,1fr))]"
-          : "wide:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]",
+        onlyInputs ? "my-3 flex flex-wrap gap-x-3 gap-y-2" : "my-3 grid grid-cols-1 gap-3",
+        !onlyInputs &&
+          (hasView
+            ? "wide:grid-cols-[repeat(auto-fit,minmax(18rem,1fr))]"
+            : "wide:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]"),
       )}
     >
       {children}
@@ -59,9 +68,14 @@ const RENDERERS: RendererMap = {
     context.canEdit && context.noteId ? (
       <FormCard form={component.data} host={context.noteId} nested={nested} />
     ) : null,
-  "pad-input": (component) => <InputCard input={component.data} />,
+  "pad-input": (component, _context, nested) => (
+    <InputCard input={component.data} nested={nested} />
+  ),
   "pad-row": (component, context) => (
-    <Row hasView={component.data.items.some((item) => item.type === "pad-view")}>
+    <Row
+      hasView={component.data.items.some((item) => item.type === "pad-view")}
+      onlyInputs={component.data.items.every((item) => item.type === "pad-input")}
+    >
       {component.data.items.map((item, i) => (
         <div key={i} className="min-w-0">
           {renderParsed(item, context, true)}
@@ -111,7 +125,7 @@ function sharedPlaceholder(note: SharedNote, p: SharedPlaceholder): ReactNode {
   if (p.kind === "hidden") return <></>;
   if (p.kind !== "row") return sharedLeaf(note, p.ref, false) ?? <></>;
   return (
-    <Row hasView={p.refs.some((ref) => note.embeds.some((e) => e.ref === ref))}>
+    <Row onlyInputs={false} hasView={p.refs.some((ref) => note.embeds.some((e) => e.ref === ref))}>
       {p.refs.map((ref) => (
         <div key={ref} className="min-w-0">
           {sharedLeaf(note, ref, true)}

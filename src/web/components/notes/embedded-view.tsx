@@ -11,7 +11,7 @@ import { closeNote } from "@/web/hooks/editor.hook";
 import { useEmbedListed } from "@/web/hooks/listed.hook";
 import { useViews } from "@/web/hooks/notes.hook";
 import { useSearch } from "@/web/hooks/search.hook";
-import { useEmbedOptions, useNoteReadingOptions } from "@/web/hooks/view-option.hook";
+import { useEmbedOptions } from "@/web/hooks/view-option.hook";
 import { useWide } from "@/web/hooks/wide.hook";
 import type { View } from "@/web/lib/api";
 import { computingOf } from "@/web/lib/computing";
@@ -58,14 +58,14 @@ function Shown({
   view: View | undefined;
 }) {
   const label = embed.view ?? embed.query ?? "";
-  const options = useNoteReadingOptions(embed, useEmbedOptions(view, embedOptions(embed)));
+  const options = useEmbedOptions(view, embedOptions(embed));
   const noteInputs = useNoteInputs();
   const listed = useEmbedListed(
     query,
     embed.limit,
     embed.tz,
     sortOfOption(options.get("sort")),
-    computingOf(options),
+    computingOf(options, noteInputs.inputs),
   );
   const { filter } = useSearch();
   const wide = useWide();
@@ -104,9 +104,6 @@ function Shown({
             query,
             unscoped: true,
             ...(embed.tz && { zone: embed.tz }),
-            ...(noteInputs.inputs.length && {
-              inputsFromNote: new Set(noteInputs.inputs.map((i) => i.name)),
-            }),
             columns: TABLE_COLUMNS,
             options,
           }}
