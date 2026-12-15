@@ -194,6 +194,13 @@ export const web: typeof en = {
     allNotes: "Todas as notas",
     saveView: "Salvar visualização",
     noNotes: "Nenhuma nota ainda.",
+    makeRecords: "Tornar uma página de registros",
+    makeRecordsHint: "Mantém as notas sob ela fora das listas do dia a dia",
+    stopRecords: "Deixar de ser uma página de registros",
+    stopRecordsHint: "Suas notas voltam a aparecer nas listas",
+    includeRecords: "Incluir registros",
+    includeRecordsHint:
+      "Lista também as notas sob páginas com a tag kind:records, que ficam fora das listas do dia a dia",
     noMatchingNotes: "Nenhuma nota encontrada.",
     loadMore: "Carregar mais",
     filtersAndLayout: "Filtros e layout",
@@ -455,6 +462,8 @@ export const web: typeof en = {
     deleteTitle: (title) => `Excluir "${title ?? ""}"?`,
     deleteDescription:
       "Ela vai para Excluídas recentemente com o histórico, onde dá para restaurar por 30 dias.",
+    deleteRecords: (n) =>
+      `Ela guarda ${n} ${n === 1 ? "registro" : "registros"}, que voltam a aparecer nas suas listas (e saem das visualizações desta página) até você restaurá-la. Ela vai para Excluídas recentemente com o histórico, onde dá para restaurar por 30 dias.`,
     history: "Histórico",
     backToList: "Voltar à lista",
     linkOnceSynced: "Dá para criar um link depois que a nota sincronizar",

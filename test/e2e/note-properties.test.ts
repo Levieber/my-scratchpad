@@ -341,4 +341,17 @@ describeE2E("note properties", () => {
     await drawer(page).getByLabel("Property name", { exact: true }).fill("ki");
     await page.getByRole("option", { name: "kind", exact: true }).waitFor();
   });
+
+  test("a page of records shows kind:records as a kind row, with records among the roles to pick", async () => {
+    const note = await app.api.create({ title: "Ledger", body: "", tags: ["kind:records"] });
+    const page = await app.open(1280, `/?note=${note.id}`);
+    await page.getByPlaceholder("Title").waitFor();
+    await openProperties(page);
+    expect(await rowsIn(page).count()).toBe(1);
+    expect(await drawer(page).getByLabel("kind", { exact: true }).inputValue()).toBe("records");
+
+    // Changing it there is a tag edit: its notes come back into the lists.
+    await drawer(page).getByRole("button", { name: "Remove kind" }).click();
+    await waitForTags(app, note.id, (tags) => !tags.includes("kind:records"));
+  });
 });

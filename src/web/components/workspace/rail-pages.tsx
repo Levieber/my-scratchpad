@@ -1,5 +1,6 @@
-import { ChevronRightIcon, FileTextIcon, FolderIcon } from "lucide-react";
+import { ChevronRightIcon, FileTextIcon, FolderIcon, ListIcon } from "lucide-react";
 
+import { isRecordPage } from "@/shared/records";
 import { NoteContextMenu, NoteMenu } from "@/web/components/notes/note-menu";
 import { DisclosureButton } from "@/web/components/shell/disclosure-button";
 import { RailBranch, RailMore, RailNote } from "@/web/components/shell/rail-branch";
@@ -46,13 +47,18 @@ type InTree = { trail: readonly Note[] };
 
 function PageItem({ note: n, trail }: InTree & { note: Note }) {
   const open = usePageOpen(n.id);
-  const isPage = n.subpages > 0;
+  // A page of records opens onto no tree: its entries are counted, and a click lists them.
+  const records = isRecordPage(n) && n.subpages > 0;
+  const isPage = n.subpages > 0 && !records;
+  // Every entry at any depth, as the notes under the page are for the search `in:`.
+  const entries = useCount(records ? `in:${n.id}` : null);
   return (
     <>
       <NoteContextMenu note={n} className="min-w-0">
         <RailItem
           href={hrefOf({ page: "notes", q: "", layout: null, note: n.id })}
-          icon={isPage ? <FolderIcon /> : <FileTextIcon />}
+          icon={records ? <ListIcon /> : isPage ? <FolderIcon /> : <FileTextIcon />}
+          {...(records && entries !== undefined && { count: entries })}
           current={trail.at(-1)?.id === n.id}
           before={
             isPage ? (
@@ -78,7 +84,7 @@ function PageItem({ note: n, trail }: InTree & { note: Note }) {
           {n.title}
         </RailItem>
       </NoteContextMenu>
-      {open && <Under parent={n} trail={trail} />}
+      {open && !records && <Under parent={n} trail={trail} />}
     </>
   );
 }

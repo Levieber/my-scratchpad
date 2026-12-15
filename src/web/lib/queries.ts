@@ -15,7 +15,14 @@ export const keys = {
   /** Everything read from this server. */
   all: [server] as const,
   notes: [server, "notes"] as const,
-  list: (q: string, limit: number, space: string | null = null, zone?: string, sort?: string) =>
+  list: (
+    q: string,
+    limit: number,
+    space: string | null = null,
+    zone?: string,
+    sort?: string,
+    records = false,
+  ) =>
     [
       server,
       "notes",
@@ -23,11 +30,13 @@ export const keys = {
       q,
       limit,
       space,
-      ...(zone || sort ? [zone ?? null] : []),
-      ...(sort ? [sort] : []),
+      ...(zone || sort || records ? [zone ?? null] : []),
+      ...(sort || records ? [sort ?? null] : []),
+      ...(records ? ["records"] : []),
     ] as const,
   /** How many notes a search finds, every page of them. */
-  count: (q: string, space: string | null = null) => [server, "notes", "count", q, space] as const,
+  count: (q: string, space: string | null = null, records = false) =>
+    [server, "notes", "count", q, space, ...(records ? ["records"] : [])] as const,
   /** The totals of a search: its formulas and grouping. */
   totals: (
     q: string,

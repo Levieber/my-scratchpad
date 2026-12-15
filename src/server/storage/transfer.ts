@@ -129,7 +129,13 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
         const notes: ExportedNote[] = [];
         const revisionIndex = new Map<number, number>();
         for (let offset = 0; ; offset += PAGE) {
-          const page = yield* parts.list({ ...query, limit: PAGE, offset, trash: deleted });
+          const page = yield* parts.list({
+            ...query,
+            hideRecords: false,
+            limit: PAGE,
+            offset,
+            trash: deleted,
+          });
           const ids = page.map((n) => n.id);
           const revData = history ? yield* revisionsOf(ids) : undefined;
           if (revData) for (const [revId, idx] of revData.indexById) revisionIndex.set(revId, idx);

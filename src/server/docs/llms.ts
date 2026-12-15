@@ -17,7 +17,7 @@ Auth: if the server has PAD_TOKEN set, send \`Authorization: Bearer <token>\`.
 Attribution: send \`X-Pad-Author: <agent-name>\` on writes.
 
 ## Endpoints
-- GET    /api/notes?q=&author=&tag=&parent=&sort=&tz=&limit=&offset=   list / full-text search; parent=<id> (or none) lists the pages under it
+- GET    /api/notes?q=&author=&tag=&parent=&sort=&tz=&limit=&offset=   list / full-text search; parent=<id> (or none) lists the pages under it; records=true includes the notes under a kind:records page, which a plain list leaves out
 - POST   /api/notes            {title?, body, tags?, id?, parent_id?}  (or text/plain body)
 - GET    /api/notes/{id}
 - PATCH  /api/notes/{id}       {title?, body?, tags?, parent_id?}  (parent_id null: to the top)
@@ -46,7 +46,7 @@ Attribution: send \`X-Pad-Author: <agent-name>\` on writes.
 - GET    /api/shares, GET|POST|DELETE /api/notes/{id}/share {embeds?, links?}   read-only links anyone can open without the token (\`url\`). Only share or revoke when the user asks: a shared note is public to whoever holds its link. \`embeds: true\` also shares the notes its embedded views show, \`links: true\` the notes it links to
 
 Every note carries \`progress: {done, total}\`, counted from its markdown checkboxes (outside code fences; an empty \`- [ ]\` is a placeholder, not a task).
-A note's role is a \`kind:<role>\` tag (a property): \`kind:space\` makes it a Space, and \`kind:record\` is planned. A bare \`#space\` is an ordinary tag. To make a Space, create a note with the tag \`kind:space\`.
+A note's role is a \`kind:<role>\` tag (a property): \`kind:space\` makes it a Space, and \`kind:records\` makes a page of records: the notes under it, at any depth, are left out of a plain list (no query, tag, author or \`in:\`) and its count, and found by a search, by \`parent=<its id>\` or with \`records=true\`. A bare \`#space\` or \`#records\` is an ordinary tag. To make a Space, create a note with the tag \`kind:space\`.
 Notes nest as pages: \`parent_id\` is the page a note is under (null at the top) and \`subpages\` how many are under it. To file notes under a project page, create them with its \`parent_id\`.
 
 ## Note bodies

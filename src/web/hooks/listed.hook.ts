@@ -3,8 +3,10 @@ import { sortOfOption, sortText } from "@/shared/sorting";
 import { useEditor } from "@/web/hooks/editor.hook";
 import { useNotes, usePins } from "@/web/hooks/notes.hook";
 import { useSearch } from "@/web/hooks/search.hook";
+import { useStore } from "@/web/hooks/store.hook";
 import { useListOptions } from "@/web/hooks/view-option.hook";
 import type { Note } from "@/web/lib/api";
+import { includeRecords } from "@/web/lib/records";
 
 /**
  * What a layout shows. Unless searching, the pinned notes come first (`top`) and aren't in `rest`
@@ -26,12 +28,14 @@ export function useListed(): Listed {
   const { q, asked, limit, loadMore, space } = useSearch();
   // A sort puts every note in its place, the pinned ones too: they are no longer first.
   const sort = sortOfOption(useListOptions().get("sort"));
+  const records = useStore(includeRecords);
   const { notes, canLoadMore, loading } = useNotes(
     asked,
     limit,
     space,
     undefined,
     sort ? sortText(sort) : undefined,
+    records,
   );
   const pinned = usePins();
   const currentId = useEditor().current?.id;

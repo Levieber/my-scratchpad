@@ -112,11 +112,9 @@ async function req<T>(
   return data as T;
 }
 
-type ListArgs = Partial<Record<"q" | "parent" | "space" | "zone" | "sort", string | null>> & {
-  pages?: boolean;
-  limit?: number;
-  offset?: number;
-};
+type ListArgs = Partial<Record<"q" | "parent" | "space" | "zone" | "sort", string | null>> &
+  Partial<Record<"pages" | "records", boolean>> &
+  Partial<Record<"limit" | "offset", number>>;
 
 /** The arguments given, as a query string's. */
 export const params = (q: Record<string, string | number | boolean | null | undefined>) =>
@@ -124,18 +122,17 @@ export const params = (q: Record<string, string | number | boolean | null | unde
 
 export const api = {
   // Author and tags travel inside `q` as operators (shared/query.ts). `parent`: only the notes
-  // under that page, `space` in that Space; `none` for those at the top, or in no Space. What is
-  // empty (or 0, or false) is left out.
+  // under that page, `space` in that Space; `none`: at the top, in no Space. Empty is left out.
   list: ({ zone, ...q }: ListArgs) =>
     req<Note[]>(
       "GET",
       `/api/notes?${params({ ...q, tz: zone ?? timeZoneFor(q.q ?? "", timeZone()) })}`,
     ),
   /** How many notes the search finds, every page of them. */
-  count: (q: string, space: string | null = null) =>
+  count: (q: string, space: string | null = null, records = false) =>
     req<{ count: number }>(
       "GET",
-      `/api/notes/count?${params({ q, space, tz: timeZoneFor(q, timeZone()) })}`,
+      `/api/notes/count?${params({ q, space, records, tz: timeZoneFor(q, timeZone()) })}`,
     ),
   /** The totals of a search, from `Name = formula` lines, overall and for each group. */
   totals: (

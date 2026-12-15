@@ -17,6 +17,7 @@ export function useNotes(
   space: string | null = null,
   zone?: string,
   sort?: string,
+  records = false,
 ) {
   const pending = usePending();
   const select = useCallback(
@@ -28,8 +29,9 @@ export function useNotes(
     [pending, q, limit, space],
   );
   const { data, isPlaceholderData } = useQuery({
-    queryKey: keys.list(q, limit, space, zone, sort),
-    queryFn: () => api.list({ q, limit, space, ...(zone && { zone }), ...(sort && { sort }) }),
+    queryKey: keys.list(q, limit, space, zone, sort, records),
+    queryFn: () =>
+      api.list({ q, limit, space, records, ...(zone && { zone }), ...(sort && { sort }) }),
     placeholderData: keepPreviousData,
     refetchInterval: POLL_MS,
     select,
@@ -38,10 +40,10 @@ export function useNotes(
 }
 
 /** How many notes a search finds; undefined until the server says, or while `q` is null. */
-export const useCount = (q: string | null, space: string | null = null) =>
+export const useCount = (q: string | null, space: string | null = null, records = false) =>
   useQuery({
-    queryKey: keys.count(q ?? "", space),
-    queryFn: q === null ? skipToken : () => api.count(q, space),
+    queryKey: keys.count(q ?? "", space, records),
+    queryFn: q === null ? skipToken : () => api.count(q, space, records),
     refetchInterval: POLL_MS,
     select: (answer) => answer.count,
   }).data;

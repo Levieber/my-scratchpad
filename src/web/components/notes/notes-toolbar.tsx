@@ -4,6 +4,7 @@ import { GroupsPicker } from "@/web/components/notes/groups-picker";
 import { LayoutPicker } from "@/web/components/notes/layout-picker";
 import { PropertiesPicker } from "@/web/components/notes/properties-picker";
 import { QueryChips } from "@/web/components/notes/query-chips";
+import { RecordsSwitch } from "@/web/components/notes/records-switch";
 import { SearchBox } from "@/web/components/notes/search-box";
 import { SortPicker } from "@/web/components/notes/sort-picker";
 import { SpaceTrack } from "@/web/components/notes/space-track";
@@ -41,6 +42,7 @@ export function NotesToolbar({ shown }: { shown: Layout }) {
         )}
         {shown !== "pages" && <PropertiesPicker options={options} layout={shown} />}
         <SortPicker options={options} />
+        <RecordsSwitch />
       </div>
     </PageToolbar>
   );

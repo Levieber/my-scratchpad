@@ -773,6 +773,13 @@ const listFilters = [
     description:
       "`true`: only the pages, notes with a note under them (`subpages` above 0); with `parent=none`, the pages at the top",
   },
+  {
+    name: "records",
+    in: "query",
+    schema: { type: "boolean", default: false },
+    description:
+      "`true`: include the notes under a page tagged `kind:records`. Without it, an everyday list (no `q`, tag, author, `in:` or `parent` other than `none`) leaves them out, as does a count; a search, a page's own notes (`parent=<id>`) and a saved view's search find them anyway",
+  },
   tzParam,
 ];
 

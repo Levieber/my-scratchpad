@@ -35,6 +35,12 @@ export const ls = Command.make(
       Flag.withDescription("Only the pages: notes with a note under them"),
       Flag.withDefault(false),
     ),
+    records: Flag.Boolean("records").pipe(
+      Flag.withDescription(
+        "Include the notes under a kind:records page, which a plain listing leaves out",
+      ),
+      Flag.withDefault(false),
+    ),
     limit,
     tz,
     sort: Flag.String("sort").pipe(
@@ -68,6 +74,7 @@ export const ls = Command.make(
       space: Option.getOrUndefined(a.space),
       // Left out unless asked, so the address stays as it was for every other search.
       pages: a.pages || undefined,
+      records: a.records || undefined,
       tz: Option.getOrUndefined(a.tz) || timeZoneFor(queryWords.join(" ")),
     };
     const client = yield* Client;

@@ -17,7 +17,7 @@ describe("shared/spaces", () => {
     expect(isSpaceNote({ tags: ["Kind:Space"] })).toBe(true);
     // A bare `#space` is an ordinary tag.
     expect(isSpaceNote({ tags: ["space"] })).toBe(false);
-    expect(isSpaceNote({ tags: ["kind:record"] })).toBe(false);
+    expect(isSpaceNote({ tags: ["kind:records"] })).toBe(false);
     expect(isSpaceNote({ tags: ["workspace", "blog"] })).toBe(false);
     expect(isSpaceNote({ tags: [] })).toBe(false);
   });
