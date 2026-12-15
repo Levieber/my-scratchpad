@@ -552,6 +552,11 @@ function combine(a: Money, b: Money, sign: 1n | -1n, span: Span): Money {
 
 function arithmetic(op: BinOp, a: V, b: V, span: Span): V {
   if (a === null || b === null) return null;
+  // A literal zero is the identity of money's + and -, so `total(…) + sum(amount)` still reads for
+  // a group with nothing in the other search (its empty sum is the number 0).
+  if ((op === "+" || op === "-") && a.k === "num" && a.n === 0 && b.k === "money")
+    return op === "+" ? b : money([...b.m].map(([c, m]) => [c, -m]));
+  if ((op === "+" || op === "-") && b.k === "num" && b.n === 0 && a.k === "money") return a;
   const bad = () =>
     new FormulaError(`Can't use ${op} with ${typeName(a)} and ${typeName(b)}`, span);
   if (a.k === "num" && b.k === "num") {

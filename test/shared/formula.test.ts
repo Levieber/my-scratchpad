@@ -130,6 +130,14 @@ describe("arithmetic", () => {
     ).toEqual({ type: "number", number: 25 });
   });
 
+  test("zero adds to money as the identity: an empty sum plus an amount", () => {
+    expect(run("sum(n) + sum(amount)", notes(["amount:brl-5"]))).toEqual({
+      type: "money",
+      amounts: [{ currency: "brl", amount: "-5.00" }],
+    });
+    expect(fail("1 + brl 1").message).toContain("Can't use +");
+  });
+
   test("dividing by zero is nothing", () => {
     expect(run("1 / 0", [])).toEqual({ type: "none" });
   });

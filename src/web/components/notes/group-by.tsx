@@ -33,7 +33,9 @@ export const describeGroupBy = (g: GroupBy) =>
     ? `${g.prefix}…`
     : g.by === "tags"
       ? g.tags.join(", ")
-      : t.groups.checklist.toLowerCase();
+      : g.by === "month"
+        ? `month(${g.property})`
+        : t.groups.checklist.toLowerCase();
 
 type PickerProps = {
   /** What the groups are where they are shown. */

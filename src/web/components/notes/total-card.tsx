@@ -10,19 +10,31 @@ import { cn } from "@/web/lib/utils";
 const CARD =
   "flex min-w-0 flex-col gap-1.5 rounded-lg border border-border bg-background px-4 py-3 text-left text-base/normal";
 
-function CardBody({ total, answer }: { total: PadTotalData; answer: TotalsAnswer | null }) {
+function CardBody({
+  total,
+  answer,
+  failed = null,
+}: {
+  total: PadTotalData;
+  answer: TotalsAnswer | null;
+  failed?: string | null;
+}) {
   const heading = total.label ?? answer?.totals[0]?.name ?? total.total;
   return (
     <>
       <span className="truncate text-label font-semibold tracking-wider text-muted-foreground uppercase">
         {heading}
       </span>
-      {answer === null ? (
+      {failed ? (
+        <span role="alert" className="text-caption text-destructive">
+          {t.groups.totalsFailed(failed)}
+        </span>
+      ) : answer === null ? (
         <span className="text-2xl font-bold text-foreground">…</span>
       ) : (
         <>
           <TotalsList
-            totals={answer.totals.map((x) => ({ ...x, name: total.label ? x.name : "" }))}
+            totals={answer.totals.map((x) => ({ ...x, name: "" }))}
             className="text-2xl font-bold"
           />
           {answer.groups.length > 0 && (
@@ -46,14 +58,14 @@ function CardBody({ total, answer }: { total: PadTotalData; answer: TotalsAnswer
 
 /** A live `pad-total` card: one formula over a search, from the server, grouped if it says. */
 export function TotalCard({ total, nested = false }: { total: PadTotalData; nested?: boolean }) {
-  const data = useTotalCard(total);
+  const { data, failed } = useTotalCard(total);
   return (
     <section
       data-slot="pad-total"
       aria-label={t.components.totalRegion(total.label ?? total.query)}
       className={cn(CARD, !nested && "my-3")}
     >
-      <CardBody total={total} answer={data ?? null} />
+      <CardBody total={total} answer={data ?? null} failed={failed} />
     </section>
   );
 }

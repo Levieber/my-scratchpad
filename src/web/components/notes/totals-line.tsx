@@ -18,7 +18,7 @@ export function TotalsList({
     <dl className={cn("flex flex-wrap gap-x-3 gap-y-0.5 text-caption tabular-nums", className)}>
       {totals.map(({ name, value }) => (
         <div key={name} className="flex items-baseline gap-1">
-          <dt className="text-muted-foreground">{name}</dt>
+          {name && <dt className="text-muted-foreground">{name}</dt>}
           <dd className="wrap-anywhere">{formatResult(value, locale)}</dd>
         </div>
       ))}

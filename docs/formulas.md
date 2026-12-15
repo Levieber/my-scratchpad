@@ -21,7 +21,7 @@ Totals are computed over **every** note the search finds, never one page of them
 - Properties: a name reads the note's first tag `name:<value>` (`amount` reads `amount:brl-42.50`). A name outside the usual letters, digits and `_` goes in backticks: `` `due-date` ``. A note without the property gives nothing, which aggregates skip.
 - Operators `+ - * /`, parentheses, unary `-`, and the comparisons `< <= > >= == !=`, which give a condition. Dividing by zero gives nothing.
 
-Money never converts. `sum(amount)` over notes in several currencies answers one figure per currency (`R$ -1.240,00 · US$ 35,00`); adding or subtracting two currencies (`brl 1 + usd 1`) is an error. Money times or divided by a number stays money; money divided by money of one currency is a number; a date minus a date is days.
+Money never converts. `sum(amount)` over notes in several currencies answers one figure per currency (`R$ -1.240,00 · US$ 35,00`); adding or subtracting two currencies (`brl 1 + usd 1`) is an error. The number `0` is the one number money may be added to or subtracted from (an empty `sum` is `0`, so `total("#budget", sum(limit)) + sum(amount)` still reads for a group with no budget). Money times or divided by a number stays money; money divided by money of one currency is a number; a date minus a date is days.
 
 ## Functions
 

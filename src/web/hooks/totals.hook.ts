@@ -41,9 +41,10 @@ export function useViewTotals(grouped: boolean) {
 
 /** What a live `pad-total` card shows: its formula over its search, from the server. */
 export function useTotalCard(card: PadTotalData) {
-  return useQuery({
+  const { data, error } = useQuery({
     queryKey: keys.totals(card.query, null, [card.total], card.group ?? null, card.tz ?? null),
     queryFn: () => api.totals(card.query, null, [card.total], card.group ?? null, card.tz),
     refetchInterval: POLL_MS,
-  }).data;
+  });
+  return { data, failed: error instanceof Error ? error.message : null };
 }
