@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { EMBED_LIMITS, embedOptions, embedVersion, readEmbed } from "@/shared/embeds";
+import { EMBED_LIMITS, embedKey, embedOptions, embedVersion, readEmbed } from "@/shared/embeds";
 
 describe("readEmbed", () => {
   test("reads a search or a saved view, with a layout and a limit", () => {
@@ -111,6 +111,16 @@ describe("embedOptions", () => {
     expect(embedOptions({ group: "checklist", none: "hide" })).toEqual({
       groupBy: { by: "checklist" },
     });
+  });
+
+  test("blocks with another sort don't share notes, so not a key", () => {
+    const base = { query: "x", limit: 10 };
+    expect(embedKey({ ...base, sort: { by: "due", desc: false } })).not.toBe(embedKey(base));
+    expect(embedKey({ ...base, sort: { by: "due", desc: false } })).not.toBe(
+      embedKey({ ...base, sort: { by: "due", desc: true } }),
+    );
+    // A block without one keeps the key it always had.
+    expect(embedKey(base)).toBe(JSON.stringify([null, "x", 10]));
   });
 
   test("sort: as the table's sort, over its view's", () => {

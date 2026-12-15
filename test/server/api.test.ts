@@ -562,6 +562,26 @@ describe("notes API", () => {
     expect(made.data).toMatchObject({ layout: null, options: {} });
   });
 
+  test("a view's sort is a column, a property or its magnitude, in any layout", async () => {
+    for (const layout of ["list", "grid", "board", "sections", "pages", "table"]) {
+      for (const by of ["updated", "due", "abs(amount)"]) {
+        const made = await call("POST", "/api/views", {
+          name: `${layout} by ${by}`,
+          query: "#x",
+          layout,
+          options: { sort: { by, desc: true } },
+        });
+        expect([layout, by, made.status]).toEqual([layout, by, 201]);
+        expect(made.data.options).toEqual({ sort: { by, desc: true } });
+      }
+    }
+    const view = (await call("POST", "/api/views", { name: "v", query: "#x" })).data;
+    for (const by of ["", "-due", "a:b", "abs()", "abs(a:b)"]) {
+      const res = await call("PATCH", `/api/views/${view.id}`, { options: { sort: { by } } });
+      expect([by, res.status, res.data.error]).toEqual([by, 400, "invalidViewOptions"]);
+    }
+  });
+
   test("views keep options this server doesn't know, through creates and edits", async () => {
     const made = await call("POST", "/api/views", {
       name: "Work",

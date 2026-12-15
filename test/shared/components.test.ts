@@ -95,6 +95,16 @@ describe("component registry", () => {
         },
       },
     });
+    const sorted = (sort: string) => {
+      const parsed = parseComponentBlock("pad-view", undefined, `query = "#x"\nsort = ${sort}`);
+      return parsed.status === "ok" && parsed.component.type === "pad-view"
+        ? parsed.component.data.sort
+        : "refused";
+    };
+    expect(sorted('"due"')).toEqual({ by: "due", desc: false });
+    expect(sorted('"Abs(Amount) DESC"')).toEqual({ by: "abs(amount)", desc: true });
+    for (const bad of ['"-due"', '"a:b"', '"due sideways"', '"due desc more"', "3"])
+      expect(sorted(bad)).toBe("refused");
     if (unversionedToml.status === "ok" && unversionedToml.component.type === "pad-view") {
       expect(embedOptions(unversionedToml.component.data)).toEqual({
         groupBy: {

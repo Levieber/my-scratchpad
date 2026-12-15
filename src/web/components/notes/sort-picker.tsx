@@ -60,7 +60,11 @@ export function SortPicker({ options }: { options: LayoutOptions }) {
       >
         {sort ? `${name} ${sort.desc ? "↓" : "↑"}` : name}
       </PopoverTrigger>
-      <PopoverContent align="start" aria-label={t.sort.popup} className="gap-3">
+      <PopoverContent
+        align="start"
+        aria-label={t.sort.popup}
+        className="w-64 max-w-[calc(100vw-1rem)] gap-3"
+      >
         <SingleChoice
           aria-label={t.sort.listLabel}
           orientation="vertical"
@@ -91,6 +95,7 @@ export function SortPicker({ options }: { options: LayoutOptions }) {
               aria-label={t.sort.direction}
               orientation="horizontal"
               spacing={0.5}
+              className="grid w-full grid-cols-2"
               value={sort.desc ? "desc" : "asc"}
               onValueChange={(d) => set(sort.by, d === "desc", sort.abs === true)}
             >
