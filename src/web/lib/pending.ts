@@ -1,5 +1,5 @@
 // What the outbox means for what the app shows: notes as they will be once it is sent.
-import { progress } from "@/shared/checklist";
+import { noteProgress } from "@/shared/checklist";
 import { deriveTitle } from "@/shared/title";
 import type { Note } from "@/web/lib/api";
 import type { Fields, Pending } from "@/web/lib/outbox";
@@ -15,7 +15,7 @@ export function localNote(id: string, fields: Fields): Note {
     author: "human",
     created_at: now,
     updated_at: now,
-    progress: progress(fields.body),
+    progress: noteProgress(fields),
     parent_id: fields.parent_id ?? null,
     subpages: 0,
     // The server says once it has the note: its Space is its pages'.

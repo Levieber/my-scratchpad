@@ -116,6 +116,34 @@ describe("compiled pad", () => {
     expect(spacesJson).toContainEqual(
       expect.objectContaining({ id: spaceCreated.id, title: "Blog", note_count: 0 }),
     );
+    expect((await run(["templates"])).out).toBe("(no templates)");
+    const template = JSON.parse(
+      (
+        await run([
+          "add",
+          "Held {{date}}",
+          "--title",
+          "Standup {{date}}",
+          "--tag",
+          "kind:template",
+          "--tag",
+          "daily",
+          "--json",
+        ])
+      ).out,
+    ) as Note;
+    expect((await run(["templates"])).out).toBe(`${template.id}  Standup {{date}}`);
+    const fromTemplate = JSON.parse(
+      (await run(["add", "--template", "standup {{date}}", "--tag", "extra", "--json"])).out,
+    ) as Note;
+    const today = new Date().toLocaleDateString("sv");
+    expect(fromTemplate).toMatchObject({
+      title: `Standup ${today}`,
+      body: `Held ${today}`,
+      tags: ["daily", "extra"],
+    });
+    const missing = await run(["add", "--template", "nope"]);
+    expect(missing.code).not.toBe(0);
     const budget = JSON.parse(
       (
         await run([

@@ -2,7 +2,7 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import { progress } from "@/shared/checklist";
+import { noteProgress } from "@/shared/checklist";
 import { FullRevision, type Note } from "@/shared/domain";
 import { withStoredKind } from "@/shared/reference";
 import { SPACE_TAG } from "@/shared/spaces";
@@ -60,7 +60,7 @@ export const ALIVE = "n.deleted_at IS NULL";
 // A row that doesn't decode means the database is corrupt, not that the caller erred.
 export const decodeNote = (row: unknown): Effect.Effect<Note> =>
   Schema.decodeUnknownEffect(NoteRow)(row).pipe(
-    Effect.map((r) => ({ ...r, progress: progress(r.body) })),
+    Effect.map((r) => ({ ...r, progress: noteProgress(r) })),
     Effect.orDie,
   );
 export const decodeRevision = (row: unknown): Effect.Effect<FullRevision> =>

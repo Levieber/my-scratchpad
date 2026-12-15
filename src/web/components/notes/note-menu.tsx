@@ -1,6 +1,7 @@
 import {
   EllipsisIcon,
   ExternalLinkIcon,
+  FileTextIcon,
   Link2Icon,
   ListIcon,
   PinIcon,
@@ -10,6 +11,7 @@ import {
 import type { ComponentProps, ReactNode } from "react";
 
 import { isRecordPage, withRecordRole } from "@/shared/records";
+import { isTemplateNote, withTemplateRole } from "@/shared/templates";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -44,6 +46,8 @@ function useNoteMenuActions(n: Note) {
     else if (action === "share") shareNote(n);
     else if (action === "records")
       retag(session, outbox, n, withRecordRole(n.tags, !isRecordPage(n)));
+    else if (action === "template")
+      retag(session, outbox, n, withTemplateRole(n.tags, !isTemplateNote(n)));
     else if (action === "delete") removeNote(n);
   };
 }
@@ -93,6 +97,15 @@ function NoteMenuItems({
           </span>
         </span>
       </MenuItem>
+      <MenuItem value="template">
+        <FileTextIcon />
+        <span>
+          {isTemplateNote(n) ? t.notes.stopTemplate : t.notes.makeTemplate}
+          <span className="block text-xs text-muted-foreground">
+            {isTemplateNote(n) ? t.notes.stopTemplateHint : t.notes.makeTemplateHint}
+          </span>
+        </span>
+      </MenuItem>
       <MenuItem value="delete" destructive>
         <Trash2Icon />
         {t.common.delete}
@@ -102,7 +115,7 @@ function NoteMenuItems({
 }
 
 /**
- * A note's menu: pin, share, make a page of records, delete. Its trigger is always visible, as on a phone; hidden until its
+ * A note's menu: pin, share, make a page of records or a template, delete. Its trigger is always visible, as on a phone; hidden until its
  * `group/row` is hovered only on a wide screen with a mouse (desktop-mouse, index.css).
  */
 export function NoteMenu({

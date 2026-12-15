@@ -160,8 +160,22 @@ const Links = tool(
 
 const Create = tool(
   "scratchpad_create",
-  "Create a scratchpad note (markdown). Title defaults to the body's first line. A [[Title]] link in the body is stored as [[id|Title]], so it keeps pointing at that note after a rename.",
-  { body: Schema.String, title: Schema.optional(Schema.String), tags, parent_id: parentId },
+  "Create a scratchpad note (markdown). Title defaults to the body's first line. A [[Title]] link in the body is stored as [[id|Title]], so it keeps pointing at that note after a rename. With `template` (a note tagged kind:template, as scratchpad_templates lists them) the note is made from it: its title, body and tags, with {{date}}, {{time}}, {{datetime}} and {{title}} filled in; a body or title given here replaces the template's, tags join them.",
+  {
+    body: Schema.optional(Schema.String),
+    title: Schema.optional(Schema.String),
+    tags,
+    parent_id: parentId,
+    template: Schema.optional(
+      described(Schema.String, "A template's id, or its exact title in any case"),
+    ),
+    now: Schema.optional(
+      described(
+        Schema.String,
+        "With template: the user's current date and time as an ISO string with its offset (2026-03-02T09:30:00-03:00), which {{date}} and {{time}} read as written; UTC when omitted",
+      ),
+    ),
+  },
 ).annotate(Tool.Title, "Create note");
 
 const ifMatch = Schema.optional(
@@ -513,6 +527,15 @@ const Spaces = Tool.make("scratchpad_spaces", {
   .annotate(Tool.Title, "Spaces")
   .annotate(Tool.Readonly, true);
 
+const Templates = Tool.make("scratchpad_templates", {
+  description:
+    "List the user's templates (non-deleted notes tagged kind:template), pinned first then by title, each with id, title, body and tags. Make a note from one with scratchpad_create's `template`.",
+  success: Schema.Unknown,
+  failure: ApiError,
+})
+  .annotate(Tool.Title, "Templates")
+  .annotate(Tool.Readonly, true);
+
 const Shares = Tool.make("scratchpad_shares", {
   description:
     "The notes shared by public link: each one's title, `url` and, for a note shared with another's embedded views, `via` (that note's id).",
@@ -546,6 +569,7 @@ export const Notes = Toolkit.make(
   Components,
   SubmitForm,
   Spaces,
+  Templates,
   Pins,
   Pin,
   Unpin,

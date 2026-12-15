@@ -58,6 +58,13 @@ export const NoteInput = Schema.Struct({
   kind: Schema.optionalKey(LegacyKind),
   /** The page to put it under; null moves it to the top. Not itself, nor a page under it. */
   parent_id: Schema.optionalKey(Schema.NullOr(NoteId)),
+  /**
+   * Create only: a `kind:template` note's id or exact title (any case). The note is made from it,
+   * with `title`, `body` and `tags` given here replacing or joining the template's own.
+   */
+  template: Schema.optionalKey(Schema.String),
+  /** Create only, with `template`: the caller's clock as an ISO string, for `{{date}}` and `{{time}}`. */
+  now: Schema.optionalKey(Schema.String),
 });
 export type NoteInput = typeof NoteInput.Type;
 
@@ -228,6 +235,16 @@ export const Space = Schema.Struct({
   checklist: Schema.NullOr(Progress),
 });
 export type Space = typeof Space.Type;
+
+/** A note tagged `kind:template`, to make new notes from. */
+export const Template = Schema.Struct({
+  id: Schema.String,
+  title: Schema.String,
+  body: Schema.String,
+  tags: Tags,
+  updated_at: Schema.String,
+});
+export type Template = typeof Template.Type;
 
 /** The note a `[[link]]` names. */
 export type LinkedNote = { id: string; title: string };

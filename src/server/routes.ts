@@ -1,4 +1,5 @@
 // The API's endpoints: one `resource` per path, each handler an Effect on the Store.
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import type * as HttpPlatform from "effect/http/HttpPlatform";
 import * as HttpRouter from "effect/http/HttpRouter";
@@ -20,8 +21,9 @@ import { Store } from "@/server/storage/store";
 import { DEFAULT_MAX_IMPORT_BYTES } from "@/shared/archive";
 import { BUILD, shortCommit } from "@/shared/build";
 import { componentsCatalog } from "@/shared/components";
-import type { ShareResult } from "@/shared/domain";
+import type { NoteInput, ShareResult } from "@/shared/domain";
 import { linksById, targetsIn } from "@/shared/links";
+import { isReadableNow, renderTemplate } from "@/shared/templates";
 import { purgeAt, type Trash, TRASH_DAYS } from "@/shared/trash";
 
 import { activityChange, revertActivity } from "./activity";
@@ -106,6 +108,15 @@ export const routes = (
             )
           : Effect.succeed(texts);
 
+      const fromTemplate = (ref: string, given: string | undefined, input: NoteInput) =>
+        Effect.gen(function* () {
+          if (given !== undefined && !isReadableNow(given))
+            return yield* refuse("invalidBody", 400, "now must be an ISO date and time");
+          const found = yield* store.template(ref);
+          const now = given ?? new Date(yield* Clock.currentTimeMillis).toISOString();
+          return { ...input, ...renderTemplate(found, now, input) };
+        });
+
       // Annotated: inferred from a mixed list, the requirements would widen to any.
       const all: ReadonlyArray<HttpRouter.Route<never, HttpPlatform.HttpPlatform>> = [
         // Open to anyone, since a platform's checker has no token; it only says whether the
@@ -128,12 +139,15 @@ export const routes = (
           POST: Effect.gen(function* () {
             const req = yield* request;
             const input = yield* readInput(req);
-            if (!input.body?.trim() && !input.title?.trim()) return yield* refuse("emptyNote", 400);
+            const { template: ref, now: given, ...rest } = input;
+            // From a template: its title, body and tags, placeholders filled on the caller's clock.
+            const made = ref === undefined ? rest : yield* fromTemplate(ref, given, rest);
+            if (!made.body?.trim() && !made.title?.trim()) return yield* refuse("emptyNote", 400);
             const created = yield* store.create(
               {
-                ...input,
-                ...(input.body !== undefined && {
-                  body: (yield* linkedById(req, [input.body]))[0]!,
+                ...made,
+                ...(made.body !== undefined && {
+                  body: (yield* linkedById(req, [made.body]))[0]!,
                 }),
               },
               authorOf(req),
@@ -471,6 +485,7 @@ export const routes = (
 
         resource("/api/pins", { GET: polled(store.version, store.pins) }),
 
+        resource("/api/templates", { GET: polled(store.version, store.templates) }),
         resource("/api/spaces", { GET: polled(store.version, store.spaces) }),
 
         // PUT and DELETE on the note's id: both idempotent, so a client can retry either blindly.

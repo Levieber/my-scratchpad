@@ -1,4 +1,4 @@
-// A note's role (a Space, a page of records) is a `kind:<role>` property, so an ordinary tag
+// A note's role (a Space, a page of records, a template) is a `kind:<role>` property, so an ordinary tag
 // a person already uses never changes what the app shows. One list, so every client and the
 // properties drawer agree on the roles.
 import type { PropertyUse } from "./properties";
@@ -7,7 +7,7 @@ import type { PropertyUse } from "./properties";
 export const KIND = "kind";
 
 /** The roles a note can have, in the order suggested. */
-export const ROLES = ["space", "records"] as const;
+export const ROLES = ["space", "records", "template"] as const;
 
 export type Role = (typeof ROLES)[number];
 

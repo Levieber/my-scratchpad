@@ -66,3 +66,13 @@ export function progress(body: string): Progress {
   const all = tasks(body);
   return { done: all.filter((b) => b.done).length, total: all.length };
 }
+
+/**
+ * What a note's checkboxes show as progress: nothing for a template, whose tasks are there for the
+ * notes made from it, which count their own. Decided here so every client agrees.
+ */
+export function noteProgress(note: { tags: readonly string[]; body: string }): Progress {
+  return note.tags.some((t) => t.toLowerCase() === "kind:template")
+    ? { done: 0, total: 0 }
+    : progress(note.body);
+}

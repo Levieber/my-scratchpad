@@ -17,6 +17,7 @@ import { ApiError, Client } from "@/client/client";
 import { sameTitle } from "@/shared/links";
 import { defaultEditor } from "@/shared/platform";
 import { editTags } from "@/shared/tags";
+import { localNow } from "@/shared/templates";
 import { deriveTitle } from "@/shared/title";
 import { TRASH_DAYS } from "@/shared/trash";
 
@@ -37,20 +38,32 @@ const updateLinks = Flag.Boolean("update-links").pipe(
 const updatedLinksLine = (count: number) =>
   `updated links in ${count} ${count === 1 ? "note" : "notes"}`;
 
+const template = Flag.String("template").pipe(
+  Flag.withDescription(
+    "Make it from a kind:template note (its id or title; `pad templates` lists them): text, --title and --tag replace or join what it has",
+  ),
+  Flag.optional,
+);
+
 export const add = Command.make(
   "add",
-  { text: words("text"), title, tag, parent },
+  { text: words("text"), title, tag, parent, template },
   Effect.fn(function* (a) {
     const body = yield* textArg(a.text);
-    if (!body && Option.isNone(a.title)) {
+    if (!body && Option.isNone(a.title) && Option.isNone(a.template)) {
       yield* usage("Nothing to add: pass text or pipe stdin.");
       return;
     }
     const n = yield* (yield* Client).create({
       title: Option.getOrUndefined(a.title),
-      body,
+      body: body || undefined,
       tags: tagsOrUndefined(a.tag),
       parent_id: parentOf(a.parent),
+      // The date and time the template fills in are this device's, not the server's.
+      ...Option.match(a.template, {
+        onNone: () => ({}),
+        onSome: (ref) => ({ template: ref, now: localNow() }),
+      }),
     });
     yield* out(n, () => n.id);
   }, reported),

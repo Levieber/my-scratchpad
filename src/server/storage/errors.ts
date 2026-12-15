@@ -30,6 +30,10 @@ export class DatabaseUnavailable extends Schema.TaggedError<DatabaseUnavailable>
   "DatabaseUnavailable",
   { cause: Schema.Unknown },
 ) {}
+/** No live note tagged `kind:template` has this id or title. */
+export class TemplateNotFound extends Schema.TaggedError<TemplateNotFound>()("TemplateNotFound", {
+  ref: Schema.String,
+}) {}
 export class ViewNotFound extends Schema.TaggedError<ViewNotFound>()("ViewNotFound", {
   id: Schema.String,
 }) {}

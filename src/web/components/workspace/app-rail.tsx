@@ -19,6 +19,7 @@ import { useWorkspace, WorkspaceRail } from "@/web/components/shell/workspace-ra
 import { RailPages } from "@/web/components/workspace/rail-pages";
 import { RailStatus } from "@/web/components/workspace/rail-status";
 import { RailViews } from "@/web/components/workspace/rail-views";
+import { TemplateMenu } from "@/web/components/workspace/template-menu";
 import { useUnreviewedCount } from "@/web/hooks/agents.hook";
 import { useOnline } from "@/web/hooks/online.hook";
 import { go, usePage } from "@/web/hooks/route.hook";
@@ -44,18 +45,22 @@ export function AppRail() {
         <>
           <div className="flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate pl-1 text-title font-bold">Scratchpad</span>
-            <Hint label={t.shell.newNote} keys="Ctrl+Alt+N">
-              <Button
-                aria-keyshortcuts={ariaKeysOf("Ctrl+Alt+N")}
-                onClick={() => {
-                  closeDrawer();
-                  startNote();
-                }}
-              >
-                <PlusIcon />
-                {t.common.new}
-              </Button>
-            </Hint>
+            <div className="flex items-center gap-px">
+              <Hint label={t.shell.newNote} keys="Ctrl+Alt+N">
+                <Button
+                  className="rounded-r-none"
+                  aria-keyshortcuts={ariaKeysOf("Ctrl+Alt+N")}
+                  onClick={() => {
+                    closeDrawer();
+                    startNote();
+                  }}
+                >
+                  <PlusIcon />
+                  {t.common.new}
+                </Button>
+              </Hint>
+              <TemplateMenu onPick={closeDrawer} />
+            </div>
           </div>
           {/* Hidden, the rail can't be searched: the page's toolbar then holds the search. In
               the drawer, Enter closes it onto the results. */}

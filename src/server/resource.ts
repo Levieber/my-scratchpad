@@ -52,6 +52,7 @@ export const resourceWith = (token: Redacted.Redacted | undefined) => {
           ),
         ActivityNotFound: () => Effect.succeed(errorJson("activityNotFound", 404)),
         RevisionNotFound: () => Effect.succeed(errorJson("revisionNotFound", 404)),
+        TemplateNotFound: () => Effect.succeed(errorJson("templateNotFound", 404)),
         ViewNotFound: () => Effect.succeed(errorJson("viewNotFound", 404)),
         ViewExists: () => Effect.succeed(errorJson("viewExists", 409)),
         ViewInTrash: () => Effect.succeed(errorJson("viewNameInTrash", 409)),

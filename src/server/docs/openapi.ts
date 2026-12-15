@@ -17,6 +17,7 @@ import { MAX_PINS } from "@/shared/pins";
 import { LEGACY_KINDS, REFERENCE_TAG } from "@/shared/reference";
 import { RULES } from "@/shared/rules";
 import { SPACE_TAG } from "@/shared/spaces";
+import { TEMPLATE_TAG } from "@/shared/templates";
 import { TRASH_DAYS } from "@/shared/trash";
 import { VERSION } from "@/shared/version";
 
@@ -96,6 +97,15 @@ const NoteInput = {
     title: { type: "string", description: "Defaults to the first line of body" },
     body: { type: "string" },
     tags: { type: "array", items: { type: "string" } },
+    template: {
+      type: "string",
+      description: `Create only: the id, or the exact title in any case, of a note tagged \`${TEMPLATE_TAG}\`. The note is made from it: its title, body and tags (without \`${TEMPLATE_TAG}\`), with {{date}}, {{time}}, {{datetime}} and {{title}} filled in; a title or body given here replaces the template's, tags given here join its tags. 404 templateNotFound when no live template has it`,
+    },
+    now: {
+      type: "string",
+      description:
+        "Create only, with template: the caller's clock as an ISO 8601 date and time (2026-03-02T09:30:00-03:00), which {{date}} and {{time}} read as written. Defaults to the server's UTC time",
+    },
     kind: legacyKind,
     parent_id: {
       type: ["string", "null"],
@@ -802,6 +812,19 @@ const listFilters = [
   tzParam,
 ];
 
+const Template = {
+  type: "object",
+  description: `A live note tagged \`${TEMPLATE_TAG}\`, to make new notes from (POST /api/notes with template).`,
+  required: ["id", "title", "body", "tags", "updated_at"],
+  properties: {
+    id: { type: "string" },
+    title: { type: "string" },
+    body: { type: "string" },
+    tags: { type: "array", items: { type: "string" } },
+    updated_at: { type: "string", format: "date-time" },
+  },
+};
+
 const Space = {
   type: "object",
   description: `A top-level area (any non-deleted note tagged \`${SPACE_TAG}\`), ordered pinned first then most recent activity across the space and its descendants.`,
@@ -1028,6 +1051,7 @@ export const openapi = {
       ResolvedLink,
       View,
       Space,
+      Template,
       ExportArchive,
       ImportResult,
       Share,
@@ -1137,6 +1161,7 @@ export const openapi = {
             "Created",
             locationHeader("Path of the created note (`/api/notes/{id}`)"),
           ),
+          404: error("templateNotFound: no live template has the id or title in template"),
           409: error("A note with the given id exists (noteExists)"),
           415: unsupportedMediaType(["application/json", "text/plain"]),
         },
@@ -1868,6 +1893,17 @@ export const openapi = {
         responses: polledResponses("Pinned notes", {
           type: "array",
           items: { $ref: "#/components/schemas/Note" },
+        }),
+      },
+    },
+    "/api/templates": {
+      get: {
+        operationId: "listTemplates",
+        summary: `All live ${TEMPLATE_TAG} notes, pinned first then by title`,
+        parameters: [ifNoneMatch],
+        responses: polledResponses("Templates", {
+          type: "array",
+          items: { $ref: "#/components/schemas/Template" },
         }),
       },
     },

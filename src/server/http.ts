@@ -21,6 +21,7 @@ import type {
   PinLimit,
   RevisionNotFound,
   ShareNotFound,
+  TemplateNotFound,
   ViewExists,
   ViewInTrash,
   ViewNotFound,
@@ -67,6 +68,7 @@ export type Failure =
   | InvalidViewOptions
   | PinLimit
   | ShareNotFound
+  | TemplateNotFound
   | DatabaseUnavailable;
 
 export const refuse = (
