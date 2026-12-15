@@ -327,7 +327,7 @@ describe("POST /api/import", () => {
       name: "From later",
       query: "#later",
       layout: "calendar",
-      options: { sort: { by: "colour" }, swimlanes: "x" },
+      options: { sort: { by: "a:b" }, swimlanes: "x" },
     });
     const to = await boot();
     expect((await to.call("POST", "/api/import", archive)).data.views).toEqual({

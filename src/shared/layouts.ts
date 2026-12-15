@@ -5,7 +5,7 @@
 // Additive only, like the markdown dialect: a new layout, or a new option for one, gets the next
 // LAYOUTS_VERSION. Renaming a layout or changing what an option means is a breaking change.
 
-export const LAYOUTS_VERSION = 5;
+export const LAYOUTS_VERSION = 6;
 
 /** Every layout, in the order a picker shows them. `since` is the LAYOUTS_VERSION that added it. */
 export const LAYOUTS = [
@@ -123,7 +123,11 @@ export const readTotalLines = (stored: unknown): string[] =>
     ? stored.flatMap((line) => (typeof line === "string" && line.trim() ? [line.trim()] : []))
     : [];
 
-/** The table's columns, which are also what it sorts by (`options.sort.by`). */
+/**
+ * The table's columns, which are also what a view sorts by (`options.sort.by`, since v6: a column,
+ * in every layout, or a property or `abs(<property>)`). The five names are reserved: `updated` is
+ * the column, even where notes carry an `updated:` tag.
+ */
 export const TABLE_COLUMNS = ["title", "tags", "author", "progress", "updated"] as const;
 
 export type TableColumn = (typeof TABLE_COLUMNS)[number];

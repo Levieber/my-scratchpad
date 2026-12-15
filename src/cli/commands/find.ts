@@ -13,6 +13,7 @@ import type { View } from "@/shared/domain";
 import { formatResult } from "@/shared/formula";
 import { isObject, LAYOUT_KEYS } from "@/shared/layouts";
 import { timeZoneFor } from "@/shared/query";
+import { optionOf, readNoteSort, sortOfOption, sortText } from "@/shared/sorting";
 import { TRASH_DAYS } from "@/shared/trash";
 
 const findView = Effect.fn(function* (name: string) {
@@ -38,7 +39,7 @@ export const ls = Command.make(
     tz,
     sort: Flag.String("sort").pipe(
       Flag.withDescription(
-        "By a property: due, or -due for descending (--sort=-due); abs(amount) by magnitude; notes without it come last",
+        "By a column (title, tags, author, progress, updated) or a property: due, or -due for descending (--sort=-due); abs(amount) by magnitude; notes without a property come last. Default: a saved search's own order, else the latest updated",
       ),
       Flag.optional,
     ),
@@ -49,20 +50,25 @@ export const ls = Command.make(
   },
   Effect.fn(function* (a) {
     // `@name` stands for a saved search's query, so it can be combined with more words.
-    const expanded = yield* Effect.forEach(a.query, (word) =>
-      word.startsWith("@")
-        ? Effect.map(findView(word.slice(1)), (v) => v.query)
-        : Effect.succeed(word),
+    const expanded = yield* Effect.forEach(
+      a.query,
+      (word): Effect.Effect<{ text: string; view?: View }, ApiError, Client> =>
+        word.startsWith("@")
+          ? Effect.map(findView(word.slice(1)), (view) => ({ text: view.query, view }))
+          : Effect.succeed({ text: word }),
     );
+    const words = expanded.map((w) => w.text);
+    // The first saved search that has an order gives it; `--sort` is the person's own, and wins.
+    const viewSort = expanded.flatMap((w) => sortOfOption(w.view?.options["sort"]) ?? [])[0];
     const search = {
-      q: expanded.join(" ") || undefined,
+      q: words.join(" ") || undefined,
       tag: a.tag,
       author: Option.getOrUndefined(a.author),
       parent: Option.getOrUndefined(a.parent),
       space: Option.getOrUndefined(a.space),
       // Left out unless asked, so the address stays as it was for every other search.
       pages: a.pages || undefined,
-      tz: Option.getOrUndefined(a.tz) || timeZoneFor(expanded.join(" ")),
+      tz: Option.getOrUndefined(a.tz) || timeZoneFor(words.join(" ")),
     };
     const client = yield* Client;
     if (a.count) {
@@ -71,7 +77,7 @@ export const ls = Command.make(
     } else {
       const notes = yield* client.list({
         ...search,
-        sort: Option.getOrUndefined(a.sort),
+        sort: Option.getOrUndefined(a.sort) ?? (viewSort && sortText(viewSort)),
         limit: Option.getOrUndefined(a.limit),
       });
       yield* out(notes, () => notes.map(line).join("\n") || "(no notes)");
@@ -172,6 +178,27 @@ const options = Flag.String("options").pipe(
   Flag.optional,
 );
 
+const sortFlag = (what: string) =>
+  Flag.String("sort").pipe(
+    Flag.withDescription(
+      `The order ${what}: a column (title, tags, author, progress, updated) or a property, with - before it for descending (--sort=-due), or abs(amount) for the magnitude of a number or money${what === "to" ? "; none takes it away" : ""}`,
+    ),
+    Flag.optional,
+  );
+
+/**
+ * \`--options\` with \`--sort\` in it: the order is the view's \`options.sort\`, \`none\` removing it. A
+ * name that is no sort is a usage error here, before the API says the same.
+ */
+const withSort = (patch: Record<string, unknown> | undefined, sort: Option.Option<string>) =>
+  Effect.gen(function* () {
+    if (Option.isNone(sort)) return patch;
+    if (sort.value === "none") return { ...patch, sort: null };
+    const read = readNoteSort(sort.value);
+    if (!read) return yield* usage(`--sort is not a column or property: ${sort.value}`);
+    return { ...patch, sort: optionOf(read) };
+  });
+
 /** `--options` as the object the API merges, or a usage error; the API checks what is in it. */
 const readOptions = (text: Option.Option<string>) =>
   Effect.gen(function* () {
@@ -201,13 +228,14 @@ export const views = Command.make(
         query: Argument.String("query").pipe(Argument.atLeast(1)),
         layout,
         options,
+        sort: sortFlag("it has"),
       },
       Effect.fn(function* (a) {
         const v = yield* (yield* Client).createView({
           name: a.name,
           query: a.query.join(" "),
           layout: Option.getOrUndefined(a.layout),
-          options: yield* readOptions(a.options),
+          options: yield* withSort(yield* readOptions(a.options), a.sort),
         });
         yield* out(v, () => savedLine(v));
       }, reported),
@@ -219,11 +247,12 @@ export const views = Command.make(
         query: Flag.String("query").pipe(Flag.withDescription("Its new search"), Flag.optional),
         layout: newLayout,
         options,
+        sort: sortFlag("to"),
       },
       Effect.fn(function* (a) {
-        const patch = yield* readOptions(a.options);
+        const patch = yield* withSort(yield* readOptions(a.options), a.sort);
         if (Option.isNone(a.query) && Option.isNone(a.layout) && !patch)
-          yield* usage("Nothing to change: give --query, --layout or --options");
+          yield* usage("Nothing to change: give --query, --layout, --sort or --options");
         const view = yield* findView(a.name);
         const chosen = Option.getOrUndefined(a.layout);
         const v = yield* (yield* Client).updateView(view.id, {
@@ -235,7 +264,7 @@ export const views = Command.make(
       }, reported),
     ).pipe(
       Command.withDescription(
-        "Change a saved search's query, layout or layout options; only what is given changes",
+        "Change a saved search's query, layout, order or layout options; only what is given changes",
       ),
     ),
     Command.make(

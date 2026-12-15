@@ -754,7 +754,7 @@ describe("notes API", () => {
       [
         "POST",
         "/api/views",
-        { name: "x", query: "x", options: { sort: { by: "colour" } } },
+        { name: "x", query: "x", options: { sort: { by: "a:b" } } },
         400,
         "invalidViewOptions",
       ],

@@ -72,7 +72,10 @@ describe("KnownViewOptions", () => {
   test("checks the options it knows and lets the others through", () => {
     const check = Schema.is(KnownViewOptions);
     expect(check({ sort: { by: "updated", desc: true }, swimlanes: "status:" })).toBe(true);
-    expect(check({ sort: { by: "colour" } })).toBe(false);
+    expect(check({ sort: { by: "due" } })).toBe(true);
+    expect(check({ sort: { by: "abs(amount)", desc: true } })).toBe(true);
+    for (const by of ["", "a:b", "-due", "abs()", "abs(a:b)"])
+      expect(check({ sort: { by } })).toBe(false);
   });
 });
 
