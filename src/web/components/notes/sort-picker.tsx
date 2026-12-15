@@ -1,6 +1,7 @@
 import { useState } from "react";
 
-import { TABLE_COLUMNS } from "@/shared/layouts";
+import { TABLE_COLUMNS, type TableColumn } from "@/shared/layouts";
+import { type PropertyUse, propertiesIn } from "@/shared/properties";
 import { columnOf, optionOf, sortOfOption } from "@/shared/sorting";
 import type { LayoutOptions } from "@/web/components/notes/layout-settings";
 import { ChipSelect } from "@/web/components/shell/chip";
@@ -10,6 +11,7 @@ import { Switch } from "@/web/components/shell/switch";
 import { useProperties } from "@/web/hooks/notes.hook";
 import { t } from "@/web/lib/lang";
 import { TABLE_LABELS } from "@/web/lib/table-labels";
+import { propertyLabel } from "@/web/lib/view-properties";
 
 const LATEST = "";
 
@@ -23,8 +25,35 @@ const startsBackwards = (name: string) => name === "progress" || name === "updat
  * properties offered are those in use, and the one the view names stays though no note has it.
  */
 export function SortPicker({ options }: { options: LayoutOptions }) {
+  return <SortControl options={options} inUse={useProperties()} />;
+}
+
+/**
+ * The same control where the app can't ask which properties are in use (a shared note's page, with
+ * no token): those the notes shown carry, and only the columns a visitor may see.
+ */
+export function NotesSortPicker({
+  options,
+  notes,
+  columns,
+}: {
+  options: LayoutOptions;
+  notes: readonly { tags: readonly string[] }[];
+  columns: readonly TableColumn[];
+}) {
+  return <SortControl options={options} inUse={propertiesIn(notes)} columns={columns} />;
+}
+
+function SortControl({
+  options,
+  inUse,
+  columns = TABLE_COLUMNS,
+}: {
+  options: LayoutOptions;
+  inUse: readonly PropertyUse[];
+  columns?: readonly TableColumn[];
+}) {
   const [open, setOpen] = useState(false);
-  const inUse = useProperties();
   const sort = sortOfOption(options.get("sort"));
   const column = sort && columnOf(sort);
   const chosen = sort ? sort.by : LATEST;
@@ -39,8 +68,8 @@ export function SortPicker({ options }: { options: LayoutOptions }) {
     : column
       ? TABLE_LABELS[column]
       : sort.abs
-        ? `|${sort.by}|`
-        : sort.by;
+        ? `|${propertyLabel(sort.by)}|`
+        : propertyLabel(sort.by);
 
   const set = (by: string, desc: boolean, abs = false) =>
     options.set(
@@ -63,7 +92,7 @@ export function SortPicker({ options }: { options: LayoutOptions }) {
       <PopoverContent
         align="start"
         aria-label={t.sort.popup}
-        className="w-64 max-w-[calc(100vw-1rem)] gap-3"
+        className="w-80 max-w-[calc(100vw-1rem)] gap-3"
       >
         <SingleChoice
           aria-label={t.sort.listLabel}
@@ -76,7 +105,7 @@ export function SortPicker({ options }: { options: LayoutOptions }) {
           }
         >
           <SortItem value={LATEST}>{t.sort.latest}</SortItem>
-          {TABLE_COLUMNS.map((c) => (
+          {columns.map((c) => (
             <SortItem key={c} value={c}>
               {TABLE_LABELS[c]}
             </SortItem>
@@ -85,7 +114,7 @@ export function SortPicker({ options }: { options: LayoutOptions }) {
             .filter((p) => !(TABLE_COLUMNS as readonly string[]).includes(p))
             .map((p) => (
               <SortItem key={p} value={p}>
-                {p}
+                {propertyLabel(p)}
               </SortItem>
             ))}
         </SingleChoice>
@@ -105,6 +134,7 @@ export function SortPicker({ options }: { options: LayoutOptions }) {
             {(numeric || sort.abs) && !column && (
               <Switch
                 label={t.sort.magnitude}
+                labelClassName="whitespace-nowrap"
                 value={sort.abs === true}
                 onValueChange={(abs) => set(sort.by, sort.desc, abs)}
               />

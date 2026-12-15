@@ -3,6 +3,7 @@ import { shownLayout, TABLE_COLUMNS } from "@/shared/layouts";
 import { sameTitle } from "@/shared/links";
 import { sortOfOption } from "@/shared/sorting";
 import { NoteLayout } from "@/web/components/notes/note-layout";
+import { SortPicker } from "@/web/components/notes/sort-picker";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { QuietButton } from "@/web/components/shell/quiet";
 import { closeNote } from "@/web/hooks/editor.hook";
@@ -70,6 +71,7 @@ function Shown({
         >
           {label}
         </h3>
+        <SortPicker options={options} />
         <QuietButton
           onClick={() => {
             filter(query);

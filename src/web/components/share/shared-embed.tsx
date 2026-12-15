@@ -3,6 +3,7 @@ import { LockIcon } from "lucide-react";
 import { type Embed, embedKey, embedOptions } from "@/shared/embeds";
 import { mergeViewOptions, shownLayout, TABLE_COLUMNS } from "@/shared/layouts";
 import { NoteLayout } from "@/web/components/notes/note-layout";
+import { NotesSortPicker } from "@/web/components/notes/sort-picker";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { usePageOptions } from "@/web/hooks/view-option.hook";
 import type { SharedNote } from "@/web/lib/api";
@@ -48,22 +49,29 @@ export function SharedEmbed({
           {t.visitor.viewNotShared}
         </ListMessage>
       ) : (
-        <NoteLayout
-          // Blocks asking for the same notes share a key, so the block's own layout comes first.
-          layout={shownLayout(embed.layout ?? shown.layout).layout}
-          listed={sharedListed(shown.notes)}
-          settings={{
-            editable: false,
-            // Its page, which sharedListed keeps as the note's id.
-            link: (n) => n.id,
-            sections: false,
-            roomy: false,
-            compact: true,
-            totals: shown.totals ?? null,
-            columns: COLUMNS,
-            options,
-          }}
-        />
+        <>
+          {shown.notes.length > 1 && (
+            <div className="mb-2 flex justify-end">
+              <NotesSortPicker options={options} notes={shown.notes} columns={COLUMNS} />
+            </div>
+          )}
+          <NoteLayout
+            // Blocks asking for the same notes share a key, so the block's own layout comes first.
+            layout={shownLayout(embed.layout ?? shown.layout).layout}
+            listed={sharedListed(shown.notes)}
+            settings={{
+              editable: false,
+              // Its page, which sharedListed keeps as the note's id.
+              link: (n) => n.id,
+              sections: false,
+              roomy: false,
+              compact: true,
+              totals: shown.totals ?? null,
+              columns: COLUMNS,
+              options,
+            }}
+          />
+        </>
       )}
     </section>
   );
