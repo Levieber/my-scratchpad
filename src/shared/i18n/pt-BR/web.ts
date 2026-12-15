@@ -300,7 +300,7 @@ export const web: typeof en = {
     checklist: "Checklist",
     month: "Mês",
     monthProperty: "Propriedade de data, agrupada por mês",
-    monthExample: "date",
+    monthExample: "data",
     from: (label) => `${label} a partir de`,
     prefix: "Tags que começam com",
     firstColumns: "Primeiras colunas, em ordem",
