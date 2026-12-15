@@ -35,7 +35,7 @@ describeE2E("contrast", () => {
         app.api.create({
           title: `Contrast ${scheme}`,
           body: "# Contrast\n\nSome text, a [link](https://example.com), [[Unshared target]].\n\n- [ ] to do\n- [x] done",
-          tags: ["contrast", "status:todo", "space", "reference"],
+          tags: ["contrast", "status:todo", "kind:space", "reference"],
           parent_id: parent.id,
         }),
         app.api.create({ title: `Deleted ${scheme}`, body: "gone" }),
@@ -46,7 +46,7 @@ describeE2E("contrast", () => {
         { body: `# Contrast\n\nChanged. [[Unshared target]]\n\n- [ ] to do\n- [x] done` },
         "someone-else",
       );
-      await app.api.update(note.id, { tags: ["contrast", "space"] }, "human");
+      await app.api.update(note.id, { tags: ["contrast", "kind:space"] }, "human");
       const { share } = await app.api.share(note.id);
       await fetch(new URL(`/api/notes/${doomed.id}`, app.server.url), {
         method: "DELETE",

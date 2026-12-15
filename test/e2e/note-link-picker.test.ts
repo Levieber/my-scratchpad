@@ -11,8 +11,8 @@ describeE2E("note link picker", () => {
 
   test("ranks title matches first past 8 notes, shows disambiguating context, scrolls and navigates by keyboard", async () => {
     const [eng, personal] = await Promise.all([
-      app.api.create({ title: "Engineering", tags: ["space"] }),
-      app.api.create({ title: "Personal", tags: ["space"] }),
+      app.api.create({ title: "Engineering", tags: ["kind:space"] }),
+      app.api.create({ title: "Personal", tags: ["kind:space"] }),
     ]);
     const backend = await app.api.create({ title: "Backend", parent_id: eng.id });
 
@@ -103,8 +103,8 @@ describeE2E("note link picker", () => {
 
   test("empty state, Browse all… handoff with Space/tag filters, toolbar button, and Mod+Shift+K vs Mod+K", async () => {
     const [alphaSpace, betaSpace] = await Promise.all([
-      app.api.create({ title: "Alpha Space", tags: ["space"] }),
-      app.api.create({ title: "Beta Space", tags: ["space"] }),
+      app.api.create({ title: "Alpha Space", tags: ["kind:space"] }),
+      app.api.create({ title: "Beta Space", tags: ["kind:space"] }),
     ]);
     const roadmapAlpha = await app.api.create({
       title: "Roadmap",
@@ -199,7 +199,7 @@ describeE2E("note link picker", () => {
   }, 35_000);
 
   test("layout rules hold from 320 px to 2560 px with CaretList and Insert Link dialog open", async () => {
-    const space = await app.api.create({ title: "Product Design", tags: ["space"] });
+    const space = await app.api.create({ title: "Product Design", tags: ["kind:space"] });
     for (let i = 1; i <= 10; i++) {
       await app.api.create({
         title: `Design spec ${i}`,

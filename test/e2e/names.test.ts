@@ -74,9 +74,9 @@ describeE2E("accessible names", () => {
   });
 
   test("the Space picker, and a hub's subpages and links, each list shown whole", async () => {
-    const hub = await app.api.create({ title: "Named hub", tags: ["space"] });
+    const hub = await app.api.create({ title: "Named hub", tags: ["kind:space"] });
     for (let i = 0; i < 10; i++) {
-      const space = await app.api.create({ title: `Named space ${i}`, tags: ["space"] });
+      const space = await app.api.create({ title: `Named space ${i}`, tags: ["kind:space"] });
       await app.api.create({ title: `In ${i}`, tags: ["named"], parent_id: space.id });
       await app.api.create({
         title: `Under ${i}`,
@@ -127,9 +127,9 @@ describeE2E("accessible names", () => {
       app.api.create({
         title: "Shared alpha",
         body: "# Shared alpha\n\n- [x] One\n- [ ] Two",
-        tags: ["space"],
+        tags: ["kind:space"],
       }),
-      app.api.create({ title: "Shared beta", body: "# Shared beta", tags: ["space"] }),
+      app.api.create({ title: "Shared beta", body: "# Shared beta", tags: ["kind:space"] }),
       app.api.create({ title: "Deleted alpha", body: "a" }),
       app.api.create({ title: "Deleted beta", body: "b" }),
     ]);

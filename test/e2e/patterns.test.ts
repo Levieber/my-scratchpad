@@ -170,7 +170,7 @@ describeE2E("WAI-ARIA patterns", () => {
 
   test("the Space picker: its popover, and the choice in it", async () => {
     for (let i = 0; i < 5; i++) {
-      const space = await app.api.create({ title: `Pattern space ${i}`, tags: ["space"] });
+      const space = await app.api.create({ title: `Pattern space ${i}`, tags: ["kind:space"] });
       await app.api.create({ title: `In ${i}`, tags: ["spaced"], parent_id: space.id });
     }
     const page = await app.open(1280, "/notes?q=%23spaced");
@@ -223,7 +223,7 @@ describeE2E("WAI-ARIA patterns", () => {
   });
 
   test("the [[ link list, which the textarea drives, and the Link to note dialog", async () => {
-    const space = await app.api.create({ title: "Pattern link space", tags: ["space"] });
+    const space = await app.api.create({ title: "Pattern link space", tags: ["kind:space"] });
     await app.api.create({
       title: "Linkable",
       body: "x",

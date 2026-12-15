@@ -17,7 +17,7 @@ import { ago } from "@/web/lib/listing";
 import { hrefOf, opensElsewhere } from "@/web/lib/routes";
 
 /**
- * Top-level `#space` cards on Home: 2 columns on a phone, up to 4 across wide monitors. A few of
+ * Top-level `kind:space` cards on Home: 2 columns on a phone, up to 4 across wide monitors. A few of
  * them, so that what is recent stays near; the rest at a press.
  */
 export function SpacesSection() {
@@ -33,7 +33,7 @@ export function SpacesSection() {
           <p className="text-sm font-semibold">{t.home.noSpaces}</p>
           <p className="max-w-sm text-caption text-muted-foreground">
             {t.home.tagToPin[0]}{" "}
-            <code className="rounded-sm bg-muted px-1 py-0.5 font-mono">#space</code>{" "}
+            <code className="rounded-sm bg-muted px-1 py-0.5 font-mono">{`#${SPACE_TAG}`}</code>{" "}
             {t.home.tagToPin[1]}
           </p>
           <Button variant="outline" size="sm" onClick={() => startNote(SPACE_TAG)}>

@@ -362,7 +362,7 @@ describeE2E("a busy workspace", () => {
 
   test("the Space picker stays, as it was opened, when what loaded past the first page offered its Spaces", async () => {
     for (let i = 0; i < 5; i++) {
-      const space = await app.api.create({ title: `Far space ${i}`, tags: ["space"] });
+      const space = await app.api.create({ title: `Far space ${i}`, tags: ["kind:space"] });
       await app.api.create({ title: `Far ${i}`, tags: ["far-spaces"], parent_id: space.id });
     }
     await Promise.all(

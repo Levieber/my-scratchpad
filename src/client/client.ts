@@ -244,7 +244,7 @@ const make = Effect.fnUntraced(function* ({
     purgeView: (id: string) => req<void>("DELETE", `/api/trash/views/${encodeURIComponent(id)}`),
     /** The pinned notes, in the order they were pinned. */
     pins: () => req<Note[]>("GET", "/api/pins"),
-    /** Top-level `#space` areas, pinned first then latest descendant activity. */
+    /** Top-level `kind:space` areas, pinned first then latest descendant activity. */
     spaces: () => req<Space[]>("GET", "/api/spaces"),
     pin: (id: string) => req<void>("PUT", `/api/pins/${encodeURIComponent(id)}`),
     unpin: (id: string) => req<void>("DELETE", `/api/pins/${encodeURIComponent(id)}`),

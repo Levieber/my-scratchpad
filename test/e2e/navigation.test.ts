@@ -178,7 +178,7 @@ describeE2E("browser Back and Forward navigation", () => {
     const space = await app.api.create({
       title: "Project Alpha",
       body: "Overview of Project Alpha",
-      tags: ["space"],
+      tags: ["kind:space"],
     });
     const ctx = await app.context(1280);
     const page = await ctx.newPage();
@@ -239,7 +239,7 @@ describeE2E("browser Back and Forward navigation", () => {
   }, 30_000);
 
   test("Back and Forward restore a view in a Space, named by the address, and typing after it is kept", async () => {
-    const space = await app.api.create({ title: "Launch", body: "", tags: ["space"] });
+    const space = await app.api.create({ title: "Launch", body: "", tags: ["kind:space"] });
     await app.api.create({ title: "In Launch", body: "", tags: ["todo"], parent_id: space.id });
     await app.api.create({ title: "Elsewhere", body: "", tags: ["todo"] });
     await app.api.saveView({ name: "Todos", query: "#todo", layout: "sections" });

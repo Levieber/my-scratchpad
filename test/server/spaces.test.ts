@@ -25,15 +25,20 @@ const create = async (body: Record<string, unknown>) => {
 };
 
 describe("GET /api/spaces", () => {
-  test("returns #space notes ordered pinned first, then latest descendant activity, with accurate counts and optional checklists", async () => {
+  test("returns kind:space notes ordered pinned first, then latest descendant activity, with accurate counts and optional checklists", async () => {
     // Non-space top-level note must never appear in spaces.
     await create({ title: "Loose scratch", body: "Not a space", tags: ["random"] });
+    // A bare #space is an ordinary tag, and its pages have no Space.
+    const bare = await create({ title: "Bare tag", body: "Just tagged", tags: ["space"] });
+    const under = await create({ title: "Under bare", body: "x", tags: [], parent_id: bare.id });
+    expect(bare.space_id).toBeNull();
+    expect(under.space_id).toBeNull();
 
     // Space 1: Blog (unpinned, prose only -> checklist must be null)
     const blog = await create({
       title: "Blog",
       body: "# Blog\n\nDrafts, outlines & published posts\n\n## Queue",
-      tags: ["space", "writing"],
+      tags: ["kind:space", "writing"],
     });
     const post = await create({
       title: "Draft post",
@@ -50,7 +55,7 @@ describe("GET /api/spaces", () => {
     const launch = await create({
       title: "Launch plan",
       body: "# Launch plan\nBeta rollout, press kit & feedback\n- [x] Ship beta\n- [ ] Press kit",
-      tags: ["space", "project"],
+      tags: ["kind:space", "project"],
     });
     await api(`/api/pins/${launch.id}`, { method: "PUT" });
 
@@ -58,7 +63,7 @@ describe("GET /api/spaces", () => {
     const finances = await create({
       title: "Finances",
       body: "# Finances\nMonthly budget & bills",
-      tags: ["space", "money"],
+      tags: ["kind:space", "money"],
     });
     const trashedChild = await create({
       title: "Deleted folder",
@@ -76,7 +81,7 @@ describe("GET /api/spaces", () => {
     const deletedSpace = await create({
       title: "Old area",
       body: "Deleted",
-      tags: ["space"],
+      tags: ["kind:space"],
     });
     await api(`/api/notes/${deletedSpace.id}`, { method: "DELETE" });
 
@@ -104,7 +109,7 @@ describe("GET /api/spaces", () => {
       title: "Launch plan",
       description: "Beta rollout, press kit & feedback",
       pinned: true,
-      tags: ["space", "project"],
+      tags: ["kind:space", "project"],
       note_count: 0,
       last_activity_at: launch.updated_at,
       checklist: { done: 1, total: 2 },
@@ -115,7 +120,7 @@ describe("GET /api/spaces", () => {
       title: "Blog",
       description: "Drafts, outlines & published posts",
       pinned: false,
-      tags: ["space", "writing"],
+      tags: ["kind:space", "writing"],
       note_count: 2,
       last_activity_at: updatedNested.updated_at,
       checklist: null,
@@ -126,7 +131,7 @@ describe("GET /api/spaces", () => {
       title: "Finances",
       description: "Monthly budget & bills",
       pinned: false,
-      tags: ["space", "money"],
+      tags: ["kind:space", "money"],
       note_count: 0,
       last_activity_at: finances.updated_at,
       checklist: null,
@@ -157,10 +162,10 @@ describe("a note's Space", () => {
         })
       ).data as Note;
     try {
-      const launch = await make("Launch", ["space"]);
+      const launch = await make("Launch", ["kind:space"]);
       const page = await make("Plan", [], launch.id);
       const task = await make("Task", [], page.id);
-      const inner = await make("Inner", ["space"], task.id);
+      const inner = await make("Inner", ["kind:space"], task.id);
       const deep = await make("Deep", [], inner.id);
       const loose = await make("Loose", []);
       const gone = await make("Gone page", [], launch.id);

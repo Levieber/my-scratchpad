@@ -23,7 +23,7 @@ describeE2E("layout", () => {
       const created = await app.api.create({
         title: `A long title that has to wrap somewhere on a phone ${width}`,
         body: "- [ ] one\n- [x] two",
-        tags: ["layout", "a-rather-long-tag-name", "space", "reference"],
+        tags: ["layout", "a-rather-long-tag-name", "kind:space", "reference"],
       });
       const deleted = await app.api.create({
         title: `Deleted long title on phone ${width}`,

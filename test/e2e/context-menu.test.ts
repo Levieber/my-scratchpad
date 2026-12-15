@@ -234,7 +234,7 @@ describeE2E("context menus", () => {
     const space = await app.api.create({
       title: "Ctx space",
       body: "# Ctx space\n\nEditor prose.",
-      tags: ["space"],
+      tags: ["kind:space"],
     });
     const trashed = await app.api.create({ title: "Ctx trashed", body: "bye" });
     await fetch(new URL(`/api/notes/${trashed.id}`, app.server.url), { method: "DELETE" });

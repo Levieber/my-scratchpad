@@ -146,8 +146,8 @@ describeE2E("sections, Spaces and a view's address", () => {
   });
 
   test("the Space track narrows to one Space, or to none, and the address keeps it", async () => {
-    const launch = await app.api.create({ title: "Launch", tags: ["space"] });
-    const garden = await app.api.create({ title: "Garden", tags: ["space"] });
+    const launch = await app.api.create({ title: "Launch", tags: ["kind:space"] });
+    const garden = await app.api.create({ title: "Garden", tags: ["kind:space"] });
     await app.api.create({ title: "Book the hall", tags: ["sec-space"], parent_id: launch.id });
     await app.api.create({ title: "Sow beans", tags: ["sec-space"], parent_id: garden.id });
     await app.api.create({ title: "Loose idea", tags: ["sec-space"] });
@@ -183,7 +183,7 @@ describeE2E("sections, Spaces and a view's address", () => {
     const add = async (i: number) => {
       const space = await app.api.create({
         title: `Space number ${i}, its name a long one`,
-        tags: ["space"],
+        tags: ["kind:space"],
       });
       await app.api.create({ title: `In ${i}`, tags: ["sec-many"], parent_id: space.id });
     };
@@ -224,7 +224,7 @@ describeE2E("sections, Spaces and a view's address", () => {
   }, 30_000);
 
   test("a board in rows by Space, on a wide screen while every Space shows", async () => {
-    const home = await app.api.create({ title: "Home", tags: ["space"] });
+    const home = await app.api.create({ title: "Home", tags: ["kind:space"] });
     await app.api.create({
       title: "Fix the tap",
       tags: ["sec-lanes", "status:doing"],

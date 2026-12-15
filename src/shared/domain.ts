@@ -213,7 +213,7 @@ export type NewView = ViewPatch & { name: string; query: string };
 
 export type Tag = { tag: string; count: number };
 
-/** A top-level area (any live note tagged `#space`) summarized for Home, CLI and MCP. */
+/** A top-level area (any live note tagged `kind:space`) summarized for Home, CLI and MCP. */
 export const Space = Schema.Struct({
   id: Schema.String,
   title: Schema.String,

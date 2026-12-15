@@ -20,7 +20,7 @@ const cardColumns = (page: Page) =>
 describeE2E("Home and Spaces hub", () => {
   const app = useApp();
 
-  test("empty state explains how to tag #space and New space starts a space note", async () => {
+  test("empty state explains how to tag kind:space and New space starts a space note", async () => {
     const page = await app.open(1280, "/");
     const heading = page.getByRole("heading", { level: 1, name: "Home" });
     await heading.waitFor();
@@ -32,17 +32,18 @@ describeE2E("Home and Spaces hub", () => {
     ).toBe("page");
 
     const spacesSection = page.getByRole("region", { name: "Spaces" });
-    await spacesSection.getByText(/Tag any page #space to pin it here/i).waitFor();
+    await spacesSection.getByText(/Tag any page #kind:space to pin it here/i).waitFor();
     await spacesSection.getByRole("button", { name: "New space" }).click();
     await page.getByPlaceholder("Title").waitFor();
-    expect(await page.getByRole("textbox", { name: "Tags" }).inputValue()).toContain("space");
+    // A property is a row of the Properties drawer, not part of the tags field.
+    expect(await page.getByRole("button", { name: /^Properties/ }).textContent()).toContain("1");
   });
 
   test("Home shows Spaces (pinned first, counts, optional checklists), Views pills and Recent notes", async () => {
     const blog = await app.api.create({
       title: "Blog",
       body: "# Blog\n\nDrafts, outlines & published posts",
-      tags: ["space", "writing"],
+      tags: ["kind:space", "writing"],
     });
     const post = await app.api.create({
       title: "Why we built a scratchpad",
@@ -53,13 +54,13 @@ describeE2E("Home and Spaces hub", () => {
     const launch = await app.api.create({
       title: "Launch plan",
       body: "# Launch plan\nBeta rollout, press kit & feedback\n- [x] Ship beta\n- [x] Docs\n- [ ] Press kit",
-      tags: ["space", "project"],
+      tags: ["kind:space", "project"],
     });
     await fetch(new URL(`/api/pins/${launch.id}`, app.server.url), { method: "PUT" });
     const finances = await app.api.create({
       title: "Finances",
       body: "# Finances\nMonthly budget, bills & tax notes",
-      tags: ["space"],
+      tags: ["kind:space"],
     });
     await fetch(new URL("/api/notes", app.server.url), {
       method: "POST",
@@ -73,7 +74,7 @@ describeE2E("Home and Spaces hub", () => {
     await app.api.create({
       title: "Home & Life",
       body: "# Home & Life\nRecipes, maintenance & trips",
-      tags: ["space"],
+      tags: ["kind:space"],
     });
     await app.api.saveView({ name: "Tasks", query: "#blog", layout: "board" });
 
@@ -183,7 +184,7 @@ describeE2E("Home and Spaces hub", () => {
       await app.api.create({
         title,
         body: `# ${title}\nShort summary for ${title}`,
-        tags: ["space"],
+        tags: ["kind:space"],
       });
     }
     const page = await app.open(320, "/");

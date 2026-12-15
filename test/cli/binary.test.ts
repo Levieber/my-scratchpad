@@ -102,7 +102,7 @@ describe("compiled pad", () => {
     expect([ls.code, ls.out]).toEqual([0, expect.stringContaining("Binary note")]);
     expect((await run(["spaces"])).out).toBe("(no spaces)");
     const spaceCreated = JSON.parse(
-      (await run(["add", "# Blog\nDrafts and outlines", "--tag", "space", "--json"])).out,
+      (await run(["add", "# Blog\nDrafts and outlines", "--tag", "kind:space", "--json"])).out,
     ) as Note;
     const spacesText = await run(["spaces"]);
     expect(spacesText.code).toBe(0);
