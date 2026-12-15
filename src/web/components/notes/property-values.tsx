@@ -65,13 +65,13 @@ export function PropertyValue({ shown, name }: { shown: ShownProperty; name?: st
         className={cn("max-w-full", rule && TONES[rule.tone])}
       >
         {Icon && <Icon aria-hidden="true" />}
-        {/* The value gives way first: the label is the state said in words, so it stays whole. */}
+        {/* The value gives way first: the label is the state said in words, so it stays whole until the badge is narrower than the label itself, where it is cut with an ellipsis. */}
         <span className="min-w-0 truncate">
           {name && <span className="capitalize">{name} </span>}
           {value}
           {rule && " ·"}
         </span>
-        {rule && <span className="shrink-0">{rule.label}</span>}
+        {rule && <span className="min-w-0 shrink-0 truncate">{rule.label}</span>}
       </MetaBadge>
     );
   }

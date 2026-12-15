@@ -302,20 +302,26 @@ describeE2E("layouts", () => {
       await shownAs(page, "board");
       const board = page.locator("nav[aria-label=Notes] section[aria-label]");
       await eventually(async () => expect(await board.count()).toBe(5));
-      const {
-        overflow,
-        narrowest,
-        page: pageOverflow,
-      } = await board.first().evaluate((s) => {
+      const { overflow, narrowest, scrolls, reachable } = await board.first().evaluate((s) => {
         const columns = s.parentElement!;
+        const body = document.querySelector("[data-slot=pad-page] .scroll-column")!;
+        const before = columns.scrollLeft;
+        columns.scrollLeft = columns.scrollWidth;
+        const lastInView =
+          columns.lastElementChild!.getBoundingClientRect().right <=
+          body.getBoundingClientRect().right + 1;
+        columns.scrollLeft = before;
         return {
           overflow: columns.scrollWidth - columns.clientWidth,
           narrowest: Math.min(...[...columns.children].map((c) => c.getBoundingClientRect().width)),
-          page: document.documentElement.scrollWidth - window.innerWidth,
+          scrolls: ["auto", "scroll"].includes(getComputedStyle(columns).overflowX),
+          reachable: lastInView,
         };
       });
       expect(narrowest).toBeGreaterThanOrEqual(15 * 16 - 1);
-      expect(pageOverflow).toBe(0);
+      // The last column can always be scrolled into view, never clipped away.
+      expect(scrolls).toBe(true);
+      expect(reachable).toBe(true);
       if (fits) expect(overflow).toBe(0);
       else expect(overflow).toBeGreaterThan(0);
     });

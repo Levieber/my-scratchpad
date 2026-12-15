@@ -146,6 +146,9 @@ describeE2E("note components", () => {
       expect(await errs.count()).toBe(2);
       expect(await errs.nth(0).textContent()).toContain("query = #launch");
       expect(await errs.nth(1).textContent()).toContain('Needs "query" or "view"');
+      // A target a finger can hit, in the tray's own colors.
+      const jump = await errs.nth(0).getByRole("button", { name: "Go to line 5" }).boundingBox();
+      expect(jump!.height).toBeGreaterThanOrEqual(24);
       expect(await violations(page)).toEqual([]);
 
       // Collapsing keeps the count visible and hides the list; expanding brings it back.
