@@ -7,7 +7,7 @@ describe("shared/roles", () => {
   test("a role is the kind property's value", () => {
     expect(roleTag("space")).toBe("kind:space");
     expect(hasRole(["kind:space"], "space")).toBe(true);
-    expect(hasRole(["space", "kind:record"], "space")).toBe(false);
+    expect(hasRole(["space", "kind:records"], "space")).toBe(false);
   });
 
   test("kind is always suggested, with every role", () => {
@@ -32,14 +32,14 @@ describe("shared/roles", () => {
     expect(merged[1]).toMatchObject({ notes: 5 });
     expect(merged[1]!.values).toEqual([
       { value: "space", count: 3 },
-      { value: "record", count: 0 },
+      { value: "records", count: 0 },
       { value: "other", count: 2 },
     ]);
   });
 
   test("a page of records is a role a person can pick", () => {
-    expect(ROLES).toContain("record");
-    expect(roleTag("record")).toBe("kind:record");
+    expect(ROLES).toContain("records");
+    expect(roleTag("records")).toBe("kind:records");
   });
 });
 

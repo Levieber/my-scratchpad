@@ -65,7 +65,7 @@ export type ListQuery = {
   trash?: boolean | undefined;
   /** Only notes that have a share link (for components on a shared page). */
   shared?: boolean | undefined;
-  /** Leave out the notes under a `kind:record` page, at any depth (shared/records.ts). */
+  /** Leave out the notes under a `kind:records` page, at any depth (shared/records.ts). */
   hideRecords?: boolean | undefined;
 };
 
@@ -351,7 +351,7 @@ export const makeNotes = (
         WITH RECURSIVE entries(id) AS (
           SELECT c.id FROM notes r JOIN notes c ON c.parent_id = r.id
           WHERE r.deleted_at IS NULL AND c.deleted_at IS NULL
-            AND EXISTS (SELECT 1 FROM json_each(r.tags) WHERE value = ${roleTag("record")})
+            AND EXISTS (SELECT 1 FROM json_each(r.tags) WHERE value = ${roleTag("records")})
           UNION SELECT c.id FROM notes c JOIN entries e ON c.parent_id = e.id
           WHERE c.deleted_at IS NULL
         )

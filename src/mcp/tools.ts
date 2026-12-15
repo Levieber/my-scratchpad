@@ -70,7 +70,7 @@ const searchFilters = {
   records: Schema.optional(
     described(
       Schema.Boolean,
-      "true: include the entry notes under a kind:record page, which a plain list leaves out (a search with a query, tag or author, or a page's own notes, finds them anyway)",
+      "true: include the entry notes under a kind:records page, which a plain list leaves out (a search with a query, tag or author, or a page's own notes, finds them anyway)",
     ),
   ),
   tz,

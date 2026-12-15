@@ -202,7 +202,7 @@ export const web = {
     stopRecordsHint: "Its notes show in lists again",
     includeRecords: "Include records",
     includeRecordsHint:
-      "Also list the notes under pages tagged kind:record, which are left out of everyday lists",
+      "Also list the notes under pages tagged kind:records, which are left out of everyday lists",
     noMatchingNotes: "No matching notes.",
     loadMore: "Load more",
     filtersAndLayout: "Filters and layout",

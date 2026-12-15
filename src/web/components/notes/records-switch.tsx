@@ -11,7 +11,7 @@ import { includeRecords } from "@/web/lib/records";
  */
 export function RecordsSwitch() {
   const { q } = useSearch();
-  const pages = useCount(q === "" ? "#kind:record" : null);
+  const pages = useCount(q === "" ? "#kind:records" : null);
   const on = useStore(includeRecords);
   if (!pages) return null;
   return (

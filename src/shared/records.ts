@@ -1,9 +1,9 @@
-// Pages of records: a page tagged `kind:record` holds entries (expenses, readings, logs) that stay
+// Pages of records: a page tagged `kind:records` holds entries (expenses, readings, logs) that stay
 // out of everyday lists. One rule here, read by the server for every client.
 import { hasRole, roleTag } from "./roles";
 
 /** Whether `note` is a page of records. */
-export const isRecordPage = (note: { tags: readonly string[] }) => hasRole(note.tags, "record");
+export const isRecordPage = (note: { tags: readonly string[] }) => hasRole(note.tags, "records");
 
 /**
  * Whether a search is an everyday list (Home, All notes, the `[[` list, the page tree): it names
@@ -33,6 +33,6 @@ export const isEverydayList = (search: {
 
 /** `tags` with the record role on or off, every other tag kept as it was. */
 export const withRecordRole = (tags: readonly string[], on: boolean) => [
-  ...tags.filter((t) => t.toLowerCase() !== roleTag("record")),
-  ...(on ? [roleTag("record")] : []),
+  ...tags.filter((t) => t.toLowerCase() !== roleTag("records")),
+  ...(on ? [roleTag("records")] : []),
 ];

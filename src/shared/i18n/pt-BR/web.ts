@@ -200,7 +200,7 @@ export const web: typeof en = {
     stopRecordsHint: "Suas notas voltam a aparecer nas listas",
     includeRecords: "Incluir registros",
     includeRecordsHint:
-      "Lista também as notas sob páginas com a tag kind:record, que ficam fora das listas do dia a dia",
+      "Lista também as notas sob páginas com a tag kind:records, que ficam fora das listas do dia a dia",
     noMatchingNotes: "Nenhuma nota encontrada.",
     loadMore: "Carregar mais",
     filtersAndLayout: "Filtros e layout",

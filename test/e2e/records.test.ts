@@ -1,4 +1,4 @@
-// A page tagged kind:record holds entries that stay out of everyday lists: the rail counts them
+// A page tagged kind:records holds entries that stay out of everyday lists: the rail counts them
 // instead of listing them, and deleting the page says they will surface.
 import { expect, test } from "bun:test";
 
@@ -8,7 +8,7 @@ describeE2E("pages of records", () => {
   const app = useApp();
 
   test("entries leave All notes and the rail's tree, come back with Include records, and the delete says so", async () => {
-    const ledger = await app.api.create({ title: "Ledger", body: "", tags: ["kind:record"] });
+    const ledger = await app.api.create({ title: "Ledger", body: "", tags: ["kind:records"] });
     await app.api.create({ title: "Coffee entry", body: "", parent_id: ledger.id });
     await app.api.create({ title: "Tea entry", body: "", parent_id: ledger.id });
     await app.api.create({ title: "Loose note", body: "" });
@@ -42,7 +42,7 @@ describeE2E("pages of records", () => {
   });
 
   test("Home's recent notes leave the entries out", async () => {
-    const book = await app.api.create({ title: "Readings log", body: "", tags: ["kind:record"] });
+    const book = await app.api.create({ title: "Readings log", body: "", tags: ["kind:records"] });
     await app.api.create({ title: "Reading entry", body: "", parent_id: book.id });
     await app.api.create({ title: "Plain recent", body: "" });
     const page = await app.open(1280, "/");
@@ -60,7 +60,7 @@ describeE2E("pages of records", () => {
       .click();
     await page.getByRole("menuitem", { name: /Make a page of records/ }).click();
     await eventually(async () =>
-      expect((await app.api.get(note.id)).tags).toContain("kind:record"),
+      expect((await app.api.get(note.id)).tags).toContain("kind:records"),
     );
     await page
       .getByRole("button", { name: /^Options for "Readings"/ })
@@ -68,7 +68,7 @@ describeE2E("pages of records", () => {
       .click();
     await page.getByRole("menuitem", { name: /Stop being a page of records/ }).click();
     await eventually(async () =>
-      expect((await app.api.get(note.id)).tags).not.toContain("kind:record"),
+      expect((await app.api.get(note.id)).tags).not.toContain("kind:records"),
     );
   });
 });

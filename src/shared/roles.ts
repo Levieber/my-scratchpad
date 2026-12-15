@@ -7,7 +7,7 @@ import type { PropertyUse } from "./properties";
 export const KIND = "kind";
 
 /** The roles a note can have, in the order suggested. */
-export const ROLES = ["space", "record"] as const;
+export const ROLES = ["space", "records"] as const;
 
 export type Role = (typeof ROLES)[number];
 

@@ -37,7 +37,7 @@ export const ls = Command.make(
     ),
     records: Flag.Boolean("records").pipe(
       Flag.withDescription(
-        "Include the notes under a kind:record page, which a plain listing leaves out",
+        "Include the notes under a kind:records page, which a plain listing leaves out",
       ),
       Flag.withDefault(false),
     ),

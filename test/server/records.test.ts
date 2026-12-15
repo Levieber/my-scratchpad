@@ -28,7 +28,7 @@ const titles = async (path: string) =>
 
 describe("pages of records", () => {
   test("their notes, at any depth, leave everyday lists but not pages, searches or views", async () => {
-    const ledger = await create({ title: "Ledger", tags: ["kind:record"] });
+    const ledger = await create({ title: "Ledger", tags: ["kind:records"] });
     const month = await create({ title: "March", parent_id: ledger.id });
     await create({ title: "Coffee", parent_id: month.id, tags: ["expense"] });
     await create({ title: "Notebook", tags: ["expense"] });
@@ -61,7 +61,7 @@ describe("pages of records", () => {
   });
 
   test("a record page in the trash lets its notes surface; a bare tag marks nothing", async () => {
-    const book = await create({ title: "Readings", tags: ["kind:record"] });
+    const book = await create({ title: "Readings", tags: ["kind:records"] });
     await create({ title: "Reading one", parent_id: book.id });
     const bare = await create({ title: "Bare", tags: ["record"] });
     await create({ title: "Under bare", parent_id: bare.id });
