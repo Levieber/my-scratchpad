@@ -36,3 +36,10 @@ describe("shared/roles", () => {
     ]);
   });
 });
+
+describe("withRoles types", () => {
+  test("a kind used as another type keeps it", () => {
+    const kind: PropertyUse = { name: KIND, types: ["number"], notes: 1, values: [] };
+    expect(withRoles([kind])[0]!.types).toEqual(["number"]);
+  });
+});

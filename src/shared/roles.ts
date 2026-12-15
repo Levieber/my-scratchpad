@@ -28,7 +28,7 @@ export function withRoles(known: readonly PropertyUse[]): PropertyUse[] {
   const rest = (own?.values ?? []).filter((v) => !ROLES.some((role) => role === v.value));
   const merged: PropertyUse = {
     name: KIND,
-    types: ["text"],
+    types: own?.types ?? ["text"],
     notes: own?.notes ?? 0,
     values: [...roles, ...rest],
   };

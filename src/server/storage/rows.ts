@@ -32,7 +32,7 @@ const RevisionRow = Schema.Struct({
 
 /**
  * A note's (`n`) Space (shared/domain.ts Note.space_id): up from it through live pages, as its
- * `parent_id` reads them, to the nearest tagged `space`. Deep enough for any tree a person makes;
+ * `parent_id` reads them, to the nearest tagged `kind:space`. Deep enough for any tree a person makes;
  * the bound only stops a loop an old database might hold.
  */
 export const SPACE_OF = `(WITH RECURSIVE up(id, parent_id, depth) AS (
