@@ -277,4 +277,51 @@ describeE2E("note components", () => {
     await page.locator("pre code", { hasText: "query = #pubcomp" }).waitFor();
     expect(await violations(page)).toEqual([]);
   }, 30_000);
+
+  test("a pad-form adds each answer as a note under the form's page and says so with a link", async () => {
+    await app.api.create({
+      title: "Budget",
+      body: [
+        "```pad-form",
+        'tags = ["transaction"]',
+        'title = "what"',
+        'button = "Add transaction"',
+        "",
+        "[[field]]",
+        'name = "what"',
+        'label = "What"',
+        'type = "text"',
+        "required = true",
+        "",
+        "[[field]]",
+        'name = "amount"',
+        'label = "Amount"',
+        'type = "money"',
+        "required = true",
+        "```",
+      ].join("\n"),
+    });
+    const page = await app.open(1280);
+    await openNote(page, "Budget");
+
+    const form = page.locator('[data-slot="pad-form"]');
+    await form.waitFor();
+    await form.getByRole("button", { name: "Add transaction" }).click();
+    await eventually(async () =>
+      expect(await form.locator('[data-slot="pad-field-error"]').count()).toBe(2),
+    );
+
+    await form.getByLabel("What").fill("Lunch");
+    await form.getByLabel("Amount").fill("brl-12.50");
+    await form.getByRole("button", { name: "Add transaction" }).click();
+    await form.getByRole("status").waitFor();
+    expect(await form.getByLabel("What").inputValue()).toBe("");
+
+    await eventually(async () => {
+      const found = await app.call("GET", "/api/notes?q=Lunch");
+      const made = (found as { title: string; tags: string[] }[]).find((n) => n.title === "Lunch");
+      expect(made?.tags).toEqual(["transaction", "amount:brl-12.50"]);
+    });
+    expect(await violations(page)).toEqual([]);
+  }, 30_000);
 });

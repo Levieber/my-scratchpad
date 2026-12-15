@@ -116,6 +116,33 @@ describe("compiled pad", () => {
     expect(spacesJson).toContainEqual(
       expect.objectContaining({ id: spaceCreated.id, title: "Blog", note_count: 0 }),
     );
+    const budget = JSON.parse(
+      (
+        await run([
+          "add",
+          '```pad-form\ntitle = "what"\n[[field]]\nname = "what"\ntype = "text"\n[[field]]\nname = "amount"\ntype = "number"\n```',
+          "--title",
+          "Form page",
+          "--json",
+        ])
+      ).out,
+    ) as Note;
+    const refused = await run(["form", budget.id, "--field", "what=Tea", "--field", "amount=x"]);
+    expect([refused.code, refused.out]).toEqual([1, "amount: Enter a number, like 42.5"]);
+    const submitted = await run([
+      "form",
+      budget.id,
+      "--field",
+      "what=Tea",
+      "--field",
+      "amount=3",
+      "--json",
+    ]);
+    expect(JSON.parse(submitted.out)).toMatchObject({
+      title: "Tea",
+      parent_id: budget.id,
+      tags: ["amount:3"],
+    });
     const compsText = await run(["components"]);
     expect(compsText.code).toBe(0);
     expect(compsText.out).toContain("```pad-view\n");
@@ -130,6 +157,7 @@ describe("compiled pad", () => {
       "pad-view",
       "pad-stat",
       "pad-total",
+      "pad-form",
       "pad-row",
     ]);
   });

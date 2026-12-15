@@ -1,0 +1,84 @@
+import { describe, expect, test } from "bun:test";
+
+import { defaultAnswers, formEntry, type PadFormData } from "@/shared/forms";
+
+const form: PadFormData = {
+  into: "this",
+  tags: ["transaction"],
+  title: "description",
+  fields: [
+    { name: "description", label: "What", type: "text", required: true },
+    { name: "amount", label: "Amount", type: "money", required: true },
+    {
+      name: "category",
+      label: "Category",
+      type: "choice",
+      required: false,
+      choices: ["food", "rent"],
+    },
+    { name: "when", label: "When", type: "date", required: false, default: "today" },
+    { name: "note", label: "Note", type: "long", required: false },
+  ],
+};
+
+const today = "2026-12-15";
+
+describe("formEntry", () => {
+  test("makes properties from typed answers and the title from the title field", () => {
+    const result = formEntry(
+      form,
+      { description: "Lunch", amount: "brl-42.50", category: "Food" },
+      today,
+    );
+    expect(result).toEqual({
+      ok: true,
+      entry: {
+        title: "Lunch",
+        tags: ["transaction", "amount:brl-42.50", "category:food", "when:2026-12-15"],
+        body: "",
+      },
+    });
+  });
+
+  test("puts text and long answers in the body as labelled lines", () => {
+    const { title: _title, ...untitled } = form;
+    const result = formEntry(
+      untitled,
+      { description: "Lunch", amount: "usd-3", note: "a\nb" },
+      today,
+    );
+    expect(result.ok && result.entry.body).toBe("**What:** Lunch\n\n**Note:** a  \nb");
+    expect(result.ok && result.entry.title).toBe("**What:** Lunch");
+  });
+
+  test("reads a plain amount in the field's currency", () => {
+    const withCurrency = {
+      ...form,
+      fields: form.fields.map((f) => (f.name === "amount" ? { ...f, currency: "brl" } : f)),
+    };
+    const result = formEntry(withCurrency, { description: "x", amount: "10" }, today);
+    expect(result.ok && result.entry.tags).toContain("amount:brl-10");
+  });
+
+  test("reports each wrong field", () => {
+    const result = formEntry(
+      form,
+      { amount: "10", category: "fun", when: "tomorrow", extra: "1" },
+      today,
+    );
+    expect(result).toEqual({
+      ok: false,
+      errors: [
+        { field: "extra", message: "The form has no such field" },
+        { field: "description", message: "Required" },
+        { field: "amount", message: "Write the currency too, like brl-42.50" },
+        { field: "category", message: "Choose one of food, rent" },
+        { field: "when", message: "Enter a date as YYYY-MM-DD" },
+      ],
+    });
+  });
+
+  test("starts a date at today", () => {
+    expect(defaultAnswers(form, today)["when"]).toBe(today);
+  });
+});

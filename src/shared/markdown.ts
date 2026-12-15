@@ -54,9 +54,15 @@ export const PAD_EXTENSIONS: readonly { since: number; syntax: string; meaning: 
     meaning:
       'formulas (docs/formulas.md): in a TOML `pad-view` block, `totals = ["Spent = abs(sum(amount))"]` shows totals over every note its search finds (a table\'s footer, a board column\'s or section\'s header), `group = "month(date)"` groups by the months of a date property, and `tz = "America/Sao_Paulo"` fixes the zone relative dates are read in; the new `pad-total` component (`query`, `total`, optional `group`, `tz`, `label`) is a card of one total, shared pages counting only shared notes; each over the saved view\'s',
   },
+  {
+    since: 10,
+    syntax: "```pad-form",
+    meaning:
+      "a TOML form in a note (`into`, `tags`, `title`, `button`, and a `[[field]]` for each question: `name`, `label`, `type` of text, long, number, money, date, choice or email, `required`, `default`, `choices`) that turns each submission into a new note: number, money, date, choice and email answers become property tags (`amount:brl-42.50`), text and long answers go into the body as `**Label:** value` lines; on a shared page it reads as a code block",
+  },
 ];
 
-export const DIALECT_VERSION = 9;
+export const DIALECT_VERSION = 10;
 
 export const DIALECT = [
   `Markdown, dialect v${DIALECT_VERSION}: CommonMark, plus GFM task lists (\`- [ ]\`, \`- [x]\`), tables, strikethrough and autolinks.`,

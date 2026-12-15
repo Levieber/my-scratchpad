@@ -461,12 +461,28 @@ const RestoreView = tool(
 
 const Components = Tool.make("scratchpad_components", {
   description:
-    "List the components a note body can embed (pad-view, pad-stat, pad-row), with their TOML rules, fields, canonical examples and sample data.",
+    "List the components a note body can embed (pad-view, pad-stat, pad-total, pad-form, pad-row), with their TOML rules, fields, canonical examples and sample data.",
   success: Schema.Unknown,
   failure: ApiError,
 })
   .annotate(Tool.Title, "Components")
   .annotate(Tool.Readonly, true);
+
+const SubmitForm = tool(
+  "scratchpad_submit_form",
+  "Fill in a note's `pad-form` block: each submission becomes a new note under the form's page, its number, money, date, choice and email answers as property tags and its text and long answers in the body (see scratchpad_components for pad-form). Answers is a map of field name to text; a wrong answer is answered as { ok: false, errors: [{ field, message }] } and nothing is created, otherwise { ok: true, note }.",
+  {
+    note: described(Schema.String, "The id of the note holding the form"),
+    answers: described(
+      Schema.Record(Schema.String, Schema.String),
+      "Field name to answer, e.g. { description: 'Lunch', amount: 'brl-42.50', category: 'food' }; money without a currency needs the field's own",
+    ),
+    form: Schema.optional(
+      described(Schema.Number, "Which form of the note, from 1 (the first without it)"),
+    ),
+    tz,
+  },
+).annotate(Tool.Title, "Submit form");
 
 const Spaces = Tool.make("scratchpad_spaces", {
   description:
@@ -508,6 +524,7 @@ export const Notes = Toolkit.make(
   Tags,
   Properties,
   Components,
+  SubmitForm,
   Spaces,
   Pins,
   Pin,
