@@ -639,6 +639,20 @@ describe("notes API", () => {
     expect(bad.status).toBe(400);
   });
 
+  test("a table view keeps the fixed columns it chose, and refuses one no table has", async () => {
+    const made = await call("POST", "/api/views", {
+      name: "Slim ledger",
+      query: "#x",
+      layout: "table",
+      options: { tableColumns: ["title", "updated"] },
+    });
+    expect([made.status, made.data.options]).toEqual([201, { tableColumns: ["title", "updated"] }]);
+    const bad = await call("PATCH", `/api/views/${made.data.id}`, {
+      options: { tableColumns: ["kind"] },
+    });
+    expect(bad.status).toBe(400);
+  });
+
   test("a groupBy naming its by replaces the view's, for any caller; one without merges", async () => {
     const made = await call("POST", "/api/views", {
       name: "Regrouped",

@@ -32,10 +32,13 @@ import { cn } from "@/web/lib/utils";
 export function NoteTable({ listed }: { listed: Listed }) {
   const { top, rest, currentId } = listed;
   const { editable, columns: allowed, options } = useLayoutSettings();
-  // The view's own columns, when it chose them; else those its place shows. Read once per stored
-  // value, so the table's columns keep their identity between renders.
+  // A view narrows what its place shows, never widens it. Read once per stored value, so the
+  // table's columns keep their identity between renders.
   const stored = options.get("tableColumns");
-  const shown = useMemo(() => readTableColumns(stored) ?? allowed, [stored, allowed]);
+  const shown = useMemo(() => {
+    const chosen = readTableColumns(stored);
+    return chosen ? chosen.filter((c) => allowed.includes(c)) : allowed;
+  }, [stored, allowed]);
   const data = useMemo(() => [...top, ...rest], [top, rest]);
   const { properties } = usePropertyContext();
   const columns = useMemo(() => columnsFor(shown, properties), [shown, properties]);
