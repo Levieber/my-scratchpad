@@ -91,6 +91,47 @@ describe("GET /api/totals", () => {
     expect(data.groups[0].totals[0].value.amounts).toEqual([{ currency: "brl", amount: "70.00" }]);
   });
 
+  test("another search stays in the Space of the first", async () => {
+    const space = async (title: string) =>
+      (await call("POST", "/api/notes", { title, body: title, tags: ["space"] })).data;
+    const note = async (parent_id: string, tags: string[]) =>
+      call("POST", "/api/notes", { body: "n", tags, parent_id });
+    const home = await space("Home");
+    const work = await space("Work");
+    await note(home.id, ["bill", "amount:brl-30", "category:food"]);
+    await note(home.id, ["budget", "category:food", "limit:brl100"]);
+    await note(work.id, ["budget", "category:food", "limit:brl900"]);
+    const { data } = await totals({
+      q: "#bill",
+      space: home.id,
+      group: "category:",
+      total: 'Left = total("#budget", sum(limit), match: "category") + sum(amount)',
+    });
+    expect(data.groups[0].totals[0].value.amounts).toEqual([{ currency: "brl", amount: "70.00" }]);
+  });
+
+  test("totals read any numbers, not only money: hours and completion per project", async () => {
+    const task = (tags: string[]) =>
+      call("POST", "/api/notes", { body: "t", tags: ["task", ...tags] });
+    await task(["project:site", "hours:3", "status:done"]);
+    await task(["project:site", "hours:2.5", "status:todo"]);
+    await task(["project:app", "hours:4", "status:done"]);
+    const { data } = await totals({
+      q: "#task",
+      group: "project:",
+      total: ["Hours = sum(hours)", 'Done = percent(count(status == "done"), count())'],
+    });
+    const byGroup = Object.fromEntries(
+      data.groups.map((g: { key: string; totals: { name: string; value: unknown }[] }) => [
+        g.key,
+        Object.fromEntries(g.totals.map((x) => [x.name, x.value])),
+      ]),
+    );
+    expect(byGroup["site"]?.["Hours"]).toEqual({ type: "number", number: 5.5 });
+    expect(byGroup["site"]?.["Done"]).toEqual({ type: "number", number: 50 });
+    expect(byGroup["app"]?.["Done"]).toEqual({ type: "number", number: 100 });
+  });
+
   test("notes in the trash are left out", async () => {
     const gone = (await bill("brl-10")).data;
     await call("DELETE", `/api/notes/${gone.id}`);

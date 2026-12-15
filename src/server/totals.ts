@@ -63,13 +63,14 @@ export const totalsFor = (store: Store["Service"], params: URLSearchParams, only
         );
     }
     const scoped = scopedRows(store, onlyShared);
+    // A cross-search stays in the primary search's Space and time zone, so a budget from another
+    // Space never counts against this Space's spending.
+    const inherited = ["tz", "space"].flatMap((key) => {
+      const value = params.get(key);
+      return value ? [[key, value] as [string, string]] : [];
+    });
     const read = (q: string) =>
-      Effect.flatMap(
-        readListQuery(
-          new URLSearchParams({ q, ...(params.get("tz") && { tz: params.get("tz")! }) }),
-        ),
-        scoped,
-      );
+      Effect.flatMap(readListQuery(new URLSearchParams([["q", q], ...inherited])), scoped);
     const rows: Rows = yield* Effect.flatMap(readListQuery(params), scoped);
     const queries = [...new Set(totals.flatMap((t) => searchesOf(t.expr)))];
     const searches = new Map<string, Rows>();

@@ -45,7 +45,21 @@ A property is read note by note, so it appears inside an aggregate: `sum(amount)
 
 ### Another search, and `match`
 
-`total("#budget", sum(limit), match: "category")` inside a view grouped by `category:` reads the notes of `#budget` whose `category:` equals the group, so one grouped table shows budget against actual: `Left = total("#budget", sum(limit), match: "category") + sum(amount)`. In a month grouping (`month:date`), `match` compares the month of that date property with the group's `YYYY-MM`. For the overall total (not inside a group) `match` keeps every note of the other search. Both searches read live notes only; on a shared page, shared notes only (below).
+`total("#budget", sum(limit), match: "category")` inside a view grouped by `category:` reads the notes of `#budget` whose `category:` equals the group, so one grouped table shows budget against actual: `Left = total("#budget", sum(limit), match: "category") + sum(amount)`. In a month grouping (`month:date`), `match` compares the month of that date property with the group's `YYYY-MM`. For the overall total (not inside a group) `match` keeps every note of the other search. The other search stays in the same Space and time zone as the view. Both searches read live notes only; on a shared page, shared notes only (below).
+
+## Beyond money
+
+Nothing in the language is about money: numbers, dates and text work the same way. Tasks tagged `#task` with `project:`, `hours:` and `status:` properties, grouped by `project:`, answer how much time went where and how far along each project is:
+
+```toml
+totals = [
+  "Hours = sum(hours)",
+  "Done = percent(count(status == \"done\"), count())",
+  "Share of time = percent(sum(hours), whole(sum(hours)))",
+]
+```
+
+The same shapes fit pages read per month (`group = "month(finished)"`), the next due date of a group (`min(due)`), or the average rating of what was watched.
 
 ## Groups
 
