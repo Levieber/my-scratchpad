@@ -96,6 +96,31 @@ describeE2E("view properties", () => {
     expect(await row(page, "Paid invoice list").locator("[data-highlight]").count()).toBe(0);
   });
 
+  test("a note's badges are one height, a highlight's on one line, in the list and on a board's card", async () => {
+    const note = await app.api.create({
+      title: "Badged invoice",
+      body: "x",
+      tags: ["ledger", "amount:brl250", `due:${day(-30)}`, "status:doing"],
+    });
+    // An agent's edit gives it the author badge beside the highlight.
+    await app.api.update(note.id, { body: "y" }, "ida");
+    const page = await app.open(1280, "/?q=%23ledger");
+    await choose(page);
+    const heights = (selector: string) =>
+      page
+        .locator(selector)
+        .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+    const badges = "[data-slot=pad-meta-badge], [data-highlight]";
+    await eventually(async () => expect((await heights(badges)).length).toBeGreaterThan(0));
+    expect(new Set(await heights(badges)).size).toBe(1);
+    await page
+      .getByRole("radiogroup", { name: "Layout" })
+      .getByRole("radio", { name: "Board" })
+      .click();
+    await eventually(async () => expect((await heights(badges)).length).toBeGreaterThan(0));
+    expect(new Set(await heights(badges)).size).toBe(1);
+  });
+
   test("a table keeps to the columns its view chooses, the title and properties among them", async () => {
     await seed(" cols");
     const page = await app.open(1280, "/?q=%23ledger");

@@ -1,0 +1,21 @@
+---
+name: Task (docs, workflow, refactor)
+about: Work with no new capability: docs, skills, tooling, cleanup (docs/issues.md)
+labels: documentation
+---
+
+## Objective
+
+<!-- What is better once it is done, and for whom (a person, an agent, CI). -->
+
+## Context
+
+<!-- What exists today, with the files that hold it. -->
+
+## Done when
+
+- [ ] <each item observable: a file, a check that passes, a number that moved>
+
+## Decisions
+
+<!-- What is settled, and what is left out (filed as its own issue, or not wanted). -->

@@ -53,7 +53,7 @@ Taking it: add `in progress` (`gh issue edit <n> --add-label "in progress"`) bef
 6. **Review** the branch's diff, first for bugs, then for reuse and quality. Use the agent's review commands where it has them (in Claude Code, `/code-review high --fix`, then `/simplify`); otherwise read the diff for both. Keep the real fixes — use `bun run test:changed` / `bun run test:unit` (plus affected e2e files) between review passes, then run the full `bun run test && bun run lint` once all review fixes are in. Note what the review changed for the description.
 7. **Screenshots** for anything the PWA shows differently ([screenshots.md](screenshots.md)), after looking at it at every screen size, from the smallest phone to a large monitor ([design-system.md](design-system.md#screen-sizes)). A change to the navigation, a list, a toolbar, a layout, a header or Home is also looked at in a busy workspace: `bun run screenshots:busy`, with the shots that show the change in the description ([screenshots.md](screenshots.md#a-busy-workspace)). A change to something the README pictures rebuilds them, on the same branch, whether or not the issue says so ([screenshots.md](screenshots.md#the-readmes)).
 8. **Pull request**, titled and written as below.
-9. **Merge** with squash once CI passes: `gh pr merge --auto --squash` turns that on. Two exceptions, which the maintainer reviews and merges: a risky change, and a pull request reporting a better way than the issue's ([below](#when-building-finds-a-better-way)). Nobody pushes `main`.
+9. **Merge** with squash once CI passes: `gh pr merge --auto --squash` turns that on. Three exceptions, which the maintainer reviews and merges: a risky change, a pull request reporting a better way than the issue's ([below](#when-building-finds-a-better-way)), and a pull request that changes what the PWA shows, since the result can differ from the prototype or be built another way than the maintainer pictured: its screenshots are what they judge. Nobody pushes `main`.
 10. **After the merge**: `GET /api/health` answers 200 with `version` the merged commit (its first seven characters; Railway deploys a minute or two after the merge), and the done criteria are ticked in the issue (it closes itself through `Closes #<n>`). If the deploy is unhealthy, open a pull request reverting the commit (`git revert <sha>`) at once.
 
 ## Laws (property tests)
@@ -103,7 +103,7 @@ Closes #<issue>
 - Setup / loop friction: <anything slow, confusing or missing, or "none">
 ```
 
-Every pull request includes `## Tooling`. Any problem reported there gets its own issue ([issues.md](issues.md)), linked from the section.
+`.github/PULL_REQUEST_TEMPLATE.md` holds this skeleton. Every pull request includes `## Tooling`. Any problem reported there gets its own issue ([issues.md](issues.md)), linked from the section.
 
 ## Stacked pull requests
 

@@ -215,7 +215,7 @@ describeE2E("agents", () => {
   });
 
   for (const width of [320, 390, 720, 721, 1280, 2560])
-    test(`at ${width} px a session and its diff take the page's width, under a still header`, async () => {
+    test(`at ${width} px a session and its diff take the page's width up to a reading cap, under a still header`, async () => {
       const note = await written(`A plan with rather a long title for ${width} px`);
       await app.api.update(
         note.id,
@@ -231,9 +231,13 @@ describeE2E("agents", () => {
       const column = await at("[data-slot=pad-page-section]");
       const body = await at("[data-slot=pad-page-body]");
       const diff = (await figure.boundingBox())!;
-      // The whole canvas but its gutters, and the diff all of the card but its padding.
+      // The whole canvas but its gutters, up to the width at which a diff stays readable (64rem);
+      // the diff takes all of the card but its padding.
       expect(body.width - column.width).toBeLessThanOrEqual(60);
-      expect(column.width - diff.width).toBeLessThanOrEqual(32);
+      const card = await at("[data-slot=pad-page-section] > ul > li");
+      expect(card.width).toBeLessThanOrEqual(1024);
+      expect(card.width).toBeGreaterThanOrEqual(Math.min(column.width, 1024) - 2);
+      expect(card.width - diff.width).toBeLessThanOrEqual(32);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 
       const header = async () => [

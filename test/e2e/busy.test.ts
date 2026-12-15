@@ -113,6 +113,27 @@ describeE2E("a busy scratchpad", () => {
     }, 30_000);
 });
 
+describeE2E("a note's time", () => {
+  const app = useApp();
+
+  for (const width of [320, 390])
+    test(`at ${width} px a note's "just now" stays on one line`, async () => {
+      await app.api.create({
+        title: "A title long enough to fill a phone's row",
+        tags: ["a", "b"],
+      });
+      const page = await app.open(width);
+      const time = page.getByText("just now", { exact: true }).first();
+      await time.waitFor();
+      const lines = await time.evaluate((el) => {
+        const r = document.createRange();
+        r.selectNodeContents(el);
+        return r.getClientRects().length;
+      });
+      expect(lines).toBe(1);
+    }, 30_000);
+});
+
 // Every screen of the shared busy workspace (busy-seed.ts) keeps a phone's rules and a header that
 // holds. A screen not listed here is one that breaks today, with an issue of its own.
 describeE2E("a busy workspace", () => {

@@ -10,7 +10,8 @@ API-first scratchpad shared by a person and their agents. Bun, React 19, SQLite 
 bun run dev          # server + PWA with HMR on :7777
 bun run test         # full test suite in parallel (unit, API, MCP, architecture and browser e2e)
 bun run test:unit    # everything except test/e2e/, in parallel (quick local loop)
-bun run test:e2e     # browser e2e tests in parallel with shared PWA build & Chrome (needs Chrome)
+bun run test:e2e     # browser e2e tests in parallel with shared PWA build & Chrome (needs Chrome); ~2 min locally, so
+                     # run the files of the area you touched (`bun test test/e2e/<file>`) while working, the whole once before the PR
 bun run test:changed # only tests affected by git changes (fast check between edits)
 bun test <file>      # single test file directly (self-contained, no wrapper needed)
 bun run lint         # oxlint (rules and types) + oxfmt + knip   (bun run lint:fix to fix)
@@ -45,15 +46,16 @@ Use Bun for everything: `bun`, `bun test`, `bun install`, `bunx`. No Node, npm, 
 
 Area-specific guidance lives in project skills (`.agents/skills/`; `.claude/skills` links there for Claude Code). Each condenses a document in `docs/`; when a change alters what a skill says, update both. An agent without skills support reads the `SKILL.md` or its source document when the table below says to.
 
-| Skill             | Use it when                                                                                                   | Source document                                                   |
-| ----------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `architecture`    | adding endpoints/commands/tools, errors, migrations, writing Effect code, lint, a boundary fails, PWA styling | `docs/architecture.md`, `docs/effect.md`, `docs/design-system.md` |
-| `deployment`      | env vars, config, start/build scripts, Railway                                                                | `docs/deployment.md`                                              |
-| `screenshots`     | a PR changes what the PWA shows (screenshots in its description), or the README's screenshots need redoing    | `docs/screenshots.md`                                             |
-| `create-issue`    | writing or filing an issue, or splitting work into a series                                                   | `docs/issues.md`                                                  |
-| `implement-issue` | taking an issue (or the next `ready` one) from branch to merged PR                                            | `docs/implementing.md`                                            |
-| `risky-change`    | a migration, deletes, the export, access, or the deploy                                                       | `docs/risky-changes.md`                                           |
-| `dependencies`    | adding, removing or upgrading a dependency, reviewing a Dependabot PR, bumping Bun                            | `docs/dependencies.md`                                            |
+| Skill             | Use it when                                                                                                | Source document                                                   |
+| ----------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `architecture`    | adding endpoints/commands/tools, errors, migrations, writing Effect code, lint, a boundary fails           | `docs/architecture.md`, `docs/effect.md`, `docs/design-system.md` |
+| `design`          | adding or auditing a screen, list, toolbar, header or control: screen sizes, keyboard, states, names       | `docs/design-system.md`                                           |
+| `deployment`      | env vars, config, start/build scripts, Railway                                                             | `docs/deployment.md`                                              |
+| `screenshots`     | a PR changes what the PWA shows (screenshots in its description), or the README's screenshots need redoing | `docs/screenshots.md`                                             |
+| `create-issue`    | writing or filing an issue, or splitting work into a series                                                | `docs/issues.md`                                                  |
+| `implement-issue` | taking an issue (or the next `ready` one) from branch to merged PR                                         | `docs/implementing.md`                                            |
+| `risky-change`    | a migration, deletes, the export, access, or the deploy                                                    | `docs/risky-changes.md`                                           |
+| `dependencies`    | adding, removing or upgrading a dependency, reviewing a Dependabot PR, bumping Bun                         | `docs/dependencies.md`                                            |
 
 The coding agents' integration (`bun run setup`, its adapters, what any agent needs) is described in `docs/agents.md`; remote MCP clients (the MCP server over HTTP, `src/mcp-http.ts`, its OAuth and `PAD_OAUTH_REDIRECTS`) in `docs/remote-mcp.md`. `README.md` is a short index for people; put detail in `docs/`.
 
