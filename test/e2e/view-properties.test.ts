@@ -119,6 +119,19 @@ describeE2E("view properties", () => {
       .click();
     await eventually(async () => expect((await heights(badges)).length).toBeGreaterThan(0));
     expect(new Set(await heights(badges)).size).toBe(1);
+    // However narrow the card, the value is what gives way: the label says the state in words.
+    await page.setViewportSize({ width: 320, height: 800 });
+    const chip = page.locator("[data-highlight=danger]").first();
+    await eventually(async () =>
+      expect(
+        await chip.evaluate((el) => {
+          el.style.width = "9rem";
+          const label = el.lastElementChild!.getBoundingClientRect();
+          return label.right <= el.getBoundingClientRect().right + 0.5 && label.width > 0;
+        }),
+      ).toBe(true),
+    );
+    expect(await chip.textContent()).toContain("overdue");
   });
 
   test("a table keeps to the columns its view chooses, the title and properties among them", async () => {

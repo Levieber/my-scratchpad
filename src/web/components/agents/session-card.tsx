@@ -1,9 +1,13 @@
-import { BotIcon, CheckIcon, ChevronRightIcon, Undo2Icon } from "lucide-react";
+import { BotIcon, ChevronRightIcon } from "lucide-react";
 import { useId } from "react";
 
 import { type ActivitySession, canRevert, changeNames } from "@/shared/activity";
+import {
+  AgentContextMenu,
+  ReviewButton,
+  RevertButton,
+} from "@/web/components/agents/agent-actions";
 import { ChangeRow } from "@/web/components/agents/change-row";
-import { Button } from "@/web/components/shell/button";
 import { DisclosureButton } from "@/web/components/shell/disclosure-button";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
 import { useAgentActions } from "@/web/hooks/agents.hook";
@@ -36,7 +40,18 @@ export function SessionCard({
   const trash = useTrash();
   const trashed = new Set([...(trash?.notes ?? []), ...(trash?.views ?? [])].map((x) => x.id));
   return (
-    <li className="min-w-0 rounded-lg border border-border bg-card px-3.5 max-wide:px-3">
+    <AgentContextMenu
+      review={left.length > 0 ? { label: t.agents.markSession, run: () => review(left) } : null}
+      revert={
+        entries.some(canRevert)
+          ? { label: t.agents.revertSession, run: () => revert(entries) }
+          : null
+      }
+      disabled={disabled}
+      render={
+        <li className="min-w-0 rounded-lg border border-border bg-card px-3.5 max-wide:px-3" />
+      }
+    >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
         <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
           <DisclosureButton
@@ -63,37 +78,22 @@ export function SessionCard({
         </div>
         <span className="flex max-w-full flex-wrap items-center gap-1.5">
           {left.length > 0 ? (
-            <Button
-              variant="outline"
-              size="sm"
-              aria-describedby={id}
-              disabled={disabled}
-              onClick={() => review(left)}
-            >
-              <CheckIcon />
+            <ReviewButton aria-describedby={id} disabled={disabled} onClick={() => review(left)}>
               <span className="max-wide:sr-only">{t.agents.markSession}</span>
               <span aria-hidden className="wide:hidden">
                 {t.agents.markReviewed}
               </span>
-            </Button>
+            </ReviewButton>
           ) : (
             <span className="px-1 text-xs text-muted-foreground">{t.agents.reviewed}</span>
           )}
           {entries.some(canRevert) && (
-            <Button
-              variant="outline"
-              size="sm"
-              destructive
-              aria-describedby={id}
-              disabled={disabled}
-              onClick={() => revert(entries)}
-            >
-              <Undo2Icon />
+            <RevertButton aria-describedby={id} disabled={disabled} onClick={() => revert(entries)}>
               <span className="max-wide:sr-only">{t.agents.revertSession}</span>
               <span aria-hidden className="wide:hidden">
                 {t.agents.revert}
               </span>
-            </Button>
+            </RevertButton>
           )}
         </span>
       </div>
@@ -112,6 +112,6 @@ export function SessionCard({
           ))}
         </ul>
       )}
-    </li>
+    </AgentContextMenu>
   );
 }

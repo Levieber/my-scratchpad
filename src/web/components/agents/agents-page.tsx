@@ -46,8 +46,7 @@ export function AgentsPage() {
       <NeedsHand />
       {byAge(sessions, (s) => s.ended_at).map(({ label, items }) => (
         <PageSection key={label} title={sectionTitle(label, items)}>
-          {/* Capped: past this a diff's lines and a change's buttons sit too far from what they belong to. */}
-          <ul className="flex max-w-5xl flex-col gap-2">
+          <ul className="flex flex-col gap-2">
             {items.map((s) => (
               <SessionCard
                 // Its first change, which is all that stays as it grows.

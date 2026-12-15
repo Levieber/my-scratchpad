@@ -214,8 +214,33 @@ describeE2E("agents", () => {
     );
   });
 
+  test("a session and a change draw review and revert alike, and both are on a right-click too", async () => {
+    const note = await written("Menu plan");
+    await app.api.update(note.id, { body: "one\n2\nthree" }, "kim");
+    const page = await app.open(1280, "/agents");
+    await openSession(page, "kim");
+    const look = (locator: ReturnType<Page["locator"]>) =>
+      locator.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return [s.height, s.borderTopWidth, s.backgroundColor, s.color, s.fontSize].join("|");
+      });
+    const session = page.getByRole("button", { name: "Mark session reviewed" });
+    const one = page.getByRole("button", { name: 'Mark Edited "Menu plan" reviewed' });
+    expect(await look(session)).toBe(await look(one));
+    expect(await look(page.getByRole("button", { name: "Revert session" }))).toBe(
+      await look(page.getByRole("button", { name: 'Revert Edited "Menu plan"' })),
+    );
+
+    // A right-click on the change offers both actions; choosing one does it.
+    await changes(page, "kim").getByRole("listitem").first().click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Revert" }).waitFor();
+    await page.getByRole("menuitem", { name: "Mark reviewed" }).click();
+    // Its only change, so the session has nothing left to review.
+    await eventually(async () => expect(await count(page)).toBe("0"));
+  });
+
   for (const width of [320, 390, 720, 721, 1280, 2560])
-    test(`at ${width} px a session and its diff take the page's width up to a reading cap, under a still header`, async () => {
+    test(`at ${width} px a session and its diff take the page's width, under a still header`, async () => {
       const note = await written(`A plan with rather a long title for ${width} px`);
       await app.api.update(
         note.id,
@@ -231,13 +256,9 @@ describeE2E("agents", () => {
       const column = await at("[data-slot=pad-page-section]");
       const body = await at("[data-slot=pad-page-body]");
       const diff = (await figure.boundingBox())!;
-      // The whole canvas but its gutters, up to the width at which a diff stays readable (64rem);
-      // the diff takes all of the card but its padding.
+      // The whole canvas but its gutters, and the diff all of the card but its padding.
       expect(body.width - column.width).toBeLessThanOrEqual(60);
-      const card = await at("[data-slot=pad-page-section] > ul > li");
-      expect(card.width).toBeLessThanOrEqual(1024);
-      expect(card.width).toBeGreaterThanOrEqual(Math.min(column.width, 1024) - 2);
-      expect(card.width - diff.width).toBeLessThanOrEqual(32);
+      expect(column.width - diff.width).toBeLessThanOrEqual(32);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 
       const header = async () => [

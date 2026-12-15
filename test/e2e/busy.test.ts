@@ -116,21 +116,40 @@ describeE2E("a busy scratchpad", () => {
 describeE2E("a note's time", () => {
   const app = useApp();
 
+  // The break showed on a board's card, where the meta line holds a progress bar and an agent's
+  // badge before the time: "just" at the end of one line and "now" at the start of the next.
   for (const width of [320, 390])
-    test(`at ${width} px a note's "just now" stays on one line`, async () => {
-      await app.api.create({
+    test(`at ${width} px a board card's "just now" stays on one line`, async () => {
+      const note = await app.api.create({
         title: "A title long enough to fill a phone's row",
-        tags: ["a", "b"],
+        body: "- [ ] one\n- [x] two",
+        tags: ["timeline", "status:todo", "alpha", "beta", "gamma"],
       });
-      const page = await app.open(width);
-      const time = page.getByText("just now", { exact: true }).first();
-      await time.waitFor();
-      const lines = await time.evaluate((el) => {
-        const r = document.createRange();
-        r.selectNodeContents(el);
-        return r.getClientRects().length;
+      await app.api.update(note.id, { body: "- [ ] one\n- [x] two\nmore" }, "ida");
+      const page = await app.open(width, "/?q=%23timeline&layout=board");
+      const card = page
+        .locator("[data-slot=pad-board] li, nav[aria-label=Notes] section li")
+        .first();
+      await card.waitFor();
+      // Whatever the column's width, the time is never split: every width from a narrow column
+      // up, since where the line breaks moves with it.
+      const lines = await card.evaluate((el) => {
+        const counts = new Set<number>();
+        for (let px = 120; px <= 320; px += 4) {
+          el.style.width = `${px}px`;
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+            const at = n.textContent?.indexOf("just now") ?? -1;
+            if (at < 0) continue;
+            const range = document.createRange();
+            range.setStart(n, at);
+            range.setEnd(n, at + "just now".length);
+            counts.add(range.getClientRects().length);
+          }
+        }
+        return [...counts];
       });
-      expect(lines).toBe(1);
+      expect(lines).toEqual([1]);
     }, 30_000);
 });
 
