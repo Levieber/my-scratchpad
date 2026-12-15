@@ -58,7 +58,7 @@ export function NoteTable({ listed }: { listed: Listed }) {
     state: { sorting },
     onSortingChange: (updater) => {
       const [first] = functionalUpdate(updater, sorting);
-      setSort(first ? { by: first.id as TableColumn, desc: first.desc } : null);
+      setSort(first ? { by: first.id, desc: first.desc } : null);
     },
   });
 

@@ -148,6 +148,32 @@ describe("sort", () => {
     expect(await titles({ sort: "-abs(n)", q: "#abs(n)<20" })).toEqual(["mid", "small"]);
   });
 
+  test("by a column of the table, over every match, a page at a time", async () => {
+    server = await testServer();
+    const call = apiOn(server.url);
+    const make = (title: string, body: string, tags: string[] = []) =>
+      call("POST", "/api/notes", { title, body, tags });
+    await make("banana", "- [ ] a\n- [ ] b", ["z"]);
+    await make("Apple", "- [x] a\n- [ ] b", ["m"]);
+    await make("cherry", "plain", ["a"]);
+    await make("dates", "- [x] a", []);
+    expect(await titles({ sort: "title" })).toEqual(["Apple", "banana", "cherry", "dates"]);
+    expect(await titles({ sort: "-title", limit: "2" })).toEqual(["dates", "cherry"]);
+    expect(await titles({ sort: "title", limit: "2", offset: "2" })).toEqual(["cherry", "dates"]);
+    expect(await titles({ sort: "progress" })).toEqual(["cherry", "banana", "Apple", "dates"]);
+    expect(await titles({ sort: "-progress" })).toEqual(["dates", "Apple", "banana", "cherry"]);
+    expect(await titles({ sort: "tags" })).toEqual(["dates", "cherry", "Apple", "banana"]);
+    expect(await titles({ sort: "-updated" })).toEqual(["dates", "cherry", "Apple", "banana"]);
+    expect(await titles({ sort: "updated" })).toEqual(["banana", "Apple", "cherry", "dates"]);
+    expect(await titles({ sort: "author" })).toHaveLength(4);
+  });
+
+  test("a column's name is the column, even where notes carry a property of that name", async () => {
+    await seed({ b: ["updated:1"], a: ["updated:2"] });
+    expect(await titles({ sort: "title" })).toEqual(["a", "b"]);
+    expect(await titles({ sort: "updated" })).toEqual(["b", "a"]);
+  });
+
   test("a negative limit or offset reads as none given, sorted or not", async () => {
     await seed({ ten: ["n:10"], two: ["n:2"], five: ["n:5"] });
     for (const sort of [{}, { sort: "n" }]) {

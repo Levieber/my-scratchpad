@@ -29,6 +29,7 @@ import type { TotalsAnswer } from "@/shared/formula";
 import { isObject, mergeViewOptions, readTotalLines } from "@/shared/layouts";
 import { sameTitle, targetsIn, withoutIds } from "@/shared/links";
 import { sharePath } from "@/shared/pages";
+import { sortOfOption, sortText } from "@/shared/sorting";
 
 import { readListQuery } from "./http";
 import { totalsFor } from "./totals";
@@ -100,6 +101,11 @@ const embedded = (
           return { ...shown, totals: null as TotalsAnswer | null, notes: [] as Note[] };
         const zone = embed.tz ?? timeZone;
         const search = new URLSearchParams({ q: query, limit: String(embed.limit), tz: zone });
+        // Its order is the block's, else its view's, taken over every shared note it finds.
+        const sort = sortOfOption(
+          mergeViewOptions(layoutOptions(view), embedOptions(embed))["sort"],
+        );
+        if (sort) search.set("sort", sortText(sort));
         // A search the server can't read shows nothing here, as a failed embed does in the app.
         const listed = yield* Effect.orElseSucceed(
           Effect.flatMap(readListQuery(search), (q) =>

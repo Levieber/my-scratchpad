@@ -45,8 +45,11 @@ export type Embed = {
   columns?: string[];
   /** Whether a board shows its column for notes in none of the others (`groupBy.hideNone`). */
   none?: "hide" | "show";
-  /** A table's order: a column, and `desc` after it to run backwards. */
-  sort?: { by: TableColumn; desc: boolean };
+  /**
+   * The order (`options.sort`): a column, or in a TOML block a property or `abs(<property>)`, and
+   * `desc` after it to run backwards.
+   */
+  sort?: { by: string; desc: boolean };
   /** A board's rows (`rowsBy`): one per Space, or `none` to take its view's away. */
   rows?: "space" | "none";
   /** Each group's rules (`groups`): from `limit: <group>=<n>` and `latest: <group>=<n>`. */
