@@ -20,13 +20,19 @@ export function TemplateMenu({ onPick }: { onPick?: (() => void) | undefined }) 
   return (
     <Menu onAction={onAction}>
       <MenuTrigger
-        render={<Button size="icon" aria-label={t.shell.newFromTemplate} />}
+        render={
+          <Button
+            size="icon"
+            aria-label={t.shell.newFromTemplate}
+            className="rounded-l-none border-l-primary-foreground/30 data-popup-open:bg-primary/80"
+          />
+        }
         aria-label={t.shell.newFromTemplate}
       >
         <ChevronDownIcon />
       </MenuTrigger>
       <MenuContent align="end" className="w-auto min-w-52 max-w-[min(20rem,90vw)]">
-        {templates?.length ? (
+        {templates === undefined ? null : templates.length ? (
           templates.map((template) => (
             <MenuItem key={template.id} value={template.id}>
               <FileTextIcon />

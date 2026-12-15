@@ -45,7 +45,7 @@ export function AppRail() {
         <>
           <div className="flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate pl-1 text-title font-bold">Scratchpad</span>
-            <div className="flex items-center gap-px">
+            <div className="flex shrink-0 items-center">
               <Hint label={t.shell.newNote} keys="Ctrl+Alt+N">
                 <Button
                   className="rounded-r-none"
