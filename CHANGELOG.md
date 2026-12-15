@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.5.0](https://github.com/Levieber/my-scratchpad/compare/v0.4.0...v0.5.0) (2026-12-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* a Space is a note tagged kind:space, not #space ([#251](https://github.com/Levieber/my-scratchpad/issues/251))
+* sort views and searches by a column or a property in every layout ([#250](https://github.com/Levieber/my-scratchpad/issues/250))
+
+### Features
+
+* a Space is a note tagged kind:space, not #space ([#251](https://github.com/Levieber/my-scratchpad/issues/251)) ([ecdeacb](https://github.com/Levieber/my-scratchpad/commit/ecdeacbf8daab8332dd3ae5d5203fc64d5550449))
+* a table view chooses its fixed columns ([#242](https://github.com/Levieber/my-scratchpad/issues/242)) ([9127371](https://github.com/Levieber/my-scratchpad/commit/9127371271d24162db094a482d0c866e6a39d0e4))
+* compose note pages from TOML components ([#238](https://github.com/Levieber/my-scratchpad/issues/238)) ([467a24a](https://github.com/Levieber/my-scratchpad/commit/467a24a7f7e405618faf3cdf95f15c223b8ac8b8))
+* filter and sort properties by absolute value ([#248](https://github.com/Levieber/my-scratchpad/issues/248)) ([c606ce8](https://github.com/Levieber/my-scratchpad/commit/c606ce855a0fd47462b567aa438c78f6efa164bb))
+* forms in notes turn each answer into a note ([#246](https://github.com/Levieber/my-scratchpad/issues/246)) ([d0e6b3d](https://github.com/Levieber/my-scratchpad/commit/d0e6b3da0d104587e8d22fbeb691f8c581a458b2))
+* notes under a kind:records page stay out of everyday lists ([#252](https://github.com/Levieber/my-scratchpad/issues/252)) ([1fa161c](https://github.com/Levieber/my-scratchpad/commit/1fa161cfb333a19564557328f27302f1ebae4a1e))
+* **server:** shared pages send no searches and only the tags a view displays ([#253](https://github.com/Levieber/my-scratchpad/issues/253)) ([2d90005](https://github.com/Levieber/my-scratchpad/commit/2d900057738436b94b5c0ddd5a923e406905cf33))
+* sort views and searches by a column or a property in every layout ([#250](https://github.com/Levieber/my-scratchpad/issues/250)) ([7f2c6f6](https://github.com/Levieber/my-scratchpad/commit/7f2c6f6c6f8589434387371d5aee5793e2c6cd75))
+* totals in views, written as formulas ([#245](https://github.com/Levieber/my-scratchpad/issues/245)) ([098eb24](https://github.com/Levieber/my-scratchpad/commit/098eb2464705bd9bc053f6facdd871e384298c96))
+* views show the properties they choose and highlight values by rules ([#241](https://github.com/Levieber/my-scratchpad/issues/241)) ([6fca31e](https://github.com/Levieber/my-scratchpad/commit/6fca31ebc89da5b5cb250c07a15d6bc7e0dadc38))
+* **web:** insert a form by picking the page it adds to ([#247](https://github.com/Levieber/my-scratchpad/issues/247)) ([6d98921](https://github.com/Levieber/my-scratchpad/commit/6d9892120980a5c308f41ca40235e8d6ea5ab84f))
+
+
+### Bug Fixes
+
+* **web:** even badges, wider board cards and readable Agents sheets ([#243](https://github.com/Levieber/my-scratchpad/issues/243)) ([fde6cb5](https://github.com/Levieber/my-scratchpad/commit/fde6cb56b027037e49b6fabfaa00563592c8b655))
+
 ## [0.4.0](https://github.com/Levieber/my-scratchpad/compare/v0.3.0...v0.4.0) (2026-12-14)
 
 
