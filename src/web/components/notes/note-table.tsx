@@ -17,12 +17,12 @@ import {
   toSorting,
 } from "@/web/components/notes/note-table-columns";
 import { PropertyCell } from "@/web/components/notes/note-table-property";
+import { usePropertyContext } from "@/web/components/notes/property-context";
 import { Button } from "@/web/components/shell/button";
 import { SectionLabel } from "@/web/components/shell/section-label";
 import type { Listed } from "@/web/hooks/listed.hook";
 import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
-import { readDeadline, readProperties, withDeadline } from "@/web/lib/view-properties";
 
 /**
  * The notes as a table, sorted by a column header (kept in the view's `options.sort`). Sorts
@@ -33,9 +33,7 @@ export function NoteTable({ listed }: { listed: Listed }) {
   const { top, rest, currentId } = listed;
   const { editable, columns: shown } = useLayoutSettings();
   const data = useMemo(() => [...top, ...rest], [top, rest]);
-  const [chosen] = useLayoutOption("properties", readProperties);
-  const [deadline] = useLayoutOption("deadline", readDeadline);
-  const properties = useMemo(() => withDeadline(chosen, deadline), [chosen, deadline]);
+  const { properties } = usePropertyContext();
   const columns = useMemo(() => columnsFor(shown, properties), [shown, properties]);
   const numeric = useMemo(() => numericProperties(properties, data), [properties, data]);
   const [sort, setSort] = useLayoutOption(

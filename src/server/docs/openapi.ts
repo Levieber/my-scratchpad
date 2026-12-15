@@ -3,7 +3,13 @@ import { ARCHIVE_FORMAT, ARCHIVE_VERSION } from "@/shared/archive";
 import { ERROR_CODES } from "@/shared/errors";
 import { NOTE_ID, SHARE_TOKEN } from "@/shared/ids";
 import { IMPORT_PARTS } from "@/shared/import-parts";
-import { LAYOUT_KEYS, LAYOUTS_VERSION, ROWS_BY, TABLE_COLUMNS } from "@/shared/layouts";
+import {
+  HIGHLIGHT_TONES,
+  LAYOUT_KEYS,
+  LAYOUTS_VERSION,
+  ROWS_BY,
+  TABLE_COLUMNS,
+} from "@/shared/layouts";
 import { DIALECT } from "@/shared/markdown";
 import { MAX_PINS } from "@/shared/pins";
 import { LEGACY_KINDS, REFERENCE_TAG } from "@/shared/reference";
@@ -230,10 +236,26 @@ const viewOptions = {
       items: { type: "string" },
       description: `every layout that shows notes (since layouts v4): the property names it shows, in order, a column each in a table and a labelled value on cards and rows. A list replaces the old one`,
     },
-    deadline: {
-      type: "string",
+    highlight: {
+      type: "array",
       description:
-        "every layout that shows notes (since layouts v4): a date property, shown even when `properties` doesn't list it, highlighted close (within 3 days, today included) or overdue (past), except on notes in the view's \"done\" group (`<prefix>done` of its grouping, a `done` tag, or a finished checklist; the status board's without a grouping)",
+        "every layout that shows notes (since layouts v4): rules highlighting a property value, tried in order, the first met wins; notes in the view's \"done\" group (`<prefix>done` of its grouping, a `done` tag, or a finished checklist; the status board's without a grouping) are skipped. The property a rule's `when` names is shown even when `properties` doesn't list it. A list replaces the old one",
+      items: {
+        type: "object",
+        required: ["when", "tone", "label"],
+        properties: {
+          when: {
+            type: "string",
+            description:
+              "a property comparison as search writes it: `due<today`, `due<=3d` (days from today), `amount>1000`, `due:this-week`",
+          },
+          tone: { type: "string", enum: HIGHLIGHT_TONES },
+          label: {
+            type: "string",
+            description: "said beside the value, so the state isn't colour alone",
+          },
+        },
+      },
     },
     rowsBy: {
       type: "string",

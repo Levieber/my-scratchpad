@@ -44,7 +44,7 @@ async function seed(api: Api) {
     await note(`# ${title}`, ["launch", `status:${status}`, `due:${due(days)}`], {}, author);
 
   const plan = await note(
-    '# Launch plan\n\nShip the public beta on **December 4**. Owner: me; agents keep the notes below current.\n\n## Checklist\n\n- [x] Freeze features\n- [ ] Draft the [[Release notes]]\n- [ ] Final pass on pricing\n- [ ] Announce\n\n## In progress\n\n```pad-view\nquery = "#status:doing"\nproperties = ["due"]\ndeadline = "due"\n```',
+    '# Launch plan\n\nShip the public beta on **December 4**. Owner: me; agents keep the notes below current.\n\n## Checklist\n\n- [x] Freeze features\n- [ ] Draft the [[Release notes]]\n- [ ] Final pass on pricing\n- [ ] Announce\n\n## In progress\n\n```pad-view\nquery = "#status:doing"\nproperties = ["due"]\n\n[[highlight]]\nwhen = "due<today"\ntone = "danger"\nlabel = "overdue"\n\n[[highlight]]\nwhen = "due<=3d"\ntone = "warning"\nlabel = "due soon"\n```',
     ["launch", "project", "due:2026-12-04", "budget:usd1200"],
   );
   const notes = await note(
@@ -90,7 +90,10 @@ async function seed(api: Api) {
         hideNone: true,
       },
       properties: ["due"],
-      deadline: "due",
+      highlight: [
+        { when: "due<today", tone: "danger", label: "overdue" },
+        { when: "due<=3d", tone: "warning", label: "due soon" },
+      ],
     },
   });
   const { share } = await api<{ share: { path: string } }>("POST", `/api/notes/${notes.id}/share`);

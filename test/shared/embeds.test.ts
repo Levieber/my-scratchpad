@@ -137,14 +137,16 @@ describe("embedOptions", () => {
   });
 });
 
-describe("properties and deadline", () => {
-  test("embedOptions sets the view's properties and deadline", () => {
-    expect(embedOptions({ properties: ["date", "amount"], deadline: "date" })).toEqual({
+describe("properties and highlight", () => {
+  const rule = { when: "due<today", tone: "danger", label: "overdue" } as const;
+
+  test("embedOptions sets the view's properties and highlight rules", () => {
+    expect(embedOptions({ properties: ["date", "amount"], highlight: [rule] })).toEqual({
       properties: ["date", "amount"],
-      deadline: "date",
+      highlight: [rule],
     });
-    // An empty deadline takes the view's away.
-    expect(embedOptions({ deadline: "" })).toEqual({ deadline: null });
+    // An empty list takes the view's away.
+    expect(embedOptions({ highlight: [] })).toEqual({ highlight: [] });
     expect(embedOptions({ properties: [] })).toEqual({ properties: [] });
   });
 });

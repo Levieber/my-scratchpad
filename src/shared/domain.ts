@@ -4,7 +4,7 @@ import * as Schema from "effect/Schema";
 
 import { ACTIVITY_ACTIONS } from "./activity";
 import { NOTE_ID } from "./ids";
-import { type Layout, ROWS_BY, TABLE_COLUMNS } from "./layouts";
+import { HIGHLIGHT_TONES, type Layout, ROWS_BY, TABLE_COLUMNS } from "./layouts";
 import { LEGACY_KINDS } from "./reference";
 
 /** Retired: what an older client may still send, read as the `reference` tag. */
@@ -113,9 +113,14 @@ export const GroupRulesOption = Schema.Struct({
 const groupBy = Schema.optionalKey(Schema.Union(GROUP_BY_SHAPES));
 const groups = Schema.optionalKey(Schema.Record(Schema.String, GroupRulesOption));
 // What every layout showing notes shares (since layouts v4): the properties it shows, in order,
-// and the date property it highlights as close or overdue.
+// and the rules highlighting a value (shared/layouts.ts HighlightRule).
 const properties = Schema.optionalKey(Schema.Array(Schema.String));
-const deadline = Schema.optionalKey(Schema.String);
+export const HighlightRuleOption = Schema.Struct({
+  when: Schema.NonEmptyString,
+  tone: Schema.Literals(HIGHLIGHT_TONES),
+  label: Schema.NonEmptyString,
+});
+const highlight = Schema.optionalKey(Schema.Array(HighlightRuleOption));
 
 /**
  * The options each layout (shared/layouts.ts) understands, all optional. They share one object on
@@ -123,17 +128,17 @@ const deadline = Schema.optionalKey(Schema.String);
  * means the same thing in every layout that declares it.
  */
 export const LAYOUT_OPTIONS = {
-  list: { properties, deadline },
-  grid: { properties, deadline },
-  table: { sort: Schema.optionalKey(SortOption), properties, deadline },
+  list: { properties, highlight },
+  grid: { properties, highlight },
+  table: { sort: Schema.optionalKey(SortOption), properties, highlight },
   board: {
     groupBy,
     groups,
     rowsBy: Schema.optionalKey(Schema.Literals(ROWS_BY)),
     properties,
-    deadline,
+    highlight,
   },
-  sections: { groupBy, groups, properties, deadline },
+  sections: { groupBy, groups, properties, highlight },
   pages: {},
 } satisfies Record<Layout, Schema.Struct.Fields>;
 

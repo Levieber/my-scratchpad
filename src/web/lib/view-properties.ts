@@ -1,12 +1,20 @@
-// What a view's `properties` and `deadline` options (shared/domain.ts LAYOUT_OPTIONS) show of a
-// note: each property's value as text, and where a deadline stands. Pure, so tested without React.
-import { type GroupBy, inDoneGroup } from "@/shared/layouts";
+// What a view's `properties` and `highlight` options (shared/domain.ts LAYOUT_OPTIONS) show of a
+// note: each property's value as text, and the rule it meets. Pure, so tested without React.
 import {
+  type GroupBy,
+  HIGHLIGHT_TONES,
+  type HighlightRule,
+  inDoneGroup,
+  isObject,
+} from "@/shared/layouts";
+import {
+  type CompiledRule,
+  compileRules,
   dayIn,
-  deadlineOf,
   deviceTimeZone,
   propertyOf,
   readValue,
+  ruleFor,
   valueOf,
 } from "@/shared/properties";
 import type { Note } from "@/web/lib/api";
@@ -18,13 +26,18 @@ export const readProperties = (stored: unknown): string[] =>
     ? [...new Set(stored.filter((p): p is string => typeof p === "string" && p !== ""))]
     : [];
 
-/** The properties a view shows: its own, and its deadline's, which has to show to be flagged. */
-export const withDeadline = (properties: readonly string[], deadline: string | null) =>
-  deadline && !properties.includes(deadline) ? [...properties, deadline] : [...properties];
-
-/** The deadline's property name, or null. */
-export const readDeadline = (stored: unknown): string | null =>
-  typeof stored === "string" && stored ? stored : null;
+/** The highlight rules a view stores, leaving out what this app can't read (a newer app's). */
+export const readHighlight = (stored: unknown): HighlightRule[] =>
+  Array.isArray(stored)
+    ? stored.flatMap((rule): HighlightRule[] =>
+        isObject(rule) &&
+        typeof rule["when"] === "string" &&
+        typeof rule["label"] === "string" &&
+        HIGHLIGHT_TONES.some((tone) => tone === rule["tone"])
+          ? [rule as HighlightRule]
+          : [],
+      )
+    : [];
 
 /** A value as a person reads it: dates and numbers by the locale, money in its currency. */
 export function formatValue(raw: string): { text: string; numeric: boolean } {
@@ -53,39 +66,48 @@ export const todayIn = (zone: string) => dayIn(zone || deviceTimeZone() || "UTC"
 
 /** What decides how a view shows its properties: its options, and the day it is. */
 export type PropertyContext = {
+  /** Those it lists, then those only a rule names: a highlighted value has to show. */
   properties: readonly string[];
-  deadline: string | null;
+  rules: readonly CompiledRule[];
   groupBy: GroupBy;
-  today: string;
 };
+
+/** The context for a view's stored `properties` and `highlight`, on the day it is in `zone`. */
+export function propertyContextOf(from: {
+  properties: unknown;
+  highlight: unknown;
+  groupBy: GroupBy;
+  zone: string;
+}): PropertyContext {
+  const listed = readProperties(from.properties);
+  const rules = compileRules(readHighlight(from.highlight), todayIn(from.zone));
+  const named = rules.map((c) => c.name).filter((name) => !listed.includes(name));
+  return { properties: [...new Set([...listed, ...named])], rules, groupBy: from.groupBy };
+}
 
 export type ShownProperty = {
   name: string;
   text: string;
   numeric: boolean;
-  /** Only the deadline property, and never on a note already in the "done" group. */
-  state: "overdue" | "close" | null;
+  /** The rule its value meets, never on a note already in the "done" group. */
+  highlight: HighlightRule | null;
 };
-
-/** `tags` without the properties a view shows, which it says in their own values. */
-export const withoutShown = (tags: readonly string[], shown: readonly string[]) =>
-  shown.length ? tags.filter((tag) => !shown.includes(propertyOf(tag)?.name ?? "")) : tags;
 
 /** One property of a note as shown, or null when the note has no value for it. */
 export function shownProperty(
   note: Pick<Note, "tags" | "progress">,
   name: string,
-  context: Pick<PropertyContext, "deadline" | "groupBy" | "today">,
+  context: Pick<PropertyContext, "rules" | "groupBy">,
 ): ShownProperty | null {
   const raw = note.tags.map((tag) => valueOf(tag, name)).find((v) => v !== null);
   if (raw === undefined || raw === null) return null;
-  const state =
-    name === context.deadline && !inDoneGroup(note, context.groupBy)
-      ? // The value shown is the one that is judged, when a note has the property twice.
-        deadlineOf([`${name}:${raw}`], name, context.today)
-      : null;
-  return { name, ...formatValue(raw), state };
+  const highlight = inDoneGroup(note, context.groupBy) ? null : ruleFor(context.rules, name, raw);
+  return { name, ...formatValue(raw), highlight };
 }
+
+/** `tags` without the properties a view shows, which it says in their own values. */
+export const withoutShown = (tags: readonly string[], shown: readonly string[]) =>
+  shown.length ? tags.filter((tag) => !shown.includes(propertyOf(tag)?.name ?? "")) : tags;
 
 /** The properties a view shows of a note, in the view's order, leaving out those it lacks. */
 export const shownProperties = (note: Pick<Note, "tags" | "progress">, c: PropertyContext) =>

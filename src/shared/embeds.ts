@@ -24,7 +24,7 @@
 // A block sets every view option a view can (docs/clients.md, View options); test/clients.test.ts
 // fails when a new option has no key here.
 
-import { type GroupRules, isTableColumn, type TableColumn } from "./layouts";
+import { type GroupRules, type HighlightRule, isTableColumn, type TableColumn } from "./layouts";
 
 /** The newest version of the v1 key-value block this helper reads. */
 export const EMBED_VERSION = 1;
@@ -53,8 +53,8 @@ export type Embed = {
   groups?: Record<string, GroupRules>;
   /** The properties its view shows, in order (`properties`); TOML blocks only. */
   properties?: string[];
-  /** The date property highlighted as close or overdue (`deadline`); empty takes its view's away. */
-  deadline?: string;
+  /** The rules highlighting a value (`highlight`); none takes its view's away. */
+  highlight?: HighlightRule[];
 };
 
 const parts = (text: string | undefined) =>
@@ -146,7 +146,7 @@ export function readEmbed(code: string, meta?: string): Embed | null {
  * (`status` groups by the `status:` tags); `tags` needs its columns. `none:` is its `hideNone`,
  * part of the block's grouping, or else a change to the view's (no `by`, so it merges). `sort:`
  * is the table's order. `rows:` is `rowsBy` (`none` removes the view's), and a group's `limit=` and
- * `latest=` its `groups`, merged over the view's group by group. `properties` and `deadline` are
+ * `latest=` its `groups`, merged over the view's group by group. `properties` and `highlight` are
  * the view's own options of those names. Nothing it can show is no option.
  */
 export function embedOptions({
@@ -157,10 +157,10 @@ export function embedOptions({
   rows,
   groups,
   properties,
-  deadline,
+  highlight,
 }: Pick<
   Embed,
-  "group" | "columns" | "none" | "sort" | "rows" | "groups" | "properties" | "deadline"
+  "group" | "columns" | "none" | "sort" | "rows" | "groups" | "properties" | "highlight"
 >): Record<string, unknown> {
   const groupBy =
     groupOf(group, columns, none === "hide") ?? (none && { hideNone: none === "hide" || null });
@@ -170,7 +170,7 @@ export function embedOptions({
     ...(rows && { rowsBy: rows === "space" ? rows : null }),
     ...(groups && { groups }),
     ...(properties && { properties }),
-    ...(deadline !== undefined && { deadline: deadline || null }),
+    ...(highlight && { highlight }),
   };
 }
 

@@ -1,26 +1,26 @@
+import { usePropertyContext } from "@/web/components/notes/property-context";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
-import { usePropertyContext } from "@/web/hooks/view-properties.hook";
 import type { Note } from "@/web/lib/api";
-import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 import { type ShownProperty, shownProperties } from "@/web/lib/view-properties";
 
 /**
- * A value of the deadline property, with where it stands said in words (a badge) as well as in
- * colour: overdue and close read apart without telling reds from each other.
+ * A property value, with the rule it meets said in its label (a badge) as well as in colour: two
+ * states read apart without telling one colour from another.
  */
 export function PropertyValue({ shown }: { shown: ShownProperty }) {
+  const rule = shown.highlight;
   return (
-    <span data-deadline={shown.state ?? undefined}>
-      <span className={cn(shown.state === "overdue" && "font-medium text-destructive")}>
+    <span data-highlight={rule?.tone}>
+      <span className={cn(rule?.tone === "danger" && "font-medium text-destructive")}>
         {shown.text}
       </span>
-      {shown.state && (
+      {rule && (
         <MetaBadge
-          variant={shown.state === "overdue" ? "destructive" : "secondary"}
+          variant={rule.tone === "danger" ? "destructive" : "secondary"}
           className="ml-1.5 align-middle"
         >
-          {shown.state === "overdue" ? t.properties.overdue : t.properties.dueSoon}
+          {rule.label}
         </MetaBadge>
       )}
     </span>

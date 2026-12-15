@@ -176,7 +176,7 @@ const BLOCKS: Record<string, string> = {
 };
 
 /** Options only a TOML block (the current format) sets: the v1 `key: value` format is closed. */
-const TOML_ONLY = new Set(["properties", "deadline"]);
+const TOML_ONLY = new Set(["properties", "highlight"]);
 
 const TOML_BLOCKS: Record<string, string> = {
   "sort.by": 'sort = "title"',
@@ -190,7 +190,7 @@ const TOML_BLOCKS: Record<string, string> = {
   "groups.latest": "[groups.done]\nlatest = 10",
   rowsBy: 'rows = "space"',
   properties: 'properties = ["due"]',
-  deadline: 'deadline = "due"',
+  highlight: '[[highlight]]\nwhen = "due<today"\ntone = "danger"\nlabel = "overdue"',
 };
 
 describe("docs/clients.md: view options", () => {

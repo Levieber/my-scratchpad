@@ -118,26 +118,29 @@ describe("mergeViewOptions", () => {
   });
 });
 
-describe("view properties and deadline options", () => {
+describe("view properties and highlight options", () => {
   test("are options of the layouts that show notes, checked on a view", () => {
     for (const layout of ["list", "grid", "table", "board", "sections"] as const) {
       expect(Object.keys(LAYOUT_OPTIONS[layout])).toContain("properties");
-      expect(Object.keys(LAYOUT_OPTIONS[layout])).toContain("deadline");
+      expect(Object.keys(LAYOUT_OPTIONS[layout])).toContain("highlight");
     }
     const decode = Schema.decodeUnknownSync(KnownViewOptions);
-    expect(decode({ properties: ["date", "amount"], deadline: "due" })).toEqual({
+    const rule = { when: "due<today", tone: "danger", label: "overdue" } as const;
+    expect(decode({ properties: ["date", "amount"], highlight: [rule] })).toEqual({
       properties: ["date", "amount"],
-      deadline: "due",
+      highlight: [rule],
     });
     expect(() => decode({ properties: "due" })).toThrow();
-    expect(() => decode({ deadline: 3 })).toThrow();
+    expect(() => decode({ highlight: "due" })).toThrow();
+    expect(() => decode({ highlight: [{ ...rule, tone: "loud" }] })).toThrow();
+    expect(() => decode({ highlight: [{ when: "due<today", tone: "danger" }] })).toThrow();
   });
 
   test("a properties list replaces the view's, as any array does", () => {
     expect(mergeViewOptions({ properties: ["a", "b"] }, { properties: ["c"] })).toEqual({
       properties: ["c"],
     });
-    expect(mergeViewOptions({ deadline: "due" }, { deadline: null })).toEqual({});
+    expect(mergeViewOptions({ highlight: [{ when: "a" }] }, { highlight: null })).toEqual({});
   });
 });
 

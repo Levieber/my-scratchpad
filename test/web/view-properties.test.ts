@@ -3,24 +3,31 @@ import { describe, expect, test } from "bun:test";
 import { DEFAULT_GROUP_BY } from "@/shared/layouts";
 import {
   formatValue,
-  readDeadline,
+  propertyContextOf,
+  readHighlight,
   readProperties,
   shownProperties,
   shownProperty,
-  withDeadline,
   withoutShown,
 } from "@/web/lib/view-properties";
 
 const note = (tags: string[], done = 0, total = 0) => ({ tags, progress: { done, total } });
-const context = { deadline: "due", groupBy: DEFAULT_GROUP_BY, today: "2026-05-10" };
+const overdue = { when: "due<today", tone: "danger", label: "overdue" } as const;
+const soon = { when: "due<=3d", tone: "warning", label: "due soon" } as const;
+// Judged on today's date, whatever the day the test runs.
+const day = (offset: number) =>
+  new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+const context = (properties: unknown, highlight: unknown = [overdue, soon]) =>
+  propertyContextOf({ properties, highlight, groupBy: DEFAULT_GROUP_BY, zone: "UTC" });
 
 describe("view properties", () => {
   test("reads the stored options, ignoring what this app can't use", () => {
     expect(readProperties(["a", "b", "a", 3, ""])).toEqual(["a", "b"]);
     expect(readProperties("a")).toEqual([]);
-    expect(readDeadline("due")).toBe("due");
-    expect(readDeadline("")).toBeNull();
-    expect(readDeadline(3)).toBeNull();
+    expect(
+      readHighlight([overdue, { when: "x", tone: "loud", label: "y" }, 3, { when: "x" }]),
+    ).toEqual([overdue]);
+    expect(readHighlight("due")).toEqual([]);
   });
 
   test("numbers and money are numeric, dates and text are not", () => {
@@ -34,31 +41,35 @@ describe("view properties", () => {
 
   test("a view shows its properties in its order, leaving out those a note lacks", () => {
     const n = note(["category:food", "amount:12", "x"]);
-    const shown = shownProperties(n, { ...context, properties: ["amount", "date", "category"] });
+    const shown = shownProperties(n, context(["amount", "date", "category"], []));
     expect(shown.map((p) => p.name)).toEqual(["amount", "category"]);
   });
 
-  test("only the deadline property is highlighted", () => {
-    const n = note(["due:2026-05-09", "start:2026-05-01"]);
-    expect(shownProperty(n, "due", context)?.state).toBe("overdue");
-    expect(shownProperty(n, "start", context)?.state).toBeNull();
-    expect(shownProperty(note(["due:2026-05-12"]), "due", context)?.state).toBe("close");
-    expect(shownProperty(note(["due:2026-06-12"]), "due", context)?.state).toBeNull();
+  test("a property only a rule names is shown too, after those listed", () => {
+    expect(context(["amount"]).properties).toEqual(["amount", "due"]);
+    expect(context(["due", "amount"]).properties).toEqual(["due", "amount"]);
+  });
+
+  test("a value meets the first rule that holds, and only on the property the rule names", () => {
+    const c = context(["due", "start"]);
+    const n = note([`due:${day(-1)}`, `start:${day(-9)}`]);
+    expect(shownProperty(n, "due", c)?.highlight?.label).toBe("overdue");
+    expect(shownProperty(n, "start", c)?.highlight).toBeNull();
+    expect(shownProperty(note([`due:${day(2)}`]), "due", c)?.highlight?.label).toBe("due soon");
+    expect(shownProperty(note([`due:${day(30)}`]), "due", c)?.highlight).toBeNull();
   });
 
   test("a note in the done group isn't highlighted", () => {
+    const c = context(["due"]);
+    expect(shownProperty(note([`due:${day(-5)}`, "status:done"]), "due", c)?.highlight).toBeNull();
     expect(
-      shownProperty(note(["due:2026-05-01", "status:done"]), "due", context)?.state,
-    ).toBeNull();
-    expect(shownProperty(note(["due:2026-05-01", "status:doing"]), "due", context)?.state).toBe(
-      "overdue",
-    );
+      shownProperty(note([`due:${day(-5)}`, "status:doing"]), "due", c)?.highlight?.label,
+    ).toBe("overdue");
   });
 
-  test("the deadline is shown even when the view doesn't list it", () => {
-    expect(withDeadline(["amount"], "due")).toEqual(["amount", "due"]);
-    expect(withDeadline(["due", "amount"], "due")).toEqual(["due", "amount"]);
-    expect(withDeadline(["amount"], null)).toEqual(["amount"]);
+  test("a note with two values of a property is judged by the one shown", () => {
+    const n = note(["due:soon", `due:${day(-5)}`]);
+    expect(shownProperty(n, "due", context(["due"]))?.highlight).toBeNull();
   });
 
   test("tags of the properties shown aren't repeated in a tag list", () => {

@@ -105,9 +105,9 @@ How a view is shown (`options` on a view, `LAYOUT_OPTIONS` in `src/shared/domain
 | `groups.latest`    | the Columns picker: a group's Show latest | `latest:`        |
 | `rowsBy`           | the Columns picker: Board rows            | `rows:`          |
 | `properties`       | the Properties picker                     | `properties`     |
-| `deadline`         | the Properties picker: Deadline           | `deadline`       |
+| `highlight`        | the Properties picker: Highlights         | `highlight`      |
 
-`properties` lists the property names a view shows, in order (a column each in a table, a labelled value on cards and rows); `deadline` names a date property highlighted when within 3 days (close) or past (overdue) and shown even when `properties` doesn't list it, never on a note in the view's "done" group (`inDoneGroup` in `src/shared/layouts.ts`: `<prefix>done`, a `done` tag, or a finished checklist; a view with no grouping uses the status board's). Only TOML `pad-view` blocks take them: the legacy `key: value` format is closed to new options.
+`properties` lists the property names a view shows, in order (a column each in a table, a labelled value on cards and rows). `highlight` lists rules, each `{ when, tone, label }`: `when` is a property comparison as search writes it (`due<today`, `due<=3d`, `amount>1000`), `tone` is `danger` or `warning`, and `label` is said beside the value. The first rule a value meets wins, and its property is shown even when `properties` doesn't list it. Notes in the view's "done" group (`inDoneGroup` in `src/shared/layouts.ts`: `<prefix>done`, a `done` tag, or a finished checklist; a view with no grouping uses the status board's) are never highlighted. Only TOML `pad-view` blocks take them (`[[highlight]]` tables): the legacy `key: value` format is closed to new options.
 
 ## Data and the server
 

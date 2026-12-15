@@ -2,10 +2,10 @@ import { Link2Icon, PinIcon } from "lucide-react";
 
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { ParentPage } from "@/web/components/notes/parent-page";
+import { usePropertyContext } from "@/web/components/notes/property-context";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
 import { usePinOf } from "@/web/hooks/pins.hook";
 import { useShareOf } from "@/web/hooks/shares.hook";
-import { usePropertyContext } from "@/web/hooks/view-properties.hook";
 import type { Note } from "@/web/lib/api";
 import { t } from "@/web/lib/lang";
 import { ago } from "@/web/lib/listing";

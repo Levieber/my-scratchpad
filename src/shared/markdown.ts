@@ -44,9 +44,9 @@ export const PAD_EXTENSIONS: readonly { since: number; syntax: string; meaning: 
   },
   {
     since: 8,
-    syntax: "```pad-view properties = [...] deadline = ...",
+    syntax: "```pad-view properties = [...] [[highlight]]",
     meaning:
-      'in a TOML `pad-view` block, `properties = ["date", "amount"]` lists the properties its view shows, in order (a column each in a table, a labelled value on cards and rows), and `deadline = "due"` names a date property highlighted as close (within 3 days) or overdue (and shown even when not listed), except on notes in a "done" group; each over the saved view\'s',
+      'in a TOML `pad-view` block, `properties = ["date", "amount"]` lists the properties its view shows, in order (a column each in a table, a labelled value on cards and rows), and `[[highlight]]` rules (`when = "due<today"`, `tone = "danger"` or `"warning"`, `label = "overdue"`) highlight a property value by a comparison as search writes it (the first rule met wins; the property shows even when not listed; notes in a "done" group are skipped); each over the saved view\'s',
   },
 ];
 

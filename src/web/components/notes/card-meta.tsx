@@ -1,7 +1,7 @@
 import { AuthorBadge, hasProgress, NoteMarks, Progress } from "@/web/components/notes/note-meta";
 import { ParentPage } from "@/web/components/notes/parent-page";
+import { usePropertyContext } from "@/web/components/notes/property-context";
 import { PropertyValues } from "@/web/components/notes/property-values";
-import { usePropertyContext } from "@/web/hooks/view-properties.hook";
 import type { Note } from "@/web/lib/api";
 import { ago } from "@/web/lib/listing";
 import { withoutShown } from "@/web/lib/view-properties";

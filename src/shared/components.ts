@@ -6,8 +6,17 @@
 // Components are pure data the app renders: no scripts, HTML, custom styles or external addresses.
 // Blocks use TOML (`pad-view` v1 keeps its legacy `key: value` format for existing notes).
 import { type Embed, EMBED_LIMITS, embedVersion, readEmbed } from "./embeds";
-import { type GroupRules, isObject, isTableColumn, LAYOUT_KEYS, TABLE_COLUMNS } from "./layouts";
+import {
+  type GroupRules,
+  HIGHLIGHT_TONES,
+  type HighlightRule,
+  isObject,
+  isTableColumn,
+  LAYOUT_KEYS,
+  TABLE_COLUMNS,
+} from "./layouts";
 import { DIALECT_VERSION } from "./markdown";
+import { parseCondition } from "./properties";
 import { parseToml } from "./toml";
 
 export type PadViewData = Embed;
@@ -179,6 +188,34 @@ function parseGroupsValue(raw: unknown, item?: number): ParseOutcome<Embed["grou
   return { ok: true, data: Object.keys(out).length ? out : undefined };
 }
 
+/** Validates `[[highlight]]` rules: a property comparison, a tone and the word shown. */
+function parseHighlightValue(
+  value: unknown,
+  item?: number,
+): { ok: true; data: HighlightRule[] | undefined } | { ok: false; error: ComponentError } {
+  if (value === undefined) return { ok: true, data: undefined };
+  const shape = "an array of tables, each with `when`, `tone` and `label`";
+  if (!Array.isArray(value)) return invalid("highlight", shape, item);
+  const rules: HighlightRule[] = [];
+  for (const [at, entry] of value.entries()) {
+    const rule: Record<string, unknown> = isObject(entry) ? entry : {};
+    const when = typeof rule["when"] === "string" ? rule["when"].trim() : "";
+    if (!parseCondition(when.replace(/^#/, "")))
+      return invalid(`highlight[${at}].when`, 'a property comparison such as "due<today"', item);
+    const tone = rule["tone"];
+    if (!HIGHLIGHT_TONES.some((t) => t === tone))
+      return invalid(
+        `highlight[${at}].tone`,
+        HIGHLIGHT_TONES.map((t) => `"${t}"`).join(" or "),
+        item,
+      );
+    const label = nonEmptyString(rule["label"]);
+    if (!label) return invalid(`highlight[${at}].label`, "a non-empty string", item);
+    rules.push({ when, tone: tone as HighlightRule["tone"], label });
+  }
+  return { ok: true, data: rules };
+}
+
 /** Validates a TOML table for `pad-view v2` (also used for `type = "pad-view"` inside `pad-row`). */
 function parseViewTable(table: Record<string, unknown>, item?: number): ParseOutcome<PadViewData> {
   if (table["query"] !== undefined && typeof table["query"] !== "string")
@@ -256,12 +293,8 @@ function parseViewTable(table: Record<string, unknown>, item?: number): ParseOut
     properties = [...new Set(list.map((p) => p.trim().toLowerCase()).filter(Boolean))];
   }
 
-  let deadline: string | undefined;
-  if (table["deadline"] !== undefined) {
-    if (typeof table["deadline"] !== "string")
-      return invalid("deadline", "a date property name", item);
-    deadline = table["deadline"].trim().toLowerCase();
-  }
+  const highlight = parseHighlightValue(table["highlight"], item);
+  if (!highlight.ok) return highlight;
 
   return {
     ok: true,
@@ -277,7 +310,7 @@ function parseViewTable(table: Record<string, unknown>, item?: number): ParseOut
       ...(rows && { rows }),
       ...(groups.data && { groups: groups.data }),
       ...(properties && { properties }),
-      ...(deadline !== undefined && { deadline }),
+      ...(highlight.data && { highlight: highlight.data }),
     },
   };
 }
@@ -408,11 +441,11 @@ const padViewEntry: RegistryEntry<"pad-view"> = {
         'Properties to show, in order: a column each in a table, a labelled value on cards and rows (e.g. `["date", "amount"]`). Replaces the saved view\'s.',
     },
     {
-      name: "deadline",
-      type: "string",
+      name: "highlight",
+      type: "table[]",
       required: false,
       description:
-        'A date property (e.g. `"due"`) highlighted when close (within 3 days) or overdue, except on notes in a "done" group; it shows even when `properties` does not list it. `""` takes the saved view\'s away.',
+        'Rules highlighting a property value (`[[highlight]]`), each with `when` (a property comparison as in search: `"due<today"`, `"due<=3d"`, `"amount>1000"`; its property is the value highlighted and is shown even when `properties` does not list it), `tone` (`"danger"` or `"warning"`) and `label` (the word shown beside the value). The first rule a value meets wins; notes in a "done" group are never highlighted. Replaces the saved view\'s.',
     },
   ],
   examples: [
@@ -454,13 +487,22 @@ const padViewEntry: RegistryEntry<"pad-view"> = {
       ],
     },
     {
-      title: "Table with property columns and a deadline",
+      title: "Table with property columns and highlighted deadlines",
       block: [
         "```pad-view",
         'query = "#task"',
         'layout = "table"',
         'properties = ["due", "amount"]',
-        'deadline = "due"',
+        "",
+        "[[highlight]]",
+        'when = "due<today"',
+        'tone = "danger"',
+        'label = "overdue"',
+        "",
+        "[[highlight]]",
+        'when = "due<=3d"',
+        'tone = "warning"',
+        'label = "due soon"',
         "```",
       ].join("\n"),
       sample_data: [

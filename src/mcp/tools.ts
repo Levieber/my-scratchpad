@@ -365,7 +365,7 @@ const optionShapes =
   "A board's rows: `{ rowsBy: 'space' }`, one per Space. " +
   `A table's order: \`{ sort: { by: ${sortKeys}, desc: true } }\`. ` +
   "The properties every layout shows, in order (a table column each): `{ properties: ['date', 'amount'] }`. " +
-  "A date property highlighted as close (within 3 days) or overdue, except on notes in a done group: `{ deadline: 'due' }`";
+  "Rules highlighting a property value, first match wins, skipping notes in a done group; `when` is a property comparison as in search, `tone` is 'danger' or 'warning', `label` is shown beside the value: `{ highlight: [{ when: 'due<today', tone: 'danger', label: 'overdue' }, { when: 'due<=3d', tone: 'warning', label: 'due soon' }] }`";
 const viewOptions = (how: string) =>
   Schema.optional(
     described(

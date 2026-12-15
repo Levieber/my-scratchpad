@@ -40,10 +40,22 @@ export function shownLayout(
   return isLayout(chosen) ? { layout: chosen } : { layout: "list", unknown: chosen };
 }
 
+/** How a highlight rule colours a value (`options.highlight`). */
+export const HIGHLIGHT_TONES = ["danger", "warning"] as const;
+
+export type HighlightTone = (typeof HIGHLIGHT_TONES)[number];
+
+/**
+ * One rule of `options.highlight` (since v4): `when` is a property comparison as search writes it
+ * (`due<today`, `due<=3d`, `amount>1000`), whose property is the value highlighted; `label` is
+ * said beside it, so the state isn't colour alone. The first rule a value meets wins.
+ */
+export type HighlightRule = { when: string; tone: HighlightTone; label: string };
+
 /**
  * Whether a note is in the "done" group of a view's grouping (`groupBy`, the default status board
  * when it has none): its `done` column, or a finished checklist. A deadline no longer matters to
- * such a note.
+ * such a note, so highlight rules skip it.
  */
 export function inDoneGroup(
   note: { tags: readonly string[]; progress: { done: number; total: number } },

@@ -4,6 +4,8 @@
  * configured and there is nothing to migrate.
  */
 
+import type { HighlightRule } from "./layouts";
+
 export type Value =
   | { type: "date"; date: string }
   | { type: "number"; number: number }
@@ -39,28 +41,6 @@ const dayOf = (year: number, month: number, day: number) => {
 /** `day` moved by `days`, on the calendar: no time of day, so no daylight saving. */
 const addDays = (day: string, days: number) =>
   dayOf(Number(day.slice(0, 4)), Number(day.slice(5, 7)), Number(day.slice(8)) + days);
-
-/** A deadline within this many days (today included) is close. */
-export const CLOSE_DAYS = 3;
-
-/**
- * Where the date property `name` of a note's `tags` stands on the day `today`: overdue when it
- * has passed, close when it is within CLOSE_DAYS; null for any other value, or none.
- */
-export function deadlineOf(
-  tags: readonly string[],
-  name: string,
-  today: string,
-): "overdue" | "close" | null {
-  for (const tag of tags) {
-    const value = valueOf(tag, name);
-    const read = value === null ? null : readValue(value);
-    if (read?.type !== "date") continue;
-    if (read.date < today) return "overdue";
-    return read.date <= addDays(today, CLOSE_DAYS) ? "close" : null;
-  }
-  return null;
-}
 
 export function readValue(text: string): Value {
   const date = DATE.exec(text);
@@ -176,6 +156,25 @@ export function matcherOf(condition: Condition, today: string): (tag: string) =>
     return text !== null && test(text);
   };
 }
+
+/** A highlight rule with its condition read, for a day. */
+export type CompiledRule = {
+  name: string;
+  rule: HighlightRule;
+  matches: (tag: string) => boolean;
+};
+
+/** The rules whose `when` is a property comparison or range, ready to test values on `today`. */
+export function compileRules(rules: readonly HighlightRule[], today: string): CompiledRule[] {
+  return rules.flatMap((rule) => {
+    const condition = parseCondition(rule.when.trim().replace(/^#/, ""));
+    return condition ? [{ name: condition.name, rule, matches: matcherOf(condition, today) }] : [];
+  });
+}
+
+/** The first rule the property tag `name:value` meets, or null. */
+export const ruleFor = (compiled: readonly CompiledRule[], name: string, value: string) =>
+  compiled.find((c) => c.name === name && c.matches(`${name}:${value}`))?.rule ?? null;
 
 export type PropertySort = { by: string; desc: boolean };
 
