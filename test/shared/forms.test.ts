@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import { defaultAnswers, formEntry, type PadFormData } from "@/shared/forms";
+import { parseComponentBlock } from "@/shared/components";
+import { defaultAnswers, formEntry, formTemplate, type PadFormData } from "@/shared/forms";
 
 const form: PadFormData = {
   into: "this",
@@ -80,5 +81,18 @@ describe("formEntry", () => {
 
   test("starts a date at today", () => {
     expect(defaultAnswers(form, today)["when"]).toBe(today);
+  });
+});
+
+describe("formTemplate", () => {
+  test("is a form that reads, for this note or a page's id", () => {
+    for (const into of ["this", "k3j9x0abc12"]) {
+      const block = formTemplate(into);
+      const code = block.split("\n").slice(1, -1).join("\n");
+      expect(parseComponentBlock("pad-form", undefined, code)).toMatchObject({
+        status: "ok",
+        component: { data: { into, title: "title" } },
+      });
+    }
   });
 });

@@ -1,9 +1,13 @@
 // Writing a `[[link]]` in the Write view's textarea: the helpers beside those of text-edit.ts.
+import { inFences } from "@/shared/checklist";
+
 import type { TextSel } from "./text-edit";
 
 /** The `[[` the cursor is inside and what is typed after it, where a link to a note is being written. */
 export function linkQuery({ value, start, end }: TextSel): { from: number; query: string } | null {
   if (start !== end) return null;
+  // `[[` in a code block is code (a TOML `[[field]]`), never a link being written.
+  if (inFences(value.slice(0, start).split("\n")).at(-1)) return null;
   // The target can't hold a newline: only the line the caret is on is read.
   const lineFrom = value.lastIndexOf("\n", start - 1) + 1;
   const m = /\[\[([^[\]|\n]*)$/.exec(value.slice(lineFrom, start));

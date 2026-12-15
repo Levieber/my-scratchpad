@@ -1,6 +1,7 @@
 import { type KeyboardEvent, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 
 import { NoteLinkFilters, NoteLinkResults } from "@/web/components/editor/note-link-results";
+import { Button } from "@/web/components/shell/button";
 import {
   Dialog,
   DialogContent,
@@ -26,6 +27,11 @@ export type NoteLinkDialogProps = {
   returnFocus?: HTMLElement | null | undefined;
   onOpenChange: (open: boolean) => void;
   onPick: (note: Note) => void;
+  /** Other words for what is being picked (the link's by default). */
+  heading?: string | undefined;
+  description?: string | undefined;
+  /** A choice above the results for the note being edited, which a search of others can't show. */
+  thisNote?: { label: string; onPick: () => void } | undefined;
 };
 
 /**
@@ -39,6 +45,9 @@ export function NoteLinkDialog({
   returnFocus,
   onOpenChange,
   onPick,
+  heading,
+  description,
+  thisNote,
 }: NoteLinkDialogProps) {
   const pickedRef = useRef(false);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -60,9 +69,14 @@ export function NoteLinkDialog({
         className="flex max-h-[min(85dvh,36rem)] max-w-[calc(100%-2rem)] flex-col gap-3 overflow-hidden p-4 sm:max-w-lg sm:p-5"
       >
         <DialogHeader className="flex-none gap-1 pr-8">
-          <DialogTitle>{t.write.linkToNote}</DialogTitle>
-          <DialogDescription>{t.write.findNote}</DialogDescription>
+          <DialogTitle>{heading ?? t.write.linkToNote}</DialogTitle>
+          <DialogDescription>{description ?? t.write.findNote}</DialogDescription>
         </DialogHeader>
+        {open && thisNote && (
+          <Button variant="outline" className="flex-none justify-start" onClick={thisNote.onPick}>
+            {thisNote.label}
+          </Button>
+        )}
         {open && (
           <NoteLinkPickerBody
             searchRef={searchRef}

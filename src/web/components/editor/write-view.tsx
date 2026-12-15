@@ -4,6 +4,7 @@ import {
   HeadingIcon,
   LinkIcon,
   ListIcon,
+  ClipboardListIcon,
   ListTodoIcon,
   TypeIcon,
   type LucideIcon,
@@ -13,6 +14,7 @@ import { flushSync } from "react-dom";
 
 import type { NoteEditorProps } from "@/web/components/editor/note-editor";
 import { WriteComponentErrors } from "@/web/components/editor/write-component-errors";
+import { useFormPicker } from "@/web/components/editor/write-form-picker";
 import { type PendingInsert, useWriteLinks } from "@/web/components/editor/write-links";
 import { Hint } from "@/web/components/shell/hint";
 import { IconButton } from "@/web/components/shell/icon-button";
@@ -90,6 +92,8 @@ export function WriteView({ value, onChange, readOnly, noteId }: NoteEditorProps
 
   const links = useWriteLinks({ value, readOnly, noteId, apply });
 
+  const forms = useFormPicker({ value, readOnly, apply });
+
   /** Indents or outdents; a `[[` dismissed with Escape stays dismissed where that moves it. */
   const move = (edit: Edit) => {
     const el = bodyRef.current;
@@ -155,6 +159,14 @@ export function WriteView({ value, onChange, readOnly, noteId }: NoteEditorProps
         >
           <FileSymlinkIcon />
         </IconButton>
+        <IconButton
+          label={t.write.insertForm}
+          size="icon-sm"
+          disabled={readOnly}
+          onClick={forms.open}
+        >
+          <ClipboardListIcon />
+        </IconButton>
         <Hint label={t.write.proportionalFont}>
           <Toggle
             size="sm"
@@ -196,6 +208,7 @@ export function WriteView({ value, onChange, readOnly, noteId }: NoteEditorProps
       />
       {!readOnly && <WriteComponentErrors value={value} />}
       {links.overlays}
+      {forms.dialog}
     </>
   );
 }
