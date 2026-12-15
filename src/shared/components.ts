@@ -309,9 +309,10 @@ function parseViewTable(table: Record<string, unknown>, item?: number): ParseOut
   let tableColumns: TableColumn[] | undefined;
   if (table["table_columns"] !== undefined) {
     const list = table["table_columns"];
-    if (!isStringArray(list) || !list.every((c) => isTableColumn(c.trim().toLowerCase())))
+    const named = isStringArray(list) ? list.map((c) => c.trim().toLowerCase()) : null;
+    if (!named?.every(isTableColumn))
       return invalid("table_columns", `an array of ${TABLE_COLUMNS.join(", ")}`, item);
-    tableColumns = readTableColumns(list.map((c) => c.trim().toLowerCase())) ?? undefined;
+    tableColumns = readTableColumns(named) ?? undefined;
   }
 
   const highlight = parseHighlightValue(table["highlight"], item);

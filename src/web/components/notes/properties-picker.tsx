@@ -12,6 +12,12 @@ import { useProperties } from "@/web/hooks/notes.hook";
 import { t } from "@/web/lib/lang";
 import { TABLE_LABELS } from "@/web/lib/table-labels";
 
+// The title is always shown, so it isn't one to choose.
+const CHOOSABLE_COLUMNS = TABLE_COLUMNS.filter((c) => c !== "title").map((c) => ({
+  value: c,
+  label: TABLE_LABELS[c],
+}));
+
 /**
  * Choosing what a view shows of its notes' properties: which, in the order picked (a column each
  * in a table), and its highlight rules. The choices are the properties in use; what the view
@@ -32,12 +38,9 @@ export function PropertiesPicker({ options, layout }: { options: LayoutOptions; 
           label={t.properties.tableColumns}
           popupLabel={t.properties.pickTableColumns}
           listLabel={t.properties.tableColumnsList}
-          options={TABLE_COLUMNS.filter((c) => c !== "title").map((c) => ({
-            value: c,
-            label: TABLE_LABELS[c],
-          }))}
+          options={CHOOSABLE_COLUMNS}
           value={columns.filter((c) => c !== "title")}
-          onValueChange={(next) => options.set("tableColumns", ["title", ...next])}
+          onValueChange={(next) => options.set("tableColumns", next)}
         />
       )}
       <FilterMultiSelect
