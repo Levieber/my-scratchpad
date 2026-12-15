@@ -155,6 +155,19 @@ describeE2E("WAI-ARIA patterns", () => {
     expect(await patternProblems(page, OPEN_DIALOG, "dialog")).toEqual([]);
   });
 
+  test("the properties chip: its popover and the tabs in it", async () => {
+    await app.api.create({
+      title: "Pattern props",
+      body: "x",
+      tags: ["propcheck", "due:2031-02-03"],
+    });
+    const page = await app.open(1280, "/?q=%23propcheck");
+    await page.getByRole("button", { name: "Properties", exact: true }).click();
+    await page.getByRole("tab", { name: "Highlights" }).waitFor();
+    expect(await patternProblems(page, "[role=tablist]", "tabs")).toEqual([]);
+    expect(await patternProblems(page, OPEN_DIALOG, "dialog")).toEqual([]);
+  });
+
   test("the Space picker: its popover, and the choice in it", async () => {
     for (let i = 0; i < 5; i++) {
       const space = await app.api.create({ title: `Pattern space ${i}`, tags: ["space"] });

@@ -329,6 +329,13 @@ Look at it, don't guess: `bun run screenshots:busy` (`dist/busy-screenshots/`) o
 
 - Every size in [Screen sizes](#screen-sizes): no sideways scroll (a board's own excepted), nothing clipped, no awkward empty margin.
 - Text containers handle short, average and very long content: truncate, clamp or `wrap-anywhere`; a flex child that truncates has `min-w-0`. A unit that must stay whole ("just now", "10 MB", `1/2`, a shortcut) is `whitespace-nowrap` or uses a non-breaking space. Badges on a line are one height and stay on one line.
+- **Small tweaks that break a layout**, each found in a screenshot and worth looking for:
+  - _Line height in a fixed height._ Every text size has a 1.5 line height; in a badge or chip of fixed height (`h-4`) it is taller than the box, so the text sits high. The badge takes `leading-none` and its text is checked centred.
+  - _A unit split by a wrap_ ("just" / "now", a count from its label): `whitespace-nowrap`, tested by measuring the text's own rectangles (a `Range`) over a sweep of widths, since where a line breaks moves with the width.
+  - _Items that wrap the layout along._ A row that can grow with the data (tag chips, properties, filters) is one line that fits (`TagChips` measures chips off screen), with the rest behind a picker; a value with as many forms as there are notes (`due:2026-12-01`) is never a chip. Look at it with a busy workspace, not a tidy one.
+  - _What gives way first in a squeezed badge._ The value is cut with an ellipsis and the word that says the state ("overdue") stays; the full text is in the title.
+  - _Same role, same height._ Badges and chips on one line share one height; compare their measured heights, not their look.
+  - _Many controls for one job._ Controls that choose what a view shows (properties, their highlight rules) are one chip with tabs, not a chip each, so a phone's toolbar doesn't take lines for them.
 - Numbers that line up or change are `tabular-nums`; the ellipsis is `…`, and a loading state ends with it ("Saving…").
 - An empty state renders something, never a broken box for an empty string or list.
 - A list past about 50 rows loads or virtualizes; no layout reads (`getBoundingClientRect` …) during render.

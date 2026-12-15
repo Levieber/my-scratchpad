@@ -39,9 +39,9 @@ describeE2E("view properties", () => {
     const list = page.getByRole("group", { name: "Properties in use" });
     await list.getByRole("button", { name: /^due/ }).click();
     await list.getByRole("button", { name: /^amount/ }).click();
-    await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Highlights", exact: true }).click();
-    const rules = page.getByRole("dialog", { name: "Highlight rules" });
+    // The same chip holds the highlight rules, on its other tab.
+    await page.getByRole("tab", { name: "Highlights" }).click();
+    const rules = page.getByRole("dialog", { name: "Properties and highlights" });
     for (const [at, when, label] of [
       [1, "due<today", "overdue"],
       [2, "due<=3d", "due soon"],
