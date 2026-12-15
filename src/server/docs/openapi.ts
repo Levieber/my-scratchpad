@@ -725,7 +725,7 @@ const listFilters = [
     in: "query",
     schema: { type: "string" },
     description:
-      "Full-text search. `author:<who>` and `#<tag>` narrow it, e.g. `#checklist #launch seo` or `author:agent`. `#status:*` is any value of a tag prefix, `#a|#b` either tag, a property's value compared (`#amount<0`, `#pages>=300`, `#due<2026-12-20`, `#amount<brl-100`: `<`, `<=`, `>`, `>=` with a date, a number or money; a number fits money in any currency, money only its own; a date may be `today`, `7d` or `-7d`) or a range of dates (`#date:this-week`, `this-month`, `last-month`, `this-year`; weeks start on Monday), `in:<page id or title>` the notes under a page at any depth (a title names the latest updated note with it; quote one with spaces), and a leading `-` excludes: `-#log`, `-author:human`. The retired `kind:reference` still reads as `#reference`, and `kind:note` as `-#reference`",
+      "Full-text search. `author:<who>` and `#<tag>` narrow it, e.g. `#checklist #launch seo` or `author:agent`. `#status:*` is any value of a tag prefix, `#a|#b` either tag, a property's value compared (`#amount<0`, `#pages>=300`, `#due<2026-12-20`, `#amount<brl-100`: `<`, `<=`, `>`, `>=` with a date, a number or money; a number fits money in any currency, money only its own; a date may be `today`, `7d` or `-7d`) a property's magnitude (`#abs(amount)>=100`, `#abs(amount)=20`, `#abs(amount)>=brl100`: `abs()` is the one function, `=` is allowed only with it; dates and text never match) or a range of dates (`#date:this-week`, `this-month`, `last-month`, `this-year`; weeks start on Monday), `in:<page id or title>` the notes under a page at any depth (a title names the latest updated note with it; quote one with spaces), and a leading `-` excludes: `-#log`, `-author:human`. The retired `kind:reference` still reads as `#reference`, and `kind:note` as `-#reference`",
   },
   {
     name: "kind",
@@ -1065,7 +1065,7 @@ export const openapi = {
             in: "query",
             schema: { type: "string" },
             description:
-              "Order by a property (the tags `<property>:<value>`), `-<property>` for descending: dates, then numbers, then money by currency code, then text; a note with several values sorts by the earliest, and notes without the property come last. Without it, the latest updated first, which also breaks ties",
+              "Order by a property (the tags `<property>:<value>`), `-<property>` for descending: dates, then numbers, then money by currency code, then text; a note with several values sorts by the earliest, and notes without the property come last. `abs(<property>)` or `-abs(<property>)` orders by magnitude, sign aside, keeping money grouped by currency; a date or text value counts as none. Without it, the latest updated first, which also breaks ties",
           },
           { name: "limit", in: "query", schema: { type: "integer", default: 50, maximum: 500 } },
           { name: "offset", in: "query", schema: { type: "integer", default: 0 } },

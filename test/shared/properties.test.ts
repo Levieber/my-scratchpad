@@ -8,6 +8,7 @@ import {
   matcherOf,
   parseCondition,
   propertyOf,
+  readSort,
   readValue,
   ruleFor,
   sortNotes,
@@ -77,6 +78,50 @@ describe("conditions", () => {
     expect(matches("due<today", "due:12")).toBe(false);
   });
 
+  test("abs compares a number's magnitude, whatever its sign", () => {
+    for (const tag of ["amount:20", "amount:-20", "amount:brl20", "amount:brl-20"])
+      expect(matches("abs(amount)=20", tag)).toBe(true);
+    expect(matches("abs(amount)=20", "amount:21")).toBe(false);
+    expect(matches("abs(amount)>20", "amount:-21")).toBe(true);
+    expect(matches("abs(amount)>20", "amount:-20")).toBe(false);
+    expect(matches("abs(amount)>=100", "amount:usd-100")).toBe(true);
+    expect(matches("abs(amount)<5", "amount:-4")).toBe(true);
+    expect(matches("abs(amount)<=5", "amount:-6")).toBe(false);
+    expect(matches("abs(amount)>0", "other:-6")).toBe(false);
+  });
+
+  test("abs given money matches that currency only", () => {
+    expect(matches("abs(amount)>=brl100", "amount:brl-100")).toBe(true);
+    expect(matches("abs(amount)>=brl100", "amount:usd-100")).toBe(false);
+    expect(matches("abs(amount)>=brl100", "amount:-100")).toBe(false);
+  });
+
+  test("abs ignores values that aren't numbers", () => {
+    expect(matches("abs(due)>0", "due:2026-12-19")).toBe(false);
+    expect(matches("abs(due)>=0", "due:soon")).toBe(false);
+  });
+
+  test("abs needs a number or money operand; a plain `=` stays a tag", () => {
+    for (const pattern of [
+      "abs(amount)>soon",
+      "abs(amount)>2026-12-20",
+      "abs(amount)>today",
+      "abs(amount)>",
+      "abs(amount)=",
+      "abs()>1",
+      "abs(a:b)>1",
+      "amount=20",
+      "a=b",
+    ])
+      expect(parseCondition(pattern)).toBeNull();
+  });
+
+  test("a half-typed abs comparison is not a tag", () => {
+    for (const pattern of ["abs(amount)>", "abs(amount)>=", "abs(amount)="])
+      expect(isHalfCondition(pattern)).toBe(true);
+    expect(isHalfCondition("abs(amount)=20")).toBe(false);
+  });
+
   test("ranges, the week starting on Monday", () => {
     // 2026-12-13 is a Sunday: its week is the 7th to the 13th.
     expect(matches("date:this-week", "date:2026-12-07")).toBe(true);
@@ -97,6 +142,55 @@ test("today is read in a time zone", () => {
   expect(dayIn("America/Sao_Paulo", now)).toBe("2026-12-12");
   expect(isTimeZone("Asia/Tokyo")).toBe(true);
   expect(isTimeZone("Mars/Olympus")).toBe(false);
+});
+
+describe("readSort", () => {
+  test("a property, or abs of one, either way round", () => {
+    expect(readSort("due")).toEqual({ by: "due", desc: false });
+    expect(readSort("-due")).toEqual({ by: "due", desc: true });
+    expect(readSort("abs(amount)")).toEqual({ by: "amount", desc: false, abs: true });
+    expect(readSort("-ABS(Amount)")).toEqual({ by: "amount", desc: true, abs: true });
+    for (const text of ["", "abs()", "abs(a:b)", "abs(a", "--due"])
+      expect(readSort(text)).toBeNull();
+  });
+});
+
+describe("sortNotes by abs", () => {
+  const notes = [
+    "none",
+    "amount:-30",
+    "amount:10",
+    "amount:brl-5",
+    "amount:brl40",
+    "amount:usd-1",
+    "amount:2026-01-01",
+  ].map((tag) => ({ tags: [tag] }));
+  const order = (desc: boolean) =>
+    sortNotes(notes, { by: "amount", desc, abs: true }).map((n) => n.tags[0]);
+
+  test("by magnitude, money still grouped by currency, notes without a number last", () => {
+    expect(order(false)).toEqual([
+      "amount:10",
+      "amount:-30",
+      "amount:brl-5",
+      "amount:brl40",
+      "amount:usd-1",
+      "none",
+      "amount:2026-01-01",
+    ]);
+  });
+
+  test("descending reverses values within each group", () => {
+    expect(order(true)).toEqual([
+      "amount:-30",
+      "amount:10",
+      "amount:brl40",
+      "amount:brl-5",
+      "amount:usd-1",
+      "none",
+      "amount:2026-01-01",
+    ]);
+  });
 });
 
 describe("sortNotes", () => {

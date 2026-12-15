@@ -58,6 +58,23 @@ describe("comparisons", () => {
     expect(data).toEqual({ count: 2 });
   });
 
+  test("abs compares magnitude, negates and joins an OR group", async () => {
+    await seed({
+      rent: ["amount:brl-1500"],
+      salary: ["amount:brl5000"],
+      coffee: ["amount:-20"],
+      tip: ["amount:20"],
+      refund: ["amount:usd-20"],
+      urgent: ["urgent"],
+    });
+    expect(await found("#abs(amount)>=100")).toEqual(["rent", "salary"]);
+    expect(await found("#abs(amount)>=brl100")).toEqual(["rent", "salary"]);
+    expect(await found("#abs(amount)=20")).toEqual(["coffee", "refund", "tip"]);
+    expect(await found("#abs(amount)=brl20")).toEqual([]);
+    expect(await found("-#abs(amount)>20")).toEqual(["coffee", "refund", "tip", "urgent"]);
+    expect(await found("#abs(amount)>=1000|#urgent")).toEqual(["rent", "salary", "urgent"]);
+  });
+
   test("relative dates are read in the time zone asked for, UTC without one", async () => {
     setSystemTime(new Date("2026-12-13T01:00:00Z"));
     await seed({ yesterday: ["due:2026-12-12"], today: ["due:2026-12-13"] });
@@ -106,6 +123,31 @@ describe("sort", () => {
     expect(await titles({ sort: "n", q: "ten" })).toEqual(["ten"]);
   });
 
+  test("by the magnitude of a property, ahead of its sign", async () => {
+    await seed({
+      none: [],
+      small: ["n:3"],
+      bigNegative: ["n:-30"],
+      mid: ["n:-10"],
+      day: ["n:2026-01-01"],
+    });
+    expect(await titles({ sort: "abs(n)" })).toEqual([
+      "small",
+      "mid",
+      "bigNegative",
+      "day",
+      "none",
+    ]);
+    expect(await titles({ sort: "-abs(n)" })).toEqual([
+      "bigNegative",
+      "mid",
+      "small",
+      "day",
+      "none",
+    ]);
+    expect(await titles({ sort: "-abs(n)", q: "#abs(n)<20" })).toEqual(["mid", "small"]);
+  });
+
   test("a negative limit or offset reads as none given, sorted or not", async () => {
     await seed({ ten: ["n:10"], two: ["n:2"], five: ["n:5"] });
     for (const sort of [{}, { sort: "n" }]) {
@@ -118,7 +160,7 @@ describe("sort", () => {
 
   test("a sort that names no property is refused", async () => {
     server = await testServer();
-    for (const sort of ["", "-", "--a", "a:b"]) {
+    for (const sort of ["", "-", "--a", "a:b", "abs()", "-abs(a:b)"]) {
       const res = await get(`/api/notes?${new URLSearchParams({ sort })}`);
       expect(res.status).toBe(400);
       expect(res.data).toMatchObject({ error: "invalidParam" });

@@ -77,14 +77,14 @@ const Search = tool(
     query: Schema.optional(
       described(
         Schema.String,
-        "Full-text search terms; omit to list recent notes. Also takes `author:agent` and `#tag` operators, `#status:*` (any value of a tag prefix), `#a|#b` (either tag), property comparisons `#amount<0`, `#pages>=300`, `#due<2026-12-20`, `#amount<brl-100`, `#due<today`, `#due<=7d` (within a week) and ranges `#date:this-week` / `this-month` / `last-month` / `this-year`, `in:<page id or title>` (under a page, at any depth) and a leading `-` to exclude (`-#log`, `-author:human`)",
+        "Full-text search terms; omit to list recent notes. Also takes `author:agent` and `#tag` operators, `#status:*` (any value of a tag prefix), `#a|#b` (either tag), property comparisons `#amount<0`, `#pages>=300`, `#due<2026-12-20`, `#amount<brl-100`, `#due<today`, `#due<=7d` (within a week), magnitude `#abs(amount)>=100` / `#abs(amount)=20` and ranges `#date:this-week` / `this-month` / `last-month` / `this-year`, `in:<page id or title>` (under a page, at any depth) and a leading `-` to exclude (`-#log`, `-author:human`)",
       ),
     ),
     ...searchFilters,
     sort: Schema.optional(
       described(
         Schema.String,
-        "Order by a property (`due`, or `-due` for descending): the tags `due:<value>`; notes without it come last",
+        "Order by a property (`due`, or `-due` for descending; `-abs(amount)` by magnitude, sign aside): the tags `due:<value>`; notes without it come last",
       ),
     ),
     limit,

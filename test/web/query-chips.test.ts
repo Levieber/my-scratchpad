@@ -42,6 +42,13 @@ describe("operatorChips", () => {
 });
 
 describe("operatorChips, property conditions", () => {
+  test("an abs comparison is a removable chip", () => {
+    expect(operatorChips("#abs(amount)>=100 -#abs(amount)=20")).toEqual([
+      { token: "#abs(amount)>=100", label: "#abs(amount)>=100", excluded: false },
+      { token: "-#abs(amount)=20", label: "#abs(amount)=20", excluded: true },
+    ]);
+  });
+
   test("a comparison or range is a chip; one half typed isn't", () => {
     expect(operatorChips("#due<today #date:this-week -#amount>=0 #pages<")).toEqual([
       { token: "#due<today", label: "#due<today", excluded: false },
