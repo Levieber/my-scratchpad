@@ -1,6 +1,6 @@
 // Pages of records: a page tagged `kind:record` holds entries (expenses, readings, logs) that stay
 // out of everyday lists. One rule here, read by the server for every client.
-import { hasRole } from "./roles";
+import { hasRole, roleTag } from "./roles";
 
 /** Whether `note` is a page of records. */
 export const isRecordPage = (note: { tags: readonly string[] }) => hasRole(note.tags, "record");
@@ -30,3 +30,9 @@ export const isEverydayList = (search: {
   search.under === undefined &&
   (search.parent === undefined || search.parent === "none") &&
   !search.shared;
+
+/** `tags` with the record role on or off, every other tag kept as it was. */
+export const withRecordRole = (tags: readonly string[], on: boolean) => [
+  ...tags.filter((t) => t.toLowerCase() !== roleTag("record")),
+  ...(on ? [roleTag("record")] : []),
+];

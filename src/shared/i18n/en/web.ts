@@ -196,6 +196,10 @@ export const web = {
     allNotes: "All notes",
     saveView: "Save view",
     noNotes: "No notes yet.",
+    makeRecords: "Make a page of records",
+    makeRecordsHint: "Keeps the notes under it out of everyday lists",
+    stopRecords: "Stop being a page of records",
+    stopRecordsHint: "Its notes show in lists again",
     includeRecords: "Include records",
     includeRecordsHint:
       "Also list the notes under pages tagged kind:record, which are left out of everyday lists",

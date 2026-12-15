@@ -50,13 +50,15 @@ function PageItem({ note: n, trail }: InTree & { note: Note }) {
   // A page of records opens onto no tree: its entries are counted, and a click lists them.
   const records = isRecordPage(n) && n.subpages > 0;
   const isPage = n.subpages > 0 && !records;
+  // Every entry at any depth, as the notes under the page are for the search `in:`.
+  const entries = useCount(records ? `in:${n.id}` : null);
   return (
     <>
       <NoteContextMenu note={n} className="min-w-0">
         <RailItem
           href={hrefOf({ page: "notes", q: "", layout: null, note: n.id })}
           icon={records ? <ListIcon /> : isPage ? <FolderIcon /> : <FileTextIcon />}
-          {...(records && { count: n.subpages })}
+          {...(records && entries !== undefined && { count: entries })}
           current={trail.at(-1)?.id === n.id}
           before={
             isPage ? (

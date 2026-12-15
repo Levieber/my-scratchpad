@@ -2,12 +2,14 @@ import {
   EllipsisIcon,
   ExternalLinkIcon,
   Link2Icon,
+  ListIcon,
   PinIcon,
   PinOffIcon,
   Trash2Icon,
 } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
+import { isRecordPage, withRecordRole } from "@/shared/records";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -27,7 +29,10 @@ import { usePinOf, usePinToggle } from "@/web/hooks/pins.hook";
 import { shareNote, useShareOf } from "@/web/hooks/shares.hook";
 import type { Note } from "@/web/lib/api";
 import { t } from "@/web/lib/lang";
+import { retag } from "@/web/lib/retag";
 import { hrefOf } from "@/web/lib/routes";
+import { session } from "@/web/lib/session";
+import { outbox } from "@/web/lib/storage";
 import { cn } from "@/web/lib/utils";
 
 function useNoteMenuActions(n: Note) {
@@ -37,6 +42,8 @@ function useNoteMenuActions(n: Note) {
       window.open(hrefOf({ page: "notes", note: n.id }), "_blank", "noopener,noreferrer");
     else if (action === "pin") togglePin(n);
     else if (action === "share") shareNote(n);
+    else if (action === "records")
+      retag(session, outbox, n, withRecordRole(n.tags, !isRecordPage(n)));
     else if (action === "delete") removeNote(n);
   };
 }
@@ -76,6 +83,15 @@ function NoteMenuItems({
         <Link2Icon />
         {shared ? t.notes.sharedLink : t.notes.shareEllipsis}
       </MenuItem>
+      <MenuItem value="records">
+        <ListIcon />
+        <span>
+          {isRecordPage(n) ? t.notes.stopRecords : t.notes.makeRecords}
+          <span className="block text-xs text-muted-foreground">
+            {isRecordPage(n) ? t.notes.stopRecordsHint : t.notes.makeRecordsHint}
+          </span>
+        </span>
+      </MenuItem>
       {children}
       <MenuItem value="delete" destructive>
         <Trash2Icon />
@@ -86,7 +102,7 @@ function NoteMenuItems({
 }
 
 /**
- * A note's menu: pin, share, delete. Its trigger is always visible, as on a phone; hidden until its
+ * A note's menu: pin, share, make a page of records, delete. Its trigger is always visible, as on a phone; hidden until its
  * `group/row` is hovered only on a wide screen with a mouse (desktop-mouse, index.css).
  */
 export function NoteMenu({

@@ -194,6 +194,10 @@ export const web: typeof en = {
     allNotes: "Todas as notas",
     saveView: "Salvar visualização",
     noNotes: "Nenhuma nota ainda.",
+    makeRecords: "Tornar uma página de registros",
+    makeRecordsHint: "Mantém as notas sob ela fora das listas do dia a dia",
+    stopRecords: "Deixar de ser uma página de registros",
+    stopRecordsHint: "Suas notas voltam a aparecer nas listas",
     includeRecords: "Incluir registros",
     includeRecordsHint:
       "Lista também as notas sob páginas com a tag kind:record, que ficam fora das listas do dia a dia",
