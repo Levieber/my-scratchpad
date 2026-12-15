@@ -59,7 +59,7 @@ describe("a shared note's page", () => {
     expect(linkPaths(linked).get("A")).toBe("/s/x");
     expect(leavesOut(linked)).toBe(false);
     expect(leavesOut(note({ body: "See [[A]] and [[B|b]]." }))).toBe(true);
-    const view = { key: "k", layout: null, options: {} };
+    const view = { ref: 0, layout: null, options: {} };
     expect(leavesOut(note({ embeds: [{ ...view, notes: [] }] }))).toBe(true);
     // A view showing some notes says nothing of how many others there were.
     const shown = {

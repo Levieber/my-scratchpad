@@ -1,7 +1,6 @@
 import { LockIcon } from "lucide-react";
 
-import { type Embed, embedKey, embedOptions } from "@/shared/embeds";
-import { mergeViewOptions, shownLayout, TABLE_COLUMNS } from "@/shared/layouts";
+import { shownLayout, TABLE_COLUMNS } from "@/shared/layouts";
 import { NoteLayout } from "@/web/components/notes/note-layout";
 import { NotesSortPicker } from "@/web/components/notes/sort-picker";
 import { ListMessage } from "@/web/components/shell/list-message";
@@ -12,9 +11,10 @@ import { sharedListed } from "@/web/lib/shared-note";
 import { cn } from "@/web/lib/utils";
 
 // A visitor isn't told who wrote a note.
-const COLUMNS = TABLE_COLUMNS.filter((c) => c !== "author");
+// Nor which tags a note has: only the ones the view displays are sent.
+const COLUMNS = TABLE_COLUMNS.filter((c) => c !== "author" && c !== "tags");
 
-const NONE: SharedNote["embeds"][number] = { key: "", layout: null, options: {}, notes: [] };
+const NONE: SharedNote["embeds"][number] = { ref: -1, layout: null, options: {}, notes: [] };
 
 /**
  * An embedded view on a shared note's page: the notes it shows that are shared too, in its layout,
@@ -22,22 +22,18 @@ const NONE: SharedNote["embeds"][number] = { key: "", layout: null, options: {},
  * were.
  */
 export function SharedEmbed({
-  embed,
   found,
   nested = false,
 }: {
-  embed: Embed;
-  found: SharedNote["embeds"];
+  found: SharedNote["embeds"][number] | undefined;
   nested?: boolean;
 }) {
-  const key = embedKey(embed);
-  const shown = found.find((e) => e.key === key) ?? NONE;
-  // What the block sets itself wins over its view's, which is all the server sends.
-  const options = usePageOptions(mergeViewOptions(shown.options, embedOptions(embed)));
-  const label = embed.view ?? embed.query ?? "";
+  // The server sends the options the block and its view settle on, and the layout.
+  const shown = found ?? NONE;
+  const options = usePageOptions(shown.options);
   return (
     <section
-      aria-label={t.notes.embeddedView(label)}
+      aria-label={t.visitor.embeddedView}
       className={cn(
         "min-w-0 rounded-lg border border-border bg-background p-2.5 text-base/normal max-wide:p-2",
         !nested && "my-3",
@@ -56,8 +52,7 @@ export function SharedEmbed({
             </div>
           )}
           <NoteLayout
-            // Blocks asking for the same notes share a key, so the block's own layout comes first.
-            layout={shownLayout(embed.layout ?? shown.layout).layout}
+            layout={shownLayout(shown.layout).layout}
             listed={sharedListed(shown.notes)}
             settings={{
               editable: false,

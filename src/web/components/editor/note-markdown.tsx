@@ -5,7 +5,6 @@
 import { Markdown } from "@tanstack/markdown/react";
 import { type ReactNode, useMemo } from "react";
 
-import type { ComponentBlock } from "@/shared/components";
 import {
   ComponentRenderer,
   elements,
@@ -15,7 +14,7 @@ import {
   TaskActions,
 } from "@/web/components/editor/markdown-elements";
 import { highlight } from "@/web/lib/highlight";
-import { readNote } from "@/web/lib/note-markdown";
+import { readNote, type RenderedBlock } from "@/web/lib/note-markdown";
 
 export function NoteMarkdown({
   body,
@@ -35,7 +34,7 @@ export function NoteMarkdown({
   /** Whether a link names no note yet, so following it starts one; absent, none is drawn missing. */
   isMissing?: ((target: string) => boolean) | undefined;
   /** Shows a registered component live; absent (or returning null), it stays a code block. */
-  renderComponent?: ((block: ComponentBlock) => ReactNode) | undefined;
+  renderComponent?: ((block: RenderedBlock) => ReactNode) | undefined;
 }) {
   const { document, editable } = useMemo(() => readNote(body), [body]);
   const actions = useMemo(

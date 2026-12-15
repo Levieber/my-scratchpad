@@ -9,11 +9,21 @@ import { autolinksExtension } from "@tanstack/markdown/extensions/autolinks";
 import { parseMarkdown } from "@tanstack/markdown/parser";
 
 import { inFences, tasks } from "@/shared/checklist";
-import { parseComponentBlock } from "@/shared/components";
+import { type ComponentBlock, parseComponentBlock } from "@/shared/components";
+import {
+  readPlaceholder,
+  SHARED_FENCE,
+  type SharedPlaceholder,
+} from "@/shared/shared-placeholders";
 import { noteLinks } from "@/web/lib/note-links";
 
 /** The element the document asks for in place of a task's checkbox. */
 export const TASK_TAG = "pad-task";
+
+/** What a component element holds: a block, or on a shared page the placeholder standing for one. */
+export type RenderedBlock =
+  | ComponentBlock
+  | { status: "placeholder"; placeholder: SharedPlaceholder };
 
 /** The element the document asks for in place of a registered component block. */
 export const COMPONENT_TAG = "pad-component";
@@ -26,7 +36,10 @@ export const COMPONENT_TAG = "pad-component";
 function embedComponents(blocks: BlockNode[]) {
   blocks.forEach((block, i) => {
     if (block.type === "code") {
-      const parsed = parseComponentBlock(block.lang, block.meta, block.value);
+      const placeholder = block.lang === SHARED_FENCE ? readPlaceholder(block.value) : null;
+      const parsed = placeholder
+        ? ({ status: "placeholder", placeholder } as const)
+        : parseComponentBlock(block.lang, block.meta, block.value);
       if (parsed.status !== "unknown")
         blocks[i] = {
           type: "component",

@@ -35,6 +35,7 @@ The HTTP API follows HTTP's standards so generic clients, caches, proxies and ag
 - **`If-Match` (RFC 9110 §13.1.1):** Every write that changes a live note (`PATCH /api/notes/{id}`, `DELETE /api/notes/{id}`, `POST /api/notes/{id}/append`, `POST /api/notes/{id}/replace`, `POST /api/notes/{id}/links/rename`) evaluates `If-Match` inside its write transaction and answers `412 noteChanged` when stale. `*` matches any existing version.
 - **`If-None-Match` (RFC 9110 §13.1.2):** `GET /api/notes/{id}` and every polled collection (`GET /api/notes`, `/api/notes/{id}/backlinks`, `/api/notes/{id}/links`, `/api/activity`, `/api/activity/count`, `/api/tags`, `/api/views`, `/api/trash`, `/api/pins`, `/api/spaces`, `/api/shares`) compare `If-None-Match` weakly (quoted, `W/"…"`, comma-separated lists, `*`) and answer `304` with `ETag` and `Cache-Control: private, no-cache` when nothing changed.
 - **No-store responses:** Secret or bulk downloads (`GET /api/shared/{token}`, `GET /api/export`, `GET /api/backups/{name}`) send `Cache-Control: no-store`.
+- **Shared pages name no search:** `GET /api/shared/{token}` replaces each component block of the body with a `pad-shared` placeholder keyed by `ref` to the resolved `embeds`, `stats` and `totals`, lists only shared notes (filtered before the limit), and sends each embedded note only the tags its view displays. The owner's queries, formulas and other tags never leave the server.
 
 ## Media types (RFC 9110 §8.3, RFC 6839)
 

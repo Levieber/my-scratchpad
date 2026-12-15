@@ -272,9 +272,9 @@ describeE2E("note components", () => {
     // Only the shared note appears in the nested pad-view; never the private one.
     await page.getByRole("link", { name: "Public launch task" }).waitFor();
     expect(await page.getByText("Private launch task").count()).toBe(0);
-    // Visitors cannot edit: broken blocks stay code blocks, not editor error callouts.
+    // Visitors cannot edit, and a broken block's text is the owner's: it shows as nothing.
     expect(await page.locator('[data-slot="pad-component-error"]').count()).toBe(0);
-    await page.locator("pre code", { hasText: "query = #pubcomp" }).waitFor();
+    expect(await page.getByText("query = #pubcomp").count()).toBe(0);
     expect(await violations(page)).toEqual([]);
   }, 30_000);
 

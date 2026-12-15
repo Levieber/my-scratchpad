@@ -431,6 +431,7 @@ export const web: typeof en = {
     failed: "Algo deu errado. Tente recarregar a página.",
     leftOut:
       "Algumas notas que esta linka ou mostra não foram compartilhadas. Peça a quem enviou este link que as compartilhe também.",
+    embeddedView: "Visualização incorporada",
     viewNotShared: "As notas desta visualização não foram compartilhadas.",
     notShared: "(não compartilhada)",
   },

@@ -253,7 +253,8 @@ describe("share links", () => {
         path: own.path,
         title: "Bake",
         body: "# Bake\n- [x] flour\n- [ ] oven",
-        tags: ["chores", "status:doing"],
+        // The board's columns come from its grouping; its search's tag stays out.
+        tags: ["status:doing"],
         progress: { done: 1, total: 2 },
         updated_at: task.updated_at,
       },
@@ -400,8 +401,8 @@ test("shared pages show only shared notes through pad-view v2, pad-stat and pad-
   // Only pubTodo is shared so far: pad-stat counts 1 todo and 0 doing; pad-view shows only pubTodo.
   const first = (await visit(hubShare.path)).data as SharedNote;
   expect(first.stats).toEqual([
-    { query: "#launch #status:todo", count: 1 },
-    { query: "#launch #status:doing", count: 0 },
+    { ref: 0, label: "Open", count: 1 },
+    { ref: 1, label: "Doing", count: 0 },
   ]);
   expect(first.embeds.map((e) => e.notes.map((n) => n.title))).toEqual([[], ["Public todo"]]);
 
@@ -409,8 +410,8 @@ test("shared pages show only shared notes through pad-view v2, pad-stat and pad-
   await share(pubDoing.id);
   const second = (await visit(hubShare.path)).data as SharedNote;
   expect(second.stats).toEqual([
-    { query: "#launch #status:todo", count: 1 },
-    { query: "#launch #status:doing", count: 1 },
+    { ref: 0, label: "Open", count: 1 },
+    { ref: 1, label: "Doing", count: 1 },
   ]);
   expect(second.embeds.map((e) => e.notes.map((n) => n.title))).toEqual([
     ["Public doing"],
@@ -498,4 +499,116 @@ test("a block's tz decides the day for a visitor and the owner alike", async () 
     const seen = (await visit(link.path + zone)).data as SharedNote;
     expect(seen.totals?.[0]?.answer?.totals[0]?.value).toEqual({ type: "number", number: 1 });
   }
+});
+
+describe("what a visitor never learns of the owner's searches and tags", () => {
+  test("unshared newer notes don't crowd shared older ones out of a view's limit", async () => {
+    const old: Note[] = [];
+    for (const n of [1, 2]) old.push(await post(`# Shared ${n}`, ["ledger"]));
+    for (const n of [1, 2, 3]) await post(`# Unshared ${n}`, ["ledger"]);
+    for (const note of old) await share(note.id);
+    const host = await post("```pad-view\nquery: #ledger\nlimit: 2\n```");
+    const { share: s } = await share(host.id);
+    const { embeds } = (await visit(s.path)).data as SharedNote;
+    expect(embeds[0]!.notes.map((n) => n.title).toSorted()).toEqual(["Shared 1", "Shared 2"]);
+  });
+
+  test("a shared host that matches its own search doesn't take a place from the limit", async () => {
+    const other = await post("# Other", ["pages"]);
+    await share(other.id);
+    const host = await post("# Host\n\n```pad-view\nquery: #pages\nlimit: 1\n```", ["pages"]);
+    const { share: s } = await share(host.id);
+    const { embeds } = (await visit(s.path)).data as SharedNote;
+    expect(embeds[0]!.notes.map((n) => n.title)).toEqual(["Other"]);
+  });
+
+  test("an embedded note keeps only the tags its view displays", async () => {
+    const note = await post("# Rent", [
+      "internal-audit",
+      "account:main",
+      "due:2026-01-05",
+      "amount:brl-10",
+      "status:todo",
+    ]);
+    await share(note.id);
+    const host = await post(
+      [
+        "```pad-view v2",
+        'query = "#internal-audit"',
+        'layout = "table"',
+        'properties = ["due"]',
+        "```",
+        "",
+        "```pad-view v2",
+        'query = "#internal-audit"',
+        'layout = "board"',
+        "```",
+        "",
+        "```pad-view v2",
+        'query = "#internal-audit"',
+        'layout = "list"',
+        "```",
+      ].join("\n"),
+    );
+    const { share: s } = await share(host.id);
+    const { embeds } = (await visit(s.path)).data as SharedNote;
+    expect(embeds.map((e) => e.notes[0]!.tags)).toEqual([["due:2026-01-05"], ["status:todo"], []]);
+  });
+
+  test("no component block's text reaches the visitor, whatever holds it", async () => {
+    const shown = await post("# Shown", ["secret-tag"]);
+    await share(shown.id);
+    const inner = ["```pad-stat", 'label = "Open"', 'query = "#secret-tag"', "```"].join("\n");
+    const host = await post(
+      [
+        "# Home",
+        "```pad-view",
+        "query: #secret-tag",
+        "```",
+        "- item",
+        "  ```pad-total",
+        'query = "#secret-tag"',
+        'total = "Sum = sum(secret-amount)"',
+        "  ```",
+        "> ```pad-view v2",
+        '> query = "#secret-tag"',
+        "> ```",
+        "```pad-form",
+        'query = "#secret-tag"',
+        "```",
+        "```pad-view v2",
+        "query = broken #secret-tag",
+        "```",
+        "```pad-row",
+        "[[items]]",
+        'type = "pad-stat"',
+        'label = "Row"',
+        'query = "#secret-tag"',
+        "```",
+        "~~~pad-view",
+        "query: #secret-tag",
+        "~~~",
+        "A closing paragraph, then a stat:",
+        inner,
+      ].join("\n"),
+    );
+    const { share: s } = await share(host.id);
+    const seen = (await visit(s.path)).data as SharedNote;
+    expect(JSON.stringify(seen)).not.toContain("secret-tag");
+    expect(JSON.stringify(seen)).not.toContain("secret-amount");
+    expect(seen.body.match(/```pad-shared/g)).toHaveLength(8);
+    expect(seen.body).toContain("# Home");
+  });
+
+  test("a note an embedded view lists comes without its component blocks", async () => {
+    const dashboard = await post("# Dash\n\n```pad-view\nquery: #hidden-query\n```\ntext", [
+      "board",
+    ]);
+    await share(dashboard.id);
+    const host = await post("```pad-view\nquery: #board\n```");
+    const { share: s } = await share(host.id);
+    const seen = (await visit(s.path)).data as SharedNote;
+    expect(seen.embeds[0]!.notes[0]!.body).not.toContain("hidden-query");
+    expect(seen.embeds[0]!.notes[0]!.body).toContain("text");
+  });
 });

@@ -8,12 +8,11 @@ import * as Effect from "effect/Effect";
 import type { ShareRow } from "@/server/storage/shares";
 import type { Store } from "@/server/storage/store";
 import {
+  type NestableComponent,
+  type PadStatData,
   type PadTotalData,
   type ParsedComponent,
   parseComponentBlock,
-  statQueriesIn,
-  totalKey,
-  totalsIn,
   viewsIn,
 } from "@/shared/components";
 import {
@@ -24,14 +23,25 @@ import {
   type SharePreview,
   type View,
 } from "@/shared/domain";
-import { type Embed, embedKey, embedOptions } from "@/shared/embeds";
+import { type Embed, embedOptions } from "@/shared/embeds";
 import type { TotalsAnswer } from "@/shared/formula";
-import { isObject, mergeViewOptions, readTotalLines } from "@/shared/layouts";
+import {
+  DEFAULT_GROUP_BY,
+  isObject,
+  mergeViewOptions,
+  readHighlightRules,
+  readPropertyNames,
+  readTotalLines,
+  shownLayout,
+} from "@/shared/layouts";
 import { sameTitle, targetsIn, withoutIds } from "@/shared/links";
 import { sharePath } from "@/shared/pages";
+import { parseWhen, propertyOf } from "@/shared/properties";
+import { type SharedPlaceholder, placeholderText } from "@/shared/shared-placeholders";
 import { sortOfOption, sortText } from "@/shared/sorting";
 
 import { readListQuery } from "./http";
+import { withoutComponents, withPlaceholders } from "./shared-body";
 import { totalsFor } from "./totals";
 
 type Shares = Store["Service"];
@@ -92,19 +102,19 @@ const embedded = (
       Effect.gen(function* () {
         const view = embed.view ? views.find((v) => sameTitle(v.name, embed.view!)) : undefined;
         const query = embed.query ?? view?.query;
-        const shown = {
-          key: embedKey(embed),
-          layout: embed.layout ?? view?.layout ?? null,
-          options: layoutOptions(view),
-        };
+        const options = mergeViewOptions(layoutOptions(view), embedOptions(embed));
+        const shown = { layout: embed.layout ?? view?.layout ?? null, options };
         if (query === undefined)
           return { ...shown, totals: null as TotalsAnswer | null, notes: [] as Note[] };
         const zone = embed.tz ?? timeZone;
-        const search = new URLSearchParams({ q: query, limit: String(embed.limit), tz: zone });
+        // One more than it shows: the host, which a view of its own page matches, is left out after.
+        const search = new URLSearchParams({
+          q: query,
+          limit: String(embed.limit + 1),
+          tz: zone,
+        });
         // Its order is the block's, else its view's, taken over every shared note it finds.
-        const sort = sortOfOption(
-          mergeViewOptions(layoutOptions(view), embedOptions(embed))["sort"],
-        );
+        const sort = sortOfOption(options["sort"]);
         if (sort) search.set("sort", sortText(sort));
         // A search the server can't read shows nothing here, as a failed embed does in the app.
         const listed = yield* Effect.orElseSucceed(
@@ -114,7 +124,11 @@ const embedded = (
           () => [] as Note[],
         );
         const totals = onlyShared ? yield* sharedTotals(store, query, zone, embed, view) : null;
-        return { ...shown, totals, notes: listed.filter((n) => n.id !== note.id) };
+        return {
+          ...shown,
+          totals,
+          notes: listed.filter((n) => n.id !== note.id).slice(0, embed.limit),
+        };
       }),
     );
   });
@@ -148,30 +162,53 @@ const sharedTotals = (
   return Effect.orElseSucceed(totalsFor(store, search, true), () => null);
 };
 
-/** The `pad-total` cards of a shared note, each over shared notes only. */
-const sharedTotalCards = (store: Shares, cards: readonly PadTotalData[], timeZone: string) =>
-  Effect.forEach(cards, (card) => {
-    const search = new URLSearchParams({ q: card.query, tz: card.tz ?? timeZone });
-    search.append("total", card.total);
-    if (card.group) search.set("group", card.group);
-    return Effect.map(
-      Effect.orElseSucceed(totalsFor(store, search, true), () => null),
-      (answer) => ({ key: totalKey(card), answer }),
-    );
-  });
+/** A `pad-total` of a shared note: its figures over shared notes only. */
+const sharedTotalCard = (store: Shares, card: PadTotalData, timeZone: string) => {
+  const search = new URLSearchParams({ q: card.query, tz: card.tz ?? timeZone });
+  search.append("total", card.total);
+  if (card.group) search.set("group", card.group);
+  return Effect.orElseSucceed(totalsFor(store, search, true), () => null);
+};
 
-/** Counts only shared notes matching each `pad-stat` query in a shared note. */
-const sharedStats = (store: Shares, queries: readonly string[], timeZone: string) =>
-  Effect.forEach(queries, (query) =>
-    Effect.gen(function* () {
-      const search = new URLSearchParams({ q: query, tz: timeZone });
-      const count = yield* Effect.orElseSucceed(
-        Effect.flatMap(readListQuery(search), (q) => store.count({ ...q, shared: true })),
-        () => 0,
-      );
-      return { query, count };
-    }),
+/** How many shared notes match a `pad-stat` of a shared note. */
+const sharedStat = (store: Shares, stat: PadStatData, timeZone: string) =>
+  Effect.orElseSucceed(
+    Effect.flatMap(readListQuery(new URLSearchParams({ q: stat.query, tz: timeZone })), (q) =>
+      store.count({ ...q, shared: true }),
+    ),
+    () => 0,
   );
+
+/**
+ * Which tags of a note an embedded view displays, so a visitor gets those and no other: the
+ * ones its grouping reads (a board's columns, a month's date), the properties it shows, sorts by
+ * or highlights, and nothing the view doesn't ask for (the plain tags of a card, a table's tags
+ * column). A grouping counts for a board or sections, and for a highlight rule, which skips a
+ * note that is done.
+ */
+export function shownTags(layout: string | null, options: Record<string, unknown>) {
+  const names = new Set(readPropertyNames(options["properties"]));
+  const sort = sortOfOption(options["sort"]);
+  if (sort) names.add(sort.by);
+  const rules = readHighlightRules(options["highlight"]);
+  for (const rule of rules) {
+    const condition = parseWhen(rule.when);
+    if (condition) names.add(condition.name);
+  }
+  const grouped = ["board", "sections"].includes(shownLayout(layout).layout) || rules.length > 0;
+  const group: Record<string, unknown> = isObject(options["groupBy"])
+    ? options["groupBy"]
+    : DEFAULT_GROUP_BY;
+  const groupTags = new Set(Array.isArray(group["tags"]) ? group["tags"] : []);
+  const groupHas = (tag: string) => {
+    if (!grouped) return false;
+    if (group["by"] === "prefix")
+      return typeof group["prefix"] === "string" && tag.startsWith(group["prefix"]);
+    if (group["by"] === "tags") return groupTags.has(tag);
+    return group["by"] === "month" && propertyOf(tag)?.name === group["property"];
+  };
+  return (tag: string) => groupHas(tag) || names.has(propertyOf(tag)?.name ?? "");
+}
 
 const distinct = (lists: { notes: Note[] }[]) => [
   ...new Map(lists.flatMap((l) => l.notes).map((n) => [n.id, n])).values(),
@@ -212,17 +249,61 @@ export const sharePreview = (store: Shares, id: string, origin: string, timeZone
   });
 
 /**
- * `GET /api/shared/:token`: the note, the notes each embedded view shows that are shared too,
- * shared-only counts for each `pad-stat`, and the links that name a shared note. The rest stay
- * out: a visitor learns nothing of a note nobody shared, not even that it is there.
+ * `GET /api/shared/:token`: the note, with each component block of its body replaced by a
+ * placeholder; the notes each embedded view shows that are shared too, shared-only counts and
+ * totals, and the links that name a shared note. The rest stay out: a visitor learns nothing of a
+ * note nobody shared, not even that it is there.
  */
 export const sharedNote = (store: Shares, token: string, timeZone: string) =>
   Effect.gen(function* () {
     const note = yield* store.sharedNote(token);
-    const components = componentsIn(note.body);
-    const lists = yield* embedded(store, note, viewsIn(components), timeZone, true);
-    const stats = yield* sharedStats(store, statQueriesIn(components), timeZone);
-    const totals = yield* sharedTotalCards(store, totalsIn(components), timeZone);
+    // Each leaf component gets a ref in document order; a row is a placeholder of its items' refs.
+    const leaves: { ref: number; component: NestableComponent }[] = [];
+    const leaf = (component: NestableComponent): number => {
+      leaves.push({ ref: leaves.length, component });
+      return leaves.length - 1;
+    };
+    const stripped = withPlaceholders(note.body, (component) => {
+      const kinds = { "pad-view": "view", "pad-stat": "stat", "pad-total": "total" } as const;
+      let placeholder: SharedPlaceholder = { kind: "hidden" };
+      if (component?.type === "pad-row")
+        placeholder = { kind: "row", refs: component.data.items.map(leaf) };
+      else if (component && component.type !== "pad-form")
+        placeholder = { kind: kinds[component.type], ref: leaf(component) };
+      return placeholderText(placeholder);
+    });
+    const views = leaves.flatMap((l) =>
+      l.component.type === "pad-view" ? [{ ...l, data: l.component.data }] : [],
+    );
+    const lists = yield* embedded(
+      store,
+      note,
+      views.map((v) => v.data),
+      timeZone,
+      true,
+    );
+    const stats = yield* Effect.forEach(
+      leaves.flatMap((l) =>
+        l.component.type === "pad-stat" ? [{ ref: l.ref, data: l.component.data }] : [],
+      ),
+      ({ ref, data }) =>
+        Effect.map(sharedStat(store, data, timeZone), (count) => ({
+          ref,
+          label: data.label,
+          count,
+        })),
+    );
+    const totals = yield* Effect.forEach(
+      leaves.flatMap((l) =>
+        l.component.type === "pad-total" ? [{ ref: l.ref, data: l.component.data }] : [],
+      ),
+      ({ ref, data }) =>
+        Effect.map(sharedTotalCard(store, data, timeZone), (answer) => ({
+          ref,
+          label: data.label ?? null,
+          answer,
+        })),
+    );
     // The links of the note and of the notes an embedded view shows, read for the ids they name.
     const own = targetsIn(note.body);
     const resolvedAll = yield* store.resolveLinks([
@@ -247,17 +328,34 @@ export const sharedNote = (store: Shares, token: string, timeZone: string) =>
     return {
       title: note.title,
       // A link by id to a note that isn't shared reads as its label alone, not a link: its id stays out too.
-      body: hideUnshared(note.body),
+      body: hideUnshared(stripped.body),
       updated_at: note.updated_at,
-      embeds: lists.map(({ notes, ...shown }) => ({
-        ...shown,
-        notes: notes.flatMap((n) => {
-          const path = pathOf(n.id);
-          if (!path) return [];
-          const { title, body, tags, progress, updated_at } = n;
-          return [{ path, title, body: hideUnshared(body), tags, progress, updated_at }];
-        }),
-      })),
+      embeds: lists.map(({ notes, options, layout, totals: shownTotals }, i) => {
+        const keep = shownTags(layout, options);
+        // The formulas of its totals are the owner's; the answer is what a visitor is shown.
+        const { totals: _formulas, ...visible } = options;
+        return {
+          ref: views[i]!.ref,
+          layout,
+          options: visible,
+          totals: shownTotals,
+          notes: notes.flatMap((n) => {
+            const path = pathOf(n.id);
+            if (!path) return [];
+            const { title, body, progress, updated_at } = n;
+            return [
+              {
+                path,
+                title,
+                body: hideUnshared(withoutComponents(body)),
+                tags: n.tags.filter(keep),
+                progress,
+                updated_at,
+              },
+            ];
+          }),
+        };
+      }),
       stats,
       totals,
       links: [...resolved].flatMap(([target, id]) => {

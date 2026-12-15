@@ -16,7 +16,8 @@ function StatBody({
   count,
 }: {
   label: string;
-  query: string;
+  /** The search it counts; a visitor isn't shown it. */
+  query: string | null;
   count: number | undefined;
 }) {
   const formatted = count === undefined ? "…" : count.toLocaleString(locale);
@@ -26,9 +27,11 @@ function StatBody({
         <span className="truncate text-label font-semibold tracking-wider text-muted-foreground uppercase">
           {label}
         </span>
-        <span className="truncate font-mono text-xs text-muted-foreground wide:order-3">
-          {query}
-        </span>
+        {query !== null && (
+          <span className="truncate font-mono text-xs text-muted-foreground wide:order-3">
+            {query}
+          </span>
+        )}
       </div>
       <span className="shrink-0 text-2xl font-bold text-foreground tabular-nums wide:order-2">
         {formatted}
@@ -61,24 +64,22 @@ export function StatCard({ stat, nested = false }: { stat: PadStatData; nested?:
   );
 }
 
-/** A read-only `pad-stat` card on a shared page: counts only shared notes matching its query. */
+/** A read-only `pad-stat` card on a shared page: counts only shared notes, as the server did. */
 export function SharedStatCard({
-  stat,
   found,
   nested = false,
 }: {
-  stat: PadStatData;
-  found: SharedNote["stats"];
+  found: SharedNote["stats"][number] | undefined;
   nested?: boolean;
 }) {
-  const count = found.find((entry) => entry.query === stat.query)?.count ?? 0;
+  const label = found?.label ?? "";
   return (
     <section
       data-slot="pad-stat"
-      aria-label={t.components.statRegion(stat.label)}
+      aria-label={t.components.statRegion(label)}
       className={cn(CARD, !nested && "my-3")}
     >
-      <StatBody label={stat.label} query={stat.query} count={count} />
+      <StatBody label={label} query={null} count={found?.count ?? 0} />
     </section>
   );
 }
