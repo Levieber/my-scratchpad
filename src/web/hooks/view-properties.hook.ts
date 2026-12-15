@@ -9,6 +9,7 @@ import {
   readDeadline,
   readProperties,
   todayIn,
+  withDeadline,
 } from "@/web/lib/view-properties";
 
 /** The properties the layout shows and its deadline, with the day it is in this device's zone. */
@@ -20,7 +21,7 @@ export function usePropertyContext(): PropertyContext {
   const groupBy = options.get("groupBy");
   return useMemo(
     () => ({
-      properties: readProperties(stored),
+      properties: withDeadline(readProperties(stored), deadline),
       deadline,
       groupBy: readGroupBy(groupBy),
       today: todayIn(zone),

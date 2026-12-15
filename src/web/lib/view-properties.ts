@@ -1,7 +1,14 @@
 // What a view's `properties` and `deadline` options (shared/domain.ts LAYOUT_OPTIONS) show of a
 // note: each property's value as text, and where a deadline stands. Pure, so tested without React.
 import { type GroupBy, inDoneGroup } from "@/shared/layouts";
-import { dayIn, deadlineOf, deviceTimeZone, readValue, valueOf } from "@/shared/properties";
+import {
+  dayIn,
+  deadlineOf,
+  deviceTimeZone,
+  propertyOf,
+  readValue,
+  valueOf,
+} from "@/shared/properties";
 import type { Note } from "@/web/lib/api";
 import { locale } from "@/web/lib/lang";
 
@@ -10,6 +17,10 @@ export const readProperties = (stored: unknown): string[] =>
   Array.isArray(stored)
     ? [...new Set(stored.filter((p): p is string => typeof p === "string" && p !== ""))]
     : [];
+
+/** The properties a view shows: its own, and its deadline's, which has to show to be flagged. */
+export const withDeadline = (properties: readonly string[], deadline: string | null) =>
+  deadline && !properties.includes(deadline) ? [...properties, deadline] : [...properties];
 
 /** The deadline's property name, or null. */
 export const readDeadline = (stored: unknown): string | null =>
@@ -56,6 +67,10 @@ export type ShownProperty = {
   state: "overdue" | "close" | null;
 };
 
+/** `tags` without the properties a view shows, which it says in their own values. */
+export const withoutShown = (tags: readonly string[], shown: readonly string[]) =>
+  shown.length ? tags.filter((tag) => !shown.includes(propertyOf(tag)?.name ?? "")) : tags;
+
 /** One property of a note as shown, or null when the note has no value for it. */
 export function shownProperty(
   note: Pick<Note, "tags" | "progress">,
@@ -66,7 +81,8 @@ export function shownProperty(
   if (raw === undefined || raw === null) return null;
   const state =
     name === context.deadline && !inDoneGroup(note, context.groupBy)
-      ? deadlineOf(note.tags, name, context.today)
+      ? // The value shown is the one that is judged, when a note has the property twice.
+        deadlineOf([`${name}:${raw}`], name, context.today)
       : null;
   return { name, ...formatValue(raw), state };
 }

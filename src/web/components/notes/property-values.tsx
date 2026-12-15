@@ -1,3 +1,4 @@
+import { MetaBadge } from "@/web/components/shell/meta-badge";
 import { usePropertyContext } from "@/web/hooks/view-properties.hook";
 import type { Note } from "@/web/lib/api";
 import { t } from "@/web/lib/lang";
@@ -5,24 +6,22 @@ import { cn } from "@/web/lib/utils";
 import { type ShownProperty, shownProperties } from "@/web/lib/view-properties";
 
 /**
- * A value of the deadline property, coloured by where it stands. The words are for those who
- * can't see the colour.
+ * A value of the deadline property, with where it stands said in words (a badge) as well as in
+ * colour: overdue and close read apart without telling reds from each other.
  */
 export function PropertyValue({ shown }: { shown: ShownProperty }) {
   return (
-    <span
-      data-deadline={shown.state ?? undefined}
-      className={cn(
-        shown.state === "overdue" && "font-medium text-destructive",
-        shown.state === "close" && "font-medium text-accent-foreground",
-      )}
-    >
-      {shown.text}
+    <span data-deadline={shown.state ?? undefined}>
+      <span className={cn(shown.state === "overdue" && "font-medium text-destructive")}>
+        {shown.text}
+      </span>
       {shown.state && (
-        <span className="sr-only">
-          {" "}
-          ({shown.state === "overdue" ? t.properties.overdue : t.properties.dueSoon})
-        </span>
+        <MetaBadge
+          variant={shown.state === "overdue" ? "destructive" : "secondary"}
+          className="ml-1.5 align-middle"
+        >
+          {shown.state === "overdue" ? t.properties.overdue : t.properties.dueSoon}
+        </MetaBadge>
       )}
     </span>
   );

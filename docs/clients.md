@@ -107,7 +107,7 @@ How a view is shown (`options` on a view, `LAYOUT_OPTIONS` in `src/shared/domain
 | `properties`       | the Properties picker                     | `properties`     |
 | `deadline`         | the Properties picker: Deadline           | `deadline`       |
 
-`properties` lists the property names a view shows, in order (a column each in a table, a labelled value on cards and rows); `deadline` names a date property highlighted when within 3 days (close) or past (overdue), but only where that property is shown, and never on a note in the view's "done" group (`inDoneGroup` in `src/shared/layouts.ts`: `<prefix>done`, a `done` tag, or a finished checklist; a view with no grouping uses the status board's). Only TOML `pad-view` blocks take them: the legacy `key: value` format is closed to new options.
+`properties` lists the property names a view shows, in order (a column each in a table, a labelled value on cards and rows); `deadline` names a date property highlighted when within 3 days (close) or past (overdue) and shown even when `properties` doesn't list it, never on a note in the view's "done" group (`inDoneGroup` in `src/shared/layouts.ts`: `<prefix>done`, a `done` tag, or a finished checklist; a view with no grouping uses the status board's). Only TOML `pad-view` blocks take them: the legacy `key: value` format is closed to new options.
 
 ## Data and the server
 

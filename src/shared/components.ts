@@ -412,7 +412,7 @@ const padViewEntry: RegistryEntry<"pad-view"> = {
       type: "string",
       required: false,
       description:
-        'A date property (e.g. `"due"`) highlighted when close (within 3 days) or overdue, except on notes in a "done" group; it must also be in `properties` to show. `""` takes the saved view\'s away.',
+        'A date property (e.g. `"due"`) highlighted when close (within 3 days) or overdue, except on notes in a "done" group; it shows even when `properties` does not list it. `""` takes the saved view\'s away.',
     },
   ],
   examples: [

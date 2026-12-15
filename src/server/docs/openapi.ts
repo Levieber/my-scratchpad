@@ -225,6 +225,16 @@ const viewOptions = {
         },
       },
     },
+    properties: {
+      type: "array",
+      items: { type: "string" },
+      description: `every layout that shows notes (since layouts v4): the property names it shows, in order, a column each in a table and a labelled value on cards and rows. A list replaces the old one`,
+    },
+    deadline: {
+      type: "string",
+      description:
+        "every layout that shows notes (since layouts v4): a date property, shown even when `properties` doesn't list it, highlighted close (within 3 days, today included) or overdue (past), except on notes in the view's \"done\" group (`<prefix>done` of its grouping, a `done` tag, or a finished checklist; the status board's without a grouping)",
+    },
     rowsBy: {
       type: "string",
       enum: ROWS_BY,

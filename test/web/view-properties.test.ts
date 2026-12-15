@@ -7,6 +7,8 @@ import {
   readProperties,
   shownProperties,
   shownProperty,
+  withDeadline,
+  withoutShown,
 } from "@/web/lib/view-properties";
 
 const note = (tags: string[], done = 0, total = 0) => ({ tags, progress: { done, total } });
@@ -51,5 +53,17 @@ describe("view properties", () => {
     expect(shownProperty(note(["due:2026-05-01", "status:doing"]), "due", context)?.state).toBe(
       "overdue",
     );
+  });
+
+  test("the deadline is shown even when the view doesn't list it", () => {
+    expect(withDeadline(["amount"], "due")).toEqual(["amount", "due"]);
+    expect(withDeadline(["due", "amount"], "due")).toEqual(["due", "amount"]);
+    expect(withDeadline(["amount"], null)).toEqual(["amount"]);
+  });
+
+  test("tags of the properties shown aren't repeated in a tag list", () => {
+    const tags = ["launch", "due:2026-05-10", "amount:12", "status:doing"];
+    expect(withoutShown(tags, ["due", "amount"])).toEqual(["launch", "status:doing"]);
+    expect(withoutShown(tags, [])).toEqual(tags);
   });
 });

@@ -22,7 +22,7 @@ import { SectionLabel } from "@/web/components/shell/section-label";
 import type { Listed } from "@/web/hooks/listed.hook";
 import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
-import { readProperties } from "@/web/lib/view-properties";
+import { readDeadline, readProperties, withDeadline } from "@/web/lib/view-properties";
 
 /**
  * The notes as a table, sorted by a column header (kept in the view's `options.sort`). Sorts
@@ -33,7 +33,9 @@ export function NoteTable({ listed }: { listed: Listed }) {
   const { top, rest, currentId } = listed;
   const { editable, columns: shown } = useLayoutSettings();
   const data = useMemo(() => [...top, ...rest], [top, rest]);
-  const [properties] = useLayoutOption("properties", readProperties);
+  const [chosen] = useLayoutOption("properties", readProperties);
+  const [deadline] = useLayoutOption("deadline", readDeadline);
+  const properties = useMemo(() => withDeadline(chosen, deadline), [chosen, deadline]);
   const columns = useMemo(() => columnsFor(shown, properties), [shown, properties]);
   const numeric = useMemo(() => numericProperties(properties, data), [properties, data]);
   const [sort, setSort] = useLayoutOption(
@@ -126,7 +128,10 @@ export function NoteTable({ listed }: { listed: Listed }) {
                       className={cn(
                         "border-b border-border px-3 py-2.5 align-top",
                         cell.column.id === "title" ? "min-w-48" : "text-muted-foreground",
-                        cell.column.id === "updated" && "whitespace-nowrap",
+                        // A date or an amount reads as one piece.
+                        (cell.column.id === "updated" ||
+                          propertyOfColumn(cell.column.id) !== null) &&
+                          "whitespace-nowrap",
                         numeric.has(propertyOfColumn(cell.column.id) ?? "") &&
                           "text-right tabular-nums",
                       )}

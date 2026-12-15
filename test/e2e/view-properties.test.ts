@@ -11,24 +11,24 @@ const day = (offset: number) =>
 describeE2E("view properties", () => {
   const app = useApp();
 
-  const seed = async () => {
+  const seed = async (suffix = "") => {
     await app.api.create({
-      title: "Late invoice",
+      title: `Late invoice${suffix}`,
       body: "x",
       tags: ["ledger", "amount:brl-250", `due:${day(-30)}`, "status:doing"],
     });
     await app.api.create({
-      title: "Soon invoice",
+      title: `Soon invoice${suffix}`,
       body: "x",
       tags: ["ledger", "amount:brl-80", `due:${day(1)}`, "status:doing"],
     });
     await app.api.create({
-      title: "Far invoice",
+      title: `Far invoice${suffix}`,
       body: "x",
       tags: ["ledger", "amount:brl-10", `due:${day(60)}`, "status:todo"],
     });
     await app.api.create({
-      title: "Paid invoice",
+      title: `Paid invoice${suffix}`,
       body: "x",
       tags: ["ledger", "amount:brl-5", `due:${day(-30)}`, "status:done"],
     });
@@ -72,12 +72,16 @@ describeE2E("view properties", () => {
   });
 
   test("the list shows each property as a labelled value, the deadline highlighted", async () => {
-    await seed();
+    await seed(" list");
     const page = await app.open(1280, "/?q=%23ledger");
     await choose(page);
-    const late = row(page, "Late invoice").last();
+    const late = row(page, "Late invoice list");
     await eventually(async () => expect(await late.textContent()).toContain("amount"));
     expect(await late.locator("[data-deadline=overdue]").count()).toBe(1);
-    expect(await row(page, "Paid invoice").last().locator("[data-deadline]").count()).toBe(0);
+    // Said in words as well as colour, and not repeated as tags.
+    expect(await late.textContent()).toContain("overdue");
+    expect(await row(page, "Soon invoice list").textContent()).toContain("due soon");
+    expect(await late.textContent()).not.toContain("#due:");
+    expect(await row(page, "Paid invoice list").locator("[data-deadline]").count()).toBe(0);
   });
 });
