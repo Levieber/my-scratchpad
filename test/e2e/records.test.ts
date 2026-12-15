@@ -41,6 +41,15 @@ describeE2E("pages of records", () => {
     await dialog.getByRole("button", { name: "Cancel" }).click();
   });
 
+  test("Home's recent notes leave the entries out", async () => {
+    const book = await app.api.create({ title: "Readings log", body: "", tags: ["kind:record"] });
+    await app.api.create({ title: "Reading entry", body: "", parent_id: book.id });
+    await app.api.create({ title: "Plain recent", body: "" });
+    const page = await app.open(1280, "/");
+    await page.getByText("Plain recent").first().waitFor();
+    expect(await page.getByText("Reading entry").count()).toBe(0);
+  });
+
   test("a note's menu makes it a page of records, and takes it back", async () => {
     const note = await app.api.create({ title: "Readings", body: "" });
     const page = await app.open(1280, "/notes");

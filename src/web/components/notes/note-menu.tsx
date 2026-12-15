@@ -83,6 +83,7 @@ function NoteMenuItems({
         <Link2Icon />
         {shared ? t.notes.sharedLink : t.notes.shareEllipsis}
       </MenuItem>
+      {children}
       <MenuItem value="records">
         <ListIcon />
         <span>
@@ -92,7 +93,6 @@ function NoteMenuItems({
           </span>
         </span>
       </MenuItem>
-      {children}
       <MenuItem value="delete" destructive>
         <Trash2Icon />
         {t.common.delete}
