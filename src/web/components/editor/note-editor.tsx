@@ -2,8 +2,11 @@
 // richer editor later is one more mode here rather than a change to them.
 import { lazy, Suspense, useCallback, useMemo } from "react";
 
+import { setInputValue } from "@/shared/block-inputs";
+import { componentsInBody, inputsIn } from "@/shared/components";
 import { WriteView } from "@/web/components/editor/write-view";
 import { renderLiveComponent } from "@/web/components/notes/note-components";
+import { type NoteInputs, NoteInputsContext } from "@/web/components/notes/note-inputs";
 import { openLink, useNoteLinks } from "@/web/hooks/pages.hook";
 import { toggleTask } from "@/web/lib/checklist-edit";
 import type { EditorMode } from "@/web/lib/editor-session";
@@ -41,6 +44,19 @@ function ReadView({ value, onChange, readOnly, noteId }: NoteEditorProps) {
     },
     [value, onChange],
   );
+  const noteInputs = useMemo<NoteInputs>(
+    () => ({
+      inputs: inputsIn(componentsInBody(value)),
+      set: readOnly
+        ? null
+        : (name, next) => {
+            const body = setInputValue(value, name, next);
+            if (body !== null) onChange(body);
+            return body !== null;
+          },
+    }),
+    [value, onChange, readOnly],
+  );
   const renderComponent = useMemo(
     () => renderLiveComponent(!readOnly, noteId ?? ""),
     [readOnly, noteId],
@@ -49,13 +65,15 @@ function ReadView({ value, onChange, readOnly, noteId }: NoteEditorProps) {
     <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4 text-base/[1.6] wrap-break-word max-wide:px-3.5 max-wide:py-3">
       {value.trim() ? (
         <Suspense fallback={<p className="text-xs text-muted-foreground">{t.common.loading}</p>}>
-          <NoteMarkdown
-            body={value}
-            onToggle={readOnly ? undefined : toggle}
-            onOpenLink={links?.follow ?? followLink}
-            isMissing={links?.isMissing}
-            renderComponent={renderComponent}
-          />
+          <NoteInputsContext.Provider value={noteInputs}>
+            <NoteMarkdown
+              body={value}
+              onToggle={readOnly ? undefined : toggle}
+              onOpenLink={links?.follow ?? followLink}
+              isMissing={links?.isMissing}
+              renderComponent={renderComponent}
+            />
+          </NoteInputsContext.Provider>
         </Suspense>
       ) : (
         <p className="text-muted-foreground">{t.editor.nothingYet}</p>

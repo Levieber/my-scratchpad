@@ -59,6 +59,8 @@ export type HighlightIcon = (typeof HIGHLIGHT_ICONS)[number];
  */
 export type HighlightRule = {
   when: string;
+  /** With a formula `when` (`= amount_brl > alert`): the property or formula whose value is coloured. */
+  on?: string;
   tone: HighlightTone;
   label: string;
   style?: HighlightStyle;
@@ -77,14 +79,40 @@ export function readHighlightRules(stored: unknown): HighlightRule[] {
   return stored.flatMap((rule): HighlightRule[] => {
     if (!isObject(rule)) return [];
     const { when, label } = rule;
+    const on = typeof rule["on"] === "string" ? rule["on"].trim().toLowerCase() : "";
     const tone = oneOf(HIGHLIGHT_TONES, rule["tone"]);
     if (typeof when !== "string" || !when || typeof label !== "string" || !label || !tone)
       return [];
     const style = oneOf(HIGHLIGHT_STYLES, rule["style"]);
     const icon = oneOf(HIGHLIGHT_ICONS, rule["icon"]);
-    return [{ when, tone, label, ...(style && { style }), ...(icon && { icon }) }];
+    if (isFormulaRule(when) && !on) return [];
+    return [
+      {
+        when,
+        ...(isFormulaRule(when) && { on }),
+        tone,
+        label,
+        ...(style && { style }),
+        ...(icon && { icon }),
+      },
+    ];
   });
 }
+
+/** Whether a rule's `when` is a formula (`= amount_brl > alert`), not a property comparison. */
+export const isFormulaRule = (when: string) => when.trim().startsWith("=");
+
+/** The formula of a formula rule, without its leading `=`. */
+export const formulaOfRule = (when: string) => when.trim().slice(1).trim();
+
+/**
+ * The hidden per-note formulas that decide a view's formula rules, one `_hl<i> = condition` line
+ * for each, so the server computes them with the rest and every client reads `computed._hl<i>`.
+ */
+export const highlightFormulaLines = (rules: readonly HighlightRule[]): string[] =>
+  rules.flatMap((rule, i) =>
+    isFormulaRule(rule.when) ? [`_hl${i} = ${formulaOfRule(rule.when)}`] : [],
+  );
 
 /** The property names a view shows: trimmed, lowercase (as tags are), each once. */
 export const readPropertyNames = (stored: unknown): string[] =>

@@ -20,6 +20,21 @@ An input is a value typed into a view, one line `name | label | type | value`, t
 
 Conversion rates are typed, never fetched: nothing here makes a network call.
 
+### `pad-input`: a value of the note
+
+A `pad-input` block puts an input in a note, as a field in Read view:
+
+````toml
+```pad-input
+name = "usd_brl"
+label = "USD → BRL"
+type = "number"
+value = "5.40"
+```
+````
+
+Every `pad-view` and `pad-total` of that note reads it by `name` (a block's own `inputs` of that name win). Editing the field rewrites the block's `value` in the note, as it rewrites an input line of a `pad-view` block (`src/shared/block-inputs.ts`): an ordinary save, so the note keeps its history and an agent sees the value. A shared page computes with the value but shows no field.
+
 ## Formulas for each note
 
 A formula for each note is a line `name = expression` (the name one word) in `options.formulas`, or `formulas = [...]` in a block: `days_left = days(today(), due)`, or
@@ -33,6 +48,20 @@ totals = ["Total in BRL = sum(amount_brl)"]
 ```
 
 It is worked out for every note, reading the note's properties, the inputs and the formulas before or after it (never itself: a loop is an error naming it, `a → b → a`; a name can't be an input's or another formula's). A name resolves as a formula, then an input, then a property. A formula shows as a column or a card value when the view's `properties` names it, can be sorted on (`sort=days_left` over every match, notes with nothing last) and a total can aggregate it (`sum(amount_brl)`). It can't use `sum`, `count` and the like over other notes, except through `total("q", x, match: "p")`, which for a note keeps the other search's notes whose `p` equals this note's.
+
+## Highlighting by a formula
+
+A highlight rule whose `when` starts with `=` is a condition written as a formula, with `on` naming the property or formula whose value it colours:
+
+```toml
+[[highlight]]
+when = "= amount_brl > alert"
+on = "amount_brl"
+tone = "danger"
+label = "Over the alert"
+```
+
+The condition reads the note's formulas and the view's inputs like any formula. The server works it out with the view's formulas (as a hidden `_hl<n>` formula for each such rule, `n` being the rule's place), so every client colours the same notes, and a shared page gets the answer, never the formula.
 
 ## Values
 

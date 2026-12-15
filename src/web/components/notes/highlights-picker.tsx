@@ -1,11 +1,14 @@
 import { PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
+import { parseFormula } from "@/shared/formula";
 import {
   HIGHLIGHT_ICONS,
   HIGHLIGHT_STYLES,
   HIGHLIGHT_TONES,
   type HighlightRule,
+  formulaOfRule,
+  isFormulaRule,
 } from "@/shared/layouts";
 import { parseWhen } from "@/shared/properties";
 import { Button } from "@/web/components/shell/button";
@@ -23,10 +26,23 @@ const TONES = {
 } as const;
 const STYLES = { chip: t.properties.chip, text: t.properties.plainText } as const;
 
-const isValid = (when: string) => parseWhen(when) !== null;
+// A comparison as search writes it, or `= formula` (a condition over the note's formulas and the
+// view's inputs) with the property or formula it colours.
+const isValid = (when: string) => {
+  if (!isFormulaRule(when)) return parseWhen(when) !== null;
+  try {
+    parseFormula(formulaOfRule(when));
+    return true;
+  } catch {
+    return false;
+  }
+};
 
-/** A rule is kept once it has a comparison search understands and a label to say it with. */
-const complete = (rule: HighlightRule) => isValid(rule.when) && rule.label.trim() !== "";
+/** A rule is kept once it has a condition that reads and a label to say it with. */
+const complete = (rule: HighlightRule) =>
+  isValid(rule.when) &&
+  rule.label.trim() !== "" &&
+  (!isFormulaRule(rule.when) || (rule.on ?? "").trim() !== "");
 
 /**
  * Editing a view's highlight rules: each a comparison on a property (as search writes it), a tone
@@ -75,7 +91,14 @@ function Form({
       onSubmit={(e) => {
         e.preventDefault();
         if (!valid) return;
-        onChange(typed.map((r) => ({ ...r, when: r.when.trim(), label: r.label.trim() })));
+        onChange(
+          typed.map(({ on, ...r }) => ({
+            ...r,
+            when: r.when.trim(),
+            label: r.label.trim(),
+            ...(isFormulaRule(r.when) && on && { on: on.trim().toLowerCase() }),
+          })),
+        );
         onDone();
       }}
     >
@@ -95,6 +118,15 @@ function Form({
               onValueChange={(when) => change(at, { when })}
             />
           </FormField>
+          {isFormulaRule(rule.when) && (
+            <FormField label={t.properties.ruleOn}>
+              <Input
+                value={rule.on ?? ""}
+                placeholder={t.properties.ruleOnExample}
+                onValueChange={(on) => change(at, { on })}
+              />
+            </FormField>
+          )}
           <FormField label={t.properties.ruleLabel}>
             <Input
               value={rule.label}

@@ -4,6 +4,8 @@
 import {
   type GroupBy,
   type HighlightRule,
+  inDoneGroup,
+  isFormulaRule,
   readHighlightRules,
   readPropertyNames,
 } from "@/shared/layouts";
@@ -75,6 +77,8 @@ export type PropertyContext = {
   /** The same, as a set, to leave their tags out of a tag list. */
   shown: ReadonlySet<string>;
   rules: Highlighter;
+  /** The rules written as formulas, by the position the server computes their condition under. */
+  formulaRules: readonly { index: number; rule: HighlightRule }[];
   groupBy: GroupBy;
 };
 
@@ -85,9 +89,19 @@ export function propertyContextOf(from: {
   groupBy: GroupBy;
   zone: string;
 }): PropertyContext {
-  const rules = compileRules(readHighlightRules(from.highlight), todayIn(from.zone));
-  const properties = [...new Set([...readPropertyNames(from.properties), ...rules.keys()])];
-  return { properties, shown: new Set(properties), rules, groupBy: from.groupBy };
+  const all = readHighlightRules(from.highlight);
+  const rules = compileRules(all, todayIn(from.zone));
+  const formulaRules = all.flatMap((rule, index) =>
+    isFormulaRule(rule.when) ? [{ index, rule }] : [],
+  );
+  const properties = [
+    ...new Set([
+      ...readPropertyNames(from.properties),
+      ...rules.keys(),
+      ...formulaRules.flatMap(({ rule }) => rule.on ?? []),
+    ]),
+  ];
+  return { properties, shown: new Set(properties), rules, formulaRules, groupBy: from.groupBy };
 }
 
 export type ShownProperty = {
@@ -103,21 +117,30 @@ export type ShownProperty = {
 export function shownProperty(
   note: Pick<Note, "tags" | "progress">,
   name: string,
-  context: Pick<PropertyContext, "rules" | "groupBy">,
+  context: Pick<PropertyContext, "rules" | "groupBy" | "formulaRules">,
 ): ShownProperty | null {
   const raw = rawValue(note.tags, name);
+  // The first formula rule on this value whose condition the server found true.
+  const byFormula = () =>
+    inDoneGroup(note, context.groupBy)
+      ? null
+      : (context.formulaRules.find(
+          ({ index, rule }) =>
+            rule.on === name &&
+            (computedOf(note, `_hl${index}`) as { text?: string })?.text === "true",
+        )?.rule ?? null);
   if (raw === null) {
     // A formula of the view: what the server computed for this note, shown like a property.
     const computed = computedOf(note, name);
     const shown = computed && formatComputed(computed, locale);
     return shown
-      ? { name, text: shown.text, brief: shown.text, kind: shown.kind, highlight: null }
+      ? { name, text: shown.text, brief: shown.text, kind: shown.kind, highlight: byFormula() }
       : null;
   }
   return {
     name,
     ...formatValue(raw),
-    highlight: highlightOf(note, name, raw, context.rules, context.groupBy),
+    highlight: highlightOf(note, name, raw, context.rules, context.groupBy) ?? byFormula(),
   };
 }
 

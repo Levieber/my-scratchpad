@@ -64,7 +64,11 @@ export function NoteLayout({
     <LayoutSettingsProvider value={settings}>
       <PropertyContextProvider>
         <ParentTitles value={parents}>
-          <InputsBar options={settings.options} editable={settings.editable} />
+          <InputsBar
+            options={settings.options}
+            editable={settings.editable}
+            hidden={settings.inputsFromNote}
+          />
           {shown === "pages" ? (
             <PageTree listed={listed} />
           ) : shown === "board" ? (

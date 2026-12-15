@@ -53,6 +53,8 @@ export type LayoutSettings = (
   totals?: TotalsAnswer | null;
   /** Its search reads every Space, not the one the app has open (an embedded view's). */
   unscoped?: boolean;
+  /** The inputs of the note it is in that have a field of their own (`pad-input`): not repeated above the view. */
+  inputsFromNote?: ReadonlySet<string>;
   /** The zone its relative dates are read in, when its block fixes one. */
   zone?: string;
   /** The table's columns, in order. */

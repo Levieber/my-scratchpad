@@ -158,6 +158,7 @@ describe("compiled pad", () => {
       "pad-stat",
       "pad-total",
       "pad-form",
+      "pad-input",
       "pad-row",
     ]);
   });

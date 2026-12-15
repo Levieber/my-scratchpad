@@ -9,6 +9,7 @@ import type { SharedPlaceholder } from "@/shared/shared-placeholders";
 import { ComponentErrorCallout } from "@/web/components/notes/component-error";
 import { EmbeddedView } from "@/web/components/notes/embedded-view";
 import { FormCard } from "@/web/components/notes/form-card";
+import { InputCard } from "@/web/components/notes/input-card";
 import { SharedStatCard, StatCard } from "@/web/components/notes/stat-card";
 import { SharedTotalCard, TotalCard } from "@/web/components/notes/total-card";
 import { SharedEmbed } from "@/web/components/share/shared-embed";
@@ -58,6 +59,7 @@ const RENDERERS: RendererMap = {
     context.canEdit && context.noteId ? (
       <FormCard form={component.data} host={context.noteId} nested={nested} />
     ) : null,
+  "pad-input": (component) => <InputCard input={component.data} />,
   "pad-row": (component, context) => (
     <Row hasView={component.data.items.some((item) => item.type === "pad-view")}>
       {component.data.items.map((item, i) => (

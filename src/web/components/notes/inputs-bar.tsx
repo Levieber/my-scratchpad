@@ -14,11 +14,20 @@ import { t } from "@/web/lib/lang";
  * the place can't change the view (a shared page) the fields are left out: a visitor sees the
  * computed values, not the owner's inputs.
  */
-export function InputsBar({ options, editable }: { options: LayoutOptions; editable: boolean }) {
+export function InputsBar({
+  options,
+  editable,
+  hidden,
+}: {
+  options: LayoutOptions;
+  editable: boolean;
+  /** The inputs shown elsewhere (a note's `pad-input` fields), left out here. */
+  hidden?: ReadonlySet<string> | undefined;
+}) {
   const lines = readInputLines(options.get("inputs"));
   const inputs = lines.flatMap((line, at) => {
     const input = readInput(line);
-    return input ? [{ at, input }] : [];
+    return input && !hidden?.has(input.name) ? [{ at, input }] : [];
   });
   if (!editable || !inputs.length) return null;
   return (
@@ -43,7 +52,7 @@ export function InputsBar({ options, editable }: { options: LayoutOptions; edita
   );
 }
 
-function Field({
+export function Field({
   label,
   type,
   value,

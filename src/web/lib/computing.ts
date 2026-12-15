@@ -3,7 +3,12 @@
 // is the language itself).
 import type { ListedNote } from "@/shared/domain";
 import { formatResult, type FormulaResult, inputParams, parseInput } from "@/shared/formula";
-import { readFormulaLines, readInputLines } from "@/shared/layouts";
+import {
+  highlightFormulaLines,
+  readFormulaLines,
+  readHighlightRules,
+  readInputLines,
+} from "@/shared/layouts";
 
 /** The `formula=` and `input=` of a view's options; none for a view that computes nothing. */
 export type Computing = { formula: string[]; input: string[] };
@@ -11,7 +16,11 @@ export type Computing = { formula: string[]; input: string[] };
 export const NO_COMPUTING: Computing = { formula: [], input: [] };
 
 export function computingOf(options: { get: (name: string) => unknown }): Computing {
-  const formula = readFormulaLines(options.get("formulas"));
+  // The hidden formulas of formula highlight rules are computed with the view's own.
+  const formula = [
+    ...readFormulaLines(options.get("formulas")),
+    ...highlightFormulaLines(readHighlightRules(options.get("highlight"))),
+  ];
   return formula.length
     ? { formula, input: inputParams(readInputLines(options.get("inputs"))) }
     : NO_COMPUTING;

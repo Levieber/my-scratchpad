@@ -1,6 +1,7 @@
 import { skipToken, useQuery } from "@tanstack/react-query";
 
-import type { PadTotalData } from "@/shared/components";
+import { inputLine, type PadInputData, type PadTotalData } from "@/shared/components";
+import { inputParams } from "@/shared/formula";
 import { readTotalLines } from "@/shared/layouts";
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { useSearch } from "@/web/hooks/search.hook";
@@ -44,10 +45,20 @@ export function useViewTotals(grouped: boolean) {
 }
 
 /** What a live `pad-total` card shows: its formula over its search, from the server. */
-export function useTotalCard(card: PadTotalData) {
+export function useTotalCard(card: PadTotalData, noteInputs: readonly PadInputData[] = []) {
+  // The values typed into the note the card is in, which its formula reads by name.
+  const computing = { formula: [], input: inputParams(noteInputs.map(inputLine)) };
   const { data, error } = useQuery({
-    queryKey: keys.totals(card.query, null, [card.total], card.group ?? null, card.tz ?? null),
-    queryFn: () => api.totals(card.query, null, [card.total], card.group ?? null, card.tz),
+    queryKey: keys.totals(
+      card.query,
+      null,
+      [card.total],
+      card.group ?? null,
+      card.tz ?? null,
+      computing,
+    ),
+    queryFn: () =>
+      api.totals(card.query, null, [card.total], card.group ?? null, card.tz, computing),
     refetchInterval: POLL_MS,
   });
   return { data, failed: error instanceof Error ? error.message : null };

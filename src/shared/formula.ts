@@ -788,10 +788,18 @@ function inputValue({ type, value }: InputValue): V {
 
 /** One line of a view's `inputs`; a FormulaError says what is wrong, at a position in the line. */
 export function parseInput(line: string): InputDef {
-  const parts = line.split("|").map((part) => part.trim());
-  const [name = "", label = "", type = "", ...rest] = parts;
+  // The first three `|` split name, label and type; the rest is the value, whatever it holds.
+  const parts: string[] = [];
+  let rest = line;
+  for (let i = 0; i < 3; i += 1) {
+    const at = rest.indexOf("|");
+    if (at < 0) break;
+    parts.push(rest.slice(0, at).trim());
+    rest = rest.slice(at + 1);
+  }
+  const [name = "", label = "", type = ""] = parts;
   const span = { start: 0, end: line.length };
-  if (parts.length < 4) throw new FormulaError("An input is `name | label | type | value`", span);
+  if (parts.length < 3) throw new FormulaError("An input is `name | label | type | value`", span);
   if (!NAME.test(name.toLowerCase()))
     throw new FormulaError(
       "An input's name is letters, digits and _, not starting with a digit",
@@ -799,7 +807,7 @@ export function parseInput(line: string): InputDef {
     );
   if (!(INPUT_TYPES as readonly string[]).includes(type))
     throw new FormulaError(`An input's type is ${INPUT_TYPES.join(", ")}`, span);
-  const value = rest.join("|");
+  const value = rest.trim();
   if (!isInputValue(type as InputType, value))
     throw new FormulaError(
       `"${value}" is not ${type === "money" ? "money (usd 10)" : `a ${type}`}`,

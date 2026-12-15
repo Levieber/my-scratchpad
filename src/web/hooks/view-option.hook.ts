@@ -1,12 +1,15 @@
 import { useState } from "react";
 
-import { mergeViewOptions } from "@/shared/layouts";
+import { withNoteInputs } from "@/shared/components";
+import { mergeViewOptions, readInputLines } from "@/shared/layouts";
 import { optionOf, readNoteSort, sortOfOption, sortText } from "@/shared/sorting";
 import type { LayoutOptions } from "@/web/components/notes/layout-settings";
+import { useNoteInputs } from "@/web/components/notes/note-inputs";
 import { useSearch } from "@/web/hooks/search.hook";
 import { useStore } from "@/web/hooks/store.hook";
 import { sameQuery, useActiveView, useViewMutations } from "@/web/hooks/views.hook";
 import type { NewView, View } from "@/web/lib/api";
+import { readInput } from "@/web/lib/computing";
 import { Store } from "@/web/lib/store";
 
 // Options set on this page for the main list's search: they show at once, even offline, over the
@@ -101,3 +104,49 @@ export function useEmbedOptions(
     },
   };
 }
+
+/**
+ * `options` as a view embedded in a note reads them: its inputs and the note's own `pad-input`
+ * values together. A value edited here goes where it is written: a `pad-input` block's, or an
+ * input line of the block itself, by rewriting the note (`useNoteInputs`); the saved view's own
+ * stay the view's.
+ */
+export function useNoteReadingOptions(
+  embed: { inputs?: string[] | undefined },
+  options: LayoutOptions,
+): LayoutOptions {
+  const note = useNoteInputs();
+  if (!note.inputs.length && !embed.inputs?.length) return options;
+  const fromNote = new Set(note.inputs.map((i) => i.name));
+  const inBlock = new Set(inputNames(embed.inputs ?? []));
+  const merged = () => withNoteInputs(readInputLines(options.get("inputs")), note.inputs);
+  return {
+    get: (name) => (name === "inputs" && note.inputs.length ? merged() : options.get(name)),
+    set: (name, next) => {
+      if (name !== "inputs") {
+        options.set(name, next);
+        return;
+      }
+      const before = merged();
+      const lines = readInputLines(next);
+      const changed = lines.filter((line, i) => line !== before[i]);
+      const names = changed.map((line) => readInput(line)?.name ?? "");
+      const written = names.every((n) => fromNote.has(n) || inBlock.has(n));
+      if (note.set && lines.length === before.length && changed.length && written) {
+        changed.forEach((line, i) => note.set?.(names[i]!, readInput(line)?.value ?? ""));
+        return;
+      }
+      // The saved view's own lines: those of the note stay out of it.
+      options.set(
+        "inputs",
+        lines.filter(
+          (line) =>
+            !fromNote.has(readInput(line)?.name ?? "") || inBlock.has(readInput(line)?.name ?? ""),
+        ),
+      );
+    },
+  };
+}
+
+const inputNames = (lines: readonly string[]) =>
+  lines.flatMap((line) => readInput(line)?.name ?? []);

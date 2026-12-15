@@ -135,6 +135,7 @@ const groups = Schema.optionalKey(Schema.Record(Schema.String, GroupRulesOption)
 const properties = Schema.optionalKey(Schema.Array(Schema.String));
 export const HighlightRuleOption = Schema.Struct({
   when: Schema.NonEmptyString,
+  on: Schema.optionalKey(Schema.NonEmptyString),
   tone: Schema.Literals(HIGHLIGHT_TONES),
   label: Schema.NonEmptyString,
   style: Schema.optionalKey(Schema.Literals(HIGHLIGHT_STYLES)),
