@@ -7,6 +7,7 @@ import type { ComponentBlock, ComponentName, ParsedComponent } from "@/shared/co
 import { ComponentErrorCallout } from "@/web/components/notes/component-error";
 import { EmbeddedView } from "@/web/components/notes/embedded-view";
 import { SharedStatCard, StatCard } from "@/web/components/notes/stat-card";
+import { SharedTotalCard, TotalCard } from "@/web/components/notes/total-card";
 import { SharedEmbed } from "@/web/components/share/shared-embed";
 import type { SharedNote } from "@/web/lib/api";
 import { t } from "@/web/lib/lang";
@@ -34,6 +35,12 @@ const RENDERERS: RendererMap = {
       <StatCard stat={component.data} nested={nested} />
     ) : (
       <SharedStatCard stat={component.data} found={context.note.stats} nested={nested} />
+    ),
+  "pad-total": (component, context, nested) =>
+    context.mode === "live" ? (
+      <TotalCard total={component.data} nested={nested} />
+    ) : (
+      <SharedTotalCard total={component.data} found={context.note.totals} nested={nested} />
     ),
   "pad-row": (component, context) => {
     const hasView = component.data.items.some((item) => item.type === "pad-view");

@@ -989,10 +989,62 @@ export const openapi = {
       ImportResult,
       Share,
       SharedNote,
+      Totals: {
+        type: "object",
+        required: ["totals", "groups"],
+        properties: {
+          totals: { type: "array", items: { $ref: "#/components/schemas/NamedTotal" } },
+          groups: {
+            type: "array",
+            items: {
+              type: "object",
+              required: ["key", "totals"],
+              properties: {
+                key: {
+                  type: ["string", "null"],
+                  description: "The group's value; null for notes in none",
+                },
+                totals: { type: "array", items: { $ref: "#/components/schemas/NamedTotal" } },
+              },
+            },
+          },
+        },
+      },
+      NamedTotal: {
+        type: "object",
+        required: ["name", "value"],
+        properties: {
+          name: { type: "string" },
+          value: {
+            type: "object",
+            required: ["type"],
+            description:
+              "`number`, `money` (`amounts`: one { currency, amount } per currency, `amount` an exact decimal text), `date`, `text`, or `none` (nothing to show)",
+            properties: {
+              type: { type: "string", enum: ["number", "money", "date", "text", "none"] },
+              number: { type: "number" },
+              date: { type: "string" },
+              text: { type: "string" },
+              amounts: {
+                type: "array",
+                items: {
+                  type: "object",
+                  required: ["currency", "amount"],
+                  properties: { currency: { type: "string" }, amount: { type: "string" } },
+                },
+              },
+            },
+          },
+        },
+      },
       Error: {
         type: "object",
         required: ["error", "message"],
         properties: {
+          position: {
+            type: "integer",
+            description: "invalidFormula: the character of the formula the fault is at",
+          },
           error: { type: "string", enum: ERROR_CODES, description: "Stable code to branch on" },
           message: { type: "string", description: "English explanation for people and agents" },
           ...SAID,
@@ -1056,6 +1108,38 @@ export const openapi = {
           required: ["count"],
           properties: { count: { type: "integer", minimum: 0 } },
         }),
+      },
+    },
+    "/api/totals": {
+      get: {
+        operationId: "getTotals",
+        summary:
+          "Formulas over every note a search finds (not one page), overall and for each group",
+        description:
+          "Each `total` is `Name = formula` (docs/formulas.md): `Spent = abs(sum(amount))`, `Bills = count()`. Money keeps its currency: a sum over several answers one figure for each, and adding two currencies is a 400 invalidFormula, whose `position` is the character of the formula the fault is at. `group` is a prefix ending in `:` (`category:`), or `month:<date property>` for one group per month, newest first, the notes with none last (`key: null`).",
+        parameters: [
+          listFilters[0]!,
+          tzParam,
+          {
+            name: "total",
+            in: "query",
+            required: true,
+            explode: true,
+            schema: { type: "array", items: { type: "string" } },
+            description: "A total as `Name = formula`; repeat it for each",
+          },
+          {
+            name: "group",
+            in: "query",
+            schema: { type: "string" },
+            description: "`category:` (a prefix's values) or `month:<date property>`",
+          },
+          ifNoneMatch,
+        ],
+        responses: {
+          ...polledResponses("The totals", { $ref: "#/components/schemas/Totals" }),
+          400: error("invalidFormula (with `position`), or invalidParam for a bad `group`"),
+        },
       },
     },
     "/api/notes/{id}": {

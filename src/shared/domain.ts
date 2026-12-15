@@ -3,6 +3,7 @@
 import * as Schema from "effect/Schema";
 
 import { ACTIVITY_ACTIONS } from "./activity";
+import type { TotalsAnswer } from "./formula";
 import { NOTE_ID } from "./ids";
 import {
   HIGHLIGHT_ICONS,
@@ -106,6 +107,11 @@ export const GROUP_BY_SHAPES = [
     hideNone: Schema.optionalKey(Schema.Boolean),
   }),
   Schema.Struct({ by: Schema.Literal("checklist") }),
+  Schema.Struct({
+    by: Schema.Literal("month"),
+    property: Schema.NonEmptyString,
+    hideNone: Schema.optionalKey(Schema.Boolean),
+  }),
 ] as const;
 
 const Count = Schema.Int.pipe(Schema.check(Schema.isGreaterThanOrEqualTo(1)));
@@ -130,8 +136,10 @@ export const HighlightRuleOption = Schema.Struct({
   icon: Schema.optionalKey(Schema.Literals(HIGHLIGHT_ICONS)),
 });
 const highlight = Schema.optionalKey(Schema.Array(HighlightRuleOption));
+// The totals a view shows, each `Name = formula` (shared/formula.ts), since layouts v5.
+const totals = Schema.optionalKey(Schema.Array(Schema.NonEmptyString));
 // Every layout that shows notes.
-const display = { properties, highlight };
+const display = { properties, highlight, totals };
 
 /**
  * The options each layout (shared/layouts.ts) understands, all optional. They share one object on
@@ -296,7 +304,11 @@ export type SharedNote = {
     /** Its view's layout options (LAYOUT_OPTIONS), none for a search. */
     options: Record<string, unknown>;
     notes: SharedListedNote[];
+    /** The block's totals (or its view's) over the shared notes its search finds; null when it shows none. */
+    totals?: TotalsAnswer | null;
   }[];
+  /** The `pad-total` cards (by `totalKey`, shared/components.ts), over shared notes only. */
+  totals?: { key: string; answer: TotalsAnswer | null }[];
   /** Counts for `pad-stat` components (including those in `pad-row`), counting shared notes only. */
   stats: { query: string; count: number }[];
   links: { target: string; path: string }[];

@@ -32,6 +32,7 @@ import type {
   ViewPatch,
 } from "@/shared/domain";
 import { readError } from "@/shared/errors";
+import type { TotalsAnswer } from "@/shared/formula";
 import type { PropertyUse } from "@/shared/properties";
 import type { Edit } from "@/shared/replace";
 import type { Trash } from "@/shared/trash";
@@ -56,6 +57,16 @@ export type ListParams = {
   tz?: string | undefined;
   limit?: number | undefined;
   offset?: number | undefined;
+};
+
+/** `GET /api/totals` parameters. */
+export type TotalsParams = {
+  q?: string | undefined;
+  /** Each `Name = formula`, as shared/formula.ts reads them. */
+  total: readonly string[];
+  /** `category:` (a prefix's values) or `month:<date property>`. */
+  group?: string | undefined;
+  tz?: string | undefined;
 };
 
 /** `GET /api/activity` parameters. */
@@ -187,6 +198,8 @@ const make = Effect.fnUntraced(function* ({
     /** How many notes the search finds, every page of them. */
     count: (q: Omit<ListParams, "limit" | "offset" | "sort"> = {}) =>
       req<{ count: number }>("GET", `/api/notes/count${query(q)}`),
+    /** The totals of a search: each `Name = formula` over every match, overall and per group. */
+    totals: (q: TotalsParams) => req<TotalsAnswer>("GET", `/api/totals${query(q)}`),
     get: (id: string) => req<Note>("GET", note(id)),
     /** The notes linking to it with `[[its title]]` or `[[its id]]`. */
     backlinks: (id: string) => req<Note[]>("GET", `${note(id)}/backlinks`),

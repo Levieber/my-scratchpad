@@ -269,6 +269,7 @@ export const web = {
     nestedRow: (item: number) => `Item ${item}: pad-row can't nest another pad-row.`,
     unknownItemType: (item: number, type: string) => `Item ${item}: unknown component "${type}".`,
     statRegion: (label: string) => `Stat: ${label}`,
+    totalRegion: (label: string) => `Total: ${label}`,
     rowRegion: "Component row",
     errorCount: (n: number) => count(n, "component error", "component errors"),
     goToLine: (line: number) => `Go to line ${line}`,
@@ -298,6 +299,9 @@ export const web = {
     sections: "Sections",
     tagPrefix: "Tag prefix",
     checklist: "Checklist",
+    month: "Month",
+    monthProperty: "Date property, grouped by month",
+    monthExample: "date",
     from: (label: string) => `${label} from`,
     prefix: "Tags starting with",
     firstColumns: "First columns, in order",
@@ -329,6 +333,9 @@ export const web = {
     done: "Done",
     noValue: (name: string) => `No ${name}`,
     noneOfThese: "None of these",
+    noDate: "No date",
+    totals: "Totals",
+    totalsFailed: (message: string) => `The totals can't be calculated: ${message}`,
   },
   views: {
     layout: "Layout",
@@ -560,6 +567,14 @@ export const web = {
     highlightHelp:
       "A property comparison as in search, such as due<today or due<=3d. The first rule a value meets wins.",
     invalidWhen: "Not a property comparison",
+    totals: "Totals",
+    totalsCount: (n: number) => (n === 1 ? "1 total" : `${n} totals`),
+    totalsLines: "Totals, one per line",
+    totalsHelp:
+      "One per line, as Name = formula: Spent = abs(sum(amount)). Functions: sum, avg, min, max, count, round, abs, percent, if, whole, total.",
+    totalsExample: "Spent = abs(sum(amount))",
+    invalidTotal: (line: number, message: string, at: number) =>
+      `Line ${line}, character ${at}: ${message}`,
     title: "Properties",
     none: "No properties yet.",
     remove: (name: string) => `Remove ${name}`,

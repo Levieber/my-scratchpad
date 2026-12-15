@@ -10,6 +10,7 @@ import { line } from "@/cli/format";
 import { out, reported, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
 import type { View } from "@/shared/domain";
+import { formatResult } from "@/shared/formula";
 import { isObject, LAYOUT_KEYS } from "@/shared/layouts";
 import { timeZoneFor } from "@/shared/query";
 import { TRASH_DAYS } from "@/shared/trash";
@@ -79,6 +80,46 @@ export const ls = Command.make(
 ).pipe(
   Command.withAlias("list"),
   Command.withDescription("List / search; `@<view>` runs a saved search"),
+);
+
+export const totals = Command.make(
+  "totals",
+  {
+    query: words("query"),
+    total: Flag.String("total").pipe(
+      Flag.withAlias("T"),
+      Flag.withDescription(
+        "A total as 'Name = formula', e.g. 'Spent = abs(sum(amount))'; repeat it for each",
+      ),
+      Flag.atLeast(1),
+    ),
+    group: Flag.String("group").pipe(
+      Flag.withDescription("A prefix ending in : (category:), or month:<date property>"),
+      Flag.optional,
+    ),
+    tz,
+  },
+  Effect.fn(function* (a) {
+    const q = a.query.join(" ") || undefined;
+    const answer = yield* (yield* Client).totals({
+      q,
+      total: a.total,
+      group: Option.getOrUndefined(a.group),
+      tz: Option.getOrUndefined(a.tz) || timeZoneFor(q ?? ""),
+    });
+    const show = (rows: typeof answer.totals) =>
+      rows.map((t) => `${t.name}: ${formatResult(t.value)}`).join("  ·  ");
+    yield* out(answer, () =>
+      [
+        show(answer.totals),
+        ...answer.groups.map((g) => `${g.key ?? "(none)"}  ${show(g.totals)}`),
+      ].join("\n"),
+    );
+  }, reported),
+).pipe(
+  Command.withDescription(
+    "Totals of a search from formulas (--total 'Spent = abs(sum(amount))'), overall and per --group",
+  ),
 );
 
 export const tags = Command.make(

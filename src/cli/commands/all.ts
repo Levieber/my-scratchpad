@@ -3,7 +3,7 @@
 import { activity } from "./activity";
 import { components } from "./components";
 import { login, logout, open, serve, status } from "./connection";
-import { ls, properties, tags, views } from "./find";
+import { ls, properties, tags, totals, views } from "./find";
 import { diff, history, revert } from "./history";
 import { links } from "./links";
 import { add, append, edit, replace, rm, set, show } from "./notes";
@@ -39,6 +39,7 @@ export const commands = [
   importCmd,
   tags,
   properties,
+  totals,
   components,
   views,
   spaces,

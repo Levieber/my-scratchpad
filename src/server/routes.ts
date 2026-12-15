@@ -54,6 +54,7 @@ import { noteDiff } from "./note-diff";
 import { pwaRoutes } from "./pwa";
 import { resourceWith } from "./resource";
 import { embeddedNotes, linkedNotes, sharedNote, shareOf, sharePreview } from "./shares";
+import { totalsFor } from "./totals";
 import { exportArchive, importArchive, importLimits } from "./transfer";
 import { readCopy, readView } from "./views";
 
@@ -139,6 +140,14 @@ export const routes = (
         // Every page of what a search finds, counted: the same search as `GET /api/notes`.
         resource("/api/notes/count", {
           GET: searched((query) => Effect.map(store.count(query), (count) => ({ count }))),
+        }),
+
+        // The totals of a search (formulas over every match), overall and for each group.
+        resource("/api/totals", {
+          GET: Effect.gen(function* () {
+            const params = searchParams(yield* request);
+            return yield* polled(store.version, totalsFor(store, params));
+          }),
         }),
 
         resource("/api/notes/:id", {

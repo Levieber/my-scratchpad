@@ -15,10 +15,18 @@ export const keys = {
   /** Everything read from this server. */
   all: [server] as const,
   notes: [server, "notes"] as const,
-  list: (q: string, limit: number, space: string | null = null) =>
-    [server, "notes", "list", q, limit, space] as const,
+  list: (q: string, limit: number, space: string | null = null, zone?: string) =>
+    [server, "notes", "list", q, limit, space, ...(zone ? [zone] : [])] as const,
   /** How many notes a search finds, every page of them. */
   count: (q: string, space: string | null = null) => [server, "notes", "count", q, space] as const,
+  /** The totals of a search: its formulas and grouping. */
+  totals: (
+    q: string,
+    space: string | null,
+    lines: readonly string[],
+    group: string | null,
+    zone: string | null,
+  ) => [server, "notes", "totals", q, space, lines, group, zone] as const,
   note: (id: string) => [server, "notes", "one", id] as const,
   /** The notes under a page (`none`: at the top); with `pages`, only those that are pages. */
   children: (parent: string, pages = false) =>

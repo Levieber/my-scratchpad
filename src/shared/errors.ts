@@ -30,6 +30,7 @@ export const ERROR_MESSAGES = {
   invalidParent:
     "The parent must be an existing note, and neither the note itself nor a page under it",
   invalidLayout: "Unknown layout",
+  invalidFormula: "A total's formula can't be read; the message says where",
   invalidViewOptions: "A view's options have the wrong shape",
   pinLimit: `At most ${MAX_PINS} notes can be pinned; unpin one first`,
   shareNotFound: "Nothing is shared at this link: it was revoked, or the note was deleted",
@@ -46,8 +47,11 @@ export const ERROR_MESSAGES = {
 
 export type ErrorCode = keyof typeof ERROR_MESSAGES;
 
-/** `rule` and `params` name what `message` says beyond the code (shared/rules.ts). */
-export type ErrorBody = Said & { error: ErrorCode; message: string };
+/**
+ * `rule` and `params` name what `message` says beyond the code (shared/rules.ts); `position` is
+ * where in a formula the error is (`invalidFormula`), counted in characters.
+ */
+export type ErrorBody = Said & { error: ErrorCode; message: string; position?: number };
 
 export const ERROR_CODES = Object.keys(ERROR_MESSAGES);
 

@@ -3,6 +3,7 @@ import { GroupsBar } from "@/web/components/notes/groups-picker";
 import { ListEnd } from "@/web/components/notes/list-end";
 import { MoveTo } from "@/web/components/notes/move-to";
 import { NoteRow } from "@/web/components/notes/note-row";
+import { OverallTotals } from "@/web/components/notes/totals-line";
 import { useGroups } from "@/web/hooks/groups.hook";
 import type { Listed } from "@/web/hooks/listed.hook";
 import { isGrouping } from "@/web/lib/board";
@@ -19,6 +20,7 @@ export function NoteSections({ listed }: { listed: Listed }) {
   return (
     <>
       <GroupsBar layout="sections" said={g.said} />
+      <OverallTotals grouped className="mb-2" />
       <div className="flex flex-col gap-3">
         {g.groups
           .filter((c) => c.notes.length > 0)

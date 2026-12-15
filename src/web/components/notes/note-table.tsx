@@ -17,6 +17,7 @@ import {
 } from "@/web/components/notes/note-table-columns";
 import { usePropertyContext } from "@/web/components/notes/property-context";
 import { PropertyCell } from "@/web/components/notes/property-values";
+import { TableTotals } from "@/web/components/notes/table-totals";
 import { Button } from "@/web/components/shell/button";
 import { SectionLabel } from "@/web/components/shell/section-label";
 import type { Listed } from "@/web/hooks/listed.hook";
@@ -177,6 +178,7 @@ export function NoteTable({ listed }: { listed: Listed }) {
               );
             })}
           </tbody>
+          <TableTotals columns={table.getFlatHeaders().length + (editable ? 1 : 0)} />
         </table>
       </div>
       <ListEnd listed={listed} />

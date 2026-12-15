@@ -33,6 +33,7 @@ const errors: Dictionary["errors"] = {
   pinLimit: `No máximo ${MAX_PINS} notas podem ser fixadas; desafixe uma antes`,
   shareNotFound: "Nada é compartilhado neste link: ele foi revogado, ou a nota foi excluída",
   invalidImport: "O arquivo não é uma exportação, ou uma parte dele tem o formato errado",
+  invalidFormula: "A fórmula de um total não pôde ser lida; a mensagem diz onde",
   unsupportedFormat: "O arquivo é de uma versão mais nova que a que este servidor lê",
   payloadTooLarge: "A importação é maior do que este servidor aceita",
   backupNotFound: "Nenhum backup tem este nome",

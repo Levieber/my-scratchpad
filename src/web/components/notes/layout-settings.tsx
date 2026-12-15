@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 
+import type { TotalsAnswer } from "@/shared/formula";
 import type { TableColumn } from "@/shared/layouts";
 import type { Note } from "@/web/lib/api";
 
@@ -45,6 +46,15 @@ export type LayoutSettings = (
   fills?: boolean;
   /** A board may lay its notes in a row per Space: the main list on a wide screen, every Space shown. */
   lanes?: boolean;
+  /**
+   * The totals a place already has (a shared note's page, where the server computed them over
+   * shared notes only); left out where the app asks for them itself.
+   */
+  totals?: TotalsAnswer | null;
+  /** Its search reads every Space, not the one the app has open (an embedded view's). */
+  unscoped?: boolean;
+  /** The zone its relative dates are read in, when its block fixes one. */
+  zone?: string;
   /** The table's columns, in order. */
   columns: readonly TableColumn[];
   options: LayoutOptions;

@@ -77,6 +77,19 @@ export function rulesPatch(
   ]);
 }
 
+/** `q` narrowed to one month of a date property (nothing for "No date": no search says it). */
+const monthSearch = (q: string, property: string, column: Column) => {
+  if (!column.key) return null;
+  const last = new Date(Date.UTC(Number(column.key.slice(0, 4)), Number(column.key.slice(5)), 0));
+  return [
+    q.trim(),
+    `#${property}>=${column.key}-01`,
+    `#${property}<=${column.key}-${String(last.getUTCDate()).padStart(2, "0")}`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+};
+
 /** A board's `options.rowsBy`, if this app knows it. */
 export const readRowsBy = (value: unknown): RowsBy | null =>
   ROWS_BY.find((r) => r === value) ?? null;
@@ -132,6 +145,7 @@ export function groupOf(column: Column, groups: Record<string, GroupRules>): Gro
  */
 export function groupSearch(q: string, g: GroupBy, column: Column): string | null {
   if (g.by === "checklist") return null;
+  if (g.by === "month") return monthSearch(q, g.property, column);
   const narrowing = column.tag
     ? [`#${column.tag}`]
     : g.by === "prefix"

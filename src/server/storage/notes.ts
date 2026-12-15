@@ -248,6 +248,21 @@ export const makeNotes = (
       0,
     );
 
+  /**
+   * The tags of every note a search finds, not a page of them: what totals are made from. Lean on
+   * purpose (no bodies), and plain SQL, so it stays fast at thousands of notes.
+   */
+  const tagRows = (query: ListQuery = {}): Effect.Effect<{ id: string; tags: string[] }[]> =>
+    searching(
+      { ...query, limit: undefined, offset: undefined },
+      (from, filter) =>
+        Effect.map(
+          run(sql<{ id: string; tags: string }>`SELECT n.id, n.tags FROM ${from} ${filter}`),
+          (rows) => rows.map((r) => ({ id: r.id, tags: JSON.parse(r.tags) as string[] })),
+        ),
+      [],
+    );
+
   const filterOf = (
     {
       q,
@@ -624,6 +639,7 @@ export const makeNotes = (
   return {
     list,
     count,
+    tagRows,
     backlinks,
     links,
     previewRenameLinks,

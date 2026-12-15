@@ -48,9 +48,15 @@ export const PAD_EXTENSIONS: readonly { since: number; syntax: string; meaning: 
     meaning:
       'in a TOML `pad-view` block, `properties = ["date", "amount"]` lists the properties its view shows, in order (a column each in a table, a labelled value on cards and rows), `table_columns = ["updated"]` keeps a table to those fixed columns (the title always shows), and `[[highlight]]` rules (`when = "due<today"`, `tone = "danger"`, `"warning"` or `"success"`, `label = "overdue"`, optionally `style = "text"` and `icon = "check"`) highlight a property value by a comparison as search writes it (the first rule met wins; the property shows even when not listed; notes in a "done" group are skipped); each over the saved view\'s',
   },
+  {
+    since: 9,
+    syntax: '```pad-total / totals = [...] group = "month(<property>)" tz = "<IANA zone>"',
+    meaning:
+      'formulas (docs/formulas.md): in a TOML `pad-view` block, `totals = ["Spent = abs(sum(amount))"]` shows totals over every note its search finds (a table\'s footer, a board column\'s or section\'s header), `group = "month(date)"` groups by the months of a date property, and `tz = "America/Sao_Paulo"` fixes the zone relative dates are read in; the new `pad-total` component (`query`, `total`, optional `group`, `tz`, `label`) is a card of one total, shared pages counting only shared notes; each over the saved view\'s',
+  },
 ];
 
-export const DIALECT_VERSION = 8;
+export const DIALECT_VERSION = 9;
 
 export const DIALECT = [
   `Markdown, dialect v${DIALECT_VERSION}: CommonMark, plus GFM task lists (\`- [ ]\`, \`- [x]\`), tables, strikethrough and autolinks.`,

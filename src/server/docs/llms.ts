@@ -2,6 +2,7 @@
 // the OpenAPI document.
 import { formatComponentsMarkdown } from "@/shared/components";
 import { ERROR_CODES } from "@/shared/errors";
+import { FORMULAS_VERSION } from "@/shared/formula";
 import { DIALECT } from "@/shared/markdown";
 import { MAX_PINS } from "@/shared/pins";
 import { TRASH_DAYS } from "@/shared/trash";
@@ -33,6 +34,7 @@ Attribution: send \`X-Pad-Author: <agent-name>\` on writes.
 - GET    /api/activity?author=&since=&target=&reviewed=&limit=&offset=   activity log of every write, newest first (\`author=agent\` for anyone but human); /api/activity/count counts them, /api/activity/{id} says what one changed. The user reviews and undoes them: POST /api/activity/reviewed and /api/activity/revert {ids} are theirs, not an agent's
 - GET    /api/tags
 - GET    /api/properties
+- GET    /api/totals?q=&total=Name%3Dformula&group=&tz=   formulas over every note a search finds, overall and per group (\`group=category:\` or \`month:date\`); money keeps its currency; \`total\` repeats; see Formulas below
 - GET    /api/components   available note components (TOML syntax, fields, canonical examples and sample data)
 - GET    /api/views, POST /api/views {name, query, layout?}, PATCH /api/views/{id} {name?, query?, layout?, options?}, POST /api/views/{id}/copy {name?}, DELETE /api/views/{id}, POST /api/views/{id}/restore   saved searches and how the app shows them; a name another view has (one deleted too) is refused, never overwritten. \`options\` merge (RFC 7396), but a \`groupBy\` naming its \`by\` replaces the old one
 - GET    /api/trash   Recently deleted notes and views; DELETE /api/trash/notes/{id} or /api/trash/views/{id} ends one for good (only when the user asks)
@@ -52,6 +54,9 @@ The user reads notes rendered and ticks checkboxes there: a tick changes only th
 
 ## Components
 ${formatComponentsMarkdown()}
+
+## Formulas
+A view's totals are lines of \`Name = formula\` over every note of a search: \`Spent = abs(sum(amount))\`, \`Bills = count()\`, \`Average = round(avg(amount), 2)\` (formulas v${FORMULAS_VERSION}). Functions: sum, avg, min, max, count, round, abs, if, percent, whole, total (\`total("#budget", sum(limit), match: "category")\` reads another search). Money counts in exact minor units and never converts: a sum over several currencies is one figure for each, and adding two currencies is \`400 invalidFormula\` with the \`position\` of the fault. A view's \`options.totals\` is the list of lines; a \`pad-view\` block takes \`totals\`, \`group = "month(date)"\` and \`tz\`, and \`pad-total\` is a card of one. Full reference: docs/formulas.md.
 
 ## History and concurrent edits
 Every change is kept as a revision; saves by one author within 5 minutes are one revision. To see what the user changed since you last read a note, \`GET /api/notes/{id}/diff?since=<the updated_at you read>\`.

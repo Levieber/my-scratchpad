@@ -5,7 +5,7 @@
 // Additive only, like the markdown dialect: a new layout, or a new option for one, gets the next
 // LAYOUTS_VERSION. Renaming a layout or changing what an option means is a breaking change.
 
-export const LAYOUTS_VERSION = 4;
+export const LAYOUTS_VERSION = 5;
 
 /** Every layout, in the order a picker shows them. `since` is the LAYOUTS_VERSION that added it. */
 export const LAYOUTS = [
@@ -113,6 +113,16 @@ export function inDoneGroup(
   return note.tags.includes(done);
 }
 
+/**
+ * The totals a view shows (`options.totals`, since v5): lines of `Name = formula`
+ * (shared/formula.ts), in order. Lines that aren't text are left out; whether a formula reads is
+ * for the formula's own parser to say, where it is shown.
+ */
+export const readTotalLines = (stored: unknown): string[] =>
+  Array.isArray(stored)
+    ? stored.flatMap((line) => (typeof line === "string" && line.trim() ? [line.trim()] : []))
+    : [];
+
 /** The table's columns, which are also what it sorts by (`options.sort.by`). */
 export const TABLE_COLUMNS = ["title", "tags", "author", "progress", "updated"] as const;
 
@@ -141,7 +151,12 @@ export type GroupBy =
   /** A column per tag, in this order. */
   | { by: "tags"; tags: readonly string[]; hideNone?: boolean }
   /** By the note's checklist: no tasks, to do, under way, done. Read from the body, so fixed. */
-  | { by: "checklist" };
+  | { by: "checklist" }
+  /**
+   * A group per month of a date property (since v5), newest first; the notes without one are the
+   * "No date" group, which `hideNone` leaves out. Read from the date, so not moved by hand.
+   */
+  | { by: "month"; property: string; hideNone?: boolean };
 
 /**
  * A group's own rules (`options.groups`, keyed by the group: a column's key on a board, such as

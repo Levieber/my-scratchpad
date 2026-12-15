@@ -12,13 +12,13 @@ import { EMBED_LIMITS, embedOptions } from "@/shared/embeds";
 import { DIALECT_VERSION } from "@/shared/markdown";
 
 describe("component registry", () => {
-  test("lists pad-view, pad-stat and pad-row with fields and canonical TOML examples", () => {
+  test("lists pad-view, pad-stat, pad-total and pad-row with fields and canonical TOML examples", () => {
     const catalog = componentsCatalog();
     expect(catalog.dialect_version).toBe(DIALECT_VERSION);
     expect(catalog.format).toBe("toml");
     expect(catalog.rules.some((r) => r.includes("#"))).toBe(true);
     expect(catalog.components.map((c) => c.name)).toEqual([...COMPONENT_NAMES]);
-    expect(COMPONENT_NAMES).toEqual(["pad-view", "pad-stat", "pad-row"]);
+    expect(COMPONENT_NAMES).toEqual(["pad-view", "pad-stat", "pad-total", "pad-row"]);
 
     for (const spec of catalog.components) {
       expect(spec.fields.length).toBeGreaterThan(0);
@@ -398,5 +398,60 @@ describe("pad-view properties and highlight", () => {
     const names = view.fields.map((f) => f.name);
     expect(names).toContain("properties");
     expect(names).toContain("highlight");
+  });
+});
+
+describe("totals in components", () => {
+  const parse = (lang: string, code: string) => parseComponentBlock(lang, undefined, code);
+
+  test("a pad-view block takes totals, a month group and a zone", () => {
+    const block = parse(
+      "pad-view",
+      [
+        'query = "#bill"',
+        'layout = "table"',
+        'group = "month(date)"',
+        'totals = ["Spent = abs(sum(amount))", "Bills = count()"]',
+        'tz = "America/Sao_Paulo"',
+      ].join("\n"),
+    );
+    expect(block).toMatchObject({
+      status: "ok",
+      component: {
+        type: "pad-view",
+        data: {
+          group: "month(date)",
+          totals: ["Spent = abs(sum(amount))", "Bills = count()"],
+          tz: "America/Sao_Paulo",
+        },
+      },
+    });
+  });
+
+  test("a formula that doesn't read, or a zone that doesn't exist, says so", () => {
+    const bad = parse("pad-view", 'query = "#a"\ntotals = ["Spent = sum("]');
+    expect(bad).toMatchObject({ status: "error", error: { kind: "invalidField" } });
+    expect(JSON.stringify(bad)).toContain("totals[0]");
+    expect(parse("pad-view", 'query = "#a"\ntz = "Mars/Olympus"')).toMatchObject({
+      status: "error",
+    });
+  });
+
+  test("pad-total needs a query and a total, and reads month(property) as a grouping", () => {
+    expect(parse("pad-total", 'total = "n = count()"')).toMatchObject({ status: "error" });
+    expect(
+      parse("pad-total", 'query = "#bill"\ntotal = "Spent = sum(amount)"\ngroup = "month(date)"'),
+    ).toMatchObject({ status: "ok", component: { data: { group: "month:date" } } });
+    expect(parse("pad-total", 'query = "#a"\ntotal = "x = nope(1)"')).toMatchObject({
+      status: "error",
+    });
+  });
+
+  test("a block nests a pad-total in a row", () => {
+    const row = parse(
+      "pad-row",
+      ["[[items]]", 'type = "pad-total"', 'query = "#a"', 'total = "n = count()"'].join("\n"),
+    );
+    expect(row).toMatchObject({ status: "ok" });
   });
 });
