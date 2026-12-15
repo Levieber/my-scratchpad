@@ -21,6 +21,7 @@ import { locale } from "@/web/lib/lang";
 import { timeZone } from "@/web/lib/time-zone";
 
 const dates = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
+const brief = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" });
 const numbers = new Intl.NumberFormat(locale);
 // One formatter per currency: building one costs far more than formatting with it.
 const currencies = new Map<string, Intl.NumberFormat>();
@@ -35,15 +36,22 @@ const money = (currency: string) => {
 /** A value as a person reads it: dates and numbers by the locale, money in its currency. */
 export function formatValue(raw: string): {
   text: string;
+  /** A date without its year, for a card where room is short. */
+  brief: string;
   kind: ReturnType<typeof readValue>["type"];
 } {
   const value = readValue(raw);
-  if (value.type === "date")
-    return { text: dates.format(new Date(`${value.date}T00:00:00Z`)), kind: "date" };
-  if (value.type === "number") return { text: numbers.format(value.number), kind: "number" };
-  if (value.type === "money")
-    return { text: money(value.currency).format(value.number), kind: "money" };
-  return { text: value.text, kind: "text" };
+  if (value.type === "date") {
+    const day = new Date(`${value.date}T00:00:00Z`);
+    return { text: dates.format(day), brief: brief.format(day), kind: "date" };
+  }
+  const text =
+    value.type === "number"
+      ? numbers.format(value.number)
+      : value.type === "money"
+        ? money(value.currency).format(value.number)
+        : value.text;
+  return { text, brief: text, kind: value.type };
 }
 
 /** Whether a value lines up with the numbers: a table's column of them is right-aligned. */
@@ -80,6 +88,7 @@ export function propertyContextOf(from: {
 export type ShownProperty = {
   name: string;
   text: string;
+  brief: string;
   kind: ReturnType<typeof formatValue>["kind"];
   /** The rule its value meets, never on a note already in the "done" group. */
   highlight: HighlightRule | null;

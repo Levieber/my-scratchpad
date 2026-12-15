@@ -27,7 +27,7 @@ describe("view properties", () => {
     expect(formatValue("brl42.5").text).toContain("42");
     expect(formatValue("2026-05-10")).toMatchObject({ kind: "date" });
     expect(formatValue("2026-05-10").text).toContain("2026");
-    expect(formatValue("food")).toEqual({ text: "food", kind: "text" });
+    expect(formatValue("food")).toEqual({ text: "food", brief: "food", kind: "text" });
   });
 
   test("the context lists what the view lists, then what only a rule names", () => {

@@ -25,17 +25,17 @@ const ICONS: Record<HighlightIcon, LucideIcon> = {
 // A chip is tinted, and danger keeps its edge: the states read apart by more than hue.
 const TONES: Record<HighlightTone, string> = {
   danger: "border-destructive/40 bg-destructive/10 text-destructive",
-  warning: "border-transparent bg-accent text-accent-foreground",
+  warning: "border-transparent bg-warning/14 text-warning",
   success: "border-transparent bg-success/10 text-success",
 };
 const TEXT_TONES: Record<HighlightTone, string> = {
   danger: "font-medium text-destructive",
-  warning: "font-medium text-accent-foreground",
+  warning: "font-medium text-warning",
   success: "font-medium text-success",
 };
 
 const CHIP =
-  "inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 align-middle text-xs whitespace-nowrap [&>svg]:size-3 [&>svg]:shrink-0";
+  "inline-flex max-w-full items-center gap-1 rounded-2xl border px-2 py-0.5 align-middle text-xs [&>svg]:size-3 [&>svg]:shrink-0";
 
 /**
  * A property value as its kind says: a date is a chip with a calendar, a word a muted pill, a
@@ -45,12 +45,14 @@ const CHIP =
  */
 export function PropertyValue({ shown, name }: { shown: ShownProperty; name?: string }) {
   const rule = shown.highlight;
-  const text = [name, shown.text, rule?.label].filter(Boolean).join(" · ");
+  // A card, which names the property itself, is short of room: its dates go without a year.
+  const value = name ? shown.brief : shown.text;
+  const text = [name, value, rule?.label].filter(Boolean).join(" · ");
   if (rule?.style === "text")
     return (
       <span data-highlight={rule.tone} className={TEXT_TONES[rule.tone]}>
         {name && `${name} `}
-        {shown.text} · {rule.label}
+        {value} · {rule.label}
       </span>
     );
   const icon = rule?.icon ?? (shown.kind === "date" ? "calendar" : undefined);
@@ -65,16 +67,16 @@ export function PropertyValue({ shown, name }: { shown: ShownProperty; name?: st
         )}
       >
         {Icon && <Icon aria-hidden="true" />}
-        <span className="truncate">
+        <span className="min-w-0">
           {name && <span className="capitalize">{name} </span>}
-          {shown.text}
+          {value}
           {rule && ` · ${rule.label}`}
         </span>
       </span>
     );
   }
   if (shown.kind === "text") return <MetaBadge variant="muted">{text}</MetaBadge>;
-  return <span>{name ? `${name} ${shown.text}` : shown.text}</span>;
+  return <span>{name ? `${name} ${value}` : value}</span>;
 }
 
 /**

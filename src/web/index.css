@@ -27,6 +27,7 @@
   --accent-foreground: #9a3110;
   --destructive: #b91c1c;
   --success: #157347;
+  --warning: #8a5a00;
   /* A scrollbar's thumb: seen when looked for, quieter than a border on a card. */
   --scrollbar: #cbc5ba;
   /* A raw diff's row tint, a whisper of its 3 px bar's color: the bar says added or removed.
@@ -60,6 +61,7 @@
     --accent-foreground: #f6a574;
     --destructive: #f87171;
     --success: #34d399;
+    --warning: #fbbf24;
     --scrollbar: #4b4741;
     --diff-add-bg: rgb(from var(--success) r g b / 8%);
     --diff-del-bg: rgb(from var(--destructive) r g b / 8%);
@@ -86,6 +88,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-success: var(--success);
+  --color-warning: var(--warning);
   --color-diff-add: var(--diff-add-bg);
   --color-diff-del: var(--diff-del-bg);
   --color-ring: var(--primary);
