@@ -12,6 +12,7 @@ import { type KeyboardEvent, useRef } from "react";
 import { flushSync } from "react-dom";
 
 import type { NoteEditorProps } from "@/web/components/editor/note-editor";
+import { WriteComponentErrors } from "@/web/components/editor/write-component-errors";
 import { type PendingInsert, useWriteLinks } from "@/web/components/editor/write-links";
 import { Hint } from "@/web/components/shell/hint";
 import { IconButton } from "@/web/components/shell/icon-button";
@@ -193,6 +194,7 @@ export function WriteView({ value, onChange, readOnly, noteId }: NoteEditorProps
         aria-controls={links.ariaControls}
         aria-activedescendant={links.ariaActiveDescendant}
       />
+      {!readOnly && <WriteComponentErrors value={value} />}
       {links.overlays}
     </>
   );

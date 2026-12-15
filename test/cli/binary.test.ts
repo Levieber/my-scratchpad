@@ -116,6 +116,17 @@ describe("compiled pad", () => {
     expect(spacesJson).toContainEqual(
       expect.objectContaining({ id: spaceCreated.id, title: "Blog", note_count: 0 }),
     );
+    const compsText = await run(["components"]);
+    expect(compsText.code).toBe(0);
+    expect(compsText.out).toContain("```pad-view\n");
+    expect(compsText.out).toContain("```pad-stat\n");
+    expect(compsText.out).toContain("```pad-row\n");
+    const compsJson = JSON.parse((await run(["components", "--json"])).out) as {
+      format: string;
+      components: { name: string }[];
+    };
+    expect(compsJson.format).toBe("toml");
+    expect(compsJson.components.map((c) => c.name)).toEqual(["pad-view", "pad-stat", "pad-row"]);
   });
 
   test("exports an archive, with or without history, and imports it back without changing anything", async () => {

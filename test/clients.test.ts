@@ -12,6 +12,7 @@ import type * as HelpDoc from "effect/cli/HelpDoc";
 import { commands } from "@/cli/commands/all";
 import { Notes } from "@/mcp/tools";
 import { openapi } from "@/server/docs/openapi";
+import { parseComponentBlock } from "@/shared/components";
 import { GROUP_BY_SHAPES, GroupRulesOption, KnownViewOptions, SortOption } from "@/shared/domain";
 import { embedOptions, readEmbed } from "@/shared/embeds";
 
@@ -174,6 +175,19 @@ const BLOCKS: Record<string, string> = {
   rowsBy: "rows: space",
 };
 
+const TOML_BLOCKS: Record<string, string> = {
+  "sort.by": 'sort = "title"',
+  "sort.desc": 'sort = "title desc"',
+  "groupBy.by": 'group = "checklist"',
+  "groupBy.prefix": 'group = "stage"',
+  "groupBy.columns": 'group = "status"\ncolumns = ["todo"]',
+  "groupBy.tags": 'group = "tags"\ncolumns = ["urgent"]',
+  "groupBy.hideNone": 'group = "status"\nnone = "hide"',
+  "groups.limit": "[groups.doing]\nlimit = 2",
+  "groups.latest": "[groups.done]\nlatest = 10",
+  rowsBy: 'rows = "space"',
+};
+
 describe("docs/clients.md: view options", () => {
   const rows = table("View options");
 
@@ -194,6 +208,24 @@ describe("docs/clients.md: view options", () => {
       const [name, key] = field.split(".") as [string, string | undefined];
       const set = embedOptions(embed)[name];
       // `groups` is keyed by group: the field is in one of them.
+      const fields = name === "groups" ? Object.values(set ?? {}) : [set];
+      const has = fields.some(
+        (f) => f !== undefined && (key === undefined || key in (f as object)),
+      );
+      expect([field, has]).toEqual([field, true]);
+    }
+  });
+
+  test("a TOML pad-view block (unversioned default) sets every view option", () => {
+    for (const [option, , cell] of rows) {
+      const field = quoted(option!)[0]!;
+      if (refusal(cell!)) continue;
+      const toml = TOML_BLOCKS[field] ?? "";
+      const parsed = parseComponentBlock("pad-view", undefined, `query = "x"\n${toml}`);
+      expect([field, parsed.status]).toEqual([field, "ok"]);
+      if (parsed.status !== "ok" || parsed.component.type !== "pad-view") continue;
+      const [name, key] = field.split(".") as [string, string | undefined];
+      const set = embedOptions(parsed.component.data)[name];
       const fields = name === "groups" ? Object.values(set ?? {}) : [set];
       const has = fields.some(
         (f) => f !== undefined && (key === undefined || key in (f as object)),

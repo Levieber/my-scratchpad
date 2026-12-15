@@ -120,6 +120,17 @@ const RULES: Rule[] = [
     files: ["src/**/*.{ts,tsx}", "integrations/**/*.ts"],
     mayNotImport: [
       {
+        specifier: /^smol-toml(\/|$)/,
+        because:
+          "TOML parsing sits behind src/shared/toml.ts so swapping the library changes that one file only",
+        except: ["src/shared/toml.ts"],
+      },
+    ],
+  },
+  {
+    files: ["src/**/*.{ts,tsx}", "integrations/**/*.ts"],
+    mayNotImport: [
+      {
         specifier: /^@ui-sdk\//,
         because:
           "@ui-sdk/core is a devDependency for its pattern checker in the e2e tests; the app's controls are Base UI's (docs/dependencies.md)",

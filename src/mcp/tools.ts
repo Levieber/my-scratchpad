@@ -436,6 +436,15 @@ const RestoreView = tool(
   { name: described(Schema.String, "The view's name, as scratchpad_trash lists it") },
 ).annotate(Tool.Title, "Restore view");
 
+const Components = Tool.make("scratchpad_components", {
+  description:
+    "List the components a note body can embed (pad-view, pad-stat, pad-row), with their TOML rules, fields, canonical examples and sample data.",
+  success: Schema.Unknown,
+  failure: ApiError,
+})
+  .annotate(Tool.Title, "Components")
+  .annotate(Tool.Readonly, true);
+
 const Spaces = Tool.make("scratchpad_spaces", {
   description:
     "List the user's Spaces (non-deleted notes tagged #space), pinned first then most recent activity across each space and its descendants, with description, descendant note_count, last_activity_at and optional checklist progress.",
@@ -474,6 +483,7 @@ export const Notes = Toolkit.make(
   Trash,
   Tags,
   Properties,
+  Components,
   Spaces,
   Pins,
   Pin,

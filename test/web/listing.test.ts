@@ -15,10 +15,26 @@ import {
 } from "@/web/lib/listing";
 
 describe("preview", () => {
-  test("leaves out what an embedded view's block says to show", () => {
+  test("leaves out what component blocks say to show", () => {
     const n = note({
       title: "Plan",
-      body: "Open work:\n```pad-view\nquery: #todo\n```\nThen ship.",
+      body: [
+        "Open work:",
+        "```pad-view",
+        "query: #todo",
+        "```",
+        "```pad-stat",
+        'label = "Open"',
+        'query = "#todo"',
+        "```",
+        "```pad-row",
+        "[[items]]",
+        'type = "pad-stat"',
+        'label = "Done"',
+        'query = "#done"',
+        "```",
+        "Then ship.",
+      ].join("\n"),
     });
     expect(preview(n)).toBe("Open work: · Then ship.");
   });

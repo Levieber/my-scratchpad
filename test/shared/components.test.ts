@@ -1,0 +1,321 @@
+import { describe, expect, test } from "bun:test";
+
+import {
+  COMPONENT_NAMES,
+  componentErrorsInBody,
+  componentsCatalog,
+  parseComponentBlock,
+  statQueriesIn,
+  viewsIn,
+} from "@/shared/components";
+import { EMBED_LIMITS, embedOptions } from "@/shared/embeds";
+import { DIALECT_VERSION } from "@/shared/markdown";
+
+describe("component registry", () => {
+  test("lists pad-view, pad-stat and pad-row with fields and canonical TOML examples", () => {
+    const catalog = componentsCatalog();
+    expect(catalog.dialect_version).toBe(DIALECT_VERSION);
+    expect(catalog.format).toBe("toml");
+    expect(catalog.rules.some((r) => r.includes("#"))).toBe(true);
+    expect(catalog.components.map((c) => c.name)).toEqual([...COMPONENT_NAMES]);
+    expect(COMPONENT_NAMES).toEqual(["pad-view", "pad-stat", "pad-row"]);
+
+    for (const spec of catalog.components) {
+      expect(spec.fields.length).toBeGreaterThan(0);
+      expect(spec.examples.length).toBeGreaterThan(0);
+      for (const example of spec.examples) {
+        // Every canonical example in the registry parses cleanly through the real parser.
+        const match = /^```(\S+)(?:[ \t]+([^\n]*))?\n([\s\S]*?)\n```$/.exec(example.block.trim());
+        expect([spec.name, example.title, Boolean(match)]).toEqual([
+          spec.name,
+          example.title,
+          true,
+        ]);
+        const [, lang, meta, code] = match!;
+        const parsed = parseComponentBlock(lang, meta, code!);
+        expect([spec.name, example.title, parsed.status]).toEqual([spec.name, example.title, "ok"]);
+      }
+    }
+  });
+
+  test("parses unversioned pad-view in TOML by default, keeps legacy v1 key: value working, and accepts explicit v1/v2", () => {
+    const v1 = parseComponentBlock("pad-view", undefined, "query: #todo\nlayout: grid\nlimit: 5");
+    expect(v1).toEqual({
+      status: "ok",
+      component: {
+        type: "pad-view",
+        version: 1,
+        data: { query: "#todo", layout: "grid", limit: 5 },
+      },
+    });
+
+    const explicitV1 = parseComponentBlock("pad-view", "v1", "query: #todo");
+    expect(explicitV1).toEqual({
+      status: "ok",
+      component: {
+        type: "pad-view",
+        version: 1,
+        data: { query: "#todo", limit: EMBED_LIMITS.default },
+      },
+    });
+
+    const unversionedToml = parseComponentBlock(
+      "pad-view",
+      undefined,
+      [
+        'query = "#launch #status:doing"',
+        'layout = "board"',
+        'group = "status:"',
+        'columns = ["todo", "#Doing", "done"]',
+        'none = "hide"',
+        'sort = "updated desc"',
+        'rows = "space"',
+        "limit = 20",
+        "[groups.doing]",
+        "limit = 2",
+        "[groups.done]",
+        "latest = 10",
+      ].join("\n"),
+    );
+    expect(unversionedToml).toEqual({
+      status: "ok",
+      component: {
+        type: "pad-view",
+        version: 2,
+        data: {
+          query: "#launch #status:doing",
+          layout: "board",
+          group: "status:",
+          columns: ["todo", "doing", "done"],
+          none: "hide",
+          sort: { by: "updated", desc: true },
+          rows: "space",
+          limit: 20,
+          groups: { doing: { limit: 2 }, done: { latest: 10 } },
+        },
+      },
+    });
+    if (unversionedToml.status === "ok" && unversionedToml.component.type === "pad-view") {
+      expect(embedOptions(unversionedToml.component.data)).toEqual({
+        groupBy: {
+          by: "prefix",
+          prefix: "status:",
+          columns: ["todo", "doing", "done"],
+          hideNone: true,
+        },
+        sort: { by: "updated", desc: true },
+        rowsBy: "space",
+        groups: { doing: { limit: 2 }, done: { latest: 10 } },
+      });
+    }
+
+    const explicitV2 = parseComponentBlock("pad-view", "v2", 'query = "#launch"');
+    expect(explicitV2).toEqual({
+      status: "ok",
+      component: {
+        type: "pad-view",
+        version: 2,
+        data: { query: "#launch", limit: EMBED_LIMITS.default },
+      },
+    });
+  });
+
+  test("clamps pad-view v2 limit and preserves forward-compatible unknown keys", () => {
+    const parsed = parseComponentBlock(
+      "pad-view",
+      "v2",
+      'view = "Launch board"\nlimit = 500\nfuture_option = true',
+    );
+    expect(parsed).toEqual({
+      status: "ok",
+      component: {
+        type: "pad-view",
+        version: 2,
+        data: { view: "Launch board", limit: EMBED_LIMITS.most },
+      },
+    });
+  });
+
+  test("parses pad-stat with label and query", () => {
+    const parsed = parseComponentBlock(
+      "pad-stat",
+      undefined,
+      'label = "Open tasks"\nquery = "#launch #status:todo"',
+    );
+    expect(parsed).toEqual({
+      status: "ok",
+      component: {
+        type: "pad-stat",
+        version: 1,
+        data: { label: "Open tasks", query: "#launch #status:todo" },
+      },
+    });
+  });
+
+  test("parses pad-row nesting pad-stat and pad-view items", () => {
+    const parsed = parseComponentBlock(
+      "pad-row",
+      undefined,
+      [
+        "[[items]]",
+        'type = "pad-stat"',
+        'label = "Open"',
+        'query = "#todo"',
+        "",
+        "[[items]]",
+        'type = "pad-view"',
+        'query = "#doing"',
+        'layout = "list"',
+      ].join("\n"),
+    );
+    expect(parsed).toEqual({
+      status: "ok",
+      component: {
+        type: "pad-row",
+        version: 1,
+        data: {
+          items: [
+            { type: "pad-stat", version: 1, data: { label: "Open", query: "#todo" } },
+            {
+              type: "pad-view",
+              version: 2,
+              data: { query: "#doing", layout: "list", limit: EMBED_LIMITS.default },
+            },
+          ],
+        },
+      },
+    });
+    if (parsed.status === "ok") {
+      expect(viewsIn([parsed.component])).toEqual([
+        { query: "#doing", layout: "list", limit: EMBED_LIMITS.default },
+      ]);
+      expect(statQueriesIn([parsed.component])).toEqual(["#todo"]);
+    }
+  });
+
+  test("returns unknown for unknown components or newer/invalid fence versions", () => {
+    expect(parseComponentBlock("pad-future", undefined, 'a = "b"')).toEqual({ status: "unknown" });
+    expect(parseComponentBlock("toml", undefined, 'a = "b"')).toEqual({ status: "unknown" });
+    expect(parseComponentBlock("pad-view", "v3", 'query = "x"')).toEqual({ status: "unknown" });
+    expect(parseComponentBlock("pad-view", "beta", 'query = "x"')).toEqual({ status: "unknown" });
+    expect(parseComponentBlock("pad-stat", "v2", 'label = "x"\nquery = "y"')).toEqual({
+      status: "unknown",
+    });
+    expect(parseComponentBlock("pad-row", "v2", "[[items]]")).toEqual({ status: "unknown" });
+  });
+
+  test("returns structured errors for TOML parse failures, unquoted #, and invalid fields", () => {
+    const hashErr = parseComponentBlock("pad-stat", undefined, 'label = "Open"\nquery = #todo');
+    expect(hashErr).toMatchObject({
+      status: "error",
+      name: "pad-stat",
+      version: 1,
+      error: { kind: "toml", line: 2, unquotedHash: true },
+    });
+
+    const viewHashErr = parseComponentBlock("pad-view", undefined, "query = #todo");
+    expect(viewHashErr).toMatchObject({
+      status: "error",
+      name: "pad-view",
+      version: 2,
+      error: { kind: "toml", line: 1, unquotedHash: true },
+    });
+
+    const missingLabel = parseComponentBlock("pad-stat", undefined, 'query = "#todo"');
+    expect(missingLabel).toEqual({
+      status: "error",
+      name: "pad-stat",
+      version: 1,
+      error: { kind: "missingField", field: "label" },
+    });
+
+    const missingQuery = parseComponentBlock("pad-view", "v2", 'layout = "list"');
+    expect(missingQuery).toEqual({
+      status: "error",
+      name: "pad-view",
+      version: 2,
+      error: { kind: "missingOneOf", fields: ["query", "view"] },
+    });
+
+    const badLimit = parseComponentBlock("pad-view", "v2", 'query = "x"\nlimit = "ten"');
+    expect(badLimit).toMatchObject({
+      status: "error",
+      name: "pad-view",
+      version: 2,
+      error: { kind: "invalidField", field: "limit" },
+    });
+
+    const nestedRow = parseComponentBlock("pad-row", undefined, '[[items]]\ntype = "pad-row"');
+    expect(nestedRow).toEqual({
+      status: "error",
+      name: "pad-row",
+      version: 1,
+      error: { kind: "nestedRow", item: 1 },
+    });
+
+    const unknownItem = parseComponentBlock("pad-row", undefined, '[[items]]\ntype = "pad-chart"');
+    expect(unknownItem).toEqual({
+      status: "error",
+      name: "pad-row",
+      version: 1,
+      error: { kind: "unknownItemType", item: 1, itemType: "pad-chart" },
+    });
+
+    const emptyRow = parseComponentBlock("pad-row", undefined, "items = []");
+    expect(emptyRow).toEqual({
+      status: "error",
+      name: "pad-row",
+      version: 1,
+      error: { kind: "emptyItems" },
+    });
+  });
+
+  test("componentErrorsInBody finds parse errors with 1-based note line numbers and skips outer fences and unknown blocks", () => {
+    const body = [
+      "# Launch hub",
+      "",
+      "````md",
+      "```pad-stat",
+      "query = #ignored-inside-outer-fence",
+      "```",
+      "````",
+      "",
+      "```pad-future",
+      "query = #unknown-component",
+      "```",
+      "",
+      "```pad-stat",
+      'label = "Broken"',
+      "query = #launch #blocked",
+      "```",
+      "",
+      "```pad-view v2",
+      'layout = "list"',
+      "```",
+    ].join("\n");
+
+    const found = componentErrorsInBody(body);
+    expect(found).toEqual([
+      {
+        name: "pad-stat",
+        version: 1,
+        line: 15,
+        lineText: "query = #launch #blocked",
+        start: body.indexOf("query = #launch #blocked"),
+        end: body.indexOf("query = #launch #blocked") + "query = #launch #blocked".length,
+        error: expect.objectContaining({ kind: "toml", line: 2, unquotedHash: true }),
+      },
+      {
+        name: "pad-view",
+        version: 2,
+        line: 18,
+        lineText: "```pad-view v2",
+        start: body.indexOf("```pad-view v2"),
+        end: body.indexOf("```pad-view v2") + "```pad-view v2".length,
+        error: { kind: "missingOneOf", fields: ["query", "view"] },
+      },
+    ]);
+    for (const entry of found)
+      expect(body.slice(entry.start, entry.end).trim()).toBe(entry.lineText);
+  });
+});

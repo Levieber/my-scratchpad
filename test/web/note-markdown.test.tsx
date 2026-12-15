@@ -161,28 +161,81 @@ describe("rendering is a trust boundary", () => {
     const live = renderToStaticMarkup(
       <NoteMarkdown
         body={body}
-        renderEmbed={(embed) => {
-          seen.push(embed);
+        renderComponent={(block) => {
+          seen.push(block);
           return <section>live view</section>;
         }}
       />,
     );
-    expect(seen).toEqual([{ query: "#todo", layout: "grid", limit: 10 }]);
+    expect(seen).toEqual([
+      {
+        status: "ok",
+        component: {
+          type: "pad-view",
+          version: 1,
+          data: { query: "#todo", layout: "grid", limit: 10 },
+        },
+      },
+    ]);
     expect(live).toContain("<section>live view</section>");
     expect(render(body)).toMatch(/<pre[^>]*><code>query: #todo\nlayout: grid<\/code><\/pre>/);
     // The block is code to the checklist too: the task after it is still the first.
     expect(boxes(render(body))).toEqual([{ label: "after", checked: false, disabled: false }]);
   });
 
-  test("a pad-view block of a version this app doesn't know stays code", () => {
+  test("TOML components (pad-view v2, pad-stat, pad-row) and parse errors route through renderComponent", () => {
+    const body = [
+      "```pad-stat",
+      'label = "Open"',
+      'query = "#todo"',
+      "```",
+      "",
+      "```pad-stat",
+      'label = "Broken"',
+      "query = #todo",
+      "```",
+    ].join("\n");
     const seen: unknown[] = [];
-    renderToStaticMarkup(
+    const html = renderToStaticMarkup(
       <NoteMarkdown
-        body={"```pad-view v9\nquery: x\n```"}
-        renderEmbed={(e) => void seen.push(e)}
+        body={body}
+        renderComponent={(block) => {
+          seen.push(block);
+          return block.status === "ok" ? <section>stat</section> : null;
+        }}
+      />,
+    );
+    expect(seen).toEqual([
+      {
+        status: "ok",
+        component: { type: "pad-stat", version: 1, data: { label: "Open", query: "#todo" } },
+      },
+      expect.objectContaining({
+        status: "error",
+        name: "pad-stat",
+        version: 1,
+        error: expect.objectContaining({ kind: "toml", line: 2, unquotedHash: true }),
+      }),
+    ]);
+    // Returning null for an error falls back to the code block (non-editors).
+    expect(html).toContain("<section>stat</section>");
+    expect(html).toContain("query = #todo");
+  });
+
+  test("an unknown component or a newer version stays a code block", () => {
+    const seen: unknown[] = [];
+    const html = renderToStaticMarkup(
+      <NoteMarkdown
+        body={'```pad-view v9\nquery: x\n```\n\n```pad-future\nlabel = "x"\n```'}
+        renderComponent={(block) => {
+          seen.push(block);
+          return <section>rendered</section>;
+        }}
       />,
     );
     expect(seen).toEqual([]);
+    expect(html).toContain("query: x");
+    expect(html).toContain("label = &quot;x&quot;");
   });
 
   test("addresses become links that open outside the app", () => {

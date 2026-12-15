@@ -26,9 +26,7 @@
 
 import { type GroupRules, isTableColumn, type TableColumn } from "./layouts";
 
-export const EMBED_LANG = "pad-view";
-
-/** The newest version of the block this code reads. */
+/** The newest version of the v1 key-value block this helper reads. */
 export const EMBED_VERSION = 1;
 
 /** The most notes an embedded view shows, and how many when it doesn't say. */

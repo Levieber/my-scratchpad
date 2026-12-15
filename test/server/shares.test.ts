@@ -67,6 +67,7 @@ describe("share links", () => {
       body: "# Trip plan\nDay 1: museum",
       updated_at: note.updated_at,
       embeds: [],
+      stats: [],
       links: [],
     });
 
@@ -318,4 +319,71 @@ test("an embedded view's relative dates are read in the visitor's time zone", as
   expect(await shown("?tz=America%2FSao_Paulo")).toBe(0);
   // A visitor can't correct the zone their browser names, so one the server lacks reads as UTC.
   expect(await shown("?tz=Nowhere")).toBe(1);
+});
+
+test("shared pages show only shared notes through pad-view v2, pad-stat and pad-row", async () => {
+  const pubTodo = await post("# Public todo", ["launch", "status:todo"]);
+  await post("# Private todo", ["launch", "status:todo"]);
+  const pubDoing = await post("# Public doing", ["launch", "status:doing"]);
+  await post("# Private doing", ["launch", "status:doing"]);
+
+  const hub = await post(
+    [
+      "# Launch hub",
+      "",
+      "```pad-row",
+      "[[items]]",
+      'type = "pad-stat"',
+      'label = "Open"',
+      'query = "#launch #status:todo"',
+      "",
+      "[[items]]",
+      'type = "pad-stat"',
+      'label = "Doing"',
+      'query = "#launch #status:doing"',
+      "",
+      "[[items]]",
+      'type = "pad-view"',
+      'query = "#launch #status:doing"',
+      'layout = "list"',
+      "```",
+      "",
+      "```pad-view v2",
+      'query = "#launch #status:todo"',
+      'layout = "grid"',
+      "```",
+    ].join("\n"),
+  );
+
+  await share(pubTodo.id);
+  const { share: hubShare } = await share(hub.id);
+
+  // Only pubTodo is shared so far: pad-stat counts 1 todo and 0 doing; pad-view shows only pubTodo.
+  const first = (await visit(hubShare.path)).data as SharedNote;
+  expect(first.stats).toEqual([
+    { query: "#launch #status:todo", count: 1 },
+    { query: "#launch #status:doing", count: 0 },
+  ]);
+  expect(first.embeds.map((e) => e.notes.map((n) => n.title))).toEqual([[], ["Public todo"]]);
+
+  // Sharing pubDoing too makes it appear in both the nested pad-stat and the nested pad-view.
+  await share(pubDoing.id);
+  const second = (await visit(hubShare.path)).data as SharedNote;
+  expect(second.stats).toEqual([
+    { query: "#launch #status:todo", count: 1 },
+    { query: "#launch #status:doing", count: 1 },
+  ]);
+  expect(second.embeds.map((e) => e.notes.map((n) => n.title))).toEqual([
+    ["Public doing"],
+    ["Public todo"],
+  ]);
+
+  // Share preview finds views inside pad-row and pad-view v2 blocks.
+  const preview = (await call("GET", `/api/notes/${hub.id}/share`)).data as SharePreview;
+  expect(preview.embedded.map((n) => n.title).toSorted()).toEqual([
+    "Private doing",
+    "Private todo",
+    "Public doing",
+    "Public todo",
+  ]);
 });

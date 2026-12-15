@@ -65,6 +65,7 @@ describe("MCP server", () => {
       [
         "scratchpad_activity",
         "scratchpad_append",
+        "scratchpad_components",
         "scratchpad_create",
         "scratchpad_delete",
         "scratchpad_delete_view",
@@ -107,6 +108,7 @@ describe("MCP server", () => {
     expect(byName["scratchpad_links"]?.annotations?.readOnlyHint).toBe(true);
     expect(byName["scratchpad_count"]?.annotations?.readOnlyHint).toBe(true);
     expect(byName["scratchpad_spaces"]?.annotations?.readOnlyHint).toBe(true);
+    expect(byName["scratchpad_components"]?.annotations?.readOnlyHint).toBe(true);
     expect(byName["scratchpad_search"]?.inputSchema.properties).toHaveProperty("query");
   });
 

@@ -15,6 +15,7 @@ import { ClientConfig } from "@/config/client";
 import type { ActivityChange, ActivityEntry, RevertResult } from "@/shared/activity";
 import type { ExportArchive, ImportResult } from "@/shared/archive";
 import type { Health } from "@/shared/build";
+import type { ComponentsCatalog } from "@/shared/components";
 import type {
   FullRevision,
   Note,
@@ -209,6 +210,8 @@ const make = Effect.fnUntraced(function* ({
     restore: (id: string) => req<Note>("POST", `${note(id)}/restore`),
     tags: () => req<Tag[]>("GET", "/api/tags"),
     properties: () => req<PropertyUse[]>("GET", "/api/properties"),
+    /** Registered note components: TOML rules, fields, canonical examples and sample data. */
+    components: () => req<ComponentsCatalog>("GET", "/api/components"),
     views: () => req<View[]>("GET", "/api/views"),
     createView: (view: OptionalUndefined<ViewPatch> & { name: string; query: string }) =>
       req<View>("POST", "/api/views", view),

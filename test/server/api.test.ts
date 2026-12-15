@@ -1137,6 +1137,39 @@ describe("notes API", () => {
     expect((await call("GET", "/llms.txt")).data).toContain(DIALECT);
     expect(DIALECT).toContain(`dialect v${DIALECT_VERSION}`);
   });
+
+  test("GET /api/components and /llms.txt describe every registered component with canonical TOML examples", async () => {
+    const res = await call("GET", "/api/components");
+    expect(res.status).toBe(200);
+    expect(res.data).toMatchObject({
+      dialect_version: DIALECT_VERSION,
+      format: "toml",
+    });
+    const names = (res.data.components as { name: string }[]).map((c) => c.name);
+    expect(names).toEqual(["pad-view", "pad-stat", "pad-row"]);
+    for (const comp of res.data.components as {
+      name: string;
+      fence: string;
+      fields: { name: string }[];
+      examples: { block: string }[];
+    }[]) {
+      expect(comp.fields.length).toBeGreaterThan(0);
+      expect(comp.examples.length).toBeGreaterThan(0);
+    }
+
+    const llms = (await call("GET", "/llms.txt")).data as string;
+    expect(llms).toContain("/api/components");
+    for (const comp of res.data.components as {
+      fence: string;
+      examples: { block: string }[];
+    }[]) {
+      expect(llms).toContain(comp.fence);
+      expect(llms).toContain(comp.examples[0]!.block);
+    }
+
+    const openapi = (await call("GET", "/openapi.json")).data;
+    expect(openapi.paths["/api/components"]).toBeDefined();
+  });
 });
 
 describe("conditional reads of the polled collections", () => {

@@ -67,6 +67,8 @@ export type ListQuery = {
   offset?: number | undefined;
   /** The notes in the trash too, as an export that includes them reads them. */
   trash?: boolean | undefined;
+  /** Only notes that have a share link (for components on a shared page). */
+  shared?: boolean | undefined;
 };
 
 /** `tags` with what an older client's `kind` asks for (shared/reference.ts); as they are without. */
@@ -258,6 +260,7 @@ export const makeNotes = (
       pages = false,
       space,
       trash = false,
+      shared = false,
     }: ListQuery,
     met: ReadonlyMap<string, string>,
     page?: string,
@@ -309,6 +312,7 @@ export const makeNotes = (
       where.push(
         sql`EXISTS (SELECT 1 FROM notes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL)`,
       );
+    if (shared) where.push(sql`EXISTS (SELECT 1 FROM shares s WHERE s.note_id = n.id)`);
     if (space)
       where.push(
         space === "none"
