@@ -2,14 +2,66 @@ import { useState } from "react";
 
 import type { PadFormData } from "@/shared/components";
 import { defaultAnswers, type FormField as Question, type FormIssue } from "@/shared/forms";
+import { currencyCodes } from "@/shared/properties";
 import { Button } from "@/web/components/shell/button";
 import { DateField } from "@/web/components/shell/date-field";
 import { FormField } from "@/web/components/shell/form-field";
-import { Select } from "@/web/components/shell/select";
+import { GROUP_INPUT, InputGroup } from "@/web/components/shell/input-group";
+import { InputGroupSelect, Select } from "@/web/components/shell/select";
 import { Input, Textarea } from "@/web/components/shell/text-input";
 import { openNote } from "@/web/hooks/editor.hook";
 import { formToday, submitForm } from "@/web/hooks/form.hook";
+import { lastCurrency, rememberCurrency } from "@/web/lib/editor-prefs";
 import { t } from "@/web/lib/lang";
+
+const answerOf = (code: string, typed: string) => (typed.trim() ? `${code}-${typed.trim()}` : "");
+
+const CURRENCY_CHOICES = currencyCodes.map((c) => ({ value: c, label: c.toUpperCase() }));
+
+/**
+ * A money answer is always a currency and an amount (`brl-42.50`): the form's own `currency`
+ * starts the picker, else the one used last on this device.
+ */
+function MoneyInput({
+  field,
+  value,
+  invalid,
+  onChange,
+}: {
+  field: Question;
+  value: string;
+  invalid: boolean;
+  onChange: (value: string) => void;
+}) {
+  const [currency, setCurrency] = useState(field.currency ?? lastCurrency());
+  const amount = /^[a-z]{3}-/.test(value) ? value.slice(4) : "";
+  return (
+    <InputGroup>
+      <InputGroupSelect
+        label={t.properties.currency(field.label)}
+        popupLabel={t.properties.pickCurrency}
+        listLabel={t.properties.currencies}
+        options={CURRENCY_CHOICES}
+        value={currency}
+        onValueChange={(next) => {
+          setCurrency(next);
+          rememberCurrency(next);
+          onChange(answerOf(next, amount));
+        }}
+        search={{ label: t.properties.findCurrency, empty: t.properties.noCurrency }}
+      />
+      <Input
+        aria-label={field.label}
+        name={field.name}
+        inputMode="decimal"
+        className={GROUP_INPUT}
+        value={amount}
+        aria-invalid={invalid || undefined}
+        onValueChange={(typed) => onChange(answerOf(currency, typed.replace(",", ".")))}
+      />
+    </InputGroup>
+  );
+}
 
 function FieldInput({
   field,
@@ -43,6 +95,8 @@ function FieldInput({
         onValueChange={onChange}
       />
     );
+  if (field.type === "money")
+    return <MoneyInput field={field} value={value} invalid={invalid} onChange={onChange} />;
   if (field.type === "date")
     return (
       <DateField label={field.label} value={value} invalid={invalid} onValueChange={onChange} />
@@ -52,7 +106,7 @@ function FieldInput({
       name={field.name}
       value={value}
       type={field.type === "email" ? "email" : "text"}
-      inputMode={field.type === "number" || field.type === "money" ? "decimal" : undefined}
+      inputMode={field.type === "number" ? "decimal" : undefined}
       aria-invalid={invalid || undefined}
       onValueChange={onChange}
     />

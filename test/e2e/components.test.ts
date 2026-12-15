@@ -297,6 +297,7 @@ describeE2E("note components", () => {
         'name = "amount"',
         'label = "Amount"',
         'type = "money"',
+        'currency = "brl"',
         "required = true",
         "```",
       ].join("\n"),
@@ -312,7 +313,7 @@ describeE2E("note components", () => {
     );
 
     await form.getByLabel("What").fill("Lunch");
-    await form.getByLabel("Amount").fill("brl-12.50");
+    await form.getByLabel("Amount", { exact: true }).fill("12.50");
     await form.getByRole("button", { name: "Add transaction" }).click();
     await form.getByRole("status").waitFor();
     expect(await form.getByLabel("What").inputValue()).toBe("");
