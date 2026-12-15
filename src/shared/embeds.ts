@@ -53,6 +53,8 @@ export type Embed = {
   groups?: Record<string, GroupRules>;
   /** The properties its view shows, in order (`properties`); TOML blocks only. */
   properties?: string[];
+  /** The table's other columns (`tableColumns`), the title always shown; TOML blocks only. */
+  tableColumns?: TableColumn[];
   /** The rules highlighting a value (`highlight`); none takes its view's away. */
   highlight?: HighlightRule[];
 };
@@ -146,8 +148,8 @@ export function readEmbed(code: string, meta?: string): Embed | null {
  * (`status` groups by the `status:` tags); `tags` needs its columns. `none:` is its `hideNone`,
  * part of the block's grouping, or else a change to the view's (no `by`, so it merges). `sort:`
  * is the table's order. `rows:` is `rowsBy` (`none` removes the view's), and a group's `limit=` and
- * `latest=` its `groups`, merged over the view's group by group. `properties` and `highlight` are
- * the view's own options of those names. Nothing it can show is no option.
+ * `latest=` its `groups`, merged over the view's group by group. `properties`, `highlight` and
+ * `tableColumns` are the view's own options of those names. Nothing it can show is no option.
  */
 export function embedOptions({
   group,
@@ -158,9 +160,18 @@ export function embedOptions({
   groups,
   properties,
   highlight,
+  tableColumns,
 }: Pick<
   Embed,
-  "group" | "columns" | "none" | "sort" | "rows" | "groups" | "properties" | "highlight"
+  | "group"
+  | "columns"
+  | "none"
+  | "sort"
+  | "rows"
+  | "groups"
+  | "properties"
+  | "highlight"
+  | "tableColumns"
 >): Record<string, unknown> {
   const groupBy =
     groupOf(group, columns, none === "hide") ?? (none && { hideNone: none === "hide" || null });
@@ -171,6 +182,7 @@ export function embedOptions({
     ...(groups && { groups }),
     ...(properties && { properties }),
     ...(highlight && { highlight }),
+    ...(tableColumns && { tableColumns }),
   };
 }
 

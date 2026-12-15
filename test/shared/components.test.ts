@@ -363,6 +363,20 @@ describe("pad-view properties and highlight", () => {
     expect(parse(rule(`${look}icon = "rocket"`)).status).toBe("error");
   });
 
+  test("table_columns keeps the usual order with the title first, and refuses unknown columns", () => {
+    const parsed = parse('table_columns = ["Updated", "tags"]');
+    expect(parsed).toMatchObject({
+      status: "ok",
+      component: { data: { tableColumns: ["title", "tags", "updated"] } },
+    });
+    if (parsed.status === "ok" && parsed.component.type === "pad-view")
+      expect(embedOptions(parsed.component.data)).toEqual({
+        tableColumns: ["title", "tags", "updated"],
+      });
+    expect(parse('table_columns = ["kind"]').status).toBe("error");
+    expect(parse('table_columns = "updated"').status).toBe("error");
+  });
+
   test("a rule may choose its style and icon", () => {
     const parsed = parse(
       '[[highlight]]\nwhen = "amount>0"\ntone = "success"\nlabel = "income"\nstyle = "text"\nicon = "check"',

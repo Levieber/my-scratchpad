@@ -67,10 +67,15 @@ export function PropertyValue({ shown, name }: { shown: ShownProperty; name?: st
         )}
       >
         {Icon && <Icon aria-hidden="true" />}
-        <span className="min-w-0">
-          {name && <span className="capitalize">{name} </span>}
-          {value}
-          {rule && ` · ${rule.label}`}
+        {/* Wraps between the value and its label, never inside either ("in 3d" stays whole); the
+            separator stays with the value so a wrapped line never opens with it. */}
+        <span className="flex min-w-0 flex-wrap gap-x-1">
+          <span className="truncate">
+            {name && <span className="capitalize">{name} </span>}
+            {value}
+            {rule && " ·"}
+          </span>
+          {rule && <span className="truncate">{rule.label}</span>}
         </span>
       </span>
     );

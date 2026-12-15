@@ -148,5 +148,8 @@ describe("properties and highlight", () => {
     // An empty list takes the view's away.
     expect(embedOptions({ highlight: [] })).toEqual({ highlight: [] });
     expect(embedOptions({ properties: [] })).toEqual({ properties: [] });
+    expect(embedOptions({ tableColumns: ["title", "updated"] })).toEqual({
+      tableColumns: ["title", "updated"],
+    });
   });
 });

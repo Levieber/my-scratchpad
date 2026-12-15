@@ -233,6 +233,12 @@ const viewOptions = {
         },
       },
     },
+    tableColumns: {
+      type: "array",
+      items: { type: "string", enum: TABLE_COLUMNS },
+      description:
+        "table (since layouts v4): the columns shown besides the properties, the title always first; without it every column shows",
+    },
     properties: {
       type: "array",
       items: { type: "string" },

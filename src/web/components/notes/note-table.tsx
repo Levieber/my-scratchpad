@@ -2,7 +2,7 @@ import { functionalUpdate, useTable } from "@tanstack/react-table";
 import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
 import { useMemo } from "react";
 
-import type { TableColumn } from "@/shared/layouts";
+import { readTableColumns, type TableColumn } from "@/shared/layouts";
 import { useLayoutOption, useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { ListEnd } from "@/web/components/notes/list-end";
 import { NoteContextMenu, NoteMenu } from "@/web/components/notes/note-menu";
@@ -10,7 +10,6 @@ import { Cell } from "@/web/components/notes/note-table-cell";
 import {
   columnsFor,
   features,
-  LABELS,
   numericProperties,
   propertyOfColumn,
   sortReader,
@@ -22,6 +21,7 @@ import { Button } from "@/web/components/shell/button";
 import { SectionLabel } from "@/web/components/shell/section-label";
 import type { Listed } from "@/web/hooks/listed.hook";
 import { t } from "@/web/lib/lang";
+import { TABLE_LABELS } from "@/web/lib/table-labels";
 import { cn } from "@/web/lib/utils";
 
 /**
@@ -31,7 +31,14 @@ import { cn } from "@/web/lib/utils";
  */
 export function NoteTable({ listed }: { listed: Listed }) {
   const { top, rest, currentId } = listed;
-  const { editable, columns: shown } = useLayoutSettings();
+  const { editable, columns: allowed, options } = useLayoutSettings();
+  // A view narrows what its place shows, never widens it. Read once per stored value, so the
+  // table's columns keep their identity between renders.
+  const stored = options.get("tableColumns");
+  const shown = useMemo(() => {
+    const chosen = readTableColumns(stored);
+    return chosen ? chosen.filter((c) => allowed.includes(c)) : allowed;
+  }, [stored, allowed]);
   const data = useMemo(() => [...top, ...rest], [top, rest]);
   const { properties } = usePropertyContext();
   const columns = useMemo(() => columnsFor(shown, properties), [shown, properties]);
@@ -101,7 +108,7 @@ export function NoteTable({ listed }: { listed: Listed }) {
                       onClick={header.column.getToggleSortingHandler()}
                     >
                       <SectionLabel render={<span />}>
-                        {LABELS[header.column.id as TableColumn]}
+                        {TABLE_LABELS[header.column.id as TableColumn]}
                       </SectionLabel>
                       <Arrow className={cn("size-3.5", !dir && "invisible")} aria-hidden="true" />
                     </Button>

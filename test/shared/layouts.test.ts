@@ -14,6 +14,7 @@ import {
   mergeViewOptions,
   readHighlightRules,
   readPropertyNames,
+  readTableColumns,
   shownLayout,
 } from "@/shared/layouts";
 
@@ -187,5 +188,26 @@ describe("reading stored view options", () => {
       { ...rule, style: "text", icon: "flag" },
     ]);
     expect(readHighlightRules([{ ...rule, style: "neon", icon: "rocket" }])).toEqual([rule]);
+  });
+});
+
+describe("tableColumns", () => {
+  test("keeps the title first and the usual order, leaving out what no table has", () => {
+    expect(readTableColumns(["updated", "tags", "kind"])).toEqual(["title", "tags", "updated"]);
+    expect(readTableColumns([])).toEqual(["title"]);
+  });
+
+  test("a view that chose none shows them all", () => {
+    expect(readTableColumns(undefined)).toBeNull();
+    expect(readTableColumns("updated")).toBeNull();
+  });
+
+  test("is a table option, checked on a view", () => {
+    expect(Object.keys(LAYOUT_OPTIONS.table)).toContain("tableColumns");
+    const decode = Schema.decodeUnknownSync(KnownViewOptions);
+    expect(decode({ tableColumns: ["title", "updated"] })).toEqual({
+      tableColumns: ["title", "updated"],
+    });
+    expect(() => decode({ tableColumns: ["kind"] })).toThrow();
   });
 });
