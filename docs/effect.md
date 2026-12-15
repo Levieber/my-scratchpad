@@ -1,6 +1,6 @@
 # Effect
 
-Everything outside the PWA is written with [Effect](https://effect.website) 4 (`effect`, `@effect/platform-bun`, `@effect/sql-sqlite-bun`). For idiomatic usage, read the vendored source in `repos/effect/` (start at `LLMS.md` and `ai-docs/`), not the web.
+Everything outside the PWA is written with [Effect](https://effect.website) 4 (`effect`, `@effect/platform-bun`, `@effect/sql-sqlite-bun`). For idiomatic usage, read the vendored source in `repos/effect/` (start at `LLMS.md` and `ai-docs/`), not the web. It is a read-only reference: don't edit it, and don't import from it (the code imports the normal packages).
 
 ## Why
 

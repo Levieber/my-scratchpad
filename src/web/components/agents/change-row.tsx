@@ -1,9 +1,11 @@
-import { CheckIcon, Undo2Icon } from "lucide-react";
-
 import { canRevert, changeWords, isViewChange } from "@/shared/activity";
+import {
+  AgentContextMenu,
+  ReviewButton,
+  RevertButton,
+} from "@/web/components/agents/agent-actions";
 import { ChangeDetail } from "@/web/components/agents/change-detail";
-import { Button } from "@/web/components/shell/button";
-import { QuietButton, QuietLinkButton } from "@/web/components/shell/quiet";
+import { QuietLinkButton } from "@/web/components/shell/quiet";
 import { openNote } from "@/web/hooks/editor.hook";
 import type { ActivityEntry } from "@/web/lib/api";
 import { dictionary, t } from "@/web/lib/lang";
@@ -57,7 +59,12 @@ export function ChangeRow({
 }) {
   const { verb, named, how } = changeWords(entry, dictionary.activity);
   return (
-    <li className="flex min-w-0 flex-col gap-2 border-t border-border py-2.5">
+    <AgentContextMenu
+      review={entry.reviewed_at ? null : { label: t.agents.markReviewed, run: onReview }}
+      revert={canRevert(entry) ? { label: t.agents.revert, run: onRevert } : null}
+      disabled={disabled}
+      render={<li className="flex min-w-0 flex-col gap-2 border-t border-border py-2.5" />}
+    >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <p className="min-w-0 flex-1 basis-56 text-sm wrap-anywhere">
           {verb} <Target entry={entry} named={named} trashed={trashed} />
@@ -68,24 +75,22 @@ export function ChangeRow({
           {entry.reviewed_at ? (
             <span className="text-xs text-muted-foreground">{t.agents.reviewed}</span>
           ) : (
-            <QuietButton aria-label={t.agents.markOne(name)} disabled={disabled} onClick={onReview}>
-              <CheckIcon />
+            <ReviewButton
+              aria-label={t.agents.markOne(name)}
+              disabled={disabled}
+              onClick={onReview}
+            >
               {t.agents.markReviewed}
-            </QuietButton>
+            </ReviewButton>
           )}
           {canRevert(entry) && (
-            <Button
-              variant="ghost"
-              size="xs"
-              destructive
+            <RevertButton
               aria-label={t.agents.revertOne(name)}
-              className="text-destructive"
               disabled={disabled}
               onClick={onRevert}
             >
-              <Undo2Icon />
               {t.agents.revert}
-            </Button>
+            </RevertButton>
           )}
         </span>
       </div>
@@ -95,6 +100,6 @@ export function ChangeRow({
         </p>
       )}
       <ChangeDetail entry={entry} name={name} />
-    </li>
+    </AgentContextMenu>
   );
 }

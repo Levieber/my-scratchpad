@@ -1,13 +1,23 @@
+import { useState } from "react";
+
 import {
+  type HighlightRule,
   type Layout,
   readHighlightRules,
   readPropertyNames,
   readTableColumns,
   TABLE_COLUMNS,
 } from "@/shared/layouts";
-import { HighlightsPicker } from "@/web/components/notes/highlights-picker";
+import { HighlightsForm } from "@/web/components/notes/highlights-picker";
 import type { LayoutOptions } from "@/web/components/notes/layout-settings";
+import { ChipButton } from "@/web/components/shell/chip";
 import { FilterMultiSelect } from "@/web/components/shell/multi-select";
+import {
+  MultiSelectList,
+  type MultiSelectOption,
+} from "@/web/components/shell/multi-select-popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/shell/popover";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/web/components/shell/tabs";
 import { useProperties } from "@/web/hooks/notes.hook";
 import { t } from "@/web/lib/lang";
 import { TABLE_LABELS } from "@/web/lib/table-labels";
@@ -17,6 +27,58 @@ const CHOOSABLE_COLUMNS = TABLE_COLUMNS.filter((c) => c !== "title").map((c) => 
   value: c,
   label: TABLE_LABELS[c],
 }));
+
+/**
+ * Which properties a view shows and how its highlight rules draw them, in one chip: two tabs of a
+ * popover, so the toolbar spends one control on both.
+ */
+function PropertiesAndHighlights({
+  shown,
+  rules,
+  options,
+  onShownChange,
+  onRulesChange,
+}: {
+  shown: readonly string[];
+  rules: readonly HighlightRule[];
+  options: readonly MultiSelectOption[];
+  onShownChange: (next: string[]) => void;
+  onRulesChange: (next: HighlightRule[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const label = [
+    shown.length ? t.properties.showCount(shown.length) : t.properties.show,
+    rules.length > 0 && t.properties.highlightCount(rules.length),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger render={<ChipButton />}>{label}</PopoverTrigger>
+      <PopoverContent align="start" aria-label={t.properties.propertiesAndHighlights}>
+        <Tabs defaultValue="show" className="gap-2">
+          <TabsList aria-label={t.properties.viewOptions}>
+            <TabsTrigger value="show">{t.properties.show}</TabsTrigger>
+            <TabsTrigger value="highlights">{t.properties.highlights}</TabsTrigger>
+          </TabsList>
+          <TabsContent value="show" className="flex flex-col gap-2">
+            <MultiSelectList
+              label={t.properties.pickShown}
+              listLabel={t.properties.shownList}
+              options={options}
+              value={shown}
+              onValueChange={onShownChange}
+              search={{ label: t.properties.find, empty: t.properties.noneNamed }}
+            />
+          </TabsContent>
+          <TabsContent value="highlights">
+            <HighlightsForm rules={rules} onChange={onRulesChange} onDone={() => setOpen(false)} />
+          </TabsContent>
+        </Tabs>
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 /**
  * Choosing what a view shows of its notes' properties: which, in the order picked (a column each
@@ -43,20 +105,17 @@ export function PropertiesPicker({ options, layout }: { options: LayoutOptions; 
           onValueChange={(next) => options.set("tableColumns", next)}
         />
       )}
-      <FilterMultiSelect
-        label={shown.length ? t.properties.showCount(shown.length) : t.properties.show}
-        popupLabel={t.properties.pickShown}
-        listLabel={t.properties.shownList}
+      <PropertiesAndHighlights
+        shown={shown}
+        rules={rules}
         options={names.map((name) => ({ value: name, label: name, meta: meta.get(name) ?? 0 }))}
-        value={shown}
-        onValueChange={(next) => {
+        onShownChange={(next) => {
           // Kept in the order they were picked, which is the order they show in.
           const kept = shown.filter((n) => next.includes(n));
           options.set("properties", [...kept, ...next.filter((n) => !kept.includes(n))]);
         }}
-        search={{ label: t.properties.find, empty: t.properties.noneNamed }}
+        onRulesChange={(next) => options.set("highlight", next)}
       />
-      <HighlightsPicker rules={rules} onChange={(next) => options.set("highlight", next)} />
     </>
   );
 }

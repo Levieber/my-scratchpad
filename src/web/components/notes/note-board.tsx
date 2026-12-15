@@ -14,7 +14,7 @@ import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
 /** A row of every column, narrow enough that a status board's five fit a laptop beside the rail. */
-const ROW = "grid auto-cols-[minmax(11rem,1fr)] grid-flow-col gap-3";
+const ROW = "grid auto-cols-[minmax(15rem,1fr)] grid-flow-col gap-3";
 
 /**
  * The notes in columns by tag (`options.groupBy`, status:todo / doing / later / done by default),
@@ -104,7 +104,7 @@ export function NoteBoard({ listed }: { listed: Listed }) {
           className={
             compact
               ? // Inside a note, which can't scroll sideways without hiding a column: they wrap.
-                "grid grid-cols-[repeat(auto-fill,minmax(min(13rem,100%),1fr))] gap-3"
+                "grid grid-cols-[repeat(auto-fill,minmax(min(16rem,100%),1fr))] gap-3"
               : fills
                 ? cn(
                     ROW,

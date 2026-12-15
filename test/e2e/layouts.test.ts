@@ -290,24 +290,41 @@ describeE2E("layouts", () => {
     expect(seen.owners.every((o) => o === "THEAD")).toBe(true);
   });
 
-  test("board: a status board's five columns fit a 1280 px window beside the rail", async () => {
-    await app.api.create({ title: "Fits", body: "x", tags: ["boardfit", "status:todo"] });
-    const page = await app.open(1280, "/?q=%23boardfit&layout=board");
-    await shownAs(page, "board");
-    const board = page.locator("nav[aria-label=Notes] section[aria-label]");
-    await eventually(async () => expect(await board.count()).toBe(5));
-    const { overflow, right, edge } = await board.first().evaluate((s) => {
-      const columns = s.parentElement!;
-      const body = document.querySelector("[data-slot=pad-page] .scroll-column")!;
-      return {
-        overflow: columns.scrollWidth - columns.clientWidth,
-        right: columns.lastElementChild!.getBoundingClientRect().right,
-        edge: body.getBoundingClientRect().right,
-      };
+  // Columns are at least 15rem wide, so a card's badges rarely wrap: a five-status board scrolls
+  // sideways in its own row on a laptop and fits once the window is wide enough.
+  for (const [width, fits] of [
+    [1280, false],
+    [1920, true],
+  ] as const)
+    test(`board: a status board's five columns ${fits ? "fit" : "scroll sideways in their row, not the page,"} at ${width} px`, async () => {
+      await app.api.create({ title: "Fits", body: "x", tags: ["boardfit", "status:todo"] });
+      const page = await app.open(width, "/?q=%23boardfit&layout=board");
+      await shownAs(page, "board");
+      const board = page.locator("nav[aria-label=Notes] section[aria-label]");
+      await eventually(async () => expect(await board.count()).toBe(5));
+      const { overflow, narrowest, scrolls, reachable } = await board.first().evaluate((s) => {
+        const columns = s.parentElement!;
+        const body = document.querySelector("[data-slot=pad-page] .scroll-column")!;
+        const before = columns.scrollLeft;
+        columns.scrollLeft = columns.scrollWidth;
+        const lastInView =
+          columns.lastElementChild!.getBoundingClientRect().right <=
+          body.getBoundingClientRect().right + 1;
+        columns.scrollLeft = before;
+        return {
+          overflow: columns.scrollWidth - columns.clientWidth,
+          narrowest: Math.min(...[...columns.children].map((c) => c.getBoundingClientRect().width)),
+          scrolls: ["auto", "scroll"].includes(getComputedStyle(columns).overflowX),
+          reachable: lastInView,
+        };
+      });
+      expect(narrowest).toBeGreaterThanOrEqual(15 * 16 - 1);
+      // The last column can always be scrolled into view, never clipped away.
+      expect(scrolls).toBe(true);
+      expect(reachable).toBe(true);
+      if (fits) expect(overflow).toBe(0);
+      else expect(overflow).toBeGreaterThan(0);
     });
-    expect(overflow).toBe(0);
-    expect(right).toBeLessThanOrEqual(edge);
-  });
 
   test("board: the keyboard moves a note with the Move to submenu, which lands in its history", async () => {
     const note = await app.api.create({

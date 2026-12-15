@@ -214,6 +214,31 @@ describeE2E("agents", () => {
     );
   });
 
+  test("a session and a change draw review and revert alike, and both are on a right-click too", async () => {
+    const note = await written("Menu plan");
+    await app.api.update(note.id, { body: "one\n2\nthree" }, "kim");
+    const page = await app.open(1280, "/agents");
+    await openSession(page, "kim");
+    const look = (locator: ReturnType<Page["locator"]>) =>
+      locator.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return [s.height, s.borderTopWidth, s.backgroundColor, s.color, s.fontSize].join("|");
+      });
+    const session = page.getByRole("button", { name: "Mark session reviewed" });
+    const one = page.getByRole("button", { name: 'Mark Edited "Menu plan" reviewed' });
+    expect(await look(session)).toBe(await look(one));
+    expect(await look(page.getByRole("button", { name: "Revert session" }))).toBe(
+      await look(page.getByRole("button", { name: 'Revert Edited "Menu plan"' })),
+    );
+
+    // A right-click on the change offers both actions; choosing one does it.
+    await changes(page, "kim").getByRole("listitem").first().click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Revert" }).waitFor();
+    await page.getByRole("menuitem", { name: "Mark reviewed" }).click();
+    // Its only change, so the session has nothing left to review.
+    await eventually(async () => expect(await count(page)).toBe("0"));
+  });
+
   for (const width of [320, 390, 720, 721, 1280, 2560])
     test(`at ${width} px a session and its diff take the page's width, under a still header`, async () => {
       const note = await written(`A plan with rather a long title for ${width} px`);

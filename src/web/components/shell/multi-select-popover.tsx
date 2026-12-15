@@ -48,9 +48,12 @@ export function summarizeSelected(
   return { text: `${chosen[0]}, ${chosen[1]} +${chosen.length - 2}`, isPlaceholder: false };
 }
 
-export function MultiSelectPopover({
+/**
+ * The searchable list a multi-select opens onto, with the same look wherever it is placed (a
+ * popover of its own, or a tab of a larger one). It keeps its query while it is on screen.
+ */
+export function MultiSelectList({
   label,
-  popupLabel,
   listLabel,
   options,
   value,
@@ -58,31 +61,86 @@ export function MultiSelectPopover({
   search,
   filter,
   emptyListMessage = t.shell.noOptions,
-  disabled = false,
-  trigger,
-  triggerSlot,
-  triggerContent,
-}: MultiSelectCoreProps & {
-  trigger: ReactElement;
-  triggerSlot: string;
-  triggerContent: ReactNode;
-}) {
-  const [open, setOpen] = useState(false);
+}: Omit<MultiSelectCoreProps, "popupLabel" | "disabled" | "className">) {
   const [query, setQuery] = useState("");
   const found = !search
     ? options
     : filter
       ? filter(options, query)
       : matching(options, query, (o) => o.keywords ?? o.label);
-
-  const onOpenChange = (next: boolean) => {
-    if (disabled) return;
-    setOpen(next);
-    setQuery("");
-  };
-
   return (
-    <Popover open={open && !disabled} onOpenChange={onOpenChange}>
+    <>
+      {search && (
+        <Input
+          data-slot="pad-multi-select-search"
+          type="search"
+          aria-label={search.label}
+          placeholder={search.placeholder ?? `${search.label}…`}
+          value={query}
+          onValueChange={setQuery}
+        />
+      )}
+      {found.length === 0 ? (
+        <ListMessage render={<output />} className="block px-2 py-1.5">
+          {search && query.trim() ? `${search.empty} “${query.trim()}”.` : emptyListMessage}
+        </ListMessage>
+      ) : (
+        <MultiChoice
+          data-slot="pad-multi-select-list"
+          aria-label={listLabel ?? label}
+          orientation="vertical"
+          spacing={0.5}
+          className="max-h-72 w-full overflow-y-auto"
+          value={[...value]}
+          onValueChange={onValueChange}
+        >
+          {found.map((o) => (
+            <MultiChoiceItem
+              key={o.value}
+              data-slot="pad-multi-select-option"
+              value={o.value}
+              disabled={o.disabled}
+              size="sm"
+              // No transition: an animated ring trails behind the arrow keys.
+              className="w-full justify-start gap-2 font-normal transition-none"
+            >
+              <CheckIcon
+                aria-hidden="true"
+                className="invisible group-data-pressed/choice:visible"
+              />
+              <span className="min-w-0 flex-1 truncate text-left">{o.label}</span>
+              {o.meta !== undefined && (
+                <span className="text-xs text-muted-foreground tabular-nums">{o.meta}</span>
+              )}
+            </MultiChoiceItem>
+          ))}
+        </MultiChoice>
+      )}
+    </>
+  );
+}
+
+export function MultiSelectPopover({
+  label,
+  popupLabel,
+  disabled = false,
+  trigger,
+  triggerSlot,
+  triggerContent,
+  ...list
+}: MultiSelectCoreProps & {
+  trigger: ReactElement;
+  triggerSlot: string;
+  triggerContent: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover
+      open={open && !disabled}
+      onOpenChange={(next) => {
+        if (!disabled) setOpen(next);
+      }}
+    >
       <PopoverTrigger data-slot={triggerSlot} disabled={disabled} render={trigger}>
         {triggerContent}
       </PopoverTrigger>
@@ -92,52 +150,7 @@ export function MultiSelectPopover({
         aria-label={popupLabel ?? label}
         className="gap-2 p-2"
       >
-        {search && (
-          <Input
-            data-slot="pad-multi-select-search"
-            type="search"
-            aria-label={search.label}
-            placeholder={search.placeholder ?? `${search.label}…`}
-            value={query}
-            onValueChange={setQuery}
-          />
-        )}
-        {found.length === 0 ? (
-          <ListMessage render={<output />} className="block px-2 py-1.5">
-            {search && query.trim() ? `${search.empty} “${query.trim()}”.` : emptyListMessage}
-          </ListMessage>
-        ) : (
-          <MultiChoice
-            data-slot="pad-multi-select-list"
-            aria-label={listLabel ?? label}
-            orientation="vertical"
-            spacing={0.5}
-            className="max-h-72 w-full overflow-y-auto"
-            value={[...value]}
-            onValueChange={onValueChange}
-          >
-            {found.map((o) => (
-              <MultiChoiceItem
-                key={o.value}
-                data-slot="pad-multi-select-option"
-                value={o.value}
-                disabled={o.disabled}
-                size="sm"
-                // No transition: an animated ring trails behind the arrow keys.
-                className="w-full justify-start gap-2 font-normal transition-none"
-              >
-                <CheckIcon
-                  aria-hidden="true"
-                  className="invisible group-data-pressed/choice:visible"
-                />
-                <span className="min-w-0 flex-1 truncate text-left">{o.label}</span>
-                {o.meta !== undefined && (
-                  <span className="text-xs text-muted-foreground tabular-nums">{o.meta}</span>
-                )}
-              </MultiChoiceItem>
-            ))}
-          </MultiChoice>
-        )}
+        <MultiSelectList label={label} {...list} />
       </PopoverContent>
     </Popover>
   );

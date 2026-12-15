@@ -34,9 +34,6 @@ const TEXT_TONES: Record<HighlightTone, string> = {
   success: "font-medium text-success",
 };
 
-const CHIP =
-  "inline-flex max-w-full items-center gap-1 rounded-2xl border px-2 py-0.5 align-middle text-xs [&>svg]:size-3 [&>svg]:shrink-0";
-
 /**
  * A property value as its kind says: a date is a chip with a calendar, a word a muted pill, a
  * number plain. A rule it meets draws it by the rule's tone, icon and style, with its label
@@ -59,25 +56,23 @@ export function PropertyValue({ shown, name }: { shown: ShownProperty; name?: st
   const Icon = icon && ICONS[icon];
   if (rule || Icon) {
     return (
-      <span
+      // A MetaBadge, so it is as tall as every other badge on the line; on one line, its text cut
+      // short (and whole in the title) rather than wrapped into a taller one.
+      <MetaBadge
         data-highlight={rule?.tone}
-        className={cn(
-          CHIP,
-          rule ? TONES[rule.tone] : "border-transparent bg-muted text-muted-foreground",
-        )}
+        variant={rule ? "outline" : "muted"}
+        title={text}
+        className={cn("max-w-full", rule && TONES[rule.tone])}
       >
         {Icon && <Icon aria-hidden="true" />}
-        {/* Wraps between the value and its label, never inside either ("in 3d" stays whole); the
-            separator stays with the value so a wrapped line never opens with it. */}
-        <span className="flex min-w-0 flex-wrap gap-x-1">
-          <span className="truncate">
-            {name && <span className="capitalize">{name} </span>}
-            {value}
-            {rule && " ·"}
-          </span>
-          {rule && <span className="truncate">{rule.label}</span>}
+        {/* The value gives way first: the label is the state said in words, so it stays whole until the badge is narrower than the label itself, where it is cut with an ellipsis. */}
+        <span className="min-w-0 truncate">
+          {name && <span className="capitalize">{name} </span>}
+          {value}
+          {rule && " ·"}
         </span>
-      </span>
+        {rule && <span className="min-w-0 shrink-0 truncate">{rule.label}</span>}
+      </MetaBadge>
     );
   }
   if (shown.kind === "text") return <MetaBadge variant="muted">{text}</MetaBadge>;

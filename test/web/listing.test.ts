@@ -12,6 +12,8 @@ import {
   tableValue,
   toggled,
   visibleFirst,
+  chipTags,
+  fitCount,
 } from "@/web/lib/listing";
 
 describe("preview", () => {
@@ -209,5 +211,32 @@ describe("daysLeft", () => {
     expect(daysLeft(new Date(now + 0.5 * day).toISOString(), now)).toBe("1 day left");
     expect(daysLeft(new Date(now).toISOString(), now)).toBe("gone today");
     expect(daysLeft(new Date(now - day).toISOString(), now)).toBe("gone today");
+  });
+});
+
+describe("chipTags", () => {
+  const tags = ["a", "due:2030-01-01", "b", "status:doing", "c"].map((tag) => ({ tag }));
+  test("offers plain tags, most used first, and never a property's value", () => {
+    expect(chipTags(tags, []).map((x) => x.tag)).toEqual(["a", "b", "c"]);
+  });
+  test("keeps what is selected, first, even a property's value", () => {
+    expect(chipTags(tags, ["status:doing", "c"]).map((x) => x.tag)).toEqual([
+      "status:doing",
+      "c",
+      "a",
+      "b",
+    ]);
+  });
+  test("offers at most `cap` unselected ones", () => {
+    expect(chipTags(tags, [], 2).map((x) => x.tag)).toEqual(["a", "b"]);
+  });
+});
+
+describe("fitCount", () => {
+  test("counts the widths that fit with their gaps, in order, and stops at the first that doesn't", () => {
+    expect(fitCount([40, 40, 40], 100, 6)).toBe(2);
+    expect(fitCount([40, 40, 40], 132, 6)).toBe(3);
+    expect(fitCount([200, 10], 100, 6)).toBe(0);
+    expect(fitCount([], 100, 6)).toBe(0);
   });
 });

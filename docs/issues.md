@@ -45,4 +45,6 @@ A sketch of the screen, made like a pull request's screenshots ([screenshots.md]
 
 ## Filing
 
+`.github/ISSUE_TEMPLATE/` has a template for a feature and one for a bug, with the sections above; `gh issue create --body-file` ignores them, so the draft follows this page.
+
 Show the draft to the person who asked for it, then create it with `gh issue create --title "…" --body-file <file> --label …`, the body written to a file outside the repository.

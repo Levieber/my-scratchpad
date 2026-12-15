@@ -86,7 +86,8 @@ export function NoteMeta({
         </>
       )}
       <NoteMarks note={n} inPinned={inPinned} />
-      {ago(n.updated_at)}
+      {/* One unit: "just / now" split over two lines reads as two facts. */}
+      <span className="whitespace-nowrap">{ago(n.updated_at)}</span>
       <AuthorBadge note={n} className="ml-1.5" />
       {tags.length > 0 && <span> · #{tags.join(" #")}</span>}
     </span>

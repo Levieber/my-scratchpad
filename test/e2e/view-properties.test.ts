@@ -39,9 +39,9 @@ describeE2E("view properties", () => {
     const list = page.getByRole("group", { name: "Properties in use" });
     await list.getByRole("button", { name: /^due/ }).click();
     await list.getByRole("button", { name: /^amount/ }).click();
-    await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Highlights", exact: true }).click();
-    const rules = page.getByRole("dialog", { name: "Highlight rules" });
+    // The same chip holds the highlight rules, on its other tab.
+    await page.getByRole("tab", { name: "Highlights" }).click();
+    const rules = page.getByRole("dialog", { name: "Properties and highlights" });
     for (const [at, when, label] of [
       [1, "due<today", "overdue"],
       [2, "due<=3d", "due soon"],
@@ -94,6 +94,44 @@ describeE2E("view properties", () => {
     expect(await row(page, "Soon invoice list").textContent()).toContain("due soon");
     expect(await late.textContent()).not.toContain("#due:");
     expect(await row(page, "Paid invoice list").locator("[data-highlight]").count()).toBe(0);
+  });
+
+  test("a note's badges are one height, a highlight's on one line, in the list and on a board's card", async () => {
+    const note = await app.api.create({
+      title: "Badged invoice",
+      body: "x",
+      tags: ["ledger", "amount:brl250", `due:${day(-30)}`, "status:doing"],
+    });
+    // An agent's edit gives it the author badge beside the highlight.
+    await app.api.update(note.id, { body: "y" }, "ida");
+    const page = await app.open(1280, "/?q=%23ledger");
+    await choose(page);
+    const heights = (selector: string) =>
+      page
+        .locator(selector)
+        .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+    const badges = "[data-slot=pad-meta-badge], [data-highlight]";
+    await eventually(async () => expect((await heights(badges)).length).toBeGreaterThan(0));
+    expect(new Set(await heights(badges)).size).toBe(1);
+    await page
+      .getByRole("radiogroup", { name: "Layout" })
+      .getByRole("radio", { name: "Board" })
+      .click();
+    await eventually(async () => expect((await heights(badges)).length).toBeGreaterThan(0));
+    expect(new Set(await heights(badges)).size).toBe(1);
+    // However narrow the card, the value is what gives way: the label says the state in words.
+    await page.setViewportSize({ width: 320, height: 800 });
+    const chip = page.locator("[data-highlight=danger]").first();
+    await eventually(async () =>
+      expect(
+        await chip.evaluate((el) => {
+          el.style.width = "9rem";
+          const label = el.lastElementChild!.getBoundingClientRect();
+          return label.right <= el.getBoundingClientRect().right + 0.5 && label.width > 0;
+        }),
+      ).toBe(true),
+    );
+    expect(await chip.textContent()).toContain("overdue");
   });
 
   test("a table keeps to the columns its view chooses, the title and properties among them", async () => {

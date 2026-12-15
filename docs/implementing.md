@@ -47,13 +47,15 @@ Taking it: add `in progress` (`gh issue edit <n> --add-label "in progress"`) bef
 2. **Read the issue.** Done when is the contract, Decisions are not reopened by whoever builds it (a better way found while building is reported instead: [When building finds a better way](#when-building-finds-a-better-way)), a Prototype shows the intended screen (layout and content, not pixels). If it is a risky change, read [risky-changes.md](risky-changes.md) now.
 3. **Tests first.** Each done criterion becomes a test (unit, API in `test/server/`, browser in `test/e2e/`): watch it fail, then implement until it passes. A criterion that can't be tested is said so in the pull request. A module with promises that must hold for any input gets laws too ([Laws](#laws-property-tests)).
 4. **Docs move with the code.** Update the docs and skills the change makes wrong, on the same branch.
-5. **Check**: `bun run test:changed` or `bun run test:unit` (and targeted `bun test <file>`) for the quick local loop between edits, `bun run test:e2e` for browser tests, and `bun run test && bun run lint` before opening a pull request.
+5. **Check** with the narrowest command that covers the change: `bun test <file>` for the files of the area, `bun run test:changed` between edits, then `bun run test:unit` and `bun run lint` before opening a pull request. The whole browser suite is CI's job: run it locally only to reproduce a CI failure.
    - A flaky test is a bug: fix it at its cause or file an issue — never retry it (`test/no-retries.test.ts` forbids retry options and flags).
    - The non-e2e coverage floor (`scripts/check-coverage.ts`, enforced in CI) only goes up. A pull request that lowers it explains why in its description.
-6. **Review** the branch's diff, first for bugs, then for reuse and quality. Use the agent's review commands where it has them (in Claude Code, `/code-review high --fix`, then `/simplify`); otherwise read the diff for both. Keep the real fixes — use `bun run test:changed` / `bun run test:unit` (plus affected e2e files) between review passes, then run the full `bun run test && bun run lint` once all review fixes are in. Note what the review changed for the description.
-7. **Screenshots** for anything the PWA shows differently ([screenshots.md](screenshots.md)), after looking at it at every screen size, from the smallest phone to a large monitor ([design-system.md](design-system.md#screen-sizes)). A change to the navigation, a list, a toolbar, a layout, a header or Home is also looked at in a busy workspace: `bun run screenshots:busy`, with the shots that show the change in the description ([screenshots.md](screenshots.md#a-busy-workspace)). A change to something the README pictures rebuilds them, on the same branch, whether or not the issue says so ([screenshots.md](screenshots.md#the-readmes)).
+6. **Review** the branch's diff, first for bugs, then for reuse and quality. Use the agent's review commands where it has them (in Claude Code, `/code-review high --fix`, then `/simplify`); otherwise read the diff for both. Keep the real fixes, checking each with the narrow commands above, then `bun run test:unit` and `bun run lint` once all review fixes are in. Note what the review changed for the description.
+7. **Audit** a change to what the PWA shows before asking for review: go through [Auditing a screen](design-system.md#auditing-a-screen) yourself, every cause under "Where layouts break", at every size and in a busy workspace, and fix what it finds on this branch. The description lists what was checked under `## Design audit`, so the maintainer's review isn't where the layout problems are found.
+   **Screenshots** for anything the PWA shows differently ([screenshots.md](screenshots.md)), after looking at it at every screen size, from the smallest phone to a large monitor ([design-system.md](design-system.md#screen-sizes)). A change to the navigation, a list, a toolbar, a layout, a header or Home is also looked at in a busy workspace: `bun run screenshots:busy`, with the shots that show the change in the description ([screenshots.md](screenshots.md#a-busy-workspace)). A change to something the README pictures rebuilds them, on the same branch, whether or not the issue says so ([screenshots.md](screenshots.md#the-readmes)).
 8. **Pull request**, titled and written as below.
-9. **Merge** with squash once CI passes: `gh pr merge --auto --squash` turns that on. Two exceptions, which the maintainer reviews and merges: a risky change, and a pull request reporting a better way than the issue's ([below](#when-building-finds-a-better-way)). Nobody pushes `main`.
+9. **Merge** with squash once CI passes: `gh pr merge --auto --squash` turns that on. Four exceptions, which the maintainer reviews and merges: a risky change; a pull request reporting a better way than the issue's ([below](#when-building-finds-a-better-way)); a pull request that changes what the PWA shows, since the result can differ from the prototype or be built another way than the maintainer pictured: its screenshots are what they judge; and a pull request with anything under `## Needs a decision`. The maintainer answers those on the same branch, so they don't become another pull request. Nobody pushes `main`.
+   **A fix to a screen** goes into the open pull request that built it, or into the pull request it is stacked on, rather than a pull request of its own. Once that is merged, a fix pull request is fine, and carries its own screenshots and `## Design audit`.
 10. **After the merge**: `GET /api/health` answers 200 with `version` the merged commit (its first seven characters; Railway deploys a minute or two after the merge), and the done criteria are ticked in the issue (it closes itself through `Closes #<n>`). If the deploy is unhealthy, open a pull request reverting the commit (`git revert <sha>`) at once.
 
 ## Laws (property tests)
@@ -87,13 +89,17 @@ Closes #<issue>
 
 - [x] <each criterion from the issue, ticked, or left open with the reason>
 
-## Screenshots
+## Needs a decision
 
-<tables from `bun run pr:assets`, for what the PWA shows>
+<what only the maintainer can settle, each with a recommendation: a bug or behaviour seen in another part (fix it on this branch, or file an issue?), a possible next step, a choice left open. "none" lets it auto-merge>
 
 ## Notes
 
-<anything a reviewer would ask: a decision taken while building, a known limit, what the review fixed>
+<what a reviewer would ask and has been decided: a choice taken while building and why, a known limit that belongs to the design, what the review fixed>
+
+## Design audit
+
+<for a change to what the PWA shows: the causes in design-system.md "Auditing a screen" checked, at which sizes, busy workspace included; otherwise "none">
 
 ## Tooling
 
@@ -101,9 +107,13 @@ Closes #<issue>
 - Flaky tests met: <name — fixed or filed, or "none">
 - Type / lint findings: <what caught a real bug vs what only got in the way, or "none">
 - Setup / loop friction: <anything slow, confusing or missing, or "none">
+
+## Screenshots
+
+<tables from `bun run pr:assets`, for what the PWA shows; last, so the text above isn't buried between pictures>
 ```
 
-Every pull request includes `## Tooling`. Any problem reported there gets its own issue ([issues.md](issues.md)), linked from the section.
+`.github/PULL_REQUEST_TEMPLATE.md` holds this skeleton. A decision already taken (in the issue, in this conversation, by how a component works) is a note, not a question. Every pull request includes `## Tooling`. Any problem reported there gets its own issue ([issues.md](issues.md)), linked from the section.
 
 ## Stacked pull requests
 

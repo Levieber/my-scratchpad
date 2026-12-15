@@ -65,7 +65,14 @@ export function WriteComponentErrors({ value }: { value: string }) {
                     {entry.lineText}
                   </code>
                 )}
-                <Button variant="outline" size="sm" onClick={() => jumpToLine(entry)}>
+                {/* Ghost: an outline button's opaque page-colored fill shows as a grey patch on the red tray. */}
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  destructive
+                  className="text-destructive"
+                  onClick={() => jumpToLine(entry)}
+                >
                   <CornerDownRightIcon aria-hidden="true" />
                   {t.components.goToLine(entry.line)}
                 </Button>
