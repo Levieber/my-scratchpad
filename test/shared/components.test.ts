@@ -266,19 +266,28 @@ describe("component registry", () => {
       "```",
     ].join("\n");
 
-    expect(componentErrorsInBody(body)).toEqual([
+    const found = componentErrorsInBody(body);
+    expect(found).toEqual([
       {
         name: "pad-stat",
         version: 1,
         line: 15,
+        lineText: "query = #launch #blocked",
+        start: body.indexOf("query = #launch #blocked"),
+        end: body.indexOf("query = #launch #blocked") + "query = #launch #blocked".length,
         error: expect.objectContaining({ kind: "toml", line: 2, unquotedHash: true }),
       },
       {
         name: "pad-view",
         version: 2,
         line: 18,
+        lineText: "```pad-view v2",
+        start: body.indexOf("```pad-view v2"),
+        end: body.indexOf("```pad-view v2") + "```pad-view v2".length,
         error: { kind: "missingOneOf", fields: ["query", "view"] },
       },
     ]);
+    for (const entry of found)
+      expect(body.slice(entry.start, entry.end).trim()).toBe(entry.lineText);
   });
 });

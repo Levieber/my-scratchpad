@@ -1,4 +1,5 @@
 import { AlertTriangleIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
 import type { ComponentError, ComponentName } from "@/shared/components";
 import { t } from "@/web/lib/lang";
@@ -22,12 +23,18 @@ export function ComponentErrorCallout({
   name,
   error,
   line,
+  snippet,
+  action,
   compact = false,
 }: {
   name: ComponentName;
   error: ComponentError;
   /** Overrides the displayed line number (e.g. note line number in Write mode). */
   line?: number | undefined;
+  /** Offending source line shown inline so editors recognize it without counting lines. */
+  snippet?: string | undefined;
+  /** Optional right-side action (e.g. jumping to the failing line in Write mode). */
+  action?: ReactNode;
   compact?: boolean;
 }) {
   const shownLine = line ?? (error.kind === "toml" ? error.line : undefined);
@@ -41,10 +48,22 @@ export function ComponentErrorCallout({
       )}
     >
       <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-      <p className="min-w-0 flex-1">
-        <strong className="font-semibold">{t.components.parseHeader(name, shownLine)}</strong>{" "}
-        <span>{describeError(error)}</span>
-      </p>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <p className="min-w-0">
+          <strong className="font-semibold">{t.components.parseHeader(name, shownLine)}</strong>{" "}
+          <span>{describeError(error)}</span>
+        </p>
+        {(snippet || action) && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {snippet && (
+              <code className="max-w-full truncate rounded-sm bg-card px-1.5 py-0.5 font-mono text-xs text-foreground">
+                {snippet}
+              </code>
+            )}
+            {action}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

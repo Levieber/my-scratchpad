@@ -133,11 +133,19 @@ describeE2E("note components", () => {
     const errText = await err.textContent();
     expect(errText).toContain("pad-stat");
     expect(errText).toContain("line 5");
+    expect(errText).toContain("query = #launch");
     expect(errText).toContain("#");
     expect(await violations(page)).toEqual([]);
 
-    // Quoting the value in Write mode clears the error immediately.
+    // Clicking "Go to line 5" focuses the textarea and selects the broken line.
+    await err.getByRole("button", { name: "Go to line 5" }).click();
     const body = page.getByRole("textbox", { name: /body/i });
+    const selected = await body.evaluate((el: HTMLTextAreaElement) =>
+      el.value.slice(el.selectionStart, el.selectionEnd),
+    );
+    expect(selected).toBe("query = #launch");
+
+    // Quoting the value in Write mode clears the error immediately.
     await body.fill(
       ["# Hub", "", "```pad-stat", 'label = "Blocked"', 'query = "#launch"', "```"].join("\n"),
     );

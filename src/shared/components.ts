@@ -611,6 +611,12 @@ export type BodyComponentError = {
   version: number;
   /** 1-based line number in the note body (failing TOML line, or opening fence line). */
   line: number;
+  /** Trimmed text of the failing line, so editors can spot it without counting lines. */
+  lineText: string;
+  /** 0-based start offset of the failing line in the body (for selecting/jumping in Write mode). */
+  start: number;
+  /** 0-based end offset of the failing line in the body. */
+  end: number;
   error: ComponentError;
 };
 
@@ -618,12 +624,19 @@ const FENCE_OPEN = /^(\s*)(`{3,}|~{3,})(.*)$/;
 
 /**
  * Scans a raw markdown note body for registered component blocks that fail to parse, reporting
- * each with its 1-based note line number. Pure (no markdown parser needed), so Write mode can
- * surface errors live while editing.
+ * each with its 1-based note line number, offending line text, and character offsets. Pure (no
+ * markdown parser needed), so Write mode can surface errors live and jump straight to the line.
  */
 export function componentErrorsInBody(body: string): BodyComponentError[] {
   const errors: BodyComponentError[] = [];
   const lines = body.split("\n");
+  const lineStarts: number[] = [];
+  let cursor = 0;
+  for (const raw of lines) {
+    lineStarts.push(cursor);
+    cursor += raw.length + 1;
+  }
+
   let open: {
     fence: string;
     indent: number;
@@ -638,10 +651,16 @@ export function componentErrorsInBody(body: string): BodyComponentError[] {
     const parsed = parseComponentBlock(open.lang, open.meta, open.content.join("\n"));
     if (parsed.status === "error") {
       const offset = parsed.error.kind === "toml" ? (parsed.error.line ?? 0) : 0;
+      const line = Math.min(open.startLine + offset, lines.length);
+      const rawLine = lines[line - 1] ?? "";
+      const start = lineStarts[line - 1] ?? 0;
       errors.push({
         name: parsed.name,
         version: parsed.version,
-        line: open.startLine + offset,
+        line,
+        lineText: rawLine.trim(),
+        start,
+        end: start + rawLine.length,
         error: parsed.error,
       });
     }

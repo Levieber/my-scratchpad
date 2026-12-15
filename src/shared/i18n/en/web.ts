@@ -270,6 +270,7 @@ export const web = {
     unknownItemType: (item: number, type: string) => `Item ${item}: unknown component "${type}".`,
     statRegion: (label: string) => `Stat: ${label}`,
     rowRegion: "Component row",
+    goToLine: (line: number) => `Go to line ${line}`,
   },
   query: {
     underPage: "under a page, at any depth",
