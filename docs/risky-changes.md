@@ -8,6 +8,7 @@ Most changes can ship broken and be fixed in the next pull request. These can't:
 - **Code that removes or rewrites what a person made**: deletes, the trash and its purge, import, merges.
 - **The export archive** (`src/shared/archive.ts`, [export-format.md](export-format.md)), which is also the backups' format.
 - **Access**: the token check, share links, the connectors' OAuth (`src/mcp/oauth/`).
+- **A change of behavior that reads data already there**: what a tag, a name or a value means (`#space`, `#record`, `status:`), what a list leaves out, how a note is found or ordered. No byte of stored data changes, yet notes can move, vanish from a screen or stop matching a search. Not a format migration, so the rules below about migrations don't apply; the "Behavior changes" section does.
 - **The deploy**: `Dockerfile`, `.railway/`, `scripts/start.sh`, `src/config/`, `src/services.ts`, the backups (`src/server/backups.ts`).
 
 ## Rules
@@ -16,6 +17,15 @@ Most changes can ship broken and be fixed in the next pull request. These can't:
 - **Deletes go through the trash.** Removing something a person made stamps `deleted_at` ("The trash" in [architecture.md](architecture.md)); a permanent delete only where the issue asks for one.
 - **The export keeps up.** A change to what is stored changes the export and the import with it, tested by exporting, importing and comparing.
 - **Production is read, never written by hand.** No edits to the live database, the volume or Railway's settings. `railway config apply` only after the maintainer has seen `railway config plan`.
+
+## Behavior changes
+
+A change can break what people already have without touching how it is stored: a bare tag starts to mean something, a list starts to hide notes, a search matches differently. Each one:
+
+- **Says it is breaking**: the PR title uses `!` (`feat!:`) and the `## Risk` section names who is affected (anyone with `#space` notes, say) and what they would notice.
+- **Gives a command, not a migration.** While there are few users, a migration that rewrites data isn't needed. The PR, its release note and the docs give the one command that moves existing data to the new form, run by the person on their own data (`pad ls … --json | … | pad set …`), tested on a throwaway server first, and idempotent so running it twice is harmless.
+- **Keeps the old form working for one release** where that costs little (the code reads both), then retires it in a later PR that says so.
+- **Is shown to the person**: a change that hides or moves notes needs somewhere to see why (a chip, a count), not only a docs line.
 
 ## Before the pull request
 

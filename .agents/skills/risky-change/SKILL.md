@@ -11,6 +11,8 @@ The detail is in `docs/risky-changes.md`. Update it in the same change when some
 - **Deletes go through the trash** (`deleted_at`); the export and import change with what is stored, tested by export → import → compare.
 - **Production is read only.** No hand edits to the database, volume or Railway; `railway config apply` only after the user has seen `railway config plan`.
 
+- **Behavior changes count too**: a bare tag gaining a meaning, a list hiding notes, a search matching differently, with no schema change. They are breaking (`feat!:`), name who is affected in `## Risk`, and give the one idempotent command that moves existing data to the new form (tried on a throwaway server), instead of a migration; the old form keeps working for one release where cheap.
+
 Before the pull request:
 
 1. **Fresh export** of production, trash included, kept outside the repository and never committed: `PAD_URL=<api> PAD_TOKEN=<token> pad export --deleted pad-<date>-before-<issue>.json` (ask the user for the URL and token if `pad status` doesn't point at production). Note the newest scheduled backup (`GET /api/backups`).
