@@ -127,6 +127,38 @@ export function visibleFirst<T>(items: T[], limit: number, selected: (item: T) =
   return [...items.slice(0, limit), ...items.slice(limit).filter(selected)];
 }
 
+/** A property's value written as a tag (`due:2026-12-01`, `status:doing`), not a tag as such. */
+export const isPropertyTag = (tag: string) => tag.includes(":");
+
+/**
+ * The tags worth a chip, most used first: those selected wherever they rank, then plain tags. A
+ * property's value (`due:2026-12-01`) is chosen in the Properties control and the tag picker, not
+ * offered as a chip, since each distinct one would be a chip of its own.
+ */
+export function chipTags<T extends { tag: string }>(
+  tags: readonly T[],
+  selected: readonly string[],
+  cap = 16,
+): T[] {
+  return [
+    ...tags.filter((x) => selected.includes(x.tag)),
+    ...tags.filter((x) => !selected.includes(x.tag) && !isPropertyTag(x.tag)).slice(0, cap),
+  ];
+}
+
+/** How many widths fit `room`, side by side with `gap` between, in order. */
+export function fitCount(widths: readonly number[], room: number, gap: number): number {
+  let used = 0;
+  let n = 0;
+  for (const w of widths) {
+    const next = used + (n ? gap : 0) + w;
+    if (next > room) break;
+    used = next;
+    n++;
+  }
+  return n;
+}
+
 /**
  * The items whose name holds `text`, whatever its case: those starting with it first, each part
  * keeping the order it came in.

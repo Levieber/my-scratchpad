@@ -54,7 +54,12 @@ describeE2E("a busy scratchpad", () => {
       });
     const page = await app.open(1280);
     const inline = page.getByRole("group", { name: "Tags", exact: true }).getByRole("button");
-    expect(await inline.count()).toBeLessThanOrEqual(8);
+    // As many as fit on one line, however many tags there are.
+    const tops = await inline.evaluateAll((els) =>
+      els.map((el) => Math.round(el.getBoundingClientRect().top)),
+    );
+    expect(tops.length).toBeGreaterThan(0);
+    expect(new Set(tops).size).toBe(1);
 
     await page.getByRole("button", { name: /^All \d+ tags$/ }).click();
     await page.getByRole("searchbox", { name: "Find a tag" }).fill("#TAIL-2");
@@ -82,6 +87,22 @@ describeE2E("a busy scratchpad", () => {
     expect(await inline.filter({ hasText: "#tail-25" }).getAttribute("aria-pressed")).toBe("true");
   }, 30_000);
 
+  test("a property's values are not tag chips: they are found in the tag picker and the Properties control", async () => {
+    for (let i = 0; i < 12; i++)
+      await app.api.create({ title: `Due ${i}`, tags: ["chipcheck", `due:2031-01-${10 + i}`] });
+    const page = await app.open(1280, "/?q=%23chipcheck");
+    const tags = page.getByRole("group", { name: "Tags", exact: true });
+    await tags.getByRole("button", { name: /#chipcheck/ }).waitFor();
+    expect(await tags.getByRole("button", { name: /#due:/ }).count()).toBe(0);
+    await page.getByRole("button", { name: /^All \d+ tags$/ }).click();
+    await page.getByRole("searchbox", { name: "Find a tag" }).fill("due:2031");
+    await eventually(async () =>
+      expect(await page.getByRole("group", { name: "All tags" }).getByRole("button").count()).toBe(
+        12,
+      ),
+    );
+  }, 30_000);
+
   // The views are the rail's places, every one of them: the rail scrolls, so none is
   // behind a "+N views" chip any more.
   test("every saved view is a place in the rail, and the one in force is the current one", async () => {
@@ -99,14 +120,14 @@ describeE2E("a busy scratchpad", () => {
   }, 30_000);
 
   for (const width of [320, 390])
-    test(`at ${width} px the chips keep to a few lines and the tag picker fits`, async () => {
+    test(`at ${width} px the tag chips keep to one line and the tag picker fits`, async () => {
       await seedMany();
       const page = await app.open(width);
       const chips = await page
         .getByRole("group", { name: "Tags" })
         .evaluate((g) => g.getBoundingClientRect().height);
-      // Two lines of 24 px chips and their gap, at most.
-      expect(chips).toBeLessThanOrEqual(2 * 24 + 6);
+      // One line of 24 px chips, however many tags there are.
+      expect(chips).toBeLessThanOrEqual(24);
       await page.getByRole("button", { name: /^All \d+ tags$/ }).click();
       await page.getByRole("searchbox", { name: "Find a tag" }).waitFor();
       expect(await violations(page)).toEqual([]);

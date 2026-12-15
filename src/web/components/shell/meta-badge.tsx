@@ -24,7 +24,8 @@ export function MetaBadge({
       variant={muted ? "outline" : variant}
       // An outline badge labels rather than stands out (current): quiet text.
       className={cn(
-        "h-4 px-1.5 text-label",
+        // leading-none: label's 1.5 line height is taller than the 16 px badge, which sat the text high.
+        "h-4 px-1.5 text-label leading-none",
         (variant === "outline" || muted) && "text-muted-foreground",
         muted && "border-transparent bg-muted font-normal",
         className,
