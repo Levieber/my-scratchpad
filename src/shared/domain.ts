@@ -141,7 +141,11 @@ const display = { properties, highlight };
 export const LAYOUT_OPTIONS = {
   list: { ...display },
   grid: { ...display },
-  table: { sort: Schema.optionalKey(SortOption), ...display },
+  table: {
+    sort: Schema.optionalKey(SortOption),
+    tableColumns: Schema.optionalKey(Schema.Array(Schema.Literals(TABLE_COLUMNS))),
+    ...display,
+  },
   board: {
     groupBy,
     groups,

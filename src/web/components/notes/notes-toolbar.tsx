@@ -38,7 +38,7 @@ export function NotesToolbar({ shown }: { shown: Layout }) {
         {(shown === "board" || shown === "sections") && (
           <GroupsPicker layout={shown} options={options} />
         )}
-        {shown !== "pages" && <PropertiesPicker options={options} />}
+        {shown !== "pages" && <PropertiesPicker options={options} layout={shown} />}
       </div>
     </PageToolbar>
   );

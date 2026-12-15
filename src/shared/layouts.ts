@@ -122,6 +122,16 @@ export const isTableColumn = (value: unknown): value is TableColumn =>
   typeof value === "string" && (TABLE_COLUMNS as readonly string[]).includes(value);
 
 /**
+ * The columns a view's table shows besides its properties (`options.tableColumns`, since v4), the
+ * title always first; null when the view chose none, which shows them all.
+ */
+export function readTableColumns(stored: unknown): TableColumn[] | null {
+  if (!Array.isArray(stored)) return null;
+  const chosen = new Set(stored.filter(isTableColumn));
+  return TABLE_COLUMNS.filter((c) => c === "title" || chosen.has(c));
+}
+
+/**
  * How a board makes its columns (`options.groupBy`); see web/lib/board.ts. `hideNone` (since v2)
  * leaves out the column for notes in none of the others: they still match the view's search.
  */

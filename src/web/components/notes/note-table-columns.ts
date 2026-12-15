@@ -11,8 +11,8 @@ import type { KnownViewOptions } from "@/shared/domain";
 import { isObject, TABLE_COLUMNS, type TableColumn } from "@/shared/layouts";
 import { rawValue } from "@/shared/properties";
 import type { Note } from "@/web/lib/api";
-import { t } from "@/web/lib/lang";
 import { tableValue } from "@/web/lib/listing";
+import { TABLE_LABELS } from "@/web/lib/table-labels";
 import { isNumeric } from "@/web/lib/view-properties";
 
 export const features = tableFeatures({
@@ -22,19 +22,11 @@ export const features = tableFeatures({
 });
 const helper = createColumnHelper<typeof features, Note>();
 
-export const LABELS: Record<TableColumn, string> = {
-  title: t.common.title,
-  tags: t.common.tags,
-  author: t.notes.author,
-  progress: t.notes.progress,
-  updated: t.notes.updated,
-};
-
 const allColumns = helper.columns(
   TABLE_COLUMNS.map((c) =>
     helper.accessor((n) => tableValue(n, c), {
       id: c,
-      header: LABELS[c],
+      header: TABLE_LABELS[c],
       sortFn: "basic",
       // The most done and the latest are what one sorts these by to see first.
       sortDescFirst: c === "progress" || c === "updated",
