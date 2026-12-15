@@ -25,6 +25,7 @@ import { linksById, targetsIn } from "@/shared/links";
 import { purgeAt, type Trash, TRASH_DAYS } from "@/shared/trash";
 
 import { activityChange, revertActivity } from "./activity";
+import { listComputed, readComputing } from "./computed";
 import { llmsTxt } from "./docs/llms";
 import { openapi } from "./docs/openapi";
 import {
@@ -117,7 +118,13 @@ export const routes = (
         ),
 
         resource("/api/notes", {
-          GET: searched(store.list),
+          GET: Effect.gen(function* () {
+            const params = searchParams(yield* request);
+            const computing = yield* readComputing(params);
+            return yield* searched((query) =>
+              computing ? listComputed(store, params, query, computing) : store.list(query),
+            );
+          }),
           POST: Effect.gen(function* () {
             const req = yield* request;
             const input = yield* readInput(req);

@@ -595,11 +595,13 @@ export const web = {
     icons: { calendar: "Calendar", clock: "Clock", alert: "Alert", check: "Check", flag: "Flag" },
     ruleLabel: "Label",
     ruleLabelExample: "overdue",
+    ruleOn: "Colours the value of",
+    ruleOnExample: "amount_brl",
     addRule: "Add rule",
     removeRule: (n: number) => `Remove rule ${n}`,
     apply: "Apply",
     highlightHelp:
-      "A property comparison as in search, such as due<today or due<=3d. The first rule a value meets wins.",
+      "A property comparison as in search, such as due<today or due<=3d, or = and a formula (= amount_brl > alert) with the property or formula it colours. The first rule a value meets wins.",
     invalidWhen: "Not a property comparison",
     totals: "Totals",
     totalsCount: (n: number) => (n === 1 ? "1 total" : `${n} totals`),
@@ -607,6 +609,15 @@ export const web = {
     totalsHelp:
       "One per line, as Name = formula: Spent = abs(sum(amount)). Functions: sum, avg, min, max, count, round, abs, percent, if, whole, total.",
     totalsExample: "Spent = abs(sum(amount))",
+    formulas: "Formulas",
+    formulasCount: (n: number) => (n === 1 ? "1 formula" : `${n} formulas`),
+    formulasLines: "Formulas, one per line",
+    formulasHelp:
+      "One per line, as name = expression, worked out for each note: days_left = days(today(), due). They read properties, the note's inputs and the formulas before them; list a name under Show to make it a column.",
+    formulasExample: "days_left = days(today(), due)",
+    formulasNoteOnly: (names: string, many: number) =>
+      `${names} ${many === 1 ? "is" : "are"} not a property: a note's input gives ${many === 1 ? "it its" : "them their"} value, so it is empty here and in any list outside that note.`,
+    inputsRegion: "Values of this note",
     invalidTotal: (line: number, message: string, at: number) =>
       `Line ${line}, character ${at}: ${message}`,
     title: "Properties",

@@ -1,8 +1,10 @@
 /**
- * Formulas: the small expression language behind a view's totals (`Spent = abs(sum(amount))`),
- * written once for the server, the PWA, `pad` and MCP. It is a safe language, not scripts: no
- * names but properties and the functions below, nothing that reaches the network, the DOM or
- * the clock, so it may run on a shared page. docs/formulas.md says what it reads.
+ * Formulas: the small expression language behind a view's totals (`Spent = abs(sum(amount))`)
+ * and its per-note values (`days_left = days(today(), due)`), written once for the server, the
+ * PWA, `pad` and MCP. It is a safe language, not scripts: no names but properties, the view's
+ * inputs, its other formulas and the functions below, nothing that reaches the network or the
+ * DOM, and no clock of its own: the day is handed in (`Context.today`), so it may run on a shared
+ * page and a test can fix it. docs/formulas.md says what it reads.
  *
  * Money is counted in whole minor units of its currency (BigInt, the exponent of ISO 4217), so a
  * sum never drifts the way floats do, and currencies never convert: adding two is an error.
@@ -12,8 +14,9 @@
  */
 
 import { currencyCodes, rawValue } from "./properties";
+import { nextOnOrAfter, parseCycle } from "./recurrence";
 
-export const FORMULAS_VERSION = 1;
+export const FORMULAS_VERSION = 2;
 
 /** A note as a formula reads it: its tags are its properties. */
 export type Row = { readonly tags: readonly string[] };
@@ -229,6 +232,21 @@ const FUNCTIONS = {
   if: [2, 3],
   whole: [1, 1],
   total: [2, 2],
+  // Since version 2.
+  currency: [1, 1],
+  number: [1, 1],
+  money: [2, 2],
+  today: [0, 0],
+  date: [1, 1],
+  days: [2, 2],
+  months: [2, 2],
+  sqrt: [1, 1],
+  pow: [2, 2],
+  iferror: [2, 2],
+  periods: [3, 3],
+  contains: [2, 2],
+  same: [2, 2],
+  next: [2, 2],
 } as const satisfies Record<string, readonly [number, number]>;
 
 type FunctionName = keyof typeof FUNCTIONS;
@@ -527,6 +545,14 @@ export type Context = {
   searches?: ReadonlyMap<string, readonly Row[]>;
   /** The group these rows are, so `total(…, match:)` can follow it. */
   group?: { by: TotalGroup; key: string | null };
+  /** The view's inputs, by name: values a formula reads like a property outside any note. */
+  inputs?: Readonly<Record<string, InputValue>>;
+  /** The view's per-note formulas (see compileNoteFormulas), by name, each read like a property. */
+  formulas?: ReadonlyMap<string, Expr>;
+  /** The day `today()` is, as YYYY-MM-DD, in the zone the caller reads the view in. */
+  today?: string;
+  /** What per-note formulas have come to, so a note's value is worked out once. Made on demand. */
+  cache?: WeakMap<Row, Map<string, V>>;
 };
 
 const typeName = (v: V) =>
@@ -711,6 +737,211 @@ function roundTo(value: V, digits: number, span: Span): V {
   throw new FormulaError("round() takes a number or money", span);
 }
 
+// ---------------------------------------------------------------- inputs and per-note formulas
+
+/** The kinds of value a view's input holds. */
+export const INPUT_TYPES = ["number", "money", "date", "text"] as const;
+export type InputType = (typeof INPUT_TYPES)[number];
+
+/** A value the person typed into a view: its kind and its text (`5.40`, `usd 10`, `2026-12-31`). */
+export type InputValue = { type: InputType; value: string };
+
+/** An input as a view stores it, one line: `usd_brl | USD → BRL | number | 5.40`. */
+export type InputDef = InputValue & { name: string; label: string };
+
+const NAME = /^[a-z_][a-z0-9_]*$/;
+const isDateText = (text: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(text));
+
+/** The money an input's text is: `usd 10.5` or `usd10.5`, null when it isn't. */
+function moneyText(text: string): { currency: string; amount: string } | null {
+  const [, currency, amount] = /^([a-z]{3})\s*(-?\d+(?:\.\d+)?)$/i.exec(text.trim()) ?? [];
+  const code = currency?.toLowerCase();
+  return code && amount && CURRENCIES.has(code) ? { currency: code, amount } : null;
+}
+
+/** Whether `value` is a good value for an input of `type` (an empty one is allowed: not set yet). */
+export function isInputValue(type: InputType, value: string): boolean {
+  const text = value.trim();
+  if (!text || type === "text") return true;
+  if (type === "number") return /^-?\d+(?:\.\d+)?$/.test(text);
+  if (type === "date") return isDateText(text);
+  return moneyText(text) !== null;
+}
+
+/** What an untyped `name=value` (the API's `input=`) is: a number, money, a date or text. */
+export function inferInput(value: string): InputValue {
+  const text = value.trim();
+  const type = (["number", "date", "money"] as const).find((t) => text && isInputValue(t, text));
+  return { type: type ?? "text", value: text };
+}
+
+function inputValue({ type, value }: InputValue): V {
+  const text = value.trim();
+  if (!text || !isInputValue(type, text)) return null;
+  if (type === "number") return { k: "num", n: Number(text) };
+  if (type === "date") return { k: "date", d: text };
+  if (type === "text") return { k: "text", s: text };
+  const m = moneyText(text)!;
+  return money([[m.currency, minorOf(m.amount, m.currency)]]);
+}
+
+/** One line of a view's `inputs`; a FormulaError says what is wrong, at a position in the line. */
+export function parseInput(line: string): InputDef {
+  // The first three `|` split name, label and type; the rest is the value, whatever it holds.
+  const parts: string[] = [];
+  let rest = line;
+  for (let i = 0; i < 3; i += 1) {
+    const at = rest.indexOf("|");
+    if (at < 0) break;
+    parts.push(rest.slice(0, at).trim());
+    rest = rest.slice(at + 1);
+  }
+  const [name = "", label = "", type = ""] = parts;
+  const span = { start: 0, end: line.length };
+  if (parts.length < 3) throw new FormulaError("An input is `name | label | type | value`", span);
+  if (!NAME.test(name.toLowerCase()))
+    throw new FormulaError(
+      "An input's name is letters, digits and _, not starting with a digit",
+      span,
+    );
+  if (!(INPUT_TYPES as readonly string[]).includes(type))
+    throw new FormulaError(`An input's type is ${INPUT_TYPES.join(", ")}`, span);
+  const value = rest.trim();
+  if (!isInputValue(type as InputType, value))
+    throw new FormulaError(
+      `"${value}" is not ${type === "money" ? "money (usd 10)" : `a ${type}`}`,
+      span,
+    );
+  return { name: name.toLowerCase(), label: label || name, type: type as InputType, value };
+}
+
+/**
+ * The `input=name=value` parameters of a view's input lines, a name in `overrides` (`name=value`)
+ * taking the value it is given; lines that don't read are left out.
+ */
+export function inputParams(lines: readonly string[], overrides: readonly string[] = []): string[] {
+  const set = new Map<string, string>();
+  for (const line of lines)
+    try {
+      const { name, value } = parseInput(line);
+      set.set(name, value.trim());
+    } catch {
+      // A line that doesn't read gives no input; the formulas that use it say so.
+    }
+  for (const text of overrides) {
+    const at = text.indexOf("=");
+    if (at > 0) set.set(text.slice(0, at).trim().toLowerCase(), text.slice(at + 1));
+  }
+  return [...set].map(([name, value]) => `${name}=${value}`);
+}
+
+/** A per-note formula as a view stores it: `Name = formula`, the name one word. */
+export type NoteFormula = { name: string; source: string; offset: number; expr: Expr };
+
+const aggregating = new Set<string>([...AGGREGATES, "whole"]);
+
+/** Where a formula that is read note by note can't reach: other notes, but through `total()`. */
+function checkNoteFormula(expr: Expr, inTotal = false): void {
+  if (expr.t === "bin") [expr.left, expr.right].forEach((e) => checkNoteFormula(e, inTotal));
+  else if (expr.t === "neg") checkNoteFormula(expr.arg, inTotal);
+  else if (expr.t === "call") {
+    if (aggregating.has(expr.name) && !inTotal)
+      throw new FormulaError(
+        `${expr.name}() reads many notes: a formula for each note can use it only inside total()`,
+        expr,
+      );
+    expr.args.forEach((arg, i) => {
+      if (expr.name === "total" && i === 0) return;
+      checkNoteFormula(arg, inTotal || expr.name === "total");
+    });
+  }
+}
+
+const referencesOf = (expr: Expr): { name: string; span: Span }[] => {
+  const found: { name: string; span: Span }[] = [];
+  const walk = (e: Expr) => {
+    if (e.t === "prop") found.push({ name: e.name, span: e });
+    else if (e.t === "bin") [e.left, e.right].forEach(walk);
+    else if (e.t === "neg") walk(e.arg);
+    else if (e.t === "call") e.args.forEach(walk);
+  };
+  walk(expr);
+  return found;
+};
+
+/**
+ * The lines of a view's `formulas` (`Name = formula`, the name one word) as trees, checked
+ * together: a name used twice, or as an input, is an error, and so is a formula that reads
+ * itself, directly or through others (the error names the loop). A FormulaError points into
+ * the line it is in: `line` says which.
+ */
+export function compileNoteFormulas(
+  lines: readonly string[],
+  inputNames: readonly string[] = [],
+): { formulas: NoteFormula[]; map: ReadonlyMap<string, Expr> } {
+  const formulas: (NoteFormula & { line: number })[] = [];
+  lines.forEach((text, line) => {
+    const total = parseTotal(text);
+    if (!NAME.test(total.name.toLowerCase()) || total.offset === 0)
+      throw new FormulaError("Name a formula with one word: `days_left = days(today(), due)`", {
+        start: 0,
+        end: text.length,
+      });
+    formulas.push({ ...total, name: total.name.toLowerCase(), line });
+    checkNoteFormula(total.expr);
+  });
+  const seen = new Set<string>(inputNames);
+  for (const f of formulas) {
+    if (seen.has(f.name))
+      throw new FormulaError(`"${f.name}" is already the name of an input or a formula`, {
+        start: 0,
+        end: f.offset,
+      });
+    seen.add(f.name);
+  }
+  const byName = new Map(formulas.map((f) => [f.name, f]));
+  const state = new Map<string, "open" | "done">();
+  const walk = (f: NoteFormula, path: string[]): void => {
+    state.set(f.name, "open");
+    for (const ref of referencesOf(f.expr)) {
+      const target = byName.get(ref.name);
+      if (!target) continue;
+      if (state.get(target.name) === "open")
+        throw new FormulaError(
+          `Formulas read each other in a loop: ${[...path.slice(path.indexOf(target.name)), target.name].join(" → ")}`,
+          { start: ref.span.start + f.offset, end: ref.span.end + f.offset },
+        );
+      if (!state.has(target.name)) walk(target, [...path, target.name]);
+    }
+    state.set(f.name, "done");
+  };
+  for (const f of formulas) if (!state.has(f.name)) walk(f, [f.name]);
+  return {
+    formulas: formulas.map(({ line: _line, ...rest }) => rest),
+    map: new Map(formulas.map((f) => [f.name, f.expr])),
+  };
+}
+
+function noteValue(name: string, expr: Expr, ctx: Context, row: Row): V {
+  const cache = (ctx.cache ??= new WeakMap());
+  let mine = cache.get(row);
+  if (!mine) cache.set(row, (mine = new Map()));
+  const known = mine.get(name);
+  if (known !== undefined) return known;
+  const value = evaluate(expr, { ctx, rows: [], row });
+  mine.set(name, value);
+  return value;
+}
+
+/** What a formula for each note comes to for `row`; throws a FormulaError. */
+export function evaluateNote(name: string, context: Context, row: Row): FormulaResult {
+  const expr = context.formulas?.get(name);
+  if (!expr) throw new FormulaError(`There is no formula "${name}"`, { start: 0, end: 0 });
+  const ctx = { ...context, cache: context.cache ?? new WeakMap() };
+  return toResult(noteValue(name, expr, ctx, row));
+}
+
 type Scope = { ctx: Context; rows: readonly Row[]; row?: Row };
 
 function evaluate(expr: Expr, scope: Scope): V {
@@ -718,6 +949,10 @@ function evaluate(expr: Expr, scope: Scope): V {
   if (expr.t === "str") return { k: "text", s: expr.value };
   if (expr.t === "money") return money([[expr.currency, minorOf(expr.amount, expr.currency)]]);
   if (expr.t === "prop") {
+    const formula = scope.ctx.formulas?.get(expr.name);
+    if (formula && scope.row) return noteValue(expr.name, formula, scope.ctx, scope.row);
+    const input = scope.ctx.inputs?.[expr.name];
+    if (input) return inputValue(input);
     if (!scope.row)
       throw new FormulaError(
         `"${expr.name}" is read note by note: use it inside sum(), avg(), min(), max() or count()`,
@@ -771,12 +1006,122 @@ function call(expr: Expr & { t: "call" }, scope: Scope): V {
     }
     case "if":
       return truthy(here()) ? evaluate(second!, scope) : third ? evaluate(third, scope) : null;
+    case "currency": {
+      const v = here();
+      if (v === null) return null;
+      if (v.k !== "money") throw new FormulaError("currency() takes money", expr);
+      const [only] = v.m.keys();
+      return v.m.size === 1 && only ? { k: "text", s: only } : null;
+    }
+    case "number": {
+      const v = here();
+      if (v === null) return null;
+      if (v.k === "num") return v;
+      if (v.k === "money") {
+        const [[c, minor] = []] = v.m;
+        if (v.m.size !== 1 || !c)
+          throw new FormulaError("number() takes money of one currency", expr);
+        return { k: "num", n: Number(decimalOf(minor!, c)) };
+      }
+      throw new FormulaError("number() takes a number or money", expr);
+    }
+    case "money": {
+      const code = here();
+      const amount = evaluate(second!, scope);
+      if (code === null || amount === null) return null;
+      if (code.k !== "text" || !CURRENCIES.has(code.s.toLowerCase()))
+        throw new FormulaError("money() starts with a currency code, as text", first!);
+      const currency = code.s.toLowerCase();
+      if (amount.k !== "num")
+        throw new FormulaError("money() takes a number for the amount", second!);
+      return money([[currency, scaled(10n ** BigInt(exponentOf(currency)), amount.n, expr)]]);
+    }
+    case "date": {
+      const v = here();
+      if (v === null) return null;
+      if (v.k === "date") return v;
+      if (v.k !== "text" || !isDateText(v.s))
+        throw new FormulaError('date() takes a day as text: date("2026-12-31")', expr);
+      return { k: "date", d: v.s };
+    }
+    case "today": {
+      const day = scope.ctx.today;
+      if (!day) throw new FormulaError("today() needs to know the day", expr);
+      return { k: "date", d: day };
+    }
+    case "days":
+    case "months": {
+      const a = here();
+      const b = evaluate(second!, scope);
+      if (a === null || b === null) return null;
+      if (a.k !== "date" || b.k !== "date")
+        throw new FormulaError(`${expr.name}() takes two dates`, expr);
+      if (expr.name === "days") return { k: "num", n: dayNumber(b.d) - dayNumber(a.d) };
+      const [from, to, sign] = a.d <= b.d ? [a.d, b.d, 1] : [b.d, a.d, -1];
+      const whole =
+        (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 +
+        Number(to.slice(5, 7)) -
+        Number(from.slice(5, 7)) -
+        (Number(to.slice(8, 10)) < Number(from.slice(8, 10)) ? 1 : 0);
+      return { k: "num", n: sign * whole };
+    }
+    case "sqrt": {
+      const n = numberArg(here(), first!);
+      return n < 0 ? null : { k: "num", n: Math.sqrt(n) };
+    }
+    case "pow": {
+      const n = Math.pow(numberArg(here(), first!), numberArg(evaluate(second!, scope), second!));
+      return Number.isFinite(n) ? { k: "num", n } : null;
+    }
+    case "iferror":
+      try {
+        return here();
+      } catch (error) {
+        if (error instanceof FormulaError) return evaluate(second!, scope);
+        throw error;
+      }
+    case "periods": {
+      // How many periods of growth at `rate` (0.05 is 5%) take `start` to `target`.
+      const rate = numberArg(here(), first!);
+      const ratio = arithmetic("/", evaluate(third!, scope), evaluate(second!, scope), expr);
+      if (ratio?.k !== "num" || rate <= 0 || ratio.n <= 0) return null;
+      return { k: "num", n: Math.ceil(tidy(Math.log(ratio.n) / Math.log(1 + rate))) };
+    }
+    case "contains":
+    case "same": {
+      const a = here();
+      const b = evaluate(second!, scope);
+      if (a === null || b === null) return { k: "bool", b: false };
+      if (a.k !== "text" || b.k !== "text")
+        throw new FormulaError(`${expr.name}() takes two texts`, expr);
+      const [x, y] = [a.s.toLowerCase(), b.s.toLowerCase()];
+      return { k: "bool", b: expr.name === "same" ? x === y : x.includes(y) };
+    }
+    case "next": {
+      const date = here();
+      const cycle = evaluate(second!, scope);
+      if (date === null || cycle === null) return null;
+      if (date.k !== "date" || cycle.k !== "text")
+        throw new FormulaError("next() takes a date and a cycle as text (`monthly`, `2w`)", expr);
+      const parsed = parseCycle(cycle.s);
+      if (!parsed)
+        throw new FormulaError(`"${cycle.s}" is not a cycle (daily, weekly, 3m…)`, second!);
+      const day = scope.ctx.today;
+      if (!day) throw new FormulaError("next() needs to know the day", expr);
+      const found = nextOnOrAfter(date.d, parsed, day);
+      return found ? { k: "date", d: found } : null;
+    }
     case "whole":
       return evaluate(first!, { ctx: scope.ctx, rows: scope.ctx.all ?? scope.ctx.rows });
     case "total": {
       const { searches, group } = scope.ctx;
       let rows = searches?.get((first as Expr & { t: "str" }).value) ?? [];
-      if (expr.match !== undefined && group) {
+      if (expr.match !== undefined && scope.row) {
+        // Per note (a formula's value): the other search's notes whose property equals this one's.
+        const mine = rawValue(scope.row.tags, expr.match);
+        const { match } = expr;
+        rows = rows.filter((row) => rawValue(row.tags, match) === mine);
+      } else if (expr.match !== undefined && group) {
         const { match } = expr;
         rows = rows.filter((row) => {
           const text = rawValue(row.tags, match);

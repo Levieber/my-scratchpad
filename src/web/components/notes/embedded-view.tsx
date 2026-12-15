@@ -2,6 +2,7 @@ import { type Embed, embedOptions } from "@/shared/embeds";
 import { shownLayout, TABLE_COLUMNS } from "@/shared/layouts";
 import { sameTitle } from "@/shared/links";
 import { sortOfOption } from "@/shared/sorting";
+import { useNoteInputs } from "@/web/components/notes/note-inputs";
 import { NoteLayout } from "@/web/components/notes/note-layout";
 import { SortPicker } from "@/web/components/notes/sort-picker";
 import { ListMessage } from "@/web/components/shell/list-message";
@@ -13,6 +14,7 @@ import { useSearch } from "@/web/hooks/search.hook";
 import { useEmbedOptions } from "@/web/hooks/view-option.hook";
 import { useWide } from "@/web/hooks/wide.hook";
 import type { View } from "@/web/lib/api";
+import { computingOf } from "@/web/lib/computing";
 import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
@@ -57,7 +59,14 @@ function Shown({
 }) {
   const label = embed.view ?? embed.query ?? "";
   const options = useEmbedOptions(view, embedOptions(embed));
-  const listed = useEmbedListed(query, embed.limit, embed.tz, sortOfOption(options.get("sort")));
+  const noteInputs = useNoteInputs();
+  const listed = useEmbedListed(
+    query,
+    embed.limit,
+    embed.tz,
+    sortOfOption(options.get("sort")),
+    computingOf(options, noteInputs.inputs),
+  );
   const { filter } = useSearch();
   const wide = useWide();
   return (

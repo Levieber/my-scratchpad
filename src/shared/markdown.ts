@@ -66,9 +66,15 @@ export const PAD_EXTENSIONS: readonly { since: number; syntax: string; meaning: 
     meaning:
       'in a TOML `pad-view` component, `sort = "<name> [desc]"` orders its notes in any layout by a table column or a property (`due`, or `abs(amount)` for the magnitude of a number or money), over every match and over the saved view\'s',
   },
+  {
+    since: 12,
+    syntax: "```pad-view v2 formulas = [...], ```pad-input",
+    meaning:
+      'in a TOML `pad-view` component, `formulas = ["days_left = days(today(), due)"]` are values computed for each note (docs/formulas.md): a formula reads properties, the note\'s inputs and earlier formulas, shows as a column or card value when `properties` names it, can be sorted on, and a total can aggregate it (`sum(days_left)`); they replace the saved view\'s; a `pad-input` component (`name`, `label`, `kind` number, money, date or text, `value`; also an item of a `pad-row`) is an input of the whole note that every view and total in it reads, and a highlight rule may be a formula: `when = "= amount_brl > alert"` with `on = "amount_brl"`',
+  },
 ];
 
-export const DIALECT_VERSION = 11;
+export const DIALECT_VERSION = 12;
 
 export const DIALECT = [
   `Markdown, dialect v${DIALECT_VERSION}: CommonMark, plus GFM task lists (\`- [ ]\`, \`- [x]\`), tables, strikethrough and autolinks.`,

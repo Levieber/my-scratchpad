@@ -2,7 +2,11 @@ import { describe, expect, test } from "bun:test";
 
 import {
   type Context,
+  compileNoteFormulas,
   evaluateFormula,
+  evaluateNote,
+  inferInput,
+  parseInput,
   FormulaError,
   formatResult,
   groupRows,
@@ -239,5 +243,169 @@ describe("printing", () => {
       expect(printFormula(parseFormula(printFormula(parseFormula(source))))).toBe(
         printFormula(parseFormula(source)),
       );
+  });
+});
+
+describe("inputs, today and the functions of version 2", () => {
+  const withInputs = (
+    source: string,
+    inputs: NonNullable<Context["inputs"]>,
+    today = "2026-12-15",
+  ) => evaluateFormula(parseFormula(source), { rows: [], inputs, today });
+
+  test("an input is read like a property, outside any note", () => {
+    const rate = { usd_brl: { type: "number" as const, value: "5.40" } };
+    expect(withInputs("usd_brl * 2", rate)).toEqual({ type: "number", number: 10.8 });
+    expect(withInputs('money("brl", usd_brl)', rate)).toEqual({
+      type: "money",
+      amounts: [{ currency: "brl", amount: "5.40" }],
+    });
+  });
+
+  test("an input is typed: money, dates and text", () => {
+    expect(inferInput("usd 10")).toEqual({ type: "money", value: "usd 10" });
+    expect(inferInput("2026-12-31")).toEqual({ type: "date", value: "2026-12-31" });
+    expect(inferInput("5.4")).toEqual({ type: "number", value: "5.4" });
+    expect(inferInput("hello")).toEqual({ type: "text", value: "hello" });
+    expect(withInputs("limit * 2", { limit: { type: "money", value: "usd 10.50" } })).toEqual({
+      type: "money",
+      amounts: [{ currency: "usd", amount: "21.00" }],
+    });
+  });
+
+  test("an input line reads and says what is wrong", () => {
+    expect(parseInput("usd_brl | USD → BRL | number | 5.40")).toEqual({
+      name: "usd_brl",
+      label: "USD → BRL",
+      type: "number",
+      value: "5.40",
+    });
+    expect(() => parseInput("x | X | number | abc")).toThrow(FormulaError);
+    expect(() => parseInput("x | X | weight | 1")).toThrow(FormulaError);
+    expect(() => parseInput("x y | X | number | 1")).toThrow(FormulaError);
+  });
+
+  test("today, days and months", () => {
+    expect(withInputs("today()", {})).toEqual({ type: "date", date: "2026-12-15" });
+    expect(withInputs('days(today(), date("2026-12-31"))', {})).toEqual({
+      type: "number",
+      number: 16,
+    });
+    expect(withInputs('days(date("2026-12-31"), today())', {})).toEqual({
+      type: "number",
+      number: -16,
+    });
+    expect(withInputs('months(date("2026-01-31"), date("2026-03-30"))', {})).toEqual({
+      type: "number",
+      number: 1,
+    });
+    expect(withInputs('months(date("2026-03-31"), date("2026-01-31"))', {})).toEqual({
+      type: "number",
+      number: -2,
+    });
+    expect(() => run("today()", [])).toThrow(FormulaError);
+  });
+
+  test("currency, number and money", () => {
+    const rows = notes(["amount:usd35.50"]);
+    expect(run("sum(currency(amount))", rows)).toEqual({ type: "number", number: 0 });
+    expect(run('max(if(currency(amount) == "usd", number(amount)))', rows)).toEqual({
+      type: "number",
+      number: 35.5,
+    });
+    expect(run('money("jpy", 1200.4)', [])).toEqual({
+      type: "money",
+      amounts: [{ currency: "jpy", amount: "1200" }],
+    });
+  });
+
+  test("roots, powers, a fallback, periods, text and the next date", () => {
+    expect(run("sqrt(16)", [])).toEqual({ type: "number", number: 4 });
+    expect(run("sqrt(-1)", [])).toEqual({ type: "none" });
+    expect(run("pow(2, 10)", [])).toEqual({ type: "number", number: 1024 });
+    expect(run("iferror(brl 1 + usd 1, 0)", [])).toEqual({ type: "number", number: 0 });
+    expect(run("iferror(2, 0)", [])).toEqual({ type: "number", number: 2 });
+    // 1000 at 10% a period passes 2000 in 8 periods.
+    expect(run("periods(0.1, 1000, 2000)", [])).toEqual({ type: "number", number: 8 });
+    expect(run("periods(0, 1000, 2000)", [])).toEqual({ type: "none" });
+    expect(run('same("Rent", "rent")', [])).toEqual({ type: "text", text: "true" });
+    expect(run('contains("Monthly rent", "RENT")', [])).toEqual({ type: "text", text: "true" });
+    expect(
+      evaluateFormula(parseFormula('next(date("2026-01-31"), "monthly")'), {
+        rows: [],
+        today: "2026-12-15",
+      }),
+    ).toEqual({ type: "date", date: "2026-12-31" });
+  });
+});
+
+describe("a formula for each note", () => {
+  const compile = (lines: string[], inputs: string[] = []) => compileNoteFormulas(lines, inputs);
+
+  test("reads properties, inputs and the formulas before it, per note", () => {
+    const { map } = compile(
+      [
+        'amount_brl = if(currency(amount) == "usd", money("brl", number(amount) * usd_brl), amount)',
+        "double = amount_brl * 2",
+      ],
+      ["usd_brl"],
+    );
+    const context: Context = {
+      rows: [],
+      formulas: map,
+      inputs: { usd_brl: { type: "number", value: "5" } },
+    };
+    expect(evaluateNote("double", context, { tags: ["amount:usd10"] })).toEqual({
+      type: "money",
+      amounts: [{ currency: "brl", amount: "100.00" }],
+    });
+    expect(evaluateNote("amount_brl", context, { tags: ["amount:brl3"] })).toEqual({
+      type: "money",
+      amounts: [{ currency: "brl", amount: "3.00" }],
+    });
+  });
+
+  test("totals aggregate them", () => {
+    const { map } = compile(["days_left = days(today(), due)"]);
+    const rows = notes(["due:2026-12-20"], ["due:2026-12-25"]);
+    const result = evaluateFormula(parseFormula("sum(days_left)"), {
+      rows,
+      formulas: map,
+      today: "2026-12-15",
+    });
+    expect(result).toEqual({ type: "number", number: 15 });
+  });
+
+  test("a loop is an error that names it, and so is itself", () => {
+    expect(() => compile(["a = b + 1", "b = c + 1", "c = a + 1"])).toThrow(/a → b → c → a/);
+    expect(() => compile(["a = a + 1"])).toThrow(/a → a/);
+  });
+
+  test("a name is one word, used once, and not an input's", () => {
+    expect(() => compile(["a + 1"])).toThrow(FormulaError);
+    expect(() => compile(["Days left = 1"])).toThrow(FormulaError);
+    expect(() => compile(["a = 1", "a = 2"])).toThrow(/already/);
+    expect(() => compile(["rate = 1"], ["rate"])).toThrow(/already/);
+  });
+
+  test("it can't aggregate notes, except through total()", () => {
+    expect(() => compile(["a = sum(amount)"])).toThrow(/total\(\)/);
+    expect(() => compile(['a = total("#budget", sum(limit), match: "category")'])).not.toThrow();
+  });
+
+  test("total(…, match:) matches the note's own property", () => {
+    const { map } = compile([
+      'limit_left = total("#budget", sum(limit), match: "category") + number(amount)',
+    ]);
+    const budget = notes(["limit:100", "category:food"], ["limit:50", "category:fun"]);
+    const context: Context = {
+      rows: [],
+      formulas: map,
+      searches: new Map([["#budget", budget]]),
+    };
+    expect(evaluateNote("limit_left", context, { tags: ["category:food", "amount:-30"] })).toEqual({
+      type: "number",
+      number: 70,
+    });
   });
 });

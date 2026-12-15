@@ -26,6 +26,7 @@ import { timeZoneFor } from "@/shared/query";
 import type { Trash } from "@/shared/trash";
 import { ifMatchHeader } from "@/shared/versions";
 import { ApiError, Offline, Unauthorized } from "@/web/lib/api-error";
+import { type ListArgs, listPath, params, totalsPath } from "@/web/lib/api-query";
 import { timeZone } from "@/web/lib/time-zone";
 import { exportPath } from "@/web/lib/transfer";
 
@@ -112,22 +113,12 @@ async function req<T>(
   return data as T;
 }
 
-type ListArgs = Partial<Record<"q" | "parent" | "space" | "zone" | "sort", string | null>> &
-  Partial<Record<"pages" | "records", boolean>> &
-  Partial<Record<"limit" | "offset", number>>;
-
-/** The arguments given, as a query string's. */
-export const params = (q: Record<string, string | number | boolean | null | undefined>) =>
-  new URLSearchParams(Object.entries(q).flatMap(([k, v]) => (v ? [[k, String(v)]] : [])));
+export { params };
 
 export const api = {
   // Author and tags travel inside `q` as operators (shared/query.ts). `parent`: only the notes
   // under that page, `space` in that Space; `none`: at the top, in no Space. Empty is left out.
-  list: ({ zone, ...q }: ListArgs) =>
-    req<Note[]>(
-      "GET",
-      `/api/notes?${params({ ...q, tz: zone ?? timeZoneFor(q.q ?? "", timeZone()) })}`,
-    ),
+  list: (args: ListArgs) => req<Note[]>("GET", listPath(args)),
   /** How many notes the search finds, every page of them. */
   count: (q: string, space: string | null = null, records = false) =>
     req<{ count: number }>(
@@ -135,17 +126,7 @@ export const api = {
       `/api/notes/count?${params({ q, space, records, tz: timeZoneFor(q, timeZone()) })}`,
     ),
   /** The totals of a search, from `Name = formula` lines, overall and for each group. */
-  totals: (
-    q: string,
-    space: string | null,
-    lines: readonly string[],
-    group: string | null,
-    zone?: string,
-  ) => {
-    const search = params({ q, space, group, tz: zone ?? timeZoneFor(q, timeZone()) });
-    for (const line of lines) search.append("total", line);
-    return req<TotalsAnswer>("GET", `/api/totals?${search}`);
-  },
+  totals: (...args: Parameters<typeof totalsPath>) => req<TotalsAnswer>("GET", totalsPath(...args)),
   get: (id: string) => req<Note>("GET", `/api/notes/${id}`),
   backlinks: (id: string) => req<Note[]>("GET", `/api/notes/${id}/backlinks`),
   links: (id: string) => req<ResolvedLink[]>("GET", `/api/notes/${id}/links`),

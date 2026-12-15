@@ -724,6 +724,25 @@ const tzParam = {
     "The IANA time zone relative dates in a search (`today`, `7d`, `this-week`) are read in; UTC without one",
 };
 
+// A view's formulas and inputs, as `GET /api/notes` and `GET /api/totals` take them (docs/formulas.md).
+const formulaParam = {
+  name: "formula",
+  in: "query",
+  explode: true,
+  schema: { type: "array", items: { type: "string" } },
+  description:
+    "A value computed for each note, `name = expression` (`days_left = days(today(), due)`); repeat it. A formula reads properties, `input`s and earlier formulas; a list answers each note with `computed: { name: <value> }` beside it, `sort=<name>` orders by one over every match, and a total can aggregate it (`sum(name)`). A formula that doesn't read or loops is a 400 invalidFormula with its `position`",
+};
+
+const inputParam = {
+  name: "input",
+  in: "query",
+  explode: true,
+  schema: { type: "array", items: { type: "string" } },
+  description:
+    "A value formulas and totals read by name, `name=value`; repeat it. The value is a number (`5.40`), money (`usd 10`), a date (`2026-12-31`) or text. `today()` is the day in `tz`",
+};
+
 // What narrows the list; the export takes the same, so "export these notes" is the current search.
 const listFilters = [
   {
@@ -1093,6 +1112,8 @@ export const openapi = {
           },
           { name: "limit", in: "query", schema: { type: "integer", default: 50, maximum: 500 } },
           { name: "offset", in: "query", schema: { type: "integer", default: 0 } },
+          formulaParam,
+          inputParam,
           ifNoneMatch,
         ],
         responses: polledResponses("Notes", {
@@ -1158,6 +1179,8 @@ export const openapi = {
             schema: { type: "string" },
             description: "`category:` (a prefix's values) or `month:<date property>`",
           },
+          formulaParam,
+          inputParam,
           ifNoneMatch,
         ],
         responses: {

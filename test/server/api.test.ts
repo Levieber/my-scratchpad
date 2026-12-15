@@ -1202,7 +1202,14 @@ describe("notes API", () => {
       format: "toml",
     });
     const names = (res.data.components as { name: string }[]).map((c) => c.name);
-    expect(names).toEqual(["pad-view", "pad-stat", "pad-total", "pad-form", "pad-row"]);
+    expect(names).toEqual([
+      "pad-view",
+      "pad-stat",
+      "pad-total",
+      "pad-form",
+      "pad-input",
+      "pad-row",
+    ]);
     for (const comp of res.data.components as {
       name: string;
       fence: string;

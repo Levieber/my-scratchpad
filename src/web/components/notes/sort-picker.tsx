@@ -9,6 +9,7 @@ import { SingleChoice, SingleChoiceItem } from "@/web/components/shell/choice";
 import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/shell/popover";
 import { Switch } from "@/web/components/shell/switch";
 import { useProperties } from "@/web/hooks/notes.hook";
+import { formulaNames } from "@/web/lib/computing";
 import { t } from "@/web/lib/lang";
 import { TABLE_LABELS } from "@/web/lib/table-labels";
 import { propertyLabel } from "@/web/lib/view-properties";
@@ -57,8 +58,13 @@ function SortControl({
   const sort = sortOfOption(options.get("sort"));
   const column = sort && columnOf(sort);
   const chosen = sort ? sort.by : LATEST;
+  // A formula of the view orders its notes like a property does, over every match.
   const properties = [
-    ...new Set([...inUse.map((p) => p.name), ...(sort && !column ? [sort.by] : [])]),
+    ...new Set([
+      ...inUse.map((p) => p.name),
+      ...formulaNames(options.get("formulas")),
+      ...(sort && !column ? [sort.by] : []),
+    ]),
   ];
   const numeric = inUse.some(
     (p) => p.name === chosen && p.types.some((x) => x === "number" || x === "money"),

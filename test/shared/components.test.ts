@@ -12,13 +12,20 @@ import { EMBED_LIMITS, embedOptions } from "@/shared/embeds";
 import { DIALECT_VERSION } from "@/shared/markdown";
 
 describe("component registry", () => {
-  test("lists pad-view, pad-stat, pad-total, pad-form and pad-row with fields and canonical TOML examples", () => {
+  test("lists pad-view, pad-stat, pad-total, pad-form, pad-input and pad-row with fields and canonical TOML examples", () => {
     const catalog = componentsCatalog();
     expect(catalog.dialect_version).toBe(DIALECT_VERSION);
     expect(catalog.format).toBe("toml");
     expect(catalog.rules.some((r) => r.includes("#"))).toBe(true);
     expect(catalog.components.map((c) => c.name)).toEqual([...COMPONENT_NAMES]);
-    expect(COMPONENT_NAMES).toEqual(["pad-view", "pad-stat", "pad-total", "pad-form", "pad-row"]);
+    expect(COMPONENT_NAMES).toEqual([
+      "pad-view",
+      "pad-stat",
+      "pad-total",
+      "pad-form",
+      "pad-input",
+      "pad-row",
+    ]);
 
     for (const spec of catalog.components) {
       expect(spec.fields.length).toBeGreaterThan(0);
@@ -507,5 +514,43 @@ describe("pad-form", () => {
       invalid('[[field]]\nname = "a"\ntype = "text"\n[[field]]\nname = "a"\ntype = "text"'),
     ).toBe("field[1].name");
     expect(block("").status).toBe("ok");
+  });
+});
+
+describe("pad-input and formula highlights", () => {
+  const parse = (lang: string, code: string) => parseComponentBlock(lang, undefined, code);
+
+  test("pad-input reads a typed value, and says what is wrong with one", () => {
+    const ok = parse(
+      "pad-input",
+      'name = "usd_brl"\nlabel = "USD → BRL"\nkind = "number"\nvalue = 5.4',
+    );
+    expect(ok).toEqual({
+      status: "ok",
+      component: {
+        type: "pad-input",
+        version: 1,
+        data: { name: "usd_brl", label: "USD → BRL", type: "number", value: "5.4" },
+      },
+    });
+    expect(parse("pad-input", 'name = "x"\nkind = "number"\nvalue = "abc"').status).toBe("error");
+    expect(parse("pad-input", 'name = "x"').status).toBe("error");
+  });
+
+  test("a highlight rule may be a formula, naming the value it colours", () => {
+    const rule = (extra: string) =>
+      parse(
+        "pad-view",
+        `query = "x"\n[[highlight]]\nwhen = "= amount_brl > alert"\n${extra}tone = "danger"\nlabel = "Over"`,
+      );
+    const ok = rule('on = "amount_brl"\n');
+    expect(ok.status).toBe("ok");
+    expect(rule("").status).toBe("error");
+    expect(
+      parse(
+        "pad-view",
+        'query = "x"\n[[highlight]]\nwhen = "= 1 +"\non = "a"\ntone = "danger"\nlabel = "x"',
+      ).status,
+    ).toBe("error");
   });
 });

@@ -6,6 +6,7 @@ import { useSearch } from "@/web/hooks/search.hook";
 import { useStore } from "@/web/hooks/store.hook";
 import { useListOptions } from "@/web/hooks/view-option.hook";
 import type { Note } from "@/web/lib/api";
+import { type Computing, computingOf, NO_COMPUTING } from "@/web/lib/computing";
 import { includeRecords } from "@/web/lib/records";
 
 /**
@@ -27,8 +28,10 @@ export type Listed = {
 export function useListed(): Listed {
   const { q, asked, limit, loadMore, space } = useSearch();
   // A sort puts every note in its place, the pinned ones too: they are no longer first.
-  const sort = sortOfOption(useListOptions().get("sort"));
+  const options = useListOptions();
+  const sort = sortOfOption(options.get("sort"));
   const records = useStore(includeRecords);
+  const computing = computingOf(options);
   const { notes, canLoadMore, loading } = useNotes(
     asked,
     limit,
@@ -36,6 +39,7 @@ export function useListed(): Listed {
     undefined,
     sort ? sortText(sort) : undefined,
     records,
+    computing,
   );
   const pinned = usePins();
   const currentId = useEditor().current?.id;
@@ -65,8 +69,17 @@ export function useEmbedListed(
   limit: number,
   zone?: string,
   sort?: PropertySort | null,
+  computing: Computing = NO_COMPUTING,
 ): Listed {
-  const { notes, loading } = useNotes(query, limit, null, zone, sort ? sortText(sort) : undefined);
+  const { notes, loading } = useNotes(
+    query,
+    limit,
+    null,
+    zone,
+    sort ? sortText(sort) : undefined,
+    false,
+    computing,
+  );
   const currentId = useEditor().current?.id;
   return {
     top: [],

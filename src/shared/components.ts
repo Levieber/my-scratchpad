@@ -13,13 +13,22 @@ import {
   type FormField,
   type PadFormData,
 } from "./forms";
-import { FormulaError, parseGroup, parseTotal } from "./formula";
+import {
+  compileNoteFormulas,
+  FormulaError,
+  type InputDef,
+  parseGroup,
+  parseInput,
+  parseTotal,
+} from "./formula";
 import {
   type GroupRules,
   HIGHLIGHT_ICONS,
   HIGHLIGHT_STYLES,
+  formulaOfRule,
   HIGHLIGHT_TONES,
   type HighlightRule,
+  isFormulaRule,
   isObject,
   isTableColumn,
   LAYOUT_KEYS,
@@ -52,10 +61,17 @@ export type PadTotalData = {
   tz?: string;
 };
 
+/** A value typed into a note (`pad-input`): every view and total of the note reads it by name. */
+export type PadInputData = InputDef;
+
 export type NestableComponent =
   | { type: "pad-view"; version: number; data: PadViewData }
   | { type: "pad-stat"; version: number; data: PadStatData }
-  | { type: "pad-total"; version: number; data: PadTotalData };
+  | { type: "pad-total"; version: number; data: PadTotalData }
+  | { type: "pad-input"; version: number; data: PadInputData };
+
+/** The nestable components that show notes' figures: a `pad-input` only holds a value. */
+export type ShowingComponent = Exclude<NestableComponent, { type: "pad-input" }>;
 
 export type PadRowData = {
   items: NestableComponent[];
@@ -75,6 +91,7 @@ export const COMPONENT_NAMES = [
   "pad-stat",
   "pad-total",
   "pad-form",
+  "pad-input",
   "pad-row",
 ] as const satisfies readonly ComponentName[];
 
@@ -228,8 +245,23 @@ function parseHighlightValue(
     const rule: Record<string, unknown> = isObject(entry) ? entry : {};
     const field = (name: string) => `highlight[${at}].${name}`;
     const when = typeof rule["when"] === "string" ? rule["when"].trim() : "";
-    if (!parseWhen(when))
-      return invalid(field("when"), 'a property comparison such as "due<today"', item);
+    const on = typeof rule["on"] === "string" ? rule["on"].trim().toLowerCase() : "";
+    if (isFormulaRule(when)) {
+      // A condition written as a formula, judging the value of the property or formula `on`.
+      const problem = checkTotal(formulaOfRule(when), field("when"), item);
+      if (problem) return { ok: false, error: problem };
+      if (!/^[a-z_][a-z0-9_]*$/.test(on))
+        return invalid(
+          field("on"),
+          "the name of the property or formula whose value is coloured",
+          item,
+        );
+    } else if (!parseWhen(when))
+      return invalid(
+        field("when"),
+        'a property comparison such as "due<today", or "= formula" with `on`',
+        item,
+      );
     const label = nonEmptyString(rule["label"]);
     if (!label) return invalid(field("label"), "a non-empty string", item);
     const choice = <T extends string>(name: string, values: readonly T[], required: boolean) => {
@@ -245,7 +277,14 @@ function parseHighlightValue(
     const icon = choice("icon", HIGHLIGHT_ICONS, false);
     if (icon === null)
       return invalid(field("icon"), HIGHLIGHT_ICONS.map((v) => `"${v}"`).join(", "), item);
-    rules.push({ when, tone, label, ...(style && { style }), ...(icon && { icon }) });
+    rules.push({
+      when,
+      ...(isFormulaRule(when) && { on }),
+      tone,
+      label,
+      ...(style && { style }),
+      ...(icon && { icon }),
+    });
   }
   return { ok: true, data: rules };
 }
@@ -264,6 +303,32 @@ function checkTotal(line: string, field: string, item?: number): ComponentError 
       ...(item !== undefined && { item }),
     };
   }
+}
+
+/**
+ * A block's `formulas` (`name = expression`), checked as written: a loop of formulas is the error.
+ * The inputs they read are the note's `pad-input` blocks, unknown here, so a name that is no
+ * formula reads as a property or an input when the note is read.
+ */
+function parseComputed(formulas: unknown, item?: number): ParseOutcome<{ formulas?: string[] }> {
+  if (formulas === undefined) return { ok: true, data: {} };
+  if (!isStringArray(formulas) || formulas.some((l) => !l.trim()))
+    return invalid("formulas", 'an array of "name = expression" lines', item);
+  try {
+    compileNoteFormulas(formulas, []);
+  } catch (error) {
+    if (!(error instanceof FormulaError)) throw error;
+    return {
+      ok: false,
+      error: {
+        kind: "invalidField",
+        field: "formulas",
+        expected: `a line that reads (${error.message}, at character ${error.position + 1})`,
+        ...(item !== undefined && { item }),
+      },
+    };
+  }
+  return { ok: true, data: { formulas: formulas.map((l) => l.trim()) } };
 }
 
 function parseZone(value: unknown, item?: number): ParseOutcome<string | undefined> {
@@ -372,6 +437,9 @@ function parseViewTable(table: Record<string, unknown>, item?: number): ParseOut
     totals = list.map((l) => l.trim());
   }
 
+  const computed = parseComputed(table["formulas"], item);
+  if (!computed.ok) return computed;
+
   const zone = parseZone(table["tz"], item);
   if (!zone.ok) return zone;
 
@@ -392,6 +460,7 @@ function parseViewTable(table: Record<string, unknown>, item?: number): ParseOut
       ...(tableColumns && { tableColumns }),
       ...(highlight.data && { highlight: highlight.data }),
       ...(totals && { totals }),
+      ...computed.data,
       ...(zone.data && { tz: zone.data }),
     },
   };
@@ -587,6 +656,13 @@ const padViewEntry: RegistryEntry<"pad-view"> = {
       required: false,
       description:
         'Totals over every note the search finds, not the page shown: lines of `Name = formula` (`["Spent = abs(sum(amount))", "Bills = count()"]`, docs/formulas.md). A table shows them in its footer, a board and sections for each group and overall. Money keeps its currency. Replaces the saved view\'s.',
+    },
+    {
+      name: "formulas",
+      type: "string[]",
+      required: false,
+      description:
+        'Values computed for each note, lines of `name = expression` (`["days_left = days(today(), due)"]`, docs/formulas.md): they read properties, the `pad-input` values of their note and earlier formulas, show as columns and card values when `properties` lists their names, can be sorted on, and totals can aggregate them (`sum(days_left)`). Replaces the saved view\'s.',
     },
     {
       name: "tz",
@@ -806,6 +882,88 @@ const padTotalEntry: RegistryEntry<"pad-total"> = {
   parseNested: (table, item) => parseTotalTable(table, item),
 };
 
+const textOf = (v: unknown) => (typeof v === "number" ? String(v) : typeof v === "string" ? v : "");
+
+/** Validates a TOML table for `pad-input`. */
+function parseInputTable(table: Record<string, unknown>): ParseOutcome<PadInputData> {
+  for (const field of ["name", "kind"])
+    if (table[field] === undefined) return { ok: false, error: { kind: "missingField", field } };
+  const line = [
+    textOf(table["name"]),
+    textOf(table["label"]) || textOf(table["name"]),
+    textOf(table["kind"]),
+    textOf(table["value"]),
+  ].join(" | ");
+  try {
+    return { ok: true, data: parseInput(line) };
+  } catch (error) {
+    if (!(error instanceof FormulaError)) throw error;
+    return invalid("name, kind or value", error.message);
+  }
+}
+
+const padInputEntry: RegistryEntry<"pad-input"> = {
+  name: "pad-input",
+  version: 1,
+  versions: [1],
+  fence: "pad-input",
+  format: "toml",
+  summary:
+    "A value typed into the note, shown as a field: every `pad-view` and `pad-total` of the note (and their formulas) reads it by `name`. Editing the field rewrites its `value` in the note, so it keeps its history and agents see it. A shared page computes with it but shows no field.",
+  nestable: true,
+  fields: [
+    {
+      name: "name",
+      type: "string",
+      required: true,
+      description: "One word (letters, digits, `_`) formulas read it by.",
+    },
+    {
+      name: "kind",
+      type: "string",
+      required: true,
+      description:
+        "What it holds (`type` is taken in a row's items, where it names the component).",
+      values: ["number", "money", "date", "text"],
+    },
+    {
+      name: "label",
+      type: "string",
+      required: false,
+      description: "The field's label; the name without it.",
+    },
+    {
+      name: "value",
+      type: "string",
+      required: false,
+      description:
+        'The value: `"5.40"`, `"usd 10"`, `"2026-12-31"` or text; empty reads as nothing.',
+    },
+  ],
+  examples: [
+    {
+      title: "An exchange rate the note's views convert with",
+      block: [
+        "```pad-input",
+        'name = "usd_brl"',
+        'label = "USD → BRL"',
+        'kind = "number"',
+        'value = "5.40"',
+        "```",
+      ].join("\n"),
+    },
+  ],
+  parse: (code) => {
+    const parsed = parseTomlOutcome(code);
+    if (!parsed.ok) return { ok: false, version: 1, error: parsed.error };
+    const validated = parseInputTable(parsed.data);
+    return validated.ok
+      ? { ok: true, version: 1, data: validated.data }
+      : { ok: false, version: 1, error: validated.error };
+  },
+  parseNested: (table) => parseInputTable(table),
+};
+
 const NESTABLE_BY_NAME: Record<
   NestableComponent["type"],
   RegistryEntry<NestableComponent["type"]>
@@ -813,6 +971,7 @@ const NESTABLE_BY_NAME: Record<
   "pad-view": padViewEntry,
   "pad-stat": padStatEntry,
   "pad-total": padTotalEntry,
+  "pad-input": padInputEntry,
 };
 
 function parseRowItems(raw: unknown): ParseOutcome<PadRowData> {
@@ -845,6 +1004,8 @@ function parseRowItems(raw: unknown): ParseOutcome<PadRowData> {
       items.push({ type: "pad-view", version: spec.version, data: parsed.data as PadViewData });
     else if (spec.name === "pad-stat")
       items.push({ type: "pad-stat", version: spec.version, data: parsed.data as PadStatData });
+    else if (spec.name === "pad-input")
+      items.push({ type: "pad-input", version: spec.version, data: parsed.data as PadInputData });
     else
       items.push({ type: "pad-total", version: spec.version, data: parsed.data as PadTotalData });
   }
@@ -866,7 +1027,7 @@ const padRowEntry: RegistryEntry<"pad-row"> = {
       type: "table[]",
       required: true,
       description:
-        'Array of component tables (`[[items]]`). Each item sets `type` (`"pad-stat"`, `"pad-total"` or `"pad-view"`) plus that component\'s TOML fields. Cannot nest another `pad-row`.',
+        'Array of component tables (`[[items]]`). Each item sets `type` (`"pad-stat"`, `"pad-total"`, `"pad-view"` or `"pad-input"`, which puts several inputs on one line) plus that component\'s TOML fields. Cannot nest another `pad-row`.',
     },
   ],
   examples: [
@@ -1091,6 +1252,7 @@ const REGISTRY: readonly RegistryEntry[] = [
   padStatEntry,
   padTotalEntry,
   padFormEntry,
+  padInputEntry,
   padRowEntry,
 ];
 
@@ -1252,12 +1414,34 @@ export const componentsInBody = (body: string): ParsedComponent[] =>
 export const formsInBody = (body: string): PadFormData[] =>
   componentsInBody(body).flatMap((c) => (c.type === "pad-form" ? [c.data] : []));
 
+/** The input as a line of a view's `inputs`. */
+export const inputLine = ({ name, label, type, value }: InputDef) =>
+  `${name} | ${label} | ${type} | ${value}`;
+
 /** Flattens nested components (inside `pad-row`) into the leaves that read notes (not forms), in document order. */
-export function leafComponents(components: readonly ParsedComponent[]): NestableComponent[] {
-  return components.flatMap((c) =>
-    c.type === "pad-row" ? c.data.items : c.type === "pad-form" ? [] : [c],
+export function leafComponents(components: readonly ParsedComponent[]): ShowingComponent[] {
+  return components.flatMap((c): ShowingComponent[] =>
+    c.type === "pad-row"
+      ? c.data.items.filter((i): i is ShowingComponent => i.type !== "pad-input")
+      : c.type === "pad-form" || c.type === "pad-input"
+        ? []
+        : [c],
   );
 }
+
+/**
+ * The `pad-input` values of a note body's components, in order: the first of a name wins, so a
+ * view and a total of the note read the same one.
+ */
+export const inputsIn = (components: readonly ParsedComponent[]): PadInputData[] => {
+  const seen = new Set<string>();
+  const all = components.flatMap((c) => (c.type === "pad-row" ? c.data.items : [c]));
+  return all.flatMap((c) => {
+    if (c.type !== "pad-input" || seen.has(c.data.name)) return [];
+    seen.add(c.data.name);
+    return [c.data];
+  });
+};
 
 /** Every `pad-view` data entry in a list of parsed components (top-level or inside `pad-row`). */
 export const viewsIn = (components: readonly ParsedComponent[]): PadViewData[] =>

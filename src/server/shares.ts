@@ -8,11 +8,14 @@ import * as Effect from "effect/Effect";
 import type { ShareRow } from "@/server/storage/shares";
 import type { Store } from "@/server/storage/store";
 import {
-  type NestableComponent,
+  type ShowingComponent,
   type PadStatData,
   type PadTotalData,
   type ParsedComponent,
   parseComponentBlock,
+  inputLine,
+  inputsIn,
+  type PadInputData,
   viewsIn,
 } from "@/shared/components";
 import {
@@ -24,13 +27,15 @@ import {
   type View,
 } from "@/shared/domain";
 import { type Embed, embedOptions } from "@/shared/embeds";
-import type { TotalsAnswer } from "@/shared/formula";
+import { inputParams, type TotalsAnswer } from "@/shared/formula";
 import {
   DEFAULT_GROUP_BY,
   isObject,
   mergeViewOptions,
   readHighlightRules,
   readPropertyNames,
+  highlightFormulaLines,
+  readFormulaLines,
   readTotalLines,
   shownLayout,
 } from "@/shared/layouts";
@@ -40,6 +45,7 @@ import { parseWhen, propertyOf } from "@/shared/properties";
 import { type SharedPlaceholder, placeholderText } from "@/shared/shared-placeholders";
 import { sortOfOption, sortText } from "@/shared/sorting";
 
+import { listComputed, type NoteWithComputed, readComputing } from "./computed";
 import { readListQuery } from "./http";
 import { withoutComponents, withPlaceholders } from "./shared-body";
 import { totalsFor } from "./totals";
@@ -94,6 +100,7 @@ const embedded = (
   embeds: readonly Embed[],
   timeZone: string,
   onlyShared: boolean,
+  noteInputs: readonly PadInputData[],
 ) =>
   Effect.gen(function* () {
     if (!embeds.length) return [];
@@ -105,7 +112,7 @@ const embedded = (
         const options = mergeViewOptions(layoutOptions(view), embedOptions(embed));
         const shown = { layout: embed.layout ?? view?.layout ?? null, options };
         if (query === undefined)
-          return { ...shown, totals: null as TotalsAnswer | null, notes: [] as Note[] };
+          return { ...shown, totals: null as TotalsAnswer | null, notes: [] as NoteWithComputed[] };
         const zone = embed.tz ?? timeZone;
         // One more than it shows: the host, which a view of its own page matches, is left out after.
         const search = new URLSearchParams({
@@ -117,13 +124,25 @@ const embedded = (
         const sort = sortOfOption(options["sort"]);
         if (sort) search.set("sort", sortText(sort));
         // A search the server can't read shows nothing here, as a failed embed does in the app.
-        const listed = yield* Effect.orElseSucceed(
-          Effect.flatMap(readListQuery(search), (q) =>
-            store.list(onlyShared ? { ...q, shared: true } : q),
-          ),
-          () => [] as Note[],
+        const formulas = formulaLinesOf(options);
+        const computing = formulas.length
+          ? yield* Effect.orElseSucceed(
+              readComputing(withComputing(search, options, noteInputs)),
+              () => null,
+            )
+          : null;
+        const listed: NoteWithComputed[] = yield* Effect.orElseSucceed(
+          Effect.flatMap(readListQuery(search), (q) => {
+            const scoped = onlyShared ? { ...q, shared: true } : q;
+            return computing
+              ? listComputed(store, search, scoped, computing, onlyShared)
+              : store.list(scoped);
+          }),
+          () => [] as NoteWithComputed[],
         );
-        const totals = onlyShared ? yield* sharedTotals(store, query, zone, embed, view) : null;
+        const totals = onlyShared
+          ? yield* sharedTotals(store, query, zone, embed, view, noteInputs)
+          : null;
         return {
           ...shown,
           totals,
@@ -141,6 +160,24 @@ const totalsGroup = (options: Record<string, unknown>) => {
   return undefined;
 };
 
+// A view's formulas, and the hidden ones that decide its formula highlight rules.
+const formulaLinesOf = (options: Record<string, unknown>) => [
+  ...readFormulaLines(options["formulas"]),
+  ...highlightFormulaLines(readHighlightRules(options["highlight"])),
+];
+
+// The block's formulas and its note's `pad-input` values as the API takes them, so a visitor's
+// figures are the owner's.
+const withComputing = (
+  search: URLSearchParams,
+  options: Record<string, unknown>,
+  inputs: readonly PadInputData[],
+) => {
+  for (const line of formulaLinesOf(options)) search.append("formula", line);
+  for (const input of inputParams(inputs.map(inputLine))) search.append("input", input);
+  return search;
+};
+
 /**
  * The totals a block shows over the shared notes its search finds: the block's own, else its
  * view's, with the grouping of the block or the view. Never more than shared notes reach a figure.
@@ -151,11 +188,12 @@ const sharedTotals = (
   zone: string,
   embed: Embed,
   view: View | undefined,
+  noteInputs: readonly PadInputData[],
 ) => {
   const options = mergeViewOptions(layoutOptions(view), embedOptions(embed));
   const lines = readTotalLines(options["totals"]);
   if (lines.length === 0) return Effect.succeed(null);
-  const search = new URLSearchParams({ q: query, tz: zone });
+  const search = withComputing(new URLSearchParams({ q: query, tz: zone }), options, noteInputs);
   for (const line of lines) search.append("total", line);
   const group = totalsGroup(options);
   if (group) search.set("group", group);
@@ -163,8 +201,17 @@ const sharedTotals = (
 };
 
 /** A `pad-total` of a shared note: its figures over shared notes only. */
-const sharedTotalCard = (store: Shares, card: PadTotalData, timeZone: string) => {
-  const search = new URLSearchParams({ q: card.query, tz: card.tz ?? timeZone });
+const sharedTotalCard = (
+  store: Shares,
+  card: PadTotalData,
+  timeZone: string,
+  noteInputs: readonly PadInputData[],
+) => {
+  const search = withComputing(
+    new URLSearchParams({ q: card.query, tz: card.tz ?? timeZone }),
+    {},
+    noteInputs,
+  );
   search.append("total", card.total);
   if (card.group) search.set("group", card.group);
   return Effect.orElseSucceed(totalsFor(store, search, true), () => null);
@@ -210,7 +257,7 @@ export function shownTags(layout: string | null, options: Record<string, unknown
   return (tag: string) => groupHas(tag) || names.has(propertyOf(tag)?.name ?? "");
 }
 
-const distinct = (lists: { notes: Note[] }[]) => [
+const distinct = (lists: { notes: NoteWithComputed[] }[]) => [
   ...new Map(lists.flatMap((l) => l.notes).map((n) => [n.id, n])).values(),
 ];
 
@@ -218,7 +265,14 @@ const distinct = (lists: { notes: Note[] }[]) => [
 export const embeddedNotes = (store: Shares, id: string, timeZone: string) =>
   Effect.map(
     Effect.flatMap(store.get(id), (note) =>
-      embedded(store, note, viewsIn(componentsIn(note.body)), timeZone, false),
+      embedded(
+        store,
+        note,
+        viewsIn(componentsIn(note.body)),
+        timeZone,
+        false,
+        inputsIn(componentsIn(note.body)),
+      ),
     ),
     distinct,
   );
@@ -258,8 +312,8 @@ export const sharedNote = (store: Shares, token: string, timeZone: string) =>
   Effect.gen(function* () {
     const note = yield* store.sharedNote(token);
     // Each leaf component gets a ref in document order; a row is a placeholder of its items' refs.
-    const leaves: { ref: number; component: NestableComponent }[] = [];
-    const leaf = (component: NestableComponent): number => {
+    const leaves: { ref: number; component: ShowingComponent }[] = [];
+    const leaf = (component: ShowingComponent): number => {
       leaves.push({ ref: leaves.length, component });
       return leaves.length - 1;
     };
@@ -267,20 +321,26 @@ export const sharedNote = (store: Shares, token: string, timeZone: string) =>
       const kinds = { "pad-view": "view", "pad-stat": "stat", "pad-total": "total" } as const;
       let placeholder: SharedPlaceholder = { kind: "hidden" };
       if (component?.type === "pad-row")
-        placeholder = { kind: "row", refs: component.data.items.map(leaf) };
-      else if (component && component.type !== "pad-form")
+        placeholder = {
+          kind: "row",
+          // An input holds a value for the note's views; a visitor is shown what it computes.
+          refs: component.data.items.flatMap((i) => (i.type === "pad-input" ? [] : [leaf(i)])),
+        };
+      else if (component && component.type !== "pad-form" && component.type !== "pad-input")
         placeholder = { kind: kinds[component.type], ref: leaf(component) };
       return placeholderText(placeholder);
     });
     const views = leaves.flatMap((l) =>
       l.component.type === "pad-view" ? [{ ...l, data: l.component.data }] : [],
     );
+    const noteInputs = inputsIn(componentsIn(note.body));
     const lists = yield* embedded(
       store,
       note,
       views.map((v) => v.data),
       timeZone,
       true,
+      noteInputs,
     );
     const stats = yield* Effect.forEach(
       leaves.flatMap((l) =>
@@ -298,7 +358,7 @@ export const sharedNote = (store: Shares, token: string, timeZone: string) =>
         l.component.type === "pad-total" ? [{ ref: l.ref, data: l.component.data }] : [],
       ),
       ({ ref, data }) =>
-        Effect.map(sharedTotalCard(store, data, timeZone), (answer) => ({
+        Effect.map(sharedTotalCard(store, data, timeZone, noteInputs), (answer) => ({
           ref,
           label: data.label ?? null,
           answer,
@@ -333,7 +393,7 @@ export const sharedNote = (store: Shares, token: string, timeZone: string) =>
       embeds: lists.map(({ notes, options, layout, totals: shownTotals }, i) => {
         const keep = shownTags(layout, options);
         // The formulas of its totals are the owner's; the answer is what a visitor is shown.
-        const { totals: _formulas, ...visible } = options;
+        const { totals: _formulas, formulas: _computing, ...visible } = options;
         return {
           ref: views[i]!.ref,
           layout,
@@ -349,6 +409,7 @@ export const sharedNote = (store: Shares, token: string, timeZone: string) =>
                 title,
                 body: hideUnshared(withoutComponents(body)),
                 tags: n.tags.filter(keep),
+                ...(n.computed && { computed: n.computed }),
                 progress,
                 updated_at,
               },

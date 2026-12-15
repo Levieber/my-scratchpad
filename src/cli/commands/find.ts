@@ -10,8 +10,8 @@ import { line } from "@/cli/format";
 import { out, reported, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
 import type { View } from "@/shared/domain";
-import { formatResult } from "@/shared/formula";
-import { isObject, LAYOUT_KEYS } from "@/shared/layouts";
+import { formatResult, inputParams } from "@/shared/formula";
+import { isObject, LAYOUT_KEYS, readFormulaLines } from "@/shared/layouts";
 import { timeZoneFor } from "@/shared/query";
 import { optionOf, readNoteSort, sortOfOption, sortText } from "@/shared/sorting";
 import { TRASH_DAYS } from "@/shared/trash";
@@ -22,6 +22,17 @@ const findView = Effect.fn(function* (name: string) {
   if (!view) return yield* new ApiError({ status: 404, message: `No saved view named "${name}".` });
   return view;
 });
+
+const formulaFlag = Flag.String("formula").pipe(
+  Flag.withDescription(
+    "A value computed for each note, 'name = expression' (e.g. 'days_left = days(today(), due)'); repeat it",
+  ),
+  Flag.atLeast(0),
+);
+const inputFlag = Flag.String("input").pipe(
+  Flag.withDescription("A value the formulas read, 'name=value' (e.g. usd_brl=5.40); repeat it"),
+  Flag.atLeast(0),
+);
 
 export const ls = Command.make(
   "ls",
@@ -49,6 +60,8 @@ export const ls = Command.make(
       ),
       Flag.optional,
     ),
+    formula: formulaFlag,
+    input: inputFlag,
     count: Flag.Boolean("count").pipe(
       Flag.withDescription("Print how many notes the search finds (every page), not the notes"),
       Flag.withDefault(false),
@@ -64,6 +77,14 @@ export const ls = Command.make(
           : Effect.succeed({ text: word }),
     );
     const queryWords = expanded.map((w) => w.text);
+    // A saved search's formulas come with it; `--formula` adds to them and `--input` gives the
+    // values they read, so every client shows the same numbers.
+    const views = expanded.flatMap((w) => (w.view ? [w.view] : []));
+    const formula = [
+      ...views.flatMap((v) => readFormulaLines(v.options["formulas"])),
+      ...a.formula,
+    ];
+    const input = inputParams([], a.input);
     // The first saved search that has an order gives it; `--sort` is the person's own, and wins.
     const viewSort = expanded.flatMap((w) => sortOfOption(w.view?.options["sort"]) ?? [])[0];
     const search = {
@@ -86,6 +107,7 @@ export const ls = Command.make(
         ...search,
         sort: Option.getOrUndefined(a.sort) ?? (viewSort && sortText(viewSort)),
         limit: Option.getOrUndefined(a.limit),
+        ...(formula.length && { formula, input }),
       });
       yield* out(notes, () => notes.map(line).join("\n") || "(no notes)");
     }
@@ -99,6 +121,8 @@ export const totals = Command.make(
   "totals",
   {
     query: words("query"),
+    formula: formulaFlag,
+    input: inputFlag,
     total: Flag.String("total").pipe(
       Flag.withAlias("T"),
       Flag.withDescription(
@@ -117,6 +141,8 @@ export const totals = Command.make(
     const answer = yield* (yield* Client).totals({
       q,
       total: a.total,
+      ...(a.formula.length && { formula: a.formula }),
+      ...(a.input.length && { input: a.input }),
       group: Option.getOrUndefined(a.group),
       tz: Option.getOrUndefined(a.tz) || timeZoneFor(q ?? ""),
     });

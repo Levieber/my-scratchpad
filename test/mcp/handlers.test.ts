@@ -219,6 +219,7 @@ describe("MCP handlers (in-process)", () => {
       "pad-stat",
       "pad-total",
       "pad-form",
+      "pad-input",
       "pad-row",
     ]);
     expect(catalog.components.every((c) => c.fields.length > 0 && c.examples.length > 0)).toBe(

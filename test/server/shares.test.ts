@@ -480,6 +480,90 @@ test("totals on a shared page count shared notes only, in the block's own zone",
   expect(seen.embeds[0]?.totals?.totals[0]?.value).toEqual({ type: "number", number: 1 });
 });
 
+test("a shared view computes its formulas from the block as written, and shows values only", async () => {
+  const shown = await post("# Dinner", ["bill", "amount:usd10"]);
+  const hidden = await post("# Secret", ["bill", "amount:usd999"]);
+  const page = await post(
+    [
+      "# Budget",
+      "",
+      "```pad-input",
+      'name = "usd_brl"',
+      'kind = "number"',
+      'value = "5"',
+      "```",
+      "",
+      "```pad-view v2",
+      'query = "#bill"',
+      'layout = "table"',
+      'properties = ["amount", "amount_brl"]',
+      'formulas = ["amount_brl = money(\\"brl\\", number(amount) * usd_brl)"]',
+      'totals = ["All = sum(amount_brl)"]',
+      "```",
+    ].join("\n"),
+  );
+  await share(shown.id);
+  const { share: link } = await share(page.id);
+  const visited = await visit(link.path);
+  const seen = visited.data as SharedNote;
+  expect(seen.embeds[0]?.notes[0]?.computed?.["amount_brl"]).toEqual({
+    type: "money",
+    amounts: [{ currency: "brl", amount: "50.00" }],
+  });
+  // Only the shared note reaches the total; the unshared one (usd 999) does not.
+  expect(seen.embeds[0]?.totals?.totals[0]?.value).toEqual({
+    type: "money",
+    amounts: [{ currency: "brl", amount: "50.00" }],
+  });
+  // A visitor learns the values, not the owner's formulas, inputs or the hidden note.
+  const text = JSON.stringify(visited.data);
+  expect(text).not.toContain("usd_brl");
+  expect(text).not.toContain("number(amount)");
+  expect(text).not.toContain(hidden.id);
+});
+
+test("a shared note's pad-input feeds its views and totals, and its highlight formulas are computed", async () => {
+  const bill = await post("# Dinner", ["bill", "amount:usd10"]);
+  const page = await post(
+    [
+      "# Budget",
+      "",
+      "```pad-input",
+      'name = "usd_brl"',
+      'kind = "number"',
+      'value = "5"',
+      "```",
+      "",
+      "```pad-view v2",
+      'query = "#bill"',
+      'layout = "table"',
+      'properties = ["amount_brl"]',
+      'formulas = ["amount_brl = number(amount) * usd_brl"]',
+      "[[highlight]]",
+      'when = "= amount_brl > 40"',
+      'on = "amount_brl"',
+      'tone = "danger"',
+      'label = "Over"',
+      "```",
+      "",
+      "```pad-total",
+      'query = "#bill"',
+      'total = "In BRL = usd_brl * 2"',
+      "```",
+    ].join("\n"),
+  );
+  await share(bill.id);
+  const { share: link } = await share(page.id);
+  const visited = await visit(link.path);
+  const seen = visited.data as SharedNote;
+  const note = seen.embeds[0]?.notes[0];
+  expect(note?.computed?.["amount_brl"]).toEqual({ type: "number", number: 50 });
+  expect(note?.computed?.["_hl0"]).toEqual({ type: "text", text: "true" });
+  expect(seen.totals?.[0]?.answer?.totals[0]?.value).toEqual({ type: "number", number: 10 });
+  // The pad-input block is never sent: the visitor sees what it computes.
+  expect(JSON.stringify(visited.data)).not.toContain("usd_brl");
+});
+
 test("a block's tz decides the day for a visitor and the owner alike", async () => {
   // 02:00 UTC on the 1st is still the 31st in São Paulo.
   setSystemTime(new Date("2026-12-01T02:00:00Z"));

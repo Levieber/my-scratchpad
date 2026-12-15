@@ -1,0 +1,28 @@
+// The addresses of the two reads that take a search: a list of notes, and the totals of one.
+import { timeZoneFor } from "@/shared/query";
+import { type Computing, NO_COMPUTING, withComputing } from "@/web/lib/computing";
+import { timeZone } from "@/web/lib/time-zone";
+
+/** The arguments given, as a query string's: empty ones are left out. */
+export const params = (q: Record<string, string | number | boolean | null | undefined>) =>
+  new URLSearchParams(Object.entries(q).flatMap(([k, v]) => (v ? [[k, String(v)]] : [])));
+
+export type ListArgs = Partial<Record<"q" | "parent" | "space" | "zone" | "sort", string | null>> &
+  Partial<Record<"pages" | "records", boolean>> &
+  Partial<Record<"limit" | "offset", number>> &
+  /** A view's per-note formulas and the inputs they read. */
+  Partial<Computing>;
+
+export const listPath = ({ zone, formula, input, ...q }: ListArgs) =>
+  `/api/notes?${withComputing(params({ ...q, tz: zone ?? timeZoneFor(q.q ?? "", timeZone()) }), { formula, input })}`;
+
+/** Totals as `Name = formula` lines over a search, with the view's formulas and inputs. */
+export const totalsPath = (
+  q: string,
+  space: string | null,
+  total: readonly string[],
+  group: string | null,
+  zone?: string,
+  computing: Computing = NO_COMPUTING,
+) =>
+  `/api/totals?${withComputing(params({ q, space, group, tz: zone ?? timeZoneFor(q, timeZone()) }), { ...computing, total })}`;
