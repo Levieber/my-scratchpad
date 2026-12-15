@@ -126,7 +126,12 @@ describe("compiled pad", () => {
       components: { name: string }[];
     };
     expect(compsJson.format).toBe("toml");
-    expect(compsJson.components.map((c) => c.name)).toEqual(["pad-view", "pad-stat", "pad-row"]);
+    expect(compsJson.components.map((c) => c.name)).toEqual([
+      "pad-view",
+      "pad-stat",
+      "pad-total",
+      "pad-row",
+    ]);
   });
 
   test("exports an archive, with or without history, and imports it back without changing anything", async () => {

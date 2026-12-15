@@ -68,6 +68,7 @@ describe("share links", () => {
       updated_at: note.updated_at,
       embeds: [],
       stats: [],
+      totals: [],
       links: [],
     });
 
@@ -386,4 +387,77 @@ test("shared pages show only shared notes through pad-view v2, pad-stat and pad-
     "Public doing",
     "Public todo",
   ]);
+});
+
+test("totals on a shared page count shared notes only, in the block's own zone", async () => {
+  const shared = await post("# Rent", [
+    "bill",
+    "category:home",
+    "amount:brl-1000",
+    "date:2026-12-31",
+  ]);
+  await post("# Secret", ["bill", "category:home", "amount:brl-9999", "date:2026-12-31"]);
+  await post("# Limit", ["budget", "category:home", "limit:brl1500"]);
+  const limit = (await call("GET", "/api/notes?q=%23budget")).data[0] as Note;
+
+  const page = await post(
+    [
+      "# Budget",
+      "",
+      "```pad-total",
+      'query = "#bill"',
+      'total = "Spent = abs(sum(amount))"',
+      'group = "category:"',
+      "```",
+      "",
+      "```pad-total",
+      'label = "Left"',
+      'query = "#bill"',
+      'total = "Left = total(\\"#budget\\", sum(limit), match: \\"category\\") + sum(amount)"',
+      'group = "category:"',
+      "```",
+      "",
+      "```pad-view v2",
+      'query = "#bill"',
+      'layout = "table"',
+      'totals = ["Bills = count()"]',
+      "```",
+    ].join("\n"),
+  );
+  await share(shared.id);
+  await share(limit.id);
+  const { share: link } = await share(page.id);
+
+  const seen = (await visit(link.path)).data as SharedNote;
+  const amounts = (key: number) => JSON.stringify(seen.totals?.[key]?.answer);
+  // The unshared bill never reaches a figure: 1000.00, not 10999.00.
+  expect(amounts(0)).toContain('"amount":"1000.00"');
+  expect(amounts(0)).not.toContain("10999");
+  // Budget (shared) less actuals (shared only): 1500 - 1000.
+  expect(seen.totals?.[1]?.answer?.groups[0]?.totals[0]?.value).toEqual({
+    type: "money",
+    amounts: [{ currency: "brl", amount: "500.00" }],
+  });
+  expect(seen.embeds[0]?.totals?.totals[0]?.value).toEqual({ type: "number", number: 1 });
+});
+
+test("a block's tz decides the day for a visitor and the owner alike", async () => {
+  // 02:00 UTC on the 1st is still the 31st in São Paulo.
+  setSystemTime(new Date("2026-12-01T02:00:00Z"));
+  const bill = await post("# Late", ["bill", "date:2026-11-30", "amount:brl-10"]);
+  const page = await post(
+    [
+      "```pad-total",
+      'query = "#bill #date:this-month"',
+      'total = "n = count()"',
+      'tz = "America/Sao_Paulo"',
+      "```",
+    ].join("\n"),
+  );
+  await share(bill.id);
+  const { share: link } = await share(page.id);
+  for (const zone of ["", "?tz=UTC", "?tz=Asia%2FTokyo"]) {
+    const seen = (await visit(link.path + zone)).data as SharedNote;
+    expect(seen.totals?.[0]?.answer?.totals[0]?.value).toEqual({ type: "number", number: 1 });
+  }
 });

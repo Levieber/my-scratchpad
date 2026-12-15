@@ -1,9 +1,10 @@
 // How a board makes its columns from notes, and what moving a note to one does to its tags. Pure,
 // so tested without React; the columns are tags (or the checklist), never fields of their own, so
 // notes, the API and an export stay as they are.
+import { groupRows } from "@/shared/formula";
 import { DEFAULT_GROUP_BY, type GroupBy, isObject } from "@/shared/layouts";
 import type { Note } from "@/web/lib/api";
-import { t } from "@/web/lib/lang";
+import { locale, t } from "@/web/lib/lang";
 
 const STATUS = "status:";
 
@@ -30,11 +31,13 @@ export function readGroupBy(value: unknown): GroupBy {
   }
   if (value["by"] === "tags" && tags) return { by: "tags", tags, ...hidden };
   if (value["by"] === "checklist") return { by: "checklist" };
+  if (value["by"] === "month" && typeof value["property"] === "string" && value["property"])
+    return { by: "month", property: value["property"].toLowerCase(), ...hidden };
   return DEFAULT_GROUP_BY;
 }
 
 /** Whether moving a note between columns means anything: the checklist is the body's to say. */
-export const movable = (g: GroupBy) => g.by !== "checklist";
+export const movable = (g: GroupBy) => g.by !== "checklist" && g.by !== "month";
 
 const NONE = "";
 
@@ -74,6 +77,8 @@ export function columnsOf(notes: readonly Note[], g: GroupBy): Column[] {
       tag: null,
     }));
 
+  if (g.by === "month") return monthColumns(notes, g);
+
   const values =
     g.by === "prefix"
       ? unique([
@@ -97,6 +102,27 @@ export function columnsOf(notes: readonly Note[], g: GroupBy): Column[] {
   return g.hideNone ? columns : [...columns, none];
 }
 
+/** A month's columns: each month a note's date falls in, newest first, then "No date". */
+function monthColumns(notes: readonly Note[], g: Extract<GroupBy, { by: "month" }>): Column[] {
+  const columns = groupRows(notes, { by: "month", property: g.property }).map(
+    ({ key, rows }): Column => ({
+      key: key ?? NONE,
+      label: key ? monthLabel(key) : t.groups.noDate,
+      notes: rows,
+      tag: null,
+    }),
+  );
+  return g.hideNone ? columns.filter((c) => c.key !== NONE) : columns;
+}
+
+/** `2026-03` as "March 2026", in the app's language. */
+const monthLabel = (month: string) =>
+  new Date(`${month}-01T00:00:00Z`).toLocaleDateString(locale, {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+
 const unique = (values: readonly string[]) => [...new Set(values)];
 
 // A column says its tag's value as a heading does, first letter up (`todo` is "Todo"), like the
@@ -105,7 +131,11 @@ const labelOf = (value: string) => value.charAt(0).toUpperCase() + value.slice(1
 
 /** The heading of the column for notes in none of the others ("No status"). */
 export const noneLabel = (g: GroupBy) =>
-  g.by === "prefix" ? t.groups.noValue(g.prefix.replace(/[:/=-]+$/, "")) : t.groups.noneOfThese;
+  g.by === "prefix"
+    ? t.groups.noValue(g.prefix.replace(/[:/=-]+$/, ""))
+    : g.by === "month"
+      ? t.groups.noDate
+      : t.groups.noneOfThese;
 
 /**
  * A note's tags once moved to `column`: the tags that placed it in a column go, and the column's

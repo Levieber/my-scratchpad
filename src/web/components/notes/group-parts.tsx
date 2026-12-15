@@ -2,6 +2,7 @@ import { TriangleAlertIcon } from "lucide-react";
 
 import type { GroupBy } from "@/shared/layouts";
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
+import { GroupTotals } from "@/web/components/notes/totals-line";
 import { QuietLink } from "@/web/components/shell/quiet";
 import { SectionLabel } from "@/web/components/shell/section-label";
 import { useSearch } from "@/web/hooks/search.hook";
@@ -48,6 +49,7 @@ export function GroupHeading({ group, className }: { group: Group; className?: s
       {over > 0 && (
         <p className="text-caption text-destructive">{t.groups.overLimit(over, rules.limit!)}</p>
       )}
+      <GroupTotals groupKey={group.key} />
     </div>
   );
 }

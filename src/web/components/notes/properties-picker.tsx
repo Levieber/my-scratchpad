@@ -5,11 +5,13 @@ import {
   type Layout,
   readHighlightRules,
   readPropertyNames,
+  readTotalLines,
   readTableColumns,
   TABLE_COLUMNS,
 } from "@/shared/layouts";
 import { HighlightsForm } from "@/web/components/notes/highlights-picker";
 import type { LayoutOptions } from "@/web/components/notes/layout-settings";
+import { TotalsForm } from "@/web/components/notes/totals-picker";
 import { ChipButton } from "@/web/components/shell/chip";
 import { FilterMultiSelect } from "@/web/components/shell/multi-select";
 import {
@@ -35,12 +37,16 @@ const CHOOSABLE_COLUMNS = TABLE_COLUMNS.filter((c) => c !== "title").map((c) => 
 function PropertiesAndHighlights({
   shown,
   rules,
+  totals,
   options,
   onShownChange,
   onRulesChange,
+  onTotalsChange,
 }: {
   shown: readonly string[];
   rules: readonly HighlightRule[];
+  totals: readonly string[];
+  onTotalsChange: (next: string[]) => void;
   options: readonly MultiSelectOption[];
   onShownChange: (next: string[]) => void;
   onRulesChange: (next: HighlightRule[]) => void;
@@ -49,6 +55,7 @@ function PropertiesAndHighlights({
   const label = [
     shown.length ? t.properties.showCount(shown.length) : t.properties.show,
     rules.length > 0 && t.properties.highlightCount(rules.length),
+    totals.length > 0 && t.properties.totalsCount(totals.length),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -60,6 +67,7 @@ function PropertiesAndHighlights({
           <TabsList aria-label={t.properties.viewOptions}>
             <TabsTrigger value="show">{t.properties.show}</TabsTrigger>
             <TabsTrigger value="highlights">{t.properties.highlights}</TabsTrigger>
+            <TabsTrigger value="totals">{t.properties.totals}</TabsTrigger>
           </TabsList>
           <TabsContent value="show" className="flex flex-col gap-2">
             <MultiSelectList
@@ -73,6 +81,9 @@ function PropertiesAndHighlights({
           </TabsContent>
           <TabsContent value="highlights">
             <HighlightsForm rules={rules} onChange={onRulesChange} onDone={() => setOpen(false)} />
+          </TabsContent>
+          <TabsContent value="totals">
+            <TotalsForm lines={totals} onChange={onTotalsChange} onDone={() => setOpen(false)} />
           </TabsContent>
         </Tabs>
       </PopoverContent>
@@ -89,10 +100,11 @@ export function PropertiesPicker({ options, layout }: { options: LayoutOptions; 
   const inUse = useProperties();
   const shown = readPropertyNames(options.get("properties"));
   const rules = readHighlightRules(options.get("highlight"));
+  const totals = readTotalLines(options.get("totals"));
   const names = [...new Set([...inUse.map((p) => p.name), ...shown])];
   const meta = new Map(inUse.map((p) => [p.name, p.notes]));
   const columns = readTableColumns(options.get("tableColumns")) ?? TABLE_COLUMNS;
-  if (!names.length && !rules.length && layout !== "table") return null;
+  if (!names.length && !rules.length && !totals.length && layout !== "table") return null;
   return (
     <>
       {layout === "table" && (
@@ -108,6 +120,8 @@ export function PropertiesPicker({ options, layout }: { options: LayoutOptions; 
       <PropertiesAndHighlights
         shown={shown}
         rules={rules}
+        totals={totals}
+        onTotalsChange={(next) => options.set("totals", next.length ? next : null)}
         options={names.map((name) => ({ value: name, label: name, meta: meta.get(name) ?? 0 }))}
         onShownChange={(next) => {
           // Kept in the order they were picked, which is the order they show in.

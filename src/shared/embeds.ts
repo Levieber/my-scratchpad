@@ -57,6 +57,10 @@ export type Embed = {
   tableColumns?: TableColumn[];
   /** The rules highlighting a value (`highlight`); none takes its view's away. */
   highlight?: HighlightRule[];
+  /** The totals it shows (`totals`), each `Name = formula` (shared/formula.ts); TOML blocks only. */
+  totals?: string[];
+  /** The IANA zone its relative dates (`today`, `this-month`) are read in, for every reader. */
+  tz?: string;
 };
 
 const parts = (text: string | undefined) =>
@@ -161,6 +165,7 @@ export function embedOptions({
   properties,
   highlight,
   tableColumns,
+  totals,
 }: Pick<
   Embed,
   | "group"
@@ -172,6 +177,7 @@ export function embedOptions({
   | "properties"
   | "highlight"
   | "tableColumns"
+  | "totals"
 >): Record<string, unknown> {
   const groupBy =
     groupOf(group, columns, none === "hide") ?? (none && { hideNone: none === "hide" || null });
@@ -183,6 +189,7 @@ export function embedOptions({
     ...(properties && { properties }),
     ...(highlight && { highlight }),
     ...(tableColumns && { tableColumns }),
+    ...(totals && { totals }),
   };
 }
 
@@ -190,6 +197,8 @@ export function embedOptions({
 function groupOf(group: string | undefined, columns: string[] | undefined, hide: boolean) {
   if (!group) return undefined;
   if (group === "checklist") return { by: "checklist" } as const;
+  const month = /^month\(([^()\s]+)\)$/.exec(group);
+  if (month) return { by: "month", property: month[1]!, ...(hide && { hideNone: true }) } as const;
   const hidden = hide && { hideNone: true };
   if (group === "tags")
     return columns?.length ? { by: "tags", tags: columns, ...hidden } : undefined;
@@ -202,5 +211,11 @@ function groupOf(group: string | undefined, columns: string[] | undefined, hide:
  * to the block as the renderer reads it (a shared note's embeds). Two blocks asking for the same
  * show the same notes, so they may share a key.
  */
-export const embedKey = (embed: Pick<Embed, "query" | "view" | "limit">) =>
-  JSON.stringify([embed.view ?? null, embed.query ?? null, embed.limit]);
+export const embedKey = (embed: Pick<Embed, "query" | "view" | "limit" | "totals" | "tz">) =>
+  JSON.stringify([
+    embed.view ?? null,
+    embed.query ?? null,
+    embed.limit,
+    // Only a block that asks for them, so the keys of every older block stay as they were.
+    ...(embed.totals || embed.tz ? [embed.totals ?? null, embed.tz ?? null] : []),
+  ]);

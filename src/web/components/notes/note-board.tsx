@@ -3,6 +3,7 @@ import { GroupHeading, GroupMore } from "@/web/components/notes/group-parts";
 import { GroupsBar } from "@/web/components/notes/groups-picker";
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { ListEnd } from "@/web/components/notes/list-end";
+import { OverallTotals } from "@/web/components/notes/totals-line";
 import { SectionLabel } from "@/web/components/shell/section-label";
 import { useColumnsEnd } from "@/web/hooks/columns-end.hook";
 import { useGroups } from "@/web/hooks/groups.hook";
@@ -47,6 +48,7 @@ export function NoteBoard({ listed }: { listed: Listed }) {
   return (
     <>
       <GroupsBar layout="board" said={g.said} />
+      <OverallTotals grouped className="mb-2" />
       {rows.length > 0 ? (
         <div
           data-slot="pad-board"

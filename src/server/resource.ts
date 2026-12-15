@@ -37,7 +37,8 @@ export const resourceWith = (token: Redacted.Redacted | undefined) => {
       return yield* handler;
     }).pipe(
       Effect.catchTags({
-        HttpError: (e) => Effect.succeed(errorJson(e.code, e.status, e.message, e.headers, e.said)),
+        HttpError: (e) =>
+          Effect.succeed(errorJson(e.code, e.status, e.message, e.headers, e.said, e.position)),
         NoteNotFound: () => Effect.succeed(errorJson("noteNotFound", 404)),
         NoteExists: () => Effect.succeed(errorJson("noteExists", 409)),
         NoteChanged: () => Effect.succeed(errorJson("noteChanged", 412)),

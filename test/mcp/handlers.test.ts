@@ -170,7 +170,12 @@ describe("MCP handlers (in-process)", () => {
       components: { name: string; fields: unknown[]; examples: unknown[] }[];
     };
     expect(catalog.format).toBe("toml");
-    expect(catalog.components.map((c) => c.name)).toEqual(["pad-view", "pad-stat", "pad-row"]);
+    expect(catalog.components.map((c) => c.name)).toEqual([
+      "pad-view",
+      "pad-stat",
+      "pad-total",
+      "pad-row",
+    ]);
     expect(catalog.components.every((c) => c.fields.length > 0 && c.examples.length > 0)).toBe(
       true,
     );

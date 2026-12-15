@@ -59,6 +59,7 @@ export function SharedEmbed({
             sections: false,
             roomy: false,
             compact: true,
+            totals: shown.totals ?? null,
             columns: COLUMNS,
             options,
           }}

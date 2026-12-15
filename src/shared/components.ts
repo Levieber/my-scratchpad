@@ -1,3 +1,4 @@
+import { type Embed, EMBED_LIMITS, embedVersion, readEmbed } from "./embeds";
 // The shared component registry: every component a note body can embed, its supported versions,
 // TOML schema, canonical examples, and parser. The PWA, shared pages, `GET /api/components`,
 // `GET /llms.txt`, `pad components`, and MCP all read this registry so adding a component is one
@@ -5,7 +6,7 @@
 //
 // Components are pure data the app renders: no scripts, HTML, custom styles or external addresses.
 // Blocks use TOML (`pad-view` v1 keeps its legacy `key: value` format for existing notes).
-import { type Embed, EMBED_LIMITS, embedVersion, readEmbed } from "./embeds";
+import { FormulaError, parseGroup, parseTotal } from "./formula";
 import {
   type GroupRules,
   HIGHLIGHT_ICONS,
@@ -21,7 +22,7 @@ import {
   type TableColumn,
 } from "./layouts";
 import { DIALECT_VERSION } from "./markdown";
-import { parseWhen } from "./properties";
+import { isTimeZone, parseWhen } from "./properties";
 import { parseToml } from "./toml";
 
 export type PadViewData = Embed;
@@ -31,9 +32,21 @@ export type PadStatData = {
   query: string;
 };
 
+/** One total as a card (`pad-total`): a formula over a search, with its grouping and zone. */
+export type PadTotalData = {
+  label?: string;
+  query: string;
+  /** `Name = formula`, as shared/formula.ts reads it. */
+  total: string;
+  /** `category:` or `month:<property>`: one figure for each group. */
+  group?: string;
+  tz?: string;
+};
+
 export type NestableComponent =
   | { type: "pad-view"; version: number; data: PadViewData }
-  | { type: "pad-stat"; version: number; data: PadStatData };
+  | { type: "pad-stat"; version: number; data: PadStatData }
+  | { type: "pad-total"; version: number; data: PadTotalData };
 
 export type PadRowData = {
   items: NestableComponent[];
@@ -48,6 +61,7 @@ export type ComponentName = ParsedComponent["type"];
 export const COMPONENT_NAMES = [
   "pad-view",
   "pad-stat",
+  "pad-total",
   "pad-row",
 ] as const satisfies readonly ComponentName[];
 
@@ -231,6 +245,29 @@ function parseHighlightValue(
   return { ok: true, data: rules };
 }
 
+/** A formula line that reads, or what is wrong with it and where (characters into the line). */
+function checkTotal(line: string, field: string, item?: number): ComponentError | null {
+  try {
+    parseTotal(line);
+    return null;
+  } catch (error) {
+    if (!(error instanceof FormulaError)) throw error;
+    return {
+      kind: "invalidField",
+      field,
+      expected: `a formula that reads (${error.message}, at character ${error.position + 1})`,
+      ...(item !== undefined && { item }),
+    };
+  }
+}
+
+function parseZone(value: unknown, item?: number): ParseOutcome<string | undefined> {
+  if (value === undefined) return { ok: true, data: undefined };
+  if (typeof value !== "string" || !isTimeZone(value.trim()))
+    return invalid("tz", 'an IANA time zone such as "America/Sao_Paulo"', item);
+  return { ok: true, data: value.trim() };
+}
+
 /** Validates a TOML table for `pad-view v2` (also used for `type = "pad-view"` inside `pad-row`). */
 function parseViewTable(table: Record<string, unknown>, item?: number): ParseOutcome<PadViewData> {
   if (table["query"] !== undefined && typeof table["query"] !== "string")
@@ -318,6 +355,21 @@ function parseViewTable(table: Record<string, unknown>, item?: number): ParseOut
   const highlight = parseHighlightValue(table["highlight"], item);
   if (!highlight.ok) return highlight;
 
+  let totals: string[] | undefined;
+  if (table["totals"] !== undefined) {
+    const list = table["totals"];
+    if (!isStringArray(list) || list.some((l) => !l.trim()))
+      return invalid("totals", 'an array of "Name = formula" lines', item);
+    for (const [at, line] of list.entries()) {
+      const error = checkTotal(line, `totals[${at}]`, item);
+      if (error) return { ok: false, error };
+    }
+    totals = list.map((l) => l.trim());
+  }
+
+  const zone = parseZone(table["tz"], item);
+  if (!zone.ok) return zone;
+
   return {
     ok: true,
     data: {
@@ -334,6 +386,53 @@ function parseViewTable(table: Record<string, unknown>, item?: number): ParseOut
       ...(properties && { properties }),
       ...(tableColumns && { tableColumns }),
       ...(highlight.data && { highlight: highlight.data }),
+      ...(totals && { totals }),
+      ...(zone.data && { tz: zone.data }),
+    },
+  };
+}
+
+/** Validates a TOML table for `pad-total`. */
+function parseTotalTable(
+  table: Record<string, unknown>,
+  item?: number,
+): ParseOutcome<PadTotalData> {
+  const missing = (field: string) => ({
+    ok: false as const,
+    error: { kind: "missingField" as const, field, ...(item !== undefined && { item }) },
+  });
+  if (table["query"] === undefined) return missing("query");
+  if (table["total"] === undefined) return missing("total");
+  const query = nonEmptyString(table["query"]);
+  if (!query) return invalid("query", "a non-empty string", item);
+  const total = nonEmptyString(table["total"]);
+  if (!total) return invalid("total", 'a "Name = formula" line', item);
+  const error = checkTotal(total, "total", item);
+  if (error) return { ok: false, error };
+  let label: string | undefined;
+  if (table["label"] !== undefined) {
+    label = nonEmptyString(table["label"]) ?? undefined;
+    if (!label) return invalid("label", "a non-empty string", item);
+  }
+  let group: string | undefined;
+  if (table["group"] !== undefined) {
+    const text = typeof table["group"] === "string" ? table["group"].trim().toLowerCase() : "";
+    const month = /^month\(([^()\s]+)\)$/.exec(text);
+    // `month(date)` as pad-view writes it; the API's own `month:date` and `category:` read too.
+    group = month ? `month:${month[1]}` : text;
+    if (!text || !parseGroup(group))
+      return invalid("group", 'a tag prefix ending in ":", or "month(<date property>)"', item);
+  }
+  const zone = parseZone(table["tz"], item);
+  if (!zone.ok) return zone;
+  return {
+    ok: true,
+    data: {
+      ...(label && { label }),
+      query,
+      total,
+      ...(group && { group }),
+      ...(zone.data && { tz: zone.data }),
     },
   };
 }
@@ -420,7 +519,7 @@ const padViewEntry: RegistryEntry<"pad-view"> = {
       type: "string",
       required: false,
       description:
-        'Board/sections grouping: a tag prefix (e.g. `"status:"`), `"tags"`, or `"checklist"`.',
+        'Board/sections grouping: a tag prefix (e.g. `"status:"`), `"tags"`, `"checklist"`, or `"month(<date property>)"` for a group per month, newest first.',
     },
     {
       name: "columns",
@@ -476,6 +575,20 @@ const padViewEntry: RegistryEntry<"pad-view"> = {
       required: false,
       description:
         'Rules highlighting a property value (`[[highlight]]`), each with `when` (a property comparison as in search: `"due<today"`, `"due<=3d"`, `"amount>1000"`; its property is the value highlighted and is shown even when `properties` does not list it), `tone` (`"danger"`, `"warning"` or `"success"`), `label` (the word shown beside the value) and, optionally, `style` (`"chip"`, the default, or `"text"`) and `icon` (`"calendar"`, `"clock"`, `"alert"`, `"check"` or `"flag"`; dates get a calendar by default). The first rule a value meets wins; notes in a "done" group are never highlighted. Replaces the saved view\'s.',
+    },
+    {
+      name: "totals",
+      type: "string[]",
+      required: false,
+      description:
+        'Totals over every note the search finds, not the page shown: lines of `Name = formula` (`["Spent = abs(sum(amount))", "Bills = count()"]`, docs/formulas.md). A table shows them in its footer, a board and sections for each group and overall. Money keeps its currency. Replaces the saved view\'s.',
+    },
+    {
+      name: "tz",
+      type: "string",
+      required: false,
+      description:
+        "IANA time zone (`\"America/Sao_Paulo\"`) the block's relative dates (`today`, `this-month`) are read in, so the owner and visitors of a shared page see the same period. Without it each reader's own zone is used (UTC when it has none).",
     },
   ],
   examples: [
@@ -612,12 +725,89 @@ const padStatEntry: RegistryEntry<"pad-stat"> = {
   parseNested: (table, item) => parseStatTable(table, item),
 };
 
+const padTotalEntry: RegistryEntry<"pad-total"> = {
+  name: "pad-total",
+  version: 1,
+  versions: [1],
+  fence: "pad-total",
+  format: "toml",
+  summary:
+    "A card with one total (a formula, docs/formulas.md) over every note a search finds; with `group`, a figure for each group. On a shared page only shared notes count.",
+  nestable: true,
+  fields: [
+    {
+      name: "query",
+      type: "string",
+      required: true,
+      description: "Search whose notes are totalled. Quote values containing `#`.",
+    },
+    {
+      name: "total",
+      type: "string",
+      required: true,
+      description:
+        'A `Name = formula` line (`"Spent = abs(sum(amount))"`). Money keeps its currency: a sum over several shows one figure for each.',
+    },
+    {
+      name: "label",
+      type: "string",
+      required: false,
+      description: "Heading of the card; the total's name without it.",
+    },
+    {
+      name: "group",
+      type: "string",
+      required: false,
+      description:
+        'One figure for each group: a tag prefix ending in `:` (`"category:"`), or `"month(<date property>)"`, newest month first.',
+    },
+    {
+      name: "tz",
+      type: "string",
+      required: false,
+      description:
+        "IANA time zone relative dates in `query` are read in, for the owner and visitors alike.",
+    },
+  ],
+  examples: [
+    {
+      title: "This month's spending by category",
+      block: [
+        "```pad-total",
+        'label = "Spent this month"',
+        'query = "#bill #date:this-month"',
+        'total = "Spent = abs(sum(amount))"',
+        'group = "category:"',
+        'tz = "America/Sao_Paulo"',
+        "```",
+      ].join("\n"),
+      sample_data: [
+        {
+          title: "Groceries",
+          tags: ["bill", "category:food", "date:2026-12-03", "amount:brl-120.50"],
+        },
+        { title: "Cinema", tags: ["bill", "category:fun", "date:2026-12-05", "amount:brl-45"] },
+      ],
+    },
+  ],
+  parse: (code) => {
+    const parsed = parseTomlOutcome(code);
+    if (!parsed.ok) return { ok: false, version: 1, error: parsed.error };
+    const validated = parseTotalTable(parsed.data);
+    return validated.ok
+      ? { ok: true, version: 1, data: validated.data }
+      : { ok: false, version: 1, error: validated.error };
+  },
+  parseNested: (table, item) => parseTotalTable(table, item),
+};
+
 const NESTABLE_BY_NAME: Record<
   NestableComponent["type"],
   RegistryEntry<NestableComponent["type"]>
 > = {
   "pad-view": padViewEntry,
   "pad-stat": padStatEntry,
+  "pad-total": padTotalEntry,
 };
 
 function parseRowItems(raw: unknown): ParseOutcome<PadRowData> {
@@ -648,7 +838,10 @@ function parseRowItems(raw: unknown): ParseOutcome<PadRowData> {
     if (!parsed.ok) return parsed;
     if (spec.name === "pad-view")
       items.push({ type: "pad-view", version: spec.version, data: parsed.data as PadViewData });
-    else items.push({ type: "pad-stat", version: spec.version, data: parsed.data as PadStatData });
+    else if (spec.name === "pad-stat")
+      items.push({ type: "pad-stat", version: spec.version, data: parsed.data as PadStatData });
+    else
+      items.push({ type: "pad-total", version: spec.version, data: parsed.data as PadTotalData });
   }
   return { ok: true, data: { items } };
 }
@@ -668,7 +861,7 @@ const padRowEntry: RegistryEntry<"pad-row"> = {
       type: "table[]",
       required: true,
       description:
-        'Array of component tables (`[[items]]`). Each item sets `type` (`"pad-stat"` or `"pad-view"`) plus that component\'s TOML fields. Cannot nest another `pad-row`.',
+        'Array of component tables (`[[items]]`). Each item sets `type` (`"pad-stat"`, `"pad-total"` or `"pad-view"`) plus that component\'s TOML fields. Cannot nest another `pad-row`.',
     },
   ],
   examples: [
@@ -709,7 +902,7 @@ const padRowEntry: RegistryEntry<"pad-row"> = {
   },
 };
 
-const REGISTRY: readonly RegistryEntry[] = [padViewEntry, padStatEntry, padRowEntry];
+const REGISTRY: readonly RegistryEntry[] = [padViewEntry, padStatEntry, padTotalEntry, padRowEntry];
 
 const BY_NAME = new Map<string, RegistryEntry>(REGISTRY.map((entry) => [entry.name, entry]));
 
@@ -858,6 +1051,14 @@ export const statQueriesIn = (components: readonly ParsedComponent[]): string[] 
     leafComponents(components).flatMap((c) => (c.type === "pad-stat" ? [c.data.query] : [])),
   ),
 ];
+
+/** What identifies a `pad-total`, so what a server found for a block matches the block as drawn. */
+export const totalKey = ({ query, total, group, tz }: PadTotalData) =>
+  JSON.stringify([query, total, group ?? null, tz ?? null]);
+
+/** Every `pad-total` of a list of parsed components, in order. */
+export const totalsIn = (components: readonly ParsedComponent[]): PadTotalData[] =>
+  leafComponents(components).flatMap((c) => (c.type === "pad-total" ? [c.data] : []));
 
 /** Renders the component registry as markdown (for `/llms.txt` and `pad components`). */
 export function formatComponentsMarkdown(catalog: ComponentsCatalog = componentsCatalog()): string {

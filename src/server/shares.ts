@@ -8,9 +8,12 @@ import * as Effect from "effect/Effect";
 import type { ShareRow } from "@/server/storage/shares";
 import type { Store } from "@/server/storage/store";
 import {
+  type PadTotalData,
   type ParsedComponent,
   parseComponentBlock,
   statQueriesIn,
+  totalKey,
+  totalsIn,
   viewsIn,
 } from "@/shared/components";
 import {
@@ -21,11 +24,14 @@ import {
   type SharePreview,
   type View,
 } from "@/shared/domain";
-import { type Embed, embedKey } from "@/shared/embeds";
+import { type Embed, embedKey, embedOptions } from "@/shared/embeds";
+import type { TotalsAnswer } from "@/shared/formula";
+import { isObject, mergeViewOptions, readTotalLines } from "@/shared/layouts";
 import { sameTitle, targetsIn, withoutIds } from "@/shared/links";
 import { sharePath } from "@/shared/pages";
 
 import { readListQuery } from "./http";
+import { totalsFor } from "./totals";
 
 type Shares = Store["Service"];
 
@@ -90,8 +96,10 @@ const embedded = (
           layout: embed.layout ?? view?.layout ?? null,
           options: layoutOptions(view),
         };
-        if (query === undefined) return { ...shown, notes: [] as Note[] };
-        const search = new URLSearchParams({ q: query, limit: String(embed.limit), tz: timeZone });
+        if (query === undefined)
+          return { ...shown, totals: null as TotalsAnswer | null, notes: [] as Note[] };
+        const zone = embed.tz ?? timeZone;
+        const search = new URLSearchParams({ q: query, limit: String(embed.limit), tz: zone });
         // A search the server can't read shows nothing here, as a failed embed does in the app.
         const listed = yield* Effect.orElseSucceed(
           Effect.flatMap(readListQuery(search), (q) =>
@@ -99,8 +107,50 @@ const embedded = (
           ),
           () => [] as Note[],
         );
-        return { ...shown, notes: listed.filter((n) => n.id !== note.id) };
+        const totals = onlyShared ? yield* sharedTotals(store, query, zone, embed, view) : null;
+        return { ...shown, totals, notes: listed.filter((n) => n.id !== note.id) };
       }),
+    );
+  });
+
+// The grouping a block's totals follow: its own, else its view's, as the app merges them.
+const totalsGroup = (options: Record<string, unknown>) => {
+  const by = isObject(options["groupBy"]) ? options["groupBy"] : {};
+  if (by["by"] === "prefix" && typeof by["prefix"] === "string") return by["prefix"];
+  if (by["by"] === "month" && typeof by["property"] === "string") return `month:${by["property"]}`;
+  return undefined;
+};
+
+/**
+ * The totals a block shows over the shared notes its search finds: the block's own, else its
+ * view's, with the grouping of the block or the view. Never more than shared notes reach a figure.
+ */
+const sharedTotals = (
+  store: Shares,
+  query: string,
+  zone: string,
+  embed: Embed,
+  view: View | undefined,
+) => {
+  const options = mergeViewOptions(layoutOptions(view), embedOptions(embed));
+  const lines = readTotalLines(options["totals"]);
+  if (lines.length === 0) return Effect.succeed(null);
+  const search = new URLSearchParams({ q: query, tz: zone });
+  for (const line of lines) search.append("total", line);
+  const group = totalsGroup(options);
+  if (group) search.set("group", group);
+  return Effect.orElseSucceed(totalsFor(store, search, true), () => null);
+};
+
+/** The `pad-total` cards of a shared note, each over shared notes only. */
+const sharedTotalCards = (store: Shares, cards: readonly PadTotalData[], timeZone: string) =>
+  Effect.forEach(cards, (card) => {
+    const search = new URLSearchParams({ q: card.query, tz: card.tz ?? timeZone });
+    search.append("total", card.total);
+    if (card.group) search.set("group", card.group);
+    return Effect.map(
+      Effect.orElseSucceed(totalsFor(store, search, true), () => null),
+      (answer) => ({ key: totalKey(card), answer }),
     );
   });
 
@@ -166,6 +216,7 @@ export const sharedNote = (store: Shares, token: string, timeZone: string) =>
     const components = componentsIn(note.body);
     const lists = yield* embedded(store, note, viewsIn(components), timeZone, true);
     const stats = yield* sharedStats(store, statQueriesIn(components), timeZone);
+    const totals = yield* sharedTotalCards(store, totalsIn(components), timeZone);
     // The links of the note and of the notes an embedded view shows, read for the ids they name.
     const own = targetsIn(note.body);
     const resolvedAll = yield* store.resolveLinks([
@@ -202,6 +253,7 @@ export const sharedNote = (store: Shares, token: string, timeZone: string) =>
         }),
       })),
       stats,
+      totals,
       links: [...resolved].flatMap(([target, id]) => {
         const path = pathOf(id);
         return path ? [{ target, path }] : [];

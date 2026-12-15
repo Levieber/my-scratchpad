@@ -106,6 +106,26 @@ const Count = tool(
   .annotate(Tool.Title, "Count notes")
   .annotate(Tool.Readonly, true);
 
+const Totals = tool(
+  "scratchpad_totals",
+  "Totals of the notes a search finds, computed over every match (not a page): each `total` is `Name = formula` (`Spent = abs(sum(amount))`, `Bills = count()`, `Average = round(avg(amount), 2)`; functions sum avg min max count round abs percent if whole total). Money keeps its currency (one figure per currency, never converted). `group` is a prefix ending in `:` (`category:`) or `month:<date property>`. Answers { totals: [{ name, value }], groups: [{ key, totals }] }; a bad formula fails with its position.",
+  {
+    query: Schema.optional(
+      described(Schema.String, "Search terms and operators, as scratchpad_search takes them"),
+    ),
+    total: described(
+      Schema.Array(Schema.String),
+      "Each total as `Name = formula`, e.g. `Spent = abs(sum(amount))`",
+    ),
+    group: Schema.optional(
+      described(Schema.String, "`category:` (a prefix's values) or `month:<date property>`"),
+    ),
+    tz,
+  },
+)
+  .annotate(Tool.Title, "Totals of a search")
+  .annotate(Tool.Readonly, true);
+
 const Get = tool("scratchpad_get", "Get one scratchpad note with its full markdown body.", { id })
   .annotate(Tool.Title, "Read note")
   .annotate(Tool.Readonly, true);
@@ -470,6 +490,7 @@ const Shares = Tool.make("scratchpad_shares", {
 export const Notes = Toolkit.make(
   Search,
   Count,
+  Totals,
   Get,
   Links,
   Create,

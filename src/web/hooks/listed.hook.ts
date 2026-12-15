@@ -45,8 +45,8 @@ const nothing = () => {};
  * What an embedded view shows: the first `limit` notes of its search, nothing pinned first, and
  * not the note it is in (the one open), as a shared note's page leaves it out too (server/shares.ts).
  */
-export function useEmbedListed(query: string, limit: number): Listed {
-  const { notes, loading } = useNotes(query, limit);
+export function useEmbedListed(query: string, limit: number, zone?: string): Listed {
+  const { notes, loading } = useNotes(query, limit, null, zone);
   const currentId = useEditor().current?.id;
   return {
     top: [],

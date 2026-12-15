@@ -46,6 +46,8 @@ export class HttpError extends Data.TaggedError("HttpError")<{
   message: string;
   headers?: Record<string, string> | undefined;
   said?: Said | undefined;
+  /** Where in a formula the fault is, for `invalidFormula`. */
+  position?: number | undefined;
 }> {}
 
 /** Everything a handler may fail with; each becomes an error response in `guard`. */
@@ -72,7 +74,9 @@ export const refuse = (
   detail?: string,
   headers?: Record<string, string>,
   said?: Said,
-) => new HttpError({ code, status, message: detail ?? ERROR_MESSAGES[code], headers, said });
+  position?: number,
+) =>
+  new HttpError({ code, status, message: detail ?? ERROR_MESSAGES[code], headers, said, position });
 
 export const json = (data: unknown, status = 200, headers?: Record<string, string>) =>
   HttpServerResponse.jsonUnsafe(data, { status, headers });
@@ -88,6 +92,7 @@ export const errorJson = (
   message: string = ERROR_MESSAGES[code],
   headers?: Record<string, string>,
   { rule, params }: Said = {},
+  position?: number,
 ) =>
   HttpServerResponse.jsonUnsafe(
     {
@@ -95,6 +100,7 @@ export const errorJson = (
       message,
       ...(rule && { rule }),
       ...(params && { params: [...params] }),
+      ...(position !== undefined && { position }),
     } satisfies ErrorBody,
     { status, headers },
   );

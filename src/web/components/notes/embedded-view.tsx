@@ -54,7 +54,7 @@ function Shown({
   view: View | undefined;
 }) {
   const label = embed.view ?? embed.query ?? "";
-  const listed = useEmbedListed(query, embed.limit);
+  const listed = useEmbedListed(query, embed.limit, embed.tz);
   const options = useEmbedOptions(view, embedOptions(embed));
   const { filter } = useSearch();
   const wide = useWide();
@@ -90,6 +90,7 @@ function Shown({
             roomy: false,
             compact: true,
             query,
+            ...(embed.tz && { zone: embed.tz }),
             columns: TABLE_COLUMNS,
             options,
           }}

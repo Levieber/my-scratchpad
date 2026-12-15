@@ -170,13 +170,14 @@ const BLOCKS: Record<string, string> = {
   "groupBy.columns": "group: status\ncolumns: todo",
   "groupBy.tags": "group: tags\ncolumns: urgent",
   "groupBy.hideNone": "group: status\nnone: hide",
+  "groupBy.property": "group: month(date)",
   "groups.limit": "limit: doing=2",
   "groups.latest": "latest: done=10",
   rowsBy: "rows: space",
 };
 
 /** Options only a TOML block (the current format) sets: the v1 `key: value` format is closed. */
-const TOML_ONLY = new Set(["properties", "highlight", "tableColumns"]);
+const TOML_ONLY = new Set(["properties", "highlight", "tableColumns", "totals"]);
 
 const TOML_BLOCKS: Record<string, string> = {
   "sort.by": 'sort = "title"',
@@ -186,11 +187,13 @@ const TOML_BLOCKS: Record<string, string> = {
   "groupBy.columns": 'group = "status"\ncolumns = ["todo"]',
   "groupBy.tags": 'group = "tags"\ncolumns = ["urgent"]',
   "groupBy.hideNone": 'group = "status"\nnone = "hide"',
+  "groupBy.property": 'group = "month(date)"',
   "groups.limit": "[groups.doing]\nlimit = 2",
   "groups.latest": "[groups.done]\nlatest = 10",
   rowsBy: 'rows = "space"',
   tableColumns: 'table_columns = ["updated"]',
   properties: 'properties = ["due"]',
+  totals: 'totals = ["n = count()"]',
   highlight: '[[highlight]]\nwhen = "due<today"\ntone = "danger"\nlabel = "overdue"',
 };
 

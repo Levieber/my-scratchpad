@@ -1,0 +1,49 @@
+import { skipToken, useQuery } from "@tanstack/react-query";
+
+import type { PadTotalData } from "@/shared/components";
+import { readTotalLines } from "@/shared/layouts";
+import { useLayoutSettings } from "@/web/components/notes/layout-settings";
+import { useSearch } from "@/web/hooks/search.hook";
+import { api } from "@/web/lib/api";
+import { readGroupBy } from "@/web/lib/board";
+import { keys, POLL_MS } from "@/web/lib/queries";
+
+/**
+ * The totals a view chose (`options.totals`) over every note of its search, not the page shown:
+ * the server computes them (shared/formula.ts), so each client shows the same figures. `grouped`
+ * asks for each group's too, for the layouts that group notes by a prefix or by month; a grouping
+ * by tags or checklist has only the overall.
+ */
+export function useViewTotals(grouped: boolean) {
+  const { query, options, totals, zone } = useLayoutSettings();
+  const { space } = useSearch();
+  const lines = readTotalLines(options.get("totals"));
+  const by = grouped ? readGroupBy(options.get("groupBy")) : null;
+  const group =
+    by?.by === "prefix" ? by.prefix : by?.by === "month" ? `month:${by.property}` : null;
+  const { data, error } = useQuery({
+    queryKey: keys.totals(query ?? "", space, lines, group, zone ?? null),
+    queryFn:
+      totals !== undefined || query === undefined || lines.length === 0
+        ? skipToken
+        : () => api.totals(query, space, lines, group, zone),
+    refetchInterval: POLL_MS,
+  });
+  // A place that was given its totals (a shared page) never asks.
+  const answer = totals === undefined ? data : totals;
+  return {
+    overall: answer?.totals ?? [],
+    /** A group's totals, by its key (`""` for the notes in none). */
+    of: (key: string) => answer?.groups.find((g) => (g.key ?? "") === key)?.totals ?? [],
+    failed: error instanceof Error ? error.message : null,
+  };
+}
+
+/** What a live `pad-total` card shows: its formula over its search, from the server. */
+export function useTotalCard(card: PadTotalData) {
+  return useQuery({
+    queryKey: keys.totals(card.query, null, [card.total], card.group ?? null, card.tz ?? null),
+    queryFn: () => api.totals(card.query, null, [card.total], card.group ?? null, card.tz),
+    refetchInterval: POLL_MS,
+  }).data;
+}

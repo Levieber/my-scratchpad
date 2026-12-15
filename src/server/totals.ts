@@ -1,0 +1,103 @@
+// Totals as the API answers them: a view's formulas evaluated over every note a search finds,
+// for all of them and for each group, the same for every client (shared/formula.ts).
+import * as Effect from "effect/Effect";
+
+import type { ListQuery } from "@/server/storage/notes";
+import type { Store } from "@/server/storage/store";
+import {
+  type Context,
+  evaluateFormula,
+  FormulaError,
+  groupRows,
+  parseGroup,
+  parseTotal,
+  searchesOf,
+  type TotalsAnswer,
+  type Total,
+  type TotalGroup,
+} from "@/shared/formula";
+
+import { type HttpError, readListQuery, refuse } from "./http";
+
+const invalid = (error: FormulaError, offset: number, name?: string) =>
+  refuse(
+    "invalidFormula",
+    400,
+    name ? `${name}: ${error.message}` : error.message,
+    undefined,
+    undefined,
+    error.span.start + offset,
+  );
+
+const readTotals = (lines: readonly string[]): Effect.Effect<Total[], HttpError> =>
+  Effect.forEach(lines, (line) =>
+    Effect.try({
+      try: () => parseTotal(line),
+      catch: (error) =>
+        error instanceof FormulaError ? invalid(error, 0) : refuse("invalidFormula", 400),
+    }),
+  );
+
+const scopedRows = (store: Store["Service"], onlyShared: boolean) => (query: ListQuery) =>
+  store.tagRows(onlyShared ? { ...query, shared: true } : query);
+
+type Rows = { id: string; tags: string[] }[];
+
+/**
+ * The totals of the search in `params` (`q`, `total` repeated as `Name = formula`, `group`), over
+ * every match. With `onlyShared`, the primary search and every `total(query, …)` read shared
+ * notes alone, so an unshared note never reaches a figure.
+ */
+export const totalsFor = (store: Store["Service"], params: URLSearchParams, onlyShared = false) =>
+  Effect.gen(function* () {
+    const totals = yield* readTotals(params.getAll("total"));
+    const groupText = params.get("group");
+    let group: TotalGroup | null = null;
+    if (groupText) {
+      group = parseGroup(groupText);
+      if (!group)
+        return yield* refuse(
+          "invalidParam",
+          400,
+          "group must be a prefix ending in :, or month:<property>",
+        );
+    }
+    const scoped = scopedRows(store, onlyShared);
+    const read = (q: string) =>
+      Effect.flatMap(
+        readListQuery(
+          new URLSearchParams({ q, ...(params.get("tz") && { tz: params.get("tz")! }) }),
+        ),
+        scoped,
+      );
+    const rows: Rows = yield* Effect.flatMap(readListQuery(params), scoped);
+    const queries = [...new Set(totals.flatMap((t) => searchesOf(t.expr)))];
+    const searches = new Map<string, Rows>();
+    for (const q of queries) searches.set(q, yield* read(q));
+
+    const evaluate = (context: Context) =>
+      Effect.forEach(totals, (total) =>
+        Effect.try({
+          try: () => ({ name: total.name, value: evaluateFormula(total.expr, context) }),
+          catch: (error) =>
+            error instanceof FormulaError
+              ? invalid(error, total.offset, total.name)
+              : refuse("internal", 500),
+        }),
+      );
+    const overall = yield* evaluate({ rows, all: rows, searches });
+    const groups = group
+      ? yield* Effect.forEach(groupRows(rows, group), (g) =>
+          Effect.map(
+            evaluate({
+              rows: g.rows,
+              all: rows,
+              searches,
+              group: { by: group, key: g.key },
+            }),
+            (t) => ({ key: g.key, totals: t }),
+          ),
+        )
+      : [];
+    return { totals: overall, groups } satisfies TotalsAnswer;
+  });
