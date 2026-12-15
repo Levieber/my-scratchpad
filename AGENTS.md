@@ -10,8 +10,8 @@ API-first scratchpad shared by a person and their agents. Bun, React 19, SQLite 
 bun run dev          # server + PWA with HMR on :7777
 bun run test         # full test suite in parallel (unit, API, MCP, architecture and browser e2e)
 bun run test:unit    # everything except test/e2e/, in parallel (quick local loop)
-bun run test:e2e     # browser e2e tests in parallel with shared PWA build & Chrome (needs Chrome); slow: while working run the area's
-                     # files (`bun test test/e2e/<file>`), the whole suite once before the PR
+bun run test:e2e     # browser e2e tests in parallel with shared PWA build & Chrome (needs Chrome); locally prefer the area's
+                     # files (`bun test test/e2e/<file>`): CI runs the whole suite
 bun run test:changed # only tests affected by git changes (fast check between edits)
 bun test <file>      # single test file directly (self-contained, no wrapper needed)
 bun run lint         # oxlint (rules and types) + oxfmt + knip   (bun run lint:fix to fix)

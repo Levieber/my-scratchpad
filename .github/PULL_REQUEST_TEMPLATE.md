@@ -6,21 +6,17 @@ Closes #
 
 - [ ] <each criterion from the issue, ticked, or left open with the reason>
 
-## Screenshots
+## Needs a decision
 
-<!-- For what the PWA shows differently: `bun run pr:assets <png>...` (docs/screenshots.md). Otherwise "none". -->
+<!-- What only the maintainer can settle, each with a recommendation: a bug or behaviour seen in another part (fix it on this branch, or file an issue?), a possible next step, a choice left open. Anything here means no auto-merge. "none" otherwise. -->
+
+## Notes
+
+<!-- What has been decided: a choice taken while building and why, a known limit that belongs to the design, what the review fixed. -->
 
 ## Design audit
 
 <!-- For a change to what the PWA shows: the causes in docs/design-system.md "Auditing a screen" checked, at which sizes, busy workspace included. Otherwise "none". -->
-
-## Follow-ups and questions
-
-<!-- A related behaviour or bug seen elsewhere, a possible next step, a choice left open. Anything here means no auto-merge: it is answered on this branch. "none" otherwise. -->
-
-## Notes
-
-<!-- A decision taken while building, a known limit, what the review fixed. -->
 
 ## Tooling
 
@@ -28,3 +24,7 @@ Closes #
 - Flaky tests met:
 - Type / lint findings:
 - Setup / loop friction:
+
+## Screenshots
+
+<!-- For what the PWA shows differently: `bun run pr:assets <png>...` (docs/screenshots.md). Last, so the text above isn't buried between pictures. Otherwise "none". -->
