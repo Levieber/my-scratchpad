@@ -95,4 +95,27 @@ describeE2E("view properties", () => {
     expect(await late.textContent()).not.toContain("#due:");
     expect(await row(page, "Paid invoice list").locator("[data-highlight]").count()).toBe(0);
   });
+
+  test("a table keeps to the columns its view chooses, the title and properties among them", async () => {
+    await seed(" cols");
+    const page = await app.open(1280, "/?q=%23ledger");
+    await page
+      .getByRole("radiogroup", { name: "Layout" })
+      .getByRole("radio", { name: "Table" })
+      .click();
+    await choose(page);
+    const headers = page.getByRole("columnheader");
+    await eventually(async () => expect(await headers.allTextContents()).toContain("Author"));
+    await page.getByRole("button", { name: "Table columns", exact: true }).click();
+    const list = page.getByRole("group", { name: "Columns" });
+    for (const name of ["Tags", "Author", "Progress"])
+      await list.getByRole("button", { name }).click();
+    await page.keyboard.press("Escape");
+    await eventually(async () => {
+      const text = (await headers.allTextContents()).join("|").toLowerCase();
+      expect(text).toContain("amount");
+      expect(text).toContain("updated");
+      for (const gone of ["author", "tags", "progress"]) expect(text).not.toContain(gone);
+    });
+  });
 });

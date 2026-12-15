@@ -16,7 +16,9 @@ import {
   isTableColumn,
   LAYOUT_KEYS,
   readPropertyNames,
+  readTableColumns,
   TABLE_COLUMNS,
+  type TableColumn,
 } from "./layouts";
 import { DIALECT_VERSION } from "./markdown";
 import { parseWhen } from "./properties";
@@ -304,6 +306,14 @@ function parseViewTable(table: Record<string, unknown>, item?: number): ParseOut
     properties = readPropertyNames(table["properties"]);
   }
 
+  let tableColumns: TableColumn[] | undefined;
+  if (table["table_columns"] !== undefined) {
+    const list = table["table_columns"];
+    if (!isStringArray(list) || !list.every((c) => isTableColumn(c.trim().toLowerCase())))
+      return invalid("table_columns", `an array of ${TABLE_COLUMNS.join(", ")}`, item);
+    tableColumns = readTableColumns(list.map((c) => c.trim().toLowerCase())) ?? undefined;
+  }
+
   const highlight = parseHighlightValue(table["highlight"], item);
   if (!highlight.ok) return highlight;
 
@@ -321,6 +331,7 @@ function parseViewTable(table: Record<string, unknown>, item?: number): ParseOut
       ...(rows && { rows }),
       ...(groups.data && { groups: groups.data }),
       ...(properties && { properties }),
+      ...(tableColumns && { tableColumns }),
       ...(highlight.data && { highlight: highlight.data }),
     },
   };
@@ -452,6 +463,13 @@ const padViewEntry: RegistryEntry<"pad-view"> = {
         'Properties to show, in order: a column each in a table, a labelled value on cards and rows (e.g. `["date", "amount"]`). Replaces the saved view\'s.',
     },
     {
+      name: "table_columns",
+      type: "string[]",
+      required: false,
+      values: TABLE_COLUMNS,
+      description: `Table columns besides the properties, in their usual order; the title always shows. Without it every column does (${TABLE_COLUMNS.join(", ")}). Replaces the saved view's.`,
+    },
+    {
       name: "highlight",
       type: "table[]",
       required: false,
@@ -504,6 +522,7 @@ const padViewEntry: RegistryEntry<"pad-view"> = {
         'query = "#task"',
         'layout = "table"',
         'properties = ["due", "amount"]',
+        'table_columns = ["updated"]',
         "",
         "[[highlight]]",
         'when = "due<today"',

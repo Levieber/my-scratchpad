@@ -44,9 +44,9 @@ export const PAD_EXTENSIONS: readonly { since: number; syntax: string; meaning: 
   },
   {
     since: 8,
-    syntax: "```pad-view properties = [...] [[highlight]]",
+    syntax: "```pad-view properties = [...] table_columns = [...] [[highlight]]",
     meaning:
-      'in a TOML `pad-view` block, `properties = ["date", "amount"]` lists the properties its view shows, in order (a column each in a table, a labelled value on cards and rows), and `[[highlight]]` rules (`when = "due<today"`, `tone = "danger"`, `"warning"` or `"success"`, `label = "overdue"`, optionally `style = "text"` and `icon = "check"`) highlight a property value by a comparison as search writes it (the first rule met wins; the property shows even when not listed; notes in a "done" group are skipped); each over the saved view\'s',
+      'in a TOML `pad-view` block, `properties = ["date", "amount"]` lists the properties its view shows, in order (a column each in a table, a labelled value on cards and rows), `table_columns = ["updated"]` keeps a table to those fixed columns (the title always shows), and `[[highlight]]` rules (`when = "due<today"`, `tone = "danger"`, `"warning"` or `"success"`, `label = "overdue"`, optionally `style = "text"` and `icon = "check"`) highlight a property value by a comparison as search writes it (the first rule met wins; the property shows even when not listed; notes in a "done" group are skipped); each over the saved view\'s',
   },
 ];
 
