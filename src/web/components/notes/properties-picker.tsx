@@ -73,9 +73,16 @@ function PropertiesAndHighlights({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger render={<ChipButton />}>{label}</PopoverTrigger>
-      <PopoverContent align="start" aria-label={t.properties.propertiesAndHighlights}>
+      <PopoverContent
+        align="start"
+        aria-label={t.properties.propertiesAndHighlights}
+        className="w-[min(28rem,calc(100vw-1.5rem))]"
+      >
         <Tabs defaultValue="show" className="gap-2">
-          <TabsList aria-label={t.properties.viewOptions}>
+          <TabsList
+            aria-label={t.properties.viewOptions}
+            className="w-full justify-start overflow-x-auto"
+          >
             <TabsTrigger value="show">{t.properties.show}</TabsTrigger>
             <TabsTrigger value="highlights">{t.properties.highlights}</TabsTrigger>
             <TabsTrigger value="totals">{t.properties.totals}</TabsTrigger>
