@@ -19,6 +19,7 @@ import {
 import { matcherOf, parseCondition, type PropertySort, propertiesIn } from "@/shared/properties";
 import { kindOf, tagsForKind } from "@/shared/reference";
 import { applyEdits, type Edit } from "@/shared/replace";
+import { roleTag } from "@/shared/roles";
 import { ruled } from "@/shared/rules";
 import { orderNotes } from "@/shared/sorting";
 import { normTags } from "@/shared/tags";
@@ -64,6 +65,8 @@ export type ListQuery = {
   trash?: boolean | undefined;
   /** Only notes that have a share link (for components on a shared page). */
   shared?: boolean | undefined;
+  /** Leave out the notes under a `kind:record` page, at any depth (shared/records.ts). */
+  hideRecords?: boolean | undefined;
 };
 
 /** `tags` with what an older client's `kind` asks for (shared/reference.ts); as they are without. */
@@ -287,6 +290,7 @@ export const makeNotes = (
       space,
       trash = false,
       shared = false,
+      hideRecords = false,
     }: ListQuery,
     met: ReadonlyMap<string, string>,
     page?: string,
@@ -339,6 +343,19 @@ export const makeNotes = (
         sql`EXISTS (SELECT 1 FROM notes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL)`,
       );
     if (shared) where.push(sql`EXISTS (SELECT 1 FROM shares s WHERE s.note_id = n.id)`);
+    // One walk down from every live record page, not a lookup up from each note, so a list stays
+    // fast with thousands of entries. A record page in the trash holds nothing back: what was
+    // under it reads as at the top.
+    if (hideRecords)
+      where.push(sql`n.id NOT IN (
+        WITH RECURSIVE entries(id) AS (
+          SELECT c.id FROM notes r JOIN notes c ON c.parent_id = r.id
+          WHERE r.deleted_at IS NULL AND c.deleted_at IS NULL
+            AND EXISTS (SELECT 1 FROM json_each(r.tags) WHERE value = ${roleTag("record")})
+          UNION SELECT c.id FROM notes c JOIN entries e ON c.parent_id = e.id
+          WHERE c.deleted_at IS NULL
+        )
+        SELECT id FROM entries)`);
     if (space)
       where.push(
         space === "none"

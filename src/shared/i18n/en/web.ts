@@ -196,6 +196,9 @@ export const web = {
     allNotes: "All notes",
     saveView: "Save view",
     noNotes: "No notes yet.",
+    includeRecords: "Include records",
+    includeRecordsHint:
+      "Also list the notes under pages tagged kind:record, which are left out of everyday lists",
     noMatchingNotes: "No matching notes.",
     loadMore: "Load more",
     filtersAndLayout: "Filters and layout",
@@ -453,6 +456,8 @@ export const web = {
     deleteTitle: (title: string | undefined) => `Delete "${title ?? ""}"?`,
     deleteDescription:
       "It goes to Recently deleted with its history, where you can restore it for 30 days.",
+    deleteRecords: (n: number) =>
+      `It holds ${n} ${n === 1 ? "record" : "records"}, which will show up in your lists again (and leave views of this page) until you restore it. It goes to Recently deleted with its history, where you can restore it for 30 days.`,
     history: "History",
     backToList: "Back to list",
     linkOnceSynced: "A link can be made once the note has synced",

@@ -32,8 +32,14 @@ describe("shared/roles", () => {
     expect(merged[1]).toMatchObject({ notes: 5 });
     expect(merged[1]!.values).toEqual([
       { value: "space", count: 3 },
+      { value: "record", count: 0 },
       { value: "other", count: 2 },
     ]);
+  });
+
+  test("a page of records is a role a person can pick", () => {
+    expect(ROLES).toContain("record");
+    expect(roleTag("record")).toBe("kind:record");
   });
 });
 

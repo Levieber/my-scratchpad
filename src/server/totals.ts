@@ -39,7 +39,8 @@ const readTotals = (lines: readonly string[]): Effect.Effect<Total[], HttpError>
   );
 
 const scopedRows = (store: Store["Service"], onlyShared: boolean) => (query: ListQuery) =>
-  store.tagRows(onlyShared ? { ...query, shared: true } : query);
+  // A figure counts every entry, whatever the lists leave out.
+  store.tagRows({ ...query, hideRecords: false, ...(onlyShared && { shared: true }) });
 
 type Rows = { id: string; tags: string[] }[];
 

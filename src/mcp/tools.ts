@@ -67,6 +67,12 @@ const searchFilters = {
   pages: Schema.optional(
     described(Schema.Boolean, "true: only the pages, notes with a note under them"),
   ),
+  records: Schema.optional(
+    described(
+      Schema.Boolean,
+      "true: include the entry notes under a kind:record page, which a plain list leaves out (a search with a query, tag or author, or a page's own notes, finds them anyway)",
+    ),
+  ),
   tz,
 };
 

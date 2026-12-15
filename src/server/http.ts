@@ -32,6 +32,7 @@ import { NOTE_ID } from "@/shared/ids";
 import { isObject } from "@/shared/layouts";
 import { dayIn, isTimeZone, readSort } from "@/shared/properties";
 import { isDayRelative, parseQuery } from "@/shared/query";
+import { isEverydayList } from "@/shared/records";
 import { isLegacyKind, kindNeedsTag, LEGACY_KINDS, REFERENCE_TAG } from "@/shared/reference";
 import type { Edit } from "@/shared/replace";
 import type { Said } from "@/shared/rules";
@@ -349,7 +350,7 @@ export const readTimeZone = (p: URLSearchParams) =>
       : Effect.fail(refuse("invalidParam", 400, "tz must be an IANA time zone name"));
   });
 
-type Read = { pages: boolean; timeZone: string; now: number };
+type Read = { pages: boolean; records: boolean; timeZone: string; now: number };
 
 /**
  * The list's query string as a store query. The retired `kind` parameter is still read, as the
@@ -390,13 +391,19 @@ export const readListQuery = (p: URLSearchParams) =>
       ...(sort && { sort }),
       ...page(p),
     });
+    // What an everyday list leaves out, unless the caller asks for it (shared/records.ts).
+    const read = (input: Read): ListQuery => {
+      const query = listed(input);
+      return input.records || !isEverydayList(query) ? query : { ...query, hideRecords: true };
+    };
     return Effect.map(
       Effect.all({
         pages: readFlag(p, "pages", false),
+        records: readFlag(p, "records", false),
         timeZone: readTimeZone(p),
         now: Clock.currentTimeMillis,
       }),
-      listed,
+      read,
     );
   });
 
