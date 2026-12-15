@@ -3,6 +3,7 @@ import { useCallback, useMemo } from "react";
 
 import { usePending } from "@/web/hooks/pending.hook";
 import { api, type Note } from "@/web/lib/api";
+import { type Computing, NO_COMPUTING } from "@/web/lib/computing";
 import { withPending } from "@/web/lib/pending";
 import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
 
@@ -18,6 +19,7 @@ export function useNotes(
   zone?: string,
   sort?: string,
   records = false,
+  computing: Computing = NO_COMPUTING,
 ) {
   const pending = usePending();
   const select = useCallback(
@@ -29,9 +31,17 @@ export function useNotes(
     [pending, q, limit, space],
   );
   const { data, isPlaceholderData } = useQuery({
-    queryKey: keys.list(q, limit, space, zone, sort, records),
+    queryKey: keys.list(q, limit, space, zone, sort, records, computing),
     queryFn: () =>
-      api.list({ q, limit, space, records, ...(zone && { zone }), ...(sort && { sort }) }),
+      api.list({
+        q,
+        limit,
+        space,
+        records,
+        ...(zone && { zone }),
+        ...(sort && { sort }),
+        ...(computing.formula.length && computing),
+      }),
     placeholderData: keepPreviousData,
     refetchInterval: POLL_MS,
     select,

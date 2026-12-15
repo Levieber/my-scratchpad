@@ -4,6 +4,7 @@
 import { QueryCache, QueryClient } from "@tanstack/react-query";
 
 import { type Note, Offline, Unauthorized } from "@/web/lib/api";
+import { type Computing, NO_COMPUTING } from "@/web/lib/computing";
 import { handle } from "@/web/lib/failures";
 import { withSettled, withSettledUnder } from "@/web/lib/pending";
 import type { Outcome } from "@/web/lib/sync";
@@ -22,6 +23,7 @@ export const keys = {
     zone?: string,
     sort?: string,
     records = false,
+    computing: Computing = NO_COMPUTING,
   ) =>
     [
       server,
@@ -30,9 +32,10 @@ export const keys = {
       q,
       limit,
       space,
-      ...(zone || sort || records ? [zone ?? null] : []),
-      ...(sort || records ? [sort ?? null] : []),
+      ...(zone || sort || records || computing.formula.length ? [zone ?? null] : []),
+      ...(sort || records || computing.formula.length ? [sort ?? null] : []),
       ...(records ? ["records"] : []),
+      ...(computing.formula.length ? [computing.formula, computing.input] : []),
     ] as const,
   /** How many notes a search finds, every page of them. */
   count: (q: string, space: string | null = null, records = false) =>
@@ -44,7 +47,21 @@ export const keys = {
     lines: readonly string[],
     group: string | null,
     zone: string | null,
-  ) => [server, "notes", "totals", q, space, lines, group, zone] as const,
+    computing: Computing = NO_COMPUTING,
+  ) =>
+    [
+      server,
+      "notes",
+      "totals",
+      q,
+      space,
+      lines,
+      group,
+      zone,
+      ...(computing.formula.length || computing.input.length
+        ? [computing.formula, computing.input]
+        : []),
+    ] as const,
   note: (id: string) => [server, "notes", "one", id] as const,
   /** The notes under a page (`none`: at the top); with `pages`, only those that are pages. */
   children: (parent: string, pages = false, sort?: string) =>

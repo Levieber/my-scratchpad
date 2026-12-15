@@ -177,7 +177,14 @@ const BLOCKS: Record<string, string> = {
 };
 
 /** Options only a TOML block (the current format) sets: the v1 `key: value` format is closed. */
-const TOML_ONLY = new Set(["properties", "highlight", "tableColumns", "totals"]);
+const TOML_ONLY = new Set([
+  "properties",
+  "highlight",
+  "tableColumns",
+  "totals",
+  "inputs",
+  "formulas",
+]);
 
 const TOML_BLOCKS: Record<string, string> = {
   "sort.by": 'sort = "title"',
@@ -194,6 +201,8 @@ const TOML_BLOCKS: Record<string, string> = {
   tableColumns: 'table_columns = ["updated"]',
   properties: 'properties = ["due"]',
   totals: 'totals = ["n = count()"]',
+  inputs: 'inputs = ["rate | Rate | number | 5.4"]',
+  formulas: 'inputs = ["rate | Rate | number | 5.4"]\nformulas = ["twice = rate * 2"]',
   highlight: '[[highlight]]\nwhen = "due<today"\ntone = "danger"\nlabel = "overdue"',
 };
 

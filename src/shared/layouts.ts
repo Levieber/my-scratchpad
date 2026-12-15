@@ -129,8 +129,8 @@ export const readTotalLines = (stored: unknown): string[] =>
  * `name = expression` (shared/formula.ts parses both), so a value typed in a view is one line of
  * the view that PATCH replaces, and keeps its history.
  */
-export const readInputLines = readTotalLines;
-export const readFormulaLines = readTotalLines;
+export const readInputLines = (stored: unknown): string[] => readTotalLines(stored);
+export const readFormulaLines = (stored: unknown): string[] => readTotalLines(stored);
 
 /**
  * The table's columns, which are also what a view sorts by (`options.sort.by`, since v6: a column,

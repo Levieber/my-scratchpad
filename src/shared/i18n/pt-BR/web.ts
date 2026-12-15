@@ -614,6 +614,19 @@ export const web: typeof en = {
     totalsHelp:
       "Um por linha, como Nome = fórmula: Gasto = abs(sum(amount)). Funções: sum, avg, min, max, count, round, abs, percent, if, whole, total.",
     totalsExample: "Gasto = abs(sum(amount))",
+    formulas: "Fórmulas",
+    formulasCount: (n) => (n === 1 ? "1 fórmula" : `${n} fórmulas`),
+    formulasLines: "Fórmulas, uma por linha",
+    formulasHelp:
+      "Uma por linha, como nome = expressão, calculada para cada nota: dias_restantes = days(today(), due). Elas leem propriedades, entradas e as fórmulas anteriores; liste o nome em Mostrar para virar uma coluna.",
+    formulasExample: "dias_restantes = days(today(), due)",
+    inputs: "Entradas",
+    inputsCount: (n) => (n === 1 ? "1 entrada" : `${n} entradas`),
+    inputsLines: "Entradas, uma por linha",
+    inputsHelp:
+      "Uma por linha, como nome | rótulo | tipo | valor, sendo o tipo number, money, date ou text: usd_brl | USD → BRL | number | 5,40. Fórmulas e totais as leem pelo nome.",
+    inputsExample: "usd_brl | USD → BRL | number | 5.40",
+    inputsRegion: "Valores desta visão",
     invalidTotal: (line, message, at) => `Linha ${line}, caractere ${at}: ${message}`,
     invalidWhen: "Não é uma comparação de propriedade",
     title: "Propriedades",

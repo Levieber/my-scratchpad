@@ -607,6 +607,19 @@ export const web = {
     totalsHelp:
       "One per line, as Name = formula: Spent = abs(sum(amount)). Functions: sum, avg, min, max, count, round, abs, percent, if, whole, total.",
     totalsExample: "Spent = abs(sum(amount))",
+    formulas: "Formulas",
+    formulasCount: (n: number) => (n === 1 ? "1 formula" : `${n} formulas`),
+    formulasLines: "Formulas, one per line",
+    formulasHelp:
+      "One per line, as name = expression, worked out for each note: days_left = days(today(), due). They read properties, inputs and the formulas before them; list a name under Show to make it a column.",
+    formulasExample: "days_left = days(today(), due)",
+    inputs: "Inputs",
+    inputsCount: (n: number) => (n === 1 ? "1 input" : `${n} inputs`),
+    inputsLines: "Inputs, one per line",
+    inputsHelp:
+      "One per line, as name | label | type | value, the type being number, money, date or text: usd_brl | USD → BRL | number | 5.40. Formulas and totals read them by name.",
+    inputsExample: "usd_brl | USD → BRL | number | 5.40",
+    inputsRegion: "Values for this view",
     invalidTotal: (line: number, message: string, at: number) =>
       `Line ${line}, character ${at}: ${message}`,
     title: "Properties",

@@ -828,10 +828,6 @@ export function inputParams(lines: readonly string[], overrides: readonly string
   return [...set].map(([name, value]) => `${name}=${value}`);
 }
 
-/** An input as the line a view stores. */
-export const printInput = ({ name, label, type, value }: InputDef) =>
-  `${name} | ${label} | ${type} | ${value}`;
-
 /** A per-note formula as a view stores it: `Name = formula`, the name one word. */
 export type NoteFormula = { name: string; source: string; offset: number; expr: Expr };
 
@@ -1006,8 +1002,8 @@ function call(expr: Expr & { t: "call" }, scope: Scope): V {
       const v = here();
       if (v === null) return null;
       if (v.k !== "money") throw new FormulaError("currency() takes money", expr);
-      const [first] = v.m.keys();
-      return v.m.size === 1 && first ? { k: "text", s: first } : null;
+      const [only] = v.m.keys();
+      return v.m.size === 1 && only ? { k: "text", s: only } : null;
     }
     case "number": {
       const v = here();

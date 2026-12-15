@@ -6,11 +6,14 @@ import { FormField } from "@/web/components/shell/form-field";
 import { Textarea } from "@/web/components/shell/text-input";
 import { t } from "@/web/lib/lang";
 
+/** What a line is checked with: it throws a FormulaError saying what is wrong, and where. */
+export type LineCheck = (line: string, lines: readonly string[]) => void;
+
 /** The first line that doesn't read, with where, in the person's words. */
-function firstProblem(lines: readonly string[]): string | null {
+function firstProblem(lines: readonly string[], check: LineCheck): string | null {
   for (const [at, line] of lines.entries())
     try {
-      parseTotal(line);
+      check(line, lines);
     } catch (error) {
       if (error instanceof FormulaError)
         return t.properties.invalidTotal(at + 1, error.message, error.position + 1);
@@ -20,37 +23,44 @@ function firstProblem(lines: readonly string[]): string | null {
 }
 
 /**
- * Editing a view's totals: one `Name = formula` a line (shared/formula.ts), checked as typed so a
+ * Editing a view's totals, formulas or inputs: one `Name = formula` a line (shared/formula.ts), checked as typed so a
  * mistake says where it is before it is applied. The draft starts again whenever the stored
  * totals change elsewhere.
  */
-export function TotalsForm({
-  lines,
-  onChange,
-  onDone,
-}: {
-  lines: readonly string[];
-  onChange: (next: string[]) => void;
-  onDone: () => void;
-}) {
-  return <Form key={JSON.stringify(lines)} lines={lines} onChange={onChange} onDone={onDone} />;
+export function TotalsForm(props: Pick<LinesProps, "lines" | "onChange" | "onDone">) {
+  return (
+    <LinesForm
+      {...props}
+      check={(line) => parseTotal(line)}
+      label={t.properties.totalsLines}
+      help={t.properties.totalsHelp}
+      example={t.properties.totalsExample}
+    />
+  );
 }
 
-function Form({
-  lines,
-  onChange,
-  onDone,
-}: {
+type LinesProps = {
   lines: readonly string[];
   onChange: (next: string[]) => void;
   onDone: () => void;
-}) {
+  check: LineCheck;
+  label: string;
+  help: string;
+  example: string;
+};
+
+/** A textarea of lines, one a line, each checked as typed: totals, formulas and inputs share it. */
+export function LinesForm(props: LinesProps) {
+  return <Form key={JSON.stringify(props.lines)} {...props} />;
+}
+
+function Form({ lines, onChange, onDone, check, label, help, example }: LinesProps) {
   const [text, setText] = useState(lines.join("\n"));
   const typed = text
     .split("\n")
     .map((l) => l.trim())
     .filter(Boolean);
-  const problem = firstProblem(typed);
+  const problem = firstProblem(typed, check);
   return (
     <form
       className="flex flex-col gap-2.5"
@@ -61,14 +71,9 @@ function Form({
         onDone();
       }}
     >
-      <p className="text-xs text-muted-foreground">{t.properties.totalsHelp}</p>
-      <FormField label={t.properties.totalsLines} {...(problem && { error: problem })}>
-        <Textarea
-          rows={4}
-          value={text}
-          placeholder={t.properties.totalsExample}
-          onValueChange={setText}
-        />
+      <p className="text-xs text-muted-foreground">{help}</p>
+      <FormField label={label} {...(problem && { error: problem })}>
+        <Textarea rows={4} value={text} placeholder={example} onValueChange={setText} />
       </FormField>
       <Button type="submit" size="sm" disabled={problem !== null}>
         {t.properties.apply}

@@ -1,8 +1,8 @@
 # Formulas
 
-A view sums up its notes with totals the person writes: `Spent = abs(sum(amount))`, `Bills = count()`. The language is small and safe: no scripts, no names but properties and the functions below, nothing that reaches the network, the DOM or the clock, so it runs on shared pages. It is written once (`src/shared/formula.ts`) and the server evaluates it; the PWA, `pad` and MCP show what `GET /api/totals` answers.
+A view sums up its notes with totals the person writes (`Spent = abs(sum(amount))`, `Bills = count()`), takes values the person types (inputs) and computes a value for each note (formulas). The language is small and safe: no scripts, no names but properties, inputs, formulas and the functions below, nothing that reaches the network or the DOM, and no clock of its own (`today()` is the day the caller hands in), so it runs on shared pages. It is written once (`src/shared/formula.ts`) and the server evaluates it; the PWA, `pad` and MCP show what `GET /api/totals` answers.
 
-The language is versioned additively like the markdown dialect (`FORMULAS_VERSION`, now 1): a new function or operator gets the next version, and what exists never changes meaning.
+The language is versioned additively like the markdown dialect (`FORMULAS_VERSION`, now 2): a new function or operator gets the next version, and what exists never changes meaning.
 
 ## A total
 
@@ -13,6 +13,30 @@ totals = ["Spent = abs(sum(amount))", "Average = round(avg(amount), 2)", "Bills 
 ```
 
 Totals are computed over **every** note the search finds, never one page of them, and for each group when the view is grouped.
+
+## Inputs
+
+An input is a value typed into a view, one line `name | label | type | value`, the type being `number`, `money`, `date` or `text`: `usd_brl | USD → BRL | number | 5.40`. A view keeps them in `options.inputs`, a `pad-view` block in `inputs = [...]`; they show above the view as fields, and editing one rewrites its line (a view PATCH, or an edit of the note for a block), so it keeps its history and an agent sees the value. Formulas and totals read an input by its name, anywhere, as a number, money (`usd 10`), a date or text; an empty one reads as nothing. The API takes them as `input=name=value`, typed by what the value looks like.
+
+Conversion rates are typed, never fetched: nothing here makes a network call.
+
+## Formulas for each note
+
+A formula for each note is a line `name = expression` (the name one word) in `options.formulas`, or `formulas = [...]` in a block: `days_left = days(today(), due)`, or
+
+```toml
+inputs = ["usd_brl | USD → BRL | number | 5.40"]
+formulas = [
+  'amount_brl = if(currency(amount) == "usd", money("brl", number(amount) * usd_brl), amount)',
+]
+totals = ["Total in BRL = sum(amount_brl)"]
+```
+
+It is worked out for every note, reading the note's properties, the inputs and the formulas before or after it (never itself: a loop is an error naming it, `a → b → a`; a name can't be an input's or another formula's). A name resolves as a formula, then an input, then a property. A formula shows as a column or a card value when the view's `properties` names it, can be sorted on (`sort=days_left` over every match, notes with nothing last) and a total can aggregate it (`sum(amount_brl)`). It can't use `sum`, `count` and the like over other notes, except through `total("q", x, match: "p")`, which for a note keeps the other search's notes whose `p` equals this note's.
+
+## Highlighting by a formula
+
+A highlight rule whose `when` starts with `=` is a condition written as a formula, with `on` naming the property or formula whose value it colours: `{ when = "= amount_brl > alert", on = "amount_brl", tone = "danger", label = "Over" }`. The condition reads the note's formulas and the view's inputs like any formula.
 
 ## Values
 
@@ -27,19 +51,31 @@ Money never converts. `sum(amount)` over notes in several currencies answers one
 
 A property is read note by note, so it appears inside an aggregate: `sum(amount)`, never `amount` alone.
 
-| Function                    | Gives                                                                                          |
-| --------------------------- | ---------------------------------------------------------------------------------------------- |
-| `sum(x)`                    | the sum of `x` over the notes (0 when none); per currency for money                            |
-| `avg(x)`                    | the average, rounded to the minor unit for money; nothing when none                            |
-| `min(x)`, `max(x)`          | the least or greatest number, money of one currency, or date                                   |
-| `count()`, `count(c)`       | the notes, or those where the condition `c` holds                                              |
-| `round(x, n)`               | `x` to `n` decimals (money to a multiple of its minor unit's step)                             |
-| `abs(x)`                    | the absolute value                                                                             |
-| `if(c, a, b)`               | `a` where `c` holds, else `b` (nothing without `b`), for filtering inside an aggregate         |
-| `percent(a, b)`             | `a / b * 100`, a share                                                                         |
-| `whole(x)`                  | `x` over every note of the search, whichever group: `percent(sum(amount), whole(sum(amount)))` |
-| `total("q", x)`             | `x` over another search `q`, written as text                                                   |
-| `total("q", x, match: "p")` | the same, keeping the notes whose property `p` equals the current group's value                |
+| Function                       | Gives                                                                                                                                                                                                                   |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sum(x)`                       | the sum of `x` over the notes (0 when none); per currency for money                                                                                                                                                     |
+| `avg(x)`                       | the average, rounded to the minor unit for money; nothing when none                                                                                                                                                     |
+| `min(x)`, `max(x)`             | the least or greatest number, money of one currency, or date                                                                                                                                                            |
+| `count()`, `count(c)`          | the notes, or those where the condition `c` holds                                                                                                                                                                       |
+| `round(x, n)`                  | `x` to `n` decimals (money to a multiple of its minor unit's step)                                                                                                                                                      |
+| `abs(x)`                       | the absolute value                                                                                                                                                                                                      |
+| `if(c, a, b)`                  | `a` where `c` holds, else `b` (nothing without `b`), for filtering inside an aggregate                                                                                                                                  |
+| `percent(a, b)`                | `a / b * 100`, a share                                                                                                                                                                                                  |
+| `whole(x)`                     | `x` over every note of the search, whichever group: `percent(sum(amount), whole(sum(amount)))`                                                                                                                          |
+| `total("q", x)`                | `x` over another search `q`, written as text                                                                                                                                                                            |
+| `total("q", x, match: "p")`    | the same, keeping the notes whose property `p` equals the current group's value                                                                                                                                         |
+| `currency(m)`                  | the currency code of money of one currency, as text                                                                                                                                                                     |
+| `number(m)`                    | money as a number of whole currency units, a number as it is                                                                                                                                                            |
+| `money("brl", n)`              | the number `n` as money of that currency                                                                                                                                                                                |
+| `today()`                      | the day, in the request's `tz` (a block's own `tz` first)                                                                                                                                                               |
+| `date("2026-12-31")`           | a day written as text                                                                                                                                                                                                   |
+| `days(a, b)`                   | the days from date `a` to date `b` (negative when `b` is earlier)                                                                                                                                                       |
+| `months(a, b)`                 | whole months from `a` to `b`                                                                                                                                                                                            |
+| `sqrt(x)`, `pow(x, n)`         | square root (nothing for a negative) and power                                                                                                                                                                          |
+| `iferror(x, fallback)`         | `x`, or `fallback` when `x` can't be calculated (two currencies added)                                                                                                                                                  |
+| `periods(rate, start, goal)`   | periods of growth at `rate` (`0.05` is 5%) for `start` to reach `goal`                                                                                                                                                  |
+| `contains(a, b)`, `same(a, b)` | whether text `a` has `b` in it, or equals it, ignoring case                                                                                                                                                             |
+| `next(date, "monthly")`        | the first date on or after today in a recurring series from `date` (`daily`, `weekly`, `monthly`, `yearly`, `3d`, `2w`, `6m`, `2y`; the math of `src/shared/recurrence.ts`, which a schedule that creates notes shares) |
 
 `sum(if(amount < brl 0, amount))` totals only the expenses. An aggregate can't be inside another, nor can `total` or `whole` be inside an aggregate, and a `total` can't be inside another `total`: the nesting is capped at one search so a formula can't make the server do unbounded work.
 
@@ -74,7 +110,7 @@ The same shapes fit pages read per month (`group = "month(finished)"`), the next
 
 ## The API
 
-`GET /api/totals?q=&total=<name>=<formula>&group=<prefix>|month:<property>&tz=` (`total` repeats) answers
+`GET /api/totals?q=&total=<name>=<formula>&group=<prefix>|month:<property>&formula=<name>=<expression>&input=<name>=<value>&tz=` (`total`, `formula` and `input` repeat) answers
 
 ```json
 {
@@ -90,10 +126,12 @@ The same shapes fit pages read per month (`group = "month(finished)"`), the next
 
 A value is `number`, `money` (one `{ currency, amount }` per currency, `amount` an exact decimal text), `date`, `text` or `none`. A formula that doesn't read, or can't be evaluated (two currencies added), is `400 invalidFormula` whose `position` is the character in the line the fault is at; an editor underlines it. `pad totals` and the MCP tool `scratchpad_totals` return the same.
 
+`GET /api/notes` takes the same `formula` and `input` parameters and answers each note with `computed: { name: <value> }`; `sort=<formula name>` orders every match by it before the page is cut. `pad ls` and `pad totals` take `--formula` and `--input`, and `pad ls @view` brings the saved view's own `formulas` and `inputs` along; `scratchpad_search` and `scratchpad_totals` take `formula` and `input`.
+
 ## Time zones
 
 Relative dates in a search (`today`, `7d`, `this-month`) are read in the reader's zone (`tz`, UTC without one). A `pad-view` or `pad-total` block can fix it with `tz = "America/Sao_Paulo"`, so the owner and a visitor of a shared page see the same period; the block's `tz` also decides the day for the block's `POST /api/notes/:id/share` embeds. Without `tz`, a block keeps using the reader's zone.
 
 ## Shared pages
 
-`GET /api/shared/:token` computes a block's totals and each `pad-total` on the server, reading only notes that are shared themselves: the primary search and every `total("q", …)` restrict their candidates to shared notes before anything is added, so a note nobody shared never reaches a figure or a ratio, and a visitor learns nothing from one.
+`GET /api/shared/:token` computes a block's inputs and formulas as written (a visitor can't change an input: the field is read-only), gives each shown note its `computed` values without the formulas or inputs themselves, and computes a block's totals and each `pad-total` on the server, reading only notes that are shared themselves: the primary search and every `total("q", …)` restrict their candidates to shared notes before anything is added, so a note nobody shared never reaches a figure or a ratio, and a visitor learns nothing from one.

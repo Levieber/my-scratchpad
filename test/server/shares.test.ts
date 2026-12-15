@@ -499,8 +499,8 @@ test("a shared view computes its formulas from the block as written, and shows v
   );
   await share(shown.id);
   const { share: link } = await share(page.id);
-  const visit_ = await visit(link.path);
-  const seen = visit_.data as SharedNote;
+  const visited = await visit(link.path);
+  const seen = visited.data as SharedNote;
   expect(seen.embeds[0]?.notes[0]?.computed?.["amount_brl"]).toEqual({
     type: "money",
     amounts: [{ currency: "brl", amount: "50.00" }],
@@ -511,7 +511,7 @@ test("a shared view computes its formulas from the block as written, and shows v
     amounts: [{ currency: "brl", amount: "50.00" }],
   });
   // A visitor learns the values, not the owner's formulas, inputs or the hidden note.
-  const text = JSON.stringify(visit_.data);
+  const text = JSON.stringify(visited.data);
   expect(text).not.toContain("usd_brl");
   expect(text).not.toContain("number(amount)");
   expect(text).not.toContain(hidden.id);

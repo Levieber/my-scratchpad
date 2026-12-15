@@ -13,6 +13,7 @@ import { useSearch } from "@/web/hooks/search.hook";
 import { useEmbedOptions } from "@/web/hooks/view-option.hook";
 import { useWide } from "@/web/hooks/wide.hook";
 import type { View } from "@/web/lib/api";
+import { computingOf } from "@/web/lib/computing";
 import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
@@ -57,7 +58,13 @@ function Shown({
 }) {
   const label = embed.view ?? embed.query ?? "";
   const options = useEmbedOptions(view, embedOptions(embed));
-  const listed = useEmbedListed(query, embed.limit, embed.tz, sortOfOption(options.get("sort")));
+  const listed = useEmbedListed(
+    query,
+    embed.limit,
+    embed.tz,
+    sortOfOption(options.get("sort")),
+    computingOf(options),
+  );
   const { filter } = useSearch();
   const wide = useWide();
   return (

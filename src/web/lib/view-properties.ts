@@ -17,6 +17,7 @@ import {
   readValue,
 } from "@/shared/properties";
 import type { Note } from "@/web/lib/api";
+import { computedOf, formatComputed } from "@/web/lib/computing";
 import { locale } from "@/web/lib/lang";
 import { timeZone } from "@/web/lib/time-zone";
 
@@ -105,7 +106,14 @@ export function shownProperty(
   context: Pick<PropertyContext, "rules" | "groupBy">,
 ): ShownProperty | null {
   const raw = rawValue(note.tags, name);
-  if (raw === null) return null;
+  if (raw === null) {
+    // A formula of the view: what the server computed for this note, shown like a property.
+    const computed = computedOf(note, name);
+    const shown = computed && formatComputed(computed, locale);
+    return shown
+      ? { name, text: shown.text, brief: shown.text, kind: shown.kind, highlight: null }
+      : null;
+  }
   return {
     name,
     ...formatValue(raw),

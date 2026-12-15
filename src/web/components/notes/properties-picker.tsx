@@ -1,17 +1,20 @@
 import { useState } from "react";
 
+import { compileNoteFormulas, parseInput } from "@/shared/formula";
 import {
   type HighlightRule,
   type Layout,
   readHighlightRules,
   readPropertyNames,
+  readFormulaLines,
+  readInputLines,
   readTotalLines,
   readTableColumns,
   TABLE_COLUMNS,
 } from "@/shared/layouts";
 import { HighlightsForm } from "@/web/components/notes/highlights-picker";
 import type { LayoutOptions } from "@/web/components/notes/layout-settings";
-import { TotalsForm } from "@/web/components/notes/totals-picker";
+import { LinesForm, TotalsForm } from "@/web/components/notes/totals-picker";
 import { ChipButton } from "@/web/components/shell/chip";
 import { FilterMultiSelect } from "@/web/components/shell/multi-select";
 import {
@@ -21,6 +24,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/shell/popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/web/components/shell/tabs";
 import { useProperties } from "@/web/hooks/notes.hook";
+import { formulaNames } from "@/web/lib/computing";
 import { t } from "@/web/lib/lang";
 import { TABLE_LABELS } from "@/web/lib/table-labels";
 
@@ -38,15 +42,23 @@ function PropertiesAndHighlights({
   shown,
   rules,
   totals,
+  formulas,
+  inputs,
   options,
   onShownChange,
   onRulesChange,
   onTotalsChange,
+  onFormulasChange,
+  onInputsChange,
 }: {
   shown: readonly string[];
   rules: readonly HighlightRule[];
   totals: readonly string[];
+  formulas: readonly string[];
+  inputs: readonly string[];
   onTotalsChange: (next: string[]) => void;
+  onFormulasChange: (next: string[]) => void;
+  onInputsChange: (next: string[]) => void;
   options: readonly MultiSelectOption[];
   onShownChange: (next: string[]) => void;
   onRulesChange: (next: HighlightRule[]) => void;
@@ -56,6 +68,8 @@ function PropertiesAndHighlights({
     shown.length ? t.properties.showCount(shown.length) : t.properties.show,
     rules.length > 0 && t.properties.highlightCount(rules.length),
     totals.length > 0 && t.properties.totalsCount(totals.length),
+    formulas.length > 0 && t.properties.formulasCount(formulas.length),
+    inputs.length > 0 && t.properties.inputsCount(inputs.length),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -68,6 +82,8 @@ function PropertiesAndHighlights({
             <TabsTrigger value="show">{t.properties.show}</TabsTrigger>
             <TabsTrigger value="highlights">{t.properties.highlights}</TabsTrigger>
             <TabsTrigger value="totals">{t.properties.totals}</TabsTrigger>
+            <TabsTrigger value="formulas">{t.properties.formulas}</TabsTrigger>
+            <TabsTrigger value="inputs">{t.properties.inputs}</TabsTrigger>
           </TabsList>
           <TabsContent value="show" className="flex flex-col gap-2">
             <MultiSelectList
@@ -85,11 +101,45 @@ function PropertiesAndHighlights({
           <TabsContent value="totals">
             <TotalsForm lines={totals} onChange={onTotalsChange} onDone={() => setOpen(false)} />
           </TabsContent>
+          <TabsContent value="formulas">
+            <LinesForm
+              lines={formulas}
+              onChange={onFormulasChange}
+              onDone={() => setOpen(false)}
+              // Checked together: a name used twice, or a loop, is the error of the line it is in.
+              check={(_line, all) => {
+                compileNoteFormulas(all, inputNames(inputs));
+              }}
+              label={t.properties.formulasLines}
+              help={t.properties.formulasHelp}
+              example={t.properties.formulasExample}
+            />
+          </TabsContent>
+          <TabsContent value="inputs">
+            <LinesForm
+              lines={inputs}
+              onChange={onInputsChange}
+              onDone={() => setOpen(false)}
+              check={(line) => parseInput(line)}
+              label={t.properties.inputsLines}
+              help={t.properties.inputsHelp}
+              example={t.properties.inputsExample}
+            />
+          </TabsContent>
         </Tabs>
       </PopoverContent>
     </Popover>
   );
 }
+
+const inputNames = (lines: readonly string[]) =>
+  lines.flatMap((line) => {
+    try {
+      return [parseInput(line).name];
+    } catch {
+      return [];
+    }
+  });
 
 /**
  * Choosing what a view shows of its notes' properties: which, in the order picked (a column each
@@ -101,10 +151,21 @@ export function PropertiesPicker({ options, layout }: { options: LayoutOptions; 
   const shown = readPropertyNames(options.get("properties"));
   const rules = readHighlightRules(options.get("highlight"));
   const totals = readTotalLines(options.get("totals"));
-  const names = [...new Set([...inUse.map((p) => p.name), ...shown])];
+  const formulas = readFormulaLines(options.get("formulas"));
+  const inputs = readInputLines(options.get("inputs"));
+  // A formula's name is a column to show, like a property's.
+  const names = [...new Set([...inUse.map((p) => p.name), ...formulaNames(formulas), ...shown])];
   const meta = new Map(inUse.map((p) => [p.name, p.notes]));
   const columns = readTableColumns(options.get("tableColumns")) ?? TABLE_COLUMNS;
-  if (!names.length && !rules.length && !totals.length && layout !== "table") return null;
+  if (
+    !names.length &&
+    !rules.length &&
+    !totals.length &&
+    !formulas.length &&
+    !inputs.length &&
+    layout !== "table"
+  )
+    return null;
   return (
     <>
       {layout === "table" && (
@@ -121,7 +182,11 @@ export function PropertiesPicker({ options, layout }: { options: LayoutOptions; 
         shown={shown}
         rules={rules}
         totals={totals}
+        formulas={formulas}
+        inputs={inputs}
         onTotalsChange={(next) => options.set("totals", next.length ? next : null)}
+        onFormulasChange={(next) => options.set("formulas", next.length ? next : null)}
+        onInputsChange={(next) => options.set("inputs", next.length ? next : null)}
         options={names.map((name) => ({ value: name, label: name, meta: meta.get(name) ?? 0 }))}
         onShownChange={(next) => {
           // Kept in the order they were picked, which is the order they show in.

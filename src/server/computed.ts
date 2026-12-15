@@ -96,10 +96,10 @@ const context = (
 });
 
 /** What each formula comes to for each of `rows`, rows the same objects the context's cache keys on. */
-function computeAll<R extends { tags: readonly string[] }>(
+function computeAll(
   computing: Computing,
   searches: ReadonlyMap<string, readonly { tags: readonly string[] }[]>,
-  rows: readonly R[],
+  rows: readonly { tags: readonly string[] }[],
   names: readonly string[],
 ) {
   const ctx = context(computing, searches);
