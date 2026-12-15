@@ -258,4 +258,18 @@ describeE2E("note link picker", () => {
     await eventually(async () => expect(await body.inputValue()).toContain('into = "this"'));
     expect(await violations(page)).toEqual([]);
   }, 30_000);
+
+  test("typing [[ inside a code block opens no link picker", async () => {
+    await app.api.create({ title: "Target note" });
+    await app.api.create({ title: "Snippets", body: "```toml\n" });
+    const page = await app.open(1280);
+    await openNote(page, "Snippets");
+    await page.getByRole("tab", { name: "Write" }).click();
+    const body = page.getByLabel("Body");
+    await body.click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type("[[field");
+    await eventually(async () => expect(await body.inputValue()).toContain("[[field"));
+    expect(await page.getByRole("listbox", { name: "Link to a note" }).count()).toBe(0);
+  }, 30_000);
 });

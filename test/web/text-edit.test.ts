@@ -106,6 +106,16 @@ describe("link picking", () => {
     expect(linkQuery({ value: "See [[lau", start: 5, end: 9 })).toBeNull();
   });
 
+  test("a `[[` in a code block is code, and a link after the block is still one", () => {
+    const code = "```pad-form\n[[fie";
+    expect(linkQuery({ value: code, start: code.length, end: code.length })).toBeNull();
+    const closed = "```pad-form\n[[field]]\n```\nSee [[lau";
+    expect(linkQuery({ value: closed, start: closed.length, end: closed.length })).toEqual({
+      from: closed.length - 5,
+      query: "lau",
+    });
+  });
+
   test("picking replaces it, and a closing `]]` already there", () => {
     expect(pickLink({ value: "See [[lau]] now", start: 9, end: 9 }, 4, "[[n1|Launch]]")).toEqual({
       value: "See [[n1|Launch]] now",
