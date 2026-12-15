@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import {
   COMPONENT_NAMES,
+  componentErrorsInBody,
   componentsCatalog,
   parseComponentBlock,
   statQueriesIn,
@@ -239,5 +240,45 @@ describe("component registry", () => {
       version: 1,
       error: { kind: "emptyItems" },
     });
+  });
+
+  test("componentErrorsInBody finds parse errors with 1-based note line numbers and skips outer fences and unknown blocks", () => {
+    const body = [
+      "# Launch hub",
+      "",
+      "````md",
+      "```pad-stat",
+      "query = #ignored-inside-outer-fence",
+      "```",
+      "````",
+      "",
+      "```pad-future",
+      "query = #unknown-component",
+      "```",
+      "",
+      "```pad-stat",
+      'label = "Broken"',
+      "query = #launch #blocked",
+      "```",
+      "",
+      "```pad-view v2",
+      'layout = "list"',
+      "```",
+    ].join("\n");
+
+    expect(componentErrorsInBody(body)).toEqual([
+      {
+        name: "pad-stat",
+        version: 1,
+        line: 15,
+        error: expect.objectContaining({ kind: "toml", line: 2, unquotedHash: true }),
+      },
+      {
+        name: "pad-view",
+        version: 2,
+        line: 18,
+        error: { kind: "missingOneOf", fields: ["query", "view"] },
+      },
+    ]);
   });
 });

@@ -606,6 +606,76 @@ export function parseComponentBlock(
   };
 }
 
+export type BodyComponentError = {
+  name: ComponentName;
+  version: number;
+  /** 1-based line number in the note body (failing TOML line, or opening fence line). */
+  line: number;
+  error: ComponentError;
+};
+
+const FENCE_OPEN = /^(\s*)(`{3,}|~{3,})(.*)$/;
+
+/**
+ * Scans a raw markdown note body for registered component blocks that fail to parse, reporting
+ * each with its 1-based note line number. Pure (no markdown parser needed), so Write mode can
+ * surface errors live while editing.
+ */
+export function componentErrorsInBody(body: string): BodyComponentError[] {
+  const errors: BodyComponentError[] = [];
+  const lines = body.split("\n");
+  let open: {
+    fence: string;
+    indent: number;
+    lang: string;
+    meta: string | undefined;
+    startLine: number;
+    content: string[];
+  } | null = null;
+
+  const flush = () => {
+    if (!open) return;
+    const parsed = parseComponentBlock(open.lang, open.meta, open.content.join("\n"));
+    if (parsed.status === "error") {
+      const offset = parsed.error.kind === "toml" ? (parsed.error.line ?? 0) : 0;
+      errors.push({
+        name: parsed.name,
+        version: parsed.version,
+        line: open.startLine + offset,
+        error: parsed.error,
+      });
+    }
+    open = null;
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i]!;
+    if (open) {
+      const close = /^\s*(`{3,}|~{3,})\s*$/.exec(raw)?.[1];
+      if (close && close[0] === open.fence[0] && close.length >= open.fence.length) {
+        flush();
+      } else {
+        let trim = 0;
+        while (trim < open.indent && raw[trim] === " ") trim++;
+        open.content.push(raw.slice(trim));
+      }
+      continue;
+    }
+    const m = FENCE_OPEN.exec(raw);
+    if (!m) continue;
+    const [, indent = "", fence = "", info = ""] = m;
+    // CommonMark: backtick fence info strings may not contain backticks.
+    if (fence[0] === "`" && info.includes("`")) continue;
+    const trimmed = info.trim();
+    const space = trimmed.search(/\s/);
+    const lang = space === -1 ? trimmed : trimmed.slice(0, space);
+    const meta = space === -1 ? undefined : trimmed.slice(space).trim() || undefined;
+    open = { fence, indent: indent.length, lang, meta, startLine: i + 1, content: [] };
+  }
+  flush();
+  return errors;
+}
+
 /** Flattens nested components (inside `pad-row`) into leaf components in document order. */
 export function leafComponents(components: readonly ParsedComponent[]): NestableComponent[] {
   return components.flatMap((c) => (c.type === "pad-row" ? c.data.items : [c]));

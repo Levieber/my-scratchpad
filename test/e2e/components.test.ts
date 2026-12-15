@@ -119,6 +119,31 @@ describeE2E("note components", () => {
     );
   }, 30_000);
 
+  test("shows component parse errors live in Write mode and clears them when fixed", async () => {
+    await app.api.create({
+      title: "Broken in write",
+      body: ["# Hub", "", "```pad-stat", 'label = "Blocked"', "query = #launch", "```"].join("\n"),
+    });
+    const page = await app.open(1280);
+    await openNote(page, "Broken in write");
+    await page.getByRole("tab", { name: "Write" }).click();
+
+    const err = page.locator('[data-slot="pad-component-error"]');
+    await err.waitFor();
+    const errText = await err.textContent();
+    expect(errText).toContain("pad-stat");
+    expect(errText).toContain("line 5");
+    expect(errText).toContain("#");
+    expect(await violations(page)).toEqual([]);
+
+    // Quoting the value in Write mode clears the error immediately.
+    const body = page.getByRole("textbox", { name: /body/i });
+    await body.fill(
+      ["# Hub", "", "```pad-stat", 'label = "Blocked"', 'query = "#launch"', "```"].join("\n"),
+    );
+    await eventually(async () => expect(await err.count()).toBe(0));
+  }, 30_000);
+
   test("stacks pad-row vertically on phones without overflow", async () => {
     await app.api.create({ title: "Phone item", body: "x", tags: ["mobile", "status:todo"] });
     await app.api.create({
