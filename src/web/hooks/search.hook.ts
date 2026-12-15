@@ -5,7 +5,12 @@ import { SearchStore } from "@/web/lib/search-store";
 
 // The address the app opened at may name a search (lib/routes.ts); hooks/address.hook.ts
 // keeps the address following it and syncs both `q` and `asked` synchronously on `popstate`.
-const store = new SearchStore(currentRoute().q, undefined, currentRoute().space);
+const store = new SearchStore(
+  currentRoute().q,
+  undefined,
+  currentRoute().space,
+  currentRoute().sort,
+);
 
 /** What is searched now, for a navigation to write whole into the address. */
 export const currentSearch = store.get;
@@ -15,6 +20,8 @@ export const applySearch = store.apply;
 
 export const setSpace = store.setSpace;
 
+export const setSort = store.setSort;
+
 /**
  * The search in force. Everything that narrows the list (author, tags, words) is one query
  * string, so a view is just that string saved under a name, and every control edits that string.
@@ -22,5 +29,5 @@ export const setSpace = store.setSpace;
  */
 export function useSearch() {
   const search = useSyncExternalStore(store.subscribe, store.get);
-  return { ...search, filter: store.filter, loadMore: store.loadMore, setSpace };
+  return { ...search, filter: store.filter, loadMore: store.loadMore, setSpace, setSort };
 }

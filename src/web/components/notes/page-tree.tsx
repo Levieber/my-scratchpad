@@ -1,5 +1,6 @@
 import { ChevronRightIcon, FileTextIcon, FolderIcon } from "lucide-react";
 
+import { sortOfOption } from "@/shared/sorting";
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { ListEnd } from "@/web/components/notes/list-end";
 import { NoteContextMenu, NoteMenu } from "@/web/components/notes/note-menu";
@@ -76,7 +77,9 @@ function Branch({
   depth: number;
   currentId: string | undefined;
 }) {
-  const notes = useSubpages(parent);
+  // The pages under a page are in the view's order too, each page's own notes asked in it.
+  const sort = sortOfOption(useLayoutSettings().options.get("sort"));
+  const notes = useSubpages(parent, { sort });
   if (parent === null && notes.length === 0)
     return <ListMessage render={<li />}>{t.notes.noNotes}</ListMessage>;
   return (

@@ -37,7 +37,8 @@ const sameRoute = (a: Route, b: Route) =>
   a.layout === b.layout &&
   a.note === b.note &&
   a.view === b.view &&
-  a.space === b.space;
+  a.space === b.space &&
+  a.sort === b.sort;
 
 /**
  * Coordinates meaningful navigations (`push`) and incremental address updates (`replace`) against
@@ -85,13 +86,21 @@ export class Router {
       this.pushRoute(to, to.note);
       return to;
     }
-    const to: Route = { page, q: "", layout: null, note: null, view: null, space: null };
+    const to: Route = {
+      page,
+      q: "",
+      layout: null,
+      note: null,
+      view: null,
+      space: null,
+      sort: null,
+    };
     this.pushRoute(to, null);
     return to;
   };
 
   /** Opens the notes list for a search or a saved view, pushing one history entry. */
-  showNotes = (shown: Pick<Route, "q" | "view" | "layout" | "space">) => {
+  showNotes = (shown: Pick<Route, "q" | "view" | "layout" | "space" | "sort">) => {
     const to: Route = { ...shown, page: "notes", note: null };
     this.settleView();
     this.pushRoute(to, null);

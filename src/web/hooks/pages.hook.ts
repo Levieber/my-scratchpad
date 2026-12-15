@@ -3,6 +3,8 @@ import { useCallback, useMemo } from "react";
 
 import { NOTE_ID } from "@/shared/ids";
 import { sameTitle } from "@/shared/links";
+import type { PropertySort } from "@/shared/properties";
+import { orderNotes, readNoteSort, sortText } from "@/shared/sorting";
 import { openNote } from "@/web/hooks/editor.hook";
 import { newNote } from "@/web/hooks/focus";
 import { listedNote } from "@/web/hooks/notes.hook";
@@ -35,20 +37,30 @@ const byTitle = (notes: Note[]) => notes.toSorted((a, b) => TITLES.compare(a.tit
  */
 export function useSubpages(
   parent: string | null,
-  { enabled = true, pages = false }: { enabled?: boolean; pages?: boolean } = {},
+  {
+    enabled = true,
+    pages = false,
+    sort,
+  }: { enabled?: boolean; pages?: boolean; sort?: PropertySort | null } = {},
 ) {
   const under = parent ?? "none";
   const pending = usePending();
+  const text = sort ? sortText(sort) : undefined;
   const select = useCallback(
     (list: Note[]) => {
       const notes = pendingUnder(list, pending, under);
-      return byTitle(pages ? notes.filter((n) => n.subpages > 0) : notes);
+      const shown = pages ? notes.filter((n) => n.subpages > 0) : notes;
+      // From its text, which is what stays the same between renders.
+      const by = text ? readNoteSort(text) : null;
+      return by ? orderNotes(shown, by) : byTitle(shown);
     },
-    [pending, under, pages],
+    [pending, under, pages, text],
   );
   const { data } = useQuery({
-    queryKey: keys.children(under, pages),
-    queryFn: enabled ? () => api.list({ parent: under, pages, limit: MOST }) : skipToken,
+    queryKey: keys.children(under, pages, text),
+    queryFn: enabled
+      ? () => api.list({ parent: under, pages, limit: MOST, ...(text && { sort: text }) })
+      : skipToken,
     refetchInterval: POLL_MS,
     select,
   });

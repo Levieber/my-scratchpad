@@ -546,6 +546,18 @@ export const web: typeof en = {
     byline: (author, created, updated) =>
       `de ${author} · criada ${created} · atualizada ${updated}`,
   },
+  sort: {
+    label: "Ordenar",
+    popup: "Ordem das notas",
+    listLabel: "Ordenar por",
+    latest: "Mais recentes",
+    direction: "Direção",
+    ascending: "Crescente",
+    descending: "Decrescente",
+    magnitude: "Pela grandeza, sem o sinal",
+    inOrder: (name: string, descending: boolean) =>
+      `${name}, ${descending ? "decrescente" : "crescente"}`,
+  },
   properties: {
     show: "Propriedades",
     showCount: (n) => (n === 1 ? "1 propriedade" : `${n} propriedades`),

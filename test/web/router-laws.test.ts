@@ -101,15 +101,24 @@ function parseHref(href: string) {
               ? "settings"
               : "home";
   if (page !== "notes" && page !== "home")
-    return { page, q: "", layout: null, note: null, view: null, space: null };
+    return { page, q: "", layout: null, note: null, view: null, space: null, sort: null };
   const q = url.searchParams.get("q") ?? "";
   const layout = url.searchParams.get("layout") || null;
   const note = url.searchParams.get("note") || null;
   const view = url.searchParams.get("view") || null;
   const space = url.searchParams.get("space") || null;
-  if (page === "home" && !q && !layout && !note && !view && !space)
-    return { page: "home" as const, q: "", layout: null, note: null, view: null, space: null };
-  return { page: "notes" as const, q, layout, note, view, space };
+  const sort = url.searchParams.get("sort") || null;
+  if (page === "home" && !q && !layout && !note && !view && !space && !sort)
+    return {
+      page: "home" as const,
+      q: "",
+      layout: null,
+      note: null,
+      view: null,
+      space: null,
+      sort: null,
+    };
+  return { page: "notes" as const, q, layout, note, view, space, sort };
 }
 
 law(
@@ -232,7 +241,13 @@ law(
             router.go(op.page, fallback);
             break;
           case "showNotes":
-            router.showNotes({ q: op.q, view: op.view, layout: op.layout, space: op.space });
+            router.showNotes({
+              q: op.q,
+              view: op.view,
+              layout: op.layout,
+              space: op.space,
+              sort: null,
+            });
             expect(router.get().pendingView).toBeNull();
             break;
           case "openNote":
@@ -339,6 +354,7 @@ describe("Router helpers", () => {
       note: null,
       view: null,
       space: null,
+      sort: null,
     };
     router.replaceRoute(route);
     expect(fake.pushes).toBe(0);

@@ -112,7 +112,7 @@ async function req<T>(
   return data as T;
 }
 
-type ListArgs = Partial<Record<"q" | "parent" | "space" | "zone", string | null>> & {
+type ListArgs = Partial<Record<"q" | "parent" | "space" | "zone" | "sort", string | null>> & {
   pages?: boolean;
   limit?: number;
   offset?: number;

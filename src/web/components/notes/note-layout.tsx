@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 
 import type { Layout } from "@/shared/layouts";
+import { orderNotes, sortOfOption } from "@/shared/sorting";
 import {
   type LayoutSettings,
   LayoutSettingsProvider,
@@ -28,13 +29,23 @@ export function useShownLayout(layout: Layout): Layout {
 }
 
 /**
+ * What is loaded in the order of the view's sort. The server already sends it so, over every match;
+ * this puts a note made here, or a sort just chosen whose notes are not back yet, in its place at
+ * once, and orders a page that is a shared note's.
+ */
+function sortedBy(listed: Listed, stored: unknown): Listed {
+  const sort = sortOfOption(stored);
+  return sort ? { ...listed, rest: orderNotes(listed.rest, sort) } : listed;
+}
+
+/**
  * Notes in a layout, wherever they are shown: the main list, a view embedded in a note, a shared
  * note's page. Each layout is this one component in every place; a place only says how it differs
  * (`settings`), never keeps a copy of its own.
  */
 export function NoteLayout({
   layout,
-  listed,
+  listed: asListed,
   settings,
 }: {
   layout: Layout;
@@ -42,6 +53,7 @@ export function NoteLayout({
   settings: LayoutSettings;
 }) {
   const shown = useShownLayout(layout);
+  const listed = sortedBy(asListed, settings.options.get("sort"));
   // A shared note's page says nothing of where a note lives; the tree shows it already.
   const named = settings.editable && shown !== "pages";
   const parents = useParentTitles(

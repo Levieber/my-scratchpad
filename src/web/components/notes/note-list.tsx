@@ -1,3 +1,4 @@
+import { sortOfOption } from "@/shared/sorting";
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { ListEnd } from "@/web/components/notes/list-end";
 import { NoteCard } from "@/web/components/notes/note-card";
@@ -13,7 +14,9 @@ import { groupNotes } from "@/web/lib/listing";
  * the pinned ones first, each a part of the page (`PageSection`); otherwise in the order given.
  */
 export function NoteList({ listed, grid }: { listed: Listed; grid: boolean }) {
-  const { sections: grouped, compact } = useLayoutSettings();
+  const { sections: byAge, compact, options } = useLayoutSettings();
+  // A list in another order than the latest first is one run, which date headings would break.
+  const grouped = byAge && !sortOfOption(options.get("sort"));
   const { top, rest, currentId } = listed;
   const item = (n: Note, inPinned = false) => {
     const props = { note: n, inPinned, current: currentId === n.id };

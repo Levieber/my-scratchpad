@@ -25,7 +25,7 @@ import { session } from "@/web/lib/session";
  *   link follows the view when its search changes.
  */
 export function useAddress() {
-  const { asked, space } = useSearch();
+  const { asked, space, sort } = useSearch();
   const { layout, unknown } = useLayout();
   const { open, current } = useEditor();
   const { opening, pendingView, popSeq } = useRouterState();
@@ -45,7 +45,7 @@ export function useAddress() {
         setOpeningNote(null);
         return;
       }
-      if (!next.view) applySearch(next.q);
+      if (!next.view) applySearch(next.q, next.sort);
       setSpace(next.space);
       pickLayout(next);
       const snap = session.getSnapshot();
@@ -77,6 +77,14 @@ export function useAddress() {
       lastPopSeq.current = popSeq;
       return;
     }
-    showInAddress({ q: view ? "" : asked, layout: unknown ?? layout, note, view, space });
-  }, [asked, layout, unknown, note, view, space, popSeq]);
+    // A view keeps its own order; a search's is in the address.
+    showInAddress({
+      q: view ? "" : asked,
+      layout: unknown ?? layout,
+      note,
+      view,
+      space,
+      sort: view ? null : sort,
+    });
+  }, [asked, layout, unknown, note, view, space, sort, popSeq]);
 }

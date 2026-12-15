@@ -215,7 +215,7 @@ function groupOf(group: string | undefined, columns: string[] | undefined, hide:
  * show the same notes, so they may share a key.
  */
 export const embedKey = (
-  embed: Pick<Embed, "query" | "view" | "limit" | "totals" | "tz" | "group">,
+  embed: Pick<Embed, "query" | "view" | "limit" | "totals" | "tz" | "group" | "sort">,
 ) =>
   JSON.stringify([
     embed.view ?? null,
@@ -226,4 +226,6 @@ export const embedKey = (
     ...(embed.totals || embed.tz || embed.group
       ? [embed.totals ?? null, embed.tz ?? null, embed.group ?? null]
       : []),
+    // Its order is over every note it finds, so a block with another one shows other notes.
+    ...(embed.sort ? [embed.sort.by, embed.sort.desc] : []),
   ]);

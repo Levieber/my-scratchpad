@@ -61,6 +61,7 @@ export function replaceToNotes() {
     note: null,
     view: null,
     space: null,
+    sort: null,
   });
 }
 

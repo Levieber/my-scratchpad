@@ -1,6 +1,9 @@
+import type { PropertySort } from "@/shared/properties";
+import { sortOfOption, sortText } from "@/shared/sorting";
 import { useEditor } from "@/web/hooks/editor.hook";
 import { useNotes, usePins } from "@/web/hooks/notes.hook";
 import { useSearch } from "@/web/hooks/search.hook";
+import { useListOptions } from "@/web/hooks/view-option.hook";
 import type { Note } from "@/web/lib/api";
 
 /**
@@ -21,12 +24,20 @@ export type Listed = {
 /** What the main list shows: the search in force, page by page. */
 export function useListed(): Listed {
   const { q, asked, limit, loadMore, space } = useSearch();
-  const { notes, canLoadMore, loading } = useNotes(asked, limit, space);
+  // A sort puts every note in its place, the pinned ones too: they are no longer first.
+  const sort = sortOfOption(useListOptions().get("sort"));
+  const { notes, canLoadMore, loading } = useNotes(
+    asked,
+    limit,
+    space,
+    undefined,
+    sort ? sortText(sort) : undefined,
+  );
   const pinned = usePins();
   const currentId = useEditor().current?.id;
   // A Space narrows as a search does: what is pinned, and the whole tree, are in every Space.
   const searching = q !== "" || space !== null;
-  const top = searching ? [] : pinned;
+  const top = searching || sort ? [] : pinned;
   const isTop = new Set(top.map((n) => n.id));
   return {
     top,
@@ -45,8 +56,13 @@ const nothing = () => {};
  * What an embedded view shows: the first `limit` notes of its search, nothing pinned first, and
  * not the note it is in (the one open), as a shared note's page leaves it out too (server/shares.ts).
  */
-export function useEmbedListed(query: string, limit: number, zone?: string): Listed {
-  const { notes, loading } = useNotes(query, limit, null, zone);
+export function useEmbedListed(
+  query: string,
+  limit: number,
+  zone?: string,
+  sort?: PropertySort | null,
+): Listed {
+  const { notes, loading } = useNotes(query, limit, null, zone, sort ? sortText(sort) : undefined);
   const currentId = useEditor().current?.id;
   return {
     top: [],

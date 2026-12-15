@@ -57,18 +57,18 @@ export const ls = Command.make(
           ? Effect.map(findView(word.slice(1)), (view) => ({ text: view.query, view }))
           : Effect.succeed({ text: word }),
     );
-    const words = expanded.map((w) => w.text);
+    const queryWords = expanded.map((w) => w.text);
     // The first saved search that has an order gives it; `--sort` is the person's own, and wins.
     const viewSort = expanded.flatMap((w) => sortOfOption(w.view?.options["sort"]) ?? [])[0];
     const search = {
-      q: words.join(" ") || undefined,
+      q: queryWords.join(" ") || undefined,
       tag: a.tag,
       author: Option.getOrUndefined(a.author),
       parent: Option.getOrUndefined(a.parent),
       space: Option.getOrUndefined(a.space),
       // Left out unless asked, so the address stays as it was for every other search.
       pages: a.pages || undefined,
-      tz: Option.getOrUndefined(a.tz) || timeZoneFor(words.join(" ")),
+      tz: Option.getOrUndefined(a.tz) || timeZoneFor(queryWords.join(" ")),
     };
     const client = yield* Client;
     if (a.count) {
