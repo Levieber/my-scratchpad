@@ -154,7 +154,8 @@ describeE2E("note components", () => {
       await toggle.click();
       expect(await errs.count()).toBe(2);
 
-      if (width === 1280) {
+      // Mutate only on the last viewport so earlier checks always see the broken note.
+      if (width === 2560) {
         await errs.nth(0).getByRole("button", { name: "Go to line 5" }).click();
         const body = page.getByRole("textbox", { name: /body/i });
         const selected = await body.evaluate((el: HTMLTextAreaElement) =>
