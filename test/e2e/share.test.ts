@@ -65,13 +65,15 @@ describeE2E("share links", () => {
     expect(await visitor.getByRole("dialog").count()).toBe(0);
     expect(await visitor.getByRole("checkbox", { name: "Buy flour" }).isDisabled()).toBe(true);
 
-    const shown = visitor.getByRole("region", { name: "Embedded view: #bake" });
+    const [shown, empty] = [
+      visitor.getByRole("region", { name: "Embedded view" }).nth(0),
+      visitor.getByRole("region", { name: "Embedded view" }).nth(1),
+    ];
     await shown.getByRole("link", { name: "Lemon cake" }).waitFor();
     expect(await shown.getByText("Secret bread").count()).toBe(0);
-    await visitor
-      .getByRole("region", { name: "Embedded view: #nothing-here" })
-      .getByText("This view's notes aren't shared.")
-      .waitFor();
+    await empty.getByText("This view's notes aren't shared.").waitFor();
+    // Nothing of a search shows, not even as a name.
+    expect(await visitor.getByText("#bake").count()).toBe(0);
     expect(await violations(visitor)).toEqual([]);
     expect(await visitor.evaluate(() => document.querySelector('link[rel="manifest"]'))).toBeNull();
 
@@ -104,7 +106,7 @@ describeE2E("share links", () => {
     const failures: string[] = [];
     visitor.on("console", (m) => m.type() === "error" && failures.push(m.text()));
     await visitor.goto(s.path);
-    const embedded = visitor.getByRole("region", { name: "Embedded view: #chores" });
+    const embedded = visitor.getByRole("region", { name: "Embedded view" });
     const [board, grid] = [embedded.nth(0), embedded.nth(1)];
     await board
       .getByRole("region", { name: "todo" })
@@ -114,8 +116,8 @@ describeE2E("share links", () => {
       .getByRole("region", { name: "done" })
       .getByRole("link", { name: "Shared done" })
       .waitFor();
-    // Its tags show, but those its column says; nothing of the note that isn't shared.
-    expect(await board.getByText("#chores").count()).toBe(2);
+    // Its tags don't show, only the ones its columns read; nothing of the note that isn't shared.
+    expect(await board.getByText("#chores").count()).toBe(0);
     expect(await visitor.getByText("Unshared chore").count()).toBe(0);
     // An empty column is somewhere to move a note to: a visitor moves none, so it isn't shown.
     expect(await board.getByRole("region", { name: "Doing" }).count()).toBe(0);

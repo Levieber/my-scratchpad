@@ -9,12 +9,11 @@ import {
   useContext,
 } from "react";
 
-import type { ComponentBlock } from "@/shared/components";
 import { Checkbox } from "@/web/components/shell/checkbox";
 import { Hint } from "@/web/components/shell/hint";
 import { t } from "@/web/lib/lang";
 import { NOTE_LINK_TAG } from "@/web/lib/note-links";
-import { COMPONENT_TAG, TASK_TAG } from "@/web/lib/note-markdown";
+import { COMPONENT_TAG, type RenderedBlock, TASK_TAG } from "@/web/lib/note-markdown";
 
 /** What the Read view lets a reader do to the note; null when its boxes can't be mapped to lines. */
 export const TaskActions = createContext<{ toggle: (n: number) => void } | null>(null);
@@ -32,7 +31,7 @@ export const LinkTargets = createContext<((target: string) => string | null) | n
 export const MissingLinks = createContext<((target: string) => boolean) | null>(null);
 
 /** Showing a registered component block live; null where it stays the code block it was written as. */
-export const ComponentRenderer = createContext<((block: ComponentBlock) => ReactNode) | null>(null);
+export const ComponentRenderer = createContext<((block: RenderedBlock) => ReactNode) | null>(null);
 
 const PRE =
   "my-2 overflow-x-auto rounded-md bg-muted p-3 font-mono text-sm tab-4 [&>code]:bg-transparent [&>code]:p-0 [&_.th-command]:text-primary [&_.th-comment]:text-muted-foreground [&_.th-comment]:italic [&_.th-deleted]:text-destructive [&_.th-function]:font-semibold [&_.th-heading]:font-semibold [&_.th-inserted]:text-success [&_.th-keyword]:text-primary [&_.th-literal]:text-destructive [&_.th-meta]:text-muted-foreground [&_.th-number]:text-destructive [&_.th-string]:text-success [&_.th-tag]:text-primary [&_.th-type]:font-semibold";
@@ -40,7 +39,7 @@ const PRE =
 function ComponentBlockElement(props: { "data-block": string; "data-source": string }) {
   const render = useContext(ComponentRenderer);
   if (render) {
-    const rendered = render(JSON.parse(props["data-block"]) as ComponentBlock);
+    const rendered = render(JSON.parse(props["data-block"]) as RenderedBlock);
     if (rendered !== null && rendered !== undefined) return rendered;
   }
   return (

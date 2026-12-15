@@ -1,9 +1,11 @@
-// Renders registered note components in both the PWA Read view and shared pages. Exhaustively
-// keyed by `ComponentName` from the shared registry (`src/shared/components.ts`), so adding a
-// component to the registry requires adding its renderer here.
+// Renders registered note components in the PWA Read view, and the placeholders a shared page's
+// body holds in their place. Exhaustively keyed by `ComponentName` from the shared registry
+// (`src/shared/components.ts`), so adding a component to the registry requires adding its renderer
+// here.
 import type { ReactNode } from "react";
 
-import type { ComponentBlock, ComponentName, ParsedComponent } from "@/shared/components";
+import type { ComponentName, ParsedComponent } from "@/shared/components";
+import type { SharedPlaceholder } from "@/shared/shared-placeholders";
 import { ComponentErrorCallout } from "@/web/components/notes/component-error";
 import { EmbeddedView } from "@/web/components/notes/embedded-view";
 import { FormCard } from "@/web/components/notes/form-card";
@@ -12,11 +14,10 @@ import { SharedTotalCard, TotalCard } from "@/web/components/notes/total-card";
 import { SharedEmbed } from "@/web/components/share/shared-embed";
 import type { SharedNote } from "@/web/lib/api";
 import { t } from "@/web/lib/lang";
+import type { RenderedBlock } from "@/web/lib/note-markdown";
 import { cn } from "@/web/lib/utils";
 
-type ComponentContext =
-  | { mode: "live"; canEdit: boolean; noteId: string }
-  | { mode: "shared"; note: SharedNote };
+type ComponentContext = { canEdit: boolean; noteId: string };
 
 type RendererMap = {
   [K in ComponentName]: (
@@ -26,51 +27,46 @@ type RendererMap = {
   ) => ReactNode;
 };
 
+/** The grid a `pad-row` lays its items in; wider cards when one of them is a view. */
+function Row({ hasView, children }: { hasView: boolean; children: ReactNode }) {
+  return (
+    <section
+      data-slot="pad-row"
+      aria-label={t.components.rowRegion}
+      className={cn(
+        "my-3 grid grid-cols-1 gap-3",
+        hasView
+          ? "wide:grid-cols-[repeat(auto-fit,minmax(18rem,1fr))]"
+          : "wide:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]",
+      )}
+    >
+      {children}
+    </section>
+  );
+}
+
 const RENDERERS: RendererMap = {
-  "pad-view": (component, context, nested) =>
-    context.mode === "live" ? (
-      <EmbeddedView embed={component.data} nested={nested} />
-    ) : (
-      <SharedEmbed embed={component.data} found={context.note.embeds} nested={nested} />
-    ),
-  "pad-stat": (component, context, nested) =>
-    context.mode === "live" ? (
-      <StatCard stat={component.data} nested={nested} />
-    ) : (
-      <SharedStatCard stat={component.data} found={context.note.stats} nested={nested} />
-    ),
-  "pad-total": (component, context, nested) =>
-    context.mode === "live" ? (
-      <TotalCard total={component.data} nested={nested} />
-    ) : (
-      <SharedTotalCard total={component.data} found={context.note.totals} nested={nested} />
-    ),
-  // Entries are written by people who can write, so a visitor or a read-only note shows the code.
+  "pad-view": (component, _context, nested) => (
+    <EmbeddedView embed={component.data} nested={nested} />
+  ),
+  "pad-stat": (component, _context, nested) => <StatCard stat={component.data} nested={nested} />,
+  "pad-total": (component, _context, nested) => (
+    <TotalCard total={component.data} nested={nested} />
+  ),
+  // Entries are written by people who can write, so a read-only note shows the code.
   "pad-form": (component, context, nested) =>
-    context.mode === "live" && context.canEdit && context.noteId ? (
+    context.canEdit && context.noteId ? (
       <FormCard form={component.data} host={context.noteId} nested={nested} />
     ) : null,
-  "pad-row": (component, context) => {
-    const hasView = component.data.items.some((item) => item.type === "pad-view");
-    return (
-      <section
-        data-slot="pad-row"
-        aria-label={t.components.rowRegion}
-        className={cn(
-          "my-3 grid grid-cols-1 gap-3",
-          hasView
-            ? "wide:grid-cols-[repeat(auto-fit,minmax(18rem,1fr))]"
-            : "wide:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]",
-        )}
-      >
-        {component.data.items.map((item, i) => (
-          <div key={i} className="min-w-0">
-            {renderParsed(item, context, true)}
-          </div>
-        ))}
-      </section>
-    );
-  },
+  "pad-row": (component, context) => (
+    <Row hasView={component.data.items.some((item) => item.type === "pad-view")}>
+      {component.data.items.map((item, i) => (
+        <div key={i} className="min-w-0">
+          {renderParsed(item, context, true)}
+        </div>
+      ))}
+    </Row>
+  ),
 };
 
 function renderParsed(
@@ -86,22 +82,43 @@ function renderParsed(
   return render(component, context, nested);
 }
 
-function renderBlock(block: ComponentBlock, context: ComponentContext): ReactNode {
-  if (block.status === "ok") return renderParsed(block.component, context, false);
-  // Only editors see why a block failed to parse; visitors see the plain code block fallback.
-  if (context.mode === "live" && context.canEdit)
-    return <ComponentErrorCallout name={block.name} error={block.error} />;
+/** Component renderer for the PWA Read view. */
+export const renderLiveComponent = (canEdit: boolean, noteId: string) => {
+  const context: ComponentContext = { canEdit, noteId };
+  return (block: RenderedBlock): ReactNode => {
+    if (block.status === "ok") return renderParsed(block.component, context, false);
+    // Only editors see why a block failed to parse; the others see the plain code block.
+    if (block.status === "error" && canEdit)
+      return <ComponentErrorCallout name={block.name} error={block.error} />;
+    return null;
+  };
+};
+
+// What the server resolved for a component, by its `ref`; one that isn't there shows as empty.
+function sharedLeaf(note: SharedNote, ref: number, nested: boolean): ReactNode {
+  const view = note.embeds.find((e) => e.ref === ref);
+  if (view) return <SharedEmbed found={view} nested={nested} />;
+  const stat = note.stats.find((e) => e.ref === ref);
+  if (stat) return <SharedStatCard found={stat} nested={nested} />;
+  const total = note.totals?.find((e) => e.ref === ref);
+  if (total) return <SharedTotalCard found={total} nested={nested} />;
   return null;
 }
 
-/** Component renderer for the PWA Read view. */
-export const renderLiveComponent = (canEdit: boolean, noteId: string) => {
-  const context: ComponentContext = { mode: "live", canEdit, noteId };
-  return (block: ComponentBlock) => renderBlock(block, context);
-};
+function sharedPlaceholder(note: SharedNote, p: SharedPlaceholder): ReactNode {
+  if (p.kind === "hidden") return <></>;
+  if (p.kind !== "row") return sharedLeaf(note, p.ref, false) ?? <></>;
+  return (
+    <Row hasView={p.refs.some((ref) => note.embeds.some((e) => e.ref === ref))}>
+      {p.refs.map((ref) => (
+        <div key={ref} className="min-w-0">
+          {sharedLeaf(note, ref, true)}
+        </div>
+      ))}
+    </Row>
+  );
+}
 
-/** Component renderer for a shared note page (`/s/:token`). */
-export const renderSharedComponent = (note: SharedNote) => {
-  const context: ComponentContext = { mode: "shared", note };
-  return (block: ComponentBlock) => renderBlock(block, context);
-};
+/** Component renderer for a shared note page (`/s/:token`): its placeholders, matched by `ref`. */
+export const renderSharedComponent = (note: SharedNote) => (block: RenderedBlock) =>
+  block.status === "placeholder" ? sharedPlaceholder(note, block.placeholder) : null;

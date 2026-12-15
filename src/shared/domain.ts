@@ -292,30 +292,32 @@ export type SharedListedNote = Pick<Note, "title" | "body" | "tags" | "progress"
 
 /**
  * `GET /api/shared/:token`, what a visitor sees: the note as it is now, without its tags, author or
- * history. Each embedded view (by `embedKey`, shared/embeds.ts) carries its layout and options (a
- * saved view's) and lists only the notes it shows that are shared themselves, with their tags, so
- * a board can sort them into columns; `links` holds only the `[[targets]]` that name a shared
- * note, each with its page: a visitor can't tell a note that isn't shared from one that doesn't
- * exist.
+ * history. Each component block of its body is replaced by a placeholder (shared/shared-placeholders.ts)
+ * naming what the server resolved for it by `ref`, so no search, formula or tag name of the owner's
+ * is sent. An embedded view carries its layout and its options (its view's under the block's) and
+ * lists only the notes it shows that are shared themselves, each with only the tags that view
+ * displays (its grouping, properties, sort and highlight rules) so a board can sort them into
+ * columns; `links` holds only the `[[targets]]` that name a shared note, each with its page: a
+ * visitor can't tell a note that isn't shared from one that doesn't exist.
  */
 export type SharedNote = {
   title: string;
   body: string;
   updated_at: string;
   embeds: {
-    key: string;
+    ref: number;
     /** The block's layout, else its view's; null when neither chose one. */
     layout: string | null;
-    /** Its view's layout options (LAYOUT_OPTIONS), none for a search. */
+    /** The layout options (LAYOUT_OPTIONS) the view shows with, the block's over its view's; its totals' formulas are left out. */
     options: Record<string, unknown>;
     notes: SharedListedNote[];
     /** The block's totals (or its view's) over the shared notes its search finds; null when it shows none. */
     totals?: TotalsAnswer | null;
   }[];
-  /** The `pad-total` cards (by `totalKey`, shared/components.ts), over shared notes only. */
-  totals?: { key: string; answer: TotalsAnswer | null }[];
+  /** The `pad-total` cards, over shared notes only. */
+  totals?: { ref: number; label: string | null; answer: TotalsAnswer | null }[];
   /** Counts for `pad-stat` components (including those in `pad-row`), counting shared notes only. */
-  stats: { query: string; count: number }[];
+  stats: { ref: number; label: string; count: number }[];
   links: { target: string; path: string }[];
 };
 

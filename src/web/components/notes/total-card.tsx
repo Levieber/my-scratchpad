@@ -1,4 +1,4 @@
-import { type PadTotalData, totalKey } from "@/shared/components";
+import type { PadTotalData } from "@/shared/components";
 import { type TotalsAnswer } from "@/shared/formula";
 import { TotalsList } from "@/web/components/notes/totals-line";
 import { useTotalCard } from "@/web/hooks/totals.hook";
@@ -11,15 +11,17 @@ const CARD =
   "flex min-w-0 flex-col gap-1.5 rounded-lg border border-border bg-background px-4 py-3 text-left text-base/normal";
 
 function CardBody({
-  total,
+  heading,
+  query,
   answer,
   failed = null,
 }: {
-  total: PadTotalData;
+  heading: string;
+  /** The search it counts over; a visitor isn't shown it. */
+  query: string | null;
   answer: TotalsAnswer | null;
   failed?: string | null;
 }) {
-  const heading = total.label ?? answer?.totals[0]?.name ?? total.total;
   return (
     <>
       <span className="truncate text-label font-semibold tracking-wider text-muted-foreground uppercase">
@@ -51,7 +53,9 @@ function CardBody({
           )}
         </>
       )}
-      <span className="truncate font-mono text-xs text-muted-foreground">{total.query}</span>
+      {query !== null && (
+        <span className="truncate font-mono text-xs text-muted-foreground">{query}</span>
+      )}
     </>
   );
 }
@@ -65,29 +69,32 @@ export function TotalCard({ total, nested = false }: { total: PadTotalData; nest
       aria-label={t.components.totalRegion(total.label ?? total.query)}
       className={cn(CARD, !nested && "my-3")}
     >
-      <CardBody total={total} answer={data ?? null} failed={failed} />
+      <CardBody
+        heading={total.label ?? data?.totals[0]?.name ?? total.total}
+        query={total.query}
+        answer={data ?? null}
+        failed={failed}
+      />
     </section>
   );
 }
 
-/** A `pad-total` on a shared page: the server's figures over shared notes only. */
+/** A `pad-total` on a shared page: the server's figures over shared notes only, by its `ref`. */
 export function SharedTotalCard({
-  total,
   found,
   nested = false,
 }: {
-  total: PadTotalData;
-  found: SharedNote["totals"];
+  found: NonNullable<SharedNote["totals"]>[number] | undefined;
   nested?: boolean;
 }) {
-  const answer = found?.find((f) => f.key === totalKey(total))?.answer ?? null;
+  const heading = found?.label ?? found?.answer?.totals[0]?.name ?? "";
   return (
     <section
       data-slot="pad-total"
-      aria-label={t.components.totalRegion(total.label ?? total.query)}
+      aria-label={t.components.totalRegion(heading)}
       className={cn(CARD, !nested && "my-3")}
     >
-      <CardBody total={total} answer={answer} />
+      <CardBody heading={heading} query={null} answer={found?.answer ?? null} />
     </section>
   );
 }

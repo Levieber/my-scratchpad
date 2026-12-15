@@ -1270,14 +1270,6 @@ export const statQueriesIn = (components: readonly ParsedComponent[]): string[] 
   ),
 ];
 
-/** What identifies a `pad-total`, so what a server found for a block matches the block as drawn. */
-export const totalKey = ({ query, total, group, tz }: PadTotalData) =>
-  JSON.stringify([query, total, group ?? null, tz ?? null]);
-
-/** Every `pad-total` of a list of parsed components, in order. */
-export const totalsIn = (components: readonly ParsedComponent[]): PadTotalData[] =>
-  leafComponents(components).flatMap((c) => (c.type === "pad-total" ? [c.data] : []));
-
 /** Renders the component registry as markdown (for `/llms.txt` and `pad components`). */
 export function formatComponentsMarkdown(catalog: ComponentsCatalog = componentsCatalog()): string {
   const sections = catalog.components.map((c) => {

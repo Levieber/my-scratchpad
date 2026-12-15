@@ -429,6 +429,8 @@ export const web = {
     failed: "Something went wrong. Try reloading the page.",
     leftOut:
       "Some notes this one links to or shows aren't shared. Ask whoever sent you this link to share them too.",
+    /** The name of an embedded view on a shared page, which is not told its search. */
+    embeddedView: "Embedded view",
     viewNotShared: "This view's notes aren't shared.",
     notShared: "(not shared)",
   },
