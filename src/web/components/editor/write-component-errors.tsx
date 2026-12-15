@@ -1,10 +1,13 @@
-import { useMemo } from "react";
+import { AlertTriangleIcon, ChevronDownIcon } from "lucide-react";
+import { useMemo, useState } from "react";
 
 import { type BodyComponentError, componentErrorsInBody } from "@/shared/components";
-import { ComponentErrorCallout } from "@/web/components/notes/component-error";
+import { describeComponentError } from "@/web/components/notes/component-error";
+import { DisclosureButton } from "@/web/components/shell/disclosure-button";
 import { QuietButton } from "@/web/components/shell/quiet";
 import { bodyRef } from "@/web/hooks/focus";
 import { t } from "@/web/lib/lang";
+import { cn } from "@/web/lib/utils";
 
 function jumpToLine(entry: BodyComponentError) {
   const el = bodyRef.current;
@@ -15,30 +18,64 @@ function jumpToLine(entry: BodyComponentError) {
   el.scrollTop = Math.max(0, (entry.line - 1) * lineHeight - el.clientHeight / 3);
 }
 
-/** Live component parse errors shown at the bottom of Write mode with jump-to-line actions. */
+/** Collapsible live component-error tray at the bottom of Write mode with jump-to-line actions. */
 export function WriteComponentErrors({ value }: { value: string }) {
   const errors = useMemo(() => componentErrorsInBody(value), [value]);
+  const [open, setOpen] = useState(true);
   if (!errors.length) return null;
+  const label = t.components.errorCount(errors.length);
   return (
-    <div className="flex max-h-[30dvh] flex-none flex-col gap-2 overflow-y-auto border-t border-border px-6 py-2.5 max-wide:px-3.5">
-      {errors.map((entry, i) => (
-        <ComponentErrorCallout
-          key={`${entry.name}-${entry.line}-${i}`}
-          name={entry.name}
-          error={entry.error}
-          line={entry.line}
-          snippet={entry.lineText}
-          action={
-            <QuietButton
-              className="shrink-0 font-medium text-destructive"
-              onClick={() => jumpToLine(entry)}
+    <section
+      data-slot="pad-component-errors"
+      aria-label={label}
+      className="flex-none rounded-b-lg border-t border-destructive/30 bg-diff-del"
+    >
+      <div className="flex items-center px-5 py-1 max-wide:px-3">
+        <DisclosureButton
+          size="xs"
+          aria-expanded={open}
+          onClick={() => setOpen((was) => !was)}
+          className="-ml-2 min-w-0 gap-1.5 font-semibold text-destructive"
+        >
+          <AlertTriangleIcon className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className="truncate">{label}</span>
+          <ChevronDownIcon
+            className={cn("size-3.5 shrink-0 transition-transform", !open && "-rotate-90")}
+            aria-hidden="true"
+          />
+        </DisclosureButton>
+      </div>
+      {open && (
+        <ul className="max-h-[28dvh] divide-y divide-destructive/15 overflow-y-auto border-t border-destructive/20">
+          {errors.map((entry, i) => (
+            <li
+              key={`${entry.name}-${entry.line}-${i}`}
+              data-slot="pad-component-error"
+              className="flex flex-col gap-1 px-5 py-2 text-xs text-destructive max-wide:px-3"
             >
-              {t.components.goToLine(entry.line)}
-            </QuietButton>
-          }
-          compact
-        />
-      ))}
-    </div>
+              <p className="min-w-0">
+                <strong className="font-semibold">
+                  {t.components.parseHeader(entry.name, entry.line)}
+                </strong>{" "}
+                <span>{describeComponentError(entry.error)}</span>
+              </p>
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                {entry.lineText && (
+                  <code className="max-w-full truncate rounded-sm bg-card px-1.5 py-0.5 font-mono text-xs text-foreground">
+                    {entry.lineText}
+                  </code>
+                )}
+                <QuietButton
+                  className="-mr-2 shrink-0 font-medium text-destructive"
+                  onClick={() => jumpToLine(entry)}
+                >
+                  {t.components.goToLine(entry.line)}
+                </QuietButton>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

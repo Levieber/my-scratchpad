@@ -119,37 +119,70 @@ describeE2E("note components", () => {
     );
   }, 30_000);
 
-  test("shows component parse errors live in Write mode and clears them when fixed", async () => {
+  test("shows multiple component parse errors in Write mode across sizes, collapses, jumps to lines and clears when fixed", async () => {
     await app.api.create({
       title: "Broken in write",
-      body: ["# Hub", "", "```pad-stat", 'label = "Blocked"', "query = #launch", "```"].join("\n"),
+      body: [
+        "# Hub",
+        "",
+        "```pad-stat",
+        'label = "Blocked"',
+        "query = #launch",
+        "```",
+        "",
+        "```pad-view v2",
+        'layout = "list"',
+        "```",
+      ].join("\n"),
     });
-    const page = await app.open(1280);
-    await openNote(page, "Broken in write");
-    await page.getByRole("tab", { name: "Write" }).click();
+    for (const width of [320, 390, 1280, 2560]) {
+      const page = await app.open(width);
+      await openNote(page, "Broken in write");
+      await page.getByRole("tab", { name: "Write" }).click();
 
-    const err = page.locator('[data-slot="pad-component-error"]');
-    await err.waitFor();
-    const errText = await err.textContent();
-    expect(errText).toContain("pad-stat");
-    expect(errText).toContain("line 5");
-    expect(errText).toContain("query = #launch");
-    expect(errText).toContain("#");
-    expect(await violations(page)).toEqual([]);
+      const toggle = page.getByRole("button", { name: "2 component errors" });
+      await toggle.waitFor();
+      const errs = page.locator('[data-slot="pad-component-error"]');
+      expect(await errs.count()).toBe(2);
+      expect(await errs.nth(0).textContent()).toContain("query = #launch");
+      expect(await errs.nth(1).textContent()).toContain('Needs "query" or "view"');
+      expect(await violations(page)).toEqual([]);
 
-    // Clicking "Go to line 5" focuses the textarea and selects the broken line.
-    await err.getByRole("button", { name: "Go to line 5" }).click();
-    const body = page.getByRole("textbox", { name: /body/i });
-    const selected = await body.evaluate((el: HTMLTextAreaElement) =>
-      el.value.slice(el.selectionStart, el.selectionEnd),
-    );
-    expect(selected).toBe("query = #launch");
+      // Collapsing keeps the count visible and hides the list; expanding brings it back.
+      await toggle.click();
+      expect(await errs.count()).toBe(0);
+      await toggle.click();
+      expect(await errs.count()).toBe(2);
 
-    // Quoting the value in Write mode clears the error immediately.
-    await body.fill(
-      ["# Hub", "", "```pad-stat", 'label = "Blocked"', 'query = "#launch"', "```"].join("\n"),
-    );
-    await eventually(async () => expect(await err.count()).toBe(0));
+      if (width === 1280) {
+        await errs.nth(0).getByRole("button", { name: "Go to line 5" }).click();
+        const body = page.getByRole("textbox", { name: /body/i });
+        const selected = await body.evaluate((el: HTMLTextAreaElement) =>
+          el.value.slice(el.selectionStart, el.selectionEnd),
+        );
+        expect(selected).toBe("query = #launch");
+
+        // Fixing both blocks in Write mode removes the error tray immediately.
+        await body.fill(
+          [
+            "# Hub",
+            "",
+            "```pad-stat",
+            'label = "Blocked"',
+            'query = "#launch"',
+            "```",
+            "",
+            "```pad-view v2",
+            'query = "#launch"',
+            'layout = "list"',
+            "```",
+          ].join("\n"),
+        );
+        await eventually(async () =>
+          expect(await page.locator('[data-slot="pad-component-errors"]').count()).toBe(0),
+        );
+      }
+    }
   }, 30_000);
 
   test("stacks pad-row vertically on phones without overflow", async () => {

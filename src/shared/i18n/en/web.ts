@@ -270,6 +270,7 @@ export const web = {
     unknownItemType: (item: number, type: string) => `Item ${item}: unknown component "${type}".`,
     statRegion: (label: string) => `Stat: ${label}`,
     rowRegion: "Component row",
+    errorCount: (n: number) => count(n, "component error", "component errors"),
     goToLine: (line: number) => `Go to line ${line}`,
   },
   query: {

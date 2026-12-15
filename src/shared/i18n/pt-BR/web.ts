@@ -269,6 +269,7 @@ export const web: typeof en = {
     unknownItemType: (item, type) => `Item ${item}: componente desconhecido "${type}".`,
     statRegion: (label) => `Indicador: ${label}`,
     rowRegion: "Linha de componentes",
+    errorCount: (n) => count(n, "erro de componente", "erros de componente"),
     goToLine: (line) => `Ir para a linha ${line}`,
   },
   query: {
