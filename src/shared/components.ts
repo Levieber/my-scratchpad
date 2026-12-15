@@ -100,11 +100,11 @@ export type ComponentsCatalog = {
 };
 
 export const COMPONENT_RULES: readonly string[] = [
-  "Write component blocks in TOML inside fenced code blocks (for example ```pad-stat or ```pad-view v2).",
+  "Write component blocks in TOML inside fenced code blocks (for example ```pad-view, ```pad-stat, or ```pad-row).",
   'In TOML, `#` starts a comment — quote text values containing `#` (for example `query = "#todo"`).',
   "Components are data the app renders: no scripts, HTML, custom styles or external addresses.",
-  "An unknown component name or a newer fence version renders as a plain code block.",
-  "Version 1 `pad-view` blocks (`key: value` lines without `v2`) continue to work as before.",
+  "Unversioned fences use the component's latest format (TOML); legacy `pad-view` `key: value` blocks continue to work.",
+  "An unknown component name or a newer explicit fence version (`vN`) renders as a plain code block.",
 ];
 
 type ParseOutcome<T> = { ok: true; data: T } | { ok: false; error: ComponentError };
@@ -288,11 +288,16 @@ function parseStatTable(table: Record<string, unknown>, item?: number): ParseOut
 
 type RegistryEntry<N extends ComponentName = ComponentName> = ComponentDoc & {
   readonly name: N;
-  /** Parses raw block source for a supported version of this component. */
+  /**
+   * Parses raw block source for a supported version of this component (`explicitVersion` is
+   * undefined when the fence omits `vN`, meaning use the component's latest default format).
+   */
   readonly parse: (
     code: string,
-    version: number,
-  ) => ParseOutcome<Extract<ParsedComponent, { type: N }>["data"]>;
+    explicitVersion: number | undefined,
+  ) =>
+    | { ok: true; version: number; data: Extract<ParsedComponent, { type: N }>["data"] }
+    | { ok: false; version: number; error: ComponentError };
   /** Parses an already-decoded TOML table when nested inside `pad-row`'s `[[items]]`. */
   readonly parseNested?: (
     table: Record<string, unknown>,
@@ -304,10 +309,10 @@ const padViewEntry: RegistryEntry<"pad-view"> = {
   name: "pad-view",
   version: 2,
   versions: [1, 2],
-  fence: "pad-view v2",
+  fence: "pad-view",
   format: "toml",
   summary:
-    "Shows live notes from a search query or saved view in any layout (list, grid, table, board, sections, pages). Version 1 (`pad-view`) uses `key: value` lines; version 2 (`pad-view v2`) uses TOML.",
+    "Shows live notes from a search query or saved view in any layout (list, grid, table, board, sections, pages). Uses TOML by default; legacy v1 `key: value` blocks continue to work.",
   nestable: true,
   fields: [
     {
@@ -383,7 +388,7 @@ const padViewEntry: RegistryEntry<"pad-view"> = {
     {
       title: "Filtered list",
       block: [
-        "```pad-view v2",
+        "```pad-view",
         'query = "#launch #status:doing"',
         'layout = "list"',
         "limit = 10",
@@ -397,7 +402,7 @@ const padViewEntry: RegistryEntry<"pad-view"> = {
     {
       title: "Status board with group limits",
       block: [
-        "```pad-view v2",
+        "```pad-view",
         'query = "#launch"',
         'layout = "board"',
         'group = "status:"',
@@ -418,15 +423,26 @@ const padViewEntry: RegistryEntry<"pad-view"> = {
       ],
     },
   ],
-  parse: (code, version) => {
-    if (version === 1) {
+  parse: (code, explicitVersion) => {
+    if (explicitVersion === 1) {
       const embed = readEmbed(code, "v1");
       return embed
-        ? { ok: true, data: embed }
-        : { ok: false, error: { kind: "missingOneOf", fields: ["query", "view"] } };
+        ? { ok: true, version: 1, data: embed }
+        : { ok: false, version: 1, error: { kind: "missingOneOf", fields: ["query", "view"] } };
     }
     const parsed = parseTomlOutcome(code);
-    return parsed.ok ? parseViewTable(parsed.data) : parsed;
+    if (parsed.ok) {
+      const validated = parseViewTable(parsed.data);
+      return validated.ok
+        ? { ok: true, version: 2, data: validated.data }
+        : { ok: false, version: 2, error: validated.error };
+    }
+    // Unversioned fence: keep legacy v1 `key: value` blocks working (disjoint from TOML `=`).
+    if (explicitVersion === undefined) {
+      const legacy = readEmbed(code, "v1");
+      if (legacy) return { ok: true, version: 1, data: legacy };
+    }
+    return { ok: false, version: 2, error: parsed.error };
   },
   parseNested: (table, item) => parseViewTable(table, item),
 };
@@ -468,7 +484,11 @@ const padStatEntry: RegistryEntry<"pad-stat"> = {
   ],
   parse: (code) => {
     const parsed = parseTomlOutcome(code);
-    return parsed.ok ? parseStatTable(parsed.data) : parsed;
+    if (!parsed.ok) return { ok: false, version: 1, error: parsed.error };
+    const validated = parseStatTable(parsed.data);
+    return validated.ok
+      ? { ok: true, version: 1, data: validated.data }
+      : { ok: false, version: 1, error: validated.error };
   },
   parseNested: (table, item) => parseStatTable(table, item),
 };
@@ -562,7 +582,11 @@ const padRowEntry: RegistryEntry<"pad-row"> = {
   ],
   parse: (code) => {
     const parsed = parseTomlOutcome(code);
-    return parsed.ok ? parseRowItems(parsed.data["items"]) : parsed;
+    if (!parsed.ok) return { ok: false, version: 1, error: parsed.error };
+    const validated = parseRowItems(parsed.data["items"]);
+    return validated.ok
+      ? { ok: true, version: 1, data: validated.data }
+      : { ok: false, version: 1, error: validated.error };
   },
 };
 
@@ -585,8 +609,8 @@ export const componentsCatalog = (): ComponentsCatalog => ({
 
 /**
  * Parses a fenced code block if `lang` names a registered component at a supported fence version.
- * Unknown languages and newer/malformed versions answer `{ status: "unknown" }` so they render as
- * ordinary code blocks.
+ * An unversioned fence uses the component's latest default format; an explicit newer/malformed
+ * version or unknown component answers `{ status: "unknown" }` so it renders as a code block.
  */
 export function parseComponentBlock(
   lang: string | undefined,
@@ -596,13 +620,18 @@ export function parseComponentBlock(
   if (!lang) return { status: "unknown" };
   const entry = BY_NAME.get(lang);
   if (!entry) return { status: "unknown" };
-  const version = embedVersion(meta);
-  if (Number.isNaN(version) || !entry.versions.includes(version)) return { status: "unknown" };
-  const parsed = entry.parse(code, version);
-  if (!parsed.ok) return { status: "error", name: entry.name, version, error: parsed.error };
+  const explicitVersion = meta?.trim() ? embedVersion(meta) : undefined;
+  if (
+    explicitVersion !== undefined &&
+    (Number.isNaN(explicitVersion) || !entry.versions.includes(explicitVersion))
+  )
+    return { status: "unknown" };
+  const parsed = entry.parse(code, explicitVersion);
+  if (!parsed.ok)
+    return { status: "error", name: entry.name, version: parsed.version, error: parsed.error };
   return {
     status: "ok",
-    component: { type: entry.name, version, data: parsed.data } as ParsedComponent,
+    component: { type: entry.name, version: parsed.version, data: parsed.data } as ParsedComponent,
   };
 }
 

@@ -38,7 +38,7 @@ describeE2E("note components", () => {
         'query = "#launch #status:done"',
         "```",
         "",
-        "```pad-view v2",
+        "```pad-view",
         'query = "#launch #status:doing"',
         'layout = "list"',
         "```",

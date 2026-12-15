@@ -216,12 +216,12 @@ describe("docs/clients.md: view options", () => {
     }
   });
 
-  test("a pad-view v2 TOML block sets every view option", () => {
+  test("a TOML pad-view block (unversioned default) sets every view option", () => {
     for (const [option, , cell] of rows) {
       const field = quoted(option!)[0]!;
       if (refusal(cell!)) continue;
       const toml = TOML_BLOCKS[field] ?? "";
-      const parsed = parseComponentBlock("pad-view", "v2", `query = "x"\n${toml}`);
+      const parsed = parseComponentBlock("pad-view", undefined, `query = "x"\n${toml}`);
       expect([field, parsed.status]).toEqual([field, "ok"]);
       if (parsed.status !== "ok" || parsed.component.type !== "pad-view") continue;
       const [name, key] = field.split(".") as [string, string | undefined];

@@ -38,9 +38,9 @@ export const PAD_EXTENSIONS: readonly { since: number; syntax: string; meaning: 
   },
   {
     since: 7,
-    syntax: "```pad-view v2 / ```pad-stat / ```pad-row",
+    syntax: "```pad-view / ```pad-stat / ```pad-row",
     meaning:
-      'TOML component blocks from the shared component registry (`GET /api/components`): `pad-view v2` (notes of a search or saved view in TOML; v1 `key: value` blocks keep working), `pad-stat` (a `label` and the count of a `query`), and `pad-row` (components side by side as `[[items]]`, stacked on phones); `#` starts a TOML comment so values containing `#` must be quoted (`query = "#todo"`); unknown components or newer versions render as code blocks',
+      'TOML component blocks from the shared component registry (`GET /api/components`): `pad-view` (notes of a search or saved view in TOML by default; legacy v1 `key: value` blocks keep working), `pad-stat` (a `label` and the count of a `query`), and `pad-row` (components side by side as `[[items]]`, stacked on phones); `#` starts a TOML comment so values containing `#` must be quoted (`query = "#todo"`); unknown components or newer explicit versions (`vN`) render as code blocks',
   },
 ];
 

@@ -38,7 +38,7 @@ describe("component registry", () => {
     }
   });
 
-  test("parses pad-view v1 as before and pad-view v2 in TOML", () => {
+  test("parses unversioned pad-view in TOML by default, keeps legacy v1 key: value working, and accepts explicit v1/v2", () => {
     const v1 = parseComponentBlock("pad-view", undefined, "query: #todo\nlayout: grid\nlimit: 5");
     expect(v1).toEqual({
       status: "ok",
@@ -49,9 +49,19 @@ describe("component registry", () => {
       },
     });
 
-    const v2 = parseComponentBlock(
+    const explicitV1 = parseComponentBlock("pad-view", "v1", "query: #todo");
+    expect(explicitV1).toEqual({
+      status: "ok",
+      component: {
+        type: "pad-view",
+        version: 1,
+        data: { query: "#todo", limit: EMBED_LIMITS.default },
+      },
+    });
+
+    const unversionedToml = parseComponentBlock(
       "pad-view",
-      "v2",
+      undefined,
       [
         'query = "#launch #status:doing"',
         'layout = "board"',
@@ -67,7 +77,7 @@ describe("component registry", () => {
         "latest = 10",
       ].join("\n"),
     );
-    expect(v2).toEqual({
+    expect(unversionedToml).toEqual({
       status: "ok",
       component: {
         type: "pad-view",
@@ -85,8 +95,8 @@ describe("component registry", () => {
         },
       },
     });
-    if (v2.status === "ok" && v2.component.type === "pad-view") {
-      expect(embedOptions(v2.component.data)).toEqual({
+    if (unversionedToml.status === "ok" && unversionedToml.component.type === "pad-view") {
+      expect(embedOptions(unversionedToml.component.data)).toEqual({
         groupBy: {
           by: "prefix",
           prefix: "status:",
@@ -98,6 +108,16 @@ describe("component registry", () => {
         groups: { doing: { limit: 2 }, done: { latest: 10 } },
       });
     }
+
+    const explicitV2 = parseComponentBlock("pad-view", "v2", 'query = "#launch"');
+    expect(explicitV2).toEqual({
+      status: "ok",
+      component: {
+        type: "pad-view",
+        version: 2,
+        data: { query: "#launch", limit: EMBED_LIMITS.default },
+      },
+    });
   });
 
   test("clamps pad-view v2 limit and preserves forward-compatible unknown keys", () => {
@@ -191,6 +211,14 @@ describe("component registry", () => {
       name: "pad-stat",
       version: 1,
       error: { kind: "toml", line: 2, unquotedHash: true },
+    });
+
+    const viewHashErr = parseComponentBlock("pad-view", undefined, "query = #todo");
+    expect(viewHashErr).toMatchObject({
+      status: "error",
+      name: "pad-view",
+      version: 2,
+      error: { kind: "toml", line: 1, unquotedHash: true },
     });
 
     const missingLabel = parseComponentBlock("pad-stat", undefined, 'query = "#todo"');

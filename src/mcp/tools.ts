@@ -438,7 +438,7 @@ const RestoreView = tool(
 
 const Components = Tool.make("scratchpad_components", {
   description:
-    "List the components a note body can embed (pad-view v2, pad-stat, pad-row), with their TOML rules, fields, canonical examples and sample data.",
+    "List the components a note body can embed (pad-view, pad-stat, pad-row), with their TOML rules, fields, canonical examples and sample data.",
   success: Schema.Unknown,
   failure: ApiError,
 })
