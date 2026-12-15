@@ -129,7 +129,7 @@ describeE2E("the page a note is under", () => {
 
     const visitor = await (await app.context(390)).newPage();
     await visitor.goto(s.path);
-    const shown = visitor.getByRole("region", { name: "Embedded view: #trip" });
+    const shown = visitor.getByRole("region", { name: "Embedded view" });
     await shown.getByRole("link", { name: "Tram 28" }).waitFor();
     expect(await shown.getByText("Lisbon").count()).toBe(0);
   }, 25_000);

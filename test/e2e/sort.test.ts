@@ -107,7 +107,8 @@ describeE2E("sort", () => {
 
   test("an embedded view and a shared page have the control too, ordering their own notes", async () => {
     const notes = await seed("sorte");
-    const block = "```pad-view\nquery: #sorte\nlayout: list\n```";
+    // A visitor is only sent the properties the view shows, so only those can be sorted by.
+    const block = '```pad-view v2\nquery = "#sorte"\nlayout = "list"\nproperties = ["due"]\n```';
     const note = await app.api.create({ title: "Sort home", body: `# Sort home\n\n${block}` });
     const page = await app.open(1280);
     await openNote(page, "Sort home");
@@ -129,7 +130,7 @@ describeE2E("sort", () => {
     const { share: s } = await app.api.share(note.id);
     const visitor = await (await app.context(1280)).newPage();
     await visitor.goto(s.path);
-    const shown = visitor.getByRole("region", { name: "Embedded view: #sorte" });
+    const shown = visitor.getByRole("region", { name: "Embedded view" });
     await shown.getByRole("button", { name: /^Sort/ }).click();
     await visitor
       .getByRole("dialog", { name: "Sort order" })
