@@ -1,8 +1,8 @@
+// The shapes the API speaks, as Effect Schemas: the server decodes requests and rows with them, and
+// every client (the PWA included, type-only) shares the types derived from them.
 import * as Schema from "effect/Schema";
 
 import { ACTIVITY_ACTIONS } from "./activity";
-// The shapes the API speaks, as Effect Schemas: the server decodes requests and rows with them, and
-// every client (the PWA included, type-only) shares the types derived from them.
 import type { TotalsAnswer } from "./formula";
 import { NOTE_ID } from "./ids";
 import {

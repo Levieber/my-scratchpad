@@ -138,6 +138,28 @@ describe("arithmetic", () => {
     expect(fail("1 + brl 1").message).toContain("Can't use +");
   });
 
+  test("money divides exactly, however large", () => {
+    expect(run("sum(amount) / 3", notes(["amount:brl3000000000"]))).toEqual({
+      type: "money",
+      amounts: [{ currency: "brl", amount: "1000000000.00" }],
+    });
+  });
+
+  test("an average counts each currency's own notes", () => {
+    expect(run("avg(amount)", notes(["amount:brl10"], ["amount:usd20"]))).toEqual({
+      type: "money",
+      amounts: [
+        { currency: "brl", amount: "10.00" },
+        { currency: "usd", amount: "20.00" },
+      ],
+    });
+  });
+
+  test("comparisons of conditions compare their truth", () => {
+    expect(run("if((1 > 0) == (2 > 3), 1, 2)", [])).toEqual({ type: "number", number: 2 });
+    expect(run("if((1 > 0) == (2 > 1), 1, 2)", [])).toEqual({ type: "number", number: 1 });
+  });
+
   test("dividing by zero is nothing", () => {
     expect(run("1 / 0", [])).toEqual({ type: "none" });
   });

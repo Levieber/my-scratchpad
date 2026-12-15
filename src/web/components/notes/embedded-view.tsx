@@ -90,6 +90,7 @@ function Shown({
             roomy: false,
             compact: true,
             query,
+            unscoped: true,
             ...(embed.tz && { zone: embed.tz }),
             columns: TABLE_COLUMNS,
             options,

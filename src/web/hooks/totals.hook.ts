@@ -15,18 +15,20 @@ import { keys, POLL_MS } from "@/web/lib/queries";
  * by tags or checklist has only the overall.
  */
 export function useViewTotals(grouped: boolean) {
-  const { query, options, totals, zone } = useLayoutSettings();
-  const { space } = useSearch();
+  const { query, options, totals, zone, unscoped } = useLayoutSettings();
+  // An embedded view lists its notes in every Space, so its totals count them in every Space too.
+  const space = useSearch().space;
+  const scope = unscoped ? null : space;
   const lines = readTotalLines(options.get("totals"));
   const by = grouped ? readGroupBy(options.get("groupBy")) : null;
   const group =
     by?.by === "prefix" ? by.prefix : by?.by === "month" ? `month:${by.property}` : null;
   const { data, error } = useQuery({
-    queryKey: keys.totals(query ?? "", space, lines, group, zone ?? null),
+    queryKey: keys.totals(query ?? "", scope, lines, group, zone ?? null),
     queryFn:
       totals !== undefined || query === undefined || lines.length === 0
         ? skipToken
-        : () => api.totals(query, space, lines, group, zone),
+        : () => api.totals(query, scope, lines, group, zone),
     refetchInterval: POLL_MS,
   });
   // A place that was given its totals (a shared page) never asks.

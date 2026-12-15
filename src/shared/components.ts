@@ -1,4 +1,3 @@
-import { type Embed, EMBED_LIMITS, embedVersion, readEmbed } from "./embeds";
 // The shared component registry: every component a note body can embed, its supported versions,
 // TOML schema, canonical examples, and parser. The PWA, shared pages, `GET /api/components`,
 // `GET /llms.txt`, `pad components`, and MCP all read this registry so adding a component is one
@@ -6,6 +5,7 @@ import { type Embed, EMBED_LIMITS, embedVersion, readEmbed } from "./embeds";
 //
 // Components are pure data the app renders: no scripts, HTML, custom styles or external addresses.
 // Blocks use TOML (`pad-view` v1 keeps its legacy `key: value` format for existing notes).
+import { type Embed, EMBED_LIMITS, embedVersion, readEmbed } from "./embeds";
 import { FormulaError, parseGroup, parseTotal } from "./formula";
 import {
   type GroupRules,

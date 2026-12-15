@@ -99,6 +99,14 @@ const scaled = (minor: bigint, factor: number, span: Span) => {
   return roundDiv(minor * BigInt(Math.round(factor * 1e9)), SCALE);
 };
 
+/** Money divided by a number, exactly to the minor unit: never through `1 / divisor`, which drifts. */
+const divided = (minor: bigint, divisor: number, span: Span) => {
+  if (!Number.isFinite(divisor)) throw new FormulaError("The number is too large", span);
+  const scaledDivisor = BigInt(Math.round(divisor * 1e9));
+  if (scaledDivisor === 0n) throw new FormulaError("The number is too small to divide by", span);
+  return roundDiv(minor * SCALE, scaledDivisor);
+};
+
 // ---------------------------------------------------------------- values
 
 type Money = ReadonlyMap<string, bigint>;
@@ -378,9 +386,16 @@ function validate(expr: Expr, inRow: boolean, inTotal: boolean): void {
 
 /** A formula's text as a tree, or a FormulaError saying where it is wrong. */
 export function parseFormula(source: string): Expr {
-  const expr = new Reader(tokenize(source)).formula();
-  validate(expr, false, false);
-  return expr;
+  try {
+    const expr = new Reader(tokenize(source)).formula();
+    validate(expr, false, false);
+    return expr;
+  } catch (error) {
+    // Thousands of nested parentheses overflow the stack: a formula that doesn't read, not a crash.
+    if (error instanceof RangeError)
+      throw new FormulaError("The formula is nested too deeply", { start: 0, end: source.length });
+    throw error;
+  }
 }
 
 /** A named total as a view stores it: `Spent = abs(sum(amount))`, or just the formula. */
@@ -484,7 +499,11 @@ export function groupKeys(row: Row, group: TotalGroup): (string | null)[] {
 export function groupRows<R extends Row>(rows: readonly R[], group: TotalGroup) {
   const byKey = new Map<string | null, R[]>();
   for (const row of rows)
-    for (const key of groupKeys(row, group)) byKey.set(key, [...(byKey.get(key) ?? []), row]);
+    for (const key of groupKeys(row, group)) {
+      const members = byKey.get(key);
+      if (members) members.push(row);
+      else byKey.set(key, [row]);
+    }
   return [...byKey]
     .map(([key, members]) => ({ key, rows: members }))
     .toSorted((a, b) =>
@@ -583,7 +602,7 @@ function arithmetic(op: BinOp, a: V, b: V, span: Span): V {
   if (a.k === "money" && b.k === "num" && (op === "*" || op === "/")) {
     if (op === "/" && b.n === 0) return null;
     return money(
-      [...a.m].map(([c, m]) => [c, op === "*" ? scaled(m, b.n, span) : scaled(m, 1 / b.n, span)]),
+      [...a.m].map(([c, m]) => [c, op === "*" ? scaled(m, b.n, span) : divided(m, b.n, span)]),
     );
   }
   if (a.k === "num" && b.k === "money" && op === "*")
@@ -618,6 +637,8 @@ function comparison(op: BinOp, a: V, b: V, span: Span): V {
     sign = x! < y! ? -1 : x! > y! ? 1 : 0;
   } else if (a.k === "money" && b.k === "num") sign = Math.sign(unitsOf(a.m) - b.n);
   else if (a.k === "num" && b.k === "money") sign = Math.sign(a.n - unitsOf(b.m));
+  else if (a.k === "bool" && b.k === "bool" && (op === "==" || op === "!="))
+    sign = a.b === b.b ? 0 : 1;
   else if (op === "==" || op === "!=") sign = a.k === b.k ? 0 : 1;
   else throw new FormulaError(`Can't compare ${typeName(a)} with ${typeName(b)}`, span);
   const result =
@@ -660,10 +681,16 @@ function aggregate(name: string, values: V[], span: Span): V {
   if (kinds.has("date")) throw new FormulaError(`${name}() doesn't add dates`, span);
   if (kinds.has("money")) {
     const total = new Map<string, bigint>();
+    const counts = new Map<string, bigint>();
     for (const v of present)
-      if (v.k === "money") for (const [c, m] of v.m) total.set(c, (total.get(c) ?? 0n) + m);
+      if (v.k === "money")
+        for (const [c, m] of v.m) {
+          total.set(c, (total.get(c) ?? 0n) + m);
+          counts.set(c, (counts.get(c) ?? 0n) + 1n);
+        }
     if (name === "sum") return { k: "money", m: total };
-    return money([...total].map(([c, m]) => [c, roundDiv(m, BigInt(present.length))]));
+    // Each currency averages over its own notes, not over every note with money.
+    return money([...total].map(([c, m]) => [c, roundDiv(m, counts.get(c)!)]));
   }
   const sum = present.reduce((n, v) => n + (v.k === "num" ? v.n : 0), 0);
   if (name === "sum") return { k: "num", n: sum };
@@ -754,7 +781,10 @@ function call(expr: Expr & { t: "call" }, scope: Scope): V {
         rows = rows.filter((row) => {
           const text = rawValue(row.tags, match);
           if (text === null) return group.key === null;
-          return (group.by.by === "month" ? text.slice(0, 7) : text) === group.key;
+          // A month group holds only real dates; any other text is in the group of none.
+          if (group.by.by === "month")
+            return (/^\d{4}-\d{2}-\d{2}$/.test(text) ? text.slice(0, 7) : null) === group.key;
+          return text === group.key;
         });
       }
       return evaluate(second!, { ctx: { ...scope.ctx, rows, all: rows }, rows });

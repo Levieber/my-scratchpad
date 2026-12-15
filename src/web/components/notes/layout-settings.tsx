@@ -51,6 +51,8 @@ export type LayoutSettings = (
    * shared notes only); left out where the app asks for them itself.
    */
   totals?: TotalsAnswer | null;
+  /** Its search reads every Space, not the one the app has open (an embedded view's). */
+  unscoped?: boolean;
   /** The zone its relative dates are read in, when its block fixes one. */
   zone?: string;
   /** The table's columns, in order. */

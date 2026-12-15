@@ -211,11 +211,16 @@ function groupOf(group: string | undefined, columns: string[] | undefined, hide:
  * to the block as the renderer reads it (a shared note's embeds). Two blocks asking for the same
  * show the same notes, so they may share a key.
  */
-export const embedKey = (embed: Pick<Embed, "query" | "view" | "limit" | "totals" | "tz">) =>
+export const embedKey = (
+  embed: Pick<Embed, "query" | "view" | "limit" | "totals" | "tz" | "group">,
+) =>
   JSON.stringify([
     embed.view ?? null,
     embed.query ?? null,
     embed.limit,
-    // Only a block that asks for them, so the keys of every older block stay as they were.
-    ...(embed.totals || embed.tz ? [embed.totals ?? null, embed.tz ?? null] : []),
+    // Only a block that asks for them, so the keys of every older block stay as they were. The
+    // grouping is part of it because a block's totals follow it (one answer for each group).
+    ...(embed.totals || embed.tz || embed.group
+      ? [embed.totals ?? null, embed.tz ?? null, embed.group ?? null]
+      : []),
   ]);

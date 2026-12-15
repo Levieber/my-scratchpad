@@ -47,8 +47,10 @@ export const ERROR_MESSAGES = {
 
 export type ErrorCode = keyof typeof ERROR_MESSAGES;
 
-/** `rule` and `params` name what `message` says beyond the code (shared/rules.ts). */
-/** `position` is where in a formula the error is (`invalidFormula`), counted in characters. */
+/**
+ * `rule` and `params` name what `message` says beyond the code (shared/rules.ts); `position` is
+ * where in a formula the error is (`invalidFormula`), counted in characters.
+ */
 export type ErrorBody = Said & { error: ErrorCode; message: string; position?: number };
 
 export const ERROR_CODES = Object.keys(ERROR_MESSAGES);
