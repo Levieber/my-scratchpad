@@ -1,0 +1,647 @@
+// The shared component registry: every component a note body can embed, its supported versions,
+// TOML schema, canonical examples, and parser. The PWA, shared pages, `GET /api/components`,
+// `GET /llms.txt`, `pad components`, and MCP all read this registry so adding a component is one
+// entry here plus its renderer.
+//
+// Components are pure data the app renders: no scripts, HTML, custom styles or external addresses.
+// Blocks use TOML (`pad-view` v1 keeps its legacy `key: value` format for existing notes).
+import { type Embed, EMBED_LIMITS, embedVersion, readEmbed } from "./embeds";
+import { type GroupRules, isObject, isTableColumn, LAYOUT_KEYS, TABLE_COLUMNS } from "./layouts";
+import { DIALECT_VERSION } from "./markdown";
+import { parseToml } from "./toml";
+
+export type PadViewData = Embed;
+
+export type PadStatData = {
+  label: string;
+  query: string;
+};
+
+export type NestableComponent =
+  | { type: "pad-view"; version: number; data: PadViewData }
+  | { type: "pad-stat"; version: number; data: PadStatData };
+
+export type PadRowData = {
+  items: NestableComponent[];
+};
+
+export type ParsedComponent =
+  | NestableComponent
+  | { type: "pad-row"; version: number; data: PadRowData };
+
+export type ComponentName = ParsedComponent["type"];
+
+export const COMPONENT_NAMES = [
+  "pad-view",
+  "pad-stat",
+  "pad-row",
+] as const satisfies readonly ComponentName[];
+
+export type ComponentError =
+  | {
+      kind: "toml";
+      line?: number | undefined;
+      column?: number | undefined;
+      detail: string;
+      unquotedHash?: boolean | undefined;
+    }
+  | { kind: "missingField"; field: string; item?: number | undefined }
+  | { kind: "missingOneOf"; fields: readonly [string, string]; item?: number | undefined }
+  | { kind: "invalidField"; field: string; expected: string; item?: number | undefined }
+  | { kind: "emptyItems" }
+  | { kind: "nestedRow"; item: number }
+  | { kind: "unknownItemType"; itemType: string; item: number };
+
+export type ComponentBlock =
+  | { status: "ok"; component: ParsedComponent }
+  | { status: "error"; name: ComponentName; version: number; error: ComponentError };
+
+export type ComponentBlockResult = { status: "unknown" } | ComponentBlock;
+
+export type ComponentFieldSpec = {
+  readonly name: string;
+  readonly type: string;
+  readonly required: boolean;
+  readonly description: string;
+  readonly values?: readonly string[];
+  readonly default?: string | number | boolean;
+};
+
+export type ComponentExample = {
+  readonly title: string;
+  /** Complete fenced markdown block ready to paste into a note. */
+  readonly block: string;
+  /** Optional sample notes illustrating what the component queries against. */
+  readonly sample_data?: readonly { readonly title: string; readonly tags: readonly string[] }[];
+};
+
+export type ComponentDoc = {
+  readonly name: ComponentName;
+  /** Current recommended version of the component. */
+  readonly version: number;
+  /** All fence versions supported by this app. */
+  readonly versions: readonly number[];
+  /** Fence info string for the latest version (e.g. `pad-view v2`, `pad-stat`, `pad-row`). */
+  readonly fence: string;
+  /** Syntax used by the latest version. */
+  readonly format: "toml";
+  readonly summary: string;
+  /** Whether the component can be nested inside `pad-row`'s `[[items]]`. */
+  readonly nestable: boolean;
+  readonly fields: readonly ComponentFieldSpec[];
+  readonly examples: readonly ComponentExample[];
+};
+
+export type ComponentsCatalog = {
+  readonly dialect_version: number;
+  readonly format: "toml";
+  readonly rules: readonly string[];
+  readonly components: readonly ComponentDoc[];
+};
+
+export const COMPONENT_RULES: readonly string[] = [
+  "Write component blocks in TOML inside fenced code blocks (for example ```pad-stat or ```pad-view v2).",
+  'In TOML, `#` starts a comment — quote text values containing `#` (for example `query = "#todo"`).',
+  "Components are data the app renders: no scripts, HTML, custom styles or external addresses.",
+  "An unknown component name or a newer fence version renders as a plain code block.",
+  "Version 1 `pad-view` blocks (`key: value` lines without `v2`) continue to work as before.",
+];
+
+type ParseOutcome<T> = { ok: true; data: T } | { ok: false; error: ComponentError };
+
+const nonEmptyString = (value: unknown): string | null =>
+  typeof value === "string" && value.trim() ? value.trim() : null;
+
+const positiveInt = (value: unknown): number | null =>
+  typeof value === "number" && Number.isInteger(value) && value >= 1 ? value : null;
+
+const invalid = (field: string, expected: string, item?: number): ParseOutcome<never> => ({
+  ok: false,
+  error: { kind: "invalidField", field, expected, ...(item !== undefined && { item }) },
+});
+
+function parseTomlOutcome(code: string): ParseOutcome<Record<string, unknown>> {
+  const parsed = parseToml(code);
+  if (parsed.ok) return { ok: true, data: parsed.value };
+  return {
+    ok: false,
+    error: {
+      kind: "toml",
+      detail: parsed.error.message,
+      ...(parsed.error.line !== undefined && { line: parsed.error.line }),
+      ...(parsed.error.column !== undefined && { column: parsed.error.column }),
+      ...(parsed.error.unquotedHash && { unquotedHash: true }),
+    },
+  };
+}
+
+function parseSortValue(raw: unknown, item?: number): ParseOutcome<Embed["sort"]> {
+  if (raw === undefined) return { ok: true, data: undefined };
+  if (typeof raw !== "string")
+    return invalid(
+      "sort",
+      `a column name (${TABLE_COLUMNS.join(", ")}) with optional "desc"`,
+      item,
+    );
+  const parts = raw.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const [by, order, extra] = parts;
+  if (
+    !isTableColumn(by) ||
+    extra !== undefined ||
+    (order !== undefined && order !== "asc" && order !== "desc")
+  )
+    return invalid("sort", `"<column>" or "<column> desc" (${TABLE_COLUMNS.join(", ")})`, item);
+  return { ok: true, data: { by, desc: order === "desc" } };
+}
+
+function parseGroupsValue(raw: unknown, item?: number): ParseOutcome<Embed["groups"]> {
+  if (raw === undefined) return { ok: true, data: undefined };
+  if (!isObject(raw)) return invalid("groups", "a table of group rules", item);
+  const out: Record<string, GroupRules> = {};
+  for (const [key, entry] of Object.entries(raw)) {
+    const group = key.replace(/^#/, "").trim().toLowerCase();
+    if (!group) continue;
+    if (!isObject(entry))
+      return invalid(`groups.${key}`, "a table with optional limit and latest integers", item);
+    const rules: GroupRules = {};
+    if (entry["limit"] !== undefined) {
+      const n = positiveInt(entry["limit"]);
+      if (n === null) return invalid(`groups.${key}.limit`, "a positive integer", item);
+      rules.limit = n;
+    }
+    if (entry["latest"] !== undefined) {
+      const n = positiveInt(entry["latest"]);
+      if (n === null) return invalid(`groups.${key}.latest`, "a positive integer", item);
+      rules.latest = n;
+    }
+    if (rules.limit !== undefined || rules.latest !== undefined) out[group] = rules;
+  }
+  return { ok: true, data: Object.keys(out).length ? out : undefined };
+}
+
+/** Validates a TOML table for `pad-view v2` (also used for `type = "pad-view"` inside `pad-row`). */
+function parseViewTable(table: Record<string, unknown>, item?: number): ParseOutcome<PadViewData> {
+  if (table["query"] !== undefined && typeof table["query"] !== "string")
+    return invalid("query", "a quoted string", item);
+  if (table["view"] !== undefined && typeof table["view"] !== "string")
+    return invalid("view", "a quoted string", item);
+  const query = nonEmptyString(table["query"]) ?? undefined;
+  const view = nonEmptyString(table["view"]) ?? undefined;
+  if (!query && !view)
+    return {
+      ok: false,
+      error: {
+        kind: "missingOneOf",
+        fields: ["query", "view"],
+        ...(item !== undefined && { item }),
+      },
+    };
+
+  let limit: number = EMBED_LIMITS.default;
+  if (table["limit"] !== undefined) {
+    const n = positiveInt(table["limit"]);
+    if (n === null) return invalid("limit", `a positive integer (1–${EMBED_LIMITS.most})`, item);
+    limit = Math.min(n, EMBED_LIMITS.most);
+  }
+
+  let layout: string | undefined;
+  if (table["layout"] !== undefined) {
+    if (typeof table["layout"] !== "string" || !table["layout"].trim())
+      return invalid("layout", `a layout name (${LAYOUT_KEYS.join(", ")})`, item);
+    layout = table["layout"].trim();
+  }
+
+  let group: string | undefined;
+  if (table["group"] !== undefined) {
+    if (typeof table["group"] !== "string" || !table["group"].trim())
+      return invalid("group", 'a tag prefix, "tags", or "checklist"', item);
+    group = table["group"].trim().toLowerCase();
+  }
+
+  let columns: string[] | undefined;
+  if (table["columns"] !== undefined) {
+    if (!Array.isArray(table["columns"]) || !table["columns"].every((c) => typeof c === "string"))
+      return invalid("columns", "an array of strings", item);
+    const cleaned = table["columns"]
+      .map((c) => c.trim().replace(/^#/, "").toLowerCase())
+      .filter(Boolean);
+    if (cleaned.length) columns = cleaned;
+  }
+
+  let none: "hide" | "show" | undefined;
+  if (table["none"] !== undefined) {
+    const v = typeof table["none"] === "string" ? table["none"].trim().toLowerCase() : "";
+    if (v !== "hide" && v !== "show") return invalid("none", '"hide" or "show"', item);
+    none = v;
+  }
+
+  const sort = parseSortValue(table["sort"], item);
+  if (!sort.ok) return sort;
+
+  let rows: "space" | "none" | undefined;
+  if (table["rows"] !== undefined) {
+    const v = typeof table["rows"] === "string" ? table["rows"].trim().toLowerCase() : "";
+    if (v !== "space" && v !== "none") return invalid("rows", '"space" or "none"', item);
+    rows = v;
+  }
+
+  const groups = parseGroupsValue(table["groups"], item);
+  if (!groups.ok) return groups;
+
+  return {
+    ok: true,
+    data: {
+      ...(query && { query }),
+      ...(view && { view }),
+      ...(layout && { layout }),
+      limit,
+      ...(group && { group }),
+      ...(columns && { columns }),
+      ...(none && { none }),
+      ...(sort.data && { sort: sort.data }),
+      ...(rows && { rows }),
+      ...(groups.data && { groups: groups.data }),
+    },
+  };
+}
+
+/** Validates a TOML table for `pad-stat`. */
+function parseStatTable(table: Record<string, unknown>, item?: number): ParseOutcome<PadStatData> {
+  if (table["label"] === undefined)
+    return {
+      ok: false,
+      error: { kind: "missingField", field: "label", ...(item !== undefined && { item }) },
+    };
+  const label = nonEmptyString(table["label"]);
+  if (!label) return invalid("label", "a non-empty string", item);
+
+  if (table["query"] === undefined)
+    return {
+      ok: false,
+      error: { kind: "missingField", field: "query", ...(item !== undefined && { item }) },
+    };
+  const query = nonEmptyString(table["query"]);
+  if (!query) return invalid("query", "a non-empty string", item);
+
+  return { ok: true, data: { label, query } };
+}
+
+type RegistryEntry<N extends ComponentName = ComponentName> = ComponentDoc & {
+  readonly name: N;
+  /** Parses raw block source for a supported version of this component. */
+  readonly parse: (
+    code: string,
+    version: number,
+  ) => ParseOutcome<Extract<ParsedComponent, { type: N }>["data"]>;
+  /** Parses an already-decoded TOML table when nested inside `pad-row`'s `[[items]]`. */
+  readonly parseNested?: (
+    table: Record<string, unknown>,
+    item: number,
+  ) => ParseOutcome<Extract<NestableComponent, { type: N }>["data"]>;
+};
+
+const padViewEntry: RegistryEntry<"pad-view"> = {
+  name: "pad-view",
+  version: 2,
+  versions: [1, 2],
+  fence: "pad-view v2",
+  format: "toml",
+  summary:
+    "Shows live notes from a search query or saved view in any layout (list, grid, table, board, sections, pages). Version 1 (`pad-view`) uses `key: value` lines; version 2 (`pad-view v2`) uses TOML.",
+  nestable: true,
+  fields: [
+    {
+      name: "query",
+      type: "string",
+      required: false,
+      description:
+        "Search query with operators (`#tag`, `author:`, `in:`, property comparisons). Either `query` or `view` is required. Quote values containing `#`.",
+    },
+    {
+      name: "view",
+      type: "string",
+      required: false,
+      description: "Saved view name (matched ignoring case). Either `query` or `view` is required.",
+    },
+    {
+      name: "layout",
+      type: "string",
+      required: false,
+      values: LAYOUT_KEYS,
+      description: "Layout used to display the notes.",
+    },
+    {
+      name: "limit",
+      type: "integer",
+      required: false,
+      default: EMBED_LIMITS.default,
+      description: `Maximum notes shown (1–${EMBED_LIMITS.most}).`,
+    },
+    {
+      name: "group",
+      type: "string",
+      required: false,
+      description:
+        'Board/sections grouping: a tag prefix (e.g. `"status:"`), `"tags"`, or `"checklist"`.',
+    },
+    {
+      name: "columns",
+      type: "string[]",
+      required: false,
+      description: "Ordered column values or tags for the board/sections grouping.",
+    },
+    {
+      name: "none",
+      type: "string",
+      required: false,
+      values: ["hide", "show"],
+      description: "Hide or show the ungrouped column on a board/sections layout.",
+    },
+    {
+      name: "sort",
+      type: "string",
+      required: false,
+      description: `Table sort order: \`"<column>"\` or \`"<column> desc"\` (${TABLE_COLUMNS.join(", ")}).`,
+    },
+    {
+      name: "rows",
+      type: "string",
+      required: false,
+      values: ["space", "none"],
+      description:
+        'Board rows: `"space"` for one swimlane per Space, or `"none"` to clear the saved view\'s.',
+    },
+    {
+      name: "groups",
+      type: "table",
+      required: false,
+      description:
+        "Per-group rules keyed by group name (`[groups.doing]`), each with optional positive integers `limit` (WIP cap) and `latest` (show N most recent).",
+    },
+  ],
+  examples: [
+    {
+      title: "Filtered list",
+      block: [
+        "```pad-view v2",
+        'query = "#launch #status:doing"',
+        'layout = "list"',
+        "limit = 10",
+        "```",
+      ].join("\n"),
+      sample_data: [
+        { title: "Fix the onboarding bug", tags: ["launch", "status:doing"] },
+        { title: "Write the announcement post", tags: ["launch", "status:doing"] },
+      ],
+    },
+    {
+      title: "Status board with group limits",
+      block: [
+        "```pad-view v2",
+        'query = "#launch"',
+        'layout = "board"',
+        'group = "status:"',
+        'columns = ["todo", "doing", "done"]',
+        'none = "hide"',
+        "",
+        "[groups.doing]",
+        "limit = 2",
+        "",
+        "[groups.done]",
+        "latest = 5",
+        "```",
+      ].join("\n"),
+      sample_data: [
+        { title: "Update pricing page", tags: ["launch", "status:todo"] },
+        { title: "Fix the onboarding bug", tags: ["launch", "status:doing"] },
+        { title: "Set up analytics", tags: ["launch", "status:done"] },
+      ],
+    },
+  ],
+  parse: (code, version) => {
+    if (version === 1) {
+      const embed = readEmbed(code, "v1");
+      return embed
+        ? { ok: true, data: embed }
+        : { ok: false, error: { kind: "missingOneOf", fields: ["query", "view"] } };
+    }
+    const parsed = parseTomlOutcome(code);
+    return parsed.ok ? parseViewTable(parsed.data) : parsed;
+  },
+  parseNested: (table, item) => parseViewTable(table, item),
+};
+
+const padStatEntry: RegistryEntry<"pad-stat"> = {
+  name: "pad-stat",
+  version: 1,
+  versions: [1],
+  fence: "pad-stat",
+  format: "toml",
+  summary: "Displays a labelled count of notes matching a search query.",
+  nestable: true,
+  fields: [
+    {
+      name: "label",
+      type: "string",
+      required: true,
+      description: "Short label shown above the count.",
+    },
+    {
+      name: "query",
+      type: "string",
+      required: true,
+      description:
+        'Search query whose matching notes are counted. Quote values containing `#` (e.g. `query = "#launch #status:todo"`).',
+    },
+  ],
+  examples: [
+    {
+      title: "Open task count",
+      block: ["```pad-stat", 'label = "Open tasks"', 'query = "#launch #status:todo"', "```"].join(
+        "\n",
+      ),
+      sample_data: [
+        { title: "Update pricing page", tags: ["launch", "status:todo"] },
+        { title: "Prepare press kit", tags: ["launch", "status:todo"] },
+      ],
+    },
+  ],
+  parse: (code) => {
+    const parsed = parseTomlOutcome(code);
+    return parsed.ok ? parseStatTable(parsed.data) : parsed;
+  },
+  parseNested: (table, item) => parseStatTable(table, item),
+};
+
+const NESTABLE_BY_NAME: Record<
+  NestableComponent["type"],
+  RegistryEntry<NestableComponent["type"]>
+> = {
+  "pad-view": padViewEntry,
+  "pad-stat": padStatEntry,
+};
+
+function parseRowItems(raw: unknown): ParseOutcome<PadRowData> {
+  if (raw === undefined) return { ok: false, error: { kind: "emptyItems" } };
+  if (!Array.isArray(raw))
+    return {
+      ok: false,
+      error: { kind: "invalidField", field: "items", expected: "an array of [[items]] tables" },
+    };
+  if (raw.length === 0) return { ok: false, error: { kind: "emptyItems" } };
+  const items: NestableComponent[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    const index = i + 1;
+    const entry = raw[i];
+    if (!isObject(entry))
+      return {
+        ok: false,
+        error: { kind: "invalidField", field: "items", expected: "a table", item: index },
+      };
+    const itemType = nonEmptyString(entry["type"]);
+    if (!itemType)
+      return { ok: false, error: { kind: "missingField", field: "type", item: index } };
+    if (itemType === "pad-row") return { ok: false, error: { kind: "nestedRow", item: index } };
+    const spec = NESTABLE_BY_NAME[itemType as NestableComponent["type"]];
+    if (!spec?.parseNested)
+      return { ok: false, error: { kind: "unknownItemType", itemType, item: index } };
+    const parsed = spec.parseNested(entry, index);
+    if (!parsed.ok) return parsed;
+    if (spec.name === "pad-view")
+      items.push({ type: "pad-view", version: spec.version, data: parsed.data as PadViewData });
+    else items.push({ type: "pad-stat", version: spec.version, data: parsed.data as PadStatData });
+  }
+  return { ok: true, data: { items } };
+}
+
+const padRowEntry: RegistryEntry<"pad-row"> = {
+  name: "pad-row",
+  version: 1,
+  versions: [1],
+  fence: "pad-row",
+  format: "toml",
+  summary:
+    "Places nested components side by side on wide screens and stacks them vertically on phones.",
+  nestable: false,
+  fields: [
+    {
+      name: "items",
+      type: "table[]",
+      required: true,
+      description:
+        'Array of component tables (`[[items]]`). Each item sets `type` (`"pad-stat"` or `"pad-view"`) plus that component\'s TOML fields. Cannot nest another `pad-row`.',
+    },
+  ],
+  examples: [
+    {
+      title: "Metric cards side by side",
+      block: [
+        "```pad-row",
+        "[[items]]",
+        'type = "pad-stat"',
+        'label = "Open tasks"',
+        'query = "#launch #status:todo"',
+        "",
+        "[[items]]",
+        'type = "pad-stat"',
+        'label = "In progress"',
+        'query = "#launch #status:doing"',
+        "",
+        "[[items]]",
+        'type = "pad-stat"',
+        'label = "Shipped"',
+        'query = "#launch #status:done"',
+        "```",
+      ].join("\n"),
+      sample_data: [
+        { title: "Update pricing page", tags: ["launch", "status:todo"] },
+        { title: "Fix the onboarding bug", tags: ["launch", "status:doing"] },
+        { title: "Set up analytics", tags: ["launch", "status:done"] },
+      ],
+    },
+  ],
+  parse: (code) => {
+    const parsed = parseTomlOutcome(code);
+    return parsed.ok ? parseRowItems(parsed.data["items"]) : parsed;
+  },
+};
+
+const REGISTRY: readonly RegistryEntry[] = [padViewEntry, padStatEntry, padRowEntry];
+
+const BY_NAME = new Map<string, RegistryEntry>(REGISTRY.map((entry) => [entry.name, entry]));
+
+/** Public documentation for every registered component, in registry order. */
+export const COMPONENT_DOCS: readonly ComponentDoc[] = REGISTRY.map(
+  ({ parse: _parse, parseNested: _parseNested, ...doc }) => doc,
+);
+
+/** The JSON catalog answered by `GET /api/components` and read by `pad components` and MCP. */
+export const componentsCatalog = (): ComponentsCatalog => ({
+  dialect_version: DIALECT_VERSION,
+  format: "toml",
+  rules: COMPONENT_RULES,
+  components: COMPONENT_DOCS,
+});
+
+/**
+ * Parses a fenced code block if `lang` names a registered component at a supported fence version.
+ * Unknown languages and newer/malformed versions answer `{ status: "unknown" }` so they render as
+ * ordinary code blocks.
+ */
+export function parseComponentBlock(
+  lang: string | undefined,
+  meta: string | undefined,
+  code: string,
+): ComponentBlockResult {
+  if (!lang) return { status: "unknown" };
+  const entry = BY_NAME.get(lang);
+  if (!entry) return { status: "unknown" };
+  const version = embedVersion(meta);
+  if (Number.isNaN(version) || !entry.versions.includes(version)) return { status: "unknown" };
+  const parsed = entry.parse(code, version);
+  if (!parsed.ok) return { status: "error", name: entry.name, version, error: parsed.error };
+  return {
+    status: "ok",
+    component: { type: entry.name, version, data: parsed.data } as ParsedComponent,
+  };
+}
+
+/** Flattens nested components (inside `pad-row`) into leaf components in document order. */
+export function leafComponents(components: readonly ParsedComponent[]): NestableComponent[] {
+  return components.flatMap((c) => (c.type === "pad-row" ? c.data.items : [c]));
+}
+
+/** Every `pad-view` data entry in a list of parsed components (top-level or inside `pad-row`). */
+export const viewsIn = (components: readonly ParsedComponent[]): PadViewData[] =>
+  leafComponents(components).flatMap((c) => (c.type === "pad-view" ? [c.data] : []));
+
+/** Every distinct `pad-stat` search query in a list of parsed components, in order of first use. */
+export const statQueriesIn = (components: readonly ParsedComponent[]): string[] => [
+  ...new Set(
+    leafComponents(components).flatMap((c) => (c.type === "pad-stat" ? [c.data.query] : [])),
+  ),
+];
+
+/** Renders the component registry as markdown (for `/llms.txt` and `pad components`). */
+export function formatComponentsMarkdown(catalog: ComponentsCatalog = componentsCatalog()): string {
+  const sections = catalog.components.map((c) => {
+    const fields = c.fields
+      .map((f) => {
+        const req = f.required ? "required" : "optional";
+        const vals = f.values ? ` (${f.values.join(" | ")})` : "";
+        const def = f.default !== undefined ? `, default ${String(f.default)}` : "";
+        return `- \`${f.name}\` (${f.type}, ${req}${def})${vals}: ${f.description}`;
+      })
+      .join("\n");
+    const examples = c.examples
+      .map((ex) => {
+        const sample = ex.sample_data?.length
+          ? `\nSample notes: ${ex.sample_data.map((n) => `"${n.title}" (${n.tags.map((t) => `#${t}`).join(" ")})`).join("; ")}.`
+          : "";
+        return `${ex.title}:\n${ex.block}${sample}`;
+      })
+      .join("\n\n");
+    return `### \`${c.fence}\`\n${c.summary}\n\nFields:\n${fields}\n\nExamples:\n${examples}`;
+  });
+  return [...catalog.rules.map((r) => `- ${r}`), "", ...sections].join("\n");
+}

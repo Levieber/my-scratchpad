@@ -1,0 +1,210 @@
+// Note components from the shared registry in a real browser: pad-row, pad-stat, pad-view v2,
+// legacy pad-view v1, editor parse errors (including unquoted #), unknown/newer code fallback,
+// phone stacking, and shared-page filtering.
+import { expect, test } from "bun:test";
+
+import { describeE2E, eventually, openNote, poll, useApp, violations } from "@test/e2e/support";
+
+import type { ShareResult } from "@/shared/domain";
+
+describeE2E("note components", () => {
+  const app = useApp();
+
+  test("renders pad-row side by side on desktop, updates pad-stat live, shows parse errors to editors and keeps unknown/newer blocks as code", async () => {
+    await app.api.create({ title: "Fix onboarding", body: "a", tags: ["launch", "status:todo"] });
+    await app.api.create({ title: "Pricing page", body: "b", tags: ["launch", "status:todo"] });
+    await app.api.create({ title: "Write blog post", body: "c", tags: ["launch", "status:doing"] });
+    await app.api.create({ title: "Shipped item", body: "d", tags: ["launch", "status:done"] });
+
+    await app.api.create({
+      title: "Launch hub",
+      body: [
+        "# Launch hub",
+        "",
+        "```pad-row",
+        "[[items]]",
+        'type = "pad-stat"',
+        'label = "Open tasks"',
+        'query = "#launch #status:todo"',
+        "",
+        "[[items]]",
+        'type = "pad-stat"',
+        'label = "In progress"',
+        'query = "#launch #status:doing"',
+        "",
+        "[[items]]",
+        'type = "pad-stat"',
+        'label = "Shipped"',
+        'query = "#launch #status:done"',
+        "```",
+        "",
+        "```pad-view v2",
+        'query = "#launch #status:doing"',
+        'layout = "list"',
+        "```",
+        "",
+        "```pad-view",
+        "query: #launch #status:done",
+        "layout: list",
+        "```",
+        "",
+        "```pad-stat",
+        'label = "Broken"',
+        "query = #launch",
+        "```",
+        "",
+        "```pad-future",
+        'title = "Unknown component"',
+        "```",
+        "",
+        "```pad-view v9",
+        'query = "#launch"',
+        "```",
+      ].join("\n"),
+    });
+
+    const page = await app.open(1280);
+    await openNote(page, "Launch hub");
+
+    const row = page.locator('[data-slot="pad-row"]');
+    const stats = row.locator('[data-slot="pad-stat"]');
+    await eventually(async () => expect(await stats.count()).toBe(3));
+    await eventually(async () => {
+      expect(await stats.nth(0).textContent()).toContain("2");
+      expect(await stats.nth(1).textContent()).toContain("1");
+      expect(await stats.nth(2).textContent()).toContain("1");
+    });
+
+    // Side by side on desktop: same top row, strictly increasing left edge.
+    const boxes = await Promise.all([0, 1, 2].map((i) => stats.nth(i).boundingBox()));
+    expect(boxes.every(Boolean)).toBe(true);
+    expect(Math.abs(boxes[0]!.y - boxes[1]!.y)).toBeLessThan(4);
+    expect(Math.abs(boxes[1]!.y - boxes[2]!.y)).toBeLessThan(4);
+    expect(boxes[0]!.x).toBeLessThan(boxes[1]!.x);
+    expect(boxes[1]!.x).toBeLessThan(boxes[2]!.x);
+
+    // Both pad-view v2 and legacy pad-view v1 show their live notes.
+    await page
+      .getByRole("region", { name: "Embedded view: #launch #status:doing" })
+      .getByRole("button", { name: "Write blog post", exact: true })
+      .waitFor();
+    await page
+      .getByRole("region", { name: "Embedded view: #launch #status:done" })
+      .getByRole("button", { name: "Shipped item", exact: true })
+      .waitFor();
+
+    // Parse error callout explains why to the editor, including quoting #.
+    const err = page.locator('[data-slot="pad-component-error"]');
+    await err.waitFor();
+    const errText = await err.textContent();
+    expect(errText).toContain("pad-stat");
+    expect(errText).toContain("line 2");
+    expect(errText).toContain("#");
+
+    // Unknown component and newer version render as plain code blocks.
+    await page.locator("pre code", { hasText: 'title = "Unknown component"' }).waitFor();
+    await page.locator("pre code", { hasText: 'query = "#launch"' }).waitFor();
+
+    expect(await violations(page)).toEqual([]);
+
+    // Live update: an agent adds a matching note and the stat count updates on poll.
+    await app.api.create({ title: "Extra todo", body: "e", tags: ["launch", "status:todo"] });
+    await poll(page);
+    await eventually(async () => expect(await stats.nth(0).textContent()).toContain("3"));
+
+    // Clicking a pad-stat card opens its query in Search.
+    await stats.nth(0).click();
+    expect(await page.getByRole("combobox", { name: "Search" }).inputValue()).toBe(
+      "#launch #status:todo",
+    );
+  }, 30_000);
+
+  test("stacks pad-row vertically on phones without overflow", async () => {
+    await app.api.create({ title: "Phone item", body: "x", tags: ["mobile", "status:todo"] });
+    await app.api.create({
+      title: "Phone hub",
+      body: [
+        "# Phone hub",
+        "",
+        "```pad-row",
+        "[[items]]",
+        'type = "pad-stat"',
+        'label = "First"',
+        'query = "#mobile #status:todo"',
+        "",
+        "[[items]]",
+        'type = "pad-stat"',
+        'label = "Second"',
+        'query = "#mobile #status:done"',
+        "```",
+      ].join("\n"),
+    });
+
+    for (const width of [320, 390]) {
+      const page = await app.open(width);
+      await openNote(page, "Phone hub");
+      const stats = page.locator('[data-slot="pad-row"] [data-slot="pad-stat"]');
+      await eventually(async () => expect(await stats.nth(0).textContent()).toContain("1"));
+      const first = await stats.nth(0).boundingBox();
+      const second = await stats.nth(1).boundingBox();
+      expect(first && second).toBeTruthy();
+      expect(Math.abs(first!.x - second!.x)).toBeLessThan(4);
+      expect(second!.y).toBeGreaterThan(first!.y + first!.height - 2);
+      expect(await violations(page)).toEqual([]);
+    }
+  }, 30_000);
+
+  test("a shared page shows only shared notes through components and hides editor parse errors", async () => {
+    const pub = await app.api.create({
+      title: "Public launch task",
+      body: "ok",
+      tags: ["pubcomp"],
+    });
+    await app.api.create({ title: "Private launch task", body: "secret", tags: ["pubcomp"] });
+    const hub = await app.api.create({
+      title: "Public hub",
+      body: [
+        "# Public hub",
+        "",
+        "```pad-row",
+        "[[items]]",
+        'type = "pad-stat"',
+        'label = "Public count"',
+        'query = "#pubcomp"',
+        "",
+        "[[items]]",
+        'type = "pad-view"',
+        'query = "#pubcomp"',
+        'layout = "list"',
+        "```",
+        "",
+        "```pad-stat",
+        'label = "Broken"',
+        "query = #pubcomp",
+        "```",
+      ].join("\n"),
+    });
+
+    const shareNote = async (id: string) =>
+      (await (
+        await fetch(new URL(`/api/notes/${id}/share`, app.server.url), { method: "POST" })
+      ).json()) as ShareResult;
+    await shareNote(pub.id);
+    const { share } = await shareNote(hub.id);
+
+    const page = await app.open(1280);
+    await page.goto(new URL(share.path, app.server.url).href);
+
+    const stat = page.locator('[data-slot="pad-stat"]');
+    await stat.waitFor();
+    expect(await stat.textContent()).toContain("Public count");
+    expect(await stat.textContent()).toContain("1");
+    // Only the shared note appears in the nested pad-view; never the private one.
+    await page.getByRole("link", { name: "Public launch task" }).waitFor();
+    expect(await page.getByText("Private launch task").count()).toBe(0);
+    // Visitors cannot edit: broken blocks stay code blocks, not editor error callouts.
+    expect(await page.locator('[data-slot="pad-component-error"]').count()).toBe(0);
+    await page.locator("pre code", { hasText: "query = #pubcomp" }).waitFor();
+    expect(await violations(page)).toEqual([]);
+  }, 30_000);
+});

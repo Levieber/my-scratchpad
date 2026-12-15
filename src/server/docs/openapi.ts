@@ -790,8 +790,8 @@ const Share = {
 const SharedNote = {
   type: "object",
   description:
-    "A shared note as a visitor sees it: no id, tags, author or history. Embedded views carry their layout and options and list only the notes they show that are shared too (with what a layout shows of them, but never their id or author), and `links` only the `[[targets]]` that name a shared note: a visitor can't tell a note that isn't shared from one that doesn't exist",
-  required: ["title", "body", "updated_at", "embeds", "links"],
+    "A shared note as a visitor sees it: no id, tags, author or history. Embedded views carry their layout and options and list only the notes they show that are shared too (with what a layout shows of them, but never their id or author), `stats` holds shared-only counts for each `pad-stat` query, and `links` only the `[[targets]]` that name a shared note: a visitor can't tell a note that isn't shared from one that doesn't exist",
+  required: ["title", "body", "updated_at", "embeds", "stats", "links"],
   properties: {
     title: { type: "string" },
     body: { type: "string", description: DIALECT },
@@ -831,6 +831,19 @@ const SharedNote = {
               },
             },
           },
+        },
+      },
+    },
+    stats: {
+      type: "array",
+      description:
+        "Counts for `pad-stat` components (including those nested in `pad-row`), counting shared notes only",
+      items: {
+        type: "object",
+        required: ["query", "count"],
+        properties: {
+          query: { type: "string" },
+          count: { type: "integer" },
         },
       },
     },
@@ -1403,6 +1416,90 @@ export const openapi = {
             },
           },
         }),
+      },
+    },
+    "/api/components": {
+      get: {
+        operationId: "listComponents",
+        summary:
+          "Available note components: TOML syntax rules, each component's fields, canonical TOML examples and sample data",
+        responses: {
+          200: {
+            description: "The shared component registry",
+            ...json({
+              type: "object",
+              required: ["dialect_version", "format", "rules", "components"],
+              properties: {
+                dialect_version: { type: "integer" },
+                format: { type: "string", enum: ["toml"] },
+                rules: { type: "array", items: { type: "string" } },
+                components: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    required: [
+                      "name",
+                      "version",
+                      "versions",
+                      "fence",
+                      "format",
+                      "summary",
+                      "nestable",
+                      "fields",
+                      "examples",
+                    ],
+                    properties: {
+                      name: { type: "string" },
+                      version: { type: "integer" },
+                      versions: { type: "array", items: { type: "integer" } },
+                      fence: { type: "string" },
+                      format: { type: "string", enum: ["toml"] },
+                      summary: { type: "string" },
+                      nestable: { type: "boolean" },
+                      fields: {
+                        type: "array",
+                        items: {
+                          type: "object",
+                          required: ["name", "type", "required", "description"],
+                          properties: {
+                            name: { type: "string" },
+                            type: { type: "string" },
+                            required: { type: "boolean" },
+                            description: { type: "string" },
+                            values: { type: "array", items: { type: "string" } },
+                            default: { type: ["string", "number", "boolean"] },
+                          },
+                        },
+                      },
+                      examples: {
+                        type: "array",
+                        items: {
+                          type: "object",
+                          required: ["title", "block"],
+                          properties: {
+                            title: { type: "string" },
+                            block: { type: "string" },
+                            sample_data: {
+                              type: "array",
+                              items: {
+                                type: "object",
+                                required: ["title", "tags"],
+                                properties: {
+                                  title: { type: "string" },
+                                  tags: { type: "array", items: { type: "string" } },
+                                },
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            }),
+          },
+        },
       },
     },
     "/api/views": {

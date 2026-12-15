@@ -1,5 +1,6 @@
 // The agent quick-start served at /llms.txt: what an agent needs to use the API without reading
 // the OpenAPI document.
+import { formatComponentsMarkdown } from "@/shared/components";
 import { ERROR_CODES } from "@/shared/errors";
 import { DIALECT } from "@/shared/markdown";
 import { MAX_PINS } from "@/shared/pins";
@@ -32,6 +33,7 @@ Attribution: send \`X-Pad-Author: <agent-name>\` on writes.
 - GET    /api/activity?author=&since=&target=&reviewed=&limit=&offset=   activity log of every write, newest first (\`author=agent\` for anyone but human); /api/activity/count counts them, /api/activity/{id} says what one changed. The user reviews and undoes them: POST /api/activity/reviewed and /api/activity/revert {ids} are theirs, not an agent's
 - GET    /api/tags
 - GET    /api/properties
+- GET    /api/components   available note components (TOML syntax, fields, canonical examples and sample data)
 - GET    /api/views, POST /api/views {name, query, layout?}, PATCH /api/views/{id} {name?, query?, layout?, options?}, POST /api/views/{id}/copy {name?}, DELETE /api/views/{id}, POST /api/views/{id}/restore   saved searches and how the app shows them; a name another view has (one deleted too) is refused, never overwritten. \`options\` merge (RFC 7396), but a \`groupBy\` naming its \`by\` replaces the old one
 - GET    /api/trash   Recently deleted notes and views; DELETE /api/trash/notes/{id} or /api/trash/views/{id} ends one for good (only when the user asks)
 - GET    /api/export?q=&author=&tag=&history=   the user's notes with their history, views and pins, as one JSON archive (a backup; how to move between deployments)
@@ -47,6 +49,9 @@ Notes nest as pages: \`parent_id\` is the page a note is under (null at the top)
 ## Note bodies
 ${DIALECT}
 The user reads notes rendered and ticks checkboxes there: a tick changes only that line's \`[ ]\`/\`[x]\`. Write task lists as \`- [ ] item\` so they can be ticked.
+
+## Components
+${formatComponentsMarkdown()}
 
 ## History and concurrent edits
 Every change is kept as a revision; saves by one author within 5 minutes are one revision. To see what the user changed since you last read a note, \`GET /api/notes/{id}/diff?since=<the updated_at you read>\`.

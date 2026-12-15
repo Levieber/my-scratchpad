@@ -36,9 +36,15 @@ export const PAD_EXTENSIONS: readonly { since: number; syntax: string; meaning: 
     meaning:
       "in a `pad-view` block, `layout: sections` shows a board's groups stacked as lists; `rows: space` gives a board one row per Space (`rows: none` takes its view's away); `limit: <group>=<n>` (beside the block's own `limit: <n>`, comma separated) marks a group holding more than n, never refusing it; `latest: <group>=<n>` shows only a group's n latest updated notes, with a link to the rest; each over the saved view's",
   },
+  {
+    since: 7,
+    syntax: "```pad-view v2 / ```pad-stat / ```pad-row",
+    meaning:
+      'TOML component blocks from the shared component registry (`GET /api/components`): `pad-view v2` (notes of a search or saved view in TOML; v1 `key: value` blocks keep working), `pad-stat` (a `label` and the count of a `query`), and `pad-row` (components side by side as `[[items]]`, stacked on phones); `#` starts a TOML comment so values containing `#` must be quoted (`query = "#todo"`); unknown components or newer versions render as code blocks',
+  },
 ];
 
-export const DIALECT_VERSION = 6;
+export const DIALECT_VERSION = 7;
 
 export const DIALECT = [
   `Markdown, dialect v${DIALECT_VERSION}: CommonMark, plus GFM task lists (\`- [ ]\`, \`- [x]\`), tables, strikethrough and autolinks.`,

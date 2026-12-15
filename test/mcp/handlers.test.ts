@@ -163,4 +163,16 @@ describe("MCP handlers (in-process)", () => {
     );
     expect(refused).toMatchObject({ code: "invalidParam" });
   });
+
+  test("components tool returns the registered components with fields and canonical TOML examples", async () => {
+    const catalog = (await call("scratchpad_components")) as {
+      format: string;
+      components: { name: string; fields: unknown[]; examples: unknown[] }[];
+    };
+    expect(catalog.format).toBe("toml");
+    expect(catalog.components.map((c) => c.name)).toEqual(["pad-view", "pad-stat", "pad-row"]);
+    expect(catalog.components.every((c) => c.fields.length > 0 && c.examples.length > 0)).toBe(
+      true,
+    );
+  });
 });

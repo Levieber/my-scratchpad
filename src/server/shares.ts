@@ -8,6 +8,12 @@ import * as Effect from "effect/Effect";
 import type { ShareRow } from "@/server/storage/shares";
 import type { Store } from "@/server/storage/store";
 import {
+  type ParsedComponent,
+  parseComponentBlock,
+  statQueriesIn,
+  viewsIn,
+} from "@/shared/components";
+import {
   LAYOUT_OPTIONS,
   type Note,
   type Share,
@@ -15,7 +21,7 @@ import {
   type SharePreview,
   type View,
 } from "@/shared/domain";
-import { type Embed, EMBED_LANG, embedKey, readEmbed } from "@/shared/embeds";
+import { type Embed, embedKey } from "@/shared/embeds";
 import { sameTitle, targetsIn, withoutIds } from "@/shared/links";
 import { sharePath } from "@/shared/pages";
 
@@ -23,23 +29,23 @@ import { readListQuery } from "./http";
 
 type Shares = Store["Service"];
 
-/** A stored share with its address: on `origin`, the server's public one or the request's. */
+/** A stored share with its note's address: on `origin`, the server's public one or the request's. */
 export const shareOf = (row: ShareRow, origin: string): Share => {
   const path = sharePath(row.token);
   return { ...row, path, url: origin + path };
 };
 
 /**
- * The `pad-view` blocks of a body this server can read, as the PWA finds them
+ * The registered component blocks of a body this server can parse, as the PWA finds them
  * (web/lib/note-markdown.ts): wherever a block can hold another, but not inside code.
  */
-export function embedsIn(body: string): Embed[] {
-  const found: Embed[] = [];
+export function componentsIn(body: string): ParsedComponent[] {
+  const found: ParsedComponent[] = [];
   const walk = (blocks: BlockNode[]) => {
     for (const block of blocks) {
-      if (block.type === "code" && block.lang === EMBED_LANG) {
-        const embed = readEmbed(block.value, block.meta);
-        if (embed) found.push(embed);
+      if (block.type === "code") {
+        const parsed = parseComponentBlock(block.lang, block.meta, block.value);
+        if (parsed.status === "ok") found.push(parsed.component);
       } else if (block.type === "list") for (const item of block.items) walk(item.children);
       else if (
         block.type === "blockquote" ||
@@ -61,14 +67,18 @@ const layoutOptions = (view: View | undefined) =>
   Object.fromEntries(Object.entries(view?.options ?? {}).filter(([k]) => OPTION_NAMES.has(k)));
 
 /**
- * The notes each of the note's embedded views shows now, by its key, and how it shows them: the
- * search the PWA runs for it (web/components/notes/embedded-view.tsx), a saved view's by name,
- * with the block's layout or the view's. The note itself is left out, as is a view that no longer
- * exists.
+ * The notes each of the note's `pad-view` components (top-level or inside `pad-row`) shows now,
+ * by its key, and how it shows them. With `onlyShared`, only notes that are shared themselves are
+ * matched; the host note itself is always left out.
  */
-const embedded = (store: Shares, note: Note, timeZone: string) =>
+const embedded = (
+  store: Shares,
+  note: Note,
+  embeds: readonly Embed[],
+  timeZone: string,
+  onlyShared: boolean,
+) =>
   Effect.gen(function* () {
-    const embeds = embedsIn(note.body);
     if (!embeds.length) return [];
     const views = embeds.some((e) => e.view) ? yield* store.views : [];
     return yield* Effect.forEach(embeds, (embed) =>
@@ -84,13 +94,28 @@ const embedded = (store: Shares, note: Note, timeZone: string) =>
         const search = new URLSearchParams({ q: query, limit: String(embed.limit), tz: timeZone });
         // A search the server can't read shows nothing here, as a failed embed does in the app.
         const listed = yield* Effect.orElseSucceed(
-          Effect.flatMap(readListQuery(search), store.list),
+          Effect.flatMap(readListQuery(search), (q) =>
+            store.list(onlyShared ? { ...q, shared: true } : q),
+          ),
           () => [] as Note[],
         );
         return { ...shown, notes: listed.filter((n) => n.id !== note.id) };
       }),
     );
   });
+
+/** Counts only shared notes matching each `pad-stat` query in a shared note. */
+const sharedStats = (store: Shares, queries: readonly string[], timeZone: string) =>
+  Effect.forEach(queries, (query) =>
+    Effect.gen(function* () {
+      const search = new URLSearchParams({ q: query, tz: timeZone });
+      const count = yield* Effect.orElseSucceed(
+        Effect.flatMap(readListQuery(search), (q) => store.count({ ...q, shared: true })),
+        () => 0,
+      );
+      return { query, count };
+    }),
+  );
 
 const distinct = (lists: { notes: Note[] }[]) => [
   ...new Map(lists.flatMap((l) => l.notes).map((n) => [n.id, n])).values(),
@@ -99,7 +124,9 @@ const distinct = (lists: { notes: Note[] }[]) => [
 /** The notes its embedded views show now, one each, to share along with it. */
 export const embeddedNotes = (store: Shares, id: string, timeZone: string) =>
   Effect.map(
-    Effect.flatMap(store.get(id), (note) => embedded(store, note, timeZone)),
+    Effect.flatMap(store.get(id), (note) =>
+      embedded(store, note, viewsIn(componentsIn(note.body)), timeZone, false),
+    ),
     distinct,
   );
 
@@ -129,14 +156,16 @@ export const sharePreview = (store: Shares, id: string, origin: string, timeZone
   });
 
 /**
- * `GET /api/shared/:token`: the note, the notes each embedded view shows that are shared too, and
- * the links that name a shared note. The rest stay out: a visitor learns nothing of a note nobody
- * shared, not even that it is there.
+ * `GET /api/shared/:token`: the note, the notes each embedded view shows that are shared too,
+ * shared-only counts for each `pad-stat`, and the links that name a shared note. The rest stay
+ * out: a visitor learns nothing of a note nobody shared, not even that it is there.
  */
 export const sharedNote = (store: Shares, token: string, timeZone: string) =>
   Effect.gen(function* () {
     const note = yield* store.sharedNote(token);
-    const lists = yield* embedded(store, note, timeZone);
+    const components = componentsIn(note.body);
+    const lists = yield* embedded(store, note, viewsIn(components), timeZone, true);
+    const stats = yield* sharedStats(store, statQueriesIn(components), timeZone);
     // The links of the note and of the notes an embedded view shows, read for the ids they name.
     const own = targetsIn(note.body);
     const resolvedAll = yield* store.resolveLinks([
@@ -172,6 +201,7 @@ export const sharedNote = (store: Shares, token: string, timeZone: string) =>
           return [{ path, title, body: hideUnshared(body), tags, progress, updated_at }];
         }),
       })),
+      stats,
       links: [...resolved].flatMap(([target, id]) => {
         const path = pathOf(id);
         return path ? [{ target, path }] : [];

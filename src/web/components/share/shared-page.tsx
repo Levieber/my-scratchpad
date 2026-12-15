@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo } from "react";
 
+import { renderSharedComponent } from "@/web/components/notes/note-components";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
 import { GUTTER, WIDTH } from "@/web/components/shell/page";
@@ -10,7 +11,6 @@ import { leavesOut, linkPaths } from "@/web/lib/shared-note";
 import { cn } from "@/web/lib/utils";
 
 import { LeftOut } from "./left-out";
-import { SharedEmbed } from "./shared-embed";
 
 // The renderer is a chunk of its own, as in the app's Read view (note-markdown.tsx).
 const NoteMarkdown = lazy(() =>
@@ -26,6 +26,7 @@ const NoteMarkdown = lazy(() =>
 export function SharedPage({ token }: { token: string }) {
   const { note, problem } = useSharedNote(token);
   const paths = useMemo(() => (note ? linkPaths(note) : new Map<string, string>()), [note]);
+  const renderComponent = useMemo(() => (note ? renderSharedComponent(note) : undefined), [note]);
   useEffect(() => {
     if (note) document.title = note.title || t.visitor.sharedNote;
   }, [note]);
@@ -57,7 +58,7 @@ export function SharedPage({ token }: { token: string }) {
                 <NoteMarkdown
                   body={note.body}
                   linkTo={(target) => paths.get(target) ?? null}
-                  renderEmbed={(embed) => <SharedEmbed embed={embed} found={note.embeds} />}
+                  renderComponent={renderComponent}
                 />
               </Suspense>
             </div>

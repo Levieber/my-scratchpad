@@ -8,6 +8,7 @@ import { usePageOptions } from "@/web/hooks/view-option.hook";
 import type { SharedNote } from "@/web/lib/api";
 import { t } from "@/web/lib/lang";
 import { sharedListed } from "@/web/lib/shared-note";
+import { cn } from "@/web/lib/utils";
 
 // A visitor isn't told who wrote a note.
 const COLUMNS = TABLE_COLUMNS.filter((c) => c !== "author");
@@ -19,7 +20,15 @@ const NONE: SharedNote["embeds"][number] = { key: "", layout: null, options: {},
  * read-only, each a link to its own page. The others stay out, and nothing says how many there
  * were.
  */
-export function SharedEmbed({ embed, found }: { embed: Embed; found: SharedNote["embeds"] }) {
+export function SharedEmbed({
+  embed,
+  found,
+  nested = false,
+}: {
+  embed: Embed;
+  found: SharedNote["embeds"];
+  nested?: boolean;
+}) {
   const key = embedKey(embed);
   const shown = found.find((e) => e.key === key) ?? NONE;
   // What the block sets itself wins over its view's, which is all the server sends.
@@ -28,7 +37,10 @@ export function SharedEmbed({ embed, found }: { embed: Embed; found: SharedNote[
   return (
     <section
       aria-label={t.notes.embeddedView(label)}
-      className="my-3 rounded-lg border border-border bg-background p-2.5 text-base/normal max-wide:p-2"
+      className={cn(
+        "min-w-0 rounded-lg border border-border bg-background p-2.5 text-base/normal max-wide:p-2",
+        !nested && "my-3",
+      )}
     >
       {shown.notes.length === 0 ? (
         <ListMessage className="flex items-center gap-1.5 p-1">

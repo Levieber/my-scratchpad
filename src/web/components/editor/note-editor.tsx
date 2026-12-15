@@ -1,9 +1,9 @@
 // The body's editor, whatever its mode: the editor form and the outbox talk only to this, so a
 // richer editor later is one more mode here rather than a change to them.
-import { lazy, Suspense, useCallback } from "react";
+import { lazy, Suspense, useCallback, useMemo } from "react";
 
 import { WriteView } from "@/web/components/editor/write-view";
-import { renderEmbed } from "@/web/components/notes/embedded-view";
+import { renderLiveComponent } from "@/web/components/notes/note-components";
 import { openLink, useNoteLinks } from "@/web/hooks/pages.hook";
 import { toggleTask } from "@/web/lib/checklist-edit";
 import type { EditorMode } from "@/web/lib/editor-session";
@@ -41,6 +41,7 @@ function ReadView({ value, onChange, readOnly, noteId }: NoteEditorProps) {
     },
     [value, onChange],
   );
+  const renderComponent = useMemo(() => renderLiveComponent(!readOnly), [readOnly]);
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4 text-base/[1.6] wrap-break-word max-wide:px-3.5 max-wide:py-3">
       {value.trim() ? (
@@ -50,7 +51,7 @@ function ReadView({ value, onChange, readOnly, noteId }: NoteEditorProps) {
             onToggle={readOnly ? undefined : toggle}
             onOpenLink={links?.follow ?? followLink}
             isMissing={links?.isMissing}
-            renderEmbed={renderEmbed}
+            renderComponent={renderComponent}
           />
         </Suspense>
       ) : (

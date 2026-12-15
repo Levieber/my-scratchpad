@@ -19,6 +19,7 @@ import type { ListQuery } from "@/server/storage/notes";
 import { Store } from "@/server/storage/store";
 import { DEFAULT_MAX_IMPORT_BYTES } from "@/shared/archive";
 import { BUILD, shortCommit } from "@/shared/build";
+import { componentsCatalog } from "@/shared/components";
 import type { ShareResult } from "@/shared/domain";
 import { linksById, targetsIn } from "@/shared/links";
 import { purgeAt, type Trash, TRASH_DAYS } from "@/shared/trash";
@@ -376,6 +377,9 @@ export const routes = (
         resource("/api/tags", { GET: polled(store.version, store.tags) }),
 
         resource("/api/properties", { GET: polled(store.version, store.properties) }),
+
+        // The shared component registry (TOML syntax, fields, canonical examples).
+        resource("/api/components", { GET: Effect.succeed(json(componentsCatalog())) }),
 
         resource("/api/views", {
           GET: polled(store.version, store.views),

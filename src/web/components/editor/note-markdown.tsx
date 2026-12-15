@@ -5,10 +5,10 @@
 import { Markdown } from "@tanstack/markdown/react";
 import { type ReactNode, useMemo } from "react";
 
-import type { Embed } from "@/shared/embeds";
+import type { ComponentBlock } from "@/shared/components";
 import {
+  ComponentRenderer,
   elements,
-  EmbedRenderer,
   LinkActions,
   LinkTargets,
   MissingLinks,
@@ -23,7 +23,7 @@ export function NoteMarkdown({
   onOpenLink,
   linkTo,
   isMissing,
-  renderEmbed,
+  renderComponent,
 }: {
   body: string;
   /** Ticks or unticks the `n`th task; absent, the boxes are read-only. */
@@ -34,8 +34,8 @@ export function NoteMarkdown({
   linkTo?: (target: string) => string | null;
   /** Whether a link names no note yet, so following it starts one; absent, none is drawn missing. */
   isMissing?: ((target: string) => boolean) | undefined;
-  /** Shows an embedded view live; absent, it is shown as the block it is written as. */
-  renderEmbed?: (embed: Embed) => ReactNode;
+  /** Shows a registered component live; absent (or returning null), it stays a code block. */
+  renderComponent?: ((block: ComponentBlock) => ReactNode) | undefined;
 }) {
   const { document, editable } = useMemo(() => readNote(body), [body]);
   const actions = useMemo(
@@ -47,11 +47,11 @@ export function NoteMarkdown({
       <LinkActions.Provider value={onOpenLink ?? null}>
         <LinkTargets.Provider value={linkTo ?? null}>
           <MissingLinks.Provider value={isMissing ?? null}>
-            <EmbedRenderer.Provider value={renderEmbed ?? null}>
+            <ComponentRenderer.Provider value={renderComponent ?? null}>
               <Markdown components={elements} highlighter={highlight}>
                 {document}
               </Markdown>
-            </EmbedRenderer.Provider>
+            </ComponentRenderer.Provider>
           </MissingLinks.Provider>
         </LinkTargets.Provider>
       </LinkActions.Provider>

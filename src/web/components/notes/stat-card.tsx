@@ -1,0 +1,84 @@
+import type { PadStatData } from "@/shared/components";
+import { closeNote } from "@/web/hooks/editor.hook";
+import { useCount } from "@/web/hooks/notes.hook";
+import { useSearch } from "@/web/hooks/search.hook";
+import { useWide } from "@/web/hooks/wide.hook";
+import type { SharedNote } from "@/web/lib/api";
+import { locale, t } from "@/web/lib/lang";
+import { cn } from "@/web/lib/utils";
+
+const CARD =
+  "flex min-w-0 items-center justify-between gap-3 rounded-lg border border-border bg-background px-4 py-3 text-left text-base/normal wide:flex-col wide:items-stretch wide:justify-start wide:gap-1";
+
+function StatBody({
+  label,
+  query,
+  count,
+}: {
+  label: string;
+  query: string;
+  count: number | undefined;
+}) {
+  const formatted = count === undefined ? "…" : count.toLocaleString(locale);
+  return (
+    <>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 wide:contents">
+        <span className="truncate text-label font-semibold tracking-wider text-muted-foreground uppercase">
+          {label}
+        </span>
+        <span className="truncate font-mono text-xs text-muted-foreground wide:order-3">
+          {query}
+        </span>
+      </div>
+      <span className="shrink-0 text-2xl font-bold text-foreground tabular-nums wide:order-2">
+        {formatted}
+      </span>
+    </>
+  );
+}
+
+/** A live `pad-stat` card in the Read view: counts matching notes and opens its search on click. */
+export function StatCard({ stat, nested = false }: { stat: PadStatData; nested?: boolean }) {
+  const count = useCount(stat.query);
+  const { filter } = useSearch();
+  const wide = useWide();
+  return (
+    <button
+      type="button"
+      data-slot="pad-stat"
+      onClick={() => {
+        filter(stat.query);
+        if (!wide) closeNote();
+      }}
+      className={cn(
+        CARD,
+        "w-full transition-colors focus-ring desktop-mouse:hover:border-input",
+        !nested && "my-3",
+      )}
+    >
+      <StatBody label={stat.label} query={stat.query} count={count} />
+    </button>
+  );
+}
+
+/** A read-only `pad-stat` card on a shared page: counts only shared notes matching its query. */
+export function SharedStatCard({
+  stat,
+  found,
+  nested = false,
+}: {
+  stat: PadStatData;
+  found: SharedNote["stats"];
+  nested?: boolean;
+}) {
+  const count = found.find((entry) => entry.query === stat.query)?.count ?? 0;
+  return (
+    <section
+      data-slot="pad-stat"
+      aria-label={t.components.statRegion(stat.label)}
+      className={cn(CARD, !nested && "my-3")}
+    >
+      <StatBody label={stat.label} query={stat.query} count={count} />
+    </section>
+  );
+}

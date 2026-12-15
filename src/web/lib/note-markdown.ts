@@ -9,38 +9,40 @@ import { autolinksExtension } from "@tanstack/markdown/extensions/autolinks";
 import { parseMarkdown } from "@tanstack/markdown/parser";
 
 import { inFences, tasks } from "@/shared/checklist";
-import { EMBED_LANG, readEmbed } from "@/shared/embeds";
+import { parseComponentBlock } from "@/shared/components";
 import { noteLinks } from "@/web/lib/note-links";
 
 /** The element the document asks for in place of a task's checkbox. */
 export const TASK_TAG = "pad-task";
 
-/** The element the document asks for in place of a `pad-view` block it can show. */
-export const EMBED_TAG = "pad-embed";
+/** The element the document asks for in place of a registered component block. */
+export const COMPONENT_TAG = "pad-component";
 
 /**
- * Each `pad-view` block this app can show, as an element in its place; its source goes with it,
- * so where nothing shows views it is still the text it was. One it can't read stays code.
+ * Each registered component block at a supported fence version, as an element in its place; its
+ * source goes with it so where nothing renders components (or for non-editors on an error) it
+ * still reads as the code block it was written as. Unknown components and newer versions stay code.
  */
-function embedViews(blocks: BlockNode[]) {
+function embedComponents(blocks: BlockNode[]) {
   blocks.forEach((block, i) => {
-    if (block.type === "code" && block.lang === EMBED_LANG) {
-      const embed = readEmbed(block.value, block.meta);
-      if (embed)
+    if (block.type === "code") {
+      const parsed = parseComponentBlock(block.lang, block.meta, block.value);
+      if (parsed.status !== "unknown")
         blocks[i] = {
           type: "component",
-          name: "embed",
-          tagName: EMBED_TAG,
+          name: "component",
+          tagName: COMPONENT_TAG,
           attributes: {},
           properties: {
-            "data-embed": JSON.stringify(embed),
+            "data-block": JSON.stringify(parsed),
             "data-source": block.value,
           },
           children: [],
         };
-    } else if (block.type === "list") for (const item of block.items) embedViews(item.children);
+    } else if (block.type === "list")
+      for (const item of block.items) embedComponents(item.children);
     else if (block.type === "blockquote" || block.type === "callout" || block.type === "component")
-      embedViews(block.children);
+      embedComponents(block.children);
   });
 }
 
@@ -129,7 +131,7 @@ export function readNote(body: string): ReadNote {
   const document = parseMarkdown(taskTextAsText(body), { extensions: [autolinks, noteLinks] });
   const rendered: boolean[] = [];
   numberTasks(document.children, rendered);
-  embedViews(document.children);
+  embedComponents(document.children);
   const source = tasks(body);
   const editable =
     rendered.length === source.length && rendered.every((done, i) => done === source[i]!.done);

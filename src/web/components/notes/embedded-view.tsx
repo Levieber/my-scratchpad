@@ -21,7 +21,7 @@ import { cn } from "@/web/lib/utils";
  * what its block sets (`group:`, `columns:`) wins over the view's. The note it is in isn't among
  * its notes.
  */
-export function EmbeddedView({ embed }: { embed: Embed }) {
+export function EmbeddedView({ embed, nested = false }: { embed: Embed; nested?: boolean }) {
   const views = useViews();
   const view = embed.view ? views.find((v) => sameTitle(v.name, embed.view!)) : undefined;
   const query = embed.query ?? view?.query;
@@ -29,7 +29,10 @@ export function EmbeddedView({ embed }: { embed: Embed }) {
   return (
     <section
       aria-label={t.notes.embeddedView(label)}
-      className="my-3 overflow-hidden rounded-lg border border-border bg-background text-base/normal"
+      className={cn(
+        "min-w-0 overflow-hidden rounded-lg border border-border bg-background text-base/normal",
+        !nested && "my-3",
+      )}
     >
       {query === undefined ? (
         <ListMessage className="p-1">{t.notes.noSavedView(embed.view ?? "")}</ListMessage>
@@ -95,6 +98,3 @@ function Shown({
     </>
   );
 }
-
-/** What the Read view hands its renderer to show embedded views. */
-export const renderEmbed = (embed: Embed) => <EmbeddedView embed={embed} />;

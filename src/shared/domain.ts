@@ -268,6 +268,8 @@ export type SharedNote = {
     options: Record<string, unknown>;
     notes: SharedListedNote[];
   }[];
+  /** Counts for `pad-stat` components (including those in `pad-row`), counting shared notes only. */
+  stats: { query: string; count: number }[];
   links: { target: string; path: string }[];
 };
 

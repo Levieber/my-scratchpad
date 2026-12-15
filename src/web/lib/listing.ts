@@ -1,7 +1,7 @@
 // Pure helpers behind the note list, kept apart from React so they can be tested directly.
 import { unclosedFence } from "@/shared/checklist";
+import { COMPONENT_NAMES } from "@/shared/components";
 import type { Note } from "@/shared/domain";
-import { EMBED_LANG } from "@/shared/embeds";
 import type { TableColumn } from "@/shared/layouts";
 import { locale, t } from "@/web/lib/lang";
 
@@ -52,12 +52,12 @@ export function preview(note: Note, max = 240): string {
   return text.length > max ? text.slice(0, max - 1) + "…" : text;
 }
 
-// An embedded view's lines say what to show, not anything to read: a one-line glimpse skips them.
-const EMBED_BLOCK = new RegExp(
-  `^\\s*\`\`\`${EMBED_LANG}\\b[^\\n]*\\n[\\s\\S]*?^\\s*\`\`\`\\s*$`,
+// Component blocks say what to show, not prose to read: a one-line glimpse skips every registered one.
+const COMPONENT_BLOCK = new RegExp(
+  `^\\s*\`\`\`(?:${COMPONENT_NAMES.join("|")})\\b[^\\n]*\\n[\\s\\S]*?^\\s*\`\`\`\\s*$`,
   "gm",
 );
-const withoutEmbeds = (body: string) => body.replace(EMBED_BLOCK, "");
+const withoutEmbeds = (body: string) => body.replace(COMPONENT_BLOCK, "");
 
 /**
  * The start of a note's body, for a card to render: without a first line repeating the title, at
