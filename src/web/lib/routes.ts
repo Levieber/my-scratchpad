@@ -3,6 +3,7 @@
 // from them, shown the same way and kept to the same Space.
 // Measured against TanStack Router (+28 KB gz, about a fifth of the app): this is all it needed.
 import { type Page, pageOf, PAGES } from "@/shared/pages";
+import { readNoteSort } from "@/shared/sorting";
 
 export type Route = {
   page: Page;
@@ -16,9 +17,11 @@ export type Route = {
   view: string | null;
   /** The Space the notes keep to (a Space note's id), or `none` for those in no Space. */
   space: string | null;
+  /** How a search with no saved view is ordered (`sort=`, shared/sorting.ts), if the address says. */
+  sort: string | null;
 };
 
-const none = { q: "", layout: null, note: null, view: null, space: null };
+const none = { q: "", layout: null, note: null, view: null, space: null, sort: null };
 
 /**
  * What an address says. Notes parameters live on `/notes`, and legacy/direct links on `/`
@@ -34,9 +37,12 @@ export function routeOf({ pathname, search }: { pathname: string; search: string
   const note = p.get("note") || null;
   const view = p.get("view") || null;
   const space = p.get("space") || null;
-  if (page === "home" && !q && !layout && !note && !view && !space)
+  const sortText = p.get("sort");
+  // A sort that names nothing is no sort, as for a layout this app doesn't know.
+  const sort = sortText && readNoteSort(sortText) ? sortText : null;
+  if (page === "home" && !q && !layout && !note && !view && !space && !sort)
     return { page: "home", ...none };
-  return { page: "notes", q, layout, note, view, space };
+  return { page: "notes", q, layout, note, view, space, sort };
 }
 
 /** The address for `route`, leaving out what is empty: the view first, as one reads a link. */
@@ -47,6 +53,7 @@ export function hrefOf(route: Pick<Route, "page"> & Partial<Route>): string {
   if (route.q?.trim()) p.set("q", route.q);
   if (route.layout) p.set("layout", route.layout);
   if (route.space) p.set("space", route.space);
+  if (route.sort) p.set("sort", route.sort);
   if (route.note) p.set("note", route.note);
   const search = p.toString();
   return search ? `${PAGES.notes}?${search}` : PAGES.notes;

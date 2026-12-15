@@ -60,9 +60,15 @@ export const PAD_EXTENSIONS: readonly { since: number; syntax: string; meaning: 
     meaning:
       "a TOML form in a note (`into`, `tags`, `title`, `button`, and a `[[field]]` for each question: `name`, `label`, `type` of text, long, number, money, date, choice or email, `required`, `default`, `choices`) that turns each submission into a new note: number, money, date, choice and email answers become property tags (`amount:brl-42.50`), text and long answers go into the body as `**Label:** value` lines; on a shared page it reads as a code block",
   },
+  {
+    since: 11,
+    syntax: "```pad-view v2 sort =",
+    meaning:
+      'in a TOML `pad-view` component, `sort = "<name> [desc]"` orders its notes in any layout by a table column or a property (`due`, or `abs(amount)` for the magnitude of a number or money), over every match and over the saved view\'s',
+  },
 ];
 
-export const DIALECT_VERSION = 10;
+export const DIALECT_VERSION = 11;
 
 export const DIALECT = [
   `Markdown, dialect v${DIALECT_VERSION}: CommonMark, plus GFM task lists (\`- [ ]\`, \`- [x]\`), tables, strikethrough and autolinks.`,

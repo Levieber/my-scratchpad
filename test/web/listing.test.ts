@@ -9,7 +9,6 @@ import {
   matchTags,
   parentsOf,
   preview,
-  tableValue,
   toggled,
   visibleFirst,
   chipTags,
@@ -170,21 +169,6 @@ describe("cardBody", () => {
 
   test("an empty body has nothing to show", () => {
     expect(cardBody(note({ title: "T", body: "\n\n" }))).toBe("");
-  });
-});
-
-describe("tableValue", () => {
-  test("sorts progress by the share done, with no tasks below none done", () => {
-    const value = (done: number, total: number) =>
-      tableValue(note({ progress: { done, total } }), "progress");
-    expect([value(0, 0), value(0, 2), value(1, 2), value(3, 3)]).toEqual([-1, 0, 0.5, 1]);
-  });
-
-  test("titles ignore case; tags read as one string; updated is its time", () => {
-    const n = note({ title: "Zebra", tags: ["b", "a"], updated_at: "2026-01-02T00:00:00.000Z" });
-    expect(tableValue(n, "title")).toBe("zebra");
-    expect(tableValue(n, "tags")).toBe("b a");
-    expect(tableValue(n, "updated")).toBe("2026-01-02T00:00:00.000Z");
   });
 });
 

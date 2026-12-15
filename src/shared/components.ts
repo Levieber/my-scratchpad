@@ -30,6 +30,7 @@ import {
 } from "./layouts";
 import { DIALECT_VERSION } from "./markdown";
 import { currencyCodes, isTimeZone, parseWhen } from "./properties";
+import { optionOf, readNoteSort } from "./sorting";
 import { normTags } from "./tags";
 import { parseToml } from "./toml";
 
@@ -177,21 +178,13 @@ function parseTomlOutcome(code: string): ParseOutcome<Record<string, unknown>> {
 
 function parseSortValue(raw: unknown, item?: number): ParseOutcome<Embed["sort"]> {
   if (raw === undefined) return { ok: true, data: undefined };
-  if (typeof raw !== "string")
-    return invalid(
-      "sort",
-      `a column name (${TABLE_COLUMNS.join(", ")}) with optional "desc"`,
-      item,
-    );
-  const parts = raw.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const [by, order, extra] = parts;
-  if (
-    !isTableColumn(by) ||
-    extra !== undefined ||
-    (order !== undefined && order !== "asc" && order !== "desc")
-  )
-    return invalid("sort", `"<column>" or "<column> desc" (${TABLE_COLUMNS.join(", ")})`, item);
-  return { ok: true, data: { by, desc: order === "desc" } };
+  const expected = `"<column or property>" or "<column or property> desc": a table column (${TABLE_COLUMNS.join(", ")}), a property such as due, or abs(<property>)`;
+  if (typeof raw !== "string") return invalid("sort", expected, item);
+  const [by, order, extra] = raw.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const read = by === undefined || by.startsWith("-") ? null : readNoteSort(by);
+  if (!read || extra !== undefined || (order !== undefined && order !== "asc" && order !== "desc"))
+    return invalid("sort", expected, item);
+  return { ok: true, data: { by: optionOf(read).by, desc: order === "desc" } };
 }
 
 function parseGroupsValue(raw: unknown, item?: number): ParseOutcome<Embed["groups"]> {
@@ -550,7 +543,7 @@ const padViewEntry: RegistryEntry<"pad-view"> = {
       name: "sort",
       type: "string",
       required: false,
-      description: `Table sort order: \`"<column>"\` or \`"<column> desc"\` (${TABLE_COLUMNS.join(", ")}).`,
+      description: `Sort order, in any layout: \`"<name>"\` or \`"<name> desc"\`, where the name is a table column (${TABLE_COLUMNS.join(", ")}), a property such as \`due\`, or \`abs(<property>)\` for the magnitude of a number or money.`,
     },
     {
       name: "rows",

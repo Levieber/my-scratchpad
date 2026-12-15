@@ -64,7 +64,7 @@ pad history <id> · pad show <id> --rev <n> · pad diff <id> [--since <time>] ·
 pad show <id> [--body] · pad links <id> · pad append <id> [--if-match <updated_at>] "…" · pad replace <id> [--all] [--if-match <updated_at>] -- "old" "new" · pad edit <id> [--update-links] · pad rm <id> [--if-match <updated_at>]
 pad set <id> [--body "…" | --file f.md | --file -] [--title t] [--tag x... | --add-tag x... --remove-tag y... | --clear-tags] [--parent <id>|none] [--update-links] [--if-match <updated_at>]   # one revision
 pad show --body <id> | sed 's/old/new/' | pad set <id> --file -   # raw markdown out and back in; set reads stdin only with --file -
-pad views · pad views add <name> <query> [--layout board] [--options '<json>'] · pad views set <name> [--query q] [--layout l|none] [--options '{"groupBy":{"hideNone":true}}'] · pad views copy <name> [new-name]   # saved searches; options merge into the view's
+pad views · pad views add <name> <query> [--layout board] [--sort -due] [--options '<json>'] · pad views set <name> [--query q] [--layout l|none] [--sort name|none] [--options '{"groupBy":{"hideNone":true}}'] · pad views copy <name> [new-name]   # saved searches; options merge into the view's
 pad activity [--author agent] [--unreviewed] · pad activity show <id> · pad activity review <id>... · pad activity revert <id>...   # what agents changed, in sessions, to review or undo
 pad trash · pad trash restore <id|view> · pad trash purge <id|view>   # Recently deleted: pad rm and pad views rm keep things there 30 days
 pad share <id> [--preview | --embeds --links] · pad unshare <id> · pad shares   # a read-only link anyone can open without the token

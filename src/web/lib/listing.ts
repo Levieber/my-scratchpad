@@ -2,7 +2,6 @@
 import { unclosedFence } from "@/shared/checklist";
 import { COMPONENT_NAMES } from "@/shared/components";
 import type { Note } from "@/shared/domain";
-import type { TableColumn } from "@/shared/layouts";
 import { locale, t } from "@/web/lib/lang";
 
 import type { Tag } from "./api";
@@ -73,27 +72,6 @@ export function cardBody(note: Note, lines = 12): string {
     .slice(0, unclosedFence(kept) ?? kept.length)
     .join("\n")
     .trim();
-}
-
-/**
- * What the table sorts a note by in `column`. Progress is the share done, and a note without
- * tasks sorts below one with none done.
- */
-export function tableValue(n: Note, column: TableColumn): string | number {
-  switch (column) {
-    case "title":
-      return n.title.toLowerCase();
-    case "tags":
-      return n.tags.join(" ");
-    case "progress":
-      return n.progress.total ? n.progress.done / n.progress.total : -1;
-    case "updated":
-      return n.updated_at;
-    case "author":
-      return n.author;
-    default:
-      return column satisfies never;
-  }
 }
 
 export type Group = { label: string; notes: Note[] };

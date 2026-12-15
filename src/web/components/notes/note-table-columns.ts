@@ -7,11 +7,10 @@ import {
   tableFeatures,
 } from "@tanstack/react-table";
 
-import type { KnownViewOptions } from "@/shared/domain";
-import { isObject, TABLE_COLUMNS, type TableColumn } from "@/shared/layouts";
-import { rawValue } from "@/shared/properties";
+import { TABLE_COLUMNS, type TableColumn } from "@/shared/layouts";
+import { type PropertySort, rawValue } from "@/shared/properties";
+import { columnOf, tableValue } from "@/shared/sorting";
 import type { Note } from "@/web/lib/api";
-import { tableValue } from "@/web/lib/listing";
 import { TABLE_LABELS } from "@/web/lib/table-labels";
 import { isNumeric } from "@/web/lib/view-properties";
 
@@ -34,25 +33,35 @@ const allColumns = helper.columns(
   ),
 );
 
-export type TableSort = NonNullable<KnownViewOptions["sort"]>;
+/**
+ * The header the table shows a sort on: its column, or the column of its property (the one whose
+ * magnitude it is too). The order itself comes from the server (shared/sorting.ts), so the table
+ * only says which header is pressed.
+ */
+export const toSorting = (sort: PropertySort | null): SortingState =>
+  sort ? [{ id: columnOf(sort) ?? propertyColumnId(sort.by), desc: sort.desc }] : [];
 
 /**
- * A view's `options.sort`, if it is one this app can read (a newer app may have written it) by a
- * column shown here.
+ * The sort a header press asks for: that column, or that property, which keeps being a magnitude
+ * while the same property's header is pressed again.
  */
-export const sortReader =
-  (shown: readonly TableColumn[]) =>
-  (value: unknown): TableSort | null =>
-    isObject(value) && shown.some((c) => c === value["by"])
-      ? { by: value["by"] as TableColumn, desc: value["desc"] === true }
-      : null;
-
-export const toSorting = (sort: TableSort | null): SortingState =>
-  sort ? [{ id: sort.by, desc: sort.desc ?? false }] : [];
+export function sortOfHeader(
+  id: string,
+  desc: boolean,
+  current: PropertySort | null,
+): PropertySort {
+  const property = propertyOfColumn(id);
+  if (property === null) return { by: id, desc };
+  return {
+    by: property,
+    desc,
+    ...(current?.abs && current.by === property && { abs: true as const }),
+  };
+}
 
 /**
  * The table's columns: those its settings name, with a column per shown property after the title.
- * A property's column isn't sortable from here: the server sorts by a property.
+ * A header sorts by its column or property (the server orders every match, shared/sorting.ts).
  */
 export function columnsFor(shown: readonly TableColumn[], properties: readonly string[]) {
   const fixed = allColumns.filter((c) => shown.includes(c.id as TableColumn));
@@ -60,7 +69,6 @@ export function columnsFor(shown: readonly TableColumn[], properties: readonly s
     helper.accessor((n) => rawValue(n.tags, name) ?? "", {
       id: propertyColumnId(name),
       header: name,
-      enableSorting: false,
     }),
   ) as unknown as typeof allColumns;
   const at = fixed.findIndex((c) => c.id === "title") + 1;

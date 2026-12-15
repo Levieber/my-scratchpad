@@ -72,7 +72,7 @@ const searchFilters = {
 
 const Search = tool(
   "scratchpad_search",
-  "List or full-text search the user's scratchpad notes. Most recently updated first, unless `sort` names a property. Returns previews; use scratchpad_get for the full body.",
+  "List or full-text search the user's scratchpad notes. Most recently updated first, unless `sort` names a column or a property. Returns previews; use scratchpad_get for the full body.",
   {
     query: Schema.optional(
       described(
@@ -84,7 +84,7 @@ const Search = tool(
     sort: Schema.optional(
       described(
         Schema.String,
-        "Order by a property (`due`, or `-due` for descending; `-abs(amount)` by magnitude, sign aside): the tags `due:<value>`; notes without it come last",
+        "Order by a column (`title`, `tags`, `author`, `progress`, `updated`) or a property (`due`, the tags `due:<value>`; notes without it come last); `-` before it for descending (`-due`), `-abs(amount)` by magnitude, sign aside. A saved view's own order is in its `options.sort`",
       ),
     ),
     limit,
@@ -383,7 +383,7 @@ const optionShapes =
   "A board's columns, which are also Sections' groups: `{ groupBy: { by: 'prefix', prefix: 'status:', columns: ['todo', 'doing', 'later', 'done'], hideNone: true } }` (or `by: 'tags', tags: [...]`, or `by: 'checklist'`; `hideNone` leaves out the column for notes in none). " +
   "Each group's rules, by its key: `{ groups: { doing: { limit: 2 }, done: { latest: 10 } } }` (a limit is shown when passed, never enforced; `latest` shows only that many, the latest updated). " +
   "A board's rows: `{ rowsBy: 'space' }`, one per Space. " +
-  `A table's order: \`{ sort: { by: ${sortKeys}, desc: true } }\`. ` +
+  `A view's order in every layout, over every match: \`{ sort: { by: ${sortKeys} | 'due' | 'abs(amount)', desc: true } }\` (a column, a property, or the magnitude of a number or money; \`sort: null\` takes it away). ` +
   "A table's columns besides its properties: `{ tableColumns: ['updated'] }` (the title always shows; an empty list shows only it, leaving the option out shows all). " +
   "The properties every layout shows, in order (a table column each): `{ properties: ['date', 'amount'] }`. " +
   "Rules highlighting a property value, first match wins, skipping notes in a done group; `when` is a property comparison as in search, `tone` is 'danger', 'warning' or 'success', `label` is shown beside the value, optional `style` ('chip' default, or 'text') and `icon` ('calendar', 'clock', 'alert', 'check', 'flag'): `{ highlight: [{ when: 'due<today', tone: 'danger', label: 'overdue' }, { when: 'due<=3d', tone: 'warning', label: 'due soon' }] }`";

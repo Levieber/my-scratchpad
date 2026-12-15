@@ -5,7 +5,7 @@ import { hrefOf, type Route, routeOf } from "@/web/lib/routes";
 
 const at = (href: string) => routeOf(new URL(href, "https://pad.test"));
 
-const empty = { q: "", layout: null, note: null, view: null, space: null };
+const empty = { q: "", layout: null, note: null, view: null, space: null, sort: null };
 
 describe("routes", () => {
   test("bare / opens Home, while /notes opens All notes", () => {

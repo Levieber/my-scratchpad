@@ -25,7 +25,7 @@ export function useShowNotes() {
     applySearch(q);
     setSpace(space);
     const view = viewOf(views, q)?.name ?? null;
-    navigateNotes({ q: view ? "" : q, view, layout: layoutFor(q, views), space });
+    navigateNotes({ q: view ? "" : q, view, layout: layoutFor(q, views), space, sort: null });
   };
 }
 

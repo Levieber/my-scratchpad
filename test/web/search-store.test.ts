@@ -8,10 +8,24 @@ describe("SearchStore", () => {
     store.filter("a");
     store.filter("ab");
     store.filter("abc");
-    expect(store.get()).toEqual({ q: "abc", asked: "", limit: 50, reached: 50, space: null });
+    expect(store.get()).toEqual({
+      q: "abc",
+      asked: "",
+      limit: 50,
+      reached: 50,
+      space: null,
+      sort: null,
+    });
 
     await Bun.sleep(35);
-    expect(store.get()).toEqual({ q: "abc", asked: "abc", limit: 50, reached: 50, space: null });
+    expect(store.get()).toEqual({
+      q: "abc",
+      asked: "abc",
+      limit: 50,
+      reached: 50,
+      space: null,
+      sort: null,
+    });
   });
 
   test("apply updates q and asked synchronously and cancels pending debounce timers", async () => {
@@ -26,6 +40,7 @@ describe("SearchStore", () => {
       limit: 50,
       reached: 50,
       space: null,
+      sort: null,
     });
 
     // Immediate view navigation or popstate cancels the pending debounce timer.
@@ -36,6 +51,7 @@ describe("SearchStore", () => {
       limit: 50,
       reached: 50,
       space: null,
+      sort: null,
     });
 
     await Bun.sleep(35);
@@ -45,6 +61,7 @@ describe("SearchStore", () => {
       limit: 50,
       reached: 50,
       space: null,
+      sort: null,
     });
   });
 
@@ -83,6 +100,7 @@ describe("SearchStore", () => {
       limit: 50,
       reached: 50,
       space: null,
+      sort: null,
     });
   });
 

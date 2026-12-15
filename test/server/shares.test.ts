@@ -188,6 +188,44 @@ describe("share links", () => {
     expect([one.id, two.id].every(Boolean)).toBe(true);
   });
 
+  test("a shared note's embedded views follow the block's sort, else the view's, over every shared note", async () => {
+    const make = async (title: string, due: string) => {
+      const note = await post(`# ${title}`, ["tasks", `due:${due}`]);
+      await share(note.id);
+    };
+    await make("Mid", "2026-06-01");
+    await make("Late", "2026-12-01");
+    await make("Early", "2026-01-01");
+    await call("POST", "/api/views", {
+      name: "By due",
+      query: "#tasks",
+      options: { sort: { by: "due", desc: true } },
+    });
+    const page = await post(
+      [
+        "```pad-view",
+        "view: by due",
+        "```",
+        "```pad-view v2",
+        'view = "by due"',
+        'sort = "title"',
+        "```",
+        "```pad-view v2",
+        'query = "#tasks"',
+        "limit = 2",
+        'sort = "due"',
+        "```",
+      ].join("\n"),
+    );
+    const { share: s } = await share(page.id);
+    const { embeds } = (await visit(s.path)).data as SharedNote;
+    expect(embeds.map((e) => e.notes.map((n) => n.title))).toEqual([
+      ["Late", "Mid", "Early"],
+      ["Early", "Late", "Mid"],
+      ["Early", "Mid"],
+    ]);
+  });
+
   test("a shared note's embedded views carry their layout, options and what the layouts show", async () => {
     const task = await post("# Bake\n- [x] flour\n- [ ] oven", ["chores", "status:doing"]);
     await post("# Hidden chore", ["chores"]);

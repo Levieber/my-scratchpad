@@ -3,7 +3,8 @@ import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
 import { useMemo } from "react";
 
 import { readTableColumns, type TableColumn } from "@/shared/layouts";
-import { useLayoutOption, useLayoutSettings } from "@/web/components/notes/layout-settings";
+import { optionOf, sortOfOption } from "@/shared/sorting";
+import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { ListEnd } from "@/web/components/notes/list-end";
 import { NoteContextMenu, NoteMenu } from "@/web/components/notes/note-menu";
 import { Cell } from "@/web/components/notes/note-table-cell";
@@ -12,7 +13,7 @@ import {
   features,
   numericProperties,
   propertyOfColumn,
-  sortReader,
+  sortOfHeader,
   toSorting,
 } from "@/web/components/notes/note-table-columns";
 import { usePropertyContext } from "@/web/components/notes/property-context";
@@ -26,8 +27,9 @@ import { TABLE_LABELS } from "@/web/lib/table-labels";
 import { cn } from "@/web/lib/utils";
 
 /**
- * The notes as a table, sorted by a column header (kept in the view's `options.sort`). Sorts
- * what is loaded; the server's order (latest first, pinned on top) until a column is chosen. Shows
+ * The notes as a table, sorted by a column or property header (kept in the view's `options.sort`,
+ * as the Sort control sets it); the notes come in that order, or the latest first and pinned on
+ * top until a header is chosen. Shows
  * the columns its settings name, and a menu on each row among your own notes.
  */
 export function NoteTable({ listed }: { listed: Listed }) {
@@ -44,10 +46,7 @@ export function NoteTable({ listed }: { listed: Listed }) {
   const { properties } = usePropertyContext();
   const columns = useMemo(() => columnsFor(shown, properties), [shown, properties]);
   const numeric = useMemo(() => numericProperties(properties, data), [properties, data]);
-  const [sort, setSort] = useLayoutOption(
-    "sort",
-    useMemo(() => sortReader(shown), [shown]),
-  );
+  const sort = sortOfOption(options.get("sort"));
   const sorting = toSorting(sort);
   const table = useTable({
     features,
@@ -55,10 +54,12 @@ export function NoteTable({ listed }: { listed: Listed }) {
     data,
     getRowId: (n) => n.id,
     enableMultiSort: false,
+    // The notes arrive in order (NoteLayout), so a header only says which sort to ask for.
+    manualSorting: true,
     state: { sorting },
     onSortingChange: (updater) => {
       const [first] = functionalUpdate(updater, sorting);
-      setSort(first ? { by: first.id as TableColumn, desc: first.desc } : null);
+      options.set("sort", first ? optionOf(sortOfHeader(first.id, first.desc, sort)) : null);
     },
   });
 
@@ -82,23 +83,14 @@ export function NoteTable({ listed }: { listed: Listed }) {
                 const dir = header.column.getIsSorted();
                 const Arrow = dir === "desc" ? ArrowDownIcon : ArrowUpIcon;
                 const property = propertyOfColumn(header.column.id);
-                if (property !== null)
-                  return (
-                    <th
-                      key={header.id}
-                      className={cn(
-                        "border-b border-border px-3 py-1",
-                        numeric.has(property) && "text-right",
-                      )}
-                    >
-                      <SectionLabel render={<span />}>{property}</SectionLabel>
-                    </th>
-                  );
                 return (
                   <th
                     key={header.id}
                     aria-sort={dir ? (dir === "asc" ? "ascending" : "descending") : undefined}
-                    className="border-b border-border px-1 py-1"
+                    className={cn(
+                      "border-b border-border px-1 py-1",
+                      property !== null && numeric.has(property) && "text-right",
+                    )}
                   >
                     <Button
                       variant="ghost"
@@ -109,7 +101,7 @@ export function NoteTable({ listed }: { listed: Listed }) {
                       onClick={header.column.getToggleSortingHandler()}
                     >
                       <SectionLabel render={<span />}>
-                        {TABLE_LABELS[header.column.id as TableColumn]}
+                        {property ?? TABLE_LABELS[header.column.id as TableColumn]}
                       </SectionLabel>
                       <Arrow className={cn("size-3.5", !dir && "invisible")} aria-hidden="true" />
                     </Button>

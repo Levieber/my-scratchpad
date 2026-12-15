@@ -540,6 +540,36 @@ describe("compiled pad", () => {
     expect(await titles(["#rank<100", "--sort=-rank"])).toEqual(["Rank 10", "Rank 2", "Rank -1"]);
   });
 
+  test("sorts by a column, and a saved view's order is the one `ls @view` follows", async () => {
+    for (const n of ["b", "c", "a"]) await run(["add", `Sorted ${n}`, "--tag", `sortcol:${n}`]);
+    const titles = async (args: string[]) => {
+      const listed = await run(["ls", ...args, "--json"]);
+      expect([args, listed.code, listed.err]).toEqual([args, 0, ""]);
+      return (JSON.parse(listed.out) as Note[]).map((n) => n.title);
+    };
+    expect(await titles(["#sortcol:*", "--sort", "title"])).toEqual([
+      "Sorted a",
+      "Sorted b",
+      "Sorted c",
+    ]);
+    const made = await run(["views", "add", "ByTitle", "#sortcol:*", "--sort=-title"]);
+    expect([made.code, made.err]).toEqual([0, ""]);
+    expect((await titles(["@ByTitle"]))[0]).toBe("Sorted c");
+    // The person's own --sort wins over the view's.
+    expect((await titles(["@ByTitle", "--sort", "title"]))[0]).toBe("Sorted a");
+    const set = await run(["views", "set", "ByTitle", "--sort", "abs(amount)"]);
+    expect([set.code, set.err]).toEqual([0, ""]);
+    expect(JSON.parse((await run(["views", "--json"])).out)).toContainEqual(
+      expect.objectContaining({
+        name: "ByTitle",
+        options: { sort: { by: "abs(amount)", desc: false } },
+      }),
+    );
+    expect((await run(["views", "set", "ByTitle", "--sort", "none"])).code).toBe(0);
+    expect((await titles(["@ByTitle"]))[0]).toBe("Sorted a");
+    expect((await run(["views", "set", "ByTitle", "--sort", "a:b"])).code).not.toBe(0);
+  });
+
   test("reads relative dates in the zone --tz names", async () => {
     expect((await run(["ls", "#rank<today", "--tz", "Asia/Tokyo"])).code).toBe(0);
     const refused = await run(["ls", "#rank<today", "--tz", "Nowhere/Here"]);

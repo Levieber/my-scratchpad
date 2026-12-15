@@ -1,7 +1,9 @@
 import { type Embed, embedOptions } from "@/shared/embeds";
 import { shownLayout, TABLE_COLUMNS } from "@/shared/layouts";
 import { sameTitle } from "@/shared/links";
+import { sortOfOption } from "@/shared/sorting";
 import { NoteLayout } from "@/web/components/notes/note-layout";
+import { SortPicker } from "@/web/components/notes/sort-picker";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { QuietButton } from "@/web/components/shell/quiet";
 import { closeNote } from "@/web/hooks/editor.hook";
@@ -54,8 +56,8 @@ function Shown({
   view: View | undefined;
 }) {
   const label = embed.view ?? embed.query ?? "";
-  const listed = useEmbedListed(query, embed.limit, embed.tz);
   const options = useEmbedOptions(view, embedOptions(embed));
+  const listed = useEmbedListed(query, embed.limit, embed.tz, sortOfOption(options.get("sort")));
   const { filter } = useSearch();
   const wide = useWide();
   return (
@@ -69,6 +71,7 @@ function Shown({
         >
           {label}
         </h3>
+        <SortPicker options={options} />
         <QuietButton
           onClick={() => {
             filter(query);

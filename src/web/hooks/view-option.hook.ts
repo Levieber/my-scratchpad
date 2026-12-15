@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { mergeViewOptions } from "@/shared/layouts";
+import { optionOf, readNoteSort, sortOfOption, sortText } from "@/shared/sorting";
 import type { LayoutOptions } from "@/web/components/notes/layout-settings";
 import { useSearch } from "@/web/hooks/search.hook";
 import { useStore } from "@/web/hooks/store.hook";
@@ -17,11 +18,13 @@ const picked = new Store<{ q: string; values: Record<string, unknown> } | null>(
  * otherwise saving it would forget the board's columns or the table's order just chosen.
  */
 export function usePickedOptions(): Pick<NewView, "options"> {
-  const { q } = useSearch();
+  const { q, sort } = useSearch();
   const pick = useStore(picked);
-  const set = Object.entries(pick && sameQuery(pick.q, q) ? pick.values : {}).filter(
-    ([, value]) => value !== null,
-  );
+  const set = Object.entries({
+    ...(pick && sameQuery(pick.q, q) ? pick.values : {}),
+    // The search's own order is in the address, not here; a view saved now keeps it.
+    ...(sort && { sort: optionOf(readNoteSort(sort)!) }),
+  }).filter(([, value]) => value !== null);
   return set.length ? { options: Object.fromEntries(set) } : {};
 }
 
@@ -36,14 +39,26 @@ const optionPatch = (name: string, next: unknown) => ({ options: { [name]: next 
  * the option set is sent, so the view's others, known here or not, stay as they are.
  */
 export function useListOptions(): LayoutOptions {
-  const { q } = useSearch();
+  const { q, sort, setSort } = useSearch();
   const view = useActiveView();
   const { update } = useViewMutations();
   const pick = useStore(picked);
   const mine = pick && sameQuery(pick.q, q) ? pick.values : {};
+  // Without a view the order is the search's: kept in the address, so a reload or a link has it.
+  const plain = sort ? readNoteSort(sort) : null;
   return {
-    get: (name) => (name in mine ? mine[name] : view?.options[name]),
+    get: (name) =>
+      name === "sort" && !view
+        ? plain && optionOf(plain)
+        : name in mine
+          ? mine[name]
+          : view?.options[name],
     set: (name, next) => {
+      if (name === "sort" && !view) {
+        const read = sortOfOption(next);
+        setSort(read ? sortText(read) : null);
+        return;
+      }
       // From the store, not this render: one submit sets several options (groupBy, groups, rowsBy).
       const latest = picked.get();
       const values = latest && sameQuery(latest.q, q) ? latest.values : {};

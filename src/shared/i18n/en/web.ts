@@ -543,6 +543,18 @@ export const web = {
     byline: (author: string, created: string, updated: string) =>
       `by ${author} · created ${created} · updated ${updated}`,
   },
+  sort: {
+    label: "Sort",
+    popup: "Sort order",
+    listLabel: "Sort by",
+    latest: "Latest updated",
+    direction: "Direction",
+    ascending: "Ascending",
+    descending: "Descending",
+    magnitude: "By magnitude, sign aside",
+    inOrder: (name: string, descending: boolean) =>
+      `${name}, ${descending ? "descending" : "ascending"}`,
+  },
   properties: {
     show: "Properties",
     showCount: (n: number) => (n === 1 ? "1 property" : `${n} properties`),

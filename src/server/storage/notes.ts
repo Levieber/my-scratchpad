@@ -16,16 +16,11 @@ import {
   targetsIn,
   titleKey,
 } from "@/shared/links";
-import {
-  matcherOf,
-  parseCondition,
-  type PropertySort,
-  propertiesIn,
-  sortNotes,
-} from "@/shared/properties";
+import { matcherOf, parseCondition, type PropertySort, propertiesIn } from "@/shared/properties";
 import { kindOf, tagsForKind } from "@/shared/reference";
 import { applyEdits, type Edit } from "@/shared/replace";
 import { ruled } from "@/shared/rules";
+import { orderNotes } from "@/shared/sorting";
 import { normTags } from "@/shared/tags";
 import { deriveTitle } from "@/shared/title";
 
@@ -193,20 +188,36 @@ export const makeNotes = (
   const latestFirst = sql.literal("ORDER BY n.updated_at DESC, n.rowid DESC");
 
   /**
-   * A page of the matches ordered by a property: all of their tags are read and sorted here
-   * (shared/properties.ts), then only the page's notes whole.
+   * A page of the matches in the order of a sort (a column or a property): what the sort reads of
+   * every match is read and ordered here (shared/sorting.ts), then only the page's notes whole.
+   * Bodies are read for a progress sort alone, since only it needs them.
    */
-  const pageByProperty = (
+  const pageBySort = (
     from: Fragment,
     filter: Fragment,
     by: PropertySort,
     [start, end]: [number, number],
   ) =>
     Effect.gen(function* () {
-      const matches = yield* sql<{ id: string; tags: string }>`
-        SELECT n.id, n.tags FROM ${from} ${filter} ${latestFirst}`;
-      const ids = sortNotes(
-        matches.map((m) => ({ id: m.id, tags: JSON.parse(m.tags) as string[] })),
+      const body = by.by === "progress" && !by.abs ? sql.literal("n.body") : sql.literal("''");
+      const matches = yield* sql<{
+        id: string;
+        title: string;
+        author: string;
+        updated_at: string;
+        tags: string;
+        body: string;
+      }>`SELECT n.id, n.title, n.author, n.updated_at, n.tags, ${body} AS body
+        FROM ${from} ${filter} ${latestFirst}`;
+      const ids = orderNotes(
+        matches.map((m) => ({
+          id: m.id,
+          title: m.title,
+          author: m.author,
+          updated_at: m.updated_at,
+          tags: JSON.parse(m.tags) as string[],
+          progress: progress(m.body),
+        })),
         by,
       )
         .slice(start, end)
@@ -226,7 +237,7 @@ export const makeNotes = (
         run(
           Effect.flatMap(
             sort
-              ? pageByProperty(from, filter, sort, [offset, offset + size])
+              ? pageBySort(from, filter, sort, [offset, offset + size])
               : sql`SELECT ${sql.literal(NOTE_COLUMNS)} FROM ${from} ${filter} ${latestFirst}
                     LIMIT ${size} OFFSET ${offset}`,
             (rows) => Effect.forEach(rows, decodeNote),

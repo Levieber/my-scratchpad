@@ -219,7 +219,18 @@ describe("the order inside a group", () => {
     expect(ids({ by: "author" }, ["b-old"])).toEqual(["b-old", "c-new", "a-pinned"]);
   });
 
+  test("a property sorts too, and notes without it come last", () => {
+    const tagged = [
+      note("two", ["n:2"], { updated_at: at(1) }),
+      note("none", [], { updated_at: at(3) }),
+      note("ten", ["n:10"], { updated_at: at(2) }),
+    ];
+    const by = (sort: unknown) => inGroupOrder(tagged, sort, new Set()).map((n) => n.id);
+    expect(by({ by: "n" })).toEqual(["two", "ten", "none"]);
+    expect(by({ by: "n", desc: true })).toEqual(["ten", "two", "none"]);
+  });
+
   test("a sort this app can't read is no sort", () => {
-    expect(ids({ by: "kind" }, [])).toEqual(["c-new", "a-pinned", "b-old"]);
+    expect(ids({ by: "a:b" }, [])).toEqual(["c-new", "a-pinned", "b-old"]);
   });
 });

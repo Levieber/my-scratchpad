@@ -45,8 +45,11 @@ export type Embed = {
   columns?: string[];
   /** Whether a board shows its column for notes in none of the others (`groupBy.hideNone`). */
   none?: "hide" | "show";
-  /** A table's order: a column, and `desc` after it to run backwards. */
-  sort?: { by: TableColumn; desc: boolean };
+  /**
+   * The order (`options.sort`): a column, or in a TOML block a property or `abs(<property>)`, and
+   * `desc` after it to run backwards.
+   */
+  sort?: { by: string; desc: boolean };
   /** A board's rows (`rowsBy`): one per Space, or `none` to take its view's away. */
   rows?: "space" | "none";
   /** Each group's rules (`groups`): from `limit: <group>=<n>` and `latest: <group>=<n>`. */
@@ -212,7 +215,7 @@ function groupOf(group: string | undefined, columns: string[] | undefined, hide:
  * show the same notes, so they may share a key.
  */
 export const embedKey = (
-  embed: Pick<Embed, "query" | "view" | "limit" | "totals" | "tz" | "group">,
+  embed: Pick<Embed, "query" | "view" | "limit" | "totals" | "tz" | "group" | "sort">,
 ) =>
   JSON.stringify([
     embed.view ?? null,
@@ -223,4 +226,6 @@ export const embedKey = (
     ...(embed.totals || embed.tz || embed.group
       ? [embed.totals ?? null, embed.tz ?? null, embed.group ?? null]
       : []),
+    // Its order is over every note it finds, so a block with another one shows other notes.
+    ...(embed.sort ? [embed.sort.by, embed.sort.desc] : []),
   ]);

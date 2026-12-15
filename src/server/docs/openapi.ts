@@ -191,9 +191,15 @@ const viewOptions = {
   properties: {
     sort: {
       type: "object",
-      description: "table: the column it is sorted by",
+      description:
+        "every layout: how the notes are ordered, over every match. `by` is a column of the table (" +
+        TABLE_COLUMNS.join(", ") +
+        "; these names are reserved), a property (`due`) or `abs(<property>)` for the magnitude of a number or money; `desc` runs it backwards. Without it, the latest updated first",
       required: ["by"],
-      properties: { by: { type: "string", enum: TABLE_COLUMNS }, desc: { type: "boolean" } },
+      properties: {
+        by: { type: "string", examples: ["updated", "due", "abs(amount)"] },
+        desc: { type: "boolean" },
+      },
     },
     groupBy: {
       description:
@@ -1065,7 +1071,7 @@ export const openapi = {
             in: "query",
             schema: { type: "string" },
             description:
-              "Order by a property (the tags `<property>:<value>`), `-<property>` for descending: dates, then numbers, then money by currency code, then text; a note with several values sorts by the earliest, and notes without the property come last. `abs(<property>)` or `-abs(<property>)` orders by magnitude, sign aside, keeping money grouped by currency; a date or text value counts as none. Without it, the latest updated first, which also breaks ties",
+              "Order by a column of the table (`title`, `tags`, `author`, `progress`, `updated`, which are reserved names) or by a property (the tags `<property>:<value>`), `-<name>` for descending. A property sorts dates, then numbers, then money by currency code, then text; a note with several values sorts by the earliest, and notes without the property come last. `abs(<property>)` or `-abs(<property>)` orders by magnitude, sign aside, keeping money grouped by currency; a date or text value counts as none. Without it, the latest updated first, which also breaks ties",
           },
           { name: "limit", in: "query", schema: { type: "integer", default: 50, maximum: 500 } },
           { name: "offset", in: "query", schema: { type: "integer", default: 0 } },

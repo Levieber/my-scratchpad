@@ -87,9 +87,14 @@ export const withoutBody = (full: FullRevision): Revision => {
   return revision;
 };
 
-/** A table's order (`options.sort`): the column, and whether it runs backwards. */
+/**
+ * A view's order (`options.sort`): a column of the table, a property or `abs(<property>)` (the
+ * magnitude of a number or money), and whether it runs backwards.
+ */
 export const SortOption = Schema.Struct({
-  by: Schema.Literals(TABLE_COLUMNS),
+  by: Schema.String.pipe(
+    Schema.check(Schema.isPattern(/^(?:abs\([^-():\s][^():]*\)|[^-():\s][^():]*)$/)),
+  ),
   desc: Schema.optionalKey(Schema.Boolean),
 });
 
@@ -139,7 +144,8 @@ const highlight = Schema.optionalKey(Schema.Array(HighlightRuleOption));
 // The totals a view shows, each `Name = formula` (shared/formula.ts), since layouts v5.
 const totals = Schema.optionalKey(Schema.Array(Schema.NonEmptyString));
 // Every layout that shows notes.
-const display = { properties, highlight, totals };
+const sort = Schema.optionalKey(SortOption);
+const display = { properties, highlight, totals, sort };
 
 /**
  * The options each layout (shared/layouts.ts) understands, all optional. They share one object on
@@ -150,7 +156,6 @@ export const LAYOUT_OPTIONS = {
   list: { ...display },
   grid: { ...display },
   table: {
-    sort: Schema.optionalKey(SortOption),
     tableColumns: Schema.optionalKey(Schema.Array(Schema.Literals(TABLE_COLUMNS))),
     ...display,
   },
@@ -161,7 +166,7 @@ export const LAYOUT_OPTIONS = {
     ...display,
   },
   sections: { groupBy, groups, ...display },
-  pages: {},
+  pages: { sort },
 } satisfies Record<Layout, Schema.Struct.Fields>;
 
 /**
