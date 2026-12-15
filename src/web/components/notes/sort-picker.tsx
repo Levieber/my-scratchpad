@@ -54,7 +54,7 @@ export function SortPicker({ options }: { options: LayoutOptions }) {
         render={
           <ChipSelect
             label={`${t.sort.label}:`}
-            aria-label={sort ? t.sort.inOrder(name, sort.desc) : `${t.sort.label}: ${name}`}
+            aria-label={`${t.sort.label}: ${sort ? t.sort.inOrder(name, sort.desc) : name}`}
           />
         }
       >
