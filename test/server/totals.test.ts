@@ -93,7 +93,7 @@ describe("GET /api/totals", () => {
 
   test("another search stays in the Space of the first", async () => {
     const space = async (title: string) =>
-      (await call("POST", "/api/notes", { title, body: title, tags: ["space"] })).data;
+      (await call("POST", "/api/notes", { title, body: title, tags: ["kind:space"] })).data;
     const note = async (parent_id: string, tags: string[]) =>
       call("POST", "/api/notes", { body: "n", tags, parent_id });
     const home = await space("Home");

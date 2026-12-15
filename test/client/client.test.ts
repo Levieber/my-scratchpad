@@ -85,9 +85,9 @@ describe("Client: replace and If-Match", () => {
     });
   });
 
-  test("spaces returns #space notes with descendant counts and pinned-first order", async () => {
+  test("spaces returns kind:space notes with descendant counts and pinned-first order", async () => {
     const blog = await withClient((c) =>
-      c.create({ title: "Blog", body: "# Blog\nWriting space", tags: ["space"] }),
+      c.create({ title: "Blog", body: "# Blog\nWriting space", tags: ["kind:space"] }),
     );
     await withClient((c) => c.create({ title: "Draft", body: "hello", parent_id: blog.id }));
     const spaces = await withClient((c) => c.spaces());

@@ -133,7 +133,7 @@ describe("MCP handlers (in-process)", () => {
     const space = (await call("scratchpad_create", {
       title: "Writing",
       body: "# Writing\nBlog drafts and outlines",
-      tags: ["space"],
+      tags: ["kind:space"],
     })) as Note;
     await call("scratchpad_create", { body: "First draft", parent_id: space.id });
     const spaces = (await call("scratchpad_spaces")) as Space[];

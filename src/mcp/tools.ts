@@ -486,7 +486,7 @@ const SubmitForm = tool(
 
 const Spaces = Tool.make("scratchpad_spaces", {
   description:
-    "List the user's Spaces (non-deleted notes tagged #space), pinned first then most recent activity across each space and its descendants, with description, descendant note_count, last_activity_at and optional checklist progress.",
+    "List the user's Spaces (non-deleted notes tagged kind:space), pinned first then most recent activity across each space and its descendants, with description, descendant note_count, last_activity_at and optional checklist progress.",
   success: Schema.Unknown,
   failure: ApiError,
 })

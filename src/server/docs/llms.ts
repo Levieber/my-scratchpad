@@ -42,10 +42,11 @@ Attribution: send \`X-Pad-Author: <agent-name>\` on writes.
 - POST   /api/import   an archive from /api/export (or a bare array of notes); notes whose id exists are skipped, so importing twice is safe. GET says how large it may be
 - GET    /api/backups, GET /api/backups/{name}   the server's scheduled backups (export archives, gzipped), newest first; read-only
 - GET    /api/pins, PUT /api/pins/{id}, DELETE /api/pins/{id}   the user's pinned notes (at most ${MAX_PINS}): what matters most right now
-- GET    /api/spaces   top-level areas (live notes tagged \`#space\`), pinned first then latest descendant activity, with description, note_count, last_activity_at and optional checklist progress
+- GET    /api/spaces   top-level areas (live notes tagged \`kind:space\`), pinned first then latest descendant activity, with description, note_count, last_activity_at and optional checklist progress
 - GET    /api/shares, GET|POST|DELETE /api/notes/{id}/share {embeds?, links?}   read-only links anyone can open without the token (\`url\`). Only share or revoke when the user asks: a shared note is public to whoever holds its link. \`embeds: true\` also shares the notes its embedded views show, \`links: true\` the notes it links to
 
 Every note carries \`progress: {done, total}\`, counted from its markdown checkboxes (outside code fences; an empty \`- [ ]\` is a placeholder, not a task).
+A note's role is a \`kind:<role>\` tag (a property): \`kind:space\` makes it a Space, and \`kind:record\` is planned. A bare \`#space\` is an ordinary tag. To make a Space, create a note with the tag \`kind:space\`.
 Notes nest as pages: \`parent_id\` is the page a note is under (null at the top) and \`subpages\` how many are under it. To file notes under a project page, create them with its \`parent_id\`.
 
 ## Note bodies

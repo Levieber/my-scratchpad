@@ -1,10 +1,11 @@
-// Spaces: any non-deleted note tagged `#space`. Pure summary and ordering helpers shared across
+// Spaces: any non-deleted note tagged `kind:space`. Pure summary and ordering helpers shared across
 // the server, CLI, MCP and PWA.
 import { inFences, type Progress, progress } from "./checklist";
 import type { Space } from "./domain";
+import { hasRole, roleTag } from "./roles";
 
-/** Opt-in plain tag marking a note as a Space on Home. */
-export const SPACE_TAG = "space";
+/** The tag marking a note as a Space on Home. A bare `#space` is an ordinary tag, no longer a Space. */
+export const SPACE_TAG = roleTag("space");
 
 const HEADING = /^\s*#{1,6}\s+/;
 const RULE = /^\s*([-*_]\s*){3,}$/;
@@ -25,9 +26,8 @@ const stripMarkdown = (line: string) =>
 
 const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-/** Whether `note` carries the `#space` tag. */
-export const isSpaceNote = (note: { tags: readonly string[] }) =>
-  note.tags.some((t) => t.toLowerCase() === SPACE_TAG);
+/** Whether `note` carries the `kind:space` tag. */
+export const isSpaceNote = (note: { tags: readonly string[] }) => hasRole(note.tags, "space");
 
 /**
  * First non-heading preview line of a Space note's body: skips headings, code fences (including
@@ -75,7 +75,7 @@ export type SpaceRow = {
   max_descendant_updated_at: string | null;
 };
 
-/** Builds the API's Space summary from a live `#space` note and its descendant rollup. */
+/** Builds the API's Space summary from a live `kind:space` note and its descendant rollup. */
 export const summarizeSpace = (row: SpaceRow): Space => ({
   id: row.id,
   title: row.title,

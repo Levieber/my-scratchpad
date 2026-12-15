@@ -12,7 +12,7 @@ import { ariaKeysOf, shortcutText } from "@/web/lib/keys";
 import { t } from "@/web/lib/lang";
 
 /**
- * The Home front-door page (`/`): full-canvas overview of Spaces (`#space`), saved Views and
+ * The Home front-door page (`/`): full-canvas overview of Spaces (`kind:space`), saved Views and
  * Recent notes, with a top quick-search bar that focuses or opens search.
  */
 export function HomePage() {

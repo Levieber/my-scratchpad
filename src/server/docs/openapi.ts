@@ -778,7 +778,7 @@ const listFilters = [
 
 const Space = {
   type: "object",
-  description: `A top-level area (any non-deleted note tagged \`#${SPACE_TAG}\`), ordered pinned first then most recent activity across the space and its descendants.`,
+  description: `A top-level area (any non-deleted note tagged \`${SPACE_TAG}\`), ordered pinned first then most recent activity across the space and its descendants.`,
   required: [
     "id",
     "title",
@@ -1833,7 +1833,7 @@ export const openapi = {
     "/api/spaces": {
       get: {
         operationId: "listSpaces",
-        summary: `All live #${SPACE_TAG} notes, ordered pinned first then latest descendant activity`,
+        summary: `All live ${SPACE_TAG} notes, ordered pinned first then latest descendant activity`,
         parameters: [ifNoneMatch],
         responses: polledResponses("Spaces", {
           type: "array",

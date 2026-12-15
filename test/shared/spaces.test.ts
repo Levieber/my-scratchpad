@@ -11,10 +11,13 @@ import {
 } from "@/shared/spaces";
 
 describe("shared/spaces", () => {
-  test("recognises #space notes regardless of tag case", () => {
-    expect(SPACE_TAG).toBe("space");
-    expect(isSpaceNote({ tags: ["space", "blog"] })).toBe(true);
-    expect(isSpaceNote({ tags: ["Space"] })).toBe(true);
+  test("recognises kind:space notes regardless of tag case", () => {
+    expect(SPACE_TAG).toBe("kind:space");
+    expect(isSpaceNote({ tags: ["kind:space", "blog"] })).toBe(true);
+    expect(isSpaceNote({ tags: ["Kind:Space"] })).toBe(true);
+    // A bare `#space` is an ordinary tag.
+    expect(isSpaceNote({ tags: ["space"] })).toBe(false);
+    expect(isSpaceNote({ tags: ["kind:record"] })).toBe(false);
     expect(isSpaceNote({ tags: ["workspace", "blog"] })).toBe(false);
     expect(isSpaceNote({ tags: [] })).toBe(false);
   });
@@ -81,7 +84,7 @@ describe("shared/spaces", () => {
       id: "blog-1",
       title: "Blog",
       body: "# Blog\n\nDrafts and outlines",
-      tags: ["space", "writing"],
+      tags: ["kind:space", "writing"],
       updated_at: "2026-10-01T10:00:00.000Z",
       pinned: false,
       note_count: 4,
@@ -92,7 +95,7 @@ describe("shared/spaces", () => {
       title: "Blog",
       description: "Drafts and outlines",
       pinned: false,
-      tags: ["space", "writing"],
+      tags: ["kind:space", "writing"],
       note_count: 4,
       last_activity_at: "2026-10-02T12:00:00.000Z",
       checklist: null,
@@ -102,7 +105,7 @@ describe("shared/spaces", () => {
       id: "launch-1",
       title: "Launch",
       body: "# Launch\nBeta plan\n- [x] Alpha\n- [ ] Beta",
-      tags: ["space"],
+      tags: ["kind:space"],
       updated_at: "2026-10-01T08:00:00.000Z",
       pinned: true,
       note_count: 2,
@@ -114,7 +117,7 @@ describe("shared/spaces", () => {
       id: "fin-1",
       title: "Finances",
       body: "# Finances\nBudget",
-      tags: ["space"],
+      tags: ["kind:space"],
       updated_at: "2026-10-03T08:00:00.000Z",
       pinned: true,
       note_count: 0,

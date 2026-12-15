@@ -4,6 +4,7 @@ import { SlidersHorizontalIcon, XIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { readValue } from "@/shared/properties";
+import { withRoles } from "@/shared/roles";
 import { AddProperty, type Kind } from "@/web/components/editor/note-property-add";
 import { MoneyField, NumberField, TextField } from "@/web/components/editor/note-property-fields";
 import { Button } from "@/web/components/shell/button";
@@ -63,7 +64,8 @@ function PropertyRow({
  */
 export function NoteProperties() {
   const { draft, current } = useEditor();
-  const known = useProperties();
+  const used = useProperties();
+  const known = useMemo(() => withRoles(used), [used]);
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState<{ name: string; kind: Kind }[]>([]);
   // The rows belong to one note. A new note gets its id on its first save and keeps its rows (and

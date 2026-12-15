@@ -316,4 +316,29 @@ describeE2E("note properties", () => {
         height * 0.9,
       );
     });
+
+  test("a Space's kind:space is a kind row, with the roles suggested and the name offered", async () => {
+    const note = await app.api.create({
+      title: "Garden",
+      body: "",
+      tags: ["kind:space", "plants"],
+    });
+    const page = await app.open(1280, `/?note=${note.id}`);
+    await page.getByPlaceholder("Title").waitFor();
+    expect(await trigger(page).textContent()).toContain("1");
+    expect(await sheet(page).getByRole("textbox", { name: "Tags" }).inputValue()).toBe("plants");
+
+    await openProperties(page);
+    expect(await rowsIn(page).count()).toBe(1);
+    expect(await drawer(page).getByLabel("kind", { exact: true }).inputValue()).toBe("space");
+
+    // Taking the row off is an ordinary tag edit: the note stops being a Space.
+    await drawer(page).getByRole("button", { name: "Remove kind" }).click();
+    await waitForTags(app, note.id, (tags) => !tags.includes("kind:space"));
+    expect((await app.api.get(note.id)).space_id).toBeNull();
+
+    // Add property offers kind by name.
+    await drawer(page).getByLabel("Property name", { exact: true }).fill("ki");
+    await page.getByRole("option", { name: "kind", exact: true }).waitFor();
+  });
 });

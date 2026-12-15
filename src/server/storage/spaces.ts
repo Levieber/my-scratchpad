@@ -1,4 +1,4 @@
-// Spaces: non-deleted notes tagged `#space`, with recursive descendant counts and activity rollup.
+// Spaces: non-deleted notes tagged `kind:space`, with recursive descendant counts and activity rollup.
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type * as SqlClient from "effect/sql/SqlClient";
@@ -30,7 +30,7 @@ const decodeSpace = (row: unknown): Effect.Effect<Space> =>
 
 export const makeSpaces = (sql: SqlClient.SqlClient) => ({
   /**
-   * Every live `#space` note, pinned first then latest activity across the space and its
+   * Every live `kind:space` note, pinned first then latest activity across the space and its
    * non-deleted descendants at any depth. Traverses only through live notes so children under a
    * trashed intermediate page aren't counted under the space.
    */

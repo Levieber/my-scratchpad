@@ -288,11 +288,11 @@ describe("noteLinkContext and buildNoteLinkQuery", () => {
     // Space itself does not repeat its own name as its container.
     expect(
       noteLinkContext(
-        { id: "s1", parent_id: null, space_id: "s1", tags: ["space"] },
+        { id: "s1", parent_id: null, space_id: "s1", tags: ["kind:space"] },
         parents,
         spaces,
       ),
-    ).toEqual({ place: null, tags: ["space"] });
+    ).toEqual({ place: null, tags: ["kind:space"] });
 
     // Falls back to Space when parent title is not loaded yet.
     expect(

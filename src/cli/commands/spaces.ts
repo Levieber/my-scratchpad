@@ -1,4 +1,4 @@
-// Top-level `#space` areas shown on Home.
+// Top-level `kind:space` areas shown on Home.
 import * as Command from "effect/cli/Command";
 import * as Effect from "effect/Effect";
 
@@ -13,4 +13,4 @@ export const spaces = Command.make(
     const list = yield* (yield* Client).spaces();
     yield* out(list, () => list.map(spaceLine).join("\n") || "(no spaces)");
   }, reported),
-).pipe(Command.withDescription("List spaces (notes tagged #space)"));
+).pipe(Command.withDescription("List spaces (notes tagged kind:space)"));
