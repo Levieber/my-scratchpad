@@ -16,6 +16,7 @@ import { t } from "@/web/lib/lang";
 const MODES = [
   ["prefix", t.groups.tagPrefix],
   ["tags", t.common.tags],
+  ["month", t.groups.month],
   ["checklist", t.groups.checklist],
 ] as const;
 
@@ -52,7 +53,7 @@ type PickerProps = {
 
 /**
  * Choosing how notes are grouped, on a Board or in Sections: a tag prefix and its first groups, a
- * list of tags, or the checklist; but for the checklist, whether to show the group for notes in
+ * list of tags, a date property by month, or the checklist; but for the checklist, whether to show the group for notes in
  * none of them; each group's rules; and a board's rows. The draft starts again from the value
  * whenever it changes elsewhere (another device, a view's switch).
  */
@@ -75,6 +76,7 @@ function Picker({
   const start = value.by === "prefix" ? value : DEFAULT_GROUP_BY;
   const [prefix, setPrefix] = useState(start.prefix);
   const [columns, setColumns] = useState((start.columns ?? []).join(", "));
+  const [property, setProperty] = useState(value.by === "month" ? value.property : "date");
   const [tags, setTags] = useState(value.by === "tags" ? value.tags.join(", ") : "");
   const [showNone, setShowNone] = useState(value.by === "checklist" || !value.hideNone);
   const [draft, setDraft] = useState(() => draftOf(rules ?? {}));
@@ -82,6 +84,10 @@ function Picker({
   const hidden = !showNone && { hideNone: true };
   const next = (): GroupBy | null => {
     if (mode === "checklist") return { by: "checklist" };
+    if (mode === "month") {
+      const p = property.trim().toLowerCase();
+      return p ? { by: "month", property: p, ...hidden } : null;
+    }
     if (mode === "tags")
       return list(tags).length ? { by: "tags", tags: list(tags), ...hidden } : null;
     const p = prefix.trim().toLowerCase();
@@ -134,6 +140,15 @@ function Picker({
                 />
               </FormField>
             </>
+          )}
+          {mode === "month" && (
+            <FormField label={t.groups.monthProperty}>
+              <Input
+                value={property}
+                placeholder={t.groups.monthExample}
+                onValueChange={setProperty}
+              />
+            </FormField>
           )}
           {mode === "tags" && (
             <FormField label={t.groups.columnTags}>

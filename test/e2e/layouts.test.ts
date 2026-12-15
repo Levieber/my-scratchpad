@@ -197,6 +197,28 @@ describeE2E("layouts", () => {
     );
   }, 20_000);
 
+  test("a board grouped by month: its date property, newest month first, saved with the view", async () => {
+    await app.api.create({ title: "Old bill", body: "x", tags: ["monthly", "date:2026-10-03"] });
+    await app.api.create({ title: "New bill", body: "x", tags: ["monthly", "date:2026-12-05"] });
+    const page = await app.open(1280, "/?q=%23monthly&layout=board");
+    await shownAs(page, "board");
+    await page.locator("button[aria-haspopup]", { hasText: /^Columns/ }).click();
+    await page.getByRole("radio", { name: "Month", exact: true }).click();
+    await page.getByLabel("Date property, grouped by month").fill("date");
+    await page.getByRole("button", { name: "Show" }).click();
+    const columns = page.getByRole("region", { name: /2026$/ });
+    await columns.first().waitFor();
+    expect(await columns.allInnerTexts()).toHaveLength(2);
+    expect(await columns.first().getAttribute("aria-label")).toBe("December 2026");
+
+    await saveView(page, "Monthly");
+    await eventually(async () =>
+      expect((await views()).find((v) => v.name === "Monthly")).toMatchObject({
+        options: { groupBy: { by: "month", property: "date" } },
+      }),
+    );
+  }, 20_000);
+
   test("a view in the rail shows its layout's icon, the picker's, and a search's without a layout", async () => {
     await app.api.saveView({ name: "Iconed", query: "#iconed", layout: "board" });
     await app.api.saveView({ name: "Plain", query: "#plain" });
