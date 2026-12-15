@@ -1,10 +1,10 @@
-import { AlertTriangleIcon, ChevronDownIcon } from "lucide-react";
+import { AlertTriangleIcon, ChevronDownIcon, CornerDownRightIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { type BodyComponentError, componentErrorsInBody } from "@/shared/components";
 import { describeComponentError } from "@/web/components/notes/component-error";
+import { Button } from "@/web/components/shell/button";
 import { DisclosureButton } from "@/web/components/shell/disclosure-button";
-import { QuietButton } from "@/web/components/shell/quiet";
 import { bodyRef } from "@/web/hooks/focus";
 import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
@@ -51,7 +51,7 @@ export function WriteComponentErrors({ value }: { value: string }) {
             <li
               key={`${entry.name}-${entry.line}-${i}`}
               data-slot="pad-component-error"
-              className="flex flex-col gap-1 px-5 py-2 text-xs text-destructive max-wide:px-3"
+              className="flex flex-col gap-1.5 px-5 py-2 text-xs text-destructive max-wide:px-3"
             >
               <p className="min-w-0">
                 <strong className="font-semibold">
@@ -59,18 +59,16 @@ export function WriteComponentErrors({ value }: { value: string }) {
                 </strong>{" "}
                 <span>{describeComponentError(entry.error)}</span>
               </p>
-              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              <div className="flex flex-wrap items-center gap-2">
                 {entry.lineText && (
                   <code className="max-w-full truncate rounded-sm bg-card px-1.5 py-0.5 font-mono text-xs text-foreground">
                     {entry.lineText}
                   </code>
                 )}
-                <QuietButton
-                  className="-mr-2 shrink-0 font-medium text-destructive"
-                  onClick={() => jumpToLine(entry)}
-                >
+                <Button variant="outline" size="sm" onClick={() => jumpToLine(entry)}>
+                  <CornerDownRightIcon aria-hidden="true" />
                   {t.components.goToLine(entry.line)}
-                </QuietButton>
+                </Button>
               </div>
             </li>
           ))}
