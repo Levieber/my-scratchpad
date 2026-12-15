@@ -39,9 +39,11 @@ export function clockOf(now: string): { date: string; time: string } {
   return { date: iso.slice(0, 10), time: iso.slice(11, 16) };
 }
 
-/** Whether `now` is something `clockOf` reads (an ISO date with a time, or any parsable instant). */
-export const isReadableNow = (now: string) =>
-  STAMP.test(now.trim()) || !Number.isNaN(new Date(now).getTime());
+/** Whether `now` is something `clockOf` reads: a real ISO date with a time, or any parsable instant. */
+export function isReadableNow(now: string): boolean {
+  const own = STAMP.exec(now.trim());
+  return !Number.isNaN((own ? new Date(`${own[1]}T${own[2]}:00Z`) : new Date(now)).getTime());
+}
 
 const fill = (text: string, values: Record<string, string>) =>
   text.replace(/\{\{\s*(date|time|datetime|title)\s*\}\}/g, (token, name: string) => {

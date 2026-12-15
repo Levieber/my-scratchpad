@@ -27,6 +27,7 @@ describe("clockOf", () => {
   });
   test("what can't be read is not readable", () => {
     expect(isReadableNow("soon")).toBe(false);
+    expect(isReadableNow("2026-13-45T25:99:00Z")).toBe(false);
     expect(isReadableNow(NOW)).toBe(true);
   });
 });

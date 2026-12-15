@@ -1,4 +1,5 @@
 // Markdown task lists (`- [ ] item`), read out of note bodies. Pure, so storage and clients share it.
+import { hasRole } from "./roles";
 
 const BOX = /^\s*(?:[-*+]|\d+[.)])\s+\[([ xX])\](?:\s+(.*))?$/;
 
@@ -72,7 +73,5 @@ export function progress(body: string): Progress {
  * notes made from it, which count their own. Decided here so every client agrees.
  */
 export function noteProgress(note: { tags: readonly string[]; body: string }): Progress {
-  return note.tags.some((t) => t.toLowerCase() === "kind:template")
-    ? { done: 0, total: 0 }
-    : progress(note.body);
+  return hasRole(note.tags, "template") ? { done: 0, total: 0 } : progress(note.body);
 }
