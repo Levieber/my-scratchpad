@@ -230,4 +230,32 @@ describeE2E("note link picker", () => {
       await page.getByRole("dialog", { name: "Link to note" }).waitFor({ state: "detached" });
     }
   }, 45_000);
+
+  test("Insert a form puts a starter pad-form at the cursor, under the page picked or this note", async () => {
+    const budget = await app.api.create({ title: "Budget", body: "ledger" });
+    await app.api.create({ title: "Notes to self", body: "start\nend" });
+
+    const page = await app.open(1280);
+    await openNote(page, "Notes to self");
+    await page.getByRole("tab", { name: "Write" }).click();
+    const body = page.getByLabel("Body");
+
+    await body.click();
+    await page.keyboard.press("Control+Home");
+    await page.keyboard.press("ArrowDown");
+    await page.getByRole("button", { name: "Insert a form" }).click();
+    await page.getByRole("searchbox", { name: "Search notes" }).fill("Budget");
+    await page.locator('[data-slot="pad-note-link-option"]', { hasText: "Budget" }).first().click();
+    await eventually(async () => {
+      const text = await body.inputValue();
+      expect(text).toContain("```pad-form");
+      expect(text).toContain(`into = "${budget.id}"`);
+      expect(text.startsWith("start\n\n```pad-form")).toBe(true);
+    });
+
+    await page.getByRole("button", { name: "Insert a form" }).click();
+    await page.getByRole("button", { name: "This note" }).click();
+    await eventually(async () => expect(await body.inputValue()).toContain('into = "this"'));
+    expect(await violations(page)).toEqual([]);
+  }, 30_000);
 });

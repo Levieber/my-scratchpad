@@ -168,3 +168,21 @@ export function pageFor(
       : `No note is titled “${into}”`,
   };
 }
+
+/**
+ * A starter `pad-form` block for a person to change: one required text field that titles each
+ * entry. `into` is `this` or a page's id, so the page is picked, not typed.
+ */
+export const formTemplate = (into: string): string =>
+  [
+    "```pad-form",
+    `into = ${JSON.stringify(into)}`,
+    'title = "title"',
+    "",
+    "[[field]]",
+    'name = "title"',
+    'label = "Title"',
+    'type = "text"',
+    "required = true",
+    "```",
+  ].join("\n");
