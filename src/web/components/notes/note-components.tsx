@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import type { ComponentBlock, ComponentName, ParsedComponent } from "@/shared/components";
 import { ComponentErrorCallout } from "@/web/components/notes/component-error";
 import { EmbeddedView } from "@/web/components/notes/embedded-view";
+import { FormCard } from "@/web/components/notes/form-card";
 import { SharedStatCard, StatCard } from "@/web/components/notes/stat-card";
 import { SharedTotalCard, TotalCard } from "@/web/components/notes/total-card";
 import { SharedEmbed } from "@/web/components/share/shared-embed";
@@ -13,7 +14,9 @@ import type { SharedNote } from "@/web/lib/api";
 import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
-type ComponentContext = { mode: "live"; canEdit: boolean } | { mode: "shared"; note: SharedNote };
+type ComponentContext =
+  | { mode: "live"; canEdit: boolean; noteId: string }
+  | { mode: "shared"; note: SharedNote };
 
 type RendererMap = {
   [K in ComponentName]: (
@@ -42,6 +45,11 @@ const RENDERERS: RendererMap = {
     ) : (
       <SharedTotalCard total={component.data} found={context.note.totals} nested={nested} />
     ),
+  // Entries are written by people who can write, so a visitor or a read-only note shows the code.
+  "pad-form": (component, context, nested) =>
+    context.mode === "live" && context.canEdit && context.noteId ? (
+      <FormCard form={component.data} host={context.noteId} nested={nested} />
+    ) : null,
   "pad-row": (component, context) => {
     const hasView = component.data.items.some((item) => item.type === "pad-view");
     return (
@@ -87,8 +95,8 @@ function renderBlock(block: ComponentBlock, context: ComponentContext): ReactNod
 }
 
 /** Component renderer for the PWA Read view. */
-export const renderLiveComponent = (canEdit: boolean) => {
-  const context: ComponentContext = { mode: "live", canEdit };
+export const renderLiveComponent = (canEdit: boolean, noteId: string) => {
+  const context: ComponentContext = { mode: "live", canEdit, noteId };
   return (block: ComponentBlock) => renderBlock(block, context);
 };
 

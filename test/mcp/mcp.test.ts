@@ -88,6 +88,7 @@ describe("MCP server", () => {
         "scratchpad_share_preview",
         "scratchpad_shares",
         "scratchpad_spaces",
+        "scratchpad_submit_form",
         "scratchpad_tags",
         "scratchpad_totals",
         "scratchpad_trash",

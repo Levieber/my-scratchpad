@@ -164,6 +164,50 @@ describe("MCP handlers (in-process)", () => {
     expect(refused).toMatchObject({ code: "invalidParam" });
   });
 
+  test("submit_form turns answers into a note under the form's note, or names each wrong field", async () => {
+    const form = [
+      "```pad-form",
+      'tags = ["transaction"]',
+      'title = "what"',
+      "",
+      "[[field]]",
+      'name = "what"',
+      'type = "text"',
+      "required = true",
+      "",
+      "[[field]]",
+      'name = "amount"',
+      'type = "money"',
+      "required = true",
+      "",
+      "[[field]]",
+      'name = "memo"',
+      'type = "long"',
+      "```",
+    ].join("\n");
+    const page = (await call("scratchpad_create", { title: "Budget", body: form })) as Note;
+
+    const refused = (await call("scratchpad_submit_form", {
+      note: page.id,
+      answers: { what: "Lunch", amount: "12" },
+    })) as { ok: boolean; errors: { field: string }[] };
+    expect(refused.ok).toBe(false);
+    expect(refused.errors.map((e) => e.field)).toEqual(["amount"]);
+
+    const done = (await call("scratchpad_submit_form", {
+      note: page.id,
+      answers: { what: "Lunch", amount: "BRL-12.50", memo: "with Ana" },
+    })) as { ok: boolean; note: Note };
+    expect(done.ok).toBe(true);
+    expect(done.note).toMatchObject({
+      title: "Lunch",
+      parent_id: page.id,
+      tags: ["transaction", "amount:brl-12.50"],
+      body: "**memo:** with Ana",
+      author: "tester",
+    });
+  });
+
   test("components tool returns the registered components with fields and canonical TOML examples", async () => {
     const catalog = (await call("scratchpad_components")) as {
       format: string;
@@ -174,6 +218,7 @@ describe("MCP handlers (in-process)", () => {
       "pad-view",
       "pad-stat",
       "pad-total",
+      "pad-form",
       "pad-row",
     ]);
     expect(catalog.components.every((c) => c.fields.length > 0 && c.examples.length > 0)).toBe(

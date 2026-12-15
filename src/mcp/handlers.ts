@@ -2,6 +2,7 @@
 import * as Effect from "effect/Effect";
 
 import { ApiError, Client } from "@/client/client";
+import { submitForm } from "@/client/forms";
 import { sessionsOf } from "@/shared/activity";
 import type { Note } from "@/shared/domain";
 import { sameTitle } from "@/shared/links";
@@ -114,6 +115,8 @@ export const Handlers = Notes.toLayer(
       scratchpad_tags: () => client.tags(),
       scratchpad_properties: () => client.properties(),
       scratchpad_components: () => client.components(),
+      scratchpad_submit_form: ({ note, answers, form, tz }) =>
+        submitForm(client, note, answers, { form, tz }),
       scratchpad_spaces: () => client.spaces(),
       scratchpad_pins: () => Effect.map(client.pins(), (notes) => notes.map(summary)),
       scratchpad_pin: ({ id }) => Effect.as(client.pin(id), { pinned: id }),

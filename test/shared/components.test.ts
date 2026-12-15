@@ -12,13 +12,13 @@ import { EMBED_LIMITS, embedOptions } from "@/shared/embeds";
 import { DIALECT_VERSION } from "@/shared/markdown";
 
 describe("component registry", () => {
-  test("lists pad-view, pad-stat, pad-total and pad-row with fields and canonical TOML examples", () => {
+  test("lists pad-view, pad-stat, pad-total, pad-form and pad-row with fields and canonical TOML examples", () => {
     const catalog = componentsCatalog();
     expect(catalog.dialect_version).toBe(DIALECT_VERSION);
     expect(catalog.format).toBe("toml");
     expect(catalog.rules.some((r) => r.includes("#"))).toBe(true);
     expect(catalog.components.map((c) => c.name)).toEqual([...COMPONENT_NAMES]);
-    expect(COMPONENT_NAMES).toEqual(["pad-view", "pad-stat", "pad-total", "pad-row"]);
+    expect(COMPONENT_NAMES).toEqual(["pad-view", "pad-stat", "pad-total", "pad-form", "pad-row"]);
 
     for (const spec of catalog.components) {
       expect(spec.fields.length).toBeGreaterThan(0);
@@ -453,5 +453,49 @@ describe("totals in components", () => {
       ["[[items]]", 'type = "pad-total"', 'query = "#a"', 'total = "n = count()"'].join("\n"),
     );
     expect(row).toMatchObject({ status: "ok" });
+  });
+});
+
+describe("pad-form", () => {
+  const block = (extra: string) =>
+    parseComponentBlock("pad-form", undefined, `[[field]]\nname = "what"\ntype = "text"\n${extra}`);
+
+  test("reads fields, defaults and the rest", () => {
+    const parsed = parseComponentBlock(
+      "pad-form",
+      undefined,
+      'tags = ["#Bill"]\ntitle = "what"\n[[field]]\nname = "what"\ntype = "text"\n[[field]]\nname = "kind"\ntype = "choice"\nchoices = ["a", "b"]',
+    );
+    expect(parsed).toMatchObject({
+      status: "ok",
+      component: {
+        type: "pad-form",
+        data: { into: "this", tags: ["bill"], title: "what", fields: [{ label: "what" }, {}] },
+      },
+    });
+  });
+
+  test("says what is wrong", () => {
+    const invalid = (code: string) => {
+      const parsed = parseComponentBlock("pad-form", undefined, code);
+      return parsed.status === "error" && parsed.error.kind === "invalidField"
+        ? parsed.error.field
+        : parsed;
+    };
+    expect(parseComponentBlock("pad-form", undefined, 'into = "this"')).toMatchObject({
+      status: "error",
+      error: { kind: "missingField", field: "field" },
+    });
+    expect(invalid('[[field]]\nname = "Bad Name"\ntype = "text"')).toBe("field[0].name");
+    expect(invalid('[[field]]\nname = "a"\ntype = "color"')).toBe("field[0].type");
+    expect(invalid('[[field]]\nname = "a"\ntype = "choice"')).toBe("field[0].choices");
+    expect(invalid('[[field]]\nname = "a"\ntype = "text"\ndefault = "today"')).toBe(
+      "field[0].default",
+    );
+    expect(invalid('title = "n"\n[[field]]\nname = "n"\ntype = "number"')).toBe("title");
+    expect(
+      invalid('[[field]]\nname = "a"\ntype = "text"\n[[field]]\nname = "a"\ntype = "text"'),
+    ).toBe("field[1].name");
+    expect(block("").status).toBe("ok");
   });
 });

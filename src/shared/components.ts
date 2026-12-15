@@ -6,6 +6,13 @@
 // Components are pure data the app renders: no scripts, HTML, custom styles or external addresses.
 // Blocks use TOML (`pad-view` v1 keeps its legacy `key: value` format for existing notes).
 import { type Embed, EMBED_LIMITS, embedVersion, readEmbed } from "./embeds";
+import {
+  CHOICE_VALUE,
+  FIELD_NAME,
+  FORM_FIELD_TYPES,
+  type FormField,
+  type PadFormData,
+} from "./forms";
 import { FormulaError, parseGroup, parseTotal } from "./formula";
 import {
   type GroupRules,
@@ -22,7 +29,8 @@ import {
   type TableColumn,
 } from "./layouts";
 import { DIALECT_VERSION } from "./markdown";
-import { isTimeZone, parseWhen } from "./properties";
+import { currencyCodes, isTimeZone, parseWhen } from "./properties";
+import { normTags } from "./tags";
 import { parseToml } from "./toml";
 
 export type PadViewData = Embed;
@@ -52,8 +60,11 @@ export type PadRowData = {
   items: NestableComponent[];
 };
 
+export type { PadFormData };
+
 export type ParsedComponent =
   | NestableComponent
+  | { type: "pad-form"; version: number; data: PadFormData }
   | { type: "pad-row"; version: number; data: PadRowData };
 
 export type ComponentName = ParsedComponent["type"];
@@ -62,6 +73,7 @@ export const COMPONENT_NAMES = [
   "pad-view",
   "pad-stat",
   "pad-total",
+  "pad-form",
   "pad-row",
 ] as const satisfies readonly ComponentName[];
 
@@ -902,7 +914,192 @@ const padRowEntry: RegistryEntry<"pad-row"> = {
   },
 };
 
-const REGISTRY: readonly RegistryEntry[] = [padViewEntry, padStatEntry, padTotalEntry, padRowEntry];
+const FORM_ISSUE = (field: string, expected: string) => invalid(field, expected);
+
+/** One `[[field]]` of a form: its name becomes a property or a labelled line. */
+function parseFormField(raw: unknown, at: number): ParseOutcome<FormField> {
+  const name = (key: string) => `field[${at}].${key}`;
+  if (!isObject(raw)) return FORM_ISSUE(`field[${at}]`, "a table");
+  const fieldName = typeof raw["name"] === "string" ? raw["name"].trim() : "";
+  if (!FIELD_NAME.test(fieldName))
+    return FORM_ISSUE(name("name"), "lower case letters, digits, - and _, starting with a letter");
+  const type = FORM_FIELD_TYPES.find((v) => v === raw["type"]);
+  if (!type) return FORM_ISSUE(name("type"), FORM_FIELD_TYPES.map((v) => `"${v}"`).join(", "));
+  let label = fieldName;
+  if (raw["label"] !== undefined) {
+    const given = nonEmptyString(raw["label"]);
+    if (!given) return FORM_ISSUE(name("label"), "a non-empty string");
+    label = given;
+  }
+  if (raw["required"] !== undefined && typeof raw["required"] !== "boolean")
+    return FORM_ISSUE(name("required"), "true or false");
+  const field: FormField = {
+    name: fieldName,
+    label,
+    type: type,
+    required: raw["required"] === true,
+  };
+  if (raw["default"] !== undefined) {
+    const given = nonEmptyString(raw["default"]);
+    if (!given) return FORM_ISSUE(name("default"), "a non-empty string");
+    if (given === "today" && type !== "date")
+      return FORM_ISSUE(name("default"), '"today" only for a date');
+    field.default = given;
+  }
+  if (type === "choice") {
+    const choices = raw["choices"];
+    if (
+      !isStringArray(choices) ||
+      choices.length === 0 ||
+      !choices.every((c) => CHOICE_VALUE.test(c))
+    )
+      return FORM_ISSUE(name("choices"), "an array of words without spaces or commas");
+    field.choices = choices;
+  } else if (raw["choices"] !== undefined)
+    return FORM_ISSUE(name("choices"), 'only for type = "choice"');
+  if (raw["currency"] !== undefined) {
+    const code = typeof raw["currency"] === "string" ? raw["currency"].trim().toLowerCase() : "";
+    if (type !== "money" || !currencyCodes.includes(code))
+      return FORM_ISSUE(name("currency"), 'a currency code such as "brl", for type = "money"');
+    field.currency = code;
+  }
+  return { ok: true, data: field };
+}
+
+/** Validates the TOML table of a `pad-form`. */
+function parseFormTable(table: Record<string, unknown>): ParseOutcome<PadFormData> {
+  let into = "this";
+  if (table["into"] !== undefined) {
+    const given = nonEmptyString(table["into"]);
+    if (!given) return invalid("into", '"this", or a page\'s id or title');
+    into = given;
+  }
+  let tags: string[] = [];
+  if (table["tags"] !== undefined) {
+    if (!isStringArray(table["tags"])) return invalid("tags", "an array of strings");
+    tags = normTags(table["tags"].map((tag) => tag.replace(/^#/, "")));
+  }
+  const raw = table["field"];
+  if (raw === undefined) return { ok: false, error: { kind: "missingField", field: "field" } };
+  if (!Array.isArray(raw) || raw.length === 0)
+    return invalid("field", "an array of [[field]] tables");
+  const fields: FormField[] = [];
+  for (const [at, entry] of raw.entries()) {
+    const parsed = parseFormField(entry, at);
+    if (!parsed.ok) return parsed;
+    if (fields.some((f) => f.name === parsed.data.name))
+      return invalid(`field[${at}].name`, "a name no other field has");
+    fields.push(parsed.data);
+  }
+  const data: PadFormData = { into, tags, fields };
+  if (table["title"] !== undefined) {
+    const named = typeof table["title"] === "string" ? table["title"].trim() : "";
+    const found = fields.find((f) => f.name === named);
+    if (found?.type !== "text" && found?.type !== "long")
+      return invalid("title", "the name of a text or long field");
+    data.title = named;
+  }
+  if (table["button"] !== undefined) {
+    const button = nonEmptyString(table["button"]);
+    if (!button) return invalid("button", "a non-empty string");
+    data.button = button;
+  }
+  return { ok: true, data };
+}
+
+const padFormEntry: RegistryEntry<"pad-form"> = {
+  name: "pad-form",
+  version: 1,
+  versions: [1],
+  fence: "pad-form",
+  format: "toml",
+  summary:
+    "A form that turns each submission into a note: `number`, `money`, `date`, `choice` and `email` answers become property tags (`amount:brl-42.50`), `text` and `long` answers go into the body as `**Label:** value` lines. The entry is an ordinary note, so views list and total it. Shows to people who can write; on a shared page it reads as a code block.",
+  nestable: false,
+  fields: [
+    {
+      name: "field",
+      type: "table[]",
+      required: true,
+      description:
+        'The questions, one `[[field]]` each: `name` (the property\'s name), `label`, `type` (`"text"`, `"long"`, `"number"`, `"money"`, `"date"`, `"choice"` or `"email"`), `required`, `default` (`"today"` for a date), `choices` (for a choice) and `currency` (a money answer without one is in it).',
+    },
+    {
+      name: "into",
+      type: "string",
+      required: false,
+      default: "this",
+      description:
+        'Where entries go: `"this"` (under the note holding the form), or a page\'s id or title.',
+    },
+    {
+      name: "tags",
+      type: "string[]",
+      required: false,
+      description: "Tags every entry gets.",
+    },
+    {
+      name: "title",
+      type: "string",
+      required: false,
+      description:
+        "The name of the text or long field whose answer is the entry's title; without it the title is the entry's first line.",
+    },
+    {
+      name: "button",
+      type: "string",
+      required: false,
+      description: "The submit button's text (Add without it).",
+    },
+  ],
+  examples: [
+    {
+      title: "Add a transaction",
+      block: [
+        "```pad-form",
+        'into = "this"',
+        'tags = ["transaction"]',
+        'title = "description"',
+        'button = "Add"',
+        "",
+        "[[field]]",
+        'name = "description"',
+        'label = "What"',
+        'type = "text"',
+        "required = true",
+        "",
+        "[[field]]",
+        'name = "amount"',
+        'label = "Amount"',
+        'type = "money"',
+        "required = true",
+        "",
+        "[[field]]",
+        'name = "category"',
+        'label = "Category"',
+        'type = "choice"',
+        'choices = ["food", "rent", "transport", "other"]',
+        "```",
+      ].join("\n"),
+    },
+  ],
+  parse: (code) => {
+    const parsed = parseTomlOutcome(code);
+    if (!parsed.ok) return { ok: false, version: 1, error: parsed.error };
+    const validated = parseFormTable(parsed.data);
+    return validated.ok
+      ? { ok: true, version: 1, data: validated.data }
+      : { ok: false, version: 1, error: validated.error };
+  },
+};
+
+const REGISTRY: readonly RegistryEntry[] = [
+  padViewEntry,
+  padStatEntry,
+  padTotalEntry,
+  padFormEntry,
+  padRowEntry,
+];
 
 const BY_NAME = new Map<string, RegistryEntry>(REGISTRY.map((entry) => [entry.name, entry]));
 
@@ -963,21 +1160,12 @@ export type BodyComponentError = {
 
 const FENCE_OPEN = /^(\s*)(`{3,}|~{3,})(.*)$/;
 
-/**
- * Scans a raw markdown note body for registered component blocks that fail to parse, reporting
- * each with its 1-based note line number, offending line text, and character offsets. Pure (no
- * markdown parser needed), so Write mode can surface errors live and jump straight to the line.
- */
-export function componentErrorsInBody(body: string): BodyComponentError[] {
-  const errors: BodyComponentError[] = [];
-  const lines = body.split("\n");
-  const lineStarts: number[] = [];
-  let cursor = 0;
-  for (const raw of lines) {
-    lineStarts.push(cursor);
-    cursor += raw.length + 1;
-  }
+type FencedBlock = { lang: string; meta: string | undefined; code: string; startLine: number };
 
+/** Every closed or unclosed fenced code block of a markdown body, with its info string and source. */
+function fencedBlocks(body: string): FencedBlock[] {
+  const lines = body.split("\n");
+  const blocks: FencedBlock[] = [];
   let open: {
     fence: string;
     indent: number;
@@ -988,23 +1176,13 @@ export function componentErrorsInBody(body: string): BodyComponentError[] {
   } | null = null;
 
   const flush = () => {
-    if (!open) return;
-    const parsed = parseComponentBlock(open.lang, open.meta, open.content.join("\n"));
-    if (parsed.status === "error") {
-      const offset = parsed.error.kind === "toml" ? (parsed.error.line ?? 0) : 0;
-      const line = Math.min(open.startLine + offset, lines.length);
-      const rawLine = lines[line - 1] ?? "";
-      const start = lineStarts[line - 1] ?? 0;
-      errors.push({
-        name: parsed.name,
-        version: parsed.version,
-        line,
-        lineText: rawLine.trim(),
-        start,
-        end: start + rawLine.length,
-        error: parsed.error,
+    if (open)
+      blocks.push({
+        lang: open.lang,
+        meta: open.meta,
+        code: open.content.join("\n"),
+        startLine: open.startLine,
       });
-    }
     open = null;
   };
 
@@ -1033,12 +1211,59 @@ export function componentErrorsInBody(body: string): BodyComponentError[] {
     open = { fence, indent: indent.length, lang, meta, startLine: i + 1, content: [] };
   }
   flush();
+  return blocks;
+}
+
+/**
+ * Scans a raw markdown note body for registered component blocks that fail to parse, reporting
+ * each with its 1-based note line number, offending line text, and character offsets. Pure (no
+ * markdown parser needed), so Write mode can surface errors live and jump straight to the line.
+ */
+export function componentErrorsInBody(body: string): BodyComponentError[] {
+  const errors: BodyComponentError[] = [];
+  const lines = body.split("\n");
+  const lineStarts: number[] = [];
+  let cursor = 0;
+  for (const raw of lines) {
+    lineStarts.push(cursor);
+    cursor += raw.length + 1;
+  }
+  for (const block of fencedBlocks(body)) {
+    const parsed = parseComponentBlock(block.lang, block.meta, block.code);
+    if (parsed.status !== "error") continue;
+    const offset = parsed.error.kind === "toml" ? (parsed.error.line ?? 0) : 0;
+    const line = Math.min(block.startLine + offset, lines.length);
+    const rawLine = lines[line - 1] ?? "";
+    const start = lineStarts[line - 1] ?? 0;
+    errors.push({
+      name: parsed.name,
+      version: parsed.version,
+      line,
+      lineText: rawLine.trim(),
+      start,
+      end: start + rawLine.length,
+      error: parsed.error,
+    });
+  }
   return errors;
 }
 
-/** Flattens nested components (inside `pad-row`) into leaf components in document order. */
+/** The registered components a note body holds, in order; blocks that fail to parse are left out. */
+export const componentsInBody = (body: string): ParsedComponent[] =>
+  fencedBlocks(body).flatMap((block) => {
+    const parsed = parseComponentBlock(block.lang, block.meta, block.code);
+    return parsed.status === "ok" ? [parsed.component] : [];
+  });
+
+/** The forms a note body holds, in order. */
+export const formsInBody = (body: string): PadFormData[] =>
+  componentsInBody(body).flatMap((c) => (c.type === "pad-form" ? [c.data] : []));
+
+/** Flattens nested components (inside `pad-row`) into the leaves that read notes (not forms), in document order. */
 export function leafComponents(components: readonly ParsedComponent[]): NestableComponent[] {
-  return components.flatMap((c) => (c.type === "pad-row" ? c.data.items : [c]));
+  return components.flatMap((c) =>
+    c.type === "pad-row" ? c.data.items : c.type === "pad-form" ? [] : [c],
+  );
 }
 
 /** Every `pad-view` data entry in a list of parsed components (top-level or inside `pad-row`). */
