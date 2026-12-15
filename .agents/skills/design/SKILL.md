@@ -5,4 +5,4 @@ description: Designing or reviewing a screen of the my-scratchpad PWA, its layou
 
 # Design
 
-Read `docs/design-system.md`: the sections the change touches (the frame, "Choosing a component", Screen sizes, Focus) and, to build or review a screen, "Auditing a screen". Look at what you changed (`screenshots` skill) before calling it done, and don't auto-merge a PR that changes what the PWA shows (`docs/implementing.md`).
+Read `docs/design-system.md`: the sections the change touches (the frame, "Choosing a component", Screen sizes, Focus) and, to build or review a screen, "Auditing a screen". Look at what you changed (`screenshots` skill) before calling it done, and list the audit under `## Design audit` in the PR, and don't auto-merge a PR that changes what the PWA shows (`docs/implementing.md`).

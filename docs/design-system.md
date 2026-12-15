@@ -338,6 +338,9 @@ Look at it, don't guess: `bun run screenshots:busy` (`dist/busy-screenshots/`) o
   - _Transient state that moves the layout._ A "1 change to sync" or "saving…" that appears for a moment wraps the row or changes a height: show it after a delay, or in a slot that is always there. An animation on something the keyboard drives (a picker's options, a calendar's days) leaves its focus ring trailing: no transition there.
   - _What a person wrote read as markup._ Text that starts like a block (`1. `, `#`, `-`, a fence) must stay text where it is shown (a task's text beside its checkbox): try the edge forms, and never rewrite the stored body.
   - _Focus and names after a change._ A row redrawn elsewhere (pinned, moved) takes focus with it; a popover, tab list or menu has an accessible name, and nothing stays clickable once closed. `checkPattern` finds these (`test/e2e/patterns.test.ts`), so a new popover, menu, dialog or tabs gets a check there.
+- Images have `width` and `height` (no shift as they load), below the fold are lazy, and a decorative one has `alt=""`; headings descend without skipping a level, and one an anchor lands on has `scroll-margin-top`.
+- Anything fixed to a screen edge keeps off the notch (`env(safe-area-inset-*)`); a sheet, drawer or dialog has `overscroll-contain`; controls have `touch-manipulation`.
+- Reading text stays under about 80 characters a line; headings use `text-wrap: balance`, paragraphs `pretty`.
 - Numbers that line up or change are `tabular-nums`; the ellipsis is `…`, and a loading state ends with it ("Saving…").
 - An empty state renders something, never a broken box for an empty string or list.
 - A list past about 50 rows loads or virtualizes; no layout reads (`getBoundingClientRect` …) during render.
@@ -352,11 +355,11 @@ Look at it, don't guess: `bun run screenshots:busy` (`dist/busy-screenshots/`) o
 - A destructive action asks for confirmation or can be undone; a gesture (drag, swipe) has a click and a keyboard alternative.
 - State a person would want back lives in the URL (filters, tabs, the open item), so it deep-links.
 
-**Forms**: every field has a label and the right `type` and `inputmode`; paste is never blocked; a label click focuses its field; errors show inline beside the field and the first takes focus; a submit stays enabled until the request starts, with a spinner while it runs; leaving unsaved changes warns.
+**Forms**: every field has a label and the right `type` and `inputmode`; paste is never blocked; a label click focuses its field; errors show inline beside the field and the first takes focus; a submit stays enabled until the request starts, with a spinner while it runs; leaving unsaved changes warns. Ids, codes, emails and tags have `autocomplete` set as it fits and `spellCheck={false}`; a placeholder shows an example and ends with `…`.
 
-**Motion and theme**: animate `transform` and `opacity` only, never `transition: all`; honour `prefers-reduced-motion`; animations are interruptible; light and dark meet [Contrast](#color); `color-scheme` and `theme-color` follow the theme.
+**Motion and theme**: animate `transform` and `opacity` only, never `transition: all`; honour `prefers-reduced-motion`; animations are interruptible; light and dark meet [Contrast](#color); `color-scheme` and `theme-color` follow the theme; a native `select` or `input` sets its own background and color, so dark mode doesn't leave it white. A result that arrives later (a save, a sync, a validation, a toast) is announced (`role="status"` / `aria-live="polite"`), and what moves the eye is quiet: motion answers an action, never decorates a load.
 
-**Words**: every sentence goes through `t` in both languages; dates and numbers through `Intl` (`locale` from `lib/lang.ts`), never a hardcoded format; what a person wrote, tags and code stay as they are.
+**Words**: every sentence goes through `t` in both languages; dates and numbers through `Intl` (`locale` from `lib/lang.ts`), never a hardcoded format; what a person wrote, tags and code stay as they are and are `translate="no"`. An action keeps one name through its flow ("Publish", then "Published"), an empty screen invites the first action, and curly quotes are used in prose. Sentence case stays, as does `and` in place of `&`, unlike Vercel's Title Case and `&` rule. Before calling it done, take one element out and see whether anything is missed; a border, number or label that isn't carrying information is decoration.
 
 ## Checked, not just written
 

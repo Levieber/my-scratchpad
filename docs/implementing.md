@@ -51,9 +51,11 @@ Taking it: add `in progress` (`gh issue edit <n> --add-label "in progress"`) bef
    - A flaky test is a bug: fix it at its cause or file an issue — never retry it (`test/no-retries.test.ts` forbids retry options and flags).
    - The non-e2e coverage floor (`scripts/check-coverage.ts`, enforced in CI) only goes up. A pull request that lowers it explains why in its description.
 6. **Review** the branch's diff, first for bugs, then for reuse and quality. Use the agent's review commands where it has them (in Claude Code, `/code-review high --fix`, then `/simplify`); otherwise read the diff for both. Keep the real fixes — use `bun run test:changed` / `bun run test:unit` (plus affected e2e files) between review passes, then run the full `bun run test && bun run lint` once all review fixes are in. Note what the review changed for the description.
-7. **Screenshots** for anything the PWA shows differently ([screenshots.md](screenshots.md)), after looking at it at every screen size, from the smallest phone to a large monitor ([design-system.md](design-system.md#screen-sizes)). A change to the navigation, a list, a toolbar, a layout, a header or Home is also looked at in a busy workspace: `bun run screenshots:busy`, with the shots that show the change in the description ([screenshots.md](screenshots.md#a-busy-workspace)). A change to something the README pictures rebuilds them, on the same branch, whether or not the issue says so ([screenshots.md](screenshots.md#the-readmes)).
+7. **Audit** a change to what the PWA shows before asking for review: go through [Auditing a screen](design-system.md#auditing-a-screen) yourself, every cause under "Where layouts break", at every size and in a busy workspace, and fix what it finds on this branch. The description lists what was checked under `## Design audit`, so the maintainer's review isn't where the layout problems are found.
+   **Screenshots** for anything the PWA shows differently ([screenshots.md](screenshots.md)), after looking at it at every screen size, from the smallest phone to a large monitor ([design-system.md](design-system.md#screen-sizes)). A change to the navigation, a list, a toolbar, a layout, a header or Home is also looked at in a busy workspace: `bun run screenshots:busy`, with the shots that show the change in the description ([screenshots.md](screenshots.md#a-busy-workspace)). A change to something the README pictures rebuilds them, on the same branch, whether or not the issue says so ([screenshots.md](screenshots.md#the-readmes)).
 8. **Pull request**, titled and written as below.
-9. **Merge** with squash once CI passes: `gh pr merge --auto --squash` turns that on. Three exceptions, which the maintainer reviews and merges: a risky change, a pull request reporting a better way than the issue's ([below](#when-building-finds-a-better-way)), and a pull request that changes what the PWA shows, since the result can differ from the prototype or be built another way than the maintainer pictured: its screenshots are what they judge. Nobody pushes `main`.
+9. **Merge** with squash once CI passes: `gh pr merge --auto --squash` turns that on. Four exceptions, which the maintainer reviews and merges: a risky change; a pull request reporting a better way than the issue's ([below](#when-building-finds-a-better-way)); a pull request that changes what the PWA shows, since the result can differ from the prototype or be built another way than the maintainer pictured: its screenshots are what they judge; and a pull request with anything under `## Follow-ups and questions` (a related behaviour or bug seen in another part, something that could be a next step, a choice left open). Those are answered on the same branch, so they don't become another pull request. Nobody pushes `main`.
+   **A fix to a screen** goes into the open pull request that built it, or into the pull request it is stacked on, rather than a pull request of its own. Once that is merged, a fix pull request is fine, and carries its own screenshots and `## Design audit`.
 10. **After the merge**: `GET /api/health` answers 200 with `version` the merged commit (its first seven characters; Railway deploys a minute or two after the merge), and the done criteria are ticked in the issue (it closes itself through `Closes #<n>`). If the deploy is unhealthy, open a pull request reverting the commit (`git revert <sha>`) at once.
 
 ## Laws (property tests)
@@ -90,6 +92,14 @@ Closes #<issue>
 ## Screenshots
 
 <tables from `bun run pr:assets`, for what the PWA shows>
+
+## Design audit
+
+<for a change to what the PWA shows: the causes in design-system.md "Auditing a screen" checked, at which sizes, busy workspace included; otherwise "none">
+
+## Follow-ups and questions
+
+<a related behaviour or bug seen elsewhere, a possible next step, a choice left open; "none" lets it auto-merge>
 
 ## Notes
 

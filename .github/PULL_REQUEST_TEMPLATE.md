@@ -10,6 +10,14 @@ Closes #
 
 <!-- For what the PWA shows differently: `bun run pr:assets <png>...` (docs/screenshots.md). Otherwise "none". -->
 
+## Design audit
+
+<!-- For a change to what the PWA shows: the causes in docs/design-system.md "Auditing a screen" checked, at which sizes, busy workspace included. Otherwise "none". -->
+
+## Follow-ups and questions
+
+<!-- A related behaviour or bug seen elsewhere, a possible next step, a choice left open. Anything here means no auto-merge: it is answered on this branch. "none" otherwise. -->
+
 ## Notes
 
 <!-- A decision taken while building, a known limit, what the review fixed. -->
