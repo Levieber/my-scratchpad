@@ -624,8 +624,8 @@ export const web: typeof en = {
     inputsCount: (n) => (n === 1 ? "1 entrada" : `${n} entradas`),
     inputsLines: "Entradas, uma por linha",
     inputsHelp:
-      "Uma por linha, como nome | rótulo | tipo | valor, sendo o tipo number, money, date ou text: usd_brl | USD → BRL | number | 5,40. Fórmulas e totais as leem pelo nome.",
-    inputsExample: "usd_brl | USD → BRL | number | 5.40",
+      "Uma por linha, como nome | rótulo | tipo | valor, sendo o tipo number, money, date ou text: usd_brl | USD → BRL | number | 5.40. Fórmulas e totais as leem pelo nome.",
+    inputsExample: "usd_brl | Dólar → real | number | 5.40",
     inputsRegion: "Valores desta visão",
     invalidTotal: (line, message, at) => `Linha ${line}, caractere ${at}: ${message}`,
     invalidWhen: "Não é uma comparação de propriedade",

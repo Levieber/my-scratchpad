@@ -34,10 +34,6 @@ totals = ["Total in BRL = sum(amount_brl)"]
 
 It is worked out for every note, reading the note's properties, the inputs and the formulas before or after it (never itself: a loop is an error naming it, `a → b → a`; a name can't be an input's or another formula's). A name resolves as a formula, then an input, then a property. A formula shows as a column or a card value when the view's `properties` names it, can be sorted on (`sort=days_left` over every match, notes with nothing last) and a total can aggregate it (`sum(amount_brl)`). It can't use `sum`, `count` and the like over other notes, except through `total("q", x, match: "p")`, which for a note keeps the other search's notes whose `p` equals this note's.
 
-## Highlighting by a formula
-
-A highlight rule whose `when` starts with `=` is a condition written as a formula, with `on` naming the property or formula whose value it colours: `{ when = "= amount_brl > alert", on = "amount_brl", tone = "danger", label = "Over" }`. The condition reads the note's formulas and the view's inputs like any formula.
-
 ## Values
 
 - Numbers (`3`, `2.5`), text in double quotes, dates (`2026-12-31`, read from properties).
@@ -134,4 +130,4 @@ Relative dates in a search (`today`, `7d`, `this-month`) are read in the reader'
 
 ## Shared pages
 
-`GET /api/shared/:token` computes a block's inputs and formulas as written (a visitor can't change an input: the field is read-only), gives each shown note its `computed` values without the formulas or inputs themselves, and computes a block's totals and each `pad-total` on the server, reading only notes that are shared themselves: the primary search and every `total("q", …)` restrict their candidates to shared notes before anything is added, so a note nobody shared never reaches a figure or a ratio, and a visitor learns nothing from one.
+`GET /api/shared/:token` computes a block's inputs and formulas as written (a visitor can't change an input, and doesn't see the fields: the page carries the values), gives each shown note its `computed` values without the formulas or inputs themselves, and computes a block's totals and each `pad-total` on the server, reading only notes that are shared themselves: the primary search and every `total("q", …)` restrict their candidates to shared notes before anything is added, so a note nobody shared never reaches a figure or a ratio, and a visitor learns nothing from one.
