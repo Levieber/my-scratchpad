@@ -38,7 +38,7 @@ export const ls = Command.make(
     tz,
     sort: Flag.String("sort").pipe(
       Flag.withDescription(
-        "By a property: due, or -due for descending (--sort=-due); notes without it come last",
+        "By a property: due, or -due for descending (--sort=-due); abs(amount) by magnitude; notes without it come last",
       ),
       Flag.optional,
     ),

@@ -62,16 +62,24 @@ export function propertyOf(tag: string): { name: string; value: string } | null 
     : null;
 }
 
-type Op = "<" | "<=" | ">" | ">=";
+type Op = "<" | "<=" | ">" | ">=" | "=";
 const RANGES = ["this-week", "this-month", "last-month", "this-year"] as const;
 type Range = (typeof RANGES)[number];
 
-/** What a search asks of a property: a comparison, or a named range of dates. */
-export type Condition = { name: string; op: Op; operand: string } | { name: string; range: Range };
+/**
+ * What a search asks of a property: a comparison (of its magnitude when `abs`), or a named range
+ * of dates.
+ */
+export type Condition =
+  | { name: string; op: Op; operand: string; abs?: true }
+  | { name: string; range: Range };
 
 // A name doesn't end in `-` or `=`, so an arrow (`a->`, `v1=>2`) stays a tag.
 const COMPARISON = /^([^:<>]*[^:<>=-])(<=|>=|<|>)(.*)$/;
 const RANGE = new RegExp(`^([^:<>]+):(${RANGES.join("|")})$`);
+// `fn(property)` compared, `=` allowed: `abs` is the only function, and any other `name(...)`
+// stays a tag. The property's name is plain, as in a sort.
+const ABS = /^abs\(([^():<>=|*]+)\)(<=|>=|<|>|=)(.*)$/;
 /** `today`, or days from it (`7d`, `-7d`); five digits keep the result a date. */
 const RELATIVE = /^(?:today|(-?\d{1,5})d)$/;
 
@@ -79,15 +87,25 @@ const RELATIVE = /^(?:today|(-?\d{1,5})d)$/;
 export function parseCondition(pattern: string): Condition | null {
   const range = RANGE.exec(pattern);
   if (range) return { name: range[1]!, range: range[2] as Range };
+  const abs = ABS.exec(pattern);
+  if (abs) {
+    // Magnitude is of numbers, so a date or `today` has nothing to compare it with.
+    const type = readValue(abs[3]!).type;
+    return type === "number" || type === "money"
+      ? { name: abs[1]!, op: abs[2] as Op, operand: abs[3]!, abs: true }
+      : null;
+  }
   const [, name, op, operand = ""] = COMPARISON.exec(pattern) ?? [];
-  if (!name) return null;
+  // `abs(...)` that ABS didn't take is a malformed call, not a property named so.
+  if (!name || /^abs\(.*\)$/.test(name)) return null;
   return RELATIVE.test(operand) || readValue(operand).type !== "text"
     ? { name, op: op as Op, operand }
     : null;
 }
 
 /** A comparison whose right side isn't typed yet (`due<`). */
-export const isHalfCondition = (pattern: string) => COMPARISON.exec(pattern)?.[3] === "";
+export const isHalfCondition = (pattern: string) =>
+  (ABS.exec(pattern) ?? COMPARISON.exec(pattern))?.[3] === "";
 
 /** Whether what a pattern matches changes with the day. */
 export function usesToday(pattern: string): boolean {
@@ -109,7 +127,7 @@ function rangeOf(range: Range, today: string): [from: string, to: string] {
 }
 
 const holds = (a: number | string, op: Op, b: number | string) =>
-  op === "<" ? a < b : op === "<=" ? a <= b : op === ">" ? a > b : a >= b;
+  op === "<" ? a < b : op === "<=" ? a <= b : op === ">" ? a > b : op === ">=" ? a >= b : a === b;
 
 /** Whether a value meets a comparison with `operand`; false for a type it doesn't fit. */
 function compares(value: Value, op: Op, operand: Value): boolean {
@@ -140,6 +158,16 @@ function testOf(condition: Condition, today: string): (text: string) => boolean 
       return (
         text === condition.range ||
         (value.type === "date" && value.date >= from && value.date <= to)
+      );
+    };
+  }
+  if (condition.abs) {
+    const operand = readValue(condition.operand);
+    return (text) => {
+      const value = readValue(text);
+      return (
+        (value.type === "number" || value.type === "money") &&
+        compares({ ...value, number: Math.abs(value.number) }, condition.op, operand)
       );
     };
   }
@@ -203,13 +231,16 @@ export const highlightOf = (
   groupBy?: GroupBy,
 ) => (inDoneGroup(note, groupBy) ? null : ruleFor(highlighter, name, raw));
 
-export type PropertySort = { by: string; desc: boolean };
+/** A sort by a property's value, or by its magnitude (`abs`) when it holds numbers or money. */
+export type PropertySort = { by: string; desc: boolean; abs?: true };
 
-/** `due` or `-due` as a sort, or null when it names no property. */
+/** `due`, `-due`, `abs(amount)` or `-abs(amount)` as a sort, or null when it names no property. */
 export function readSort(text: string): PropertySort | null {
   const desc = text.startsWith("-");
-  const by = (desc ? text.slice(1) : text).trim().toLowerCase();
-  return by && !by.startsWith("-") && !by.includes(":") ? { by, desc } : null;
+  const word = (desc ? text.slice(1) : text).trim().toLowerCase();
+  const abs = /^abs\((.*)\)$/.exec(word);
+  const by = (abs ? abs[1]! : word).trim();
+  return by && !/^-|[:()]/.test(by) ? { by, desc, ...(abs && { abs: true as const }) } : null;
 }
 
 const RANK = { date: 0, number: 1, money: 2, text: 3 } as const;
@@ -228,14 +259,20 @@ const compareValues = (a: Value, b: Value, turn: 1 | -1) =>
  */
 export function sortNotes<N extends { tags: readonly string[] }>(
   notes: readonly N[],
-  { by, desc }: PropertySort,
+  { by, desc, abs }: PropertySort,
 ): N[] {
   const keyed = notes.map((note) => ({
     note,
     key: note.tags
       .flatMap((tag) => {
         const text = valueOf(tag, by);
-        return text === null ? [] : [readValue(text)];
+        if (text === null) return [];
+        const value = readValue(text);
+        if (!abs) return [value];
+        // Magnitude has no meaning for a date or text: such a note is as good as without one.
+        return value.type === "number" || value.type === "money"
+          ? [{ ...value, number: Math.abs(value.number) }]
+          : [];
       })
       .toSorted((a, b) => compareValues(a, b, 1))[0],
   }));

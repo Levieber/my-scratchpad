@@ -51,7 +51,7 @@ export type ListParams = {
   space?: string | undefined;
   /** Only the pages: notes with a note under them. */
   pages?: boolean | undefined;
-  /** By a property (`due`, or `-due` for descending); the latest updated first without one. */
+  /** By a property (`due`, or `-due` for descending; `abs(amount)` by magnitude); the latest updated first without one. */
   sort?: string | undefined;
   /** The IANA time zone `q`'s relative dates are read in; UTC without one. */
   tz?: string | undefined;

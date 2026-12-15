@@ -13,6 +13,8 @@ import { kindNeedsTag, REFERENCE_TAG } from "./reference";
  * - `#amount<0`, `#pages>=300`, `#due<2026-12-20`: a property's value compared (`<`, `<=`, `>`,
  *   `>=`) with a date, a number or money (shared/properties.ts); a number fits money in any
  *   currency, money only its own. A date may be `today`, `7d` or `-7d` (days from today).
+ *   `#abs(amount)>=100`, `#abs(amount)=20`: the magnitude of a number or money, sign aside (`abs` is
+ *   the one function; `=` is allowed only with it; dates and text never match).
  *   `#date:this-week`, `this-month`, `last-month` and `this-year` match a date in that range.
  * - `in:<page>`: the notes under a page, at any depth; a page id, or a title (`in:"Two words"`),
  *   which names the page a link with that title opens.

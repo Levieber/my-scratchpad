@@ -132,6 +132,20 @@ describe("operators for views", () => {
     expect(parseQuery("-#a|#b -#status:*").notTags).toEqual(["a", "b", "status:*"]);
   });
 
+  test("an abs comparison is a condition, alone, negated or in a group", () => {
+    expect(parseQuery("#abs(amount)>=100")).toEqual({
+      text: "",
+      tags: [],
+      anyTags: [["abs(amount)>=100"]],
+    });
+    expect(parseQuery("-#abs(amount)=20").notTags).toEqual(["abs(amount)=20"]);
+    expect(parseQuery("#abs(amount)>=100|#urgent").anyTags).toEqual([
+      ["abs(amount)>=100", "urgent"],
+    ]);
+    // Half typed, it is neither a filter nor a tag.
+    expect(parseQuery("#abs(amount)>=")).toEqual({ text: "", tags: [] });
+  });
+
   test("half-typed operators are neither filters nor search words", () => {
     expect(parseQuery("- -# in: #| -kind: seo")).toEqual({ text: "seo", tags: [] });
     // A group being typed already narrows, but isn't the plain tag a chip toggles.
