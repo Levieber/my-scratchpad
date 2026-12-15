@@ -122,6 +122,7 @@ export const listComputed = (
   params: URLSearchParams,
   query: ListQuery,
   computing: Computing,
+  onlyShared = false,
 ): Effect.Effect<NoteWithComputed[], HttpError> =>
   Effect.gen(function* () {
     const inherited = ["tz", "space"].flatMap((key) => {
@@ -131,7 +132,10 @@ export const listComputed = (
     const searches = new Map<string, { id: string; tags: string[] }[]>();
     for (const q of computingSearches(computing)) {
       const other = yield* readListQuery(new URLSearchParams([["q", q], ...inherited]));
-      searches.set(q, yield* store.tagRows({ ...other, hideRecords: false }));
+      searches.set(
+        q,
+        yield* store.tagRows({ ...other, hideRecords: false, ...(onlyShared && { shared: true }) }),
+      );
     }
     const { sort, limit = 50, offset = 0, ...rest } = query;
     const by = sort && computing.names.includes(sort.by) ? sort : null;

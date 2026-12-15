@@ -62,6 +62,10 @@ export type Embed = {
   highlight?: HighlightRule[];
   /** The totals it shows (`totals`), each `Name = formula` (shared/formula.ts); TOML blocks only. */
   totals?: string[];
+  /** The values typed into it (`inputs`), each `name | label | type | value`; TOML blocks only. */
+  inputs?: string[];
+  /** The values computed for each note (`formulas`), each `name = expression`; TOML blocks only. */
+  formulas?: string[];
   /** The IANA zone its relative dates (`today`, `this-month`) are read in, for every reader. */
   tz?: string;
 };
@@ -169,6 +173,8 @@ export function embedOptions({
   highlight,
   tableColumns,
   totals,
+  inputs,
+  formulas,
 }: Pick<
   Embed,
   | "group"
@@ -181,6 +187,8 @@ export function embedOptions({
   | "highlight"
   | "tableColumns"
   | "totals"
+  | "inputs"
+  | "formulas"
 >): Record<string, unknown> {
   const groupBy =
     groupOf(group, columns, none === "hide") ?? (none && { hideNone: none === "hide" || null });
@@ -193,6 +201,8 @@ export function embedOptions({
     ...(highlight && { highlight }),
     ...(tableColumns && { tableColumns }),
     ...(totals && { totals }),
+    ...(inputs && { inputs }),
+    ...(formulas && { formulas }),
   };
 }
 
@@ -215,7 +225,10 @@ function groupOf(group: string | undefined, columns: string[] | undefined, hide:
  * show the same notes, so they may share a key.
  */
 export const embedKey = (
-  embed: Pick<Embed, "query" | "view" | "limit" | "totals" | "tz" | "group" | "sort">,
+  embed: Pick<
+    Embed,
+    "query" | "view" | "limit" | "totals" | "tz" | "group" | "sort" | "inputs" | "formulas"
+  >,
 ) =>
   JSON.stringify([
     embed.view ?? null,
@@ -228,4 +241,6 @@ export const embedKey = (
       : []),
     // Its order is over every note it finds, so a block with another one shows other notes.
     ...(embed.sort ? [embed.sort.by, embed.sort.desc] : []),
+    // What a block computes is part of what it shows: another input or formula, other values.
+    ...(embed.inputs || embed.formulas ? [embed.inputs ?? null, embed.formulas ?? null] : []),
   ]);

@@ -49,6 +49,16 @@ const tz = Schema.optional(
   ),
 );
 
+// A saved view's `options.formulas` and `options.inputs`, passed on so the numbers are the view's.
+const formulaParam = described(
+  Schema.Array(Schema.String),
+  "Values computed for each note, `name = expression` (`days_left = days(today(), due)`); they read properties, inputs and earlier formulas, and a total can sum them. Notes answer with `computed`",
+);
+const inputParam = described(
+  Schema.Array(Schema.String),
+  "Values the formulas read, `name=value` (`usd_brl=5.40`, `limit=usd 10`, `due=2026-12-31`); a saved view's `options.inputs` are lines `name | label | type | value`",
+);
+
 /** What narrows a search besides its words: scratchpad_search's and scratchpad_count's. */
 const searchFilters = {
   tags: Schema.optional(described(Schema.Array(Schema.String), "Notes must carry all of these")),
@@ -93,6 +103,8 @@ const Search = tool(
         "Order by a column (`title`, `tags`, `author`, `progress`, `updated`) or a property (`due`, the tags `due:<value>`; notes without it come last); `-` before it for descending (`-due`), `-abs(amount)` by magnitude, sign aside. A saved view's own order is in its `options.sort`",
       ),
     ),
+    formula: Schema.optional(formulaParam),
+    input: Schema.optional(inputParam),
     limit,
   },
 )
@@ -126,6 +138,8 @@ const Totals = tool(
     group: Schema.optional(
       described(Schema.String, "`category:` (a prefix's values) or `month:<date property>`"),
     ),
+    formula: Schema.optional(formulaParam),
+    input: Schema.optional(inputParam),
     tz,
   },
 )

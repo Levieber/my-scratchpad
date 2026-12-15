@@ -13,7 +13,7 @@ import {
   type FormField,
   type PadFormData,
 } from "./forms";
-import { FormulaError, parseGroup, parseTotal } from "./formula";
+import { compileNoteFormulas, FormulaError, parseGroup, parseInput, parseTotal } from "./formula";
 import {
   type GroupRules,
   HIGHLIGHT_ICONS,
@@ -266,6 +266,54 @@ function checkTotal(line: string, field: string, item?: number): ComponentError 
   }
 }
 
+/**
+ * A block's `inputs` (`name | label | type | value`) and `formulas` (`name = expression`),
+ * checked together: a formula may read an input, and a loop of formulas is the error.
+ */
+function parseComputed(
+  inputs: unknown,
+  formulas: unknown,
+  item?: number,
+): ParseOutcome<{ inputs?: string[]; formulas?: string[] }> {
+  const data: { inputs?: string[]; formulas?: string[] } = {};
+  const fault = (field: string, error: FormulaError): ParseOutcome<never> => ({
+    ok: false,
+    error: {
+      kind: "invalidField",
+      field,
+      expected: `a line that reads (${error.message}, at character ${error.position + 1})`,
+      ...(item !== undefined && { item }),
+    },
+  });
+  if (inputs !== undefined) {
+    if (!isStringArray(inputs) || inputs.some((l) => !l.trim()))
+      return invalid("inputs", 'an array of "name | label | type | value" lines', item);
+    for (const [at, line] of inputs.entries())
+      try {
+        parseInput(line);
+      } catch (error) {
+        if (!(error instanceof FormulaError)) throw error;
+        return fault(`inputs[${at}]`, error);
+      }
+    data.inputs = inputs.map((l) => l.trim());
+  }
+  if (formulas !== undefined) {
+    if (!isStringArray(formulas) || formulas.some((l) => !l.trim()))
+      return invalid("formulas", 'an array of "name = expression" lines', item);
+    try {
+      compileNoteFormulas(
+        formulas,
+        (data.inputs ?? []).map((l) => parseInput(l).name),
+      );
+    } catch (error) {
+      if (!(error instanceof FormulaError)) throw error;
+      return fault("formulas", error);
+    }
+    data.formulas = formulas.map((l) => l.trim());
+  }
+  return { ok: true, data };
+}
+
 function parseZone(value: unknown, item?: number): ParseOutcome<string | undefined> {
   if (value === undefined) return { ok: true, data: undefined };
   if (typeof value !== "string" || !isTimeZone(value.trim()))
@@ -372,6 +420,9 @@ function parseViewTable(table: Record<string, unknown>, item?: number): ParseOut
     totals = list.map((l) => l.trim());
   }
 
+  const computed = parseComputed(table["inputs"], table["formulas"], item);
+  if (!computed.ok) return computed;
+
   const zone = parseZone(table["tz"], item);
   if (!zone.ok) return zone;
 
@@ -392,6 +443,7 @@ function parseViewTable(table: Record<string, unknown>, item?: number): ParseOut
       ...(tableColumns && { tableColumns }),
       ...(highlight.data && { highlight: highlight.data }),
       ...(totals && { totals }),
+      ...computed.data,
       ...(zone.data && { tz: zone.data }),
     },
   };
@@ -587,6 +639,20 @@ const padViewEntry: RegistryEntry<"pad-view"> = {
       required: false,
       description:
         'Totals over every note the search finds, not the page shown: lines of `Name = formula` (`["Spent = abs(sum(amount))", "Bills = count()"]`, docs/formulas.md). A table shows them in its footer, a board and sections for each group and overall. Money keeps its currency. Replaces the saved view\'s.',
+    },
+    {
+      name: "inputs",
+      type: "string[]",
+      required: false,
+      description:
+        'Values typed into the block, lines of `name | label | type | value` (`["usd_brl | USD → BRL | number | 5.40"]`; the type is number, money, date or text). They show above the view as fields and formulas read them by name; editing one rewrites that line in this note, so it keeps its history. Replaces the saved view\'s.',
+    },
+    {
+      name: "formulas",
+      type: "string[]",
+      required: false,
+      description:
+        'Values computed for each note, lines of `name = expression` (`["days_left = days(today(), due)"]`, docs/formulas.md): they read properties, inputs and earlier formulas, show as columns and card values when `properties` lists their names, can be sorted on, and totals can aggregate them (`sum(days_left)`). Replaces the saved view\'s.',
     },
     {
       name: "tz",

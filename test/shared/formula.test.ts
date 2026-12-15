@@ -247,8 +247,11 @@ describe("printing", () => {
 });
 
 describe("inputs, today and the functions of version 2", () => {
-  const withInputs = (source: string, inputs: NonNullable<Context["inputs"]>, today = "2026-12-15") =>
-    evaluateFormula(parseFormula(source), { rows: [], inputs, today });
+  const withInputs = (
+    source: string,
+    inputs: NonNullable<Context["inputs"]>,
+    today = "2026-12-15",
+  ) => evaluateFormula(parseFormula(source), { rows: [], inputs, today });
 
   test("an input is read like a property, outside any note", () => {
     const rate = { usd_brl: { type: "number" as const, value: "5.40" } };

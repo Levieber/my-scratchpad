@@ -24,13 +24,15 @@ import {
   type View,
 } from "@/shared/domain";
 import { type Embed, embedOptions } from "@/shared/embeds";
-import type { TotalsAnswer } from "@/shared/formula";
+import { inputParams, type TotalsAnswer } from "@/shared/formula";
 import {
   DEFAULT_GROUP_BY,
   isObject,
   mergeViewOptions,
   readHighlightRules,
   readPropertyNames,
+  readFormulaLines,
+  readInputLines,
   readTotalLines,
   shownLayout,
 } from "@/shared/layouts";
@@ -40,6 +42,7 @@ import { parseWhen, propertyOf } from "@/shared/properties";
 import { type SharedPlaceholder, placeholderText } from "@/shared/shared-placeholders";
 import { sortOfOption, sortText } from "@/shared/sorting";
 
+import { listComputed, type NoteWithComputed, readComputing } from "./computed";
 import { readListQuery } from "./http";
 import { withoutComponents, withPlaceholders } from "./shared-body";
 import { totalsFor } from "./totals";
@@ -105,7 +108,7 @@ const embedded = (
         const options = mergeViewOptions(layoutOptions(view), embedOptions(embed));
         const shown = { layout: embed.layout ?? view?.layout ?? null, options };
         if (query === undefined)
-          return { ...shown, totals: null as TotalsAnswer | null, notes: [] as Note[] };
+          return { ...shown, totals: null as TotalsAnswer | null, notes: [] as NoteWithComputed[] };
         const zone = embed.tz ?? timeZone;
         // One more than it shows: the host, which a view of its own page matches, is left out after.
         const search = new URLSearchParams({
@@ -117,11 +120,18 @@ const embedded = (
         const sort = sortOfOption(options["sort"]);
         if (sort) search.set("sort", sortText(sort));
         // A search the server can't read shows nothing here, as a failed embed does in the app.
-        const listed = yield* Effect.orElseSucceed(
-          Effect.flatMap(readListQuery(search), (q) =>
-            store.list(onlyShared ? { ...q, shared: true } : q),
-          ),
-          () => [] as Note[],
+        const formulas = readFormulaLines(options["formulas"]);
+        const computing = formulas.length
+          ? yield* Effect.orElseSucceed(readComputing(withComputing(search, options)), () => null)
+          : null;
+        const listed: NoteWithComputed[] = yield* Effect.orElseSucceed(
+          Effect.flatMap(readListQuery(search), (q) => {
+            const scoped = onlyShared ? { ...q, shared: true } : q;
+            return computing
+              ? listComputed(store, search, scoped, computing, onlyShared)
+              : store.list(scoped);
+          }),
+          () => [] as NoteWithComputed[],
         );
         const totals = onlyShared ? yield* sharedTotals(store, query, zone, embed, view) : null;
         return {
@@ -141,6 +151,13 @@ const totalsGroup = (options: Record<string, unknown>) => {
   return undefined;
 };
 
+// The block's formulas and inputs as the API takes them, so a visitor's figures are the owner's.
+const withComputing = (search: URLSearchParams, options: Record<string, unknown>) => {
+  for (const line of readFormulaLines(options["formulas"])) search.append("formula", line);
+  for (const input of inputParams(readInputLines(options["inputs"]))) search.append("input", input);
+  return search;
+};
+
 /**
  * The totals a block shows over the shared notes its search finds: the block's own, else its
  * view's, with the grouping of the block or the view. Never more than shared notes reach a figure.
@@ -155,7 +172,7 @@ const sharedTotals = (
   const options = mergeViewOptions(layoutOptions(view), embedOptions(embed));
   const lines = readTotalLines(options["totals"]);
   if (lines.length === 0) return Effect.succeed(null);
-  const search = new URLSearchParams({ q: query, tz: zone });
+  const search = withComputing(new URLSearchParams({ q: query, tz: zone }), options);
   for (const line of lines) search.append("total", line);
   const group = totalsGroup(options);
   if (group) search.set("group", group);
@@ -210,7 +227,7 @@ export function shownTags(layout: string | null, options: Record<string, unknown
   return (tag: string) => groupHas(tag) || names.has(propertyOf(tag)?.name ?? "");
 }
 
-const distinct = (lists: { notes: Note[] }[]) => [
+const distinct = (lists: { notes: NoteWithComputed[] }[]) => [
   ...new Map(lists.flatMap((l) => l.notes).map((n) => [n.id, n])).values(),
 ];
 
@@ -333,7 +350,7 @@ export const sharedNote = (store: Shares, token: string, timeZone: string) =>
       embeds: lists.map(({ notes, options, layout, totals: shownTotals }, i) => {
         const keep = shownTags(layout, options);
         // The formulas of its totals are the owner's; the answer is what a visitor is shown.
-        const { totals: _formulas, ...visible } = options;
+        const { totals: _formulas, formulas: _computing, inputs: _typed, ...visible } = options;
         return {
           ref: views[i]!.ref,
           layout,
@@ -349,6 +366,7 @@ export const sharedNote = (store: Shares, token: string, timeZone: string) =>
                 title,
                 body: hideUnshared(withoutComponents(body)),
                 tags: n.tags.filter(keep),
+                ...(n.computed && { computed: n.computed }),
                 progress,
                 updated_at,
               },

@@ -808,6 +808,26 @@ export function parseInput(line: string): InputDef {
   return { name: name.toLowerCase(), label: label || name, type: type as InputType, value };
 }
 
+/**
+ * The `input=name=value` parameters of a view's input lines, a name in `overrides` (`name=value`)
+ * taking the value it is given; lines that don't read are left out.
+ */
+export function inputParams(lines: readonly string[], overrides: readonly string[] = []): string[] {
+  const set = new Map<string, string>();
+  for (const line of lines)
+    try {
+      const { name, value } = parseInput(line);
+      set.set(name, value.trim());
+    } catch {
+      // A line that doesn't read gives no input; the formulas that use it say so.
+    }
+  for (const text of overrides) {
+    const at = text.indexOf("=");
+    if (at > 0) set.set(text.slice(0, at).trim().toLowerCase(), text.slice(at + 1));
+  }
+  return [...set].map(([name, value]) => `${name}=${value}`);
+}
+
 /** An input as the line a view stores. */
 export const printInput = ({ name, label, type, value }: InputDef) =>
   `${name} | ${label} | ${type} | ${value}`;

@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import { ApiError, Client } from "@/client/client";
 import { submitForm } from "@/client/forms";
 import { sessionsOf } from "@/shared/activity";
-import type { Note } from "@/shared/domain";
+import type { ListedNote } from "@/shared/domain";
 import { sameTitle } from "@/shared/links";
 import { revisionContent } from "@/shared/revisions";
 import { TRASH_DAYS } from "@/shared/trash";
@@ -15,7 +15,7 @@ import { Notes } from "./tools";
 const byId = { links: "id" } as const;
 
 // Keep list output compact; full bodies only via scratchpad_get.
-const summary = (n: Note) => ({
+const summary = (n: ListedNote) => ({
   id: n.id,
   title: n.title,
   tags: n.tags,
@@ -23,6 +23,7 @@ const summary = (n: Note) => ({
   ...(n.parent_id && { parent_id: n.parent_id }),
   ...(n.space_id && { space_id: n.space_id }),
   ...(n.subpages > 0 && { subpages: n.subpages }),
+  ...(n.computed && { computed: n.computed }),
   author: n.author,
   updated_at: n.updated_at,
   preview: n.body.length > 200 ? n.body.slice(0, 200) + "…" : n.body,
@@ -57,6 +58,8 @@ export const Handlers = Notes.toLayer(
         limit,
         sort,
         tz,
+        formula,
+        input,
       }) =>
         Effect.map(
           client.list({
@@ -69,14 +72,16 @@ export const Handlers = Notes.toLayer(
             records,
             sort,
             tz,
+            formula,
+            input,
             limit: limit ?? 20,
           }),
           (notes) => notes.map(summary),
         ),
       scratchpad_count: ({ query, tags, author, parent, space, pages, records, tz }) =>
         client.count({ q: query, tag: tags, author, parent, space, pages, records, tz }),
-      scratchpad_totals: ({ query, total, group, tz }) =>
-        client.totals({ q: query, total, group, tz }),
+      scratchpad_totals: ({ query, total, group, tz, formula, input }) =>
+        client.totals({ q: query, total, group, tz, formula, input }),
       scratchpad_get: ({ id }) => client.get(id),
       scratchpad_links: ({ id }) =>
         Effect.all(

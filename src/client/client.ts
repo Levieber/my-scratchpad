@@ -18,6 +18,7 @@ import type { Health } from "@/shared/build";
 import type { ComponentsCatalog } from "@/shared/components";
 import type {
   FullRevision,
+  ListedNote,
   Note,
   NoteDiff,
   NoteInput,
@@ -57,6 +58,10 @@ export type ListParams = {
   sort?: string | undefined;
   /** The IANA time zone `q`'s relative dates are read in; UTC without one. */
   tz?: string | undefined;
+  /** Per-note formulas, each `name = expression`; the notes answer with their `computed` values. */
+  formula?: readonly string[] | undefined;
+  /** The values formulas read, each `name=value`. */
+  input?: readonly string[] | undefined;
   limit?: number | undefined;
   offset?: number | undefined;
 };
@@ -69,6 +74,10 @@ export type TotalsParams = {
   /** `category:` (a prefix's values) or `month:<date property>`. */
   group?: string | undefined;
   tz?: string | undefined;
+  /** Per-note formulas (`name = expression`) a total can aggregate (`sum(name)`). */
+  formula?: readonly string[] | undefined;
+  /** The values formulas and totals read, each `name=value`. */
+  input?: readonly string[] | undefined;
 };
 
 /** `GET /api/activity` parameters. */
@@ -196,9 +205,9 @@ const make = Effect.fnUntraced(function* ({
   };
 
   return {
-    list: (q: ListParams = {}) => req<Note[]>("GET", `/api/notes${query(q)}`),
+    list: (q: ListParams = {}) => req<ListedNote[]>("GET", `/api/notes${query(q)}`),
     /** How many notes the search finds, every page of them. */
-    count: (q: Omit<ListParams, "limit" | "offset" | "sort"> = {}) =>
+    count: (q: Omit<ListParams, "limit" | "offset" | "sort" | "formula" | "input"> = {}) =>
       req<{ count: number }>("GET", `/api/notes/count${query(q)}`),
     /** The totals of a search: each `Name = formula` over every match, overall and per group. */
     totals: (q: TotalsParams) => req<TotalsAnswer>("GET", `/api/totals${query(q)}`),
@@ -283,7 +292,7 @@ const make = Effect.fnUntraced(function* ({
      * the trash too with `deleted`.
      */
     exportArchive: (
-      q: Omit<ListParams, "limit" | "offset"> = {},
+      q: Omit<ListParams, "limit" | "offset" | "formula" | "input"> = {},
       history = true,
       deleted = false,
     ) =>

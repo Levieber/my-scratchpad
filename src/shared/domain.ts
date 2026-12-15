@@ -3,7 +3,7 @@
 import * as Schema from "effect/Schema";
 
 import { ACTIVITY_ACTIONS } from "./activity";
-import type { TotalsAnswer } from "./formula";
+import type { FormulaResult, TotalsAnswer } from "./formula";
 import { NOTE_ID } from "./ids";
 import {
   HIGHLIGHT_ICONS,
@@ -143,9 +143,13 @@ export const HighlightRuleOption = Schema.Struct({
 const highlight = Schema.optionalKey(Schema.Array(HighlightRuleOption));
 // The totals a view shows, each `Name = formula` (shared/formula.ts), since layouts v5.
 const totals = Schema.optionalKey(Schema.Array(Schema.NonEmptyString));
+// The values typed into a view (`name | label | type | value`) and the formulas computed for each
+// of its notes (`name = expression`), since layouts v7.
+const inputs = Schema.optionalKey(Schema.Array(Schema.NonEmptyString));
+const formulas = Schema.optionalKey(Schema.Array(Schema.NonEmptyString));
 // Every layout that shows notes.
 const sort = Schema.optionalKey(SortOption);
-const display = { properties, highlight, totals, sort };
+const display = { properties, highlight, totals, inputs, formulas, sort };
 
 /**
  * The options each layout (shared/layouts.ts) understands, all optional. They share one object on
@@ -288,6 +292,8 @@ export type SharePreview = {
  */
 export type SharedListedNote = Pick<Note, "title" | "body" | "tags" | "progress" | "updated_at"> & {
   path: string;
+  /** What the view's formulas make of it, by name: the visitor sees values, never the formulas. */
+  computed?: Record<string, FormulaResult>;
 };
 
 /**
@@ -347,3 +353,6 @@ export const ActivityEntry = Schema.Struct({
   detail: Schema.NullOr(ActivityDetail),
   reviewed_at: Schema.NullOr(Schema.String),
 });
+
+/** A note a list answers with, and the values its `formula=` parameters computed for it. */
+export type ListedNote = Note & { computed?: Record<string, FormulaResult> };

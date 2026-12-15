@@ -5,7 +5,7 @@
 // Additive only, like the markdown dialect: a new layout, or a new option for one, gets the next
 // LAYOUTS_VERSION. Renaming a layout or changing what an option means is a breaking change.
 
-export const LAYOUTS_VERSION = 6;
+export const LAYOUTS_VERSION = 7;
 
 /** Every layout, in the order a picker shows them. `since` is the LAYOUTS_VERSION that added it. */
 export const LAYOUTS = [
@@ -122,6 +122,15 @@ export const readTotalLines = (stored: unknown): string[] =>
   Array.isArray(stored)
     ? stored.flatMap((line) => (typeof line === "string" && line.trim() ? [line.trim()] : []))
     : [];
+
+/**
+ * The inputs and per-note formulas a view carries (`options.inputs` and `options.formulas`, since
+ * v7): lines like totals'. An input is `name | label | type | value` and a formula is
+ * `name = expression` (shared/formula.ts parses both), so a value typed in a view is one line of
+ * the view that PATCH replaces, and keeps its history.
+ */
+export const readInputLines = readTotalLines;
+export const readFormulaLines = readTotalLines;
 
 /**
  * The table's columns, which are also what a view sorts by (`options.sort.by`, since v6: a column,
