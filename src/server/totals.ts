@@ -17,6 +17,7 @@ import {
   type TotalGroup,
 } from "@/shared/formula";
 
+import { computingSearches, readComputing } from "./computed";
 import { type HttpError, readListQuery, refuse } from "./http";
 
 const invalid = (error: FormulaError, offset: number, name?: string) =>
@@ -52,6 +53,7 @@ type Rows = { id: string; tags: string[] }[];
 export const totalsFor = (store: Store["Service"], params: URLSearchParams, onlyShared = false) =>
   Effect.gen(function* () {
     const totals = yield* readTotals(params.getAll("total"));
+    const computing = yield* readComputing(params);
     const groupText = params.get("group");
     let group: TotalGroup | null = null;
     if (groupText) {
@@ -73,14 +75,22 @@ export const totalsFor = (store: Store["Service"], params: URLSearchParams, only
     const read = (q: string) =>
       Effect.flatMap(readListQuery(new URLSearchParams([["q", q], ...inherited])), scoped);
     const rows: Rows = yield* Effect.flatMap(readListQuery(params), scoped);
-    const queries = [...new Set(totals.flatMap((t) => searchesOf(t.expr)))];
+    const queries = [
+      ...new Set([...totals.flatMap((t) => searchesOf(t.expr)), ...computingSearches(computing)]),
+    ];
     const searches = new Map<string, Rows>();
     for (const q of queries) searches.set(q, yield* read(q));
 
+    const extras = computing
+      ? { formulas: computing.formulas, inputs: computing.inputs, today: computing.today }
+      : {};
     const evaluate = (context: Context) =>
       Effect.forEach(totals, (total) =>
         Effect.try({
-          try: () => ({ name: total.name, value: evaluateFormula(total.expr, context) }),
+          try: () => ({
+            name: total.name,
+            value: evaluateFormula(total.expr, { ...extras, ...context }),
+          }),
           catch: (error) =>
             error instanceof FormulaError
               ? invalid(error, total.offset, total.name)
