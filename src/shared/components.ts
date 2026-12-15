@@ -248,6 +248,21 @@ function parseViewTable(table: Record<string, unknown>, item?: number): ParseOut
   const groups = parseGroupsValue(table["groups"], item);
   if (!groups.ok) return groups;
 
+  let properties: string[] | undefined;
+  if (table["properties"] !== undefined) {
+    const list = table["properties"];
+    if (!Array.isArray(list) || !list.every((p) => typeof p === "string"))
+      return invalid("properties", "an array of property names", item);
+    properties = [...new Set(list.map((p) => p.trim().toLowerCase()).filter(Boolean))];
+  }
+
+  let deadline: string | undefined;
+  if (table["deadline"] !== undefined) {
+    if (typeof table["deadline"] !== "string")
+      return invalid("deadline", "a date property name", item);
+    deadline = table["deadline"].trim().toLowerCase();
+  }
+
   return {
     ok: true,
     data: {
@@ -261,6 +276,8 @@ function parseViewTable(table: Record<string, unknown>, item?: number): ParseOut
       ...(sort.data && { sort: sort.data }),
       ...(rows && { rows }),
       ...(groups.data && { groups: groups.data }),
+      ...(properties && { properties }),
+      ...(deadline !== undefined && { deadline }),
     },
   };
 }
@@ -383,6 +400,20 @@ const padViewEntry: RegistryEntry<"pad-view"> = {
       description:
         "Per-group rules keyed by group name (`[groups.doing]`), each with optional positive integers `limit` (WIP cap) and `latest` (show N most recent).",
     },
+    {
+      name: "properties",
+      type: "string[]",
+      required: false,
+      description:
+        'Properties to show, in order: a column each in a table, a labelled value on cards and rows (e.g. `["date", "amount"]`). Replaces the saved view\'s.',
+    },
+    {
+      name: "deadline",
+      type: "string",
+      required: false,
+      description:
+        'A date property (e.g. `"due"`) highlighted when close (within 3 days) or overdue, except on notes in a "done" group; it must also be in `properties` to show. `""` takes the saved view\'s away.',
+    },
   ],
   examples: [
     {
@@ -420,6 +451,21 @@ const padViewEntry: RegistryEntry<"pad-view"> = {
         { title: "Update pricing page", tags: ["launch", "status:todo"] },
         { title: "Fix the onboarding bug", tags: ["launch", "status:doing"] },
         { title: "Set up analytics", tags: ["launch", "status:done"] },
+      ],
+    },
+    {
+      title: "Table with property columns and a deadline",
+      block: [
+        "```pad-view",
+        'query = "#task"',
+        'layout = "table"',
+        'properties = ["due", "amount"]',
+        'deadline = "due"',
+        "```",
+      ].join("\n"),
+      sample_data: [
+        { title: "Send the invoice", tags: ["task", "due:2026-05-09", "amount:brl-250"] },
+        { title: "Renew the domain", tags: ["task", "due:2026-06-01", "amount:usd-12"] },
       ],
     },
   ],

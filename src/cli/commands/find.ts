@@ -126,7 +126,7 @@ const newLayout = Flag.Literals("layout", [...LAYOUT_KEYS, "none"]).pipe(
 
 const options = Flag.String("options").pipe(
   Flag.withDescription(
-    `Its layouts' options as JSON, merged into the view's (RFC 7396: null removes a key; a groupBy with its "by" replaces the view's), e.g. '{"groupBy":{"hideNone":true}}' or '{"groups":{"doing":{"limit":2}},"rowsBy":"space"}'`,
+    `Its layouts' options as JSON, merged into the view's (RFC 7396: null removes a key; a groupBy with its "by" replaces the view's), e.g. '{"groupBy":{"hideNone":true}}' or '{"groups":{"doing":{"limit":2}},"rowsBy":"space"}' or '{"properties":["date","amount"],"deadline":"due"}'`,
   ),
   Flag.optional,
 );

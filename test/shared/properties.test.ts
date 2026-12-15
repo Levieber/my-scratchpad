@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  CLOSE_DAYS,
   dayIn,
+  deadlineOf,
   isHalfCondition,
   isTimeZone,
   matcherOf,
@@ -137,5 +139,30 @@ describe("sortNotes", () => {
       "p:high",
       "none",
     ]);
+  });
+});
+
+describe("deadlineOf", () => {
+  const today = "2026-05-10";
+  const state = (tags: string[]) => deadlineOf(tags, "due", today);
+
+  test("a past day is overdue, today and the next three days are close, later is neither", () => {
+    expect(CLOSE_DAYS).toBe(3);
+    expect(state(["due:2026-05-09"])).toBe("overdue");
+    expect(state(["due:2026-05-10"])).toBe("close");
+    expect(state(["due:2026-05-13"])).toBe("close");
+    expect(state(["due:2026-05-14"])).toBeNull();
+  });
+
+  test("works across a month's end", () => {
+    expect(deadlineOf(["due:2026-03-03"], "due", "2026-02-28")).toBe("close");
+    expect(deadlineOf(["due:2026-03-04"], "due", "2026-02-28")).toBeNull();
+  });
+
+  test("only a date of that property counts", () => {
+    expect(state(["due:soon"])).toBeNull();
+    expect(state(["due:5"])).toBeNull();
+    expect(state(["start:2026-05-01"])).toBeNull();
+    expect(state(["plain"])).toBeNull();
   });
 });

@@ -1,72 +1,28 @@
-import {
-  createColumnHelper,
-  createSortedRowModel,
-  functionalUpdate,
-  rowSortingFeature,
-  sortFn_basic,
-  type SortingState,
-  tableFeatures,
-  useTable,
-} from "@tanstack/react-table";
+import { functionalUpdate, useTable } from "@tanstack/react-table";
 import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
 import { useMemo } from "react";
 
-import type { KnownViewOptions } from "@/shared/domain";
-import { isObject, TABLE_COLUMNS, type TableColumn } from "@/shared/layouts";
+import type { TableColumn } from "@/shared/layouts";
 import { useLayoutOption, useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { ListEnd } from "@/web/components/notes/list-end";
 import { NoteContextMenu, NoteMenu } from "@/web/components/notes/note-menu";
 import { Cell } from "@/web/components/notes/note-table-cell";
+import {
+  columnsFor,
+  features,
+  LABELS,
+  numericProperties,
+  propertyOfColumn,
+  sortReader,
+  toSorting,
+} from "@/web/components/notes/note-table-columns";
+import { PropertyCell } from "@/web/components/notes/note-table-property";
 import { Button } from "@/web/components/shell/button";
 import { SectionLabel } from "@/web/components/shell/section-label";
 import type { Listed } from "@/web/hooks/listed.hook";
-import type { Note } from "@/web/lib/api";
 import { t } from "@/web/lib/lang";
-import { tableValue } from "@/web/lib/listing";
 import { cn } from "@/web/lib/utils";
-
-const features = tableFeatures({
-  rowSortingFeature,
-  sortedRowModel: createSortedRowModel(),
-  sortFns: { basic: sortFn_basic },
-});
-const helper = createColumnHelper<typeof features, Note>();
-
-const LABELS: Record<TableColumn, string> = {
-  title: t.common.title,
-  tags: t.common.tags,
-  author: t.notes.author,
-  progress: t.notes.progress,
-  updated: t.notes.updated,
-};
-
-const allColumns = helper.columns(
-  TABLE_COLUMNS.map((c) =>
-    helper.accessor((n) => tableValue(n, c), {
-      id: c,
-      header: LABELS[c],
-      sortFn: "basic",
-      // The most done and the latest are what one sorts these by to see first.
-      sortDescFirst: c === "progress" || c === "updated",
-    }),
-  ),
-);
-
-type TableSort = NonNullable<KnownViewOptions["sort"]>;
-
-/**
- * A view's `options.sort`, if it is one this app can read (a newer app may have written it) by a
- * column shown here.
- */
-const sortReader =
-  (shown: readonly TableColumn[]) =>
-  (value: unknown): TableSort | null =>
-    isObject(value) && shown.some((c) => c === value["by"])
-      ? { by: value["by"] as TableColumn, desc: value["desc"] === true }
-      : null;
-
-const toSorting = (sort: TableSort | null): SortingState =>
-  sort ? [{ id: sort.by, desc: sort.desc ?? false }] : [];
+import { readProperties } from "@/web/lib/view-properties";
 
 /**
  * The notes as a table, sorted by a column header (kept in the view's `options.sort`). Sorts
@@ -77,10 +33,9 @@ export function NoteTable({ listed }: { listed: Listed }) {
   const { top, rest, currentId } = listed;
   const { editable, columns: shown } = useLayoutSettings();
   const data = useMemo(() => [...top, ...rest], [top, rest]);
-  const columns = useMemo(
-    () => allColumns.filter((c) => shown.includes(c.id as TableColumn)),
-    [shown],
-  );
+  const [properties] = useLayoutOption("properties", readProperties);
+  const columns = useMemo(() => columnsFor(shown, properties), [shown, properties]);
+  const numeric = useMemo(() => numericProperties(properties, data), [properties, data]);
   const [sort, setSort] = useLayoutOption(
     "sort",
     useMemo(() => sortReader(shown), [shown]),
@@ -118,6 +73,19 @@ export function NoteTable({ listed }: { listed: Listed }) {
               {table.getFlatHeaders().map((header) => {
                 const dir = header.column.getIsSorted();
                 const Arrow = dir === "desc" ? ArrowDownIcon : ArrowUpIcon;
+                const property = propertyOfColumn(header.column.id);
+                if (property !== null)
+                  return (
+                    <th
+                      key={header.id}
+                      className={cn(
+                        "border-b border-border px-3 py-1",
+                        numeric.has(property) && "text-right",
+                      )}
+                    >
+                      <SectionLabel render={<span />}>{property}</SectionLabel>
+                    </th>
+                  );
                 return (
                   <th
                     key={header.id}
@@ -159,13 +127,22 @@ export function NoteTable({ listed }: { listed: Listed }) {
                         "border-b border-border px-3 py-2.5 align-top",
                         cell.column.id === "title" ? "min-w-48" : "text-muted-foreground",
                         cell.column.id === "updated" && "whitespace-nowrap",
+                        numeric.has(propertyOfColumn(cell.column.id) ?? "") &&
+                          "text-right tabular-nums",
                       )}
                     >
-                      <Cell
-                        note={row.original}
-                        column={cell.column.id as TableColumn}
-                        inPinned={false}
-                      />
+                      {propertyOfColumn(cell.column.id) !== null ? (
+                        <PropertyCell
+                          note={row.original}
+                          name={propertyOfColumn(cell.column.id)!}
+                        />
+                      ) : (
+                        <Cell
+                          note={row.original}
+                          column={cell.column.id as TableColumn}
+                          inPinned={false}
+                        />
+                      )}
                     </td>
                   ))}
                   {editable && (

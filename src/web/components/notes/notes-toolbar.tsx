@@ -2,6 +2,7 @@ import type { Layout } from "@/shared/layouts";
 import { Filters } from "@/web/components/notes/filters";
 import { GroupsPicker } from "@/web/components/notes/groups-picker";
 import { LayoutPicker } from "@/web/components/notes/layout-picker";
+import { PropertiesPicker } from "@/web/components/notes/properties-picker";
 import { QueryChips } from "@/web/components/notes/query-chips";
 import { SearchBox } from "@/web/components/notes/search-box";
 import { SpaceTrack } from "@/web/components/notes/space-track";
@@ -37,6 +38,7 @@ export function NotesToolbar({ shown }: { shown: Layout }) {
         {(shown === "board" || shown === "sections") && (
           <GroupsPicker layout={shown} options={options} />
         )}
+        {shown !== "pages" && <PropertiesPicker options={options} />}
       </div>
     </PageToolbar>
   );

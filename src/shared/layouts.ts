@@ -5,7 +5,7 @@
 // Additive only, like the markdown dialect: a new layout, or a new option for one, gets the next
 // LAYOUTS_VERSION. Renaming a layout or changing what an option means is a breaking change.
 
-export const LAYOUTS_VERSION = 3;
+export const LAYOUTS_VERSION = 4;
 
 /** Every layout, in the order a picker shows them. `since` is the LAYOUTS_VERSION that added it. */
 export const LAYOUTS = [
@@ -38,6 +38,21 @@ export function shownLayout(
 ): { layout: Layout; unknown?: string } {
   if (chosen === null || chosen === undefined) return { layout: preference };
   return isLayout(chosen) ? { layout: chosen } : { layout: "list", unknown: chosen };
+}
+
+/**
+ * Whether a note is in the "done" group of a view's grouping (`groupBy`, the default status board
+ * when it has none): its `done` column, or a finished checklist. A deadline no longer matters to
+ * such a note.
+ */
+export function inDoneGroup(
+  note: { tags: readonly string[]; progress: { done: number; total: number } },
+  groupBy: GroupBy = DEFAULT_GROUP_BY,
+): boolean {
+  if (groupBy.by === "checklist")
+    return note.progress.total > 0 && note.progress.done === note.progress.total;
+  const done = groupBy.by === "prefix" ? `${groupBy.prefix}done` : "done";
+  return note.tags.includes(done);
 }
 
 /** The table's columns, which are also what it sorts by (`options.sort.by`). */

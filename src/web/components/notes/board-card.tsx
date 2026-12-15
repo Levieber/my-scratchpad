@@ -3,6 +3,7 @@ import { MoveTo } from "@/web/components/notes/move-to";
 import { NoteContextMenu, NoteMenu } from "@/web/components/notes/note-menu";
 import { NoteMeta } from "@/web/components/notes/note-meta";
 import { NoteOpen } from "@/web/components/notes/note-open";
+import { PropertyValues } from "@/web/components/notes/property-values";
 import { ClickableCard, CoverButton } from "@/web/components/shell/clickable-card";
 import type { Note } from "@/web/lib/api";
 import type { Column } from "@/web/lib/board";
@@ -61,6 +62,7 @@ export function BoardCard({
         )}
       </div>
       <NoteMeta note={n} inPinned={false} tags={tags} className="mt-1" />
+      <PropertyValues note={n} className="mt-1" />
     </>
   );
   return editable ? (

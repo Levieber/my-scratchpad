@@ -40,6 +40,28 @@ const dayOf = (year: number, month: number, day: number) => {
 const addDays = (day: string, days: number) =>
   dayOf(Number(day.slice(0, 4)), Number(day.slice(5, 7)), Number(day.slice(8)) + days);
 
+/** A deadline within this many days (today included) is close. */
+export const CLOSE_DAYS = 3;
+
+/**
+ * Where the date property `name` of a note's `tags` stands on the day `today`: overdue when it
+ * has passed, close when it is within CLOSE_DAYS; null for any other value, or none.
+ */
+export function deadlineOf(
+  tags: readonly string[],
+  name: string,
+  today: string,
+): "overdue" | "close" | null {
+  for (const tag of tags) {
+    const value = valueOf(tag, name);
+    const read = value === null ? null : readValue(value);
+    if (read?.type !== "date") continue;
+    if (read.date < today) return "overdue";
+    return read.date <= addDays(today, CLOSE_DAYS) ? "close" : null;
+  }
+  return null;
+}
+
 export function readValue(text: string): Value {
   const date = DATE.exec(text);
   // A day that isn't on the calendar (2026-02-30) runs on into another, so it doesn't read back.
@@ -123,7 +145,7 @@ function compares(value: Value, op: Op, operand: Value): boolean {
 }
 
 /** A tag's value of the property `name`, or null when it isn't one. */
-const valueOf = (tag: string, name: string) => {
+export const valueOf = (tag: string, name: string) => {
   const property = propertyOf(tag);
   return property?.name === name ? property.value : null;
 };

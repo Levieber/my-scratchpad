@@ -363,7 +363,9 @@ const optionShapes =
   "A board's columns, which are also Sections' groups: `{ groupBy: { by: 'prefix', prefix: 'status:', columns: ['todo', 'doing', 'later', 'done'], hideNone: true } }` (or `by: 'tags', tags: [...]`, or `by: 'checklist'`; `hideNone` leaves out the column for notes in none). " +
   "Each group's rules, by its key: `{ groups: { doing: { limit: 2 }, done: { latest: 10 } } }` (a limit is shown when passed, never enforced; `latest` shows only that many, the latest updated). " +
   "A board's rows: `{ rowsBy: 'space' }`, one per Space. " +
-  `A table's order: \`{ sort: { by: ${sortKeys}, desc: true } }\``;
+  `A table's order: \`{ sort: { by: ${sortKeys}, desc: true } }\`. ` +
+  "The properties every layout shows, in order (a table column each): `{ properties: ['date', 'amount'] }`. " +
+  "A date property highlighted as close (within 3 days) or overdue, except on notes in a done group: `{ deadline: 'due' }`";
 const viewOptions = (how: string) =>
   Schema.optional(
     described(

@@ -136,3 +136,15 @@ describe("embedOptions", () => {
     expect(embedOptions({})).toEqual({});
   });
 });
+
+describe("properties and deadline", () => {
+  test("embedOptions sets the view's properties and deadline", () => {
+    expect(embedOptions({ properties: ["date", "amount"], deadline: "date" })).toEqual({
+      properties: ["date", "amount"],
+      deadline: "date",
+    });
+    // An empty deadline takes the view's away.
+    expect(embedOptions({ deadline: "" })).toEqual({ deadline: null });
+    expect(embedOptions({ properties: [] })).toEqual({ properties: [] });
+  });
+});

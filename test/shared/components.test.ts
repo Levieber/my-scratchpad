@@ -319,3 +319,33 @@ describe("component registry", () => {
       expect(body.slice(entry.start, entry.end).trim()).toBe(entry.lineText);
   });
 });
+
+describe("pad-view properties and deadline", () => {
+  const parse = (toml: string) => parseComponentBlock("pad-view", "v2", `query = "x"\n${toml}`);
+
+  test("reads the properties to show and the deadline's name, lowercased", () => {
+    const parsed = parse('properties = ["Due", " amount "]\ndeadline = "Due"');
+    expect(parsed).toMatchObject({
+      status: "ok",
+      component: { data: { properties: ["due", "amount"], deadline: "due" } },
+    });
+    if (parsed.status === "ok" && parsed.component.type === "pad-view")
+      expect(embedOptions(parsed.component.data)).toEqual({
+        properties: ["due", "amount"],
+        deadline: "due",
+      });
+  });
+
+  test("refuses what is not a list of names or a name", () => {
+    expect(parse('properties = "due"').status).toBe("error");
+    expect(parse("properties = [1]").status).toBe("error");
+    expect(parse("deadline = 3").status).toBe("error");
+  });
+
+  test("the registry documents both fields", () => {
+    const view = componentsCatalog().components.find((c) => c.name === "pad-view")!;
+    const names = view.fields.map((f) => f.name);
+    expect(names).toContain("properties");
+    expect(names).toContain("deadline");
+  });
+});

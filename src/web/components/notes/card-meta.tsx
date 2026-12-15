@@ -1,5 +1,6 @@
 import { AuthorBadge, hasProgress, NoteMarks, Progress } from "@/web/components/notes/note-meta";
 import { ParentPage } from "@/web/components/notes/parent-page";
+import { PropertyValues } from "@/web/components/notes/property-values";
 import type { Note } from "@/web/lib/api";
 import { ago } from "@/web/lib/listing";
 
@@ -29,6 +30,7 @@ export function CardMeta({ note: n, inPinned }: { note: Note; inPinned: boolean 
           {more > 0 && ` +${more}`}
         </span>
       )}
+      <PropertyValues note={n} />
       <span className="flex min-w-0 items-center gap-1.5 border-t border-border pt-1.5">
         <span className="flex min-w-0 flex-1 items-center gap-1.5 truncate">
           <ParentPage note={n} />

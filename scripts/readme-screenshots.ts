@@ -14,6 +14,9 @@ const OUT = join(import.meta.dir, "..", "docs", "images");
 
 type Note = { id: string; updated_at: string };
 
+// Deadlines are days from today, so the same ones read as overdue and close on any day.
+const due = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
 async function seed(api: Api) {
   const note = (body: string, tags: string[] = [], extra: object = {}, author = "human") =>
     api<Note>("POST", "/api/notes", { body, tags, ...extra }, author);
@@ -30,18 +33,18 @@ async function seed(api: Api) {
     "claude-code",
   );
 
-  for (const [title, status, author] of [
-    ["Write the announcement post", "doing", "claude-code"],
-    ["Record a two-minute demo", "todo"],
-    ["Email the beta testers", "todo"],
-    ["Fix the onboarding bug", "doing"],
-    ["Update the docs site", "done"],
-    ["Set up the status page", "done"],
+  for (const [title, status, days, author] of [
+    ["Write the announcement post", "doing", 2, "claude-code"],
+    ["Record a two-minute demo", "todo", 12],
+    ["Email the beta testers", "todo", 9],
+    ["Fix the onboarding bug", "doing", -2],
+    ["Update the docs site", "done", -6],
+    ["Set up the status page", "done", -4],
   ] as const)
-    await note(`# ${title}`, ["launch", `status:${status}`], {}, author);
+    await note(`# ${title}`, ["launch", `status:${status}`, `due:${due(days)}`], {}, author);
 
   const plan = await note(
-    "# Launch plan\n\nShip the public beta on **December 4**. Owner: me; agents keep the notes below current.\n\n## Checklist\n\n- [x] Freeze features\n- [ ] Draft the [[Release notes]]\n- [ ] Final pass on pricing\n- [ ] Announce\n\n## In progress\n\n```pad-view\nquery: #status:doing\n```",
+    '# Launch plan\n\nShip the public beta on **December 4**. Owner: me; agents keep the notes below current.\n\n## Checklist\n\n- [x] Freeze features\n- [ ] Draft the [[Release notes]]\n- [ ] Final pass on pricing\n- [ ] Announce\n\n## In progress\n\n```pad-view\nquery = "#status:doing"\nproperties = ["due"]\ndeadline = "due"\n```',
     ["launch", "project", "due:2026-12-04", "budget:usd1200"],
   );
   const notes = await note(
@@ -86,6 +89,8 @@ async function seed(api: Api) {
         columns: ["todo", "doing", "done"],
         hideNone: true,
       },
+      properties: ["due"],
+      deadline: "due",
     },
   });
   const { share } = await api<{ share: { path: string } }>("POST", `/api/notes/${notes.id}/share`);

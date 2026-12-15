@@ -2,6 +2,7 @@ import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { NoteContextMenu, NoteMenu } from "@/web/components/notes/note-menu";
 import { NoteMeta } from "@/web/components/notes/note-meta";
 import { NoteOpen } from "@/web/components/notes/note-open";
+import { PropertyValues } from "@/web/components/notes/property-values";
 import { CoverButton } from "@/web/components/shell/clickable-card";
 import { Row } from "@/web/components/shell/row";
 import type { Note } from "@/web/lib/api";
@@ -48,6 +49,7 @@ export function NoteRow({
           </span>
         )}
         <NoteMeta note={n} inPinned={inPinned} {...(tags && { tags })} className="mt-0.5" />
+        <PropertyValues note={n} className="mt-0.5" />
       </div>
       {editable && (
         <NoteMenu

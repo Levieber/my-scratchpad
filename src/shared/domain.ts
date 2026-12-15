@@ -112,6 +112,10 @@ export const GroupRulesOption = Schema.Struct({
 // One schema per option, so a layout that shares an option shares its meaning (layouts.test.ts).
 const groupBy = Schema.optionalKey(Schema.Union(GROUP_BY_SHAPES));
 const groups = Schema.optionalKey(Schema.Record(Schema.String, GroupRulesOption));
+// What every layout showing notes shares (since layouts v4): the properties it shows, in order,
+// and the date property it highlights as close or overdue.
+const properties = Schema.optionalKey(Schema.Array(Schema.String));
+const deadline = Schema.optionalKey(Schema.String);
 
 /**
  * The options each layout (shared/layouts.ts) understands, all optional. They share one object on
@@ -119,11 +123,17 @@ const groups = Schema.optionalKey(Schema.Record(Schema.String, GroupRulesOption)
  * means the same thing in every layout that declares it.
  */
 export const LAYOUT_OPTIONS = {
-  list: {},
-  grid: {},
-  table: { sort: Schema.optionalKey(SortOption) },
-  board: { groupBy, groups, rowsBy: Schema.optionalKey(Schema.Literals(ROWS_BY)) },
-  sections: { groupBy, groups },
+  list: { properties, deadline },
+  grid: { properties, deadline },
+  table: { sort: Schema.optionalKey(SortOption), properties, deadline },
+  board: {
+    groupBy,
+    groups,
+    rowsBy: Schema.optionalKey(Schema.Literals(ROWS_BY)),
+    properties,
+    deadline,
+  },
+  sections: { groupBy, groups, properties, deadline },
   pages: {},
 } satisfies Record<Layout, Schema.Struct.Fields>;
 
