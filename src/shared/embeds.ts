@@ -24,7 +24,7 @@
 // A block sets every view option a view can (docs/clients.md, View options); test/clients.test.ts
 // fails when a new option has no key here.
 
-import { type GroupRules, isTableColumn, type TableColumn } from "./layouts";
+import { type GroupRules, type HighlightRule, isTableColumn, type TableColumn } from "./layouts";
 
 /** The newest version of the v1 key-value block this helper reads. */
 export const EMBED_VERSION = 1;
@@ -51,6 +51,10 @@ export type Embed = {
   rows?: "space" | "none";
   /** Each group's rules (`groups`): from `limit: <group>=<n>` and `latest: <group>=<n>`. */
   groups?: Record<string, GroupRules>;
+  /** The properties its view shows, in order (`properties`); TOML blocks only. */
+  properties?: string[];
+  /** The rules highlighting a value (`highlight`); none takes its view's away. */
+  highlight?: HighlightRule[];
 };
 
 const parts = (text: string | undefined) =>
@@ -142,7 +146,8 @@ export function readEmbed(code: string, meta?: string): Embed | null {
  * (`status` groups by the `status:` tags); `tags` needs its columns. `none:` is its `hideNone`,
  * part of the block's grouping, or else a change to the view's (no `by`, so it merges). `sort:`
  * is the table's order. `rows:` is `rowsBy` (`none` removes the view's), and a group's `limit=` and
- * `latest=` its `groups`, merged over the view's group by group. Nothing it can show is no option.
+ * `latest=` its `groups`, merged over the view's group by group. `properties` and `highlight` are
+ * the view's own options of those names. Nothing it can show is no option.
  */
 export function embedOptions({
   group,
@@ -151,10 +156,12 @@ export function embedOptions({
   sort,
   rows,
   groups,
-}: Pick<Embed, "group" | "columns" | "none" | "sort" | "rows" | "groups">): Record<
-  string,
-  unknown
-> {
+  properties,
+  highlight,
+}: Pick<
+  Embed,
+  "group" | "columns" | "none" | "sort" | "rows" | "groups" | "properties" | "highlight"
+>): Record<string, unknown> {
   const groupBy =
     groupOf(group, columns, none === "hide") ?? (none && { hideNone: none === "hide" || null });
   return {
@@ -162,6 +169,8 @@ export function embedOptions({
     ...(sort && { sort }),
     ...(rows && { rowsBy: rows === "space" ? rows : null }),
     ...(groups && { groups }),
+    ...(properties && { properties }),
+    ...(highlight && { highlight }),
   };
 }
 

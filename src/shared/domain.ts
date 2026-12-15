@@ -4,7 +4,14 @@ import * as Schema from "effect/Schema";
 
 import { ACTIVITY_ACTIONS } from "./activity";
 import { NOTE_ID } from "./ids";
-import { type Layout, ROWS_BY, TABLE_COLUMNS } from "./layouts";
+import {
+  HIGHLIGHT_ICONS,
+  HIGHLIGHT_STYLES,
+  HIGHLIGHT_TONES,
+  type Layout,
+  ROWS_BY,
+  TABLE_COLUMNS,
+} from "./layouts";
 import { LEGACY_KINDS } from "./reference";
 
 /** Retired: what an older client may still send, read as the `reference` tag. */
@@ -112,6 +119,19 @@ export const GroupRulesOption = Schema.Struct({
 // One schema per option, so a layout that shares an option shares its meaning (layouts.test.ts).
 const groupBy = Schema.optionalKey(Schema.Union(GROUP_BY_SHAPES));
 const groups = Schema.optionalKey(Schema.Record(Schema.String, GroupRulesOption));
+// What every layout showing notes shares (since layouts v4): the properties it shows, in order,
+// and the rules highlighting a value (shared/layouts.ts HighlightRule).
+const properties = Schema.optionalKey(Schema.Array(Schema.String));
+export const HighlightRuleOption = Schema.Struct({
+  when: Schema.NonEmptyString,
+  tone: Schema.Literals(HIGHLIGHT_TONES),
+  label: Schema.NonEmptyString,
+  style: Schema.optionalKey(Schema.Literals(HIGHLIGHT_STYLES)),
+  icon: Schema.optionalKey(Schema.Literals(HIGHLIGHT_ICONS)),
+});
+const highlight = Schema.optionalKey(Schema.Array(HighlightRuleOption));
+// Every layout that shows notes.
+const display = { properties, highlight };
 
 /**
  * The options each layout (shared/layouts.ts) understands, all optional. They share one object on
@@ -119,11 +139,16 @@ const groups = Schema.optionalKey(Schema.Record(Schema.String, GroupRulesOption)
  * means the same thing in every layout that declares it.
  */
 export const LAYOUT_OPTIONS = {
-  list: {},
-  grid: {},
-  table: { sort: Schema.optionalKey(SortOption) },
-  board: { groupBy, groups, rowsBy: Schema.optionalKey(Schema.Literals(ROWS_BY)) },
-  sections: { groupBy, groups },
+  list: { ...display },
+  grid: { ...display },
+  table: { sort: Schema.optionalKey(SortOption), ...display },
+  board: {
+    groupBy,
+    groups,
+    rowsBy: Schema.optionalKey(Schema.Literals(ROWS_BY)),
+    ...display,
+  },
+  sections: { groupBy, groups, ...display },
   pages: {},
 } satisfies Record<Layout, Schema.Struct.Fields>;
 

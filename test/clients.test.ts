@@ -175,6 +175,9 @@ const BLOCKS: Record<string, string> = {
   rowsBy: "rows: space",
 };
 
+/** Options only a TOML block (the current format) sets: the v1 `key: value` format is closed. */
+const TOML_ONLY = new Set(["properties", "highlight"]);
+
 const TOML_BLOCKS: Record<string, string> = {
   "sort.by": 'sort = "title"',
   "sort.desc": 'sort = "title desc"',
@@ -186,6 +189,8 @@ const TOML_BLOCKS: Record<string, string> = {
   "groups.limit": "[groups.doing]\nlimit = 2",
   "groups.latest": "[groups.done]\nlatest = 10",
   rowsBy: 'rows = "space"',
+  properties: 'properties = ["due"]',
+  highlight: '[[highlight]]\nwhen = "due<today"\ntone = "danger"\nlabel = "overdue"',
 };
 
 describe("docs/clients.md: view options", () => {
@@ -200,7 +205,7 @@ describe("docs/clients.md: view options", () => {
   test("a pad-view block sets each one with the key its row names", () => {
     for (const [option, , cell] of rows) {
       const field = quoted(option!)[0]!;
-      if (refusal(cell!)) continue;
+      if (refusal(cell!) || TOML_ONLY.has(field)) continue;
       const block = BLOCKS[field] ?? "";
       const blockKey = `${block.split("\n").at(-1)?.split(":")[0]}:`;
       expect([field, blockKey]).toEqual([field, quoted(cell!)[0] ?? "no key"]);

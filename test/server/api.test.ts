@@ -617,6 +617,28 @@ describe("notes API", () => {
     });
   });
 
+  test("a view keeps the properties it shows and its highlight rules, and refuses a malformed list", async () => {
+    const rule = { when: "date<today", tone: "danger", label: "late" };
+    const made = await call("POST", "/api/views", {
+      name: "Ledger",
+      query: "#x",
+      layout: "table",
+      options: { properties: ["date", "amount"], highlight: [rule] },
+    });
+    expect([made.status, made.data.options]).toEqual([
+      201,
+      { properties: ["date", "amount"], highlight: [rule] },
+    ]);
+    const changed = await call("PATCH", `/api/views/${made.data.id}`, {
+      options: { properties: ["amount"], highlight: null },
+    });
+    expect(changed.data.options).toEqual({ properties: ["amount"] });
+    const bad = await call("PATCH", `/api/views/${made.data.id}`, {
+      options: { properties: "amount" },
+    });
+    expect(bad.status).toBe(400);
+  });
+
   test("a groupBy naming its by replaces the view's, for any caller; one without merges", async () => {
     const made = await call("POST", "/api/views", {
       name: "Regrouped",

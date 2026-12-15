@@ -3,7 +3,15 @@ import { ARCHIVE_FORMAT, ARCHIVE_VERSION } from "@/shared/archive";
 import { ERROR_CODES } from "@/shared/errors";
 import { NOTE_ID, SHARE_TOKEN } from "@/shared/ids";
 import { IMPORT_PARTS } from "@/shared/import-parts";
-import { LAYOUT_KEYS, LAYOUTS_VERSION, ROWS_BY, TABLE_COLUMNS } from "@/shared/layouts";
+import {
+  HIGHLIGHT_ICONS,
+  HIGHLIGHT_STYLES,
+  HIGHLIGHT_TONES,
+  LAYOUT_KEYS,
+  LAYOUTS_VERSION,
+  ROWS_BY,
+  TABLE_COLUMNS,
+} from "@/shared/layouts";
 import { DIALECT } from "@/shared/markdown";
 import { MAX_PINS } from "@/shared/pins";
 import { LEGACY_KINDS, REFERENCE_TAG } from "@/shared/reference";
@@ -222,6 +230,43 @@ const viewOptions = {
         properties: {
           limit: { type: "integer", minimum: 1 },
           latest: { type: "integer", minimum: 1 },
+        },
+      },
+    },
+    properties: {
+      type: "array",
+      items: { type: "string" },
+      description: `every layout that shows notes (since layouts v4): the property names it shows, in order, a column each in a table and a labelled value on cards and rows. A list replaces the old one`,
+    },
+    highlight: {
+      type: "array",
+      description:
+        "every layout that shows notes (since layouts v4): rules highlighting a property value, tried in order, the first met wins; notes in the view's \"done\" group (`<prefix>done` of its grouping, a `done` tag, or a finished checklist; the status board's without a grouping) are skipped. The property a rule's `when` names is shown even when `properties` doesn't list it. A list replaces the old one",
+      items: {
+        type: "object",
+        required: ["when", "tone", "label"],
+        properties: {
+          when: {
+            type: "string",
+            description:
+              "a property comparison as search writes it: `due<today`, `due<=3d` (days from today), `amount>1000`, `due:this-week`",
+          },
+          tone: { type: "string", enum: HIGHLIGHT_TONES },
+          style: {
+            type: "string",
+            enum: HIGHLIGHT_STYLES,
+            description:
+              "`chip` (the default): a pill with the icon, value and label; `text`: coloured text",
+          },
+          icon: {
+            type: "string",
+            enum: HIGHLIGHT_ICONS,
+            description: "drawn before the value; a date shows a calendar when this is left out",
+          },
+          label: {
+            type: "string",
+            description: "said beside the value, so the state isn't colour alone",
+          },
         },
       },
     },

@@ -227,6 +227,7 @@ describe("design system", () => {
       "--accent-foreground": "#9a3110",
       "--destructive": "#b91c1c",
       "--success": "#157347",
+      "--warning": "#8a5a00",
       "--scrollbar": "#cbc5ba",
       "--radius": "0.625rem",
     });
@@ -246,6 +247,7 @@ describe("design system", () => {
       "--accent-foreground": "#f6a574",
       "--destructive": "#f87171",
       "--success": "#34d399",
+      "--warning": "#fbbf24",
       "--scrollbar": "#4b4741",
     });
     // A diff's row tint is a whisper of its bar's color, in each theme.

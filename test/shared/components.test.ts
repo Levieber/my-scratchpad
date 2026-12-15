@@ -319,3 +319,70 @@ describe("component registry", () => {
       expect(body.slice(entry.start, entry.end).trim()).toBe(entry.lineText);
   });
 });
+
+describe("pad-view properties and highlight", () => {
+  const parse = (toml: string) => parseComponentBlock("pad-view", "v2", `query = "x"\n${toml}`);
+  const rules = [
+    "[[highlight]]",
+    'when = "due<today"',
+    'tone = "danger"',
+    'label = "overdue"',
+    "[[highlight]]",
+    'when = "due<=3d"',
+    'tone = "warning"',
+    'label = "due soon"',
+  ].join("\n");
+
+  test("reads the properties to show, lowercased, and the highlight rules in order", () => {
+    const parsed = parse(`properties = ["Due", " amount "]\n${rules}`);
+    const highlight = [
+      { when: "due<today", tone: "danger", label: "overdue" },
+      { when: "due<=3d", tone: "warning", label: "due soon" },
+    ];
+    expect(parsed).toMatchObject({
+      status: "ok",
+      component: { data: { properties: ["due", "amount"], highlight } },
+    });
+    if (parsed.status === "ok" && parsed.component.type === "pad-view")
+      expect(embedOptions(parsed.component.data)).toEqual({
+        properties: ["due", "amount"],
+        highlight,
+      });
+  });
+
+  test("refuses what is not a list of names, or a rule search can't read", () => {
+    expect(parse('properties = "due"').status).toBe("error");
+    expect(parse("properties = [1]").status).toBe("error");
+    expect(parse('highlight = "due"').status).toBe("error");
+    const rule = (extra: string) => `[[highlight]]\n${extra}`;
+    expect(parse(rule('when = "nope"\ntone = "danger"\nlabel = "x"')).status).toBe("error");
+    expect(parse(rule('when = "due<today"\ntone = "loud"\nlabel = "x"')).status).toBe("error");
+    expect(parse(rule('when = "due<today"\ntone = "danger"')).status).toBe("error");
+    const look = 'when = "due<today"\ntone = "danger"\nlabel = "x"\n';
+    expect(parse(rule(`${look}style = "neon"`)).status).toBe("error");
+    expect(parse(rule(`${look}icon = "rocket"`)).status).toBe("error");
+  });
+
+  test("a rule may choose its style and icon", () => {
+    const parsed = parse(
+      '[[highlight]]\nwhen = "amount>0"\ntone = "success"\nlabel = "income"\nstyle = "text"\nicon = "check"',
+    );
+    expect(parsed).toMatchObject({
+      status: "ok",
+      component: {
+        data: {
+          highlight: [
+            { when: "amount>0", tone: "success", label: "income", style: "text", icon: "check" },
+          ],
+        },
+      },
+    });
+  });
+
+  test("the registry documents both fields", () => {
+    const view = componentsCatalog().components.find((c) => c.name === "pad-view")!;
+    const names = view.fields.map((f) => f.name);
+    expect(names).toContain("properties");
+    expect(names).toContain("highlight");
+  });
+});

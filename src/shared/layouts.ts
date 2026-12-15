@@ -5,7 +5,7 @@
 // Additive only, like the markdown dialect: a new layout, or a new option for one, gets the next
 // LAYOUTS_VERSION. Renaming a layout or changing what an option means is a breaking change.
 
-export const LAYOUTS_VERSION = 3;
+export const LAYOUTS_VERSION = 4;
 
 /** Every layout, in the order a picker shows them. `since` is the LAYOUTS_VERSION that added it. */
 export const LAYOUTS = [
@@ -38,6 +38,79 @@ export function shownLayout(
 ): { layout: Layout; unknown?: string } {
   if (chosen === null || chosen === undefined) return { layout: preference };
   return isLayout(chosen) ? { layout: chosen } : { layout: "list", unknown: chosen };
+}
+
+/** How a highlight rule colours a value (`options.highlight`). */
+export const HIGHLIGHT_TONES = ["danger", "warning", "success"] as const;
+/** A value as a pill with its label (`chip`), or as coloured text. */
+export const HIGHLIGHT_STYLES = ["chip", "text"] as const;
+/** The pictures a rule may put before its value: a closed set, so every client can draw them. */
+export const HIGHLIGHT_ICONS = ["calendar", "clock", "alert", "check", "flag"] as const;
+
+export type HighlightTone = (typeof HIGHLIGHT_TONES)[number];
+export type HighlightStyle = (typeof HIGHLIGHT_STYLES)[number];
+export type HighlightIcon = (typeof HIGHLIGHT_ICONS)[number];
+
+/**
+ * One rule of `options.highlight` (since v4): `when` is a property comparison as search writes it
+ * (`due<today`, `due<=3d`, `amount>1000`), whose property is the value highlighted; `label` is
+ * said beside it, so the state isn't colour alone. `style` is a chip unless it says `text`, and
+ * `icon` replaces the one a date gets. The first rule a value meets wins.
+ */
+export type HighlightRule = {
+  when: string;
+  tone: HighlightTone;
+  label: string;
+  style?: HighlightStyle;
+  icon?: HighlightIcon;
+};
+
+const oneOf = <T extends string>(values: readonly T[], value: unknown) =>
+  values.find((v) => v === value);
+
+/**
+ * The rules a view stores, as far as this version reads them: a rule that lacks a comparison,
+ * tone or label is left out, a style or icon it doesn't know (a newer app's) is dropped from it.
+ */
+export function readHighlightRules(stored: unknown): HighlightRule[] {
+  if (!Array.isArray(stored)) return [];
+  return stored.flatMap((rule): HighlightRule[] => {
+    if (!isObject(rule)) return [];
+    const { when, label } = rule;
+    const tone = oneOf(HIGHLIGHT_TONES, rule["tone"]);
+    if (typeof when !== "string" || !when || typeof label !== "string" || !label || !tone)
+      return [];
+    const style = oneOf(HIGHLIGHT_STYLES, rule["style"]);
+    const icon = oneOf(HIGHLIGHT_ICONS, rule["icon"]);
+    return [{ when, tone, label, ...(style && { style }), ...(icon && { icon }) }];
+  });
+}
+
+/** The property names a view shows: trimmed, lowercase (as tags are), each once. */
+export const readPropertyNames = (stored: unknown): string[] =>
+  Array.isArray(stored)
+    ? [
+        ...new Set(
+          stored
+            .flatMap((p) => (typeof p === "string" ? [p.trim().toLowerCase()] : []))
+            .filter(Boolean),
+        ),
+      ]
+    : [];
+
+/**
+ * Whether a note is in the "done" group of a view's grouping (`groupBy`, the default status board
+ * when it has none): its `done` column, or a finished checklist. A deadline no longer matters to
+ * such a note, so highlight rules skip it.
+ */
+export function inDoneGroup(
+  note: { tags: readonly string[]; progress: { done: number; total: number } },
+  groupBy: GroupBy = DEFAULT_GROUP_BY,
+): boolean {
+  if (groupBy.by === "checklist")
+    return note.progress.total > 0 && note.progress.done === note.progress.total;
+  const done = groupBy.by === "prefix" ? `${groupBy.prefix}done` : "done";
+  return note.tags.includes(done);
 }
 
 /** The table's columns, which are also what it sorts by (`options.sort.by`). */

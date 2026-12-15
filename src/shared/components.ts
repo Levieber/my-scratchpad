@@ -6,8 +6,20 @@
 // Components are pure data the app renders: no scripts, HTML, custom styles or external addresses.
 // Blocks use TOML (`pad-view` v1 keeps its legacy `key: value` format for existing notes).
 import { type Embed, EMBED_LIMITS, embedVersion, readEmbed } from "./embeds";
-import { type GroupRules, isObject, isTableColumn, LAYOUT_KEYS, TABLE_COLUMNS } from "./layouts";
+import {
+  type GroupRules,
+  HIGHLIGHT_ICONS,
+  HIGHLIGHT_STYLES,
+  HIGHLIGHT_TONES,
+  type HighlightRule,
+  isObject,
+  isTableColumn,
+  LAYOUT_KEYS,
+  readPropertyNames,
+  TABLE_COLUMNS,
+} from "./layouts";
 import { DIALECT_VERSION } from "./markdown";
+import { parseWhen } from "./properties";
 import { parseToml } from "./toml";
 
 export type PadViewData = Embed;
@@ -179,6 +191,44 @@ function parseGroupsValue(raw: unknown, item?: number): ParseOutcome<Embed["grou
   return { ok: true, data: Object.keys(out).length ? out : undefined };
 }
 
+const isStringArray = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((v) => typeof v === "string");
+
+/** Validates `[[highlight]]` rules: a property comparison, a tone, the word shown, a look. */
+function parseHighlightValue(
+  value: unknown,
+  item?: number,
+): { ok: true; data: HighlightRule[] | undefined } | { ok: false; error: ComponentError } {
+  if (value === undefined) return { ok: true, data: undefined };
+  if (!Array.isArray(value))
+    return invalid("highlight", "an array of tables, each with `when`, `tone` and `label`", item);
+  const rules: HighlightRule[] = [];
+  for (const [at, entry] of value.entries()) {
+    const rule: Record<string, unknown> = isObject(entry) ? entry : {};
+    const field = (name: string) => `highlight[${at}].${name}`;
+    const when = typeof rule["when"] === "string" ? rule["when"].trim() : "";
+    if (!parseWhen(when))
+      return invalid(field("when"), 'a property comparison such as "due<today"', item);
+    const label = nonEmptyString(rule["label"]);
+    if (!label) return invalid(field("label"), "a non-empty string", item);
+    const choice = <T extends string>(name: string, values: readonly T[], required: boolean) => {
+      const given = rule[name];
+      const found = values.find((v) => v === given);
+      return found ?? (given === undefined && !required ? undefined : null);
+    };
+    const tone = choice("tone", HIGHLIGHT_TONES, true);
+    if (!tone) return invalid(field("tone"), HIGHLIGHT_TONES.map((v) => `"${v}"`).join(", "), item);
+    const style = choice("style", HIGHLIGHT_STYLES, false);
+    if (style === null)
+      return invalid(field("style"), HIGHLIGHT_STYLES.map((v) => `"${v}"`).join(" or "), item);
+    const icon = choice("icon", HIGHLIGHT_ICONS, false);
+    if (icon === null)
+      return invalid(field("icon"), HIGHLIGHT_ICONS.map((v) => `"${v}"`).join(", "), item);
+    rules.push({ when, tone, label, ...(style && { style }), ...(icon && { icon }) });
+  }
+  return { ok: true, data: rules };
+}
+
 /** Validates a TOML table for `pad-view v2` (also used for `type = "pad-view"` inside `pad-row`). */
 function parseViewTable(table: Record<string, unknown>, item?: number): ParseOutcome<PadViewData> {
   if (table["query"] !== undefined && typeof table["query"] !== "string")
@@ -220,8 +270,7 @@ function parseViewTable(table: Record<string, unknown>, item?: number): ParseOut
 
   let columns: string[] | undefined;
   if (table["columns"] !== undefined) {
-    if (!Array.isArray(table["columns"]) || !table["columns"].every((c) => typeof c === "string"))
-      return invalid("columns", "an array of strings", item);
+    if (!isStringArray(table["columns"])) return invalid("columns", "an array of strings", item);
     const cleaned = table["columns"]
       .map((c) => c.trim().replace(/^#/, "").toLowerCase())
       .filter(Boolean);
@@ -248,6 +297,16 @@ function parseViewTable(table: Record<string, unknown>, item?: number): ParseOut
   const groups = parseGroupsValue(table["groups"], item);
   if (!groups.ok) return groups;
 
+  let properties: string[] | undefined;
+  if (table["properties"] !== undefined) {
+    if (!isStringArray(table["properties"]))
+      return invalid("properties", "an array of property names", item);
+    properties = readPropertyNames(table["properties"]);
+  }
+
+  const highlight = parseHighlightValue(table["highlight"], item);
+  if (!highlight.ok) return highlight;
+
   return {
     ok: true,
     data: {
@@ -261,6 +320,8 @@ function parseViewTable(table: Record<string, unknown>, item?: number): ParseOut
       ...(sort.data && { sort: sort.data }),
       ...(rows && { rows }),
       ...(groups.data && { groups: groups.data }),
+      ...(properties && { properties }),
+      ...(highlight.data && { highlight: highlight.data }),
     },
   };
 }
@@ -383,6 +444,20 @@ const padViewEntry: RegistryEntry<"pad-view"> = {
       description:
         "Per-group rules keyed by group name (`[groups.doing]`), each with optional positive integers `limit` (WIP cap) and `latest` (show N most recent).",
     },
+    {
+      name: "properties",
+      type: "string[]",
+      required: false,
+      description:
+        'Properties to show, in order: a column each in a table, a labelled value on cards and rows (e.g. `["date", "amount"]`). Replaces the saved view\'s.',
+    },
+    {
+      name: "highlight",
+      type: "table[]",
+      required: false,
+      description:
+        'Rules highlighting a property value (`[[highlight]]`), each with `when` (a property comparison as in search: `"due<today"`, `"due<=3d"`, `"amount>1000"`; its property is the value highlighted and is shown even when `properties` does not list it), `tone` (`"danger"`, `"warning"` or `"success"`), `label` (the word shown beside the value) and, optionally, `style` (`"chip"`, the default, or `"text"`) and `icon` (`"calendar"`, `"clock"`, `"alert"`, `"check"` or `"flag"`; dates get a calendar by default). The first rule a value meets wins; notes in a "done" group are never highlighted. Replaces the saved view\'s.',
+    },
   ],
   examples: [
     {
@@ -420,6 +495,30 @@ const padViewEntry: RegistryEntry<"pad-view"> = {
         { title: "Update pricing page", tags: ["launch", "status:todo"] },
         { title: "Fix the onboarding bug", tags: ["launch", "status:doing"] },
         { title: "Set up analytics", tags: ["launch", "status:done"] },
+      ],
+    },
+    {
+      title: "Table with property columns and highlighted deadlines",
+      block: [
+        "```pad-view",
+        'query = "#task"',
+        'layout = "table"',
+        'properties = ["due", "amount"]',
+        "",
+        "[[highlight]]",
+        'when = "due<today"',
+        'tone = "danger"',
+        'label = "overdue"',
+        "",
+        "[[highlight]]",
+        'when = "due<=3d"',
+        'tone = "warning"',
+        'label = "due soon"',
+        "```",
+      ].join("\n"),
+      sample_data: [
+        { title: "Send the invoice", tags: ["task", "due:2026-05-09", "amount:brl-250"] },
+        { title: "Renew the domain", tags: ["task", "due:2026-06-01", "amount:usd-12"] },
       ],
     },
   ],

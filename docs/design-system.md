@@ -35,25 +35,26 @@ A notebook on a desk: warm linen paper and terracotta ink in light, warm charcoa
 
 The palette is a set of variables named as shadcn names them, each mapped to a Tailwind color in `@theme inline`: `bg-card`, `text-muted-foreground`, `border-border` and so on. Never use a hex value or Tailwind's own palette (`bg-gray-100`).
 
-| Token                        | Light     | Dark      | Used for                                                                                                                                      |
-| ---------------------------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `background`                 | `#f6f4ef` | `#161513` | the page                                                                                                                                      |
-| `rail`                       | `#efece5` | `#1c1a17` | the workspace rail                                                                                                                            |
-| `card`                       | `#ffffff` | `#211f1c` | sheets, cards, the open row, the current place in the rail                                                                                    |
-| `popover`                    | `#ffffff` | `#262320` | menus, popovers, dialogs                                                                                                                      |
-| `foreground`                 | `#1c1917` | `#edeae4` | text; the fill of a chosen toggle, chip or segment                                                                                            |
-| `muted`                      | `#ece8df` | `#292622` | a filter track, a board column, code, hover in the rail                                                                                       |
-| `muted-foreground`           | `#5e584f` | `#a09a90` | secondary text, section labels, counts                                                                                                        |
-| `border`                     | `#e3ded4` | `#322e29` | lines that separate: a sheet's edge, a toolbar's hairline                                                                                     |
-| `input`                      | `#868076` | `#7e786e` | a control's edge (field, toggle, outline button), the open row's edge                                                                         |
-| `primary`, `ring`            | `#b83d14` | `#f0884c` | the one main action, links, the focus ring                                                                                                    |
-| `primary-foreground`         | `#ffffff` | `#161513` | text on `primary`                                                                                                                             |
-| `accent` (= `secondary`)     | `#f8e8df` | `#38261c` | a tinted surface: a highlighted menu item, an agent's badge                                                                                   |
-| `accent-foreground`          | `#9a3110` | `#f6a574` | text on `accent`                                                                                                                              |
-| `destructive`                | `#b91c1c` | `#f87171` | delete, errors, offline; a removed line's bar                                                                                                 |
-| `success`                    | `#157347` | `#34d399` | online, a ticked task; an added line's bar                                                                                                    |
-| `diff-add-bg`, `diff-del-bg` | 6%        | 8%        | a raw diff line's tint: `success` or `destructive` at that alpha (relative color: Tailwind gives `color-mix` over a `var()` a solid fallback) |
-| `scrollbar`                  | `#cbc5ba` | `#4b4741` | the thumb (`index.css`, base layer)                                                                                                           |
+| Token                        | Light     | Dark      | Used for                                                                                                                                         |
+| ---------------------------- | --------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `background`                 | `#f6f4ef` | `#161513` | the page                                                                                                                                         |
+| `rail`                       | `#efece5` | `#1c1a17` | the workspace rail                                                                                                                               |
+| `card`                       | `#ffffff` | `#211f1c` | sheets, cards, the open row, the current place in the rail                                                                                       |
+| `popover`                    | `#ffffff` | `#262320` | menus, popovers, dialogs                                                                                                                         |
+| `foreground`                 | `#1c1917` | `#edeae4` | text; the fill of a chosen toggle, chip or segment                                                                                               |
+| `muted`                      | `#ece8df` | `#292622` | a filter track, a board column, code, hover in the rail                                                                                          |
+| `muted-foreground`           | `#5e584f` | `#a09a90` | secondary text, section labels, counts                                                                                                           |
+| `border`                     | `#e3ded4` | `#322e29` | lines that separate: a sheet's edge, a toolbar's hairline                                                                                        |
+| `input`                      | `#868076` | `#7e786e` | a control's edge (field, toggle, outline button), the open row's edge                                                                            |
+| `primary`, `ring`            | `#b83d14` | `#f0884c` | the one main action, links, the focus ring                                                                                                       |
+| `primary-foreground`         | `#ffffff` | `#161513` | text on `primary`                                                                                                                                |
+| `accent` (= `secondary`)     | `#f8e8df` | `#38261c` | a tinted surface: a highlighted menu item, an agent's badge                                                                                      |
+| `accent-foreground`          | `#9a3110` | `#f6a574` | text on `accent`                                                                                                                                 |
+| `destructive`                | `#b91c1c` | `#f87171` | delete, errors, offline; a removed line's bar                                                                                                    |
+| `success`                    | `#157347` | `#34d399` | online, a ticked task; an added line's bar; a highlight rule's `success` tone                                                                    |
+| `warning`                    | `#8a5a00` | `#fbbf24` | a highlight rule's `warning` tone (a deadline coming up): amber, apart from `destructive`'s red; text on its own 14% tint, so a chip says it too |
+| `diff-add-bg`, `diff-del-bg` | 6%        | 8%        | a raw diff line's tint: `success` or `destructive` at that alpha (relative color: Tailwind gives `color-mix` over a `var()` a solid fallback)    |
+| `scrollbar`                  | `#cbc5ba` | `#4b4741` | the thumb (`index.css`, base layer)                                                                                                              |
 
 `test/web/styles.test.ts` holds these values, so a palette change is a decision written here first.
 

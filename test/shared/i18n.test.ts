@@ -63,6 +63,7 @@ describe("dictionaries", () => {
       "groups.checklist",
       "groups.columnsExample",
       "groups.tagsExample",
+      "properties.whenExample",
       "history.diff",
       "shell.emptySearch",
       "editor.item",

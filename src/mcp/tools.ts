@@ -363,7 +363,9 @@ const optionShapes =
   "A board's columns, which are also Sections' groups: `{ groupBy: { by: 'prefix', prefix: 'status:', columns: ['todo', 'doing', 'later', 'done'], hideNone: true } }` (or `by: 'tags', tags: [...]`, or `by: 'checklist'`; `hideNone` leaves out the column for notes in none). " +
   "Each group's rules, by its key: `{ groups: { doing: { limit: 2 }, done: { latest: 10 } } }` (a limit is shown when passed, never enforced; `latest` shows only that many, the latest updated). " +
   "A board's rows: `{ rowsBy: 'space' }`, one per Space. " +
-  `A table's order: \`{ sort: { by: ${sortKeys}, desc: true } }\``;
+  `A table's order: \`{ sort: { by: ${sortKeys}, desc: true } }\`. ` +
+  "The properties every layout shows, in order (a table column each): `{ properties: ['date', 'amount'] }`. " +
+  "Rules highlighting a property value, first match wins, skipping notes in a done group; `when` is a property comparison as in search, `tone` is 'danger', 'warning' or 'success', `label` is shown beside the value, optional `style` ('chip' default, or 'text') and `icon` ('calendar', 'clock', 'alert', 'check', 'flag'): `{ highlight: [{ when: 'due<today', tone: 'danger', label: 'overdue' }, { when: 'due<=3d', tone: 'warning', label: 'due soon' }] }`";
 const viewOptions = (how: string) =>
   Schema.optional(
     described(

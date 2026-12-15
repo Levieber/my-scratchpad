@@ -1,7 +1,10 @@
 import { AuthorBadge, hasProgress, NoteMarks, Progress } from "@/web/components/notes/note-meta";
 import { ParentPage } from "@/web/components/notes/parent-page";
+import { usePropertyContext } from "@/web/components/notes/property-context";
+import { PropertyValues } from "@/web/components/notes/property-values";
 import type { Note } from "@/web/lib/api";
 import { ago } from "@/web/lib/listing";
+import { withoutShown } from "@/web/lib/view-properties";
 
 // A card's strip shows this many tags; the rest are counted, so it stays one line.
 const TAGS = 2;
@@ -14,8 +17,9 @@ const TAGS = 2;
  */
 export function CardMeta({ note: n, inPinned }: { note: Note; inPinned: boolean }) {
   const progress = hasProgress(n);
-  const shown = n.tags.slice(0, TAGS);
-  const more = n.tags.length - shown.length;
+  const tags = withoutShown(n.tags, usePropertyContext().shown);
+  const shown = tags.slice(0, TAGS);
+  const more = tags.length - shown.length;
   return (
     <div
       data-card-meta
@@ -29,6 +33,7 @@ export function CardMeta({ note: n, inPinned }: { note: Note; inPinned: boolean 
           {more > 0 && ` +${more}`}
         </span>
       )}
+      <PropertyValues note={n} />
       <span className="flex min-w-0 items-center gap-1.5 border-t border-border pt-1.5">
         <span className="flex min-w-0 flex-1 items-center gap-1.5 truncate">
           <ParentPage note={n} />

@@ -6,11 +6,14 @@ import { KnownViewOptions, LAYOUT_OPTIONS } from "@/shared/domain";
 import {
   DEFAULT_GROUP_BY,
   DEFAULT_LAYOUT,
+  inDoneGroup,
   LAYOUT_KEYS,
   LAYOUTS,
   LAYOUTS_VERSION,
   mergePatch,
   mergeViewOptions,
+  readHighlightRules,
+  readPropertyNames,
   shownLayout,
 } from "@/shared/layouts";
 
@@ -114,5 +117,75 @@ describe("mergeViewOptions", () => {
     const before = structuredClone(current);
     mergeViewOptions(current, { groupBy: { by: "tags", tags: ["a"] } });
     expect(current).toEqual(before);
+  });
+});
+
+describe("view properties and highlight options", () => {
+  test("are options of the layouts that show notes, checked on a view", () => {
+    for (const layout of ["list", "grid", "table", "board", "sections"] as const) {
+      expect(Object.keys(LAYOUT_OPTIONS[layout])).toContain("properties");
+      expect(Object.keys(LAYOUT_OPTIONS[layout])).toContain("highlight");
+    }
+    const decode = Schema.decodeUnknownSync(KnownViewOptions);
+    const rule = { when: "due<today", tone: "danger", label: "overdue" } as const;
+    expect(decode({ properties: ["date", "amount"], highlight: [rule] })).toEqual({
+      properties: ["date", "amount"],
+      highlight: [rule],
+    });
+    expect(() => decode({ properties: "due" })).toThrow();
+    expect(() => decode({ highlight: "due" })).toThrow();
+    expect(() => decode({ highlight: [{ ...rule, tone: "loud" }] })).toThrow();
+    expect(() => decode({ highlight: [{ when: "due<today", tone: "danger" }] })).toThrow();
+    expect(
+      decode({ highlight: [{ ...rule, tone: "success", style: "text", icon: "check" }] }),
+    ).toBeDefined();
+    expect(() => decode({ highlight: [{ ...rule, icon: "rocket" }] })).toThrow();
+  });
+
+  test("a properties list replaces the view's, as any array does", () => {
+    expect(mergeViewOptions({ properties: ["a", "b"] }, { properties: ["c"] })).toEqual({
+      properties: ["c"],
+    });
+    expect(mergeViewOptions({ highlight: [{ when: "a" }] }, { highlight: null })).toEqual({});
+  });
+});
+
+describe("inDoneGroup", () => {
+  const note = (tags: string[], done = 0, total = 0) => ({ tags, progress: { done, total } });
+
+  test("a status board's done column, which a view without grouping has too", () => {
+    expect(inDoneGroup(note(["status:done"]))).toBe(true);
+    expect(inDoneGroup(note(["status:doing"]))).toBe(false);
+    expect(inDoneGroup(note(["stage:done"]), { by: "prefix", prefix: "stage:" })).toBe(true);
+    expect(inDoneGroup(note(["status:done"]), { by: "prefix", prefix: "stage:" })).toBe(false);
+  });
+
+  test("a tag column named done, or a finished checklist", () => {
+    expect(inDoneGroup(note(["done"]), { by: "tags", tags: ["todo", "done"] })).toBe(true);
+    expect(inDoneGroup(note(["todo"]), { by: "tags", tags: ["todo", "done"] })).toBe(false);
+    expect(inDoneGroup(note([], 2, 2), { by: "checklist" })).toBe(true);
+    expect(inDoneGroup(note([], 1, 2), { by: "checklist" })).toBe(false);
+    expect(inDoneGroup(note([], 0, 0), { by: "checklist" })).toBe(false);
+  });
+});
+
+describe("reading stored view options", () => {
+  const rule = { when: "due<today", tone: "danger", label: "overdue" } as const;
+
+  test("property names are trimmed, lowercase and unique; anything else is left out", () => {
+    expect(readPropertyNames([" Due", "due", "Amount", 3, ""])).toEqual(["due", "amount"]);
+    expect(readPropertyNames("due")).toEqual([]);
+  });
+
+  test("highlight rules lacking a comparison, tone or label are left out", () => {
+    expect(readHighlightRules([rule, { ...rule, tone: "loud" }, { when: "x" }, 3])).toEqual([rule]);
+    expect(readHighlightRules("due")).toEqual([]);
+  });
+
+  test("a style or icon this version doesn't know is dropped, one it knows is kept", () => {
+    expect(readHighlightRules([{ ...rule, style: "text", icon: "flag" }])).toEqual([
+      { ...rule, style: "text", icon: "flag" },
+    ]);
+    expect(readHighlightRules([{ ...rule, style: "neon", icon: "rocket" }])).toEqual([rule]);
   });
 });

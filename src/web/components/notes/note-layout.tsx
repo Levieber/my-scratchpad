@@ -10,6 +10,7 @@ import { NoteList } from "@/web/components/notes/note-list";
 import { NoteSections } from "@/web/components/notes/note-sections";
 import { PageTree } from "@/web/components/notes/page-tree";
 import { ParentTitles } from "@/web/components/notes/parent-page";
+import { PropertyContextProvider } from "@/web/components/notes/property-context";
 import type { Listed } from "@/web/hooks/listed.hook";
 import { useParentTitles } from "@/web/hooks/pages.hook";
 import { useWide } from "@/web/hooks/wide.hook";
@@ -48,21 +49,23 @@ export function NoteLayout({
   );
   return (
     <LayoutSettingsProvider value={settings}>
-      <ParentTitles value={parents}>
-        {shown === "pages" ? (
-          <PageTree listed={listed} />
-        ) : shown === "board" ? (
-          <NoteBoard listed={listed} />
-        ) : shown === "sections" ? (
-          <NoteSections listed={listed} />
-        ) : shown === "table" ? (
-          <Suspense>
-            <NoteTable listed={listed} />
-          </Suspense>
-        ) : (
-          <NoteList listed={listed} grid={shown === "grid"} />
-        )}
-      </ParentTitles>
+      <PropertyContextProvider>
+        <ParentTitles value={parents}>
+          {shown === "pages" ? (
+            <PageTree listed={listed} />
+          ) : shown === "board" ? (
+            <NoteBoard listed={listed} />
+          ) : shown === "sections" ? (
+            <NoteSections listed={listed} />
+          ) : shown === "table" ? (
+            <Suspense>
+              <NoteTable listed={listed} />
+            </Suspense>
+          ) : (
+            <NoteList listed={listed} grid={shown === "grid"} />
+          )}
+        </ParentTitles>
+      </PropertyContextProvider>
     </LayoutSettingsProvider>
   );
 }

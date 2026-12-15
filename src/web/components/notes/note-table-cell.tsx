@@ -2,10 +2,12 @@ import type { TableColumn } from "@/shared/layouts";
 import { AuthorBadge, byAgent, NoteMarks, Progress } from "@/web/components/notes/note-meta";
 import { NoteOpen } from "@/web/components/notes/note-open";
 import { ParentPage } from "@/web/components/notes/parent-page";
+import { usePropertyContext } from "@/web/components/notes/property-context";
 import { CoverButton } from "@/web/components/shell/clickable-card";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
 import type { Note } from "@/web/lib/api";
 import { ago } from "@/web/lib/listing";
+import { withoutShown } from "@/web/lib/view-properties";
 
 /** A note's value in `column`, as the table shows it. */
 export function Cell({
@@ -35,15 +37,7 @@ export function Cell({
         </>
       );
     case "tags":
-      return n.tags.length ? (
-        <span className="flex flex-wrap gap-1 pt-0.5">
-          {n.tags.map((t) => (
-            <MetaBadge key={t} variant="muted">
-              #{t}
-            </MetaBadge>
-          ))}
-        </span>
-      ) : null;
+      return <Tags note={n} />;
     case "progress":
       return <Progress note={n} />;
     case "updated":
@@ -52,4 +46,18 @@ export function Cell({
       // An agent's name is its badge, as on a card; a person's is plain.
       return byAgent(n) ? <AuthorBadge note={n} /> : n.author;
   }
+}
+
+/** The tags, but the properties the table has a column for. */
+function Tags({ note: n }: { note: Note }) {
+  const tags = withoutShown(n.tags, usePropertyContext().shown);
+  return tags.length ? (
+    <span className="flex flex-wrap gap-1 pt-0.5">
+      {tags.map((t) => (
+        <MetaBadge key={t} variant="muted">
+          #{t}
+        </MetaBadge>
+      ))}
+    </span>
+  ) : null;
 }

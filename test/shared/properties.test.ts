@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  compileRules,
   dayIn,
   isHalfCondition,
   isTimeZone,
@@ -8,6 +9,7 @@ import {
   parseCondition,
   propertyOf,
   readValue,
+  ruleFor,
   sortNotes,
 } from "@/shared/properties";
 
@@ -137,5 +139,48 @@ describe("sortNotes", () => {
       "p:high",
       "none",
     ]);
+  });
+});
+
+describe("highlight rules", () => {
+  const today = "2026-05-10";
+  const rules = compileRules(
+    [
+      { when: "due<today", tone: "danger", label: "overdue" },
+      { when: "due<=3d", tone: "warning", label: "due soon" },
+      { when: "amount>1000", tone: "warning", label: "large" },
+      { when: "not a comparison", tone: "danger", label: "never" },
+    ],
+    today,
+  );
+  const label = (name: string, value: string) => ruleFor(rules, name, value)?.label ?? null;
+
+  test("the first rule a value meets wins: a past day is overdue, then close within 3 days", () => {
+    expect(label("due", "2026-05-09")).toBe("overdue");
+    expect(label("due", "2026-05-10")).toBe("due soon");
+    expect(label("due", "2026-05-13")).toBe("due soon");
+    expect(label("due", "2026-05-14")).toBeNull();
+  });
+
+  test("works across a month's end", () => {
+    const march = compileRules([{ when: "due<=3d", tone: "warning", label: "soon" }], "2026-02-28");
+    expect(ruleFor(march, "due", "2026-03-03")?.label).toBe("soon");
+    expect(ruleFor(march, "due", "2026-03-04")).toBeNull();
+  });
+
+  test("any property, any comparison search knows: an amount over a number", () => {
+    expect(label("amount", "brl1500")).toBe("large");
+    expect(label("amount", "1500")).toBe("large");
+    expect(label("amount", "brl900")).toBeNull();
+  });
+
+  test("a rule applies to its own property, and only to values it can compare", () => {
+    expect(label("start", "2026-05-01")).toBeNull();
+    expect(label("due", "soon")).toBeNull();
+    expect(label("due", "5")).toBeNull();
+  });
+
+  test("a rule that isn't a property comparison is left out", () => {
+    expect([...rules.keys()].toSorted()).toEqual(["amount", "due"]);
   });
 });

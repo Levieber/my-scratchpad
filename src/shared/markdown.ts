@@ -42,9 +42,15 @@ export const PAD_EXTENSIONS: readonly { since: number; syntax: string; meaning: 
     meaning:
       'TOML component blocks from the shared component registry (`GET /api/components`): `pad-view` (notes of a search or saved view in TOML by default; legacy v1 `key: value` blocks keep working), `pad-stat` (a `label` and the count of a `query`), and `pad-row` (components side by side as `[[items]]`, stacked on phones); `#` starts a TOML comment so values containing `#` must be quoted (`query = "#todo"`); unknown components or newer explicit versions (`vN`) render as code blocks',
   },
+  {
+    since: 8,
+    syntax: "```pad-view properties = [...] [[highlight]]",
+    meaning:
+      'in a TOML `pad-view` block, `properties = ["date", "amount"]` lists the properties its view shows, in order (a column each in a table, a labelled value on cards and rows), and `[[highlight]]` rules (`when = "due<today"`, `tone = "danger"`, `"warning"` or `"success"`, `label = "overdue"`, optionally `style = "text"` and `icon = "check"`) highlight a property value by a comparison as search writes it (the first rule met wins; the property shows even when not listed; notes in a "done" group are skipped); each over the saved view\'s',
+  },
 ];
 
-export const DIALECT_VERSION = 7;
+export const DIALECT_VERSION = 8;
 
 export const DIALECT = [
   `Markdown, dialect v${DIALECT_VERSION}: CommonMark, plus GFM task lists (\`- [ ]\`, \`- [x]\`), tables, strikethrough and autolinks.`,

@@ -2,6 +2,7 @@ import { Link2Icon, PinIcon } from "lucide-react";
 
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { ParentPage } from "@/web/components/notes/parent-page";
+import { usePropertyContext } from "@/web/components/notes/property-context";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
 import { usePinOf } from "@/web/hooks/pins.hook";
 import { useShareOf } from "@/web/hooks/shares.hook";
@@ -9,6 +10,7 @@ import type { Note } from "@/web/lib/api";
 import { t } from "@/web/lib/lang";
 import { ago } from "@/web/lib/listing";
 import { cn } from "@/web/lib/utils";
+import { withoutShown } from "@/web/lib/view-properties";
 
 /** Compact checklist bar and `done/total` count, shared by note rows and Space cards. */
 export function ProgressMeter({ done, total }: { done: number; total: number }) {
@@ -63,7 +65,7 @@ function OwnMarks({ note: n, inPinned }: { note: Note; inPinned: boolean }) {
 export function NoteMeta({
   note: n,
   inPinned,
-  tags = n.tags,
+  tags: given,
   className,
 }: {
   note: Note;
@@ -74,6 +76,7 @@ export function NoteMeta({
   className?: string;
 }) {
   const progress = hasProgress(n);
+  const tags = withoutShown(given ?? n.tags, usePropertyContext().shown);
   return (
     <span className={cn("block text-xs text-muted-foreground", className)}>
       <ParentPage note={n} suffix=" · " />
