@@ -8,15 +8,18 @@
 import { type Embed, EMBED_LIMITS, embedVersion, readEmbed } from "./embeds";
 import {
   type GroupRules,
+  HIGHLIGHT_ICONS,
+  HIGHLIGHT_STYLES,
   HIGHLIGHT_TONES,
   type HighlightRule,
   isObject,
   isTableColumn,
   LAYOUT_KEYS,
+  readPropertyNames,
   TABLE_COLUMNS,
 } from "./layouts";
 import { DIALECT_VERSION } from "./markdown";
-import { parseCondition } from "./properties";
+import { parseWhen } from "./properties";
 import { parseToml } from "./toml";
 
 export type PadViewData = Embed;
@@ -188,30 +191,40 @@ function parseGroupsValue(raw: unknown, item?: number): ParseOutcome<Embed["grou
   return { ok: true, data: Object.keys(out).length ? out : undefined };
 }
 
-/** Validates `[[highlight]]` rules: a property comparison, a tone and the word shown. */
+const isStringArray = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((v) => typeof v === "string");
+
+/** Validates `[[highlight]]` rules: a property comparison, a tone, the word shown, a look. */
 function parseHighlightValue(
   value: unknown,
   item?: number,
 ): { ok: true; data: HighlightRule[] | undefined } | { ok: false; error: ComponentError } {
   if (value === undefined) return { ok: true, data: undefined };
-  const shape = "an array of tables, each with `when`, `tone` and `label`";
-  if (!Array.isArray(value)) return invalid("highlight", shape, item);
+  if (!Array.isArray(value))
+    return invalid("highlight", "an array of tables, each with `when`, `tone` and `label`", item);
   const rules: HighlightRule[] = [];
   for (const [at, entry] of value.entries()) {
     const rule: Record<string, unknown> = isObject(entry) ? entry : {};
+    const field = (name: string) => `highlight[${at}].${name}`;
     const when = typeof rule["when"] === "string" ? rule["when"].trim() : "";
-    if (!parseCondition(when.replace(/^#/, "")))
-      return invalid(`highlight[${at}].when`, 'a property comparison such as "due<today"', item);
-    const tone = rule["tone"];
-    if (!HIGHLIGHT_TONES.some((t) => t === tone))
-      return invalid(
-        `highlight[${at}].tone`,
-        HIGHLIGHT_TONES.map((t) => `"${t}"`).join(" or "),
-        item,
-      );
+    if (!parseWhen(when))
+      return invalid(field("when"), 'a property comparison such as "due<today"', item);
     const label = nonEmptyString(rule["label"]);
-    if (!label) return invalid(`highlight[${at}].label`, "a non-empty string", item);
-    rules.push({ when, tone: tone as HighlightRule["tone"], label });
+    if (!label) return invalid(field("label"), "a non-empty string", item);
+    const choice = <T extends string>(name: string, values: readonly T[], required: boolean) => {
+      const given = rule[name];
+      const found = values.find((v) => v === given);
+      return found ?? (given === undefined && !required ? undefined : null);
+    };
+    const tone = choice("tone", HIGHLIGHT_TONES, true);
+    if (!tone) return invalid(field("tone"), HIGHLIGHT_TONES.map((v) => `"${v}"`).join(", "), item);
+    const style = choice("style", HIGHLIGHT_STYLES, false);
+    if (style === null)
+      return invalid(field("style"), HIGHLIGHT_STYLES.map((v) => `"${v}"`).join(" or "), item);
+    const icon = choice("icon", HIGHLIGHT_ICONS, false);
+    if (icon === null)
+      return invalid(field("icon"), HIGHLIGHT_ICONS.map((v) => `"${v}"`).join(", "), item);
+    rules.push({ when, tone, label, ...(style && { style }), ...(icon && { icon }) });
   }
   return { ok: true, data: rules };
 }
@@ -257,8 +270,7 @@ function parseViewTable(table: Record<string, unknown>, item?: number): ParseOut
 
   let columns: string[] | undefined;
   if (table["columns"] !== undefined) {
-    if (!Array.isArray(table["columns"]) || !table["columns"].every((c) => typeof c === "string"))
-      return invalid("columns", "an array of strings", item);
+    if (!isStringArray(table["columns"])) return invalid("columns", "an array of strings", item);
     const cleaned = table["columns"]
       .map((c) => c.trim().replace(/^#/, "").toLowerCase())
       .filter(Boolean);
@@ -287,10 +299,9 @@ function parseViewTable(table: Record<string, unknown>, item?: number): ParseOut
 
   let properties: string[] | undefined;
   if (table["properties"] !== undefined) {
-    const list = table["properties"];
-    if (!Array.isArray(list) || !list.every((p) => typeof p === "string"))
+    if (!isStringArray(table["properties"]))
       return invalid("properties", "an array of property names", item);
-    properties = [...new Set(list.map((p) => p.trim().toLowerCase()).filter(Boolean))];
+    properties = readPropertyNames(table["properties"]);
   }
 
   const highlight = parseHighlightValue(table["highlight"], item);
@@ -445,7 +456,7 @@ const padViewEntry: RegistryEntry<"pad-view"> = {
       type: "table[]",
       required: false,
       description:
-        'Rules highlighting a property value (`[[highlight]]`), each with `when` (a property comparison as in search: `"due<today"`, `"due<=3d"`, `"amount>1000"`; its property is the value highlighted and is shown even when `properties` does not list it), `tone` (`"danger"` or `"warning"`) and `label` (the word shown beside the value). The first rule a value meets wins; notes in a "done" group are never highlighted. Replaces the saved view\'s.',
+        'Rules highlighting a property value (`[[highlight]]`), each with `when` (a property comparison as in search: `"due<today"`, `"due<=3d"`, `"amount>1000"`; its property is the value highlighted and is shown even when `properties` does not list it), `tone` (`"danger"`, `"warning"` or `"success"`), `label` (the word shown beside the value) and, optionally, `style` (`"chip"`, the default, or `"text"`) and `icon` (`"calendar"`, `"clock"`, `"alert"`, `"check"` or `"flag"`; dates get a calendar by default). The first rule a value meets wins; notes in a "done" group are never highlighted. Replaces the saved view\'s.',
     },
   ],
   examples: [

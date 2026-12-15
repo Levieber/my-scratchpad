@@ -17,7 +17,7 @@ const TAGS = 2;
  */
 export function CardMeta({ note: n, inPinned }: { note: Note; inPinned: boolean }) {
   const progress = hasProgress(n);
-  const tags = withoutShown(n.tags, usePropertyContext().properties);
+  const tags = withoutShown(n.tags, usePropertyContext().shown);
   const shown = tags.slice(0, TAGS);
   const more = tags.length - shown.length;
   return (

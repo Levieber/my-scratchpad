@@ -1,74 +1,67 @@
 // What a view's `properties` and `highlight` options (shared/domain.ts LAYOUT_OPTIONS) show of a
-// note: each property's value as text, and the rule it meets. Pure, so tested without React.
+// note: each property's value as text, and the rule it meets (decided in shared/properties.ts, so
+// every client judges alike). Pure, so tested without React.
 import {
   type GroupBy,
-  HIGHLIGHT_TONES,
   type HighlightRule,
-  inDoneGroup,
-  isObject,
+  readHighlightRules,
+  readPropertyNames,
 } from "@/shared/layouts";
 import {
-  type CompiledRule,
   compileRules,
   dayIn,
-  deviceTimeZone,
+  type Highlighter,
+  highlightOf,
   propertyOf,
+  rawValue,
   readValue,
-  ruleFor,
-  valueOf,
 } from "@/shared/properties";
 import type { Note } from "@/web/lib/api";
 import { locale } from "@/web/lib/lang";
+import { timeZone } from "@/web/lib/time-zone";
 
-/** The property names a view shows, from what is stored (any version of the app wrote it). */
-export const readProperties = (stored: unknown): string[] =>
-  Array.isArray(stored)
-    ? [...new Set(stored.filter((p): p is string => typeof p === "string" && p !== ""))]
-    : [];
-
-/** The highlight rules a view stores, leaving out what this app can't read (a newer app's). */
-export const readHighlight = (stored: unknown): HighlightRule[] =>
-  Array.isArray(stored)
-    ? stored.flatMap((rule): HighlightRule[] =>
-        isObject(rule) &&
-        typeof rule["when"] === "string" &&
-        typeof rule["label"] === "string" &&
-        HIGHLIGHT_TONES.some((tone) => tone === rule["tone"])
-          ? [rule as HighlightRule]
-          : [],
-      )
-    : [];
+const dates = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
+const numbers = new Intl.NumberFormat(locale);
+// One formatter per currency: building one costs far more than formatting with it.
+const currencies = new Map<string, Intl.NumberFormat>();
+const money = (currency: string) => {
+  const known = currencies.get(currency);
+  if (known) return known;
+  const made = new Intl.NumberFormat(locale, { style: "currency", currency });
+  currencies.set(currency, made);
+  return made;
+};
 
 /** A value as a person reads it: dates and numbers by the locale, money in its currency. */
-export function formatValue(raw: string): { text: string; numeric: boolean } {
+export function formatValue(raw: string): {
+  text: string;
+  kind: ReturnType<typeof readValue>["type"];
+} {
   const value = readValue(raw);
-  if (value.type === "date") {
-    const date = new Date(`${value.date}T00:00:00Z`);
-    return {
-      text: new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(date),
-      numeric: false,
-    };
-  }
-  if (value.type === "number")
-    return { text: new Intl.NumberFormat(locale).format(value.number), numeric: true };
+  if (value.type === "date")
+    return { text: dates.format(new Date(`${value.date}T00:00:00Z`)), kind: "date" };
+  if (value.type === "number") return { text: numbers.format(value.number), kind: "number" };
   if (value.type === "money")
-    return {
-      text: new Intl.NumberFormat(locale, { style: "currency", currency: value.currency }).format(
-        value.number,
-      ),
-      numeric: true,
-    };
-  return { text: value.text, numeric: false };
+    return { text: money(value.currency).format(value.number), kind: "money" };
+  return { text: value.text, kind: "text" };
 }
 
+/** Whether a value lines up with the numbers: a table's column of them is right-aligned. */
+export const isNumeric = (raw: string) => {
+  const { type } = readValue(raw);
+  return type === "number" || type === "money";
+};
+
 /** The day it is in `zone` (this device's own when none is chosen). */
-export const todayIn = (zone: string) => dayIn(zone || deviceTimeZone() || "UTC", Date.now());
+export const todayIn = (zone: string) => dayIn(zone || timeZone() || "UTC", Date.now());
 
 /** What decides how a view shows its properties: its options, and the day it is. */
 export type PropertyContext = {
   /** Those it lists, then those only a rule names: a highlighted value has to show. */
   properties: readonly string[];
-  rules: readonly CompiledRule[];
+  /** The same, as a set, to leave their tags out of a tag list. */
+  shown: ReadonlySet<string>;
+  rules: Highlighter;
   groupBy: GroupBy;
 };
 
@@ -79,16 +72,15 @@ export function propertyContextOf(from: {
   groupBy: GroupBy;
   zone: string;
 }): PropertyContext {
-  const listed = readProperties(from.properties);
-  const rules = compileRules(readHighlight(from.highlight), todayIn(from.zone));
-  const named = rules.map((c) => c.name).filter((name) => !listed.includes(name));
-  return { properties: [...new Set([...listed, ...named])], rules, groupBy: from.groupBy };
+  const rules = compileRules(readHighlightRules(from.highlight), todayIn(from.zone));
+  const properties = [...new Set([...readPropertyNames(from.properties), ...rules.keys()])];
+  return { properties, shown: new Set(properties), rules, groupBy: from.groupBy };
 }
 
 export type ShownProperty = {
   name: string;
   text: string;
-  numeric: boolean;
+  kind: ReturnType<typeof formatValue>["kind"];
   /** The rule its value meets, never on a note already in the "done" group. */
   highlight: HighlightRule | null;
 };
@@ -99,15 +91,18 @@ export function shownProperty(
   name: string,
   context: Pick<PropertyContext, "rules" | "groupBy">,
 ): ShownProperty | null {
-  const raw = note.tags.map((tag) => valueOf(tag, name)).find((v) => v !== null);
-  if (raw === undefined || raw === null) return null;
-  const highlight = inDoneGroup(note, context.groupBy) ? null : ruleFor(context.rules, name, raw);
-  return { name, ...formatValue(raw), highlight };
+  const raw = rawValue(note.tags, name);
+  if (raw === null) return null;
+  return {
+    name,
+    ...formatValue(raw),
+    highlight: highlightOf(note, name, raw, context.rules, context.groupBy),
+  };
 }
 
 /** `tags` without the properties a view shows, which it says in their own values. */
-export const withoutShown = (tags: readonly string[], shown: readonly string[]) =>
-  shown.length ? tags.filter((tag) => !shown.includes(propertyOf(tag)?.name ?? "")) : tags;
+export const withoutShown = (tags: readonly string[], shown: ReadonlySet<string>) =>
+  shown.size ? tags.filter((tag) => !shown.has(propertyOf(tag)?.name ?? "")) : tags;
 
 /** The properties a view shows of a note, in the view's order, leaving out those it lacks. */
 export const shownProperties = (note: Pick<Note, "tags" | "progress">, c: PropertyContext) =>

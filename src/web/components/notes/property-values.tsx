@@ -1,35 +1,84 @@
+import {
+  CalendarIcon,
+  CheckIcon,
+  ClockIcon,
+  FlagIcon,
+  type LucideIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
+
+import type { HighlightIcon, HighlightTone } from "@/shared/layouts";
 import { usePropertyContext } from "@/web/components/notes/property-context";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
 import type { Note } from "@/web/lib/api";
 import { cn } from "@/web/lib/utils";
-import { type ShownProperty, shownProperties } from "@/web/lib/view-properties";
+import { type ShownProperty, shownProperties, shownProperty } from "@/web/lib/view-properties";
+
+const ICONS: Record<HighlightIcon, LucideIcon> = {
+  calendar: CalendarIcon,
+  clock: ClockIcon,
+  alert: TriangleAlertIcon,
+  check: CheckIcon,
+  flag: FlagIcon,
+};
+
+// A chip is tinted, and danger keeps its edge: the states read apart by more than hue.
+const TONES: Record<HighlightTone, string> = {
+  danger: "border-destructive/40 bg-destructive/10 text-destructive",
+  warning: "border-transparent bg-accent text-accent-foreground",
+  success: "border-transparent bg-success/10 text-success",
+};
+const TEXT_TONES: Record<HighlightTone, string> = {
+  danger: "font-medium text-destructive",
+  warning: "font-medium text-accent-foreground",
+  success: "font-medium text-success",
+};
+
+const CHIP =
+  "inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 align-middle text-xs whitespace-nowrap [&>svg]:size-3 [&>svg]:shrink-0";
 
 /**
- * A property value, with the rule it meets said in its label (a badge) as well as in colour: two
- * states read apart without telling one colour from another.
+ * A property value as its kind says: a date is a chip with a calendar, a word a muted pill, a
+ * number plain. A rule it meets draws it by the rule's tone, icon and style, with its label
+ * ("Due 11 Dec · Overdue"), so the state is said in words as well as colour. `name` goes in front
+ * where the column's header doesn't say it (a card).
  */
-export function PropertyValue({ shown }: { shown: ShownProperty }) {
+export function PropertyValue({ shown, name }: { shown: ShownProperty; name?: string }) {
   const rule = shown.highlight;
-  return (
-    <span data-highlight={rule?.tone}>
-      <span className={cn(rule?.tone === "danger" && "font-medium text-destructive")}>
-        {shown.text}
+  const text = [name, shown.text, rule?.label].filter(Boolean).join(" · ");
+  if (rule?.style === "text")
+    return (
+      <span data-highlight={rule.tone} className={TEXT_TONES[rule.tone]}>
+        {name && `${name} `}
+        {shown.text} · {rule.label}
       </span>
-      {rule && (
-        <MetaBadge
-          variant={rule.tone === "danger" ? "destructive" : "secondary"}
-          className="ml-1.5 align-middle"
-        >
-          {rule.label}
-        </MetaBadge>
-      )}
-    </span>
-  );
+    );
+  const icon = rule?.icon ?? (shown.kind === "date" ? "calendar" : undefined);
+  const Icon = icon && ICONS[icon];
+  if (rule || Icon) {
+    return (
+      <span
+        data-highlight={rule?.tone}
+        className={cn(
+          CHIP,
+          rule ? TONES[rule.tone] : "border-transparent bg-muted text-muted-foreground",
+        )}
+      >
+        {Icon && <Icon aria-hidden="true" />}
+        <span className="truncate">
+          {name && <span className="capitalize">{name} </span>}
+          {shown.text}
+          {rule && ` · ${rule.label}`}
+        </span>
+      </span>
+    );
+  }
+  if (shown.kind === "text") return <MetaBadge variant="muted">{text}</MetaBadge>;
+  return <span>{name ? `${name} ${shown.text}` : shown.text}</span>;
 }
 
 /**
- * The properties the view shows of a note, as small labelled values (cards and rows); nothing
- * when it has none of them.
+ * The properties the view shows of a note (cards and rows); nothing when it has none of them.
  */
 export function PropertyValues({ note, className }: { note: Note; className?: string }) {
   const shown = shownProperties(note, usePropertyContext());
@@ -37,13 +86,17 @@ export function PropertyValues({ note, className }: { note: Note; className?: st
   return (
     <span
       data-slot="pad-property-values"
-      className={cn("flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground", className)}
+      className={cn("flex flex-wrap items-center gap-1 text-xs text-muted-foreground", className)}
     >
       {shown.map((p) => (
-        <span key={p.name} className="min-w-0 wrap-anywhere">
-          <span>{p.name}</span> <PropertyValue shown={p} />
-        </span>
+        <PropertyValue key={p.name} shown={p} name={p.name} />
       ))}
     </span>
   );
+}
+
+/** A note's value of a property column; empty without one. */
+export function PropertyCell({ note, name }: { note: Note; name: string }) {
+  const shown = shownProperty(note, name, usePropertyContext());
+  return shown ? <PropertyValue shown={shown} /> : null;
 }

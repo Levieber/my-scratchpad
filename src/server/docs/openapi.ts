@@ -4,6 +4,8 @@ import { ERROR_CODES } from "@/shared/errors";
 import { NOTE_ID, SHARE_TOKEN } from "@/shared/ids";
 import { IMPORT_PARTS } from "@/shared/import-parts";
 import {
+  HIGHLIGHT_ICONS,
+  HIGHLIGHT_STYLES,
   HIGHLIGHT_TONES,
   LAYOUT_KEYS,
   LAYOUTS_VERSION,
@@ -250,6 +252,17 @@ const viewOptions = {
               "a property comparison as search writes it: `due<today`, `due<=3d` (days from today), `amount>1000`, `due:this-week`",
           },
           tone: { type: "string", enum: HIGHLIGHT_TONES },
+          style: {
+            type: "string",
+            enum: HIGHLIGHT_STYLES,
+            description:
+              "`chip` (the default): a pill with the icon, value and label; `text`: coloured text",
+          },
+          icon: {
+            type: "string",
+            enum: HIGHLIGHT_ICONS,
+            description: "drawn before the value; a date shows a calendar when this is left out",
+          },
           label: {
             type: "string",
             description: "said beside the value, so the state isn't colour alone",

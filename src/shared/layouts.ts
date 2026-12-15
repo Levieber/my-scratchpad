@@ -41,16 +41,62 @@ export function shownLayout(
 }
 
 /** How a highlight rule colours a value (`options.highlight`). */
-export const HIGHLIGHT_TONES = ["danger", "warning"] as const;
+export const HIGHLIGHT_TONES = ["danger", "warning", "success"] as const;
+/** A value as a pill with its label (`chip`), or as coloured text. */
+export const HIGHLIGHT_STYLES = ["chip", "text"] as const;
+/** The pictures a rule may put before its value: a closed set, so every client can draw them. */
+export const HIGHLIGHT_ICONS = ["calendar", "clock", "alert", "check", "flag"] as const;
 
 export type HighlightTone = (typeof HIGHLIGHT_TONES)[number];
+export type HighlightStyle = (typeof HIGHLIGHT_STYLES)[number];
+export type HighlightIcon = (typeof HIGHLIGHT_ICONS)[number];
 
 /**
  * One rule of `options.highlight` (since v4): `when` is a property comparison as search writes it
  * (`due<today`, `due<=3d`, `amount>1000`), whose property is the value highlighted; `label` is
- * said beside it, so the state isn't colour alone. The first rule a value meets wins.
+ * said beside it, so the state isn't colour alone. `style` is a chip unless it says `text`, and
+ * `icon` replaces the one a date gets. The first rule a value meets wins.
  */
-export type HighlightRule = { when: string; tone: HighlightTone; label: string };
+export type HighlightRule = {
+  when: string;
+  tone: HighlightTone;
+  label: string;
+  style?: HighlightStyle;
+  icon?: HighlightIcon;
+};
+
+const oneOf = <T extends string>(values: readonly T[], value: unknown) =>
+  values.find((v) => v === value);
+
+/**
+ * The rules a view stores, as far as this version reads them: a rule that lacks a comparison,
+ * tone or label is left out, a style or icon it doesn't know (a newer app's) is dropped from it.
+ */
+export function readHighlightRules(stored: unknown): HighlightRule[] {
+  if (!Array.isArray(stored)) return [];
+  return stored.flatMap((rule): HighlightRule[] => {
+    if (!isObject(rule)) return [];
+    const { when, label } = rule;
+    const tone = oneOf(HIGHLIGHT_TONES, rule["tone"]);
+    if (typeof when !== "string" || !when || typeof label !== "string" || !label || !tone)
+      return [];
+    const style = oneOf(HIGHLIGHT_STYLES, rule["style"]);
+    const icon = oneOf(HIGHLIGHT_ICONS, rule["icon"]);
+    return [{ when, tone, label, ...(style && { style }), ...(icon && { icon }) }];
+  });
+}
+
+/** The property names a view shows: trimmed, lowercase (as tags are), each once. */
+export const readPropertyNames = (stored: unknown): string[] =>
+  Array.isArray(stored)
+    ? [
+        ...new Set(
+          stored
+            .flatMap((p) => (typeof p === "string" ? [p.trim().toLowerCase()] : []))
+            .filter(Boolean),
+        ),
+      ]
+    : [];
 
 /**
  * Whether a note is in the "done" group of a view's grouping (`groupBy`, the default status board

@@ -181,6 +181,6 @@ describe("highlight rules", () => {
   });
 
   test("a rule that isn't a property comparison is left out", () => {
-    expect(rules.map((c) => c.rule.label)).not.toContain("never");
+    expect([...rules.keys()].toSorted()).toEqual(["amount", "due"]);
   });
 });

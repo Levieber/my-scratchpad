@@ -50,7 +50,7 @@ export function Cell({
 
 /** The tags, but the properties the table has a column for. */
 function Tags({ note: n }: { note: Note }) {
-  const tags = withoutShown(n.tags, usePropertyContext().properties);
+  const tags = withoutShown(n.tags, usePropertyContext().shown);
   return tags.length ? (
     <span className="flex flex-wrap gap-1 pt-0.5">
       {tags.map((t) => (

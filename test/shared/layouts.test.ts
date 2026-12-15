@@ -12,6 +12,8 @@ import {
   LAYOUTS_VERSION,
   mergePatch,
   mergeViewOptions,
+  readHighlightRules,
+  readPropertyNames,
   shownLayout,
 } from "@/shared/layouts";
 
@@ -134,6 +136,10 @@ describe("view properties and highlight options", () => {
     expect(() => decode({ highlight: "due" })).toThrow();
     expect(() => decode({ highlight: [{ ...rule, tone: "loud" }] })).toThrow();
     expect(() => decode({ highlight: [{ when: "due<today", tone: "danger" }] })).toThrow();
+    expect(
+      decode({ highlight: [{ ...rule, tone: "success", style: "text", icon: "check" }] }),
+    ).toBeDefined();
+    expect(() => decode({ highlight: [{ ...rule, icon: "rocket" }] })).toThrow();
   });
 
   test("a properties list replaces the view's, as any array does", () => {
@@ -160,5 +166,26 @@ describe("inDoneGroup", () => {
     expect(inDoneGroup(note([], 2, 2), { by: "checklist" })).toBe(true);
     expect(inDoneGroup(note([], 1, 2), { by: "checklist" })).toBe(false);
     expect(inDoneGroup(note([], 0, 0), { by: "checklist" })).toBe(false);
+  });
+});
+
+describe("reading stored view options", () => {
+  const rule = { when: "due<today", tone: "danger", label: "overdue" } as const;
+
+  test("property names are trimmed, lowercase and unique; anything else is left out", () => {
+    expect(readPropertyNames([" Due", "due", "Amount", 3, ""])).toEqual(["due", "amount"]);
+    expect(readPropertyNames("due")).toEqual([]);
+  });
+
+  test("highlight rules lacking a comparison, tone or label are left out", () => {
+    expect(readHighlightRules([rule, { ...rule, tone: "loud" }, { when: "x" }, 3])).toEqual([rule]);
+    expect(readHighlightRules("due")).toEqual([]);
+  });
+
+  test("a style or icon this version doesn't know is dropped, one it knows is kept", () => {
+    expect(readHighlightRules([{ ...rule, style: "text", icon: "flag" }])).toEqual([
+      { ...rule, style: "text", icon: "flag" },
+    ]);
+    expect(readHighlightRules([{ ...rule, style: "neon", icon: "rocket" }])).toEqual([rule]);
   });
 });

@@ -9,11 +9,11 @@ import {
 
 import type { KnownViewOptions } from "@/shared/domain";
 import { isObject, TABLE_COLUMNS, type TableColumn } from "@/shared/layouts";
-import { valueOf } from "@/shared/properties";
+import { rawValue } from "@/shared/properties";
 import type { Note } from "@/web/lib/api";
 import { t } from "@/web/lib/lang";
 import { tableValue } from "@/web/lib/listing";
-import { formatValue } from "@/web/lib/view-properties";
+import { isNumeric } from "@/web/lib/view-properties";
 
 export const features = tableFeatures({
   rowSortingFeature,
@@ -58,8 +58,6 @@ export const sortReader =
 export const toSorting = (sort: TableSort | null): SortingState =>
   sort ? [{ id: sort.by, desc: sort.desc ?? false }] : [];
 
-const valueIn = (n: Note, name: string) => n.tags.map((tag) => valueOf(tag, name)).find(Boolean);
-
 /**
  * The table's columns: those its settings name, with a column per shown property after the title.
  * A property's column isn't sortable from here: the server sorts by a property.
@@ -67,7 +65,7 @@ const valueIn = (n: Note, name: string) => n.tags.map((tag) => valueOf(tag, name
 export function columnsFor(shown: readonly TableColumn[], properties: readonly string[]) {
   const fixed = allColumns.filter((c) => shown.includes(c.id as TableColumn));
   const own = properties.map((name) =>
-    helper.accessor((n) => valueIn(n, name) ?? "", {
+    helper.accessor((n) => rawValue(n.tags, name) ?? "", {
       id: propertyColumnId(name),
       header: name,
       enableSorting: false,
@@ -81,11 +79,8 @@ export function columnsFor(shown: readonly TableColumn[], properties: readonly s
 export const numericProperties = (properties: readonly string[], notes: readonly Note[]) =>
   new Set(
     properties.filter((name) => {
-      const values = notes.flatMap((n) => {
-        const v = valueIn(n, name);
-        return v ? [formatValue(v).numeric] : [];
-      });
-      return values.length > 0 && values.every(Boolean);
+      const values = notes.flatMap((n) => rawValue(n.tags, name) ?? []);
+      return values.length > 0 && values.every(isNumeric);
     }),
   );
 

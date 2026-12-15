@@ -1,9 +1,9 @@
+import { readHighlightRules, readPropertyNames } from "@/shared/layouts";
 import { HighlightsPicker } from "@/web/components/notes/highlights-picker";
 import type { LayoutOptions } from "@/web/components/notes/layout-settings";
 import { FilterMultiSelect } from "@/web/components/shell/multi-select";
 import { useProperties } from "@/web/hooks/notes.hook";
 import { t } from "@/web/lib/lang";
-import { readHighlight, readProperties } from "@/web/lib/view-properties";
 
 /**
  * Choosing what a view shows of its notes' properties: which, in the order picked (a column each
@@ -12,8 +12,8 @@ import { readHighlight, readProperties } from "@/web/lib/view-properties";
  */
 export function PropertiesPicker({ options }: { options: LayoutOptions }) {
   const inUse = useProperties();
-  const shown = readProperties(options.get("properties"));
-  const rules = readHighlight(options.get("highlight"));
+  const shown = readPropertyNames(options.get("properties"));
+  const rules = readHighlightRules(options.get("highlight"));
   const names = [...new Set([...inUse.map((p) => p.name), ...shown])];
   const meta = new Map(inUse.map((p) => [p.name, p.notes]));
   if (!names.length && !rules.length) return null;

@@ -358,6 +358,25 @@ describe("pad-view properties and highlight", () => {
     expect(parse(rule('when = "nope"\ntone = "danger"\nlabel = "x"')).status).toBe("error");
     expect(parse(rule('when = "due<today"\ntone = "loud"\nlabel = "x"')).status).toBe("error");
     expect(parse(rule('when = "due<today"\ntone = "danger"')).status).toBe("error");
+    const look = 'when = "due<today"\ntone = "danger"\nlabel = "x"\n';
+    expect(parse(rule(`${look}style = "neon"`)).status).toBe("error");
+    expect(parse(rule(`${look}icon = "rocket"`)).status).toBe("error");
+  });
+
+  test("a rule may choose its style and icon", () => {
+    const parsed = parse(
+      '[[highlight]]\nwhen = "amount>0"\ntone = "success"\nlabel = "income"\nstyle = "text"\nicon = "check"',
+    );
+    expect(parsed).toMatchObject({
+      status: "ok",
+      component: {
+        data: {
+          highlight: [
+            { when: "amount>0", tone: "success", label: "income", style: "text", icon: "check" },
+          ],
+        },
+      },
+    });
   });
 
   test("the registry documents both fields", () => {

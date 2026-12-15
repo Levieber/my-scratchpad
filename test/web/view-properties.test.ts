@@ -3,9 +3,8 @@ import { describe, expect, test } from "bun:test";
 import { DEFAULT_GROUP_BY } from "@/shared/layouts";
 import {
   formatValue,
+  isNumeric,
   propertyContextOf,
-  readHighlight,
-  readProperties,
   shownProperties,
   shownProperty,
   withoutShown,
@@ -21,22 +20,18 @@ const context = (properties: unknown, highlight: unknown = [overdue, soon]) =>
   propertyContextOf({ properties, highlight, groupBy: DEFAULT_GROUP_BY, zone: "UTC" });
 
 describe("view properties", () => {
-  test("reads the stored options, ignoring what this app can't use", () => {
-    expect(readProperties(["a", "b", "a", 3, ""])).toEqual(["a", "b"]);
-    expect(readProperties("a")).toEqual([]);
-    expect(
-      readHighlight([overdue, { when: "x", tone: "loud", label: "y" }, 3, { when: "x" }]),
-    ).toEqual([overdue]);
-    expect(readHighlight("due")).toEqual([]);
+  test("numbers and money are numeric, dates and text are not", () => {
+    expect([isNumeric("42"), isNumeric("brl42.5")]).toEqual([true, true]);
+    expect([isNumeric("2026-05-10"), isNumeric("food")]).toEqual([false, false]);
+    expect(formatValue("brl42.5")).toMatchObject({ kind: "money" });
+    expect(formatValue("brl42.5").text).toContain("42");
+    expect(formatValue("2026-05-10")).toMatchObject({ kind: "date" });
+    expect(formatValue("2026-05-10").text).toContain("2026");
+    expect(formatValue("food")).toEqual({ text: "food", kind: "text" });
   });
 
-  test("numbers and money are numeric, dates and text are not", () => {
-    expect(formatValue("42").numeric).toBe(true);
-    expect(formatValue("brl-42.5").numeric).toBe(true);
-    expect(formatValue("brl-42.5").text).toContain("42");
-    expect(formatValue("2026-05-10").numeric).toBe(false);
-    expect(formatValue("2026-05-10").text).toContain("2026");
-    expect(formatValue("food")).toEqual({ text: "food", numeric: false });
+  test("the context lists what the view lists, then what only a rule names", () => {
+    expect([...context(["Amount"]).shown]).toEqual(["amount", "due"]);
   });
 
   test("a view shows its properties in its order, leaving out those a note lacks", () => {
@@ -74,7 +69,7 @@ describe("view properties", () => {
 
   test("tags of the properties shown aren't repeated in a tag list", () => {
     const tags = ["launch", "due:2026-05-10", "amount:12", "status:doing"];
-    expect(withoutShown(tags, ["due", "amount"])).toEqual(["launch", "status:doing"]);
-    expect(withoutShown(tags, [])).toEqual(tags);
+    expect(withoutShown(tags, new Set(["due", "amount"]))).toEqual(["launch", "status:doing"]);
+    expect(withoutShown(tags, new Set())).toEqual(tags);
   });
 });

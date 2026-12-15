@@ -76,7 +76,7 @@ export function NoteMeta({
   className?: string;
 }) {
   const progress = hasProgress(n);
-  const tags = withoutShown(given ?? n.tags, usePropertyContext().properties);
+  const tags = withoutShown(given ?? n.tags, usePropertyContext().shown);
   return (
     <span className={cn("block text-xs text-muted-foreground", className)}>
       <ParentPage note={n} suffix=" · " />

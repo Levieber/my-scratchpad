@@ -16,8 +16,8 @@ import {
   sortReader,
   toSorting,
 } from "@/web/components/notes/note-table-columns";
-import { PropertyCell } from "@/web/components/notes/note-table-property";
 import { usePropertyContext } from "@/web/components/notes/property-context";
+import { PropertyCell } from "@/web/components/notes/property-values";
 import { Button } from "@/web/components/shell/button";
 import { SectionLabel } from "@/web/components/shell/section-label";
 import type { Listed } from "@/web/hooks/listed.hook";
@@ -119,35 +119,33 @@ export function NoteTable({ listed }: { listed: Listed }) {
             {table.getRowModel().rows.map((row) => {
               const cells = (
                 <>
-                  {row.getAllCells().map((cell) => (
-                    <td
-                      key={cell.id}
-                      data-column={cell.column.id}
-                      className={cn(
-                        "border-b border-border px-3 py-2.5 align-top",
-                        cell.column.id === "title" ? "min-w-48" : "text-muted-foreground",
-                        // A date or an amount reads as one piece.
-                        (cell.column.id === "updated" ||
-                          propertyOfColumn(cell.column.id) !== null) &&
-                          "whitespace-nowrap",
-                        numeric.has(propertyOfColumn(cell.column.id) ?? "") &&
-                          "text-right tabular-nums",
-                      )}
-                    >
-                      {propertyOfColumn(cell.column.id) !== null ? (
-                        <PropertyCell
-                          note={row.original}
-                          name={propertyOfColumn(cell.column.id)!}
-                        />
-                      ) : (
-                        <Cell
-                          note={row.original}
-                          column={cell.column.id as TableColumn}
-                          inPinned={false}
-                        />
-                      )}
-                    </td>
-                  ))}
+                  {row.getAllCells().map((cell) => {
+                    const property = propertyOfColumn(cell.column.id);
+                    return (
+                      <td
+                        key={cell.id}
+                        data-column={cell.column.id}
+                        className={cn(
+                          "border-b border-border px-3 py-2.5 align-top",
+                          cell.column.id === "title" ? "min-w-48" : "text-muted-foreground",
+                          // A date or an amount reads as one piece.
+                          (cell.column.id === "updated" || property !== null) &&
+                            "whitespace-nowrap",
+                          property !== null && numeric.has(property) && "text-right tabular-nums",
+                        )}
+                      >
+                        {property === null ? (
+                          <Cell
+                            note={row.original}
+                            column={cell.column.id as TableColumn}
+                            inPinned={false}
+                          />
+                        ) : (
+                          <PropertyCell note={row.original} name={property} />
+                        )}
+                      </td>
+                    );
+                  })}
                   {editable && (
                     <td className="w-0 border-b border-border py-1.5 pr-1.5 align-top">
                       <NoteMenu note={row.original} className="relative z-10" />

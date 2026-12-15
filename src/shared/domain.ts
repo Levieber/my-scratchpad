@@ -4,7 +4,14 @@ import * as Schema from "effect/Schema";
 
 import { ACTIVITY_ACTIONS } from "./activity";
 import { NOTE_ID } from "./ids";
-import { HIGHLIGHT_TONES, type Layout, ROWS_BY, TABLE_COLUMNS } from "./layouts";
+import {
+  HIGHLIGHT_ICONS,
+  HIGHLIGHT_STYLES,
+  HIGHLIGHT_TONES,
+  type Layout,
+  ROWS_BY,
+  TABLE_COLUMNS,
+} from "./layouts";
 import { LEGACY_KINDS } from "./reference";
 
 /** Retired: what an older client may still send, read as the `reference` tag. */
@@ -119,8 +126,12 @@ export const HighlightRuleOption = Schema.Struct({
   when: Schema.NonEmptyString,
   tone: Schema.Literals(HIGHLIGHT_TONES),
   label: Schema.NonEmptyString,
+  style: Schema.optionalKey(Schema.Literals(HIGHLIGHT_STYLES)),
+  icon: Schema.optionalKey(Schema.Literals(HIGHLIGHT_ICONS)),
 });
 const highlight = Schema.optionalKey(Schema.Array(HighlightRuleOption));
+// Every layout that shows notes.
+const display = { properties, highlight };
 
 /**
  * The options each layout (shared/layouts.ts) understands, all optional. They share one object on
@@ -128,17 +139,16 @@ const highlight = Schema.optionalKey(Schema.Array(HighlightRuleOption));
  * means the same thing in every layout that declares it.
  */
 export const LAYOUT_OPTIONS = {
-  list: { properties, highlight },
-  grid: { properties, highlight },
-  table: { sort: Schema.optionalKey(SortOption), properties, highlight },
+  list: { ...display },
+  grid: { ...display },
+  table: { sort: Schema.optionalKey(SortOption), ...display },
   board: {
     groupBy,
     groups,
     rowsBy: Schema.optionalKey(Schema.Literals(ROWS_BY)),
-    properties,
-    highlight,
+    ...display,
   },
-  sections: { groupBy, groups, properties, highlight },
+  sections: { groupBy, groups, ...display },
   pages: {},
 } satisfies Record<Layout, Schema.Struct.Fields>;
 

@@ -4,7 +4,7 @@
  * configured and there is nothing to migrate.
  */
 
-import type { HighlightRule } from "./layouts";
+import { type GroupBy, type HighlightRule, inDoneGroup } from "./layouts";
 
 export type Value =
   | { type: "date"; date: string }
@@ -157,24 +157,51 @@ export function matcherOf(condition: Condition, today: string): (tag: string) =>
   };
 }
 
-/** A highlight rule with its condition read, for a day. */
-export type CompiledRule = {
-  name: string;
-  rule: HighlightRule;
-  matches: (tag: string) => boolean;
+/** A rule's `when` as a condition, or null when it isn't a property comparison. */
+export const parseWhen = (when: string) => parseCondition(when.trim().replace(/^#/, ""));
+
+/** A note's value of the property `name` (its first tag of that name), or null. */
+export const rawValue = (tags: readonly string[], name: string) => {
+  for (const tag of tags) {
+    const value = valueOf(tag, name);
+    if (value !== null) return value;
+  }
+  return null;
 };
 
+/** The rules of a view by the property they judge, in order, each ready to test a value. */
+export type Highlighter = ReadonlyMap<
+  string,
+  readonly { rule: HighlightRule; matches: (value: string) => boolean }[]
+>;
+
 /** The rules whose `when` is a property comparison or range, ready to test values on `today`. */
-export function compileRules(rules: readonly HighlightRule[], today: string): CompiledRule[] {
-  return rules.flatMap((rule) => {
-    const condition = parseCondition(rule.when.trim().replace(/^#/, ""));
-    return condition ? [{ name: condition.name, rule, matches: matcherOf(condition, today) }] : [];
-  });
+export function compileRules(rules: readonly HighlightRule[], today: string): Highlighter {
+  const byName = new Map<string, { rule: HighlightRule; matches: (value: string) => boolean }[]>();
+  for (const rule of rules) {
+    const condition = parseWhen(rule.when);
+    if (!condition) continue;
+    const entry = { rule, matches: testOf(condition, today) };
+    byName.set(condition.name, [...(byName.get(condition.name) ?? []), entry]);
+  }
+  return byName;
 }
 
-/** The first rule the property tag `name:value` meets, or null. */
-export const ruleFor = (compiled: readonly CompiledRule[], name: string, value: string) =>
-  compiled.find((c) => c.name === name && c.matches(`${name}:${value}`))?.rule ?? null;
+/** The first rule the value of property `name` meets, or null. */
+export const ruleFor = (highlighter: Highlighter, name: string, value: string) =>
+  highlighter.get(name)?.find((c) => c.matches(value))?.rule ?? null;
+
+/**
+ * The rule a note's `raw` value of `name` meets: none for a note in the "done" group of its
+ * view's grouping, which no longer has a deadline to meet.
+ */
+export const highlightOf = (
+  note: { tags: readonly string[]; progress: { done: number; total: number } },
+  name: string,
+  raw: string,
+  highlighter: Highlighter,
+  groupBy?: GroupBy,
+) => (inDoneGroup(note, groupBy) ? null : ruleFor(highlighter, name, raw));
 
 export type PropertySort = { by: string; desc: boolean };
 
