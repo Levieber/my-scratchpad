@@ -24,7 +24,7 @@ export const MAX_CATCH_UP = 31;
 export const SCHEDULE_AUTHOR = "schedule";
 
 /** The properties of a rule: none of them is copied onto the notes it makes. */
-const RULE_PROPERTIES = ["every", "next", "until", "tz", "into"] as const;
+const RULE_PROPERTIES = ["every", "next", "until", "tz", "into", "anchor"] as const;
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const date = (text: string | null) => (text !== null && DATE.test(text) ? text : null);
@@ -47,19 +47,30 @@ const parse = (note: Note): Parsed | null => {
   };
 };
 
-/** `tags` with `next:` moved to `to`, or removed when `to` is null. */
-const withNext = (tags: readonly string[], to: string | null) => [
-  ...tags.filter((t) => propertyOf(t)?.name !== "next"),
-  ...(to ? [`next:${to}`] : []),
-];
-
 const todayFor = (rule: Parsed, defaultZone: string) =>
   Effect.map(Clock.currentTimeMillis, (now) => dayIn(rule.tz ?? defaultZone, now));
 
-/** The date after `rule.next`, or null once it would pass `until`. */
-const following = (rule: Parsed) => {
-  const to = nextOccurrence(rule.next, rule.cycle);
-  return to && (rule.until === null || to <= rule.until) ? to : null;
+/**
+ * The rule's tags once `next` has moved one cycle on (and gone, past `until`). A month that
+ * clamped (Jan 31 → Feb 28) would otherwise forget the day it started on, so the first clamp
+ * writes it as `anchor:<day>` and every later step counts from it (→ Mar 31).
+ */
+const advance = (rule: Parsed): string[] => {
+  const stored = Number(rawValue(rule.note.tags, "anchor"));
+  const anchor = stored >= 1 && stored <= 31 ? stored : Number(rule.next.slice(8, 10));
+  const to = nextOccurrence(rule.next, rule.cycle, anchor);
+  const live = to !== null && (rule.until === null || to <= rule.until) ? to : null;
+  const clamped = live !== null && Number(live.slice(8, 10)) < anchor;
+  const unit = rule.cycle.unit === "m" || rule.cycle.unit === "y";
+  const keep = (t: string) => {
+    const name = propertyOf(t)?.name;
+    return name !== "next" && !(clamped && unit && name === "anchor");
+  };
+  return [
+    ...rule.note.tags.filter(keep),
+    ...(live ? [`next:${live}`] : []),
+    ...(clamped && unit ? [`anchor:${anchor}`] : []),
+  ];
 };
 
 export const makeRecurring = (
@@ -141,13 +152,9 @@ export const makeRecurring = (
           { title: rendered.title, body: rendered.body, tags, parent_id: target?.id ?? null },
           SCHEDULE_AUTHOR,
         );
-        yield* notes.update(
-          id,
-          { tags: withNext(rule.note.tags, following(rule)) },
-          SCHEDULE_AUTHOR,
-          undefined,
-          { fold: false },
-        );
+        yield* notes.update(id, { tags: advance(rule) }, SCHEDULE_AUTHOR, undefined, {
+          fold: false,
+        });
         return made;
       }).pipe(sql.withTransaction),
     );
@@ -180,13 +187,9 @@ export const makeRecurring = (
           const found = yield* Effect.option(notes.get(id));
           const rule = found._tag === "Some" ? parse(found.value) : null;
           if (!rule) return yield* new RecurringNotFound({ id });
-          return yield* notes.update(
-            id,
-            { tags: withNext(rule.note.tags, following(rule)) },
-            author,
-            undefined,
-            { fold: false },
-          );
+          return yield* notes.update(id, { tags: advance(rule) }, author, undefined, {
+            fold: false,
+          });
         }).pipe(sql.withTransaction),
       ),
   };

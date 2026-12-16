@@ -134,13 +134,22 @@ describe("generating due notes", () => {
     expect(await store((s) => s.runRecurring("UTC"))).toEqual([]);
   });
 
-  test("a month-end rule clamps, and, as only next is stored, stays on the clamped day", async () => {
+  test("a month-end rule clamps, and the anchor brings it back to the 31st", async () => {
     const { store } = await clocked();
     const tpl = await store((s) => s.create(rule(["every:monthly", "next:2026-01-31"])));
     const made = await store((s) => s.runRecurring("UTC"));
     expect(made.map((n) => n.title).toSorted()).toEqual(["Rent 2026-01-31", "Rent 2026-02-28"]);
-    // The series' own day (31) isn't stored, so it doesn't come back in March.
-    expect((await store((s) => s.get(tpl.id))).tags).toContain("next:2026-03-28");
+    const tags = (await store((s) => s.get(tpl.id))).tags;
+    expect(tags).toContain("next:2026-03-31");
+    expect(tags).toContain("anchor:31");
+    expect(made.every((n) => !n.tags.some((t) => t.startsWith("anchor:")))).toBe(true);
+    // Skipping steps from the anchor too, and a rule whose day never clamps gets no anchor.
+    const skipped = await store((s) => s.skipRecurring(tpl.id, "human"));
+    expect(skipped.tags).toContain("next:2026-04-30");
+    const plain = await store((s) => s.create(rule(["every:monthly", "next:2026-05-15"])));
+    expect((await store((s) => s.skipRecurring(plain.id, "human"))).tags.join()).not.toContain(
+      "anchor",
+    );
   });
 });
 

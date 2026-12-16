@@ -834,7 +834,7 @@ const Template = {
 
 const RecurringRule = {
   type: "object",
-  description: `A live ${TEMPLATE_TAG} note carrying \`every:<cycle>\` and \`next:YYYY-MM-DD\` (and optionally \`until:\`, \`tz:\` and \`into:\`): when \`next\` has come, a note is made from it and \`next\` moves one cycle on.`,
+  description: `A live ${TEMPLATE_TAG} note carrying \`every:<cycle>\` and \`next:YYYY-MM-DD\` (and optionally \`until:\`, \`tz:\` and \`into:\`; the server adds \`anchor:<day>\` when a month clamps, so Jan 31 goes Feb 28 then Mar 31): when \`next\` has come, a note is made from it and \`next\` moves one cycle on.`,
   required: ["id", "title", "cycle", "next", "until", "tz", "target"],
   properties: {
     id: { type: "string", description: "the template note's id" },
