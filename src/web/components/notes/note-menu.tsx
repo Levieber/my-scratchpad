@@ -62,6 +62,7 @@ function NoteMenuItems({
   children?: ReactNode;
 }) {
   const pin = usePinOf()(n.id);
+  const template = isTemplateNote(n);
   const shared = useShareOf()(n.id) !== undefined;
   // A link is the server's to make, so a note it hasn't seen yet can't have one.
   const unsynced = useUnsyncedIds().has(n.id);
@@ -100,9 +101,9 @@ function NoteMenuItems({
       <MenuItem value="template">
         <FileTextIcon />
         <span>
-          {isTemplateNote(n) ? t.notes.stopTemplate : t.notes.makeTemplate}
+          {template ? t.notes.stopTemplate : t.notes.makeTemplate}
           <span className="block text-xs text-muted-foreground">
-            {isTemplateNote(n) ? t.notes.stopTemplateHint : t.notes.makeTemplateHint}
+            {template ? t.notes.stopTemplateHint : t.notes.makeTemplateHint}
           </span>
         </span>
       </MenuItem>

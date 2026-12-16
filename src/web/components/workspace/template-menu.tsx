@@ -23,8 +23,7 @@ export function TemplateMenu({ onPick }: { onPick?: (() => void) | undefined }) 
         render={
           <Button
             size="icon"
-            aria-label={t.shell.newFromTemplate}
-            className="rounded-l-none border-l-primary-foreground/30 data-popup-open:bg-primary/80"
+            className="w-7 rounded-l-none border-l-primary-foreground/30 data-open:bg-primary/80"
           />
         }
         aria-label={t.shell.newFromTemplate}
@@ -36,7 +35,7 @@ export function TemplateMenu({ onPick }: { onPick?: (() => void) | undefined }) 
           templates.map((template) => (
             <MenuItem key={template.id} value={template.id}>
               <FileTextIcon />
-              <span className="min-w-0 truncate">
+              <span className="min-w-0 truncate" title={template.title}>
                 {template.title.trim() || t.shell.untitledTemplate}
               </span>
             </MenuItem>

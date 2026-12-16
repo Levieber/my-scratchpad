@@ -188,8 +188,8 @@ export class EditorSession {
     this.set({ saveState: "" });
   };
 
-  /** A new note holding what another app shared, or a template made, saved straight away. */
-  share = (text: string, tags = "", title = "") => {
+  /** A new note holding `text` (what another app shared, or a template made), saved straight away. */
+  createSaved = (text: string, tags = "", title = "") => {
     this.create(text, null, tags, title);
     this.latest.dirty = true;
     return this.save();

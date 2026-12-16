@@ -213,14 +213,17 @@ export const makeNotes = (
       }>`SELECT n.id, n.title, n.author, n.updated_at, n.tags, ${body} AS body
         FROM ${from} ${filter} ${latestFirst}`;
       const ids = orderNotes(
-        matches.map((m) => ({
-          id: m.id,
-          title: m.title,
-          author: m.author,
-          updated_at: m.updated_at,
-          tags: JSON.parse(m.tags) as string[],
-          progress: noteProgress({ tags: JSON.parse(m.tags) as string[], body: m.body }),
-        })),
+        matches.map((m) => {
+          const tags = JSON.parse(m.tags) as string[];
+          return {
+            id: m.id,
+            title: m.title,
+            author: m.author,
+            updated_at: m.updated_at,
+            tags,
+            progress: noteProgress({ tags, body: m.body }),
+          };
+        }),
         by,
       )
         .slice(start, end)

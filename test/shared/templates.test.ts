@@ -2,8 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { noteProgress } from "@/shared/checklist";
 import {
-  clockOf,
-  isReadableNow,
+  readClock,
   isTemplateNote,
   localNow,
   renderTemplate,
@@ -17,18 +16,18 @@ const base = {
   tags: [],
 };
 
-describe("clockOf", () => {
+describe("readClock", () => {
   test("reads the digits an offset string was written with, not UTC", () => {
-    expect(clockOf("2026-03-02T23:30:00-03:00")).toEqual({ date: "2026-03-02", time: "23:30" });
+    expect(readClock("2026-03-02T23:30:00-03:00")).toEqual({ date: "2026-03-02", time: "23:30" });
   });
   test("shows another instant in UTC", () => {
-    expect(clockOf("2026-03-02T23:30:00Z")).toEqual({ date: "2026-03-02", time: "23:30" });
-    expect(clockOf("March 2, 2026 10:00 UTC")).toEqual({ date: "2026-03-02", time: "10:00" });
+    expect(readClock("2026-03-02T23:30:00Z")).toEqual({ date: "2026-03-02", time: "23:30" });
+    expect(readClock("March 2, 2026 10:00 UTC")).toEqual({ date: "2026-03-02", time: "10:00" });
   });
   test("what can't be read is not readable", () => {
-    expect(isReadableNow("soon")).toBe(false);
-    expect(isReadableNow("2026-13-45T25:99:00Z")).toBe(false);
-    expect(isReadableNow(NOW)).toBe(true);
+    expect(readClock("soon")).toBeUndefined();
+    expect(readClock("2026-13-45T25:99:00Z")).toBeUndefined();
+    expect(readClock(NOW)).toBeDefined();
   });
 });
 
@@ -88,9 +87,9 @@ describe("a template", () => {
 });
 
 describe("localNow", () => {
-  test("is this clock's own digits, which clockOf reads back", () => {
+  test("is this clock's own digits, which readClock reads back", () => {
     const at = new Date(2026, 2, 2, 23, 30, 5);
     expect(localNow(at)).toMatch(/^2026-03-02T23:30:05[+-]\d\d:\d\d$/);
-    expect(clockOf(localNow(at))).toEqual({ date: "2026-03-02", time: "23:30" });
+    expect(readClock(localNow(at))).toEqual({ date: "2026-03-02", time: "23:30" });
   });
 });

@@ -18,6 +18,12 @@ export const roleTag = (role: Role) => `${KIND}:${role}`;
 export const hasRole = (tags: readonly string[], role: Role) =>
   tags.some((t) => t.toLowerCase() === roleTag(role));
 
+/** `tags` with `role` on or off, every other tag kept as it was. */
+export const withRole = (tags: readonly string[], role: Role, on: boolean) => [
+  ...tags.filter((t) => t.toLowerCase() !== roleTag(role)),
+  ...(on ? [roleTag(role)] : []),
+];
+
 /** The properties in use with `kind` always among them, its roles suggested first as values. */
 export function withRoles(known: readonly PropertyUse[]): PropertyUse[] {
   const own = known.find((p) => p.name === KIND);

@@ -8,7 +8,7 @@ import { withStoredKind } from "@/shared/reference";
 import { SPACE_TAG } from "@/shared/spaces";
 
 // Tags are a JSON array in one column; the rest of a row is already the API's shape.
-const StoredTags = Schema.fromJsonString(Schema.mutable(Schema.Array(Schema.String)));
+export const StoredTags = Schema.fromJsonString(Schema.mutable(Schema.Array(Schema.String)));
 const NoteRow = Schema.Struct({
   id: Schema.String,
   title: Schema.String,

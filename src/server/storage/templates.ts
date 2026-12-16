@@ -7,10 +7,9 @@ import { Template } from "@/shared/domain";
 import { TEMPLATE_TAG } from "@/shared/templates";
 
 import { TemplateNotFound } from "./errors";
-import { ALIVE } from "./rows";
+import { ALIVE, StoredTags } from "./rows";
 import { run } from "./sql";
 
-const StoredTags = Schema.fromJsonString(Schema.mutable(Schema.Array(Schema.String)));
 const TemplateRow = Schema.Struct({ ...Template.fields, tags: StoredTags });
 const decode = Schema.decodeUnknownEffect(Schema.Array(TemplateRow));
 
@@ -22,7 +21,7 @@ export const makeTemplates = (sql: SqlClient.SqlClient) => {
           FROM notes n
           LEFT JOIN pins p ON p.note_id = n.id
           WHERE ${sql.literal(ALIVE)}
-            AND EXISTS (SELECT 1 FROM json_each(n.tags) WHERE lower(value) = ${TEMPLATE_TAG})
+            AND EXISTS (SELECT 1 FROM json_each(n.tags) WHERE value = ${TEMPLATE_TAG})
           ORDER BY (p.note_id IS NOT NULL) DESC, n.title COLLATE NOCASE, n.id`,
       (rows) => Effect.orDie(decode(rows)),
     ),

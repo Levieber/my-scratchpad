@@ -21,7 +21,7 @@ export function startFromTemplate(template: Template) {
   if (route.page !== "notes" || route.note !== null) navigateCloseNote();
   flushSync(() => {
     const made = renderTemplate(template, localNow());
-    void session.share(made.body, made.tags.join(", "), made.title);
+    void session.createSaved(made.body, made.tags.join(", "), made.title);
   });
   bodyRef.current?.focus();
 }

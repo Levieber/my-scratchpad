@@ -23,7 +23,7 @@ import { BUILD, shortCommit } from "@/shared/build";
 import { componentsCatalog } from "@/shared/components";
 import type { NoteInput, ShareResult } from "@/shared/domain";
 import { linksById, targetsIn } from "@/shared/links";
-import { isReadableNow, renderTemplate } from "@/shared/templates";
+import { readClock, renderTemplate } from "@/shared/templates";
 import { purgeAt, type Trash, TRASH_DAYS } from "@/shared/trash";
 
 import { activityChange, revertActivity } from "./activity";
@@ -110,7 +110,7 @@ export const routes = (
 
       const fromTemplate = (ref: string, given: string | undefined, input: NoteInput) =>
         Effect.gen(function* () {
-          if (given !== undefined && !isReadableNow(given))
+          if (given !== undefined && readClock(given) === undefined)
             return yield* refuse("invalidBody", 400, "now must be an ISO date and time");
           const found = yield* store.template(ref);
           const now = given ?? new Date(yield* Clock.currentTimeMillis).toISOString();
