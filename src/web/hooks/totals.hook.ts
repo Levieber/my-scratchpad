@@ -1,6 +1,13 @@
 import { skipToken, useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 
-import { inputLine, type PadInputData, type PadTotalData } from "@/shared/components";
+import {
+  inputLine,
+  type PadInputData,
+  type PadProgressData,
+  type PadTotalData,
+  progressLines,
+} from "@/shared/components";
 import { inputParams } from "@/shared/formula";
 import { readTotalLines } from "@/shared/layouts";
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
@@ -44,22 +51,30 @@ export function useViewTotals(grouped: boolean) {
   };
 }
 
-/** What a live `pad-total` card shows: its formula over its search, from the server. */
-export function useTotalCard(card: PadTotalData, noteInputs: readonly PadInputData[] = []) {
-  // The values typed into the note the card is in, which its formula reads by name.
+/** The lines of a card over its search, from the server, with the values typed into its note. */
+function useCardTotals(
+  query: string,
+  lines: readonly string[],
+  group: string | null,
+  zone: string | undefined,
+  noteInputs: readonly PadInputData[],
+) {
+  // The values typed into the note the card is in, which its formulas read by name.
   const computing = { formula: [], input: inputParams(noteInputs.map(inputLine)) };
   const { data, error } = useQuery({
-    queryKey: keys.totals(
-      card.query,
-      null,
-      [card.total],
-      card.group ?? null,
-      card.tz ?? null,
-      computing,
-    ),
-    queryFn: () =>
-      api.totals(card.query, null, [card.total], card.group ?? null, card.tz, computing),
+    queryKey: keys.totals(query, null, lines, group, zone ?? null, computing),
+    queryFn: () => api.totals(query, null, lines, group, zone, computing),
     refetchInterval: POLL_MS,
   });
   return { data, failed: error instanceof Error ? error.message : null };
+}
+
+/** What a live `pad-total` card shows: its formula over its search, from the server. */
+export const useTotalCard = (card: PadTotalData, noteInputs: readonly PadInputData[] = []) =>
+  useCardTotals(card.query, [card.total], card.group ?? null, card.tz, noteInputs);
+
+/** What a live `pad-progress` shows: the current value, the target and the percentage. */
+export function useProgress(goal: PadProgressData, noteInputs: readonly PadInputData[] = []) {
+  const lines = useMemo(() => progressLines(goal), [goal]);
+  return useCardTotals(goal.query, lines, null, goal.tz, noteInputs);
 }

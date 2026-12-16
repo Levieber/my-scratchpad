@@ -285,6 +285,9 @@ export const web = {
     unknownItemType: (item: number, type: string) => `Item ${item}: unknown component "${type}".`,
     statRegion: (label: string) => `Stat: ${label}`,
     totalRegion: (label: string) => `Total: ${label}`,
+    progressRegion: (label: string) => `Goal: ${label}`,
+    progressOf: (current: string, target: string, percent: string) =>
+      `${current} of ${target}, ${percent}`,
     rowRegion: "Component row",
     formRegion: "Form",
     formAdd: "Add",

@@ -1,7 +1,7 @@
 // What a visitor is given of a note's body: its component blocks (`pad-view`, `pad-stat`, …) hold
 // searches and formulas written in the owner's own tags, so none reaches the response. Each is
 // replaced by a placeholder naming only what the server resolved for it (`SharedNote.embeds`,
-// `stats`, `totals`), and a note an embedded view lists loses them altogether.
+// `stats`, `totals`, `progress`), and a note an embedded view lists loses them altogether.
 import type { BlockNode } from "@tanstack/markdown";
 import { parseMarkdown } from "@tanstack/markdown/parser";
 

@@ -5,6 +5,7 @@ import {
   componentErrorsInBody,
   componentsCatalog,
   parseComponentBlock,
+  progressLines,
   statQueriesIn,
   viewsIn,
 } from "@/shared/components";
@@ -22,6 +23,7 @@ describe("component registry", () => {
       "pad-view",
       "pad-stat",
       "pad-total",
+      "pad-progress",
       "pad-form",
       "pad-input",
       "pad-row",
@@ -462,6 +464,50 @@ describe("totals in components", () => {
     expect(parse("pad-total", 'query = "#a"\ntotal = "x = nope(1)"')).toMatchObject({
       status: "error",
     });
+  });
+
+  test("pad-progress needs a label, a query, a current total and a target", () => {
+    const base = 'label = "Saved"\nquery = "#savings"\ncurrent = "Saved = sum(amount)"\n';
+    expect(parse("pad-progress", base + 'target = "brl 5000"')).toMatchObject({
+      status: "ok",
+      component: { type: "pad-progress", data: { label: "Saved", target: "brl 5000" } },
+    });
+    expect(parse("pad-progress", base)).toMatchObject({ status: "error" });
+    expect(
+      parse("pad-progress", 'query = "#a"\ncurrent = "n = count()"\ntarget = "5"'),
+    ).toMatchObject({ status: "error" });
+    expect(parse("pad-progress", base + 'target = "nope(1)"')).toMatchObject({ status: "error" });
+    expect(
+      parse("pad-progress", base.replace("sum(amount)", "nope(1)") + 'target = "5"'),
+    ).toMatchObject({ status: "error" });
+  });
+
+  test("progressLines asks for the current value, the target and their percentage", () => {
+    expect(
+      progressLines({
+        current: "Saved = sum(amount)",
+        target: 'total("#goal", sum(amount))',
+      }),
+    ).toEqual([
+      "current = sum(amount)",
+      'target = total("#goal", sum(amount))',
+      'percent = percent(sum(amount), total("#goal", sum(amount)))',
+    ]);
+  });
+
+  test("a block nests a pad-progress in a row", () => {
+    const row = parse(
+      "pad-row",
+      [
+        "[[items]]",
+        'type = "pad-progress"',
+        'label = "a"',
+        'query = "#a"',
+        'current = "n = count()"',
+        'target = "5"',
+      ].join("\n"),
+    );
+    expect(row).toMatchObject({ status: "ok" });
   });
 
   test("a block nests a pad-total in a row", () => {

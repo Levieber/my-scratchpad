@@ -10,11 +10,11 @@ import type { Store } from "@/server/storage/store";
 import {
   type ShowingComponent,
   type PadStatData,
-  type PadTotalData,
   type ParsedComponent,
   parseComponentBlock,
   inputLine,
   inputsIn,
+  progressLines,
   type PadInputData,
   viewsIn,
 } from "@/shared/components";
@@ -200,10 +200,12 @@ const sharedTotals = (
   return Effect.orElseSucceed(totalsFor(store, search, true), () => null);
 };
 
-/** A `pad-total` of a shared note: its figures over shared notes only. */
-const sharedTotalCard = (
+/** The lines of a card of a shared note over the shared notes its search finds, grouped if it says. */
+const sharedCardTotals = (
   store: Shares,
-  card: PadTotalData,
+  card: { query: string; tz?: string },
+  lines: readonly string[],
+  group: string | undefined,
   timeZone: string,
   noteInputs: readonly PadInputData[],
 ) => {
@@ -212,8 +214,8 @@ const sharedTotalCard = (
     {},
     noteInputs,
   );
-  search.append("total", card.total);
-  if (card.group) search.set("group", card.group);
+  for (const line of lines) search.append("total", line);
+  if (group) search.set("group", group);
   return Effect.orElseSucceed(totalsFor(store, search, true), () => null);
 };
 
@@ -318,7 +320,12 @@ export const sharedNote = (store: Shares, token: string, timeZone: string) =>
       return leaves.length - 1;
     };
     const stripped = withPlaceholders(note.body, (component) => {
-      const kinds = { "pad-view": "view", "pad-stat": "stat", "pad-total": "total" } as const;
+      const kinds = {
+        "pad-view": "view",
+        "pad-stat": "stat",
+        "pad-total": "total",
+        "pad-progress": "progress",
+      } as const;
       let placeholder: SharedPlaceholder = { kind: "hidden" };
       if (component?.type === "pad-row")
         placeholder = {
@@ -358,11 +365,28 @@ export const sharedNote = (store: Shares, token: string, timeZone: string) =>
         l.component.type === "pad-total" ? [{ ref: l.ref, data: l.component.data }] : [],
       ),
       ({ ref, data }) =>
-        Effect.map(sharedTotalCard(store, data, timeZone, noteInputs), (answer) => ({
-          ref,
-          label: data.label ?? null,
-          answer,
-        })),
+        Effect.map(
+          sharedCardTotals(store, data, [data.total], data.group, timeZone, noteInputs),
+          (answer) => ({
+            ref,
+            label: data.label ?? null,
+            answer,
+          }),
+        ),
+    );
+    const goals = yield* Effect.forEach(
+      leaves.flatMap((l) =>
+        l.component.type === "pad-progress" ? [{ ref: l.ref, data: l.component.data }] : [],
+      ),
+      ({ ref, data }) =>
+        Effect.map(
+          sharedCardTotals(store, data, progressLines(data), undefined, timeZone, noteInputs),
+          (answer) => ({
+            ref,
+            label: data.label,
+            answer,
+          }),
+        ),
     );
     // The links of the note and of the notes an embedded view shows, read for the ids they name.
     const own = targetsIn(note.body);
@@ -419,6 +443,7 @@ export const sharedNote = (store: Shares, token: string, timeZone: string) =>
       }),
       stats,
       totals,
+      progress: goals,
       links: [...resolved].flatMap(([target, id]) => {
         const path = pathOf(id);
         return path ? [{ target, path }] : [];

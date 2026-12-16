@@ -6,7 +6,7 @@ The language is versioned additively like the markdown dialect (`FORMULAS_VERSIO
 
 ## A total
 
-A total is a line `Name = formula`; without `Name =` the formula's own text is its name. A view keeps its totals in the option `totals` (a list of lines), a `pad-view` block in `totals = [...]`, a `pad-total` card in `total = "..."`.
+A total is a line `Name = formula`; without `Name =` the formula's own text is its name. A view keeps its totals in the option `totals` (a list of lines), a `pad-view` block in `totals = [...]`, a `pad-total` card in `total = "..."`, a `pad-progress` goal in `current = "..."` (its `target` is a value or a formula).
 
 ```toml
 totals = ["Spent = abs(sum(amount))", "Average = round(avg(amount), 2)", "Bills = count()"]
@@ -100,7 +100,7 @@ A property is read note by note, so it appears inside an aggregate: `sum(amount)
 | `round(x, n)`                  | `x` to `n` decimals (money to a multiple of its minor unit's step)                                                                                                                                                      |
 | `abs(x)`                       | the absolute value                                                                                                                                                                                                      |
 | `if(c, a, b)`                  | `a` where `c` holds, else `b` (nothing without `b`), for filtering inside an aggregate                                                                                                                                  |
-| `percent(a, b)`                | `a / b * 100`, a share                                                                                                                                                                                                  |
+| `percent(a, b)`                | `a / b * 100`, a share (0 when `a` is an empty sum and `b` is money); money by a plain number is an error: write both with their currency                                                                               |
 | `whole(x)`                     | `x` over every note of the search, whichever group: `percent(sum(amount), whole(sum(amount)))`                                                                                                                          |
 | `total("q", x)`                | `x` over another search `q`, written as text                                                                                                                                                                            |
 | `total("q", x, match: "p")`    | the same, keeping the notes whose property `p` equals the current group's value                                                                                                                                         |
@@ -147,6 +147,7 @@ The same shapes fit pages read per month (`group = "month(finished)"`), the next
 - **A board or Sections**: each column's or section's heading, and the overall above them. Groups by prefix or month have their own figures; a grouping by tags or by checklist has only the overall.
 - **A `pad-view` block** in a note: the same, from the block's `totals` or its saved view's.
 - **A `pad-total` card**: one total, with a figure for each group when it names a `group`.
+- **A `pad-progress` bar**: `current` against `target` (`5000`, `brl 5000`, or `total("#budget", sum(limit))`), with both values and the percentage. A client asks `GET /api/totals` for `current`, `target` and `percent(current, target)` (`progressLines` in `src/shared/components.ts`), so every client shows the same figures; money keeps its currency, and two currencies are `400 invalidFormula` like any total.
 
 ## The API
 

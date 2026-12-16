@@ -903,7 +903,7 @@ const Share = {
 const SharedNote = {
   type: "object",
   description:
-    "A shared note as a visitor sees it: no id, tags, author or history. Each component block of `body` (`pad-view`, `pad-stat`, `pad-total`, `pad-row`, `pad-form`) is replaced by a ```` ```pad-shared ```` fence naming what the server resolved for it by `ref` (`view 0`, `stat 1`, `total 2`, `row 3 4`, or `hidden`), so no search, formula or tag name of the owner's is sent. Embedded views carry their layout and options and list only the notes they show that are shared too, each with only the tags that view displays (its grouping, properties, sort and highlight rules) and never an id or author; `stats` and `totals` hold shared-only figures; `links` only the `[[targets]]` that name a shared note: a visitor can't tell a note that isn't shared from one that doesn't exist",
+    "A shared note as a visitor sees it: no id, tags, author or history. Each component block of `body` (`pad-view`, `pad-stat`, `pad-total`, `pad-progress`, `pad-row`, `pad-form`) is replaced by a ```` ```pad-shared ```` fence naming what the server resolved for it by `ref` (`view 0`, `stat 1`, `total 2`, `progress 3`, `row 4 5`, or `hidden`), so no search, formula or tag name of the owner's is sent. Embedded views carry their layout and options and list only the notes they show that are shared too, each with only the tags that view displays (its grouping, properties, sort and highlight rules) and never an id or author; `stats`, `totals` and `progress` hold shared-only figures; `links` only the `[[targets]]` that name a shared note: a visitor can't tell a note that isn't shared from one that doesn't exist",
   required: ["title", "body", "updated_at", "embeds", "stats", "links"],
   properties: {
     title: { type: "string" },
@@ -967,6 +967,20 @@ const SharedNote = {
         properties: {
           ref: { type: "integer", description: "The placeholder in `body` this answers" },
           label: { type: ["string", "null"] },
+          answer: { description: "The totals answer (as `GET /api/totals`), or null" },
+        },
+      },
+    },
+    progress: {
+      type: "array",
+      description:
+        "The `pad-progress` goals, over shared notes only: the answer holds the current value, the target and their percentage, in that order",
+      items: {
+        type: "object",
+        required: ["ref", "label", "answer"],
+        properties: {
+          ref: { type: "integer", description: "The placeholder in `body` this answers" },
+          label: { type: "string" },
           answer: { description: "The totals answer (as `GET /api/totals`), or null" },
         },
       },

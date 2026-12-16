@@ -284,6 +284,8 @@ export const web: typeof en = {
     unknownItemType: (item, type) => `Item ${item}: componente desconhecido "${type}".`,
     statRegion: (label) => `Indicador: ${label}`,
     totalRegion: (label) => `Totalizador: ${label}`,
+    progressRegion: (label) => `Meta: ${label}`,
+    progressOf: (current, target, percent) => `${current} de ${target}, ${percent}`,
     rowRegion: "Linha de componentes",
     formRegion: "Formulário",
     formAdd: "Adicionar",
