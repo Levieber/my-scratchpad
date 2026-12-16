@@ -5,9 +5,11 @@ import { join } from "node:path";
 import * as Config from "effect/Config";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
+import * as Schema from "effect/Schema";
 
 import type { BucketConfig } from "@/server/backups";
 import { DEFAULT_MAX_IMPORT_BYTES } from "@/shared/archive";
+import { isTimeZone } from "@/shared/properties";
 
 import { bindHost, optional, port, publicOrigin, xdg } from "./env";
 
@@ -28,6 +30,14 @@ const backupBucket = Config.flatMap(optional("PAD_BACKUP_BUCKET"), (bucket) =>
       }).pipe(Config.map((config): Option.Option<BucketConfig> => Option.some(config))),
 );
 
+const TimeZone = Schema.String.pipe(
+  Schema.check(
+    Schema.makeFilter(
+      (zone) => isTimeZone(zone) || "must be an IANA time zone, like America/Sao_Paulo",
+    ),
+  ),
+);
+
 export const ServerConfig = Config.all({
   host: bindHost,
   port,
@@ -43,6 +53,12 @@ export const ServerConfig = Config.all({
   // Where people reach this server, for the share links it hands out; unset, a link is on the
   // address its request came to, which behind a proxy may not be one anyone else can open.
   publicUrl: publicOrigin("PAD_PUBLIC_URL"),
+  // The zone a recurring note's day is read in when its own `tz:` names none (IANA, e.g.
+  // America/Sao_Paulo); a name Intl doesn't know stops startup instead of shifting every schedule.
+  timeZone: Config.schema(Schema.Union([Schema.Literal(""), TimeZone]), "PAD_TZ").pipe(
+    Config.withDefault(""),
+    Config.map((zone) => zone || "UTC"),
+  ),
   backupBucket,
   production: Config.map(optional("NODE_ENV"), (env) => Option.getOrNull(env) === "production"),
 });

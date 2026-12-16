@@ -24,6 +24,7 @@ import type {
   NewNote,
   NoteInput,
   ResolvedLink,
+  RecurringRule,
   Revision,
   Share,
   SharePreview,
@@ -261,6 +262,16 @@ const make = Effect.fnUntraced(function* ({
     spaces: () => req<Space[]>("GET", "/api/spaces"),
     /** The notes tagged `kind:template`, pinned first then by title. */
     templates: () => req<Template[]>("GET", "/api/templates"),
+    /** The recurring notes (templates with `every:` and `next:`), soonest first. */
+    recurring: () => req<RecurringRule[]>("GET", "/api/recurring"),
+    /** Makes the notes that are due now. */
+    runRecurring: () => req<{ created: Note[] }>("POST", "/api/recurring/run"),
+    /** Makes one recurring note's next note now, whatever the day. */
+    runRecurringNow: (id: string) =>
+      req<{ created: Note[] }>("POST", `/api/recurring/${encodeURIComponent(id)}/run`),
+    /** Moves a recurring note's `next:` one cycle on without making a note. */
+    skipRecurring: (id: string) =>
+      req<Note>("POST", `/api/recurring/${encodeURIComponent(id)}/skip`),
     pin: (id: string) => req<void>("PUT", `/api/pins/${encodeURIComponent(id)}`),
     unpin: (id: string) => req<void>("DELETE", `/api/pins/${encodeURIComponent(id)}`),
     /** Every note shared by link, in the order shared. */

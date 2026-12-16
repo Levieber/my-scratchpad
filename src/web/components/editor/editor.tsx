@@ -5,6 +5,7 @@ import { EditorToolbar } from "@/web/components/editor/editor-toolbar";
 import { LinkedFrom, Subpages } from "@/web/components/editor/linked-notes";
 import { NoteEditor } from "@/web/components/editor/note-editor";
 import { NoteProperties } from "@/web/components/editor/note-properties";
+import { NoteSchedule } from "@/web/components/editor/note-schedule";
 import { RenameLinksBanner } from "@/web/components/editor/rename-links-banner";
 import { GUTTER, WIDTH } from "@/web/components/shell/page";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/web/components/shell/tabs";
@@ -96,6 +97,7 @@ function NoteForm() {
                 <TabsTrigger value="write">{t.editor.write}</TabsTrigger>
               </TabsList>
             </div>
+            {current && <NoteSchedule key={current.id} id={current.id} tags={current.tags} />}
             <TabsContent value={mode} className="flex min-h-0 flex-col rounded-b-lg focus-ring">
               <NoteEditor
                 mode={mode}

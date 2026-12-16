@@ -9,6 +9,7 @@ import { diff, history, revert } from "./history";
 import { links } from "./links";
 import { add, append, edit, replace, rm, set, show } from "./notes";
 import { pin, pins, unpin } from "./pins";
+import { recurring } from "./recurring";
 import { share, shares, unshare } from "./shares";
 import { spaces } from "./spaces";
 import { templates } from "./templates";
@@ -47,6 +48,7 @@ export const commands = [
   views,
   spaces,
   templates,
+  recurring,
   status,
   login,
   logout,

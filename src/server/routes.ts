@@ -70,13 +70,15 @@ const bucketDown = (e: BucketError) =>
 /**
  * The API's routes, on the Store. With `token`, every route but the health check and a shared
  * note's needs it; `maxImportBytes` is the most one import may send; share links are on
- * `publicUrl`, else on the address each request came to; backups are in `bucket`, if any.
+ * `publicUrl`, else on the address each request came to; backups are in `bucket`, if any; a
+ * recurring note's day is read in its own `tz:`, else in `timeZone`.
  */
 export const routes = (
   token: Redacted.Redacted | undefined,
   maxImportBytes = DEFAULT_MAX_IMPORT_BYTES,
   publicUrl?: string,
   bucket?: Bucket,
+  timeZone = "UTC",
 ) =>
   HttpRouter.addAll(
     Effect.gen(function* () {
@@ -486,6 +488,27 @@ export const routes = (
         resource("/api/pins", { GET: polled(store.version, store.pins) }),
 
         resource("/api/templates", { GET: polled(store.version, store.templates) }),
+        resource("/api/recurring", { GET: polled(store.version, store.recurring) }),
+
+        resource("/api/recurring/run", {
+          POST: Effect.map(store.runRecurring(timeZone), (created) => json({ created })),
+        }),
+
+        resource("/api/recurring/:id/run", {
+          POST: Effect.gen(function* () {
+            const req = yield* request;
+            const made = yield* store.runRecurringNow(yield* routeId, authorOf(req));
+            return json({ created: [made] });
+          }),
+        }),
+
+        resource("/api/recurring/:id/skip", {
+          POST: Effect.gen(function* () {
+            const req = yield* request;
+            return noteJson(yield* store.skipRecurring(yield* routeId, authorOf(req)));
+          }),
+        }),
+
         resource("/api/spaces", { GET: polled(store.version, store.spaces) }),
 
         // PUT and DELETE on the note's id: both idempotent, so a client can retry either blindly.

@@ -1,0 +1,50 @@
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
+
+import { api, type Note, type RecurringRule } from "@/web/lib/api";
+import { handle } from "@/web/lib/failures";
+import { t } from "@/web/lib/lang";
+import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
+
+/** The recurring notes from `GET /api/recurring`; undefined until the first response arrives. */
+export const useRecurring = () =>
+  useQuery({ queryKey: keys.recurring, queryFn: api.recurring, refetchInterval: POLL_MS }).data;
+
+/** The schedule of the note `id`, when it is a recurring template. */
+export const useScheduleOf = (id: string | undefined): RecurringRule | undefined =>
+  useRecurring()?.find((r) => r.id === id);
+
+// Both actions change the template (its `next:`), and Create now adds a note, so what shows them
+// is read again.
+const refresh = () =>
+  Promise.all([
+    queryClient.invalidateQueries({ queryKey: keys.recurring }),
+    queryClient.invalidateQueries({ queryKey: keys.notes }),
+    queryClient.invalidateQueries({ queryKey: keys.spaces }),
+  ]);
+
+/** "Create now" and "Skip next" for the recurring note `id`. */
+export function useScheduleActions(id: string) {
+  const create = useMutation({
+    mutationFn: () => api.runRecurringNow(id),
+    onSuccess: ({ created }) => {
+      for (const note of created) toast(t.recurring.made(note.title));
+    },
+    onError: handle,
+    onSettled: refresh,
+  });
+  const skip = useMutation({
+    mutationFn: () => api.skipRecurring(id),
+    onSuccess: (template: Note) => {
+      const next = template.tags.find((tag) => tag.startsWith("next:"))?.slice(5) ?? null;
+      toast(t.recurring.skipped(next));
+    },
+    onError: handle,
+    onSettled: refresh,
+  });
+  return {
+    createNow: () => create.mutate(),
+    skipNext: () => skip.mutate(),
+    pending: create.isPending || skip.isPending,
+  };
+}

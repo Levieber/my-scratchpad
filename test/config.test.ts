@@ -54,6 +54,13 @@ describe("server config", () => {
     expect(Exit.isFailure(exit)).toBe(true);
   });
 
+  test("recurring days are read in PAD_TZ, UTC without it; a name that is no zone fails", async () => {
+    expect((await server()).timeZone).toBe("UTC");
+    expect((await server({ PAD_TZ: "America/Sao_Paulo" })).timeZone).toBe("America/Sao_Paulo");
+    const exit = await Effect.runPromiseExit(ServerConfig.parse(env({ PAD_TZ: "Mars/Olympus" })));
+    expect(Exit.isFailure(exit)).toBe(true);
+  });
+
   test("share links are on PAD_PUBLIC_URL, else Railway's domain, else no origin is set", async () => {
     expect(Option.isNone((await server()).publicUrl)).toBe(true);
     expect((await server({ RAILWAY_PUBLIC_DOMAIN: "pad.up.railway.app" })).publicUrl).toEqual(

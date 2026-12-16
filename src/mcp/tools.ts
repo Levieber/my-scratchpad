@@ -536,6 +536,15 @@ const Templates = Tool.make("scratchpad_templates", {
   .annotate(Tool.Title, "Templates")
   .annotate(Tool.Readonly, true);
 
+const Recurring = Tool.make("scratchpad_recurring", {
+  description:
+    "List the user's recurring notes: templates (kind:template) tagged every:<cycle> and next:YYYY-MM-DD, each with id, title, cycle, next, until, tz and the target page. The server makes each note when its `next` has come and moves `next` on. To create or change a schedule, write those tags on a template with scratchpad_create or scratchpad_update; `pad recurring run` and `pad recurring skip` do the rest.",
+  success: Schema.Unknown,
+  failure: ApiError,
+})
+  .annotate(Tool.Title, "Recurring notes")
+  .annotate(Tool.Readonly, true);
+
 const Shares = Tool.make("scratchpad_shares", {
   description:
     "The notes shared by public link: each one's title, `url` and, for a note shared with another's embedded views, `via` (that note's id).",
@@ -570,6 +579,7 @@ export const Notes = Toolkit.make(
   SubmitForm,
   Spaces,
   Templates,
+  Recurring,
   Pins,
   Pin,
   Unpin,

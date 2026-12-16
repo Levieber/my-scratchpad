@@ -252,6 +252,23 @@ export const Template = Schema.Struct({
 });
 export type Template = typeof Template.Type;
 
+/**
+ * A recurring note, as `GET /api/recurring` lists it: a template whose `every:` cycle and `next:`
+ * day make a note when due (server/storage/recurring.ts).
+ */
+export type RecurringRule = {
+  id: string;
+  title: string;
+  cycle: string;
+  next: string;
+  until: string | null;
+  tz: string | null;
+  /** The page notes are made under; null at the top, or when `into:` names no live page. */
+  target: { id: string; title: string } | null;
+  /** `into`: its `into:` names no live page, so nothing is made until it does. */
+  problem: "into" | null;
+};
+
 /** The note a `[[link]]` names. */
 export type LinkedNote = { id: string; title: string };
 
