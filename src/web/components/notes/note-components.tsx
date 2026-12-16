@@ -9,6 +9,7 @@ import type { SharedPlaceholder } from "@/shared/shared-placeholders";
 import { ComponentErrorCallout } from "@/web/components/notes/component-error";
 import { EmbeddedView } from "@/web/components/notes/embedded-view";
 import { FormCard } from "@/web/components/notes/form-card";
+import { HistoryCard, SharedHistoryCard } from "@/web/components/notes/history-card";
 import { InputCard } from "@/web/components/notes/input-card";
 import { ProgressCard, SharedProgressCard } from "@/web/components/notes/progress-card";
 import { SharedStatCard, StatCard } from "@/web/components/notes/stat-card";
@@ -29,7 +30,7 @@ type RendererMap = {
   ) => ReactNode;
 };
 
-/** The grid a `pad-row` lays its items in; wider cards when one of them is a view. */
+/** The grid a `pad-row` lays its items in; wider cards when one of them lists or tabulates. */
 function Row({
   hasView,
   onlyInputs,
@@ -67,6 +68,9 @@ const RENDERERS: RendererMap = {
   "pad-progress": (component, _context, nested) => (
     <ProgressCard goal={component.data} nested={nested} />
   ),
+  "pad-history": (component, context, nested) => (
+    <HistoryCard history={component.data} host={context.noteId} nested={nested} />
+  ),
   // Entries are written by people who can write, so a read-only note shows the code.
   "pad-form": (component, context, nested) =>
     context.canEdit && context.noteId ? (
@@ -77,7 +81,9 @@ const RENDERERS: RendererMap = {
   ),
   "pad-row": (component, context) => (
     <Row
-      hasView={component.data.items.some((item) => item.type === "pad-view")}
+      hasView={component.data.items.some(
+        (item) => item.type === "pad-view" || item.type === "pad-history",
+      )}
       onlyInputs={component.data.items.every((item) => item.type === "pad-input")}
     >
       {component.data.items.map((item, i) => (
@@ -124,6 +130,8 @@ function sharedLeaf(note: SharedNote, ref: number, nested: boolean): ReactNode {
   if (total) return <SharedTotalCard found={total} nested={nested} />;
   const goal = note.progress?.find((e) => e.ref === ref);
   if (goal) return <SharedProgressCard found={goal} nested={nested} />;
+  const history = note.histories?.find((e) => e.ref === ref);
+  if (history) return <SharedHistoryCard found={history} nested={nested} />;
   return null;
 }
 
@@ -131,7 +139,12 @@ function sharedPlaceholder(note: SharedNote, p: SharedPlaceholder): ReactNode {
   if (p.kind === "hidden") return <></>;
   if (p.kind !== "row") return sharedLeaf(note, p.ref, false) ?? <></>;
   return (
-    <Row onlyInputs={false} hasView={p.refs.some((ref) => note.embeds.some((e) => e.ref === ref))}>
+    <Row
+      onlyInputs={false}
+      hasView={p.refs.some((ref) =>
+        [...note.embeds, ...(note.histories ?? [])].some((e) => e.ref === ref),
+      )}
+    >
       {p.refs.map((ref) => (
         <div key={ref} className="min-w-0">
           {sharedLeaf(note, ref, true)}

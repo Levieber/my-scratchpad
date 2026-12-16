@@ -38,7 +38,8 @@ import {
   type TableColumn,
 } from "./layouts";
 import { DIALECT_VERSION } from "./markdown";
-import { currencyCodes, isTimeZone, parseWhen } from "./properties";
+import { currencyCodes, dayRange, isTimeZone, parseWhen } from "./properties";
+import { HISTORY_LIMITS, HISTORY_ORDERS, type HistoryOrder } from "./property-history";
 import { optionOf, readNoteSort } from "./sorting";
 import { normTags } from "./tags";
 import { parseToml } from "./toml";
@@ -72,6 +73,22 @@ export type PadProgressData = {
   tz?: string;
 };
 
+/** How a property changed over one note's revisions (`pad-history`). */
+export type PadHistoryData = {
+  property: string;
+  /** `this` (the note holding the block), or another note's id or title. */
+  from: string;
+  /** The property that dates a row. */
+  date?: string;
+  since?: string;
+  until?: string;
+  author?: string;
+  order: HistoryOrder;
+  limit: number;
+  tz?: string;
+  label?: string;
+};
+
 /** A value typed into a note (`pad-input`): every view and total of the note reads it by name. */
 export type PadInputData = InputDef;
 
@@ -80,6 +97,7 @@ export type NestableComponent =
   | { type: "pad-stat"; version: number; data: PadStatData }
   | { type: "pad-total"; version: number; data: PadTotalData }
   | { type: "pad-progress"; version: number; data: PadProgressData }
+  | { type: "pad-history"; version: number; data: PadHistoryData }
   | { type: "pad-input"; version: number; data: PadInputData };
 
 /** The nestable components that show notes' figures: a `pad-input` only holds a value. */
@@ -103,6 +121,7 @@ export const COMPONENT_NAMES = [
   "pad-stat",
   "pad-total",
   "pad-progress",
+  "pad-history",
   "pad-form",
   "pad-input",
   "pad-row",
@@ -575,6 +594,59 @@ export const progressLines = (goal: Pick<PadProgressData, "current" | "target">)
     `${PROGRESS_TOTALS.percent} = percent(${current}, ${target})`,
   ];
 };
+
+/** A property's name as tags hold it, or null. */
+const propertyName = (value: unknown) => {
+  const name = nonEmptyString(value)?.toLowerCase();
+  return name && !name.includes(":") ? name : null;
+};
+
+/** Validates a TOML table for `pad-history`. */
+function parseHistoryTable(
+  table: Record<string, unknown>,
+  item?: number,
+): ParseOutcome<PadHistoryData> {
+  if (table["property"] === undefined)
+    return {
+      ok: false,
+      error: { kind: "missingField", field: "property", ...(item !== undefined && { item }) },
+    };
+  const property = propertyName(table["property"]);
+  if (!property) return invalid("property", 'a property\'s name, without ":"', item);
+  const date = table["date"] === undefined ? undefined : propertyName(table["date"]);
+  if (date === null) return invalid("date", 'a property\'s name, without ":"', item);
+  const texts: Partial<Record<"from" | "author" | "label" | "since" | "until", string>> = {};
+  for (const key of ["from", "author", "label", "since", "until"] as const) {
+    if (table[key] === undefined) continue;
+    const text = nonEmptyString(table[key]);
+    if (!text) return invalid(key, "a non-empty string", item);
+    texts[key] = text;
+  }
+  for (const key of ["since", "until"] as const)
+    // Any day does to tell whether it names one or a range.
+    if (texts[key] !== undefined && !dayRange(texts[key], "2000-01-01"))
+      return invalid(key, '"YYYY-MM-DD", or a range such as "this-year"', item);
+  const limit = table["limit"] === undefined ? HISTORY_LIMITS.default : positiveInt(table["limit"]);
+  if (limit === null)
+    return invalid("limit", `a positive integer (1–${HISTORY_LIMITS.most})`, item);
+  const given = table["order"] ?? "desc";
+  const order = HISTORY_ORDERS.find((o) => o === given);
+  if (!order) return invalid("order", '"desc" or "asc"', item);
+  const zone = parseZone(table["tz"], item);
+  if (!zone.ok) return zone;
+  return {
+    ok: true,
+    data: {
+      property,
+      ...texts,
+      from: texts.from ?? "this",
+      ...(date && { date }),
+      order,
+      limit: Math.min(limit, HISTORY_LIMITS.most),
+      ...(zone.data && { tz: zone.data }),
+    },
+  };
+}
 
 /** Validates a TOML table for `pad-stat`. */
 function parseStatTable(table: Record<string, unknown>, item?: number): ParseOutcome<PadStatData> {
@@ -1102,6 +1174,110 @@ const padProgressEntry: RegistryEntry<"pad-progress"> = {
   parseNested: (table, item) => parseProgressTable(table, item),
 };
 
+const padHistoryEntry: RegistryEntry<"pad-history"> = {
+  name: "pad-history",
+  version: 1,
+  versions: [1],
+  fence: "pad-history",
+  format: "toml",
+  summary:
+    "A table of how one property changed over a note's revisions (a price, a rent): each value with its date, change and author. On a shared page only a shared note's values show, without authors.",
+  nestable: true,
+  fields: [
+    {
+      name: "property",
+      type: "string",
+      required: true,
+      description: "The property to trace (`rent` for tags such as `rent:brl2000`).",
+    },
+    {
+      name: "from",
+      type: "string",
+      required: false,
+      default: "this",
+      description:
+        "Whose history: `\"this\"` (the note holding the block), or another note's id or title. A recurring template's body is copied into the notes it makes, so put a block about a template on another page.",
+    },
+    {
+      name: "date",
+      type: "string",
+      required: false,
+      description:
+        "A property that dates each change (`effective`); else, or where it is missing, the day the change was saved.",
+    },
+    {
+      name: "since",
+      type: "string",
+      required: false,
+      description:
+        'The first day shown: `"YYYY-MM-DD"`, or `"this-week"`, `"this-month"`, `"last-month"`, `"this-year"`.',
+    },
+    {
+      name: "until",
+      type: "string",
+      required: false,
+      description: "The last day shown, as `since`; a range counts to its end.",
+    },
+    {
+      name: "author",
+      type: "string",
+      required: false,
+      description: "Only this author's changes (`\"schedule\"` for a recurring note's).",
+    },
+    {
+      name: "order",
+      type: "string",
+      required: false,
+      values: HISTORY_ORDERS,
+      default: "desc",
+      description: "Newest first (`desc`) or oldest first.",
+    },
+    {
+      name: "limit",
+      type: "integer",
+      required: false,
+      default: HISTORY_LIMITS.default,
+      description: `Most rows shown (1–${HISTORY_LIMITS.most}).`,
+    },
+    {
+      name: "tz",
+      type: "string",
+      required: false,
+      description:
+        "IANA time zone days are read in, for the owner and visitors alike; without it each reader's own.",
+    },
+    {
+      name: "label",
+      type: "string",
+      required: false,
+      description: "Heading of the table; the property's name without it.",
+    },
+  ],
+  examples: [
+    {
+      title: "What the rent has been",
+      block: [
+        "```pad-history",
+        'property = "rent"',
+        'from = "Flat"',
+        'date = "effective"',
+        'label = "Rent"',
+        "```",
+      ].join("\n"),
+      sample_data: [{ title: "Flat", tags: ["rent:brl2000", "effective:2026-03-01"] }],
+    },
+  ],
+  parse: (code) => {
+    const parsed = parseTomlOutcome(code);
+    if (!parsed.ok) return { ok: false, version: 1, error: parsed.error };
+    const validated = parseHistoryTable(parsed.data);
+    return validated.ok
+      ? { ok: true, version: 1, data: validated.data }
+      : { ok: false, version: 1, error: validated.error };
+  },
+  parseNested: (table, item) => parseHistoryTable(table, item),
+};
+
 const NESTABLE_BY_NAME: Record<
   NestableComponent["type"],
   RegistryEntry<NestableComponent["type"]>
@@ -1110,6 +1286,7 @@ const NESTABLE_BY_NAME: Record<
   "pad-stat": padStatEntry,
   "pad-total": padTotalEntry,
   "pad-progress": padProgressEntry,
+  "pad-history": padHistoryEntry,
   "pad-input": padInputEntry,
 };
 
@@ -1159,7 +1336,7 @@ const padRowEntry: RegistryEntry<"pad-row"> = {
       type: "table[]",
       required: true,
       description:
-        'Array of component tables (`[[items]]`). Each item sets `type` (`"pad-stat"`, `"pad-total"`, `"pad-progress"`, `"pad-view"` or `"pad-input"`, which puts several inputs on one line) plus that component\'s TOML fields. Cannot nest another `pad-row`.',
+        'Array of component tables (`[[items]]`). Each item sets `type` (`"pad-stat"`, `"pad-total"`, `"pad-progress"`, `"pad-history"`, `"pad-view"` or `"pad-input"`, which puts several inputs on one line) plus that component\'s TOML fields. Cannot nest another `pad-row`.',
     },
   ],
   examples: [
@@ -1384,6 +1561,7 @@ const REGISTRY: readonly RegistryEntry[] = [
   padStatEntry,
   padTotalEntry,
   padProgressEntry,
+  padHistoryEntry,
   padFormEntry,
   padInputEntry,
   padRowEntry,

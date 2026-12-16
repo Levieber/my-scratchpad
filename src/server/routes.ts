@@ -54,6 +54,7 @@ import {
   searchParams,
 } from "./http";
 import { noteDiff } from "./note-diff";
+import { propertyHistory, readHistory } from "./property-history";
 import { pwaRoutes } from "./pwa";
 import { resourceWith } from "./resource";
 import { embeddedNotes, linkedNotes, sharedNote, shareOf, sharePreview } from "./shares";
@@ -280,6 +281,22 @@ export const routes = (
             yield* store.get(id);
             if (!Number.isInteger(rev)) return yield* new RevisionNotFound({ id: rev });
             return json(yield* store.revision(id, rev));
+          }),
+        }),
+
+        // How a property changed. A range such as `this-year` moves with the day, so it is part
+        // of the version.
+        resource("/api/notes/:id/properties/:name/history", {
+          GET: Effect.gen(function* () {
+            const id = yield* routeId;
+            const { name = "" } = yield* HttpRouter.params;
+            const params = searchParams(yield* request);
+            const { property, query, today } = yield* readHistory(name, params);
+            yield* store.get(id);
+            return yield* polled(
+              Effect.map(store.version, (v) => `${v}-${today}`),
+              Effect.map(propertyHistory(store, id, property, query, today), (h) => h.rows),
+            );
           }),
         }),
 

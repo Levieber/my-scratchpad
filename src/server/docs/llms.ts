@@ -30,6 +30,7 @@ Attribution: send \`X-Pad-Author: <agent-name>\` on writes.
 - POST   /api/notes/{id}/links/rename {from}       rewrite every live note's [[<old>]] / [[<old>|text]] to this note's current title (when no other live note has <old>), recording a revision per changed note; answers the changed notes
 - GET    /api/notes/{id}/revisions         history, newest first (who changed it, lines +/-)
 - GET    /api/notes/{id}/revisions/{rev}   one revision with its body
+- GET    /api/notes/{id}/properties/{name}/history?date=&since=&until=&author=&order=&limit=&tz=   each time a property was set, changed or cleared: value (null when cleared), delta, date, author, revision; dated by the property \`date\` names, else the day saved; \`since\`/\`until\` take YYYY-MM-DD or a range (this-year)
 - GET    /api/notes/{id}/diff?from=&to=&since=   unified diff; default the latest change
 - GET    /api/activity?author=&since=&target=&reviewed=&limit=&offset=   activity log of every write, newest first (\`author=agent\` for anyone but human); /api/activity/count counts them, /api/activity/{id} says what one changed. The user reviews and undoes them: POST /api/activity/reviewed and /api/activity/revert {ids} are theirs, not an agent's
 - GET    /api/tags

@@ -156,13 +156,14 @@ export function pageFor(
   host: string,
   byId: Page | null,
   byTitle: readonly Page[],
-): { ok: true; id: string } | { ok: false; message: string } {
+): { ok: true; id: string } | { ok: false; reason: "ambiguous" | "none"; message: string } {
   if (into === "this") return { ok: true, id: host };
   if (byId) return { ok: true, id: byId.id };
   const named = byTitle.filter((p) => sameTitle(p.title, into));
   if (named.length === 1) return { ok: true, id: named[0]!.id };
   return {
     ok: false,
+    reason: named.length ? "ambiguous" : "none",
     message: named.length
       ? `Several notes are titled “${into}”: use its id as into`
       : `No note is titled “${into}”`,

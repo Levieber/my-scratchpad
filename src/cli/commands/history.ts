@@ -1,31 +1,85 @@
-// A note's past: its revisions, what changed between them, and restoring an earlier one.
+// A note's past: its revisions, how a property changed over them, what differs between two, and
+// restoring an earlier one.
 import * as Argument from "effect/cli/Argument";
 import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import { id, ifMatch, limit } from "@/cli/flags";
+import { id, ifMatch, limit, tz } from "@/cli/flags";
 import { diffLines, line } from "@/cli/format";
-import { out, reported } from "@/cli/root";
+import { out, reported, usage } from "@/cli/root";
 import { Client } from "@/client/client";
+import { deviceTimeZone } from "@/shared/properties";
 import { revisionContent } from "@/shared/revisions";
+
+/** A delta with its sign said: `+200`, `+brl100.00`, `brl-5.00`. */
+const signed = (delta: string) => (delta.includes("-") ? delta : `+${delta}`);
+
+const optional = (name: string, description: string) =>
+  Flag.String(name).pipe(Flag.withDescription(description), Flag.optional);
 
 export const history = Command.make(
   "history",
-  { id, limit },
+  {
+    id,
+    limit,
+    property: optional("property", "Show how this property changed, not the revisions"),
+    date: optional("date", "With --property: the property that dates a change"),
+    since: optional("since", "With --property: YYYY-MM-DD, or a range such as this-year"),
+    until: optional("until", "With --property: YYYY-MM-DD, or a range such as this-year"),
+    author: optional("author", "With --property: only this author's changes"),
+    order: optional("order", "With --property: desc (newest first, the default) or asc"),
+    tz,
+  },
   Effect.fn(function* (a) {
-    const revs = yield* (yield* Client).revisions(a.id, { limit: Option.getOrUndefined(a.limit) });
-    yield* out(revs, () =>
-      revs
-        .map(
-          (r) =>
-            `${String(r.id).padStart(6)}  ${r.updated_at}  +${r.added} -${r.removed}  ${r.author}  ${r.title}`,
-        )
-        .join("\n"),
+    const client = yield* Client;
+    const property = Option.getOrUndefined(a.property);
+    const filters = {
+      date: Option.getOrUndefined(a.date),
+      since: Option.getOrUndefined(a.since),
+      until: Option.getOrUndefined(a.until),
+      author: Option.getOrUndefined(a.author),
+      order: Option.getOrUndefined(a.order),
+      tz: Option.getOrUndefined(a.tz),
+    };
+    if (property === undefined) {
+      const given = Object.entries(filters).find(([, value]) => value !== undefined);
+      if (given) return yield* usage(`--${given[0]} needs --property.`);
+      const revs = yield* client.revisions(a.id, { limit: Option.getOrUndefined(a.limit) });
+      return yield* out(revs, () =>
+        revs
+          .map(
+            (r) =>
+              `${String(r.id).padStart(6)}  ${r.updated_at}  +${r.added} -${r.removed}  ${r.author}  ${r.title}`,
+          )
+          .join("\n"),
+      );
+    }
+    const { order } = filters;
+    if (order !== undefined && order !== "asc" && order !== "desc")
+      return yield* usage("--order is desc or asc.");
+    const rows = yield* client.propertyHistory(a.id, property, {
+      ...filters,
+      order,
+      limit: Option.getOrUndefined(a.limit),
+      tz: filters.tz ?? deviceTimeZone(),
+    });
+    return yield* out(
+      rows,
+      () =>
+        rows
+          .map(
+            (r) =>
+              `${r.date}  ${r.value ?? "(cleared)"}${r.delta === null ? "" : `  (${signed(r.delta)})`}  ${r.author}`,
+          )
+          .join("\n") || "(no changes)",
     );
   }, reported),
-).pipe(Command.withAlias("log"), Command.withDescription("List a note's revisions"));
+).pipe(
+  Command.withAlias("log"),
+  Command.withDescription("List a note's revisions, or how a property changed (--property)"),
+);
 
 export const diff = Command.make(
   "diff",

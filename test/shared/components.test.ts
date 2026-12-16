@@ -24,6 +24,7 @@ describe("component registry", () => {
       "pad-stat",
       "pad-total",
       "pad-progress",
+      "pad-history",
       "pad-form",
       "pad-input",
       "pad-row",
@@ -463,6 +464,62 @@ describe("totals in components", () => {
     ).toMatchObject({ status: "ok", component: { data: { group: "month:date" } } });
     expect(parse("pad-total", 'query = "#a"\ntotal = "x = nope(1)"')).toMatchObject({
       status: "error",
+    });
+  });
+
+  test("pad-history traces one property of this note, or the one `from` names", () => {
+    expect(parse("pad-history", 'property = "Rent"')).toMatchObject({
+      status: "ok",
+      component: {
+        type: "pad-history",
+        data: { property: "rent", from: "this", order: "desc", limit: 50 },
+      },
+    });
+    const all = [
+      'property = "rent"',
+      'from = "Flat"',
+      'date = "effective"',
+      'since = "this-year"',
+      'until = "2026-06-30"',
+      'author = "schedule"',
+      "limit = 9000",
+      'order = "asc"',
+      'tz = "Europe/Lisbon"',
+      'label = "Rent over time"',
+    ].join("\n");
+    expect(parse("pad-history", all)).toMatchObject({
+      component: {
+        data: {
+          from: "Flat",
+          date: "effective",
+          since: "this-year",
+          until: "2026-06-30",
+          author: "schedule",
+          limit: 500,
+          order: "asc",
+          tz: "Europe/Lisbon",
+          label: "Rent over time",
+        },
+      },
+    });
+    expect(parse("pad-history", "")).toMatchObject({
+      error: { kind: "missingField", field: "property" },
+    });
+    for (const line of [
+      'from = ""',
+      'date = "a:b"',
+      'since = "soon"',
+      "limit = 0",
+      'order = "up"',
+      'tz = "Mars"',
+    ])
+      expect(parse("pad-history", `property = "rent"\n${line}`)).toMatchObject({
+        status: "error",
+      });
+    const row = parse("pad-row", '[[items]]\ntype = "pad-history"\nproperty = "rent"');
+    expect(row).toMatchObject({
+      status: "ok",
+      component: { data: { items: [{ type: "pad-history" }] } },
     });
   });
 

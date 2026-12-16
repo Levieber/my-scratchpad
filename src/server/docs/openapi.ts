@@ -940,7 +940,7 @@ const Share = {
 const SharedNote = {
   type: "object",
   description:
-    "A shared note as a visitor sees it: no id, tags, author or history. Each component block of `body` (`pad-view`, `pad-stat`, `pad-total`, `pad-progress`, `pad-row`, `pad-form`) is replaced by a ```` ```pad-shared ```` fence naming what the server resolved for it by `ref` (`view 0`, `stat 1`, `total 2`, `progress 3`, `row 4 5`, or `hidden`), so no search, formula or tag name of the owner's is sent. Embedded views carry their layout and options and list only the notes they show that are shared too, each with only the tags that view displays (its grouping, properties, sort and highlight rules) and never an id or author; `stats`, `totals` and `progress` hold shared-only figures; `links` only the `[[targets]]` that name a shared note: a visitor can't tell a note that isn't shared from one that doesn't exist",
+    "A shared note as a visitor sees it: no id, tags, author or history. Each component block of `body` (`pad-view`, `pad-stat`, `pad-total`, `pad-progress`, `pad-history`, `pad-row`, `pad-form`) is replaced by a ```` ```pad-shared ```` fence naming what the server resolved for it by `ref` (`view 0`, `stat 1`, `total 2`, `progress 3`, `history 4`, `row 5 6`, or `hidden`), so no search, formula or tag name of the owner's is sent. Embedded views carry their layout and options and list only the notes they show that are shared too, each with only the tags that view displays (its grouping, properties, sort and highlight rules) and never an id or author; `stats`, `totals` and `progress` hold shared-only figures; `histories` answer only for a note that is shared itself, with no author; `links` only the `[[targets]]` that name a shared note: a visitor can't tell a note that isn't shared from one that doesn't exist",
   required: ["title", "body", "updated_at", "embeds", "stats", "links"],
   properties: {
     title: { type: "string" },
@@ -1019,6 +1019,35 @@ const SharedNote = {
           ref: { type: "integer", description: "The placeholder in `body` this answers" },
           label: { type: "string" },
           answer: { description: "The totals answer (as `GET /api/totals`), or null" },
+        },
+      },
+    },
+    histories: {
+      type: "array",
+      description:
+        "The `pad-history` tables, each only of a note that is shared itself, with no author or revision",
+      items: {
+        type: "object",
+        required: ["ref", "label", "rows"],
+        properties: {
+          ref: { type: "integer", description: "The placeholder in `body` this answers" },
+          label: { type: ["string", "null"], description: "The block's, else the property's name" },
+          rows: {
+            type: ["array", "null"],
+            description: "Null when the note isn't shared or isn't there",
+            items: {
+              type: "object",
+              required: ["value", "delta", "date"],
+              properties: {
+                value: { type: ["string", "null"] },
+                delta: {
+                  type: ["string", "null"],
+                  description: "Null too when the row it counts from isn't sent",
+                },
+                date: { type: "string", format: "date" },
+              },
+            },
+          },
         },
       },
     },
@@ -1116,6 +1145,21 @@ export const openapi = {
       ImportResult,
       Share,
       SharedNote,
+      PropertyChange: {
+        type: "object",
+        required: ["revision", "value", "delta", "date", "author"],
+        properties: {
+          revision: { type: "integer", description: "The revision that made the change" },
+          value: { type: ["string", "null"], description: "Null when the property was cleared" },
+          delta: {
+            type: ["string", "null"],
+            description:
+              "The change from the value before (`200`, `brl-50.00`), for numbers and money of one currency",
+          },
+          date: { type: "string", format: "date" },
+          author: { type: "string" },
+        },
+      },
       Totals: {
         type: "object",
         required: ["totals", "groups"],
@@ -1512,6 +1556,56 @@ export const openapi = {
         summary: "One revision with its body (e.g. to restore it with PATCH)",
         responses: {
           200: { description: "Revision", ...json({ $ref: "#/components/schemas/FullRevision" }) },
+          404: notFound,
+        },
+      },
+    },
+    "/api/notes/{id}/properties/{name}/history": {
+      parameters: [
+        idParam,
+        { name: "name", in: "path", required: true, schema: { type: "string" } },
+      ],
+      get: {
+        operationId: "getPropertyHistory",
+        summary: "How a property of a note changed over its revisions",
+        description:
+          "A row for each revision that set, changed or cleared the property; one that leaves its value as it was (an edit of the body, a schedule moving `next:`) adds none. A row is dated by the property `date` names when the revision has a date there, else by the day it was saved in `tz`, and rows are ordered by that date. `delta` is from the value recorded before, kept when the filters leave that row out.",
+        parameters: [
+          {
+            name: "date",
+            in: "query",
+            schema: { type: "string" },
+            description: "A property whose date is the row's (`effective`)",
+          },
+          {
+            name: "since",
+            in: "query",
+            schema: { type: "string" },
+            description:
+              "The first day: `YYYY-MM-DD`, or `this-week`, `this-month`, `last-month`, `this-year`",
+          },
+          {
+            name: "until",
+            in: "query",
+            schema: { type: "string" },
+            description: "The last day, as `since`; a range counts to its end",
+          },
+          { name: "author", in: "query", schema: { type: "string" } },
+          {
+            name: "order",
+            in: "query",
+            schema: { type: "string", enum: ["desc", "asc"], default: "desc" },
+          },
+          { name: "limit", in: "query", schema: { type: "integer", default: 50, maximum: 500 } },
+          tzParam,
+          ifNoneMatch,
+        ],
+        responses: {
+          ...polledResponses("The changes", {
+            type: "array",
+            items: { $ref: "#/components/schemas/PropertyChange" },
+          }),
+          400: error("invalidParam"),
           404: notFound,
         },
       },

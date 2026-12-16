@@ -11,6 +11,7 @@ import type {
   NewView,
   RecurringRule,
   ResolvedLink,
+  PropertyChange,
   Revision,
   Share,
   SharedNote,
@@ -28,7 +29,7 @@ import { timeZoneFor } from "@/shared/query";
 import type { Trash } from "@/shared/trash";
 import { ifMatchHeader } from "@/shared/versions";
 import { ApiError, Offline, Unauthorized } from "@/web/lib/api-error";
-import { type ListArgs, listPath, params, totalsPath } from "@/web/lib/api-query";
+import { historyPath, type ListArgs, listPath, params, totalsPath } from "@/web/lib/api-query";
 import { timeZone } from "@/web/lib/time-zone";
 import { exportPath } from "@/web/lib/transfer";
 
@@ -40,6 +41,7 @@ export type {
   Note,
   NoteDiff,
   NoteInput,
+  PropertyChange,
   RecurringRule,
   ResolvedLink,
   RevertResult,
@@ -192,6 +194,8 @@ export const api = {
       with_.embeds || with_.links ? with_ : undefined,
     ),
   unshare: (id: string) => req<void>("DELETE", `/api/notes/${id}/share`),
+  propertyHistory: (...args: Parameters<typeof historyPath>) =>
+    req<PropertyChange[]>("GET", historyPath(...args)),
   revisions: (id: string) => req<Revision[]>("GET", `/api/notes/${id}/revisions?limit=100`),
   revision: (id: string, rev: number) =>
     req<FullRevision>("GET", `/api/notes/${id}/revisions/${rev}`),

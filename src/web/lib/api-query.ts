@@ -1,4 +1,5 @@
-// The addresses of the two reads that take a search: a list of notes, and the totals of one.
+// The addresses of the reads with several parameters: a list of notes, the totals of a search and
+// a property's history.
 import { timeZoneFor } from "@/shared/query";
 import { type Computing, NO_COMPUTING, withComputing } from "@/web/lib/computing";
 import { timeZone } from "@/web/lib/time-zone";
@@ -26,3 +27,12 @@ export const totalsPath = (
   computing: Computing = NO_COMPUTING,
 ) =>
   `/api/totals?${withComputing(params({ q, space, group, tz: zone ?? timeZoneFor(q, timeZone()) }), { ...computing, total })}`;
+
+/** How property `name` of note `id` changed. */
+export const historyPath = (
+  id: string,
+  name: string,
+  query: Partial<Record<"date" | "since" | "until" | "author" | "order" | "tz", string>> & {
+    limit: number;
+  },
+) => `/api/notes/${id}/properties/${encodeURIComponent(name)}/history?${params(query)}`;

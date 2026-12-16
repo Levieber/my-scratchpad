@@ -9,12 +9,21 @@ import { timeZone } from "@/web/lib/time-zone";
 /** The day a date answer starts at and `today` means, in the zone this device reads dates in. */
 export const formToday = () => dayIn(timeZone() ?? "UTC", Date.now());
 
-/** The page entries go under: the form's note, or the one `into` names (which needs the server). */
+/**
+ * The note a block's `into` or `from` names, from `host` (the note holding the block). Another
+ * than `this` needs the server.
+ */
+export async function namedPage(name: string, host: string) {
+  if (name === "this") return pageFor(name, host, null, []);
+  // A failure other than "no such id" (offline) fails the search below too.
+  const byId = await api.get(name).catch(() => null);
+  const byTitle = byId ? [] : await api.list({ q: name, limit: 50 });
+  return pageFor(name, host, byId, byTitle);
+}
+
+/** The page entries go under: the form's note, or the one `into` names. */
 async function pageOf(form: PadFormData, host: string): Promise<string> {
-  if (form.into === "this") return host;
-  const byId = await api.get(form.into).catch(() => null);
-  const byTitle = byId ? [] : await api.list({ q: form.into, limit: 50 });
-  const page = pageFor(form.into, host, byId, byTitle);
+  const page = await namedPage(form.into, host);
   if (!page.ok) throw new Error(page.message);
   return page.id;
 }

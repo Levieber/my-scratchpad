@@ -126,6 +126,16 @@ function rangeOf(range: Range, today: string): [from: string, to: string] {
   return [dayOf(year, first, 1), dayOf(year, first + 1, 0)];
 }
 
+/**
+ * The first and last days a date filter names on the day `today`: a `YYYY-MM-DD` is both, and a
+ * range such as `this-year` is its ends. Null for anything else.
+ */
+export function dayRange(text: string, today: string): [from: string, to: string] | null {
+  const range = RANGES.find((r) => r === text);
+  if (range) return rangeOf(range, today);
+  return readValue(text).type === "date" ? [text, text] : null;
+}
+
 const holds = (a: number | string, op: Op, b: number | string) =>
   op === "<" ? a < b : op === "<=" ? a <= b : op === ">" ? a > b : op === ">=" ? a >= b : a === b;
 

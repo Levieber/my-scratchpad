@@ -63,6 +63,21 @@ export const decodeNote = (row: unknown): Effect.Effect<Note> =>
     Effect.map((r) => ({ ...r, progress: noteProgress(r) })),
     Effect.orDie,
   );
+const TagRevisionRow = Schema.Struct({
+  id: Schema.Number,
+  tags: StoredTags,
+  kind: Schema.String,
+  author: Schema.String,
+  updated_at: Schema.String,
+});
+
+/** A revision's tags and when and by whom it was saved, without its text. */
+export const decodeTagRevision = (row: unknown) =>
+  Schema.decodeUnknownEffect(TagRevisionRow)(row).pipe(
+    Effect.map(({ kind, ...r }) => ({ ...r, tags: withStoredKind(r.tags, kind) })),
+    Effect.orDie,
+  );
+
 export const decodeRevision = (row: unknown): Effect.Effect<FullRevision> =>
   Schema.decodeUnknownEffect(RevisionRow)(row).pipe(
     Effect.map(({ kind, ...r }) => ({ ...r, tags: withStoredKind(r.tags, kind) })),

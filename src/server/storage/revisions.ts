@@ -8,7 +8,7 @@ import { type Note, withoutBody } from "@/shared/domain";
 import { kindOf } from "@/shared/reference";
 
 import { RevisionNotFound } from "./errors";
-import { decodeRevision } from "./rows";
+import { decodeRevision, decodeTagRevision } from "./rows";
 import { run } from "./sql";
 
 /** How long after a revision further saves by the same author still belong to it. */
@@ -75,6 +75,16 @@ export const makeRevisions = (sql: SqlClient.SqlClient) => {
           sql`SELECT * FROM note_revisions WHERE note_id = ${noteId}
               ORDER BY id DESC LIMIT ${Math.min(limit, 500)} OFFSET ${offset}`,
           revisionRows,
+        ),
+      ),
+
+    /** A note's whole history, oldest first, as its tags alone: what its properties held. */
+    tagHistory: (noteId: string) =>
+      run(
+        Effect.flatMap(
+          sql`SELECT id, tags, kind, author, updated_at FROM note_revisions
+              WHERE note_id = ${noteId} ORDER BY id`,
+          (rows) => Effect.forEach(rows, decodeTagRevision),
         ),
       ),
 

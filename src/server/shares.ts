@@ -3,11 +3,13 @@
 // sees it.
 import type { BlockNode } from "@tanstack/markdown";
 import { parseMarkdown } from "@tanstack/markdown/parser";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
 import type { ShareRow } from "@/server/storage/shares";
 import type { Store } from "@/server/storage/store";
 import {
+  type PadHistoryData,
   type ShowingComponent,
   type PadStatData,
   type ParsedComponent,
@@ -27,6 +29,7 @@ import {
   type View,
 } from "@/shared/domain";
 import { type Embed, embedOptions } from "@/shared/embeds";
+import { pageFor } from "@/shared/forms";
 import { inputParams, type TotalsAnswer } from "@/shared/formula";
 import {
   DEFAULT_GROUP_BY,
@@ -41,12 +44,13 @@ import {
 } from "@/shared/layouts";
 import { sameTitle, targetsIn, withoutIds } from "@/shared/links";
 import { sharePath } from "@/shared/pages";
-import { parseWhen, propertyOf } from "@/shared/properties";
+import { dayIn, parseWhen, propertyOf } from "@/shared/properties";
 import { type SharedPlaceholder, placeholderText } from "@/shared/shared-placeholders";
 import { sortOfOption, sortText } from "@/shared/sorting";
 
 import { listComputed, type NoteWithComputed, readComputing } from "./computed";
 import { readListQuery } from "./http";
+import { propertyHistory } from "./property-history";
 import { withoutComponents, withPlaceholders } from "./shared-body";
 import { totalsFor } from "./totals";
 
@@ -219,6 +223,38 @@ const sharedCardTotals = (
   return Effect.orElseSucceed(totalsFor(store, search, true), () => null);
 };
 
+/**
+ * The rows of a `pad-history` of a shared note: only when the note it names is shared itself, with
+ * no author or revision. A delta counts from the change before, so it is sent only with that one.
+ */
+const sharedHistory = (store: Shares, host: Note, data: PadHistoryData, timeZone: string) =>
+  Effect.gen(function* () {
+    let id = host.id;
+    if (data.from !== "this") {
+      const { byId, byTitle } = yield* store.pagesNamed(data.from);
+      const page = pageFor(data.from, host.id, byId, byTitle);
+      if (!page.ok) return null;
+      id = page.id;
+      if (!(yield* store.tokensOf([{ id }])).has(id)) return null;
+    }
+    const zone = data.tz ?? timeZone;
+    const today = dayIn(zone, yield* Clock.currentTimeMillis);
+    const { changes, rows } = yield* propertyHistory(
+      store,
+      id,
+      data.property,
+      { ...data, timeZone: zone },
+      today,
+    );
+    const sent = new Set(rows.map((r) => r.revision));
+    const before = new Map(changes.slice(1).map((c, i) => [c.revision, changes[i]!.revision]));
+    return rows.map(({ revision, value, delta, date }) => ({
+      value,
+      delta: sent.has(before.get(revision)!) ? delta : null,
+      date,
+    }));
+  });
+
 /** How many shared notes match a `pad-stat` of a shared note. */
 const sharedStat = (store: Shares, stat: PadStatData, timeZone: string) =>
   Effect.orElseSucceed(
@@ -325,6 +361,7 @@ export const sharedNote = (store: Shares, token: string, timeZone: string) =>
         "pad-stat": "stat",
         "pad-total": "total",
         "pad-progress": "progress",
+        "pad-history": "history",
       } as const;
       let placeholder: SharedPlaceholder = { kind: "hidden" };
       if (component?.type === "pad-row")
@@ -388,6 +425,18 @@ export const sharedNote = (store: Shares, token: string, timeZone: string) =>
           }),
         ),
     );
+    const histories = yield* Effect.forEach(
+      leaves.flatMap((l) =>
+        l.component.type === "pad-history" ? [{ ref: l.ref, data: l.component.data }] : [],
+      ),
+      ({ ref, data }) =>
+        Effect.map(sharedHistory(store, note, data, timeZone), (rows) => ({
+          ref,
+          // Its property's name goes out only with values to head.
+          label: data.label ?? (rows ? data.property : null),
+          rows,
+        })),
+    );
     // The links of the note and of the notes an embedded view shows, read for the ids they name.
     const own = targetsIn(note.body);
     const resolvedAll = yield* store.resolveLinks([
@@ -444,6 +493,7 @@ export const sharedNote = (store: Shares, token: string, timeZone: string) =>
       stats,
       totals,
       progress: goals,
+      histories,
       links: [...resolved].flatMap(([target, id]) => {
         const path = pathOf(id);
         return path ? [{ target, path }] : [];

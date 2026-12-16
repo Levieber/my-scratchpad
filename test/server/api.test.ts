@@ -1207,6 +1207,7 @@ describe("notes API", () => {
       "pad-stat",
       "pad-total",
       "pad-progress",
+      "pad-history",
       "pad-form",
       "pad-input",
       "pad-row",

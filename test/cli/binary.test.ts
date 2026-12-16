@@ -210,6 +210,7 @@ describe("compiled pad", () => {
       "pad-stat",
       "pad-total",
       "pad-progress",
+      "pad-history",
       "pad-form",
       "pad-input",
       "pad-row",
@@ -754,6 +755,25 @@ describe("compiled pad", () => {
         parent_id: parent,
       }),
     ]);
+  });
+
+  test("says how a property changed, with a delta and its filters", async () => {
+    const added = await run(["add", "Flat", "--tag", "rent:brl2000", "--json"]);
+    const { id } = JSON.parse(added.out) as Note;
+    await run(["set", id, "--tag", "rent:brl2100"], "", { PAD_AUTHOR: "landlord" });
+
+    const changes = await run(["history", id, "--property", "rent", "--order", "asc"]);
+    expect(changes.code).toBe(0);
+    expect(changes.out.split("\n")).toEqual([
+      expect.stringMatching(/^\d{4}-\d{2}-\d{2}  brl2000  human$/),
+      expect.stringMatching(/^\d{4}-\d{2}-\d{2}  brl2100  \(\+brl100\.00\)  landlord$/),
+    ]);
+    const mine = await run(["history", id, "--property", "rent", "--author", "landlord"]);
+    expect(mine.out).toContain("brl2100");
+    expect(mine.out).not.toContain("human");
+
+    const stray = await run(["history", id, "--since", "this-year"]);
+    expect([stray.code, stray.err]).toEqual([1, expect.stringContaining("--property")]);
   });
 
   test("lists a note's checklist progress, whatever its tags", async () => {

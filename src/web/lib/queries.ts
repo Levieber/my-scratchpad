@@ -62,6 +62,9 @@ export const keys = {
         ? [computing.formula, computing.input]
         : []),
     ] as const,
+  /** How a property of the note `from` names changed, as a `pad-history` block asks. */
+  propertyHistory: (host: string, block: object) =>
+    [server, "notes", "property-history", host, block] as const,
   note: (id: string) => [server, "notes", "one", id] as const,
   /** The notes under a page (`none`: at the top); with `pages`, only those that are pages. */
   children: (parent: string, pages = false, sort?: string) =>
