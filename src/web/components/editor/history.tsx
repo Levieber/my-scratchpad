@@ -29,7 +29,7 @@ const meta = "text-xs text-muted-foreground";
 type Mode = "diff" | "changes" | "read";
 
 const PANEL =
-  "flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-b-lg p-5 focus-ring max-wide:p-3.5";
+  "relative flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-b-lg p-5 focus-ring max-wide:p-3.5";
 
 /**
  * A note's revisions, and the chosen one: what it changed (Diff), the note with its changes marked
@@ -139,7 +139,7 @@ export function History({
     >
       <div className="flex min-h-0 flex-col gap-2 @max-[40rem]:max-h-[30dvh]">
         <SectionLabel>{t.history.revisions(revisions.length)}</SectionLabel>
-        <ol className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
+        <ol className="relative flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
           {revisions.map((r, i) => (
             <li key={r.id}>
               <Row

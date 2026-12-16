@@ -5,7 +5,7 @@ description: Capture, visually inspect, and upload PWA screenshots for a pull re
 
 # Screenshots
 
-Capture, inspect, and publish PWA screenshots via `scripts/screenshots.ts` (seeds made-up notes on an in-memory server and shoots them in system Chrome via `playwright-core` at 2× by default; set `CHROME` if not found; never touches a real scratchpad). For dev-only UI prototypes (`/_dev/prototypes`), load the `prototype` skill.
+Capture, inspect, and publish PWA screenshots via `scripts/screenshots.ts` (seeds made-up notes on an in-memory server and shoots them in system Chrome via `playwright-core` at 2× by default; set `CHROME` if not found; never touches a real scratchpad). For dev-only UI prototypes (`/_dev/prototypes`), load the `prototype` skill; for video recordings and frame inspection, load the `videos` skill.
 
 ## 1. Write a scenario (outside the repo or in `dist/`)
 

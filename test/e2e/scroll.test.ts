@@ -46,6 +46,64 @@ describeE2E("scrolling", () => {
     );
   }, 30_000);
 
+  // Absolutely positioned descendants inside the Read view (such as a missing wikilink's sr-only
+  // hint) must scroll with the note body rather than escaping overflow-hidden to stretch <html>.
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+  ] as const)
+    test(`at ${width} px a long note with a missing wikilink scrolls only inside the note sheet`, async () => {
+      await seed();
+      const paragraphs = Array.from({ length: 60 }, (_, i) => `Paragraph ${i + 1} of the note.`);
+      const note = await app.api.create({
+        title: "Long note with missing link",
+        body: `${paragraphs.join("\n\n")}\n\nSee [[Note that does not exist yet]] at the end.`,
+      });
+      const page = await app.open(width, `/?note=${note.id}`);
+      await page.setViewportSize({ width, height });
+      await page.getByText("Paragraph 1 of the note.").waitFor();
+      await eventually(async () => {
+        const overflow = await page.evaluate(() => ({
+          scrollHeight: document.documentElement.scrollHeight,
+          clientHeight: document.documentElement.clientHeight,
+          scrollY: window.scrollY,
+        }));
+        expect(overflow.scrollHeight).toBeLessThanOrEqual(overflow.clientHeight);
+        expect(overflow.scrollY).toBe(0);
+        expect((await scrollers(page)).map((s) => s.name)).not.toContain("html");
+      });
+      await page
+        .getByRole("button", { name: /Note that does not exist yet/ })
+        .scrollIntoViewIfNeeded();
+      await eventually(async () => {
+        const overflow = await page.evaluate(() => ({
+          scrollHeight: document.documentElement.scrollHeight,
+          clientHeight: document.documentElement.clientHeight,
+          scrollY: window.scrollY,
+        }));
+        expect(overflow.scrollHeight).toBeLessThanOrEqual(overflow.clientHeight);
+        expect(overflow.scrollY).toBe(0);
+      });
+    }, 30_000);
+
+  test("long revision with a missing wikilink in History Read scrolls only inside its panel", async () => {
+    await seed();
+    const paragraphs = Array.from({ length: 60 }, (_, i) => `Revision line ${i + 1}.`);
+    const note = await app.api.create({
+      title: "Long history note",
+      body: `${paragraphs.join("\n\n")}\n\nSee [[Missing from revision]] at the end.`,
+    });
+    const page = await app.open(1280, `/?note=${note.id}`);
+    await page.getByRole("button", { name: "History" }).click();
+    await page.getByRole("tab", { name: "Read" }).click();
+    await page.getByText("Revision line 1.").waitFor();
+    await eventually(async () => {
+      const names = (await scrollers(page)).map((s) => s.name);
+      expect(names).not.toContain("html");
+      expect(names).not.toContain("div.pad-page-body");
+    });
+  }, 30_000);
+
   for (const width of [390, 1280])
     test(`at ${width} px Settings scrolls in one place, its column, never the page`, async () => {
       await seed();
