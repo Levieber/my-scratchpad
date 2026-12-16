@@ -17,6 +17,8 @@ export const ERROR_MESSAGES = {
   unauthorized: "Missing or invalid bearer token",
   noteNotFound: "Note not found",
   templateNotFound: "No note tagged kind:template has this id or title",
+  ambiguousTemplate:
+    "More than one template has this title; use the id of the one you mean (the list of templates has them)",
   noteExists: "A note with this id already exists",
   noteChanged: "The note changed since the version in If-Match; fetch it and merge",
   matchNotFound: "An edit's old text isn't in the note; nothing was changed",

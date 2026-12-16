@@ -21,6 +21,7 @@ import type {
   ListedNote,
   Note,
   NoteDiff,
+  NewNote,
   NoteInput,
   ResolvedLink,
   Revision,
@@ -220,7 +221,7 @@ const make = Effect.fnUntraced(function* ({
     /** Rewrites every live note's `[[from]]` / `[[from|text]]` to this note's current title. */
     renameLinks: (id: string, from: string, options?: IfMatch) =>
       req<Note[]>("POST", `${note(id)}/links/rename`, { from }, ifMatching(options)),
-    create: (input: OptionalUndefined<NoteInput>, options?: LinkIds) =>
+    create: (input: OptionalUndefined<NewNote>, options?: LinkIds) =>
       req<Note>("POST", `/api/notes${linkIds(options)}`, input),
     update: (id: string, patch: OptionalUndefined<NoteInput>, options?: IfMatch & LinkIds) =>
       req<Note>("PATCH", `${note(id)}${linkIds(options)}`, patch, ifMatching(options)),

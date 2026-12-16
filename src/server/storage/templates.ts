@@ -6,7 +6,7 @@ import type * as SqlClient from "effect/sql/SqlClient";
 import { Template } from "@/shared/domain";
 import { TEMPLATE_TAG } from "@/shared/templates";
 
-import { TemplateNotFound } from "./errors";
+import { AmbiguousTemplate, TemplateNotFound } from "./errors";
 import { ALIVE, StoredTags } from "./rows";
 import { run } from "./sql";
 
@@ -29,14 +29,20 @@ export const makeTemplates = (sql: SqlClient.SqlClient) => {
   return {
     /** Every live `kind:template` note, pinned first, then by title. */
     templates: all,
-    /** The template with this id, else the one with this exact title (any case); fails when none. */
+    /**
+     * The template with this id, else the one with this exact title (any case). Fails when none
+     * has it, and when several share the title: picking one for the caller would be a guess.
+     */
     template: (ref: string) =>
-      Effect.flatMap(all, (found) => {
+      Effect.gen(function* () {
+        const found = yield* all;
+        const byId = found.find((t) => t.id === ref.trim());
+        if (byId) return byId;
         const wanted = ref.trim().toLowerCase();
-        const hit =
-          found.find((t) => t.id === ref.trim()) ??
-          found.find((t) => t.title.trim().toLowerCase() === wanted);
-        return hit ? Effect.succeed(hit) : Effect.fail(new TemplateNotFound({ ref }));
+        const named = found.filter((t) => t.title.trim().toLowerCase() === wanted);
+        if (named.length > 1)
+          return yield* new AmbiguousTemplate({ ref, ids: named.map((t) => t.id) });
+        return named[0] ?? (yield* new TemplateNotFound({ ref }));
       }),
   };
 };

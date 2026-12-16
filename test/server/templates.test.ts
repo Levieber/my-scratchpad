@@ -137,4 +137,32 @@ describe("POST /api/notes with template", () => {
     expect(res.status).toBe(400);
     expect(((await res.json()) as { error: string }).error).toBe("invalidBody");
   });
+
+  test("refuses a title two templates share with ambiguousTemplate, naming their ids; an id still works", async () => {
+    const one = await create({ title: "Twin", body: "one", tags: ["kind:template"] });
+    const two = await create({ title: "twin", body: "two", tags: ["kind:template"] });
+    const res = await post({ template: "TWIN" });
+    expect(res.status).toBe(409);
+    const refused = (await res.json()) as { error: string; message: string };
+    expect(refused.error).toBe("ambiguousTemplate");
+    expect(refused.message).toContain(one.id);
+    expect(refused.message).toContain(two.id);
+    expect((await create({ template: two.id })).body).toBe("two");
+  });
+});
+
+describe("PATCH /api/notes/:id", () => {
+  test("refuses template and now: they only make a note", async () => {
+    const note = await create({ title: "Edited", body: "x" });
+    for (const extra of [{ template: "Daily" }, { now: NOW }]) {
+      const res = await api(`/api/notes/${note.id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ body: "y", ...extra }),
+      });
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as { error: string }).error).toBe("invalidBody");
+    }
+    expect(((await (await api(`/api/notes/${note.id}`)).json()) as Note).body).toBe("x");
+  });
 });

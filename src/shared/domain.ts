@@ -58,15 +58,21 @@ export const NoteInput = Schema.Struct({
   kind: Schema.optionalKey(LegacyKind),
   /** The page to put it under; null moves it to the top. Not itself, nor a page under it. */
   parent_id: Schema.optionalKey(Schema.NullOr(NoteId)),
-  /**
-   * Create only: a `kind:template` note's id or exact title (any case). The note is made from it,
-   * with `title`, `body` and `tags` given here replacing or joining the template's own.
-   */
-  template: Schema.optionalKey(Schema.String),
-  /** Create only, with `template`: the caller's clock as an ISO string, for `{{date}}` and `{{time}}`. */
-  now: Schema.optionalKey(Schema.String),
 });
 export type NoteInput = typeof NoteInput.Type;
+
+/** What `POST /api/notes` takes: a note's fields, or a template to make one from. */
+export const NewNote = Schema.Struct({
+  ...NoteInput.fields,
+  /**
+   * A `kind:template` note's id or exact title (any case). The note is made from it, with
+   * `title`, `body` and `tags` given here replacing or joining the template's own.
+   */
+  template: Schema.optionalKey(Schema.String),
+  /** With `template`: the caller's clock as an ISO string, for `{{date}}` and `{{time}}`. */
+  now: Schema.optionalKey(Schema.String),
+});
+export type NewNote = typeof NewNote.Type;
 
 /**
  * A note's content as of `updated_at`. Saves by one author close together are one revision, so an

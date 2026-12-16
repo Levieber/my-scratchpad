@@ -34,6 +34,11 @@ export class DatabaseUnavailable extends Schema.TaggedError<DatabaseUnavailable>
 export class TemplateNotFound extends Schema.TaggedError<TemplateNotFound>()("TemplateNotFound", {
   ref: Schema.String,
 }) {}
+/** More than one live template has this title, and the reference wasn't an id. */
+export class AmbiguousTemplate extends Schema.TaggedError<AmbiguousTemplate>()(
+  "AmbiguousTemplate",
+  { ref: Schema.String, ids: Schema.Array(Schema.String) },
+) {}
 export class ViewNotFound extends Schema.TaggedError<ViewNotFound>()("ViewNotFound", {
   id: Schema.String,
 }) {}

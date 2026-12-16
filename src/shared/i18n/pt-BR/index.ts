@@ -22,6 +22,7 @@ const errors: Dictionary["errors"] = {
     "O texto antigo de uma edição aparece mais de uma vez na nota; acrescente contexto ou envie replace_all: true",
   revisionNotFound: "Revisão não encontrada",
   activityNotFound: "Nenhum registro de atividade tem este id; nada foi mudado",
+  ambiguousTemplate: "Mais de um modelo tem esse título; use o id do que você quer",
   templateNotFound: "Nenhuma nota com kind:template tem esse id ou título",
   viewNotFound: "Visualização não encontrada",
   viewExists: "Já existe uma visualização com este nome",

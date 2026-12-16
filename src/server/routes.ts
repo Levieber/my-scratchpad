@@ -138,7 +138,7 @@ export const routes = (
           }),
           POST: Effect.gen(function* () {
             const req = yield* request;
-            const input = yield* readInput(req);
+            const input = yield* readInput(req, true);
             const { template: ref, now: given, ...rest } = input;
             // From a template: its title, body and tags, placeholders filled on the caller's clock.
             const made = ref === undefined ? rest : yield* fromTemplate(ref, given, rest);

@@ -85,6 +85,22 @@ const Note = {
   },
 };
 
+const NewNote = {
+  allOf: [{ $ref: "#/components/schemas/NoteInput" }],
+  type: "object",
+  properties: {
+    template: {
+      type: "string",
+      description: `the id, or the exact title in any case, of a note tagged \`${TEMPLATE_TAG}\`. The note is made from it: its title, body and tags (without \`${TEMPLATE_TAG}\`), with {{date}}, {{time}}, {{datetime}} and {{title}} filled in; a title or body given here replaces the template's, tags given here join its tags. 404 templateNotFound when no live template has it`,
+    },
+    now: {
+      type: "string",
+      description:
+        "With template: the caller's clock as an ISO 8601 date and time (2026-03-02T09:30:00-03:00), which {{date}} and {{time}} read as written. Defaults to the server's UTC time",
+    },
+  },
+};
+
 const NoteInput = {
   type: "object",
   properties: {
@@ -97,15 +113,6 @@ const NoteInput = {
     title: { type: "string", description: "Defaults to the first line of body" },
     body: { type: "string" },
     tags: { type: "array", items: { type: "string" } },
-    template: {
-      type: "string",
-      description: `Create only: the id, or the exact title in any case, of a note tagged \`${TEMPLATE_TAG}\`. The note is made from it: its title, body and tags (without \`${TEMPLATE_TAG}\`), with {{date}}, {{time}}, {{datetime}} and {{title}} filled in; a title or body given here replaces the template's, tags given here join its tags. 404 templateNotFound when no live template has it`,
-    },
-    now: {
-      type: "string",
-      description:
-        "Create only, with template: the caller's clock as an ISO 8601 date and time (2026-03-02T09:30:00-03:00), which {{date}} and {{time}} read as written. Defaults to the server's UTC time",
-    },
     kind: legacyKind,
     parent_id: {
       type: ["string", "null"],
@@ -1044,6 +1051,7 @@ export const openapi = {
     schemas: {
       Note,
       NoteInput,
+      NewNote,
       Revision,
       FullRevision,
       ActivityEntry,
@@ -1152,7 +1160,7 @@ export const openapi = {
         requestBody: {
           required: true,
           content: {
-            "application/json": { schema: { $ref: "#/components/schemas/NoteInput" } },
+            "application/json": { schema: { $ref: "#/components/schemas/NewNote" } },
             "text/plain": { schema: { type: "string" } },
           },
         },
@@ -1162,7 +1170,9 @@ export const openapi = {
             locationHeader("Path of the created note (`/api/notes/{id}`)"),
           ),
           404: error("templateNotFound: no live template has the id or title in template"),
-          409: error("A note with the given id exists (noteExists)"),
+          409: error(
+            "A note with the given id exists (noteExists), or several templates have the title in template (ambiguousTemplate): send the id",
+          ),
           415: unsupportedMediaType(["application/json", "text/plain"]),
         },
       },

@@ -21,13 +21,14 @@ import type {
   PinLimit,
   RevisionNotFound,
   ShareNotFound,
+  AmbiguousTemplate,
   TemplateNotFound,
   ViewExists,
   ViewInTrash,
   ViewNotFound,
 } from "@/server/storage/errors";
 import type { ListQuery } from "@/server/storage/notes";
-import { type Note, NoteInput } from "@/shared/domain";
+import { type Note, NewNote, NoteInput } from "@/shared/domain";
 import { ERROR_MESSAGES, type ErrorBody, type ErrorCode } from "@/shared/errors";
 import { NOTE_ID } from "@/shared/ids";
 import { isObject } from "@/shared/layouts";
@@ -68,6 +69,7 @@ export type Failure =
   | InvalidViewOptions
   | PinLimit
   | ShareNotFound
+  | AmbiguousTemplate
   | TemplateNotFound
   | DatabaseUnavailable;
 
@@ -162,19 +164,26 @@ const kindError = () =>
   );
 
 const decodeInput = Schema.decodeUnknownEffect(NoteInput);
+const decodeNew = Schema.decodeUnknownEffect(NewNote);
 
-export const readInput = (req: Request) =>
-  Effect.gen(function* () {
+export function readInput(req: Request, creating: true): Effect.Effect<NewNote, Failure>;
+export function readInput(req: Request, creating?: false): Effect.Effect<NoteInput, Failure>;
+export function readInput(req: Request, creating = false) {
+  return Effect.gen(function* () {
     yield* requireKnownType(req, NOTE_TYPES);
     // text/plain, curl -d default form encoding, or untyped is treated as the raw body.
     if (!isJsonType(mediaType(req)))
       return { body: yield* Effect.orDie(req.text) } satisfies NoteInput;
     const body = yield* parseJson(req);
+    // A template makes a note, so an edit naming one is a mistake, not something to ignore.
+    if (!creating && isObject(body) && ("template" in body || "now" in body))
+      return yield* refuse("invalidBody", 400, "template and now apply only when creating a note");
     // An unknown kind has its own code, so a client can tell it from a malformed body.
-    return yield* Effect.mapError(decodeInput(body), (error) =>
+    return yield* Effect.mapError(creating ? decodeNew(body) : decodeInput(body), (error) =>
       failedField(error) === "kind" ? kindError() : refuse("invalidBody", 400, inputProblem(error)),
     );
   });
+}
 
 /** `POST /api/notes/:id/replace`: `{ edits: [{ old, new, replace_all? }, …] }`, at least one. */
 export const readEdits = (req: Request) =>

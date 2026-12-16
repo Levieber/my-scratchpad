@@ -142,6 +142,10 @@ describe("compiled pad", () => {
       body: `Held ${today}`,
       tags: ["daily", "extra"],
     });
+    await run(["add", "x", "--title", "Standup {{date}}", "--tag", "kind:template"]);
+    const twin = await run(["add", "--template", "standup {{date}}"]);
+    expect(twin.code).not.toBe(0);
+    expect(twin.err).toContain("More than one template");
     const missing = await run(["add", "--template", "nope"]);
     expect(missing.code).not.toBe(0);
     const budget = JSON.parse(
