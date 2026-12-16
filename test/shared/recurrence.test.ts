@@ -3,7 +3,13 @@ import { describe, expect, test } from "bun:test";
 import { law } from "@test/laws";
 import * as fc from "fast-check";
 
-import { nextOccurrence, nextOnOrAfter, parseCycle, printCycle } from "@/shared/recurrence";
+import {
+  endedSchedule,
+  nextOccurrence,
+  nextOnOrAfter,
+  parseCycle,
+  printCycle,
+} from "@/shared/recurrence";
 
 describe("cycles", () => {
   test("names and counts parse, and print back", () => {
@@ -75,4 +81,19 @@ law("a step of a cycle is strictly later, and a month step lands the right numbe
       expect(days).toBe(cycle.every * (cycle.unit === "w" ? 7 : 1));
     }
   },
+});
+
+describe("endedSchedule", () => {
+  test("a template with every: and until: but no next: has ended; nothing else has", () => {
+    const ended = endedSchedule(["kind:template", "every:monthly", "until:2027-01-01"]);
+    expect(ended).toEqual({ cycle: { every: 1, unit: "m" }, until: "2027-01-01" });
+    // Still running, no end, not a template, or not readable: no ended schedule.
+    expect(
+      endedSchedule(["kind:template", "every:monthly", "until:2027-01-01", "next:2026-12-01"]),
+    ).toBeNull();
+    expect(endedSchedule(["kind:template", "every:monthly"])).toBeNull();
+    expect(endedSchedule(["every:monthly", "until:2027-01-01"])).toBeNull();
+    expect(endedSchedule(["kind:template", "every:fortnightly", "until:2027-01-01"])).toBeNull();
+    expect(endedSchedule(["kind:template", "every:daily", "until:soon"])).toBeNull();
+  });
 });

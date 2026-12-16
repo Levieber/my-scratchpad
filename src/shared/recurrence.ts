@@ -6,6 +6,8 @@
  * back to it: Jan 31 + 1 month is Feb 28, and stepping on from there with the anchor gives Mar 31.
  */
 
+import { rawValue } from "./properties";
+
 export type Cycle = { every: number; unit: "d" | "w" | "m" | "y" };
 
 const NAMED: Record<string, Cycle> = {
@@ -67,4 +69,18 @@ export function nextOnOrAfter(start: string, cycle: Cycle, from: string): string
   let at: string | null = start;
   for (let i = 0; at && at < from && i < 10_000; i += 1) at = nextOccurrence(at, cycle, anchor);
   return at && at >= from ? at : null;
+}
+
+/**
+ * The schedule a template once had and has finished: a readable `every:` and `until:` but no
+ * `next:` (the server removes `next:` once the following date would pass `until:`). Null for any
+ * other note, and for a schedule still running. A client says so instead of showing nothing.
+ */
+export function endedSchedule(tags: readonly string[]): { cycle: Cycle; until: string } | null {
+  if (!tags.includes("kind:template")) return null;
+  const cycle = parseCycle(rawValue(tags, "every") ?? "");
+  const until = rawValue(tags, "until");
+  const next = rawValue(tags, "next");
+  if (!cycle || until === null || !isDate(until)) return null;
+  return next !== null && isDate(next) ? null : { cycle, until };
 }

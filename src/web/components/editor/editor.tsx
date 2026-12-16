@@ -97,7 +97,7 @@ function NoteForm() {
                 <TabsTrigger value="write">{t.editor.write}</TabsTrigger>
               </TabsList>
             </div>
-            {current && <NoteSchedule key={current.id} id={current.id} />}
+            {current && <NoteSchedule key={current.id} id={current.id} tags={current.tags} />}
             <TabsContent value={mode} className="flex min-h-0 flex-col rounded-b-lg focus-ring">
               <NoteEditor
                 mode={mode}

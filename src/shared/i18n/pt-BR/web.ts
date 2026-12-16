@@ -590,6 +590,7 @@ export const web: typeof en = {
     everyYears: (n) => `a cada ${n} anos`,
     line: (cycle, next, target) =>
       `Repete ${cycle}, próxima nota em ${next}${target ? `, em ${target}` : ""}`,
+    ended: (cycle, until) => `Repetiu ${cycle} até ${until}: esta recorrência terminou`,
     problem: "O into: não nomeia nenhuma página ativa, então nenhuma nota é criada até que nomeie",
     createNow: "Criar agora",
     skipNext: "Pular a próxima",

@@ -56,6 +56,19 @@ describeE2E("recurring notes", () => {
     ]);
   });
 
+  test("a schedule that has run past its until: says it has ended", async () => {
+    await app.api.create({
+      title: "Old sub",
+      body: "x",
+      tags: ["kind:template", "every:monthly", "until:2020-06-01"],
+    });
+    const page = await app.open(1280, "/notes");
+    await openNote(page, "Old sub");
+    const line = page.getByRole("region", { name: "Recurring schedule" });
+    await line.getByText(/Repeated monthly until .*2020: this schedule has ended/).waitFor();
+    expect(await line.getByRole("button").count()).toBe(0);
+  });
+
   test("on a phone the line wraps and the page doesn't scroll sideways", async () => {
     await app.api.create({
       title: "Rent {{date}}",

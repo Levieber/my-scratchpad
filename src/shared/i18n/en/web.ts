@@ -589,6 +589,8 @@ export const web = {
     everyYears: (n: number) => `every ${n} years`,
     line: (cycle: string, next: string, target: string | null) =>
       `Repeats ${cycle}, next note ${next}${target ? `, under ${target}` : ""}`,
+    ended: (cycle: string, until: string) =>
+      `Repeated ${cycle} until ${until}: this schedule has ended`,
     problem: "Its into: names no live page, so no note is made until it does",
     createNow: "Create now",
     skipNext: "Skip next",

@@ -3,7 +3,7 @@
 // is ordinary properties (every:, next:, until:, tz:, into:), edited in the Properties drawer.
 import { RepeatIcon } from "lucide-react";
 
-import { type Cycle, parseCycle } from "@/shared/recurrence";
+import { type Cycle, endedSchedule, parseCycle } from "@/shared/recurrence";
 import { Button } from "@/web/components/shell/button";
 import { useUnsyncedIds } from "@/web/hooks/pending.hook";
 import { useScheduleActions, useScheduleOf } from "@/web/hooks/recurring.hook";
@@ -35,12 +35,26 @@ const cycleText = ({ every, unit }: Cycle) =>
       }[unit](every);
 
 /** The schedule line of the note `id`; nothing for a note that isn't a recurring template. */
-export function NoteSchedule({ id }: { id: string }) {
+export function NoteSchedule({ id, tags }: { id: string; tags: readonly string[] }) {
   const rule = useScheduleOf(id);
   // A note the server hasn't seen yet has no schedule to act on.
   const unsynced = useUnsyncedIds().has(id);
   const { createNow, skipNext, pending } = useScheduleActions(id);
-  if (!rule) return null;
+  if (!rule) {
+    const ended = endedSchedule(tags);
+    return ended ? (
+      <section
+        data-slot="pad-note-schedule"
+        aria-label={t.recurring.label}
+        className="flex items-center gap-x-3 border-b border-border bg-muted/40 px-5 py-2 text-sm text-muted-foreground max-wide:px-3"
+      >
+        <RepeatIcon aria-hidden="true" className="size-3.5 flex-none" />
+        <span className="min-w-0 wrap-anywhere">
+          {t.recurring.ended(cycleText(ended.cycle), day(ended.until))}
+        </span>
+      </section>
+    ) : null;
+  }
   const cycle = parseCycle(rule.cycle);
   return (
     <section
