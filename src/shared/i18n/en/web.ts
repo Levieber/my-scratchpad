@@ -286,8 +286,8 @@ export const web = {
     statRegion: (label: string) => `Stat: ${label}`,
     totalRegion: (label: string) => `Total: ${label}`,
     progressRegion: (label: string) => `Goal: ${label}`,
-    progressOf: (current: string, target: string) => `${current} of ${target}`,
-    progressNoTarget: "No target to compare with",
+    progressOf: (current: string, target: string, percent: string) =>
+      `${current} of ${target}, ${percent}`,
     rowRegion: "Component row",
     formRegion: "Form",
     formAdd: "Add",
