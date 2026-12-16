@@ -1,13 +1,13 @@
 import { formulaOf, type PadProgressData, PROGRESS_TOTALS } from "@/shared/components";
 import { formatResult, type FormulaResult, type TotalsAnswer } from "@/shared/formula";
+import { CARD_SURFACE } from "@/web/components/notes/card-surface";
 import { useNoteInputs } from "@/web/components/notes/note-inputs";
 import { useProgress } from "@/web/hooks/totals.hook";
 import type { SharedNote } from "@/web/lib/api";
 import { locale, t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
-const CARD =
-  "flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-background px-4 py-3 text-left text-base/normal";
+const CARD = cn(CARD_SURFACE, "flex-col gap-2 text-left");
 
 const figure = (result: FormulaResult | undefined) => (result ? formatResult(result, locale) : "—");
 

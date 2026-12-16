@@ -1,5 +1,6 @@
 import type { PadTotalData } from "@/shared/components";
 import { type TotalsAnswer } from "@/shared/formula";
+import { CARD_SURFACE } from "@/web/components/notes/card-surface";
 import { useNoteInputs } from "@/web/components/notes/note-inputs";
 import { TotalsList } from "@/web/components/notes/totals-line";
 import { useTotalCard } from "@/web/hooks/totals.hook";
@@ -8,8 +9,7 @@ import { locale, t } from "@/web/lib/lang";
 import { parseGroupLabel } from "@/web/lib/total-groups";
 import { cn } from "@/web/lib/utils";
 
-const CARD =
-  "flex min-w-0 flex-col gap-1.5 rounded-lg border border-border bg-background px-4 py-3 text-left text-base/normal";
+const CARD = cn(CARD_SURFACE, "flex-col gap-1.5 text-left");
 
 function CardBody({
   heading,

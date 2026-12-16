@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import type { PadHistoryData } from "@/shared/components";
 import { isRise } from "@/shared/property-history";
+import { CARD_SURFACE } from "@/web/components/notes/card-surface";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
 import { usePropertyHistory } from "@/web/hooks/property-history.hook";
 import type { SharedNote } from "@/web/lib/api";
@@ -12,8 +13,7 @@ import { formatValue, propertyLabel } from "@/web/lib/view-properties";
 
 type Row = { value: string | null; delta: string | null; date: string; author?: string };
 
-const CARD =
-  "@container flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-background px-4 py-3 text-left text-base/normal";
+const CARD = cn(CARD_SURFACE, "@container flex-col gap-2 text-left");
 
 // A narrow card (a phone, a column of a row) sets each change in two lines: date and value, then
 // change and author.

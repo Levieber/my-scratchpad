@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { PadFormData } from "@/shared/components";
 import { defaultAnswers, type FormField as Question, type FormIssue } from "@/shared/forms";
 import { currencyCodes } from "@/shared/properties";
+import { CARD_SURFACE } from "@/web/components/notes/card-surface";
 import { Button } from "@/web/components/shell/button";
 import { DateField } from "@/web/components/shell/date-field";
 import { FormField } from "@/web/components/shell/form-field";
@@ -13,6 +14,7 @@ import { openNote } from "@/web/hooks/editor.hook";
 import { formToday, submitForm } from "@/web/hooks/form.hook";
 import { lastCurrency, rememberCurrency } from "@/web/lib/editor-prefs";
 import { t } from "@/web/lib/lang";
+import { cn } from "@/web/lib/utils";
 
 const answerOf = (code: string, typed: string) => (typed.trim() ? `${code}-${typed.trim()}` : "");
 
@@ -155,7 +157,7 @@ export function FormCard({
         e.preventDefault();
         void submit();
       }}
-      className={`flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-background px-4 py-3 text-base/normal ${nested ? "" : "my-3"}`}
+      className={cn(CARD_SURFACE, "flex-col gap-3", !nested && "my-3")}
     >
       <div className="grid grid-cols-1 gap-3 wide:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]">
         {form.fields.map((field) => (
