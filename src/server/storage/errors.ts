@@ -44,6 +44,11 @@ export class RecurringNotFound extends Schema.TaggedError<RecurringNotFound>()(
   "RecurringNotFound",
   { id: Schema.String },
 ) {}
+/** `into:` names no live page, so a note made now would have nowhere to go. */
+export class RecurringTargetMissing extends Schema.TaggedError<RecurringTargetMissing>()(
+  "RecurringTargetMissing",
+  { id: Schema.String, into: Schema.String },
+) {}
 export class ViewNotFound extends Schema.TaggedError<ViewNotFound>()("ViewNotFound", {
   id: Schema.String,
 }) {}

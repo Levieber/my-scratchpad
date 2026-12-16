@@ -21,6 +21,8 @@ export const ERROR_MESSAGES = {
     "More than one template has this title; use the id of the one you mean (the list of templates has them)",
   recurringNotFound:
     "No live template has a readable every: cycle and next: date, so it is not a recurring note",
+  recurringTargetMissing:
+    "The recurring note's into: names no live page, so there is nowhere to make the note",
   noteExists: "A note with this id already exists",
   noteChanged: "The note changed since the version in If-Match; fetch it and merge",
   matchNotFound: "An edit's old text isn't in the note; nothing was changed",

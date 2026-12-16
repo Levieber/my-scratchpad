@@ -97,6 +97,7 @@ export const keys = {
   pins: [server, "pins"] as const,
   spaces: [server, "spaces"] as const,
   templates: [server, "templates"] as const,
+  recurring: [server, "recurring"] as const,
   shares: [server, "shares"] as const,
   /** Recently deleted. */
   trash: [server, "trash"] as const,

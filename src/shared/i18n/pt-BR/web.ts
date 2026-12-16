@@ -578,6 +578,25 @@ export const web: typeof en = {
     inOrder: (name: string, descending: boolean) =>
       `${name}, ${descending ? "decrescente" : "crescente"}`,
   },
+  recurring: {
+    label: "Agenda de recorrência",
+    daily: "diariamente",
+    weekly: "semanalmente",
+    monthly: "mensalmente",
+    yearly: "anualmente",
+    everyDays: (n) => `a cada ${n} dias`,
+    everyWeeks: (n) => `a cada ${n} semanas`,
+    everyMonths: (n) => `a cada ${n} meses`,
+    everyYears: (n) => `a cada ${n} anos`,
+    line: (cycle, next, target) =>
+      `Repete ${cycle}, próxima nota em ${next}${target ? `, em ${target}` : ""}`,
+    problem: "O into: não nomeia nenhuma página ativa, então nenhuma nota é criada até que nomeie",
+    createNow: "Criar agora",
+    skipNext: "Pular a próxima",
+    made: (title) => `Criada "${title}"`,
+    skipped: (next) =>
+      next ? `Pulada: próxima nota em ${next}` : "Pulada: a recorrência terminou",
+  },
   properties: {
     show: "Propriedades",
     showCount: (n) => (n === 1 ? "1 propriedade" : `${n} propriedades`),

@@ -24,6 +24,7 @@ import type {
   AmbiguousTemplate,
   TemplateNotFound,
   RecurringNotFound,
+  RecurringTargetMissing,
   ViewExists,
   ViewInTrash,
   ViewNotFound,
@@ -73,6 +74,7 @@ export type Failure =
   | AmbiguousTemplate
   | TemplateNotFound
   | RecurringNotFound
+  | RecurringTargetMissing
   | DatabaseUnavailable;
 
 export const refuse = (

@@ -39,6 +39,14 @@ export const recurring = Command.make(
       }, reported),
     ).pipe(Command.withDescription("Make the notes that are due now")),
     Command.make(
+      "now",
+      { id },
+      Effect.fn(function* (a) {
+        const { created } = yield* (yield* Client).runRecurringNow(a.id);
+        yield* out({ created }, () => created.map(line).join("\n"));
+      }, reported),
+    ).pipe(Command.withDescription("Make a recurring note's next note now, whatever the day")),
+    Command.make(
       "skip",
       { id },
       Effect.fn(function* (a) {

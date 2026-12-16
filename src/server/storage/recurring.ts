@@ -11,7 +11,7 @@ import { dayIn, isTimeZone, propertyOf, rawValue } from "@/shared/properties";
 import { type Cycle, nextOccurrence, parseCycle, printCycle } from "@/shared/recurrence";
 import { renderTemplate } from "@/shared/templates";
 
-import { RecurringNotFound } from "./errors";
+import { RecurringNotFound, RecurringTargetMissing } from "./errors";
 import type { makeNotes } from "./notes";
 import { ALIVE } from "./rows";
 import { run } from "./sql";
@@ -121,6 +121,36 @@ export const makeRecurring = (
     }));
 
   /**
+   * The note `rule`'s `next` is for, under `target`, and `next` moved on: the note is the
+   * schedule's, the template's revision `templateAuthor`'s. The caller holds the transaction.
+   */
+  const make = (rule: Parsed, target: { id: string } | null, templateAuthor: string) =>
+    Effect.gen(function* () {
+      const rendered = renderTemplate(rule.note, `${rule.next}T00:00`);
+      const stampsDate =
+        rawValue(rule.note.tags, "date") !== null ||
+        /\{\{\s*date\s*\}\}/.test(rule.note.title + rule.note.body);
+      const tags = [
+        ...rendered.tags.filter((t) => {
+          const name = propertyOf(t)?.name;
+          return (
+            !(RULE_PROPERTIES as readonly (string | undefined)[]).includes(name) &&
+            !(stampsDate && name === "date")
+          );
+        }),
+        ...(stampsDate ? [`date:${rule.next}`] : []),
+      ];
+      const made = yield* notes.create(
+        { title: rendered.title, body: rendered.body, tags, parent_id: target?.id ?? null },
+        SCHEDULE_AUTHOR,
+      );
+      yield* notes.update(rule.note.id, { tags: advance(rule) }, templateAuthor, undefined, {
+        fold: false,
+      });
+      return made;
+    });
+
+  /**
    * One step of a rule, in one transaction and read again inside it, so two runs at once make one
    * note. Makes the note when `next` has come (and `until` hasn't passed); undefined otherwise.
    */
@@ -140,28 +170,7 @@ export const makeRecurring = (
           );
           return undefined;
         }
-        const rendered = renderTemplate(rule.note, `${rule.next}T00:00`);
-        const stampsDate =
-          rawValue(rule.note.tags, "date") !== null ||
-          /\{\{\s*date\s*\}\}/.test(rule.note.title + rule.note.body);
-        const tags = [
-          ...rendered.tags.filter((t) => {
-            const name = propertyOf(t)?.name;
-            return (
-              !(RULE_PROPERTIES as readonly (string | undefined)[]).includes(name) &&
-              !(stampsDate && name === "date")
-            );
-          }),
-          ...(stampsDate ? [`date:${rule.next}`] : []),
-        ];
-        const made = yield* notes.create(
-          { title: rendered.title, body: rendered.body, tags, parent_id: target?.id ?? null },
-          SCHEDULE_AUTHOR,
-        );
-        yield* notes.update(id, { tags: advance(rule) }, SCHEDULE_AUTHOR, undefined, {
-          fold: false,
-        });
-        return made;
+        return yield* make(rule, target, SCHEDULE_AUTHOR);
       }).pipe(sql.withTransaction),
     );
 
@@ -185,6 +194,24 @@ export const makeRecurring = (
         }
         return made;
       }).pipe(run),
+
+    /**
+     * Makes the note `next` is for now, whatever the day, and moves `next` on: "Create now". The
+     * note is the schedule's; the template's revision is `author`'s. Refused when `into:` names no
+     * live page, since the note has nowhere to go.
+     */
+    runRecurringNow: (id: string, author: string) =>
+      run(
+        Effect.gen(function* () {
+          const found = yield* Effect.option(notes.get(id));
+          const rule = found._tag === "Some" ? parse(found.value) : null;
+          if (!rule) return yield* new RecurringNotFound({ id });
+          const target = yield* targetOf(rule);
+          const into = rawValue(rule.note.tags, "into");
+          if (!target && into !== null) return yield* new RecurringTargetMissing({ id, into });
+          return yield* make(rule, target, author);
+        }).pipe(sql.withTransaction),
+      ),
 
     /** Moves `next` one cycle on without making a note, as `author`. */
     skipRecurring: (id: string, author: string) =>

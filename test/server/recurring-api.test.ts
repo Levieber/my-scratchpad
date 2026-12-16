@@ -65,6 +65,18 @@ describe("recurring notes API", () => {
     expect(((await skipped.json()) as Note).tags).toContain("next:2999-01-08");
   });
 
+  test("create now makes one note; refused as 409 when into: is nowhere", async () => {
+    const tpl = await template(["every:weekly", "next:2999-01-01"]);
+    const res = await post(`/api/recurring/${tpl.id}/run`, undefined, "ana");
+    expect(res.status).toBe(200);
+    const { created } = (await res.json()) as { created: Note[] };
+    expect(created.map((n) => n.title)).toEqual(["Pay 2999-01-01"]);
+    const lost = await template(["every:weekly", "next:2999-01-01", "into:nowhere-at-all"]);
+    const refused = await post(`/api/recurring/${lost.id}/run`);
+    expect(refused.status).toBe(409);
+    expect(((await refused.json()) as { error: string }).error).toBe("recurringTargetMissing");
+  });
+
   test("skipping a note that is not a rule is 404 recurringNotFound", async () => {
     const plain = (await (await post("/api/notes", { body: "plain" })).json()) as Note;
     const res = await post(`/api/recurring/${plain.id}/skip`);

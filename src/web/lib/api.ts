@@ -9,6 +9,7 @@ import type {
   NoteDiff,
   NoteInput,
   NewView,
+  RecurringRule,
   ResolvedLink,
   Revision,
   Share,
@@ -39,6 +40,7 @@ export type {
   Note,
   NoteDiff,
   NoteInput,
+  RecurringRule,
   ResolvedLink,
   RevertResult,
   Revision,
@@ -172,6 +174,11 @@ export const api = {
   pins: () => req<Note[]>("GET", "/api/pins"),
   spaces: () => req<Space[]>("GET", "/api/spaces"),
   templates: () => req<Template[]>("GET", "/api/templates"),
+  recurring: () => req<RecurringRule[]>("GET", "/api/recurring"),
+  /** The note a recurring note's `next` is for, made now; `next` moves on. */
+  runRecurringNow: (id: string) => req<{ created: Note[] }>("POST", `/api/recurring/${id}/run`),
+  /** Moves a recurring note's `next` one cycle on without making a note; answers the template. */
+  skipRecurring: (id: string) => req<Note>("POST", `/api/recurring/${id}/skip`),
   pin: (id: string) => req<void>("PUT", `/api/pins/${id}`),
   unpin: (id: string) => req<void>("DELETE", `/api/pins/${id}`),
   shares: () => req<Share[]>("GET", "/api/shares"),

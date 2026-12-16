@@ -2000,6 +2000,28 @@ export const openapi = {
         },
       },
     },
+    "/api/recurring/{id}/run": {
+      parameters: [idParam],
+      post: {
+        operationId: "runRecurringNow",
+        summary:
+          "Make the note this recurring note's next is for now, whatever the day, and move next on (\"Create now\"). The note is authored `schedule`; the template's revision is the caller's, of its own",
+        responses: {
+          200: {
+            description: "The note made",
+            ...json({
+              type: "object",
+              required: ["created"],
+              properties: {
+                created: { type: "array", items: { $ref: "#/components/schemas/Note" } },
+              },
+            }),
+          },
+          404: error("recurringNotFound: the note isn't a live template with every: and next:"),
+          409: error("recurringTargetMissing: its into: names no live page"),
+        },
+      },
+    },
     "/api/recurring/{id}/skip": {
       parameters: [idParam],
       post: {

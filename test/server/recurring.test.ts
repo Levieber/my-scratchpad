@@ -227,6 +227,31 @@ describe("listing and skipping", () => {
     expect(await store((s) => s.runRecurring("UTC"))).toEqual([]);
   });
 
+  test("create now makes the next note whatever the day, as the schedule, the revision the caller's", async () => {
+    const { store } = await clocked();
+    const tpl = await store((s) => s.create(rule(["every:monthly", "next:2026-06-01"])));
+    const made = await store((s) => s.runRecurringNow(tpl.id, "ana"));
+    expect(made).toMatchObject({ title: "Rent 2026-06-01", author: "schedule" });
+    const after = await store((s) => s.get(tpl.id));
+    expect(after.tags).toContain("next:2026-07-01");
+    expect((await store((s) => s.revisions(tpl.id)))[0]!.author).toBe("ana");
+    const plain = await store((s) => s.create({ title: "x", body: "y" }));
+    expect((await store((s) => Effect.flip(s.runRecurringNow(plain.id, "ana"))))._tag).toBe(
+      "RecurringNotFound",
+    );
+  });
+
+  test("create now is refused, making nothing, when into: names no live page", async () => {
+    const { store } = await clocked();
+    const tpl = await store((s) =>
+      s.create(rule(["every:monthly", "next:2026-06-01", "into:nowhere"])),
+    );
+    expect((await store((s) => Effect.flip(s.runRecurringNow(tpl.id, "ana"))))._tag).toBe(
+      "RecurringTargetMissing",
+    );
+    expect((await store((s) => s.get(tpl.id))).tags).toContain("next:2026-06-01");
+  });
+
   test("skip past until ends the rule; a note that isn't a rule is recurringNotFound", async () => {
     const { store } = await clocked();
     const tpl = await store((s) =>

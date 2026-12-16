@@ -494,6 +494,14 @@ export const routes = (
           POST: Effect.map(store.runRecurring(timeZone), (created) => json({ created })),
         }),
 
+        resource("/api/recurring/:id/run", {
+          POST: Effect.gen(function* () {
+            const req = yield* request;
+            const made = yield* store.runRecurringNow(yield* routeId, authorOf(req));
+            return json({ created: [made] });
+          }),
+        }),
+
         resource("/api/recurring/:id/skip", {
           POST: Effect.gen(function* () {
             const req = yield* request;

@@ -577,6 +577,25 @@ export const web = {
     inOrder: (name: string, descending: boolean) =>
       `${name}, ${descending ? "descending" : "ascending"}`,
   },
+  recurring: {
+    label: "Recurring schedule",
+    daily: "daily",
+    weekly: "weekly",
+    monthly: "monthly",
+    yearly: "yearly",
+    everyDays: (n: number) => `every ${n} days`,
+    everyWeeks: (n: number) => `every ${n} weeks`,
+    everyMonths: (n: number) => `every ${n} months`,
+    everyYears: (n: number) => `every ${n} years`,
+    line: (cycle: string, next: string, target: string | null) =>
+      `Repeats ${cycle}, next note ${next}${target ? `, under ${target}` : ""}`,
+    problem: "Its into: names no live page, so no note is made until it does",
+    createNow: "Create now",
+    skipNext: "Skip next",
+    made: (title: string) => `Made "${title}"`,
+    skipped: (next: string | null) =>
+      next ? `Skipped: next note ${next}` : "Skipped: it has ended",
+  },
   properties: {
     show: "Properties",
     showCount: (n: number) => (n === 1 ? "1 property" : `${n} properties`),

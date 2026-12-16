@@ -1,6 +1,5 @@
 import type { ComponentType } from "react";
 
-import { RecurringPrototype } from "./recurring";
 import { type PrototypeProps, StarterPrototype } from "./starter";
 
 export type PrototypeEntry = {
@@ -28,12 +27,6 @@ export const PROTOTYPES: readonly PrototypeEntry[] = [
     description:
       "Reference screen built with real shell/ components, Warm Notebook tokens, and sample data.",
     Component: StarterPrototype,
-  },
-  {
-    slug: "recurring",
-    title: "Recurring notes",
-    description: "A template note's Recurring section: next date, Create now and Skip next.",
-    Component: RecurringPrototype,
   },
 ];
 

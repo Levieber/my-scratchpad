@@ -266,6 +266,9 @@ const make = Effect.fnUntraced(function* ({
     recurring: () => req<RecurringRule[]>("GET", "/api/recurring"),
     /** Makes the notes that are due now. */
     runRecurring: () => req<{ created: Note[] }>("POST", "/api/recurring/run"),
+    /** Makes one recurring note's next note now, whatever the day. */
+    runRecurringNow: (id: string) =>
+      req<{ created: Note[] }>("POST", `/api/recurring/${encodeURIComponent(id)}/run`),
     /** Moves a recurring note's `next:` one cycle on without making a note. */
     skipRecurring: (id: string) =>
       req<Note>("POST", `/api/recurring/${encodeURIComponent(id)}/skip`),

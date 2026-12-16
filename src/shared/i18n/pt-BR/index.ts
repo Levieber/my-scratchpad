@@ -25,6 +25,8 @@ const errors: Dictionary["errors"] = {
   ambiguousTemplate: "Mais de um modelo tem esse título; use o id do que você quer",
   recurringNotFound:
     "Nenhum modelo ativo tem um every: (ciclo) e um next: (data) legíveis, então não é uma nota recorrente",
+  recurringTargetMissing:
+    "O into: da nota recorrente não nomeia nenhuma página ativa, então não há onde criar a nota",
   templateNotFound: "Nenhuma nota com kind:template tem esse id ou título",
   viewNotFound: "Visualização não encontrada",
   viewExists: "Já existe uma visualização com este nome",
