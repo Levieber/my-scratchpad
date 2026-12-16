@@ -1,4 +1,4 @@
-// A note's role (a Space, a page of records) is a `kind:<role>` property, so an ordinary tag
+// A note's role (a Space, a page of records, a template) is a `kind:<role>` property, so an ordinary tag
 // a person already uses never changes what the app shows. One list, so every client and the
 // properties drawer agree on the roles.
 import type { PropertyUse } from "./properties";
@@ -7,7 +7,7 @@ import type { PropertyUse } from "./properties";
 export const KIND = "kind";
 
 /** The roles a note can have, in the order suggested. */
-export const ROLES = ["space", "records"] as const;
+export const ROLES = ["space", "records", "template"] as const;
 
 export type Role = (typeof ROLES)[number];
 
@@ -17,6 +17,12 @@ export const roleTag = (role: Role) => `${KIND}:${role}`;
 /** Whether `tags` give a note `role` (tags are stored lower case; a stray capital still counts). */
 export const hasRole = (tags: readonly string[], role: Role) =>
   tags.some((t) => t.toLowerCase() === roleTag(role));
+
+/** `tags` with `role` on or off, every other tag kept as it was. */
+export const withRole = (tags: readonly string[], role: Role, on: boolean) => [
+  ...tags.filter((t) => t.toLowerCase() !== roleTag(role)),
+  ...(on ? [roleTag(role)] : []),
+];
 
 /** The properties in use with `kind` always among them, its roles suggested first as values. */
 export function withRoles(known: readonly PropertyUse[]): PropertyUse[] {

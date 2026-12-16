@@ -52,6 +52,15 @@ export const resourceWith = (token: Redacted.Redacted | undefined) => {
           ),
         ActivityNotFound: () => Effect.succeed(errorJson("activityNotFound", 404)),
         RevisionNotFound: () => Effect.succeed(errorJson("revisionNotFound", 404)),
+        AmbiguousTemplate: (e) =>
+          Effect.succeed(
+            errorJson(
+              "ambiguousTemplate",
+              409,
+              `More than one template is titled "${e.ref}": use the id of the one you mean (${e.ids.join(", ")})`,
+            ),
+          ),
+        TemplateNotFound: () => Effect.succeed(errorJson("templateNotFound", 404)),
         ViewNotFound: () => Effect.succeed(errorJson("viewNotFound", 404)),
         ViewExists: () => Effect.succeed(errorJson("viewExists", 409)),
         ViewInTrash: () => Effect.succeed(errorJson("viewNameInTrash", 409)),

@@ -282,7 +282,7 @@ describeE2E("a busy workspace", () => {
       const places = shown.locator("[data-slot=pad-rail-groups]");
       const overflows = () => places.evaluate((el) => el.scrollHeight - el.clientHeight);
       const fixed = [
-        shown.getByRole("button", { name: "New" }),
+        shown.getByRole("button", { name: "New", exact: true }),
         shown.getByRole("combobox", { name: "Search" }),
         shown.getByRole("link", { name: "Home", exact: true }),
         shown.getByRole("link", { name: "Shared", exact: true }),

@@ -11,6 +11,7 @@ import { add, append, edit, replace, rm, set, show } from "./notes";
 import { pin, pins, unpin } from "./pins";
 import { share, shares, unshare } from "./shares";
 import { spaces } from "./spaces";
+import { templates } from "./templates";
 import { exportCmd, importCmd } from "./transfer";
 import { trash } from "./trash";
 import { update } from "./update";
@@ -45,6 +46,7 @@ export const commands = [
   form,
   views,
   spaces,
+  templates,
   status,
   login,
   logout,

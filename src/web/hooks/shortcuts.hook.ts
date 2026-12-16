@@ -32,7 +32,7 @@ export function useShortcuts() {
     const shared = [p.get("title"), p.get("text"), p.get("url")].filter(Boolean).join("\n");
     if (shared) {
       replaceToNotes();
-      void session.share(shared);
+      void session.createSaved(shared);
     }
     return () => {
       document.removeEventListener("keydown", onKey);

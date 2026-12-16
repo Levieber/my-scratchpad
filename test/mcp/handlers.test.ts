@@ -146,6 +146,24 @@ describe("MCP handlers (in-process)", () => {
         checklist: null,
       }),
     );
+
+    const template = (await call("scratchpad_create", {
+      title: "Weekly {{date}}",
+      body: "Week of {{date}}",
+      tags: ["kind:template", "weekly"],
+    })) as Note;
+    expect(await call("scratchpad_templates")).toContainEqual(
+      expect.objectContaining({ id: template.id, title: "Weekly {{date}}" }),
+    );
+    const made = (await call("scratchpad_create", {
+      template: template.id,
+      now: "2026-03-02T23:30:00-03:00",
+    })) as Note;
+    expect(made).toMatchObject({
+      title: "Weekly 2026-03-02",
+      body: "Week of 2026-03-02",
+      tags: ["weekly"],
+    });
   });
 
   test("search compares, sorts and reads relative dates in the time zone given", async () => {

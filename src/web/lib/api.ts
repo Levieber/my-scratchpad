@@ -16,6 +16,7 @@ import type {
   SharePreview,
   ShareResult,
   Space,
+  Template,
   View,
   ViewPatch,
 } from "@/shared/domain";
@@ -45,6 +46,7 @@ export type {
   SharedNote,
   SharePreview,
   Space,
+  Template,
   Trash,
   View,
   ViewPatch,
@@ -169,6 +171,7 @@ export const api = {
   purgeView: (id: string) => req<void>("DELETE", `/api/trash/views/${id}`),
   pins: () => req<Note[]>("GET", "/api/pins"),
   spaces: () => req<Space[]>("GET", "/api/spaces"),
+  templates: () => req<Template[]>("GET", "/api/templates"),
   pin: (id: string) => req<void>("PUT", `/api/pins/${id}`),
   unpin: (id: string) => req<void>("DELETE", `/api/pins/${id}`),
   shares: () => req<Share[]>("GET", "/api/shares"),

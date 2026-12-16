@@ -96,6 +96,7 @@ export const keys = {
   views: [server, "views"] as const,
   pins: [server, "pins"] as const,
   spaces: [server, "spaces"] as const,
+  templates: [server, "templates"] as const,
   shares: [server, "shares"] as const,
   /** Recently deleted. */
   trash: [server, "trash"] as const,
@@ -169,6 +170,7 @@ export const refetchNotes = () =>
       keys.views,
       keys.pins,
       keys.spaces,
+      keys.templates,
       keys.trash,
       keys.activity,
     ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),

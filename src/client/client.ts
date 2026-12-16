@@ -21,6 +21,7 @@ import type {
   ListedNote,
   Note,
   NoteDiff,
+  NewNote,
   NoteInput,
   ResolvedLink,
   Revision,
@@ -28,6 +29,7 @@ import type {
   SharePreview,
   ShareResult,
   Space,
+  Template,
   Tag,
   View,
   ViewPatch,
@@ -219,7 +221,7 @@ const make = Effect.fnUntraced(function* ({
     /** Rewrites every live note's `[[from]]` / `[[from|text]]` to this note's current title. */
     renameLinks: (id: string, from: string, options?: IfMatch) =>
       req<Note[]>("POST", `${note(id)}/links/rename`, { from }, ifMatching(options)),
-    create: (input: OptionalUndefined<NoteInput>, options?: LinkIds) =>
+    create: (input: OptionalUndefined<NewNote>, options?: LinkIds) =>
       req<Note>("POST", `/api/notes${linkIds(options)}`, input),
     update: (id: string, patch: OptionalUndefined<NoteInput>, options?: IfMatch & LinkIds) =>
       req<Note>("PATCH", `${note(id)}${linkIds(options)}`, patch, ifMatching(options)),
@@ -257,6 +259,8 @@ const make = Effect.fnUntraced(function* ({
     pins: () => req<Note[]>("GET", "/api/pins"),
     /** Top-level `kind:space` areas, pinned first then latest descendant activity. */
     spaces: () => req<Space[]>("GET", "/api/spaces"),
+    /** The notes tagged `kind:template`, pinned first then by title. */
+    templates: () => req<Template[]>("GET", "/api/templates"),
     pin: (id: string) => req<void>("PUT", `/api/pins/${encodeURIComponent(id)}`),
     unpin: (id: string) => req<void>("DELETE", `/api/pins/${encodeURIComponent(id)}`),
     /** Every note shared by link, in the order shared. */

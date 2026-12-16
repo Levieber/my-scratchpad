@@ -62,9 +62,11 @@ describeE2E("the workspace", () => {
     await eventually(async () => expect(Number(await all.textContent())).toBeGreaterThanOrEqual(3));
 
     // The rail's own capture and search: New is the one primary action while the rail is there.
-    await rail(page).getByRole("button", { name: "New" }).waitFor();
+    await rail(page).getByRole("button", { name: "New", exact: true }).waitFor();
     await rail(page).getByRole("combobox", { name: "Search" }).waitFor();
-    expect(await page.locator("main").getByRole("button", { name: "New" }).count()).toBe(0);
+    expect(
+      await page.locator("main").getByRole("button", { name: "New", exact: true }).count(),
+    ).toBe(0);
 
     // A saved view opens from the rail: its search, its layout, its name as the page's title.
     await views.getByRole("link", { name: "Tasks" }).click();
@@ -113,7 +115,7 @@ describeE2E("the workspace", () => {
     await page.getByRole("button", { name: "Hide sidebar" }).click();
     await rail(page).waitFor({ state: "hidden" });
     expect((await box(page, "main[data-slot=pad-page]"))!.left).toBe(0);
-    await page.locator("main").getByRole("button", { name: "New" }).waitFor();
+    await page.locator("main").getByRole("button", { name: "New", exact: true }).waitFor();
     await page.getByRole("button", { name: "Show sidebar" }).click();
     await rail(page).waitFor();
   });
@@ -206,7 +208,7 @@ describeE2E("the workspace", () => {
       const page = await app.open(width);
       await page.getByRole("heading", { level: 1, name: "All notes" }).waitFor();
       expect(await rail(page).count()).toBe(0);
-      await page.locator("main").getByRole("button", { name: "New" }).waitFor();
+      await page.locator("main").getByRole("button", { name: "New", exact: true }).waitFor();
       // The search is on the page, where its results are, and Ctrl+K reaches it.
       const onPage = page.locator("main").getByRole("combobox", { name: "Search" });
       await page.keyboard.press("Control+k");
@@ -243,7 +245,7 @@ describeE2E("the workspace", () => {
 
       // New from the drawer: the drawer closes and the new note's body keeps the focus.
       await page.getByRole("button", { name: "Open navigation" }).click();
-      await drawer.getByRole("button", { name: "New" }).click();
+      await drawer.getByRole("button", { name: "New", exact: true }).click();
       await drawer.waitFor({ state: "hidden" });
       await page.waitForTimeout(400); // past the drawer's closing animation, where focus returns
       expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("TEXTAREA");

@@ -61,6 +61,19 @@ export const NoteInput = Schema.Struct({
 });
 export type NoteInput = typeof NoteInput.Type;
 
+/** What `POST /api/notes` takes: a note's fields, or a template to make one from. */
+export const NewNote = Schema.Struct({
+  ...NoteInput.fields,
+  /**
+   * A `kind:template` note's id or exact title (any case). The note is made from it, with
+   * `title`, `body` and `tags` given here replacing or joining the template's own.
+   */
+  template: Schema.optionalKey(Schema.String),
+  /** With `template`: the caller's clock as an ISO string, for `{{date}}` and `{{time}}`. */
+  now: Schema.optionalKey(Schema.String),
+});
+export type NewNote = typeof NewNote.Type;
+
 /**
  * A note's content as of `updated_at`. Saves by one author close together are one revision, so an
  * autosaving editor records an editing session rather than every pause in typing.
@@ -228,6 +241,16 @@ export const Space = Schema.Struct({
   checklist: Schema.NullOr(Progress),
 });
 export type Space = typeof Space.Type;
+
+/** A note tagged `kind:template`, to make new notes from. */
+export const Template = Schema.Struct({
+  id: Schema.String,
+  title: Schema.String,
+  body: Schema.String,
+  tags: Tags,
+  updated_at: Schema.String,
+});
+export type Template = typeof Template.Type;
 
 /** The note a `[[link]]` names. */
 export type LinkedNote = { id: string; title: string };

@@ -43,10 +43,11 @@ Attribution: send \`X-Pad-Author: <agent-name>\` on writes.
 - GET    /api/backups, GET /api/backups/{name}   the server's scheduled backups (export archives, gzipped), newest first; read-only
 - GET    /api/pins, PUT /api/pins/{id}, DELETE /api/pins/{id}   the user's pinned notes (at most ${MAX_PINS}): what matters most right now
 - GET    /api/spaces   top-level areas (live notes tagged \`kind:space\`), pinned first then latest descendant activity, with description, note_count, last_activity_at and optional checklist progress
+- GET    /api/templates   notes tagged \`kind:template\`, pinned first then by title; \`POST /api/notes {template: <id or exact title>, title?, body?, tags?, now?}\` makes a note from one: its title, body and tags (without \`kind:template\`), with {{date}} (YYYY-MM-DD), {{time}} (HH:MM), {{datetime}} and {{title}} filled in and any other {{…}} left as written; \`now\` is your clock as an ISO string with its offset, UTC when left out; two templates with one title are refused (\`ambiguousTemplate\`): send the id. Only a create takes \`template\` and \`now\`
 - GET    /api/shares, GET|POST|DELETE /api/notes/{id}/share {embeds?, links?}   read-only links anyone can open without the token (\`url\`). Only share or revoke when the user asks: a shared note is public to whoever holds its link. \`embeds: true\` also shares the notes its embedded views show, \`links: true\` the notes it links to
 
 Every note carries \`progress: {done, total}\`, counted from its markdown checkboxes (outside code fences; an empty \`- [ ]\` is a placeholder, not a task).
-A note's role is a \`kind:<role>\` tag (a property): \`kind:space\` makes it a Space, and \`kind:records\` makes a page of records: the notes under it, at any depth, are left out of a plain list (no query, tag, author or \`in:\`) and its count, and found by a search, by \`parent=<its id>\` or with \`records=true\`. A bare \`#space\` or \`#records\` is an ordinary tag. To make a Space, create a note with the tag \`kind:space\`.
+A note's role is a \`kind:<role>\` tag (a property): \`kind:space\` makes it a Space, and \`kind:records\` makes a page of records: the notes under it, at any depth, are left out of a plain list (no query, tag, author or \`in:\`) and its count, and found by a search, by \`parent=<its id>\` or with \`records=true\`. A bare \`#space\` or \`#records\` is an ordinary tag. To make a Space, create a note with the tag \`kind:space\`. \`kind:template\` makes a template: its checkboxes show no progress, since the notes made from it show theirs.
 Notes nest as pages: \`parent_id\` is the page a note is under (null at the top) and \`subpages\` how many are under it. To file notes under a project page, create them with its \`parent_id\`.
 
 ## Note bodies
@@ -64,7 +65,7 @@ Every change is kept as a revision; saves by one author within 5 minutes are one
 On POST /api/notes, PATCH, append and replace, \`?links=id\` stores the [[Title]] links in the text sent as [[id|Title]] (a link naming no note stays as written; without it, text is stored as typed); an id keeps the link on its note after a rename.
 
 Note responses carry \`ETag: "<updated_at>"\`. Send it back as \`If-Match\` on PATCH, replace, append or DELETE to refuse overwriting or deleting a change made meanwhile (412 noteChanged: fetch, merge, retry), or as \`If-None-Match\` on \`GET /api/notes/{id}\` to get \`304\` when unchanged. Prefer append without \`If-Match\` for logs: it never conflicts.
-List, tags, views, spaces, pins and shares carry a weak \`ETag\`; a client that polls sends it back as \`If-None-Match\` and gets \`304\` with no body while nothing was written.
+List, tags, views, spaces, templates, pins and shares carry a weak \`ETag\`; a client that polls sends it back as \`If-None-Match\` and gets \`304\` with no body while nothing was written.
 
 ## Search
 \`q\` takes operators: \`#checklist #launch\` finds launch checklists; repeat \`tag=\` to require several tags. \`author:human\`, \`author:agent\` (anyone who isn't the human) or \`author:<name>\` narrows by who created the note. \`#status:*\` is any value of a tag prefix, \`#a|#b\` either tag, \`in:<page id or title>\` the notes under a page at any depth (\`in:"Two words"\`; a title names the latest updated note with it), and a leading \`-\` excludes: \`-#log\`, \`-author:human\`.

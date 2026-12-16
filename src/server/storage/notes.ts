@@ -5,7 +5,7 @@ import * as Option from "effect/Option";
 import * as SqlClient from "effect/sql/SqlClient";
 import type { Fragment } from "effect/sql/Statement";
 
-import { progress } from "@/shared/checklist";
+import { noteProgress } from "@/shared/checklist";
 import type { LinkedNote, Note, NoteInput, ResolvedLink, Tag } from "@/shared/domain";
 import { newId } from "@/shared/ids";
 import {
@@ -213,14 +213,17 @@ export const makeNotes = (
       }>`SELECT n.id, n.title, n.author, n.updated_at, n.tags, ${body} AS body
         FROM ${from} ${filter} ${latestFirst}`;
       const ids = orderNotes(
-        matches.map((m) => ({
-          id: m.id,
-          title: m.title,
-          author: m.author,
-          updated_at: m.updated_at,
-          tags: JSON.parse(m.tags) as string[],
-          progress: progress(m.body),
-        })),
+        matches.map((m) => {
+          const tags = JSON.parse(m.tags) as string[];
+          return {
+            id: m.id,
+            title: m.title,
+            author: m.author,
+            updated_at: m.updated_at,
+            tags,
+            progress: noteProgress({ tags, body: m.body }),
+          };
+        }),
         by,
       )
         .slice(start, end)
@@ -370,15 +373,16 @@ export const makeNotes = (
       Effect.gen(function* () {
         const now = yield* nowIso;
         const body = input.body ?? "";
+        const tags = requestedTags(normTags(input.tags), input);
         const note: Note = {
           id: input.id ?? newId(),
           title: input.title?.trim() || deriveTitle(body),
           body,
-          tags: requestedTags(normTags(input.tags), input),
+          tags,
           author,
           created_at: now,
           updated_at: now,
-          progress: progress(body),
+          progress: noteProgress({ tags, body }),
           parent_id: input.parent_id ?? null,
           subpages: 0,
           space_id: null,
@@ -444,7 +448,7 @@ export const makeNotes = (
           // Always later than the last write, even within one millisecond: updated_at is the
           // version clients send back in If-Match, so two writes must never share one.
           updated_at: new Date(Math.max(now, Date.parse(cur.updated_at) + 1)).toISOString(),
-          progress: progress(body),
+          progress: noteProgress(fields),
           parent_id,
         };
         // The parent only when asked: under a page in the trash, `cur` reads none, and writing
@@ -642,7 +646,7 @@ export const makeNotes = (
             ...note,
             body: nextBody,
             updated_at: new Date(Math.max(now, Date.parse(note.updated_at) + 1)).toISOString(),
-            progress: progress(nextBody),
+            progress: noteProgress({ tags: note.tags, body: nextBody }),
           };
           yield* sql`UPDATE notes SET ${sql.update({
             body: next.body,

@@ -1,4 +1,5 @@
 // Markdown task lists (`- [ ] item`), read out of note bodies. Pure, so storage and clients share it.
+import { hasRole } from "./roles";
 
 const BOX = /^\s*(?:[-*+]|\d+[.)])\s+\[([ xX])\](?:\s+(.*))?$/;
 
@@ -65,4 +66,12 @@ export type Progress = { done: number; total: number };
 export function progress(body: string): Progress {
   const all = tasks(body);
   return { done: all.filter((b) => b.done).length, total: all.length };
+}
+
+/**
+ * What a note's checkboxes show as progress: nothing for a template, whose tasks are there for the
+ * notes made from it, which count their own. Decided here so every client agrees.
+ */
+export function noteProgress(note: { tags: readonly string[]; body: string }): Progress {
+  return hasRole(note.tags, "template") ? { done: 0, total: 0 } : progress(note.body);
 }
