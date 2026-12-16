@@ -155,6 +155,13 @@ describeE2E("totals and goals", () => {
         "```",
         "",
         "```pad-progress",
+        'label = "No currency"',
+        'query = "#prize"',
+        'current = "Saved = sum(amount)"',
+        'target = "5000"',
+        "```",
+        "",
+        "```pad-progress",
         'label = "Mixed"',
         'query = "#prize"',
         'current = "Saved = sum(amount)"',
@@ -173,6 +180,8 @@ describeE2E("totals and goals", () => {
     const empty = page.getByRole("region", { name: "Goal: Not started" });
     await eventually(async () => expect(await empty.textContent()).toContain("0%"));
     expect(await empty.getByRole("alert").count()).toBe(0);
+    // A target without the currency can't be compared with money, and says so.
+    await page.getByRole("region", { name: "Goal: No currency" }).getByRole("alert").waitFor();
     const mixed = page.getByRole("region", { name: "Goal: Mixed" });
     await mixed.getByRole("alert").waitFor();
     expect(await violations(page)).toEqual([]);
