@@ -10,11 +10,13 @@ import type { Store } from "@/server/storage/store";
 import {
   type ShowingComponent,
   type PadStatData,
+  type PadProgressData,
   type PadTotalData,
   type ParsedComponent,
   parseComponentBlock,
   inputLine,
   inputsIn,
+  progressLines,
   type PadInputData,
   viewsIn,
 } from "@/shared/components";
@@ -217,6 +219,22 @@ const sharedTotalCard = (
   return Effect.orElseSucceed(totalsFor(store, search, true), () => null);
 };
 
+/** A `pad-progress` of a shared note: current value, target and percentage over shared notes only. */
+const sharedProgress = (
+  store: Shares,
+  goal: PadProgressData,
+  timeZone: string,
+  noteInputs: readonly PadInputData[],
+) => {
+  const search = withComputing(
+    new URLSearchParams({ q: goal.query, tz: goal.tz ?? timeZone }),
+    {},
+    noteInputs,
+  );
+  for (const line of progressLines(goal)) search.append("total", line);
+  return Effect.orElseSucceed(totalsFor(store, search, true), () => null);
+};
+
 /** How many shared notes match a `pad-stat` of a shared note. */
 const sharedStat = (store: Shares, stat: PadStatData, timeZone: string) =>
   Effect.orElseSucceed(
@@ -318,7 +336,12 @@ export const sharedNote = (store: Shares, token: string, timeZone: string) =>
       return leaves.length - 1;
     };
     const stripped = withPlaceholders(note.body, (component) => {
-      const kinds = { "pad-view": "view", "pad-stat": "stat", "pad-total": "total" } as const;
+      const kinds = {
+        "pad-view": "view",
+        "pad-stat": "stat",
+        "pad-total": "total",
+        "pad-progress": "progress",
+      } as const;
       let placeholder: SharedPlaceholder = { kind: "hidden" };
       if (component?.type === "pad-row")
         placeholder = {
@@ -361,6 +384,17 @@ export const sharedNote = (store: Shares, token: string, timeZone: string) =>
         Effect.map(sharedTotalCard(store, data, timeZone, noteInputs), (answer) => ({
           ref,
           label: data.label ?? null,
+          answer,
+        })),
+    );
+    const goals = yield* Effect.forEach(
+      leaves.flatMap((l) =>
+        l.component.type === "pad-progress" ? [{ ref: l.ref, data: l.component.data }] : [],
+      ),
+      ({ ref, data }) =>
+        Effect.map(sharedProgress(store, data, timeZone, noteInputs), (answer) => ({
+          ref,
+          label: data.label,
           answer,
         })),
     );
@@ -419,6 +453,7 @@ export const sharedNote = (store: Shares, token: string, timeZone: string) =>
       }),
       stats,
       totals,
+      progress: goals,
       links: [...resolved].flatMap(([target, id]) => {
         const path = pathOf(id);
         return path ? [{ target, path }] : [];

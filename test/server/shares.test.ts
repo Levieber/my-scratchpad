@@ -69,6 +69,7 @@ describe("share links", () => {
       embeds: [],
       stats: [],
       totals: [],
+      progress: [],
       links: [],
     });
 
@@ -583,6 +584,45 @@ test("a block's tz decides the day for a visitor and the owner alike", async () 
     const seen = (await visit(link.path + zone)).data as SharedNote;
     expect(seen.totals?.[0]?.answer?.totals[0]?.value).toEqual({ type: "number", number: 1 });
   }
+});
+
+test("a goal on a shared page counts shared notes only, current value and formula target alike", async () => {
+  const deposit = await post("# Deposit", ["savings", "amount:brl300"]);
+  await post("# Private deposit", ["savings", "amount:brl9000"]);
+  const goal = await post("# Goal", ["target", "amount:brl1200"]);
+  const page = await post(
+    [
+      "```pad-progress",
+      'label = "Fund"',
+      'query = "#savings"',
+      'current = "Saved = sum(amount)"',
+      'target = "total(\\"#target\\", sum(amount))"',
+      "```",
+      "",
+      "```pad-progress",
+      'label = "Literal"',
+      'query = "#savings"',
+      'current = "Saved = sum(amount)"',
+      'target = "brl 600"',
+      "```",
+    ].join("\n"),
+  );
+  await share(deposit.id);
+  await share(goal.id);
+  const { share: link } = await share(page.id);
+  const visited = await visit(link.path);
+  const seen = visited.data as SharedNote;
+  const [fund, literal] = seen.progress ?? [];
+  expect(fund?.label).toBe("Fund");
+  expect(fund?.answer?.totals.map((t) => t.value)).toEqual([
+    { type: "money", amounts: [{ currency: "brl", amount: "300.00" }] },
+    { type: "money", amounts: [{ currency: "brl", amount: "1200.00" }] },
+    { type: "number", number: 25 },
+  ]);
+  expect(literal?.answer?.totals[2]?.value).toEqual({ type: "number", number: 50 });
+  // The owner's search and formulas never reach the visitor.
+  expect(JSON.stringify(visited.data)).not.toContain("9000");
+  expect(JSON.stringify(visited.data)).not.toContain("#savings");
 });
 
 describe("what a visitor never learns of the owner's searches and tags", () => {

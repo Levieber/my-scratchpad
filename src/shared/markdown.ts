@@ -52,7 +52,7 @@ export const PAD_EXTENSIONS: readonly { since: number; syntax: string; meaning: 
     since: 9,
     syntax: '```pad-total / totals = [...] group = "month(<property>)" tz = "<IANA zone>"',
     meaning:
-      'formulas (docs/formulas.md): in a TOML `pad-view` block, `totals = ["Spent = abs(sum(amount))"]` shows totals over every note its search finds (a table\'s footer, a board column\'s or section\'s header), `group = "month(date)"` groups by the months of a date property, and `tz = "America/Sao_Paulo"` fixes the zone relative dates are read in; the new `pad-total` component (`query`, `total`, optional `group`, `tz`, `label`) is a card of one total, shared pages counting only shared notes; each over the saved view\'s',
+      'formulas (docs/formulas.md): in a TOML `pad-view` block, `totals = ["Spent = abs(sum(amount))"]` shows totals over every note its search finds (a table\'s footer, a board column\'s or section\'s header), `group = "month(date)"` groups by the months of a date property, and `tz = "America/Sao_Paulo"` fixes the zone relative dates are read in; the `pad-progress` component (`label`, `query`, `current`, `target`, optional `tz`) is a bar of a current total against a target, the new `pad-total` component (`query`, `total`, optional `group`, `tz`, `label`) is a card of one total, shared pages counting only shared notes; each over the saved view\'s',
   },
   {
     since: 10,

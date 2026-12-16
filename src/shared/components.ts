@@ -61,6 +61,17 @@ export type PadTotalData = {
   tz?: string;
 };
 
+/** A goal as a bar (`pad-progress`): a current total against a target, over one search. */
+export type PadProgressData = {
+  label: string;
+  query: string;
+  /** `Name = formula`, as shared/formula.ts reads it. */
+  current: string;
+  /** A literal (`5000`, `brl 5000`) or a formula (`total("#budget", sum(limit))`). */
+  target: string;
+  tz?: string;
+};
+
 /** A value typed into a note (`pad-input`): every view and total of the note reads it by name. */
 export type PadInputData = InputDef;
 
@@ -68,6 +79,7 @@ export type NestableComponent =
   | { type: "pad-view"; version: number; data: PadViewData }
   | { type: "pad-stat"; version: number; data: PadStatData }
   | { type: "pad-total"; version: number; data: PadTotalData }
+  | { type: "pad-progress"; version: number; data: PadProgressData }
   | { type: "pad-input"; version: number; data: PadInputData };
 
 /** The nestable components that show notes' figures: a `pad-input` only holds a value. */
@@ -90,6 +102,7 @@ export const COMPONENT_NAMES = [
   "pad-view",
   "pad-stat",
   "pad-total",
+  "pad-progress",
   "pad-form",
   "pad-input",
   "pad-row",
@@ -510,6 +523,45 @@ function parseTotalTable(
     },
   };
 }
+
+/** Validates a TOML table for `pad-progress`. */
+function parseProgressTable(
+  table: Record<string, unknown>,
+  item?: number,
+): ParseOutcome<PadProgressData> {
+  for (const field of ["label", "query", "current", "target"])
+    if (table[field] === undefined)
+      return {
+        ok: false,
+        error: { kind: "missingField", field, ...(item !== undefined && { item }) },
+      };
+  const label = nonEmptyString(table["label"]);
+  if (!label) return invalid("label", "a non-empty string", item);
+  const query = nonEmptyString(table["query"]);
+  if (!query) return invalid("query", "a non-empty string", item);
+  const current = nonEmptyString(table["current"]);
+  if (!current) return invalid("current", 'a "Name = formula" line', item);
+  const target = nonEmptyString(table["target"]);
+  if (!target) return invalid("target", "a value (`5000`, `brl 5000`) or a formula", item);
+  const error = checkTotal(current, "current", item) ?? checkTotal(target, "target", item);
+  if (error) return { ok: false, error };
+  const zone = parseZone(table["tz"], item);
+  if (!zone.ok) return zone;
+  return {
+    ok: true,
+    data: { label, query, current, target, ...(zone.data && { tz: zone.data }) },
+  };
+}
+
+/**
+ * The three total lines a goal asks `GET /api/totals` for, in this order: the current value, the
+ * target and the percentage between them. Every client sends these, so each shows the same figures.
+ */
+export const progressLines = (goal: Pick<PadProgressData, "current" | "target">): string[] => {
+  const current = parseTotal(goal.current).source.trim();
+  const target = parseTotal(goal.target).source.trim();
+  return [`current = ${current}`, `target = ${target}`, `percent = percent(${current}, ${target})`];
+};
 
 /** Validates a TOML table for `pad-stat`. */
 function parseStatTable(table: Record<string, unknown>, item?: number): ParseOutcome<PadStatData> {
@@ -964,6 +1016,79 @@ const padInputEntry: RegistryEntry<"pad-input"> = {
   parseNested: (table) => parseInputTable(table),
 };
 
+const padProgressEntry: RegistryEntry<"pad-progress"> = {
+  name: "pad-progress",
+  version: 1,
+  versions: [1],
+  fence: "pad-progress",
+  format: "toml",
+  summary:
+    "A goal as a bar: a current total over a search against a target, with both values and the percentage. Money keeps its currency. On a shared page only shared notes count.",
+  nestable: true,
+  fields: [
+    {
+      name: "label",
+      type: "string",
+      required: true,
+      description: "What the goal is (`Emergency fund`).",
+    },
+    {
+      name: "query",
+      type: "string",
+      required: true,
+      description:
+        "Search whose notes the current value is totalled over. Quote values containing `#`.",
+    },
+    {
+      name: "current",
+      type: "string",
+      required: true,
+      description:
+        'A `Name = formula` line for how far along it is (`"Saved = sum(amount)"`), as `pad-total` takes it.',
+    },
+    {
+      name: "target",
+      type: "string",
+      required: true,
+      description:
+        'The goal: a value (`"5000"`, `"brl 5000"`) or a formula over another search (`\'total("#budget", sum(limit))\'`), in the same currency as `current`.',
+    },
+    {
+      name: "tz",
+      type: "string",
+      required: false,
+      description:
+        "IANA time zone relative dates in `query` are read in, for the owner and visitors alike.",
+    },
+  ],
+  examples: [
+    {
+      title: "Savings against a target",
+      block: [
+        "```pad-progress",
+        'label = "Emergency fund"',
+        'query = "#savings"',
+        'current = "Saved = sum(amount)"',
+        'target = "brl 5000"',
+        "```",
+      ].join("\n"),
+      sample_data: [
+        { title: "December deposit", tags: ["savings", "amount:brl-1200"] },
+        { title: "January deposit", tags: ["savings", "amount:brl-800"] },
+      ],
+    },
+  ],
+  parse: (code) => {
+    const parsed = parseTomlOutcome(code);
+    if (!parsed.ok) return { ok: false, version: 1, error: parsed.error };
+    const validated = parseProgressTable(parsed.data);
+    return validated.ok
+      ? { ok: true, version: 1, data: validated.data }
+      : { ok: false, version: 1, error: validated.error };
+  },
+  parseNested: (table, item) => parseProgressTable(table, item),
+};
+
 const NESTABLE_BY_NAME: Record<
   NestableComponent["type"],
   RegistryEntry<NestableComponent["type"]>
@@ -971,6 +1096,7 @@ const NESTABLE_BY_NAME: Record<
   "pad-view": padViewEntry,
   "pad-stat": padStatEntry,
   "pad-total": padTotalEntry,
+  "pad-progress": padProgressEntry,
   "pad-input": padInputEntry,
 };
 
@@ -1006,6 +1132,12 @@ function parseRowItems(raw: unknown): ParseOutcome<PadRowData> {
       items.push({ type: "pad-stat", version: spec.version, data: parsed.data as PadStatData });
     else if (spec.name === "pad-input")
       items.push({ type: "pad-input", version: spec.version, data: parsed.data as PadInputData });
+    else if (spec.name === "pad-progress")
+      items.push({
+        type: "pad-progress",
+        version: spec.version,
+        data: parsed.data as PadProgressData,
+      });
     else
       items.push({ type: "pad-total", version: spec.version, data: parsed.data as PadTotalData });
   }
@@ -1027,7 +1159,7 @@ const padRowEntry: RegistryEntry<"pad-row"> = {
       type: "table[]",
       required: true,
       description:
-        'Array of component tables (`[[items]]`). Each item sets `type` (`"pad-stat"`, `"pad-total"`, `"pad-view"` or `"pad-input"`, which puts several inputs on one line) plus that component\'s TOML fields. Cannot nest another `pad-row`.',
+        'Array of component tables (`[[items]]`). Each item sets `type` (`"pad-stat"`, `"pad-total"`, `"pad-progress"`, `"pad-view"` or `"pad-input"`, which puts several inputs on one line) plus that component\'s TOML fields. Cannot nest another `pad-row`.',
     },
   ],
   examples: [
@@ -1251,6 +1383,7 @@ const REGISTRY: readonly RegistryEntry[] = [
   padViewEntry,
   padStatEntry,
   padTotalEntry,
+  padProgressEntry,
   padFormEntry,
   padInputEntry,
   padRowEntry,

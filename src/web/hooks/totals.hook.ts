@@ -1,6 +1,12 @@
 import { skipToken, useQuery } from "@tanstack/react-query";
 
-import { inputLine, type PadInputData, type PadTotalData } from "@/shared/components";
+import {
+  inputLine,
+  type PadInputData,
+  type PadProgressData,
+  type PadTotalData,
+  progressLines,
+} from "@/shared/components";
 import { inputParams } from "@/shared/formula";
 import { readTotalLines } from "@/shared/layouts";
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
@@ -59,6 +65,18 @@ export function useTotalCard(card: PadTotalData, noteInputs: readonly PadInputDa
     ),
     queryFn: () =>
       api.totals(card.query, null, [card.total], card.group ?? null, card.tz, computing),
+    refetchInterval: POLL_MS,
+  });
+  return { data, failed: error instanceof Error ? error.message : null };
+}
+
+/** What a live `pad-progress` shows: the current value, the target and the percentage, from the server. */
+export function useProgress(goal: PadProgressData, noteInputs: readonly PadInputData[] = []) {
+  const lines = progressLines(goal);
+  const computing = { formula: [], input: inputParams(noteInputs.map(inputLine)) };
+  const { data, error } = useQuery({
+    queryKey: keys.totals(goal.query, null, lines, null, goal.tz ?? null, computing),
+    queryFn: () => api.totals(goal.query, null, lines, null, goal.tz, computing),
     refetchInterval: POLL_MS,
   });
   return { data, failed: error instanceof Error ? error.message : null };

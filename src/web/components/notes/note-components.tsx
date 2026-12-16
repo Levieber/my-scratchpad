@@ -10,6 +10,7 @@ import { ComponentErrorCallout } from "@/web/components/notes/component-error";
 import { EmbeddedView } from "@/web/components/notes/embedded-view";
 import { FormCard } from "@/web/components/notes/form-card";
 import { InputCard } from "@/web/components/notes/input-card";
+import { ProgressCard, SharedProgressCard } from "@/web/components/notes/progress-card";
 import { SharedStatCard, StatCard } from "@/web/components/notes/stat-card";
 import { SharedTotalCard, TotalCard } from "@/web/components/notes/total-card";
 import { SharedEmbed } from "@/web/components/share/shared-embed";
@@ -62,6 +63,9 @@ const RENDERERS: RendererMap = {
   "pad-stat": (component, _context, nested) => <StatCard stat={component.data} nested={nested} />,
   "pad-total": (component, _context, nested) => (
     <TotalCard total={component.data} nested={nested} />
+  ),
+  "pad-progress": (component, _context, nested) => (
+    <ProgressCard goal={component.data} nested={nested} />
   ),
   // Entries are written by people who can write, so a read-only note shows the code.
   "pad-form": (component, context, nested) =>
@@ -118,6 +122,8 @@ function sharedLeaf(note: SharedNote, ref: number, nested: boolean): ReactNode {
   if (stat) return <SharedStatCard found={stat} nested={nested} />;
   const total = note.totals?.find((e) => e.ref === ref);
   if (total) return <SharedTotalCard found={total} nested={nested} />;
+  const goal = note.progress?.find((e) => e.ref === ref);
+  if (goal) return <SharedProgressCard found={goal} nested={nested} />;
   return null;
 }
 
