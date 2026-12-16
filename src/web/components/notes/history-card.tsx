@@ -16,7 +16,7 @@ const CARD =
 
 // A narrow card (a phone, a column of a row) sets each change in two lines: date and value, then
 // change and author.
-const LINE = "@max-md:grid @max-md:grid-cols-2 @max-md:gap-x-3";
+const LINE = "@max-md:grid @max-md:grid-cols-[repeat(2,minmax(0,1fr))] @max-md:gap-x-3";
 const CELL =
   "border-t border-border py-1.5 pr-3 align-top last:pr-0 @max-md:border-t-0 @max-md:p-0";
 
@@ -77,8 +77,13 @@ function Changes({ rows, authored }: { rows: readonly Row[]; authored: boolean }
             {authored && (
               <td className={cn(CELL, "@max-md:text-right")}>
                 {row.author !== undefined && (
-                  <MetaBadge variant={row.author === "human" ? "muted" : "secondary"}>
-                    {row.author}
+                  <MetaBadge
+                    variant={row.author === "human" ? "muted" : "secondary"}
+                    // A long name is cut short, never pushing the card wider; the title says it whole.
+                    className="max-w-48 @max-md:max-w-full"
+                    title={row.author}
+                  >
+                    <span className="truncate">{row.author}</span>
                   </MetaBadge>
                 )}
               </td>
