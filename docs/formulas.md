@@ -139,7 +139,7 @@ The same shapes fit pages read per month (`group = "month(finished)"`), the next
 
 ## Groups
 
-`group` is a tag prefix ending in `:` (one group per value, A to Z) or `month:<date property>` (one group per month as `YYYY-MM`, newest first); notes with none are a group with key `null` ("No date"). A view groups this way with `groupBy`: `{ "by": "prefix", "prefix": "category:" }` or `{ "by": "month", "property": "date" }` (`hideNone` leaves out the notes with none), and a `pad-view` block with `group = "category:"` or `group = "month(date)"`.
+`group` is a tag prefix ending in `:` (one group per value, A to Z) or `month:<date property>` (one group per month as `YYYY-MM`, newest first); notes with none are a group with key `null` ("No date" by month, "No group" by prefix). A view groups this way with `groupBy`: `{ "by": "prefix", "prefix": "category:" }` or `{ "by": "month", "property": "date" }` (`hideNone` leaves out the notes with none), and a `pad-view` block with `group = "category:"` or `group = "month(date)"`.
 
 ## Where totals show
 
@@ -156,6 +156,7 @@ The same shapes fit pages read per month (`group = "month(finished)"`), the next
 
 ```json
 {
+  "by": "month",
   "totals": [
     {
       "name": "Spent",
@@ -166,7 +167,7 @@ The same shapes fit pages read per month (`group = "month(finished)"`), the next
 }
 ```
 
-A value is `number`, `money` (one `{ currency, amount }` per currency, `amount` an exact decimal text), `date`, `text` or `none`. A formula that doesn't read, or can't be evaluated (two currencies added), is `400 invalidFormula` whose `position` is the character in the line the fault is at; an editor underlines it. `pad totals` and the MCP tool `scratchpad_totals` return the same.
+`by` (`prefix` or `month`) says how the groups were made, and is absent without `group`. A value is `number`, `money` (one `{ currency, amount }` per currency, `amount` an exact decimal text), `date`, `text` or `none`. A formula that doesn't read, or can't be evaluated (two currencies added), is `400 invalidFormula` whose `position` is the character in the line the fault is at; an editor underlines it. `pad totals` and the MCP tool `scratchpad_totals` return the same.
 
 `GET /api/notes` takes the same `formula` and `input` parameters and answers each note with `computed: { name: <value> }`; `sort=<formula name>` orders every match by it before the page is cut. `pad ls` and `pad totals` take `--formula` and `--input`, and `pad ls @view` brings the saved view's own `formulas` along; `scratchpad_search` and `scratchpad_totals` take `formula` and `input`.
 

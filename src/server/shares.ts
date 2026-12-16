@@ -280,7 +280,11 @@ const sharedChart = (
         kind,
         label: data.label ?? (answer?.totals[0]?.name || null),
         // The groups are all it draws.
-        answer: answer && { ...answer, totals: [] },
+        answer: answer && {
+          ...(answer.by && { by: answer.by }),
+          totals: [],
+          groups: answer.groups,
+        },
       };
     }
     const history: PadHistoryData = { ...data, order: "desc", limit: HISTORY_LIMITS.most };
