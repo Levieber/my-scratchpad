@@ -8,6 +8,7 @@ import { makeActivity } from "./activity";
 import { DatabaseUnavailable } from "./errors";
 import { makeNotes } from "./notes";
 import { makePins } from "./pins";
+import { makeRecurring } from "./recurring";
 import { makeRevert } from "./revert";
 import { makeRevisions } from "./revisions";
 import { makeShares } from "./shares";
@@ -25,6 +26,7 @@ const make = Effect.gen(function* () {
   const { record, ...history } = makeRevisions(sql);
   const notes = makeNotes(sql, record, activity);
   const views = makeViews(sql, activity);
+  const templates = makeTemplates(sql);
   const pins = makePins(sql, activity);
   const shares = makeShares(sql, activity);
 
@@ -34,7 +36,8 @@ const make = Effect.gen(function* () {
     ...views,
     ...pins,
     ...makeSpaces(sql),
-    ...makeTemplates(sql),
+    ...templates,
+    ...makeRecurring(sql, notes, templates),
     ...shares,
     ...makeVersion(sql),
     ...makeTransfer(sql, { ...notes, ...views, ...pins, activity }),

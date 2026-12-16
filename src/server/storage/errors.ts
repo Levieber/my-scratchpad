@@ -39,6 +39,11 @@ export class AmbiguousTemplate extends Schema.TaggedError<AmbiguousTemplate>()(
   "AmbiguousTemplate",
   { ref: Schema.String, ids: Schema.Array(Schema.String) },
 ) {}
+/** No live template carries a readable `every:` and `next:`, so it isn't a recurring rule. */
+export class RecurringNotFound extends Schema.TaggedError<RecurringNotFound>()(
+  "RecurringNotFound",
+  { id: Schema.String },
+) {}
 export class ViewNotFound extends Schema.TaggedError<ViewNotFound>()("ViewNotFound", {
   id: Schema.String,
 }) {}

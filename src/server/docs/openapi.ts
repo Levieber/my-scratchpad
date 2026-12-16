@@ -832,6 +832,38 @@ const Template = {
   },
 };
 
+const RecurringRule = {
+  type: "object",
+  description: `A live ${TEMPLATE_TAG} note carrying \`every:<cycle>\` and \`next:YYYY-MM-DD\` (and optionally \`until:\`, \`tz:\` and \`into:\`): when \`next\` has come, a note is made from it and \`next\` moves one cycle on.`,
+  required: ["id", "title", "cycle", "next", "until", "tz", "target"],
+  properties: {
+    id: { type: "string", description: "the template note's id" },
+    title: { type: "string" },
+    cycle: {
+      type: "string",
+      description: "daily, weekly, monthly, yearly, or <n>d, <n>w, <n>m, <n>y",
+    },
+    next: { type: "string", format: "date", description: "the day the next note is made" },
+    until: { oneOf: [{ type: "string", format: "date" }, { type: "null" }] },
+    tz: {
+      oneOf: [{ type: "string" }, { type: "null" }],
+      description: "the IANA zone its days are read in; null: the server's PAD_TZ, else UTC",
+    },
+    target: {
+      oneOf: [
+        {
+          type: "object",
+          required: ["id", "title"],
+          properties: { id: { type: "string" }, title: { type: "string" } },
+        },
+        { type: "null" },
+      ],
+      description:
+        "the page notes are made under (into:, else the template's parent); null at the top, or when into: names no live page, in which case nothing is made",
+    },
+  },
+};
+
 const Space = {
   type: "object",
   description: `A top-level area (any non-deleted note tagged \`${SPACE_TAG}\`), ordered pinned first then most recent activity across the space and its descendants.`,
@@ -1074,6 +1106,7 @@ export const openapi = {
       View,
       Space,
       Template,
+      RecurringRule,
       ExportArchive,
       ImportResult,
       Share,
@@ -1929,6 +1962,49 @@ export const openapi = {
           type: "array",
           items: { $ref: "#/components/schemas/Template" },
         }),
+      },
+    },
+    "/api/recurring": {
+      get: {
+        operationId: "listRecurring",
+        summary:
+          "The recurring notes: live templates with a readable every: cycle and next: date, soonest first. Trashing the template pauses it",
+        parameters: [ifNoneMatch],
+        responses: polledResponses("Recurring notes", {
+          type: "array",
+          items: { $ref: "#/components/schemas/RecurringRule" },
+        }),
+      },
+    },
+    "/api/recurring/run": {
+      post: {
+        operationId: "runRecurring",
+        summary:
+          "Make every note that is due now (the server also does it at start and every hour). Idempotent: once next is past today, nothing more is made. At most 31 notes per rule per call, so a mistyped past date can't flood; call again for the rest. Notes are authored `schedule`",
+        responses: {
+          200: {
+            description: "The notes made, oldest first per rule",
+            ...json({
+              type: "object",
+              required: ["created"],
+              properties: {
+                created: { type: "array", items: { $ref: "#/components/schemas/Note" } },
+              },
+            }),
+          },
+        },
+      },
+    },
+    "/api/recurring/{id}/skip": {
+      parameters: [idParam],
+      post: {
+        operationId: "skipRecurring",
+        summary:
+          "Move next one cycle on without making a note (removing next when that passes until). The revision is the caller's, of its own",
+        responses: {
+          200: noteResponse("The updated template note"),
+          404: error("recurringNotFound: the note isn't a live template with every: and next:"),
+        },
       },
     },
     "/api/spaces": {

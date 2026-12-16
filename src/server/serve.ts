@@ -33,6 +33,8 @@ type ServerOptions = {
   publicUrl?: string | undefined;
   /** Where backups are (server/backups.ts); without it, `GET /api/backups` says there are none. */
   bucket?: Bucket | undefined;
+  /** The zone a recurring note's day is read in when it names none (PAD_TZ); UTC without it. */
+  timeZone?: string | undefined;
 };
 
 /** The API and PWA served by Bun, on whatever Store is provided. Port 0 picks a free one. */
@@ -45,11 +47,15 @@ export const serverLayer = ({
   maxImportBytes,
   publicUrl,
   bucket,
+  timeZone,
 }: ServerOptions) =>
-  HttpRouter.serve(Layer.merge(routes(token, maxImportBytes, publicUrl, bucket), requestLogging), {
-    disableLogger: true,
-    disableListenLog: true,
-  }).pipe(
+  HttpRouter.serve(
+    Layer.merge(routes(token, maxImportBytes, publicUrl, bucket, timeZone), requestLogging),
+    {
+      disableLogger: true,
+      disableListenLog: true,
+    },
+  ).pipe(
     Layer.provideMerge(
       BunHttpServer.layer({
         hostname,
@@ -128,6 +134,22 @@ export const main = Effect.gen(function* () {
       yield* Effect.forkScoped(Effect.repeat(sweep, Schedule.spaced("1 hour")));
     }),
   );
+  // Makes the recurring notes that have come due: at start, then every hour. A failure is logged
+  // and the next hour tries again; it never ends the server.
+  const recurring = Layer.effectDiscard(
+    Effect.gen(function* () {
+      const store = yield* Store;
+      const due = store.runRecurring(config.timeZone).pipe(
+        Effect.tap((made) =>
+          made.length
+            ? Effect.log("recurring notes made").pipe(Effect.annotateLogs({ notes: made.length }))
+            : Effect.void,
+        ),
+        Effect.catchCause((cause) => Effect.logError("making recurring notes failed", cause)),
+      );
+      yield* Effect.forkScoped(Effect.repeat(due, Schedule.spaced("1 hour")));
+    }),
+  );
   const live = serverLayer({
     token,
     hostname: config.host,
@@ -137,7 +159,13 @@ export const main = Effect.gen(function* () {
     maxImportBytes: config.maxImportBytes,
     publicUrl: Option.getOrUndefined(config.publicUrl),
     bucket,
-  }).pipe(Layer.merge(backups), Layer.merge(trash), Layer.provide(Store.layer(config.db)));
+    timeZone: config.timeZone,
+  }).pipe(
+    Layer.merge(backups),
+    Layer.merge(trash),
+    Layer.merge(recurring),
+    Layer.provide(Store.layer(config.db)),
+  );
   return yield* Layer.launch(
     Layer.effectDiscard(
       HttpServer.addressFormattedWith((url) =>

@@ -23,6 +23,7 @@ import type {
   ShareNotFound,
   AmbiguousTemplate,
   TemplateNotFound,
+  RecurringNotFound,
   ViewExists,
   ViewInTrash,
   ViewNotFound,
@@ -71,6 +72,7 @@ export type Failure =
   | ShareNotFound
   | AmbiguousTemplate
   | TemplateNotFound
+  | RecurringNotFound
   | DatabaseUnavailable;
 
 export const refuse = (

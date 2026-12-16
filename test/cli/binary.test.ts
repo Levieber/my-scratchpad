@@ -133,6 +133,26 @@ describe("compiled pad", () => {
       ).out,
     ) as Note;
     expect((await run(["templates"])).out).toBe(`${template.id}  Standup {{date}}`);
+    expect((await run(["recurring"])).out).toBe("(no recurring notes)");
+    expect((await run(["recurring", "run"])).out).toBe("(nothing is due)");
+    const rule = JSON.parse(
+      (
+        await run([
+          "add",
+          "Rent",
+          "--tag",
+          "kind:template",
+          "--tag",
+          "every:weekly",
+          "--tag",
+          "next:2999-01-01",
+          "--json",
+        ])
+      ).out,
+    ) as Note;
+    expect((await run(["recurring"])).out).toBe(`${rule.id}  2999-01-01  weekly  Rent`);
+    expect((await run(["recurring", "skip", rule.id])).out).toContain("skipped:");
+    expect((await run(["recurring"])).out).toContain("2999-01-08");
     const fromTemplate = JSON.parse(
       (await run(["add", "--template", "standup {{date}}", "--tag", "extra", "--json"])).out,
     ) as Note;

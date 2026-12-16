@@ -136,6 +136,7 @@ export const Handlers = Notes.toLayer(
         submitForm(client, note, answers, { form, tz }),
       scratchpad_spaces: () => client.spaces(),
       scratchpad_templates: () => client.templates(),
+      scratchpad_recurring: () => client.recurring(),
       scratchpad_pins: () => Effect.map(client.pins(), (notes) => notes.map(summary)),
       scratchpad_pin: ({ id }) => Effect.as(client.pin(id), { pinned: id }),
       scratchpad_unpin: ({ id }) => Effect.as(client.unpin(id), { unpinned: id }),

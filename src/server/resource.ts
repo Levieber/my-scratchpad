@@ -60,6 +60,7 @@ export const resourceWith = (token: Redacted.Redacted | undefined) => {
               `More than one template is titled "${e.ref}": use the id of the one you mean (${e.ids.join(", ")})`,
             ),
           ),
+        RecurringNotFound: () => Effect.succeed(errorJson("recurringNotFound", 404)),
         TemplateNotFound: () => Effect.succeed(errorJson("templateNotFound", 404)),
         ViewNotFound: () => Effect.succeed(errorJson("viewNotFound", 404)),
         ViewExists: () => Effect.succeed(errorJson("viewExists", 409)),
