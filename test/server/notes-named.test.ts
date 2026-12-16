@@ -36,4 +36,10 @@ describe("GET /api/notes/named", () => {
     expect(await named("Gone")).toEqual({ byId: null, byTitle: [] });
     expect((await fetch(new URL("/api/notes/named", url))).status).toBe(400);
   });
+
+  test("needs the token: it answers titles", async () => {
+    server = await testServer({ token: "s3cret" });
+    const res = await fetch(new URL("/api/notes/named?name=x", server.url));
+    expect(res.status).toBe(401);
+  });
 });
