@@ -5,7 +5,7 @@ description: Visual foundations of the my-scratchpad PWA — Warm Notebook token
 
 # Design foundations
 
-Visual tokens, rules, and limits for the PWA. For the 1 + 3 Hybrid workspace anatomy and busy-workspace interaction patterns, see [docs/design-system.md](../../../docs/design-system.md). Load `design-components` to pick or edit `shell/` controls, `prototype` for `/_dev/prototypes` sketches, and `design-audit` + `screenshots` before opening a PR.
+Visual tokens, rules, and limits for the PWA. For the workspace frame anatomy and busy-workspace interaction patterns, see [docs/design-system.md](../../../docs/design-system.md). Load `design-components` to pick or edit `shell/` controls, `prototype` for `/_dev/prototypes` sketches, and `design-audit` + `screenshots` before opening a PR.
 
 ## Three-layer boundary (enforced by tests)
 

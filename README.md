@@ -79,7 +79,7 @@ API summary for agents: `GET /llms.txt`; full contract: `GET /openapi.json`.
 - [docs/self-hosting.md](docs/self-hosting.md) — run it on your machine, a server or Railway, and connect clients.
 - [docs/architecture.md](docs/architecture.md) — the API-first rule and how it's enforced, routes, error codes, migrations, tooling.
 - [docs/http.md](docs/http.md) — HTTP standards the API follows and its documented exceptions, kept in step with `/openapi.json`.
-- [docs/design-system.md](docs/design-system.md) — the PWA's 1 + 3 Hybrid workspace frame and busy-workspace patterns (tokens, colors, scales and limits live in [.agents/skills/design/SKILL.md](.agents/skills/design/SKILL.md)).
+- [docs/design-system.md](docs/design-system.md) — the PWA's workspace frame and busy-workspace patterns (tokens, colors, scales and limits live in [.agents/skills/design/SKILL.md](.agents/skills/design/SKILL.md)).
 - [docs/design-components.md](docs/design-components.md) — deep specification of `components/shell/` controls and the dev workbench (selection table and contracts live in [.agents/skills/design-components/SKILL.md](.agents/skills/design-components/SKILL.md)).
 - [docs/deployment.md](docs/deployment.md) — configuration, running, Railway (IaC + the Dockerfile).
 - [docs/export-format.md](docs/export-format.md) — the export archive: its format, versions and what an import does with it.

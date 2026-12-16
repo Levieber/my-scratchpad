@@ -1,13 +1,13 @@
 # Design system: workspace and busy patterns
 
-How the PWA's **1 + 3 Hybrid** workspace frame is structured and how screens behave in a busy scratchpad.
+How the PWA's workspace frame is structured and how screens behave in a busy scratchpad.
 
 - Visual tokens, Warm Notebook look, color palette, radius/type/spacing scales, focus rings, scrollbars, icons, phone-first rules, and limits live in [`.agents/skills/design/SKILL.md`](../.agents/skills/design/SKILL.md).
 - Component selection, `shell/` contracts, accessible names, and adding/verifying controls live in [`.agents/skills/design-components/SKILL.md`](../.agents/skills/design-components/SKILL.md) (deep component catalog in [design-components.md](design-components.md)).
 - Dev-only UI prototyping lives in [`.agents/skills/prototype/SKILL.md`](../.agents/skills/prototype/SKILL.md); pre-PR screen auditing lives in [`.agents/skills/design-audit/SKILL.md`](../.agents/skills/design-audit/SKILL.md).
 - Tailwind and shadcn build mechanics live in "Styling the PWA" in [architecture.md](architecture.md).
 
-## The workspace: 1 + 3 Hybrid
+## The workspace
 
 One frame for every screen: a **workspace rail** beside **one page**, and a **Home** hub as the front door.
 
