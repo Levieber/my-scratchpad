@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
+import {
+  parseConflicts,
+  replaceConflictRaw,
+  replaceTextSegment,
+  resolveConflict,
+  splitConflicts,
+} from "@/shared/diff/conflicts";
 import { diffLines, diffStats, lines } from "@/shared/diff/lines";
 import { CONFLICT_MARKERS, merge3 } from "@/shared/diff/merge";
 import { unifiedDiff } from "@/shared/diff/unified";
@@ -146,5 +153,96 @@ describe("merge3", () => {
       ].join("\n"),
       conflict: true,
     });
+  });
+
+  test("tags closing marker with theirs.author when provided", () => {
+    const result = merge3(
+      base,
+      base.replace("- two", "- mine"),
+      base.replace("- two", "- theirs"),
+      { theirAuthor: "maria" },
+    );
+    expect(result.conflict).toBe(true);
+    expect(result.text).toContain(">>>>>>> saved elsewhere (maria)");
+  });
+});
+
+describe("conflict parsing and resolution", () => {
+  const sample = [
+    "Before",
+    "<<<<<<< your edit",
+    "mine line 1",
+    "mine line 2",
+    "=======",
+    "their line",
+    ">>>>>>> saved elsewhere (maria)",
+    "Middle",
+    "<<<<<<< your edit",
+    "=======",
+    "only theirs",
+    ">>>>>>> saved elsewhere",
+    "After",
+  ].join("\n");
+
+  test("parses both plain and author-tagged markers, including empty sides", () => {
+    const blocks = parseConflicts(sample);
+    expect(blocks).toHaveLength(2);
+    expect(blocks[0]).toMatchObject({
+      index: 0,
+      author: "maria",
+      mineLines: ["mine line 1", "mine line 2"],
+      theirsLines: ["their line"],
+    });
+    expect(blocks[1]).toMatchObject({
+      index: 1,
+      author: null,
+      mineLines: [],
+      theirsLines: ["only theirs"],
+    });
+  });
+
+  test("resolving one block leaves surrounding lines and other conflicts untouched", () => {
+    expect(resolveConflict(sample, 0, "mine")).toBe(
+      [
+        "Before",
+        "mine line 1",
+        "mine line 2",
+        "Middle",
+        "<<<<<<< your edit",
+        "=======",
+        "only theirs",
+        ">>>>>>> saved elsewhere",
+        "After",
+      ].join("\n"),
+    );
+    expect(resolveConflict(sample, 1, "mine")).toBe(
+      [
+        "Before",
+        "<<<<<<< your edit",
+        "mine line 1",
+        "mine line 2",
+        "=======",
+        "their line",
+        ">>>>>>> saved elsewhere (maria)",
+        "Middle",
+        "After",
+      ].join("\n"),
+    );
+    expect(resolveConflict(sample, 0, "both")).toContain("mine line 2\ntheir line\nMiddle");
+    expect(resolveConflict(sample, 1, "both")).toContain("Middle\nonly theirs\nAfter");
+  });
+
+  test("splitConflicts round-trips byte-for-byte and supports raw/segment edits", () => {
+    const segments = splitConflicts(sample);
+    const rebuilt = segments.map((s) => (s.type === "text" ? s.text : s.conflict.raw)).join("\n");
+    expect(rebuilt).toBe(sample);
+    expect(replaceConflictRaw(sample, 1, "custom merge")).toContain("Middle\ncustom merge\nAfter");
+    const first = segments[0]!;
+    expect(first.type).toBe("text");
+    if (first.type === "text") {
+      expect(replaceTextSegment(sample, first.startLine, first.endLine, "Updated")).toMatch(
+        /^Updated\n<<<<<<< your edit/,
+      );
+    }
   });
 });

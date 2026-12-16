@@ -3,8 +3,10 @@
 // body is shown as text and `javascript:` links are dropped by the renderer; the PWA's CSP
 // (server/pages.ts) is the second line.
 import { Markdown } from "@tanstack/markdown/react";
-import { type ReactNode, useMemo } from "react";
+import { Fragment, type ReactNode, useMemo } from "react";
 
+import { type ConflictChoice, splitConflicts } from "@/shared/diff/conflicts";
+import { ConflictBlock } from "@/web/components/editor/conflict-block";
 import {
   ComponentRenderer,
   elements,
@@ -16,6 +18,15 @@ import {
 import { highlight } from "@/web/lib/highlight";
 import { readNote, type RenderedBlock } from "@/web/lib/note-markdown";
 
+function MarkdownSegment({ body }: { body: string }) {
+  const { document } = useMemo(() => readNote(body), [body]);
+  return (
+    <Markdown components={elements} highlighter={highlight}>
+      {document}
+    </Markdown>
+  );
+}
+
 export function NoteMarkdown({
   body,
   onToggle,
@@ -23,6 +34,10 @@ export function NoteMarkdown({
   linkTo,
   isMissing,
   renderComponent,
+  activeConflict,
+  rawConflicts,
+  onToggleRawConflict,
+  onResolveConflict,
 }: {
   body: string;
   /** Ticks or unticks the `n`th task; absent, the boxes are read-only. */
@@ -35,11 +50,19 @@ export function NoteMarkdown({
   isMissing?: ((target: string) => boolean) | undefined;
   /** Shows a registered component live; absent (or returning null), it stays a code block. */
   renderComponent?: ((block: RenderedBlock) => ReactNode) | undefined;
+  /** 0-based conflict index currently highlighted by the banner's jump controls. */
+  activeConflict?: number | undefined;
+  rawConflicts?: ReadonlySet<number> | undefined;
+  onToggleRawConflict?: ((index: number, open: boolean) => void) | undefined;
+  /** Resolves conflict `index` with `choice`; absent, conflict blocks render read-only. */
+  onResolveConflict?: ((index: number, choice: ConflictChoice) => void) | undefined;
 }) {
-  const { document, editable } = useMemo(() => readNote(body), [body]);
+  const segments = useMemo(() => splitConflicts(body), [body]);
+  const conflictCount = segments.filter((s) => s.type === "conflict").length;
+  const plain = useMemo(() => (conflictCount === 0 ? readNote(body) : null), [body, conflictCount]);
   const actions = useMemo(
-    () => (editable && onToggle ? { toggle: onToggle } : null),
-    [editable, onToggle],
+    () => (plain?.editable && onToggle ? { toggle: onToggle } : null),
+    [plain?.editable, onToggle],
   );
   return (
     <TaskActions.Provider value={actions}>
@@ -47,9 +70,33 @@ export function NoteMarkdown({
         <LinkTargets.Provider value={linkTo ?? null}>
           <MissingLinks.Provider value={isMissing ?? null}>
             <ComponentRenderer.Provider value={renderComponent ?? null}>
-              <Markdown components={elements} highlighter={highlight}>
-                {document}
-              </Markdown>
+              {plain ? (
+                <Markdown components={elements} highlighter={highlight}>
+                  {plain.document}
+                </Markdown>
+              ) : (
+                segments.map((seg, i) => (
+                  <Fragment key={seg.type === "conflict" ? `c-${seg.conflict.index}` : `t-${i}`}>
+                    {seg.type === "conflict" ? (
+                      <ConflictBlock
+                        conflict={seg.conflict}
+                        total={conflictCount}
+                        mode="read"
+                        active={conflictCount > 1 && activeConflict === seg.conflict.index}
+                        raw={rawConflicts?.has(seg.conflict.index)}
+                        onRawChange={
+                          onToggleRawConflict
+                            ? (open) => onToggleRawConflict(seg.conflict.index, open)
+                            : undefined
+                        }
+                        onResolve={onResolveConflict}
+                      />
+                    ) : seg.text.trim() ? (
+                      <MarkdownSegment body={seg.text} />
+                    ) : null}
+                  </Fragment>
+                ))
+              )}
             </ComponentRenderer.Provider>
           </MissingLinks.Provider>
         </LinkTargets.Provider>

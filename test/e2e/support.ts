@@ -42,7 +42,7 @@ export type App = {
   call: Api;
   /** The API as an agent uses it, beside the browser. */
   api: {
-    create: (input: NoteInput) => Promise<Note>;
+    create: (input: NoteInput, author?: string) => Promise<Note>;
     /** A note for each of `titles`, each under the one before; answers the last. */
     chain: (titles: [string, ...string[]]) => Promise<Note>;
     /** A change by `author`: saves by one author close together fold into one revision. */
@@ -105,7 +105,7 @@ export function useApp({ prebuilt }: { prebuilt?: () => Promise<string> } = {}):
   app.call = (...args) => apiOn(app.server.url, "agent")(...args);
   const { call } = app;
   app.api = {
-    create: (input) => call("POST", "/api/notes", input),
+    create: (input, author) => call("POST", "/api/notes", input, author),
     chain: async ([top, ...under]) => {
       let last = await app.api.create({ title: top });
       for (const title of under) last = await app.api.create({ title, parent_id: last.id });

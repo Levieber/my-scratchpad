@@ -55,7 +55,7 @@ Screens import **only** `src/web/components/shell/` — never `components/ui/`, 
 2. **If adding a shadcn primitive**:
    - Run `bunx shadcn add <name> --dry-run` first.
    - Point `cn` import to `@/web/lib/utils`, prefix every `data-slot` with `pad-`, absorb library quirks inside `ui/`/`shell/`, and expose a clean role API in `components/shell/`.
-   - Preserve existing `ui/` adjustments (`Input`/`Textarea` ≥ 1rem, `Toggle` solid pressed fill, `Button` reads `data-open`, `PopoverContent` `max-w-(--available-width)`, `OpenStateSlot` on popup triggers).
+   - Preserve existing `ui/` adjustments (`Input`/`Textarea` ≥ 1rem, `Button`/`Toggle`/`Badge` `leading-none` + `[text-box:trim-both_cap_alphabetic]` vertical centering, `Toggle` solid pressed fill, `Button` reads `data-open`, `PopoverContent` `max-w-(--available-width)`, `OpenStateSlot` on popup triggers).
 3. **Add workbench coverage**:
    - Add or update a showcase in `src/web/components/dev/sections/` demonstrating all states (`default`, `focus`, `open`, `empty`, `disabled`, `invalid`, `destructive`).
    - Add `pad-*` slot assertions in `test/web/dev-workbench.test.tsx`.

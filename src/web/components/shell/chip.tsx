@@ -10,7 +10,7 @@ import { cn } from "@/web/lib/utils";
 const chipVariants = cva("rounded-full font-normal", {
   variants: {
     size: {
-      sm: "h-6 min-w-6 gap-1 px-2 text-xs",
+      sm: "h-6 min-w-6 gap-1 px-2 text-xs leading-none",
     },
   },
   defaultVariants: { size: "sm" },

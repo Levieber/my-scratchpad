@@ -93,11 +93,11 @@ A delete never removes a row: it stamps `deleted_at` on the note or view, and on
 
 A note's `updated_at` is its version: responses carry it as `ETag`, `GET /api/notes/{id}` answers `304` to a matching `If-None-Match`, and every write to a live note (`PATCH`, `DELETE`, `append`, `replace`) honours `If-Match` (`412 noteChanged` when stale). `Store.update` always advances `updated_at` by at least a millisecond on real changes and keeps it unchanged on a no-op. `POST` accepts a client-chosen `id` (`409 noteExists` if taken), which makes a create safe to retry. Requests run concurrently, so every check-then-write runs in one `sql.withTransaction`.
 
-The PWA builds offline editing on those two rules (`web/lib/outbox.ts`, `sync.ts`):
+The PWA builds offline editing on those two rules (`web/lib/outbox.ts`, `sync.ts`, `merge-fields.ts`):
 
 - Every save (and delete) goes into an **outbox** in localStorage first, with the version it started from; lists show the outbox applied.
-- The **syncer** sends it in order whenever it can. A `412` fetches the note, merges three-way (`shared/diff/merge.ts`) and retries; where both sides changed the same lines, both are kept between git-style markers.
-- A note deleted elsewhere while edited here is recreated rather than losing the edit.
+- The **syncer** sends it in order whenever it can. A `412` fetches the note, merges three-way — plain tags as a set diff and `name:value` properties per name (`shared/tags.ts`), body line by line (`shared/diff/merge.ts`), keeping the local title while surfacing a concurrent rename in the banner — and retries; where both sides changed the same lines, both are kept between git-style markers (tagged with the other side's author when available) and parsed (`shared/diff/conflicts.ts`) into one-click resolution blocks in both Read and Write views.
+- A note soft-deleted elsewhere while edited here is first restored (`POST /api/notes/{id}/restore`) and merged to preserve its id, backlinks and history; if restore fails (`404` purged or `403` forbidden), it falls back to creating a fresh copy with a new id (dropping an inaccessible `parent_id` if needed).
 - The service worker serves cached GETs offline, marked `x-pad-offline`.
 
 ## State in the PWA

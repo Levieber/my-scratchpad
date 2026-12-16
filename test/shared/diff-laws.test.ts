@@ -5,6 +5,7 @@ import { expect } from "bun:test";
 import { law } from "@test/laws";
 import * as fc from "fast-check";
 
+import { parseConflicts, resolveConflict, splitConflicts } from "@/shared/diff/conflicts";
 import { diffLines, diffStats, lines } from "@/shared/diff/lines";
 import { merge3 } from "@/shared/diff/merge";
 import { unifiedDiff } from "@/shared/diff/unified";
@@ -506,3 +507,69 @@ law("unifiedDiff: the diff patches a into b", {
     };
   },
 });
+
+law(
+  "conflicts: splitConflicts round-trips and resolving every merge3 conflict recovers each side",
+  {
+    statement:
+      "splitConflicts(text) rejoins byte-for-byte to text; parseConflicts finds blocks iff merge3 reported conflict; resolving every block with 'mine' or 'theirs' removes all conflict blocks.",
+    authority: "src/shared/diff/conflicts.ts and merge.ts",
+    limits: "Texts without pre-existing conflict marker lines.",
+    inputs: fc.record({
+      triple,
+      author: fc.option(fc.constantFrom("maria", "claude"), { nil: undefined }),
+    }),
+    runs: 200,
+    states: ["clean", "conflict-plain", "conflict-authored"],
+    constructed: [
+      {
+        name: "clean merge has no conflict blocks",
+        enters: ["clean"],
+        input: { triple: { base: "a\nb", mine: "a\nc", theirs: "a\nb" }, author: undefined },
+      },
+      {
+        name: "plain conflict resolves cleanly",
+        enters: ["conflict-plain"],
+        input: {
+          triple: { base: "a\nb\nc", mine: "a\n- x\nc", theirs: "a\n+ y\nc" },
+          author: undefined,
+        },
+      },
+      {
+        name: "author-tagged conflict extracts author and resolves cleanly",
+        enters: ["conflict-authored"],
+        input: {
+          triple: { base: "a\nb\nc", mine: "a\n- x\nc", theirs: "a\n+ y\nc" },
+          author: "maria",
+        },
+      },
+    ],
+    check: ({ triple: { base, mine, theirs }, author }, reach) => {
+      const merged = merge3(base, mine, theirs, author ? { theirAuthor: author } : undefined);
+      const blocks = parseConflicts(merged.text);
+      const segments = splitConflicts(merged.text);
+      expect(segments.map((s) => (s.type === "text" ? s.text : s.conflict.raw)).join("\n")).toBe(
+        merged.text,
+      );
+      expect(blocks.length > 0).toBe(merged.conflict);
+      if (!merged.conflict) {
+        reach("clean");
+        return;
+      }
+      reach(author ? "conflict-authored" : "conflict-plain");
+      for (const block of blocks) expect(block.author).toBe(author ?? null);
+
+      for (const choice of ["mine", "theirs", "both"] as const) {
+        let cur = merged.text;
+        let count = blocks.length;
+        while (count > 0) {
+          const next = resolveConflict(cur, 0, choice);
+          expect(next).not.toBeNull();
+          cur = next!;
+          count--;
+          expect(parseConflicts(cur).length).toBe(count);
+        }
+      }
+    },
+  },
+);

@@ -1,32 +1,21 @@
 // Sending the outbox (outbox.ts): in order, merging with whatever changed on the server since an
 // edit started. Kept apart from React so it can be tested directly.
-import { merge3 } from "@/shared/diff/merge";
-import { isApiError, Offline, Unauthorized, type Note, type NoteInput } from "@/web/lib/api";
+import { newId } from "@/shared/ids";
+import {
+  ApiError,
+  isApiError,
+  Offline,
+  Unauthorized,
+  type Note,
+  type NoteInput,
+} from "@/web/lib/api";
 import { t } from "@/web/lib/lang";
+import { mergeFields, type TitleConflict } from "@/web/lib/merge-fields";
 import type { Fields, Outbox, Pending } from "@/web/lib/outbox";
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+export { mergeFields, type TitleConflict };
 
-/** Field by field, the side that changed wins; the body is merged line by line (shared/diff/merge.ts). */
-export function mergeFields(
-  base: Fields,
-  mine: Fields,
-  theirs: Fields,
-): { fields: Fields; conflict: boolean } {
-  const pick = <K extends keyof Fields>(k: K): Fields[K] =>
-    same(mine[k], base[k]) ? theirs[k] : mine[k];
-  const body = merge3(base.body, mine.body, theirs.body);
-  const parent_id = pick("parent_id");
-  return {
-    fields: {
-      title: pick("title"),
-      body: body.text,
-      tags: pick("tags"),
-      ...(parent_id !== undefined && { parent_id }),
-    },
-    conflict: body.conflict,
-  };
-}
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** The subset of `api` that syncing uses; tests pass a fake. */
 export type Remote = {
@@ -34,6 +23,7 @@ export type Remote = {
   update(id: string, patch: NoteInput, ifMatch?: string): Promise<Note>;
   get(id: string): Promise<Note>;
   delete(id: string): Promise<void>;
+  restore(id: string): Promise<Note>;
 };
 
 export type Outcome = {
@@ -43,6 +33,8 @@ export type Outcome = {
   merged: boolean;
   /** The merge found edits to the same lines on both sides and kept both between markers. */
   conflict: boolean;
+  /** Set when both sides renamed the note concurrently; `mine` stays as the live title. */
+  titleConflict?: TitleConflict | null;
 };
 
 /**
@@ -52,24 +44,31 @@ export type Outcome = {
 const moved = ({ parent_id, ...rest }: Fields, base: Fields): NoteInput =>
   parent_id === undefined || same(parent_id, base.parent_id) ? rest : { ...rest, parent_id };
 
-/** A create; under a page deleted meanwhile, at the top rather than not at all. */
+const unrecoverableRestore = (e: unknown) =>
+  isApiError(e, "noteNotFound") ||
+  (e instanceof ApiError && (e.status === 404 || e.status === 403));
+
+/** A create; under a deleted or forbidden page, at the top rather than not at all. */
 async function create(remote: Remote, input: NoteInput) {
   try {
     return await remote.create(input);
   } catch (e) {
-    if (!isApiError(e, "invalidParent")) throw e;
+    const inaccessibleParent =
+      isApiError(e, "invalidParent") ||
+      (Boolean(input.parent_id) && e instanceof ApiError && e.status === 403);
+    if (!inaccessibleParent) throw e;
     const { parent_id: _, ...top } = input;
     return remote.create(top);
   }
 }
 
-async function push(entry: Pending, remote: Remote): Promise<Outcome> {
-  const done = (note: Note | null, merged = false, conflict = false): Outcome => ({
-    sent: entry,
-    note,
-    merged,
-    conflict,
-  });
+async function push(entry: Pending, remote: Remote, makeId: () => string): Promise<Outcome> {
+  const done = (
+    note: Note | null,
+    merged = false,
+    conflict = false,
+    titleConflict: TitleConflict | null = null,
+  ): Outcome => ({ sent: entry, note, merged, conflict, titleConflict });
 
   if (entry.op === "delete") {
     await remote.delete(entry.id).catch((e) => {
@@ -86,8 +85,20 @@ async function push(entry: Pending, remote: Remote): Promise<Outcome> {
       return done(await create(remote, { id, ...fields }));
     } catch (e) {
       if (!isApiError(e, "noteExists")) throw e;
-      // An earlier attempt got through but its answer was lost; this edit is newer.
-      return done(await remote.update(id, fields));
+      try {
+        // An earlier attempt got through but its answer was lost; this edit is newer.
+        return done(await remote.update(id, fields));
+      } catch (updateErr) {
+        if (!isApiError(updateErr, "noteNotFound")) throw updateErr;
+        // The id is held by a trashed row: restore it, or create a fresh copy if restore fails.
+        try {
+          await remote.restore(id);
+          return done(await remote.update(id, fields));
+        } catch (restoreErr) {
+          if (!unrecoverableRestore(restoreErr)) throw restoreErr;
+          return done(await create(remote, { id: makeId(), ...fields }));
+        }
+      }
     }
   }
 
@@ -95,17 +106,44 @@ async function push(entry: Pending, remote: Remote): Promise<Outcome> {
   let version = base.updated_at;
   let merged = false;
   let conflict = false;
+  let titleConflict: TitleConflict | null = null;
+  let restoredOnce = false;
   // Each retry follows a write that landed between our read and our write; three in a row means
   // the note is busy, and the next sync tries again.
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      return done(await remote.update(id, moved(write, base), version), merged, conflict);
+      return done(
+        await remote.update(id, moved(write, base), version),
+        merged,
+        conflict,
+        titleConflict,
+      );
     } catch (e) {
-      // Deleted elsewhere while edited here: bring it back rather than lose the edit.
-      if (isApiError(e, "noteNotFound")) return done(await create(remote, { id, ...fields }));
+      // Soft-deleted elsewhere while edited here: restore first to keep id, backlinks and history,
+      // and fall back to a fresh copy only when restore is impossible (purged / share revoked).
+      if (isApiError(e, "noteNotFound")) {
+        let restored: Note;
+        try {
+          restored = await remote.restore(id);
+        } catch (restoreErr) {
+          if (!unrecoverableRestore(restoreErr)) throw restoreErr;
+          return done(await create(remote, { id: makeId(), ...fields }));
+        }
+        ({ fields: write, conflict, titleConflict } = mergeFields(base, fields, restored));
+        version = restored.updated_at;
+        merged =
+          restored.body !== base.body ||
+          restored.title !== base.title ||
+          !same(restored.tags, base.tags);
+        if (!restoredOnce) {
+          restoredOnce = true;
+          attempt--;
+        }
+        continue;
+      }
       if (!isApiError(e, "noteChanged")) throw e;
       const theirs = await remote.get(id);
-      ({ fields: write, conflict } = mergeFields(base, fields, theirs));
+      ({ fields: write, conflict, titleConflict } = mergeFields(base, fields, theirs));
       version = theirs.updated_at;
       merged = true;
     }
@@ -128,6 +166,7 @@ export class Syncer {
   constructor(
     private outbox: Outbox,
     private remote: Remote,
+    private makeId: () => string = newId,
   ) {}
 
   /** What the server answered for each entry it accepted, as it does. */
@@ -159,7 +198,7 @@ export class Syncer {
   private async pass(): Promise<SyncResult> {
     for (const entry of this.outbox.all()) {
       try {
-        const outcome = await push(entry, this.remote);
+        const outcome = await push(entry, this.remote, this.makeId);
         this.outbox.settle(entry, outcome.note, outcome.merged);
         this.listeners.forEach((fn) => fn(outcome));
       } catch (e) {

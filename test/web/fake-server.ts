@@ -27,9 +27,12 @@ export const serverNote = (patch: Partial<Note> = {}): Note => ({
   ...patch,
 });
 
-/** An in-memory server with the API's write rules: versions, If-Match, 404 and 409. */
+/** An in-memory server with the API's write rules: versions, If-Match, soft-delete, 404 and 409. */
 export function fakeServer() {
   const notes = new Map<string, Note>();
+  const trash = new Map<string, Note>();
+  const forbiddenRestore = new Set<string>();
+  const forbiddenParents = new Set<string>();
   let clock = 0;
   const state = { offline: false, calls: [] as string[] };
   const stamp = () => new Date(Date.UTC(2026, 8, 29, 12, 0, 0, ++clock)).toISOString();
@@ -39,18 +42,33 @@ export function fakeServer() {
   };
   const missing = () => new ApiError(404, "noteNotFound", "Note not found");
   const checkParent = (parent: string | null | undefined) => {
+    if (parent && forbiddenParents.has(parent)) throw new ApiError(403, "forbidden", "Forbidden");
     if (parent && !notes.has(parent)) throw new ApiError(400, "invalidParent", "No such parent");
   };
   const server = {
     state,
     notes,
+    trash,
+    /** Permanently removes a note (live or trashed) so restore answers 404. */
+    purge(id: string) {
+      notes.delete(id);
+      trash.delete(id);
+    },
+    /** Makes restoring `id` answer 403 (e.g. share revoked or non-owner). */
+    forbidRestore(id: string) {
+      forbiddenRestore.add(id);
+    },
+    /** Makes creating a note under `parentId` answer 403 (inaccessible shared Space). */
+    forbidParent(parentId: string) {
+      forbiddenParents.add(parentId);
+    },
     /** A write made elsewhere (an agent, another device). */
-    edit(id: string, patch: Partial<Fields>) {
+    edit(id: string, patch: Partial<Fields> & { author?: string }) {
       notes.set(id, { ...notes.get(id)!, ...patch, updated_at: stamp() });
     },
     /** What each write sent, in order, for a test to check what went over the wire. */
     sent: [] as NoteInput[],
-    /** Each write that succeeded, in order, as `create <id> <body>`, `update …` or `delete <id>`. */
+    /** Each write that succeeded, in order, as `create <id> <body>`, `update …`, `restore …` or `delete <id>`. */
     writes: [] as string[],
     remote: {
       create: async (input: NoteInput) => {
@@ -58,7 +76,7 @@ export function fakeServer() {
         server.sent.push(input);
         checkParent(input.parent_id);
         const id = input.id!;
-        if (notes.has(id)) throw new ApiError(409, "noteExists", "exists");
+        if (notes.has(id) || trash.has(id)) throw new ApiError(409, "noteExists", "exists");
         const now = stamp();
         const note: Note = {
           ...fields(),
@@ -97,8 +115,22 @@ export function fakeServer() {
       },
       delete: async (id: string) => {
         guard("delete");
-        if (!notes.delete(id)) throw missing();
+        const cur = notes.get(id);
+        if (!cur) throw missing();
+        notes.delete(id);
+        trash.set(id, cur);
         server.writes.push(`delete ${id}`);
+      },
+      restore: async (id: string) => {
+        guard("restore");
+        if (forbiddenRestore.has(id)) throw new ApiError(403, "forbidden", "Forbidden");
+        const cur = trash.get(id);
+        if (!cur) throw missing();
+        trash.delete(id);
+        const next: Note = { ...cur, updated_at: stamp() };
+        notes.set(id, next);
+        server.writes.push(`restore ${id}`);
+        return next;
       },
     },
   };

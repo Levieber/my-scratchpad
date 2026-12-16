@@ -1,6 +1,7 @@
 import { TagIcon } from "lucide-react";
 import { lazy, Suspense } from "react";
 
+import { ConflictBanner } from "@/web/components/editor/conflict-banner";
 import { EditorToolbar } from "@/web/components/editor/editor-toolbar";
 import { LinkedFrom, Subpages } from "@/web/components/editor/linked-notes";
 import { NoteEditor } from "@/web/components/editor/note-editor";
@@ -10,6 +11,7 @@ import { RenameLinksBanner } from "@/web/components/editor/rename-links-banner";
 import { GUTTER, WIDTH } from "@/web/components/shell/page";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/web/components/shell/tabs";
 import { Input } from "@/web/components/shell/text-input";
+import { useConflictResolution } from "@/web/hooks/conflict.hook";
 import { useEditor, useLiveOpenNote } from "@/web/hooks/editor.hook";
 import { saveLabel } from "@/web/lib/draft";
 import type { EditorMode } from "@/web/lib/editor-session";
@@ -58,7 +60,10 @@ export function Editor() {
  * Read | Write and its text, then subpages/backlinks and a full-width status footer.
  */
 function NoteForm() {
-  const { draft, current, saveState, saveError, mode, external } = useEditor();
+  const { draft, current, saveState, saveError, mode, external, titleConflict } = useEditor();
+  const conflicts = useConflictResolution(draft.body, current?.id);
+  const showConflictFooter =
+    conflicts.count > 0 && saveState !== "saving" && saveState !== "error" && saveState !== "local";
   return (
     <main
       data-slot="pad-note"
@@ -66,6 +71,14 @@ function NoteForm() {
     >
       <EditorToolbar />
       <div className="flex min-h-0 flex-1 content-column flex-col gap-2.5 pt-1 pb-3 max-wide:pb-2.5">
+        <ConflictBanner
+          count={conflicts.count}
+          activeIndex={conflicts.activeIndex}
+          onJump={conflicts.jump}
+          titleConflict={titleConflict}
+          onUseOtherTitle={session.applyOtherTitle}
+          onDismissTitle={session.dismissTitleConflict}
+        />
         <RenameLinksBanner />
         <div
           data-slot="pad-note-sheet"
@@ -105,6 +118,11 @@ function NoteForm() {
                 onChange={setBody}
                 external={external}
                 noteId={current?.id}
+                activeConflict={conflicts.activeIndex}
+                rawConflicts={conflicts.rawIndices}
+                onToggleRawConflict={conflicts.setRaw}
+                onResolveConflict={conflicts.resolve}
+                onChangeConflictRaw={conflicts.changeRaw}
               />
             </TabsContent>
           </Tabs>
@@ -130,7 +148,11 @@ function NoteForm() {
             : t.editor.newNote}
         </span>
         {/* Announced, since it can say an edit is only on this device or conflicted. */}
-        <output>{saveLabel(saveState, saveError)}</output>
+        <output className={showConflictFooter ? "text-warning" : undefined}>
+          {showConflictFooter
+            ? t.editor.status.conflicts(conflicts.count)
+            : saveLabel(saveState, saveError)}
+        </output>
       </footer>
     </main>
   );

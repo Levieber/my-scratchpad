@@ -63,9 +63,10 @@ const pick = ({ author, created_at, updated_at, subpages, space_id }: Note) => (
 export function withSettled(notes: Note[], { sent, note }: Outcome, withNew: boolean): Note[] {
   if (sent.op === "delete") return notes.filter((n) => n.id !== sent.id);
   if (!note) return notes;
-  const at = notes.findIndex((n) => n.id === note.id);
-  if (at >= 0) return notes.with(at, note);
-  return withNew && sent.base === null ? [note, ...notes] : notes;
+  const cleaned = note.id !== sent.id ? notes.filter((n) => n.id !== sent.id) : notes;
+  const at = cleaned.findIndex((n) => n.id === note.id);
+  if (at >= 0) return cleaned.with(at, note);
+  return withNew && (sent.base === null || note.id !== sent.id) ? [note, ...cleaned] : cleaned;
 }
 
 /** Whether `note` is under `parent` (a page's id, or `none` for the top). */

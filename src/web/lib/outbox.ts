@@ -109,8 +109,10 @@ export class Outbox {
       this.entries.delete(sent.id);
       this.persist();
     } else if (cur.op === "save" && sent.op === "save" && note) {
+      if (note.id !== sent.id) this.entries.delete(sent.id);
       this.set({
         ...cur,
+        id: note.id,
         base: merged ? { ...sent.fields, updated_at: STALE } : baseOf(note),
       });
     }

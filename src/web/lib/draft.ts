@@ -1,7 +1,66 @@
 // What the editor form holds while a note is being written, and how it maps to a note's fields.
 import { revisionContent } from "@/shared/revisions";
+import type { Note } from "@/web/lib/api";
 import { t } from "@/web/lib/lang";
-import type { Fields } from "@/web/lib/outbox";
+import { mergeFields, type TitleConflict } from "@/web/lib/merge-fields";
+import { type Fields, fieldsOf, type Outbox } from "@/web/lib/outbox";
+import type { SyncResult, Syncer } from "@/web/lib/sync";
+
+export type EditorDeps = {
+  outbox: Outbox;
+  syncer: Syncer;
+  newId: () => string;
+  onSynced?: (result: SyncResult) => void;
+  autosaveMs?: number;
+  modes?: { initial: () => EditorMode; chosen: (mode: EditorMode) => void };
+};
+
+/** How the body is shown: rendered, with boxes to tick, or as the markdown itself. */
+export type EditorMode = "read" | "write";
+
+export type EditorState = {
+  /** Whether the editor is showing at all. */
+  open: boolean;
+  /** The saved note; null for a new note not saved yet. */
+  current: Note | null;
+  /** What the form holds. */
+  draft: Draft;
+  saveState: SaveState;
+  saveError: string;
+  showHistory: boolean;
+  mode: EditorMode;
+  /**
+   * Counts the times the body was replaced from outside the editor (a newer copy from the server,
+   * a merge, a restored revision): an editor mode keeping its own copy of the body resets when
+   * it changes.
+   */
+  external: number;
+  /** Set when a sync merged a note whose title was also renamed elsewhere. */
+  titleConflict: TitleConflict | null;
+};
+
+export type EditorUi = Omit<EditorState, "current" | "draft">;
+
+export const initialEditorUi = (): EditorUi => ({
+  open: false,
+  saveState: "",
+  saveError: "",
+  showHistory: false,
+  mode: "write",
+  external: 0,
+  titleConflict: null,
+});
+
+export const settledSaveState = (
+  conflict: boolean,
+  titleConflict: TitleConflict | null | undefined,
+  merged: boolean,
+  dirty: boolean,
+): SaveState =>
+  conflict || titleConflict ? "conflict" : merged ? "merged" : dirty ? "pending" : "saved";
+
+export const settledDraft = (sent: Fields, draft: Draft, note: Note, dirty: boolean): Draft =>
+  toDraft(dirty ? mergeFields(sent, fromDraft(draft), note).fields : fieldsOf(note));
 
 export type Draft = { title: string; body: string; tags: string };
 

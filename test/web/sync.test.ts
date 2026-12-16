@@ -189,13 +189,57 @@ describe("Syncer", () => {
     expect(outcomes.at(-1)?.conflict).toBe(true);
   });
 
-  test("a note deleted elsewhere while edited here comes back", async () => {
-    const { server, outbox, syncer } = setup();
-    const note = await server.remote.create({ id: "gone-note", body: "v1" });
-    outbox.save("gone-note", fields({ body: "v2" }), baseOf(note));
+  test("a note soft-deleted elsewhere while edited here restores and merges instead of deadlocking", async () => {
+    const { server, outbox, syncer, outcomes } = setup();
+    const note = await server.remote.create({ id: "gone-note", body: "line 1\nline 2" });
+    outbox.save("gone-note", fields({ body: "line 1!\nline 2" }), baseOf(note));
+    server.edit("gone-note", { body: "line 1\nline 2\nfrom before delete" });
     await server.remote.delete("gone-note");
-    await syncer.run();
-    expect(server.notes.get("gone-note")?.body).toBe("v2");
+    expect(server.trash.has("gone-note")).toBe(true);
+
+    expect(await syncer.run()).toEqual({ status: "done" });
+    expect(outbox.all()).toEqual([]);
+    expect(server.trash.has("gone-note")).toBe(false);
+    expect(server.notes.get("gone-note")?.body).toBe("line 1!\nline 2\nfrom before delete");
+    expect(outcomes.at(-1)?.note?.id).toBe("gone-note");
+  });
+
+  test("when restoring a deleted note fails (404 purged or 403 forbidden), saves as a new copy with a fresh id", async () => {
+    const { server, outbox, syncer, outcomes } = setup();
+    const purged = await server.remote.create({ id: "purged-note", body: "v1" });
+    outbox.save("purged-note", fields({ body: "v2 offline" }), baseOf(purged));
+    server.purge("purged-note");
+
+    expect(await syncer.run()).toEqual({ status: "done" });
+    expect(outbox.all()).toEqual([]);
+    const copy = outcomes.at(-1)?.note;
+    expect(copy).not.toBeNull();
+    expect(copy!.id).not.toBe("purged-note");
+    expect(copy!.body).toBe("v2 offline");
+    expect(server.notes.get(copy!.id)?.body).toBe("v2 offline");
+
+    const page = await server.remote.create({ id: "shared-space", body: "space" });
+    const shared = await server.remote.create({
+      id: "revoked-note",
+      body: "s1",
+      parent_id: page.id,
+    });
+    outbox.save(
+      "revoked-note",
+      { ...fields({ body: "s2 offline" }), parent_id: page.id },
+      baseOf(shared),
+    );
+    await server.remote.delete("revoked-note");
+    server.forbidRestore("revoked-note");
+    server.forbidParent(page.id);
+
+    expect(await syncer.run()).toEqual({ status: "done" });
+    expect(outbox.all()).toEqual([]);
+    const copy2 = outcomes.at(-1)?.note;
+    expect(copy2).not.toBeNull();
+    expect(copy2!.id).not.toBe("revoked-note");
+    expect(copy2!.body).toBe("s2 offline");
+    expect(copy2!.parent_id).toBeNull();
   });
 
   test("deletes are queued too, and a note already gone is fine", async () => {
@@ -324,5 +368,49 @@ describe("mergeFields", () => {
       { ...base, tags: ["a", "b"] },
     );
     expect(merged).toEqual(fields({ title: "Mine", tags: ["a", "b"], body: "x" }));
+  });
+
+  test("merges concurrent plain tags and disjoint properties without dropping either side", () => {
+    const base = fields({ tags: ["work", "status:todo"] });
+    const { fields: merged } = mergeFields(
+      base,
+      { ...base, tags: ["work", "urgent", "status:doing"] },
+      { ...base, tags: ["work", "europe", "status:todo", "due:2026-05-01"] },
+    );
+    expect(merged.tags).toEqual(["work", "urgent", "status:doing", "europe", "due:2026-05-01"]);
+  });
+
+  test("same-property concurrent edits keep mine without duplicating the property prefix", () => {
+    const base = fields({ tags: ["status:todo"] });
+    const { fields: merged } = mergeFields(
+      base,
+      { ...base, tags: ["status:done"] },
+      { ...base, tags: ["status:blocked"] },
+    );
+    expect(merged.tags).toEqual(["status:done"]);
+  });
+
+  test("concurrent title edits keep mine and report the competing title", () => {
+    const base = fields({ title: "Original" });
+    const result = mergeFields(
+      base,
+      { ...base, title: "Portugal 2026" },
+      { ...base, title: "Lisbon & Porto Trip", author: "maria" },
+    );
+    expect(result.fields.title).toBe("Portugal 2026");
+    expect(result).toMatchObject({
+      titleConflict: { title: "Lisbon & Porto Trip", author: "maria" },
+    });
+  });
+
+  test("body conflicts tag the closing marker with theirs.author when present", () => {
+    const base = fields({ body: "Meet at 09:00" });
+    const result = mergeFields(
+      base,
+      { ...base, body: "Meet at 10:00" },
+      { ...base, body: "Meet at 11:30", author: "maria" },
+    );
+    expect(result.conflict).toBe(true);
+    expect(result.fields.body).toContain(">>>>>>> saved elsewhere (maria)");
   });
 });

@@ -4,6 +4,7 @@ import { lazy, Suspense, useCallback, useMemo } from "react";
 
 import { setInputValue } from "@/shared/block-inputs";
 import { componentsInBody, inputsIn } from "@/shared/components";
+import type { ConflictChoice } from "@/shared/diff/conflicts";
 import { WriteView } from "@/web/components/editor/write-view";
 import { renderLiveComponent } from "@/web/components/notes/note-components";
 import { type NoteInputs, NoteInputsContext } from "@/web/components/notes/note-inputs";
@@ -26,6 +27,12 @@ export type NoteEditorProps = {
   readOnly?: boolean;
   /** The note as the server has it; absent for one it hasn't seen yet. */
   noteId?: string | undefined;
+  /** 0-based conflict index highlighted by the conflict banner's jump controls. */
+  activeConflict?: number | undefined;
+  rawConflicts?: ReadonlySet<number> | undefined;
+  onToggleRawConflict?: ((index: number, open: boolean) => void) | undefined;
+  onResolveConflict?: ((index: number, choice: ConflictChoice) => void) | undefined;
+  onChangeConflictRaw?: ((index: number, nextRaw: string) => void) | undefined;
 };
 
 // The renderer is only needed once a note is read: its own chunk wherever the bundler splits.
@@ -35,7 +42,16 @@ const NoteMarkdown = lazy(() =>
 
 const followLink = (target: string) => void openLink(target);
 
-function ReadView({ value, onChange, readOnly, noteId }: NoteEditorProps) {
+function ReadView({
+  value,
+  onChange,
+  readOnly,
+  noteId,
+  activeConflict,
+  rawConflicts,
+  onToggleRawConflict,
+  onResolveConflict,
+}: NoteEditorProps) {
   const links = useNoteLinks(noteId);
   const toggle = useCallback(
     (n: number) => {
@@ -74,6 +90,10 @@ function ReadView({ value, onChange, readOnly, noteId }: NoteEditorProps) {
               onOpenLink={links?.follow ?? followLink}
               isMissing={links?.isMissing}
               renderComponent={renderComponent}
+              activeConflict={activeConflict}
+              rawConflicts={rawConflicts}
+              onToggleRawConflict={readOnly ? undefined : onToggleRawConflict}
+              onResolveConflict={readOnly ? undefined : onResolveConflict}
             />
           </NoteInputsContext.Provider>
         </Suspense>

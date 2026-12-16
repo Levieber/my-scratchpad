@@ -26,7 +26,6 @@ const SAME_EVERYWHERE: Record<string, string[]> = {
   "src/web/components/settings/language-section.tsx": ["English", "Português (Brasil)"],
   // Query keys and a note's field.
   "src/web/lib/queries.ts": ["notes", "title"],
-  "src/web/lib/sync.ts": ["title"],
   // Cities, as time zones name them.
   "src/web/lib/time-zone.ts": [
     "Asmara",

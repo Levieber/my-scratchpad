@@ -41,6 +41,12 @@ export const CONFLICT_MARKERS = {
   theirs: ">>>>>>> saved elsewhere",
 } as const;
 
+/** Closing marker, optionally tagged with the author who saved the competing version. */
+export function theirConflictMarker(author?: string): string {
+  const clean = author?.replace(/[\r\n]+/g, " ").trim();
+  return clean ? `${CONFLICT_MARKERS.theirs} (${clean})` : CONFLICT_MARKERS.theirs;
+}
+
 /**
  * Combines two edits of the same `base`: where only one side changed a region it wins, where both
  * made the same change it is kept once. Both sides adding lines at the same spot (an agent and a
@@ -51,6 +57,7 @@ export function merge3(
   base: string,
   mine: string,
   theirs: string,
+  options?: { theirAuthor?: string },
 ): { text: string; conflict: boolean } {
   if (mine === theirs || theirs === base) return { text: mine, conflict: false };
   if (mine === base) return { text: theirs, conflict: false };
@@ -62,6 +69,7 @@ export function merge3(
   ].toSorted((x, y) => x.start - y.start || x.end - y.end);
 
   const out: string[] = [];
+  const closeMarker = theirConflictMarker(options?.theirAuthor);
   let conflict = false;
   let pos = 0;
   for (let i = 0; i < tagged.length;) {
@@ -97,7 +105,7 @@ export function merge3(
     else if (start === end) out.push(...t, ...m);
     else {
       conflict = true;
-      out.push(CONFLICT_MARKERS.mine, ...m, CONFLICT_MARKERS.split, ...t, CONFLICT_MARKERS.theirs);
+      out.push(CONFLICT_MARKERS.mine, ...m, CONFLICT_MARKERS.split, ...t, closeMarker);
     }
   }
   out.push(...b.slice(pos));

@@ -318,4 +318,43 @@ describe("EditorSession", () => {
     await pendingAgain;
     expect(state().open).toBe(false);
   });
+
+  test("concurrent title conflict is surfaced, switchable, dismissible, and cleared on note switch", async () => {
+    const { server, session, seed, state } = setup();
+    const note = await seed("body");
+    await session.open(async () => note);
+    server.edit(note.id, { title: "Saved elsewhere title", author: "maria" });
+    session.edit({ title: "My local title" });
+    await settle();
+
+    expect(state().draft.title).toBe("My local title");
+    expect(state().titleConflict).toEqual({ title: "Saved elsewhere title", author: "maria" });
+
+    session.applyOtherTitle();
+    expect(state().draft.title).toBe("Saved elsewhere title");
+    expect(state().titleConflict).toBeNull();
+    await settle();
+    expect(server.notes.get(note.id)?.title).toBe("Saved elsewhere title");
+
+    // Dismissing clears the banner without changing the title.
+    server.edit(note.id, { title: "Another rename" });
+    session.edit({ title: "Keep mine" });
+    await settle();
+    expect(state().titleConflict).toEqual({ title: "Another rename", author: "maria" });
+    session.dismissTitleConflict();
+    expect(state().titleConflict).toBeNull();
+  });
+
+  test("fallback new copy updates the open session to the fresh note id", async () => {
+    const { server, session, seed, state } = setup();
+    const note = await seed("original");
+    await session.open(async () => note);
+    server.purge(note.id);
+    session.edit({ body: "edited offline after purge" });
+    await settle();
+
+    expect(state().current?.id).not.toBe(note.id);
+    expect(state().current?.body).toBe("edited offline after purge");
+    expect(server.notes.get(state().current!.id)?.body).toBe("edited offline after purge");
+  });
 });
