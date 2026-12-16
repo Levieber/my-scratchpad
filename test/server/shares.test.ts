@@ -660,7 +660,7 @@ describe("pad-history on a shared page", () => {
       expect(seen.histories).toEqual([
         {
           ref: 0,
-          label: "rent",
+          label: "Rent",
           rows: [
             { value: "brl2222", delta: "brl1111.00", date: expect.any(String) },
             { value: "brl1111", delta: null, date: expect.any(String) },

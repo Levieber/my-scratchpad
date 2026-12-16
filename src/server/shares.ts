@@ -223,6 +223,9 @@ const sharedCardTotals = (
   return Effect.orElseSucceed(totalsFor(store, search, true), () => null);
 };
 
+/** A property's name as a heading. The owner's own `label` stays as written. */
+const capitalized = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
+
 /**
  * The rows of a `pad-history` of a shared note: only when the note it names is shared itself, with
  * no author or revision. A delta counts from the change before, so it is sent only with that one.
@@ -433,7 +436,7 @@ export const sharedNote = (store: Shares, token: string, timeZone: string) =>
         Effect.map(sharedHistory(store, note, data, timeZone), (rows) => ({
           ref,
           // Its property's name goes out only with values to head.
-          label: data.label ?? (rows ? data.property : null),
+          label: data.label ?? (rows ? capitalized(data.property) : null),
           rows,
         })),
     );

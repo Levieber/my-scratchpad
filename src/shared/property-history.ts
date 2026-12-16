@@ -18,6 +18,9 @@ export const HISTORY_LIMITS = { default: 50, most: 500 } as const;
 export const HISTORY_ORDERS = ["desc", "asc"] as const;
 export type HistoryOrder = (typeof HISTORY_ORDERS)[number];
 
+/** Whether a delta is said with a `+`: a fall has its sign already, and no change has none. */
+export const isRise = (delta: string) => !/^[a-z]*(-|0(\.0*)?$)/.test(delta);
+
 /** `to - from`, two decimal texts, exactly: floats would print `200.04999999999995`. */
 function subtract(to: string, from: string): string {
   const places = Math.max(...[to, from].map((n) => n.split(".")[1]?.length ?? 0));
@@ -94,12 +97,14 @@ export function selectChanges(
     limit: number;
   },
 ): PropertyChange[] {
+  // As the other author filters read a name: in any case.
+  const wanted = author?.toLowerCase();
   const rows = changes
     .filter(
       (c) =>
         (since === undefined || c.date >= since) &&
         (until === undefined || c.date <= until) &&
-        (author === undefined || c.author === author),
+        (wanted === undefined || c.author.toLowerCase() === wanted),
     )
     .toSorted((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.revision - b.revision));
   return (order === "desc" ? rows.toReversed() : rows).slice(0, limit);

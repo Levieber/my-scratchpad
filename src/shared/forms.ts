@@ -4,6 +4,7 @@
 // tags (`amount:brl-42.50`), free text goes into the body, since a tag can't hold it.
 import { sameTitle } from "./links";
 import { readValue } from "./properties";
+import { parseQuery } from "./query";
 import { normTags } from "./tags";
 import { deriveTitle } from "./title";
 
@@ -146,6 +147,12 @@ export function formEntry(
 }
 
 type Page = { id: string; title: string };
+
+/**
+ * The search that finds every note titled `name`: its words alone, since a `#`, `author:` or
+ * `in:` in a title would be read as an operator. `pageFor` then keeps the exact titles.
+ */
+export const titleSearch = (name: string) => parseQuery(name).text;
 
 /**
  * The page entries go under: the note holding the form for `this`, otherwise the note whose id

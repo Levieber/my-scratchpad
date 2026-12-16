@@ -113,7 +113,8 @@ export const Handlers = Notes.toLayer(
       scratchpad_replace: ({ id, edits, if_match }) =>
         client.replace(id, edits, { ifMatch: if_match, ...byId }),
       scratchpad_history: ({ id, limit }) => client.revisions(id, { limit: limit ?? 20 }),
-      scratchpad_property_history: ({ id, name, ...q }) => client.propertyHistory(id, name, q),
+      scratchpad_property_history: ({ id, name, limit, ...q }) =>
+        client.propertyHistory(id, name, { ...q, limit: limit ?? 20 }),
       scratchpad_revision: ({ id, rev }) => client.revision(id, rev),
       scratchpad_restore_revision: ({ id, rev, if_match }) =>
         Effect.flatMap(client.revision(id, rev), (r) =>

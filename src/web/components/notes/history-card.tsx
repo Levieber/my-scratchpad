@@ -2,6 +2,7 @@ import { LockIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import type { PadHistoryData } from "@/shared/components";
+import { isRise } from "@/shared/property-history";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
 import { usePropertyHistory } from "@/web/hooks/property-history.hook";
 import type { SharedNote } from "@/web/lib/api";
@@ -16,13 +17,12 @@ const CARD =
 
 // A narrow card (a phone, a column of a row) sets each change in two lines: date and value, then
 // change and author.
-const LINE = "@max-md:grid @max-md:grid-cols-[repeat(2,minmax(0,1fr))] @max-md:gap-x-3";
+const LINE = "@max-md:grid @max-md:grid-cols-2 @max-md:gap-x-3";
 const CELL =
   "border-t border-border py-1.5 pr-3 align-top last:pr-0 @max-md:border-t-0 @max-md:p-0";
 
 const value = (raw: string) => formatValue(raw).text;
-// A rise says so; a fall already does, and no change has no sign.
-const delta = (raw: string) => (/^[a-z]*(-|0(\.0*)?$)/.test(raw) ? "" : "+") + value(raw);
+const delta = (raw: string) => (isRise(raw) ? "+" : "") + value(raw);
 
 function Changes({ rows, authored }: { rows: readonly Row[]; authored: boolean }) {
   const columns = [
@@ -149,8 +149,10 @@ export function HistoryCard({
       ? t.components.historyAmbiguous(history.from)
       : t.components.historyNoNote(history.from)
     : failed && t.components.historyFailed(failed);
+  // A list its limit may have cut short doesn't say how many changes there are.
+  const count = found?.rows && found.rows.length < history.limit ? found.rows.length : undefined;
   return (
-    <Card heading={heading} count={found?.rows?.length} nested={nested}>
+    <Card heading={heading} count={count} nested={nested}>
       {problem ? (
         <span role="alert" className="text-caption wrap-anywhere text-destructive">
           {problem}
@@ -174,9 +176,9 @@ export function SharedHistoryCard({
   found: NonNullable<SharedNote["histories"]>[number];
   nested?: boolean;
 }) {
-  const heading = found.label === null ? "" : propertyLabel(found.label);
   return (
-    <Card heading={heading} count={found.rows?.length} nested={nested}>
+    // A visitor isn't told the block's limit, so not how many changes there are either.
+    <Card heading={found.label ?? ""} nested={nested}>
       {found.rows === null ? (
         <Said>
           <LockIcon className="size-3.5 shrink-0" aria-hidden />

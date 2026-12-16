@@ -80,6 +80,16 @@ describeE2E("pad-history", () => {
     }
   }, 30_000);
 
+  test("a title that reads as a search still names its note", async () => {
+    await app.api.create({ title: "Flat #12 in:town", tags: ["rent:brl900"] });
+    await app.api.create({ title: "Flat dashboard", body: block('from = "Flat #12 in:town"') });
+
+    const page = await app.open(1280);
+    await openNote(page, "Flat dashboard");
+    const card = page.getByRole("region", { name: "Property history: Rent" });
+    await eventually(async () => expect(await card.textContent()).toContain("900.00"));
+  }, 30_000);
+
   test("a shared page shows a shared note's values without authors", async () => {
     const { flat, hub } = await lease("Cabin");
     await app.api.share(flat.id);

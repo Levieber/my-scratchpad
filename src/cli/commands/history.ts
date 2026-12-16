@@ -11,10 +11,11 @@ import { diffLines, line } from "@/cli/format";
 import { out, reported, usage } from "@/cli/root";
 import { Client } from "@/client/client";
 import { deviceTimeZone } from "@/shared/properties";
+import { isRise } from "@/shared/property-history";
 import { revisionContent } from "@/shared/revisions";
 
 /** A delta with its sign said: `+200`, `+brl100.00`, `brl-5.00`. */
-const signed = (delta: string) => (delta.includes("-") ? delta : `+${delta}`);
+const signed = (delta: string) => (isRise(delta) ? `+${delta}` : delta);
 
 const optional = (name: string, description: string) =>
   Flag.String(name).pipe(Flag.withDescription(description), Flag.optional);

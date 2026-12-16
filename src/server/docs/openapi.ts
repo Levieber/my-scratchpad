@@ -1031,7 +1031,10 @@ const SharedNote = {
         required: ["ref", "label", "rows"],
         properties: {
           ref: { type: "integer", description: "The placeholder in `body` this answers" },
-          label: { type: ["string", "null"], description: "The block's, else the property's name" },
+          label: {
+            type: ["string", "null"],
+            description: "The block's, else the property's name, capitalized",
+          },
           rows: {
             type: ["array", "null"],
             description: "Null when the note isn't shared or isn't there",

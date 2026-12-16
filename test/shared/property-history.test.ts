@@ -4,7 +4,12 @@ import { law } from "@test/laws";
 import * as fc from "fast-check";
 
 import { dayRange, rawValue, readValue } from "@/shared/properties";
-import { propertyChanges, selectChanges, type TaggedRevision } from "@/shared/property-history";
+import {
+  isRise,
+  propertyChanges,
+  selectChanges,
+  type TaggedRevision,
+} from "@/shared/property-history";
 
 const revision = (
   id: number,
@@ -71,12 +76,18 @@ describe("propertyChanges", () => {
       selectChanges(all, { order: "desc", limit: 50, ...query }).map((r) => [r.value, r.delta]);
     expect(shown({ since: "2026-01-01", until: "2026-01-31" })).toEqual([["15", "5"]]);
     expect(shown({ author: "schedule" })).toEqual([["15", "5"]]);
+    expect(shown({ author: "Schedule" })).toEqual([["15", "5"]]);
     expect(shown({ limit: 1 })).toEqual([["12", "-3"]]);
     expect(shown({ order: "asc", limit: 2 })).toEqual([
       ["10", null],
       ["15", "5"],
     ]);
   });
+});
+
+test("only a rise is said with a +", () => {
+  expect(["2", "0.5", "brl0.50"].map(isRise)).toEqual([true, true, true]);
+  expect(["-2", "brl-0.50", "0", "0.00", "brl0.00"].map(isRise)).toEqual(Array(5).fill(false));
 });
 
 test("dayRange reads a day or a named range", () => {
