@@ -31,7 +31,7 @@ import {
 } from "@/shared/domain";
 import { type Embed, embedOptions } from "@/shared/embeds";
 import { pageFor } from "@/shared/forms";
-import { inputParams, parseTotal, type TotalsAnswer } from "@/shared/formula";
+import { inputParams, type TotalsAnswer } from "@/shared/formula";
 import {
   DEFAULT_GROUP_BY,
   isObject,
@@ -185,20 +185,6 @@ const withComputing = (
 };
 
 /**
- * A line with no `Name =` is named by its own formula, which is the owner's: its figure goes out
- * unnamed. The answer's totals are in the order of `lines`.
- */
-const withoutFormulaNames = (lines: readonly string[]) => (answer: TotalsAnswer) => {
-  const written = lines.map((line) => parseTotal(line).offset > 0);
-  const named = (totals: TotalsAnswer["totals"]) =>
-    totals.map((total, i) => (written[i] ? total : { ...total, name: "" }));
-  return {
-    totals: named(answer.totals),
-    groups: answer.groups.map((g) => ({ ...g, totals: named(g.totals) })),
-  };
-};
-
-/**
  * The totals a block shows over the shared notes its search finds: the block's own, else its
  * view's, with the grouping of the block or the view. Never more than shared notes reach a figure.
  */
@@ -217,10 +203,7 @@ const sharedTotals = (
   for (const line of lines) search.append("total", line);
   const group = totalsGroup(options);
   if (group) search.set("group", group);
-  return Effect.orElseSucceed(
-    Effect.map(totalsFor(store, search, true), withoutFormulaNames(lines)),
-    () => null,
-  );
+  return Effect.orElseSucceed(totalsFor(store, search, true), () => null);
 };
 
 /** The lines of a card of a shared note over the shared notes its search finds, grouped if it says. */
@@ -239,10 +222,7 @@ const sharedCardTotals = (
   );
   for (const line of lines) search.append("total", line);
   if (group) search.set("group", group);
-  return Effect.orElseSucceed(
-    Effect.map(totalsFor(store, search, true), withoutFormulaNames(lines)),
-    () => null,
-  );
+  return Effect.orElseSucceed(totalsFor(store, search, true), () => null);
 };
 
 /**

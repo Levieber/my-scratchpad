@@ -1,8 +1,9 @@
-// The shapes the API speaks, as Effect Schemas: the server decodes requests and rows with them, and
-// every client (the PWA included, type-only) shares the types derived from them.
 import * as Schema from "effect/Schema";
 
 import { ACTIVITY_ACTIONS } from "./activity";
+// The shapes the API speaks, as Effect Schemas: the server decodes requests and rows with them, and
+// every client (the PWA included, type-only) shares the types derived from them.
+import type { ChartKind } from "./chart";
 import type { FormulaResult, TotalsAnswer } from "./formula";
 import { NOTE_ID } from "./ids";
 import {
@@ -389,7 +390,7 @@ export type SharedNote = {
    * The `pad-chart` components: a total's groups over shared notes (`answer`), or a shared note's
    * dated values (`rows`, newest first). Null when there is nothing a visitor may see.
    */
-  charts?: ({ ref: number; kind: "bar" | "line"; label: string | null } & (
+  charts?: ({ ref: number; kind: ChartKind; label: string | null } & (
     | { answer: TotalsAnswer | null; rows?: never }
     | { rows: { value: string | null; date: string }[] | null; answer?: never }
   ))[];

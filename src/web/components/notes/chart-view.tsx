@@ -3,6 +3,7 @@ import { type ReactNode, useState } from "react";
 
 import { type ChartData, type ChartKind, figuresOnly } from "@/shared/chart";
 import { formatResult } from "@/shared/formula";
+import { Said } from "@/web/components/notes/card-said";
 import { CARD_SURFACE } from "@/web/components/notes/card-surface";
 import { ChartPlot } from "@/web/components/notes/chart-plot";
 import { Toggle } from "@/web/components/shell/toggle";
@@ -21,13 +22,7 @@ const columnLabel = (axis: ChartAxis, key: string | null, months: boolean, brief
   // The notes a grouping leaves out have no date only when it groups by month.
   if (key === null) return months ? t.groups.noDate : t.components.chartNoGroup;
   // An axis has room for a month's short name; the table says it whole.
-  if (brief && MONTH.test(key))
-    return new Date(`${key}-01T00:00:00Z`).toLocaleDateString(locale, {
-      month: "short",
-      year: "numeric",
-      timeZone: "UTC",
-    });
-  return parseGroupLabel(key, locale, t.groups.noDate);
+  return parseGroupLabel(key, locale, t.groups.noDate, brief ? "short" : "long");
 };
 
 const byMonth = (data: ChartData) => data.keys.some((key) => key !== null && MONTH.test(key));
@@ -120,9 +115,9 @@ export function ChartCard({
       </div>
       {said ||
         (data === null ? (
-          <span className="text-caption text-muted-foreground">…</span>
+          <Said>…</Said>
         ) : !drawn ? (
-          <span className="text-caption text-muted-foreground">{t.components.chartEmpty}</span>
+          <Said>{t.components.chartEmpty}</Said>
         ) : (
           <>
             {!table &&

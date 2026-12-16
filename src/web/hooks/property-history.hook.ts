@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { PadHistoryData } from "@/shared/components";
 import { namedPage } from "@/web/hooks/form.hook";
 import { api, ApiError, type PropertyChange } from "@/web/lib/api";
+import { t } from "@/web/lib/lang";
 import { keys, POLL_MS } from "@/web/lib/queries";
 import { timeZone } from "@/web/lib/time-zone";
 
@@ -41,5 +42,13 @@ export function usePropertyHistory(block: PadHistoryData, host: string) {
     queryFn: () => read(block, host),
     refetchInterval: POLL_MS,
   });
-  return { found: data, failed: error instanceof Error ? error.message : null };
+  const unnamed = data?.unnamed;
+  const problem = unnamed
+    ? unnamed === "ambiguous"
+      ? t.components.historyAmbiguous(block.from)
+      : t.components.historyNoNote(block.from)
+    : error instanceof Error
+      ? t.components.historyFailed(error.message)
+      : null;
+  return { found: data, problem };
 }

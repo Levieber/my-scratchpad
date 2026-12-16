@@ -1,5 +1,6 @@
 import { ACTIVITY_ACTIONS, REVERT_REASONS } from "@/shared/activity";
 import { ARCHIVE_FORMAT, ARCHIVE_VERSION } from "@/shared/archive";
+import { CHART_KINDS } from "@/shared/chart";
 import { ERROR_CODES } from "@/shared/errors";
 import { NOTE_ID, SHARE_TOKEN } from "@/shared/ids";
 import { IMPORT_PARTS } from "@/shared/import-parts";
@@ -1031,7 +1032,7 @@ const SharedNote = {
         required: ["ref", "kind", "label"],
         properties: {
           ref: { type: "integer" },
-          kind: { type: "string", enum: ["bar", "line"] },
+          kind: { type: "string", enum: [...CHART_KINDS] },
           label: { type: ["string", "null"] },
           answer: {
             type: ["object", "null"],

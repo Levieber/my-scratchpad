@@ -1,6 +1,7 @@
 import { chartOfHistory, chartOfTotals } from "@/shared/chart";
 import type { PadChartData } from "@/shared/components";
 import { HISTORY_LIMITS } from "@/shared/property-history";
+import { Failed, NotShared } from "@/web/components/notes/card-said";
 import { ChartCard } from "@/web/components/notes/chart-view";
 import { useNoteInputs } from "@/web/components/notes/note-inputs";
 import { usePropertyHistory } from "@/web/hooks/property-history.hook";
@@ -10,12 +11,6 @@ import { t } from "@/web/lib/lang";
 import { propertyLabel } from "@/web/lib/view-properties";
 
 type Of<S extends PadChartData["source"]> = Extract<PadChartData, { source: S }>;
-
-const Failed = ({ children }: { children: string }) => (
-  <span role="alert" className="text-caption wrap-anywhere text-destructive">
-    {children}
-  </span>
-);
 
 function TotalsChart({ chart, nested }: { chart: Of<"totals">; nested: boolean }) {
   const { data, failed } = useTotalCard(chart, useNoteInputs().inputs);
@@ -41,16 +36,10 @@ function HistoryChart({
   nested: boolean;
 }) {
   // The latest changes, as many as the API gives.
-  const { found, failed } = usePropertyHistory(
+  const { found, problem } = usePropertyHistory(
     { ...chart, order: "desc", limit: HISTORY_LIMITS.most },
     host,
   );
-  const unnamed = found?.unnamed;
-  const problem = unnamed
-    ? unnamed === "ambiguous"
-      ? t.components.historyAmbiguous(chart.from)
-      : t.components.historyNoNote(chart.from)
-    : failed && t.components.historyFailed(failed);
   return (
     <ChartCard
       heading={chart.label ?? propertyLabel(chart.property)}
@@ -101,13 +90,7 @@ export function SharedChartCard({
             ? chartOfTotals(found.answer)
             : { keys: [], series: [] }
       }
-      said={
-        found.rows === null && (
-          <span className="text-caption text-muted-foreground">
-            {t.components.historyNotShared}
-          </span>
-        )
-      }
+      said={found.rows === null && <NotShared />}
       nested={nested}
     />
   );
