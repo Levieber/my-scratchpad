@@ -147,22 +147,26 @@ export function formEntry(
 
 type Page = { id: string; title: string };
 
+/** The live note a name is the id of, and the live notes titled it. */
+export type NamedPages = { byId: Page | null; byTitle: Page[] };
+
 /**
  * The page entries go under: the note holding the form for `this`, otherwise the note whose id
- * `into` is (`byId`) or the one live note titled `into` (`byTitle`, the notes a search for it found).
+ * `into` is (`byId`) or the one live note titled `into` (`byTitle`, as `GET /api/notes/named` answers them).
  */
 export function pageFor(
   into: string,
   host: string,
   byId: Page | null,
   byTitle: readonly Page[],
-): { ok: true; id: string } | { ok: false; message: string } {
+): { ok: true; id: string } | { ok: false; reason: "ambiguous" | "none"; message: string } {
   if (into === "this") return { ok: true, id: host };
   if (byId) return { ok: true, id: byId.id };
   const named = byTitle.filter((p) => sameTitle(p.title, into));
   if (named.length === 1) return { ok: true, id: named[0]!.id };
   return {
     ok: false,
+    reason: named.length ? "ambiguous" : "none",
     message: named.length
       ? `Several notes are titled “${into}”: use its id as into`
       : `No note is titled “${into}”`,

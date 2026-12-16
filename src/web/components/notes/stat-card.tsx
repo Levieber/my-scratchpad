@@ -1,4 +1,5 @@
 import type { PadStatData } from "@/shared/components";
+import { CARD_SURFACE } from "@/web/components/notes/card-surface";
 import { closeNote } from "@/web/hooks/editor.hook";
 import { useCount } from "@/web/hooks/notes.hook";
 import { useSearch } from "@/web/hooks/search.hook";
@@ -7,8 +8,10 @@ import type { SharedNote } from "@/web/lib/api";
 import { locale, t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
-const CARD =
-  "flex min-w-0 items-center justify-between gap-3 rounded-lg border border-border bg-background px-4 py-3 text-left text-base/normal wide:flex-col wide:items-stretch wide:justify-start wide:gap-1";
+const CARD = cn(
+  CARD_SURFACE,
+  "items-center justify-between gap-3 text-left wide:flex-col wide:items-stretch wide:justify-start wide:gap-1",
+);
 
 function StatBody({
   label,

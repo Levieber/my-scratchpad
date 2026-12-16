@@ -7,7 +7,6 @@ import { ApiError, type Client } from "@/client/client";
 import { formsInBody } from "@/shared/components";
 import type { Note } from "@/shared/domain";
 import { type FormIssue, formEntry, pageFor } from "@/shared/forms";
-import { NOTE_ID } from "@/shared/ids";
 import { dayIn } from "@/shared/properties";
 
 export type Submitted = { ok: true; note: Note } | { ok: false; errors: FormIssue[] };
@@ -38,13 +37,9 @@ export const submitForm = Effect.fn("submitForm")(function* (
   const made = formEntry(form, answers, dayIn(options.tz ?? "UTC", Date.now()));
   if (!made.ok) return { ok: false, errors: made.errors } satisfies Submitted;
 
-  const byId =
-    form.into !== "this" && NOTE_ID.test(form.into)
-      ? yield* client.get(form.into).pipe(Effect.orElseSucceed(() => null))
-      : null;
-  const byTitle =
-    form.into === "this" || byId ? [] : yield* client.list({ q: form.into, limit: 50 });
-  const page = pageFor(form.into, host.id, byId, byTitle);
+  const named =
+    form.into === "this" ? { byId: null, byTitle: [] } : yield* client.pagesNamed(form.into);
+  const page = pageFor(form.into, host.id, named.byId, named.byTitle);
   if (!page.ok) return yield* new ApiError({ status: 404, message: page.message });
 
   const note = yield* client.create({ ...made.entry, parent_id: page.id });

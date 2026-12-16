@@ -13,7 +13,6 @@ import { renderTemplate } from "@/shared/templates";
 
 import { RecurringNotFound, RecurringTargetMissing } from "./errors";
 import type { makeNotes } from "./notes";
-import { ALIVE } from "./rows";
 import { run } from "./sql";
 import type { makeTemplates } from "./templates";
 
@@ -75,7 +74,7 @@ const advance = (rule: Parsed): string[] => {
 
 export const makeRecurring = (
   sql: SqlClient.SqlClient,
-  notes: Pick<ReturnType<typeof makeNotes>, "get" | "create" | "update">,
+  notes: Pick<ReturnType<typeof makeNotes>, "get" | "create" | "update" | "pagesNamed">,
   { templates }: Pick<ReturnType<typeof makeTemplates>, "templates">,
 ) => {
   const parsed = Effect.flatMap(templates, (found) =>
@@ -84,18 +83,11 @@ export const makeRecurring = (
     ),
   );
 
-  // `into:` names a live page by id, else by exact title in any case; ambiguous or none is null.
+  // `into:` names a live page as `pad-form`'s `into` does: by id, else by the one title so.
   const resolveInto = (name: string) =>
-    run(
-      Effect.gen(function* () {
-        const byId = yield* sql<{ id: string; title: string }>`
-          SELECT n.id, n.title FROM notes n WHERE ${sql.literal(ALIVE)} AND n.id = ${name}`;
-        if (byId[0]) return byId[0];
-        const byTitle = yield* sql<{ id: string; title: string }>`
-          SELECT n.id, n.title FROM notes n
-          WHERE ${sql.literal(ALIVE)} AND lower(n.title) = ${name.toLowerCase()}`;
-        return byTitle.length === 1 ? byTitle[0]! : null;
-      }),
+    Effect.map(
+      notes.pagesNamed(name),
+      ({ byId, byTitle }) => byId ?? (byTitle.length === 1 ? byTitle[0]! : null),
     );
 
   const targetOf = (rule: Parsed) =>

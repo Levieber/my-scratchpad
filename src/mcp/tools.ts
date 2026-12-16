@@ -251,6 +251,35 @@ const History = tool(
   .annotate(Tool.Title, "Note history")
   .annotate(Tool.Readonly, true);
 
+const PropertyHistory = tool(
+  "scratchpad_property_history",
+  "How a property of a note changed over its revisions (a price, a status): one row each time it was set, changed or cleared, with `value` (null when cleared), `delta` (numbers, and money of one currency), `date`, `author` and the `revision` that did it. Saves that leave the value as it was add no row.",
+  {
+    id,
+    name: described(Schema.String, "The property's name, without ':' (`rent` for `rent:brl2000`)"),
+    date: Schema.optional(
+      described(
+        Schema.String,
+        "A property that dates a change (`effective`); else the day it was saved",
+      ),
+    ),
+    since: Schema.optional(
+      described(Schema.String, "YYYY-MM-DD, or this-week, this-month, last-month, this-year"),
+    ),
+    until: Schema.optional(described(Schema.String, "As `since`; a range counts to its last day")),
+    author: Schema.optional(
+      described(Schema.String, "Only this author's changes (`schedule` for a recurring note's)"),
+    ),
+    order: Schema.optional(Schema.Literals(["desc", "asc"])),
+    limit,
+    tz: Schema.optional(
+      described(Schema.String, "The IANA time zone days are read in; UTC without one"),
+    ),
+  },
+)
+  .annotate(Tool.Title, "Property history")
+  .annotate(Tool.Readonly, true);
+
 const rev = described(Schema.Int, "Revision id (from scratchpad_history)");
 
 const Revision = tool(
@@ -508,7 +537,7 @@ const RestoreView = tool(
 
 const Components = Tool.make("scratchpad_components", {
   description:
-    "List the components a note body can embed (pad-view, pad-stat, pad-total, pad-progress, pad-form, pad-row), with their TOML rules, fields, canonical examples and sample data.",
+    "List the components a note body can embed (pad-view, pad-stat, pad-total, pad-progress, pad-history, pad-form, pad-row), with their TOML rules, fields, canonical examples and sample data.",
   success: Schema.Unknown,
   failure: ApiError,
 })
@@ -579,6 +608,7 @@ export const Notes = Toolkit.make(
   Update,
   Replace,
   History,
+  PropertyHistory,
   Revision,
   RestoreRevision,
   Diff,

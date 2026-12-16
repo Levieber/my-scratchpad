@@ -581,6 +581,18 @@ export const makeNotes = (
       }),
     );
 
+  /** The live note whose id `name` is, and those that could be named by it as a title. */
+  const pagesNamed = (name: string) =>
+    run(
+      Effect.map(
+        sql<{ id: string; title: string }>`SELECT id, title FROM notes WHERE deleted_at IS NULL`,
+        (notes) => ({
+          byId: notes.find((n) => n.id === name) ?? null,
+          byTitle: notes.filter((n) => sameTitle(n.title, name)),
+        }),
+      ),
+    );
+
   /** The id of the note each `[[target]]` names (notesNamed). */
   const resolveLinks = (targets: readonly string[]) =>
     Effect.map(notesNamed(targets), (named) => new Map([...named].map(([t, n]) => [t, n.id])));
@@ -678,6 +690,7 @@ export const makeNotes = (
     renameLinks,
     resolveLinks,
     notesNamed,
+    pagesNamed,
     checkParent,
     get: (id: string) => run(getNote(id)),
     create,

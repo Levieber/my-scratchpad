@@ -179,6 +179,15 @@ describe("where it goes", () => {
     expect(parentOf("Top")).toBeNull();
   });
 
+  // The same rule as `pad-form`'s `into`: any case, not only ASCII's, and outer spaces aside.
+  test("into: a title with accented capitals names its page", async () => {
+    const { store } = await clocked();
+    const page = await store((s) => s.create({ title: "FINANÇAS", body: "x" }));
+    await store((s) => s.create(rule(["every:monthly", "next:2026-06-01", "into:finanças"])));
+    const [listed] = await store((s) => s.recurring);
+    expect(listed?.target).toEqual({ id: page.id, title: "FINANÇAS" });
+  });
+
   test("an into: that names no live page runs nothing rather than writing elsewhere", async () => {
     const { store } = await clocked();
     const gone = await store((s) => s.create({ title: "Gone", body: "x" }));

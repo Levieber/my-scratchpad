@@ -18,6 +18,7 @@ Attribution: send \`X-Pad-Author: <agent-name>\` on writes.
 
 ## Endpoints
 - GET    /api/notes?q=&author=&tag=&parent=&sort=&tz=&limit=&offset=   list / full-text search; parent=<id> (or none) lists the pages under it; records=true includes the notes under a kind:records page, which a plain list leaves out
+- GET    /api/notes/named?name=   the live note \`name\` is the id of (byId) and those titled it (byTitle), ignoring case: how a note is named by \`into\` and \`from\`
 - POST   /api/notes            {title?, body, tags?, id?, parent_id?}  (or text/plain body); a client-chosen \`id\` makes a retry safe: the repeat is refused with 409 noteExists (MCP: scratchpad_create takes \`id\`; scratchpad_search takes \`offset\`)
 - GET    /api/notes/{id}
 - PATCH  /api/notes/{id}       {title?, body?, tags?, parent_id?}  (parent_id null: to the top)
@@ -30,6 +31,7 @@ Attribution: send \`X-Pad-Author: <agent-name>\` on writes.
 - POST   /api/notes/{id}/links/rename {from}       rewrite every live note's [[<old>]] / [[<old>|text]] to this note's current title (when no other live note has <old>), recording a revision per changed note; answers the changed notes
 - GET    /api/notes/{id}/revisions         history, newest first (who changed it, lines +/-)
 - GET    /api/notes/{id}/revisions/{rev}   one revision with its body
+- GET    /api/notes/{id}/properties/{name}/history?date=&since=&until=&author=&order=&limit=&tz=   each time a property was set, changed or cleared: value (null when cleared), delta, date, author, revision; dated by the property \`date\` names, else the day saved; \`since\`/\`until\` take YYYY-MM-DD or a range (this-year)
 - GET    /api/notes/{id}/diff?from=&to=&since=   unified diff; default the latest change
 - GET    /api/activity?author=&since=&target=&reviewed=&limit=&offset=   activity log of every write, newest first (\`author=agent\` for anyone but human); /api/activity/count counts them, /api/activity/{id} says what one changed. The user reviews and undoes them: POST /api/activity/reviewed and /api/activity/revert {ids} are theirs, not an agent's
 - GET    /api/tags

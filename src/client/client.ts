@@ -25,6 +25,7 @@ import type {
   NoteInput,
   ResolvedLink,
   RecurringRule,
+  PropertyChange,
   Revision,
   Share,
   SharePreview,
@@ -36,6 +37,7 @@ import type {
   ViewPatch,
 } from "@/shared/domain";
 import { readError } from "@/shared/errors";
+import type { NamedPages } from "@/shared/forms";
 import type { TotalsAnswer } from "@/shared/formula";
 import type { PropertyUse } from "@/shared/properties";
 import type { Edit } from "@/shared/replace";
@@ -81,6 +83,19 @@ export type TotalsParams = {
   formula?: readonly string[] | undefined;
   /** The values formulas and totals read, each `name=value`. */
   input?: readonly string[] | undefined;
+};
+
+/** `GET /api/notes/{id}/properties/{name}/history` parameters. */
+export type HistoryParams = {
+  /** The property that dates a row. */
+  date?: string | undefined;
+  /** `YYYY-MM-DD`, or a range such as `this-year`. */
+  since?: string | undefined;
+  until?: string | undefined;
+  author?: string | undefined;
+  order?: "asc" | "desc" | undefined;
+  limit?: number | undefined;
+  tz?: string | undefined;
 };
 
 /** `GET /api/activity` parameters. */
@@ -208,6 +223,8 @@ const make = Effect.fnUntraced(function* ({
   };
 
   return {
+    /** The live note `name` is the id of, and those titled it: what `pageFor` chooses from. */
+    pagesNamed: (name: string) => req<NamedPages>("GET", `/api/notes/named${query({ name })}`),
     list: (q: ListParams = {}) => req<ListedNote[]>("GET", `/api/notes${query(q)}`),
     /** How many notes the search finds, every page of them. */
     count: (q: Omit<ListParams, "limit" | "offset" | "sort" | "formula" | "input"> = {}) =>
@@ -327,6 +344,12 @@ const make = Effect.fnUntraced(function* ({
     revisions: (id: string, q: { limit?: number | undefined; offset?: number | undefined } = {}) =>
       req<Revision[]>("GET", `${note(id)}/revisions${query(q)}`),
     revision: (id: string, rev: number) => req<FullRevision>("GET", `${note(id)}/revisions/${rev}`),
+    /** Each time a property of a note was set, changed or cleared. */
+    propertyHistory: (id: string, name: string, q: HistoryParams = {}) =>
+      req<PropertyChange[]>(
+        "GET",
+        `${note(id)}/properties/${encodeURIComponent(name)}/history${query(q)}`,
+      ),
     /** The latest change by default; `since` (ISO time) for everything changed after it. */
     diff: (
       id: string,

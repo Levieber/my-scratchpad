@@ -72,9 +72,15 @@ export const PAD_EXTENSIONS: readonly { since: number; syntax: string; meaning: 
     meaning:
       'in a TOML `pad-view` component, `formulas = ["days_left = days(today(), due)"]` are values computed for each note (docs/formulas.md): a formula reads properties, the note\'s inputs and earlier formulas, shows as a column or card value when `properties` names it, can be sorted on, and a total can aggregate it (`sum(days_left)`); they replace the saved view\'s; a `pad-input` component (`name`, `label`, `kind` number, money, date or text, `value`; also an item of a `pad-row`) is an input of the whole note that every view and total in it reads, and a highlight rule may be a formula: `when = "= amount_brl > alert"` with `on = "amount_brl"`; a `pad-progress` component (`label`, `query`, `current`, `target`, optional `tz`) is a bar of a current total against a target (a value or a formula), with both figures and the percentage, shared pages counting only shared notes',
   },
+  {
+    since: 13,
+    syntax: "```pad-history",
+    meaning:
+      "a `pad-history` component (`property`, optional `from`, `date`, `since`, `until`, `author`, `limit`, `order`, `tz`, `label`; also an item of a `pad-row`) is a table of how one property changed over a note's revisions, with each value's date, change and author; shared pages show it only for a shared note, without authors",
+  },
 ];
 
-export const DIALECT_VERSION = 12;
+export const DIALECT_VERSION = 13;
 
 export const DIALECT = [
   `Markdown, dialect v${DIALECT_VERSION}: CommonMark, plus GFM task lists (\`- [ ]\`, \`- [x]\`), tables, strikethrough and autolinks.`,

@@ -70,6 +70,7 @@ describe("share links", () => {
       stats: [],
       totals: [],
       progress: [],
+      histories: [],
       links: [],
     });
 
@@ -623,6 +624,94 @@ test("a goal on a shared page counts shared notes only, current value and formul
   // The owner's search and formulas never reach the visitor.
   expect(JSON.stringify(visited.data)).not.toContain("9000");
   expect(JSON.stringify(visited.data)).not.toContain("#savings");
+});
+
+describe("pad-history on a shared page", () => {
+  const block = (...lines: string[]) =>
+    ["```pad-history", 'property = "rent"', ...lines, "```"].join("\n");
+  const as = (author: string) => ({ ...auth, "x-pad-author": author });
+
+  /** A note whose rent was 1111 (by the schedule) and then 2222. */
+  async function flat(title: string) {
+    const note = (
+      await call("POST", "/api/notes", { title, tags: ["rent:brl1111"] }, as("schedule"))
+    ).data as Note;
+    await call(
+      "PATCH",
+      `/api/notes/${note.id}`,
+      { tags: ["rent:brl2222", "secret:x"] },
+      as("landlord"),
+    );
+    return note;
+  }
+
+  const read = async (body: string) => {
+    const page = await post(`# Page\n\n${body}`);
+    const { share: link } = await share(page.id);
+    return (await visit(link.path)).data as SharedNote;
+  };
+
+  test("a shared note's values, dated, with no author or revision", async () => {
+    const note = await flat("Flat");
+    await share(note.id);
+    for (const from of ["Flat", "flat", note.id]) {
+      const seen = await read(block(`from = "${from}"`));
+      expect(seen.body).toContain("history 0");
+      expect(seen.histories).toEqual([
+        {
+          ref: 0,
+          label: "Rent",
+          rows: [
+            { value: "brl2222", delta: "brl1111.00", date: expect.any(String) },
+            { value: "brl1111", delta: null, date: expect.any(String) },
+          ],
+        },
+      ]);
+      expect(JSON.stringify(seen)).not.toMatch(/schedule|landlord|secret|pad-history/);
+    }
+  });
+
+  test("the shared note holding the block shows its own", async () => {
+    const note = await post(block(), ["rent:brl500"]);
+    const { share: link } = await share(note.id);
+    const seen = (await visit(link.path)).data as SharedNote;
+    expect(seen.histories?.[0]?.rows).toEqual([
+      { value: "brl500", delta: null, date: expect.any(String) },
+    ]);
+  });
+
+  test("a delta from a row that isn't sent is left out", async () => {
+    await share((await flat("Flat")).id);
+    const seen = await read(block('from = "Flat"', "limit = 1"));
+    expect(seen.histories?.[0]?.rows).toEqual([
+      { value: "brl2222", delta: null, date: expect.any(String) },
+    ]);
+    expect(JSON.stringify(seen)).not.toContain("1111");
+  });
+
+  test("an unshared, missing, deleted or ambiguous note reads alike, showing nothing", async () => {
+    await flat("Private");
+    const gone = await flat("Gone");
+    await share(gone.id);
+    await call("DELETE", `/api/notes/${gone.id}`);
+    await share((await flat("Twin")).id);
+    await flat("Twin");
+    for (const from of ["Private", "Nowhere", "Gone", "Twin"]) {
+      const seen = await read(block(`from = "${from}"`, 'label = "Rent"'));
+      expect(seen.histories).toEqual([{ ref: 0, label: "Rent", rows: null }]);
+      expect(JSON.stringify(seen)).not.toMatch(/1111|2222/);
+    }
+  });
+
+  test("answers inside a pad-row too", async () => {
+    const note = await flat("Flat");
+    await share(note.id);
+    const seen = await read(
+      '```pad-row\n[[items]]\ntype = "pad-history"\nproperty = "rent"\nfrom = "Flat"\n```',
+    );
+    expect(seen.body).toContain("row 0");
+    expect(seen.histories?.[0]?.rows).toHaveLength(2);
+  });
 });
 
 describe("what a visitor never learns of the owner's searches and tags", () => {

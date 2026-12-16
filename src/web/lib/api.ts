@@ -11,6 +11,7 @@ import type {
   NewView,
   RecurringRule,
   ResolvedLink,
+  PropertyChange,
   Revision,
   Share,
   SharedNote,
@@ -22,13 +23,14 @@ import type {
   ViewPatch,
 } from "@/shared/domain";
 import { readError } from "@/shared/errors";
+import type { NamedPages } from "@/shared/forms";
 import type { TotalsAnswer } from "@/shared/formula";
 import type { PropertyUse } from "@/shared/properties";
 import { timeZoneFor } from "@/shared/query";
 import type { Trash } from "@/shared/trash";
 import { ifMatchHeader } from "@/shared/versions";
 import { ApiError, Offline, Unauthorized } from "@/web/lib/api-error";
-import { type ListArgs, listPath, params, totalsPath } from "@/web/lib/api-query";
+import { historyPath, type ListArgs, listPath, params, totalsPath } from "@/web/lib/api-query";
 import { timeZone } from "@/web/lib/time-zone";
 import { exportPath } from "@/web/lib/transfer";
 
@@ -40,6 +42,7 @@ export type {
   Note,
   NoteDiff,
   NoteInput,
+  PropertyChange,
   RecurringRule,
   ResolvedLink,
   RevertResult,
@@ -122,6 +125,7 @@ export { params };
 export const api = {
   // Author and tags travel inside `q` as operators (shared/query.ts). `parent`: only the notes
   // under that page, `space` in that Space; `none`: at the top, in no Space. Empty is left out.
+  pagesNamed: (name: string) => req<NamedPages>("GET", `/api/notes/named?${params({ name })}`),
   list: (args: ListArgs) => req<Note[]>("GET", listPath(args)),
   /** How many notes the search finds, every page of them. */
   count: (q: string, space: string | null = null, records = false) =>
@@ -192,6 +196,8 @@ export const api = {
       with_.embeds || with_.links ? with_ : undefined,
     ),
   unshare: (id: string) => req<void>("DELETE", `/api/notes/${id}/share`),
+  propertyHistory: (...args: Parameters<typeof historyPath>) =>
+    req<PropertyChange[]>("GET", historyPath(...args)),
   revisions: (id: string) => req<Revision[]>("GET", `/api/notes/${id}/revisions?limit=100`),
   revision: (id: string, rev: number) =>
     req<FullRevision>("GET", `/api/notes/${id}/revisions/${rev}`),

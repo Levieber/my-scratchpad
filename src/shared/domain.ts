@@ -335,6 +335,19 @@ export type SharedListedNote = Pick<Note, "title" | "body" | "tags" | "progress"
   computed?: Record<string, FormulaResult>;
 };
 
+/** One time a property was set, changed or cleared (shared/property-history.ts). */
+export type PropertyChange = {
+  /** The revision that made it (`GET /api/notes/{id}/revisions/{rev}`). */
+  revision: number;
+  /** The property's value from then on; null when it was cleared. */
+  value: string | null;
+  /** The change from the value before, for numbers and money of one currency; else null. */
+  delta: string | null;
+  /** `YYYY-MM-DD`. */
+  date: string;
+  author: string;
+};
+
 /**
  * `GET /api/shared/:token`, what a visitor sees: the note as it is now, without its tags, author or
  * history. Each component block of its body is replaced by a placeholder (shared/shared-placeholders.ts)
@@ -363,6 +376,15 @@ export type SharedNote = {
   totals?: { ref: number; label: string | null; answer: TotalsAnswer | null }[];
   /** The `pad-progress` goals: the current value, the target and their percentage, over shared notes only. */
   progress?: { ref: number; label: string; answer: TotalsAnswer | null }[];
+  /**
+   * The `pad-history` tables: a shared note's values, without authors or revisions. `rows` is null
+   * when the note it names isn't shared or isn't there, which a visitor can't tell apart.
+   */
+  histories?: {
+    ref: number;
+    label: string | null;
+    rows: Pick<PropertyChange, "value" | "delta" | "date">[] | null;
+  }[];
   /** Counts for `pad-stat` components (including those in `pad-row`), counting shared notes only. */
   stats: { ref: number; label: string; count: number }[];
   links: { target: string; path: string }[];

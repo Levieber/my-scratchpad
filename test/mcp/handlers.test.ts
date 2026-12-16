@@ -8,7 +8,15 @@ import * as Stream from "effect/Stream";
 import { Client, WritingAs } from "@/client/client";
 import { Handlers } from "@/mcp/handlers";
 import { Notes } from "@/mcp/tools";
-import type { FullRevision, Note, Revision, SharePreview, Space, Tag } from "@/shared/domain";
+import type {
+  FullRevision,
+  Note,
+  PropertyChange,
+  Revision,
+  SharePreview,
+  Space,
+  Tag,
+} from "@/shared/domain";
 
 // Runs the MCP tool handlers directly in-process against a real API server (complementing the
 // stdio subprocess test in test/mcp/mcp.test.ts).
@@ -99,6 +107,12 @@ describe("MCP handlers (in-process)", () => {
       rev: firstRevId,
     })) as FullRevision;
     expect(firstRev).toMatchObject({ title: "Original", tags: ["parity-tag", "reference"] });
+
+    const changes = (await call("scratchpad_property_history", {
+      id: note.id,
+      name: "parity-status",
+    })) as PropertyChange[];
+    expect(changes).toEqual([]);
 
     const restored = (await call("scratchpad_restore_revision", {
       id: note.id,
@@ -264,6 +278,7 @@ describe("MCP handlers (in-process)", () => {
       "pad-stat",
       "pad-total",
       "pad-progress",
+      "pad-history",
       "pad-form",
       "pad-input",
       "pad-row",

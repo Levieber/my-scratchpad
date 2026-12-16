@@ -17,6 +17,7 @@ import {
   propertyOf,
   rawValue,
   readValue,
+  propertyHeading,
 } from "@/shared/properties";
 import type { Note } from "@/web/lib/api";
 import { computedOf, formatComputed } from "@/web/lib/computing";
@@ -58,8 +59,7 @@ export function formatValue(raw: string): {
 }
 
 /** A property's name as the sort control lists it: capitalized, as the built-in columns are. */
-export const propertyLabel = (name: string) =>
-  name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
+export const propertyLabel = (name: string) => propertyHeading(name, locale);
 
 /** Whether a value lines up with the numbers: a table's column of them is right-aligned. */
 export const isNumeric = (raw: string) => {
