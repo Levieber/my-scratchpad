@@ -5,6 +5,7 @@ import * as Toolkit from "effect/ai/Toolkit";
 import * as Schema from "effect/Schema";
 
 import { ApiError } from "@/client/client";
+import { NoteId } from "@/shared/domain";
 import { LAYOUT_KEYS, TABLE_COLUMNS } from "@/shared/layouts";
 import { MAX_PINS } from "@/shared/pins";
 import { TRASH_DAYS } from "@/shared/trash";
@@ -106,6 +107,12 @@ const Search = tool(
     formula: Schema.optional(formulaParam),
     input: Schema.optional(inputParam),
     limit,
+    offset: Schema.optional(
+      described(
+        Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+        "Skip this many matches, to page past `limit` (limit 100, offset 100 is the second hundred)",
+      ),
+    ),
   },
 )
   .annotate(Tool.Title, "Search scratchpad")
@@ -162,6 +169,12 @@ const Create = tool(
   "scratchpad_create",
   "Create a scratchpad note (markdown). Title defaults to the body's first line. A [[Title]] link in the body is stored as [[id|Title]], so it keeps pointing at that note after a rename. With `template` (a note tagged kind:template, as scratchpad_templates lists them) the note is made from it: its title, body and tags, with {{date}}, {{time}}, {{datetime}} and {{title}} filled in; a body or title given here replaces the template's, tags join them.",
   {
+    id: Schema.optional(
+      described(
+        NoteId,
+        "A id of your choosing (8-64 letters, digits, `_` or `-`) so a retry can't make the note twice: a second create with it fails with noteExists",
+      ),
+    ),
     body: Schema.optional(Schema.String),
     title: Schema.optional(Schema.String),
     tags,
