@@ -47,8 +47,9 @@ class Queue {
   /**
    * Sends to `notes` in order; the writes the server saw. Offline, it stops at the first write
    * that needs the server, but a new note left empty before it needs nothing and is dropped.
+   * Deleted notes move to `trash` (soft-delete): saving that id again restores and updates it.
    */
-  send(notes: Map<string, string>, online = true): string[] {
+  send(notes: Map<string, string>, trash: Set<string>, online = true): string[] {
     const writes: string[] = [];
     while (this.waiting.length) {
       const { id, body, based } = this.waiting[0]!;
@@ -56,9 +57,18 @@ class Queue {
       if (!local && !online) break;
       this.waiting.shift();
       if (body === null) {
-        if (notes.delete(id)) writes.push(`delete ${id}`);
+        if (notes.delete(id)) {
+          trash.add(id);
+          writes.push(`delete ${id}`);
+        }
       } else if (!local) {
-        writes.push(`${notes.has(id) ? "update" : "create"} ${id} ${body}`);
+        if (notes.has(id)) {
+          writes.push(`update ${id} ${body}`);
+        } else if (trash.delete(id)) {
+          writes.push(`restore ${id}`, `update ${id} ${body}`);
+        } else {
+          writes.push(`create ${id} ${body}`);
+        }
         notes.set(id, body);
       }
     }
@@ -103,6 +113,7 @@ law("outbox: every write accepted offline reaches the server once, in order", {
     "dropped-offline",
     "lost-create",
     "delete-missing",
+    "restored-trashed",
   ],
   constructed: [
     {
@@ -152,19 +163,32 @@ law("outbox: every write accepted offline reaches the server once, in order", {
       enters: ["delete-missing"],
       input: { seeded: [], ops: [{ type: "delete", id: "note-c" }] },
     },
+    {
+      name: "saving a note that was soft-deleted restores and updates it without deadlocking",
+      enters: ["restored-trashed"],
+      input: {
+        seeded: ["note-c"],
+        ops: [
+          { type: "delete", id: "note-c" },
+          { type: "sync" },
+          { type: "save", id: "note-c", body: "two", fresh: false },
+        ],
+      },
+    },
   ],
   model: ({ seeded, ops }) => {
     const notes = new Map<string, string>(seeded.map((k) => [k, `seed ${k}`]));
+    const trash = new Set<string>();
     const queue = new Queue();
     const writes: string[] = [];
     let online = true;
     for (const op of ops) {
       if (op.type === "offline" || op.type === "online") online = op.type === "online";
-      else if (op.type === "sync") writes.push(...queue.send(notes, online));
+      else if (op.type === "sync") writes.push(...queue.send(notes, trash, online));
       else if (op.type === "delete") queue.write(op.id, null, false);
       else queue.write(op.id, op.body, !op.fresh && notes.has(op.id));
     }
-    writes.push(...queue.send(notes));
+    writes.push(...queue.send(notes, trash));
     return { writes, notes: byId(notes), pending: 0 };
   },
   run: async ({ seeded, ops }, reach) => {
@@ -195,6 +219,7 @@ law("outbox: every write accepted offline reaches the server once, in order", {
     const made = (call: string) => s.writes.filter((w) => w.startsWith(`${call} `)).length;
     if (tried("create") > made("create")) reach("lost-create");
     if (tried("delete") > made("delete")) reach("delete-missing");
+    if (made("restore") > 0) reach("restored-trashed");
     return { writes: s.writes, notes: bodies(s.notes), pending: outbox.all().length };
   },
 });
@@ -403,16 +428,17 @@ law("outbox: nothing is lost when the tab closes with writes pending", {
   ],
   model: (ops) => {
     const notes = new Map<string, string>();
+    const trash = new Set<string>();
     const queue = new Queue();
     const seen: string[][] = [];
     for (const op of ops) {
       if (op.type === "reopen-corrupt") queue.waiting = [];
       if (op.type === "reopen" || op.type === "reopen-corrupt") seen.push(shown(queue.waiting));
-      else if (op.type === "sync") queue.send(notes);
+      else if (op.type === "sync") queue.send(notes, trash);
       else queue.write(op.id, op.type === "save" ? op.body : null, notes.has(op.id));
     }
     const end = shown(queue.waiting);
-    queue.send(notes);
+    queue.send(notes, trash);
     return { seen, end, notes: byId(notes), misnumbered: [] };
   },
   run: async (ops, reach) => {

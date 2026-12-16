@@ -170,4 +170,44 @@ describeE2E("accessible names", () => {
     await visitor.getByRole("heading", { name: "Shared alpha" }).waitFor();
     expect(await sameNames(visitor)).toEqual([]);
   }, 25_000);
+
+  test("merge conflicts: banner, multiple cards with long sides, and Write view segments all have unique names", async () => {
+    const longSide = Array.from({ length: 8 }, (_, i) => `- [ ] Item ${i + 1}`).join("\n");
+    const note = await app.api.create(
+      {
+        title: "Named conflicts",
+        body: [
+          "Intro text.",
+          "",
+          "<<<<<<< your edit",
+          longSide,
+          "=======",
+          longSide,
+          ">>>>>>> saved elsewhere (maria)",
+          "",
+          "Middle text.",
+          "",
+          "<<<<<<< your edit",
+          "Option A",
+          "=======",
+          "Option B",
+          ">>>>>>> saved elsewhere",
+          "",
+          "End text.",
+        ].join("\n"),
+      },
+      "maria",
+    );
+    const page = await app.open(1280, `/?note=${note.id}`);
+    await page.getByRole("region", { name: "Conflict 1 of 2" }).waitFor();
+    expect(await sameNames(page)).toEqual([]);
+
+    await page.getByRole("tab", { name: "Write" }).click();
+    await page
+      .getByRole("region", { name: "Conflict 1 of 2" })
+      .getByRole("button", { name: "Raw" })
+      .click();
+    await page.getByLabel("Raw markdown for conflict 1").waitFor();
+    expect(await sameNames(page)).toEqual([]);
+  });
 });

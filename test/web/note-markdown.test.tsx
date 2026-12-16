@@ -284,3 +284,28 @@ describe("fenced code", () => {
     for (const tag of tags) expect(tag).toMatch(/^(<span class="th-token th-[a-z-]+">|<\/span>)$/);
   });
 });
+
+describe("merge conflict blocks in Read view", () => {
+  const conflicted = [
+    "Intro paragraph.",
+    "",
+    "<<<<<<< your edit",
+    "Meet at 10:00 at Rossio.",
+    "=======",
+    "Meet at 11:30 at Praça do Comércio.",
+    ">>>>>>> saved elsewhere (maria)",
+    "",
+    "Closing paragraph.",
+  ].join("\n");
+
+  test("render structured conflict cards with human labels and never nested blockquotes", () => {
+    const html = render(conflicted);
+    expect(html).not.toContain("<blockquote");
+    expect(html).toContain("Conflict 1 of 1");
+    expect(html).toContain("Your edit (current)");
+    expect(html).toContain("Saved elsewhere");
+    expect(html).toContain("maria");
+    expect(html).toContain("Meet at 10:00 at Rossio.");
+    expect(html).toContain("Meet at 11:30 at Praça do Comércio.");
+  });
+});

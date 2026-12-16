@@ -157,8 +157,10 @@ export function settle(outcome: Outcome) {
     if (list) queryClient.setQueryData(key, withSettledUnder(list, String(key[3]), outcome));
   queryClient.setQueryData<Note[]>(keys.pins, (pins) => pins && withSettled(pins, outcome, false));
   const { sent, note } = outcome;
-  if (note) queryClient.setQueryData(keys.note(note.id), note);
-  else if (sent.op === "delete") queryClient.removeQueries({ queryKey: keys.note(sent.id) });
+  if (note) {
+    if (note.id !== sent.id) queryClient.removeQueries({ queryKey: keys.note(sent.id) });
+    queryClient.setQueryData(keys.note(note.id), note);
+  } else if (sent.op === "delete") queryClient.removeQueries({ queryKey: keys.note(sent.id) });
 }
 
 /** After a sync run: what the server now has, asked again. */

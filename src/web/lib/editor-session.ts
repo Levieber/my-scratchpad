@@ -2,69 +2,37 @@
 // answers for it. A plain class, like Outbox and Syncer, so it is tested without React; the editor
 // reads it through useEditor (hooks/editor.hook.ts).
 import type { FullRevision, Note } from "@/web/lib/api";
-import { type Draft, emptyDraft, fromDraft, type SaveState, toDraft } from "@/web/lib/draft";
-import { baseOf, fieldsOf, type Outbox } from "@/web/lib/outbox";
+import {
+  type Draft,
+  type EditorDeps,
+  type EditorMode,
+  type EditorState,
+  emptyDraft,
+  fromDraft,
+  initialEditorUi,
+  settledDraft,
+  settledSaveState,
+  toDraft,
+} from "@/web/lib/draft";
+import { baseOf } from "@/web/lib/outbox";
 import { localNote } from "@/web/lib/pending";
-import { mergeFields, type Outcome, type SyncResult, type Syncer } from "@/web/lib/sync";
+import type { Outcome } from "@/web/lib/sync";
 
-/** How the body is shown: rendered, with boxes to tick, or as the markdown itself. */
-export type EditorMode = "read" | "write";
-
-export type EditorState = {
-  /** Whether the editor is showing at all. */
-  open: boolean;
-  /** The saved note; null for a new note not saved yet. */
-  current: Note | null;
-  /** What the form holds. */
-  draft: Draft;
-  saveState: SaveState;
-  saveError: string;
-  showHistory: boolean;
-  mode: EditorMode;
-  /**
-   * Counts the times the body was replaced from outside the editor (a newer copy from the server,
-   * a merge, a restored revision): an editor mode keeping its own copy of the body resets when
-   * it changes.
-   */
-  external: number;
-};
-
-type Deps = {
-  outbox: Outbox;
-  syncer: Syncer;
-  newId: () => string;
-  /** Called after each sync run: the app asks for a token, or refreshes what it shows. */
-  onSynced?: (result: SyncResult) => void;
-  autosaveMs?: number;
-  /** The mode an existing note opens in (a new one opens in Write), and where a choice is kept. */
-  modes?: { initial: () => EditorMode; chosen: (mode: EditorMode) => void };
-};
+export type { EditorMode, EditorState };
 
 export class EditorSession {
-  /**
-   * What timers and beforeunload read: always the newest value, written synchronously, never
-   * waiting for a render. React gets a copy of it in the snapshot.
-   */
   private latest = { current: null as Note | null, draft: emptyDraft, dirty: false };
-  // The page a new note goes under, until it is saved and its place is its own.
   private parent: string | null = null;
-  private ui = {
-    open: false,
-    saveState: "" as SaveState,
-    saveError: "",
-    showHistory: false,
-    mode: "write" as EditorMode,
-    external: 0,
-  };
+  private ui = initialEditorUi();
   private snapshot: EditorState = this.state();
   private timer: ReturnType<typeof setTimeout> | undefined;
   // Monotonic counter incremented on open/create/close/remove so a slow earlier open() can't
   // overwrite a newer open() or close() after rapid Back/Forward navigation.
   private openSeq = 0;
   private listeners = new Set<() => void>();
-  private deps: Required<Deps>;
+  private deps: Required<EditorDeps>;
 
-  constructor(deps: Deps) {
+  constructor(deps: EditorDeps) {
     this.deps = {
       onSynced: () => {},
       autosaveMs: 600,
@@ -95,22 +63,19 @@ export class EditorSession {
     return result;
   };
 
-  private settled = ({ sent, note, merged, conflict }: Outcome) => {
+  private settled = ({ sent, note, merged, conflict, titleConflict }: Outcome) => {
     const l = this.latest;
-    if (!note || sent.op !== "save" || l.current?.id !== note.id) return;
-    const waiting = this.deps.outbox.get(note.id);
+    if (!note || sent.op !== "save" || (l.current?.id !== sent.id && l.current?.id !== note.id))
+      return;
+    const waiting = this.deps.outbox.get(note.id) ?? this.deps.outbox.get(sent.id);
     // A newer edit still waiting was typed on top of this one; it carries the merge onward.
     if (!waiting && merged) {
-      // Typing since the save started from what was sent, so it merges into the result too.
-      const next = l.dirty
-        ? mergeFields(sent.fields, fromDraft(l.draft), note).fields
-        : fieldsOf(note);
-      l.draft = toDraft(next);
+      l.draft = settledDraft(sent.fields, l.draft, note, l.dirty);
       this.ui.external++;
     }
+    if (titleConflict) this.ui.titleConflict = titleConflict;
     l.current = note;
-    if (!waiting)
-      this.ui.saveState = conflict ? "conflict" : merged ? "merged" : l.dirty ? "pending" : "saved";
+    if (!waiting) this.ui.saveState = settledSaveState(conflict, titleConflict, merged, l.dirty);
     this.emit();
   };
 
@@ -142,11 +107,27 @@ export class EditorSession {
   /** A change in the form; saved once typing pauses. */
   edit = (patch: Partial<Draft>) => {
     this.latest.draft = { ...this.latest.draft, ...patch };
+    if (patch.title !== undefined && this.ui.titleConflict?.title === patch.title)
+      this.ui.titleConflict = null;
     this.latest.dirty = true;
     this.ui.saveState = "pending";
     clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.save(), this.deps.autosaveMs);
     this.emit();
+  };
+
+  /** Applies the competing title reported by a concurrent rename and clears the banner row. */
+  applyOtherTitle = () => {
+    const other = this.ui.titleConflict;
+    if (!other) return;
+    this.ui.titleConflict = null;
+    this.edit({ title: other.title });
+  };
+
+  /** Dismisses the competing title notice while keeping the current title. */
+  dismissTitleConflict = () => {
+    if (!this.ui.titleConflict) return;
+    this.set({ titleConflict: null });
   };
 
   /** Read or Write; the choice is remembered for the next note opened. */
@@ -197,13 +178,18 @@ export class EditorSession {
 
   private display(note: Note | null, draft: Draft) {
     Object.assign(this.latest, { current: note, draft });
-    this.set({ showHistory: false, open: true, mode: note ? this.deps.modes.initial() : "write" });
+    this.set({
+      showHistory: false,
+      open: true,
+      titleConflict: null,
+      mode: note ? this.deps.modes.initial() : "write",
+    });
   }
 
   close = () => {
     this.openSeq++;
     this.flush();
-    if (this.ui.open) this.set({ open: false });
+    if (this.ui.open) this.set({ open: false, titleConflict: null });
   };
 
   /** Deletes `note`, or the open one (which may be a new note never saved). */
@@ -213,7 +199,7 @@ export class EditorSession {
       clearTimeout(this.timer);
       this.latest.dirty = false;
       this.latest.current = null;
-      this.set({ open: false });
+      this.set({ open: false, titleConflict: null });
     }
     if (note) {
       this.deps.outbox.delete(note.id);

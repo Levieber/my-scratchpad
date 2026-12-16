@@ -122,6 +122,48 @@ describeE2E("contrast", () => {
       await check("public-share");
     }, 40_000);
 
+  for (const scheme of ["light", "dark"] as const)
+    test(`in ${scheme}: merge conflict banner and inline blocks in Read and Write views`, async () => {
+      const longSide = Array.from({ length: 8 }, (_, i) => `- [ ] Task ${i + 1}`).join("\n");
+      const note = await app.api.create(
+        {
+          title: `Conflicts ${scheme}`,
+          body: [
+            "Flight lands Thursday at 08:40.",
+            "",
+            "<<<<<<< your edit",
+            "Meet at 10:00 at Rossio.",
+            "=======",
+            "Meet at 11:30 at Praça do Comércio.",
+            ">>>>>>> saved elsewhere (maria)",
+            "",
+            "Afternoon walk.",
+            "",
+            "<<<<<<< your edit",
+            longSide,
+            "=======",
+            longSide,
+            ">>>>>>> saved elsewhere (maria)",
+          ].join("\n"),
+        },
+        "maria",
+      );
+      const page = await (await app.context(1280)).newPage();
+      await page.emulateMedia({ colorScheme: scheme });
+      const check = async (screen: string) =>
+        expect({ screen, ...(await measure(page)) }).toEqual({ screen, ...none });
+
+      await page.goto(`/?note=${note.id}`);
+      await page.getByRole("region", { name: "Conflict 1 of 2" }).waitFor();
+      await check("conflicts-read");
+
+      await page.getByRole("tab", { name: "Write" }).click();
+      const first = page.getByRole("region", { name: "Conflict 1 of 2" });
+      await first.getByRole("button", { name: "Raw" }).click();
+      await first.getByLabel("Raw markdown for conflict 1").waitFor();
+      await check("conflicts-write-raw");
+    }, 20_000);
+
   test("focus-ring check catches a low-contrast transitioning ring without waiting out its transition", async () => {
     const page = await (await app.context(600)).newPage();
     await page.setContent(`

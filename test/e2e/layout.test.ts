@@ -193,4 +193,50 @@ describeE2E("layout", () => {
     await page.getByPlaceholder("Title").waitFor({ state: "detached" });
     await eventually(() => expect(app.api.get(note.id)).rejects.toThrow(/404/));
   });
+
+  test("merge conflict banner and cards fit without sideways scroll from 320 px to 2560 px", async () => {
+    const note = await app.api.create(
+      {
+        title: "Portugal 2026",
+        body: [
+          "Flight lands Thursday at 08:40.",
+          "",
+          "<<<<<<< your edit",
+          "Meet at 10:00 at Rossio station café.",
+          "=======",
+          "Meet at 11:30 near Praça do Comércio.",
+          ">>>>>>> saved elsewhere (maria)",
+          "",
+          "Afternoon walk through Alfama.",
+          "",
+          "<<<<<<< your edit",
+          "Dinner at 20:00.",
+          "=======",
+          "Dinner at 21:00.",
+          ">>>>>>> saved elsewhere (maria)",
+        ].join("\n"),
+      },
+      "maria",
+    );
+    for (const width of [320, 390, 1280, 2560]) {
+      const page = await app.open(width, `/?note=${note.id}`);
+      await page.getByRole("region", { name: "Conflict 1 of 2" }).waitFor();
+      expect({ width, mode: "read", issues: await violations(page) }).toEqual({
+        width,
+        mode: "read",
+        issues: [],
+      });
+      await page.getByRole("tab", { name: "Write" }).click();
+      await page
+        .getByRole("region", { name: "Conflict 1 of 2" })
+        .getByRole("button", { name: "Raw" })
+        .click();
+      await page.getByLabel("Raw markdown for conflict 1").waitFor();
+      expect({ width, mode: "write", issues: await violations(page) }).toEqual({
+        width,
+        mode: "write",
+        issues: [],
+      });
+    }
+  }, 30_000);
 });

@@ -1,21 +1,19 @@
-import {
-  BoldIcon,
-  FileSymlinkIcon,
-  HeadingIcon,
-  LinkIcon,
-  ListIcon,
-  ClipboardListIcon,
-  ListTodoIcon,
-  TypeIcon,
-  type LucideIcon,
-} from "lucide-react";
+import { ClipboardListIcon, FileSymlinkIcon, TypeIcon } from "lucide-react";
 import { type KeyboardEvent, useRef } from "react";
 import { flushSync } from "react-dom";
 
+import { hasConflicts } from "@/shared/diff/conflicts";
 import type { NoteEditorProps } from "@/web/components/editor/note-editor";
 import { WriteComponentErrors } from "@/web/components/editor/write-component-errors";
+import { WriteConflicts } from "@/web/components/editor/write-conflicts";
 import { useFormPicker } from "@/web/components/editor/write-form-picker";
 import { type PendingInsert, useWriteLinks } from "@/web/components/editor/write-links";
+import {
+  outdent,
+  type TextEdit,
+  WRITE_KEYS,
+  WRITE_TOOLS,
+} from "@/web/components/editor/write-tools";
 import { Hint } from "@/web/components/shell/hint";
 import { IconButton } from "@/web/components/shell/icon-button";
 import { Textarea } from "@/web/components/shell/text-input";
@@ -24,55 +22,34 @@ import { bodyRef } from "@/web/hooks/focus";
 import { useStore } from "@/web/hooks/store.hook";
 import { editorFont } from "@/web/lib/editor-prefs";
 import { t } from "@/web/lib/lang";
-import {
-  continueList,
-  indent,
-  link,
-  setLines,
-  tabIndents,
-  type TextSel,
-  unindent,
-  wrap,
-} from "@/web/lib/text-edit";
+import { continueList, indent, tabIndents } from "@/web/lib/text-edit";
 import { typeInto } from "@/web/lib/type-into";
 import { cn } from "@/web/lib/utils";
 
-type Edit = (sel: TextSel) => TextSel | null;
-
-const TOOLS: { label: string; keys?: string; icon: LucideIcon; edit: Edit }[] = [
-  { label: t.write.bold, keys: "Mod+B", icon: BoldIcon, edit: (s) => wrap(s, "**") },
-  { label: t.write.heading, icon: HeadingIcon, edit: (s) => setLines(s, "heading") },
-  { label: t.write.bulletedList, icon: ListIcon, edit: (s) => setLines(s, "bullet") },
-  { label: t.groups.checklist, icon: ListTodoIcon, edit: (s) => setLines(s, "task") },
-  { label: t.common.link, keys: "Mod+K", icon: LinkIcon, edit: link },
-];
-
-/** Null when there was no indent to take, so the note isn't marked as edited. */
-function outdent(sel: TextSel): TextSel | null {
-  const next = unindent(sel);
-  return next.value === sel.value ? null : next;
-}
-
-// Ctrl/⌘ + a key, in the body only. K here is an external link; elsewhere it stays the search (shortcuts.hook.ts).
-const KEYS: Record<string, Edit> = {
-  b: (s) => wrap(s, "**"),
-  i: (s) => wrap(s, "_"),
-  k: link,
-  "]": indent,
-  "[": outdent,
-};
-
 /** The markdown itself, in a textarea, with helpers for those who don't know it. */
-export function WriteView({ value, onChange, readOnly, noteId }: NoteEditorProps) {
+export function WriteView({
+  value,
+  onChange,
+  readOnly,
+  noteId,
+  activeConflict,
+  rawConflicts,
+  onToggleRawConflict,
+  onResolveConflict,
+  onChangeConflictRaw,
+}: NoteEditorProps) {
   const font = useStore(editorFont);
+  const conflicted = hasConflicts(value);
+  // Formatting helpers splice the whole body textarea; disable them while split into conflict segments.
+  const toolsDisabled = readOnly || conflicted;
 
   // Typing an edit in fires `input` with the cursor between places: nothing to suggest links from.
   const applying = useRef(false);
 
   /** Applies `edit` to the body and its selection; false when it had nothing to do. */
-  const apply = (edit: Edit, saved?: PendingInsert | null) => {
+  const apply = (edit: TextEdit, saved?: PendingInsert | null) => {
     const el = bodyRef.current;
-    if (!el || readOnly) return false;
+    if (!el || toolsDisabled) return false;
     const start = saved ? saved.start : el.selectionStart;
     const end = saved ? saved.end : el.selectionEnd;
     const next = edit({ value: el.value, start, end });
@@ -95,7 +72,7 @@ export function WriteView({ value, onChange, readOnly, noteId }: NoteEditorProps
   const forms = useFormPicker({ value, readOnly, apply });
 
   /** Indents or outdents; a `[[` dismissed with Escape stays dismissed where that moves it. */
-  const move = (edit: Edit) => {
+  const move = (edit: TextEdit) => {
     const el = bodyRef.current;
     if (!el) return;
     const before = el.selectionStart;
@@ -111,7 +88,7 @@ export function WriteView({ value, onChange, readOnly, noteId }: NoteEditorProps
     // Shift is held on the way to Shift+Tab, so it doesn't call the leaving off.
     if (e.key !== "Shift") tabLeaves.current = e.key === "Escape" && !e.nativeEvent.isComposing;
     const key = e.key.toLowerCase();
-    const edit = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey ? KEYS[key] : undefined;
+    const edit = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey ? WRITE_KEYS[key] : undefined;
     if (edit) {
       // Taken even with nothing to do, or while an IME composes: on a Mac ⌘[ and ⌘] are the
       // browser's back and forward, and a Ctrl+K left alone opens the search.
@@ -138,13 +115,13 @@ export function WriteView({ value, onChange, readOnly, noteId }: NoteEditorProps
         role="toolbar"
         aria-label={t.write.formatting}
       >
-        {TOOLS.map(({ label, keys, icon: Icon, edit }) => (
+        {WRITE_TOOLS.map(({ label, keys, icon: Icon, edit }) => (
           <IconButton
             key={label}
             label={label}
             keys={keys}
             size="icon-sm"
-            disabled={readOnly}
+            disabled={toolsDisabled}
             onClick={() => apply(edit)}
           >
             <Icon />
@@ -154,7 +131,7 @@ export function WriteView({ value, onChange, readOnly, noteId }: NoteEditorProps
           label={t.write.linkToNote}
           keys="Mod+Shift+K"
           size="icon-sm"
-          disabled={readOnly}
+          disabled={toolsDisabled}
           onClick={() => links.openPicker()}
         >
           <FileSymlinkIcon />
@@ -162,7 +139,7 @@ export function WriteView({ value, onChange, readOnly, noteId }: NoteEditorProps
         <IconButton
           label={t.write.insertForm}
           size="icon-sm"
-          disabled={readOnly}
+          disabled={toolsDisabled}
           onClick={forms.open}
         >
           <ClipboardListIcon />
@@ -179,33 +156,47 @@ export function WriteView({ value, onChange, readOnly, noteId }: NoteEditorProps
           </Toggle>
         </Hint>
       </div>
-      <Textarea
-        ref={bodyRef}
-        className={cn(
-          // On the note's sheet, which is its frame: no box of its own but the focus ring.
-          "min-h-0 flex-1 resize-none border-transparent bg-transparent px-6 py-4 text-base/[1.6] tab-4 shadow-none field-sizing-fixed max-wide:px-3.5 max-wide:py-3 dark:bg-transparent",
-          font === "mono" ? "font-mono" : "font-sans",
-        )}
-        aria-label={t.write.body}
-        aria-description={readOnly ? undefined : t.write.tabHelp}
-        placeholder={t.write.placeholder}
-        value={value}
-        readOnly={readOnly}
-        onValueChange={onChange}
-        onKeyDown={onKeyDown}
-        onInput={(e) => {
-          if (!applying.current) links.track(e.currentTarget);
-        }}
-        onSelect={(e) => links.track(e.currentTarget)}
-        onBlur={() => {
-          tabLeaves.current = false;
-          links.onBlur();
-        }}
-        onScroll={(e) => links.onScroll(e.currentTarget.scrollTop)}
-        aria-autocomplete="list"
-        aria-controls={links.ariaControls}
-        aria-activedescendant={links.ariaActiveDescendant}
-      />
+      {conflicted ? (
+        <WriteConflicts
+          value={value}
+          onChange={onChange}
+          readOnly={readOnly}
+          font={font}
+          activeConflict={activeConflict}
+          rawConflicts={rawConflicts}
+          onToggleRawConflict={onToggleRawConflict}
+          onResolveConflict={onResolveConflict}
+          onChangeConflictRaw={onChangeConflictRaw}
+        />
+      ) : (
+        <Textarea
+          ref={bodyRef}
+          className={cn(
+            // On the note's sheet, which is its frame: no box of its own but the focus ring.
+            "min-h-0 flex-1 resize-none border-transparent bg-transparent px-6 py-4 text-base/[1.6] tab-4 shadow-none field-sizing-fixed max-wide:px-3.5 max-wide:py-3 dark:bg-transparent",
+            font === "mono" ? "font-mono" : "font-sans",
+          )}
+          aria-label={t.write.body}
+          aria-description={readOnly ? undefined : t.write.tabHelp}
+          placeholder={t.write.placeholder}
+          value={value}
+          readOnly={readOnly}
+          onValueChange={onChange}
+          onKeyDown={onKeyDown}
+          onInput={(e) => {
+            if (!applying.current) links.track(e.currentTarget);
+          }}
+          onSelect={(e) => links.track(e.currentTarget)}
+          onBlur={() => {
+            tabLeaves.current = false;
+            links.onBlur();
+          }}
+          onScroll={(e) => links.onScroll(e.currentTarget.scrollTop)}
+          aria-autocomplete="list"
+          aria-controls={links.ariaControls}
+          aria-activedescendant={links.ariaActiveDescendant}
+        />
+      )}
       {!readOnly && <WriteComponentErrors value={value} />}
       {links.overlays}
       {forms.dialog}
