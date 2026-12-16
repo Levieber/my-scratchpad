@@ -483,6 +483,8 @@ export function searchesOf(expr: Expr): string[] {
 
 /** What `GET /api/totals` answers: the totals of every match, and of each group of them. */
 export type TotalsAnswer = {
+  /** How the groups were made, when asked for: what a `null` key lacks. */
+  by?: TotalGroup["by"];
   totals: { name: string; value: FormulaResult }[];
   groups: { key: string | null; totals: { name: string; value: FormulaResult }[] }[];
 };

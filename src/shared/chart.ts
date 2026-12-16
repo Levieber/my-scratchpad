@@ -10,7 +10,12 @@ export type ChartKind = (typeof CHART_KINDS)[number];
 export type ChartSeries = { unit: string; values: (FormulaResult | null)[] };
 
 /** Every series has a value, or a gap (null), at each of `keys`. */
-export type ChartData = { keys: (string | null)[]; series: ChartSeries[] };
+export type ChartData = {
+  keys: (string | null)[];
+  series: ChartSeries[];
+  /** How a total's groups were made. */
+  by?: TotalsAnswer["by"];
+};
 
 /** A figure's parts by unit, each a result of its own; a date or a text has none to plot. */
 function partsOf(value: FormulaResult | undefined): [string, FormulaResult][] {
@@ -67,10 +72,11 @@ export function chartOfTotals(answer: TotalsAnswer): ChartData {
     if (a.key === null || b.key === null) return Number(a.key === null) - Number(b.key === null);
     return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
   });
-  return chartOf(
+  const data = chartOf(
     groups.map((g) => ({ key: g.key, value: g.totals[0]?.value })),
     true,
   );
+  return answer.by ? { ...data, by: answer.by } : data;
 }
 
 function figureOf(raw: string | null): FormulaResult | undefined {

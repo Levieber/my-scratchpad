@@ -1194,6 +1194,11 @@ export const openapi = {
         type: "object",
         required: ["totals", "groups"],
         properties: {
+          by: {
+            type: "string",
+            enum: ["prefix", "month"],
+            description: "How the groups were made; absent when none were asked for",
+          },
           totals: { type: "array", items: { $ref: "#/components/schemas/NamedTotal" } },
           groups: {
             type: "array",

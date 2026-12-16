@@ -15,8 +15,6 @@ import { formatValue } from "@/web/lib/view-properties";
 /** What the columns are: a history's dates, or the keys of a total's groups. */
 export type ChartAxis = "dates" | "groups";
 
-const MONTH = /^\d{4}-\d{2}$/;
-
 /** How a column is named: whole in the table, and `brief` on an axis, which has little room. */
 const columnLabel = (
   axis: ChartAxis,
@@ -29,7 +27,7 @@ const columnLabel = (
     return brief?.sameYear ? date.brief : date.text;
   }
   // The notes a grouping leaves out have no date only when it groups by month.
-  if (key === null) return months ? t.groups.noDate : t.components.chartNoGroup;
+  if (key === null) return months ? t.groups.noDate : t.groups.noGroup;
   const month = brief ? "short" : "long";
   return parseGroupLabel(key, locale, t.groups.noDate, month, !brief?.sameYear);
 };
@@ -37,8 +35,6 @@ const columnLabel = (
 /** Whether every dated column is of one year, which an axis then leaves out. */
 const inOneYear = (keys: ChartData["keys"]) =>
   new Set(keys.flatMap((key) => (key === null ? [] : [key.slice(0, 4)]))).size === 1;
-
-const byMonth = (data: ChartData) => data.keys.some((key) => key !== null && MONTH.test(key));
 
 function ChartTable({
   heading,
@@ -49,7 +45,7 @@ function ChartTable({
   axis: ChartAxis;
   data: ChartData;
 }) {
-  const months = byMonth(data);
+  const months = data.by === "month";
   const header = "py-1 pr-3 text-left text-label font-semibold text-muted-foreground uppercase";
   return (
     <table className="w-full border-collapse text-caption tabular-nums">
@@ -107,7 +103,7 @@ export function ChartCard({
 }) {
   const [table, setTable] = useState(false);
   const drawn = !said && data !== null && data.series.length > 0;
-  const months = data !== null && byMonth(data);
+  const months = data?.by === "month";
   const latest = axis === "dates" || months;
   return (
     <section

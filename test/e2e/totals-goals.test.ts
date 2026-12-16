@@ -64,6 +64,44 @@ describeE2E("totals and goals", () => {
     }
   }, 30_000);
 
+  test("names the notes in no group by what they lack, a category or a date", async () => {
+    const loose = await app.api.create({
+      title: "Loose",
+      body: "a",
+      tags: ["loose", "amount:brl5"],
+    });
+    const card = (group: string, label: string) =>
+      [
+        "```pad-total",
+        `label = "${label}"`,
+        'query = "#loose"',
+        'total = "Spent = sum(amount)"',
+        `group = "${group}"`,
+        "```",
+      ].join("\n");
+    const hub = await app.api.create({
+      title: "Loose ends",
+      body: [card("category:", "By category"), "", card("month:date", "By month")].join("\n"),
+    });
+    const { path } = await share(hub.id);
+    const page = await app.open(1280);
+    await openNote(page, "Loose ends");
+    const read = async () => {
+      const byCategory = page.getByRole("region", { name: /By category/ });
+      const byMonth = page.getByRole("region", { name: /By month/ });
+      await eventually(async () => {
+        expect(await byCategory.textContent()).toContain("No group");
+        expect(await byMonth.textContent()).toContain("No date");
+      });
+      expect(await byCategory.textContent()).not.toContain("No date");
+    };
+    await read();
+    // A visitor's card is told the grouping too.
+    await app.api.share(loose.id);
+    await page.goto(new URL(path, app.server.url).href);
+    await read();
+  }, 30_000);
+
   test("a pad-total on a shared page counts shared notes only and hides the search", async () => {
     const open = await app.api.create({
       title: "Public",

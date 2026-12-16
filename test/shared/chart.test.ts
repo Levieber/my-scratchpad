@@ -10,7 +10,11 @@ const money = (...amounts: [string, string][]): FormulaResult => ({
   type: "money",
   amounts: amounts.map(([currency, amount]) => ({ currency, amount })),
 });
-const answer = (groups: [string | null, FormulaResult][]): TotalsAnswer => ({
+const answer = (
+  groups: [string | null, FormulaResult][],
+  by?: TotalsAnswer["by"],
+): TotalsAnswer => ({
+  ...(by && { by }),
   totals: [],
   groups: groups.map(([key, value]) => ({ key, totals: [{ name: "Spent", value }] })),
 });
@@ -31,6 +35,11 @@ describe("chartOfTotals", () => {
         values: [1, 3, 9].map((number) => ({ type: "number", number })),
       },
     ]);
+  });
+
+  test("keeps how the groups were made, which names the notes in none", () => {
+    expect(chartOfTotals(answer([], "month")).by).toBe("month");
+    expect(chartOfTotals(answer([]))).not.toHaveProperty("by");
   });
 
   test("each currency is its own series, with a gap where a group has none of it", () => {

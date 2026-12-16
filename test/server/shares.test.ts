@@ -858,6 +858,7 @@ describe("pad-chart on a shared page", () => {
         kind: "bar",
         label: "Spent",
         answer: {
+          by: "prefix",
           totals: [],
           groups: [
             {

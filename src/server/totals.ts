@@ -112,5 +112,5 @@ export const totalsFor = (store: Store["Service"], params: URLSearchParams, only
           ),
         )
       : [];
-    return { totals: overall, groups } satisfies TotalsAnswer;
+    return { ...(group && { by: group.by }), totals: overall, groups } satisfies TotalsAnswer;
   });
