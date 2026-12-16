@@ -220,11 +220,12 @@ describeE2E("edits are never lost", () => {
     });
     const context = await app.context();
     const page = await context.newPage();
+    const tagsInput = page.getByRole("textbox", { name: "Tags", exact: true });
     await page.goto(`/?note=${note.id}`);
-    await page.getByLabel("Tags").waitFor();
+    await tagsInput.waitFor();
 
     await context.setOffline(true);
-    await page.getByLabel("Tags").fill("work, urgent");
+    await tagsInput.fill("work, urgent");
     await page.getByText("saved on this device").waitFor();
 
     await app.api.update(
