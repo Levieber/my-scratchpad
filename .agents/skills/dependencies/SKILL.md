@@ -21,7 +21,7 @@ How dependencies, runtimes, and workflow checkers are pinned, added, and upgrade
   - When adding a package that shares a scope/peer with a family (`bun why <pkg>`), add it to that family's group in `.github/dependabot.yml` (or create a new group).
 - **Lockfile guard**: `bun test` fails if `bun.lock` holds duplicate copies of a direct dependency or peer (`<member>/<pkg> → <pkg>@<ver>`), preventing split state (`effect`/`react`) and cryptic type errors. Align every member of the family and run `bun install`.
 - **One Bun version**: `packageManager` in `package.json` (read by CI `oven-sh/setup-bun`) and `oven/bun:<ver>` in `Dockerfile` must match (`test/dependencies.test.ts`). Also bump `@types/bun`, and check the `oven/bun` image's Debian release (`docker run --rm --entrypoint cat oven/bun:<ver> /etc/os-release`) to move the runtime stage when it moves.
-- **GitHub Actions & non-npm tools**: pin actions to full commit SHAs with the release in a comment (`bun run lint:actions` rejects tags). Pin `actionlint`, `hadolint`, `shellcheck`, and `zizmor` in `mise.toml` + `mise.lock` (not managed by Dependabot):
+- **GitHub Actions & non-npm tools**: pin actions to full commit SHAs with the release in a comment (`bun run lint:actions` rejects tags). Pin `actionlint`, `ffmpeg`, `hadolint`, `shellcheck`, and `zizmor` in `mise.toml` + `mise.lock` (not managed by Dependabot):
   ```sh
   mise up --bump
   mise lock --platform linux-x64,linux-arm64,macos-arm64

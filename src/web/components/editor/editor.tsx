@@ -116,7 +116,7 @@ function NoteForm() {
           // a focused link's ring from being clipped at the scroll area's edge.
           <div
             data-slot="pad-note-links"
-            className="-m-1 flex max-h-[30dvh] flex-none flex-col gap-1.5 overflow-y-auto border-t border-border p-1 pt-2.5"
+            className="relative -m-1 flex max-h-[30dvh] flex-none flex-col gap-1.5 overflow-y-auto border-t border-border p-1 pt-2.5"
           >
             <Subpages key={`subpages ${current.id}`} note={current} />
             <LinkedFrom key={`linked ${current.id}`} note={current} />

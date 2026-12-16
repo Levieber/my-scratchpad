@@ -55,7 +55,9 @@ export function Workspace({ className, children }: { className?: string; childre
     <Rail value={state}>
       <div
         data-slot="pad-workspace"
-        className={cn("flex h-full min-h-0 min-w-0 overflow-hidden", className)}
+        // Positioned so absolutely placed descendants (such as `sr-only` spans) never escape
+        // `overflow-hidden` and stretch the outer viewport.
+        className={cn("relative flex h-full min-h-0 min-w-0 overflow-hidden", className)}
       >
         {children}
       </div>
@@ -106,12 +108,12 @@ export function WorkspaceRail({
       {header && <div className="flex flex-none flex-col gap-2.5 p-3 pb-2.5">{header}</div>}
       <nav
         aria-label={t.shell.workspaceNavigation}
-        className="flex min-h-0 flex-1 flex-col short:overflow-y-auto short:scrollbar-gutter-stable"
+        className="relative flex min-h-0 flex-1 flex-col short:overflow-y-auto short:scrollbar-gutter-stable"
       >
         {lead && <div className={cn(BESIDE_PLACES, "pt-1 pb-2")}>{lead}</div>}
         <div
           data-slot="pad-rail-groups"
-          className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto scrollbar-gutter-stable px-2 pt-1.5 pb-2 short:flex-none short:overflow-visible"
+          className="relative flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto scrollbar-gutter-stable px-2 pt-1.5 pb-2 short:flex-none short:overflow-visible"
         >
           {children}
         </div>

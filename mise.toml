@@ -1,7 +1,9 @@
-# The checkers CI runs on what isn't TypeScript, at the versions it runs. Optional on your machine:
-# `mise install`, then `bun run lint:actions` and `bun run lint:iac`.
+# Non-npm tools for this repo, pinned at exact versions: CI's workflow/IaC checkers plus `ffmpeg`
+# for capturing and inspecting UI videos (.agents/skills/videos/SKILL.md). Install on your machine
+# with `mise install`.
 [tools]
 actionlint = "1.7.12"
+ffmpeg = "9.1.0"
 hadolint = "2.16.1"
 shellcheck = "0.12.0"
 zizmor = "1.33.1"

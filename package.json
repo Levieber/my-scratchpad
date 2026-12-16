@@ -19,6 +19,7 @@
     "mcp": "bun src/mcp.ts",
     "pr:assets": "bun scripts/pr-assets.ts",
     "screenshots:busy": "bun scripts/busy-screenshots.ts",
+    "videos": "bun scripts/videos.ts",
     "start:mcp": "sh scripts/start.sh mcp",
     "lint": "bun run --parallel --no-exit-on-error \"lint:check:*\"",
     "lint:check:quality": "oxlint --disable-nested-config --ignore-pattern=\".railway/**\"",

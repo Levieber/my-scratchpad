@@ -70,7 +70,7 @@ export function BoardColumn({
         className={cn(
           "flex flex-col gap-2",
           // As wide as the column: its scrollbar is at the column's edge.
-          scrolls && "-mx-2.5 min-h-0 overflow-y-auto px-2.5",
+          scrolls && "relative -mx-2.5 min-h-0 overflow-y-auto px-2.5",
         )}
       >
         {cards.map((n) => (
