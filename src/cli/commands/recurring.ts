@@ -19,7 +19,8 @@ export const recurring = Command.make(
           .map(
             (r) =>
               `${r.id}  ${r.next}  ${r.cycle}${r.until ? ` until ${r.until}` : ""}  ${r.title}` +
-              (r.target ? `  → ${r.target.title}` : ""),
+              (r.target ? `  → ${r.target.title}` : "") +
+              (r.problem ? "  (into: names no live page, nothing is made)" : ""),
           )
           .join("\n") || "(no recurring notes)",
     );

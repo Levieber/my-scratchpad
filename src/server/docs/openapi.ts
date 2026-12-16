@@ -835,7 +835,7 @@ const Template = {
 const RecurringRule = {
   type: "object",
   description: `A live ${TEMPLATE_TAG} note carrying \`every:<cycle>\` and \`next:YYYY-MM-DD\` (and optionally \`until:\`, \`tz:\` and \`into:\`; the server adds \`anchor:<day>\` when a month clamps, so Jan 31 goes Feb 28 then Mar 31): when \`next\` has come, a note is made from it and \`next\` moves one cycle on.`,
-  required: ["id", "title", "cycle", "next", "until", "tz", "target"],
+  required: ["id", "title", "cycle", "next", "until", "tz", "target", "problem"],
   properties: {
     id: { type: "string", description: "the template note's id" },
     title: { type: "string" },
@@ -848,6 +848,11 @@ const RecurringRule = {
     tz: {
       oneOf: [{ type: "string" }, { type: "null" }],
       description: "the IANA zone its days are read in; null: the server's PAD_TZ, else UTC",
+    },
+    problem: {
+      oneOf: [{ type: "string", enum: ["into"] }, { type: "null" }],
+      description:
+        "`into`: the into: property names no live page, so nothing is made (the server logs a warning) until it does; null when the rule runs",
     },
     target: {
       oneOf: [

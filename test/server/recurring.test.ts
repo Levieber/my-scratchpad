@@ -188,6 +188,7 @@ describe("where it goes", () => {
     expect(await store((s) => s.runRecurring("UTC"))).toEqual([]);
     const listed = await store((s) => s.recurring);
     expect(listed.map((r) => r.target)).toEqual([null, null]);
+    expect(listed.map((r) => r.problem)).toEqual(["into", "into"]);
   });
 });
 
@@ -211,6 +212,7 @@ describe("listing and skipping", () => {
         until: "2027-01-01",
         tz: "utc", // tags are lower case; a zone name reads either way
         target: { id: page.id, title: "Finances" },
+        problem: null,
       },
     ]);
   });

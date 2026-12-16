@@ -44,6 +44,7 @@ describe("recurring notes API", () => {
         until: "2020-01-02",
         tz: null,
         target: null,
+        problem: null,
       },
     ]);
 
@@ -69,6 +70,19 @@ describe("recurring notes API", () => {
     const res = await post(`/api/recurring/${plain.id}/skip`);
     expect(res.status).toBe(404);
     expect(((await res.json()) as { error: string }).error).toBe("recurringNotFound");
+  });
+
+  test("a rule whose into: names no live page is listed with a problem and warned about, not run", async () => {
+    const tpl = await template(["every:daily", "next:2020-01-01", "into:nowhere-at-all"]);
+    const listed = (await (await api("/api/recurring")).json()) as RecurringRule[];
+    expect(listed.find((r) => r.id === tpl.id)?.problem).toBe("into");
+    const { created } = (await (await post("/api/recurring/run")).json()) as { created: Note[] };
+    expect(created).toEqual([]);
+    expect(
+      server.logs.some(
+        (l) => l.level === "WARN" && JSON.stringify(l.message).includes("names no live page"),
+      ),
+    ).toBe(true);
   });
 
   test("answers 304 while nothing was written", async () => {

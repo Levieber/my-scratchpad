@@ -117,6 +117,7 @@ export const makeRecurring = (
       until: rule.until,
       tz: rule.tz,
       target,
+      problem: target === null && rawValue(rule.note.tags, "into") !== null ? "into" : null,
     }));
 
   /**
@@ -133,7 +134,12 @@ export const makeRecurring = (
         if (rule.until !== null && rule.next > rule.until) return undefined;
         const target = yield* targetOf(rule);
         // A named page that isn't there is left alone, not guessed at: nothing is written elsewhere.
-        if (!target && rawValue(rule.note.tags, "into") !== null) return undefined;
+        if (!target && rawValue(rule.note.tags, "into") !== null) {
+          yield* Effect.logWarning("recurring note skipped: into: names no live page").pipe(
+            Effect.annotateLogs({ note: id, into: rawValue(rule.note.tags, "into") }),
+          );
+          return undefined;
+        }
         const rendered = renderTemplate(rule.note, `${rule.next}T00:00`);
         const stampsDate =
           rawValue(rule.note.tags, "date") !== null ||
