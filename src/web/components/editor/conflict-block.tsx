@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { ConflictBlock as ConflictData, ConflictChoice } from "@/shared/diff/conflicts";
 import { CONFLICT_MARKERS } from "@/shared/diff/merge";
 import { ConflictPane } from "@/web/components/editor/conflict-pane";
+import { Badge } from "@/web/components/shell/badge";
 import { Button } from "@/web/components/shell/button";
 import { Textarea } from "@/web/components/shell/text-input";
 import { Toggle } from "@/web/components/shell/toggle";
@@ -124,9 +125,9 @@ export function ConflictBlock({
                   {t.editor.conflicts.savedElsewhere}
                 </span>
                 {conflict.author && (
-                  <span className="rounded-full border border-border bg-card px-2 py-0.5 text-xs font-medium text-accent-foreground">
+                  <Badge variant="outline" className="bg-card text-accent-foreground">
                     {conflict.author}
-                  </span>
+                  </Badge>
                 )}
               </div>
             }

@@ -239,4 +239,37 @@ describeE2E("layout", () => {
       });
     }
   }, 30_000);
+
+  test("single-line buttons and toggles center their label vertically", async () => {
+    const note = await app.api.create(
+      {
+        title: "Button alignment",
+        body: "<<<<<<< your edit\nMine\n=======\nTheirs\n>>>>>>> saved elsewhere (maria)",
+      },
+      "maria",
+    );
+    const page = await app.open(1280, `/?note=${note.id}`);
+    await page.getByRole("region", { name: "Conflict 1 of 1" }).waitFor();
+    const off = await page.evaluate(() => {
+      const issues: string[] = [];
+      for (const el of document.querySelectorAll<HTMLElement>(
+        '[data-slot="pad-button"], [data-slot="pad-toggle"]',
+      )) {
+        const box = el.getBoundingClientRect();
+        if (box.width === 0 || box.height === 0) continue;
+        const textNode = [...el.childNodes].find(
+          (n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim(),
+        );
+        if (!textNode) continue;
+        const range = document.createRange();
+        range.selectNodeContents(textNode);
+        const tr = range.getBoundingClientRect();
+        const delta = Math.abs((tr.top + tr.bottom) / 2 - (box.top + box.bottom) / 2);
+        if (delta > 0.5)
+          issues.push(`${textNode.textContent?.trim()}: center off by ${delta.toFixed(2)}px`);
+      }
+      return issues;
+    });
+    expect(off).toEqual([]);
+  });
 });
