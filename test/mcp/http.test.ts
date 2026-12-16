@@ -49,19 +49,28 @@ const startServer = async (
   options: Partial<Pick<McpHttpOptions, "publicUrl" | "author" | "oauthRedirects">> = {},
   sink: Logger.Logger<unknown, void> = Logger.map(Logger.formatStructured, () => undefined),
 ) => {
-  const port = freePort();
-  const url = `http://127.0.0.1:${port}`;
-  const runtime = ManagedRuntime.make(
-    mcpHttpLayer({
-      api: { url: api.url.origin, token: Redacted.make(TOKEN) },
-      publicUrl: url,
-      ...options,
-      port,
-    }).pipe(Layer.provide(Logger.layer([sink]))),
-  );
-  // Building the runtime starts the server.
-  await runtime.runPromise(Effect.void);
-  return { url, issuer: options.publicUrl ?? url, stop: () => runtime.dispose() };
+  // Another process can take the port between the probe and the bind: pick again.
+  for (let attempt = 1; ; attempt++) {
+    const port = freePort();
+    const url = `http://127.0.0.1:${port}`;
+    const runtime = ManagedRuntime.make(
+      mcpHttpLayer({
+        api: { url: api.url.origin, token: Redacted.make(TOKEN) },
+        publicUrl: url,
+        ...options,
+        port,
+      }).pipe(Layer.provide(Logger.layer([sink]))),
+    );
+    try {
+      // Building the runtime starts the server.
+      await runtime.runPromise(Effect.void);
+    } catch (error) {
+      await runtime.dispose();
+      if (attempt < 5 && /EADDRINUSE|in use/.test(String(error))) continue;
+      throw error;
+    }
+    return { url, issuer: options.publicUrl ?? url, stop: () => runtime.dispose() };
+  }
 };
 
 beforeAll(async () => {

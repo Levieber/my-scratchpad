@@ -151,8 +151,13 @@ describe("sort", () => {
   test("by a column of the table, over every match, a page at a time", async () => {
     server = await testServer();
     const call = apiOn(server.url);
-    const make = (title: string, body: string, tags: string[] = []) =>
-      call("POST", "/api/notes", { title, body, tags });
+    // Notes made in one millisecond tie on `updated`, and a tie keeps the newest-first order
+    // given: each gets its own second so the order of `updated` is the order of creation.
+    let second = 0;
+    const make = (title: string, body: string, tags: string[] = []) => {
+      setSystemTime(new Date(Date.UTC(2026, 11, 13, 12, 0, second++)));
+      return call("POST", "/api/notes", { title, body, tags });
+    };
     await make("banana", "- [ ] a\n- [ ] b", ["z"]);
     await make("Apple", "- [x] a\n- [ ] b", ["m"]);
     await make("cherry", "plain", ["a"]);
