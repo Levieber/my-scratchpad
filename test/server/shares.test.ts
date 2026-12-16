@@ -828,6 +828,16 @@ describe("what a visitor never learns of the owner's searches and tags", () => {
 });
 
 describe("pad-chart on a shared page", () => {
+  test("an indented line with no name still keeps its formula", async () => {
+    await share((await post("# Indented", ["indented", "category:a", "amount:brl1"])).id);
+    const page = await post(
+      '```pad-chart\nquery = "#indented"\ntotal = "  sum(amount)"\ngroup = "category:"\n```' +
+        '\n\n```pad-view v2\nquery = "#indented"\ntotals = ["  sum(amount)"]\n```',
+    );
+    const { share: link } = await share(page.id);
+    expect(JSON.stringify((await visit(link.path)).data)).not.toContain("sum(");
+  });
+
   const block = (...lines: string[]) => ["```pad-chart", ...lines, "```"].join("\n");
   const read = async (body: string) => {
     const page = await post(`# Page\n\n${body}`);

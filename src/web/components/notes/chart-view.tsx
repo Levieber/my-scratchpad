@@ -17,13 +17,26 @@ export type ChartAxis = "dates" | "groups";
 
 const MONTH = /^\d{4}-\d{2}$/;
 
-const columnLabel = (axis: ChartAxis, key: string | null, months: boolean, brief: boolean) => {
-  if (axis === "dates") return formatValue(key ?? "").text;
+/** How a column is named: whole in the table, and `brief` on an axis, which has little room. */
+const columnLabel = (
+  axis: ChartAxis,
+  key: string | null,
+  months: boolean,
+  brief?: { sameYear: boolean },
+) => {
+  if (axis === "dates") {
+    const date = formatValue(key ?? "");
+    return brief?.sameYear ? date.brief : date.text;
+  }
   // The notes a grouping leaves out have no date only when it groups by month.
   if (key === null) return months ? t.groups.noDate : t.components.chartNoGroup;
-  // An axis has room for a month's short name; the table says it whole.
-  return parseGroupLabel(key, locale, t.groups.noDate, brief ? "short" : "long");
+  const month = brief ? "short" : "long";
+  return parseGroupLabel(key, locale, t.groups.noDate, month, !brief?.sameYear);
 };
+
+/** Whether every dated column is of one year, which an axis then leaves out. */
+const inOneYear = (keys: ChartData["keys"]) =>
+  new Set(keys.flatMap((key) => (key === null ? [] : [key.slice(0, 4)]))).size === 1;
 
 const byMonth = (data: ChartData) => data.keys.some((key) => key !== null && MONTH.test(key));
 
@@ -58,7 +71,7 @@ function ChartTable({
           // oxlint-disable-next-line react/no-array-index-key -- two points can share a day
           <tr key={i} className="border-t border-border">
             <th scope="row" className="py-1.5 pr-3 text-left font-normal wrap-anywhere">
-              {columnLabel(axis, key, months, false)}
+              {columnLabel(axis, key, months)}
             </th>
             {data.series.map(({ unit, values }) => (
               <td key={unit} className="py-1.5 pr-3 font-semibold wrap-anywhere">
@@ -137,7 +150,9 @@ export function ChartCard({
                     <ChartPlot
                       kind={kind}
                       name={[heading, code].filter(Boolean).join(", ")}
-                      labels={plotted.keys.map((key) => columnLabel(axis, key, months, true))}
+                      labels={plotted.keys.map((key) =>
+                        columnLabel(axis, key, months, { sameYear: inOneYear(plotted.keys) }),
+                      )}
                       series={plotted.series}
                       latest={latest}
                     />

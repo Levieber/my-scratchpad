@@ -72,6 +72,46 @@ describeE2E("pad-chart", () => {
     expect(await violations(page)).toEqual([]);
   }, 30_000);
 
+  test("six groups fit side by side on a laptop, and five on a phone", async () => {
+    for (const [i, category] of ["rent", "food", "transport", "health", "other"].entries())
+      await app.api.create({
+        title: `Fit ${category}`,
+        tags: ["fit-spent", `category:${category}`, "amount:brl2480.50", `date:2026-0${i + 4}-05`],
+      });
+    await app.api.create({
+      title: "Fit sixth",
+      tags: ["fit-six", "category:travel", "amount:brl780.50", "date:2026-09-05"],
+    });
+    const total = 'total = "Spent = sum(amount)"';
+    const item = (...lines: string[]) => ['type = "pad-chart"', total, ...lines].join("\n");
+    await app.api.create({
+      title: "Fit pair",
+      body: [
+        "```pad-row",
+        "[[items]]",
+        item('query = "#fit-spent|#fit-six"', 'group = "category:"'),
+        "[[items]]",
+        item('query = "#fit-spent|#fit-six"', 'group = "month:date"', 'kind = "line"'),
+        "```",
+      ].join("\n"),
+    });
+    await app.api.create({
+      title: "Fit single",
+      body: block('query = "#fit-spent"', total, 'group = "category:"'),
+    });
+    for (const [width, title, plots] of [
+      [1280, "Fit pair", 2],
+      [390, "Fit single", 1],
+    ] as const) {
+      const page = await app.open(width);
+      await openNote(page, title);
+      const found = page.locator('[data-slot="pad-plot"]');
+      await eventually(async () => expect(await found.count()).toBe(plots));
+      for (const plot of await found.all())
+        expect(await plot.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    }
+  }, 30_000);
+
   test("fits a phone, light and dark, scrolling inside the card", async () => {
     await finances("Phone");
     for (const [width, scheme] of [

@@ -1,14 +1,31 @@
 import type { CSSProperties } from "react";
 
 import { type ChartKind, chartScale, type ChartSeries, numberOf } from "@/shared/chart";
-import { formatResult, type FormulaResult } from "@/shared/formula";
+import type { FormulaResult } from "@/shared/formula";
 import { locale } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
-// A column per key, as wide as the longest text in it: the chart scrolls rather than squeeze.
+// A column per key, at least as wide as its longest figure: the chart scrolls rather than clip
+// one, and a name too long for its column is cut short (the table says it whole).
 const columns = (count: number, chars: number): CSSProperties => ({
-  gridTemplateColumns: `repeat(${count}, minmax(${chars + 1}ch, 1fr))`,
+  gridTemplateColumns: `repeat(${count}, minmax(${chars + 0.5}ch, 1fr))`,
 });
+
+/** A figure in the few characters a column has room for; the table holds it exactly. */
+function shortFigure(value: FormulaResult) {
+  const n = numberOf(value);
+  const size = Math.abs(n);
+  const options: Intl.NumberFormatOptions = {
+    notation: "compact",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: size >= 10 && size < 1000 ? 0 : 2,
+  };
+  if (value.type === "money") {
+    options.style = "currency";
+    options.currency = value.amounts[0]!.currency.toUpperCase();
+  }
+  return new Intl.NumberFormat(locale, options).format(n);
+}
 
 const percent = (n: number) => `${n}%`;
 
@@ -88,8 +105,8 @@ export function ChartPlot({
   const figures = series.values.filter((v): v is FormulaResult => v !== null);
   const scale = chartScale(figures.map(numberOf), kind === "bar");
   const places = series.values.map((v) => (v === null ? null : scale(numberOf(v))));
-  const texts = series.values.map((v) => (v === null ? "" : formatResult(v, locale)));
-  const grid = columns(labels.length, Math.max(...[...texts, ...labels].map((x) => x.length)));
+  const texts = series.values.map((v) => (v === null ? "" : shortFigure(v)));
+  const grid = columns(labels.length, Math.max(...texts.map((x) => x.length)));
   const zero = kind === "bar" ? scale(0) : 0;
   return (
     <section
@@ -101,7 +118,7 @@ export function ChartPlot({
       tabIndex={0}
       className="overflow-x-auto"
     >
-      <div aria-hidden="true" className="w-max min-w-full text-xs tabular-nums">
+      <div aria-hidden="true" className="w-min min-w-full text-xs tabular-nums">
         <div className="py-5">
           <div className="relative h-36">
             <div className="absolute inset-0 flex flex-col justify-between">
@@ -140,7 +157,7 @@ export function ChartPlot({
         <div className="grid text-center text-foreground" style={grid}>
           {labels.map((label, i) => (
             // oxlint-disable-next-line react/no-array-index-key -- two points can share a day
-            <span key={i} className="whitespace-nowrap">
+            <span key={i} className="truncate px-0.5" title={label}>
               {label}
             </span>
           ))}
