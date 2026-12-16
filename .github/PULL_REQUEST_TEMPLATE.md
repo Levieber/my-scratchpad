@@ -1,6 +1,6 @@
 Closes #
 
-<!-- What changed and why, for someone reading `git log` a year from now. The title is the changelog line: Conventional Commits, lower case, no period (docs/implementing.md). -->
+<!-- What changed and why, for someone reading `git log` a year from now. The title is the changelog line: Conventional Commits, lower case, no period (.agents/skills/implement-issue/SKILL.md). -->
 
 ## Done when
 
@@ -16,7 +16,7 @@ Closes #
 
 ## Design audit
 
-<!-- For a change to what the PWA shows: the causes in docs/design-system.md "Auditing a screen" checked, at which sizes, busy workspace included. Otherwise "none". -->
+<!-- For a change to what the PWA shows: the causes in .agents/skills/design-audit/SKILL.md checked, at which sizes, busy workspace included. Otherwise "none". -->
 
 ## Tooling
 
@@ -27,4 +27,4 @@ Closes #
 
 ## Screenshots
 
-<!-- For what the PWA shows differently: `bun run pr:assets <png>...` (docs/screenshots.md). Last, so the text above isn't buried between pictures. Otherwise "none". -->
+<!-- For what the PWA shows differently: `bun run pr:assets <png>...` (.agents/skills/screenshots/SKILL.md). Last, so the text above isn't buried between pictures. Otherwise "none". -->

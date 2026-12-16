@@ -1,4 +1,4 @@
-// The 1 + 3 Hybrid frame around the notes: the workspace rail beside one page from `wide`
+// The workspace frame around the notes: the workspace rail beside one page from `wide`
 // up, a drawer behind ☰ below it, and the notes views on `Page` (header, toolbar, one column).
 import { expect, test } from "bun:test";
 

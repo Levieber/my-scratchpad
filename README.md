@@ -17,7 +17,7 @@ An API-first scratchpad shared by you and your AI agents. One HTTP API is the so
 | **On a phone**                                                                                                                                                   | **A note shared by link**                                                                                                                      |
 | <img src="docs/images/phone.png" width="260" alt="A note open on a phone, its actions in one menu">                                                              | <img src="docs/images/shared.png" width="260" alt="A shared note as someone without access reads it">                                          |
 
-<sub>Made by `bun run build:screenshots` from made-up notes; see [docs/screenshots.md](docs/screenshots.md).</sub>
+<sub>Made by `bun run build:screenshots` from made-up notes; see [.agents/skills/screenshots/SKILL.md](.agents/skills/screenshots/SKILL.md).</sub>
 
 ```
                 ┌──────────── Bun server (src/server.ts) ────────────┐
@@ -79,19 +79,17 @@ API summary for agents: `GET /llms.txt`; full contract: `GET /openapi.json`.
 - [docs/self-hosting.md](docs/self-hosting.md) — run it on your machine, a server or Railway, and connect clients.
 - [docs/architecture.md](docs/architecture.md) — the API-first rule and how it's enforced, routes, error codes, migrations, tooling.
 - [docs/http.md](docs/http.md) — HTTP standards the API follows and its documented exceptions, kept in step with `/openapi.json`.
-- [docs/design-system.md](docs/design-system.md) — the PWA's tokens, components and patterns: colors and the theme, radius and type scales, focus, scrollbars, chips, long lists, limits.
+- [docs/design-system.md](docs/design-system.md) — the PWA's workspace frame and busy-workspace patterns (tokens, colors, scales and limits live in [.agents/skills/design/SKILL.md](.agents/skills/design/SKILL.md)).
+- [docs/design-components.md](docs/design-components.md) — deep specification of `components/shell/` controls and the dev workbench (selection table and contracts live in [.agents/skills/design-components/SKILL.md](.agents/skills/design-components/SKILL.md)).
 - [docs/deployment.md](docs/deployment.md) — configuration, running, Railway (IaC + the Dockerfile).
 - [docs/export-format.md](docs/export-format.md) — the export archive: its format, versions and what an import does with it.
 - [docs/backups.md](docs/backups.md) — the scheduled backups to a bucket, how long they are kept, and how to restore one.
 - [docs/effect.md](docs/effect.md) — why everything but the PWA is written with Effect, and the decisions behind it.
 - [docs/clients.md](docs/clients.md) — what each client (the PWA, `pad`, MCP, a `pad-view` block) can do, and why where one can't.
 - [docs/agents.md](docs/agents.md) — `bun run setup --agent <name>` for Claude Code, Codex, OpenCode or Antigravity, what it installs, and what any agent needs.
-- [docs/screenshots.md](docs/screenshots.md) — the README's screenshots, and how a pull request shows its own (the `assets` branch).
 - [docs/remote-mcp.md](docs/remote-mcp.md) — the MCP server over HTTP for hosted clients (Claude's connectors, ChatGPT…): what a client needs, `PAD_OAUTH_REDIRECTS`, and its OAuth.
-- [docs/issues.md](docs/issues.md) — how an issue is written: objective, done criteria, decisions, prototype.
-- [docs/implementing.md](docs/implementing.md) — taking an issue to a merged pull request, by a person or an agent: tests first, review, a Conventional Commits title, squash.
 - [docs/releases.md](docs/releases.md) — how a release is made, what its version means, installing and updating `pad`, and moving between versions.
-- [docs/risky-changes.md](docs/risky-changes.md) — changes that could lose data or break the deploy: a fresh export, a revert plan, a manual merge.
+- [.agents/skills/](.agents/skills/) — workflow runbooks for people and agents ([implement-issue](.agents/skills/implement-issue/SKILL.md), [create-issue](.agents/skills/create-issue/SKILL.md), [risky-change](.agents/skills/risky-change/SKILL.md), [screenshots](.agents/skills/screenshots/SKILL.md), [prototype](.agents/skills/prototype/SKILL.md), [design-audit](.agents/skills/design-audit/SKILL.md), [dependencies](.agents/skills/dependencies/SKILL.md)).
 
 ## Contributing and license
 

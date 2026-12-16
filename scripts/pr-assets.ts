@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // Puts a pull request's screenshots on the `assets` branch and prints the Markdown that shows them
-// (docs/screenshots.md):
+// (.agents/skills/screenshots/SKILL.md):
 //
 //   bun run pr:assets [--folder <name>] <file.png>...
 //

@@ -1,5 +1,5 @@
 // Property tests stated as laws, under `bun test` with fast-check. How to write one:
-// docs/architecture.md, Tooling; when: docs/implementing.md, Laws.
+// docs/architecture.md, Tooling; when: .agents/skills/implement-issue/SKILL.md.
 import { describe, expect, test } from "bun:test";
 import { relative } from "node:path";
 

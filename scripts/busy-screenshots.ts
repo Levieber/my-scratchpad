@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 // A busy workspace's screens (`bun run screenshots:busy`), into dist/busy-screenshots/ (ignored by
 // git): what a change to the rail, a list, a toolbar, a header, a layout or Home is looked at with
-// before its pull request (docs/screenshots.md). A hundred notes rather than a tidy six, since that
+// before its pull request (.agents/skills/screenshots/SKILL.md). A hundred notes rather than a tidy six, since that
 // is where those break. The notes are test/e2e/busy-seed.ts's, as the busy tests' are.
 import { rmSync } from "node:fs";
 import { join } from "node:path";
