@@ -39,7 +39,7 @@ export function formatBody(testName: string, runUrl: string, runs: string): stri
     `- **Test:** \`${testName}\``,
     `- **Workflow run:** ${runUrl}`,
     "",
-    "Fix the test at its cause rather than retrying it (`docs/implementing.md`).",
+    "Fix the test at its cause rather than retrying it (`.agents/skills/implement-issue/SKILL.md`).",
   ].join("\n");
 }
 

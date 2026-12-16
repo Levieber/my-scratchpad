@@ -1,5 +1,7 @@
 # Configuration and deployment
 
+Reference for environment variables, production logs, build scripts, and Railway setup. Operational rules and the checklist for changing config or Railway IaC live in [`.agents/skills/deployment/SKILL.md`](../.agents/skills/deployment/SKILL.md) (and [`.agents/skills/risky-change/SKILL.md`](../.agents/skills/risky-change/SKILL.md)).
+
 ## Configuration
 
 Every variable is read in `src/config/` (`env.ts` has what the configs share), as Effect `Config`: a value that is set but malformed (`PAD_PORT=abc`) stops startup with the reason instead of being used, an empty one counts as unset, and tokens are `Redacted`, so they never show in a log.
@@ -66,7 +68,7 @@ Railway bills memory held and traffic out, so these choices stand until a measur
 
 ## Railway
 
-Infrastructure as Code in `.railway/railway.ts`; `.railway/package.json` pins the `railway/iac` DSL and `.railway/` is its own mini-project (own tsconfig, ignored by the root tsconfig and knip). Don't add `railway.json`/`railway.toml`: Railway no longer reads them. The service is built from the `Dockerfile`: a build stage with Bun (pinned there, the version `packageManager` names and CI tests with; `docs/dependencies.md` says how to move it), the dependencies and the source compiles `dist/pad-server` and `dist/pad-services` (`scripts/builds.ts`), and the image keeps only those two on Debian slim. So a deploy starts the executable itself, the compile's memory never reaches the running container, and a build that fails fails the deploy. `.dockerignore` lets in only what the build stage copies.
+Infrastructure as Code in `.railway/railway.ts`; `.railway/package.json` pins the `railway/iac` DSL and `.railway/` is its own mini-project (own tsconfig, ignored by the root tsconfig and knip). The service is built from the `Dockerfile`: a build stage with Bun (pinned to match `packageManager`; see [`.agents/skills/dependencies/SKILL.md`](../.agents/skills/dependencies/SKILL.md)), the dependencies and the source compiles `dist/pad-server` and `dist/pad-services` (`scripts/builds.ts`), and the image keeps only those two on Debian slim. `.dockerignore` lets in only what the build stage copies.
 
 It declares one service, `web`, deployed from `github.com/Levieber/my-scratchpad` on every push to `main`: the image's `/app/pad-services`, the API and the PWA on the `PORT` Railway gives it, and the MCP server over HTTP for hosted MCP clients ([remote-mcp.md](remote-mcp.md)) on `PAD_MCP_PORT` (7778), each behind a domain of its own. One process rather than a service each, because Railway counts Bun's runtime once per container ([Memory and egress](#memory-and-egress)). It has:
 
@@ -97,4 +99,4 @@ railway variables --service web --set "PAD_MCP_URL=https://<that domain>" \
 
 `railway config plan` never changes anything. `railway config apply` does, so read the plan first.
 
-Schema changes ship with the code: named migrations run on startup (see [architecture.md](architecture.md#storage-and-migrations)). A change to the deploy is a [risky change](risky-changes.md).
+Schema changes ship with the code: named migrations run on startup (see [architecture.md](architecture.md#storage-and-migrations)). A change to the deploy is a [risky change](../.agents/skills/risky-change/SKILL.md).

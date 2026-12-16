@@ -1,6 +1,6 @@
 ---
 name: Bug
-about: Something goes wrong (docs/issues.md)
+about: Something goes wrong (.agents/skills/create-issue/SKILL.md)
 labels: bug
 ---
 

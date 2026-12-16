@@ -30,27 +30,9 @@ integrations/   coding agents' wiring: installer, adapters, skill, instructions 
 test/           Mirrors src/, plus e2e/ (the PWA in a real browser); support.ts has the fixtures.
 ```
 
-## Boundaries, enforced
+## Boundaries and adding a capability
 
-`test/architecture.test.ts` fails the build when an import crosses a boundary, and says why:
-
-- Clients (`src/web/**`, `cli.ts` and `cli/`, `mcp.ts`, `mcp-http.ts` and `mcp/`, `client/`, `integrations/**`) never import `server/` or `bun:sqlite` at runtime: they go through HTTP. (`pad serve` may import the server: it launches it, it doesn't call it.) The MCP server over HTTP stays a client even inside `services.ts`.
-- `server/storage/**` knows nothing about HTTP: it imports nothing else of `server/`, `shared/errors.ts` or `effect/http`, and none of the clients.
-- `server/**` doesn't import the clients.
-- `shared/**` imports no process (`server`, `client`, `cli`, `mcp`, `config`, `web`, `integrations`) and no `node:`/`bun` module.
-- `src/web/**` imports no `bun`/`node:` module, not `config/` or `client/`, and no Effect, not even a runtime value from a Schema module of `shared/` (`test/web/bundle.test.ts` checks the built bundle).
-- `src/web/components/**` doesn't call `web/lib/api.ts`: components read and write through the hooks in `src/web/hooks/`, which own caching, polling and failures.
-- Only `src/web/components/ui/` imports `@base-ui/react`, and only the design layer (`src/web/components/shell/`) imports `src/web/components/ui/`: screens depend on the app's own component API, never on the primitive library.
-- A layout's component (`note-list`, `note-board`, `note-table`, `page-tree`) is imported by `components/notes/note-layout.tsx` alone, so a feature added to a layout shows up everywhere.
-- Effect modules are imported by path (`effect/Effect`), never through a barrel (`effect`, `effect/http`, `@effect/platform-bun`): Bun loads a whole barrel at runtime.
-- No `../`, tests included: `@/` is `src/`, `@integrations/` is `integrations/`, `@test/` is `test/`, `./` is for a sibling in the same folder.
-
-Type-only imports are always fine: sharing `Note` couples nothing at runtime.
-
-## Adding a capability
-
-1. API first: a route in `server/routes.ts` following [http.md](http.md) (`test/http.test.ts` checks `/openapi.json` against it), its schema in `server/docs/openapi.ts` (and `llms.ts` if agents should know), a test in `test/server/api.test.ts`. A new shape goes in `shared/domain.ts`; a new storage outcome is a tagged error in `server/storage/errors.ts`, mapped in `guard` (`resource.ts`); the query goes in the storage file of its area.
-2. Then every client: `client/client.ts` (+ a command in `cli/commands/`, a tool in `mcp/tools.ts` and its handler in `mcp/handlers.ts`), `web/lib/api.ts`. They do it through the same logic, which lives on the server or in `src/shared/`, never once per client. A client that deliberately can't is a row in [clients.md](clients.md) saying why; `test/clients.test.ts` checks every endpoint in `openapi.json` against the API, the MCP tools and `pad`'s commands.
+Import boundaries (enforced by `test/architecture.test.ts`) and the step-by-step API-first checklist for adding a capability live in [`.agents/skills/architecture/SKILL.md`](../.agents/skills/architecture/SKILL.md). Type-only imports across boundaries are fine because sharing a type couples nothing at runtime.
 
 ## Routes
 
@@ -91,7 +73,7 @@ Notes live in one SQLite table with an FTS5 index kept in sync by triggers. `Sto
 
 Schema changes are named migrations in `src/server/storage/migrations.ts`, applied in one transaction on startup and recorded in `schema_migrations`:
 
-- Append to the end of `MIGRATIONS`; never edit, rename or reorder one that has shipped. Migrations only add ([risky-changes.md](risky-changes.md)).
+- Append to the end of `MIGRATIONS`; never edit, rename or reorder one that has shipped. Migrations only add ([`.agents/skills/risky-change/SKILL.md`](../.agents/skills/risky-change/SKILL.md)).
 - Only `0001` and `0002` use `IF NOT EXISTS` (how databases older than named migrations adopted them); new ones must not.
 - A migration that transforms data gets a test in `test/server/migrations.test.ts` (`onFreshDb` + `migrateWith`).
 
@@ -147,7 +129,7 @@ Each kind of state has one home, as low as what needs it:
 
 ## Styling the PWA
 
-Tailwind v4 utilities on the elements; screens import only the design layer (`src/web/components/shell/`), which wraps the primitive library adapter in `src/web/components/ui/` (shadcn's components on Base UI today). The tokens, roles and rules are in [design-system.md](design-system.md); this is the mechanics.
+Tailwind v4 utilities on the elements; screens import only the design layer (`src/web/components/shell/`), which wraps the primitive library adapter in `src/web/components/ui/` (shadcn's components on Base UI today). The tokens and frame are in [design-system.md](design-system.md) and the component catalog in [design-components.md](design-components.md); this is the mechanics.
 
 - `src/web/index.css` is the only stylesheet: Tailwind, the palette (shadcn's variable names, light and dark through the `dark` custom variant), and the `@utility` tokens (`focus-ring*`, `content-column`, `scroll-column`, `aligned-column`). No other CSS classes of our own.
 - The breakpoint is `wide` (`wide:`/`max-wide:`, its exact complement, defined in `index.css`). Anything hidden until hover hides behind `desktop-mouse:`, so a phone always shows it.
@@ -170,8 +152,8 @@ Tailwind v4 utilities on the elements; screens import only the design layer (`sr
 - `bun run lint:iac`: what production runs on. `.railway/` (rules and types, apart from the app since it has its own packages: `bun install --cwd .railway` first), the `Dockerfile` (hadolint) and `scripts/*.sh` (shellcheck). CI's `iac-check`.
 - `bun run lint:actions`: the GitHub workflows, for being valid (actionlint) and safe (zizmor: actions pinned to a commit, no token left in a checkout, Dependabot's cooldown). CI's `actions-check`.
 - The tools of those two aren't npm packages: `mise.toml` pins them for CI and for `mise install`.
-- Dependencies: [dependencies.md](dependencies.md).
+- Dependencies: [`.agents/skills/dependencies/SKILL.md`](../.agents/skills/dependencies/SKILL.md).
 - `repos/` vendors upstream source for reference: `bun test` runs only `test/`, and every linter ignores it.
 - `test/e2e/` drives the PWA in the system Chrome with `playwright-core`, against `testServer()`, for what a fake DOM can't show (offline, a tab closed mid-edit, late answers, layout). Without Chrome (`CHROME`, or `google-chrome`/`chromium` on the PATH) they are skipped.
 - Tests build the production layers with `test/support.ts` (`testServer` on port 0, `testStore` with a `TestClock`) and run effects through the fixture's `run`. A process a test starts (`pad`, a server) gets its environment from `spawnEnv()` there, which drops the shell's `PAD_*` settings; CI runs the unit tests with some set.
-- Laws (property tests, [implementing.md](implementing.md#laws-property-tests) says when): `law()` from `test/laws.ts`, on [fast-check](https://fast-check.dev) under `bun test`; `test/web/outbox-laws.test.ts` is the example to copy. A law states what it claims, on whose word and what it leaves out, generates inputs, and either asserts on the output (`check`) or compares the code's observation with a model written apart from it (`run` and `model`; the model imports nothing from the code). Rare paths it must reach are `states`, each entered by a hand-built `constructed` input. Each law runs its constructed inputs, fixed seeds and one random seed; a failure prints the shrunk counterexample and a replay line (`PROPERTY_SEED=… PROPERTY_PATH=… bun test <file> -t "<law>"`).
+- Laws (property tests, [`.agents/skills/implement-issue/SKILL.md`](../.agents/skills/implement-issue/SKILL.md) says when): `law()` from `test/laws.ts`, on [fast-check](https://fast-check.dev) under `bun test`; `test/web/outbox-laws.test.ts` is the example to copy. A law states what it claims, on whose word and what it leaves out, generates inputs, and either asserts on the output (`check`) or compares the code's observation with a model written apart from it (`run` and `model`; the model imports nothing from the code). Rare paths it must reach are `states`, each entered by a hand-built `constructed` input. Each law runs its constructed inputs, fixed seeds and one random seed; a failure prints the shrunk counterexample and a replay line (`PROPERTY_SEED=… PROPERTY_PATH=… bun test <file> -t "<law>"`).

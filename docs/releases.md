@@ -4,7 +4,7 @@ A release is a version number, a changelog entry and `pad` for four systems, pub
 
 ## How a release is made
 
-1. **Pull request titles are the changelog.** They are Conventional Commits ([implementing.md](implementing.md)) and become the commits on `main`. [release-please](https://github.com/googleapis/release-please-action) reads them after each merge and keeps one **release pull request** open, holding the next version (in `package.json`, `.release-please-manifest.json`) and its notes (`CHANGELOG.md`).
+1. **Pull request titles are the changelog.** They are Conventional Commits ([`.agents/skills/implement-issue/SKILL.md`](../.agents/skills/implement-issue/SKILL.md)) and become the commits on `main`. [release-please](https://github.com/googleapis/release-please-action) reads them after each merge and keeps one **release pull request** open, holding the next version (in `package.json`, `.release-please-manifest.json`) and its notes (`CHANGELOG.md`).
 2. **The changelog** lists `feat` (Features), `fix` (Bug Fixes) and `perf` (Performance), each as `**scope:** title` with a link to its pull request, so the part that changed (`web`, `cli`, `mcp`, `server`) shows. `docs`, `test`, `ci`, `build`, `chore` and `refactor` stay out (`release-please-config.json`).
 3. **The maintainer merges the release pull request.** release-please tags `v<version>` and makes a _draft_ release with the notes.
 4. **`.github/workflows/release.yml` builds and checks it**, on each system's own runner: Linux x64 and arm64, macOS arm64, Windows x64. Each binary runs `scripts/smoke-release.ts`: `pad --version` says the release's version, then it adds, reads and lists a note on a `pad serve` of its own. One failure and nothing is published.
@@ -65,7 +65,7 @@ Any step failing stops the update with the reason and leaves `pad` as it was.
 
 **What a `0.x` bump may break.** Any bump may change what a client or the API sends; a breaking one says so under **BREAKING CHANGES** in `CHANGELOG.md`. Read the entries between the version you run and the one you move to.
 
-**Which versions change stored data.** One that adds a migration (`src/server/storage/migrations.ts`) writes the new schema when the server starts, and the old code can't always read it back. Before moving a server to such a version, take a fresh JSON export with the trash (`pad export --deleted <file>`, [risky-changes.md](risky-changes.md)). To see whether a range adds one:
+**Which versions change stored data.** One that adds a migration (`src/server/storage/migrations.ts`) writes the new schema when the server starts, and the old code can't always read it back. Before moving a server to such a version, take a fresh JSON export with the trash (`pad export --deleted <file>`, [`.agents/skills/risky-change/SKILL.md`](../.agents/skills/risky-change/SKILL.md)). To see whether a range adds one:
 
 ```sh
 git diff v0.3.0 v0.4.0 -- src/server/storage/migrations.ts

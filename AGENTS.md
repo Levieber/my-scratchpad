@@ -31,8 +31,8 @@ Use Bun for everything: `bun`, `bun test`, `bun install`, `bunx`. No Node, npm, 
 
 - The HTTP API is the only way in. A capability lands in the API first (route, `server/docs/openapi.ts`, test), then in every client (the PWA, `pad`, MCP) through the same logic, which lives on the server or in `src/shared/`; a deliberate difference is a row in [docs/clients.md](docs/clients.md), and one that isn't written there is a bug.
 - API errors are `{ error: <code from src/shared/errors.ts>, message }`: add a code, never invent a string.
-- Schema changes append a migration to `src/server/storage/migrations.ts`; never edit one that has shipped. Changes that could lose data or break the deploy (migrations, deletes, the export, access, the deploy itself) are risky changes ([docs/risky-changes.md](docs/risky-changes.md)): the maintainer merges them.
+- Schema changes append a migration to `src/server/storage/migrations.ts`; never edit one that has shipped. Changes that could lose data or break the deploy (migrations, deletes, the export, access, the deploy itself) are risky changes ([risky-change](.agents/skills/risky-change/SKILL.md)): the maintainer merges them.
 - The version in `package.json` is bumped only by the release pull request ([docs/releases.md](docs/releases.md#changing-the-version)); a PR title is also its changelog line.
 - Comments explain a decision, not the code. Comments, test names and docs are timeless and stand alone: no issue or pull request numbers.
-- Never push `main`: it deploys to Railway. Push a branch or open a PR only when the user asks, or when implementing an issue ([docs/implementing.md](docs/implementing.md)).
-- Each fact lives in one place, and a change that makes a doc wrong fixes it on the same branch. Measurements and the story of a change go in the PR, the issue or the scratchpad.
+- Never push `main`: it deploys to Railway. Push a branch or open a PR only when the user asks, or when implementing an issue ([implement-issue](.agents/skills/implement-issue/SKILL.md)).
+- One home per fact: workflows, checklists and area rules live in `.agents/skills/` (`.claude/skills` symlinks there); deeper system reference lives in `docs/`. Update whichever a change makes wrong on the same branch. Measurements and the story of a change go in the PR, the issue or the scratchpad.

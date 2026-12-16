@@ -2,7 +2,7 @@
 // Screenshots of the PWA, from a scenario: notes seeded through the API on a fresh in-memory
 // server, then pages opened in the system Chrome (playwright-core, as test/e2e does) and saved as
 // PNGs. The README's are one scenario (readme-screenshots.ts); a pull request's are another,
-// written for it and never committed (docs/screenshots.md):
+// written for it and never committed (.agents/skills/screenshots/SKILL.md):
 //
 //   bun scripts/screenshots.ts <scenario.ts> <out dir>
 //

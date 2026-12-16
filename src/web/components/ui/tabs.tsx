@@ -24,7 +24,7 @@ const tabsListVariants = cva(
       },
     },
     // Tabs are underlined: the line, not a fill, marks the one shown, so they don't read as a
-    // choice like the chips and pickers (docs/design-system.md, "Choices").
+    // choice like the chips and pickers (docs/design-components.md, "Choices").
     defaultVariants: {
       variant: "line",
     },

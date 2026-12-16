@@ -24,7 +24,7 @@ export function PopoverTrigger(props: ComponentProps<typeof BasePopoverTrigger>)
 }
 
 export type PopoverContentProps = ComponentProps<typeof BasePopoverContent> & {
-  /** Required accessible name for the popover dialog (docs/design-system.md). */
+  /** Required accessible name for the popover dialog (docs/design-components.md). */
   "aria-label": string;
 };
 

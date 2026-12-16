@@ -1,4 +1,4 @@
-/* The PWA's only stylesheet, and the design system's tokens (docs/design-system.md). Components
+/* The PWA's only stylesheet, and the design system's tokens (.agents/skills/design/SKILL.md). Components
    style themselves with Tailwind utilities; this file holds what they share: the palette, the
    radius and type scales, the breakpoint, the focus ring, and the few rules that are about
    elements rather than components. */
@@ -9,7 +9,7 @@
 @import "tw-animate-css";
 
 /* The palette, Warm Notebook: warm linen and terracotta in light, warm charcoal and amber in
-   dark (docs/design-system.md). Named as shadcn names it, so its components (components/ui/)
+   dark (.agents/skills/design/SKILL.md). Named as shadcn names it, so its components (components/ui/)
    follow it too; `rail` is the workspace rail's own surface, a step back from the page. */
 :root {
   --background: #f6f4ef;

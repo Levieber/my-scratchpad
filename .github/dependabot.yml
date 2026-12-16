@@ -1,5 +1,5 @@
 # Finds what's outdated across everything this repo pins, and opens pull requests that CI then checks.
-# See docs/dependencies.md.
+# See .agents/skills/dependencies/SKILL.md.
 #
 # Minor and patch updates are grouped into one pull request per ecosystem (and per directory), so a
 # month of releases is one review. Major updates stay one per pull request, since each can break things
@@ -26,7 +26,7 @@ updates:
           - patch
       # Families released in lockstep, so a major update moves the whole family in one pull request.
       # Bumped alone, a member either breaks a peer range or installs a second copy of the family's
-      # shared core; test/dependencies.test.ts fails on that second copy. See docs/dependencies.md.
+      # shared core; test/dependencies.test.ts fails on that second copy. See .agents/skills/dependencies/SKILL.md.
       effect:
         patterns:
           - effect

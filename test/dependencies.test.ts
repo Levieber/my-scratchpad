@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 /**
  * How dependencies are held, checked where a Dependabot pull request or a hand-made upgrade runs
- * into them. Each rule's reason is in docs/dependencies.md.
+ * into them. Each rule's reason is in .agents/skills/dependencies/SKILL.md.
  */
 const ROOT = join(import.meta.dir, "..");
 

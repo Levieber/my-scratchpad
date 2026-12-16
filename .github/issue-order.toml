@@ -1,6 +1,6 @@
 # The order in which to take the open issues, read by issue-order
 # (https://github.com/Levieber/dotfiles, bin/issue-order). The rule in words
-# is in docs/implementing.md, "Picking the next one": change both together.
+# is in .agents/skills/implement-issue/SKILL.md (Step 1): change both together.
 
 # Takeable: ready, and nobody on it or waiting on a choice or on something no
 # issue tracks (blocked). Waiting on another issue is the series key below.
