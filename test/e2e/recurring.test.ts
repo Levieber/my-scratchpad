@@ -35,6 +35,27 @@ describeE2E("recurring notes", () => {
     );
   });
 
+  test("one click on Create now makes one note, and the next date moves one cycle", async () => {
+    const tpl = await app.api.create({
+      title: "Gym {{date}}",
+      body: "x",
+      tags: ["kind:template", "every:monthly", "next:2999-12-31"],
+    });
+    const page = await app.open(1280, "/notes");
+    await openNote(page, "Gym {{date}}");
+    await page.getByRole("button", { name: "Create now" }).click();
+    await page.getByText(/Made "Gym 2999-12-31"/).waitFor();
+    await eventually(async () =>
+      expect((await app.api.get(tpl.id)).tags).toContain("next:3000-01-31"),
+    );
+    // Give a second, unwanted request time to land before counting.
+    await page.waitForTimeout(1_500);
+    const made = await app.call<{ title: string }[]>("GET", "/api/notes?q=Gym");
+    expect(made.filter((n) => n.title.startsWith("Gym 2999")).map((n) => n.title)).toEqual([
+      "Gym 2999-12-31",
+    ]);
+  });
+
   test("on a phone the line wraps and the page doesn't scroll sideways", async () => {
     await app.api.create({
       title: "Rent {{date}}",
