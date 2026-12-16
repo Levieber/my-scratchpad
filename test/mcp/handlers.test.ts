@@ -182,6 +182,33 @@ describe("MCP handlers (in-process)", () => {
     expect(refused).toMatchObject({ code: "invalidParam" });
   });
 
+  test("search pages past a limit with offset", async () => {
+    for (const n of [1, 2, 3, 4, 5])
+      await call("scratchpad_create", { body: `# Ledger ${n}`, tags: ["ledger-page"] });
+    const titles = async (params: Record<string, unknown>) =>
+      (
+        (await call("scratchpad_search", {
+          query: "#ledger-page",
+          sort: "title",
+          ...params,
+        })) as Note[]
+      ).map((n) => n.title);
+    expect(await titles({ limit: 2 })).toEqual(["Ledger 1", "Ledger 2"]);
+    expect(await titles({ limit: 2, offset: 2 })).toEqual(["Ledger 3", "Ledger 4"]);
+    expect(await titles({ limit: 2, offset: 4 })).toEqual(["Ledger 5"]);
+    expect(await titles({ limit: 2, offset: 10 })).toEqual([]);
+  });
+
+  test("create takes a client id, and a retry with it is refused as noteExists", async () => {
+    const id = "retry-id-0001";
+    const made = (await call("scratchpad_create", { id, body: "# Once" })) as Note;
+    expect(made.id).toBe(id);
+    const again = await call("scratchpad_create", { id, body: "# Once" }).catch(
+      (error: unknown) => error,
+    );
+    expect(again).toMatchObject({ code: "noteExists" });
+  });
+
   test("submit_form turns answers into a note under the form's note, or names each wrong field", async () => {
     const form = [
       "```pad-form",
