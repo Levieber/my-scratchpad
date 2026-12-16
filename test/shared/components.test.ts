@@ -705,6 +705,13 @@ describe("pad-chart", () => {
     });
   });
 
+  test("ignores what only `pad-history` reads", () => {
+    expect(chart('property = "rent"', "limit = 0", 'order = "up"', "author = 5")).toMatchObject({
+      status: "ok",
+      component: { data: { source: "history", property: "rent" } },
+    });
+  });
+
   test("takes one source, whole and valid", () => {
     for (const key of ['query = "#a"', 'total = "count()"', 'group = "category:"'])
       expect(chart('property = "rent"', key)).toMatchObject({

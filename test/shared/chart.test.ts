@@ -48,6 +48,16 @@ describe("chartOfTotals", () => {
     ]);
   });
 
+  test("a plain zero among money is a group with nothing to add, not a scale", () => {
+    const data = chartOfTotals(
+      answer([
+        ["food", money(["brl", "10.00"])],
+        ["none", { type: "number", number: 0 }],
+      ]),
+    );
+    expect(data.series).toEqual([{ unit: "brl", values: [money(["brl", "10.00"]), null] }]);
+  });
+
   test("a figure that is no number draws nothing", () => {
     expect(chartOfTotals(answer([["a", { type: "date", date: "2026-01-01" }]])).series).toEqual([]);
   });
@@ -74,6 +84,17 @@ describe("chartOfHistory", () => {
       { unit: "usd", values: [null, null, money(["usd", "30"])] },
     ]);
   });
+});
+
+test("a history keeps a recorded zero beside money", () => {
+  const data = chartOfHistory([
+    { value: "brl5", date: "2026-02-01" },
+    { value: "0", date: "2026-01-01" },
+  ]);
+  expect(data.series).toEqual([
+    { unit: "", values: [{ type: "number", number: 0 }, null] },
+    { unit: "brl", values: [null, money(["brl", "5"])] },
+  ]);
 });
 
 const raw = fc.oneof(

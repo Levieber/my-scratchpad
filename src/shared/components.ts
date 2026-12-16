@@ -688,7 +688,8 @@ function parseChartTable(
   const label = table["label"] === undefined ? undefined : nonEmptyString(table["label"]);
   if (label === null) return invalid("label", "a non-empty string", item);
   if (history) {
-    const { label: _label, kind: _kind, ...source } = table;
+    // Only its own fields: what else `pad-history` reads is unknown here, so ignored.
+    const source = Object.fromEntries([...HISTORY_SOURCE, "tz"].map((key) => [key, table[key]]));
     const read = parseHistoryTable(source, item);
     if (!read.ok) return read;
     const { property, from, date, since, until, tz } = read.data;
@@ -1515,7 +1516,7 @@ const padRowEntry: RegistryEntry<"pad-row"> = {
       type: "table[]",
       required: true,
       description:
-        'Array of component tables (`[[items]]`). Each item sets `type` (`"pad-stat"`, `"pad-total"`, `"pad-progress"`, `"pad-history"`, `"pad-view"` or `"pad-input"`, which puts several inputs on one line) plus that component\'s TOML fields. Cannot nest another `pad-row`.',
+        'Array of component tables (`[[items]]`). Each item sets `type` (`"pad-stat"`, `"pad-total"`, `"pad-progress"`, `"pad-history"`, `"pad-chart"`, `"pad-view"` or `"pad-input"`, which puts several inputs on one line) plus that component\'s TOML fields. Cannot nest another `pad-row`.',
     },
   ],
   examples: [

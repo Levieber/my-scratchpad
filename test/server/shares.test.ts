@@ -866,6 +866,24 @@ describe("pad-chart on a shared page", () => {
     expect(JSON.stringify(seen)).not.toMatch(/chart-spent|secretly|99|sum\(/);
   });
 
+  test("a total with no name of its own goes out without its formula", async () => {
+    await share((await post("# Food", ["unnamed-spent", "category:food", "amount:brl10"])).id);
+    const lines = ['query = "#unnamed-spent"', 'total = "sum(amount)"', 'group = "category:"'];
+    const seen = await read(
+      [
+        block(...lines),
+        ["```pad-total", ...lines, "```"].join("\n"),
+        '```pad-view\nquery = "#unnamed-spent"\ntotals = ["sum(amount)"]\n```',
+      ].join("\n\n"),
+    );
+    expect(seen.embeds).toMatchObject([{ totals: { totals: [{ name: "" }] } }]);
+    expect(seen.charts).toMatchObject([
+      { label: null, answer: { groups: [{ key: "food", totals: [{ name: "" }] }] } },
+    ]);
+    expect(seen.totals).toMatchObject([{ answer: { totals: [{ name: "" }] } }]);
+    expect(JSON.stringify(seen)).not.toMatch(/sum\(/);
+  });
+
   test("a history shows only a shared note's dated values, never authors", async () => {
     const flat = (
       await call(

@@ -149,9 +149,17 @@ export function ChartCard({
                   </div>
                 );
               })}
-            <div className={table ? "max-h-80 overflow-auto" : "sr-only"}>
+            <section
+              aria-label={
+                table ? [heading, t.components.chartTable].filter(Boolean).join(", ") : undefined
+              }
+              // Shown, it scrolls, so it has to be reachable by keyboard.
+              // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scroll area has to take focus
+              tabIndex={table ? 0 : undefined}
+              className={table ? "max-h-80 overflow-auto" : "sr-only"}
+            >
               <ChartTable heading={heading} axis={axis} data={data} />
-            </div>
+            </section>
           </>
         ))}
     </section>

@@ -19,12 +19,15 @@ function partsOf(value: FormulaResult | undefined): [string, FormulaResult][] {
   return value.amounts.map((a) => [a.currency, { type: "money", amounts: [a] }]);
 }
 
-function chartOf(points: { key: string | null; value: FormulaResult | undefined }[]): ChartData {
+type Point = { key: string | null; value: FormulaResult | undefined };
+
+/** `emptyZero`: among money, a plain zero is a total that found nothing to add, not a figure. */
+function chartOf(points: Point[], emptyZero = false): ChartData {
   const parts = points.map((p) => new Map(partsOf(p.value)));
   const units = [...new Set(parts.flatMap((p) => [...p.keys()]))];
-  // A plain zero among money is a total that found nothing to add, not a scale of its own.
   const scales = units.filter(
     (unit) =>
+      !emptyZero ||
       unit !== "" ||
       units.length === 1 ||
       parts.some((p) => {
@@ -64,7 +67,10 @@ export function chartOfTotals(answer: TotalsAnswer): ChartData {
     if (a.key === null || b.key === null) return Number(a.key === null) - Number(b.key === null);
     return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
   });
-  return chartOf(groups.map((g) => ({ key: g.key, value: g.totals[0]?.value })));
+  return chartOf(
+    groups.map((g) => ({ key: g.key, value: g.totals[0]?.value })),
+    true,
+  );
 }
 
 function figureOf(raw: string | null): FormulaResult | undefined {

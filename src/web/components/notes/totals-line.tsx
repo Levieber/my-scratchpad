@@ -16,8 +16,8 @@ export function TotalsList({
   if (totals.length === 0) return null;
   return (
     <dl className={cn("flex flex-wrap gap-x-3 gap-y-0.5 text-caption tabular-nums", className)}>
-      {totals.map(({ name, value }) => (
-        <div key={name} className="flex items-baseline gap-1">
+      {totals.map(({ name, value }, i) => (
+        <div key={name || i} className="flex items-baseline gap-1">
           {name && <dt className="text-muted-foreground">{name}</dt>}
           <dd className="wrap-anywhere">{formatResult(value, locale)}</dd>
         </div>
