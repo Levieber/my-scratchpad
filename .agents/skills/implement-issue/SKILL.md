@@ -18,6 +18,8 @@ How an issue becomes one squashed commit on `main` (which deploys to Railway). F
 | `P1`, `P2`, `P3`        | Priority within a milestone (`P1` first; unlabelled issues come last).                                                             |
 | `enhancement`, `bug`, … | Kind of work, not readiness.                                                                                                       |
 
+`.github/workflows/issue-labels.yml` automatically removes `ready`, `in progress`, `needs-decision`, and `blocked` whenever an issue closes, so no manual label cleanup is needed after merge.
+
 ## Steps
 
 1. **Pick the issue.**

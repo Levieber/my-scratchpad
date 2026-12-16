@@ -1,0 +1,44 @@
+# Removes workflow-state labels when an issue closes so closed issues never stay marked ready,
+# in progress, needs-decision, or blocked.
+name: Issue labels
+
+on:
+  issues:
+    types: [closed]
+
+permissions: {}
+
+concurrency:
+  group: issue-labels-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  clear-closed:
+    name: Clear workflow labels on closed issue
+    if: >-
+      contains(github.event.issue.labels.*.name, 'ready') ||
+      contains(github.event.issue.labels.*.name, 'in progress') ||
+      contains(github.event.issue.labels.*.name, 'needs-decision') ||
+      contains(github.event.issue.labels.*.name, 'blocked')
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write # removes workflow-state labels from the closed issue
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Remove open-workflow labels
+        run: |
+          number=$(jq -r '.issue.number' "$GITHUB_EVENT_PATH")
+          args=()
+          while IFS= read -r label; do
+            case "$label" in
+              "ready" | "in progress" | "needs-decision" | "blocked")
+                args+=(--remove-label "$label")
+                ;;
+            esac
+          done < <(jq -r '.issue.labels[].name' "$GITHUB_EVENT_PATH")
+
+          if ((${#args[@]} > 0)); then
+            gh issue edit "$number" "${args[@]}"
+          fi
