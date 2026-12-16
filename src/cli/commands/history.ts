@@ -11,7 +11,7 @@ import { diffLines, line } from "@/cli/format";
 import { out, reported, usage } from "@/cli/root";
 import { Client } from "@/client/client";
 import { deviceTimeZone } from "@/shared/properties";
-import { isRise } from "@/shared/property-history";
+import { HISTORY_ORDERS, isRise } from "@/shared/property-history";
 import { revisionContent } from "@/shared/revisions";
 
 /** A delta with its sign said: `+200`, `+brl100.00`, `brl-5.00`. */
@@ -30,7 +30,10 @@ export const history = Command.make(
     since: optional("since", "With --property: YYYY-MM-DD, or a range such as this-year"),
     until: optional("until", "With --property: YYYY-MM-DD, or a range such as this-year"),
     author: optional("author", "With --property: only this author's changes"),
-    order: optional("order", "With --property: desc (newest first, the default) or asc"),
+    order: Flag.Literals("order", HISTORY_ORDERS).pipe(
+      Flag.withDescription("With --property: desc (newest first, the default) or asc"),
+      Flag.optional,
+    ),
     tz,
   },
   Effect.fn(function* (a) {
@@ -57,12 +60,8 @@ export const history = Command.make(
           .join("\n"),
       );
     }
-    const { order } = filters;
-    if (order !== undefined && order !== "asc" && order !== "desc")
-      return yield* usage("--order is desc or asc.");
     const rows = yield* client.propertyHistory(a.id, property, {
       ...filters,
-      order,
       limit: Option.getOrUndefined(a.limit),
       tz: filters.tz ?? deviceTimeZone(),
     });

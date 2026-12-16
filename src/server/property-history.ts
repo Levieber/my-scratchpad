@@ -9,6 +9,7 @@ import {
   HISTORY_ORDERS,
   type HistoryOrder,
   propertyChanges,
+  propertyName,
   selectChanges,
 } from "@/shared/property-history";
 
@@ -28,10 +29,9 @@ export type HistoryQuery = {
 
 const invalid = (detail: string) => refuse("invalidParam", 400, detail);
 
-/** A property's name as tags hold it: lowercase, without the `:` that ends it. */
 const readName = (given: string, param: string) => {
-  const name = given.trim().toLowerCase();
-  return name && !name.includes(":")
+  const name = propertyName(given);
+  return name
     ? Effect.succeed(name)
     : Effect.fail(invalid(`${param} must be a property's name, without ":"`));
 };

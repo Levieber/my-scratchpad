@@ -17,10 +17,10 @@ async function read(block: PadHistoryData, host: string): Promise<FoundHistory> 
   const { property, date, since, until, author, order, limit, tz } = block;
   try {
     const rows = await api.propertyHistory(page.id, property, {
-      ...(date && { date }),
-      ...(since && { since }),
-      ...(until && { until }),
-      ...(author && { author }),
+      date,
+      since,
+      until,
+      author,
       order,
       limit,
       tz: tz ?? timeZone() ?? "UTC",

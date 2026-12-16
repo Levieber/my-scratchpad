@@ -1276,6 +1276,42 @@ export const openapi = {
         },
       },
     },
+    "/api/notes/named": {
+      get: {
+        operationId: "findNotesNamed",
+        summary:
+          "The live note a name is the id of, and the live notes titled it: how a pad-form's into and a pad-history's from name a note",
+        parameters: [
+          {
+            name: "name",
+            in: "query",
+            required: true,
+            description: "An id, or a title compared exactly but for case and outer spaces",
+            schema: { type: "string" },
+          },
+          ifNoneMatch,
+        ],
+        responses: polledResponses("The notes the name could mean", {
+          type: "object",
+          required: ["byId", "byTitle"],
+          properties: {
+            byId: {
+              type: ["object", "null"],
+              required: ["id", "title"],
+              properties: { id: { type: "string" }, title: { type: "string" } },
+            },
+            byTitle: {
+              type: "array",
+              items: {
+                type: "object",
+                required: ["id", "title"],
+                properties: { id: { type: "string" }, title: { type: "string" } },
+              },
+            },
+          },
+        }),
+      },
+    },
     "/api/notes/count": {
       get: {
         operationId: "countNotes",

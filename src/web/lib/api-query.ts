@@ -32,7 +32,9 @@ export const totalsPath = (
 export const historyPath = (
   id: string,
   name: string,
-  query: Partial<Record<"date" | "since" | "until" | "author" | "order" | "tz", string>> & {
+  query: Partial<
+    Record<"date" | "since" | "until" | "author" | "order" | "tz", string | undefined>
+  > & {
     limit: number;
   },
 ) => `/api/notes/${id}/properties/${encodeURIComponent(name)}/history?${params(query)}`;

@@ -23,6 +23,7 @@ import type {
   ViewPatch,
 } from "@/shared/domain";
 import { readError } from "@/shared/errors";
+import type { NamedPages } from "@/shared/forms";
 import type { TotalsAnswer } from "@/shared/formula";
 import type { PropertyUse } from "@/shared/properties";
 import { timeZoneFor } from "@/shared/query";
@@ -124,6 +125,7 @@ export { params };
 export const api = {
   // Author and tags travel inside `q` as operators (shared/query.ts). `parent`: only the notes
   // under that page, `space` in that Space; `none`: at the top, in no Space. Empty is left out.
+  pagesNamed: (name: string) => req<NamedPages>("GET", `/api/notes/named?${params({ name })}`),
   list: (args: ListArgs) => req<Note[]>("GET", listPath(args)),
   /** How many notes the search finds, every page of them. */
   count: (q: string, space: string | null = null, records = false) =>

@@ -18,6 +18,12 @@ export const HISTORY_LIMITS = { default: 50, most: 500 } as const;
 export const HISTORY_ORDERS = ["desc", "asc"] as const;
 export type HistoryOrder = (typeof HISTORY_ORDERS)[number];
 
+/** A property's name as tags hold it (lowercase, without the `:` that ends it), or null. */
+export const propertyName = (text: string) => {
+  const name = text.trim().toLowerCase();
+  return name && !name.includes(":") ? name : null;
+};
+
 /** Whether a delta is said with a `+`: a fall has its sign already, and no change has none. */
 export const isRise = (delta: string) => !/^[a-z]*(-|0(\.0*)?$)/.test(delta);
 

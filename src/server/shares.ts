@@ -44,7 +44,7 @@ import {
 } from "@/shared/layouts";
 import { sameTitle, targetsIn, withoutIds } from "@/shared/links";
 import { sharePath } from "@/shared/pages";
-import { dayIn, parseWhen, propertyOf } from "@/shared/properties";
+import { dayIn, parseWhen, propertyOf, propertyHeading } from "@/shared/properties";
 import { type SharedPlaceholder, placeholderText } from "@/shared/shared-placeholders";
 import { sortOfOption, sortText } from "@/shared/sorting";
 
@@ -222,9 +222,6 @@ const sharedCardTotals = (
   if (group) search.set("group", group);
   return Effect.orElseSucceed(totalsFor(store, search, true), () => null);
 };
-
-/** A property's name as a heading. The owner's own `label` stays as written. */
-const capitalized = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
 
 /**
  * The rows of a `pad-history` of a shared note: only when the note it names is shared itself, with
@@ -436,7 +433,7 @@ export const sharedNote = (store: Shares, token: string, timeZone: string) =>
         Effect.map(sharedHistory(store, note, data, timeZone), (rows) => ({
           ref,
           // Its property's name goes out only with values to head.
-          label: data.label ?? (rows ? capitalized(data.property) : null),
+          label: data.label ?? (rows ? propertyHeading(data.property) : null),
           rows,
         })),
     );

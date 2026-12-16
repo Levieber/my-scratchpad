@@ -39,7 +39,12 @@ import {
 } from "./layouts";
 import { DIALECT_VERSION } from "./markdown";
 import { currencyCodes, dayRange, isTimeZone, parseWhen } from "./properties";
-import { HISTORY_LIMITS, HISTORY_ORDERS, type HistoryOrder } from "./property-history";
+import {
+  HISTORY_LIMITS,
+  propertyName,
+  HISTORY_ORDERS,
+  type HistoryOrder,
+} from "./property-history";
 import { optionOf, readNoteSort } from "./sorting";
 import { normTags } from "./tags";
 import { parseToml } from "./toml";
@@ -595,12 +600,6 @@ export const progressLines = (goal: Pick<PadProgressData, "current" | "target">)
   ];
 };
 
-/** A property's name as tags hold it, or null. */
-const propertyName = (value: unknown) => {
-  const name = nonEmptyString(value)?.toLowerCase();
-  return name && !name.includes(":") ? name : null;
-};
-
 /** Validates a TOML table for `pad-history`. */
 function parseHistoryTable(
   table: Record<string, unknown>,
@@ -611,9 +610,10 @@ function parseHistoryTable(
       ok: false,
       error: { kind: "missingField", field: "property", ...(item !== undefined && { item }) },
     };
-  const property = propertyName(table["property"]);
+  const property = propertyName(nonEmptyString(table["property"]) ?? "");
   if (!property) return invalid("property", 'a property\'s name, without ":"', item);
-  const date = table["date"] === undefined ? undefined : propertyName(table["date"]);
+  const date =
+    table["date"] === undefined ? undefined : propertyName(nonEmptyString(table["date"]) ?? "");
   if (date === null) return invalid("date", 'a property\'s name, without ":"', item);
   const texts: Partial<Record<"from" | "author" | "label" | "since" | "until", string>> = {};
   for (const key of ["from", "author", "label", "since", "until"] as const) {

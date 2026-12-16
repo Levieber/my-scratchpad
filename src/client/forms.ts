@@ -6,24 +6,10 @@ import * as Effect from "effect/Effect";
 import { ApiError, type Client } from "@/client/client";
 import { formsInBody } from "@/shared/components";
 import type { Note } from "@/shared/domain";
-import { type FormIssue, formEntry, pageFor, titleSearch } from "@/shared/forms";
-import { NOTE_ID } from "@/shared/ids";
+import { type FormIssue, formEntry, pageFor } from "@/shared/forms";
 import { dayIn } from "@/shared/properties";
 
 export type Submitted = { ok: true; note: Note } | { ok: false; errors: FormIssue[] };
-
-const PAGE = 500;
-
-/** Every note that could be titled `name`: all of them, so two of one title are both seen. */
-const notesTitled = Effect.fnUntraced(function* (client: Client["Service"], name: string) {
-  const found: Note[] = [];
-  for (let offset = 0; ; offset += PAGE) {
-    const q = titleSearch(name);
-    const notes = yield* client.list({ q, records: true, limit: PAGE, offset });
-    found.push(...notes);
-    if (notes.length < PAGE) return found;
-  }
-});
 
 /**
  * Fills in, through `client`, the `form`th (1-based) form of note `noteId` with `answers`. Wrong answers come back as
@@ -51,12 +37,9 @@ export const submitForm = Effect.fn("submitForm")(function* (
   const made = formEntry(form, answers, dayIn(options.tz ?? "UTC", Date.now()));
   if (!made.ok) return { ok: false, errors: made.errors } satisfies Submitted;
 
-  const byId =
-    form.into !== "this" && NOTE_ID.test(form.into)
-      ? yield* client.get(form.into).pipe(Effect.orElseSucceed(() => null))
-      : null;
-  const byTitle = form.into === "this" || byId ? [] : yield* notesTitled(client, form.into);
-  const page = pageFor(form.into, host.id, byId, byTitle);
+  const named =
+    form.into === "this" ? { byId: null, byTitle: [] } : yield* client.pagesNamed(form.into);
+  const page = pageFor(form.into, host.id, named.byId, named.byTitle);
   if (!page.ok) return yield* new ApiError({ status: 404, message: page.message });
 
   const note = yield* client.create({ ...made.entry, parent_id: page.id });

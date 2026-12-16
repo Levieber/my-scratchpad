@@ -161,6 +161,16 @@ export const routes = (
           }),
         }),
 
+        // The note an id names and those titled so, for a `pad-form`'s `into` and a `pad-history`'s
+        // `from`: a search reads `#` and `in:` as operators and can't find a title of symbols.
+        resource("/api/notes/named", {
+          GET: Effect.gen(function* () {
+            const name = searchParams(yield* request).get("name");
+            if (!name) return yield* refuse("invalidParam", 400, "name is required");
+            return yield* polled(store.version, store.pagesNamed(name));
+          }),
+        }),
+
         // Every page of what a search finds, counted: the same search as `GET /api/notes`.
         resource("/api/notes/count", {
           GET: searched((query) => Effect.map(store.count(query), (count) => ({ count }))),

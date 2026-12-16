@@ -37,6 +37,7 @@ import type {
   ViewPatch,
 } from "@/shared/domain";
 import { readError } from "@/shared/errors";
+import type { NamedPages } from "@/shared/forms";
 import type { TotalsAnswer } from "@/shared/formula";
 import type { PropertyUse } from "@/shared/properties";
 import type { Edit } from "@/shared/replace";
@@ -222,6 +223,8 @@ const make = Effect.fnUntraced(function* ({
   };
 
   return {
+    /** The live note `name` is the id of, and those titled it: what `pageFor` chooses from. */
+    pagesNamed: (name: string) => req<NamedPages>("GET", `/api/notes/named${query({ name })}`),
     list: (q: ListParams = {}) => req<ListedNote[]>("GET", `/api/notes${query(q)}`),
     /** How many notes the search finds, every page of them. */
     count: (q: Omit<ListParams, "limit" | "offset" | "sort" | "formula" | "input"> = {}) =>

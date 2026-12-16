@@ -376,3 +376,7 @@ export function propertiesIn(notes: readonly { tags: readonly string[] }[]): Pro
 
 /** The currency codes a money value may name (ISO 4217, lowercase). */
 export const currencyCodes: readonly string[] = [...CURRENCIES];
+
+/** A property's name as a heading: capitalized, as the built-in columns are. */
+export const propertyHeading = (name: string, locale?: string) =>
+  name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);

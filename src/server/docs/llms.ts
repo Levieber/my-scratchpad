@@ -18,6 +18,7 @@ Attribution: send \`X-Pad-Author: <agent-name>\` on writes.
 
 ## Endpoints
 - GET    /api/notes?q=&author=&tag=&parent=&sort=&tz=&limit=&offset=   list / full-text search; parent=<id> (or none) lists the pages under it; records=true includes the notes under a kind:records page, which a plain list leaves out
+- GET    /api/notes/named?name=   the live note \`name\` is the id of (byId) and those titled it (byTitle), ignoring case: how a note is named by \`into\` and \`from\`
 - POST   /api/notes            {title?, body, tags?, id?, parent_id?}  (or text/plain body); a client-chosen \`id\` makes a retry safe: the repeat is refused with 409 noteExists (MCP: scratchpad_create takes \`id\`; scratchpad_search takes \`offset\`)
 - GET    /api/notes/{id}
 - PATCH  /api/notes/{id}       {title?, body?, tags?, parent_id?}  (parent_id null: to the top)
