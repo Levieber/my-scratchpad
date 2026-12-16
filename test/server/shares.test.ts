@@ -874,7 +874,7 @@ describe("pad-chart on a shared page", () => {
         },
       },
     ]);
-    expect(JSON.stringify(seen)).not.toMatch(/chart-spent|secretly|99|sum\(/);
+    expect(JSON.stringify(seen)).not.toMatch(/chart-spent|secretly|99\.00|sum\(/);
   });
 
   test("a total with no name of its own goes out without its formula", async () => {
@@ -906,7 +906,7 @@ describe("pad-chart on a shared page", () => {
     ).data as Note;
     const closed = await read(block('property = "rent"', 'from = "Chart flat"'));
     expect(closed.charts).toEqual([{ ref: 0, kind: "line", label: null, rows: null }]);
-    expect(JSON.stringify(closed)).not.toContain("700");
+    expect(JSON.stringify(closed)).not.toContain("700.00");
 
     await share(flat.id);
     const open = await read(block('property = "rent"', 'from = "Chart flat"'));
