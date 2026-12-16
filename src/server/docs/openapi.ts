@@ -940,7 +940,7 @@ const Share = {
 const SharedNote = {
   type: "object",
   description:
-    "A shared note as a visitor sees it: no id, tags, author or history. Each component block of `body` (`pad-view`, `pad-stat`, `pad-total`, `pad-progress`, `pad-history`, `pad-row`, `pad-form`) is replaced by a ```` ```pad-shared ```` fence naming what the server resolved for it by `ref` (`view 0`, `stat 1`, `total 2`, `progress 3`, `history 4`, `row 5 6`, or `hidden`), so no search, formula or tag name of the owner's is sent. Embedded views carry their layout and options and list only the notes they show that are shared too, each with only the tags that view displays (its grouping, properties, sort and highlight rules) and never an id or author; `stats`, `totals` and `progress` hold shared-only figures; `histories` answer only for a note that is shared itself, with no author; `links` only the `[[targets]]` that name a shared note: a visitor can't tell a note that isn't shared from one that doesn't exist",
+    "A shared note as a visitor sees it: no id, tags, author or history. Each component block of `body` (`pad-view`, `pad-stat`, `pad-total`, `pad-progress`, `pad-chart`, `pad-history`, `pad-row`, `pad-form`) is replaced by a ```` ```pad-shared ```` fence naming what the server resolved for it by `ref` (`view 0`, `stat 1`, `total 2`, `progress 3`, `history 4`, `row 5 6`, or `hidden`), so no search, formula or tag name of the owner's is sent. Embedded views carry their layout and options and list only the notes they show that are shared too, each with only the tags that view displays (its grouping, properties, sort and highlight rules) and never an id or author; `stats`, `totals` and `progress` hold shared-only figures; `histories` answer only for a note that is shared itself, with no author; `links` only the `[[targets]]` that name a shared note: a visitor can't tell a note that isn't shared from one that doesn't exist",
   required: ["title", "body", "updated_at", "embeds", "stats", "links"],
   properties: {
     title: { type: "string" },
@@ -1019,6 +1019,32 @@ const SharedNote = {
           ref: { type: "integer", description: "The placeholder in `body` this answers" },
           label: { type: "string" },
           answer: { description: "The totals answer (as `GET /api/totals`), or null" },
+        },
+      },
+    },
+    charts: {
+      type: "array",
+      description:
+        "The `pad-chart` components: a total's groups over shared notes (`answer`), or a shared note's dated values (`rows`, newest first, no author or revision)",
+      items: {
+        type: "object",
+        required: ["ref", "kind", "label"],
+        properties: {
+          ref: { type: "integer" },
+          kind: { type: "string", enum: ["bar", "line"] },
+          label: { type: ["string", "null"] },
+          answer: {
+            type: ["object", "null"],
+            description: "As `GET /api/totals` answers, its overall figures left empty",
+          },
+          rows: {
+            type: ["array", "null"],
+            items: {
+              type: "object",
+              required: ["value", "date"],
+              properties: { value: { type: ["string", "null"] }, date: { type: "string" } },
+            },
+          },
         },
       },
     },

@@ -385,6 +385,14 @@ export type SharedNote = {
     label: string | null;
     rows: Pick<PropertyChange, "value" | "delta" | "date">[] | null;
   }[];
+  /**
+   * The `pad-chart` components: a total's groups over shared notes (`answer`), or a shared note's
+   * dated values (`rows`, newest first). Null when there is nothing a visitor may see.
+   */
+  charts?: ({ ref: number; kind: "bar" | "line"; label: string | null } & (
+    | { answer: TotalsAnswer | null; rows?: never }
+    | { rows: { value: string | null; date: string }[] | null; answer?: never }
+  ))[];
   /** Counts for `pad-stat` components (including those in `pad-row`), counting shared notes only. */
   stats: { ref: number; label: string; count: number }[];
   links: { target: string; path: string }[];

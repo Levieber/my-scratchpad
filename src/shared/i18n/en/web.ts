@@ -289,6 +289,11 @@ export const web = {
     progressOf: (current: string, target: string, percent: string) =>
       `${current} of ${target}, ${percent}`,
     rowRegion: "Component row",
+    chartRegion: (label: string) => `Chart: ${label}`,
+    chartTable: "Table",
+    chartGroup: "Group",
+    chartNoGroup: "No group",
+    chartEmpty: "Nothing to chart.",
     historyRegion: (label: string) => `Property history: ${label}`,
     historyCount: (n: number) => count(n, "change", "changes"),
     historyDate: "Date",

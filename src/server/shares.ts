@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect";
 import type { ShareRow } from "@/server/storage/shares";
 import type { Store } from "@/server/storage/store";
 import {
+  type PadChartData,
   type PadHistoryData,
   type ShowingComponent,
   type PadStatData,
@@ -45,6 +46,7 @@ import {
 import { sameTitle, targetsIn, withoutIds } from "@/shared/links";
 import { sharePath } from "@/shared/pages";
 import { dayIn, parseWhen, propertyOf, propertyHeading } from "@/shared/properties";
+import { HISTORY_LIMITS } from "@/shared/property-history";
 import { type SharedPlaceholder, placeholderText } from "@/shared/shared-placeholders";
 import { sortOfOption, sortText } from "@/shared/sorting";
 
@@ -255,6 +257,41 @@ const sharedHistory = (store: Shares, host: Note, data: PadHistoryData, timeZone
     }));
   });
 
+/** A `pad-chart` of a shared note: its groups over shared notes, or a shared note's values. */
+const sharedChart = (
+  store: Shares,
+  host: Note,
+  data: PadChartData,
+  timeZone: string,
+  noteInputs: readonly PadInputData[],
+) =>
+  Effect.gen(function* () {
+    const { kind } = data;
+    if (data.source === "totals") {
+      const answer = yield* sharedCardTotals(
+        store,
+        data,
+        [data.total],
+        data.group,
+        timeZone,
+        noteInputs,
+      );
+      return {
+        kind,
+        label: data.label ?? answer?.totals[0]?.name ?? null,
+        // The groups are all it draws.
+        answer: answer && { totals: [], groups: answer.groups },
+      };
+    }
+    const history: PadHistoryData = { ...data, order: "desc", limit: HISTORY_LIMITS.most };
+    const rows = yield* sharedHistory(store, host, history, timeZone);
+    return {
+      kind,
+      label: data.label ?? (rows ? propertyHeading(data.property) : null),
+      rows: rows && rows.map(({ value, date }) => ({ value, date })),
+    };
+  });
+
 /** How many shared notes match a `pad-stat` of a shared note. */
 const sharedStat = (store: Shares, stat: PadStatData, timeZone: string) =>
   Effect.orElseSucceed(
@@ -362,6 +399,7 @@ export const sharedNote = (store: Shares, token: string, timeZone: string) =>
         "pad-total": "total",
         "pad-progress": "progress",
         "pad-history": "history",
+        "pad-chart": "chart",
       } as const;
       let placeholder: SharedPlaceholder = { kind: "hidden" };
       if (component?.type === "pad-row")
@@ -437,6 +475,16 @@ export const sharedNote = (store: Shares, token: string, timeZone: string) =>
           rows,
         })),
     );
+    const charts = yield* Effect.forEach(
+      leaves.flatMap((l) =>
+        l.component.type === "pad-chart" ? [{ ref: l.ref, data: l.component.data }] : [],
+      ),
+      ({ ref, data }) =>
+        Effect.map(sharedChart(store, note, data, timeZone, noteInputs), (chart) => ({
+          ref,
+          ...chart,
+        })),
+    );
     // The links of the note and of the notes an embedded view shows, read for the ids they name.
     const own = targetsIn(note.body);
     const resolvedAll = yield* store.resolveLinks([
@@ -494,6 +542,7 @@ export const sharedNote = (store: Shares, token: string, timeZone: string) =>
       totals,
       progress: goals,
       histories,
+      charts,
       links: [...resolved].flatMap(([target, id]) => {
         const path = pathOf(id);
         return path ? [{ target, path }] : [];

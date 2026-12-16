@@ -147,6 +147,7 @@ The same shapes fit pages read per month (`group = "month(finished)"`), the next
 - **A board or Sections**: each column's or section's heading, and the overall above them. Groups by prefix or month have their own figures; a grouping by tags or by checklist has only the overall.
 - **A `pad-view` block** in a note: the same, from the block's `totals` or its saved view's.
 - **A `pad-total` card**: one total, with a figure for each group when it names a `group`.
+- **A `pad-chart`**: bars or a line over the groups of one total (`query`, `total`, `group`), one chart for each currency, never converted; a figure that is a date or a text draws nothing. With `property` instead, it charts a note's property history.
 - **A `pad-progress` bar**: `current` against `target` (`5000`, `brl 5000`, or `total("#budget", sum(limit))`), with both values and the percentage. A client asks `GET /api/totals` for `current`, `target` and `percent(current, target)` (`progressLines` in `src/shared/components.ts`), so every client shows the same figures; money keeps its currency, and two currencies are `400 invalidFormula` like any total.
 
 ## The API

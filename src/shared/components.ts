@@ -5,6 +5,7 @@
 //
 // Components are pure data the app renders: no scripts, HTML, custom styles or external addresses.
 // Blocks use TOML (`pad-view` v1 keeps its legacy `key: value` format for existing notes).
+import { CHART_KINDS, type ChartKind } from "./chart";
 import { type Embed, EMBED_LIMITS, embedVersion, readEmbed } from "./embeds";
 import {
   CHOICE_VALUE,
@@ -94,6 +95,20 @@ export type PadHistoryData = {
   label?: string;
 };
 
+/** A chart (`pad-chart`) of the groups of a total, or of a property's history. */
+export type PadChartData = { kind: ChartKind; tz?: string; label?: string } & (
+  | { source: "totals"; query: string; total: string; group: string }
+  | {
+      source: "history";
+      property: string;
+      /** As `pad-history`'s `from`. */
+      from: string;
+      date?: string;
+      since?: string;
+      until?: string;
+    }
+);
+
 /** A value typed into a note (`pad-input`): every view and total of the note reads it by name. */
 export type PadInputData = InputDef;
 
@@ -103,6 +118,7 @@ export type NestableComponent =
   | { type: "pad-total"; version: number; data: PadTotalData }
   | { type: "pad-progress"; version: number; data: PadProgressData }
   | { type: "pad-history"; version: number; data: PadHistoryData }
+  | { type: "pad-chart"; version: number; data: PadChartData }
   | { type: "pad-input"; version: number; data: PadInputData };
 
 /** The nestable components that show notes' figures: a `pad-input` only holds a value. */
@@ -127,6 +143,7 @@ export const COMPONENT_NAMES = [
   "pad-total",
   "pad-progress",
   "pad-history",
+  "pad-chart",
   "pad-form",
   "pad-input",
   "pad-row",
@@ -644,6 +661,69 @@ function parseHistoryTable(
       order,
       limit: Math.min(limit, HISTORY_LIMITS.most),
       ...(zone.data && { tz: zone.data }),
+    },
+  };
+}
+
+const fail = (error: ComponentError) => ({ ok: false as const, error });
+
+const HISTORY_SOURCE = ["property", "from", "date", "since", "until"] as const;
+const TOTALS_SOURCE = ["query", "total", "group"] as const;
+
+/** Validates a TOML table for `pad-chart`: one source, whole, and how it is drawn. */
+function parseChartTable(
+  table: Record<string, unknown>,
+  item?: number,
+): ParseOutcome<PadChartData> {
+  const at = item !== undefined && { item };
+  const history = HISTORY_SOURCE.some((k) => table[k] !== undefined);
+  const totals = TOTALS_SOURCE.some((k) => table[k] !== undefined);
+  if (history && totals)
+    return invalid("property", "a history (`property`) or a total (`query`), not both", item);
+  if (!history && !totals)
+    return fail({ kind: "missingOneOf", fields: ["query", "property"], ...at });
+  const given = table["kind"] ?? (history ? "line" : "bar");
+  const kind = CHART_KINDS.find((k) => k === given);
+  if (!kind) return invalid("kind", '"bar" or "line"', item);
+  const label = table["label"] === undefined ? undefined : nonEmptyString(table["label"]);
+  if (label === null) return invalid("label", "a non-empty string", item);
+  if (history) {
+    const { label: _label, kind: _kind, ...source } = table;
+    const read = parseHistoryTable(source, item);
+    if (!read.ok) return read;
+    const { property, from, date, since, until, tz } = read.data;
+    return {
+      ok: true,
+      data: {
+        source: "history",
+        kind,
+        property,
+        from,
+        ...(date && { date }),
+        ...(since && { since }),
+        ...(until && { until }),
+        ...(tz && { tz }),
+        ...(label && { label }),
+      },
+    };
+  }
+  const missing = TOTALS_SOURCE.find((k) => table[k] === undefined);
+  if (missing) return fail({ kind: "missingField", field: missing, ...at });
+  const read = parseTotalTable(table, item);
+  if (!read.ok) return read;
+  const { query, total, group, tz } = read.data;
+  // `parseTotalTable` has refused an unreadable group, and `group` is here.
+  if (!group) return invalid("group", '"<prefix>:" or "month:<property>"', item);
+  return {
+    ok: true,
+    data: {
+      source: "totals",
+      kind,
+      query,
+      total,
+      group,
+      ...(tz && { tz }),
+      ...(label && { label }),
     },
   };
 }
@@ -1278,6 +1358,104 @@ const padHistoryEntry: RegistryEntry<"pad-history"> = {
   parseNested: (table, item) => parseHistoryTable(table, item),
 };
 
+const padChartEntry: RegistryEntry<"pad-chart"> = {
+  name: "pad-chart",
+  version: 1,
+  versions: [1],
+  fence: "pad-chart",
+  format: "toml",
+  summary:
+    "Bars or a line over the groups of a total (`query` + `total` + `group`), or over how one property changed over a note's revisions (`property`): one chart for each currency, never converted, with the figures as a table too. On a shared page only shared notes count.",
+  nestable: true,
+  fields: [
+    {
+      name: "query",
+      type: "string",
+      required: false,
+      description: "The search whose matches are totalled (with `total` and `group`).",
+    },
+    {
+      name: "total",
+      type: "string",
+      required: false,
+      description: "`Name = formula`, as `pad-total` reads it.",
+    },
+    {
+      name: "group",
+      type: "string",
+      required: false,
+      description:
+        'What each bar or point stands for: a tag prefix (`"category:"`) or a month of a date property (`"month:date"`).',
+    },
+    {
+      name: "property",
+      type: "string",
+      required: false,
+      description:
+        "Instead of `query`, `total` and `group`: the property whose history is charted (its latest 500 changes).",
+    },
+    {
+      name: "from",
+      type: "string",
+      required: false,
+      default: "this",
+      description: "Whose history, as `pad-history`'s `from`.",
+    },
+    {
+      name: "date",
+      type: "string",
+      required: false,
+      description: "The property that dates each point of a history.",
+    },
+    {
+      name: "since",
+      type: "string",
+      required: false,
+      description: 'A history from this day or range on (`"2026-01-01"`, `"this-year"`).',
+    },
+    {
+      name: "until",
+      type: "string",
+      required: false,
+      description: "A history up to this day or range.",
+    },
+    {
+      name: "kind",
+      type: "string",
+      required: false,
+      values: CHART_KINDS,
+      description: "`bar` unless said for a total, `line` for a history.",
+    },
+    {
+      name: "tz",
+      type: "string",
+      required: false,
+      description: "An IANA time zone for the dates the search or history reads.",
+    },
+    { name: "label", type: "string", required: false, description: "The chart's heading." },
+  ],
+  examples: [
+    {
+      title: "Spending by category",
+      block:
+        '```pad-chart\nquery = "#spent date:this-month"\ntotal = "Spent = sum(amount)"\ngroup = "category:"\nlabel = "This month by category"\n```',
+    },
+    {
+      title: "A rent over time",
+      block: '```pad-chart\nproperty = "rent"\nfrom = "Flat"\n```',
+    },
+  ],
+  parse: (code) => {
+    const parsed = parseTomlOutcome(code);
+    if (!parsed.ok) return { ok: false, version: 1, error: parsed.error };
+    const validated = parseChartTable(parsed.data);
+    return validated.ok
+      ? { ok: true, version: 1, data: validated.data }
+      : { ok: false, version: 1, error: validated.error };
+  },
+  parseNested: (table, item) => parseChartTable(table, item),
+};
+
 const NESTABLE_BY_NAME: Record<
   NestableComponent["type"],
   RegistryEntry<NestableComponent["type"]>
@@ -1287,6 +1465,7 @@ const NESTABLE_BY_NAME: Record<
   "pad-total": padTotalEntry,
   "pad-progress": padProgressEntry,
   "pad-history": padHistoryEntry,
+  "pad-chart": padChartEntry,
   "pad-input": padInputEntry,
 };
 
@@ -1562,6 +1741,7 @@ const REGISTRY: readonly RegistryEntry[] = [
   padTotalEntry,
   padProgressEntry,
   padHistoryEntry,
+  padChartEntry,
   padFormEntry,
   padInputEntry,
   padRowEntry,
