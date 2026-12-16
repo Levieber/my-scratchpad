@@ -12,8 +12,11 @@
 /** The fence's language: not a registered component, so a reader without it shows a code block. */
 export const SHARED_FENCE = "pad-shared";
 
+/** The components a placeholder names by one `ref`. */
+const LEAF_KINDS = ["view", "stat", "total", "progress"] as const;
+
 export type SharedPlaceholder =
-  | { kind: "view" | "stat" | "total" | "progress"; ref: number }
+  | { kind: (typeof LEAF_KINDS)[number]; ref: number }
   | { kind: "row"; refs: number[] }
   | { kind: "hidden" };
 
@@ -31,10 +34,7 @@ export function readPlaceholder(text: string): SharedPlaceholder | null {
   if (kind === "hidden" && refs.length === 0) return { kind };
   if (!refs.every((n) => Number.isInteger(n) && n >= 0)) return null;
   if (kind === "row") return { kind, refs };
-  if (
-    (kind === "view" || kind === "stat" || kind === "total" || kind === "progress") &&
-    refs.length === 1
-  )
-    return { kind, ref: refs[0]! };
+  const leaf = LEAF_KINDS.find((k) => k === kind);
+  if (leaf && refs.length === 1) return { kind: leaf, ref: refs[0]! };
   return null;
 }

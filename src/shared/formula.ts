@@ -1001,7 +1001,12 @@ function call(expr: Expr & { t: "call" }, scope: Scope): V {
     case "round":
       return roundTo(here(), numberArg(evaluate(second!, scope), second!), expr);
     case "percent": {
-      const ratio = arithmetic("/", here(), evaluate(second!, scope), expr);
+      const part = here();
+      const whole = evaluate(second!, scope);
+      // Nothing counted yet (the empty sum is the number 0) is no part of any money: a goal's
+      // percentage before its first deposit reads 0, not an error. Plain `/` stays strict.
+      if (part?.k === "num" && part.n === 0 && whole?.k === "money") return { k: "num", n: 0 };
+      const ratio = arithmetic("/", part, whole, expr);
       return ratio?.k === "num" ? { k: "num", n: ratio.n * 100 } : ratio;
     }
     case "if":

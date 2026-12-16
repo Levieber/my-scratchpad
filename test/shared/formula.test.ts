@@ -134,6 +134,10 @@ describe("arithmetic", () => {
     ).toEqual({ type: "number", number: 25 });
   });
 
+  test("nothing counted yet is 0% of a sum of money, not an error", () => {
+    expect(run("percent(sum(n), brl 5000)", notes(["x"]))).toEqual({ type: "number", number: 0 });
+  });
+
   test("zero adds to money as the identity: an empty sum plus an amount", () => {
     expect(run("sum(n) + sum(amount)", notes(["amount:brl-5"]))).toEqual({
       type: "money",

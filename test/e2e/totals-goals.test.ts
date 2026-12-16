@@ -148,6 +148,13 @@ describeE2E("totals and goals", () => {
         "```",
         "",
         "```pad-progress",
+        'label = "Not started"',
+        'query = "#nothing-yet"',
+        'current = "Saved = sum(amount)"',
+        'target = "brl 1000"',
+        "```",
+        "",
+        "```pad-progress",
         'label = "Mixed"',
         'query = "#prize"',
         'current = "Saved = sum(amount)"',
@@ -162,6 +169,10 @@ describeE2E("totals and goals", () => {
     expect(
       await beaten.getByRole("progressbar").evaluate((el: HTMLProgressElement) => el.value),
     ).toBe(100);
+    // Before the first deposit the goal reads 0%, not an error.
+    const empty = page.getByRole("region", { name: "Goal: Not started" });
+    await eventually(async () => expect(await empty.textContent()).toContain("0%"));
+    expect(await empty.getByRole("alert").count()).toBe(0);
     const mixed = page.getByRole("region", { name: "Goal: Mixed" });
     await mixed.getByRole("alert").waitFor();
     expect(await violations(page)).toEqual([]);

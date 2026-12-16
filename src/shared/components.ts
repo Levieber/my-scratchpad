@@ -553,14 +553,27 @@ function parseProgressTable(
   };
 }
 
+/** The formula of a `Name = formula` line, or of a bare formula such as a target of `brl 5000`. */
+export const formulaOf = (line: string) => parseTotal(line).source.trim();
+
+/** The names of the totals a goal's answer holds, which a client reads its figures by. */
+export const PROGRESS_TOTALS = {
+  current: "current",
+  target: "target",
+  percent: "percent",
+} as const;
+
 /**
- * The three total lines a goal asks `GET /api/totals` for, in this order: the current value, the
- * target and the percentage between them. Every client sends these, so each shows the same figures.
+ * The total lines a goal asks `GET /api/totals` for: the current value, the target and the
+ * percentage between them. Every client sends these, so each shows the same figures.
  */
 export const progressLines = (goal: Pick<PadProgressData, "current" | "target">): string[] => {
-  const current = parseTotal(goal.current).source.trim();
-  const target = parseTotal(goal.target).source.trim();
-  return [`current = ${current}`, `target = ${target}`, `percent = percent(${current}, ${target})`];
+  const [current, target] = [formulaOf(goal.current), formulaOf(goal.target)];
+  return [
+    `${PROGRESS_TOTALS.current} = ${current}`,
+    `${PROGRESS_TOTALS.target} = ${target}`,
+    `${PROGRESS_TOTALS.percent} = percent(${current}, ${target})`,
+  ];
 };
 
 /** Validates a TOML table for `pad-stat`. */
@@ -1126,20 +1139,7 @@ function parseRowItems(raw: unknown): ParseOutcome<PadRowData> {
       return { ok: false, error: { kind: "unknownItemType", itemType, item: index } };
     const parsed = spec.parseNested(entry, index);
     if (!parsed.ok) return parsed;
-    if (spec.name === "pad-view")
-      items.push({ type: "pad-view", version: spec.version, data: parsed.data as PadViewData });
-    else if (spec.name === "pad-stat")
-      items.push({ type: "pad-stat", version: spec.version, data: parsed.data as PadStatData });
-    else if (spec.name === "pad-input")
-      items.push({ type: "pad-input", version: spec.version, data: parsed.data as PadInputData });
-    else if (spec.name === "pad-progress")
-      items.push({
-        type: "pad-progress",
-        version: spec.version,
-        data: parsed.data as PadProgressData,
-      });
-    else
-      items.push({ type: "pad-total", version: spec.version, data: parsed.data as PadTotalData });
+    items.push({ type: spec.name, version: spec.version, data: parsed.data } as NestableComponent);
   }
   return { ok: true, data: { items } };
 }
