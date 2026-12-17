@@ -21,8 +21,6 @@ export function useSessions() {
         return;
       }
       await api.signOut();
-      // What was on screen was read signed in. Edits still waiting stay in the outbox.
-      void queryClient.resetQueries();
     },
     onError: handle,
     onSettled: () => queryClient.invalidateQueries({ queryKey: keys.sessions }),

@@ -6,7 +6,7 @@ import { editorModes } from "@/web/lib/editor-prefs";
 import { EditorSession } from "@/web/lib/editor-session";
 import { refusal } from "@/web/lib/failures";
 import { t } from "@/web/lib/lang";
-import { refetchNotes, settle } from "@/web/lib/queries";
+import { queryClient, refetchNotes, settle } from "@/web/lib/queries";
 import { authState, gate } from "@/web/lib/session-gate";
 import { outbox, syncer } from "@/web/lib/storage";
 
@@ -45,8 +45,12 @@ export function keepTyped() {
   session.commit();
 }
 
+// What was read signed in goes from memory too, so whoever signs in next is shown only what the
+// server answers them. Unsent edits are not part of it: they stay in the outbox.
 authState.subscribe(() => {
-  if (authState.get() === "out") keepTyped();
+  if (authState.get() !== "out") return;
+  keepTyped();
+  queryClient.removeQueries();
 });
 
 /** Signs in with the token the person typed. Answers why it couldn't, worded for them, or null. */

@@ -339,6 +339,35 @@ describeE2E("signing in", () => {
     expect(await page.evaluate("window.seen.signIns")).toBe(1);
   });
 
+  test("signing in again shows nothing read before the session ended", async () => {
+    const note = await app.api.create({ title: "Read before the end", body: "" });
+    const page = await signedIn();
+    await page.getByRole("button", { name: note.title, exact: true }).waitFor();
+    await page.context().clearCookies();
+    await screen(page).waitFor();
+    // Its title changes meanwhile, and the lists asked for after signing in are slow to answer.
+    await app.api.update(note.id, { title: "Renamed since" });
+    await page.evaluate(() => {
+      const real = window.fetch.bind(window);
+      const held = Promise.withResolvers<void>();
+      Object.assign(window, { seen: { release: held.resolve } });
+      window.fetch = (async (input: string, init?: RequestInit) => {
+        if (input.startsWith("/api/notes")) await held.promise;
+        return real(input, init);
+      }) as typeof fetch;
+    });
+    await signIn(page, TOKEN);
+    await screen(page).waitFor({ state: "detached" });
+    await page
+      .getByRole("navigation", { name: "Notes" })
+      .or(page.locator("main"))
+      .first()
+      .waitFor();
+    expect(await page.getByText("Read before the end").count()).toBe(0);
+    await page.evaluate("window.seen.release()");
+    await page.getByRole("button", { name: "Renamed since", exact: true }).waitFor();
+  });
+
   test("going Back at the sign-in screen opens what the address then names", async () => {
     await app.api.create({ title: "Left behind" });
     const page = await signedIn();
