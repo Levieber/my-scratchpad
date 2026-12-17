@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 
 import { findChrome } from "@scripts/chrome";
+import { contrastProblems } from "@test/e2e/a11y";
 import { describeE2E, headerProblems, useApp, violations } from "@test/e2e/support";
 import { type TestServer, testServer } from "@test/support";
 import { type Browser, type BrowserContext, chromium } from "playwright-core";
@@ -128,6 +129,20 @@ describeE2E("dev workbench in development", () => {
       expect([dark, await headerProblems(page)]).toEqual([dark, []]);
     }
   });
+
+  for (const dark of [false, true])
+    test(`a refused control keeps a focus ring that shows, ${dark ? "dark" : "light"}`, async () => {
+      const page = await open(1280, "/_dev/components", dark);
+      await page.locator("[aria-invalid=true]").first().waitFor();
+      // The sweep measures what Tab reaches: here, the refused controls alone.
+      await page.evaluate(() => {
+        for (const el of document.querySelectorAll<HTMLElement>("*"))
+          if (el.getAttribute("aria-invalid") !== "true" && el.tabIndex >= 0) el.tabIndex = -1;
+      });
+      // Keyboard focus, as a key would give it.
+      await page.keyboard.press("Shift");
+      expect(await contrastProblems(page, "rings")).toEqual([]);
+    });
 });
 
 describeE2E("dev workbench excluded in production", () => {

@@ -28,7 +28,7 @@ export function InputGroup({
       data-disabled={disabled ? "" : undefined}
       aria-invalid={invalid || undefined}
       className={cn(
-        "flex h-9 w-full min-w-0 items-center text-base transition-[color,border-color,box-shadow] focus-within:border-ring focus-within:ring-3 focus-within:ring-ring has-aria-invalid:border-destructive has-aria-invalid:ring-3 has-aria-invalid:ring-destructive/20 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-disabled:opacity-50 dark:has-aria-invalid:border-destructive/50 dark:has-aria-invalid:ring-destructive/40 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+        "flex h-9 w-full min-w-0 items-center text-base transition-[color,border-color,box-shadow] focus-within:border-ring focus-within:ring-3 focus-within:ring-ring has-aria-invalid:border-destructive has-aria-invalid:focus-within:ring-destructive dark:has-aria-invalid:focus-within:ring-destructive has-aria-invalid:ring-3 has-aria-invalid:ring-destructive/20 aria-invalid:border-destructive aria-invalid:focus-within:ring-destructive dark:aria-invalid:focus-within:ring-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-disabled:opacity-50 dark:has-aria-invalid:ring-destructive/40 dark:aria-invalid:ring-destructive/40",
         FIELD_LOOK,
         className,
       )}

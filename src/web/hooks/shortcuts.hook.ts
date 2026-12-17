@@ -2,7 +2,7 @@ import { useEffect } from "react";
 
 import { replaceToNotes } from "@/web/hooks/route.hook";
 import { openSearch, startNote } from "@/web/hooks/show-notes.hook";
-import { session } from "@/web/lib/session";
+import { keepTyped, session } from "@/web/lib/session";
 
 /** Keyboard shortcuts, the share target (/?text=...), and keeping an edit when the tab closes. */
 export function useShortcuts() {
@@ -24,7 +24,7 @@ export function useShortcuts() {
       }
     };
     // Only the outbox write: a request started now may never finish, and the next visit sends it.
-    const onUnload = () => session.commit();
+    const onUnload = () => keepTyped();
     document.addEventListener("keydown", onKey);
     window.addEventListener("beforeunload", onUnload);
 

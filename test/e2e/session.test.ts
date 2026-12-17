@@ -116,8 +116,13 @@ describeE2E("signing in", () => {
       const page = await app.open(width);
       await screen(page).waitFor();
       expect([width, await violations(page)]).toEqual([width, []]);
-      const box = (await screen(page).boundingBox())!;
-      expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(1);
+      // The banner is above the form on a phone and half the screen beside it from there up.
+      const form = (await screen(page).boundingBox())!;
+      const banner = (await page.locator("[data-slot=pad-sign-in-banner]").boundingBox())!;
+      const [beside, middle] = width > 720 ? [width / 2, width * 0.75] : [0, width / 2];
+      expect([width, Math.abs(form.x + form.width / 2 - middle) < 1]).toEqual([width, true]);
+      expect([width, Math.abs(banner.width - (beside || width)) < 1]).toEqual([width, true]);
+      if (!beside) expect(banner.y + banner.height).toBeLessThan(form.y);
       await page.context().close();
     }
   });
@@ -128,7 +133,9 @@ describeE2E("signing in", () => {
       await page.emulateMedia({ colorScheme: scheme });
       await signIn(page, "wrong");
       await screen(page).getByRole("alert").waitFor();
-      // The screen at rest, not with the pointer still over the button it clicked.
+      // With the pointer on the button, then away from it.
+      await screen(page).getByRole("button", { name: "Sign in" }).hover();
+      expect(await contrastProblems(page, "text")).toEqual([]);
       await page.mouse.move(0, 0);
       for (const kind of ["text", "edges", "states", "rings"] as const)
         expect([kind, await contrastProblems(page, kind)]).toEqual([kind, []]);
@@ -273,6 +280,30 @@ describeE2E("signing in", () => {
       expect((await app.api.get(note.id)).body).toContain('value = "12"'),
     );
   });
+
+  for (const [leaving, leave] of [
+    ["reloading the page", (page: Page) => page.reload()],
+    ["going Back", (page: Page) => page.goBack()],
+  ] as const)
+    test(`${leaving} while a note's field is being typed in keeps what was typed`, async () => {
+      const body = [
+        "```pad-input",
+        'name = "rate"',
+        'label = "Rate"',
+        'kind = "number"',
+        'value = "5"',
+        "```",
+      ];
+      const note = await app.api.create({ title: `Kept on ${leaving}`, body: body.join("\n") });
+      const page = await signedIn();
+      await page.getByRole("button", { name: note.title, exact: true }).click();
+      const field = page.getByRole("textbox", { name: "Rate" });
+      await field.fill("12");
+      await leave(page);
+      await eventually(async () =>
+        expect((await app.api.get(note.id)).body).toContain('value = "12"'),
+      );
+    });
 
   test("going Back at the sign-in screen opens what the address then names", async () => {
     await app.api.create({ title: "Left behind" });

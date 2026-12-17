@@ -9,6 +9,7 @@ import { Store } from "@/web/lib/store";
 export class SessionGate {
   private open: Promise<boolean> | null = null;
   private signIns = 0;
+  private out = new Set<Promise<unknown>>();
 
   /**
    * `ask` answers false only when the server says no; it rejects when it can't be reached.
@@ -53,11 +54,26 @@ export class SessionGate {
     return this.open;
   }
 
+  /** Settles once nothing sent is still unanswered, or after `limit` milliseconds. */
+  async drained(limit: number) {
+    const over = Promise.withResolvers<void>();
+    const timer = setTimeout(over.resolve, limit);
+    await Promise.race([Promise.allSettled(this.out), over.promise]);
+    clearTimeout(timer);
+  }
+
   /** Sends `request` if this browser may; a `401` shuts the gate until the next sign-in. */
   async send<T extends { status: number }>(request: () => Promise<T>): Promise<T> {
     if (!(await this.check())) throw new Unauthorized();
     const before = this.signIns;
-    const res = await request();
+    const sent = request();
+    this.out.add(sent);
+    let res: T;
+    try {
+      res = await sent;
+    } finally {
+      this.out.delete(sent);
+    }
     if (res.status !== 401) return res;
     // Refused as it was before a sign-in that has happened since: it goes again, signed in.
     if (before !== this.signIns) return this.send(request);

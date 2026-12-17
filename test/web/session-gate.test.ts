@@ -67,6 +67,25 @@ describe("the session gate", () => {
     await gate.send(request.send);
     expect([asks, request.sent()]).toEqual([0, 1]);
   });
+
+  test("is drained once what was sent has answered, or past its limit", async () => {
+    const gate = new SessionGate(() => Promise.resolve(true));
+    gate.start(true);
+    const reply = Promise.withResolvers<{ status: number }>();
+    const sent = gate.send(() => reply.promise);
+    await Bun.sleep(0);
+    let drained = false;
+    const waiting = gate.drained(10_000).then(() => (drained = true));
+    await Bun.sleep(5);
+    expect(drained).toBe(false);
+    reply.resolve({ status: 200 });
+    await Promise.all([sent, waiting]);
+    expect(drained).toBe(true);
+    // A request that never answers holds no one past the limit.
+    void gate.send(() => new Promise<{ status: number }>(() => {}));
+    await Bun.sleep(0);
+    await gate.drained(5);
+  });
 });
 
 type Op = "sign in" | "sign out" | "200" | "401";
