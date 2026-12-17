@@ -3,13 +3,12 @@ import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
 import type { Store } from "@/server/storage/store";
-import { dayIn, dayRange } from "@/shared/properties";
+import { dayIn, dayRange, propertyName } from "@/shared/properties";
 import {
   HISTORY_LIMITS,
   HISTORY_ORDERS,
   type HistoryOrder,
   propertyChanges,
-  propertyName,
   selectChanges,
 } from "@/shared/property-history";
 

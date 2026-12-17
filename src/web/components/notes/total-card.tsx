@@ -1,7 +1,6 @@
 import type { PadTotalData } from "@/shared/components";
 import { type TotalsAnswer } from "@/shared/formula";
 import { CARD_SURFACE } from "@/web/components/notes/card-surface";
-import { useNoteInputs } from "@/web/components/notes/note-inputs";
 import { TotalsList } from "@/web/components/notes/totals-line";
 import { useTotalCard } from "@/web/hooks/totals.hook";
 import type { SharedNote } from "@/web/lib/api";
@@ -67,7 +66,7 @@ function CardBody({
 
 /** A live `pad-total` card: one formula over a search, from the server, grouped if it says. */
 export function TotalCard({ total, nested = false }: { total: PadTotalData; nested?: boolean }) {
-  const { data, failed } = useTotalCard(total, useNoteInputs().inputs);
+  const { data, failed } = useTotalCard(total);
   return (
     <section
       data-slot="pad-total"

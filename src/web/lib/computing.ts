@@ -3,25 +3,38 @@ import { inputLine, type PadInputData } from "@/shared/components";
 // (`computed`): pure, so the layouts and the pickers share one reading of them (shared/formula.ts
 // is the language itself).
 import type { ListedNote } from "@/shared/domain";
-import { formatResult, type FormulaResult, inputParams } from "@/shared/formula";
+import { formatResult, type FormulaResult, HISTORY_FIELDS, inputParams } from "@/shared/formula";
 import { highlightFormulaLines, readFormulaLines, readHighlightRules } from "@/shared/layouts";
 
-/** The `formula=` and `input=` of a view's options; none for a view that computes nothing. */
-export type Computing = { formula: string[]; input: string[] };
+/**
+ * The `formula=` and `input=` of a view's options, none for a view that computes nothing, and
+ * `this=`, the note its block is in.
+ */
+export type Computing = { formula: string[]; input: string[]; this?: string | undefined };
 
 export const NO_COMPUTING: Computing = { formula: [], input: [] };
+
+/**
+ * `host` when a line names it, `history("this", …)`: sent only then, so that the same block in
+ * two notes is otherwise one read.
+ */
+export const hostFor = (lines: readonly string[], host: string | undefined) =>
+  lines.some((line) => /\bhistory\s*\(\s*"this"/i.test(line)) ? host : undefined;
 
 /** What a view's options ask for, with the `pad-input` values of the note it is read in. */
 export function computingOf(
   options: { get: (name: string) => unknown },
   inputs: readonly PadInputData[] = [],
+  host?: string,
 ): Computing {
   // The hidden formulas of formula highlight rules are computed with the view's own.
   const formula = [
     ...readFormulaLines(options.get("formulas")),
     ...highlightFormulaLines(readHighlightRules(options.get("highlight"))),
   ];
-  return formula.length ? { formula, input: inputParams(inputs.map(inputLine)) } : NO_COMPUTING;
+  return formula.length
+    ? { formula, input: inputParams(inputs.map(inputLine)), this: hostFor(formula, host) }
+    : NO_COMPUTING;
 }
 
 /** `search` with a view's totals, formulas and inputs appended as the API takes them. */
@@ -31,8 +44,12 @@ export function withComputing(
     formula = [],
     input = [],
     total = [],
-  }: Partial<Record<"formula" | "input" | "total", readonly string[] | undefined>>,
+    this: host,
+  }: Partial<Record<"formula" | "input" | "total", readonly string[] | undefined>> & {
+    this?: string | undefined;
+  },
 ) {
+  if (host) search.set("this", host);
   for (const line of total) search.append("total", line);
   for (const line of formula) search.append("formula", line);
   for (const value of input) search.append("input", value);
@@ -53,10 +70,12 @@ export const formulaNames = (stored: unknown): string[] =>
 export function noteOnlyNames(lines: readonly string[], properties: ReadonlySet<string>): string[] {
   const own = new Set(formulaNames(lines));
   const found = lines.flatMap((line) => {
+    // A `history()`'s expression names the fields of its rows, which no input gives.
+    const fields: readonly string[] = /\bhistory\s*\(/i.test(line) ? HISTORY_FIELDS : [];
     const expr = line.replace(/"[^"]*"/g, "").replace(/^\s*[A-Za-z_]\w*\s*=(?!=)/, "");
-    return [...expr.matchAll(/[A-Za-z_]\w*(?!\w)(?!\s*\()(?<![.:]\w*)/g)].map((m) =>
-      m[0].toLowerCase(),
-    );
+    return [...expr.matchAll(/[A-Za-z_]\w*(?!\w)(?!\s*\()(?<![.:]\w*)/g)]
+      .map((m) => m[0].toLowerCase())
+      .filter((name) => !fields.includes(name));
   });
   return [...new Set(found)].filter((n) => !own.has(n) && !properties.has(n) && !WORDS.has(n));
 }

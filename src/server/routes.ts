@@ -22,7 +22,9 @@ import { DEFAULT_MAX_IMPORT_BYTES } from "@/shared/archive";
 import { BUILD, shortCommit } from "@/shared/build";
 import { componentsCatalog } from "@/shared/components";
 import type { NoteInput, ShareResult } from "@/shared/domain";
+import { readsDay } from "@/shared/formula";
 import { linksById, targetsIn } from "@/shared/links";
+import { dayIn } from "@/shared/properties";
 import { readClock, renderTemplate } from "@/shared/templates";
 import { purgeAt, type Trash, TRASH_DAYS } from "@/shared/trash";
 
@@ -62,6 +64,14 @@ import { totalsFor } from "./totals";
 import { exportArchive, importArchive, importLimits } from "./transfer";
 import { readCopy, readView } from "./views";
 
+/** The day a request's formulas and totals are read on, when what they come to changes with it. */
+const formulaDay = (params: URLSearchParams) =>
+  Effect.gen(function* () {
+    if (!readsDay([...params.getAll("formula"), ...params.getAll("total")])) return undefined;
+    const zone = yield* readTimeZone(params);
+    return dayIn(zone, yield* Clock.currentTimeMillis);
+  });
+
 // The bucket's own error is for the log; a client learns only that backups can't be reached now.
 const bucketDown = (e: BucketError) =>
   Effect.logError("backup bucket unreachable", e.cause).pipe(
@@ -91,15 +101,19 @@ export const routes = (
 
       const origin = Effect.map(request, (req) => publicUrl ?? new URL(req.originalUrl).origin);
 
-      // A search, polled. What it finds may change with the day alone, so then the day is part of
-      // the version and a client holding yesterday's answer isn't told it still stands.
+      // What a search finds, or its formulas come to, may change with the day alone, so then the
+      // day is part of the version and a client holding yesterday's answer isn't told it still
+      // stands.
+      const versionOn = (day: string | undefined) =>
+        day ? Effect.map(store.version, (v) => `${v}-${day}`) : store.version;
+
+      // A search, polled.
       const searched = <E, R>(read: (query: ListQuery) => Effect.Effect<unknown, E, R>) =>
         Effect.gen(function* () {
-          const query = yield* readListQuery(searchParams(yield* request));
-          const version = query.today
-            ? Effect.map(store.version, (v) => `${v}-${query.today}`)
-            : store.version;
-          return yield* polled(version, read(query));
+          const params = searchParams(yield* request);
+          const query = yield* readListQuery(params);
+          const day = query.today ?? (yield* formulaDay(params));
+          return yield* polled(versionOn(day), read(query));
         });
 
       // `?links=id` on a write: the links in the texts the caller wrote name their notes by id
@@ -181,7 +195,8 @@ export const routes = (
         resource("/api/totals", {
           GET: Effect.gen(function* () {
             const params = searchParams(yield* request);
-            return yield* polled(store.version, totalsFor(store, params));
+            const day = yield* formulaDay(params);
+            return yield* polled(versionOn(day), totalsFor(store, params));
           }),
         }),
 

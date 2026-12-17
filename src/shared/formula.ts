@@ -13,10 +13,11 @@
  * FORMULAS_VERSION; the meaning of what exists never changes.
  */
 
-import { currencyCodes, rawValue } from "./properties";
+import type { PropertyChange } from "./domain";
+import { addDays, currencyCodes, propertyName, rawValue, relativeDays } from "./properties";
 import { nextOnOrAfter, parseCycle } from "./recurrence";
 
-export const FORMULAS_VERSION = 3;
+export const FORMULAS_VERSION = 4;
 
 /** A note as a formula reads it: its tags are its properties, its id its place in an order. */
 export type Row = { readonly tags: readonly string[]; readonly id?: string | number };
@@ -249,10 +250,27 @@ const FUNCTIONS = {
   next: [2, 2],
   // Since version 3.
   running_sum: [1, 2],
+  // Since version 4.
+  history_first: [1, 1],
+  history_prev: [1, 1],
+  history_at: [2, 2],
+  history_count: [1, 1],
+  history_distinct: [1, 1],
+  history: [3, 3],
 } as const satisfies Record<string, readonly [number, number]>;
 
 type FunctionName = keyof typeof FUNCTIONS;
 const AGGREGATES = new Set<string>(["sum", "avg", "min", "max", "count"]);
+/** Reads one note's own past: its first argument is a property's name, never a value. */
+const OWN_HISTORY = new Set<string>([
+  "history_first",
+  "history_prev",
+  "history_at",
+  "history_count",
+  "history_distinct",
+]);
+/** What a row of `history()` holds. */
+export const HISTORY_FIELDS = ["value", "delta", "date"] as const;
 const isFunction = (name: string): name is FunctionName => Object.hasOwn(FUNCTIONS, name);
 
 class Reader {
@@ -379,41 +397,73 @@ class Reader {
       );
     if (name.text === "total" && args[0]!.t !== "str")
       throw new FormulaError("total() starts with the search, written as text", args[0]!);
+    if (OWN_HISTORY.has(name.text) && args[0]!.t !== "prop")
+      throw new FormulaError(`${name.text}() takes a property's name`, args[0]!);
+    if (name.text === "history") {
+      const [from, property] = args;
+      if (from!.t !== "str")
+        throw new FormulaError("history() starts with the note, written as text", from!);
+      if (property!.t !== "str" || propertyName(property!.value) === null)
+        throw new FormulaError(
+          'history() names the property second, as text without ":"',
+          property!,
+        );
+    }
     return { t: "call", name: name.text, args, ...(match !== undefined && { match }), ...span };
   }
 }
 
-/** Where aggregates can't go: inside another's argument, or inside a cross-search total. */
-function validate(expr: Expr, inRow: boolean, inTotal: boolean, inWhole = false): void {
-  if (expr.t === "bin") {
-    validate(expr.left, inRow, inTotal, inWhole);
-    validate(expr.right, inRow, inTotal, inWhole);
-  } else if (expr.t === "neg") validate(expr.arg, inRow, inTotal, inWhole);
-  else if (expr.t === "call") {
-    if (AGGREGATES.has(expr.name) && inRow)
-      throw new FormulaError(`${expr.name}() can't be inside another aggregate`, expr);
-    if ((expr.name === "total" || expr.name === "whole") && inRow)
-      throw new FormulaError(`${expr.name}() can't be inside an aggregate`, expr);
-    if (expr.name === "total" && inTotal)
-      throw new FormulaError("total() can't be inside another total()", expr);
-    if (expr.name === "running_sum" && (inRow || inTotal || inWhole))
-      throw new FormulaError(
-        "running_sum() can't be inside an aggregate, whole(), total() or another running_sum()",
-        expr,
-      );
-    const row = inRow || AGGREGATES.has(expr.name) || expr.name === "running_sum";
-    expr.args.forEach((arg, i) => {
-      if (expr.name === "total" && i === 0) return;
-      validate(arg, row, inTotal || expr.name === "total", inWhole || expr.name === "whole");
-    });
+/** Where a call can't be: inside an aggregate's argument, a cross-search total or a history(). */
+type Inside = { row?: boolean; total?: boolean; whole?: boolean; history?: boolean };
+
+/** Why a call named `name` can't be where `inside` says, or null. */
+function misplaced(name: string, inside: Inside): string | null {
+  if (name === "history") {
+    if (inside.total || inside.history)
+      return "history() can't be inside total() or another history()";
+    return inside.row ? "history() can't be inside an aggregate" : null;
   }
+  if (inside.history && (name === "total" || name === "whole" || OWN_HISTORY.has(name)))
+    return `${name}() can't be inside history()`;
+  if (AGGREGATES.has(name) && inside.row) return `${name}() can't be inside another aggregate`;
+  if ((name === "total" || name === "whole") && inside.row)
+    return `${name}() can't be inside an aggregate`;
+  if (name === "total" && inside.total) return "total() can't be inside another total()";
+  if (name === "running_sum" && (inside.row || inside.total || inside.whole || inside.history))
+    return "running_sum() can't be inside an aggregate, whole(), total() or another running_sum()";
+  return null;
+}
+
+function validate(expr: Expr, inside: Inside = {}): void {
+  if (expr.t === "bin") {
+    validate(expr.left, inside);
+    validate(expr.right, inside);
+  } else if (expr.t === "neg") validate(expr.arg, inside);
+  else if (expr.t === "call") {
+    const refusal = misplaced(expr.name, inside);
+    if (refusal) throw new FormulaError(refusal, expr);
+    const within = {
+      row: inside.row || AGGREGATES.has(expr.name) || expr.name === "running_sum",
+      total: inside.total || expr.name === "total",
+      whole: inside.whole || expr.name === "whole",
+      history: inside.history || expr.name === "history",
+    };
+    for (const arg of valueArgs(expr)) validate(arg, within);
+  }
+}
+
+/** The arguments a call evaluates: not the search, note or property names it is written with. */
+function valueArgs(expr: Expr & { t: "call" }): Expr[] {
+  if (expr.name === "history") return expr.args.slice(2);
+  if (expr.name === "total" || OWN_HISTORY.has(expr.name)) return expr.args.slice(1);
+  return expr.args;
 }
 
 /** A formula's text as a tree, or a FormulaError saying where it is wrong. */
 export function parseFormula(source: string): Expr {
   try {
     const expr = new Reader(tokenize(source)).formula();
-    validate(expr, false, false);
+    validate(expr);
     return expr;
   } catch (error) {
     // Thousands of nested parentheses overflow the stack: a formula that doesn't read, not a crash.
@@ -473,20 +523,65 @@ export function printFormula(expr: Expr, outer = 0): string {
   return precedence(expr) < outer ? `(${body})` : body;
 }
 
+/** Every call in a formula, outer ones first. */
+function forEachCall(expr: Expr, visit: (call: Expr & { t: "call" }) => void) {
+  if (expr.t === "bin") [expr.left, expr.right].forEach((e) => forEachCall(e, visit));
+  else if (expr.t === "neg") forEachCall(expr.arg, visit);
+  else if (expr.t === "call") {
+    visit(expr);
+    expr.args.forEach((e) => forEachCall(e, visit));
+  }
+}
+
 /** The searches a formula's `total(query, …)` reads, for a server to fetch before evaluating. */
 export function searchesOf(expr: Expr): string[] {
   const found = new Set<string>();
-  const walk = (e: Expr) => {
-    if (e.t === "bin") [e.left, e.right].forEach(walk);
-    else if (e.t === "neg") walk(e.arg);
-    else if (e.t === "call") {
-      if (e.name === "total" && e.args[0]?.t === "str") found.add(e.args[0].value);
-      e.args.forEach(walk);
-    }
-  };
-  walk(expr);
+  forEachCall(expr, ({ name, args: [first] }) => {
+    if (name === "total" && first?.t === "str") found.add(first.value);
+  });
   return [...found];
 }
+
+/**
+ * Whether what formula or total lines come to depends on the request's time zone and day: they
+ * read today, or date a property's past. A client then sends its zone, and a poll's version
+ * holds the day.
+ */
+export const readsDay = (lines: readonly string[]) =>
+  lines.some((line) => /\b(today|next|history(_[a-z]+)?)\s*\(/i.test(line));
+
+/** A past a formula reads: of each note it is worked out for (`from: null`), or of one it names. */
+export type HistoryRequest = { from: string | null; property: string };
+
+/** Every history a formula reads, for a server to fetch before evaluating. */
+export function historyRequestsOf(expr: Expr): HistoryRequest[] {
+  const found = new Map<string, HistoryRequest>();
+  const add = (from: string | null, property: string) =>
+    found.set(JSON.stringify([from, property]), { from, property });
+  forEachCall(expr, ({ name, args: [first, second] }) => {
+    if (OWN_HISTORY.has(name) && first?.t === "prop") add(null, first.name);
+    if (name === "history" && first?.t === "str" && second?.t === "str")
+      add(first.value, propertyName(second.value)!);
+  });
+  return [...found.values()];
+}
+
+/** One change of a property (shared/property-history.ts); `value` is null where it was cleared. */
+export type HistoryEntry = Pick<PropertyChange, "value" | "delta" | "date">;
+
+/** The note a `history()` names, why none is, or null where the reader gets nothing. */
+export type HistoryTarget = { id: string } | { error: string } | null;
+
+/** What the server fetched for a formula's history requests. */
+export type HistoryData = {
+  /** Every change, oldest first, by `historyKey`. */
+  changes: ReadonlyMap<string, readonly HistoryEntry[]>;
+  /** By the name each `history()` writes. */
+  targets: ReadonlyMap<string, HistoryTarget>;
+};
+
+export const historyKey = (noteId: string | number, property: string) =>
+  JSON.stringify([noteId, property]);
 
 /** What `GET /api/totals` answers: the totals of every match, and of each group of them. */
 export type TotalsAnswer = {
@@ -564,6 +659,8 @@ export type Context = {
   inputs?: Readonly<Record<string, InputValue>>;
   /** The view's per-note formulas (see compileNoteFormulas), by name, each read like a property. */
   formulas?: ReadonlyMap<string, Expr>;
+  /** The past values history functions read (see historyRequestsOf). */
+  history?: HistoryData;
   /** The day `today()` is, as YYYY-MM-DD, in the zone the caller reads the view in. */
   today?: string;
   /** What per-note formulas have come to, so a note's value is worked out once. Made on demand. */
@@ -866,10 +963,9 @@ function checkNoteFormula(expr: Expr, inTotal = false): void {
         `${expr.name}() reads many notes: a formula for each note can use it only inside total()`,
         expr,
       );
-    expr.args.forEach((arg, i) => {
-      if (expr.name === "total" && i === 0) return;
-      checkNoteFormula(arg, inTotal || expr.name === "total");
-    });
+    // Like total(), history() has rows of its own to aggregate.
+    const own = expr.name === "total" || expr.name === "history";
+    for (const arg of valueArgs(expr)) checkNoteFormula(arg, inTotal || own);
   }
 }
 
@@ -879,7 +975,8 @@ const referencesOf = (expr: Expr): { name: string; span: Span }[] => {
     if (e.t === "prop") found.push({ name: e.name, span: e });
     else if (e.t === "bin") [e.left, e.right].forEach(walk);
     else if (e.t === "neg") walk(e.arg);
-    else if (e.t === "call") e.args.forEach(walk);
+    // A history()'s expression reads its own rows, never the view's formulas.
+    else if (e.t === "call" && e.name !== "history") valueArgs(e).forEach(walk);
   };
   walk(expr);
   return found;
@@ -1052,7 +1149,8 @@ export function usesRunningSum(expr: Expr, formulas?: ReadonlyMap<string, Expr>)
   if (expr.t === "bin") return [expr.left, expr.right].some((e) => usesRunningSum(e, formulas));
   if (expr.t === "neg") return usesRunningSum(expr.arg, formulas);
   if (expr.t !== "call") return false;
-  return expr.name === "running_sum" || expr.args.some((e) => usesRunningSum(e, formulas));
+  if (expr.name === "history") return false;
+  return expr.name === "running_sum" || valueArgs(expr).some((e) => usesRunningSum(e, formulas));
 }
 
 /** The names among a view's formula lines that accumulate; none when the lines don't read. */
@@ -1105,6 +1203,70 @@ function evaluate(expr: Expr, scope: Scope): V {
       : comparison(expr.op, a, b, expr);
   }
   return call(expr, scope);
+}
+
+/** The changes of the note a formula is being worked out for. */
+function ownHistory(expr: Expr & { t: "call" }, scope: Scope) {
+  const { name } = expr.args[0] as Expr & { t: "prop" };
+  const { row, ctx } = scope;
+  if (!row)
+    throw new FormulaError(
+      `${expr.name}() is read note by note: use it inside sum(), avg(), min(), max() or count()`,
+      expr,
+    );
+  const changes = ctx.history?.changes.get(historyKey(row.id ?? "", name)) ?? [];
+  return { changes, values: changes.flatMap((c) => (c.value === null ? [] : [c.value])) };
+}
+
+const valueOf = (text: string | null | undefined): V =>
+  text === null || text === undefined ? null : readProperty({ tags: [`value:${text}`] }, "value");
+
+/** The day `history_at()` asks for: a date, one written as text, or days from today (`-365d`). */
+function dayAsked(value: V, ctx: Context, span: Span): string | null {
+  if (value === null) return null;
+  if (value.k === "date") return value.d;
+  if (value.k === "text") {
+    if (isDateText(value.s)) return value.s;
+    const offset = relativeDays(value.s);
+    if (offset !== null) {
+      if (!ctx.today) throw new FormulaError("history_at() needs to know the day", span);
+      return addDays(ctx.today, offset);
+    }
+  }
+  throw new FormulaError(
+    'history_at() takes a date, "2026-12-31" or days from today "-365d"',
+    span,
+  );
+}
+
+/** `history("note", "prop", expr)`: `expr` over the note's entries, each a row of its own. */
+function historyOf(expr: Expr & { t: "call" }, scope: Scope): V {
+  const [from, property, body] = expr.args as [Expr & { t: "str" }, Expr & { t: "str" }, Expr];
+  const { ctx } = scope;
+  const target = ctx.history?.targets.get(from.value);
+  if (!target) return null;
+  if ("error" in target) throw new FormulaError(target.error, from);
+  const entries =
+    ctx.history!.changes.get(historyKey(target.id, propertyName(property.value)!)) ?? [];
+  const rows = entries.flatMap((entry, i): Row[] =>
+    entry.value === null
+      ? []
+      : [
+          {
+            id: i,
+            tags: HISTORY_FIELDS.flatMap((f) => (entry[f] === null ? [] : [`${f}:${entry[f]}`])),
+          },
+        ],
+  );
+  // Neither a formula nor an input of the same name stands in for a row's field.
+  const inputs = Object.fromEntries(
+    Object.entries(ctx.inputs ?? {}).filter(
+      ([name]) => !(HISTORY_FIELDS as readonly string[]).includes(name),
+    ),
+  );
+  // A context of its own: nothing of the outer notes reaches the rows.
+  const inner = { rows, all: rows, inputs, ...(ctx.today && { today: ctx.today }) };
+  return evaluate(body, { ctx: inner, rows });
 }
 
 function call(expr: Expr & { t: "call" }, scope: Scope): V {
@@ -1254,6 +1416,25 @@ function call(expr: Expr & { t: "call" }, scope: Scope): V {
     }
     case "running_sum":
       return runningSum(expr, scope);
+    case "history_first":
+      return valueOf(ownHistory(expr, scope).values[0]);
+    case "history_prev": {
+      const { changes, values } = ownHistory(expr, scope);
+      const current = changes.at(-1)?.value;
+      return valueOf(values.findLast((v) => v !== current));
+    }
+    case "history_count":
+      return { k: "num", n: ownHistory(expr, scope).values.length };
+    case "history_distinct":
+      return { k: "num", n: new Set(ownHistory(expr, scope).values).size };
+    case "history_at": {
+      const { changes } = ownHistory(expr, scope);
+      const day = dayAsked(evaluate(second!, scope), scope.ctx, second!);
+      if (day === null) return null;
+      return valueOf(changes.findLast((c) => c.date <= day)?.value);
+    }
+    case "history":
+      return historyOf(expr, scope);
     case "whole":
       return evaluate(first!, { ctx: scope.ctx, rows: scope.ctx.all ?? scope.ctx.rows });
     case "total": {

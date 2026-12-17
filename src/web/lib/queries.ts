@@ -36,6 +36,8 @@ export const keys = {
       ...(sort || records || computing.formula.length ? [sort ?? null] : []),
       ...(records ? ["records"] : []),
       ...(computing.formula.length ? [computing.formula, computing.input] : []),
+      // `history("this", …)` answers by note, so the same block in two notes is two reads.
+      ...(computing.this ? [{ this: computing.this }] : []),
     ] as const,
   /** How many notes a search finds, every page of them. */
   count: (q: string, space: string | null = null, records = false) =>
@@ -63,6 +65,7 @@ export const keys = {
         ? [computing.formula, computing.input]
         : []),
       ...(sort ? [sort] : []),
+      ...(computing.this ? [{ this: computing.this }] : []),
     ] as const,
   /** How a property of the note `from` names changed, as a `pad-history` block asks. */
   propertyHistory: (host: string, block: object) =>

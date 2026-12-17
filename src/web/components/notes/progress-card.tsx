@@ -1,7 +1,6 @@
 import { formulaOf, type PadProgressData, PROGRESS_TOTALS } from "@/shared/components";
 import { formatResult, type FormulaResult, type TotalsAnswer } from "@/shared/formula";
 import { CARD_SURFACE } from "@/web/components/notes/card-surface";
-import { useNoteInputs } from "@/web/components/notes/note-inputs";
 import { useProgress } from "@/web/hooks/totals.hook";
 import type { SharedNote } from "@/web/lib/api";
 import { locale, t } from "@/web/lib/lang";
@@ -99,7 +98,7 @@ export function ProgressCard({
   goal: PadProgressData;
   nested?: boolean;
 }) {
-  const { data, failed } = useProgress(goal, useNoteInputs().inputs);
+  const { data, failed } = useProgress(goal);
   return (
     <GoalCard
       label={goal.label}

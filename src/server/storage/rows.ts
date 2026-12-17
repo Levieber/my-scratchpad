@@ -71,6 +71,8 @@ const TagRevisionRow = Schema.Struct({
   updated_at: Schema.String,
 });
 
+export type TagRevision = Effect.Success<ReturnType<typeof decodeTagRevision>>;
+
 /** A revision's tags and when and by whom it was saved, without its text. */
 export const decodeTagRevision = (row: unknown) =>
   Schema.decodeUnknownEffect(TagRevisionRow)(row).pipe(

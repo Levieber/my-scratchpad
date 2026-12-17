@@ -1,5 +1,6 @@
 // Totals as the API answers them: a view's formulas evaluated over every note a search finds,
 // for all of them and for each group, the same for every client (shared/formula.ts).
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
 import type { ListQuery } from "@/server/storage/notes";
@@ -9,6 +10,7 @@ import {
   evaluateFormula,
   FormulaError,
   groupRows,
+  historyRequestsOf,
   parseGroup,
   parseTotal,
   searchesOf,
@@ -17,9 +19,11 @@ import {
   type Total,
   type TotalGroup,
 } from "@/shared/formula";
+import { dayIn } from "@/shared/properties";
 
-import { accumulation, computingSearches, readComputing, runningFormula } from "./computed";
-import { type HttpError, readListQuery, refuse } from "./http";
+import { accumulation, computingSearches, idsOf, readComputing, runningFormula } from "./computed";
+import { historyLoader } from "./history-lookups";
+import { type HttpError, readListQuery, readTimeZone, refuse } from "./http";
 
 const invalid = (error: FormulaError, offset: number, name?: string) =>
   refuse(
@@ -83,6 +87,16 @@ export const totalsFor = (store: Store["Service"], params: URLSearchParams, only
     const searches = new Map<string, Rows>();
     for (const q of queries) searches.set(q, yield* read(q));
 
+    const timeZone = computing?.timeZone ?? (yield* readTimeZone(params));
+    const today = computing?.today ?? dayIn(timeZone, yield* Clock.currentTimeMillis);
+    const history = historyLoader(
+      store,
+      [...totals.map((t) => t.expr), ...(computing?.formulas.values() ?? [])].flatMap(
+        historyRequestsOf,
+      ),
+      { host: params.get("this"), onlyShared, timeZone },
+    );
+
     // A total may add up a formula that runs (`max(balance)`), which needs the list's order.
     const reads = computing && runningFormula(computing) !== undefined;
     const needsOrder =
@@ -93,14 +107,14 @@ export const totalsFor = (store: Store["Service"], params: URLSearchParams, only
           { ...primary, hideRecords: false, ...(onlyShared && { shared: true }) },
           computing,
           searches,
+          history,
         )).ordered
       : undefined;
+    const past = yield* history.load(idsOf(rows, searches));
     const extras = {
-      ...(computing && {
-        formulas: computing.formulas,
-        inputs: computing.inputs,
-        today: computing.today,
-      }),
+      today,
+      ...(past && { history: past }),
+      ...(computing && { formulas: computing.formulas, inputs: computing.inputs }),
       ...(ordered && { ordered }),
       ...(group && { grouping: group }),
     };

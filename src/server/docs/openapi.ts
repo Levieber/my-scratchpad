@@ -768,6 +768,14 @@ const inputParam = {
     "A value formulas and totals read by name, `name=value`; repeat it. The value is a number (`5.40`), money (`usd 10`), a date (`2026-12-31`) or text. `today()` is the day in `tz`",
 };
 
+const thisParam = {
+  name: "this",
+  in: "query",
+  schema: { type: "string" },
+  description:
+    'The id of the note a formula\'s `history("this", …)` names: the one holding the block. Without it, `this` is a 400 invalidFormula',
+};
+
 // What narrows the list; the export takes the same, so "export these notes" is the current search.
 const listFilters = [
   {
@@ -1284,6 +1292,7 @@ export const openapi = {
           { name: "offset", in: "query", schema: { type: "integer", default: 0 } },
           formulaParam,
           inputParam,
+          thisParam,
           ifNoneMatch,
         ],
         responses: polledResponses("Notes", {
@@ -1390,6 +1399,7 @@ export const openapi = {
           },
           formulaParam,
           inputParam,
+          thisParam,
           {
             name: "sort",
             in: "query",

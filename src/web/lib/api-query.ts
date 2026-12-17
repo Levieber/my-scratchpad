@@ -14,8 +14,8 @@ export type ListArgs = Partial<Record<"q" | "parent" | "space" | "zone" | "sort"
   /** A view's per-note formulas and the inputs they read. */
   Partial<Computing>;
 
-export const listPath = ({ zone, formula, input, ...q }: ListArgs) =>
-  `/api/notes?${withComputing(params({ ...q, tz: zone ?? timeZoneFor(q.q ?? "", timeZone()) }), { formula, input })}`;
+export const listPath = ({ zone, formula, input, this: host, ...q }: ListArgs) =>
+  `/api/notes?${withComputing(params({ ...q, tz: zone ?? timeZoneFor(q.q ?? "", timeZone(), formula) }), { formula, input, this: host })}`;
 
 /** Totals as `Name = formula` lines over a search, with the view's formulas and inputs. */
 export const totalsPath = (
@@ -28,7 +28,7 @@ export const totalsPath = (
   /** The list's order, which a total over a running formula adds up in. */
   sort?: string,
 ) =>
-  `/api/totals?${withComputing(params({ q, space, group, sort, tz: zone ?? timeZoneFor(q, timeZone()) }), { ...computing, total })}`;
+  `/api/totals?${withComputing(params({ q, space, group, sort, tz: zone ?? timeZoneFor(q, timeZone(), [...computing.formula, ...total]) }), { ...computing, total })}`;
 
 /** How property `name` of note `id` changed. */
 export const historyPath = (

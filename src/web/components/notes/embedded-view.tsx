@@ -65,7 +65,7 @@ function Shown({
     embed.limit,
     embed.tz,
     sortOfOption(options.get("sort")),
-    computingOf(options, noteInputs.inputs),
+    computingOf(options, noteInputs.inputs, noteInputs.host),
   );
   const { filter } = useSearch();
   const wide = useWide();

@@ -2,7 +2,7 @@
 
 A view sums up its notes with totals the person writes (`Spent = abs(sum(amount))`, `Bills = count()`), reads values typed into its note (inputs) and computes a value for each note (formulas). The language is small and safe: no scripts, no names but properties, inputs, formulas and the functions below, nothing that reaches the network or the DOM, and no clock of its own (`today()` is the day the caller hands in), so it runs on shared pages. It is written once (`src/shared/formula.ts`) and the server evaluates it; the PWA, `pad` and MCP show what `GET /api/totals` answers.
 
-The language is versioned additively like the markdown dialect (`FORMULAS_VERSION`, now 3): a new function or operator gets the next version, and what exists never changes meaning.
+The language is versioned additively like the markdown dialect (`FORMULAS_VERSION`, now 4): a new function or operator gets the next version, and what exists never changes meaning.
 
 ## A total
 
@@ -162,6 +162,31 @@ table_narrow = "stacked"
 
 The card counts every entry, those dated ahead too; `query = "#ledger #date<=today"` stops at today.
 
+## History
+
+A note keeps its past (`note_revisions`), so a formula can read what a property held before, without keeping a second note for it. A history is the property's changes as `GET /api/notes/{id}/properties/{name}/history` lists them, oldest first, without the rows where the value was cleared: a revision that leaves the value as it was adds nothing (a schedule moving `next:` on changes no other property's history).
+
+**Of each note**, in a formula for each note or inside an aggregate. The first argument is a property's name, so a formula or input of that name doesn't stand in for it:
+
+| Function              | Gives                                                                             |
+| --------------------- | --------------------------------------------------------------------------------- |
+| `history_first(p)`    | the first value `p` was given (nothing if never set)                              |
+| `history_prev(p)`     | the last value `p` held that differs from today's (nothing if it never changed)   |
+| `history_count(p)`    | how many entries `p`'s history has (0 if never set)                               |
+| `history_distinct(p)` | how many different values `p` has held, as written (1, 2, 1 is 2; 0 if never set) |
+| `history_at(p, date)` | the value of `p` at the end of `date` (nothing before it was set, or cleared)     |
+
+`date` is a date (`today() - 30`, a date property), one written as text (`"2026-01-31"`), or days from today (`"-365d"`, `"today"`). A revision's day, like `today()`, is read in the request's `tz`.
+
+**Of one note**, `history("note", "prop", expr)` is `expr` over that note's entries, each a row with `value`, `delta` (from the entry before, as the history lists it; nothing after a clear) and `date`: `history("Rent", "amount", max(value))`, `history("Rent", "amount", count())`. The note is `"this"`, an id or an exact title in any case, as a `pad-history` block's `from`. `"this"` is the note holding the block, which the app and a shared page send as `this=<id>`; a saved view's own totals, `pad` and MCP have no such note, so they name it. A title two notes share, or one no note has, is `400 invalidFormula`. `history()` can't be inside an aggregate, `total()` or another `history()`, and its expression can't use `total()`, `whole()`, `running_sum()` or the per-note history functions.
+
+```toml
+formulas = ["rise = percent(amount - history_first(amount), history_first(amount))"]
+totals = ["Peak rent = history(\"Rent\", \"amount\", max(value))"]
+```
+
+Money keeps its minor units and its currency: `max(value)` over entries in two currencies is an error, `sum(value)` one figure for each.
+
 ## Beyond money
 
 Nothing in the language is about money: numbers, dates and text work the same way. Tasks tagged `#task` with `project:`, `hours:` and `status:` properties, grouped by `project:`, answer how much time went where and how far along each project is:
@@ -217,3 +242,5 @@ Relative dates in a search (`today`, `7d`, `this-month`) are read in the reader'
 ## Shared pages
 
 `GET /api/shared/:token` computes a block's formulas with the note's `pad-input` values as written (a visitor can't change an input, and doesn't see the fields: the page carries the values), gives each shown note its `computed` values without the formulas or inputs themselves, and computes a block's totals and each `pad-total` on the server, reading only notes that are shared themselves: the primary search and every `total("q", …)` restrict their candidates to shared notes before anything is added, so a note nobody shared never reaches a figure or a ratio, and a visitor learns nothing from one.
+
+A history is read under the same rule. The per-note functions read the past of the shared notes alone, without authors. `history()` of a note that isn't shared, or isn't there, is nothing (not a count of 0), so a visitor can't tell which; the formula that names it stays out of the body.
