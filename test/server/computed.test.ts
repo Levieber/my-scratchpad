@@ -130,3 +130,41 @@ describe("formulas on the list", () => {
     expect(typeof data.position).toBe("number");
   });
 });
+
+describe("where a formula fails to be worked out", () => {
+  const mixed = "fees = price + fee";
+  const twice = "twice = fees * 2";
+  const seed = () =>
+    call("POST", "/api/notes", { body: "x", tags: ["mix", "price:usd1", "fee:brl1"] });
+  const refused = async (path: string, values: Record<string, string | string[]>) => {
+    const { status, data } = await call("GET", `${path}?${params({ q: "#mix", ...values })}`);
+    expect(status).toBe(400);
+    return data as { message: string; position: number };
+  };
+
+  test("a list names the formula and points into its line", async () => {
+    await seed();
+    const { message, position } = await refused("/api/notes", { formula: mixed });
+    expect(message).toStartWith("fees: ");
+    expect(position).toBe(mixed.indexOf("price"));
+  });
+
+  test("a total points at where its own line reads the formula", async () => {
+    await seed();
+    const total = "Most = max(fees)";
+    const { message, position } = await refused("/api/totals", { formula: mixed, total });
+    expect(message).toStartWith("Most: fees: ");
+    expect(position).toBe(total.indexOf("fees"));
+  });
+
+  test("a formula read through another is named all the way down", async () => {
+    await seed();
+    const total = "Most = max(twice)";
+    const inTotal = await refused("/api/totals", { formula: [mixed, twice], total });
+    expect(inTotal.message).toStartWith("Most: twice: fees: ");
+    expect(inTotal.position).toBe(total.indexOf("twice"));
+    const inList = await refused("/api/notes", { formula: [twice, mixed] });
+    expect(inList.message).toStartWith("twice: fees: ");
+    expect(inList.position).toBe(twice.indexOf("fees"));
+  });
+});

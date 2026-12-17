@@ -1072,7 +1072,15 @@ function evaluate(expr: Expr, scope: Scope): V {
   if (expr.t === "money") return money([[expr.currency, minorOf(expr.amount, expr.currency)]]);
   if (expr.t === "prop") {
     const formula = scope.ctx.formulas?.get(expr.name);
-    if (formula && scope.row) return noteValue(expr.name, formula, scope.ctx, scope.row);
+    if (formula && scope.row)
+      try {
+        return noteValue(expr.name, formula, scope.ctx, scope.row);
+      } catch (error) {
+        // The fault is in that formula's line: in this one, point at where it is read.
+        if (error instanceof FormulaError)
+          throw new FormulaError(`${expr.name}: ${error.message}`, expr);
+        throw error;
+      }
     const input = scope.ctx.inputs?.[expr.name];
     if (input) return inputValue(input);
     if (!scope.row)

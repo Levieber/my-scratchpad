@@ -30,6 +30,8 @@ export type Computing = {
   formulas: ReadonlyMap<string, Expr>;
   inputs: Readonly<Record<string, InputValue>>;
   names: readonly string[];
+  /** Where each formula starts in its line, which errors point into. */
+  offsets: ReadonlyMap<string, number>;
   today: string;
 };
 
@@ -77,6 +79,7 @@ export const readComputing = (
       formulas: compiled.map,
       inputs,
       names: compiled.formulas.map((f) => f.name),
+      offsets: new Map(compiled.formulas.map((f) => [f.name, f.offset])),
       today: dayIn(timeZone, now),
     };
   });
@@ -109,9 +112,19 @@ function computeAll(
   ordered?: readonly Row[],
 ) {
   const ctx = context(computing, searches, ordered);
-  return rows.map((row) =>
-    Object.fromEntries(names.map((name) => [name, evaluateNote(name, ctx, row)])),
-  );
+  const value = (name: string, row: Row) => {
+    try {
+      return evaluateNote(name, ctx, row);
+    } catch (error) {
+      if (!(error instanceof FormulaError)) throw error;
+      const offset = computing.offsets.get(name)!;
+      throw new FormulaError(`${name}: ${error.message}`, {
+        start: error.span.start + offset,
+        end: error.span.end + offset,
+      });
+    }
+  };
+  return rows.map((row) => Object.fromEntries(names.map((name) => [name, value(name, row)])));
 }
 
 const failed = (error: unknown) =>

@@ -206,7 +206,7 @@ The same shapes fit pages read per month (`group = "month(finished)"`), the next
 }
 ```
 
-`by` (`prefix` or `month`) says how the groups were made, and is absent without `group`. A value is `number`, `money` (one `{ currency, amount }` per currency, `amount` an exact decimal text), `date`, `text` or `none`. A formula that doesn't read, or can't be evaluated (two currencies added), is `400 invalidFormula` whose `position` is the character in the line the fault is at; an editor underlines it. `pad totals` and the MCP tool `scratchpad_totals` return the same.
+`by` (`prefix` or `month`) says how the groups were made, and is absent without `group`. A value is `number`, `money` (one `{ currency, amount }` per currency, `amount` an exact decimal text), `date`, `text` or `none`. A formula that doesn't read, or can't be evaluated (two currencies added), is `400 invalidFormula` whose `position` is the character in the line the fault is at; an editor underlines it. That line is the one `message` names first: when a total or a formula fails because of a formula it reads, `message` names each in turn (`Most: fees: …`) and `position` is where the first one reads the next. `pad totals` and the MCP tool `scratchpad_totals` return the same.
 
 `GET /api/notes` takes the same `formula` and `input` parameters and answers each note with `computed: { name: <value> }`; `sort=<formula name>` orders every match by it before the page is cut. `pad ls` and `pad totals` take `--formula` and `--input`, and `pad ls @view` brings the saved view's own `formulas` along; `scratchpad_search` and `scratchpad_totals` take `formula` and `input`.
 
