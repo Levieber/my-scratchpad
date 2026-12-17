@@ -16,8 +16,9 @@ import { t } from "@/web/lib/lang";
 import { signIn } from "@/web/lib/session";
 
 /**
- * Asks for the access token when the server says this browser isn't signed in. Nothing works without it, so it can't be dismissed: no close button, no Escape, no click
- * outside. Focus starts in the field and stays in the dialog.
+ * Asks for the access token when the server says this browser isn't signed in. Nothing works
+ * without it, so it can't be dismissed: no close button, no Escape, no click outside. Focus starts
+ * in the field and stays in the dialog.
  */
 export function TokenDialog() {
   const open = useStore(needsToken);

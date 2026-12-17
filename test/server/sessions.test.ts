@@ -64,6 +64,23 @@ describe("POST /api/session", () => {
     expect(res.headers.getSetCookie()[0]).toContain("Secure");
   });
 
+  test("is Secure on a request naming no Origin when the public URL is https", async () => {
+    const behind = await testServer({ token: TOKEN, publicUrl: "https://pad.example.com" });
+    const res = await fetch(new URL("/api/session", behind.url), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ token: TOKEN }),
+    });
+    expect(res.headers.getSetCookie()[0]).toContain("Secure");
+    await behind.stop();
+  });
+
+  test("reads no more than a token needs from someone not yet known", async () => {
+    const body = { token: TOKEN, padding: "x".repeat(20_000) };
+    const res = await call("/api/session", { method: "POST", body });
+    expect(await errorOf(res)).toEqual([400, "invalidJson"]);
+  });
+
   test("refuses a wrong token, a missing one, and another site's page", async () => {
     const post = (body: unknown, headers?: Record<string, string>) =>
       call("/api/session", { method: "POST", body, ...(headers && { headers }) });
@@ -96,6 +113,8 @@ describe("a session", () => {
     expect(days).toBeLessThanOrEqual(30);
     const bearer = await call("/api/session", { headers: { authorization: `Bearer ${TOKEN}` } });
     expect(await errorOf(bearer)).toEqual([404, "sessionNotFound"]);
+    const wrong = await as(cookie, "/api/session", { headers: { authorization: "Bearer wrong" } });
+    expect(await errorOf(wrong)).toEqual([401, "unauthorized"]);
   });
 
   test.each([

@@ -24,6 +24,9 @@ export const isToken = (given: string, token: Redacted.Redacted) => {
   return a.length === b.length && timingSafeEqual(a, b);
 };
 
+export const isBearer = (authorization: string, token: Redacted.Redacted) =>
+  authorization === `Bearer ${Redacted.value(token)}`;
+
 export const sessionCookie = (req: Request): string | undefined => req.cookies[COOKIE];
 
 /**
@@ -39,13 +42,15 @@ export const ownOrigin = (req: Request, publicUrl: string | undefined) => {
 
 const LOOPBACK = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 
-// Secure everywhere but plain http on this machine, where a browser may refuse to keep it.
-const options = (req: Request) => ({
+// Secure everywhere but plain http on this machine, where a browser may refuse to keep it. A read
+// names no Origin and a proxy may pass it on under a loopback Host, so then the public URL says
+// which scheme people use: a refreshed cookie must not lose what sign-in gave it.
+const options = (req: Request, publicUrl: string | undefined) => ({
   httpOnly: true,
   sameSite: "strict" as const,
   path: "/",
   secure:
-    req.headers["origin"]?.startsWith("https:") === true ||
+    (req.headers["origin"] ?? publicUrl)?.startsWith("https:") === true ||
     !LOOPBACK.test(req.headers["host"] ?? ""),
 });
 
@@ -53,15 +58,20 @@ export const withSessionCookie = (
   res: HttpServerResponse.HttpServerResponse,
   req: Request,
   value: string,
+  publicUrl: string | undefined,
 ) =>
   HttpServerResponse.setCookieUnsafe(res, COOKIE, value, {
-    ...options(req),
+    ...options(req, publicUrl),
     maxAge: `${SESSION_DAYS} days`,
   });
 
-export const withoutSessionCookie = (res: HttpServerResponse.HttpServerResponse, req: Request) =>
+export const withoutSessionCookie = (
+  res: HttpServerResponse.HttpServerResponse,
+  req: Request,
+  publicUrl: string | undefined,
+) =>
   HttpServerResponse.setCookieUnsafe(res, COOKIE, "", {
-    ...options(req),
+    ...options(req, publicUrl),
     maxAge: 0,
     expires: new Date(0),
   });

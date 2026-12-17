@@ -6,13 +6,13 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import type * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
-import * as Redacted from "effect/Redacted";
+import type * as Redacted from "effect/Redacted";
 
 import type { Store } from "@/server/storage/store";
 
 import { errorJson, type Failure, refuse } from "./http";
 import { redactPath } from "./observability";
-import { hashSession, ownOrigin, sessionCookie, withSessionCookie } from "./session";
+import { hashSession, isBearer, ownOrigin, sessionCookie, withSessionCookie } from "./session";
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 
@@ -51,12 +51,12 @@ export const resourceWith = (
         req.modify({ headers: Headers.set(req.headers, "x-pad-author", "human") }),
       );
       // Its expiry moved, and the cookie's moves with it.
-      return session.value.touched ? withSessionCookie(response, req, value) : response;
+      return session.value.touched ? withSessionCookie(response, req, value, publicUrl) : response;
     });
 
   const authorized = (handler: Handler, req: HttpServerRequest.HttpServerRequest) => {
     const sent = req.headers["authorization"];
-    if (!token || sent === `Bearer ${Redacted.value(token)}`) return handler;
+    if (!token || (sent !== undefined && isBearer(sent, token))) return handler;
     return sent === undefined ? signedIn(handler, req) : Effect.fail(refuse("unauthorized", 401));
   };
 

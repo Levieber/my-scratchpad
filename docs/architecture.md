@@ -36,7 +36,7 @@ Import boundaries (enforced by `test/architecture.test.ts`) and the step-by-step
 
 ## Routes
 
-`resource(path, { GET, POST, … })` (`server/resource.ts`) makes a path one route: it dispatches on the method, wraps each handler in `guard` (the bearer check and error mapping) and answers other methods with `405` and `Allow`. A path param that is a secret goes in `redactedParams`, so the request log shows `REDACTED`. The server refuses to listen on a non-loopback address without `PAD_TOKEN`.
+`resource(path, { GET, POST, … })` (`server/resource.ts`) makes a path one route: it dispatches on the method, wraps each handler in `guard` (the access check and error mapping) and answers other methods with `405` and `Allow`. A path param that is a secret goes in `redactedParams`, so the request log shows `REDACTED`. The server refuses to listen on a non-loopback address without `PAD_TOKEN`.
 
 ## Errors
 

@@ -38,7 +38,8 @@ export async function signIn(token: string) {
   } catch (e) {
     if (e instanceof Unauthorized) return t.shell.wrongToken;
     if (e instanceof Offline) return t.shell.signInOffline;
-    return refusal(e);
+    // Anything else, such as a proxy's error page, still has to be said.
+    return refusal(e) || t.shell.signInOffline;
   }
   needsToken.set(false);
   void queryClient.invalidateQueries();

@@ -1297,7 +1297,9 @@ export const openapi = {
               properties: { expires_at: { type: "string", format: "date-time" } },
             }),
           },
-          401: error("The cookie's session has ended, or there is none (unauthorized)"),
+          401: error(
+            "The cookie's session has ended or there is none, or the bearer token is wrong (unauthorized)",
+          ),
           404: error("The request carries no session, as with a bearer token (sessionNotFound)"),
         },
       },
@@ -1319,7 +1321,7 @@ export const openapi = {
             description:
               "Signed in: Set-Cookie pad_session (HttpOnly, SameSite=Strict, Secure except over http on loopback). A server without PAD_TOKEN sets none",
           },
-          400: error("token is missing (invalidBody, invalidJson)"),
+          400: error("token is missing, or the body is over 16 KiB (invalidBody, invalidJson)"),
           401: error("Not this server's token (unauthorized)"),
           403: error("Sent by another site's page (forbidden)"),
           415: unsupportedMediaType(["application/json"]),

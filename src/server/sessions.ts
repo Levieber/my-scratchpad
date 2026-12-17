@@ -1,5 +1,7 @@
 // Signing a browser in and out, and the sessions signed in.
+import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
+import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import type * as Redacted from "effect/Redacted";
@@ -13,6 +15,7 @@ import { json, noContent, readJson, refuse, routeId } from "./http";
 import type { resourceWith } from "./resource";
 import {
   hashSession,
+  isBearer,
   isToken,
   mintSession,
   ownOrigin,
@@ -34,6 +37,9 @@ const describe = (row: SessionRow, currentId: string | undefined): Session => ({
 });
 
 const NO_STORE = { "cache-control": "no-store" };
+
+// Signing in is read before anyone is known, so it takes no more than a token needs.
+const MAX_SIGN_IN = ByteSize.kibibytes(16);
 
 export const sessionRoutes = (
   resource: ReturnType<typeof resourceWith>,
@@ -59,20 +65,28 @@ export const sessionRoutes = (
       {
         GET: Effect.gen(function* () {
           const req = yield* request;
-          const session = yield* current;
-          // Asked with the token, or of a server that has none: signed in to nothing.
-          if (!session)
-            return yield* !token || req.headers["authorization"]
-              ? refuse("sessionNotFound", 404)
+          const sent = req.headers["authorization"];
+          // Asked with the token, or of a server that has none: signed in to nothing. As on every
+          // route, a request that sends Authorization is judged by it alone.
+          if (!token || sent !== undefined)
+            return yield* !token || isBearer(sent!, token)
+              ? refuse("sessionNotFound", 404, "This request carries no session")
               : refuse("unauthorized", 401);
-          return json({ expires_at: expiresAt(session.last_used_at) }, 200, NO_STORE);
+          const value = sessionCookie(req);
+          const session = yield* current;
+          if (!value || !session) return yield* refuse("unauthorized", 401);
+          const response = json({ expires_at: expiresAt(session.last_used_at) }, 200, NO_STORE);
+          // Asking is a use too: the cookie's expiry moves with the session's.
+          return session.touched ? withSessionCookie(response, req, value, publicUrl) : response;
         }),
         POST: Effect.gen(function* () {
           const req = yield* request;
           // Another site's page must not sign this browser in, to a server of its choosing.
           if (req.headers["origin"] !== undefined && !ownOrigin(req, publicUrl))
             return yield* refuse("forbidden", 403);
-          const body = yield* readJson(req);
+          const body = yield* readJson(req).pipe(
+            Effect.provideService(HttpIncomingMessage.MaxBodySize, MAX_SIGN_IN),
+          );
           const given = isObject(body) ? body["token"] : undefined;
           if (typeof given !== "string")
             return yield* refuse("invalidBody", 400, "token must be a string");
@@ -83,14 +97,14 @@ export const sessionRoutes = (
             hashSession(value, token),
             (req.headers["user-agent"] ?? "").slice(0, 300),
           );
-          return withSessionCookie(noContent, req, value);
+          return withSessionCookie(noContent, req, value, publicUrl);
         }),
         DELETE: Effect.gen(function* () {
           const req = yield* request;
           const value = sessionCookie(req);
           if (value && !ownOrigin(req, publicUrl)) return yield* refuse("forbidden", 403);
           if (token && value) yield* store.endSession(hashSession(value, token));
-          return withoutSessionCookie(noContent, req);
+          return withoutSessionCookie(noContent, req, publicUrl);
         }),
       },
       { auth: false },
