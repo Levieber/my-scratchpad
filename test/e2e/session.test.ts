@@ -305,6 +305,35 @@ describeE2E("signing in", () => {
       );
     });
 
+  test("signing in waits for a request still unanswered", async () => {
+    const page = await signedIn();
+    // The next list of notes answers only when released, and every sign-in sent is counted.
+    await page.evaluate(() => {
+      const real = window.fetch.bind(window);
+      const held = Promise.withResolvers<void>();
+      const seen = { held: false, signIns: 0, release: held.resolve };
+      Object.assign(window, { seen });
+      window.fetch = (async (input: string, init?: RequestInit) => {
+        if (input === "/api/session" && init?.method === "POST") seen.signIns++;
+        if (!seen.held && input.startsWith("/api/notes")) {
+          seen.held = true;
+          await held.promise;
+        }
+        return real(input, init);
+      }) as typeof fetch;
+    });
+    await eventually(async () => expect(await page.evaluate("window.seen.held")).toBe(true));
+    await page.context().clearCookies();
+    await screen(page).waitFor();
+    await screen(page).getByLabel("Access token").fill(TOKEN);
+    await screen(page).getByRole("button", { name: "Sign in" }).click();
+    await Bun.sleep(300);
+    expect(await page.evaluate("window.seen.signIns")).toBe(0);
+    await page.evaluate("window.seen.release()");
+    await screen(page).waitFor({ state: "detached" });
+    expect(await page.evaluate("window.seen.signIns")).toBe(1);
+  });
+
   test("going Back at the sign-in screen opens what the address then names", async () => {
     await app.api.create({ title: "Left behind" });
     const page = await signedIn();

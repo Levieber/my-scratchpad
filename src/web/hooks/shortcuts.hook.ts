@@ -24,9 +24,11 @@ export function useShortcuts() {
       }
     };
     // Only the outbox write: a request started now may never finish, and the next visit sends it.
+    // A phone closing a tab may fire only `pagehide`.
     const onUnload = () => keepTyped();
     document.addEventListener("keydown", onKey);
     window.addEventListener("beforeunload", onUnload);
+    window.addEventListener("pagehide", onUnload);
 
     const p = new URLSearchParams(location.search);
     const shared = [p.get("title"), p.get("text"), p.get("url")].filter(Boolean).join("\n");
@@ -37,6 +39,7 @@ export function useShortcuts() {
     return () => {
       document.removeEventListener("keydown", onKey);
       window.removeEventListener("beforeunload", onUnload);
+      window.removeEventListener("pagehide", onUnload);
     };
   }, []);
 }
