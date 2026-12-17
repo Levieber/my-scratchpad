@@ -67,7 +67,7 @@ Agents attribute their writes with `X-Pad-Author: <name>`.
 
 ## Signing in from a browser
 
-The PWA asks for the token once, trades it for a session cookie no script on the page can read, and doesn't keep the token. A browser stays signed in until it goes 30 days without use; Settings › Signed-in devices lists them and signs any out.
+The PWA asks for the token once, trades it for a session cookie no script on the page can read, and doesn't keep the token. A browser that isn't signed in gets a sign-in screen at whatever address it opened, and asks the server for nothing until it is. A browser stays signed in until it goes 30 days without use; Settings › Signed-in devices lists them and signs any out.
 
 ## Change the token
 

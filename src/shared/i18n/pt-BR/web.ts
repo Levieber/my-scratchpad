@@ -180,6 +180,7 @@ export const web: typeof en = {
     accessTokenNeeded:
       "Este scratchpad pede o token de acesso para entrar. O navegador não o guarda.",
     signIn: "Entrar",
+    signInTitle: "Entrar no Scratchpad",
     wrongToken: "Esse não é o token de acesso deste servidor.",
     signInOffline: "Não foi possível falar com o servidor. Tente quando estiver online.",
     otherVersion: (server) => `O servidor roda outra versão (${server}): recarregue para usá-la.`,

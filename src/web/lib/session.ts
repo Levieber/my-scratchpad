@@ -4,9 +4,10 @@ import { newId } from "@/shared/ids";
 import { api, Offline, Unauthorized } from "@/web/lib/api";
 import { editorModes } from "@/web/lib/editor-prefs";
 import { EditorSession } from "@/web/lib/editor-session";
-import { needsToken, refusal } from "@/web/lib/failures";
+import { refusal } from "@/web/lib/failures";
 import { t } from "@/web/lib/lang";
-import { queryClient, refetchNotes, settle } from "@/web/lib/queries";
+import { refetchNotes, settle } from "@/web/lib/queries";
+import { authState } from "@/web/lib/session-gate";
 import { outbox, syncer } from "@/web/lib/storage";
 
 syncer.onSettled(settle);
@@ -17,7 +18,6 @@ export const session = new EditorSession({
   newId,
   modes: editorModes,
   onSynced: (result) => {
-    if (result.status === "unauthorized") needsToken.set(true);
     if (result.status === "done" || result.status === "error") void refetchNotes();
   },
 });
@@ -28,10 +28,13 @@ try {
   localStorage.removeItem("pad-token");
 } catch {}
 
-/**
- * Signs in with the token the person typed, then asks and sends again everything refused for want
- * of it. Answers why it couldn't, worded for them, or null.
- */
+// The sign-in screen takes the editor's place: what was typed and not yet saved goes to the
+// outbox first, where it waits for the sign-in.
+authState.subscribe(() => {
+  if (authState.get() === "out") session.commit();
+});
+
+/** Signs in with the token the person typed. Answers why it couldn't, worded for them, or null. */
 export async function signIn(token: string) {
   try {
     await api.signIn(token);
@@ -41,8 +44,5 @@ export async function signIn(token: string) {
     // Anything else, such as a proxy's error page, still has to be said.
     return refusal(e) || t.shell.signInOffline;
   }
-  needsToken.set(false);
-  void queryClient.invalidateQueries();
-  void session.sync();
   return null;
 }

@@ -1,4 +1,4 @@
-import { type ComponentProps, createContext, use } from "react";
+import type { ComponentProps } from "react";
 
 import {
   Dialog as BaseDialog,
@@ -9,46 +9,19 @@ import {
   DialogTitle as BaseDialogTitle,
 } from "@/web/components/ui/dialog";
 
-const DialogDismissible = createContext(true);
-
-export type DialogProps = Omit<
-  ComponentProps<typeof BaseDialog>,
-  "disablePointerDismissal" | "onOpenChange"
-> & {
+export type DialogProps = Omit<ComponentProps<typeof BaseDialog>, "onOpenChange"> & {
   onOpenChange?: ((open: boolean) => void) | undefined;
-  /** False for blocking dialogs (e.g. access token) that cannot be escaped or closed outside. */
-  dismissible?: boolean | undefined;
 };
 
-/** A modal dialog wrapping Base UI's dismissal options behind one `dismissible` prop. */
-export function Dialog({ dismissible = true, onOpenChange, children, ...props }: DialogProps) {
+/** A modal dialog: `onOpenChange` is told only whether it is open. */
+export function Dialog({ onOpenChange, ...props }: DialogProps) {
   return (
-    <DialogDismissible value={dismissible}>
-      <BaseDialog
-        disablePointerDismissal={!dismissible}
-        onOpenChange={
-          dismissible ? (onOpenChange ? (next) => onOpenChange(next) : undefined) : () => {}
-        }
-        {...props}
-      >
-        {children}
-      </BaseDialog>
-    </DialogDismissible>
+    <BaseDialog onOpenChange={onOpenChange ? (next) => onOpenChange(next) : undefined} {...props} />
   );
 }
 
-export function DialogContent({
-  showCloseButton,
-  ...props
-}: ComponentProps<typeof BaseDialogContent>) {
-  const dismissible = use(DialogDismissible);
-  return (
-    <BaseDialogContent
-      data-slot="pad-dialog-content"
-      showCloseButton={showCloseButton ?? dismissible}
-      {...props}
-    />
-  );
+export function DialogContent(props: ComponentProps<typeof BaseDialogContent>) {
+  return <BaseDialogContent data-slot="pad-dialog-content" {...props} />;
 }
 
 export function DialogHeader(props: ComponentProps<typeof BaseDialogHeader>) {

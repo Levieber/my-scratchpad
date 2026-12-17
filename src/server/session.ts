@@ -6,7 +6,7 @@ import type * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Redacted from "effect/Redacted";
 
-import { SESSION_DAYS } from "@/shared/sessions";
+import { SESSION_DAYS, SIGNED_IN_COOKIE } from "@/shared/sessions";
 
 type Request = HttpServerRequest.HttpServerRequest;
 
@@ -45,33 +45,62 @@ const LOOPBACK = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 // Secure everywhere but plain http on this machine, where a browser may refuse to keep it. A read
 // names no Origin and a proxy may pass it on under a loopback Host, so then the public URL says
 // which scheme people use: a refreshed cookie must not lose what sign-in gave it.
-const options = (req: Request, publicUrl: string | undefined) => ({
-  httpOnly: true,
+const options = (
+  origin: string | undefined,
+  host: string | undefined,
+  publicUrl: string | undefined,
+) => ({
   sameSite: "strict" as const,
   path: "/",
-  secure:
-    (req.headers["origin"] ?? publicUrl)?.startsWith("https:") === true ||
-    !LOOPBACK.test(req.headers["host"] ?? ""),
+  secure: (origin ?? publicUrl)?.startsWith("https:") === true || !LOOPBACK.test(host ?? ""),
 });
+
+const LASTS = { maxAge: `${SESSION_DAYS} days` } as const;
+const ENDED = { maxAge: 0, expires: new Date(0) } as const;
+
+/** The session's cookie and, beside it, the marker the page reads (shared/sessions.ts). */
+const withCookies = (
+  res: HttpServerResponse.HttpServerResponse,
+  req: Request,
+  publicUrl: string | undefined,
+  [session, marker]: [string, string],
+  expiry: typeof LASTS | typeof ENDED,
+) => {
+  const attributes = {
+    ...options(req.headers["origin"], req.headers["host"], publicUrl),
+    ...expiry,
+  };
+  return HttpServerResponse.setCookieUnsafe(
+    HttpServerResponse.setCookieUnsafe(res, COOKIE, session, { ...attributes, httpOnly: true }),
+    SIGNED_IN_COOKIE,
+    marker,
+    attributes,
+  );
+};
 
 export const withSessionCookie = (
   res: HttpServerResponse.HttpServerResponse,
   req: Request,
   value: string,
   publicUrl: string | undefined,
-) =>
-  HttpServerResponse.setCookieUnsafe(res, COOKIE, value, {
-    ...options(req, publicUrl),
-    maxAge: `${SESSION_DAYS} days`,
-  });
+) => withCookies(res, req, publicUrl, [value, "1"], LASTS);
 
 export const withoutSessionCookie = (
   res: HttpServerResponse.HttpServerResponse,
   req: Request,
   publicUrl: string | undefined,
-) =>
-  HttpServerResponse.setCookieUnsafe(res, COOKIE, "", {
-    ...options(req, publicUrl),
-    maxAge: 0,
-    expires: new Date(0),
-  });
+) => withCookies(res, req, publicUrl, ["", ""], ENDED);
+
+/**
+ * The marker for a page asked with a session and none, such as by a browser signed in before there
+ * was one: its `Set-Cookie`, or undefined. The session isn't checked here; a dead one is refused
+ * by the first request the app makes, which takes both cookies away.
+ */
+export const missingMarker = (headers: Headers, publicUrl: string | undefined) => {
+  const cookies = new Bun.CookieMap(headers.get("cookie") ?? "");
+  if (!cookies.get(COOKIE) || cookies.has(SIGNED_IN_COOKIE)) return undefined;
+  return new Bun.Cookie(SIGNED_IN_COOKIE, "1", {
+    ...options(headers.get("origin") ?? undefined, headers.get("host") ?? undefined, publicUrl),
+    maxAge: SESSION_DAYS * 24 * 60 * 60,
+  }).serialize();
+};

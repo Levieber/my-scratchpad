@@ -69,7 +69,7 @@ The PWA signs in with a session cookie, so no script on its pages can read a cre
 
 | Feature                  | API                         | PWA                             | `pad`                                   | MCP                                                |
 | ------------------------ | --------------------------- | ------------------------------- | --------------------------------------- | -------------------------------------------------- |
-| Sign in                  | `POST /api/session`         | the sign-in dialog              | **No**: `pad login` keeps the token     | **No**: it is configured with the token            |
+| Sign in                  | `POST /api/session`         | the sign-in screen              | **No**: `pad login` keeps the token     | **No**: it is configured with the token            |
 | When the session expires | `GET /api/session`          | **No**: a `401` asks to sign in | **No**: it has no session               | **No**: it has no session                          |
 | Sign out                 | `DELETE /api/session`       | Settings › Signed-in devices    | **No**: it has no session               | **No**: it has no session                          |
 | List signed-in devices   | `GET /api/sessions`         | Settings › Signed-in devices    | **No**: managed from a signed-in device | **No**: who is signed in is the person's to manage |

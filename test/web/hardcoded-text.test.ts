@@ -29,7 +29,7 @@ const SAME_EVERYWHERE: Record<string, string[]> = {
     "Windows",
     "Linux",
   ],
-  "src/web/components/shell/token-dialog.tsx": ["PAD_TOKEN"],
+  "src/web/components/shell/sign-in-screen.tsx": ["PAD_TOKEN", "Scratchpad"],
   "src/web/components/workspace/app-rail.tsx": ["Scratchpad", "API"],
   // Each language by its own name.
   "src/web/components/settings/language-section.tsx": ["English", "Português (Brasil)"],

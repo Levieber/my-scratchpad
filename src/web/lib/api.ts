@@ -32,7 +32,6 @@ import type { Trash } from "@/shared/trash";
 import { ifMatchHeader } from "@/shared/versions";
 import { ApiError, Offline, Unauthorized } from "@/web/lib/api-error";
 import { historyPath, type ListArgs, listPath, params, totalsPath } from "@/web/lib/api-query";
-import { forgetCached } from "@/web/lib/offline-cache";
 import { gate, throughGate } from "@/web/lib/session-gate";
 import { timeZone } from "@/web/lib/time-zone";
 import { exportPath } from "@/web/lib/transfer";
@@ -97,11 +96,7 @@ async function req<T>(
   const cached = res.headers.has("x-pad-offline");
   report(!cached);
   if (cached && !res.ok) throw new Offline();
-  if (res.status === 401) {
-    // Signed out, expired or revoked: what this device kept to read offline goes too.
-    void forgetCached();
-    throw new Unauthorized();
-  }
+  if (res.status === 401) throw new Unauthorized();
   if (res.status === 204) return undefined as T;
   const data = await res.json();
   if (!res.ok) {
@@ -115,10 +110,7 @@ export { params };
 
 export const api = {
   /** Trades the token for a session cookie, which the page can't read. */
-  signIn: async (token: string) => {
-    await req<void>("POST", "/api/session", { token });
-    gate.signedIn();
-  },
+  signIn: (token: string) => req<void>("POST", "/api/session", { token }),
   signOut: async () => {
     await req<void>("DELETE", "/api/session");
     gate.signedOut();

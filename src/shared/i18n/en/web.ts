@@ -181,6 +181,7 @@ export const web = {
     accessTokenNeeded:
       "This scratchpad requires its access token to sign in. The browser doesn't keep it.",
     signIn: "Sign in",
+    signInTitle: "Sign in to Scratchpad",
     wrongToken: "That isn't this server's access token.",
     signInOffline: "Can't reach the server. Try again when you're online.",
     otherVersion: (server: string) =>

@@ -1,7 +1,8 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { api, type Session } from "@/web/lib/api";
-import { handle, needsToken } from "@/web/lib/failures";
+import { authHint } from "@/web/lib/auth-hint";
+import { handle } from "@/web/lib/failures";
 import { forgetCached } from "@/web/lib/offline-cache";
 import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
 
@@ -11,6 +12,8 @@ export function useSessions() {
     queryKey: keys.sessions,
     queryFn: api.sessions,
     refetchInterval: POLL_MS,
+    // A server that asks for no token has no devices to list.
+    enabled: authHint() !== "none",
   });
   const signOut = useMutation({
     mutationFn: async (session: Session) => {
@@ -20,8 +23,7 @@ export function useSessions() {
       }
       await api.signOut();
       await forgetCached();
-      // What is on screen was read signed in. Edits still waiting stay in the outbox.
-      needsToken.set(true);
+      // What was on screen was read signed in. Edits still waiting stay in the outbox.
       void queryClient.resetQueries();
     },
     onError: handle,

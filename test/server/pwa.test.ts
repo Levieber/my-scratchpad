@@ -264,7 +264,7 @@ describe("a prebuilt PWA", () => {
   test("every page's address serves the built page, under the policy, prefetching what loads later", async () => {
     // The lazy chunks only: fetched when the browser is idle, not run, so they cost no memory
     // until used and the service worker has them offline. What the entry imports loads anyway.
-    const page = `${HEAD}<link rel="prefetch" crossorigin href="/chunk-b2b2.js"><link rel="prefetch" crossorigin href="/chunk-c3c3.js"></head><body><div id="root"></div></body></html>`;
+    const page = `${HEAD}<meta name="pad-auth" content="none"><link rel="prefetch" crossorigin href="/chunk-b2b2.js"><link rel="prefetch" crossorigin href="/chunk-c3c3.js"></head><body><div id="root"></div></body></html>`;
     for (const path of Object.values(PAGES)) {
       const res = await fetchPrebuilt(path);
       expect([path, res.status, res.headers.get("content-type")]).toEqual([
