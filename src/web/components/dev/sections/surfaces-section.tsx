@@ -123,6 +123,9 @@ export function SurfacesSection() {
 
         <ShowcaseCard title="Rail tree & tokens" note="RailGroup, RailBranch, RailMore, palette">
           <div className="flex flex-col gap-2 rounded-lg border border-border bg-rail p-2">
+            <RailGroup label="Not read yet" count={undefined} open onOpenChange={() => {}}>
+              <Loading className="px-2 py-1" />
+            </RailGroup>
             <RailGroup label="Sample pages" count={3} open={groupOpen} onOpenChange={setGroupOpen}>
               <RailItem
                 href="#surfaces"

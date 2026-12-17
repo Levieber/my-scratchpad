@@ -91,6 +91,13 @@ describeE2E("loading", () => {
     await notes(page).getByText("No matches.").waitFor();
     await hold(context);
     await page.getByRole("combobox", { name: /Search/ }).fill("other");
+    await eventually(() => expect(new URL(page.url()).searchParams.get("q")).toBe("other"));
+    // A search has its own layout: the board is chosen for this one too.
+    await page
+      .getByRole("radiogroup", { name: "Layout" })
+      .getByRole("radio", { name: "Board" })
+      .click();
+    await page.locator("[data-slot=pad-board]").waitFor();
     await loadingIn(page, notes(page)).waitFor();
     expect(await page.locator("[data-slot=pad-board] .tabular-nums").count()).toBe(0);
   });
@@ -197,12 +204,18 @@ describeE2E("loading after signing in", () => {
     const page = await context.newPage();
     await page.goto("/");
     await signIn(page);
+    // Every first read answered before the revoke, so the gate stays open until the reload's.
+    const recent = page.getByRole("region", { name: "Recent" });
+    await recent.getByText("No notes yet.").waitFor();
+    await page.waitForLoadState("networkidle");
     for (const { id } of await app.call<{ id: string }[]>("GET", "/api/sessions"))
       await app.call("DELETE", `/api/sessions/${id}`);
     // The reload's reads wait for their 401; the watcher starts over with the page.
     const release = await hold(context);
+    // Still marked signed in, so the reload mounts the app and not the sign-in screen.
+    expect((await context.cookies()).map((c) => c.name)).toContain("pad_signed_in");
     await page.reload();
-    await loadingIn(page).waitFor();
+    await loadingIn(page, recent).waitFor();
     expect(await claims(page)).toEqual([]);
     release();
     await screen(page).waitFor();
