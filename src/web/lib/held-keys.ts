@@ -5,7 +5,11 @@
 // opens a frame later) until focus has gone somewhere, keys are held, then replayed in order where
 // focus landed.
 
-/** Long enough for any frame; if focus never moves, the keys go back to where they were. */
+/**
+ * How long focus has to move before the keys go back to where they were. Time alone doesn't say it
+ * never will: it moves on a frame, and a busy machine runs timers while frames stall, so frames are
+ * waited for too.
+ */
 const GIVE_UP_MS = 1_000;
 
 type Key = { type: string; init: KeyboardEventInit };
@@ -18,6 +22,12 @@ const replayed = new WeakSet<Event>();
 let waiting = false;
 let draining = false;
 let giveUp: ReturnType<typeof setTimeout> | undefined;
+let lastFrame = 0;
+
+function cancelGiveUp() {
+  clearTimeout(giveUp);
+  cancelAnimationFrame(lastFrame);
+}
 
 const initOf = (e: KeyboardEvent): KeyboardEventInit => ({
   key: e.key,
@@ -48,7 +58,7 @@ function hold(e: KeyboardEvent) {
 function focusMoved() {
   if (!waiting) return;
   waiting = false;
-  clearTimeout(giveUp);
+  cancelGiveUp();
   // Not inside the focusin itself: the menu handles that focus first (its highlighted item), and
   // a key replayed before then is ignored.
   setTimeout(() => void drain());
@@ -82,6 +92,11 @@ export function holdKeysUntilFocusMoves() {
     document.addEventListener("focusin", focusMoved, true);
   }
   waiting = true;
-  clearTimeout(giveUp);
-  giveUp = setTimeout(focusMoved, GIVE_UP_MS);
+  cancelGiveUp();
+  // Two frames: the one the menu moves focus on, asked for before these, and one to spare.
+  giveUp = setTimeout(() => {
+    lastFrame = requestAnimationFrame(() => {
+      lastFrame = requestAnimationFrame(focusMoved);
+    });
+  }, GIVE_UP_MS);
 }
