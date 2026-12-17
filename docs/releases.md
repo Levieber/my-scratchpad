@@ -12,6 +12,23 @@ A release is a version number, a changelog entry and `pad` for four systems, pub
 
 A run that fails after step 3 leaves the draft: fix the cause and run the workflow again from the Actions tab (_Run workflow_, with the tag).
 
+## Release notes beyond the title
+
+The changelog line is the pull request's title. When that isn't enough, because someone upgrading has to do something, the description has a `## Release note` section holding a block that release-please reads **instead of** the title and description:
+
+```
+BEGIN_COMMIT_OVERRIDE
+feat(web)!: <the title>
+
+BREAKING CHANGE: <what changes for whoever upgrades, and what they have to do>
+END_COMMIT_OVERRIDE
+```
+
+- The first line repeats the title, `!` included, since it replaces it.
+- The `BREAKING CHANGE:` text is listed under **BREAKING CHANGES**. A change that breaks nothing has no use for the block.
+- Write the two marker words nowhere else in a description: release-please takes what is between them, wherever they are.
+- A plain footer would have to end the description, where the screenshots are.
+
 ## When to cut a release
 
 Because Railway deploys on every merge to `main`, a release is for `pad` binary users (`pad update`), self-hosters reading `CHANGELOG.md`, and marking a known-good version. Cut a release (merge the open release PR) when:

@@ -82,6 +82,7 @@ How an issue becomes one squashed commit on `main` (which deploys to Railway). F
       - `## Notes` — decisions taken while building and why, known design limits, what the review fixed, and whether to merge the release PR once this lands ([docs/releases.md](../../../docs/releases.md#when-to-cut-a-release)) — never merge or auto-merge the release PR yourself.
       - `## Design audit` — causes checked from `design-audit`, sizes verified, busy workspace status; or `none`.
       - `## Risk` — required if `risky-change` applies.
+      - `## Release note` — only when readers of the changelog must be told more than the title says (upgrade steps, a breaking change): the commit override block of [docs/releases.md](../../../docs/releases.md#release-notes-beyond-the-title). Leave the section out otherwise.
       - `## Tooling` — always required: check times (local and CI), flaky tests met (fixed/filed or `none`), type/lint findings (real bug vs noise), setup/loop friction (file an issue via `create-issue` for any problem and link it).
       - `## Screenshots` — tables from `bun run pr:assets` placed **last**; or `none`.
 
