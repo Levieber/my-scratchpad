@@ -31,6 +31,17 @@ const readable = (page: Page) =>
     return JSON.stringify(found);
   });
 
+/** The requests from here on that only a signed-in browser may make. */
+const authenticated = (page: Page) => {
+  const paths: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith("/api/") && !["/api/health", "/api/session"].includes(pathname))
+      paths.push(pathname);
+  });
+  return paths;
+};
+
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Access token" });
 
 async function signIn(page: Page, token: string) {
@@ -46,6 +57,45 @@ describeE2E("signing in", () => {
     await signIn(page, TOKEN);
     await dialog(page).waitFor({ state: "hidden" });
     expect(await readable(page)).not.toContain(TOKEN);
+  });
+
+  test("signed out, the page asks only whether it is signed in, once", async () => {
+    const context = await app.context();
+    const page = await context.newPage();
+    const asked = authenticated(page);
+    await page.goto("/notes");
+    await dialog(page).waitFor();
+    // Past a poll (lib/queries.ts POLL_MS).
+    await page.waitForTimeout(6_000);
+    expect(asked).toEqual(["/api/sessions"]);
+  });
+
+  test("a revoked session stops the polls until the page signs in again", async () => {
+    const page = await app.open();
+    await signIn(page, TOKEN);
+    await dialog(page).waitFor({ state: "hidden" });
+    for (const { id } of await app.call<{ id: string }[]>("GET", "/api/sessions"))
+      await app.call("DELETE", `/api/sessions/${id}`);
+    await dialog(page).waitFor();
+    const asked = authenticated(page);
+    await page.waitForTimeout(6_000);
+    expect(asked).toEqual([]);
+  });
+
+  test("a shared page asks for nothing but what was shared", async () => {
+    const note = await app.api.create({ title: "Seen", body: "x", tags: ["seen"] });
+    const views = ["list", "grid", "table", "board"]
+      .map((layout) => `\`\`\`pad-view\nquery = "#seen"\nlayout = "${layout}"\n\`\`\``)
+      .join("\n\n");
+    const host = await app.api.create({ title: "Public", body: views });
+    await app.api.share(note.id);
+    const { share } = await app.api.share(host.id);
+    const page = await (await app.context()).newPage();
+    const asked = authenticated(page);
+    await page.goto(new URL(share.path, app.server.url).href);
+    await page.getByRole("link", { name: "Seen" }).first().waitFor();
+    await page.waitForTimeout(1_000);
+    expect(asked.filter((path) => !path.startsWith("/api/shared/"))).toEqual([]);
   });
 
   test("a wrong token is refused and the right one survives a reload", async () => {

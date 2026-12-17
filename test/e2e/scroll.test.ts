@@ -94,7 +94,7 @@ describeE2E("scrolling", () => {
       body: `${paragraphs.join("\n\n")}\n\nSee [[Missing from revision]] at the end.`,
     });
     const page = await app.open(1280, `/?note=${note.id}`);
-    await page.getByRole("button", { name: "History" }).click();
+    await page.getByRole("button", { name: "History", exact: true }).click();
     await page.getByRole("tab", { name: "Read" }).click();
     await page.getByText("Revision line 1.").waitFor();
     await eventually(async () => {
