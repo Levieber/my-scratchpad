@@ -16,6 +16,7 @@ import { dirname, join } from "node:path";
 import type { Server } from "bun";
 
 import { DEV_PAGES, PAGES, SHARE_PAGE } from "@/shared/pages";
+import { AUTH_META, type AuthHint } from "@/shared/sessions";
 import homepage from "@/web/index.html";
 
 const POLICY = {
@@ -53,6 +54,15 @@ const HASHED = { "cache-control": "public, max-age=31536000, immutable" };
 // A shared note's page carries its token in its address: no link on it tells another site where
 // it came from, and no search engine lists it, whoever posted the link where.
 const SHARED = { "referrer-policy": "no-referrer", "x-robots-tag": "noindex, nofollow" };
+
+/** Who the pages are served to: whether the server asks for a token. */
+type Auth = { token: boolean };
+
+// Says nothing of who asks: the service worker keeps one page for everyone (public/sw.js).
+const hinted = (html: string, { token }: Auth, more = "") => {
+  const hint: AuthHint = token ? "required" : "none";
+  return html.replace("</head>", `<meta name="${AUTH_META}" content="${hint}">${more}</head>`);
+};
 
 /** The app as Bun built it ahead of time, when this is an executable (`files` exists only then). */
 const EMBEDDED = homepage.files ? dirname(homepage.index) : undefined;
@@ -95,10 +105,10 @@ function builtFiles(dir: string, html: string) {
  * fetches them when idle without running them, so they cost no memory until used, and the service
  * worker, which caches at run time only (public/sw.js), still has them once the device is offline.
  */
-function builtRoutes(dir: string, html: string, csp: string) {
+function builtRoutes(dir: string, html: string, csp: string, auth: Auth) {
   const { served, lazy } = builtFiles(dir, html);
   const prefetch = lazy.map((name) => `<link rel="prefetch" crossorigin href="/${name}">`).join("");
-  const body = html.replace("</head>", `${prefetch}</head>`);
+  const body = hinted(html, auth, prefetch);
   const page =
     (extra: Record<string, string> = {}) =>
     () =>
@@ -127,21 +137,24 @@ function builtRoutes(dir: string, html: string, csp: string) {
  * it carries; otherwise the bundle at its own address, and each page's address serving it with
  * the policy. A shared note's page (shared/pages.ts) is the same document, which shows only it.
  */
-export function pageRoutes(development: boolean, prebuilt?: string) {
+export function pageRoutes(development: boolean, prebuilt: string | undefined, auth: Auth) {
   const csp = contentSecurityPolicy(development);
   if (prebuilt)
-    return builtRoutes(prebuilt, readFileSync(join(prebuilt, "index.html"), "utf8"), csp);
-  if (EMBEDDED) return builtRoutes(EMBEDDED, readFileSync(homepage.index, "utf8"), csp);
+    return builtRoutes(prebuilt, readFileSync(join(prebuilt, "index.html"), "utf8"), csp, auth);
+  if (EMBEDDED) return builtRoutes(EMBEDDED, readFileSync(homepage.index, "utf8"), csp, auth);
   const bundle = `/_app/${crypto.randomUUID()}`;
   // Only the server's address is read, so any Bun server will do.
   const page =
     (extra: Record<string, string> = {}) =>
-    async (_: Request, server: Pick<Server<unknown>, "url">) => {
+    async (_req: Request, server: Pick<Server<unknown>, "url">) => {
       const res = await fetch(new URL(bundle, server.url));
       const headers = new Headers(res.headers);
+      // They describe the bundle's body, which the hint changes.
+      headers.delete("content-length");
+      headers.delete("etag");
       headers.set("content-security-policy", csp);
       for (const [name, value] of Object.entries(extra)) headers.set(name, value);
-      return new Response(res.body, { status: res.status, headers });
+      return new Response(hinted(await res.text(), auth), { status: res.status, headers });
     };
   // Dev workbench routes are served only by the dev server, never in production or prebuilt bundles.
   const devRoutes =

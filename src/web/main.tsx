@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { devRouteOf, shareTokenOf } from "@/shared/pages";
 import { lang } from "@/web/lib/lang";
 import { queryClient } from "@/web/lib/queries";
+import { startAuth } from "@/web/lib/session-gate";
 import { startTheme } from "@/web/lib/theme";
 
 import { App } from "./app";
@@ -42,6 +43,7 @@ for (const [rel, href] of [
 // Before the first render, so a chosen theme paints from the start.
 startTheme();
 document.documentElement.lang = lang;
+startAuth();
 
 createRoot(document.getElementById("root")!).render(
   dev && DevWorkbench ? (

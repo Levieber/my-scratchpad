@@ -74,6 +74,8 @@ export const sessionRoutes = (
               : refuse("unauthorized", 401);
           const value = sessionCookie(req);
           const session = yield* current;
+          // A refusal sets no cookie, here as on every route: one that arrives after a later
+          // sign-in would take the new session's.
           if (!value || !session) return yield* refuse("unauthorized", 401);
           const response = json({ expires_at: expiresAt(session.last_used_at) }, 200, NO_STORE);
           // Asking is a use too: the cookie's expiry moves with the session's.

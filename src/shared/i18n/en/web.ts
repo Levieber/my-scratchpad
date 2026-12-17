@@ -181,6 +181,11 @@ export const web = {
     accessTokenNeeded:
       "This scratchpad requires its access token to sign in. The browser doesn't keep it.",
     signIn: "Sign in",
+    signInTitle: "Sign in to Scratchpad",
+    bannerTagline: "Notes you share with your AI agents.",
+    bannerNotes: "Markdown notes, each with its history",
+    bannerAgents: "Agents read and write them with pad and MCP",
+    bannerOffline: "Edits made offline are sent when you're back",
     wrongToken: "That isn't this server's access token.",
     signInOffline: "Can't reach the server. Try again when you're online.",
     otherVersion: (server: string) =>

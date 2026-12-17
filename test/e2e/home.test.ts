@@ -152,7 +152,10 @@ describeE2E("Home and Spaces hub", () => {
     await page.getByRole("heading", { level: 1, name: "Home" }).waitFor();
     await recentSection.getByRole("button", { name: post.title, exact: true }).click();
     await page.getByPlaceholder("Title").waitFor();
-    expect(await page.getByPlaceholder("Title").inputValue()).toBe(post.title);
+    // The field is the previous note's until the clicked one has been read.
+    await eventually(async () =>
+      expect(await page.getByPlaceholder("Title").inputValue()).toBe(post.title),
+    );
 
     // /notes opens All notes directly and marks All notes current in rail.
     await page.goto("/notes");

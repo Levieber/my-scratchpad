@@ -1319,7 +1319,7 @@ export const openapi = {
         responses: {
           204: {
             description:
-              "Signed in: Set-Cookie pad_session (HttpOnly, SameSite=Strict, Secure except over http on loopback). A server without PAD_TOKEN sets none",
+              "Signed in: Set-Cookie pad_session (HttpOnly, SameSite=Strict, Secure except over http on loopback), and beside it pad_signed_in, readable by the page, another for each sign-in and proof of nothing. A server without PAD_TOKEN sets none",
           },
           400: error("token is missing, or the body is over 16 KiB (invalidBody, invalidJson)"),
           401: error("Not this server's token (unauthorized)"),
@@ -1329,7 +1329,7 @@ export const openapi = {
       },
       delete: {
         operationId: "signOut",
-        summary: "Sign out: ends the cookie's session and clears the cookie",
+        summary: "Sign out: ends the cookie's session and clears pad_session and pad_signed_in",
         security: [{ session: [] }, {}],
         responses: {
           204: { description: "Signed out (or already was)" },

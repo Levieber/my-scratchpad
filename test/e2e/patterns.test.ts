@@ -116,19 +116,6 @@ describeE2E("WAI-ARIA patterns", () => {
     }
   });
 
-  test("the token dialog", async () => {
-    const page = await (await app.context(1280)).newPage();
-    await page.route("**/api/**", (r) =>
-      r.fulfill({ status: 401, json: { error: "unauthorized", message: "A token is needed" } }),
-    );
-    await page.goto("/");
-    await page.getByRole("dialog", { name: "Access token" }).waitFor();
-    expect(await patternProblems(page, OPEN_DIALOG, "dialog")).toEqual([
-      // Nothing works without the token, so it can't be dismissed (shell/token-dialog.tsx).
-      "div[role=dialog]: Escape should close it (APG dialog (modal)).",
-    ]);
-  });
-
   test("the popovers, and Save view's dialog: the tag picker, naming a search, the board's Columns", async () => {
     await Promise.all(
       Array.from({ length: 12 }, (_, i) =>

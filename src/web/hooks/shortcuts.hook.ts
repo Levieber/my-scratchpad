@@ -2,7 +2,7 @@ import { useEffect } from "react";
 
 import { replaceToNotes } from "@/web/hooks/route.hook";
 import { openSearch, startNote } from "@/web/hooks/show-notes.hook";
-import { session } from "@/web/lib/session";
+import { keepTyped, session } from "@/web/lib/session";
 
 /** Keyboard shortcuts, the share target (/?text=...), and keeping an edit when the tab closes. */
 export function useShortcuts() {
@@ -24,9 +24,11 @@ export function useShortcuts() {
       }
     };
     // Only the outbox write: a request started now may never finish, and the next visit sends it.
-    const onUnload = () => session.commit();
+    // A phone closing a tab may fire only `pagehide`.
+    const onUnload = () => keepTyped();
     document.addEventListener("keydown", onKey);
     window.addEventListener("beforeunload", onUnload);
+    window.addEventListener("pagehide", onUnload);
 
     const p = new URLSearchParams(location.search);
     const shared = [p.get("title"), p.get("text"), p.get("url")].filter(Boolean).join("\n");
@@ -37,6 +39,7 @@ export function useShortcuts() {
     return () => {
       document.removeEventListener("keydown", onKey);
       window.removeEventListener("beforeunload", onUnload);
+      window.removeEventListener("pagehide", onUnload);
     };
   }, []);
 }

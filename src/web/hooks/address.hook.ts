@@ -13,7 +13,34 @@ import {
 } from "@/web/hooks/route.hook";
 import { applySearch, setSpace, useSearch } from "@/web/hooks/search.hook";
 import { isNamed, viewOf } from "@/web/hooks/views.hook";
-import { session } from "@/web/lib/session";
+import { leaveField, session } from "@/web/lib/session";
+
+/**
+ * Shows what the address names, after it moved on its own: Back or Forward, here or while the
+ * sign-in screen stood in the app's place.
+ */
+export function followAddress() {
+  // Only left, not committed: flush, open, close or the field's own autosave send what is unsent.
+  if (session.getSnapshot().open) leaveField();
+  const next = popRoute();
+  if (next.page !== "notes") {
+    session.flush();
+    setOpeningNote(null);
+    return;
+  }
+  if (!next.view) applySearch(next.q, next.sort);
+  setSpace(next.space);
+  pickLayout(next);
+  const snap = session.getSnapshot();
+  if (!next.note) {
+    setOpeningNote(null);
+    session.close();
+  } else if (snap.open && snap.current?.id === next.note) {
+    setOpeningNote(null);
+  } else {
+    void loadNote(next.note);
+  }
+}
 
 /**
  * Keeps the browser address and app state in sync (lib/routes.ts, lib/router.ts):
@@ -38,28 +65,8 @@ export function useAddress() {
   }, []);
 
   useEffect(() => {
-    const onPop = () => {
-      const next = popRoute();
-      if (next.page !== "notes") {
-        session.flush();
-        setOpeningNote(null);
-        return;
-      }
-      if (!next.view) applySearch(next.q, next.sort);
-      setSpace(next.space);
-      pickLayout(next);
-      const snap = session.getSnapshot();
-      if (!next.note) {
-        setOpeningNote(null);
-        session.close();
-      } else if (snap.open && snap.current?.id === next.note) {
-        setOpeningNote(null);
-      } else {
-        void loadNote(next.note);
-      }
-    };
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
+    window.addEventListener("popstate", followAddress);
+    return () => window.removeEventListener("popstate", followAddress);
   }, []);
 
   useEffect(() => {
