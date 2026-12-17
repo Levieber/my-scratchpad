@@ -14,6 +14,7 @@ export const llmsTxt = (base: string) => `# Scratchpad
 Base URL: ${base}
 OpenAPI: ${base}/openapi.json
 Auth: if the server has PAD_TOKEN set, send \`Authorization: Bearer <token>\`.
+Browsers instead sign in for a session cookie (POST /api/session {token}, GET/DELETE /api/session, GET /api/sessions, DELETE /api/sessions/:id); agents and scripts keep the bearer token.
 Attribution: send \`X-Pad-Author: <agent-name>\` on writes.
 
 ## Endpoints

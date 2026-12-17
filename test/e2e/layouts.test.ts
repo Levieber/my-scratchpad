@@ -384,6 +384,27 @@ describeE2E("layouts", () => {
     expect(history[0]?.tags).toEqual(["boardkeys", "status:doing"]);
   }, 20_000);
 
+  test("board: keys wait for a menu whose frames come late, as on a busy machine", async () => {
+    await app.api.create({ title: "Slow keys", body: "x", tags: ["slowkeys", "status:todo"] });
+    const page = await app.open(1280, "/?q=%23slowkeys&layout=board");
+    await shownAs(page, "board");
+    const todo = page.getByRole("region", { name: "todo" });
+    await todo.getByRole("button", { name: 'Options for "Slow keys"' }).focus();
+    // Timers run on while frames stall, and a menu moves focus on a frame.
+    await page.evaluate(() => {
+      const frame = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (draw) => window.setTimeout(() => frame(draw), 1_500);
+      window.cancelAnimationFrame = (id) => window.clearTimeout(id);
+    });
+    for (const key of ["Enter", "ArrowDown", "ArrowDown", "ArrowRight", "ArrowDown", "Enter"])
+      await page.keyboard.press(key);
+
+    await page
+      .getByRole("region", { name: "doing" })
+      .getByRole("button", { name: "Slow keys", exact: true })
+      .waitFor();
+  }, 30_000);
+
   test("board: a move made offline is sent once back online", async () => {
     const note = await app.api.create({ title: "Board offline", body: "x", tags: ["boardoff"] });
     const page = await app.open(1280, "/?q=%23boardoff&layout=board");

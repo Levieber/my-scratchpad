@@ -1,10 +1,11 @@
 // The app's one editor session, on the outbox and syncer of this browser (storage.ts), and how
 // what it sends settles into the read cache (queries.ts).
 import { newId } from "@/shared/ids";
-import { token } from "@/web/lib/api";
+import { api, Offline, Unauthorized } from "@/web/lib/api";
 import { editorModes } from "@/web/lib/editor-prefs";
 import { EditorSession } from "@/web/lib/editor-session";
-import { needsToken } from "@/web/lib/failures";
+import { needsToken, refusal } from "@/web/lib/failures";
+import { t } from "@/web/lib/lang";
 import { queryClient, refetchNotes, settle } from "@/web/lib/queries";
 import { outbox, syncer } from "@/web/lib/storage";
 
@@ -21,10 +22,27 @@ export const session = new EditorSession({
   },
 });
 
-/** The token the person typed: everything refused for want of it is asked and sent again. */
-export function provideToken(value: string) {
-  token.set(value);
+// Earlier builds kept the token where any script on the page could read it. It is not traded for a
+// session: the person signs in once, and may have changed the token since.
+try {
+  localStorage.removeItem("pad-token");
+} catch {}
+
+/**
+ * Signs in with the token the person typed, then asks and sends again everything refused for want
+ * of it. Answers why it couldn't, worded for them, or null.
+ */
+export async function signIn(token: string) {
+  try {
+    await api.signIn(token);
+  } catch (e) {
+    if (e instanceof Unauthorized) return t.shell.wrongToken;
+    if (e instanceof Offline) return t.shell.signInOffline;
+    // Anything else, such as a proxy's error page, still has to be said.
+    return refusal(e) || t.shell.signInOffline;
+  }
   needsToken.set(false);
   void queryClient.invalidateQueries();
   void session.sync();
+  return null;
 }

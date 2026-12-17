@@ -41,6 +41,8 @@ export type Scenario<S = unknown> = {
   /** Writes the notes the shots show; what it returns is handed to `shots`. */
   seed?: (api: Api) => Promise<S>;
   shots: Shot[] | ((seeded: S) => Shot[]);
+  /** The server's PAD_TOKEN, for screens of signing in and of signed-in devices. */
+  token?: string;
   /** Run the server in development mode (auto-enabled when any static shot path starts with `/_dev`). */
   dev?: boolean;
 };
@@ -62,8 +64,9 @@ const needsDev = <S>(scenario: Scenario<S>) =>
 /** Runs `scenario` and saves each shot as `<out>/<name>.png`; answers the files written. */
 export async function shoot<S>(scenario: Scenario<S>, out: string): Promise<string[]> {
   mkdirSync(out, { recursive: true });
-  const server = await testServer({ development: needsDev(scenario) });
-  const api = apiOn(server.url);
+  const { token } = scenario;
+  const server = await testServer({ token, development: needsDev(scenario) });
+  const api = apiOn(server.url, "human", token);
   const browser = await chromium.launch({ executablePath: requireChrome() });
   const written: string[] = [];
   try {

@@ -18,6 +18,10 @@ Closes #
 
 <!-- For a change to what the PWA shows: the causes in .agents/skills/design-audit/SKILL.md checked, at which sizes, busy workspace included. Otherwise "none". -->
 
+## Release note
+
+<!-- Only when the title can't say everything the changelog must, such as what to do after upgrading: a commit override block (docs/releases.md#release-notes-beyond-the-title). Otherwise delete this section. -->
+
 ## Tooling
 
 - Check times (local and CI):

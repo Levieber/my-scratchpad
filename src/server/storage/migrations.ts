@@ -213,6 +213,19 @@ export const MIGRATIONS: Migration[] = [
          AND NOT EXISTS (SELECT 1 FROM json_each(notes.tags) WHERE value = 'reference')`,
     ],
   },
+  {
+    // Signed-in browsers. Credentials, not the person's data: no export carries them.
+    id: "0017.sessions",
+    statements: [
+      `CREATE TABLE sessions (
+         id TEXT PRIMARY KEY,
+         token_hash TEXT NOT NULL UNIQUE,
+         user_agent TEXT NOT NULL,
+         created_at TEXT NOT NULL,
+         last_used_at TEXT NOT NULL
+       )`,
+    ],
+  },
 ];
 
 /**

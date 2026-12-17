@@ -41,7 +41,7 @@ Put HTTPS in front of it as below. For remote MCP clients too (Claude's connecto
    PAD_HOST=0.0.0.0 PAD_TOKEN=<token> PAD_DB=/var/lib/scratchpad/pad.db bun run start
    ```
 
-4. Put a reverse proxy with HTTPS (Caddy, nginx, Cloudflare Tunnel) in front. The token travels in a header, so never expose the plain HTTP port.
+4. Put a reverse proxy with HTTPS (Caddy, nginx, Cloudflare Tunnel) in front. The token travels in a header, so never expose the plain HTTP port. The app also needs HTTPS to sign in: its session cookie is `Secure`, which a browser drops over plain http on any address but `localhost`. The proxy should pass the `Host` header through; if it can't, set `PAD_PUBLIC_URL` to the address people open.
 5. Keep it running with your service manager. A systemd unit is enough: `ExecStart=/bin/sh <the clone>/scripts/start.sh server`, `WorkingDirectory=<the clone>`, a `PATH` that finds `bun`, and the variables above in `Environment=` or an `EnvironmentFile=`. The script builds the server into one executable and becomes it; `bun run start` does the same but stays resident above it ([deployment.md](deployment.md#running)).
 
 Back up by copying `pad.db` (with its `-wal` file, or after stopping the server). Schema changes ship as migrations that run on startup, so updating is `git pull && bun install` and a restart.
@@ -63,7 +63,20 @@ bun run setup --agent claude-code            # optional: wire up a coding agent 
 
 Hosted MCP clients (Claude on the web, desktop and phone, ChatGPT…) connect to the MCP server over HTTP: `bun run start:mcp` beside the server, behind HTTPS. Only Claude's callbacks may receive a code until you list another client's redirect URI in `PAD_OAUTH_REDIRECTS` (see [remote-mcp.md](remote-mcp.md)).
 
-Agents attribute their writes with `X-Pad-Author: <name>`; the PWA asks for the token the first time it gets a 401.
+Agents attribute their writes with `X-Pad-Author: <name>`.
+
+## Signing in from a browser
+
+The PWA asks for the token once, trades it for a session cookie no script on the page can read, and doesn't keep the token. A browser stays signed in until it goes 30 days without use; Settings › Signed-in devices lists them and signs any out.
+
+## Change the token
+
+Do this if the token may have leaked, and once after upgrading from a version whose PWA kept it in the browser's storage (before sessions, anything running on the page could read it):
+
+1. Make a new one: `openssl rand -hex 32`.
+2. Set it as `PAD_TOKEN` where the server runs (on Railway, the service's variables) and restart or redeploy. Every browser is signed out. Connectors approved over MCP are too, unless `PAD_OAUTH_SECRET` is set.
+3. Run `pad login <url> <new token>` on each machine, and update any script, app or MCP configuration that has the old one.
+4. Sign each browser in again.
 
 ## Back up, or move to another server
 

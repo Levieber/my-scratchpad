@@ -1,0 +1,93 @@
+// Signed-in browsers: what each one's cookie hashes to, and when it was last used. A session ends
+// by being removed; there is no trash for a credential.
+import * as Clock from "effect/Clock";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import type * as SqlClient from "effect/sql/SqlClient";
+
+import { newId } from "@/shared/ids";
+import { SESSION_DAYS } from "@/shared/sessions";
+
+import { SessionNotFound } from "./errors";
+import { nowIso, run } from "./sql";
+
+// Every write moves the store's version, which every poll's ETag is made of, so a use is written
+// down at most this often. Small beside SESSION_DAYS.
+const TOUCH_AFTER = 60 * 60 * 1000;
+
+export type SessionRow = {
+  id: string;
+  user_agent: string;
+  created_at: string;
+  last_used_at: string;
+};
+
+const COLUMNS = "id, user_agent, created_at, last_used_at";
+
+const ago = (ms: number) =>
+  Effect.map(Clock.currentTimeMillis, (now) => new Date(now - ms).toISOString());
+
+export const makeSessions = (sql: SqlClient.SqlClient) => {
+  // Sessions last used at or before this have ended.
+  const ended = ago(SESSION_DAYS * 24 * 60 * 60 * 1000);
+
+  return {
+    /** Also forgets the sessions that have ended, so they don't pile up. */
+    createSession: (tokenHash: string, userAgent: string) =>
+      run(
+        Effect.gen(function* () {
+          yield* sql`DELETE FROM sessions WHERE last_used_at <= ${yield* ended}`;
+          const now = yield* nowIso;
+          yield* sql`INSERT INTO sessions ${sql.insert({
+            id: newId(),
+            token_hash: tokenHash,
+            user_agent: userAgent,
+            created_at: now,
+            last_used_at: now,
+          })}`;
+        }).pipe(sql.withTransaction),
+      ),
+
+    /**
+     * The live session with this hash, counted as used; `touched` when that was written down, so
+     * its expiry moved.
+     */
+    useSession: (tokenHash: string) =>
+      run(
+        Effect.gen(function* () {
+          const [row] = yield* sql<SessionRow>`
+            SELECT ${sql.literal(COLUMNS)} FROM sessions
+            WHERE token_hash = ${tokenHash} AND last_used_at > ${yield* ended}`;
+          if (!row) return Option.none<SessionRow & { touched: boolean }>();
+          const touched = row.last_used_at <= (yield* ago(TOUCH_AFTER));
+          if (!touched) return Option.some({ ...row, touched });
+          const now = yield* nowIso;
+          yield* sql`UPDATE sessions SET last_used_at = ${now} WHERE id = ${row.id}`;
+          return Option.some({ ...row, last_used_at: now, touched });
+        }),
+      ),
+
+    /** Every live session, the last used first. */
+    sessions: run(
+      Effect.flatMap(
+        ended,
+        (before) =>
+          sql<SessionRow>`SELECT ${sql.literal(COLUMNS)} FROM sessions
+                        WHERE last_used_at > ${before} ORDER BY last_used_at DESC, id`,
+      ),
+    ),
+
+    revokeSession: (id: string) =>
+      run(
+        Effect.gen(function* () {
+          const removed = yield* sql`DELETE FROM sessions
+            WHERE id = ${id} AND last_used_at > ${yield* ended} RETURNING id`;
+          return removed.length ? undefined : yield* new SessionNotFound();
+        }),
+      ),
+
+    /** Signing out: succeeds when there is no such session. */
+    endSession: (tokenHash: string) =>
+      run(Effect.asVoid(sql`DELETE FROM sessions WHERE token_hash = ${tokenHash}`)),
+  };
+};

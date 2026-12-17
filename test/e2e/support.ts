@@ -73,7 +73,10 @@ const defaultPrebuilt = () =>
  * One server and one browser for the file; each test opens the contexts it needs. `prebuilt`
  * builds the PWA as it ships and says where, for a server that serves that build.
  */
-export function useApp({ prebuilt }: { prebuilt?: () => Promise<string> } = {}): App {
+export function useApp({
+  prebuilt,
+  token,
+}: { prebuilt?: () => Promise<string>; token?: string } = {}): App {
   const app = {} as App;
   const contexts: BrowserContext[] = [];
   // Every browser test outlives a step's timeout (context.setDefaultTimeout below): under bun's
@@ -82,7 +85,7 @@ export function useApp({ prebuilt }: { prebuilt?: () => Promise<string> } = {}):
   setDefaultTimeout(20_000);
 
   beforeAll(async () => {
-    app.server = await testServer({ prebuilt: await (prebuilt ?? defaultPrebuilt)() });
+    app.server = await testServer({ token, prebuilt: await (prebuilt ?? defaultPrebuilt)() });
     // Reuse the shared Chromium server under `scripts/run-tests.ts`, else launch on demand for
     // standalone `bun test <file>` runs. Scrollbars drawn as a person sees them (`scroll.test.ts`).
     const ws = process.env["E2E_BROWSER_WS"];
@@ -102,7 +105,7 @@ export function useApp({ prebuilt }: { prebuilt?: () => Promise<string> } = {}):
     await app.server?.stop();
   });
 
-  app.call = (...args) => apiOn(app.server.url, "agent")(...args);
+  app.call = (...args) => apiOn(app.server.url, "agent", token)(...args);
   const { call } = app;
   app.api = {
     create: (input, author) => call("POST", "/api/notes", input, author),

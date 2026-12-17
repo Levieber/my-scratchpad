@@ -1,13 +1,18 @@
-// How a path becomes a route: one handler per method, the bearer check, and the translation of
+// How a path becomes a route: one handler per method, the access check, and the translation of
 // every refusal and store failure into an error response.
 import * as Effect from "effect/Effect";
+import * as Headers from "effect/http/Headers";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import type * as HttpServerResponse from "effect/http/HttpServerResponse";
-import * as Redacted from "effect/Redacted";
+import * as Option from "effect/Option";
+import type * as Redacted from "effect/Redacted";
+
+import type { Store } from "@/server/storage/store";
 
 import { errorJson, type Failure, refuse } from "./http";
 import { redactPath } from "./observability";
+import { hashSession, isBearer, ownOrigin, sessionCookie, withSessionCookie } from "./session";
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 
@@ -22,19 +27,45 @@ export type Handler = Effect.Effect<
 
 /**
  * `resource` for a server: with `token`, every resource but those opened with `auth: false` needs
- * it as a bearer token.
+ * it as a bearer token, or a signed-in browser's session cookie.
  */
-export const resourceWith = (token: Redacted.Redacted | undefined) => {
-  const authorized = (req: HttpServerRequest.HttpServerRequest) =>
-    !token || req.headers["authorization"] === `Bearer ${Redacted.value(token)}`;
+export const resourceWith = (
+  token: Redacted.Redacted | undefined,
+  store: Store["Service"],
+  publicUrl?: string,
+) => {
+  // A cookie goes along with whatever makes the browser send a request, so a write with one must
+  // come from this server's own pages; a bearer token is only ever added on purpose.
+  const signedIn = (handler: Handler, req: HttpServerRequest.HttpServerRequest) =>
+    Effect.gen(function* () {
+      const value = sessionCookie(req);
+      if (!token || !value) return yield* refuse("unauthorized", 401);
+      const session = yield* store.useSession(hashSession(value, token));
+      if (Option.isNone(session)) return yield* refuse("unauthorized", 401);
+      if (req.method !== "GET" && req.method !== "HEAD" && !ownOrigin(req, publicUrl))
+        return yield* refuse("forbidden", 403);
+      // Whoever is signed in is the person, whatever the request names.
+      const response = yield* Effect.provideService(
+        handler,
+        HttpServerRequest.HttpServerRequest,
+        req.modify({ headers: Headers.set(req.headers, "x-pad-author", "human") }),
+      );
+      // Its expiry moved, and the cookie's moves with it.
+      return session.value.touched ? withSessionCookie(response, req, value, publicUrl) : response;
+    });
+
+  const authorized = (handler: Handler, req: HttpServerRequest.HttpServerRequest) => {
+    const sent = req.headers["authorization"];
+    if (!token || (sent !== undefined && isBearer(sent, token))) return handler;
+    return sent === undefined ? signedIn(handler, req) : Effect.fail(refuse("unauthorized", 401));
+  };
 
   // Turns refusals and the store's typed failures into error responses. Defects are bugs:
   // logged in full, answered with `internal`.
   const guard = (handler: Handler, { auth = true } = {}) =>
     Effect.gen(function* () {
       const req = yield* HttpServerRequest.HttpServerRequest;
-      if (auth && !authorized(req)) return yield* refuse("unauthorized", 401);
-      return yield* handler;
+      return yield* auth ? authorized(handler, req) : handler;
     }).pipe(
       Effect.catchTags({
         HttpError: (e) =>
@@ -79,6 +110,7 @@ export const resourceWith = (token: Redacted.Redacted | undefined) => {
           Effect.succeed(errorJson("invalidViewOptions", 400, `options: ${e.reason}`)),
         PinLimit: () => Effect.succeed(errorJson("pinLimit", 409)),
         ShareNotFound: () => Effect.succeed(errorJson("shareNotFound", 404)),
+        SessionNotFound: () => Effect.succeed(errorJson("sessionNotFound", 404)),
         // The driver's error is the diagnosis (a locked, missing or corrupt file), so it is logged.
         DatabaseUnavailable: (e) =>
           Effect.as(

@@ -22,7 +22,7 @@ An API-first scratchpad shared by you and your AI agents. One HTTP API is the so
 ```
                 ┌──────────── Bun server (src/server.ts) ────────────┐
  PWA (React) ──▶│ /api/notes …   /openapi.json   /llms.txt           │──▶ SQLite + FTS5
- pad CLI ──────▶│ Bearer token (required when public)                │    (local file or
+ pad CLI ──────▶│ Bearer token, or the PWA's session cookie          │    (local file or
  MCP (Claude) ─▶│ X-Pad-Author → every note records who wrote it     │     Railway volume)
  curl / agents ▶└────────────────────────────────────────────────────┘
 ```

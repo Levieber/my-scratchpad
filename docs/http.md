@@ -19,7 +19,8 @@ The HTTP API follows HTTP's standards so generic clients, caches, proxies and ag
 | `204 No Content`             | Delete, unshare, pin/unpin; empty body                                                                                                   | RFC 9110 §15.3.5                 |
 | `304 Not Modified`           | Conditional `GET` whose `If-None-Match` matches the current `ETag`; carries `ETag`, no body                                              | RFC 9110 §15.4.5                 |
 | `400 Bad Request`            | Malformed JSON, wrong body shape, invalid query parameter, invalid parent/layout/options, a retired `kind` other than `note`/`reference` | RFC 9110 §15.5.1                 |
-| `401 Unauthorized`           | Missing or wrong bearer token (checked before preconditions so unauthenticated callers never get `304` or `412`)                         | RFC 9110 §15.5.2                 |
+| `401 Unauthorized`           | No valid bearer token or session cookie (checked before preconditions so unauthenticated callers never get `304` or `412`)               | RFC 9110 §15.5.2                 |
+| `403 Forbidden`              | A change sent with a session cookie from another origin, or with no `Origin` (`forbidden`)                                               | RFC 9110 §15.5.4                 |
 | `404 Not Found`              | Unknown path or missing/trashed resource                                                                                                 | RFC 9110 §15.5.5                 |
 | `405 Method Not Allowed`     | Method not defined on that path; carries `Allow`                                                                                         | RFC 9110 §15.5.6                 |
 | `409 Conflict`               | Duplicate id or view name, pin limit, or failed `replace` match                                                                          | RFC 9110 §15.5.10                |
@@ -28,6 +29,15 @@ The HTTP API follows HTTP's standards so generic clients, caches, proxies and ag
 | `415 Unsupported Media Type` | Unknown `Content-Type` on a request body (`unsupportedMediaType`), naming accepted types; `PATCH` also sends `Accept-Patch`              | RFC 9110 §15.5.16, RFC 5789 §3.1 |
 | `422 Unprocessable Content`  | Well-formed export archive from a newer format version (`unsupportedFormat`)                                                             | RFC 9110 §15.5.21                |
 | `500` / `502` / `503`        | Unhandled defect (`internal`), unreachable backup bucket (`backupsUnavailable`), unreachable database (`unavailable`)                    | RFC 9110 §15.6                   |
+
+## Authentication
+
+With `PAD_TOKEN` set, every route but the health check and a shared note's needs one of:
+
+- **A bearer token** (`Authorization: Bearer <PAD_TOKEN>`): `pad`, MCP, scripts and apps. A request that sends `Authorization` is judged by it alone.
+- **A session cookie** (`pad_session`): the PWA. `POST /api/session` with `{ "token": … }` answers `204` and sets it: `HttpOnly`, `SameSite=Strict`, `Path=/`, and `Secure` except over plain http on loopback. It does what the token does, its writes are by `human`, and it ends after 30 days without use (`GET /api/session` answers when), on `DELETE /api/session`, or when another device revokes it (`DELETE /api/sessions/{id}`). Changing `PAD_TOKEN` ends every session.
+
+A cookie goes along with any request a browser is made to send, so anything but `GET` and `HEAD` sent with one needs an `Origin` of this server: `PAD_PUBLIC_URL`, or the host the request was sent to (whatever the scheme, as a proxy that ends TLS passes it on as http). The server stores a session as a hash, and no export carries it.
 
 ## Conditional requests (RFC 9110 §13)
 

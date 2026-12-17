@@ -18,7 +18,7 @@ src/
   server/       The HTTP API: routes.ts (one `resource` per path), resource.ts, http.ts (reading requests, answering),
                 docs/ (openapi.ts at /openapi.json, llms.ts at /llms.txt), pages.ts (the PWA under its CSP).
     storage/    SQLite + FTS5 through effect/sql, the only code that touches the database; knows nothing about HTTP.
-                One file per area (notes, revisions, views, pins, shares, trash, transfer, activity, revert), composed by store.ts; migrations.ts.
+                One file per area (notes, revisions, views, pins, shares, sessions, trash, transfer, activity, revert), composed by store.ts; migrations.ts.
   client/       The `Client` service over HTTP, used by the CLI and the MCP server.
   config/       Every env var and file under ~/.config/scratchpad, as Effect Config.
   cli/          `pad` (effect/cli): commands/ holds one file per area.
@@ -36,7 +36,7 @@ Import boundaries (enforced by `test/architecture.test.ts`) and the step-by-step
 
 ## Routes
 
-`resource(path, { GET, POST, … })` (`server/resource.ts`) makes a path one route: it dispatches on the method, wraps each handler in `guard` (the bearer check and error mapping) and answers other methods with `405` and `Allow`. A path param that is a secret goes in `redactedParams`, so the request log shows `REDACTED`. The server refuses to listen on a non-loopback address without `PAD_TOKEN`.
+`resource(path, { GET, POST, … })` (`server/resource.ts`) makes a path one route: it dispatches on the method, wraps each handler in `guard` (the access check and error mapping) and answers other methods with `405` and `Allow`. A path param that is a secret goes in `redactedParams`, so the request log shows `REDACTED`. The server refuses to listen on a non-loopback address without `PAD_TOKEN`.
 
 ## Errors
 
@@ -66,6 +66,10 @@ A new text goes in both dictionaries, as a whole sentence (a function where it h
 ## Share links
 
 `GET /api/shared/:token` needs no token: the 256-bit share token is the whole of the access. So it is `Cache-Control: no-store`, never cached by the service worker, shown as `REDACTED` in the log, and revoking it ends it everywhere at once. It answers only what a reader needs (title, body, `updated_at`; for an embedded view, the shared notes it shows with only the tags that view displays, never their ids or authors). A component block of the body is replaced by a `pad-shared` placeholder naming what the server resolved for it (`src/server/shared-body.ts`), so no search, formula or tag name of the owner's goes out; a note that isn't shared and one that doesn't exist look the same, and `[[links]]` lead only to shared notes. The page `/s/:token` adds `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex`, with no manifest and no service worker. Sharing with `embeds` or `links` shares those notes as members, revoked with it. Links are on `PAD_PUBLIC_URL`, since a client on loopback can't know the public origin. Everything else about shares needs the token.
+
+## Sessions
+
+The PWA holds no credential a script can read: it trades `PAD_TOKEN` for a random `HttpOnly` cookie (`src/server/session.ts`), stored as an HMAC keyed by the token, so changing the token ends every session and a copy of the database signs nobody in. The access check (`src/server/resource.ts`) takes either; with the cookie it also requires this server's `Origin` on writes and records them as `human`. A use is written down at most hourly, since every write moves the version the polls' ETags are made of. Rules for clients are in [http.md](http.md#authentication).
 
 ## Storage and migrations
 

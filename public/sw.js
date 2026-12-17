@@ -43,6 +43,8 @@ self.addEventListener("fetch", (e) => {
   // Which build the server is says nothing offline: a cached answer would name a server that may
   // since have been redeployed, and Settings would offer a reload into it (web/hooks/version.hook.ts).
   if (url.pathname === "/api/health") return;
+  // Whether a session still stands is only worth what the server says now.
+  if (url.pathname.startsWith("/api/session")) return;
 
   if (req.mode === "navigate") {
     e.respondWith(

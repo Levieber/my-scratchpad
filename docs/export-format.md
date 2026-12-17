@@ -77,6 +77,7 @@ A bare JSON array of notes, as `pad export` wrote it before the archive existed 
 These are what keep old files working, so they are tested against committed fixtures (`test/fixtures/export-v1.json`, `export-v2.json`) on every run. Do not edit a fixture to make a test pass: a reader that stops reading one has broken the contract.
 
 - **A newer version is refused, whole, before anything is written**: `422 unsupportedFormat`, naming the newest version the server reads. Reading it might misread what a later version changed.
+- **Signed-in sessions** are never in an archive: they are credentials, not notes. A database restored from one has no browser signed in.
 - **Fields a reader doesn't know are left out, never fatal**, in the archive and in each item, so a newer deployment's extra data doesn't stop an older one from importing the rest.
 - **A bad item fails alone.** It is listed in `failed` (`{ item, message }`, e.g. `note 3`, plus `error`, a stable code, `rule` and `params` naming what `message` says, `part`, and the item's `position` or note `id`) and the rest import. An archive that isn't one at all (`format` missing or wrong, notes not a list) is `400 invalidImport`.
 - **Only a note's content is required**: a body or a title. What an archive leaves out of a note is filled in (a new id, the sender as author, the time of the import as its dates).

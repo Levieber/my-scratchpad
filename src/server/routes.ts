@@ -59,6 +59,7 @@ import { noteDiff } from "./note-diff";
 import { propertyHistory, readHistory } from "./property-history";
 import { pwaRoutes } from "./pwa";
 import { resourceWith } from "./resource";
+import { sessionRoutes } from "./sessions";
 import { embeddedNotes, linkedNotes, sharedNote, shareOf, sharePreview } from "./shares";
 import { totalsFor } from "./totals";
 import { exportArchive, importArchive, importLimits } from "./transfer";
@@ -95,7 +96,7 @@ export const routes = (
     Effect.gen(function* () {
       const store = yield* Store;
 
-      const resource = resourceWith(token);
+      const resource = resourceWith(token, store, publicUrl);
 
       const request = HttpServerRequest.HttpServerRequest;
 
@@ -144,6 +145,8 @@ export const routes = (
           { GET: Effect.as(store.ping, json({ ok: true, version: shortCommit(BUILD.commit) })) },
           { auth: false },
         ),
+
+        ...sessionRoutes(resource, store, token, publicUrl),
 
         resource("/api/notes", {
           GET: Effect.gen(function* () {

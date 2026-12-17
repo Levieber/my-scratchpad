@@ -11,6 +11,7 @@ import { makePins } from "./pins";
 import { makeRecurring } from "./recurring";
 import { makeRevert } from "./revert";
 import { makeRevisions } from "./revisions";
+import { makeSessions } from "./sessions";
 import { makeShares } from "./shares";
 import { makeSpaces } from "./spaces";
 import { sqlite } from "./sqlite";
@@ -39,6 +40,7 @@ const make = Effect.gen(function* () {
     ...templates,
     ...makeRecurring(sql, notes, templates),
     ...shares,
+    ...makeSessions(sql),
     ...makeVersion(sql),
     ...makeTransfer(sql, { ...notes, ...views, ...pins, activity }),
     ...makeTrash(sql, activity),

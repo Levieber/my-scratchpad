@@ -62,6 +62,17 @@ export const web = {
     earlier: "Earlier",
   },
   settings: {
+    devices: "Signed-in devices",
+    devicesDescription:
+      "Browsers signed in with the access token. A session ends after 30 days without use.",
+    devicesOffline: "Offline: devices can't be listed or signed out.",
+    thisDevice: "This device",
+    unknownDevice: "Unknown device",
+    deviceOn: (browser: string, system: string) => `${browser} on ${system}`,
+    lastUsed: (when: string) => `Last used ${when}`,
+    signOut: "Sign out",
+    signOutThis: "Sign out this device",
+    signOutNamed: (device: string) => `Sign out ${device}`,
     title: "Settings",
     appearance: "Appearance",
     appearanceDescription: "Theme on this device: its own setting, or always light or dark.",
@@ -167,7 +178,11 @@ export const web = {
     viewAll: (n: number | undefined, page: string) =>
       `View all${n === undefined ? "" : ` ${n}`} in ${page}`,
     accessToken: "Access token",
-    accessTokenNeeded: "This scratchpad requires an access token.",
+    accessTokenNeeded:
+      "This scratchpad requires its access token to sign in. The browser doesn't keep it.",
+    signIn: "Sign in",
+    wrongToken: "That isn't this server's access token.",
+    signInOffline: "Can't reach the server. Try again when you're online.",
     otherVersion: (server: string) =>
       `The server runs another version (${server}): reload to get it.`,
   },

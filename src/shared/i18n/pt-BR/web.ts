@@ -60,6 +60,17 @@ export const web: typeof en = {
     earlier: "Antes",
   },
   settings: {
+    devices: "Dispositivos conectados",
+    devicesDescription:
+      "Navegadores que entraram com o token de acesso. A sessão termina após 30 dias sem uso.",
+    devicesOffline: "Offline: não dá para listar nem desconectar dispositivos.",
+    thisDevice: "Este dispositivo",
+    unknownDevice: "Dispositivo desconhecido",
+    deviceOn: (browser: string, system: string) => `${browser} no ${system}`,
+    lastUsed: (when: string) => `Último uso ${when}`,
+    signOut: "Sair",
+    signOutThis: "Sair neste dispositivo",
+    signOutNamed: (device: string) => `Desconectar ${device}`,
     title: "Configurações",
     appearance: "Aparência",
     appearanceDescription: "O tema neste aparelho: o dele, ou sempre claro ou escuro.",
@@ -166,7 +177,11 @@ export const web: typeof en = {
     toSync: (n) => `${count(n, "alteração", "alterações")} a sincronizar`,
     viewAll: (n, page) => (n === undefined ? `Ver todas em ${page}` : `Ver as ${n} em ${page}`),
     accessToken: "Token de acesso",
-    accessTokenNeeded: "Este scratchpad exige um token de acesso.",
+    accessTokenNeeded:
+      "Este scratchpad pede o token de acesso para entrar. O navegador não o guarda.",
+    signIn: "Entrar",
+    wrongToken: "Esse não é o token de acesso deste servidor.",
+    signInOffline: "Não foi possível falar com o servidor. Tente quando estiver online.",
     otherVersion: (server) => `O servidor roda outra versão (${server}): recarregue para usá-la.`,
   },
   calendar: {

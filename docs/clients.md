@@ -63,6 +63,18 @@ Restoring a past revision reads it and writes back its `title`, `body` and `tags
 
 The writes come in sessions, one author's with no gap over 30 minutes (`sessionsOf` in `src/shared/activity.ts`), the same in all three. `pad activity` and `scratchpad_activity` group the entries they asked the API for, so a session is what their filters and `limit` found of it; the PWA, which reviews and undoes a session whole, reads all of it first.
 
+## Signing in
+
+The PWA signs in with a session cookie, so no script on its pages can read a credential. `pad`, MCP, scripts and apps send `PAD_TOKEN` as a bearer token, and have no session.
+
+| Feature                  | API                         | PWA                             | `pad`                                   | MCP                                                |
+| ------------------------ | --------------------------- | ------------------------------- | --------------------------------------- | -------------------------------------------------- |
+| Sign in                  | `POST /api/session`         | the sign-in dialog              | **No**: `pad login` keeps the token     | **No**: it is configured with the token            |
+| When the session expires | `GET /api/session`          | **No**: a `401` asks to sign in | **No**: it has no session               | **No**: it has no session                          |
+| Sign out                 | `DELETE /api/session`       | Settings › Signed-in devices    | **No**: it has no session               | **No**: it has no session                          |
+| List signed-in devices   | `GET /api/sessions`         | Settings › Signed-in devices    | **No**: managed from a signed-in device | **No**: who is signed in is the person's to manage |
+| Sign another device out  | `DELETE /api/sessions/{id}` | Settings › Signed-in devices    | **No**: managed from a signed-in device | **No**: who is signed in is the person's to manage |
+
 ## Recently deleted
 
 | Feature                             | API                            | PWA                    | `pad`               | MCP                                                                       |
