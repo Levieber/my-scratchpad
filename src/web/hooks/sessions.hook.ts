@@ -3,7 +3,6 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, type Session } from "@/web/lib/api";
 import { authHint } from "@/web/lib/auth-hint";
 import { handle } from "@/web/lib/failures";
-import { forgetCached } from "@/web/lib/offline-cache";
 import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
 
 /** The browsers signed in, and signing one out. */
@@ -22,7 +21,6 @@ export function useSessions() {
         return;
       }
       await api.signOut();
-      await forgetCached();
       // What was on screen was read signed in. Edits still waiting stay in the outbox.
       void queryClient.resetQueries();
     },

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "@/web/components/shell/button";
 import { FormField } from "@/web/components/shell/form-field";
+import { APP } from "@/web/components/shell/page";
 import { Input } from "@/web/components/shell/text-input";
 import { t } from "@/web/lib/lang";
 
@@ -23,9 +24,9 @@ export function SignInScreen({
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
-    document.title = `${t.shell.signIn} · Scratchpad`;
+    document.title = `${t.shell.signIn} · ${APP}`;
     field.current?.focus();
-    return () => void (document.title = "Scratchpad");
+    return () => void (document.title = APP);
   }, []);
 
   const submit = async () => {
@@ -64,7 +65,7 @@ export function SignInScreen({
             type="text"
             name="username"
             autoComplete="username"
-            value="Scratchpad"
+            value={APP}
             readOnly
             tabIndex={-1}
             aria-hidden

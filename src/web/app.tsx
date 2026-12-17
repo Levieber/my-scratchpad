@@ -3,6 +3,7 @@ import { lazy, Suspense } from "react";
 import { DeleteDialog } from "@/web/components/editor/delete-dialog";
 import { ShareDialog } from "@/web/components/notes/share-dialog";
 import { TooltipProvider } from "@/web/components/shell/hint";
+import { ListMessage } from "@/web/components/shell/list-message";
 import { Shell } from "@/web/components/shell/shell";
 import { SignInScreen } from "@/web/components/shell/sign-in-screen";
 import { Toaster } from "@/web/components/shell/toaster";
@@ -37,9 +38,9 @@ export function App() {
   if (auth === "out") return <SignIn />;
   if (auth === "unknown")
     return (
-      <output className="block p-6 text-center text-sm text-muted-foreground">
+      <ListMessage render={<output />} className="block text-center">
         {t.common.loading}
-      </output>
+      </ListMessage>
     );
   return <SignedIn />;
 }

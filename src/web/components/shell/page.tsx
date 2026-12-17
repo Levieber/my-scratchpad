@@ -9,7 +9,7 @@ import { ariaKeysOf } from "@/web/lib/keys";
 import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
-const APP = "Scratchpad";
+export const APP = "Scratchpad";
 
 // How wide a page's column grows: a reading sheet (standalone shared page, 960 px), a compact
 // list, or the full canvas beside the rail (notes in every layout, the note editor, History,

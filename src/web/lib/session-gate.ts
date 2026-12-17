@@ -98,14 +98,17 @@ export function startAuth() {
   }
   const hint = authHint();
   if (hint === undefined) {
-    // Unreachable counts as signed in: the app shows what the cache has.
-    void gate.check().then((open) => authState.set(open ? "in" : "out"));
+    // An answer is told by the gate; unreachable is not one, and counts as signed in, so the app
+    // shows what the cache has.
+    void gate.check().then((open) => open && authState.set("in"));
     return;
   }
-  const open = hint === "none" || hasMarker();
-  gate.start(open);
-  if (!open) forget();
-  authState.set(open ? "in" : "out");
+  if (hint !== "none" && !hasMarker()) {
+    gate.signedOut();
+    return;
+  }
+  gate.start(true);
+  authState.set("in");
 }
 
 // What anyone may ask: these go whether or not this browser is signed in.

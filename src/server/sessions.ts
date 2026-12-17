@@ -11,7 +11,7 @@ import type { Store } from "@/server/storage/store";
 import { isObject } from "@/shared/layouts";
 import { type Session, SESSION_DAYS } from "@/shared/sessions";
 
-import { json, noContent, readJson, refuse, routeId } from "./http";
+import { errorJson, json, noContent, readJson, refuse, routeId } from "./http";
 import type { resourceWith } from "./resource";
 import {
   hashSession,
@@ -74,7 +74,9 @@ export const sessionRoutes = (
               : refuse("unauthorized", 401);
           const value = sessionCookie(req);
           const session = yield* current;
-          if (!value || !session) return yield* refuse("unauthorized", 401);
+          if (!value) return yield* refuse("unauthorized", 401);
+          // As on every other route, a dead session's cookies go with the refusal (resource.ts).
+          if (!session) return withoutSessionCookie(errorJson("unauthorized", 401), req, publicUrl);
           const response = json({ expires_at: expiresAt(session.last_used_at) }, 200, NO_STORE);
           // Asking is a use too: the cookie's expiry moves with the session's.
           return session.touched ? withSessionCookie(response, req, value, publicUrl) : response;

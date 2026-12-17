@@ -110,10 +110,12 @@ describe("the marker cookie", () => {
   });
 
   test("goes, with the dead session, when the cookie is refused", async () => {
-    const res = await at(server, "/api/notes", { headers: { cookie: "pad_session=revoked" } });
-    expect(res.status).toBe(401);
-    expect((await res.json()) as object).toMatchObject({ error: "unauthorized" });
-    expect(cleared(res.headers.getSetCookie())).toEqual(["pad_session", "pad_signed_in"]);
+    for (const path of ["/api/notes", "/api/session"]) {
+      const res = await at(server, path, { headers: { cookie: "pad_session=revoked" } });
+      expect(res.status).toBe(401);
+      expect((await res.json()) as object).toMatchObject({ error: "unauthorized" });
+      expect(cleared(res.headers.getSetCookie())).toEqual(["pad_session", "pad_signed_in"]);
+    }
   });
 
   test("is left alone by a wrong bearer token, and by a request with no cookie", async () => {

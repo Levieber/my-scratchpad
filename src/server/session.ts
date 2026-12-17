@@ -63,17 +63,17 @@ const withCookies = (
   res: HttpServerResponse.HttpServerResponse,
   req: Request,
   publicUrl: string | undefined,
-  [session, marker]: [string, string],
-  expiry: typeof LASTS | typeof ENDED,
+  /** The session's cookie; empty takes both away. */
+  value: string,
 ) => {
   const attributes = {
     ...options(req.headers["origin"], req.headers["host"], publicUrl),
-    ...expiry,
+    ...(value ? LASTS : ENDED),
   };
   return HttpServerResponse.setCookieUnsafe(
-    HttpServerResponse.setCookieUnsafe(res, COOKIE, session, { ...attributes, httpOnly: true }),
+    HttpServerResponse.setCookieUnsafe(res, COOKIE, value, { ...attributes, httpOnly: true }),
     SIGNED_IN_COOKIE,
-    marker,
+    value ? "1" : "",
     attributes,
   );
 };
@@ -83,13 +83,13 @@ export const withSessionCookie = (
   req: Request,
   value: string,
   publicUrl: string | undefined,
-) => withCookies(res, req, publicUrl, [value, "1"], LASTS);
+) => withCookies(res, req, publicUrl, value);
 
 export const withoutSessionCookie = (
   res: HttpServerResponse.HttpServerResponse,
   req: Request,
   publicUrl: string | undefined,
-) => withCookies(res, req, publicUrl, ["", ""], ENDED);
+) => withCookies(res, req, publicUrl, "");
 
 /**
  * The marker for a page asked with a session and none, such as by a browser signed in before there
