@@ -19,7 +19,9 @@ export type Listed = {
   searching: boolean;
   canLoadMore: boolean;
   loadMore: () => void;
-  /** A new search, or the next page of this one, is on its way. */
+  /** The server has answered for these notes at least once: an empty list means there are none. */
+  answered: boolean;
+  /** The first answer, a new search or the next page of this one is on its way. */
   loading: boolean;
   currentId: string | undefined;
 };
@@ -32,7 +34,7 @@ export function useListed(): Listed {
   const sort = sortOfOption(options.get("sort"));
   const records = useStore(includeRecords);
   const computing = computingOf(options);
-  const { notes, canLoadMore, loading } = useNotes(
+  const { notes, canLoadMore, answered, loading } = useNotes(
     asked,
     limit,
     space,
@@ -53,6 +55,7 @@ export function useListed(): Listed {
     searching,
     canLoadMore,
     loadMore,
+    answered,
     loading,
     currentId,
   };
@@ -71,7 +74,7 @@ export function useEmbedListed(
   sort?: PropertySort | null,
   computing: Computing = NO_COMPUTING,
 ): Listed {
-  const { notes, loading } = useNotes(
+  const { notes, answered, loading } = useNotes(
     query,
     limit,
     null,
@@ -87,6 +90,7 @@ export function useEmbedListed(
     searching: true,
     canLoadMore: false,
     loadMore: nothing,
+    answered,
     loading,
     currentId,
   };

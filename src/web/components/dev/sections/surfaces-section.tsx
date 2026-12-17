@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ShowcaseCard } from "@/web/components/dev/workbench-frame";
 import { ClickableCard, CoverButton } from "@/web/components/shell/clickable-card";
 import { ListMessage } from "@/web/components/shell/list-message";
+import { Loading } from "@/web/components/shell/loading";
 import {
   Menu,
   MenuContent,
@@ -113,7 +114,7 @@ export function SurfacesSection() {
               Empty & status messages
             </SectionLabel>
             <ListMessage>No matches.</ListMessage>
-            <ListMessage>Loading…</ListMessage>
+            <Loading />
             <ListMessage className="text-destructive">
               Couldn&apos;t load notes. Check your connection and try again.
             </ListMessage>

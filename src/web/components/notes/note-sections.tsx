@@ -30,7 +30,7 @@ export function NoteSections({ listed }: { listed: Listed }) {
               aria-label={c.label}
               className="flex flex-col gap-1 rounded-lg border border-border bg-card p-2.5"
             >
-              <GroupHeading group={c} />
+              <GroupHeading group={c} answered={listed.answered} />
               <ul className="flex flex-col">
                 {c.shown.map((n) => (
                   <NoteRow

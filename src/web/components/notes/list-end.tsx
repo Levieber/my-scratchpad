@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { ChipButton } from "@/web/components/shell/chip";
 import { ListMessage } from "@/web/components/shell/list-message";
 import type { Listed } from "@/web/hooks/listed.hook";
+import { useSaid } from "@/web/hooks/said.hook";
 import { t } from "@/web/lib/lang";
 
 /**
@@ -13,6 +14,7 @@ import { t } from "@/web/lib/lang";
 export function ListEnd({ listed, pressed = false }: { listed: Listed; pressed?: boolean }) {
   const { top, rest, searching, canLoadMore, loadMore, loading } = listed;
   const more = useRef<HTMLButtonElement>(null);
+  const said = useSaid(loading ? t.common.loading : "");
   useEffect(() => {
     const el = more.current;
     if (pressed || !canLoadMore || loading || !el) return undefined;
@@ -37,7 +39,7 @@ export function ListEnd({ listed, pressed = false }: { listed: Listed; pressed?:
       )}
       {/* Always there, so a screen reader hears it fill; it takes room only when it says something. */}
       <output className="block text-center text-xs text-muted-foreground not-empty:p-2.5">
-        {loading ? t.common.loading : ""}
+        {said}
       </output>
       {canLoadMore && (
         <ChipButton ref={more} className="mx-auto my-2 flex" onClick={loadMore}>

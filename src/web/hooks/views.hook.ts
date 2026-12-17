@@ -63,7 +63,8 @@ const patched = (view: View, { options, ...fields }: ViewPatch): View => ({
 async function optimistic(change: (views: View[]) => View[]) {
   await queryClient.cancelQueries({ queryKey: keys.views });
   const before = queryClient.getQueryData<View[]>(keys.views);
-  queryClient.setQueryData<View[]>(keys.views, (v = []) => change(v));
+  // Views not read yet stay so: seeded with this change alone, they would pass for every view.
+  queryClient.setQueryData<View[]>(keys.views, (v) => v && change(v));
   return { before };
 }
 

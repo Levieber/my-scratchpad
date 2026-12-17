@@ -12,6 +12,7 @@ import { NoteSections } from "@/web/components/notes/note-sections";
 import { PageTree } from "@/web/components/notes/page-tree";
 import { ParentTitles } from "@/web/components/notes/parent-page";
 import { PropertyContextProvider } from "@/web/components/notes/property-context";
+import { Loading } from "@/web/components/shell/loading";
 import type { Listed } from "@/web/hooks/listed.hook";
 import { useParentTitles } from "@/web/hooks/pages.hook";
 import { useWide } from "@/web/hooks/wide.hook";
@@ -73,7 +74,7 @@ export function NoteLayout({
           ) : shown === "sections" ? (
             <NoteSections listed={listed} />
           ) : shown === "table" ? (
-            <Suspense>
+            <Suspense fallback={<Loading />}>
               <NoteTable listed={listed} />
             </Suspense>
           ) : (

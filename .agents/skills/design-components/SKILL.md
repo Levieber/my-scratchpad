@@ -33,6 +33,7 @@ Screens import **only** `src/web/components/shell/` — never `components/ui/`, 
 | Show/hide adjacent content                 | `DisclosureButton` (`aria-expanded`); `RailToggle` for rail; `ShowAll` + `useShowAll` for lists |
 | Open an item from a list or grid           | `Row` (list), `ClickableCard` + `CoverButton` (card; inner clickables need `relative z-10`)     |
 | Label a section or list state              | `PageSection` / `SectionLabel`; `ListMessage` for empty/tail text                               |
+| Stand in for what isn't read yet           | `Loading`; never an empty message or a `0` before the query has data (a `401` is no answer)     |
 | Notify or display metadata                 | `Toaster` (toast); `Badge` / `MetaBadge`                                                        |
 
 ## Contracts, state attributes & a11y names
