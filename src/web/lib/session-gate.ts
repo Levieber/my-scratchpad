@@ -56,9 +56,12 @@ export class SessionGate {
 
   /** Settles once nothing sent is still unanswered, or after `limit` milliseconds. */
   async drained(limit: number) {
-    const over = Promise.withResolvers<void>();
-    const timer = setTimeout(over.resolve, limit);
-    await Promise.race([Promise.allSettled(this.out), over.promise]);
+    // Not `Promise.withResolvers`: a browser without it could then not sign in at all.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const over = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, limit);
+    });
+    await Promise.race([Promise.allSettled(this.out), over]);
     clearTimeout(timer);
   }
 

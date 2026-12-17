@@ -299,6 +299,9 @@ describeE2E("signing in", () => {
       await page.getByRole("button", { name: note.title, exact: true }).click();
       const field = page.getByRole("textbox", { name: "Rate" });
       await field.fill("12");
+      // A hidden page doesn't poll its outbox, so what arrives was sent on leaving (or, after a
+      // reload, by the next visit).
+      await page.evaluate(() => Object.defineProperty(document, "hidden", { get: () => true }));
       await leave(page);
       await eventually(async () =>
         expect((await app.api.get(note.id)).body).toContain('value = "12"'),

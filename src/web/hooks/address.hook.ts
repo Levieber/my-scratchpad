@@ -13,14 +13,15 @@ import {
 } from "@/web/hooks/route.hook";
 import { applySearch, setSpace, useSearch } from "@/web/hooks/search.hook";
 import { isNamed, viewOf } from "@/web/hooks/views.hook";
-import { keepTyped, session } from "@/web/lib/session";
+import { leaveField, session } from "@/web/lib/session";
 
 /**
  * Shows what the address names, after it moved on its own: Back or Forward, here or while the
  * sign-in screen stood in the app's place.
  */
 export function followAddress() {
-  if (session.getSnapshot().open) keepTyped();
+  // Only left, not committed: flush, open, close or the field's own autosave send what is unsent.
+  if (session.getSnapshot().open) leaveField();
   const next = popRoute();
   if (next.page !== "notes") {
     session.flush();

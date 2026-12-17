@@ -29,12 +29,19 @@ try {
 } catch {}
 
 /**
- * Puts what was typed in the outbox before the editor goes without being left: the tab closing,
- * Back and Forward, or the sign-in screen taking its place. Blurring hands the editor what a field
- * saves only on being left (a `pad-input` block), which unmounting it would not.
+ * Hands the editor what a field saves only on being left (a `pad-input` block), which unmounting
+ * it would not.
+ */
+export function leaveField() {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+}
+
+/**
+ * Puts what was typed in the outbox, sending nothing, before the editor goes without being left:
+ * the tab closing, or the sign-in screen taking its place.
  */
 export function keepTyped() {
-  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  leaveField();
   session.commit();
 }
 
