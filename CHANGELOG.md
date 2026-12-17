@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.0](https://github.com/Levieber/my-scratchpad/compare/v0.6.0...v0.7.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* **web:** each browser signs in once after upgrading; pad and MCP keep working. Rotate PAD_TOKEN, as earlier builds kept it in the browser (docs/self-hosting.md, "Change the token").
+
+### Bug Fixes
+
+* **web:** ask for nothing that takes a session while signed out ([#295](https://github.com/Levieber/my-scratchpad/issues/295)) ([713bfbc](https://github.com/Levieber/my-scratchpad/commit/713bfbc79ee08eba8593670aae7aec873ae21ce8))
+* **web:** sign in with a session instead of keeping PAD_TOKEN ([09e9d40](https://github.com/Levieber/my-scratchpad/commit/09e9d40c7591603466478025cce5144c584b6ed9))
+
 ## [0.6.0](https://github.com/Levieber/my-scratchpad/compare/v0.5.0...v0.6.0) (2026-12-17)
 
 
