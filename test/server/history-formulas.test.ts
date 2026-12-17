@@ -152,7 +152,7 @@ describe("history on a shared page", () => {
   test("reads shared notes only, and names no note it can't read", async () => {
     const { url, api } = await start();
     const rent = await bill(api, "Rent", ["brl2000", "brl2100"]);
-    await bill(api, "Secret", ["brl1", "brl999"]);
+    await bill(api, "Secret", ["brl1", "brl98765"]);
     const host = await api("POST", "/api/notes", {
       title: "Dashboard",
       body: [
@@ -178,7 +178,7 @@ describe("history on a shared page", () => {
       { first: money("2000.00"), s: { type: "none" } },
     ]);
     const sent = JSON.stringify(page);
-    for (const secret of ["Secret", "history", "999", '"author"'])
+    for (const secret of ["Secret", "history", "98765", '"author"'])
       expect(sent).not.toContain(secret);
   });
 });
