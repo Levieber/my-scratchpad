@@ -35,12 +35,12 @@ Changes that could lose notes, lock the owner out, or take the deploy down follo
 1. **Take a fresh export of production (trash included)** outside the repository — **never commit it**:
 
    ```sh
-   PAD_URL=https://<api-domain> PAD_TOKEN=<token> pad export --deleted /tmp/pad-<date>-before-<issue>.json
+   pad export --deleted /tmp/pad-<date>-before-<issue>.json
    ```
 
-   _(Ask the user for URL/token if `pad status` does not point at production.)_
-   - Verify note count matches production (`jq '.notes | length'` vs `pad ls --json`).
-   - Record the newest scheduled backup name from `GET /api/backups`.
+   _(This uses the `pad login`: when `pad status` shows production, don't ask for a token. When it doesn't, ask the user for the URL and token and set `PAD_URL` and `PAD_TOKEN` on this and the next commands.)_
+   - Verify note count matches production (`jq '[.notes[] | select(.deleted_at == null)] | length'` vs `pad ls --records --count`).
+   - Record the newest scheduled backup name: the first line of `pad backups` (never download it).
 
 2. **Rehearse the branch against that export** on a throwaway server:
 

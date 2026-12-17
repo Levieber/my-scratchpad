@@ -6,9 +6,10 @@ import { join } from "node:path";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { gitHead } from "@scripts/builds";
-import { ROOT, spawnEnv, type TestServer, testServer } from "@test/support";
+import { memoryBucket, ROOT, spawnEnv, type TestServer, testServer } from "@test/support";
 import * as Effect from "effect/Effect";
 
+import { backupName, PREFIX } from "@/server/backups";
 import { Store } from "@/server/storage/store";
 import type { ActivitySession } from "@/shared/activity";
 import { shortCommit } from "@/shared/build";
@@ -920,6 +921,64 @@ describe("compiled pad", () => {
       proc.kill("SIGINT");
       await proc.exited;
     }
+  });
+});
+
+describe("compiled pad: backups", () => {
+  const { bucket, objects, state } = memoryBucket();
+  const older = backupName("2026-11-30T00:00:00.000Z");
+  const newer = backupName("2026-12-01T00:00:00.000Z");
+  let backed: TestServer;
+
+  beforeAll(async () => {
+    objects.set(PREFIX + older, new Uint8Array([1]));
+    objects.set(PREFIX + newer, new Uint8Array([1]));
+    objects.set(`${PREFIX}notes.txt`, new Uint8Array([1]));
+    backed = await testServer({ bucket, token: "t" });
+  });
+  afterAll(() => backed.stop());
+
+  const listing = [`${newer}  2026-12-01T00:00:00.000Z`, `${older}  2026-11-30T00:00:00.000Z`];
+  const override = () => ({ PAD_URL: backed.url.origin, PAD_TOKEN: "t" });
+
+  test("lists the backups newest first with each time, and --json the same", async () => {
+    const text = await run(["backups"], "", override());
+    expect([text.code, text.out]).toEqual([0, listing.join("\n")]);
+    const json = JSON.parse((await run(["backups", "--json"], "", override())).out);
+    expect(json).toMatchObject({
+      enabled: true,
+      backups: [
+        { name: newer, taken_at: "2026-12-01T00:00:00.000Z" },
+        { name: older, taken_at: "2026-11-30T00:00:00.000Z" },
+      ],
+    });
+  });
+
+  test("uses the pad login, with no PAD_* override", async () => {
+    const env = { PAD_URL: "", PAD_TOKEN: "", XDG_CONFIG_HOME: mkdtempSync(join(dir, "login-")) };
+    expect((await run(["login", backed.url.origin, "t"], "", env)).code).toBe(0);
+    const r = await run(["backups"], "", env);
+    expect([r.code, r.out]).toEqual([0, listing.join("\n")]);
+  });
+
+  test("says when the server has no backup bucket", async () => {
+    const text = await run(["backups"]);
+    expect([text.code, text.out]).toEqual([0, "(no backups: the server has no backup bucket)"]);
+    expect(JSON.parse((await run(["backups", "--json"])).out)).toMatchObject({
+      enabled: false,
+      backups: [],
+    });
+  });
+
+  test("exits 1 with one line when the bucket can't be reached", async () => {
+    state.down = true;
+    const r = await run(["backups"], "", override());
+    state.down = false;
+    expect([r.code, r.out, r.err]).toEqual([
+      1,
+      "",
+      "pad: The backup bucket can't be reached right now",
+    ]);
   });
 });
 
