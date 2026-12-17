@@ -67,6 +67,7 @@ describe("share links", () => {
       body: "# Trip plan\nDay 1: museum",
       updated_at: note.updated_at,
       embeds: [],
+      charts: [],
       stats: [],
       totals: [],
       progress: [],
@@ -823,5 +824,106 @@ describe("what a visitor never learns of the owner's searches and tags", () => {
     const seen = (await visit(s.path)).data as SharedNote;
     expect(seen.embeds[0]!.notes[0]!.body).not.toContain("hidden-query");
     expect(seen.embeds[0]!.notes[0]!.body).toContain("text");
+  });
+});
+
+describe("pad-chart on a shared page", () => {
+  test("an indented line with no name still keeps its formula", async () => {
+    await share((await post("# Indented", ["indented", "category:a", "amount:brl1"])).id);
+    const page = await post(
+      '```pad-chart\nquery = "#indented"\ntotal = "  sum(amount)"\ngroup = "category:"\n```' +
+        '\n\n```pad-view v2\nquery = "#indented"\ntotals = ["  sum(amount)"]\n```',
+    );
+    const { share: link } = await share(page.id);
+    expect(JSON.stringify((await visit(link.path)).data)).not.toContain("sum(");
+  });
+
+  const block = (...lines: string[]) => ["```pad-chart", ...lines, "```"].join("\n");
+  const read = async (body: string) => {
+    const page = await post(`# Page\n\n${body}`);
+    const { share: link } = await share(page.id);
+    return (await visit(link.path)).data as SharedNote;
+  };
+
+  test("totals count shared notes only, and the search stays out", async () => {
+    await share((await post("# Food", ["chart-spent", "category:food", "amount:brl10"])).id);
+    await post("# Hidden", ["chart-spent", "category:secretly", "amount:brl99"]);
+    const seen = await read(
+      block('query = "#chart-spent"', 'total = "Spent = sum(amount)"', 'group = "category:"'),
+    );
+    expect(seen.body).toContain("chart 0");
+    expect(seen.charts).toEqual([
+      {
+        ref: 0,
+        kind: "bar",
+        label: "Spent",
+        answer: {
+          by: "prefix",
+          totals: [],
+          groups: [
+            {
+              key: "food",
+              totals: [
+                {
+                  name: "Spent",
+                  value: { type: "money", amounts: [{ currency: "brl", amount: "10.00" }] },
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ]);
+    expect(JSON.stringify(seen)).not.toMatch(/chart-spent|secretly|99\.00|sum\(/);
+  });
+
+  test("a total with no name of its own goes out without its formula", async () => {
+    await share((await post("# Food", ["unnamed-spent", "category:food", "amount:brl10"])).id);
+    const lines = ['query = "#unnamed-spent"', 'total = "sum(amount)"', 'group = "category:"'];
+    const seen = await read(
+      [
+        block(...lines),
+        ["```pad-total", ...lines, "```"].join("\n"),
+        '```pad-view\nquery = "#unnamed-spent"\ntotals = ["sum(amount)"]\n```',
+      ].join("\n\n"),
+    );
+    expect(seen.embeds).toMatchObject([{ totals: { totals: [{ name: "" }] } }]);
+    expect(seen.charts).toMatchObject([
+      { label: null, answer: { groups: [{ key: "food", totals: [{ name: "" }] }] } },
+    ]);
+    expect(seen.totals).toMatchObject([{ answer: { totals: [{ name: "" }] } }]);
+    expect(JSON.stringify(seen)).not.toMatch(/sum\(/);
+  });
+
+  test("a history shows only a shared note's dated values, never authors", async () => {
+    const flat = (
+      await call(
+        "POST",
+        "/api/notes",
+        { title: "Chart flat", tags: ["rent:brl700"] },
+        { ...auth, "x-pad-author": "landlord" },
+      )
+    ).data as Note;
+    const closed = await read(block('property = "rent"', 'from = "Chart flat"'));
+    expect(closed.charts).toEqual([{ ref: 0, kind: "line", label: null, rows: null }]);
+    expect(JSON.stringify(closed)).not.toContain("700.00");
+
+    await share(flat.id);
+    const open = await read(block('property = "rent"', 'from = "Chart flat"'));
+    expect(open.charts).toEqual([
+      {
+        ref: 0,
+        kind: "line",
+        label: "Rent",
+        rows: [{ value: "brl700", date: expect.any(String) }],
+      },
+    ]);
+    expect(JSON.stringify(open)).not.toMatch(/landlord|Chart flat/);
+  });
+
+  test("a chart in a row is placed by its ref", async () => {
+    const seen = await read('```pad-row\n[[items]]\ntype = "pad-chart"\nproperty = "rent"\n```');
+    expect(seen.body).toContain("row 0");
+    expect(seen.charts).toHaveLength(1);
   });
 });

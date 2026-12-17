@@ -78,9 +78,15 @@ export const PAD_EXTENSIONS: readonly { since: number; syntax: string; meaning: 
     meaning:
       "a `pad-history` component (`property`, optional `from`, `date`, `since`, `until`, `author`, `limit`, `order`, `tz`, `label`; also an item of a `pad-row`) is a table of how one property changed over a note's revisions, with each value's date, change and author; shared pages show it only for a shared note, without authors",
   },
+  {
+    since: 14,
+    syntax: "```pad-chart",
+    meaning:
+      "a `pad-chart` component (`query`, `total`, `group`, or `property` with optional `from`, `date`, `since`, `until`; optional `kind` bar or line, `tz`, `label`; also an item of a `pad-row`) draws bars or a line over the groups of a total or over how one property changed, one chart for each currency, with a table of the figures; shared pages count only shared notes",
+  },
 ];
 
-export const DIALECT_VERSION = 13;
+export const DIALECT_VERSION = 14;
 
 export const DIALECT = [
   `Markdown, dialect v${DIALECT_VERSION}: CommonMark, plus GFM task lists (\`- [ ]\`, \`- [x]\`), tables, strikethrough and autolinks.`,

@@ -289,6 +289,10 @@ export const web = {
     progressOf: (current: string, target: string, percent: string) =>
       `${current} of ${target}, ${percent}`,
     rowRegion: "Component row",
+    chartRegion: (label: string) => `Chart: ${label}`,
+    chartTable: "Table",
+    chartGroup: "Group",
+    chartEmpty: "Nothing to chart.",
     historyRegion: (label: string) => `Property history: ${label}`,
     historyCount: (n: number) => count(n, "change", "changes"),
     historyDate: "Date",
@@ -373,6 +377,7 @@ export const web = {
     noValue: (name: string) => `No ${name}`,
     noneOfThese: "None of these",
     noDate: "No date",
+    noGroup: "No group",
     totals: "Totals",
     totalsFailed: (message: string) => `The totals can't be calculated: ${message}`,
   },

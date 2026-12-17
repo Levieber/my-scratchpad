@@ -67,9 +67,12 @@ describe("GET /api/totals", () => {
       total: "n = sum(amount)",
       group: "category:",
     });
+    expect(byCategory.data.by).toBe("prefix");
     expect(byCategory.data.groups.map((g: any) => g.key)).toEqual(["food", "fun"]);
     expect(byCategory.data.groups[0].totals[0].value.amounts[0].amount).toBe("-30.00");
     const byMonth = await totals({ q: "#bill", total: "n = count()", group: "month:date" });
+    expect(byMonth.data.by).toBe("month");
+    expect((await totals({ q: "#bill", total: "n = count()" })).data).not.toHaveProperty("by");
     expect(byMonth.data.groups.map((g: any) => [g.key, g.totals[0].value.number])).toEqual([
       ["2026-02", 1],
       ["2026-01", 1],

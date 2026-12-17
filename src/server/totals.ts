@@ -48,7 +48,7 @@ type Rows = { id: string; tags: string[] }[];
 /**
  * The totals of the search in `params` (`q`, `total` repeated as `Name = formula`, `group`), over
  * every match. With `onlyShared`, the primary search and every `total(query, …)` read shared
- * notes alone, so an unshared note never reaches a figure.
+ * notes alone, so an unshared note never reaches a figure, and no formula names one.
  */
 export const totalsFor = (store: Store["Service"], params: URLSearchParams, onlyShared = false) =>
   Effect.gen(function* () {
@@ -88,7 +88,8 @@ export const totalsFor = (store: Store["Service"], params: URLSearchParams, only
       Effect.forEach(totals, (total) =>
         Effect.try({
           try: () => ({
-            name: total.name,
+            // A line with no `Name =` is named by its own formula, the owner's: not for a visitor.
+            name: onlyShared && total.offset === 0 ? "" : total.name,
             value: evaluateFormula(total.expr, { ...extras, ...context }),
           }),
           catch: (error) =>
@@ -111,5 +112,5 @@ export const totalsFor = (store: Store["Service"], params: URLSearchParams, only
           ),
         )
       : [];
-    return { totals: overall, groups } satisfies TotalsAnswer;
+    return { ...(group && { by: group.by }), totals: overall, groups } satisfies TotalsAnswer;
   });

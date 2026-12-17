@@ -60,7 +60,7 @@ law("parseComponentBlock is total and respects unknown/newer fence fallback", {
     {
       name: "unknown component name",
       enters: ["unknown-name"],
-      input: { lang: "pad-chart", meta: undefined, code: 'query = "#x"' },
+      input: { lang: "pad-pie", meta: undefined, code: 'query = "#x"' },
     },
     {
       name: "newer version of known component",

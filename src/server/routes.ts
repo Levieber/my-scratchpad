@@ -161,8 +161,9 @@ export const routes = (
           }),
         }),
 
-        // The note an id names and those titled so, for a `pad-form`'s `into` and a `pad-history`'s
-        // `from`: a search reads `#` and `in:` as operators and can't find a title of symbols.
+        // The note an id names and those titled so, for a `pad-form`'s `into` and the `from` of a
+        // `pad-history` or `pad-chart`: a search reads `#` and `in:` as operators and can't find a
+        // title of symbols.
         resource("/api/notes/named", {
           GET: Effect.gen(function* () {
             const name = searchParams(yield* request).get("name");

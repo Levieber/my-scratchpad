@@ -211,6 +211,7 @@ describe("compiled pad", () => {
       "pad-total",
       "pad-progress",
       "pad-history",
+      "pad-chart",
       "pad-form",
       "pad-input",
       "pad-row",

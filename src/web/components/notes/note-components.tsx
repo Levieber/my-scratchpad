@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 
 import type { ComponentName, ParsedComponent } from "@/shared/components";
 import type { SharedPlaceholder } from "@/shared/shared-placeholders";
+import { LiveChartCard, SharedChartCard } from "@/web/components/notes/chart-card";
 import { ComponentErrorCallout } from "@/web/components/notes/component-error";
 import { EmbeddedView } from "@/web/components/notes/embedded-view";
 import { FormCard } from "@/web/components/notes/form-card";
@@ -71,6 +72,9 @@ const RENDERERS: RendererMap = {
   "pad-history": (component, context, nested) => (
     <HistoryCard history={component.data} host={context.noteId} nested={nested} />
   ),
+  "pad-chart": (component, context, nested) => (
+    <LiveChartCard chart={component.data} host={context.noteId} nested={nested} />
+  ),
   // Entries are written by people who can write, so a read-only note shows the code.
   "pad-form": (component, context, nested) =>
     context.canEdit && context.noteId ? (
@@ -81,8 +85,8 @@ const RENDERERS: RendererMap = {
   ),
   "pad-row": (component, context) => (
     <Row
-      hasView={component.data.items.some(
-        (item) => item.type === "pad-view" || item.type === "pad-history",
+      hasView={component.data.items.some((item) =>
+        ["pad-view", "pad-history", "pad-chart"].includes(item.type),
       )}
       onlyInputs={component.data.items.every((item) => item.type === "pad-input")}
     >
@@ -132,6 +136,8 @@ function sharedLeaf(note: SharedNote, ref: number, nested: boolean): ReactNode {
   if (goal) return <SharedProgressCard found={goal} nested={nested} />;
   const history = note.histories?.find((e) => e.ref === ref);
   if (history) return <SharedHistoryCard found={history} nested={nested} />;
+  const chart = note.charts?.find((e) => e.ref === ref);
+  if (chart) return <SharedChartCard found={chart} nested={nested} />;
   return null;
 }
 
@@ -142,7 +148,9 @@ function sharedPlaceholder(note: SharedNote, p: SharedPlaceholder): ReactNode {
     <Row
       onlyInputs={false}
       hasView={p.refs.some((ref) =>
-        [...note.embeds, ...(note.histories ?? [])].some((e) => e.ref === ref),
+        [...note.embeds, ...(note.histories ?? []), ...(note.charts ?? [])].some(
+          (e) => e.ref === ref,
+        ),
       )}
     >
       {p.refs.map((ref) => (

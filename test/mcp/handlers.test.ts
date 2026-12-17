@@ -279,6 +279,7 @@ describe("MCP handlers (in-process)", () => {
       "pad-total",
       "pad-progress",
       "pad-history",
+      "pad-chart",
       "pad-form",
       "pad-input",
       "pad-row",

@@ -13,7 +13,7 @@ import { EMBED_LIMITS, embedOptions } from "@/shared/embeds";
 import { DIALECT_VERSION } from "@/shared/markdown";
 
 describe("component registry", () => {
-  test("lists pad-view, pad-stat, pad-total, pad-form, pad-input and pad-row with fields and canonical TOML examples", () => {
+  test("lists pad-view, pad-stat, pad-total, pad-chart, pad-form, pad-input and pad-row with fields and canonical TOML examples", () => {
     const catalog = componentsCatalog();
     expect(catalog.dialect_version).toBe(DIALECT_VERSION);
     expect(catalog.format).toBe("toml");
@@ -25,6 +25,7 @@ describe("component registry", () => {
       "pad-total",
       "pad-progress",
       "pad-history",
+      "pad-chart",
       "pad-form",
       "pad-input",
       "pad-row",
@@ -273,12 +274,12 @@ describe("component registry", () => {
       error: { kind: "nestedRow", item: 1 },
     });
 
-    const unknownItem = parseComponentBlock("pad-row", undefined, '[[items]]\ntype = "pad-chart"');
+    const unknownItem = parseComponentBlock("pad-row", undefined, '[[items]]\ntype = "pad-pie"');
     expect(unknownItem).toEqual({
       status: "error",
       name: "pad-row",
       version: 1,
-      error: { kind: "unknownItemType", item: 1, itemType: "pad-chart" },
+      error: { kind: "unknownItemType", item: 1, itemType: "pad-pie" },
     });
 
     const emptyRow = parseComponentBlock("pad-row", undefined, "items = []");
@@ -655,5 +656,88 @@ describe("pad-input and formula highlights", () => {
         'query = "x"\n[[highlight]]\nwhen = "= 1 +"\non = "a"\ntone = "danger"\nlabel = "x"',
       ).status,
     ).toBe("error");
+  });
+});
+
+describe("pad-chart", () => {
+  const chart = (...lines: string[]) =>
+    parseComponentBlock("pad-chart", undefined, lines.join("\n"));
+  const totals = ['query = "#spent"', 'total = "Spent = sum(amount)"', 'group = "category:"'];
+
+  test("draws the groups of a total, as bars unless it says", () => {
+    expect(chart(...totals)).toMatchObject({
+      status: "ok",
+      component: {
+        type: "pad-chart",
+        data: {
+          source: "totals",
+          kind: "bar",
+          query: "#spent",
+          total: "Spent = sum(amount)",
+          group: "category:",
+        },
+      },
+    });
+    expect(chart(...totals, 'kind = "line"')).toMatchObject({
+      component: { data: { kind: "line" } },
+    });
+  });
+
+  test("or a property's history, as a line of this note unless it says", () => {
+    expect(chart('property = "Rent"')).toMatchObject({
+      status: "ok",
+      component: { data: { source: "history", kind: "line", property: "rent", from: "this" } },
+    });
+    expect(
+      chart(
+        'property = "rent"',
+        'from = "Flat"',
+        'date = "due"',
+        'since = "this-year"',
+        'until = "2026-12-31"',
+        'tz = "America/Sao_Paulo"',
+        'label = "Rent"',
+        'kind = "bar"',
+      ),
+    ).toMatchObject({
+      status: "ok",
+      component: { data: { from: "Flat", date: "due", since: "this-year", kind: "bar" } },
+    });
+  });
+
+  test("ignores what only `pad-history` reads", () => {
+    expect(chart('property = "rent"', "limit = 0", 'order = "up"', "author = 5")).toMatchObject({
+      status: "ok",
+      component: { data: { source: "history", property: "rent" } },
+    });
+  });
+
+  test("takes one source, whole and valid", () => {
+    for (const key of ['query = "#a"', 'total = "count()"', 'group = "category:"'])
+      expect(chart('property = "rent"', key)).toMatchObject({
+        status: "error",
+        error: { kind: "invalidField", field: "property" },
+      });
+    for (const key of ['from = "Flat"', 'date = "due"', 'since = "today"', 'until = "today"'])
+      expect(chart(...totals, key)).toMatchObject({
+        status: "error",
+        error: { kind: "invalidField" },
+      });
+    expect(chart()).toMatchObject({
+      error: { kind: "missingOneOf", fields: ["query", "property"] },
+    });
+    expect(chart(totals[0]!, totals[1]!)).toMatchObject({
+      error: { kind: "missingField", field: "group" },
+    });
+    expect(chart(...totals, 'kind = "pie"')).toMatchObject({ error: { field: "kind" } });
+    expect(chart(totals[0]!, totals[1]!, 'group = "nope"')).toMatchObject({
+      error: { field: "group" },
+    });
+  });
+
+  test("goes in a row", () => {
+    expect(
+      parseComponentBlock("pad-row", undefined, '[[items]]\ntype = "pad-chart"\nproperty = "a"'),
+    ).toMatchObject({ component: { data: { items: [{ type: "pad-chart" }] } } });
   });
 });

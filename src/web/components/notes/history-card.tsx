@@ -1,8 +1,8 @@
-import { LockIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import type { PadHistoryData } from "@/shared/components";
 import { isRise } from "@/shared/property-history";
+import { Failed, NotShared, Said } from "@/web/components/notes/card-said";
 import { CARD_SURFACE } from "@/web/components/notes/card-surface";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
 import { usePropertyHistory } from "@/web/hooks/property-history.hook";
@@ -127,10 +127,6 @@ function Card({
   );
 }
 
-const Said = ({ children }: { children: ReactNode }) => (
-  <span className="flex items-center gap-1.5 text-caption text-muted-foreground">{children}</span>
-);
-
 /** A live `pad-history`: how a property of the note it names (from `host`) changed. */
 export function HistoryCard({
   history,
@@ -141,22 +137,14 @@ export function HistoryCard({
   host: string;
   nested?: boolean;
 }) {
-  const { found, failed } = usePropertyHistory(history, host);
+  const { found, problem } = usePropertyHistory(history, host);
   const heading = history.label ?? propertyLabel(history.property);
-  const unnamed = found?.unnamed;
-  const problem = unnamed
-    ? unnamed === "ambiguous"
-      ? t.components.historyAmbiguous(history.from)
-      : t.components.historyNoNote(history.from)
-    : failed && t.components.historyFailed(failed);
   // A list its limit may have cut short doesn't say how many changes there are.
   const count = found?.rows && found.rows.length < history.limit ? found.rows.length : undefined;
   return (
     <Card heading={heading} count={count} nested={nested}>
       {problem ? (
-        <span role="alert" className="text-caption wrap-anywhere text-destructive">
-          {problem}
-        </span>
+        <Failed>{problem}</Failed>
       ) : found?.rows === undefined ? (
         <Said>…</Said>
       ) : found.rows.length === 0 ? (
@@ -180,10 +168,7 @@ export function SharedHistoryCard({
     // A visitor isn't told the block's limit, so not how many changes there are either.
     <Card heading={found.label ?? ""} nested={nested}>
       {found.rows === null ? (
-        <Said>
-          <LockIcon className="size-3.5 shrink-0" aria-hidden />
-          {t.components.historyNotShared}
-        </Said>
+        <NotShared />
       ) : found.rows.length === 0 ? (
         <Said>{t.components.historyEmpty}</Said>
       ) : (

@@ -45,7 +45,11 @@ function CardBody({
               {answer.groups.map((g) => (
                 <li key={g.key ?? ""} className="flex items-baseline justify-between gap-3">
                   <span className="min-w-0 wrap-anywhere text-muted-foreground">
-                    {parseGroupLabel(g.key, locale, t.groups.noDate)}
+                    {parseGroupLabel(
+                      g.key,
+                      locale,
+                      answer.by === "month" ? t.groups.noDate : t.groups.noGroup,
+                    )}
                   </span>
                   <TotalsList totals={g.totals.map((x) => ({ ...x, name: "" }))} />
                 </li>

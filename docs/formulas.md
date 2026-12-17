@@ -139,7 +139,7 @@ The same shapes fit pages read per month (`group = "month(finished)"`), the next
 
 ## Groups
 
-`group` is a tag prefix ending in `:` (one group per value, A to Z) or `month:<date property>` (one group per month as `YYYY-MM`, newest first); notes with none are a group with key `null` ("No date"). A view groups this way with `groupBy`: `{ "by": "prefix", "prefix": "category:" }` or `{ "by": "month", "property": "date" }` (`hideNone` leaves out the notes with none), and a `pad-view` block with `group = "category:"` or `group = "month(date)"`.
+`group` is a tag prefix ending in `:` (one group per value, A to Z) or `month:<date property>` (one group per month as `YYYY-MM`, newest first); notes with none are a group with key `null` ("No date" by month, "No group" by prefix). A view groups this way with `groupBy`: `{ "by": "prefix", "prefix": "category:" }` or `{ "by": "month", "property": "date" }` (`hideNone` leaves out the notes with none), and a `pad-view` block with `group = "category:"` or `group = "month(date)"`.
 
 ## Where totals show
 
@@ -147,6 +147,7 @@ The same shapes fit pages read per month (`group = "month(finished)"`), the next
 - **A board or Sections**: each column's or section's heading, and the overall above them. Groups by prefix or month have their own figures; a grouping by tags or by checklist has only the overall.
 - **A `pad-view` block** in a note: the same, from the block's `totals` or its saved view's.
 - **A `pad-total` card**: one total, with a figure for each group when it names a `group`.
+- **A `pad-chart`**: bars or a line over the groups of one total (`query`, `total`, `group`), one chart for each currency, never converted; a figure that is a date or a text draws nothing. With `property` instead, it charts a note's property history.
 - **A `pad-progress` bar**: `current` against `target` (`5000`, `brl 5000`, or `total("#budget", sum(limit))`), with both values and the percentage. A client asks `GET /api/totals` for `current`, `target` and `percent(current, target)` (`progressLines` in `src/shared/components.ts`), so every client shows the same figures; money keeps its currency, and two currencies are `400 invalidFormula` like any total.
 
 ## The API
@@ -155,6 +156,7 @@ The same shapes fit pages read per month (`group = "month(finished)"`), the next
 
 ```json
 {
+  "by": "month",
   "totals": [
     {
       "name": "Spent",
@@ -165,7 +167,7 @@ The same shapes fit pages read per month (`group = "month(finished)"`), the next
 }
 ```
 
-A value is `number`, `money` (one `{ currency, amount }` per currency, `amount` an exact decimal text), `date`, `text` or `none`. A formula that doesn't read, or can't be evaluated (two currencies added), is `400 invalidFormula` whose `position` is the character in the line the fault is at; an editor underlines it. `pad totals` and the MCP tool `scratchpad_totals` return the same.
+`by` (`prefix` or `month`) says how the groups were made, and is absent without `group`. A value is `number`, `money` (one `{ currency, amount }` per currency, `amount` an exact decimal text), `date`, `text` or `none`. A formula that doesn't read, or can't be evaluated (two currencies added), is `400 invalidFormula` whose `position` is the character in the line the fault is at; an editor underlines it. `pad totals` and the MCP tool `scratchpad_totals` return the same.
 
 `GET /api/notes` takes the same `formula` and `input` parameters and answers each note with `computed: { name: <value> }`; `sort=<formula name>` orders every match by it before the page is cut. `pad ls` and `pad totals` take `--formula` and `--input`, and `pad ls @view` brings the saved view's own `formulas` along; `scratchpad_search` and `scratchpad_totals` take `formula` and `input`.
 
