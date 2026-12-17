@@ -312,23 +312,38 @@ describeE2E("signing in", () => {
 
   test("a refusal that arrives after signing in again leaves the new session", async () => {
     const page = await signedIn();
-    await revokeAll();
-    // The next list of notes is refused at once, and hears of it only when released.
+    // From now until armed nothing is sent. Then a list of notes goes first, so it is refused
+    // before anything else brings up the screen, and hears of it only when released.
     await page.evaluate(() => {
       const real = window.fetch.bind(window);
+      const armed = Promise.withResolvers<void>();
+      const sent = Promise.withResolvers<void>();
       const late = Promise.withResolvers<void>();
-      const seen = { held: false, release: late.resolve };
+      let first = true;
+      const seen = { waiting: false, arm: armed.resolve, release: late.resolve };
       Object.assign(window, { seen });
       window.fetch = (async (input: string, init?: RequestInit) => {
-        if (seen.held || !input.startsWith("/api/notes")) return real(input, init);
-        seen.held = true;
+        const list = input.startsWith("/api/notes");
+        if (list) seen.waiting = true;
+        await armed.promise;
+        if (!list || !first) {
+          await sent.promise;
+          return real(input, init);
+        }
+        first = false;
         const refusal = await real(input, init);
+        sent.resolve();
         await late.promise;
         return refusal;
       }) as typeof fetch;
     });
+    await eventually(
+      async () => expect(await page.evaluate("window.seen.waiting")).toBe(true),
+      PAST_A_POLL,
+    );
+    await revokeAll();
+    await page.evaluate("window.seen.arm()");
     await screen(page).waitFor();
-    await eventually(async () => expect(await page.evaluate("window.seen.held")).toBe(true));
     await signIn(page, TOKEN);
     await screen(page).waitFor({ state: "detached" });
     await page.evaluate("window.seen.release()");
