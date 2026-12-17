@@ -83,6 +83,8 @@ export type TotalsParams = {
   formula?: readonly string[] | undefined;
   /** The values formulas and totals read, each `name=value`. */
   input?: readonly string[] | undefined;
+  /** The list's order, which a total over a `running_sum` formula adds up in. */
+  sort?: string | undefined;
 };
 
 /** `GET /api/notes/{id}/properties/{name}/history` parameters. */

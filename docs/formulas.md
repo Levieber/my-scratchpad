@@ -2,7 +2,7 @@
 
 A view sums up its notes with totals the person writes (`Spent = abs(sum(amount))`, `Bills = count()`), reads values typed into its note (inputs) and computes a value for each note (formulas). The language is small and safe: no scripts, no names but properties, inputs, formulas and the functions below, nothing that reaches the network or the DOM, and no clock of its own (`today()` is the day the caller hands in), so it runs on shared pages. It is written once (`src/shared/formula.ts`) and the server evaluates it; the PWA, `pad` and MCP show what `GET /api/totals` answers.
 
-The language is versioned additively like the markdown dialect (`FORMULAS_VERSION`, now 2): a new function or operator gets the next version, and what exists never changes meaning.
+The language is versioned additively like the markdown dialect (`FORMULAS_VERSION`, now 3): a new function or operator gets the next version, and what exists never changes meaning.
 
 ## A total
 
@@ -101,6 +101,7 @@ A property is read note by note, so it appears inside an aggregate: `sum(amount)
 | `abs(x)`                       | the absolute value                                                                                                                                                                                                      |
 | `if(c, a, b)`                  | `a` where `c` holds, else `b` (nothing without `b`), for filtering inside an aggregate                                                                                                                                  |
 | `percent(a, b)`                | `a / b * 100`, a share (0 when `a` is an empty sum and `b` is money); money by a plain number is an error: write both with their currency                                                                               |
+| `running_sum(x)`, `(x, start)` | the sum of `x` up to here, in order, from `start` ([Running totals](#running-totals))                                                                                                                                   |
 | `whole(x)`                     | `x` over every note of the search, whichever group: `percent(sum(amount), whole(sum(amount)))`                                                                                                                          |
 | `total("q", x)`                | `x` over another search `q`, written as text                                                                                                                                                                            |
 | `total("q", x, match: "p")`    | the same, keeping the notes whose property `p` equals the current group's value                                                                                                                                         |
@@ -122,6 +123,44 @@ A property is read note by note, so it appears inside an aggregate: `sum(amount)
 ### Another search, and `match`
 
 `total("#budget", sum(limit), match: "category")` inside a view grouped by `category:` reads the notes of `#budget` whose `category:` equals the group, so one grouped table shows budget against actual: `Left = total("#budget", sum(limit), match: "category") + sum(amount)`. In a month grouping (`month:date`), `match` compares the month of that date property with the group's `YYYY-MM`. For the overall total (not inside a group) `match` keeps every note of the other search. The other search stays in the same Space and time zone as the view. Both searches read live notes only; on a shared page, shared notes only (below).
+
+## Running totals
+
+`running_sum(x)` is a sum that keeps going: an account's balance after each entry, net worth by month, pages read so far. A second argument is what it starts from (`running_sum(amount, brl 5000)`, or an input: `running_sum(amount, opening)`); it adds to its own currency alone, and money keeps its currencies apart as `sum` does.
+
+**As a formula for each note** (`balance = running_sum(amount)`), it adds every note of the search in ascending order of the list's sort, ties in the order the notes were made, whichever way the list shows them: newest first is the same balances backwards, and a later page carries on from the earlier ones. Each note shows the balance of its own currency (one without a value shows the balance so far). A note without the sort property has no place in the order and no figure. Without a sort, or sorted by a running formula itself, the request is `400 invalidFormula`; `GET /api/totals` takes the same `sort` for a total that reads such a formula (`min(balance)`).
+
+**As a total**, grouped by month, each group holds everything up to the end of its month, whichever month is listed first; the notes with no date have no figure and are left out of the overall one, which is the latest balance. Without a group it is the start plus every value: the current balance. A group by prefix has no order, so it is `400 invalidFormula`. It can't be inside an aggregate, `whole()`, `total()` or another `running_sum()`.
+
+### An account in a note
+
+A balance card, the balance month by month, and the ledger. Each entry is a note tagged `ledger` with `date:` and `amount:` (`date:2026-12-15`, `amount:brl-1380.00`):
+
+````toml
+```pad-total
+query = "#ledger"
+total = "Balance = running_sum(amount, brl 5000)"
+```
+
+```pad-chart
+query = "#ledger"
+total = "Balance = running_sum(amount, brl 5000)"
+group = "month:date"
+kind = "line"
+```
+
+```pad-view v2
+query = "#ledger"
+layout = "table"
+sort = "date desc"
+formulas = ["balance = running_sum(amount, brl 5000)"]
+properties = ["date", "amount", "balance"]
+table_columns = []
+table_narrow = "stacked"
+```
+````
+
+The card counts every entry, those dated ahead too; `query = "#ledger #date<=today"` stops at today.
 
 ## Beyond money
 
@@ -167,7 +206,7 @@ The same shapes fit pages read per month (`group = "month(finished)"`), the next
 }
 ```
 
-`by` (`prefix` or `month`) says how the groups were made, and is absent without `group`. A value is `number`, `money` (one `{ currency, amount }` per currency, `amount` an exact decimal text), `date`, `text` or `none`. A formula that doesn't read, or can't be evaluated (two currencies added), is `400 invalidFormula` whose `position` is the character in the line the fault is at; an editor underlines it. `pad totals` and the MCP tool `scratchpad_totals` return the same.
+`by` (`prefix` or `month`) says how the groups were made, and is absent without `group`. A value is `number`, `money` (one `{ currency, amount }` per currency, `amount` an exact decimal text), `date`, `text` or `none`. A formula that doesn't read, or can't be evaluated (two currencies added), is `400 invalidFormula` whose `position` is the character in the line the fault is at; an editor underlines it. That line is the one `message` names first: when a total or a formula fails because of a formula it reads, `message` names each in turn (`Most: fees: …`) and `position` is where the first one reads the next. `pad totals` and the MCP tool `scratchpad_totals` return the same.
 
 `GET /api/notes` takes the same `formula` and `input` parameters and answers each note with `computed: { name: <value> }`; `sort=<formula name>` orders every match by it before the page is cut. `pad ls` and `pad totals` take `--formula` and `--input`, and `pad ls @view` brings the saved view's own `formulas` along; `scratchpad_search` and `scratchpad_totals` take `formula` and `input`.
 

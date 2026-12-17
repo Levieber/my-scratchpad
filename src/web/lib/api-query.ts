@@ -25,8 +25,10 @@ export const totalsPath = (
   group: string | null,
   zone?: string,
   computing: Computing = NO_COMPUTING,
+  /** The list's order, which a total over a running formula adds up in. */
+  sort?: string,
 ) =>
-  `/api/totals?${withComputing(params({ q, space, group, tz: zone ?? timeZoneFor(q, timeZone()) }), { ...computing, total })}`;
+  `/api/totals?${withComputing(params({ q, space, group, sort, tz: zone ?? timeZoneFor(q, timeZone()) }), { ...computing, total })}`;
 
 /** How property `name` of note `id` changed. */
 export const historyPath = (

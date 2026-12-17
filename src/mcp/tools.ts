@@ -133,7 +133,7 @@ const Count = tool(
 
 const Totals = tool(
   "scratchpad_totals",
-  "Totals of the notes a search finds, computed over every match (not a page): each `total` is `Name = formula` (`Spent = abs(sum(amount))`, `Bills = count()`, `Average = round(avg(amount), 2)`; functions sum avg min max count round abs percent if whole total). Money keeps its currency (one figure per currency, never converted). `group` is a prefix ending in `:` (`category:`) or `month:<date property>`. Answers { totals: [{ name, value }], groups: [{ key, totals }] }; a bad formula fails with its position.",
+  "Totals of the notes a search finds, computed over every match (not a page): each `total` is `Name = formula` (`Spent = abs(sum(amount))`, `Bills = count()`, `Average = round(avg(amount), 2)`; functions sum avg min max count round abs percent if whole total running_sum). `running_sum(amount, brl 100)` is a balance: with `group` by month each group holds everything up to it, and as a formula for each note it needs the list's `sort`. Money keeps its currency (one figure per currency, never converted). `group` is a prefix ending in `:` (`category:`) or `month:<date property>`. Answers { totals: [{ name, value }], groups: [{ key, totals }] }; a bad formula fails with its position.",
   {
     query: Schema.optional(
       described(Schema.String, "Search terms and operators, as scratchpad_search takes them"),
@@ -147,6 +147,12 @@ const Totals = tool(
     ),
     formula: Schema.optional(formulaParam),
     input: Schema.optional(inputParam),
+    sort: Schema.optional(
+      described(
+        Schema.String,
+        "The order a total over a `running_sum` formula adds up in (`date`)",
+      ),
+    ),
     tz,
   },
 )
@@ -461,6 +467,7 @@ const optionShapes =
   "A board's rows: `{ rowsBy: 'space' }`, one per Space. " +
   `A view's order in every layout, over every match: \`{ sort: { by: ${sortKeys} | 'due' | 'abs(amount)', desc: true } }\` (a column, a property, or the magnitude of a number or money; \`sort: null\` takes it away). ` +
   "A table's columns besides its properties: `{ tableColumns: ['updated'] }` (the title always shows; an empty list shows only it, leaving the option out shows all). " +
+  "On a phone a table shows as a list, or with `{ tableNarrow: 'scroll' }` scrolls sideways and with 'stacked' stacks each row. " +
   "The properties every layout shows, in order (a table column each): `{ properties: ['date', 'amount'] }`. " +
   "Rules highlighting a property value, first match wins, skipping notes in a done group; `when` is a property comparison as in search, `tone` is 'danger', 'warning' or 'success', `label` is shown beside the value, optional `style` ('chip' default, or 'text') and `icon` ('calendar', 'clock', 'alert', 'check', 'flag'): `{ highlight: [{ when: 'due<today', tone: 'danger', label: 'overdue' }, { when: 'due<=3d', tone: 'warning', label: 'due soon' }] }`";
 const viewOptions = (how: string) =>

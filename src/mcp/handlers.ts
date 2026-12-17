@@ -82,8 +82,8 @@ export const Handlers = Notes.toLayer(
         ),
       scratchpad_count: ({ query, tags, author, parent, space, pages, records, tz }) =>
         client.count({ q: query, tag: tags, author, parent, space, pages, records, tz }),
-      scratchpad_totals: ({ query, total, group, tz, formula, input }) =>
-        client.totals({ q: query, total, group, tz, formula, input }),
+      scratchpad_totals: ({ query, total, group, tz, formula, input, sort }) =>
+        client.totals({ q: query, total, group, tz, formula, input, sort }),
       scratchpad_get: ({ id }) => client.get(id),
       scratchpad_links: ({ id }) =>
         Effect.all(

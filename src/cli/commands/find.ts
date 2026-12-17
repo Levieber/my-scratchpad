@@ -134,6 +134,10 @@ export const totals = Command.make(
       Flag.withDescription("A prefix ending in : (category:), or month:<date property>"),
       Flag.optional,
     ),
+    sort: Flag.String("sort").pipe(
+      Flag.withDescription("The order a total over a running_sum formula adds up in: date"),
+      Flag.optional,
+    ),
     tz,
   },
   Effect.fn(function* (a) {
@@ -144,6 +148,7 @@ export const totals = Command.make(
       ...(a.formula.length && { formula: a.formula }),
       ...(a.input.length && { input: a.input }),
       group: Option.getOrUndefined(a.group),
+      sort: Option.getOrUndefined(a.sort),
       tz: Option.getOrUndefined(a.tz) || timeZoneFor(q ?? ""),
     });
     const show = (rows: typeof answer.totals) =>

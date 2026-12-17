@@ -9,10 +9,13 @@ import {
   readFormulaLines,
   readTotalLines,
   readTableColumns,
+  readTableNarrow,
   TABLE_COLUMNS,
+  type TableNarrow,
 } from "@/shared/layouts";
 import { HighlightsForm } from "@/web/components/notes/highlights-picker";
 import type { LayoutOptions } from "@/web/components/notes/layout-settings";
+import { NarrowTable } from "@/web/components/notes/narrow-table";
 import { LinesForm, TotalsForm } from "@/web/components/notes/totals-picker";
 import { ChipButton } from "@/web/components/shell/chip";
 import { FilterMultiSelect } from "@/web/components/shell/multi-select";
@@ -48,7 +51,12 @@ function PropertiesAndHighlights({
   onRulesChange,
   onTotalsChange,
   onFormulasChange,
+  narrow,
+  onNarrowChange,
 }: {
+  /** How a table shows on a phone; left out for the other layouts. */
+  narrow?: TableNarrow | undefined;
+  onNarrowChange: (next: TableNarrow) => void;
   shown: readonly string[];
   rules: readonly HighlightRule[];
   totals: readonly string[];
@@ -97,6 +105,7 @@ function PropertiesAndHighlights({
               onValueChange={onShownChange}
               search={{ label: t.properties.find, empty: t.properties.noneNamed }}
             />
+            {narrow && <NarrowTable value={narrow} onChange={onNarrowChange} />}
           </TabsContent>
           <TabsContent value="highlights">
             <HighlightsForm rules={rules} onChange={onRulesChange} onDone={() => setOpen(false)} />
@@ -134,7 +143,16 @@ function PropertiesAndHighlights({
  * in a table), and its highlight rules. The choices are the properties in use; what the view
  * already names stays choosable though no note has it now.
  */
-export function PropertiesPicker({ options, layout }: { options: LayoutOptions; layout: Layout }) {
+export function PropertiesPicker({
+  options,
+  layout,
+  table = layout === "table",
+}: {
+  options: LayoutOptions;
+  layout: Layout;
+  /** Whether a table was chosen, even where a phone shows the list for it. */
+  table?: boolean;
+}) {
   const inUse = useProperties();
   const shown = readPropertyNames(options.get("properties"));
   const rules = readHighlightRules(options.get("highlight"));
@@ -144,8 +162,7 @@ export function PropertiesPicker({ options, layout }: { options: LayoutOptions; 
   const names = [...new Set([...inUse.map((p) => p.name), ...formulaNames(formulas), ...shown])];
   const meta = new Map(inUse.map((p) => [p.name, p.notes]));
   const columns = readTableColumns(options.get("tableColumns")) ?? TABLE_COLUMNS;
-  if (!names.length && !rules.length && !totals.length && !formulas.length && layout !== "table")
-    return null;
+  if (!names.length && !rules.length && !totals.length && !formulas.length && !table) return null;
   return (
     <>
       {layout === "table" && (
@@ -159,6 +176,8 @@ export function PropertiesPicker({ options, layout }: { options: LayoutOptions; 
         />
       )}
       <PropertiesAndHighlights
+        narrow={table ? readTableNarrow(options.get("tableNarrow")) : undefined}
+        onNarrowChange={(next) => options.set("tableNarrow", next === "list" ? null : next)}
         shown={shown}
         rules={rules}
         totals={totals}

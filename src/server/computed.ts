@@ -16,7 +16,10 @@ import {
   type FormulaResult,
   inferInput,
   type InputValue,
+  NEEDS_SORT,
+  type Row,
   searchesOf,
+  usesRunningSum,
 } from "@/shared/formula";
 import { dayIn } from "@/shared/properties";
 
@@ -27,6 +30,8 @@ export type Computing = {
   formulas: ReadonlyMap<string, Expr>;
   inputs: Readonly<Record<string, InputValue>>;
   names: readonly string[];
+  /** Where each formula starts in its line, which errors point into. */
+  offsets: ReadonlyMap<string, number>;
   today: string;
 };
 
@@ -74,6 +79,7 @@ export const readComputing = (
       formulas: compiled.map,
       inputs,
       names: compiled.formulas.map((f) => f.name),
+      offsets: new Map(compiled.formulas.map((f) => [f.name, f.offset])),
       today: dayIn(timeZone, now),
     };
   });
@@ -86,6 +92,7 @@ export const computingSearches = (computing: Computing | null) => [
 const context = (
   computing: Computing,
   searches: ReadonlyMap<string, readonly { tags: readonly string[] }[]>,
+  ordered?: readonly Row[],
 ): Context => ({
   rows: [],
   formulas: computing.formulas,
@@ -93,25 +100,84 @@ const context = (
   today: computing.today,
   searches,
   cache: new WeakMap(),
+  ...(ordered && { ordered, runningCache: new Map() }),
 });
 
 /** What each formula comes to for each of `rows`, rows the same objects the context's cache keys on. */
 function computeAll(
   computing: Computing,
   searches: ReadonlyMap<string, readonly { tags: readonly string[] }[]>,
-  rows: readonly { tags: readonly string[] }[],
+  rows: readonly Row[],
   names: readonly string[],
+  ordered?: readonly Row[],
 ) {
-  const ctx = context(computing, searches);
-  return rows.map((row) =>
-    Object.fromEntries(names.map((name) => [name, evaluateNote(name, ctx, row)])),
-  );
+  const ctx = context(computing, searches, ordered);
+  const value = (name: string, row: Row) => {
+    try {
+      return evaluateNote(name, ctx, row);
+    } catch (error) {
+      if (!(error instanceof FormulaError)) throw error;
+      const offset = computing.offsets.get(name)!;
+      throw new FormulaError(`${name}: ${error.message}`, {
+        start: error.span.start + offset,
+        end: error.span.end + offset,
+      });
+    }
+  };
+  return rows.map((row) => Object.fromEntries(names.map((name) => [name, value(name, row)])));
 }
 
 const failed = (error: unknown) =>
   error instanceof FormulaError
     ? refuse("invalidFormula", 400, error.message, undefined, undefined, error.span.start)
     : refuse("internal", 500);
+
+/** The first of the formulas that accumulates, itself or through another. */
+export const runningFormula = (computing: Computing | null) =>
+  computing?.names.find((name) =>
+    usesRunningSum(computing.formulas.get(name)!, computing.formulas),
+  );
+
+/** A search's rows as `running_sum()` adds them, and those the sort can't place. */
+export type Accumulation = { ordered: Row[]; unplaced: Row[] };
+
+/**
+ * The order `running_sum()` adds a search's notes in: ascending by its sort, a property, a column
+ * or another formula, ties by when they were made. Sorting by a running figure would make the
+ * order depend on what it comes to, so that is refused.
+ */
+export const accumulation = (
+  store: Store["Service"],
+  query: ListQuery,
+  computing: Computing,
+  searches: ReadonlyMap<string, readonly Row[]>,
+): Effect.Effect<Accumulation, HttpError> =>
+  Effect.gen(function* () {
+    const { sort, limit: _limit, offset: _offset, ...rest } = query;
+    if (!sort) return { ordered: [], unplaced: [] };
+    if (!computing.names.includes(sort.by)) {
+      const rows = yield* store.orderedRows({ ...rest, sort });
+      return { ordered: rows.filter((r) => r.placed), unplaced: rows.filter((r) => !r.placed) };
+    }
+    if (usesRunningSum(computing.formulas.get(sort.by)!, computing.formulas))
+      return yield* refuse(
+        "invalidFormula",
+        400,
+        `${sort.by}: a view can't be sorted by a running sum, which depends on the order`,
+      );
+    const rows = yield* store.orderedRows(rest);
+    const keys = yield* Effect.try({
+      try: () => computeAll(computing, searches, rows, [sort.by]),
+      catch: failed,
+    });
+    const ranked = rows
+      .map((row, i) => ({ row, key: keys[i]![sort.by]! }))
+      .toSorted((a, b) => compareKeys(a.key, b.key, false));
+    return {
+      ordered: ranked.filter((r) => r.key.type !== "none").map((r) => r.row),
+      unplaced: ranked.filter((r) => r.key.type === "none").map((r) => r.row),
+    };
+  });
 
 /**
  * A page of a search with the computed values of every note on it. Sorting by a formula's name
@@ -138,29 +204,53 @@ export const listComputed = (
       );
     }
     const { sort, limit = 50, offset = 0, ...rest } = query;
-    const by = sort && computing.names.includes(sort.by) ? sort : null;
+    const page = [offset, offset + Math.min(limit, 500)] as const;
+    let ordered: readonly Row[] | undefined;
     const attach = (notes: readonly Note[]) =>
       Effect.try({
         try: () => {
-          const values = computeAll(computing, searches, notes, computing.names);
+          const values = computeAll(computing, searches, notes, computing.names, ordered);
           return notes.map((note, i) => ({ ...note, computed: values[i]! }));
         },
         catch: failed,
       });
-    if (!by) return yield* Effect.flatMap(store.list(query), attach);
+
+    const running = runningFormula(computing);
+    if (running !== undefined) {
+      if (!sort) return yield* refuse("invalidFormula", 400, `${running}: ${NEEDS_SORT}`);
+      // A figure counts every entry: what the list leaves out still adds, and is left off the page.
+      const found = yield* accumulation(
+        store,
+        { ...query, hideRecords: false },
+        computing,
+        searches,
+      );
+      ordered = found.ordered;
+      // The page reads the very order that was added, backwards when the latest come first, so
+      // notes that tie never show their balances out of turn.
+      let shown = [...(sort.desc ? found.ordered.toReversed() : found.ordered), ...found.unplaced];
+      if (query.hideRecords) {
+        const listed = new Set((yield* store.tagRows(rest)).map((r) => r.id));
+        shown = shown.filter((r) => listed.has(String(r.id)));
+      }
+      const notes = yield* store.getMany(shown.slice(...page).map((r) => String(r.id)));
+      return yield* attach(notes);
+    }
+
+    if (!sort || !computing.names.includes(sort.by))
+      return yield* Effect.flatMap(store.list(query), attach);
 
     // Every match, worked out for the one formula the sort names, then the page of them.
     const everything = yield* store.tagRows({ ...rest });
     const keys = yield* Effect.try({
-      try: () => computeAll(computing, searches, everything, [by.by]),
+      try: () => computeAll(computing, searches, everything, [sort.by]),
       catch: failed,
     });
     const ranked = everything
-      .map((row, i) => ({ row, key: keys[i]![by.by]! }))
-      .toSorted((a, b) => compareKeys(a.key, b.key, by.desc));
-    const ids = ranked.slice(offset, offset + Math.min(limit, 500)).map(({ row }) => row.id);
-    const notes = yield* Effect.forEach(ids, (id) => Effect.orDie(store.get(id)));
-    return yield* attach(notes);
+      .map((row, i) => ({ row, key: keys[i]![sort.by]! }))
+      .toSorted((a, b) => compareKeys(a.key, b.key, sort.desc));
+    const ids = ranked.slice(...page).map(({ row }) => row.id);
+    return yield* Effect.flatMap(store.getMany(ids), attach);
   });
 
 const RANK = { date: 0, number: 1, money: 2, text: 3, none: 4 } as const;

@@ -12,8 +12,8 @@ import { cn } from "@/web/lib/utils";
 export function Notes() {
   const listed = useListed();
   const { layout, unknown } = useLayout();
-  const shown = useShownLayout(layout);
   const options = useListOptions();
+  const shown = useShownLayout(layout, options.get("tableNarrow"));
   const { asked, space } = useSearch();
   const wide = useWide();
   const fills = shown === "board" && wide;

@@ -649,6 +649,8 @@ export const web: typeof en = {
     tableColumns: "Colunas da tabela",
     pickTableColumns: "Colunas da tabela a mostrar",
     tableColumnsList: "Colunas",
+    narrowTable: "No celular",
+    narrowWays: { list: "Lista", scroll: "Rolar", stacked: "Empilhar" },
     highlights: "Destaques",
     highlightCount: (n) => (n === 1 ? "1 destaque" : `${n} destaques`),
     propertiesAndHighlights: "Propriedades e destaques",

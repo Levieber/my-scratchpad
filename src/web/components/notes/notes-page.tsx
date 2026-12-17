@@ -8,6 +8,7 @@ import { RailToggle, useWorkspace } from "@/web/components/shell/workspace-rail"
 import { useLayout } from "@/web/hooks/layout.hook";
 import { useSearch } from "@/web/hooks/search.hook";
 import { startNote } from "@/web/hooks/show-notes.hook";
+import { useListOptions } from "@/web/hooks/view-option.hook";
 import { namingView, useActiveView } from "@/web/hooks/views.hook";
 import { t } from "@/web/lib/lang";
 
@@ -20,7 +21,8 @@ export function NotesPage() {
   const { q } = useSearch();
   const view = useActiveView();
   const { railBeside } = useWorkspace();
-  const shown = useShownLayout(useLayout().layout);
+  const options = useListOptions();
+  const shown = useShownLayout(useLayout().layout, options.get("tableNarrow"));
   const searching = q.trim() !== "";
 
   // New is the rail's while it is beside the page: one primary action on the screen either way.

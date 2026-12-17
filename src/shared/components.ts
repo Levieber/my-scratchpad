@@ -36,6 +36,8 @@ import {
   readPropertyNames,
   readTableColumns,
   TABLE_COLUMNS,
+  TABLE_NARROW,
+  type TableNarrow,
   type TableColumn,
 } from "./layouts";
 import { DIALECT_VERSION } from "./markdown";
@@ -476,6 +478,12 @@ function parseViewTable(table: Record<string, unknown>, item?: number): ParseOut
     tableColumns = readTableColumns(named) ?? undefined;
   }
 
+  let tableNarrow: TableNarrow | undefined;
+  if (table["table_narrow"] !== undefined) {
+    tableNarrow = TABLE_NARROW.find((v) => v === table["table_narrow"]);
+    if (!tableNarrow) return invalid("table_narrow", '"list", "scroll" or "stacked"', item);
+  }
+
   const highlight = parseHighlightValue(table["highlight"], item);
   if (!highlight.ok) return highlight;
 
@@ -512,6 +520,7 @@ function parseViewTable(table: Record<string, unknown>, item?: number): ParseOut
       ...(groups.data && { groups: groups.data }),
       ...(properties && { properties }),
       ...(tableColumns && { tableColumns }),
+      ...(tableNarrow && { tableNarrow }),
       ...(highlight.data && { highlight: highlight.data }),
       ...(totals && { totals }),
       ...computed.data,

@@ -16,10 +16,10 @@
 import { currencyCodes, rawValue } from "./properties";
 import { nextOnOrAfter, parseCycle } from "./recurrence";
 
-export const FORMULAS_VERSION = 2;
+export const FORMULAS_VERSION = 3;
 
-/** A note as a formula reads it: its tags are its properties. */
-export type Row = { readonly tags: readonly string[] };
+/** A note as a formula reads it: its tags are its properties, its id its place in an order. */
+export type Row = { readonly tags: readonly string[]; readonly id?: string | number };
 
 /** Where in the formula's text something is: the characters `start` up to `end`. */
 export type Span = { start: number; end: number };
@@ -247,6 +247,8 @@ const FUNCTIONS = {
   contains: [2, 2],
   same: [2, 2],
   next: [2, 2],
+  // Since version 3.
+  running_sum: [1, 2],
 } as const satisfies Record<string, readonly [number, number]>;
 
 type FunctionName = keyof typeof FUNCTIONS;
@@ -382,11 +384,11 @@ class Reader {
 }
 
 /** Where aggregates can't go: inside another's argument, or inside a cross-search total. */
-function validate(expr: Expr, inRow: boolean, inTotal: boolean): void {
+function validate(expr: Expr, inRow: boolean, inTotal: boolean, inWhole = false): void {
   if (expr.t === "bin") {
-    validate(expr.left, inRow, inTotal);
-    validate(expr.right, inRow, inTotal);
-  } else if (expr.t === "neg") validate(expr.arg, inRow, inTotal);
+    validate(expr.left, inRow, inTotal, inWhole);
+    validate(expr.right, inRow, inTotal, inWhole);
+  } else if (expr.t === "neg") validate(expr.arg, inRow, inTotal, inWhole);
   else if (expr.t === "call") {
     if (AGGREGATES.has(expr.name) && inRow)
       throw new FormulaError(`${expr.name}() can't be inside another aggregate`, expr);
@@ -394,10 +396,15 @@ function validate(expr: Expr, inRow: boolean, inTotal: boolean): void {
       throw new FormulaError(`${expr.name}() can't be inside an aggregate`, expr);
     if (expr.name === "total" && inTotal)
       throw new FormulaError("total() can't be inside another total()", expr);
-    const row = inRow || AGGREGATES.has(expr.name);
+    if (expr.name === "running_sum" && (inRow || inTotal || inWhole))
+      throw new FormulaError(
+        "running_sum() can't be inside an aggregate, whole(), total() or another running_sum()",
+        expr,
+      );
+    const row = inRow || AGGREGATES.has(expr.name) || expr.name === "running_sum";
     expr.args.forEach((arg, i) => {
       if (expr.name === "total" && i === 0) return;
-      validate(arg, row, inTotal || expr.name === "total");
+      validate(arg, row, inTotal || expr.name === "total", inWhole || expr.name === "whole");
     });
   }
 }
@@ -547,6 +554,12 @@ export type Context = {
   searches?: ReadonlyMap<string, readonly Row[]>;
   /** The group these rows are, so `total(…, match:)` can follow it. */
   group?: { by: TotalGroup; key: string | null };
+  /** How a total's request groups its notes, for the overall figure as for each group. */
+  grouping?: TotalGroup;
+  /** The notes `running_sum()` adds for each note, first to last; absent without a sort. */
+  ordered?: readonly Row[];
+  /** Each running sum worked out, by note id. Made on demand. */
+  runningCache?: Map<Expr, Map<unknown, V> | FormulaError>;
   /** The view's inputs, by name: values a formula reads like a property outside any note. */
   inputs?: Readonly<Record<string, InputValue>>;
   /** The view's per-note formulas (see compileNoteFormulas), by name, each read like a property. */
@@ -940,11 +953,118 @@ function noteValue(name: string, expr: Expr, ctx: Context, row: Row): V {
 export function evaluateNote(name: string, context: Context, row: Row): FormulaResult {
   const expr = context.formulas?.get(name);
   if (!expr) throw new FormulaError(`There is no formula "${name}"`, { start: 0, end: 0 });
-  const ctx = { ...context, cache: context.cache ?? new WeakMap() };
+  const ctx = {
+    ...context,
+    cache: context.cache ?? new WeakMap(),
+    runningCache: context.runningCache ?? new Map(),
+  };
   return toResult(noteValue(name, expr, ctx, row));
 }
 
 type Scope = { ctx: Context; rows: readonly Row[]; row?: Row };
+
+export const NEEDS_SORT = "running_sum needs a sort. Sort this view by a property, such as date.";
+
+/** A sum built a value at a time, each currency on its own, so a start may name just one. */
+class Running {
+  private number = 0;
+  private readonly money = new Map<string, bigint>();
+  constructor(private readonly span: Span) {}
+
+  add(value: V) {
+    if (value?.k === "date") throw new FormulaError("running_sum() doesn't add dates", this.span);
+    if (value?.k === "num") this.number += value.n;
+    if (value?.k === "money")
+      for (const [c, m] of value.m) this.money.set(c, (this.money.get(c) ?? 0n) + m);
+    if (this.money.size && tidy(this.number) !== 0)
+      throw new FormulaError("running_sum() can't mix numbers and money", this.span);
+  }
+
+  /** The sum so far; after `value`, only the currencies that value is in. */
+  after(value?: V): V {
+    if (!this.money.size) return { k: "num", n: this.number };
+    if (value?.k !== "money") return money(this.money);
+    return money([...value.m.keys()].map((c) => [c, this.money.get(c)!]));
+  }
+}
+
+function runningStart(expr: Expr & { t: "call" }, ctx: Context) {
+  const sum = new Running(expr);
+  const start = expr.args[1];
+  if (start) sum.add(evaluate(start, { ctx, rows: [] }));
+  return sum;
+}
+
+/** Every note's running sum, worked out in one pass over the ordered notes. */
+function runningByNote(expr: Expr & { t: "call" }, ctx: Context): Map<unknown, V> {
+  const cache = (ctx.runningCache ??= new Map());
+  let known = cache.get(expr);
+  if (known instanceof FormulaError) throw known;
+  if (known) return known;
+  if (!ctx.ordered) throw new FormulaError(NEEDS_SORT, expr);
+  known = new Map();
+  try {
+    const sum = runningStart(expr, ctx);
+    for (const row of ctx.ordered) {
+      const value = evaluate(expr.args[0]!, { ctx, rows: [], row });
+      sum.add(value);
+      known.set(row.id, sum.after(value));
+    }
+  } catch (error) {
+    // Kept too: an `iferror()` around it must not read a sum that stopped half way.
+    if (error instanceof FormulaError) cache.set(expr, error);
+    throw error;
+  }
+  cache.set(expr, known);
+  return known;
+}
+
+const monthOf = (row: Row, group: TotalGroup & { by: "month" }) => groupKeys(row, group)[0];
+
+/** A note's place in the order, or for a total everything up to the group's month. */
+function runningSum(expr: Expr & { t: "call" }, scope: Scope): V {
+  const { ctx, row } = scope;
+  if (row) return runningByNote(expr, ctx).get(row.id) ?? null;
+  const { grouping, group } = ctx;
+  if (grouping?.by === "prefix")
+    throw new FormulaError(
+      "running_sum needs time order: group by a month (month:<property>), not a prefix",
+      expr,
+    );
+  if (group && group.key === null) return null;
+  let rows = scope.rows;
+  if (grouping?.by === "month")
+    rows = (ctx.all ?? scope.rows).filter((r) => {
+      const month = monthOf(r, grouping);
+      return month !== null && (!group || month! <= group.key!);
+    });
+  const sum = runningStart(expr, ctx);
+  for (const r of rows) sum.add(evaluate(expr.args[0]!, { ctx, rows: [], row: r }));
+  return sum.after();
+}
+
+/** Whether `expr` accumulates, itself or through a formula it reads. */
+export function usesRunningSum(expr: Expr, formulas?: ReadonlyMap<string, Expr>): boolean {
+  if (expr.t === "prop") {
+    const formula = formulas?.get(expr.name);
+    return formula !== undefined && usesRunningSum(formula, formulas);
+  }
+  if (expr.t === "bin") return [expr.left, expr.right].some((e) => usesRunningSum(e, formulas));
+  if (expr.t === "neg") return usesRunningSum(expr.arg, formulas);
+  if (expr.t !== "call") return false;
+  return expr.name === "running_sum" || expr.args.some((e) => usesRunningSum(e, formulas));
+}
+
+/** The names among a view's formula lines that accumulate; none when the lines don't read. */
+export function runningNames(lines: readonly string[]): ReadonlySet<string> {
+  try {
+    const { formulas, map } = compileNoteFormulas(lines);
+    return new Set(formulas.filter((f) => usesRunningSum(f.expr, map)).map((f) => f.name));
+  } catch (error) {
+    if (error instanceof FormulaError) return new Set();
+    throw error;
+  }
+}
 
 function evaluate(expr: Expr, scope: Scope): V {
   if (expr.t === "num") return { k: "num", n: expr.value };
@@ -952,7 +1072,15 @@ function evaluate(expr: Expr, scope: Scope): V {
   if (expr.t === "money") return money([[expr.currency, minorOf(expr.amount, expr.currency)]]);
   if (expr.t === "prop") {
     const formula = scope.ctx.formulas?.get(expr.name);
-    if (formula && scope.row) return noteValue(expr.name, formula, scope.ctx, scope.row);
+    if (formula && scope.row)
+      try {
+        return noteValue(expr.name, formula, scope.ctx, scope.row);
+      } catch (error) {
+        // The fault is in that formula's line: in this one, point at where it is read.
+        if (error instanceof FormulaError)
+          throw new FormulaError(`${expr.name}: ${error.message}`, expr);
+        throw error;
+      }
     const input = scope.ctx.inputs?.[expr.name];
     if (input) return inputValue(input);
     if (!scope.row)
@@ -1124,10 +1252,15 @@ function call(expr: Expr & { t: "call" }, scope: Scope): V {
       const found = nextOnOrAfter(date.d, parsed, day);
       return found ? { k: "date", d: found } : null;
     }
+    case "running_sum":
+      return runningSum(expr, scope);
     case "whole":
       return evaluate(first!, { ctx: scope.ctx, rows: scope.ctx.all ?? scope.ctx.rows });
     case "total": {
       const { searches, group } = scope.ctx;
+      // Its order is the view's own search's: another search's notes have no place in it.
+      if (usesRunningSum(second!, scope.ctx.formulas))
+        throw new FormulaError("total() can't read a formula that uses running_sum()", second!);
       let rows = searches?.get((first as Expr & { t: "str" }).value) ?? [];
       if (expr.match !== undefined && scope.row) {
         // Per note (a formula's value): the other search's notes whose property equals this one's.

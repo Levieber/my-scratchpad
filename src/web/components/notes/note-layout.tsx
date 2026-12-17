@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 
-import type { Layout } from "@/shared/layouts";
+import { type Layout, readTableNarrow } from "@/shared/layouts";
 import { orderNotes, sortOfOption } from "@/shared/sorting";
 import {
   type LayoutSettings,
@@ -22,10 +22,13 @@ const NoteTable = lazy(() =>
   import("@/web/components/notes/note-table").then((m) => ({ default: m.NoteTable })),
 );
 
-/** The layout shown for `layout`: a phone's screen shows the list in place of the table, which needs the room. */
-export function useShownLayout(layout: Layout): Layout {
+/**
+ * The layout shown for `layout`: a phone's screen shows the list in place of the table, which needs
+ * the room, unless the view's `tableNarrow` says how the table fits there.
+ */
+export function useShownLayout(layout: Layout, tableNarrow: unknown): Layout {
   const wide = useWide();
-  return layout === "table" && !wide ? "list" : layout;
+  return layout === "table" && !wide && readTableNarrow(tableNarrow) === "list" ? "list" : layout;
 }
 
 /**
@@ -52,7 +55,7 @@ export function NoteLayout({
   listed: Listed;
   settings: LayoutSettings;
 }) {
-  const shown = useShownLayout(layout);
+  const shown = useShownLayout(layout, settings.options.get("tableNarrow"));
   const listed = sortedBy(asListed, settings.options.get("sort"));
   // A shared note's page says nothing of where a note lives; the tree shows it already.
   const named = settings.editable && shown !== "pages";

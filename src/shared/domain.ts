@@ -13,6 +13,7 @@ import {
   type Layout,
   ROWS_BY,
   TABLE_COLUMNS,
+  TABLE_NARROW,
 } from "./layouts";
 import { LEGACY_KINDS } from "./reference";
 
@@ -174,6 +175,7 @@ export const LAYOUT_OPTIONS = {
   grid: { ...display },
   table: {
     tableColumns: Schema.optionalKey(Schema.Array(Schema.Literals(TABLE_COLUMNS))),
+    tableNarrow: Schema.optionalKey(Schema.Literals(TABLE_NARROW)),
     ...display,
   },
   board: {
