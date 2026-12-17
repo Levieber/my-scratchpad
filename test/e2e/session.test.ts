@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 
 import { contrastProblems } from "@test/e2e/a11y";
-import { describeE2E, eventually, useApp, violations } from "@test/e2e/support";
+import { describeE2E, eventually, settled, useApp, violations } from "@test/e2e/support";
 import type { BrowserContext, Page } from "playwright-core";
 
 const TOKEN = "correct-horse-battery-staple";
@@ -250,6 +250,44 @@ describeE2E("signing in", () => {
     );
     expect(await title.inputValue()).toBe("Written offline");
     expect(page.url()).toBe(address);
+  });
+
+  test("a session revoked while a note's field is being typed in keeps what was typed", async () => {
+    // The field saves on being left, which unmounting the app never tells it.
+    const body = [
+      "```pad-input",
+      'name = "rate"',
+      'label = "Rate"',
+      'kind = "number"',
+      'value = "5"',
+      "```",
+    ].join("\n");
+    const note = await app.api.create({ title: "Budget", body });
+    const page = await signedIn(`/notes?note=${note.id}`);
+    const field = page.getByRole("textbox", { name: "Rate" });
+    await field.fill("12");
+    await revokeAll();
+    await screen(page).waitFor();
+    await signIn(page, TOKEN);
+    await eventually(async () =>
+      expect((await app.api.get(note.id)).body).toContain('value = "12"'),
+    );
+  });
+
+  test("going Back at the sign-in screen opens what the address then names", async () => {
+    await app.api.create({ title: "Left behind" });
+    const page = await signedIn();
+    await page.getByRole("button", { name: "Left behind", exact: true }).click();
+    const title = page.getByRole("textbox", { name: "Title" });
+    await title.waitFor();
+    await revokeAll();
+    await screen(page).waitFor();
+    await page.goBack();
+    await signIn(page, TOKEN);
+    await page.getByRole("button", { name: "Left behind", exact: true }).waitFor();
+    await settled(page);
+    expect(new URL(page.url()).searchParams.get("note")).toBe(null);
+    expect(await title.count()).toBe(0);
   });
 
   test("an address opened signed out is the one loaded on signing in", async () => {

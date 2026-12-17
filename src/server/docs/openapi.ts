@@ -1329,7 +1329,7 @@ export const openapi = {
       },
       delete: {
         operationId: "signOut",
-        summary: "Sign out: ends the cookie's session and clears the cookie",
+        summary: "Sign out: ends the cookie's session and clears pad_session and pad_signed_in",
         security: [{ session: [] }, {}],
         responses: {
           204: { description: "Signed out (or already was)" },

@@ -59,7 +59,7 @@ Both routes and every module under `src/web/components/dev/` are gated behind `p
 - `test/architecture.test.ts`: enforces `@base-ui/react` inside `components/ui/` and `components/ui/` inside `components/shell/`.
 - `test/web/design-layer.test.tsx` and `test/e2e/design-layer.test.ts`: verifies `pad-*` slots, prop/state-attribute vocabulary, rail semantics, and `Page` structure.
 - `test/web/dev-workbench.test.tsx`, `test/web/bundle.test.ts`, `test/server/pwa.test.ts`, and `test/e2e/dev-workbench.test.ts`: verifies `/_dev/components` and `/_dev/prototypes` in dev (320–2560 px) and confirms exclusion (`404`) from production builds.
-- `test/e2e/patterns.test.ts`: checks every menu, dialog, alertdialog, popover, tabs, radio group, checkbox, and combobox via `checkPattern` (`@ui-sdk/core/testing`, `test/e2e/a11y.ts`), explicitly documenting deliberate departures (e.g. view Rename moving focus into dialog, non-dismissible token dialog).
+- `test/e2e/patterns.test.ts`: checks every menu, dialog, alertdialog, popover, tabs, radio group, checkbox, and combobox via `checkPattern` (`@ui-sdk/core/testing`, `test/e2e/a11y.ts`), explicitly documenting deliberate departures (e.g. view Rename moving focus into dialog).
 - `test/e2e/focus.test.ts`: Pin/Unpin focus-follows-trigger, arrival focus on Settings/Back/Shared, immediate Enter+ArrowDown on menus, immediate Escape close.
 - `test/e2e/names.test.ts`: verifies unique accessible names per row and per region across layouts and overlays from Chrome's accessibility tree.
 - `test/e2e/consistency.test.ts`: compares computed styles across rail links, checks Pin keeps its name when pressed, checks board Columns chip shape, pinned row parity, and icon-only button tooltips.

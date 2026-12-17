@@ -16,6 +16,31 @@ import { isNamed, viewOf } from "@/web/hooks/views.hook";
 import { session } from "@/web/lib/session";
 
 /**
+ * Shows what the address names, after it moved on its own: Back or Forward, here or while the
+ * sign-in screen stood in the app's place.
+ */
+export function followAddress() {
+  const next = popRoute();
+  if (next.page !== "notes") {
+    session.flush();
+    setOpeningNote(null);
+    return;
+  }
+  if (!next.view) applySearch(next.q, next.sort);
+  setSpace(next.space);
+  pickLayout(next);
+  const snap = session.getSnapshot();
+  if (!next.note) {
+    setOpeningNote(null);
+    session.close();
+  } else if (snap.open && snap.current?.id === next.note) {
+    setOpeningNote(null);
+  } else {
+    void loadNote(next.note);
+  }
+}
+
+/**
  * Keeps the browser address and app state in sync (lib/routes.ts, lib/router.ts):
  * - loads the note or saved view named by the initial URL;
  * - handles `popstate` (Back/Forward), flushing unsaved edits and restoring page, note, search,
@@ -38,28 +63,8 @@ export function useAddress() {
   }, []);
 
   useEffect(() => {
-    const onPop = () => {
-      const next = popRoute();
-      if (next.page !== "notes") {
-        session.flush();
-        setOpeningNote(null);
-        return;
-      }
-      if (!next.view) applySearch(next.q, next.sort);
-      setSpace(next.space);
-      pickLayout(next);
-      const snap = session.getSnapshot();
-      if (!next.note) {
-        setOpeningNote(null);
-        session.close();
-      } else if (snap.open && snap.current?.id === next.note) {
-        setOpeningNote(null);
-      } else {
-        void loadNote(next.note);
-      }
-    };
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
+    window.addEventListener("popstate", followAddress);
+    return () => window.removeEventListener("popstate", followAddress);
   }, []);
 
   useEffect(() => {

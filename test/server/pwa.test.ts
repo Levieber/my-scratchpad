@@ -174,7 +174,11 @@ describe("PWA pages", () => {
     const prev = process.env.NODE_ENV;
     process.env.NODE_ENV = "production";
     try {
-      expect(Object.keys(pageRoutes(true)).filter((r) => r.startsWith("/_dev"))).toEqual([]);
+      expect(
+        Object.keys(pageRoutes(true, undefined, { token: false })).filter((r) =>
+          r.startsWith("/_dev"),
+        ),
+      ).toEqual([]);
     } finally {
       if (prev === undefined) delete process.env.NODE_ENV;
       else process.env.NODE_ENV = prev;

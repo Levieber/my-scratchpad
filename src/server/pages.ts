@@ -150,7 +150,7 @@ function builtRoutes(dir: string, html: string, csp: string, auth: Auth) {
  * it carries; otherwise the bundle at its own address, and each page's address serving it with
  * the policy. A shared note's page (shared/pages.ts) is the same document, which shows only it.
  */
-export function pageRoutes(development: boolean, prebuilt?: string, auth: Auth = { token: false }) {
+export function pageRoutes(development: boolean, prebuilt: string | undefined, auth: Auth) {
   const csp = contentSecurityPolicy(development);
   if (prebuilt)
     return builtRoutes(prebuilt, readFileSync(join(prebuilt, "index.html"), "utf8"), csp, auth);

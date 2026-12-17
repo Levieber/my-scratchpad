@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-import { popRoute } from "@/web/hooks/route.hook";
+import { followAddress } from "@/web/hooks/address.hook";
 import { queryClient } from "@/web/lib/queries";
 import { session, signIn } from "@/web/lib/session";
 import { gate } from "@/web/lib/session-gate";
@@ -11,9 +11,10 @@ const SIGNED_IN = "pad-signed-in";
 
 /** What signing in does, here or in another tab: asks and sends again everything refused. */
 function resume() {
-  // The address may have moved while the sign-in screen showed (Back and Forward).
-  popRoute();
   gate.signedIn();
+  // The address may have moved while the sign-in screen showed (Back and Forward). After the
+  // gate opens, as the note it names is read from the server.
+  followAddress();
   void queryClient.invalidateQueries();
   void session.sync();
 }

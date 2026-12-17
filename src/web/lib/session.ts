@@ -29,9 +29,12 @@ try {
 } catch {}
 
 // The sign-in screen takes the editor's place: what was typed and not yet saved goes to the
-// outbox first, where it waits for the sign-in.
+// outbox first, where it waits for the sign-in. Blurring hands the editor what a field saves only
+// on being left (a `pad-input` block), which unmounting it would not.
 authState.subscribe(() => {
-  if (authState.get() === "out") session.commit();
+  if (authState.get() !== "out") return;
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  session.commit();
 });
 
 /** Signs in with the token the person typed. Answers why it couldn't, worded for them, or null. */
