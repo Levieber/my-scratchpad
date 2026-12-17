@@ -2,6 +2,7 @@ import type { PadTotalData } from "@/shared/components";
 import { type TotalsAnswer } from "@/shared/formula";
 import { CARD_SURFACE } from "@/web/components/notes/card-surface";
 import { TotalsList } from "@/web/components/notes/totals-line";
+import { Loading } from "@/web/components/shell/loading";
 import { useTotalCard } from "@/web/hooks/totals.hook";
 import type { SharedNote } from "@/web/lib/api";
 import { locale, t } from "@/web/lib/lang";
@@ -32,7 +33,7 @@ function CardBody({
           {t.groups.totalsFailed(failed)}
         </span>
       ) : answer === null ? (
-        <span className="text-2xl font-bold text-foreground">…</span>
+        <Loading shape="figure" />
       ) : (
         <>
           <TotalsList

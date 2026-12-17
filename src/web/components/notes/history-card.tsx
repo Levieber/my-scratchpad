@@ -4,6 +4,7 @@ import type { PadHistoryData } from "@/shared/components";
 import { isRise } from "@/shared/property-history";
 import { Failed, NotShared, Said } from "@/web/components/notes/card-said";
 import { CARD_SURFACE } from "@/web/components/notes/card-surface";
+import { Loading } from "@/web/components/shell/loading";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
 import { usePropertyHistory } from "@/web/hooks/property-history.hook";
 import type { SharedNote } from "@/web/lib/api";
@@ -146,7 +147,7 @@ export function HistoryCard({
       {problem ? (
         <Failed>{problem}</Failed>
       ) : found?.rows === undefined ? (
-        <Said>…</Said>
+        <Loading shape="figure" />
       ) : found.rows.length === 0 ? (
         <Said>{t.components.historyEmpty}</Said>
       ) : (

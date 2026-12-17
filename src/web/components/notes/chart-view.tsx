@@ -6,6 +6,7 @@ import { formatResult } from "@/shared/formula";
 import { Said } from "@/web/components/notes/card-said";
 import { CARD_SURFACE } from "@/web/components/notes/card-surface";
 import { ChartPlot } from "@/web/components/notes/chart-plot";
+import { Loading } from "@/web/components/shell/loading";
 import { Toggle } from "@/web/components/shell/toggle";
 import { locale, t } from "@/web/lib/lang";
 import { parseGroupLabel } from "@/web/lib/total-groups";
@@ -124,7 +125,7 @@ export function ChartCard({
       </div>
       {said ||
         (data === null ? (
-          <Said>…</Said>
+          <Loading shape="figure" />
         ) : !drawn ? (
           <Said>{t.components.chartEmpty}</Said>
         ) : (

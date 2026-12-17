@@ -50,7 +50,7 @@ export function ViewsSection() {
             {view.name}
           </LinkButton>
         ))}
-        {!answered && <Loading className="self-center p-0" />}
+        {!answered && <Loading shape="chips" className="self-center" />}
         {cut && (
           <ShowAll
             all={t.home.showAllViews(views.length)}

@@ -64,7 +64,7 @@ function Tree({ listed }: { listed: Listed }) {
           <Branch parent={null} depth={0} currentId={currentId} />
         )}
       </ul>
-      {searching && <ListEnd listed={listed} />}
+      {searching && <ListEnd listed={listed} standIn="rows" />}
     </>
   );
 }
@@ -84,7 +84,7 @@ function Branch({
   if (!answered)
     return (
       <li>
-        <Loading />
+        <Loading shape="rows" />
       </li>
     );
   if (parent === null && notes.length === 0)

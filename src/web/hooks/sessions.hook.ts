@@ -25,5 +25,11 @@ export function useSessions() {
     onError: handle,
     onSettled: () => queryClient.invalidateQueries({ queryKey: keys.sessions }),
   });
-  return { sessions: data ?? [], signOut: signOut.mutate, busy: signOut.isPending };
+  return {
+    sessions: data ?? [],
+    /** Whether there is a list to wait for, and it hasn't come. */
+    loading: data === undefined && authHint() !== "none",
+    signOut: signOut.mutate,
+    busy: signOut.isPending,
+  };
 }

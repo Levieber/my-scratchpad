@@ -4,7 +4,7 @@ import { expect } from "bun:test";
 
 import { openRail, signIn, signInScreen } from "@test/e2e/steps";
 import { describeE2E, eventually, railViews, saveView, test, useApp } from "@test/e2e/support";
-import type { BrowserContext, Page, Route } from "playwright-core";
+import type { BrowserContext, Locator, Page, Route } from "playwright-core";
 
 const TOKEN = "correct-horse-battery-staple";
 
@@ -51,6 +51,11 @@ async function hold(context: BrowserContext, url: string | RegExp = "**/api/**")
 const loadingIn = (page: Page, within = page.locator("body")) =>
   within.getByRole("status").filter({ hasText: "Loading…" }).first();
 
+/** The placeholder shapes standing in for content, inside `within`. */
+const shapes = (within: Locator) => within.locator("[data-slot=pad-skeleton]").first();
+
+const OFFLINE = "Offline: this hasn’t been read on this device yet.";
+
 const notes = (page: Page) => page.getByRole("navigation", { name: "Notes" });
 
 describeE2E("loading", () => {
@@ -79,9 +84,11 @@ describeE2E("loading", () => {
     test(`${name} says it is loading, and only then that it is empty`, async () => {
       const { page, release } = await held(path);
       await loadingIn(page, notes(page)).waitFor();
+      await shapes(notes(page)).waitFor();
       expect(await claims(page)).toEqual([]);
       release();
       await notes(page).getByText(message).first().waitFor();
+      await eventually(async () => expect(await shapes(notes(page)).count()).toBe(0));
     });
 
   test("a board gives no zeros for a new search while the last one found nothing", async () => {
@@ -157,6 +164,53 @@ describeE2E("loading", () => {
     await searched.getByText("No matches.").waitFor();
   });
 
+  for (const [name, path, region] of [
+    ["Trash", "/trash", "Recently deleted"],
+    ["Shared", "/shared", "Active links"],
+    ["Agents", "/agents", null],
+  ] as const)
+    test(`${name} stands in for its list while loading`, async () => {
+      const { page, release } = await held(path);
+      const within = region ? page.getByRole("region", { name: region }) : page.locator("main");
+      await loadingIn(page, within).waitFor();
+      await shapes(within).waitFor();
+      release();
+      await eventually(async () => expect(await shapes(within).count()).toBe(0));
+    });
+
+  test("the menu of templates says it is loading", async () => {
+    const { page, release } = await held("/notes", /\/api\/templates/, 1280);
+    await page.getByRole("button", { name: "New from template" }).click();
+    await loadingIn(page, page.getByRole("menu")).waitFor();
+    release();
+  });
+
+  for (const [name, path] of [
+    ["the list", "/notes"],
+    ["the board", "/notes?layout=board"],
+    ["the pages layout", "/notes?layout=pages"],
+    ["Home", "/"],
+    ["Trash", "/trash"],
+  ] as const)
+    test(`${name} read offline says so, not that it is empty or loading`, async () => {
+      const context = await app.context();
+      await watchClaims(context);
+      await context.route("**/api/**", (route) => route.abort());
+      const page = await context.newPage();
+      await page.goto(path);
+      const main = page.locator("main");
+      await main.getByRole("status").filter({ hasText: OFFLINE }).first().waitFor();
+      await eventually(async () => expect(await shapes(main).count()).toBe(0));
+      expect(await claims(page)).toEqual([]);
+      // Back online, the next poll brings the answer.
+      await context.unroute("**/api/**");
+      await eventually(
+        async () =>
+          expect(await main.getByRole("status").filter({ hasText: OFFLINE }).count()).toBe(0),
+        10_000,
+      );
+    });
+
   test("a table says it is loading while its code does", async () => {
     await app.api.create({ title: "Tabled", body: "x" });
     const page = await app.open();
@@ -195,6 +249,23 @@ describeE2E("loading after signing in", () => {
       expect(await claims(page)).toEqual([]);
       release();
     });
+
+  test("signed-in devices are never missing while they load", async () => {
+    const context = await app.context();
+    const page = await context.newPage();
+    await page.goto("/");
+    await signedIn(page);
+    const release = await hold(context, /\/api\/sessions/);
+    await page.goto("/settings");
+    const devices = page.getByRole("region", { name: "Signed-in devices" });
+    await loadingIn(page, devices).waitFor();
+    await shapes(devices).waitFor();
+    release();
+    await devices
+      .getByRole("button", { name: /Sign out/ })
+      .first()
+      .waitFor();
+  });
 
   test("a revoked session's reads never say there is nothing before the sign-in screen", async () => {
     const context = await app.context();

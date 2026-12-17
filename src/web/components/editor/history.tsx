@@ -6,6 +6,7 @@ import { HistoryDiff } from "@/web/components/editor/history-diff";
 import { HistoryVersion } from "@/web/components/editor/history-version";
 import { Trail, usePathCrumbs } from "@/web/components/editor/page-links";
 import { IconButton } from "@/web/components/shell/icon-button";
+import { Loading } from "@/web/components/shell/loading";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
 import { Page, PageHeader } from "@/web/components/shell/page";
 import { Row } from "@/web/components/shell/row";
@@ -124,8 +125,10 @@ export function History({
   );
 
   if (listError) return page(<p className={cn("flex-1", meta)}>{historyError(listError)}</p>);
-  if (!revisions) return page(<p className={cn("flex-1", meta)}>{t.editor.loadingHistory}</p>);
+  if (!revisions)
+    return page(<Loading shape="lines" label={t.editor.loadingHistory} className="flex-1 p-5" />);
 
+  const loadingVersion = <Loading shape="lines" label={t.history.loadingVersion} />;
   // Said where the revision would be, so another one, or the other mode, can still be chosen.
   const problem = (error: unknown) =>
     error ? <p className={meta}>{historyError(error)}</p> : null;
@@ -207,16 +210,12 @@ export function History({
                     changes={diff.changes}
                   />
                 ) : (
-                  <p className={meta}>{t.history.loadingVersion}</p>
+                  loadingVersion
                 ))}
             </TabsContent>
             <TabsContent value="read" className={PANEL}>
               {problem(versionError ?? restoreError) ??
-                (version ? (
-                  <HistoryVersion revision={version} />
-                ) : (
-                  <p className={meta}>{t.history.loadingVersion}</p>
-                ))}
+                (version ? <HistoryVersion revision={version} /> : loadingVersion)}
             </TabsContent>
           </Tabs>
         </div>

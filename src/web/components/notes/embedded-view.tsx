@@ -44,7 +44,7 @@ export function EmbeddedView({ embed, nested = false }: { embed: Embed; nested?:
       ) : answered ? (
         <ListMessage className="p-1">{t.notes.noSavedView(embed.view ?? "")}</ListMessage>
       ) : (
-        <Loading className="p-1" />
+        <Loading shape="rows" className="p-2" />
       )}
     </section>
   );

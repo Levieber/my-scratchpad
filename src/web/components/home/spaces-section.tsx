@@ -27,7 +27,7 @@ export function SpacesSection() {
   return (
     <PageSection id="spaces" title={t.home.spaces}>
       {!loaded ? (
-        <Loading className="p-0" />
+        <Loading shape="cards" />
       ) : spaces.length === 0 ? (
         <div className="flex flex-col items-center gap-2.5 rounded-lg border border-dashed border-border bg-card p-6 text-center max-wide:p-4">
           <p className="text-sm font-semibold">{t.home.noSpaces}</p>

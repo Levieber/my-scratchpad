@@ -2,19 +2,37 @@ import { useEffect, useRef } from "react";
 
 import { ChipButton } from "@/web/components/shell/chip";
 import { ListMessage } from "@/web/components/shell/list-message";
+import { Loading, type Shape } from "@/web/components/shell/loading";
 import type { Listed } from "@/web/hooks/listed.hook";
+import { useOnline } from "@/web/hooks/online.hook";
 import { useSaid } from "@/web/hooks/said.hook";
 import { t } from "@/web/lib/lang";
+import { cn } from "@/web/lib/utils";
 
 /**
  * Below any layout: why it is empty, or more to load. The next page loads by itself as the end of
  * the list nears (a screenful early); the button stays for the keyboard, and where it doesn't.
  * `pressed`: only when the button is, below what loads as it scrolls itself (a board's columns).
  */
-export function ListEnd({ listed, pressed = false }: { listed: Listed; pressed?: boolean }) {
+export function ListEnd({
+  listed,
+  pressed = false,
+  standIn,
+  quiet = false,
+}: {
+  listed: Listed;
+  pressed?: boolean;
+  /** What stands in for a list with nothing to show yet; without it, the words alone. */
+  standIn?: Shape;
+  /** Placeholders stand elsewhere (a board's columns), so loading is only said, not shown. */
+  quiet?: boolean;
+}) {
   const { top, rest, searching, canLoadMore, loadMore, loading } = listed;
   const more = useRef<HTMLButtonElement>(null);
-  const said = useSaid(loading ? t.common.loading : "");
+  const online = useOnline();
+  const first = standIn !== undefined && loading && rest.length === 0 && top.length === 0;
+  const loadingWords = online ? t.common.loading : t.common.offlineUnread;
+  const said = useSaid(loading && !first ? loadingWords : "");
   useEffect(() => {
     const el = more.current;
     if (pressed || !canLoadMore || loading || !el) return undefined;
@@ -37,8 +55,14 @@ export function ListEnd({ listed, pressed = false }: { listed: Listed; pressed?:
       {rest.length === 0 && top.length === 0 && !loading && (
         <ListMessage>{searching ? t.shell.noMatches : t.notes.noNotes}</ListMessage>
       )}
+      {first && <Loading shape={standIn} />}
       {/* Always there, so a screen reader hears it fill; it takes room only when it says something. */}
-      <output className="block text-center text-xs text-muted-foreground not-empty:p-2.5">
+      <output
+        className={cn(
+          "block text-center text-xs text-muted-foreground not-empty:p-2.5",
+          quiet && online && !listed.answered && "sr-only",
+        )}
+      >
         {said}
       </output>
       {canLoadMore && (

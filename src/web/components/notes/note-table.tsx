@@ -163,7 +163,10 @@ export function NoteTable({ listed }: { listed: Listed }) {
           />
         </table>
       </div>
-      <ListEnd listed={listed} />
+      {/* Clear of the header row, which the placeholders would otherwise butt against. */}
+      <div className="not-empty:pt-2">
+        <ListEnd listed={listed} standIn="rows" />
+      </div>
     </>
   );
 }

@@ -25,7 +25,7 @@ export function RecentSection() {
   return (
     <PageSection id="recent" title={t.home.recent}>
       {!answered ? (
-        <Loading className="p-0" />
+        <Loading shape="rows" />
       ) : notes.length === 0 ? (
         <ListMessage className="p-0">{t.notes.noNotes}</ListMessage>
       ) : (

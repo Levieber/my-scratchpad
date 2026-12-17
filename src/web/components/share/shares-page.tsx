@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button, LinkButton } from "@/web/components/shell/button";
 import { ConfirmDialog } from "@/web/components/shell/confirm-dialog";
 import { ListMessage } from "@/web/components/shell/list-message";
+import { Loading } from "@/web/components/shell/loading";
 import { Page, PageHeader, PageSection } from "@/web/components/shell/page";
 import { QuietLinkButton } from "@/web/components/shell/quiet";
 import { PageNav } from "@/web/components/workspace/page-nav";
@@ -38,7 +39,7 @@ export function SharesPage() {
       >
         {!online && <output className="text-sm text-destructive">{t.share.offline}</output>}
         {!loaded ? (
-          <ListMessage className="p-0">{t.common.loading}</ListMessage>
+          <Loading shape="rows" />
         ) : shares.length === 0 ? (
           <div className="rounded-lg border border-border bg-card p-6 text-center max-wide:p-4">
             <p className="text-sm font-semibold">{t.share.none}</p>

@@ -4,6 +4,7 @@ import { GroupsBar } from "@/web/components/notes/groups-picker";
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { ListEnd } from "@/web/components/notes/list-end";
 import { OverallTotals } from "@/web/components/notes/totals-line";
+import { Skeleton } from "@/web/components/shell/loading";
 import { SectionLabel } from "@/web/components/shell/section-label";
 import { useColumnsEnd } from "@/web/hooks/columns-end.hook";
 import { useGroups } from "@/web/hooks/groups.hook";
@@ -123,12 +124,19 @@ export function NoteBoard({ listed }: { listed: Listed }) {
               {...board}
               scrolls={fills}
               above={<GroupHeading group={c} answered={listed.answered} className="mb-2" />}
-              below={<GroupMore group={c} groupBy={g.groupBy} className="mt-2" />}
+              below={
+                <>
+                  {!listed.answered && c.shown.length === 0 && (
+                    <Skeleton shape="cards" className="mt-2" />
+                  )}
+                  <GroupMore group={c} groupBy={g.groupBy} className="mt-2" />
+                </>
+              }
             />
           ))}
         </div>
       )}
-      {rows.length === 0 && <ListEnd listed={listed} pressed={fills} />}
+      {rows.length === 0 && <ListEnd listed={listed} pressed={fills} quiet />}
     </>
   );
 }

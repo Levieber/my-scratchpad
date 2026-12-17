@@ -51,7 +51,7 @@ export function NoteSections({ listed }: { listed: Listed }) {
             </section>
           ))}
       </div>
-      <ListEnd listed={listed} />
+      <ListEnd listed={listed} standIn="rows" />
     </>
   );
 }

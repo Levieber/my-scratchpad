@@ -40,7 +40,7 @@ export function RailViews() {
           onNavigate={() => show(v.query)}
         />
       ))}
-      {!answered && <Loading className="px-2 py-1" />}
+      {!answered && <Loading shape="rail" />}
     </RailGroup>
   );
 }

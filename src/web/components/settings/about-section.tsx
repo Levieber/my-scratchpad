@@ -7,6 +7,7 @@ import { releaseUrl } from "@/shared/release";
 import { VERSION } from "@/shared/version";
 import { SettingsSection } from "@/web/components/settings/settings-section";
 import { AppVersion } from "@/web/components/shell/app-version";
+import { Loading } from "@/web/components/shell/loading";
 import { QuietLink } from "@/web/components/shell/quiet";
 import { useImportLimits } from "@/web/hooks/transfer.hook";
 import { useServerVersion } from "@/web/hooks/version.hook";
@@ -58,7 +59,7 @@ export function AboutSection() {
               {built && ` · ${t.settings.built(built)}`}
             </Line>
             <Line label={t.settings.server}>
-              {server === undefined ? "…" : (server ?? t.settings.unknown)}
+              {server === undefined ? <Loading shape="figure" /> : (server ?? t.settings.unknown)}
             </Line>
             <Line label="Bun">{BUILD.bun ?? t.settings.unknown}</Line>
             <Line label={t.settings.noteFormat}>v{DIALECT_VERSION}</Line>
