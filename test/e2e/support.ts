@@ -208,6 +208,8 @@ export async function openNote(page: Page, title: string) {
   const back = page.getByRole("button", { name: "Back to list" });
   if (await back.isVisible()) await back.click();
   await row(page, title).getByRole("button").first().click();
+  // A caller that opens another next looks for this button, which shows once the note has.
+  await back.waitFor();
 }
 
 /** Waits two animation frames so any queued state/query updates have painted. */
