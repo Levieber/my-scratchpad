@@ -75,7 +75,13 @@ export function PropertyValue({ shown, name }: { shown: ShownProperty; name?: st
       </MetaBadge>
     );
   }
-  if (shown.kind === "text") return <MetaBadge variant="muted">{text}</MetaBadge>;
+  if (shown.kind === "text")
+    return (
+      // Where there's no room it is cut at its end: a badge centres its text, which would cut both.
+      <MetaBadge variant="muted" title={text} className="max-w-full">
+        <span className="min-w-0 truncate">{text}</span>
+      </MetaBadge>
+    );
   return <span>{name ? `${name} ${value}` : value}</span>;
 }
 

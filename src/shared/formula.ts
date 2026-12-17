@@ -384,11 +384,11 @@ class Reader {
 }
 
 /** Where aggregates can't go: inside another's argument, or inside a cross-search total. */
-function validate(expr: Expr, inRow: boolean, inTotal: boolean): void {
+function validate(expr: Expr, inRow: boolean, inTotal: boolean, inWhole = false): void {
   if (expr.t === "bin") {
-    validate(expr.left, inRow, inTotal);
-    validate(expr.right, inRow, inTotal);
-  } else if (expr.t === "neg") validate(expr.arg, inRow, inTotal);
+    validate(expr.left, inRow, inTotal, inWhole);
+    validate(expr.right, inRow, inTotal, inWhole);
+  } else if (expr.t === "neg") validate(expr.arg, inRow, inTotal, inWhole);
   else if (expr.t === "call") {
     if (AGGREGATES.has(expr.name) && inRow)
       throw new FormulaError(`${expr.name}() can't be inside another aggregate`, expr);
@@ -396,7 +396,7 @@ function validate(expr: Expr, inRow: boolean, inTotal: boolean): void {
       throw new FormulaError(`${expr.name}() can't be inside an aggregate`, expr);
     if (expr.name === "total" && inTotal)
       throw new FormulaError("total() can't be inside another total()", expr);
-    if (expr.name === "running_sum" && (inRow || inTotal))
+    if (expr.name === "running_sum" && (inRow || inTotal || inWhole))
       throw new FormulaError(
         "running_sum() can't be inside an aggregate, whole(), total() or another running_sum()",
         expr,
@@ -404,7 +404,7 @@ function validate(expr: Expr, inRow: boolean, inTotal: boolean): void {
     const row = inRow || AGGREGATES.has(expr.name) || expr.name === "running_sum";
     expr.args.forEach((arg, i) => {
       if (expr.name === "total" && i === 0) return;
-      validate(arg, row, inTotal || expr.name === "total" || expr.name === "whole");
+      validate(arg, row, inTotal || expr.name === "total", inWhole || expr.name === "whole");
     });
   }
 }
@@ -559,7 +559,7 @@ export type Context = {
   /** The notes `running_sum()` adds for each note, first to last; absent without a sort. */
   ordered?: readonly Row[];
   /** Each running sum worked out, by note id. Made on demand. */
-  runningCache?: Map<Expr, Map<unknown, V>>;
+  runningCache?: Map<Expr, Map<unknown, V> | FormulaError>;
   /** The view's inputs, by name: values a formula reads like a property outside any note. */
   inputs?: Readonly<Record<string, InputValue>>;
   /** The view's per-note formulas (see compileNoteFormulas), by name, each read like a property. */
@@ -999,15 +999,23 @@ function runningStart(expr: Expr & { t: "call" }, ctx: Context) {
 function runningByNote(expr: Expr & { t: "call" }, ctx: Context): Map<unknown, V> {
   const cache = (ctx.runningCache ??= new Map());
   let known = cache.get(expr);
+  if (known instanceof FormulaError) throw known;
   if (known) return known;
   if (!ctx.ordered) throw new FormulaError(NEEDS_SORT, expr);
-  cache.set(expr, (known = new Map()));
-  const sum = runningStart(expr, ctx);
-  for (const row of ctx.ordered) {
-    const value = evaluate(expr.args[0]!, { ctx, rows: [], row });
-    sum.add(value);
-    known.set(row.id, sum.after(value));
+  known = new Map();
+  try {
+    const sum = runningStart(expr, ctx);
+    for (const row of ctx.ordered) {
+      const value = evaluate(expr.args[0]!, { ctx, rows: [], row });
+      sum.add(value);
+      known.set(row.id, sum.after(value));
+    }
+  } catch (error) {
+    // Kept too: an `iferror()` around it must not read a sum that stopped half way.
+    if (error instanceof FormulaError) cache.set(expr, error);
+    throw error;
   }
+  cache.set(expr, known);
   return known;
 }
 
@@ -1045,6 +1053,17 @@ export function usesRunningSum(expr: Expr, formulas?: ReadonlyMap<string, Expr>)
   if (expr.t === "neg") return usesRunningSum(expr.arg, formulas);
   if (expr.t !== "call") return false;
   return expr.name === "running_sum" || expr.args.some((e) => usesRunningSum(e, formulas));
+}
+
+/** The names among a view's formula lines that accumulate; none when the lines don't read. */
+export function runningNames(lines: readonly string[]): ReadonlySet<string> {
+  try {
+    const { formulas, map } = compileNoteFormulas(lines);
+    return new Set(formulas.filter((f) => usesRunningSum(f.expr, map)).map((f) => f.name));
+  } catch (error) {
+    if (error instanceof FormulaError) return new Set();
+    throw error;
+  }
 }
 
 function evaluate(expr: Expr, scope: Scope): V {
@@ -1231,6 +1250,9 @@ function call(expr: Expr & { t: "call" }, scope: Scope): V {
       return evaluate(first!, { ctx: scope.ctx, rows: scope.ctx.all ?? scope.ctx.rows });
     case "total": {
       const { searches, group } = scope.ctx;
+      // Its order is the view's own search's: another search's notes have no place in it.
+      if (usesRunningSum(second!, scope.ctx.formulas))
+        throw new FormulaError("total() can't read a formula that uses running_sum()", second!);
       let rows = searches?.get((first as Expr & { t: "str" }).value) ?? [];
       if (expr.match !== undefined && scope.row) {
         // Per note (a formula's value): the other search's notes whose property equals this one's.

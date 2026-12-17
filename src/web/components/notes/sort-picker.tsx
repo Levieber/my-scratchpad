@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { runningNames } from "@/shared/formula";
 import { TABLE_COLUMNS, type TableColumn } from "@/shared/layouts";
 import { type PropertyUse, propertiesIn } from "@/shared/properties";
 import { columnOf, optionOf, sortOfOption } from "@/shared/sorting";
@@ -9,7 +10,7 @@ import { SingleChoice, SingleChoiceItem } from "@/web/components/shell/choice";
 import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/shell/popover";
 import { Switch } from "@/web/components/shell/switch";
 import { useProperties } from "@/web/hooks/notes.hook";
-import { formulaNames } from "@/web/lib/computing";
+import { computingOf, formulaNames } from "@/web/lib/computing";
 import { t } from "@/web/lib/lang";
 import { TABLE_LABELS } from "@/web/lib/table-labels";
 import { propertyLabel } from "@/web/lib/view-properties";
@@ -58,6 +59,8 @@ function SortControl({
   const sort = sortOfOption(options.get("sort"));
   const column = sort && columnOf(sort);
   const chosen = sort ? sort.by : LATEST;
+  // A running sum adds up in the sort's order: it can't be the sort, nor be left without one.
+  const running = runningNames(computingOf(options).formula);
   // A formula of the view orders its notes like a property does, over every match.
   const properties = [
     ...new Set([
@@ -110,14 +113,14 @@ function SortControl({
             set(by, sort ? sort.desc : startsBackwards(by), by === sort?.by && sort.abs === true)
           }
         >
-          <SortItem value={LATEST}>{t.sort.latest}</SortItem>
+          {(!sort || running.size === 0) && <SortItem value={LATEST}>{t.sort.latest}</SortItem>}
           {columns.map((c) => (
             <SortItem key={c} value={c}>
               {TABLE_LABELS[c]}
             </SortItem>
           ))}
           {properties
-            .filter((p) => !(TABLE_COLUMNS as readonly string[]).includes(p))
+            .filter((p) => !(TABLE_COLUMNS as readonly string[]).includes(p) && !running.has(p))
             .map((p) => (
               <SortItem key={p} value={p}>
                 {propertyLabel(p)}

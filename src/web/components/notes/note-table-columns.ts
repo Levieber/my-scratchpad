@@ -62,14 +62,20 @@ export function sortOfHeader(
 
 /**
  * The table's columns: those its settings name, with a column per shown property after the title.
- * A header sorts by its column or property (the server orders every match, shared/sorting.ts).
+ * A header sorts by its column or property (the server orders every match, shared/sorting.ts),
+ * but for those in `unsortable`.
  */
-export function columnsFor(shown: readonly TableColumn[], properties: readonly string[]) {
+export function columnsFor(
+  shown: readonly TableColumn[],
+  properties: readonly string[],
+  unsortable: ReadonlySet<string> = new Set(),
+) {
   const fixed = allColumns.filter((c) => shown.includes(c.id as TableColumn));
   const own = properties.map((name) =>
     helper.accessor((n) => rawValue(n.tags, name) ?? "", {
       id: propertyColumnId(name),
       header: name,
+      enableSorting: !unsortable.has(name),
     }),
   ) as unknown as typeof allColumns;
   const at = fixed.findIndex((c) => c.id === "title") + 1;
@@ -82,8 +88,10 @@ export const numericProperties = (properties: readonly string[], notes: readonly
     properties.filter((name) => {
       // A formula's column has its figures beside the note, not in a tag.
       const worked = notes.flatMap((n) => computedOf(n, name) ?? []);
-      if (worked.length)
-        return worked.every((v) => v.type === "number" || v.type === "money" || v.type === "none");
+      if (worked.length) {
+        const figures = worked.filter((v) => v.type !== "none");
+        return figures.length > 0 && figures.every((v) => v.type !== "date" && v.type !== "text");
+      }
       const values = notes.flatMap((n) => rawValue(n.tags, name) ?? []);
       return values.length > 0 && values.every(isNumeric);
     }),

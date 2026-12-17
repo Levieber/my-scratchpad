@@ -102,6 +102,37 @@ describe("running_sum on /api/notes", () => {
     }
   });
 
+  test("a magnitude sort leaves a note without a number out of the sum", async () => {
+    await ledger();
+    await entry("words", "brl50", "2026-09-03", ["size:unknown"]);
+    await entry("sized", "brl7", "2026-09-04", ["size:2"]);
+    const { data } = await list({ sort: "-abs(size)" });
+    expect(data[0]).toEqual(["sized", "7.00"]);
+    expect(data.filter((row: unknown[]) => row[1] !== null)).toHaveLength(1);
+  });
+
+  test("entries a list leaves out still add up", async () => {
+    const page = await call("POST", "/api/notes", {
+      title: "Records",
+      body: "Records",
+      tags: ["kind:records"],
+    });
+    await call("POST", "/api/notes", {
+      title: "hidden",
+      body: "hidden",
+      tags: ["date:2026-01-01", "amount:brl100"],
+      parent_id: page.data.id,
+    });
+    await call("POST", "/api/notes", {
+      title: "shown",
+      body: "shown",
+      tags: ["date:2026-01-02", "amount:brl1"],
+    });
+    const { data } = await call("GET", `/api/notes?${query({ formula: BALANCE, sort: "date" })}`);
+    expect(data.map((n: any) => n.title)).toEqual(["shown", "Records"]);
+    expect(data[0].computed.balance.amounts[0].amount).toBe("101.00");
+  });
+
   test("a total may read the running formula, given the sort", async () => {
     await ledger();
     const { data } = await call(

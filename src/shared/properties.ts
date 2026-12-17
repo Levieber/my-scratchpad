@@ -263,32 +263,35 @@ const compareValues = (a: Value, b: Value, turn: 1 | -1) =>
   (a.type === "money" && b.type === "money" ? order(a.currency, b.currency) : 0) ||
   order(sortable(a), sortable(b)) * turn;
 
+/** What a sort by a property orders these tags by, its earliest value; undefined without one. */
+export const sortKeyOf = (tags: readonly string[], { by, abs }: PropertySort): Value | undefined =>
+  tags
+    .flatMap((tag) => {
+      const text = valueOf(tag, by);
+      if (text === null) return [];
+      const value = readValue(text);
+      if (!abs) return [value];
+      // Magnitude has no meaning for a date or text: such a note is as good as without one.
+      return value.type === "number" || value.type === "money"
+        ? [{ ...value, number: Math.abs(value.number) }]
+        : [];
+    })
+    .toSorted((a, b) => compareValues(a, b, 1))[0];
+
 /**
  * `notes` sorted by a property: each by its earliest value, those without it last in both
  * directions, and equal ones kept in the order given.
  */
 export function sortNotes<N extends { tags: readonly string[] }>(
   notes: readonly N[],
-  { by, desc, abs }: PropertySort,
+  sort: PropertySort,
 ): N[] {
-  const keyed = notes.map((note) => ({
-    note,
-    key: note.tags
-      .flatMap((tag) => {
-        const text = valueOf(tag, by);
-        if (text === null) return [];
-        const value = readValue(text);
-        if (!abs) return [value];
-        // Magnitude has no meaning for a date or text: such a note is as good as without one.
-        return value.type === "number" || value.type === "money"
-          ? [{ ...value, number: Math.abs(value.number) }]
-          : [];
-      })
-      .toSorted((a, b) => compareValues(a, b, 1))[0],
-  }));
+  const keyed = notes.map((note) => ({ note, key: sortKeyOf(note.tags, sort) }));
   return keyed
     .toSorted((a, b) =>
-      a.key && b.key ? compareValues(a.key, b.key, desc ? -1 : 1) : Number(!a.key) - Number(!b.key),
+      a.key && b.key
+        ? compareValues(a.key, b.key, sort.desc ? -1 : 1)
+        : Number(!a.key) - Number(!b.key),
     )
     .map(({ note }) => note);
 }

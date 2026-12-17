@@ -37,6 +37,7 @@ export function TableRow({
         return (
           <td
             key={cell.id}
+            role={stacked ? "cell" : undefined}
             data-column={cell.column.id}
             className={cn(
               "border-b border-border px-3 py-2.5 align-top",
@@ -47,7 +48,8 @@ export function TableRow({
               stacked && [
                 STACKED_CELL,
                 cell.column.id === "title" && "max-wide:min-w-0",
-                figure ? "max-wide:col-start-2" : "max-wide:col-start-1",
+                // A long word in a pill is cut at its side's edge, not run under the figures.
+                figure ? "max-wide:col-start-2" : "max-wide:col-start-1 max-wide:*:max-w-full",
               ],
             )}
           >
@@ -67,6 +69,7 @@ export function TableRow({
       })}
       {editable && (
         <td
+          role={stacked ? "cell" : undefined}
           className={cn(
             "w-0 border-b border-border py-1.5 pr-1.5 align-top",
             stacked && [
@@ -87,12 +90,14 @@ export function TableRow({
   return editable ? (
     <NoteContextMenu
       note={row.original}
-      render={<tr aria-current={current} className={className} />}
+      render={
+        <tr role={stacked ? "row" : undefined} aria-current={current} className={className} />
+      }
     >
       {cells}
     </NoteContextMenu>
   ) : (
-    <tr aria-current={current} className={className}>
+    <tr role={stacked ? "row" : undefined} aria-current={current} className={className}>
       {cells}
     </tr>
   );

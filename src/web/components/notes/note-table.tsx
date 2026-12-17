@@ -2,6 +2,7 @@ import { functionalUpdate, useTable } from "@tanstack/react-table";
 import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
 import { useMemo } from "react";
 
+import { runningNames } from "@/shared/formula";
 import { readTableColumns, readTableNarrow, type TableColumn } from "@/shared/layouts";
 import { optionOf, sortOfOption } from "@/shared/sorting";
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
@@ -20,6 +21,7 @@ import { TableTotals } from "@/web/components/notes/table-totals";
 import { Button } from "@/web/components/shell/button";
 import { SectionLabel } from "@/web/components/shell/section-label";
 import type { Listed } from "@/web/hooks/listed.hook";
+import { computingOf } from "@/web/lib/computing";
 import { t } from "@/web/lib/lang";
 import { TABLE_LABELS } from "@/web/lib/table-labels";
 import { cn } from "@/web/lib/utils";
@@ -42,7 +44,14 @@ export function NoteTable({ listed }: { listed: Listed }) {
   }, [stored, allowed]);
   const data = useMemo(() => [...top, ...rest], [top, rest]);
   const { properties } = usePropertyContext();
-  const columns = useMemo(() => columnsFor(shown, properties), [shown, properties]);
+  // A running sum adds up in the sort's order: its own column can't be the sort, and the view
+  // can't be left without one. As text, so the columns keep their identity between renders.
+  const formulas = JSON.stringify(computingOf(options).formula);
+  const running = useMemo(() => runningNames(JSON.parse(formulas) as string[]), [formulas]);
+  const columns = useMemo(
+    () => columnsFor(shown, properties, running),
+    [shown, properties, running],
+  );
   const numeric = useMemo(() => numericProperties(properties, data), [properties, data]);
   const stacked = readTableNarrow(options.get("tableNarrow")) === "stacked";
   const sort = sortOfOption(options.get("sort"));
@@ -55,6 +64,7 @@ export function NoteTable({ listed }: { listed: Listed }) {
     enableMultiSort: false,
     // The notes arrive in order (NoteLayout), so a header only says which sort to ask for.
     manualSorting: true,
+    enableSortingRemoval: running.size === 0,
     state: { sorting },
     onSortingChange: (updater) => {
       const [first] = functionalUpdate(updater, sorting);
@@ -75,7 +85,10 @@ export function NoteTable({ listed }: { listed: Listed }) {
           stacked && "max-wide:w-full",
         )}
       >
+        {/* Stacked, `display` changes, which drops the table's semantics in some browsers: the
+            roles say them again. */}
         <table
+          role={stacked ? "table" : undefined}
           className={cn(
             "w-full border-separate border-spacing-0 text-left text-caption",
             stacked && "max-wide:block",
@@ -91,6 +104,11 @@ export function NoteTable({ listed }: { listed: Listed }) {
                 const dir = header.column.getIsSorted();
                 const Arrow = dir === "desc" ? ArrowDownIcon : ArrowUpIcon;
                 const property = propertyOfColumn(header.column.id);
+                const label = (
+                  <SectionLabel render={<span />}>
+                    {property ?? TABLE_LABELS[header.column.id as TableColumn]}
+                  </SectionLabel>
+                );
                 return (
                   <th
                     key={header.id}
@@ -100,19 +118,21 @@ export function NoteTable({ listed }: { listed: Listed }) {
                       property !== null && numeric.has(property) && "text-right",
                     )}
                   >
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      // With the header's own padding, the cells', so a label starts where its
-                      // column does.
-                      className="px-2 text-muted-foreground"
-                      onClick={header.column.getToggleSortingHandler()}
-                    >
-                      <SectionLabel render={<span />}>
-                        {property ?? TABLE_LABELS[header.column.id as TableColumn]}
-                      </SectionLabel>
-                      <Arrow className={cn("size-3.5", !dir && "invisible")} aria-hidden="true" />
-                    </Button>
+                    {header.column.getCanSort() ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        // With the header's own padding, the cells', so a label starts where its
+                        // column does.
+                        className="px-2 text-muted-foreground"
+                        onClick={header.column.getToggleSortingHandler()}
+                      >
+                        {label}
+                        <Arrow className={cn("size-3.5", !dir && "invisible")} aria-hidden="true" />
+                      </Button>
+                    ) : (
+                      <span className="inline-block px-2">{label}</span>
+                    )}
                   </th>
                 );
               })}
@@ -123,7 +143,10 @@ export function NoteTable({ listed }: { listed: Listed }) {
               )}
             </tr>
           </thead>
-          <tbody className={stacked ? "max-wide:block" : undefined}>
+          <tbody
+            role={stacked ? "rowgroup" : undefined}
+            className={stacked ? "max-wide:block" : undefined}
+          >
             {table.getRowModel().rows.map((row) => (
               <TableRow
                 key={row.id}

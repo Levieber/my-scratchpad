@@ -205,14 +205,21 @@ export const listComputed = (
     const running = runningFormula(computing);
     if (running !== undefined) {
       if (!sort) return yield* refuse("invalidFormula", 400, `${running}: ${NEEDS_SORT}`);
-      const found = yield* accumulation(store, query, computing, searches);
+      // A figure counts every entry: what the list leaves out still adds, and is left off the page.
+      const found = yield* accumulation(
+        store,
+        { ...query, hideRecords: false },
+        computing,
+        searches,
+      );
       ordered = found.ordered;
       // The page reads the very order that was added, backwards when the latest come first, so
       // notes that tie never show their balances out of turn.
-      const shown = [
-        ...(sort.desc ? found.ordered.toReversed() : found.ordered),
-        ...found.unplaced,
-      ];
+      let shown = [...(sort.desc ? found.ordered.toReversed() : found.ordered), ...found.unplaced];
+      if (query.hideRecords) {
+        const listed = new Set((yield* store.tagRows(rest)).map((r) => r.id));
+        shown = shown.filter((r) => listed.has(String(r.id)));
+      }
       const notes = yield* store.getMany(shown.slice(...page).map((r) => String(r.id)));
       return yield* attach(notes);
     }

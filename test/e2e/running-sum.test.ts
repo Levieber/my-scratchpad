@@ -61,6 +61,42 @@ describeE2E("running balance", () => {
     });
   });
 
+  test("no header or sort choice leaves a running balance without its order", async () => {
+    await seed();
+    // A search of its own: a view is picked up by its search, and the next test has `#ledger`.
+    const query = "#ledger date>=2000-01-01";
+    await app.api.saveView({
+      name: "Balances",
+      query,
+      layout: "table",
+      options: {
+        sort: { by: "date", desc: true },
+        formulas: ["balance = running_sum(amount)"],
+        properties: ["date", "balance"],
+      },
+    });
+    const page = await app.open(1280, `/notes?q=${encodeURIComponent(query)}`);
+    const header = page.getByRole("columnheader", { name: "date", exact: true });
+    await eventually(async () => expect(await header.getAttribute("aria-sort")).toBe("descending"));
+    // The press after descending would take the sort away: it turns the order round instead.
+    await header.getByRole("button").click();
+    await eventually(async () => expect(await header.getAttribute("aria-sort")).toBe("ascending"));
+    expect(
+      await page
+        .getByRole("columnheader", { name: "balance", exact: true })
+        .getByRole("button")
+        .count(),
+    ).toBe(0);
+
+    await page.getByRole("button", { name: /^Sort:/ }).click();
+    const choices = page.getByRole("radiogroup", { name: "Sort by" });
+    await eventually(async () =>
+      expect(await choices.getByRole("radio").count()).toBeGreaterThan(0),
+    );
+    expect(await choices.getByRole("radio", { name: "balance" }).count()).toBe(0);
+    expect(await choices.getByRole("radio", { name: "Latest updated" }).count()).toBe(0);
+  });
+
   test("a phone shows the list for a table, until the view asks for another way", async () => {
     await seed();
     const view = await app.api.saveView({ name: "Ledger", query: "#ledger", layout: "table" });
@@ -75,5 +111,37 @@ describeE2E("running balance", () => {
       .getByRole("radio", { name: "Stack" })
       .click();
     await eventually(async () => expect(await notes.getAttribute("data-layout")).toBe("table"));
+  });
+
+  test("a long value in a stacked row is cut at its end, not at both", async () => {
+    await app.api.create({
+      title: "Invoice",
+      body: "x",
+      tags: ["bills", "kind-of:a-very-long-category-name-without-any-spaces-at-all", "size:9"],
+    });
+    const view = await app.api.saveView({
+      name: "Bills",
+      query: "#bills",
+      layout: "table",
+      options: { properties: ["kind-of", "size"], tableNarrow: "stacked" },
+    });
+    const page = await app.open(320, "/notes?q=%23bills");
+    await page.goto(new URL(`/notes?view=${view.id}`, page.url()).href);
+    const cell = page.locator('td[data-column="property:kind-of"]');
+    await eventually(async () => {
+      const found = await cell.evaluate((td) => {
+        const text = document.createTreeWalker(td.lastElementChild!, NodeFilter.SHOW_TEXT);
+        const first = document.createRange();
+        first.setStart(text.nextNode()!, 0);
+        first.setEnd(first.startContainer, 1);
+        const pill = td.lastElementChild!.getBoundingClientRect();
+        return {
+          starts: first.getBoundingClientRect().left - pill.left,
+          over: pill.right - td.getBoundingClientRect().right,
+        };
+      });
+      expect(found.starts).toBeGreaterThanOrEqual(0);
+      expect(found.over).toBeLessThanOrEqual(0.5);
+    });
   });
 });

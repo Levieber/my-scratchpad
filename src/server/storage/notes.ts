@@ -16,8 +16,13 @@ import {
   targetsIn,
   titleKey,
 } from "@/shared/links";
-import { matcherOf, parseCondition, type PropertySort, propertiesIn } from "@/shared/properties";
-import { rawValue } from "@/shared/properties";
+import {
+  matcherOf,
+  parseCondition,
+  type PropertySort,
+  propertiesIn,
+  sortKeyOf,
+} from "@/shared/properties";
 import { kindOf, tagsForKind } from "@/shared/reference";
 import { applyEdits, type Edit } from "@/shared/replace";
 import { roleTag } from "@/shared/roles";
@@ -315,7 +320,7 @@ export const makeNotes = (
             (sort ? orderNotes(matches, { ...sort, desc: false }) : matches).map((m) => ({
               id: m.id,
               tags: m.tags,
-              placed: !sort || columnOf(sort) !== null || rawValue(m.tags, sort.by) !== null,
+              placed: !sort || columnOf(sort) !== null || sortKeyOf(m.tags, sort) !== undefined,
             })),
         ),
       [],

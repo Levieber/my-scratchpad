@@ -7,6 +7,7 @@ import {
   evaluateNote,
   formatResult,
   parseFormula,
+  runningNames,
 } from "@/shared/formula";
 
 const row = (id: string, ...tags: string[]) => ({ id, tags });
@@ -105,6 +106,32 @@ describe("running_sum in a total", () => {
         grouping: { by: "prefix", prefix: "category:" },
       }),
     ).toThrow(/month/);
+  });
+
+  test("whole() still reads another search, as it did before", () => {
+    expect(() => parseFormula('whole(total("#b", sum(limit)))')).not.toThrow();
+  });
+
+  test("another search can't read it through a formula", () => {
+    const { map } = compileNoteFormulas(["balance = running_sum(amount)"]);
+    expect(() =>
+      evaluateFormula(parseFormula('total("#a", max(balance))'), {
+        rows: LEDGER,
+        formulas: map,
+        ordered: LEDGER,
+        searches: new Map([["#a", LEDGER]]),
+      }),
+    ).toThrow(/total\(\)/);
+  });
+
+  test("a sum that fails fails for every note, under iferror() too", () => {
+    const rows = [row("a", "amount:5"), row("b", "amount:brl1"), row("c", "amount:brl1")];
+    expect(balances("balance = iferror(running_sum(amount), 0)", rows)).toEqual(["0", "0", "0"]);
+  });
+
+  test("names the formulas that accumulate, through another too", () => {
+    const lines = ["b = running_sum(amount)", "low = b < 0", "size = abs(amount)"];
+    expect([...runningNames(lines)]).toEqual(["b", "low"]);
   });
 
   test.each([
