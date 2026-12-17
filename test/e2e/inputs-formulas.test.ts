@@ -1,8 +1,8 @@
 // Per-note formulas and a note's `pad-input` values in a real browser: a formula as a column, an
 // input edited in Read view (alone or in a row with another) and kept by rewriting the note.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, openNote, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, openNote, test, useApp } from "@test/e2e/support";
 
 describeE2E("inputs and formulas", () => {
   const app = useApp();

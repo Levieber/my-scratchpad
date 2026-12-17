@@ -1,9 +1,9 @@
 // The PWA as it ships: in chunks (scripts/builds.ts), what opens later loaded when it opens, so a
 // browser doesn't run code it may never need. Offline it must still open: the page names those
 // chunks as prefetches (server/pages.ts), and the service worker caches them before they are used.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, openNote, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, openNote, test, useApp } from "@test/e2e/support";
 
 describeE2E("the PWA in chunks", () => {
   const app = useApp();

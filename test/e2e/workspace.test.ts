@@ -1,15 +1,16 @@
 // The workspace frame around the notes: the workspace rail beside one page from `wide`
 // up, a drawer behind ☰ below it, and the notes views on `Page` (header, toolbar, one column).
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
 import {
   describeE2E,
   eventually,
   openNote,
   rail,
-  row,
   railViews,
+  row,
   saveView,
+  test,
   useApp,
 } from "@test/e2e/support";
 import type { Page } from "playwright-core";

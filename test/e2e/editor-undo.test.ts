@@ -1,7 +1,7 @@
 // Undo in the Write view takes back what a key or a toolbar button did, as it does what was typed.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, openNote, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, openNote, test, useApp } from "@test/e2e/support";
 
 describeE2E("editor undo", () => {
   const app = useApp();

@@ -2,9 +2,9 @@
 // notes', Settings') and the rail's places scroll on their own, and the page itself never does.
 // Before, the list scrolled the width of the window (its scrollbar at the window's edge, far from
 // the notes), and Settings scrolled twice, the page and its column, each with its own bar.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, rail, scrollers, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, rail, scrollers, test, useApp } from "@test/e2e/support";
 
 describeE2E("scrolling", () => {
   const app = useApp();

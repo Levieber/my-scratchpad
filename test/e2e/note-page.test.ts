@@ -1,10 +1,10 @@
 // The open note and its History on the Warm Notebook guidelines: the note's sheet, its
 // header, History as a page of its own, and a revision's changes marked by a bar rather than a
 // wash. Measured on the rendered page, at the sizes where each rule changes.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
 import { openHistory } from "@test/e2e/steps";
-import { describeE2E, type App, useApp } from "@test/e2e/support";
+import { describeE2E, test, type App, useApp } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
 import type { Note } from "@/shared/domain";

@@ -1,10 +1,18 @@
 // A note's history in a real browser: what each revision changed (Diff), the note with those
 // changes marked (Changes), and each one whole as it was (Read), as a snapshot: nothing in it can be
 // ticked, followed or run, and restoring one reads it once.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
 import { openHistory as openShownHistory } from "@test/e2e/steps";
-import { describeE2E, eventually, holdNext, openNote, type App, useApp } from "@test/e2e/support";
+import {
+  describeE2E,
+  eventually,
+  holdNext,
+  openNote,
+  test,
+  type App,
+  useApp,
+} from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
 import type { Note } from "@/shared/domain";

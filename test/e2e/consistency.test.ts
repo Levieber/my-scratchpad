@@ -1,8 +1,8 @@
 // The same role looks and behaves the same wherever it appears: the links in the list's footer,
 // a toggle's name, an icon-only button's explanation.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, rail, row, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, rail, row, test, useApp } from "@test/e2e/support";
 import type { Locator, Page } from "playwright-core";
 
 /** What makes two links look alike, as the browser draws them. */

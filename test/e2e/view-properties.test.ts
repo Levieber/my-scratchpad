@@ -1,8 +1,8 @@
 // A view's properties and highlight rules (shared/layouts.ts LAYOUTS_VERSION 4) in a real browser:
 // chosen in the toolbar, shown as table columns and as labelled values, values highlighted by rules.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, row, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, row, test, useApp } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
 const day = (offset: number) =>

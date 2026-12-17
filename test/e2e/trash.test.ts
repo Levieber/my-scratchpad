@@ -1,6 +1,6 @@
 // Deleting in the app: a view's delete asks first and lives in its menu, every delete offers
 // Undo, and Settings › Recently deleted restores or ends what was deleted.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
 import {
   describeE2E,
@@ -9,6 +9,7 @@ import {
   railViews,
   row,
   saveViewDialog,
+  test,
   useApp,
   violations,
 } from "@test/e2e/support";

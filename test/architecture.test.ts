@@ -295,3 +295,13 @@ describe("architecture", () => {
     ]);
   });
 });
+
+// bun's own `test` leaves nothing behind when a browser test fails.
+test("browser tests take `test` from test/e2e/support", () => {
+  const own = [...new Glob("test/e2e/*.test.ts").scanSync({ cwd: ROOT })].filter((file) =>
+    /import\s*\{[^}]*\btest\b[^}]*\}\s*from\s*"bun:test"/.test(
+      readFileSync(join(ROOT, file), "utf8"),
+    ),
+  );
+  expect(own).toEqual([]);
+});

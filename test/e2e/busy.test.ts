@@ -1,6 +1,6 @@
 // A scratchpad in use for months: more notes than a page loads, a long tail of tags, more saved
 // views than fit on a line. The list keeps the screen and every note, tag and view stays in reach.
-import { beforeAll, expect, test } from "bun:test";
+import { beforeAll, expect } from "bun:test";
 
 import { type Busy, seedBusy } from "@test/e2e/busy-seed";
 import { hiddenPages, openHistory, openPages, openRail } from "@test/e2e/steps";
@@ -11,6 +11,7 @@ import {
   pageHeader,
   railViews,
   settled,
+  test,
   useApp,
   violations,
 } from "@test/e2e/support";

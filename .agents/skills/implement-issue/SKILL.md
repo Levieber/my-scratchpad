@@ -57,7 +57,7 @@ How an issue becomes one squashed commit on `main` (which deploys to Railway). F
 7. **Run local checks.**
    - Fast loop while editing: `bun test <file>` or `bun run test:changed`.
    - Before opening the PR: run `bun run test:unit && bun run lint` plus targeted `bun test test/e2e/<file>` for touched browser areas. (The whole browser suite runs in CI; run `bun run test:e2e` locally only to reproduce a CI failure.)
-   - **Never retry a flaky test** (`test/no-retries.test.ts` forbids retries): fix its root cause or file an issue.
+   - **Never retry a flaky test** (`test/no-retries.test.ts` forbids retries): fix its root cause or file an issue. A failing browser test prints where its pages were and what they logged above its error; its screenshot, accessibility tree and trace are in the run's `e2e-failures-*` artifacts (locally, the folder the log names; set `E2E_TRACE=1` for a trace).
    - Non-e2e coverage floor (`scripts/check-coverage.ts`, enforced in CI) only goes up; explain in the PR if lowered.
 
 8. **Review the diff.**

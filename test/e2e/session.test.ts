@@ -1,8 +1,8 @@
 // Signing in: the browser keeps a session cookie the page can't read, never the token itself.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
 import { contrastProblems } from "@test/e2e/a11y";
-import { describeE2E, eventually, settled, useApp, violations } from "@test/e2e/support";
+import { describeE2E, eventually, settled, test, useApp, violations } from "@test/e2e/support";
 import type { BrowserContext, Page } from "playwright-core";
 
 const TOKEN = "correct-horse-battery-staple";

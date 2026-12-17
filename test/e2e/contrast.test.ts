@@ -1,11 +1,11 @@
 // Contrast, measured as the browser paints it (test/e2e/a11y.ts), on the list, a note and
 // Settings, in light and dark: text at least 4.5:1, and a control's edges, the fill or edge that
 // shows its state, and the focus ring at least 3:1 (WCAG 1.4.3, 1.4.11).
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
 import { type Contrast, contrastProblems } from "@test/e2e/a11y";
 import { hiddenPages, openSession } from "@test/e2e/steps";
-import { describeE2E, useApp } from "@test/e2e/support";
+import { describeE2E, test, useApp } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
 const KINDS: Contrast[] = ["text", "edges", "states", "rings"];

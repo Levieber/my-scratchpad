@@ -1,8 +1,8 @@
 // What is typed reaches the server, whatever happens to the connection or the tab, and whatever
 // an agent writes meanwhile.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, openNote, rail, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, openNote, rail, test, useApp } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
 import type { Note } from "@/shared/domain";

@@ -1,8 +1,8 @@
 // The Pages layout with more notes at the top than a page loads: it says so rather than showing
 // a silent part of them. A page with dozens of subpages still leaves room for its own text.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, test, useApp } from "@test/e2e/support";
 
 describeE2E("pages tree", () => {
   const app = useApp();

@@ -1,7 +1,7 @@
 // A ledger with a running balance in a real browser: the card, the column and the stacked table.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, openNote, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, openNote, test, useApp } from "@test/e2e/support";
 
 describeE2E("running balance", () => {
   const app = useApp();

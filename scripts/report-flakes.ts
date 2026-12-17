@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// Opens or updates `bug` issues for any tests that failed during the scheduled flake-check workflow.
+// Opens `bug`, `ready` issues, or comments on the open ones, for any tests that failed during the scheduled flake-check workflow.
 import { existsSync, readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 
@@ -10,16 +10,38 @@ export type OpenBug = {
 };
 
 const FAILURE_LINE = /^(?:✗|\(fail\))\s+(.+?)(?:\s+\[[\d.]+m?s\])?$/;
+// Where what one test printed starts: after another's result, or a file's or a group's heading.
+const BOUNDARY = /^(?:✓|✗|\((?:pass|fail|skip|todo)\)|##\[|::|\S+\.test\.tsx?:$|\s+\^ )/;
+
+// An issue's body holds 65 536 characters, and the error is at the end of what a test printed.
+const KEPT = 6_000;
+
+export type Failure = { name: string; count: number; output: string };
+
+/** Each test that failed, how many times, and what its first failing run printed. */
+export function readFailures(log: string): Failure[] {
+  const lines = Bun.stripANSI(log).split("\n");
+  const failures = new Map<string, Failure>();
+  let start = 0;
+  for (const [i, raw] of lines.entries()) {
+    const name = FAILURE_LINE.exec(raw.trim())?.[1]?.trim();
+    if (name) {
+      const seen = failures.get(name);
+      // bun says a timeout under the line naming the test.
+      const end = lines[i + 1]?.trimStart().startsWith("^ ") ? i + 2 : i + 1;
+      if (seen) seen.count++;
+      else {
+        const output = lines.slice(start, end).join("\n").trim().slice(-KEPT);
+        failures.set(name, { name, count: 1, output });
+      }
+    }
+    if (BOUNDARY.test(raw)) start = i + 1;
+  }
+  return [...failures.values()];
+}
 
 /** Extracts deduplicated failed test names from `bun test` output. */
-export function parseFailures(log: string): string[] {
-  const seen = new Set<string>();
-  for (const raw of log.split("\n")) {
-    const match = FAILURE_LINE.exec(raw.trim());
-    if (match?.[1]) seen.add(match[1].trim());
-  }
-  return [...seen];
-}
+export const parseFailures = (log: string) => readFailures(log).map((f) => f.name);
 
 /** Picks whether to comment on an existing open `bug` issue or file a new one. */
 export function planIssueAction(
@@ -32,19 +54,53 @@ export function planIssueAction(
   return existing ? { kind: "comment", issueNumber: existing.number } : { kind: "create" };
 }
 
-export function formatBody(testName: string, runUrl: string, runs: string): string {
+type Run = { url: string; runs: string; commit: string };
+
+// A fence of tildes, which the backticks in a test's output can't close, and which keeps a name
+// written with an @ from notifying anyone.
+const fenced = (output: string) => `~~~~text\n${output.replaceAll("~~~~", "~ ~ ~ ~")}\n~~~~`;
+
+const failed = ({ count }: Failure, { runs, url, commit }: Run) =>
+  `${count} of ${runs} runs failed at ${commit}: ${url}`;
+
+/** In the form an issue is taken from (.agents/skills/create-issue), since it is filed `ready`. */
+export function formatBody(failure: Failure, run: Run): string {
   return [
-    `Flaky test detected during the scheduled flake check (\`${runs}\` runs per file).`,
+    "## Objective",
     "",
-    `- **Test:** \`${testName}\``,
-    `- **Workflow run:** ${runUrl}`,
+    "The test passes every time, so a red check means something is broken.",
     "",
-    "Fix the test at its cause rather than retrying it (`.agents/skills/implement-issue/SKILL.md`).",
+    "## Context",
+    "",
+    `- **Test:** \`${failure.name}\``,
+    `- **Flake check:** ${failed(failure, run)}`,
+    "- **Files** (screenshot, accessibility tree, trace): the `flake-artifacts-*` artifacts of that run, for a browser test.",
+    "",
+    "What the first failing run printed:",
+    "",
+    fenced(failure.output),
+    "",
+    "## Done when",
+    "",
+    "- [ ] The cause is reproduced by a test that fails every time, and is fixed.",
+    "",
+    "## Decisions",
+    "",
+    "- No retry and no longer timeout (`.agents/skills/implement-issue/SKILL.md`).",
   ].join("\n");
 }
 
-export function formatComment(testName: string, runUrl: string, runs: string): string {
-  return `Failed again in flake check (\`${runs}\` runs) for \`${testName}\`: ${runUrl}`;
+export function formatComment(failure: Failure, run: Run): string {
+  return [
+    `Failed again: \`${failure.name}\`, ${failed(failure, run)}`,
+    fenced(failure.output),
+  ].join("\n\n");
+}
+
+export function createArgs(failure: Failure, run: Run): string[] {
+  const title = `Flaky test: ${failure.name}`.slice(0, 200);
+  const labels = ["--label", "bug", "--label", "ready"];
+  return ["issue", "create", ...labels, "--title", title, "--body", formatBody(failure, run)];
 }
 
 function gh(args: string[]): string {
@@ -60,14 +116,18 @@ if (import.meta.main) {
     options: {
       "run-url": { type: "string", default: "" },
       runs: { type: "string", default: "5" },
+      commit: { type: "string", default: "(unknown commit)" },
     },
   });
   const combined = positionals
     .filter((file) => existsSync(file))
     .map((file) => readFileSync(file, "utf8"))
     .join("\n");
-  const failures = parseFailures(combined);
-  const names = failures.length > 0 ? failures : ["Flake check workflow failure"];
+  const found = readFailures(combined);
+  // A job can fail with no test named: a crash, or the setup. The end of its log says which.
+  const failures = found.length
+    ? found
+    : [{ name: "Flake check workflow failure", count: 1, output: combined.trim().slice(-KEPT) }];
   const openBugs = JSON.parse(
     gh([
       "issue",
@@ -82,33 +142,17 @@ if (import.meta.main) {
       "number,title,body",
     ]),
   ) as OpenBug[];
-  const runUrl = values["run-url"] || "(unknown run URL)";
-  const runs = values.runs || "5";
+  const run = {
+    url: values["run-url"] || "(unknown run URL)",
+    runs: values.runs || "5",
+    commit: values.commit,
+  };
 
-  for (const name of names) {
-    const action = planIssueAction(name, openBugs);
+  for (const failure of failures) {
+    const action = planIssueAction(failure.name, openBugs);
     if (action.kind === "comment") {
-      gh([
-        "issue",
-        "comment",
-        String(action.issueNumber),
-        "--body",
-        formatComment(name, runUrl, runs),
-      ]);
-      console.log(`Updated bug #${action.issueNumber} for ${name}`);
-    } else {
-      const title = `Flaky test: ${name}`.slice(0, 200);
-      const url = gh([
-        "issue",
-        "create",
-        "--label",
-        "bug",
-        "--title",
-        title,
-        "--body",
-        formatBody(name, runUrl, runs),
-      ]);
-      console.log(`Opened ${url} for ${name}`);
-    }
+      gh(["issue", "comment", String(action.issueNumber), "--body", formatComment(failure, run)]);
+      console.log(`Updated bug #${action.issueNumber} for ${failure.name}`);
+    } else console.log(`Opened ${gh(createArgs(failure, run))} for ${failure.name}`);
   }
 }

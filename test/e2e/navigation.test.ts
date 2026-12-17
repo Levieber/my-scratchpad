@@ -1,9 +1,9 @@
 // Browser Back and Forward navigation: stepping through pages, saved views, spaces,
 // opening/closing notes, and following [[links]] while keeping URL and screen in sync without
 // polluting history on live search typing or clobbering popped entries.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, rail, railViews, row, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, rail, railViews, row, test, useApp } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
 type HistoryEvent = { kind: "push" | "replace" | "pop"; href: string };

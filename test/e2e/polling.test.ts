@@ -1,9 +1,9 @@
 // What an open tab costs while nothing changes: the polled collections are revalidated by the
 // browser's own HTTP cache, so each poll is a 304 with no body, and a change still shows at once.
 // The server's request log is what is counted: what it answered, not what the page was told.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, poll, row, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, poll, row, test, useApp } from "@test/e2e/support";
 
 const POLLED = ["/api/notes", "/api/tags", "/api/views", "/api/pins"];
 

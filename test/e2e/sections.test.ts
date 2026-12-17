@@ -1,9 +1,9 @@
 // In a real browser: the Sections layout, a group's limit and latest, "Move to", a view's
 // layout kept per device, the Space track, a board's rows by Space, and the address that opens
 // all of it again.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, openView, useApp, violations } from "@test/e2e/support";
+import { describeE2E, eventually, openView, test, useApp, violations } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
 import type { View } from "@/shared/domain";

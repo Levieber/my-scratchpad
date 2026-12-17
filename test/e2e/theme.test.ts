@@ -1,8 +1,8 @@
 // The theme switcher: System follows the device, Light and Dark override it, and the device
 // remembers the choice across visits.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, useApp, violations } from "@test/e2e/support";
+import { describeE2E, eventually, test, useApp, violations } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
 // index.css: the light and the dark palette's --background.

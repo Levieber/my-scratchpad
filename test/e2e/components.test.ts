@@ -1,9 +1,17 @@
 // Note components from the shared registry in a real browser: pad-row, pad-stat, pad-view v2,
 // legacy pad-view v1, editor parse errors (including unquoted #), unknown/newer code fallback,
 // phone stacking, and shared-page filtering.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, openNote, poll, useApp, violations } from "@test/e2e/support";
+import {
+  describeE2E,
+  eventually,
+  openNote,
+  poll,
+  test,
+  useApp,
+  violations,
+} from "@test/e2e/support";
 
 import type { ShareResult } from "@/shared/domain";
 

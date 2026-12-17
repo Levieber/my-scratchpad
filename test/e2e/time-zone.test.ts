@@ -1,7 +1,7 @@
 // Settings' time zone: what today means in a search, from the device's zone or one chosen here.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, test, useApp } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
 const picker = (page: Page) => page.getByRole("button", { name: /^Time zone/ });

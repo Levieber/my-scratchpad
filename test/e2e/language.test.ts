@@ -1,7 +1,7 @@
 // The PWA's language: the browser's, unless one is chosen in Settings.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { type App, describeE2E, useApp } from "@test/e2e/support";
+import { describeE2E, test, type App, useApp } from "@test/e2e/support";
 
 /** A page of a browser set to Portuguese. */
 async function openPtBr(app: App, path: string) {

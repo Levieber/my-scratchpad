@@ -1,8 +1,8 @@
 // A page tagged kind:records holds entries that stay out of everyday lists: the rail counts them
 // instead of listing them, and deleting the page says they will surface.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, test, useApp } from "@test/e2e/support";
 
 describeE2E("pages of records", () => {
   const app = useApp();

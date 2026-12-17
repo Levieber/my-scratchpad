@@ -1,8 +1,8 @@
 // A recurring template's schedule line in its note: when the next note is made, Create now and
 // Skip next, and nothing on a note that isn't one.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, openNote, useApp, violations } from "@test/e2e/support";
+import { describeE2E, eventually, openNote, test, useApp, violations } from "@test/e2e/support";
 
 describeE2E("recurring notes", () => {
   const app = useApp();

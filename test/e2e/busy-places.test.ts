@@ -1,9 +1,9 @@
 // The busy workspace's Spaces, hubs, Home and boards: what there is most of keeps to a few, or to its
 // own room, with the rest a press away. Apart from busy.test.ts so the two run side by side.
-import { beforeAll, expect, test } from "bun:test";
+import { beforeAll, expect } from "bun:test";
 
 import { type Busy, seedBusy } from "@test/e2e/busy-seed";
-import { describeE2E, eventually, settled, useApp, violations } from "@test/e2e/support";
+import { describeE2E, eventually, settled, test, useApp, violations } from "@test/e2e/support";
 import type { Locator, Page } from "playwright-core";
 
 describeE2E("a busy workspace", () => {

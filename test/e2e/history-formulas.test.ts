@@ -1,7 +1,7 @@
 // A formula reading a note's own past, in the blocks of that note in a real browser.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, openNote, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, openNote, test, useApp } from "@test/e2e/support";
 
 describeE2E("history in a note's blocks", () => {
   const app = useApp();

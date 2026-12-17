@@ -1,11 +1,11 @@
 // Export and import in a real browser: the file the browser saves, the file it sends back, and
 // what the page shows meanwhile.
-import { afterAll, expect, test } from "bun:test";
+import { afterAll, expect } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { describeE2E, eventually, rail, row, settled, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, rail, row, settled, test, useApp } from "@test/e2e/support";
 import type { Download, Page } from "playwright-core";
 
 import type { ExportArchive } from "@/shared/archive";
