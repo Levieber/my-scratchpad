@@ -12,7 +12,7 @@ Closes #
 
 ## Notes
 
-<!-- What has been decided: a choice taken while building and why, a known limit that belongs to the design, what the review fixed. -->
+<!-- What has been decided: a choice taken while building and why, a known limit that belongs to the design, what the review fixed, and whether to merge the release PR once this lands (docs/releases.md#when-to-cut-a-release). -->
 
 ## Design audit
 
