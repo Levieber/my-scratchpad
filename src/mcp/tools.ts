@@ -133,7 +133,7 @@ const Count = tool(
 
 const Totals = tool(
   "scratchpad_totals",
-  "Totals of the notes a search finds, computed over every match (not a page): each `total` is `Name = formula` (`Spent = abs(sum(amount))`, `Bills = count()`, `Average = round(avg(amount), 2)`; functions sum avg min max count round abs percent if whole total running_sum). `running_sum(amount, brl 100)` is a balance: with `group` by month each group holds everything up to it, and as a formula for each note it needs the list's `sort`. Money keeps its currency (one figure per currency, never converted). `group` is a prefix ending in `:` (`category:`) or `month:<date property>`. Answers { totals: [{ name, value }], groups: [{ key, totals }] }; a bad formula fails with its position.",
+  'Totals of the notes a search finds, computed over every match (not a page): each `total` is `Name = formula` (`Spent = abs(sum(amount))`, `Bills = count()`, `Average = round(avg(amount), 2)`; functions sum avg min max count round abs percent if whole total running_sum history history_first history_prev history_at history_count). `history("Rent", "amount", max(value))` reads a note\'s past values (name it by id or title). `running_sum(amount, brl 100)` is a balance: with `group` by month each group holds everything up to it, and as a formula for each note it needs the list\'s `sort`. Money keeps its currency (one figure per currency, never converted). `group` is a prefix ending in `:` (`category:`) or `month:<date property>`. Answers { totals: [{ name, value }], groups: [{ key, totals }] }; a bad formula fails with its position.',
   {
     query: Schema.optional(
       described(Schema.String, "Search terms and operators, as scratchpad_search takes them"),

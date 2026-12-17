@@ -8,11 +8,14 @@ import { type Note, withoutBody } from "@/shared/domain";
 import { kindOf } from "@/shared/reference";
 
 import { RevisionNotFound } from "./errors";
-import { decodeRevision, decodeTagRevision } from "./rows";
+import { decodeRevision, decodeTagRevision, type TagRevision } from "./rows";
 import { run } from "./sql";
 
 /** How long after a revision further saves by the same author still belong to it. */
 export const REVISION_WINDOW_MS = 5 * 60_000;
+
+/** Notes asked for in one statement: well under what a database takes as parameters. */
+const IN_AT_ONCE = 10_000;
 
 type Content = Pick<Note, "title" | "body" | "tags">;
 
@@ -86,6 +89,26 @@ export const makeRevisions = (sql: SqlClient.SqlClient) => {
               WHERE note_id = ${noteId} ORDER BY id`,
           (rows) => Effect.forEach(rows, decodeTagRevision),
         ),
+      ),
+
+    /** `tagHistory` of several notes at once, by note id; a note without one has no entry. */
+    tagHistories: (noteIds: readonly string[]) =>
+      run(
+        Effect.gen(function* () {
+          const found = new Map<string, TagRevision[]>();
+          for (let at = 0; at < noteIds.length; at += IN_AT_ONCE) {
+            const rows = yield* sql<{ note_id: string }>`
+              SELECT note_id, id, tags, kind, author, updated_at FROM note_revisions
+              WHERE note_id IN ${sql.in(noteIds.slice(at, at + IN_AT_ONCE))} ORDER BY id`;
+            for (const row of rows) {
+              const revision = yield* decodeTagRevision(row);
+              const mine = found.get(row.note_id);
+              if (mine) mine.push(revision);
+              else found.set(row.note_id, [revision]);
+            }
+          }
+          return found;
+        }),
       ),
 
     revision: (noteId: string, id: number) =>

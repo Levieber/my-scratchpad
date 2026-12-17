@@ -63,6 +63,7 @@ function ReadView({
   const noteInputs = useMemo<NoteInputs>(
     () => ({
       inputs: inputsIn(componentsInBody(value)),
+      host: noteId,
       set: readOnly
         ? null
         : (name, next) => {
@@ -71,7 +72,7 @@ function ReadView({
             return body !== null;
           },
     }),
-    [value, onChange, readOnly],
+    [value, onChange, readOnly, noteId],
   );
   const renderComponent = useMemo(
     () => renderLiveComponent(!readOnly, noteId ?? ""),

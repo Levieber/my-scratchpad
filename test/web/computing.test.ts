@@ -22,3 +22,12 @@ test("a text in quotes, a function and a match: label are not names", () => {
     noteOnlyNames(['share = total("#budget", sum(limit), match: "usd_brl")'], new Set(["limit"])),
   ).toEqual([]);
 });
+
+test("the rows of a history() are not values a pad-input must give", () => {
+  expect(
+    noteOnlyNames(
+      ['peak = history("Rent", "amount", max(value) + sum(delta))', "since = count(date)"],
+      new Set(),
+    ),
+  ).toEqual([]);
+});

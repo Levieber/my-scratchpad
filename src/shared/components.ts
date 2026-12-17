@@ -41,13 +41,8 @@ import {
   type TableColumn,
 } from "./layouts";
 import { DIALECT_VERSION } from "./markdown";
-import { currencyCodes, dayRange, isTimeZone, parseWhen } from "./properties";
-import {
-  HISTORY_LIMITS,
-  propertyName,
-  HISTORY_ORDERS,
-  type HistoryOrder,
-} from "./property-history";
+import { currencyCodes, dayRange, isTimeZone, parseWhen, propertyName } from "./properties";
+import { HISTORY_LIMITS, HISTORY_ORDERS, type HistoryOrder } from "./property-history";
 import { optionOf, readNoteSort } from "./sorting";
 import { normTags } from "./tags";
 import { parseToml } from "./toml";

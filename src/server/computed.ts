@@ -14,6 +14,8 @@ import {
   evaluateNote,
   FormulaError,
   type FormulaResult,
+  type HistoryData,
+  historyRequestsOf,
   inferInput,
   type InputValue,
   NEEDS_SORT,
@@ -23,6 +25,7 @@ import {
 } from "@/shared/formula";
 import { dayIn } from "@/shared/properties";
 
+import { type HistoryLoader, historyLoader } from "./history-lookups";
 import { type HttpError, readListQuery, readTimeZone, refuse } from "./http";
 
 /** What a request's `formula=` and `input=` come to: ready to put in a formula's Context. */
@@ -33,6 +36,9 @@ export type Computing = {
   /** Where each formula starts in its line, which errors point into. */
   offsets: ReadonlyMap<string, number>;
   today: string;
+  timeZone: string;
+  /** The note a `history("this", …)` names (`this=<id>`). */
+  host: string | null;
 };
 
 /** A note with what its view's formulas make of it, by name. */
@@ -81,6 +87,8 @@ export const readComputing = (
       names: compiled.formulas.map((f) => f.name),
       offsets: new Map(compiled.formulas.map((f) => [f.name, f.offset])),
       today: dayIn(timeZone, now),
+      timeZone,
+      host: params.get("this"),
     };
   });
 
@@ -93,6 +101,7 @@ const context = (
   computing: Computing,
   searches: ReadonlyMap<string, readonly { tags: readonly string[] }[]>,
   ordered?: readonly Row[],
+  history?: HistoryData,
 ): Context => ({
   rows: [],
   formulas: computing.formulas,
@@ -100,6 +109,7 @@ const context = (
   today: computing.today,
   searches,
   cache: new WeakMap(),
+  ...(history && { history }),
   ...(ordered && { ordered, runningCache: new Map() }),
 });
 
@@ -110,8 +120,9 @@ function computeAll(
   rows: readonly Row[],
   names: readonly string[],
   ordered?: readonly Row[],
+  history?: HistoryData,
 ) {
-  const ctx = context(computing, searches, ordered);
+  const ctx = context(computing, searches, ordered, history);
   const value = (name: string, row: Row) => {
     try {
       return evaluateNote(name, ctx, row);
@@ -132,6 +143,10 @@ const failed = (error: unknown) =>
     ? refuse("invalidFormula", 400, error.message, undefined, undefined, error.span.start)
     : refuse("internal", 500);
 
+/** The ids whose past a formula for each of `rows` may read, other searches' notes included. */
+export const idsOf = (rows: readonly Row[], searches: ReadonlyMap<string, readonly Row[]>) =>
+  [rows, ...searches.values()].flatMap((list) => list.map((r) => String(r.id)));
+
 /** The first of the formulas that accumulates, itself or through another. */
 export const runningFormula = (computing: Computing | null) =>
   computing?.names.find((name) =>
@@ -151,6 +166,7 @@ export const accumulation = (
   query: ListQuery,
   computing: Computing,
   searches: ReadonlyMap<string, readonly Row[]>,
+  history: HistoryLoader,
 ): Effect.Effect<Accumulation, HttpError> =>
   Effect.gen(function* () {
     const { sort, limit: _limit, offset: _offset, ...rest } = query;
@@ -166,8 +182,9 @@ export const accumulation = (
         `${sort.by}: a view can't be sorted by a running sum, which depends on the order`,
       );
     const rows = yield* store.orderedRows(rest);
+    const past = yield* history.load(idsOf(rows, searches));
     const keys = yield* Effect.try({
-      try: () => computeAll(computing, searches, rows, [sort.by]),
+      try: () => computeAll(computing, searches, rows, [sort.by], undefined, past),
       catch: failed,
     });
     const ranked = rows
@@ -205,14 +222,23 @@ export const listComputed = (
     }
     const { sort, limit = 50, offset = 0, ...rest } = query;
     const page = [offset, offset + Math.min(limit, 500)] as const;
+    const history = historyLoader(
+      store,
+      [...computing.formulas.values()].flatMap(historyRequestsOf),
+      { host: computing.host, onlyShared, timeZone: computing.timeZone },
+    );
     let ordered: readonly Row[] | undefined;
     const attach = (notes: readonly Note[]) =>
-      Effect.try({
-        try: () => {
-          const values = computeAll(computing, searches, notes, computing.names, ordered);
-          return notes.map((note, i) => ({ ...note, computed: values[i]! }));
-        },
-        catch: failed,
+      Effect.gen(function* () {
+        // A running sum is worked out over every ordered note, not the page's alone.
+        const past = yield* history.load(idsOf([...notes, ...(ordered ?? [])], searches));
+        return yield* Effect.try({
+          try: () => {
+            const values = computeAll(computing, searches, notes, computing.names, ordered, past);
+            return notes.map((note, i) => ({ ...note, computed: values[i]! }));
+          },
+          catch: failed,
+        });
       });
 
     const running = runningFormula(computing);
@@ -224,6 +250,7 @@ export const listComputed = (
         { ...query, hideRecords: false },
         computing,
         searches,
+        history,
       );
       ordered = found.ordered;
       // The page reads the very order that was added, backwards when the latest come first, so
@@ -242,8 +269,9 @@ export const listComputed = (
 
     // Every match, worked out for the one formula the sort names, then the page of them.
     const everything = yield* store.tagRows({ ...rest });
+    const past = yield* history.load(idsOf(everything, searches));
     const keys = yield* Effect.try({
-      try: () => computeAll(computing, searches, everything, [sort.by]),
+      try: () => computeAll(computing, searches, everything, [sort.by], undefined, past),
       catch: failed,
     });
     const ranked = everything

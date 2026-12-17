@@ -133,7 +133,7 @@ const embedded = (
         const formulas = formulaLinesOf(options);
         const computing = formulas.length
           ? yield* Effect.orElseSucceed(
-              readComputing(withComputing(search, options, noteInputs)),
+              readComputing(withComputing(search, options, noteInputs, note.id)),
               () => null,
             )
           : null;
@@ -147,7 +147,7 @@ const embedded = (
           () => [] as NoteWithComputed[],
         );
         const totals = onlyShared
-          ? yield* sharedTotals(store, query, zone, embed, view, noteInputs)
+          ? yield* sharedTotals(store, note, query, zone, embed, view, noteInputs)
           : null;
         return {
           ...shown,
@@ -178,7 +178,10 @@ const withComputing = (
   search: URLSearchParams,
   options: Record<string, unknown>,
   inputs: readonly PadInputData[],
+  /** The shared note holding the block, which `history("this", …)` names. */
+  host: string,
 ) => {
+  search.set("this", host);
   for (const line of formulaLinesOf(options)) search.append("formula", line);
   for (const input of inputParams(inputs.map(inputLine))) search.append("input", input);
   return search;
@@ -190,6 +193,7 @@ const withComputing = (
  */
 const sharedTotals = (
   store: Shares,
+  host: Note,
   query: string,
   zone: string,
   embed: Embed,
@@ -199,7 +203,12 @@ const sharedTotals = (
   const options = mergeViewOptions(layoutOptions(view), embedOptions(embed));
   const lines = readTotalLines(options["totals"]);
   if (lines.length === 0) return Effect.succeed(null);
-  const search = withComputing(new URLSearchParams({ q: query, tz: zone }), options, noteInputs);
+  const search = withComputing(
+    new URLSearchParams({ q: query, tz: zone }),
+    options,
+    noteInputs,
+    host.id,
+  );
   for (const line of lines) search.append("total", line);
   const sort = sortOfOption(options["sort"]);
   if (sort) search.set("sort", sortText(sort));
@@ -211,6 +220,7 @@ const sharedTotals = (
 /** The lines of a card of a shared note over the shared notes its search finds, grouped if it says. */
 const sharedCardTotals = (
   store: Shares,
+  host: Note,
   card: { query: string; tz?: string },
   lines: readonly string[],
   group: string | undefined,
@@ -221,6 +231,7 @@ const sharedCardTotals = (
     new URLSearchParams({ q: card.query, tz: card.tz ?? timeZone }),
     {},
     noteInputs,
+    host.id,
   );
   for (const line of lines) search.append("total", line);
   if (group) search.set("group", group);
@@ -272,6 +283,7 @@ const sharedChart = (
     if (data.source === "totals") {
       const answer = yield* sharedCardTotals(
         store,
+        host,
         data,
         [data.total],
         data.group,
@@ -447,7 +459,7 @@ export const sharedNote = (store: Shares, token: string, timeZone: string) =>
       ),
       ({ ref, data }) =>
         Effect.map(
-          sharedCardTotals(store, data, [data.total], data.group, timeZone, noteInputs),
+          sharedCardTotals(store, note, data, [data.total], data.group, timeZone, noteInputs),
           (answer) => ({
             ref,
             label: data.label ?? null,
@@ -461,7 +473,7 @@ export const sharedNote = (store: Shares, token: string, timeZone: string) =>
       ),
       ({ ref, data }) =>
         Effect.map(
-          sharedCardTotals(store, data, progressLines(data), undefined, timeZone, noteInputs),
+          sharedCardTotals(store, note, data, progressLines(data), undefined, timeZone, noteInputs),
           (answer) => ({
             ref,
             label: data.label,

@@ -6,8 +6,11 @@ import type { ListedNote } from "@/shared/domain";
 import { formatResult, type FormulaResult, inputParams } from "@/shared/formula";
 import { highlightFormulaLines, readFormulaLines, readHighlightRules } from "@/shared/layouts";
 
-/** The `formula=` and `input=` of a view's options; none for a view that computes nothing. */
-export type Computing = { formula: string[]; input: string[] };
+/**
+ * The `formula=` and `input=` of a view's options, none for a view that computes nothing, and
+ * `this=`, the note its block is in.
+ */
+export type Computing = { formula: string[]; input: string[]; this?: string | undefined };
 
 export const NO_COMPUTING: Computing = { formula: [], input: [] };
 
@@ -15,13 +18,16 @@ export const NO_COMPUTING: Computing = { formula: [], input: [] };
 export function computingOf(
   options: { get: (name: string) => unknown },
   inputs: readonly PadInputData[] = [],
+  host?: string,
 ): Computing {
   // The hidden formulas of formula highlight rules are computed with the view's own.
   const formula = [
     ...readFormulaLines(options.get("formulas")),
     ...highlightFormulaLines(readHighlightRules(options.get("highlight"))),
   ];
-  return formula.length ? { formula, input: inputParams(inputs.map(inputLine)) } : NO_COMPUTING;
+  return formula.length
+    ? { formula, input: inputParams(inputs.map(inputLine)), this: host }
+    : NO_COMPUTING;
 }
 
 /** `search` with a view's totals, formulas and inputs appended as the API takes them. */
@@ -31,8 +37,12 @@ export function withComputing(
     formula = [],
     input = [],
     total = [],
-  }: Partial<Record<"formula" | "input" | "total", readonly string[] | undefined>>,
+    this: host,
+  }: Partial<Record<"formula" | "input" | "total", readonly string[] | undefined>> & {
+    this?: string | undefined;
+  },
 ) {
+  if (host) search.set("this", host);
   for (const line of total) search.append("total", line);
   for (const line of formula) search.append("formula", line);
   for (const value of input) search.append("input", value);
@@ -58,8 +68,14 @@ export function noteOnlyNames(lines: readonly string[], properties: ReadonlySet<
       m[0].toLowerCase(),
     );
   });
-  return [...new Set(found)].filter((n) => !own.has(n) && !properties.has(n) && !WORDS.has(n));
+  // A `history()`'s expression names the fields of its rows, which no input gives.
+  const fields = lines.some((line) => /\bhistory\s*\(/i.test(line)) ? HISTORY_FIELDS : [];
+  return [...new Set(found)].filter(
+    (n) => !own.has(n) && !properties.has(n) && !WORDS.has(n) && !fields.includes(n),
+  );
 }
+
+const HISTORY_FIELDS = ["value", "delta", "date"];
 
 // Words of the language that read as a name: the sides of `match:` and the like.
 const WORDS = new Set(["match", "true", "false", "and", "or", "not"]);

@@ -39,8 +39,14 @@ const dayOf = (year: number, month: number, day: number) => {
 };
 
 /** `day` moved by `days`, on the calendar: no time of day, so no daylight saving. */
-const addDays = (day: string, days: number) =>
+export const addDays = (day: string, days: number) =>
   dayOf(Number(day.slice(0, 4)), Number(day.slice(5, 7)), Number(day.slice(8)) + days);
+
+/** A property's name as tags hold it (lowercase, without the `:` that ends it), or null. */
+export const propertyName = (text: string) => {
+  const name = text.trim().toLowerCase();
+  return name && !name.includes(":") ? name : null;
+};
 
 export function readValue(text: string): Value {
   const date = DATE.exec(text);
@@ -82,6 +88,12 @@ const RANGE = new RegExp(`^([^:<>]+):(${RANGES.join("|")})$`);
 const ABS = /^abs\(([^():<>=|*]+)\)(<=|>=|<|>|=)(.*)$/;
 /** `today`, or days from it (`7d`, `-7d`); five digits keep the result a date. */
 const RELATIVE = /^(?:today|(-?\d{1,5})d)$/;
+
+/** How many days from today `today` or `-30d` is, or null for any other text. */
+export function relativeDays(text: string): number | null {
+  const found = RELATIVE.exec(text);
+  return found ? Number(found[1] ?? 0) : null;
+}
 
 /** A search pattern (a `#` token without the `#`) as a condition, or null for a tag or prefix. */
 export function parseCondition(pattern: string): Condition | null {

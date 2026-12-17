@@ -12,6 +12,7 @@ import { inputParams } from "@/shared/formula";
 import { readTotalLines } from "@/shared/layouts";
 import { sortOfOption, sortText } from "@/shared/sorting";
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
+import { useNoteInputs } from "@/web/components/notes/note-inputs";
 import { useSearch } from "@/web/hooks/search.hook";
 import { api } from "@/web/lib/api";
 import { readGroupBy } from "@/web/lib/board";
@@ -30,7 +31,9 @@ export function useViewTotals(grouped: boolean) {
   const space = useSearch().space;
   const scope = unscoped ? null : space;
   const lines = readTotalLines(options.get("totals"));
-  const computing = computingOf(options);
+  // A view in a note is that note's: a total's `history("this", …)` reads it.
+  const { host } = useNoteInputs();
+  const computing = { ...computingOf(options), this: host };
   const chosen = sortOfOption(options.get("sort"));
   // Only formulas read the order, so a re-sort of a view without any asks for nothing new.
   const sort = chosen && computing.formula.length > 0 ? sortText(chosen) : undefined;
@@ -63,8 +66,9 @@ function useCardTotals(
   zone: string | undefined,
   noteInputs: readonly PadInputData[],
 ) {
+  const { host } = useNoteInputs();
   // The values typed into the note the card is in, which its formulas read by name.
-  const computing = { formula: [], input: inputParams(noteInputs.map(inputLine)) };
+  const computing = { formula: [], input: inputParams(noteInputs.map(inputLine)), this: host };
   const { data, error } = useQuery({
     queryKey: keys.totals(query, null, lines, group, zone ?? null, computing),
     queryFn: () => api.totals(query, null, lines, group, zone, computing),
