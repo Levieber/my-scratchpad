@@ -19,17 +19,18 @@ function counted(statuses: number[]) {
 }
 
 describe("the session gate", () => {
-  test("asks once, and sends nothing when this browser isn't signed in", async () => {
-    let asks = 0;
-    const gate = new SessionGate(() => Promise.resolve((asks++, false)));
-    const request = counted([200, 200]);
+  test("sends nothing until it is open", async () => {
+    const gate = new SessionGate();
+    const request = counted([200]);
     await refused(gate.send(request.send));
-    await refused(gate.send(request.send));
-    expect([asks, request.sent()]).toEqual([1, 0]);
+    gate.start(true);
+    await gate.send(request.send);
+    expect(request.sent()).toBe(1);
   });
 
   test("shuts after a 401, until signed in", async () => {
-    const gate = new SessionGate(() => Promise.resolve(true));
+    const gate = new SessionGate();
+    gate.start(true);
     expect(await gate.send(answer(401))).toEqual({ status: 401 });
     await refused(gate.send(answer(200)));
     gate.signedIn();
@@ -37,7 +38,8 @@ describe("the session gate", () => {
   });
 
   test("sends again a request refused before a sign-in that came while it was out", async () => {
-    const gate = new SessionGate(() => Promise.resolve(true));
+    const gate = new SessionGate();
+    gate.start(true);
     const request = counted([401, 200]);
     const res = await gate.send(async () => {
       const first = await request.send();
@@ -47,44 +49,12 @@ describe("the session gate", () => {
     expect([res.status, request.sent()]).toEqual([200, 2]);
   });
 
-  test("lets requests through while the server can't be asked, and asks again", async () => {
-    let online = false;
-    const gate = new SessionGate(() =>
-      online ? Promise.resolve(false) : Promise.reject(new Error("offline")),
-    );
-    expect(await gate.send(answer(200))).toEqual({ status: 200 });
-    online = true;
-    await refused(gate.send(answer(200)));
-  });
-
-  test("started on what is already known, asks nothing", async () => {
-    let asks = 0;
-    const gate = new SessionGate(() => Promise.resolve((asks++, true)));
-    const request = counted([200]);
-    gate.start(false);
-    await refused(gate.send(request.send));
+  test("says it shut once, however many refusals arrive", async () => {
+    const told: boolean[] = [];
+    const gate = new SessionGate((open) => told.push(open));
     gate.start(true);
-    await gate.send(request.send);
-    expect([asks, request.sent()]).toEqual([0, 1]);
-  });
-
-  test("is drained once what was sent has answered, or past its limit", async () => {
-    const gate = new SessionGate(() => Promise.resolve(true));
-    gate.start(true);
-    const reply = Promise.withResolvers<{ status: number }>();
-    const sent = gate.send(() => reply.promise);
-    await Bun.sleep(0);
-    let drained = false;
-    const waiting = gate.drained(10_000).then(() => (drained = true));
-    await Bun.sleep(5);
-    expect(drained).toBe(false);
-    reply.resolve({ status: 200 });
-    await Promise.all([sent, waiting]);
-    expect(drained).toBe(true);
-    // A request that never answers holds no one past the limit.
-    void gate.send(() => new Promise<{ status: number }>(() => {}));
-    await Bun.sleep(0);
-    await gate.drained(5);
+    await Promise.all([gate.send(answer(401)), gate.send(answer(401))]);
+    expect(told).toEqual([false]);
   });
 });
 
@@ -101,10 +71,7 @@ law("the gate between sign-ins", {
   ),
   run: async ([start, ops]) => {
     const told: boolean[] = [];
-    const gate = new SessionGate(
-      () => Promise.resolve(true),
-      (open) => told.push(open),
-    );
+    const gate = new SessionGate((open) => told.push(open));
     gate.start(start);
     const sent: number[] = [];
     for (const [i, op] of ops.entries())

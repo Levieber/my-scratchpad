@@ -81,25 +81,6 @@ describe("the marker cookie", () => {
     expect(marker(cookies)).toContain("SameSite=Strict");
   });
 
-  test("is added to a page asked with a session and no marker", async () => {
-    const { session } = await signIn();
-    for (const s of [server, bundled]) {
-      const res = await at(s, "/notes", { headers: { cookie: session } });
-      expect(marker(res.headers.getSetCookie())).toStartWith("pad_signed_in=1;");
-      expect(res.headers.getSetCookie()).toHaveLength(1);
-    }
-  });
-
-  test("is not added without a session, beside a marker, or with no token", async () => {
-    const { session } = await signIn();
-    for (const [s, cookie] of [
-      [server, ""],
-      [server, `${session}; pad_signed_in=1`],
-      [open, session],
-    ] as const)
-      expect((await at(s, "/notes", { headers: { cookie } })).headers.getSetCookie()).toEqual([]);
-  });
-
   test("goes with the session on sign out", async () => {
     const { session } = await signIn();
     const res = await at(server, "/api/session", {
@@ -109,13 +90,22 @@ describe("the marker cookie", () => {
     expect(cleared(res.headers.getSetCookie())).toEqual(["pad_session", "pad_signed_in"]);
   });
 
-  test("goes, with the dead session, when the cookie is refused", async () => {
+  // A refusal can arrive after a later sign-in: a cookie cleared by name would be the new one.
+  test("stays, as the session's does, when a cookie is refused", async () => {
     for (const path of ["/api/notes", "/api/session"]) {
       const res = await at(server, path, { headers: { cookie: "pad_session=revoked" } });
       expect(res.status).toBe(401);
       expect((await res.json()) as object).toMatchObject({ error: "unauthorized" });
-      expect(cleared(res.headers.getSetCookie())).toEqual(["pad_session", "pad_signed_in"]);
+      expect(res.headers.getSetCookie()).toEqual([]);
     }
+  });
+
+  test("is set by signing in, never by asking for a page", async () => {
+    const { session } = await signIn();
+    for (const s of [server, bundled])
+      expect(
+        (await at(s, "/notes", { headers: { cookie: session } })).headers.getSetCookie(),
+      ).toEqual([]);
   });
 
   test("is left alone by a wrong bearer token, and by a request with no cookie", async () => {

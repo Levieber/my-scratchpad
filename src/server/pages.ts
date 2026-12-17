@@ -19,8 +19,6 @@ import { DEV_PAGES, PAGES, SHARE_PAGE } from "@/shared/pages";
 import { AUTH_META, type AuthHint } from "@/shared/sessions";
 import homepage from "@/web/index.html";
 
-import { missingMarker } from "./session";
-
 const POLICY = {
   "default-src": ["'self'"],
   "script-src": ["'self'"],
@@ -57,21 +55,14 @@ const HASHED = { "cache-control": "public, max-age=31536000, immutable" };
 // it came from, and no search engine lists it, whoever posted the link where.
 const SHARED = { "referrer-policy": "no-referrer", "x-robots-tag": "noindex, nofollow" };
 
-/** Who the pages are served to: whether the server asks for a token, and the address it is on. */
-type Auth = { token: boolean; publicUrl?: string | undefined };
+/** Who the pages are served to: whether the server asks for a token. */
+type Auth = { token: boolean };
 
 // Says nothing of who asks: the service worker keeps one page for everyone (public/sw.js).
 const hinted = (html: string, { token }: Auth, more = "") => {
   const hint: AuthHint = token ? "required" : "none";
   return html.replace("</head>", `<meta name="${AUTH_META}" content="${hint}">${more}</head>`);
 };
-
-/** The headers of a page as this request gets it: the marker a signed-in browser lacks, if it does. */
-function pageHeaders(headers: Headers, req: Request, { token, publicUrl }: Auth) {
-  const marker = token ? missingMarker(req.headers, publicUrl) : undefined;
-  if (marker) headers.append("set-cookie", marker);
-  return headers;
-}
 
 /** The app as Bun built it ahead of time, when this is an executable (`files` exists only then). */
 const EMBEDDED = homepage.files ? dirname(homepage.index) : undefined;
@@ -120,18 +111,14 @@ function builtRoutes(dir: string, html: string, csp: string, auth: Auth) {
   const body = hinted(html, auth, prefetch);
   const page =
     (extra: Record<string, string> = {}) =>
-    (req: Request) =>
+    () =>
       new Response(body, {
-        headers: pageHeaders(
-          new Headers({
-            "content-type": "text/html;charset=utf-8",
-            "content-security-policy": csp,
-            "cache-control": "no-cache",
-            ...extra,
-          }),
-          req,
-          auth,
-        ),
+        headers: {
+          "content-type": "text/html;charset=utf-8",
+          "content-security-policy": csp,
+          "cache-control": "no-cache",
+          ...extra,
+        },
       });
   return {
     ...Object.fromEntries(
@@ -159,9 +146,9 @@ export function pageRoutes(development: boolean, prebuilt: string | undefined, a
   // Only the server's address is read, so any Bun server will do.
   const page =
     (extra: Record<string, string> = {}) =>
-    async (req: Request, server: Pick<Server<unknown>, "url">) => {
+    async (_req: Request, server: Pick<Server<unknown>, "url">) => {
       const res = await fetch(new URL(bundle, server.url));
-      const headers = pageHeaders(new Headers(res.headers), req, auth);
+      const headers = new Headers(res.headers);
       // They describe the bundle's body, which the hint changes.
       headers.delete("content-length");
       headers.delete("etag");

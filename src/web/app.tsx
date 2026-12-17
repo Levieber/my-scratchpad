@@ -3,7 +3,6 @@ import { lazy, Suspense } from "react";
 import { DeleteDialog } from "@/web/components/editor/delete-dialog";
 import { ShareDialog } from "@/web/components/notes/share-dialog";
 import { TooltipProvider } from "@/web/components/shell/hint";
-import { ListMessage } from "@/web/components/shell/list-message";
 import { Shell } from "@/web/components/shell/shell";
 import { SignInScreen } from "@/web/components/shell/sign-in-screen";
 import { Toaster } from "@/web/components/shell/toaster";
@@ -16,7 +15,6 @@ import {
 } from "@/web/components/views/view-dialogs";
 import { useSignIn } from "@/web/hooks/sign-in.hook";
 import { useStore } from "@/web/hooks/store.hook";
-import { t } from "@/web/lib/lang";
 import { authState } from "@/web/lib/session-gate";
 import { theme } from "@/web/lib/theme";
 
@@ -35,14 +33,7 @@ function SignIn() {
 /** The app, or the sign-in screen in its place: nothing of the app mounts while signed out. */
 export function App() {
   const auth = useStore(authState);
-  if (auth === "out") return <SignIn />;
-  if (auth === "unknown")
-    return (
-      <ListMessage render={<output />} className="block text-center">
-        {t.common.loading}
-      </ListMessage>
-    );
-  return <SignedIn />;
+  return auth === "out" ? <SignIn /> : <SignedIn />;
 }
 
 /** The providers, the shell, and what overlays it (dialogs, toasts), portalled to the body. */

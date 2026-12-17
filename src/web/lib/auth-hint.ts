@@ -2,7 +2,7 @@
 // into the page, and the marker cookie beside the session's (shared/sessions.ts).
 import { AUTH_META, type AuthHint, SIGNED_IN_COOKIE } from "@/shared/sessions";
 
-/** Undefined in a page that says nothing, such as one an earlier build left in a cache. */
+/** Undefined in a page that says nothing, which no server of this build sends. */
 export const authHint = (): AuthHint | undefined =>
   document.querySelector<HTMLMetaElement>(`meta[name="${AUTH_META}"]`)?.content as
     | AuthHint

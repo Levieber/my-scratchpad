@@ -7,7 +7,7 @@ import { EditorSession } from "@/web/lib/editor-session";
 import { refusal } from "@/web/lib/failures";
 import { t } from "@/web/lib/lang";
 import { queryClient, refetchNotes, settle } from "@/web/lib/queries";
-import { authState, gate } from "@/web/lib/session-gate";
+import { authState } from "@/web/lib/session-gate";
 import { outbox, syncer } from "@/web/lib/storage";
 
 syncer.onSettled(settle);
@@ -56,9 +56,6 @@ authState.subscribe(() => {
 /** Signs in with the token the person typed. Answers why it couldn't, worded for them, or null. */
 export async function signIn(token: string) {
   try {
-    // A refusal still on its way expires the cookies by name, the new session's too if it lands
-    // after them. Aborting wouldn't stop it: through the service worker the request goes on.
-    await gate.drained(10_000);
     await api.signIn(token);
   } catch (e) {
     if (e instanceof Unauthorized) return t.shell.wrongToken;

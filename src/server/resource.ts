@@ -12,14 +12,7 @@ import type { Store } from "@/server/storage/store";
 
 import { errorJson, type Failure, refuse } from "./http";
 import { redactPath } from "./observability";
-import {
-  hashSession,
-  isBearer,
-  ownOrigin,
-  sessionCookie,
-  withoutSessionCookie,
-  withSessionCookie,
-} from "./session";
+import { hashSession, isBearer, ownOrigin, sessionCookie, withSessionCookie } from "./session";
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 
@@ -48,10 +41,7 @@ export const resourceWith = (
       const value = sessionCookie(req);
       if (!token || !value) return yield* refuse("unauthorized", 401);
       const session = yield* store.useSession(hashSession(value, token));
-      // A dead session's cookies go with the refusal, so the next page load asks for the token
-      // rather than opening the app to be refused again (session.ts `missingMarker`).
-      if (Option.isNone(session))
-        return withoutSessionCookie(errorJson("unauthorized", 401), req, publicUrl);
+      if (Option.isNone(session)) return yield* refuse("unauthorized", 401);
       if (req.method !== "GET" && req.method !== "HEAD" && !ownOrigin(req, publicUrl))
         return yield* refuse("forbidden", 403);
       // Whoever is signed in is the person, whatever the request names.

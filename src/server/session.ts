@@ -90,17 +90,3 @@ export const withoutSessionCookie = (
   req: Request,
   publicUrl: string | undefined,
 ) => withCookies(res, req, publicUrl, "");
-
-/**
- * The marker for a page asked with a session and none, such as by a browser signed in before there
- * was one: its `Set-Cookie`, or undefined. The session isn't checked here; a dead one is refused
- * by the first request the app makes, which takes both cookies away.
- */
-export const missingMarker = (headers: Headers, publicUrl: string | undefined) => {
-  const cookies = new Bun.CookieMap(headers.get("cookie") ?? "");
-  if (!cookies.get(COOKIE) || cookies.has(SIGNED_IN_COOKIE)) return undefined;
-  return new Bun.Cookie(SIGNED_IN_COOKIE, "1", {
-    ...options(headers.get("origin") ?? undefined, headers.get("host") ?? undefined, publicUrl),
-    maxAge: SESSION_DAYS * 24 * 60 * 60,
-  }).serialize();
-};

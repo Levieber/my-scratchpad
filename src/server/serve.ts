@@ -64,7 +64,7 @@ export const serverLayer = ({
         // fly in development (with HMR, and browser console logs streamed to the terminal), and
         // on the first request otherwise, unless the app was built ahead of time. Every page's
         // address serves it, so a reload or a bookmark opens that page, under the CSP (pages.ts).
-        routes: pageRoutes(development, prebuilt, { token: token !== undefined, publicUrl }),
+        routes: pageRoutes(development, prebuilt, { token: token !== undefined }),
         development: development && { hmr: true, console: true },
       }),
     ),

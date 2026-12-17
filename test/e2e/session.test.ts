@@ -154,9 +154,8 @@ describeE2E("signing in", () => {
     expect(paths).not.toContain("/api/session");
   });
 
-  test("a browser with a session and no marker opens the app, never the sign-in screen", async () => {
+  test("a browser with a session and no marker is asked to sign in, asking nothing", async () => {
     const context = await app.context();
-    await watchForSignIn(context);
     const signed = await fetch(new URL("/api/session", app.server.url), {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -165,10 +164,10 @@ describeE2E("signing in", () => {
     const value = /pad_session=([^;]+)/.exec(signed.headers.getSetCookie().join())![1]!;
     await context.addCookies([{ name: "pad_session", value, url: app.server.url.href }]);
     const page = await context.newPage();
+    const paths = asked(page);
     await page.goto("/notes");
-    await page.getByRole("navigation", { name: "Notes" }).first().waitFor();
-    expect(await showedSignIn(page)).toBe(null);
-    expect(await cookieNames(context)).toEqual(BOTH);
+    await screen(page).waitFor();
+    expect(paths).toEqual([]);
   });
 
   test("a revoked session switches to the screen and stops the polls", async () => {
@@ -178,7 +177,8 @@ describeE2E("signing in", () => {
     const paths = asked(page);
     await page.waitForTimeout(PAST_A_POLL);
     expect(paths).toEqual([]);
-    expect(await cookieNames(page.context())).toEqual([]);
+    // The marker is the app's to remove; the dead session's cookie, unreadable, stays.
+    expect(await cookieNames(page.context())).toEqual(["pad_session"]);
   });
 
   test("after a revoked session, a reload asks nothing", async () => {
@@ -310,33 +310,31 @@ describeE2E("signing in", () => {
       );
     });
 
-  test("signing in waits for a request still unanswered", async () => {
+  test("a refusal that arrives after signing in again leaves the new session", async () => {
     const page = await signedIn();
-    // The next list of notes answers only when released, and every sign-in sent is counted.
+    await revokeAll();
+    // The next list of notes is refused at once, and hears of it only when released.
     await page.evaluate(() => {
       const real = window.fetch.bind(window);
-      const held = Promise.withResolvers<void>();
-      const seen = { held: false, signIns: 0, release: held.resolve };
+      const late = Promise.withResolvers<void>();
+      const seen = { held: false, release: late.resolve };
       Object.assign(window, { seen });
       window.fetch = (async (input: string, init?: RequestInit) => {
-        if (input === "/api/session" && init?.method === "POST") seen.signIns++;
-        if (!seen.held && input.startsWith("/api/notes")) {
-          seen.held = true;
-          await held.promise;
-        }
-        return real(input, init);
+        if (seen.held || !input.startsWith("/api/notes")) return real(input, init);
+        seen.held = true;
+        const refusal = await real(input, init);
+        await late.promise;
+        return refusal;
       }) as typeof fetch;
     });
-    await eventually(async () => expect(await page.evaluate("window.seen.held")).toBe(true));
-    await page.context().clearCookies();
     await screen(page).waitFor();
-    await screen(page).getByLabel("Access token").fill(TOKEN);
-    await screen(page).getByRole("button", { name: "Sign in" }).click();
-    await Bun.sleep(300);
-    expect(await page.evaluate("window.seen.signIns")).toBe(0);
-    await page.evaluate("window.seen.release()");
+    await eventually(async () => expect(await page.evaluate("window.seen.held")).toBe(true));
+    await signIn(page, TOKEN);
     await screen(page).waitFor({ state: "detached" });
-    expect(await page.evaluate("window.seen.signIns")).toBe(1);
+    await page.evaluate("window.seen.release()");
+    await page.waitForTimeout(PAST_A_POLL);
+    expect(await screen(page).count()).toBe(0);
+    expect(await cookieNames(page.context())).toEqual(BOTH);
   });
 
   test("signing in again shows nothing read before the session ended", async () => {
@@ -407,20 +405,6 @@ describeE2E("signing in", () => {
     await waiting.getByRole("heading", { level: 1, name: "Trash" }).waitFor();
     expect(paths).not.toContain("/api/session");
     expect(new URL(waiting.url()).pathname).toBe("/trash");
-  });
-
-  test("a page kept from before the hint loads, then asks whether it is signed in", async () => {
-    const context = await app.context();
-    await context.route("**/notes", async (route) => {
-      const response = await route.fetch();
-      const body = (await response.text()).replace(/<meta name="pad-auth"[^>]*>/, "");
-      await route.fulfill({ response, body });
-    });
-    const page = await context.newPage();
-    const paths = asked(page);
-    await page.goto("/notes");
-    await screen(page).waitFor();
-    expect(paths).toEqual(["/api/sessions"]);
   });
 });
 
