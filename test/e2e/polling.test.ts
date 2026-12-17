@@ -28,10 +28,35 @@ describeE2E("polling an idle tab", () => {
     );
   };
 
+  /**
+   * The app open on its list, and `settled(since)`: waits until all four collections have been
+   * answered from `since` on and no request is still on its way. A write makes each of them answer
+   * 200 once, in any order, so the list showing it says nothing about the other three.
+   */
+  const open = async () => {
+    const context = await app.context();
+    const inFlight = new Set<unknown>();
+    context.on("request", (request) => {
+      if (POLLED.includes(new URL(request.url()).pathname)) inFlight.add(request);
+    });
+    context.on("requestfinished", (request) => inFlight.delete(request));
+    context.on("requestfailed", (request) => inFlight.delete(request));
+    const page = await context.newPage();
+    await page.goto("/notes");
+    const settled = (since: number) =>
+      eventually(() => {
+        expect(Object.keys(answers(since)).toSorted()).toEqual([...POLLED].toSorted());
+        expect(inFlight.size).toBe(0);
+      });
+    return { page, settled };
+  };
+
   test("after the first answer, every poll of the collections is a 304", async () => {
     await app.api.create({ body: "alpha", tags: ["one"] });
-    const page = await app.open();
+    const loaded = app.server.logs.length;
+    const { page, settled } = await open();
     await row(page, "alpha").waitFor();
+    await settled(loaded);
 
     const since = app.server.logs.length;
     for (let i = 0; i < 3; i++) await pollOnce(page, since);
@@ -43,10 +68,15 @@ describeE2E("polling an idle tab", () => {
   });
 
   test("a note an agent writes shows up on the next poll, and the polls after it are 304 again", async () => {
-    const page = await app.open();
+    const loaded = app.server.logs.length;
+    const { page, settled } = await open();
+    await settled(loaded);
+
+    const written = app.server.logs.length;
     await app.api.create({ body: "from an agent" });
     await poll(page);
     await row(page, "from an agent").waitFor();
+    await settled(written);
 
     const since = app.server.logs.length;
     await pollOnce(page, since);
