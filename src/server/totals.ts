@@ -13,11 +13,12 @@ import {
   parseTotal,
   searchesOf,
   type TotalsAnswer,
+  usesRunningSum,
   type Total,
   type TotalGroup,
 } from "@/shared/formula";
 
-import { computingSearches, readComputing } from "./computed";
+import { accumulation, computingSearches, readComputing, runningFormula } from "./computed";
 import { type HttpError, readListQuery, refuse } from "./http";
 
 const invalid = (error: FormulaError, offset: number, name?: string) =>
@@ -74,16 +75,35 @@ export const totalsFor = (store: Store["Service"], params: URLSearchParams, only
     });
     const read = (q: string) =>
       Effect.flatMap(readListQuery(new URLSearchParams([["q", q], ...inherited])), scoped);
-    const rows: Rows = yield* Effect.flatMap(readListQuery(params), scoped);
+    const primary = yield* readListQuery(params);
+    const rows: Rows = yield* scoped(primary);
     const queries = [
       ...new Set([...totals.flatMap((t) => searchesOf(t.expr)), ...computingSearches(computing)]),
     ];
     const searches = new Map<string, Rows>();
     for (const q of queries) searches.set(q, yield* read(q));
 
-    const extras = computing
-      ? { formulas: computing.formulas, inputs: computing.inputs, today: computing.today }
-      : {};
+    // A total may add up a formula that runs (`max(balance)`), which needs the list's order.
+    const reads = computing && runningFormula(computing) !== undefined;
+    const needsOrder =
+      reads && totals.some((t) => usesRunningSum(t.expr, computing.formulas)) && primary.sort;
+    const ordered = needsOrder
+      ? (yield* accumulation(
+          store,
+          { ...primary, hideRecords: false, ...(onlyShared && { shared: true }) },
+          computing,
+          searches,
+        )).ordered
+      : undefined;
+    const extras = {
+      ...(computing && {
+        formulas: computing.formulas,
+        inputs: computing.inputs,
+        today: computing.today,
+      }),
+      ...(ordered && { ordered }),
+      ...(group && { grouping: group }),
+    };
     const evaluate = (context: Context) =>
       Effect.forEach(totals, (total) =>
         Effect.try({

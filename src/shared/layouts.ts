@@ -5,7 +5,7 @@
 // Additive only, like the markdown dialect: a new layout, or a new option for one, gets the next
 // LAYOUTS_VERSION. Renaming a layout or changing what an option means is a breaking change.
 
-export const LAYOUTS_VERSION = 7;
+export const LAYOUTS_VERSION = 8;
 
 /** Every layout, in the order a picker shows them. `since` is the LAYOUTS_VERSION that added it. */
 export const LAYOUTS = [
@@ -179,6 +179,18 @@ export function readTableColumns(stored: unknown): TableColumn[] | null {
   const chosen = new Set(stored.filter(isTableColumn));
   return TABLE_COLUMNS.filter((c) => c === "title" || chosen.has(c));
 }
+
+/**
+ * How a table shows on a phone (`options.tableNarrow`, since v8): the list in its place (the
+ * default, as before the option), the table scrolling sideways, or each row stacked into the
+ * width there is.
+ */
+export const TABLE_NARROW = ["list", "scroll", "stacked"] as const;
+
+export type TableNarrow = (typeof TABLE_NARROW)[number];
+
+export const readTableNarrow = (stored: unknown): TableNarrow =>
+  oneOf(TABLE_NARROW, stored) ?? "list";
 
 /**
  * How a board makes its columns (`options.groupBy`); see web/lib/board.ts. `hideNone` (since v2)

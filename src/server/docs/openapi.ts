@@ -12,6 +12,7 @@ import {
   LAYOUTS_VERSION,
   ROWS_BY,
   TABLE_COLUMNS,
+  TABLE_NARROW,
 } from "@/shared/layouts";
 import { DIALECT } from "@/shared/markdown";
 import { MAX_PINS } from "@/shared/pins";
@@ -262,6 +263,12 @@ const viewOptions = {
       items: { type: "string", enum: TABLE_COLUMNS },
       description:
         "table (since layouts v4): the columns shown besides the properties, the title always first; without it every column shows",
+    },
+    tableNarrow: {
+      type: "string",
+      enum: TABLE_NARROW,
+      description:
+        "table (since layouts v8): how it shows on a phone: as the list (`list`, the default), the table scrolling sideways (`scroll`) or each row stacked into the width (`stacked`)",
     },
     properties: {
       type: "array",
@@ -1383,6 +1390,13 @@ export const openapi = {
           },
           formulaParam,
           inputParam,
+          {
+            name: "sort",
+            in: "query",
+            schema: { type: "string" },
+            description:
+              "The order a total over a `running_sum` formula adds up in, as on `GET /api/notes` (`date`, `-date`)",
+          },
           ifNoneMatch,
         ],
         responses: {

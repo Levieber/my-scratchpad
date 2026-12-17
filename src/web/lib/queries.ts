@@ -48,6 +48,7 @@ export const keys = {
     group: string | null,
     zone: string | null,
     computing: Computing = NO_COMPUTING,
+    sort?: string,
   ) =>
     [
       server,
@@ -61,6 +62,7 @@ export const keys = {
       ...(computing.formula.length || computing.input.length
         ? [computing.formula, computing.input]
         : []),
+      ...(sort ? [sort] : []),
     ] as const,
   /** How a property of the note `from` names changed, as a `pad-history` block asks. */
   propertyHistory: (host: string, block: object) =>

@@ -17,11 +17,12 @@ import {
   titleKey,
 } from "@/shared/links";
 import { matcherOf, parseCondition, type PropertySort, propertiesIn } from "@/shared/properties";
+import { rawValue } from "@/shared/properties";
 import { kindOf, tagsForKind } from "@/shared/reference";
 import { applyEdits, type Edit } from "@/shared/replace";
 import { roleTag } from "@/shared/roles";
 import { ruled } from "@/shared/rules";
-import { orderNotes } from "@/shared/sorting";
+import { columnOf, orderNotes } from "@/shared/sorting";
 import { normTags } from "@/shared/tags";
 import { deriveTitle } from "@/shared/title";
 
@@ -191,18 +192,17 @@ export const makeNotes = (
   const latestFirst = sql.literal("ORDER BY n.updated_at DESC, n.rowid DESC");
 
   /**
-   * A page of the matches in the order of a sort (a column or a property): what the sort reads of
-   * every match is read and ordered here (shared/sorting.ts), then only the page's notes whole.
-   * Bodies are read for a progress sort alone, since only it needs them.
+   * What a sort reads of every match, in `inOrder`. Bodies are read for a progress sort alone,
+   * since only it needs them.
    */
-  const pageBySort = (
+  const sortableMatches = (
     from: Fragment,
     filter: Fragment,
-    by: PropertySort,
-    [start, end]: [number, number],
+    by: PropertySort | null,
+    inOrder: Fragment,
   ) =>
     Effect.gen(function* () {
-      const body = by.by === "progress" && !by.abs ? sql.literal("n.body") : sql.literal("''");
+      const body = by?.by === "progress" && !by.abs ? sql.literal("n.body") : sql.literal("''");
       const matches = yield* sql<{
         id: string;
         title: string;
@@ -211,26 +211,42 @@ export const makeNotes = (
         tags: string;
         body: string;
       }>`SELECT n.id, n.title, n.author, n.updated_at, n.tags, ${body} AS body
-        FROM ${from} ${filter} ${latestFirst}`;
-      const ids = orderNotes(
-        matches.map((m) => {
-          const tags = JSON.parse(m.tags) as string[];
-          return {
-            id: m.id,
-            title: m.title,
-            author: m.author,
-            updated_at: m.updated_at,
-            tags,
-            progress: noteProgress({ tags, body: m.body }),
-          };
-        }),
-        by,
-      )
+        FROM ${from} ${filter} ${inOrder}`;
+      return matches.map((m) => {
+        const tags = JSON.parse(m.tags) as string[];
+        return {
+          id: m.id,
+          title: m.title,
+          author: m.author,
+          updated_at: m.updated_at,
+          tags,
+          progress: noteProgress({ tags, body: m.body }),
+        };
+      });
+    });
+
+  /** The notes of `ids`, whole, in that order. */
+  const inIdOrder = (ids: readonly string[]) =>
+    // `key` is each id's place in the array.
+    sql`SELECT ${sql.literal(NOTE_COLUMNS)}
+      FROM json_each(${JSON.stringify(ids)}) p JOIN notes n ON n.id = p.value ORDER BY p.key`;
+
+  /**
+   * A page of the matches in the order of a sort (a column or a property): what the sort reads of
+   * every match is read and ordered here (shared/sorting.ts), then only the page's notes whole.
+   */
+  const pageBySort = (
+    from: Fragment,
+    filter: Fragment,
+    by: PropertySort,
+    [start, end]: [number, number],
+  ) =>
+    Effect.gen(function* () {
+      const matches = yield* sortableMatches(from, filter, by, latestFirst);
+      const ids = orderNotes(matches, by)
         .slice(start, end)
         .map((m) => m.id);
-      // `key` is each id's place in the array.
-      return yield* sql`SELECT ${sql.literal(NOTE_COLUMNS)}
-        FROM json_each(${JSON.stringify(ids)}) p JOIN notes n ON n.id = p.value ORDER BY p.key`;
+      return yield* inIdOrder(ids);
     });
 
   const list = ({ limit = 50, offset = 0, sort, ...query }: ListQuery = {}): Effect.Effect<
@@ -279,6 +295,35 @@ export const makeNotes = (
         ),
       [],
     );
+
+  /**
+   * Every match as lean rows, first to last by `sort` ascending (ties by when they were made), for
+   * a figure that accumulates. `placed` is false for a note the sort's property can't place; with
+   * no `sort` the rows are in the order they were made.
+   */
+  const orderedRows = ({ sort, ...query }: ListQuery = {}): Effect.Effect<
+    { id: string; tags: string[]; placed: boolean }[]
+  > =>
+    searching(
+      { ...query, limit: undefined, offset: undefined },
+      (from, filter) =>
+        Effect.map(
+          run(
+            sortableMatches(from, filter, sort ?? null, sql.literal("ORDER BY n.created_at, n.id")),
+          ),
+          (matches) =>
+            (sort ? orderNotes(matches, { ...sort, desc: false }) : matches).map((m) => ({
+              id: m.id,
+              tags: m.tags,
+              placed: !sort || columnOf(sort) !== null || rawValue(m.tags, sort.by) !== null,
+            })),
+        ),
+      [],
+    );
+
+  /** The notes of `ids` that are there, whole, in that order. */
+  const getMany = (ids: readonly string[]): Effect.Effect<Note[]> =>
+    run(Effect.flatMap(inIdOrder(ids), (rows) => Effect.forEach(rows, decodeNote)));
 
   const filterOf = (
     {
@@ -684,6 +729,8 @@ export const makeNotes = (
     list,
     count,
     tagRows,
+    orderedRows,
+    getMany,
     backlinks,
     links,
     previewRenameLinks,

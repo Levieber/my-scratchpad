@@ -201,6 +201,8 @@ const sharedTotals = (
   if (lines.length === 0) return Effect.succeed(null);
   const search = withComputing(new URLSearchParams({ q: query, tz: zone }), options, noteInputs);
   for (const line of lines) search.append("total", line);
+  const sort = sortOfOption(options["sort"]);
+  if (sort) search.set("sort", sortText(sort));
   const group = totalsGroup(options);
   if (group) search.set("group", group);
   return Effect.orElseSucceed(totalsFor(store, search, true), () => null);

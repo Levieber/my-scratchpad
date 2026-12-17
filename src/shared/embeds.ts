@@ -24,7 +24,13 @@
 // A block sets every view option a view can (docs/clients.md, View options); test/clients.test.ts
 // fails when a new option has no key here.
 
-import { type GroupRules, type HighlightRule, isTableColumn, type TableColumn } from "./layouts";
+import {
+  type GroupRules,
+  type HighlightRule,
+  isTableColumn,
+  type TableColumn,
+  type TableNarrow,
+} from "./layouts";
 
 /** The newest version of the v1 key-value block this helper reads. */
 export const EMBED_VERSION = 1;
@@ -58,6 +64,8 @@ export type Embed = {
   properties?: string[];
   /** The table's other columns (`tableColumns`), the title always shown; TOML blocks only. */
   tableColumns?: TableColumn[];
+  /** How its table shows on a phone (`tableNarrow`); TOML blocks only. */
+  tableNarrow?: TableNarrow;
   /** The rules highlighting a value (`highlight`); none takes its view's away. */
   highlight?: HighlightRule[];
   /** The totals it shows (`totals`), each `Name = formula` (shared/formula.ts); TOML blocks only. */
@@ -170,6 +178,7 @@ export function embedOptions({
   properties,
   highlight,
   tableColumns,
+  tableNarrow,
   totals,
   formulas,
 }: Pick<
@@ -183,6 +192,7 @@ export function embedOptions({
   | "properties"
   | "highlight"
   | "tableColumns"
+  | "tableNarrow"
   | "totals"
   | "formulas"
 >): Record<string, unknown> {
@@ -196,6 +206,7 @@ export function embedOptions({
     ...(properties && { properties }),
     ...(highlight && { highlight }),
     ...(tableColumns && { tableColumns }),
+    ...(tableNarrow && { tableNarrow }),
     ...(totals && { totals }),
     ...(formulas && { formulas }),
   };

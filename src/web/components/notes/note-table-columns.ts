@@ -11,6 +11,7 @@ import { TABLE_COLUMNS, type TableColumn } from "@/shared/layouts";
 import { type PropertySort, rawValue } from "@/shared/properties";
 import { columnOf, tableValue } from "@/shared/sorting";
 import type { Note } from "@/web/lib/api";
+import { computedOf } from "@/web/lib/computing";
 import { TABLE_LABELS } from "@/web/lib/table-labels";
 import { isNumeric } from "@/web/lib/view-properties";
 
@@ -79,6 +80,10 @@ export function columnsFor(shown: readonly TableColumn[], properties: readonly s
 export const numericProperties = (properties: readonly string[], notes: readonly Note[]) =>
   new Set(
     properties.filter((name) => {
+      // A formula's column has its figures beside the note, not in a tag.
+      const worked = notes.flatMap((n) => computedOf(n, name) ?? []);
+      if (worked.length)
+        return worked.every((v) => v.type === "number" || v.type === "money" || v.type === "none");
       const values = notes.flatMap((n) => rawValue(n.tags, name) ?? []);
       return values.length > 0 && values.every(isNumeric);
     }),

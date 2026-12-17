@@ -10,6 +10,7 @@ import {
 } from "@/shared/components";
 import { inputParams } from "@/shared/formula";
 import { readTotalLines } from "@/shared/layouts";
+import { sortOfOption, sortText } from "@/shared/sorting";
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { useSearch } from "@/web/hooks/search.hook";
 import { api } from "@/web/lib/api";
@@ -30,15 +31,18 @@ export function useViewTotals(grouped: boolean) {
   const scope = unscoped ? null : space;
   const lines = readTotalLines(options.get("totals"));
   const computing = computingOf(options);
+  const chosen = sortOfOption(options.get("sort"));
+  // Only formulas read the order, so a re-sort of a view without any asks for nothing new.
+  const sort = chosen && computing.formula.length > 0 ? sortText(chosen) : undefined;
   const by = grouped ? readGroupBy(options.get("groupBy")) : null;
   const group =
     by?.by === "prefix" ? by.prefix : by?.by === "month" ? `month:${by.property}` : null;
   const { data, error } = useQuery({
-    queryKey: keys.totals(query ?? "", scope, lines, group, zone ?? null, computing),
+    queryKey: keys.totals(query ?? "", scope, lines, group, zone ?? null, computing, sort),
     queryFn:
       totals !== undefined || query === undefined || lines.length === 0
         ? skipToken
-        : () => api.totals(query, scope, lines, group, zone, computing),
+        : () => api.totals(query, scope, lines, group, zone, computing, sort),
     refetchInterval: POLL_MS,
   });
   // A place that was given its totals (a shared page) never asks.

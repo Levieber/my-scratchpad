@@ -11,6 +11,7 @@ import { SpaceTrack } from "@/web/components/notes/space-track";
 import { TagChips } from "@/web/components/notes/tag-chips";
 import { PageToolbar } from "@/web/components/shell/page";
 import { useWorkspace } from "@/web/components/shell/workspace-rail";
+import { useLayout } from "@/web/hooks/layout.hook";
 import { useListOptions } from "@/web/hooks/view-option.hook";
 import { t } from "@/web/lib/lang";
 
@@ -22,6 +23,8 @@ import { t } from "@/web/lib/lang";
 export function NotesToolbar({ shown }: { shown: Layout }) {
   const { railBeside } = useWorkspace();
   const options = useListOptions();
+  // Chosen, though a phone may show the list in its place: how it shows there is set from there.
+  const table = useLayout().layout === "table";
   return (
     <PageToolbar aria-label={t.notes.filtersAndLayout}>
       {!railBeside && (
@@ -40,7 +43,7 @@ export function NotesToolbar({ shown }: { shown: Layout }) {
         {(shown === "board" || shown === "sections") && (
           <GroupsPicker layout={shown} options={options} />
         )}
-        {shown !== "pages" && <PropertiesPicker options={options} layout={shown} />}
+        {shown !== "pages" && <PropertiesPicker options={options} layout={shown} table={table} />}
         <SortPicker options={options} />
         <RecordsSwitch />
       </div>

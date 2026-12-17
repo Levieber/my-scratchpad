@@ -654,6 +654,8 @@ export const web = {
     tableColumns: "Table columns",
     pickTableColumns: "Table columns to show",
     tableColumnsList: "Columns",
+    narrowTable: "On a phone",
+    narrowWays: { list: "List", scroll: "Scroll", stacked: "Stack" },
     highlights: "Highlights",
     highlightCount: (n: number) => (n === 1 ? "1 highlight" : `${n} highlights`),
     propertiesAndHighlights: "Properties and highlights",
