@@ -1,6 +1,6 @@
 // What the server says arrives late and out of order on a slow network: an answer must never put
 // back something older than what is already on screen.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
 import {
   describeE2E,
@@ -11,6 +11,7 @@ import {
   poll,
   row,
   settled,
+  test,
   useApp,
 } from "@test/e2e/support";
 

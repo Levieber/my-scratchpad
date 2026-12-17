@@ -1,8 +1,8 @@
 // `pad-chart` in a real browser: bars over a total's groups and a line over a property's history,
 // one chart for each currency, the table behind it, phones, the dark theme and the shared page.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, openNote, useApp, violations } from "@test/e2e/support";
+import { describeE2E, eventually, openNote, test, useApp, violations } from "@test/e2e/support";
 
 const block = (...lines: string[]) => ["```pad-chart", ...lines, "```"].join("\n");
 

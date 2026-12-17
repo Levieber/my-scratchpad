@@ -1,8 +1,8 @@
 // The Agents page: what agents change, in sessions, marked reviewed and undone.
-import { beforeEach, expect, test } from "bun:test";
+import { beforeEach, expect } from "bun:test";
 
 import { openSession, rail } from "@test/e2e/steps";
-import { describeE2E, eventually, openNote, useApp, violations } from "@test/e2e/support";
+import { describeE2E, eventually, openNote, test, useApp, violations } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
 import type { ActivityEntry } from "@/shared/activity";

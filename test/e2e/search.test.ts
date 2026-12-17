@@ -1,8 +1,8 @@
 // The search box's operators: typing suggests them, a tag prefix with its values and counts,
 // a page for `in:` by its title, and what was typed shows as chips a press takes out.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, row, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, row, test, useApp } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
 const box = (page: Page) => page.getByRole("combobox", { name: "Search" });

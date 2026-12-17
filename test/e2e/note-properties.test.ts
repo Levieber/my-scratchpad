@@ -1,8 +1,8 @@
 // A note's properties in a drawer opened from the sheet's bar: each kind of value has its own input,
 // and each change is an ordinary tag edit of the note. Plain tags stay in the tag field.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, type App, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, test, type App, useApp } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
 const sheet = (page: Page) => page.locator('[data-slot="pad-note-sheet"]');

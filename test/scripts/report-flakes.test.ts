@@ -2,7 +2,14 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { formatBody, formatComment, parseFailures, planIssueAction } from "@scripts/report-flakes";
+import {
+  createArgs,
+  formatBody,
+  formatComment,
+  parseFailures,
+  planIssueAction,
+  readFailures,
+} from "@scripts/report-flakes";
 
 const SAMPLE_LOG = `
 bun test v1.4.5
@@ -50,16 +57,85 @@ describe("planIssueAction", () => {
   });
 });
 
-describe("formatting", () => {
-  test("includes the test name, run count, and run URL", () => {
-    const body = formatBody("my > flaky test", "https://example.com/runs/1", "5");
-    expect(body).toContain("my > flaky test");
-    expect(body).toContain("https://example.com/runs/1");
-    expect(body).toContain("5");
+const RUN_LOG = `
+##[group]test/e2e/layouts.test.ts:
+(pass) layouts > switches layout offline [576.42ms]
+context of "board keys"
+  url: http://127.0.0.1:1/?layout=board
+366 |       await page.keyboard.press(key);
+TimeoutError: waitFor: Timeout 10000ms exceeded.
+(fail) layouts > board keys [10377.18ms]
+(pass) layouts > something else [1.00ms]
+error: expect(received).toBe(expected)
+(fail) layouts > board keys [10001.00ms]
+  ^ this test timed out after 20000ms.
+`;
 
-    const comment = formatComment("my > flaky test", "https://example.com/runs/1", "5");
-    expect(comment).toContain("https://example.com/runs/1");
-    expect(comment).toContain("5");
+describe("readFailures", () => {
+  test("keeps what the first failing run of a test printed, and counts its runs", () => {
+    const [only, ...rest] = readFailures(RUN_LOG);
+    expect(rest).toEqual([]);
+    expect([only!.name, only!.count]).toEqual(["layouts > board keys", 2]);
+    expect(only!.output).toStartWith('context of "board keys"');
+    expect(only!.output).toContain("TimeoutError: waitFor");
+    expect(only!.output).toEndWith("(fail) layouts > board keys [10377.18ms]");
+    expect(only!.output).not.toContain("switches layout");
+  });
+
+  test("keeps the line saying a test timed out, and only the end of a long output", () => {
+    const long = `${"x".repeat(99)}\n`.repeat(200);
+    const [only] = readFailures(`${long}(fail) slow [5.00ms]\n  ^ this test timed out.\n`);
+    expect(only!.output).toEndWith("^ this test timed out.");
+    expect(only!.output.length).toBeLessThanOrEqual(6_000);
+  });
+});
+
+// As a parallel run prints on GitHub: an annotation under each error, and every failure named
+// again once all the files have run.
+const CI_LOG = `
+::group::test/e2e/session.test.ts:
+(pass) signing in > one [1.00ms]
+error: expect(received).toBe(expected)
+Expected: true
+::error file=test/e2e/session.test.ts,line=331::Expected: true%0AReceived: false
+(fail) signing in > two [5427.97ms]
+
+::endgroup::
+
+1 tests failed:
+(fail) signing in > two [5427.97ms]
+
+ 104 pass
+ 1 fail
+`;
+
+describe("readFailures on a CI log", () => {
+  test("keeps the error above an annotation, and counts a run once", () => {
+    const [only] = readFailures(CI_LOG);
+    expect(only!.count).toBe(1);
+    expect(only!.output).toStartWith("error: expect(received)");
+  });
+});
+
+describe("the issue", () => {
+  const failure = { name: "my > flaky test", count: 2, output: "boom ``` @someone" };
+  const run = { url: "https://example.com/runs/1", runs: "5", commit: "abc1234" };
+
+  test("carries the output in a fence it can't close, in the form work is taken from", () => {
+    const body = formatBody(failure, run);
+    for (const part of ["## Objective", "## Context", "## Done when", "- [ ]", "## Decisions"])
+      expect(body).toContain(part);
+    expect(body).toContain("~~~~text\nboom ``` @someone\n~~~~");
+    expect(body).toContain("2 of 5");
+    expect(body).toContain("abc1234");
+    expect(body).toContain("flake-artifacts");
+    expect(formatComment(failure, run)).toContain("boom");
+    expect(formatComment(failure, run)).toContain(run.url);
+  });
+
+  test("is filed as a bug ready to be taken", () => {
+    const args = createArgs(failure, run);
+    expect(args.filter((_, i) => args[i - 1] === "--label")).toEqual(["bug", "ready"]);
   });
 });
 

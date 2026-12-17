@@ -2,9 +2,9 @@
 // matches, disambiguating Space/parent/tag context, scrolling and keyboard navigation, empty
 // state, "Browse all…" handoff with Space/tag filters, toolbar & Mod+Shift+K insertion, and
 // responsive layout from 320 px to 2560 px.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, openNote, useApp, violations } from "@test/e2e/support";
+import { describeE2E, eventually, openNote, test, useApp, violations } from "@test/e2e/support";
 
 describeE2E("note link picker", () => {
   const app = useApp();

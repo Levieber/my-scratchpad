@@ -1,8 +1,8 @@
 // Links between notes in a real browser: `[[title]]` in the Read view opens the note it names,
 // the note says who links to it, and a link to a title nobody has yet starts that note.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, openNote, poll, settled, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, openNote, poll, settled, test, useApp } from "@test/e2e/support";
 
 import type { Note } from "@/shared/domain";
 

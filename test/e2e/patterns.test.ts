@@ -1,11 +1,11 @@
 // Every menu, dialog, popover and choice holds its WAI-ARIA pattern: roles, names, states, and the
 // keys a person presses, checked by ui-sdk's `checkPattern` in the real browser (test/e2e/a11y.ts).
 // A redesign or a library swap that breaks one fails here.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
 import { patternProblems } from "@test/e2e/a11y";
 import { hiddenPages } from "@test/e2e/steps";
-import { describeE2E, eventually, openNote, saveViewDialog, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, openNote, saveViewDialog, test, useApp } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
 const OPEN_MENU = "[role=menu]";

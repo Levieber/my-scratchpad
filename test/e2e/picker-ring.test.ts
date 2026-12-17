@@ -1,7 +1,7 @@
 // A picker's options mark the focused one at once: a ring that animates trails behind the arrow keys.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, openNote, useApp } from "@test/e2e/support";
+import { describeE2E, openNote, test, useApp } from "@test/e2e/support";
 
 describeE2E("picker focus ring", () => {
   const app = useApp();

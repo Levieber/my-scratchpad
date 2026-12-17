@@ -1,8 +1,16 @@
 // `pad-history` in a real browser: a note's table of how a property changed, another note's by its
 // title, the editor's error for a title two notes have, phones, and the shared page.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, openNote, poll, useApp, violations } from "@test/e2e/support";
+import {
+  describeE2E,
+  eventually,
+  openNote,
+  poll,
+  test,
+  useApp,
+  violations,
+} from "@test/e2e/support";
 
 const block = (...lines: string[]) =>
   ["```pad-history", 'property = "rent"', ...lines, "```"].join("\n");

@@ -1,8 +1,8 @@
 // The page a note is under, on its row or card in every layout and place: it opens that page,
 // is read once per page however many rows name it, and a visitor isn't told it.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, useApp, violations } from "@test/e2e/support";
+import { describeE2E, eventually, test, useApp, violations } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
 import type { ShareResult } from "@/shared/domain";

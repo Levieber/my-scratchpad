@@ -1,6 +1,6 @@
 // Each layout of the notes (shared/layouts.ts) in a real browser: at a phone's widths and a
 // desktop's, from the keyboard, offline, and from a link opened somewhere else.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
 import {
   describeE2E,
@@ -11,6 +11,7 @@ import {
   railViews,
   row,
   saveView,
+  test,
   useApp,
   violations,
 } from "@test/e2e/support";

@@ -1,7 +1,7 @@
 // Forms say what went wrong where a screen reader finds it: the error is the field's description.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, railViews, saveViewDialog, useApp } from "@test/e2e/support";
+import { describeE2E, railViews, saveViewDialog, test, useApp } from "@test/e2e/support";
 import type { Locator } from "playwright-core";
 
 /** The field's accessible description: the text of what its aria-describedby names. */

@@ -1,10 +1,10 @@
 // Right-click context menus across editable note layouts and the workspace rail, while preserving
 // native browser context menus in the editor, public shared pages, Trash, Home Space cards, and on
 // Shift+right-click.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
 import { openRail } from "@test/e2e/steps";
-import { describeE2E, eventually, rail, railViews, row, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, rail, railViews, row, test, useApp } from "@test/e2e/support";
 
 describeE2E("context menus", () => {
   const app = useApp();

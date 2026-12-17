@@ -1,9 +1,9 @@
 // `pad-total` cards and `pad-progress` goals in a real browser: the figures the server computes,
 // money with its currency, grouping, a goal past its target or in two currencies, every screen
 // size, and a shared page that counts shared notes only and never shows the owner's search.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, openNote, useApp, violations } from "@test/e2e/support";
+import { describeE2E, eventually, openNote, test, useApp, violations } from "@test/e2e/support";
 
 import type { ShareResult } from "@/shared/domain";
 

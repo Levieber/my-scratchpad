@@ -1,9 +1,9 @@
 // Notes for people who don't know markdown: the Read view ticks items, the Write view
 // helps with the syntax. Whatever either does, the body stays the markdown it was, changed only
 // where the person acted.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, openNote, poll, row, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, openNote, poll, row, test, useApp } from "@test/e2e/support";
 
 const BODY = "Write anything. Markdown welcome.";
 

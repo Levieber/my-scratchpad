@@ -1,8 +1,8 @@
 // Share links in a real browser: the owner makes one from a note's menu, and a visitor with no
 // token reads the note on its own page, embedded views listing only what is shared too.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, openNote, useApp, violations } from "@test/e2e/support";
+import { describeE2E, eventually, openNote, test, useApp, violations } from "@test/e2e/support";
 
 import type { ShareResult } from "@/shared/domain";
 

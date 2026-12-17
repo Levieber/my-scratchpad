@@ -1,8 +1,8 @@
 // The PWA under its Content-Security-Policy (server/pages.ts), with the service worker running as
 // it does for real: nothing the app needs is refused.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, useApp } from "@test/e2e/support";
+import { describeE2E, test, useApp } from "@test/e2e/support";
 
 describeE2E("Content-Security-Policy", () => {
   const app = useApp();

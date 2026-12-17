@@ -1,8 +1,8 @@
 // Where focus and keys go when an action moves things around: a note pinned from its menu, the way
 // back from another page, keys pressed as a menu opens.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, focused, row, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, focused, row, test, useApp } from "@test/e2e/support";
 
 describeE2E("focus and keys", () => {
   const app = useApp();

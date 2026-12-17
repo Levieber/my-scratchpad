@@ -1,9 +1,17 @@
 // Home and Spaces hub: `/` front door with quick-search, Spaces cards, Views strip and
 // Recent notes; `/notes` for All notes; legacy `/?…` links preserved; every screen size checked.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
 import { sameNames } from "@test/e2e/a11y";
-import { describeE2E, eventually, rail, railViews, useApp, violations } from "@test/e2e/support";
+import {
+  describeE2E,
+  eventually,
+  rail,
+  railViews,
+  test,
+  useApp,
+  violations,
+} from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
 const cardColumns = (page: Page) =>

@@ -1,9 +1,9 @@
 // Sorting by a column or a property (shared/sorting.ts) in a real browser: the toolbar's Sort
 // control in every layout, kept in the address for a search and in the view for a saved one, and
 // the table's headers showing the same sort.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, openNote, saveView, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, openNote, saveView, test, useApp } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
 import type { View } from "@/shared/domain";

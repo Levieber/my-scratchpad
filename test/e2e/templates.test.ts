@@ -1,8 +1,8 @@
 // New's arrow lists the kind:template notes; picking one makes a note from it, placeholders
 // filled, and a note's menu makes or unmakes a template.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, test, useApp } from "@test/e2e/support";
 
 describeE2E("templates", () => {
   const app = useApp();

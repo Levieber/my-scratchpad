@@ -1,8 +1,8 @@
 // The design layer's DOM contract in the real browser: every part uses a pad- data-slot (no
 // library slot names), and state shows through the app's one attribute vocabulary.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, openNote, row, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, openNote, row, test, useApp } from "@test/e2e/support";
 
 describeE2E("design layer DOM contract", () => {
   const app = useApp();

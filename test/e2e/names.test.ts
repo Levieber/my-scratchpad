@@ -1,11 +1,11 @@
 // Every control's accessible name tells it apart from the others in its row, or its region when it
 // isn't in a row, so a screen reader or an agent can say which one it means: on the list, grid,
 // table, board and pages, with a note's menu open, read from Chrome's accessibility tree.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
 import { sameNames } from "@test/e2e/a11y";
 import { hiddenPages, openHistory, openPages, openRail, openSession } from "@test/e2e/steps";
-import { describeE2E, useApp } from "@test/e2e/support";
+import { describeE2E, test, useApp } from "@test/e2e/support";
 
 describeE2E("accessible names", () => {
   const app = useApp();

@@ -1,9 +1,17 @@
 // A view embedded in a note (```pad-view) in a real browser: live in the Read view, by search or
 // by a saved view's name, opening its notes, fitting a phone, and in every layout doing what the
 // main list does.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, openNote, poll, useApp, violations } from "@test/e2e/support";
+import {
+  describeE2E,
+  eventually,
+  openNote,
+  poll,
+  test,
+  useApp,
+  violations,
+} from "@test/e2e/support";
 
 import type { View } from "@/shared/domain";
 

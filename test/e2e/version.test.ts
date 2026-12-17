@@ -1,9 +1,9 @@
 // Which version is running, in a real browser: the PWA as it ships (built from this checkout, so
 // it knows its commit) beside a server run from source, which says dev.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
 import { buildInfo, gitHead } from "@scripts/builds";
-import { describeE2E, rail, useApp, violations } from "@test/e2e/support";
+import { describeE2E, rail, test, useApp, violations } from "@test/e2e/support";
 
 import { ARCHIVE_VERSION } from "@/shared/archive";
 import { shortCommit } from "@/shared/build";

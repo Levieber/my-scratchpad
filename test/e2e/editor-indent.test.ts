@@ -1,8 +1,8 @@
 // Indenting in the Write view with a real keyboard: Tab and Shift+Tab on list lines and over several
 // lines, Mod+] and Mod+[ anywhere, and Tab still moving focus on plain prose.
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 
-import { describeE2E, eventually, openNote, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, openNote, test, useApp } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
 describeE2E("editor indent", () => {

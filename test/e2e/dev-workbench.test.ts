@@ -1,8 +1,8 @@
-import { afterAll, afterEach, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, expect, setDefaultTimeout } from "bun:test";
 
 import { findChrome } from "@scripts/chrome";
 import { contrastProblems } from "@test/e2e/a11y";
-import { describeE2E, headerProblems, useApp, violations } from "@test/e2e/support";
+import { describeE2E, headerProblems, test, useApp, violations, watch } from "@test/e2e/support";
 import { type TestServer, testServer } from "@test/support";
 import { type Browser, type BrowserContext, chromium } from "playwright-core";
 
@@ -23,6 +23,7 @@ describeE2E("dev workbench in development", () => {
           executablePath: chrome!,
           ignoreDefaultArgs: ["--hide-scrollbars"],
         });
+    watch(browser);
   }, 30_000);
 
   afterEach(async () => {

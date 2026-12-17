@@ -2,13 +2,21 @@
 // download), against the real server on a fresh in-memory database. What a fake DOM can't show is
 // tested here: beforeunload, going offline, real layout. Without a Chrome these tests are skipped,
 // not failed, so `bun test` stays usable anywhere; set CHROME to a Chrome's path to run them.
-import { afterAll, afterEach, beforeAll, describe, setDefaultTimeout } from "bun:test";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  setDefaultTimeout,
+  test as bunTest,
+} from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { buildInfo, web } from "@scripts/builds";
 import { findChrome } from "@scripts/chrome";
+import { failureContext } from "@test/e2e/failure-context";
 import { rail } from "@test/e2e/steps";
 import { type Api, apiOn, type TestServer, testServer } from "@test/support";
 import {
@@ -30,6 +38,47 @@ if (!chrome)
 
 /** `describe`, or `describe.skip` when there is no Chrome to run it in. */
 export const describeE2E = chrome ? describe : describe.skip;
+
+// What a failing test is described from: each file runs in a worker of its own, so these are its.
+const watched: { browser: Browser; logs: TestServer["logs"] }[] = [];
+
+/** Has a failing `test` describe this browser's pages; `useApp` does it for its own. */
+export const watch = (browser: Browser, logs: TestServer["logs"] = []) =>
+  void watched.push({ browser, logs });
+
+const describeFailure = async (name: string) =>
+  console.log(
+    await failureContext(
+      name,
+      watched.map((w) => w.browser),
+      watched.flatMap((w) => w.logs),
+    ),
+  );
+
+/**
+ * bun's `test`, for the browser tests: one that fails says where its pages were and what went
+ * wrong in them (failure-context.ts), which bun's hooks can't, not knowing whether a test failed.
+ * One about to time out is described while it still runs, as bun abandons it then.
+ */
+export function test(name: string, body: () => unknown, timeout?: number) {
+  bunTest(
+    name,
+    async () => {
+      let described: Promise<void> | undefined;
+      const tell = () => (described ??= describeFailure(name).catch(console.error));
+      const late = setTimeout(() => void tell(), (timeout ?? 20_000) - 2_000);
+      try {
+        await body();
+      } catch (e) {
+        await tell();
+        throw e;
+      } finally {
+        clearTimeout(late);
+      }
+    },
+    timeout,
+  );
+}
 
 export type App = {
   server: TestServer;
@@ -95,6 +144,7 @@ export function useApp({
           executablePath: chrome!,
           ignoreDefaultArgs: ["--hide-scrollbars"],
         });
+    watch(app.browser, app.server.logs);
   }, 30_000);
   afterEach(async () => {
     await Promise.all(contexts.splice(0).map((c) => c.close().catch(() => {})));
@@ -134,6 +184,8 @@ export function useApp({
     // naming its locator, and the browser stays up for the next test, instead of bun killing it
     // with the test and failing every test after it in the file.
     context.setDefaultTimeout(10_000);
+    // Every step replayable in `playwright show-trace`, kept only for a test that fails.
+    if (process.env["E2E_TRACE"]) await context.tracing.start({ snapshots: true });
     contexts.push(context);
     return context;
   };
