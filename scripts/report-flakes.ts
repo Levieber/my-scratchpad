@@ -11,7 +11,11 @@ export type OpenBug = {
 
 const FAILURE_LINE = /^(?:✗|\(fail\))\s+(.+?)(?:\s+\[[\d.]+m?s\])?$/;
 // Where what one test printed starts: after another's result, or a file's or a group's heading.
-const BOUNDARY = /^(?:✓|✗|\((?:pass|fail|skip|todo)\)|##\[|::|\S+\.test\.tsx?:$|\s+\^ )/;
+// Not an `::error` annotation, which sits between a test's error and the line naming the test.
+const BOUNDARY =
+  /^(?:✓|✗|\((?:pass|fail|skip|todo)\)|(?:##\[|::)(?:end)?group|\S+\.test\.tsx?:$|\s+\^ )/;
+// A parallel run names every failure again at its end, under this.
+const SUMMARY = /^\d+ tests? failed:$/;
 
 // An issue's body holds 65 536 characters, and the error is at the end of what a test printed.
 const KEPT = 6_000;
@@ -23,7 +27,11 @@ export function readFailures(log: string): Failure[] {
   const lines = Bun.stripANSI(log).split("\n");
   const failures = new Map<string, Failure>();
   let start = 0;
+  let summary = false;
   for (const [i, raw] of lines.entries()) {
+    if (SUMMARY.test(raw)) summary = true;
+    else if (summary && raw.trim() && !FAILURE_LINE.test(raw.trim())) summary = false;
+    if (summary) continue;
     const name = FAILURE_LINE.exec(raw.trim())?.[1]?.trim();
     if (name) {
       const seen = failures.get(name);

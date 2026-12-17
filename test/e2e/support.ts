@@ -185,8 +185,7 @@ export function useApp({
     // with the test and failing every test after it in the file.
     context.setDefaultTimeout(10_000);
     // Every step replayable in `playwright show-trace`, kept only for a test that fails.
-    if (process.env["E2E_TRACE"])
-      await context.tracing.start({ snapshots: true, screenshots: true });
+    if (process.env["E2E_TRACE"]) await context.tracing.start({ snapshots: true });
     contexts.push(context);
     return context;
   };

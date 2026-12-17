@@ -90,6 +90,33 @@ describe("readFailures", () => {
   });
 });
 
+// As a parallel run prints on GitHub: an annotation under each error, and every failure named
+// again once all the files have run.
+const CI_LOG = `
+::group::test/e2e/session.test.ts:
+(pass) signing in > one [1.00ms]
+error: expect(received).toBe(expected)
+Expected: true
+::error file=test/e2e/session.test.ts,line=331::Expected: true%0AReceived: false
+(fail) signing in > two [5427.97ms]
+
+::endgroup::
+
+1 tests failed:
+(fail) signing in > two [5427.97ms]
+
+ 104 pass
+ 1 fail
+`;
+
+describe("readFailures on a CI log", () => {
+  test("keeps the error above an annotation, and counts a run once", () => {
+    const [only] = readFailures(CI_LOG);
+    expect(only!.count).toBe(1);
+    expect(only!.output).toStartWith("error: expect(received)");
+  });
+});
+
 describe("the issue", () => {
   const failure = { name: "my > flaky test", count: 2, output: "boom ``` @someone" };
   const run = { url: "https://example.com/runs/1", runs: "5", commit: "abc1234" };
