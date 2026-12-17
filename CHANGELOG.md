@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.6.0](https://github.com/Levieber/my-scratchpad/compare/v0.5.0...v0.6.0) (2026-12-17)
+
+
+### Features
+
+* **cli:** list the scheduled backups with pad backups ([#285](https://github.com/Levieber/my-scratchpad/issues/285)) ([d5b6a85](https://github.com/Levieber/my-scratchpad/commit/d5b6a85408c0b4782fe644ab98c44266b971446e))
+* **mcp:** offset on scratchpad_search and client id on scratchpad_create ([#263](https://github.com/Levieber/my-scratchpad/issues/263)) ([776dec8](https://github.com/Levieber/my-scratchpad/commit/776dec8e5e207193e53c6ec307ea6f27146dfc5f))
+* new notes from kind:template notes with date and time placeholders ([#256](https://github.com/Levieber/my-scratchpad/issues/256)) ([f85e0d2](https://github.com/Levieber/my-scratchpad/commit/f85e0d2d5cec5a9b0b46e73dd342bb31559a246f))
+* pad-chart draws bars or a line over totals and property history ([#277](https://github.com/Levieber/my-scratchpad/issues/277)) ([4d46954](https://github.com/Levieber/my-scratchpad/commit/4d46954baea1e32165008b4d64ae99663829d6ce))
+* pad-history shows how a property changed over a note's revisions ([#275](https://github.com/Levieber/my-scratchpad/issues/275)) ([57824e5](https://github.com/Levieber/my-scratchpad/commit/57824e57e10f8f1b017c1e5bad581479298cc4ee))
+* read property history in formulas ([#286](https://github.com/Levieber/my-scratchpad/issues/286)) ([69b738c](https://github.com/Levieber/my-scratchpad/commit/69b738c76383f24d8766a75b5380f5f971a488c6))
+* running_sum balances, and tables that stack or scroll on a phone ([#278](https://github.com/Levieber/my-scratchpad/issues/278)) ([ed42647](https://github.com/Levieber/my-scratchpad/commit/ed426478981c5059e1d8ee693ec5affcfe9b2b7e))
+* **server:** recurring notes made on a schedule from template notes ([#260](https://github.com/Levieber/my-scratchpad/issues/260)) ([a94b42c](https://github.com/Levieber/my-scratchpad/commit/a94b42c31d0f73a00ae062367ae5573177ad2ac2))
+* typed inputs in a note and per-note formulas in views ([#254](https://github.com/Levieber/my-scratchpad/issues/254)) ([78e38c8](https://github.com/Levieber/my-scratchpad/commit/78e38c8df8cd56c9f12ce0c213098d07e3404b88))
+* **web:** pad-progress goals with a bar, both values and the percentage ([#259](https://github.com/Levieber/my-scratchpad/issues/259)) ([a90cf98](https://github.com/Levieber/my-scratchpad/commit/a90cf98be0982bbfb7335c9b0bfa028c3e4e8f20))
+
+
+### Bug Fixes
+
+* prevent editor outer page scroll and add video capture skill ([#264](https://github.com/Levieber/my-scratchpad/issues/264)) ([968c5ac](https://github.com/Levieber/my-scratchpad/commit/968c5aca4beb617eb6fa78bf9e67a6fbe76abe38))
+* recover soft-deleted sync edits and add inline conflict resolution ([#274](https://github.com/Levieber/my-scratchpad/issues/274)) ([2a8dd28](https://github.com/Levieber/my-scratchpad/commit/2a8dd283e399a0a8d9923a96a6704857d29e2615))
+* **test:** flaky updated sort and port race in the MCP HTTP tests ([#258](https://github.com/Levieber/my-scratchpad/issues/258)) ([e5c0f2a](https://github.com/Levieber/my-scratchpad/commit/e5c0f2ab85b6a2a500f125adf9d04551b4de98bc))
+
 ## [0.5.0](https://github.com/Levieber/my-scratchpad/compare/v0.4.0...v0.5.0) (2026-12-15)
 
 
