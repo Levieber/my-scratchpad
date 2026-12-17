@@ -1319,7 +1319,7 @@ export const openapi = {
         responses: {
           204: {
             description:
-              "Signed in: Set-Cookie pad_session (HttpOnly, SameSite=Strict, Secure except over http on loopback), and beside it pad_signed_in=1, readable by the page and proof of nothing. A server without PAD_TOKEN sets none",
+              "Signed in: Set-Cookie pad_session (HttpOnly, SameSite=Strict, Secure except over http on loopback), and beside it pad_signed_in, readable by the page, another for each sign-in and proof of nothing. A server without PAD_TOKEN sets none",
           },
           400: error("token is missing, or the body is over 16 KiB (invalidBody, invalidJson)"),
           401: error("Not this server's token (unauthorized)"),

@@ -75,10 +75,18 @@ describe("the marker cookie", () => {
   test("is set with the session's, readable, with the same attributes", async () => {
     const { cookies } = await signIn();
     const session = cookies.find((c) => c.startsWith("pad_session="))!;
-    expect(marker(cookies)!.replace("pad_signed_in=1", "")).toBe(
+    expect(marker(cookies)!.replace(/pad_signed_in=[^;]*/, "")).toBe(
       session.replace(/pad_session=[^;]*/, "").replace("; HttpOnly", ""),
     );
     expect(marker(cookies)).toContain("SameSite=Strict");
+  });
+
+  test("is another for each sign-in, and tells nothing of the session's", async () => {
+    const [one, two] = [await signIn(), await signIn()];
+    const value = (cookie: string) => cookie.split(";")[0]!.split("=")[1]!;
+    expect(value(marker(one.cookies)!)).toMatch(/^[\w-]{16}$/);
+    expect(value(marker(one.cookies)!)).not.toBe(value(marker(two.cookies)!));
+    expect(one.session).not.toContain(value(marker(one.cookies)!));
   });
 
   test("goes with the session on sign out", async () => {

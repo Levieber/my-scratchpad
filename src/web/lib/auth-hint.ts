@@ -8,8 +8,12 @@ export const authHint = (): AuthHint | undefined =>
     | AuthHint
     | undefined;
 
-export const hasMarker = () =>
-  document.cookie.split("; ").some((c) => c.startsWith(`${SIGNED_IN_COOKIE}=`));
+/** The marker's value, another for each sign-in of this browser; undefined when signed out. */
+export const marker = () =>
+  document.cookie
+    .split("; ")
+    .find((c) => c.startsWith(`${SIGNED_IN_COOKIE}=`))
+    ?.slice(SIGNED_IN_COOKIE.length + 1);
 
 export function clearMarker() {
   document.cookie = `${SIGNED_IN_COOKIE}=; Max-Age=0; Path=/; SameSite=Strict`;

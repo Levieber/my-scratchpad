@@ -1,6 +1,6 @@
 // A browser's session: the cookie that carries it, the hash it is stored as, and which pages may
 // write with it.
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 import type * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
@@ -58,6 +58,13 @@ const options = (
 const LASTS = { maxAge: `${SESSION_DAYS} days` } as const;
 const ENDED = { maxAge: 0, expires: new Date(0) } as const;
 
+/**
+ * The marker's value: another for each sign-in and the same while it lasts, so the page can tell a
+ * sign-in happened since it sent a request. A one-way hash, which opens nothing.
+ */
+const markerOf = (session: string) =>
+  createHash("sha256").update(session).digest("base64url").slice(0, 16);
+
 /** The session's cookie and, beside it, the marker the page reads (shared/sessions.ts). */
 const withCookies = (
   res: HttpServerResponse.HttpServerResponse,
@@ -73,7 +80,7 @@ const withCookies = (
   return HttpServerResponse.setCookieUnsafe(
     HttpServerResponse.setCookieUnsafe(res, COOKIE, value, { ...attributes, httpOnly: true }),
     SIGNED_IN_COOKIE,
-    value ? "1" : "",
+    value ? markerOf(value) : "",
     attributes,
   );
 };

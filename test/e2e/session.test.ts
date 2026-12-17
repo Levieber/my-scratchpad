@@ -352,6 +352,53 @@ describeE2E("signing in", () => {
     expect(await cookieNames(page.context())).toEqual(BOTH);
   });
 
+  test("a refusal another tab hears late leaves it, and the new session, signed in", async () => {
+    const context = await app.context();
+    const stale = await context.newPage();
+    await stale.goto("/notes");
+    await screen(stale).waitFor();
+    await signIn(stale, TOKEN);
+    await screen(stale).waitFor({ state: "detached" });
+    // One list of notes is refused and heard of only when released; nothing else leaves this tab
+    // meanwhile, so it doesn't learn the session ended.
+    await stale.evaluate(() => {
+      const real = window.fetch.bind(window);
+      const armed = Promise.withResolvers<void>();
+      const late = Promise.withResolvers<void>();
+      let first = true;
+      const seen = { waiting: false, refused: false, arm: armed.resolve, release: late.resolve };
+      Object.assign(window, { seen });
+      window.fetch = (async (input: string, init?: RequestInit) => {
+        if (!input.startsWith("/api/notes") || !first) {
+          await late.promise;
+          return real(input, init);
+        }
+        seen.waiting = true;
+        await armed.promise;
+        first = false;
+        const refusal = await real(input, init);
+        seen.refused = true;
+        await late.promise;
+        return refusal;
+      }) as typeof fetch;
+    });
+    const told = (what: string) => async () =>
+      expect(await stale.evaluate(`window.seen.${what}`)).toBe(true);
+    await eventually(told("waiting"), PAST_A_POLL);
+    await revokeAll();
+    await stale.evaluate("window.seen.arm()");
+    await eventually(told("refused"));
+    const other = await context.newPage();
+    await other.goto("/notes");
+    await screen(other).waitFor();
+    await signIn(other, TOKEN);
+    await screen(other).waitFor({ state: "detached" });
+    await stale.evaluate("window.seen.release()");
+    await stale.waitForTimeout(PAST_A_POLL);
+    expect(await screen(stale).count()).toBe(0);
+    expect(await cookieNames(context)).toEqual(BOTH);
+  });
+
   test("signing in again shows nothing read before the session ended", async () => {
     const note = await app.api.create({ title: "Read before the end", body: "" });
     const page = await signedIn();

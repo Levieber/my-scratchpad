@@ -37,16 +37,22 @@ describe("the session gate", () => {
     expect(await gate.send(answer(200))).toEqual({ status: 200 });
   });
 
-  test("sends again a request refused before a sign-in that came while it was out", async () => {
-    const gate = new SessionGate();
+  // The marker is the browser's, so a sign-in in another tab changes it too.
+  test("sends again a request refused after the marker changed while it was out", async () => {
+    let marker = "old";
+    const told: boolean[] = [];
+    const gate = new SessionGate(
+      (open) => told.push(open),
+      () => marker,
+    );
     gate.start(true);
     const request = counted([401, 200]);
     const res = await gate.send(async () => {
       const first = await request.send();
-      if (first.status === 401) gate.signedIn();
+      if (first.status === 401) marker = "new";
       return first;
     });
-    expect([res.status, request.sent()]).toEqual([200, 2]);
+    expect([res.status, request.sent(), told]).toEqual([200, 2, []]);
   });
 
   test("says it shut once, however many refusals arrive", async () => {
