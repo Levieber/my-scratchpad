@@ -10,7 +10,7 @@ import { Loading } from "@/web/components/shell/loading";
 import { QuietButton } from "@/web/components/shell/quiet";
 import { closeNote } from "@/web/hooks/editor.hook";
 import { useEmbedListed } from "@/web/hooks/listed.hook";
-import { useViews, useViewsAnswered } from "@/web/hooks/notes.hook";
+import { useViews } from "@/web/hooks/notes.hook";
 import { useSearch } from "@/web/hooks/search.hook";
 import { useEmbedOptions } from "@/web/hooks/view-option.hook";
 import { useWide } from "@/web/hooks/wide.hook";
@@ -27,8 +27,7 @@ import { cn } from "@/web/lib/utils";
  * its notes.
  */
 export function EmbeddedView({ embed, nested = false }: { embed: Embed; nested?: boolean }) {
-  const views = useViews();
-  const answered = useViewsAnswered();
+  const { views, answered } = useViews();
   const view = embed.view ? views.find((v) => sameTitle(v.name, embed.view!)) : undefined;
   const query = embed.query ?? view?.query;
   const label = embed.view ?? embed.query ?? "";
@@ -40,12 +39,12 @@ export function EmbeddedView({ embed, nested = false }: { embed: Embed; nested?:
         !nested && "my-3",
       )}
     >
-      {query === undefined && !answered ? (
-        <Loading className="p-1" />
-      ) : query === undefined ? (
+      {query !== undefined ? (
+        <Shown embed={embed} query={query} view={view} />
+      ) : answered ? (
         <ListMessage className="p-1">{t.notes.noSavedView(embed.view ?? "")}</ListMessage>
       ) : (
-        <Shown embed={embed} query={query} view={view} />
+        <Loading className="p-1" />
       )}
     </section>
   );

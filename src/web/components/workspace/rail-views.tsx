@@ -6,7 +6,7 @@ import { Loading } from "@/web/components/shell/loading";
 import { RailGroup } from "@/web/components/shell/rail-group";
 import { RailItem } from "@/web/components/shell/rail-item";
 import { ViewContextMenu, ViewMenu } from "@/web/components/views/view-menu";
-import { useCount, useViews, useViewsAnswered } from "@/web/hooks/notes.hook";
+import { useCount, useViews } from "@/web/hooks/notes.hook";
 import { useRailGroup } from "@/web/hooks/rail-group.hook";
 import { useSearch } from "@/web/hooks/search.hook";
 import { useListShown, useShowNotes } from "@/web/hooks/show-notes.hook";
@@ -23,8 +23,7 @@ const addressOf = (q: string) => hrefOf({ page: "notes", q, layout: null, note: 
  * shows now is the current place.
  */
 export function RailViews() {
-  const views = useViews();
-  const answered = useViewsAnswered();
+  const { views, answered } = useViews();
   const { q } = useSearch();
   const active = useActiveView();
   const listShown = useListShown();

@@ -19,7 +19,7 @@ export type Listed = {
   searching: boolean;
   canLoadMore: boolean;
   loadMore: () => void;
-  /** The server has answered for these notes at least once: an empty list means there are none. */
+  /** The server has answered: an empty list means there are none, and counts may be given. */
   answered: boolean;
   /** The first answer, a new search or the next page of this one is on its way. */
   loading: boolean;

@@ -47,7 +47,7 @@ export const viewOf = (views: readonly View[], q: string) =>
 
 /** The view whose search is in force, if any. */
 export function useActiveView() {
-  const views = useViews();
+  const { views } = useViews();
   const { q } = useSearch();
   return viewOf(views, q);
 }

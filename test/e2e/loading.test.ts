@@ -2,8 +2,8 @@
 // that a search finds no notes, a saved view is missing, or a count is zero.
 import { expect } from "bun:test";
 
-import { openRail, rail } from "@test/e2e/steps";
-import { describeE2E, eventually, saveView, test, useApp } from "@test/e2e/support";
+import { openRail, signIn, signInScreen } from "@test/e2e/steps";
+import { describeE2E, eventually, railViews, saveView, test, useApp } from "@test/e2e/support";
 import type { BrowserContext, Page, Route } from "playwright-core";
 
 const TOKEN = "correct-horse-battery-staple";
@@ -117,7 +117,7 @@ describeE2E("loading", () => {
   test("the rail's views say they are loading, with no count", async () => {
     const { page, release } = await held("/settings", undefined, 1280);
     await openRail(page);
-    const views = rail(page).getByRole("group", { name: "Views" });
+    const views = railViews(page);
     await loadingIn(page, views).waitFor();
     expect(await claims(page)).toEqual([]);
     release();
@@ -128,7 +128,7 @@ describeE2E("loading", () => {
 
   test("a view saved before the views are read is not taken for all of them", async () => {
     const { page } = await held("/notes?q=early", /\/api\/views/);
-    const views = rail(page).getByRole("group", { name: "Views" });
+    const views = railViews(page);
     await loadingIn(page, views).waitFor();
     const saved = page.waitForResponse((r) => r.request().method() === "POST");
     await saveView(page, "Early");
@@ -175,11 +175,9 @@ describeE2E("loading", () => {
 
 describeE2E("loading after signing in", () => {
   const app = useApp({ token: TOKEN });
-  const screen = (page: Page) => page.getByRole("form", { name: "Sign in to Scratchpad" });
-  const signIn = async (page: Page) => {
-    await screen(page).getByLabel("Access token").fill(TOKEN);
-    await screen(page).getByRole("button", { name: "Sign in" }).click();
-    await screen(page).waitFor({ state: "detached" });
+  const signedIn = async (page: Page) => {
+    await signIn(page, TOKEN);
+    await signInScreen(page).waitFor({ state: "detached" });
   };
 
   for (const [name, path] of [
@@ -192,7 +190,7 @@ describeE2E("loading after signing in", () => {
       const release = await hold(context);
       const page = await context.newPage();
       await page.goto(path);
-      await signIn(page);
+      await signedIn(page);
       await loadingIn(page).waitFor();
       expect(await claims(page)).toEqual([]);
       release();
@@ -203,7 +201,7 @@ describeE2E("loading after signing in", () => {
     await watchClaims(context);
     const page = await context.newPage();
     await page.goto("/");
-    await signIn(page);
+    await signedIn(page);
     // Every first read answered before the revoke, so the gate stays open until the reload's.
     const recent = page.getByRole("region", { name: "Recent" });
     await recent.getByText("No notes yet.").waitFor();
@@ -218,7 +216,7 @@ describeE2E("loading after signing in", () => {
     await loadingIn(page, recent).waitFor();
     expect(await claims(page)).toEqual([]);
     release();
-    await screen(page).waitFor();
+    await signInScreen(page).waitFor();
     expect(await claims(page)).toEqual([]);
   });
 });

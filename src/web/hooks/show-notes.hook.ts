@@ -19,7 +19,7 @@ import { session } from "@/web/lib/session";
  * Space stays as it is, unless `space` names another (null: every one).
  */
 export function useShowNotes() {
-  const views = useViews();
+  const { views } = useViews();
   return (q: string, space = currentSearch().space) => {
     if (session.getSnapshot().open) session.close();
     applySearch(q);

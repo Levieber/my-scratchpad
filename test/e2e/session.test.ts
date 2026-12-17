@@ -2,6 +2,7 @@
 import { expect } from "bun:test";
 
 import { contrastProblems } from "@test/e2e/a11y";
+import { signIn, signInScreen } from "@test/e2e/steps";
 import { describeE2E, eventually, settled, test, useApp, violations } from "@test/e2e/support";
 import type { BrowserContext, Page } from "playwright-core";
 
@@ -42,14 +43,6 @@ const asked = (from: Page | BrowserContext) => {
   return paths;
 };
 
-const HEADING = "Sign in to Scratchpad";
-const screen = (page: Page) => page.getByRole("form", { name: HEADING });
-
-async function signIn(page: Page, token: string) {
-  await screen(page).getByLabel("Access token").fill(token);
-  await screen(page).getByRole("button", { name: "Sign in" }).click();
-}
-
 /** Keeps, from the first frame on, whether the sign-in screen or a loading state ever showed. */
 const watchForSignIn = (context: BrowserContext) =>
   context.addInitScript(() => {
@@ -79,7 +72,7 @@ describeE2E("signing in", () => {
   const signedIn = async (path = "/notes", width?: number) => {
     const page = await app.open(width, path);
     await signIn(page, TOKEN);
-    await screen(page).waitFor({ state: "detached" });
+    await signInScreen(page).waitFor({ state: "detached" });
     return page;
   };
 
@@ -93,7 +86,7 @@ describeE2E("signing in", () => {
     const page = await context.newPage();
     const paths = asked(context);
     await page.goto("/settings");
-    await screen(page).waitFor();
+    await signInScreen(page).waitFor();
     await page.waitForTimeout(PAST_A_POLL);
     expect(paths).toEqual([]);
     expect(await page.getByRole("navigation").count()).toBe(0);
@@ -102,10 +95,10 @@ describeE2E("signing in", () => {
 
   test("the screen is a form a password manager reads, focused on the token", async () => {
     const page = await app.open();
-    const field = screen(page).getByLabel("Access token");
+    const field = signInScreen(page).getByLabel("Access token");
     expect(await field.getAttribute("autocomplete")).toBe("current-password");
     expect(await field.getAttribute("type")).toBe("password");
-    expect(await screen(page).locator("[autocomplete=username]").count()).toBe(1);
+    expect(await signInScreen(page).locator("[autocomplete=username]").count()).toBe(1);
     expect(await field.evaluate((el) => el === document.activeElement)).toBe(true);
     expect(await page.getByRole("main").count()).toBe(1);
     expect(await page.title()).toBe("Sign in · Scratchpad");
@@ -114,10 +107,10 @@ describeE2E("signing in", () => {
   test("the screen keeps to a phone's rules and stays centred on a large one", async () => {
     for (const width of [320, 390, 721, 1280, 2560]) {
       const page = await app.open(width);
-      await screen(page).waitFor();
+      await signInScreen(page).waitFor();
       expect([width, await violations(page)]).toEqual([width, []]);
       // The banner is above the form on a phone and the narrower column beside it from there up.
-      const form = (await screen(page).boundingBox())!;
+      const form = (await signInScreen(page).boundingBox())!;
       const banner = (await page.locator("[data-slot=pad-sign-in-banner]").boundingBox())!;
       // Three tenths of the screen, and never too narrow for its lines.
       const beside = width > 720 ? Math.max(288, width * 0.3) : 0;
@@ -134,9 +127,9 @@ describeE2E("signing in", () => {
       const page = await app.open();
       await page.emulateMedia({ colorScheme: scheme });
       await signIn(page, "wrong");
-      await screen(page).getByRole("alert").waitFor();
+      await signInScreen(page).getByRole("alert").waitFor();
       // With the pointer on the button, then away from it.
-      await screen(page).getByRole("button", { name: "Sign in" }).hover();
+      await signInScreen(page).getByRole("button", { name: "Sign in" }).hover();
       expect(await contrastProblems(page, "text")).toEqual([]);
       await page.mouse.move(0, 0);
       for (const kind of ["text", "edges", "states", "rings"] as const)
@@ -166,14 +159,14 @@ describeE2E("signing in", () => {
     const page = await context.newPage();
     const paths = asked(page);
     await page.goto("/notes");
-    await screen(page).waitFor();
+    await signInScreen(page).waitFor();
     expect(paths).toEqual([]);
   });
 
   test("a revoked session switches to the screen and stops the polls", async () => {
     const page = await signedIn();
     await revokeAll();
-    await screen(page).waitFor();
+    await signInScreen(page).waitFor();
     const paths = asked(page);
     await page.waitForTimeout(PAST_A_POLL);
     expect(paths).toEqual([]);
@@ -184,10 +177,10 @@ describeE2E("signing in", () => {
   test("after a revoked session, a reload asks nothing", async () => {
     const page = await signedIn();
     await revokeAll();
-    await screen(page).waitFor();
+    await signInScreen(page).waitFor();
     const paths = asked(page);
     await page.reload();
-    await screen(page).waitFor();
+    await signInScreen(page).waitFor();
     expect(paths).toEqual([]);
   });
 
@@ -210,12 +203,12 @@ describeE2E("signing in", () => {
   test("a wrong token is refused and the right one survives a reload", async () => {
     const page = await app.open();
     await signIn(page, "wrong");
-    await screen(page).getByRole("alert").waitFor();
+    await signInScreen(page).getByRole("alert").waitFor();
     await signIn(page, TOKEN);
-    await screen(page).waitFor({ state: "detached" });
+    await signInScreen(page).waitFor({ state: "detached" });
     await page.reload();
     await page.getByRole("navigation", { name: "Notes" }).first().waitFor();
-    expect(await screen(page).count()).toBe(0);
+    expect(await signInScreen(page).count()).toBe(0);
     const session = (await page.context().cookies()).find((c) => c.name === "pad_session");
     expect(session).toMatchObject({ httpOnly: true, sameSite: "Strict" });
   });
@@ -225,7 +218,7 @@ describeE2E("signing in", () => {
     await context.addInitScript((token) => localStorage.setItem("pad-token", token), TOKEN);
     const page = await context.newPage();
     await page.goto("/notes");
-    await screen(page).waitFor();
+    await signInScreen(page).waitFor();
     expect(await page.evaluate(() => localStorage.getItem("pad-token"))).toBe(null);
   });
 
@@ -233,7 +226,7 @@ describeE2E("signing in", () => {
     const page = await signedIn("/settings");
     const devices = page.getByRole("region", { name: "Signed-in devices" });
     await devices.getByRole("button", { name: /^Sign out this device/ }).click();
-    await screen(page).waitFor();
+    await signInScreen(page).waitFor();
     expect(await page.context().cookies()).toEqual([]);
   });
 
@@ -250,7 +243,7 @@ describeE2E("signing in", () => {
     await revokeAll();
     await page.context().setOffline(false);
 
-    await screen(page).waitFor();
+    await signInScreen(page).waitFor();
     expect(page.url()).toBe(address);
     expect((await app.api.get(note.id)).title).toBe("Waiting");
     await signIn(page, TOKEN);
@@ -276,7 +269,7 @@ describeE2E("signing in", () => {
     const field = page.getByRole("textbox", { name: "Rate" });
     await field.fill("12");
     await revokeAll();
-    await screen(page).waitFor();
+    await signInScreen(page).waitFor();
     await signIn(page, TOKEN);
     await eventually(async () =>
       expect((await app.api.get(note.id)).body).toContain('value = "12"'),
@@ -343,12 +336,12 @@ describeE2E("signing in", () => {
     );
     await revokeAll();
     await page.evaluate("window.seen.arm()");
-    await screen(page).waitFor();
+    await signInScreen(page).waitFor();
     await signIn(page, TOKEN);
-    await screen(page).waitFor({ state: "detached" });
+    await signInScreen(page).waitFor({ state: "detached" });
     await page.evaluate("window.seen.release()");
     await page.waitForTimeout(PAST_A_POLL);
-    expect(await screen(page).count()).toBe(0);
+    expect(await signInScreen(page).count()).toBe(0);
     expect(await cookieNames(page.context())).toEqual(BOTH);
   });
 
@@ -356,9 +349,9 @@ describeE2E("signing in", () => {
     const context = await app.context();
     const stale = await context.newPage();
     await stale.goto("/notes");
-    await screen(stale).waitFor();
+    await signInScreen(stale).waitFor();
     await signIn(stale, TOKEN);
-    await screen(stale).waitFor({ state: "detached" });
+    await signInScreen(stale).waitFor({ state: "detached" });
     // One list of notes is refused and heard of only when released; nothing else leaves this tab
     // meanwhile, so it doesn't learn the session ended.
     await stale.evaluate(() => {
@@ -390,12 +383,12 @@ describeE2E("signing in", () => {
     await eventually(told("refused"));
     const other = await context.newPage();
     await other.goto("/notes");
-    await screen(other).waitFor();
+    await signInScreen(other).waitFor();
     await signIn(other, TOKEN);
-    await screen(other).waitFor({ state: "detached" });
+    await signInScreen(other).waitFor({ state: "detached" });
     await stale.evaluate("window.seen.release()");
     await stale.waitForTimeout(PAST_A_POLL);
-    expect(await screen(stale).count()).toBe(0);
+    expect(await signInScreen(stale).count()).toBe(0);
     expect(await cookieNames(context)).toEqual(BOTH);
   });
 
@@ -404,7 +397,7 @@ describeE2E("signing in", () => {
     const page = await signedIn();
     await page.getByRole("button", { name: note.title, exact: true }).waitFor();
     await page.context().clearCookies();
-    await screen(page).waitFor();
+    await signInScreen(page).waitFor();
     // Its title changes meanwhile, and the lists asked for after signing in are slow to answer.
     await app.api.update(note.id, { title: "Renamed since" });
     await page.evaluate(() => {
@@ -417,7 +410,7 @@ describeE2E("signing in", () => {
       }) as typeof fetch;
     });
     await signIn(page, TOKEN);
-    await screen(page).waitFor({ state: "detached" });
+    await signInScreen(page).waitFor({ state: "detached" });
     await page
       .getByRole("navigation", { name: "Notes" })
       .or(page.locator("main"))
@@ -435,7 +428,7 @@ describeE2E("signing in", () => {
     const title = page.getByRole("textbox", { name: "Title" });
     await title.waitFor();
     await revokeAll();
-    await screen(page).waitFor();
+    await signInScreen(page).waitFor();
     await page.goBack();
     await signIn(page, TOKEN);
     await page.getByRole("button", { name: "Left behind", exact: true }).waitFor();
@@ -458,10 +451,10 @@ describeE2E("signing in", () => {
     const waiting = await context.newPage();
     const paths = asked(waiting);
     await waiting.goto("/trash");
-    await screen(waiting).waitFor();
+    await signInScreen(waiting).waitFor();
     const other = await context.newPage();
     await other.goto("/notes");
-    await screen(other).waitFor();
+    await signInScreen(other).waitFor();
     expect(paths).toEqual([]);
     await signIn(other, TOKEN);
     await waiting.getByRole("heading", { level: 1, name: "Trash" }).waitFor();

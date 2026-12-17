@@ -10,8 +10,8 @@ import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
 /**
  * The list for a search, as it will be once the outbox is sent (`withPending`, applied on every
  * read, so an answer from before an edit never shows over it). While a new search, or a longer
- * page of it, loads, the last one stays on screen (`loading`). Until the first answer (`answered`)
- * the list is empty without saying anything of the notes, a refused read included.
+ * page of it, loads, the last one stays on screen (`loading`). Until an answer (`answered`)
+ * an empty list says nothing of the notes; a refused read is no answer.
  */
 export function useNotes(
   q: string,
@@ -47,11 +47,11 @@ export function useNotes(
     refetchInterval: POLL_MS,
     select,
   });
-  const answered = data !== undefined;
   return {
     ...(data ?? { notes: [], canLoadMore: false }),
-    answered,
-    loading: !answered || isPlaceholderData,
+    // An empty list kept from the last search, while this one loads, is no answer to this one.
+    answered: data !== undefined && !(isPlaceholderData && data.notes.length === 0),
+    loading: data === undefined || isPlaceholderData,
   };
 }
 
@@ -102,10 +102,11 @@ export const useProperties = () =>
 export const useViewsQuery = () =>
   useQuery({ queryKey: keys.views, queryFn: api.views, refetchInterval: POLL_MS });
 
-export const useViews = () => useViewsQuery().data ?? EMPTY;
-
-/** Whether the server has said which views there are: until then `useViews` is empty. */
-export const useViewsAnswered = () => useViewsQuery().data !== undefined;
+/** The saved views; an empty list says nothing until the server has answered. */
+export function useViews() {
+  const { data } = useViewsQuery();
+  return { views: data ?? EMPTY, answered: data !== undefined };
+}
 
 /** A note any list read so far holds, for when the server can't be asked. */
 export const listedNote = (id: string) =>
