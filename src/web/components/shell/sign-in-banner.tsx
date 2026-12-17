@@ -4,8 +4,8 @@ import { APP } from "@/web/components/shell/page";
 import { t } from "@/web/lib/lang";
 
 /**
- * What a visitor at the sign-in screen has reached: the app's name and what it is for, beside the
- * form on a wide screen and above it on a phone, which keeps only the first two lines.
+ * What a visitor at the sign-in screen has reached: the app's name and what it is for, beside and
+ * narrower than the form on a wide screen and above it on a phone, which keeps only the first two lines.
  */
 export function SignInBanner() {
   const points = [

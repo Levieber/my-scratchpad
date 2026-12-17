@@ -44,19 +44,19 @@ export function SignInScreen({
       data-slot="pad-sign-in"
       className="h-dvh overflow-y-auto pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
     >
-      <div className="flex min-h-full flex-col wide:grid wide:grid-cols-2">
+      <div className="flex min-h-full flex-col wide:grid wide:grid-cols-[minmax(18rem,3fr)_7fr]">
         <SignInBanner />
         <main className="flex flex-1 flex-col items-center justify-center p-4">
           <form
             method="post"
             aria-labelledby={heading}
-            className="flex w-full max-w-sm flex-col gap-4 rounded-xl border border-border bg-card p-6 max-wide:p-4"
+            className="flex w-full max-w-sm flex-col gap-4"
             onSubmit={(e) => {
               e.preventDefault();
               if (value && !pending) void submit();
             }}
           >
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-1.5 text-center">
               <h1 id={heading} className="text-title font-bold text-balance">
                 {t.shell.signInTitle}
               </h1>

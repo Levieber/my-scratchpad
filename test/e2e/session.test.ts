@@ -116,10 +116,12 @@ describeE2E("signing in", () => {
       const page = await app.open(width);
       await screen(page).waitFor();
       expect([width, await violations(page)]).toEqual([width, []]);
-      // The banner is above the form on a phone and half the screen beside it from there up.
+      // The banner is above the form on a phone and the narrower column beside it from there up.
       const form = (await screen(page).boundingBox())!;
       const banner = (await page.locator("[data-slot=pad-sign-in-banner]").boundingBox())!;
-      const [beside, middle] = width > 720 ? [width / 2, width * 0.75] : [0, width / 2];
+      // Three tenths of the screen, and never too narrow for its lines.
+      const beside = width > 720 ? Math.max(288, width * 0.3) : 0;
+      const middle = beside + (width - beside) / 2;
       expect([width, Math.abs(form.x + form.width / 2 - middle) < 1]).toEqual([width, true]);
       expect([width, Math.abs(banner.width - (beside || width)) < 1]).toEqual([width, true]);
       if (!beside) expect(banner.y + banner.height).toBeLessThan(form.y);
