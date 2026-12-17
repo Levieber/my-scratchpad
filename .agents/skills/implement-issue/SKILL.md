@@ -79,7 +79,7 @@ How an issue becomes one squashed commit on `main` (which deploys to Railway). F
       - `Closes #<n>` and a concise summary for someone reading `git log` a year from now.
       - `## Done when` — every criterion from the issue ticked (or left open with reason).
       - `## Needs a decision` — open items only the maintainer can settle, each with a recommendation; write `none` if none (a decision already settled is a note, not a question).
-      - `## Notes` — decisions taken while building and why, known design limits, what the review fixed.
+      - `## Notes` — decisions taken while building and why, known design limits, what the review fixed, and whether to merge the release PR once this lands ([docs/releases.md](../../../docs/releases.md#when-to-cut-a-release)) — never merge or auto-merge the release PR yourself.
       - `## Design audit` — causes checked from `design-audit`, sizes verified, busy workspace status; or `none`.
       - `## Risk` — required if `risky-change` applies.
       - `## Tooling` — always required: check times (local and CI), flaky tests met (fixed/filed or `none`), type/lint findings (real bug vs noise), setup/loop friction (file an issue via `create-issue` for any problem and link it).

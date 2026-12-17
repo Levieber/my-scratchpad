@@ -12,6 +12,23 @@ A release is a version number, a changelog entry and `pad` for four systems, pub
 
 A run that fails after step 3 leaves the draft: fix the cause and run the workflow again from the Actions tab (_Run workflow_, with the tag).
 
+## When to cut a release
+
+Because Railway deploys on every merge to `main`, a release is for `pad` binary users (`pad update`), self-hosters reading `CHANGELOG.md`, and marking a known-good version. Cut a release (merge the open release PR) when:
+
+- **A planned series or milestone finishes**, so the changelog and binaries ship the whole group together rather than half a feature.
+- **`pad` or the API gets a user-facing or breaking change (`feat!:` / `fix!:`)** that `pad update` users or self-hosters need to pick up, especially one with upgrade notes.
+- **A security or important bug fix** lands that affects self-hosters or `pad` binaries right away (if no `feat:` or breaking `!` commit is unreleased, this cuts a patch like `0.6.0` → `0.6.1`; cutting it before starting new features keeps it a clean patch).
+- **Several user-visible changes have accumulated** in the release PR and no closely related PR is right behind them.
+
+Hold off when:
+
+- **A planned series is still in flight** (more PRs in the same series are next), unless an urgent security or `pad` fix can't wait.
+- **The latest deploy isn't verified healthy yet** — never tag a broken `main`.
+- **Only internal changes landed** (`docs`, `test`, `ci`, `chore`, `refactor`), which don't appear in the changelog or change `pad`.
+
+Only the maintainer merges the release pull request. When opening a pull request, agents note under `## Notes` whether this is a good point to merge the release PR once it lands (or why to hold off), and never merge or auto-merge the release PR themselves.
+
 ## Setting it up (once)
 
 GitHub doesn't run CI on a pull request opened with a workflow's own token, and `main` requires CI. So release-please opens its pull request with a token of the maintainer's:
