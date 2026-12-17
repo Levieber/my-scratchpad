@@ -3,7 +3,7 @@ import { inputLine, type PadInputData } from "@/shared/components";
 // (`computed`): pure, so the layouts and the pickers share one reading of them (shared/formula.ts
 // is the language itself).
 import type { ListedNote } from "@/shared/domain";
-import { formatResult, type FormulaResult, inputParams } from "@/shared/formula";
+import { formatResult, type FormulaResult, HISTORY_FIELDS, inputParams } from "@/shared/formula";
 import { highlightFormulaLines, readFormulaLines, readHighlightRules } from "@/shared/layouts";
 
 /**
@@ -13,6 +13,13 @@ import { highlightFormulaLines, readFormulaLines, readHighlightRules } from "@/s
 export type Computing = { formula: string[]; input: string[]; this?: string | undefined };
 
 export const NO_COMPUTING: Computing = { formula: [], input: [] };
+
+/**
+ * `host` when a line names it, `history("this", …)`: sent only then, so that the same block in
+ * two notes is otherwise one read.
+ */
+export const hostFor = (lines: readonly string[], host: string | undefined) =>
+  lines.some((line) => /\bhistory\s*\(\s*"this"/i.test(line)) ? host : undefined;
 
 /** What a view's options ask for, with the `pad-input` values of the note it is read in. */
 export function computingOf(
@@ -26,7 +33,7 @@ export function computingOf(
     ...highlightFormulaLines(readHighlightRules(options.get("highlight"))),
   ];
   return formula.length
-    ? { formula, input: inputParams(inputs.map(inputLine)), this: host }
+    ? { formula, input: inputParams(inputs.map(inputLine)), this: hostFor(formula, host) }
     : NO_COMPUTING;
 }
 
@@ -64,7 +71,7 @@ export function noteOnlyNames(lines: readonly string[], properties: ReadonlySet<
   const own = new Set(formulaNames(lines));
   const found = lines.flatMap((line) => {
     // A `history()`'s expression names the fields of its rows, which no input gives.
-    const fields = /\bhistory\s*\(/i.test(line) ? HISTORY_FIELDS : [];
+    const fields: readonly string[] = /\bhistory\s*\(/i.test(line) ? HISTORY_FIELDS : [];
     const expr = line.replace(/"[^"]*"/g, "").replace(/^\s*[A-Za-z_]\w*\s*=(?!=)/, "");
     return [...expr.matchAll(/[A-Za-z_]\w*(?!\w)(?!\s*\()(?<![.:]\w*)/g)]
       .map((m) => m[0].toLowerCase())
@@ -72,8 +79,6 @@ export function noteOnlyNames(lines: readonly string[], properties: ReadonlySet<
   });
   return [...new Set(found)].filter((n) => !own.has(n) && !properties.has(n) && !WORDS.has(n));
 }
-
-const HISTORY_FIELDS = ["value", "delta", "date"];
 
 // Words of the language that read as a name: the sides of `match:` and the like.
 const WORDS = new Set(["match", "true", "false", "and", "or", "not"]);

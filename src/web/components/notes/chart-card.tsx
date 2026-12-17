@@ -3,7 +3,6 @@ import type { PadChartData } from "@/shared/components";
 import { HISTORY_LIMITS } from "@/shared/property-history";
 import { Failed, NotShared } from "@/web/components/notes/card-said";
 import { ChartCard } from "@/web/components/notes/chart-view";
-import { useNoteInputs } from "@/web/components/notes/note-inputs";
 import { usePropertyHistory } from "@/web/hooks/property-history.hook";
 import { useTotalCard } from "@/web/hooks/totals.hook";
 import type { SharedNote } from "@/web/lib/api";
@@ -13,7 +12,7 @@ import { propertyLabel } from "@/web/lib/view-properties";
 type Of<S extends PadChartData["source"]> = Extract<PadChartData, { source: S }>;
 
 function TotalsChart({ chart, nested }: { chart: Of<"totals">; nested: boolean }) {
-  const { data, failed } = useTotalCard(chart, useNoteInputs().inputs);
+  const { data, failed } = useTotalCard(chart);
   return (
     <ChartCard
       heading={chart.label ?? data?.totals[0]?.name ?? chart.total}

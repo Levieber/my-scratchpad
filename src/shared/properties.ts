@@ -308,13 +308,23 @@ export function sortNotes<N extends { tags: readonly string[] }>(
     .map(({ note }) => note);
 }
 
-const formatIn = (timeZone: string) =>
-  new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  });
+// Kept by zone: a property's history asks for a day once for each of its changes, and making a
+// formatter costs far more than using one. Only a zone that exists gets one.
+const formatters = new Map<string, Intl.DateTimeFormat>();
+const formatIn = (timeZone: string) => {
+  let known = formatters.get(timeZone);
+  if (!known)
+    formatters.set(
+      timeZone,
+      (known = new Intl.DateTimeFormat("en-US", {
+        timeZone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      })),
+    );
+  return known;
+};
 
 export function isTimeZone(timeZone: string): boolean {
   try {

@@ -4,10 +4,13 @@ import * as Effect from "effect/Effect";
 
 import type { Store } from "@/server/storage/store";
 import { pageFor } from "@/shared/forms";
-import { type HistoryData, historyKey, type HistoryRequest } from "@/shared/formula";
+import {
+  type HistoryData,
+  historyKey,
+  type HistoryRequest,
+  type HistoryTarget,
+} from "@/shared/formula";
 import { propertyChanges } from "@/shared/property-history";
-
-type Target = HistoryData["targets"] extends ReadonlyMap<string, infer T> ? T : never;
 
 export type HistoryOptions = {
   /** The note `this` names in a `history()`: the one holding the block, when a request says. */
@@ -25,7 +28,11 @@ const noTarget = (from: string, reason: "ambiguous" | "none") => {
     : `No note is titled “${from}”`;
 };
 
-const resolve = (store: Store["Service"], from: string, { host, onlyShared }: HistoryOptions) =>
+export const resolveNote = (
+  store: Store["Service"],
+  from: string,
+  { host, onlyShared }: Pick<HistoryOptions, "host" | "onlyShared">,
+) =>
   Effect.gen(function* () {
     const name = from === "this" ? (host ?? "") : from;
     const { byId, byTitle } = yield* store.pagesNamed(name);
@@ -49,7 +56,7 @@ export const historyLoader = (
   const own = new Set(requests.flatMap((r) => (r.from === null ? [r.property] : [])));
   const named = requests.flatMap((r) => (r.from === null ? [] : [r]));
   const changes = new Map<string, ReturnType<typeof propertyChanges>>();
-  const targets = new Map<string, Target>();
+  const targets = new Map<string, HistoryTarget>();
   const fetched = new Set<string>();
   const data: HistoryData = { changes, targets };
   const properties = new Set(requests.map((r) => r.property));
@@ -58,7 +65,7 @@ export const historyLoader = (
     Effect.gen(function* () {
       if (!requests.length) return undefined;
       for (const { from } of named)
-        if (!targets.has(from!)) targets.set(from!, yield* resolve(store, from!, options));
+        if (!targets.has(from!)) targets.set(from!, yield* resolveNote(store, from!, options));
       const wanted = new Set([
         ...(own.size ? [...ids].map(String) : []),
         ...[...targets.values()].flatMap((t) => (t && "id" in t ? [t.id] : [])),

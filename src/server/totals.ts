@@ -87,8 +87,8 @@ export const totalsFor = (store: Store["Service"], params: URLSearchParams, only
     const searches = new Map<string, Rows>();
     for (const q of queries) searches.set(q, yield* read(q));
 
-    const timeZone = yield* readTimeZone(params);
-    const today = dayIn(timeZone, yield* Clock.currentTimeMillis);
+    const timeZone = computing?.timeZone ?? (yield* readTimeZone(params));
+    const today = computing?.today ?? dayIn(timeZone, yield* Clock.currentTimeMillis);
     const history = historyLoader(
       store,
       [...totals.map((t) => t.expr), ...(computing?.formulas.values() ?? [])].flatMap(

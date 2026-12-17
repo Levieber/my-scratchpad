@@ -30,7 +30,6 @@ import {
   type View,
 } from "@/shared/domain";
 import { type Embed, embedOptions } from "@/shared/embeds";
-import { pageFor } from "@/shared/forms";
 import { inputParams, type TotalsAnswer } from "@/shared/formula";
 import {
   DEFAULT_GROUP_BY,
@@ -51,6 +50,7 @@ import { type SharedPlaceholder, placeholderText } from "@/shared/shared-placeho
 import { sortOfOption, sortText } from "@/shared/sorting";
 
 import { listComputed, type NoteWithComputed, readComputing } from "./computed";
+import { resolveNote } from "./history-lookups";
 import { readListQuery } from "./http";
 import { propertyHistory } from "./property-history";
 import { withoutComponents, withPlaceholders } from "./shared-body";
@@ -244,14 +244,9 @@ const sharedCardTotals = (
  */
 const sharedHistory = (store: Shares, host: Note, data: PadHistoryData, timeZone: string) =>
   Effect.gen(function* () {
-    let id = host.id;
-    if (data.from !== "this") {
-      const { byId, byTitle } = yield* store.pagesNamed(data.from);
-      const page = pageFor(data.from, host.id, byId, byTitle);
-      if (!page.ok) return null;
-      id = page.id;
-      if (!(yield* store.tokensOf([{ id }])).has(id)) return null;
-    }
+    const target = yield* resolveNote(store, data.from, { host: host.id, onlyShared: true });
+    if (!target || "error" in target) return null;
+    const { id } = target;
     const zone = data.tz ?? timeZone;
     const today = dayIn(zone, yield* Clock.currentTimeMillis);
     const { changes, rows } = yield* propertyHistory(

@@ -13,6 +13,7 @@
  * FORMULAS_VERSION; the meaning of what exists never changes.
  */
 
+import type { PropertyChange } from "./domain";
 import { addDays, currencyCodes, propertyName, rawValue, relativeDays } from "./properties";
 import { nextOnOrAfter, parseCycle } from "./recurrence";
 
@@ -267,7 +268,7 @@ const OWN_HISTORY = new Set<string>([
   "history_count",
 ]);
 /** What a row of `history()` holds. */
-const HISTORY_FIELDS = ["value", "delta", "date"] as const;
+export const HISTORY_FIELDS = ["value", "delta", "date"] as const;
 const isFunction = (name: string): name is FunctionName => Object.hasOwn(FUNCTIONS, name);
 
 class Reader {
@@ -520,18 +521,22 @@ export function printFormula(expr: Expr, outer = 0): string {
   return precedence(expr) < outer ? `(${body})` : body;
 }
 
+/** Every call in a formula, outer ones first. */
+function forEachCall(expr: Expr, visit: (call: Expr & { t: "call" }) => void) {
+  if (expr.t === "bin") [expr.left, expr.right].forEach((e) => forEachCall(e, visit));
+  else if (expr.t === "neg") forEachCall(expr.arg, visit);
+  else if (expr.t === "call") {
+    visit(expr);
+    expr.args.forEach((e) => forEachCall(e, visit));
+  }
+}
+
 /** The searches a formula's `total(query, …)` reads, for a server to fetch before evaluating. */
 export function searchesOf(expr: Expr): string[] {
   const found = new Set<string>();
-  const walk = (e: Expr) => {
-    if (e.t === "bin") [e.left, e.right].forEach(walk);
-    else if (e.t === "neg") walk(e.arg);
-    else if (e.t === "call") {
-      if (e.name === "total" && e.args[0]?.t === "str") found.add(e.args[0].value);
-      e.args.forEach(walk);
-    }
-  };
-  walk(expr);
+  forEachCall(expr, ({ name, args: [first] }) => {
+    if (name === "total" && first?.t === "str") found.add(first.value);
+  });
   return [...found];
 }
 
@@ -551,30 +556,26 @@ export function historyRequestsOf(expr: Expr): HistoryRequest[] {
   const found = new Map<string, HistoryRequest>();
   const add = (from: string | null, property: string) =>
     found.set(JSON.stringify([from, property]), { from, property });
-  const walk = (e: Expr) => {
-    if (e.t === "bin") [e.left, e.right].forEach(walk);
-    else if (e.t === "neg") walk(e.arg);
-    else if (e.t === "call") {
-      const [first, second] = e.args;
-      if (OWN_HISTORY.has(e.name) && first?.t === "prop") add(null, first.name);
-      if (e.name === "history" && first?.t === "str" && second?.t === "str")
-        add(first.value, propertyName(second.value)!);
-      e.args.forEach(walk);
-    }
-  };
-  walk(expr);
+  forEachCall(expr, ({ name, args: [first, second] }) => {
+    if (OWN_HISTORY.has(name) && first?.t === "prop") add(null, first.name);
+    if (name === "history" && first?.t === "str" && second?.t === "str")
+      add(first.value, propertyName(second.value)!);
+  });
   return [...found.values()];
 }
 
 /** One change of a property (shared/property-history.ts); `value` is null where it was cleared. */
-export type HistoryEntry = { value: string | null; delta: string | null; date: string };
+export type HistoryEntry = Pick<PropertyChange, "value" | "delta" | "date">;
+
+/** The note a `history()` names, why none is, or null where the reader gets nothing. */
+export type HistoryTarget = { id: string } | { error: string } | null;
 
 /** What the server fetched for a formula's history requests. */
 export type HistoryData = {
   /** Every change, oldest first, by `historyKey`. */
   changes: ReadonlyMap<string, readonly HistoryEntry[]>;
-  /** The note each `history()` names, why none is, or null where the reader gets nothing. */
-  targets: ReadonlyMap<string, { id: string } | { error: string } | null>;
+  /** By the name each `history()` writes. */
+  targets: ReadonlyMap<string, HistoryTarget>;
 };
 
 export const historyKey = (noteId: string | number, property: string) =>
@@ -1215,8 +1216,8 @@ function ownHistory(expr: Expr & { t: "call" }, scope: Scope) {
   return { changes, values: changes.flatMap((c) => (c.value === null ? [] : [c.value])) };
 }
 
-const valueOf = (name: string, text: string | null | undefined): V =>
-  text === null || text === undefined ? null : readProperty({ tags: [`${name}:${text}`] }, name);
+const valueOf = (text: string | null | undefined): V =>
+  text === null || text === undefined ? null : readProperty({ tags: [`value:${text}`] }, "value");
 
 /** The day `history_at()` asks for: a date, one written as text, or days from today (`-365d`). */
 function dayAsked(value: V, ctx: Context, span: Span): string | null {
@@ -1261,8 +1262,9 @@ function historyOf(expr: Expr & { t: "call" }, scope: Scope): V {
       ([name]) => !(HISTORY_FIELDS as readonly string[]).includes(name),
     ),
   );
-  const { formulas: _formulas, group: _group, grouping: _grouping, ...rest } = ctx;
-  return evaluate(body, { ctx: { ...rest, inputs, rows, all: rows }, rows });
+  // A context of its own: nothing of the outer notes reaches the rows.
+  const inner = { rows, all: rows, inputs, ...(ctx.today && { today: ctx.today }) };
+  return evaluate(body, { ctx: inner, rows });
 }
 
 function call(expr: Expr & { t: "call" }, scope: Scope): V {
@@ -1413,14 +1415,11 @@ function call(expr: Expr & { t: "call" }, scope: Scope): V {
     case "running_sum":
       return runningSum(expr, scope);
     case "history_first":
-      return valueOf("value", ownHistory(expr, scope).values[0]);
+      return valueOf(ownHistory(expr, scope).values[0]);
     case "history_prev": {
       const { changes, values } = ownHistory(expr, scope);
       const current = changes.at(-1)?.value;
-      return valueOf(
-        "value",
-        values.findLast((v) => v !== current),
-      );
+      return valueOf(values.findLast((v) => v !== current));
     }
     case "history_count":
       return { k: "num", n: ownHistory(expr, scope).values.length };
@@ -1428,7 +1427,7 @@ function call(expr: Expr & { t: "call" }, scope: Scope): V {
       const { changes } = ownHistory(expr, scope);
       const day = dayAsked(evaluate(second!, scope), scope.ctx, second!);
       if (day === null) return null;
-      return valueOf("value", changes.findLast((c) => c.date <= day)?.value);
+      return valueOf(changes.findLast((c) => c.date <= day)?.value);
     }
     case "history":
       return historyOf(expr, scope);
