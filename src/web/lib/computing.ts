@@ -63,16 +63,14 @@ export const formulaNames = (stored: unknown): string[] =>
 export function noteOnlyNames(lines: readonly string[], properties: ReadonlySet<string>): string[] {
   const own = new Set(formulaNames(lines));
   const found = lines.flatMap((line) => {
+    // A `history()`'s expression names the fields of its rows, which no input gives.
+    const fields = /\bhistory\s*\(/i.test(line) ? HISTORY_FIELDS : [];
     const expr = line.replace(/"[^"]*"/g, "").replace(/^\s*[A-Za-z_]\w*\s*=(?!=)/, "");
-    return [...expr.matchAll(/[A-Za-z_]\w*(?!\w)(?!\s*\()(?<![.:]\w*)/g)].map((m) =>
-      m[0].toLowerCase(),
-    );
+    return [...expr.matchAll(/[A-Za-z_]\w*(?!\w)(?!\s*\()(?<![.:]\w*)/g)]
+      .map((m) => m[0].toLowerCase())
+      .filter((name) => !fields.includes(name));
   });
-  // A `history()`'s expression names the fields of its rows, which no input gives.
-  const fields = lines.some((line) => /\bhistory\s*\(/i.test(line)) ? HISTORY_FIELDS : [];
-  return [...new Set(found)].filter(
-    (n) => !own.has(n) && !properties.has(n) && !WORDS.has(n) && !fields.includes(n),
-  );
+  return [...new Set(found)].filter((n) => !own.has(n) && !properties.has(n) && !WORDS.has(n));
 }
 
 const HISTORY_FIELDS = ["value", "delta", "date"];

@@ -1,3 +1,4 @@
+import { readsDay } from "./formula";
 import { deviceTimeZone, isHalfCondition, parseCondition, usesToday } from "./properties";
 import { kindNeedsTag, REFERENCE_TAG } from "./reference";
 
@@ -108,11 +109,11 @@ export const isDayRelative = ({ anyTags = [], notTags = [] }: ParsedQuery) =>
   [...anyTags.flat(), ...notTags].some(usesToday);
 
 /**
- * The `tz` a client sends with `q`, when what `q` finds depends on the day: `zone`, the one the
- * person chose, or the device's.
+ * The `tz` a client sends with `q`, when what `q` finds, or what the formula and total `lines`
+ * come to, depends on the day: `zone`, the one the person chose, or the device's.
  */
-export const timeZoneFor = (q: string, zone = deviceTimeZone()) =>
-  isDayRelative(parseQuery(q)) ? zone : undefined;
+export const timeZoneFor = (q: string, zone = deviceTimeZone(), lines: readonly string[] = []) =>
+  isDayRelative(parseQuery(q)) || readsDay(lines) ? zone : undefined;
 
 export const hasToken = (q: string, token: string) =>
   tokens(q).some((t) => t.toLowerCase() === token.toLowerCase());

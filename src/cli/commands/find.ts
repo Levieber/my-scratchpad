@@ -96,7 +96,7 @@ export const ls = Command.make(
       // Left out unless asked, so the address stays as it was for every other search.
       pages: a.pages || undefined,
       records: a.records || undefined,
-      tz: Option.getOrUndefined(a.tz) || timeZoneFor(queryWords.join(" ")),
+      tz: Option.getOrUndefined(a.tz) || timeZoneFor(queryWords.join(" "), undefined, formula),
     };
     const client = yield* Client;
     if (a.count) {
@@ -149,7 +149,8 @@ export const totals = Command.make(
       ...(a.input.length && { input: a.input }),
       group: Option.getOrUndefined(a.group),
       sort: Option.getOrUndefined(a.sort),
-      tz: Option.getOrUndefined(a.tz) || timeZoneFor(q ?? ""),
+      tz:
+        Option.getOrUndefined(a.tz) || timeZoneFor(q ?? "", undefined, [...a.formula, ...a.total]),
     });
     const show = (rows: typeof answer.totals) =>
       rows.map((t) => `${t.name}: ${formatResult(t.value)}`).join("  ·  ");

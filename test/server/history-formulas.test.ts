@@ -182,3 +182,14 @@ describe("history on a shared page", () => {
       expect(sent).not.toContain(secret);
   });
 });
+
+test.each([
+  ["/api/totals", { total: 'Ago = sum(history_at(amount, "-1d"))' }],
+  ["/api/notes", { formula: 'ago = history_at(amount, "-1d")' }],
+])("%s of a formula that reads the day holds it in its version", async (path, params) => {
+  const { url } = await bills();
+  const res = await fetch(
+    new URL(`${path}?${new URLSearchParams({ q: "#bill", ...params })}`, url),
+  );
+  expect(res.headers.get("etag")).toMatch(/-\d{4}-\d{2}-\d{2}"$/);
+});

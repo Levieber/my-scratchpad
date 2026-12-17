@@ -23,11 +23,11 @@ test("a text in quotes, a function and a match: label are not names", () => {
   ).toEqual([]);
 });
 
-test("the rows of a history() are not values a pad-input must give", () => {
+test("the rows of a history() are not values a pad-input must give, on its line alone", () => {
   expect(
     noteOnlyNames(
-      ['peak = history("Rent", "amount", max(value) + sum(delta))', "since = count(date)"],
+      ['peak = history("Rent", "amount", max(value) + sum(delta))', "since = days(date, today())"],
       new Set(),
     ),
-  ).toEqual([]);
+  ).toEqual(["date"]);
 });

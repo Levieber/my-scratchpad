@@ -31,9 +31,14 @@ export function useViewTotals(grouped: boolean) {
   const space = useSearch().space;
   const scope = unscoped ? null : space;
   const lines = readTotalLines(options.get("totals"));
-  // A view in a note is that note's: a total's `history("this", …)` reads it.
-  const { host } = useNoteInputs();
-  const computing = { ...computingOf(options), this: host };
+  // A view in a note is that note's: its totals read the values typed there, and a
+  // `history("this", …)` that note.
+  const { host, inputs } = useNoteInputs();
+  const computing = {
+    ...computingOf(options),
+    input: inputParams(inputs.map(inputLine)),
+    this: host,
+  };
   const chosen = sortOfOption(options.get("sort"));
   // Only formulas read the order, so a re-sort of a view without any asks for nothing new.
   const sort = chosen && computing.formula.length > 0 ? sortText(chosen) : undefined;

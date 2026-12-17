@@ -164,7 +164,7 @@ The card counts every entry, those dated ahead too; `query = "#ledger #date<=tod
 
 ## History
 
-A note keeps its past (`note_revisions`), so a formula can read what a property held before, without keeping a second note for it. A history is the property's changes as `GET /api/notes/{id}/properties/{name}/history` lists them, oldest first: a revision that leaves the value as it was adds nothing (a schedule moving `next:` on changes no other property's history), and clearing a value adds no entry.
+A note keeps its past (`note_revisions`), so a formula can read what a property held before, without keeping a second note for it. A history is the property's changes as `GET /api/notes/{id}/properties/{name}/history` lists them, oldest first, without the rows where the value was cleared: a revision that leaves the value as it was adds nothing (a schedule moving `next:` on changes no other property's history).
 
 **Of each note**, in a formula for each note or inside an aggregate. The first argument is a property's name, so a formula or input of that name doesn't stand in for it:
 

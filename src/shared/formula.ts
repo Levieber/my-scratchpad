@@ -535,6 +535,14 @@ export function searchesOf(expr: Expr): string[] {
   return [...found];
 }
 
+/**
+ * Whether what formula or total lines come to depends on the request's time zone and day: they
+ * read today, or date a property's past. A client then sends its zone, and a poll's version
+ * holds the day.
+ */
+export const readsDay = (lines: readonly string[]) =>
+  lines.some((line) => /\b(today|next|history(_[a-z]+)?)\s*\(/i.test(line));
+
 /** A past a formula reads: of each note it is worked out for (`from: null`), or of one it names. */
 export type HistoryRequest = { from: string | null; property: string };
 
