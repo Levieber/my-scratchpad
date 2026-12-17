@@ -95,9 +95,11 @@ export const useTags = () =>
   useQuery({ queryKey: keys.tags, queryFn: api.tags, refetchInterval: POLL_MS }).data ?? EMPTY;
 
 /** The properties in use, for a note's property rows: their names, types and values. */
-export const useProperties = () =>
-  useQuery({ queryKey: keys.properties, queryFn: api.properties, refetchInterval: POLL_MS }).data ??
-  EMPTY;
+/** The properties in use; undefined until the server says. */
+export const usePropertiesData = () =>
+  useQuery({ queryKey: keys.properties, queryFn: api.properties, refetchInterval: POLL_MS }).data;
+
+export const useProperties = () => usePropertiesData() ?? EMPTY;
 
 export const useViewsQuery = () =>
   useQuery({ queryKey: keys.views, queryFn: api.views, refetchInterval: POLL_MS });

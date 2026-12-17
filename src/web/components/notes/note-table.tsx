@@ -19,6 +19,7 @@ import { TableRow } from "@/web/components/notes/note-table-row";
 import { usePropertyContext } from "@/web/components/notes/property-context";
 import { TableTotals } from "@/web/components/notes/table-totals";
 import { Button } from "@/web/components/shell/button";
+import { Skeleton } from "@/web/components/shell/loading";
 import { SectionLabel } from "@/web/components/shell/section-label";
 import type { Listed } from "@/web/hooks/listed.hook";
 import { computingOf } from "@/web/lib/computing";
@@ -162,11 +163,11 @@ export function NoteTable({ listed }: { listed: Listed }) {
             stacked={stacked}
           />
         </table>
+        {!listed.answered && listed.top.length + listed.rest.length === 0 && (
+          <Skeleton shape="table" />
+        )}
       </div>
-      {/* Clear of the header row, which the placeholders would otherwise butt against. */}
-      <div className="not-empty:pt-2">
-        <ListEnd listed={listed} standIn="rows" />
-      </div>
+      <ListEnd listed={listed} quiet />
     </>
   );
 }

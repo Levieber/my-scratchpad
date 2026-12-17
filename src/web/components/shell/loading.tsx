@@ -6,15 +6,16 @@ import { cn } from "@/web/lib/utils";
 
 /**
  * What stands in for content not read yet, by the shape that content takes: `rows` and `cards` of a
- * list, `chips`, `rail` entries, `lines` of text, or a card's `figure`.
+ * list, a `table`'s flat rows, `chips`, `rail` entries, `lines` of text, or a card's `figure`.
  */
-export type Shape = "rows" | "cards" | "chips" | "rail" | "lines" | "figure";
+export type Shape = "rows" | "table" | "cards" | "chips" | "rail" | "lines" | "figure";
 
 const BAR = "block h-3 rounded bg-foreground/10";
 const BOX = "block rounded-lg border border-border bg-card";
 
 const WRAP: Record<Shape, string> = {
   rows: "flex flex-col gap-2",
+  table: "flex flex-col",
   cards: "grid grid-cols-[repeat(auto-fill,minmax(min(14rem,100%),1fr))] gap-3",
   chips: "flex flex-wrap gap-2",
   rail: "flex flex-col gap-3 px-2 py-1.5",
@@ -24,6 +25,7 @@ const WRAP: Record<Shape, string> = {
 
 const PIECES = {
   rows: ["w-2/5", "w-3/5", "w-1/3", "w-1/2"],
+  table: ["w-2/5", "w-1/4", "w-1/3", "w-1/5"],
   cards: ["w-3/5", "w-2/5", "w-1/2", "w-2/3"],
   chips: ["w-24", "w-32", "w-20"],
   rail: ["w-3/5", "w-4/5", "w-1/2"],
@@ -33,6 +35,14 @@ const PIECES = {
 
 function piece(shape: Shape, width: string) {
   if (shape === "chips") return <span key={width} className={cn(BAR, "h-7 rounded-full", width)} />;
+  if (shape === "table")
+    return (
+      <span key={width} className="flex items-center gap-6 border-t border-border px-3 py-3.5">
+        <span className={cn(BAR, width)} />
+        <span className={cn(BAR, "ml-auto w-16")} />
+        <span className={cn(BAR, "w-20")} />
+      </span>
+    );
   if (shape === "rows" || shape === "cards")
     return (
       <span key={width} className={cn(BOX, shape === "cards" ? "h-28 p-3.5" : "p-3")}>

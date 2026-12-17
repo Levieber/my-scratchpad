@@ -115,9 +115,11 @@ export function SurfacesSection() {
             </SectionLabel>
             <ListMessage>No matches.</ListMessage>
             <Loading />
-            {(["rows", "cards", "chips", "rail", "lines", "figure"] as const).map((shape) => (
-              <Loading key={shape} shape={shape} />
-            ))}
+            {(["rows", "table", "cards", "chips", "rail", "lines", "figure"] as const).map(
+              (shape) => (
+                <Loading key={shape} shape={shape} />
+              ),
+            )}
             <ListMessage className="text-destructive">
               Couldn&apos;t load notes. Check your connection and try again.
             </ListMessage>

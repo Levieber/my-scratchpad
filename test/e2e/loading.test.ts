@@ -178,6 +178,35 @@ describeE2E("loading", () => {
       await eventually(async () => expect(await shapes(within).count()).toBe(0));
     });
 
+  test("the properties picker never says there are none before they are read", async () => {
+    const { page, release } = await held("/notes?layout=table", /\/api\/properties/, 1280);
+    await page.getByRole("button", { name: "Properties", exact: true }).click();
+    const picker = page.getByRole("dialog");
+    await picker.getByText("Loading…").waitFor();
+    expect(await picker.getByText("No options").count()).toBe(0);
+    release();
+    await picker.getByText("Loading…").waitFor({ state: "detached" });
+  });
+
+  test("a table's placeholders are rows inside its frame", async () => {
+    const { page, release } = await held("/notes?layout=table", /\/api\/notes/, 1280);
+    const frame = page.locator("[data-slot=pad-table]");
+    await frame.locator("[data-slot=pad-skeleton][data-shape=table]").waitFor();
+    release();
+    await eventually(async () => expect(await shapes(frame).count()).toBe(0));
+  });
+
+  test("a disconnected device says a search it can't run is offline", async () => {
+    const context = await app.context(1280);
+    const page = await context.newPage();
+    await page.goto("/notes", { waitUntil: "networkidle" });
+    await context.setOffline(true);
+    await page.getByRole("combobox", { name: /Search/ }).fill("zzz");
+    await notes(page).getByRole("status").filter({ hasText: OFFLINE }).waitFor();
+    expect(await notes(page).getByText("No matches.").count()).toBe(0);
+    await context.setOffline(false);
+  });
+
   test("the menu of templates says it is loading", async () => {
     const { page, release } = await held("/notes", /\/api\/templates/, 1280);
     await page.getByRole("button", { name: "New from template" }).click();
