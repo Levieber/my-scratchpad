@@ -168,12 +168,13 @@ A note keeps its past (`note_revisions`), so a formula can read what a property 
 
 **Of each note**, in a formula for each note or inside an aggregate. The first argument is a property's name, so a formula or input of that name doesn't stand in for it:
 
-| Function              | Gives                                                                           |
-| --------------------- | ------------------------------------------------------------------------------- |
-| `history_first(p)`    | the first value `p` was given (nothing if never set)                            |
-| `history_prev(p)`     | the last value `p` held that differs from today's (nothing if it never changed) |
-| `history_count(p)`    | how many entries `p`'s history has (0 if never set)                             |
-| `history_at(p, date)` | the value of `p` at the end of `date` (nothing before it was set, or cleared)   |
+| Function              | Gives                                                                             |
+| --------------------- | --------------------------------------------------------------------------------- |
+| `history_first(p)`    | the first value `p` was given (nothing if never set)                              |
+| `history_prev(p)`     | the last value `p` held that differs from today's (nothing if it never changed)   |
+| `history_count(p)`    | how many entries `p`'s history has (0 if never set)                               |
+| `history_distinct(p)` | how many different values `p` has held, as written (1, 2, 1 is 2; 0 if never set) |
+| `history_at(p, date)` | the value of `p` at the end of `date` (nothing before it was set, or cleared)     |
 
 `date` is a date (`today() - 30`, a date property), one written as text (`"2026-01-31"`), or days from today (`"-365d"`, `"today"`). A revision's day, like `today()`, is read in the request's `tz`.
 

@@ -255,6 +255,7 @@ const FUNCTIONS = {
   history_prev: [1, 1],
   history_at: [2, 2],
   history_count: [1, 1],
+  history_distinct: [1, 1],
   history: [3, 3],
 } as const satisfies Record<string, readonly [number, number]>;
 
@@ -266,6 +267,7 @@ const OWN_HISTORY = new Set<string>([
   "history_prev",
   "history_at",
   "history_count",
+  "history_distinct",
 ]);
 /** What a row of `history()` holds. */
 export const HISTORY_FIELDS = ["value", "delta", "date"] as const;
@@ -1423,6 +1425,8 @@ function call(expr: Expr & { t: "call" }, scope: Scope): V {
     }
     case "history_count":
       return { k: "num", n: ownHistory(expr, scope).values.length };
+    case "history_distinct":
+      return { k: "num", n: new Set(ownHistory(expr, scope).values).size };
     case "history_at": {
       const { changes } = ownHistory(expr, scope);
       const day = dayAsked(evaluate(second!, scope), scope.ctx, second!);

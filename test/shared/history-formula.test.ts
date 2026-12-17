@@ -84,6 +84,13 @@ describe("history functions for each note", () => {
     expect(forNote("history_count(amount)", "back")).toEqual(number(3));
   });
 
+  test("distinct counts each value once, however often it came back", () => {
+    expect(forNote("history_distinct(amount)", "back")).toEqual(number(2));
+    expect(forNote("history_count(amount)", "back")).toEqual(number(3));
+    expect(forNote("history_distinct(amount)", "gap")).toEqual(number(1));
+    expect(forNote("history_distinct(amount)", "unknown")).toEqual(number(0));
+  });
+
   test("a value cleared and set again has no previous distinct value", () => {
     expect(forNote("history_prev(amount)", "gap")).toEqual(none);
   });
