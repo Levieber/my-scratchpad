@@ -77,6 +77,7 @@ function isPadCommand(line: string) {
 const ENDPOINT_TABLES = [
   "Notes",
   "History",
+  "Signing in",
   "Recently deleted",
   "Shares",
   "Views",

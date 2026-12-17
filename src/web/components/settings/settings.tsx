@@ -1,6 +1,7 @@
 import { AboutSection } from "@/web/components/settings/about-section";
 import { DataSection } from "@/web/components/settings/data-section";
 import { DatesSection } from "@/web/components/settings/dates-section";
+import { DevicesSection } from "@/web/components/settings/devices-section";
 import { LanguageSection } from "@/web/components/settings/language-section";
 import { SettingsSection } from "@/web/components/settings/settings-section";
 import { Page, PageHeader } from "@/web/components/shell/page";
@@ -34,6 +35,8 @@ export function Settings() {
       <DatesSection />
 
       <LanguageSection />
+
+      <DevicesSection />
 
       <DataSection />
 

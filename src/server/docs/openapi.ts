@@ -1172,7 +1172,16 @@ export const openapi = {
   },
   servers: [{ url: "/" }],
   components: {
-    securitySchemes: { bearer: { type: "http", scheme: "bearer" } },
+    securitySchemes: {
+      bearer: { type: "http", scheme: "bearer" },
+      session: {
+        type: "apiKey",
+        in: "cookie",
+        name: "pad_session",
+        description:
+          "A signed-in browser's cookie (POST /api/session). It can do what the token does, writes as `human`, and needs this server's own Origin to change data (403 forbidden).",
+      },
+    },
     schemas: {
       Note,
       NoteInput,
@@ -1273,8 +1282,103 @@ export const openapi = {
       },
     },
   },
-  security: [{ bearer: [] }, {}],
+  security: [{ bearer: [] }, { session: [] }, {}],
   paths: {
+    "/api/session": {
+      get: {
+        operationId: "getSession",
+        summary: "When the session this request came with expires",
+        responses: {
+          200: {
+            description: "The session",
+            ...json({
+              type: "object",
+              required: ["expires_at"],
+              properties: { expires_at: { type: "string", format: "date-time" } },
+            }),
+          },
+          401: error("The cookie's session has ended, or there is none (unauthorized)"),
+          404: error("The request carries no session, as with a bearer token (sessionNotFound)"),
+        },
+      },
+      post: {
+        operationId: "signIn",
+        summary:
+          "Sign a browser in: trades PAD_TOKEN for a session cookie that ends after 30 days without use",
+        security: [{}],
+        requestBody: {
+          required: true,
+          ...json({
+            type: "object",
+            required: ["token"],
+            properties: { token: { type: "string" } },
+          }),
+        },
+        responses: {
+          204: {
+            description:
+              "Signed in: Set-Cookie pad_session (HttpOnly, SameSite=Strict, Secure except over http on loopback). A server without PAD_TOKEN sets none",
+          },
+          400: error("token is missing (invalidBody, invalidJson)"),
+          401: error("Not this server's token (unauthorized)"),
+          403: error("Sent by another site's page (forbidden)"),
+          415: unsupportedMediaType(["application/json"]),
+        },
+      },
+      delete: {
+        operationId: "signOut",
+        summary: "Sign out: ends the cookie's session and clears the cookie",
+        security: [{ session: [] }, {}],
+        responses: {
+          204: { description: "Signed out (or already was)" },
+          403: error("Sent by another site's page (forbidden)"),
+        },
+      },
+    },
+    "/api/sessions": {
+      get: {
+        operationId: "listSessions",
+        summary: "The signed-in browsers, the last used first",
+        responses: {
+          200: {
+            description: "Live sessions (none on a server without PAD_TOKEN)",
+            ...json({
+              type: "array",
+              items: {
+                type: "object",
+                required: [
+                  "id",
+                  "user_agent",
+                  "created_at",
+                  "last_used_at",
+                  "expires_at",
+                  "current",
+                ],
+                properties: {
+                  id: { type: "string" },
+                  user_agent: { type: "string" },
+                  created_at: { type: "string", format: "date-time" },
+                  last_used_at: { type: "string", format: "date-time" },
+                  expires_at: { type: "string", format: "date-time" },
+                  current: { type: "boolean", description: "The one this request came with" },
+                },
+              },
+            }),
+          },
+        },
+      },
+    },
+    "/api/sessions/{id}": {
+      parameters: [idParam],
+      delete: {
+        operationId: "revokeSession",
+        summary: "Sign a browser out",
+        responses: {
+          204: { description: "Signed out" },
+          404: error("No live session has this id (sessionNotFound)"),
+        },
+      },
+    },
     "/api/notes": {
       get: {
         operationId: "listNotes",

@@ -27,10 +27,12 @@ import type { NamedPages } from "@/shared/forms";
 import type { TotalsAnswer } from "@/shared/formula";
 import type { PropertyUse } from "@/shared/properties";
 import { timeZoneFor } from "@/shared/query";
+import type { Session } from "@/shared/sessions";
 import type { Trash } from "@/shared/trash";
 import { ifMatchHeader } from "@/shared/versions";
 import { ApiError, Offline, Unauthorized } from "@/web/lib/api-error";
 import { historyPath, type ListArgs, listPath, params, totalsPath } from "@/web/lib/api-query";
+import { forgetCached } from "@/web/lib/offline-cache";
 import { timeZone } from "@/web/lib/time-zone";
 import { exportPath } from "@/web/lib/transfer";
 
@@ -56,25 +58,9 @@ export type {
   View,
   ViewPatch,
 };
+export type { Session };
 export type Tag = { tag: string; count: number };
 export * from "@/web/lib/api-error";
-
-const TOKEN_KEY = "pad-token";
-
-export const token = {
-  get: () => {
-    try {
-      return localStorage.getItem(TOKEN_KEY);
-    } catch {
-      return null;
-    }
-  },
-  set: (v: string) => {
-    try {
-      localStorage.setItem(TOKEN_KEY, v);
-    } catch {}
-  },
-};
 
 // Every request reports whether the server answered, so the app shows the connection as it is
 // rather than guessing from navigator.onLine (which is true on a network with no route out).
@@ -92,8 +78,6 @@ async function req<T>(
   extra: Record<string, string> = {},
 ): Promise<T> {
   const headers: Record<string, string> = { "x-pad-author": "human", ...extra };
-  const t = token.get();
-  if (t) headers["authorization"] = `Bearer ${t}`;
   if (body !== undefined) headers["content-type"] = "application/json";
   let res: Response;
   try {
@@ -110,7 +94,11 @@ async function req<T>(
   const cached = res.headers.has("x-pad-offline");
   report(!cached);
   if (cached && !res.ok) throw new Offline();
-  if (res.status === 401) throw new Unauthorized();
+  if (res.status === 401) {
+    // Signed out, expired or revoked: what this device kept to read offline goes too.
+    void forgetCached();
+    throw new Unauthorized();
+  }
   if (res.status === 204) return undefined as T;
   const data = await res.json();
   if (!res.ok) {
@@ -123,6 +111,11 @@ async function req<T>(
 export { params };
 
 export const api = {
+  /** Trades the token for a session cookie, which the page can't read. */
+  signIn: (token: string) => req<void>("POST", "/api/session", { token }),
+  signOut: () => req<void>("DELETE", "/api/session"),
+  sessions: () => req<Session[]>("GET", "/api/sessions"),
+  revokeSession: (id: string) => req<void>("DELETE", `/api/sessions/${id}`),
   // Author and tags travel inside `q` as operators (shared/query.ts). `parent`: only the notes
   // under that page, `space` in that Space; `none`: at the top, in no Space. Empty is left out.
   pagesNamed: (name: string) => req<NamedPages>("GET", `/api/notes/named?${params({ name })}`),

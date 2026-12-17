@@ -19,9 +19,18 @@ const SAME_EVERYWHERE: Record<string, string[]> = {
   // Names of things.
   "src/web/components/settings/about-section.tsx": ["Bun", "llms.txt"],
   "src/web/components/shell/page.tsx": ["Scratchpad"],
+  "src/web/lib/device.ts": [
+    "Edge",
+    "Opera",
+    "Firefox",
+    "Chrome",
+    "Safari",
+    "Android",
+    "Windows",
+    "Linux",
+  ],
   "src/web/components/shell/token-dialog.tsx": ["PAD_TOKEN"],
   "src/web/components/workspace/app-rail.tsx": ["Scratchpad", "API"],
-  "src/web/lib/api.ts": ["Bearer"],
   // Each language by its own name.
   "src/web/components/settings/language-section.tsx": ["English", "Português (Brasil)"],
   // Query keys and a note's field.

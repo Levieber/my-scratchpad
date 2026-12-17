@@ -25,6 +25,7 @@ import type {
   TemplateNotFound,
   RecurringNotFound,
   RecurringTargetMissing,
+  SessionNotFound,
   ViewExists,
   ViewInTrash,
   ViewNotFound,
@@ -71,6 +72,7 @@ export type Failure =
   | InvalidViewOptions
   | PinLimit
   | ShareNotFound
+  | SessionNotFound
   | AmbiguousTemplate
   | TemplateNotFound
   | RecurringNotFound

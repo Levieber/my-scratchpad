@@ -63,7 +63,9 @@ export async function testServer({
   maxImportBytes,
   publicUrl,
   bucket,
+  db = ":memory:",
 }: {
+  db?: string | undefined;
   token?: string | undefined;
   development?: boolean | undefined;
   prebuilt?: string | undefined;
@@ -81,7 +83,7 @@ export async function testServer({
       maxImportBytes,
       publicUrl,
       bucket,
-    }).pipe(Layer.provideMerge(Store.layer(":memory:")), Layer.provide(Logger.layer([sink]))),
+    }).pipe(Layer.provideMerge(Store.layer(db)), Layer.provide(Logger.layer([sink]))),
   );
   const run = runner(runtime);
   const url = new URL(await run(HttpServer.addressFormattedWith(Effect.succeed)));
@@ -105,13 +107,20 @@ export type Api = <T = any>(
   author?: string,
 ) => Promise<T>;
 
-/** The API of the server at `url`, written as `by` unless a call names its author. */
+/**
+ * The API of the server at `url`, written as `by` unless a call names its author; with `token`,
+ * signed with it.
+ */
 export const apiOn =
-  (url: URL, by = "human"): Api =>
+  (url: URL, by = "human", token?: string): Api =>
   async (method, path, body, author = by) => {
     const init: RequestInit = {
       method,
-      headers: { "content-type": "application/json", "x-pad-author": author },
+      headers: {
+        "content-type": "application/json",
+        "x-pad-author": author,
+        ...(token !== undefined && { authorization: `Bearer ${token}` }),
+      },
     };
     if (body !== undefined) init.body = JSON.stringify(body);
     const res = await fetch(new URL(path, url), init);
