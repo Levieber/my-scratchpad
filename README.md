@@ -69,6 +69,7 @@ pad activity [--author agent] [--unreviewed] · pad activity show <id> · pad ac
 pad trash · pad trash restore <id|view> · pad trash purge <id|view>   # Recently deleted: pad rm and pad views rm keep things there 30 days
 pad share <id> [--preview | --embeds --links] · pad unshare <id> · pad shares   # a read-only link anyone can open without the token
 pad export [file] [--query q] [--tag x] [--parent id] [--no-history] [--deleted] · pad import [file]   # an archive as JSON: notes with their history, views, pins; import skips ids that already exist
+pad backups   # the server's scheduled backups, newest first
 pad status · pad login <url> <token> · pad logout
 ```
 

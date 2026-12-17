@@ -17,7 +17,7 @@ Each is `backups/pad-<when, UTC>.json.gz`, e.g. `backups/pad-2026-12-01T03-00-00
 - So anything deleted, even after it has left the 30-day trash, is in a daily backup for two months and a monthly one for a year. Something deleted permanently stays in backups until they expire.
 - A failure (the bucket down, a bad key) is logged as `backup failed` and tried again 15 minutes later; the server goes on serving either way.
 
-`GET /api/backups` lists them, newest first, with the rule (`{ enabled, every_hours, keep, backups: [{ name, taken_at, bytes }] }`); `GET /api/backups/<name>` downloads one. Both need the token. Neither takes nor deletes a backup: only the schedule and the rule do.
+`GET /api/backups` lists them, newest first, with the rule (`{ enabled, every_hours, keep, backups: [{ name, taken_at, bytes }] }`); `GET /api/backups/<name>` downloads one. Both need the token. `pad backups` lists them; no `pad` command downloads one. Neither takes nor deletes a backup: only the schedule and the rule do.
 
 ## Configuration
 
@@ -41,8 +41,9 @@ A restore is an import into a fresh deployment. Into the live one it would only 
 1. **Pick a backup.** With the server up:
 
    ```sh
-   curl -s -H "Authorization: Bearer $PAD_TOKEN" https://<domain>/api/backups | jq '.backups[:5]'
-   curl -s -H "Authorization: Bearer $PAD_TOKEN" -o backup.json.gz https://<domain>/api/backups/<name>
+   pad backups | head -5   # newest first, with the `pad login`; `PAD_URL` and `PAD_TOKEN` override it
+   # the download needs both of these set:
+   curl -sf -H "Authorization: Bearer $PAD_TOKEN" -o backup.json.gz https://<domain>/api/backups/<name>
    ```
 
    With the server down (a lost volume), from the bucket itself, with the keys in its Credentials tab on Railway:

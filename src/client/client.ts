@@ -12,6 +12,7 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
 import { ClientConfig } from "@/config/client";
+import type { Backup } from "@/server/backups";
 import type { ActivityChange, ActivityEntry, RevertResult } from "@/shared/activity";
 import type { ExportArchive, ImportResult } from "@/shared/archive";
 import type { Health } from "@/shared/build";
@@ -342,6 +343,8 @@ const make = Effect.fnUntraced(function* ({
       req<ImportResult>("POST", "/api/import", archive, {}, ARCHIVE_TIMEOUT),
     /** Whether it answers, and the commit it was built from (absent from an older server). */
     health: () => req<Health>("GET", "/api/health"),
+    /** The scheduled backups, newest first; `enabled` is false for a server with no bucket. */
+    backups: () => req<{ enabled: boolean; backups: Backup[] }>("GET", "/api/backups"),
     /** A note's history, newest first. */
     revisions: (id: string, q: { limit?: number | undefined; offset?: number | undefined } = {}) =>
       req<Revision[]>("GET", `${note(id)}/revisions${query(q)}`),
