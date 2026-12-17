@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 
+import { RunningSumPrototype } from "./running-sum";
 import { type PrototypeProps, StarterPrototype } from "./starter";
 
 export type PrototypeEntry = {
@@ -27,6 +28,12 @@ export const PROTOTYPES: readonly PrototypeEntry[] = [
     description:
       "Reference screen built with real shell/ components, Warm Notebook tokens, and sample data.",
     Component: StarterPrototype,
+  },
+  {
+    slug: "running-sum",
+    title: "Running totals",
+    description: "A ledger with a running balance column and a cumulative chart.",
+    Component: RunningSumPrototype,
   },
 ];
 
