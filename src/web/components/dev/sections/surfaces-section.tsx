@@ -13,6 +13,7 @@ import {
   RowMenuButton,
 } from "@/web/components/shell/menu";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
+import { OfflineNotice } from "@/web/components/shell/offline-notice";
 import { PageSection } from "@/web/components/shell/page";
 import { RailBranch, RailMore, RailNote } from "@/web/components/shell/rail-branch";
 import { RailGroup } from "@/web/components/shell/rail-group";
@@ -120,6 +121,7 @@ export function SurfacesSection() {
                 <Loading key={shape} shape={shape} />
               ),
             )}
+            <OfflineNotice />
             <ListMessage className="text-destructive">
               Couldn&apos;t load notes. Check your connection and try again.
             </ListMessage>

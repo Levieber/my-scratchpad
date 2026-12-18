@@ -1,6 +1,8 @@
 import { ListMessage } from "@/web/components/shell/list-message";
+import { OfflineNotice } from "@/web/components/shell/offline-notice";
 import { useOnline } from "@/web/hooks/online.hook";
 import { useSaid } from "@/web/hooks/said.hook";
+import { useUnread } from "@/web/hooks/unread.hook";
 import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
@@ -53,31 +55,38 @@ function piece(shape: Shape, width: string) {
   return <span key={width} className={cn(BAR, shape === "figure" && "h-6", width)} />;
 }
 
-function Shapes({ shape, className }: { shape: Shape; className?: string | undefined }) {
+function Shapes({
+  shape,
+  still = false,
+  className,
+}: {
+  shape: Shape;
+  /** Held where the content would be, with nothing on its way. */
+  still?: boolean;
+  className?: string | undefined;
+}) {
   return (
     <span
       aria-hidden="true"
       data-slot="pad-skeleton"
       data-shape={shape}
-      className={cn("animate-pulse motion-reduce:animate-none", WRAP[shape], className)}
+      className={cn(!still && "animate-pulse motion-reduce:animate-none", WRAP[shape], className)}
     >
       {PIECES[shape].map((width) => piece(shape, width))}
     </span>
   );
 }
 
-/**
- * The shapes alone, for where something else says that it is loading. Nothing while offline, when
- * nothing is on its way.
- */
+/** The shapes alone, for where something else says that it is loading or can't be. */
 export function Skeleton({ shape, className }: { shape: Shape; className?: string }) {
-  return useOnline() ? <Shapes shape={shape} className={className} /> : null;
+  return <Shapes shape={shape} still={!useOnline()} className={className} />;
 }
 
 /**
  * In the place of what the server hasn't answered for yet: its `shape`, or the words where no shape
- * fits, said to a screen reader either way. Offline, it says in words that this was never read here,
- * unless what loads is the app's own `code`, which is no read of anything.
+ * fits, said to a screen reader either way. Offline the shape holds still under a warning that this
+ * was never read here: the screen's one (`Page`), or its own where there is none. What loads the
+ * app's own `code` is no read of anything, so it never says offline.
  */
 export function Loading({
   shape,
@@ -93,26 +102,32 @@ export function Loading({
 }) {
   const online = useOnline() || code;
   const said = useSaid(online ? label : t.common.offlineUnread);
-  const inWords = !shape || !online;
+  // The rail stands beside whatever screen is open, which says its own.
+  const unread = !online && shape !== undefined && shape !== "rail";
+  const covered = useUnread(unread);
+  const placed = cn(shape === "figure" ? "inline-block" : "block", className);
+  if (unread)
+    return (
+      <span className={placed}>
+        {/* A figure has no room for a card; what it stands in has one. */}
+        {!covered && shape !== "figure" && <OfflineNotice />}
+        <Shapes shape={shape} still />
+      </span>
+    );
   // One element whatever it shows: a live region swapped for another would arrive filled.
   return (
     <ListMessage
       render={<output />}
-      className={cn(
-        shape === "figure" && online ? "inline-block" : "block",
-        // The words sit where the shapes would, flush; the rail's keep its entries' inset.
-        shape && "p-0",
-        shape === "rail" && inWords && "px-2 py-1",
-        className,
-      )}
+      // The shapes and their words sit flush.
+      className={cn(placed, shape && "p-0")}
     >
-      {inWords ? (
-        said
-      ) : (
+      {shape ? (
         <>
           <span className="sr-only">{said}</span>
-          <Shapes shape={shape} />
+          <Shapes shape={shape} still={!online} />
         </>
+      ) : (
+        said
       )}
     </ListMessage>
   );

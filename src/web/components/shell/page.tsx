@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useId, useRef } from "react";
 import { Button } from "@/web/components/shell/button";
 import { Hint } from "@/web/components/shell/hint";
 import { Menu, MenuContent, MenuItem, MoreActionsTrigger } from "@/web/components/shell/menu";
+import { UnreadScope } from "@/web/components/shell/offline-notice";
 import { SectionLabel } from "@/web/components/shell/section-label";
 import { useKeptPlace } from "@/web/hooks/kept-place.hook";
 import { ariaKeysOf } from "@/web/lib/keys";
@@ -67,7 +68,7 @@ export function Page({
           className,
         )}
       >
-        {children}
+        <UnreadScope>{children}</UnreadScope>
       </div>
     </main>
   );

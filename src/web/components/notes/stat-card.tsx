@@ -37,13 +37,7 @@ function StatBody({
           </span>
         )}
       </div>
-      <span
-        className={cn(
-          "shrink-0 text-2xl font-bold text-foreground tabular-nums wide:order-2",
-          // Offline it is a sentence here, which would leave the label no room on a phone.
-          count === undefined && "max-w-1/2 wide:max-w-none",
-        )}
-      >
+      <span className="shrink-0 text-2xl font-bold text-foreground tabular-nums wide:order-2">
         {formatted}
       </span>
     </>

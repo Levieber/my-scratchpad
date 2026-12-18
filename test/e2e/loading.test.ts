@@ -62,7 +62,10 @@ const loadingIn = (page: Page, within = page.locator("body")) =>
 /** The placeholder shapes standing in for content, inside `within`. */
 const shapes = (within: Locator) => within.locator("[data-slot=pad-skeleton]").first();
 
-const OFFLINE = "Offline: this hasn’t been read on this device yet.";
+const OFFLINE = "Some of this screen hasn’t been read on this device yet.";
+
+/** The one warning a screen gives for everything on it that was never read. */
+const warnings = (page: Page) => page.locator("[data-slot=pad-offline-notice]");
 
 const notes = (page: Page) => page.getByRole("navigation", { name: "Notes" });
 
@@ -210,7 +213,7 @@ describeE2E("loading", () => {
     await page.goto("/notes", { waitUntil: "networkidle" });
     await context.setOffline(true);
     await page.getByRole("combobox", { name: /Search/ }).fill("zzz");
-    await notes(page).getByRole("status").filter({ hasText: OFFLINE }).waitFor();
+    await warnings(page).filter({ hasText: OFFLINE }).waitFor();
     expect(await notes(page).getByText("No matches.").count()).toBe(0);
     await context.setOffline(false);
   });
@@ -236,16 +239,15 @@ describeE2E("loading", () => {
       const page = await context.newPage();
       await page.goto(path);
       const main = page.locator("main");
-      await main.getByRole("status").filter({ hasText: OFFLINE }).first().waitFor();
-      await eventually(async () => expect(await shapes(main).count()).toBe(0));
+      await warnings(page).filter({ hasText: OFFLINE }).waitFor();
+      expect(await warnings(page).count()).toBe(1);
+      // Where the content would be, held still: nothing is on its way.
+      await shapes(main).waitFor();
+      expect(await main.locator("[data-slot=pad-skeleton].animate-pulse").count()).toBe(0);
       expect(await claims(page)).toEqual([]);
       // Back online, the next poll brings the answer.
       await context.unroute("**/api/**");
-      await eventually(
-        async () =>
-          expect(await main.getByRole("status").filter({ hasText: OFFLINE }).count()).toBe(0),
-        10_000,
-      );
+      await eventually(async () => expect(await warnings(page).count()).toBe(0), 10_000);
     });
 
   test("a board gives no zeros for a new search while the last one had no column to show", async () => {
@@ -297,7 +299,8 @@ describeE2E("loading", () => {
     await context.route("**/api/**", (route) => route.abort());
     await openNote(page, "Counted");
     const card = page.locator("[data-slot=pad-stat]");
-    await card.getByRole("status").filter({ hasText: OFFLINE }).waitFor();
+    await warnings(page).waitFor();
+    await card.locator("[data-slot=pad-skeleton]").waitFor();
     const label = await card.getByText("Open questions").boundingBox();
     expect(label?.width).toBeGreaterThan(100);
   });
@@ -314,7 +317,7 @@ describeE2E("loading", () => {
       .getByRole("radio", { name: "Table" })
       .click();
     await loadingIn(page, notes(page)).waitFor();
-    expect(await notes(page).getByText(OFFLINE).count()).toBe(0);
+    expect(await warnings(page).count()).toBe(0);
   });
 
   test("a table says it is loading while its code does", async () => {
@@ -387,6 +390,18 @@ describeE2E("loading after signing in", () => {
     const devices = page.getByRole("region", { name: "Signed-in devices" });
     await eventually(() => expect(refused).toBeGreaterThan(2), 15_000);
     await eventually(async () => expect(await devices.count()).toBe(0), 10_000);
+  });
+
+  test("signed-in devices stay on the screen when they can't be read offline", async () => {
+    const context = await app.context();
+    const page = await context.newPage();
+    await page.goto("/");
+    await signedIn(page);
+    await context.route("**/api/**", (route) => route.abort());
+    await page.goto("/settings");
+    await warnings(page).waitFor();
+    const devices = page.getByRole("region", { name: "Signed-in devices" });
+    await devices.locator("[data-slot=pad-skeleton]").waitFor();
   });
 
   test("a revoked session's reads never say there is nothing before the sign-in screen", async () => {

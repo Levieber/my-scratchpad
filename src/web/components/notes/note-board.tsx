@@ -129,7 +129,7 @@ export function NoteBoard({ listed }: { listed: Listed }) {
               below={
                 <>
                   {!listed.answered && c.shown.length === 0 && (
-                    <Skeleton shape="cards" className="mt-2" />
+                    <Skeleton shape="cards" className="mt-2 min-h-0 overflow-hidden" />
                   )}
                   <GroupMore group={c} groupBy={g.groupBy} className="mt-2" />
                 </>

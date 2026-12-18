@@ -147,6 +147,9 @@ export const web: typeof en = {
     },
   },
   shell: {
+    offlineTitle: "Você está sem conexão",
+    offlineBody:
+      "Parte desta tela ainda não foi lida neste dispositivo. Ela carrega quando a conexão voltar.",
     workspace: "Área de trabalho",
     workspaceNavigation: "Navegação da área de trabalho",
     openNavigation: "Abrir a navegação",

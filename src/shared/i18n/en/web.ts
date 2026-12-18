@@ -147,6 +147,9 @@ export const web = {
     },
   },
   shell: {
+    offlineTitle: "You’re offline",
+    offlineBody:
+      "Some of this screen hasn’t been read on this device yet. It loads when you’re back online.",
     workspace: "Workspace",
     workspaceNavigation: "Workspace navigation",
     openNavigation: "Open navigation",

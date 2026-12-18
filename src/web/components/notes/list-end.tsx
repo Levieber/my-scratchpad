@@ -6,6 +6,7 @@ import { Loading, type Shape } from "@/web/components/shell/loading";
 import type { Listed } from "@/web/hooks/listed.hook";
 import { useOnline } from "@/web/hooks/online.hook";
 import { useSaid } from "@/web/hooks/said.hook";
+import { useUnread } from "@/web/hooks/unread.hook";
 import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
@@ -33,7 +34,10 @@ export function ListEnd({
   const empty = rest.length === 0 && top.length === 0;
   const first = standIn !== undefined && loading && empty;
   const loadingWords = online ? t.common.loading : t.common.offlineUnread;
-  const said = useSaid(loading && !first ? loadingWords : "");
+  // A board's and a table's placeholders are their own, so the screen's warning is asked for here.
+  const unread = !online && loading && empty && standIn === undefined;
+  const warned = useUnread(unread) && unread;
+  const said = useSaid(loading && !first && !warned ? loadingWords : "");
   useEffect(() => {
     const el = more.current;
     if (pressed || !canLoadMore || loading || !el) return undefined;
