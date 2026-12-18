@@ -91,7 +91,7 @@ describeE2E("stale notes while a new answer loads", () => {
     await page.evaluate(() => {
       const seen: string[] = [];
       (window as unknown as { phases: string[] }).phases = seen;
-      const bar = document.querySelector("[data-slot=pad-stale-bar]")!;
+      const bar = document.querySelector("main [data-slot=pad-stale-bar]")!;
       seen.push(bar.getAttribute("data-phase")!);
       new MutationObserver(() => seen.push(bar.getAttribute("data-phase")!)).observe(bar, {
         attributes: true,

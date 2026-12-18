@@ -15,11 +15,15 @@ import { missingNote } from "@/web/lib/missing-note";
 export function MissingNoteNotice() {
   const shown = useStore(missingNote);
   const { route, popSeq } = useRouterState();
-  const seen = useRef(popSeq);
+  const seen = useRef({ popSeq, note: route.note });
 
+  // Only a change clears it: this mounts after the failed fetch when the note was a cold load,
+  // while the address still names the note.
   useEffect(() => {
-    if (seen.current !== popSeq || route.note) missingNote.set(false);
-    seen.current = popSeq;
+    const before = seen.current;
+    if (before.popSeq !== popSeq || (route.note && route.note !== before.note))
+      missingNote.set(false);
+    seen.current = { popSeq, note: route.note };
   }, [route.note, popSeq]);
   // Leaving the notes ends it too, so it isn't waiting on coming back.
   useEffect(() => () => missingNote.set(false), []);
