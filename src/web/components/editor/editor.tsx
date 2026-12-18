@@ -8,12 +8,14 @@ import { NoteEditor } from "@/web/components/editor/note-editor";
 import { NoteProperties } from "@/web/components/editor/note-properties";
 import { NoteSchedule } from "@/web/components/editor/note-schedule";
 import { RenameLinksBanner } from "@/web/components/editor/rename-links-banner";
+import { FailedNotice } from "@/web/components/shell/failed-notice";
 import { Loading } from "@/web/components/shell/loading";
 import { GUTTER, WIDTH } from "@/web/components/shell/page";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/web/components/shell/tabs";
 import { Input } from "@/web/components/shell/text-input";
 import { useConflictResolution } from "@/web/hooks/conflict.hook";
 import { useEditor, useLiveOpenNote } from "@/web/hooks/editor.hook";
+import { useUnreadCause } from "@/web/hooks/unread-cause.hook";
 import { saveLabel } from "@/web/lib/draft";
 import type { EditorMode } from "@/web/lib/editor-session";
 import { t } from "@/web/lib/lang";
@@ -63,6 +65,7 @@ export function Editor() {
 function NoteForm() {
   const { draft, current, saveState, saveError, mode, external, titleConflict } = useEditor();
   const conflicts = useConflictResolution(draft.body, current?.id);
+  const failed = useUnreadCause() === "failed";
   const showConflictFooter =
     conflicts.count > 0 && saveState !== "saving" && saveState !== "error" && saveState !== "local";
   return (
@@ -81,6 +84,8 @@ function NoteForm() {
           onDismissTitle={session.dismissTitleConflict}
         />
         <RenameLinksBanner />
+        {/* The note is the whole screen, with no Page: it tells a read that failed behind it. */}
+        {failed && <FailedNotice />}
         <div
           data-slot="pad-note-sheet"
           className="flex min-h-0 flex-1 flex-col rounded-lg border border-border bg-card"

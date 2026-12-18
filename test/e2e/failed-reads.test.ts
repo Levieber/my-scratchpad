@@ -141,6 +141,27 @@ describeE2E("failed reads", () => {
     expect(await page.getByText("Kept on screen").count()).toBeGreaterThan(0);
   }, 45_000);
 
+  for (const width of [390, 1280])
+    test(`a note on the whole screen at ${width} px tells a failed refresh once, in Read and Write`, async () => {
+      const note = await app.api.create({
+        title: "Alone",
+        body: '# Alone\n\nWords that stay.\n\n```pad-stat\nlabel = "Open"\nquery = "#open"\n```',
+      });
+      const context = await app.context(width);
+      const page = await context.newPage();
+      await page.goto(`/notes?note=${note.id}`);
+      await page.getByText("Words that stay.").first().waitFor();
+      const heal = await failing(context);
+      await notice(page).first().waitFor({ timeout: 20_000 });
+      expect(await notice(page).count()).toBe(1);
+      expect(await page.getByText("Words that stay.").count()).toBeGreaterThan(0);
+      await page.getByRole("tab", { name: "Write" }).click();
+      expect(await notice(page).count()).toBe(1);
+      await heal();
+      await eventually(async () => expect(await notice(page).count()).toBe(0), 20_000);
+      expect(await page.getByRole("textbox").count()).toBeGreaterThan(0);
+    }, 60_000);
+
   test("a server without a token warns in Settings instead of leaving devices out", async () => {
     const page = await app.open(1280, "/settings");
     const devices = page.getByRole("region", { name: "Signed-in devices" });

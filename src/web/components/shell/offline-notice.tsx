@@ -25,15 +25,25 @@ export const ReadNotice = () =>
 
 /**
  * A screen, or a note's text, that warns once, at its top, however many of its parts are unread.
- * With `stale`, also while a read has failed behind content that stays on screen (a `Page`, not a
- * note beside it: one notice for the screen).
+ * With `stale`, also while a read has failed behind content that stays on screen: set by what is
+ * the whole screen (a `Page`, a note). With `inner`, a part of a screen that has its own: a
+ * failure is that one's to tell, so it is not told twice.
  */
-export function UnreadScope({ children, stale = false }: { children: ReactNode; stale?: boolean }) {
+export function UnreadScope({
+  children,
+  stale = false,
+  inner = false,
+}: {
+  children: ReactNode;
+  stale?: boolean;
+  inner?: boolean;
+}) {
   const [unread] = useState(() => new Store(0));
   const cause = useUnreadCause();
   return (
     <Unread value={unread}>
-      {(useStore(unread) > 0 || (stale && cause === "failed")) && <ReadNotice />}
+      {((useStore(unread) > 0 && !(inner && cause === "failed")) ||
+        (stale && cause === "failed")) && <ReadNotice />}
       {children}
     </Unread>
   );
