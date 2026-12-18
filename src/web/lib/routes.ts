@@ -1,8 +1,9 @@
 // The PWA's addresses, read and built in one place: the page (shared/pages.ts) and, on the notes,
-// what they show: `?view=…&q=…&layout=…&space=…&note=…`. A link or a reload reopens the same view
-// from them, shown the same way and kept to the same Space.
+// what they show: `/notes/<id>?view=…&q=…&layout=…&space=…` (the open note is the path, the list
+// it came from a query). A link or a reload reopens the same view from them, shown the same way
+// and kept to the same Space.
 // Measured against TanStack Router (+28 KB gz, about a fifth of the app): this is all it needed.
-import { type Page, pageOf, PAGES } from "@/shared/pages";
+import { type Page, noteIdOf, notePath, pageOf, PAGES } from "@/shared/pages";
 import { readNoteSort } from "@/shared/sorting";
 
 export type Route = {
@@ -25,7 +26,9 @@ const none = { q: "", layout: null, note: null, view: null, space: null, sort: n
 
 /**
  * What an address says. Notes parameters live on `/notes`, and legacy/direct links on `/`
- * (`/?note=…`, `/?q=…`, `/?view=…`, `/?layout=…`) route to `notes` so bookmarks keep working.
+ * (`/?note=…`, `/?q=…`, `/?view=…`, `/?layout=…`) route to `notes` so bookmarks keep working; so
+ * does `?note=…` on `/notes`, the open note's address before it had a path of its own (`/notes/<id>`,
+ * which wins where both are written).
  * Other pages ignore query parameters.
  */
 export function routeOf({ pathname, search }: { pathname: string; search: string }): Route {
@@ -34,7 +37,7 @@ export function routeOf({ pathname, search }: { pathname: string; search: string
   const p = new URLSearchParams(search);
   const q = p.get("q") ?? "";
   const layout = p.get("layout") || null;
-  const note = p.get("note") || null;
+  const note = noteIdOf(pathname) ?? (p.get("note") || null);
   const view = p.get("view") || null;
   const space = p.get("space") || null;
   const sortText = p.get("sort");
@@ -54,9 +57,9 @@ export function hrefOf(route: Pick<Route, "page"> & Partial<Route>): string {
   if (route.layout) p.set("layout", route.layout);
   if (route.space) p.set("space", route.space);
   if (route.sort) p.set("sort", route.sort);
-  if (route.note) p.set("note", route.note);
+  const path = route.note ? notePath(route.note) : PAGES.notes;
   const search = p.toString();
-  return search ? `${PAGES.notes}?${search}` : PAGES.notes;
+  return search ? `${path}?${search}` : path;
 }
 
 /**

@@ -13,17 +13,43 @@ export const PAGES = {
 
 export type Page = keyof typeof PAGES;
 
-export const pageOf = (pathname: string): Page =>
-  (Object.keys(PAGES) as Page[]).find((p) => PAGES[p] === (pathname.replace(/\/+$/, "") || "/")) ??
-  "home";
+/**
+ * A note's address, on the notes page: `/notes/<id>`. The notes list's own parameters (search,
+ * view, layout, Space, sort) stay a query beside it. As Bun's routes write a parameter.
+ */
+export const NOTE_PAGE = "/notes/:id";
+
+export const notePath = (id: string) => NOTE_PAGE.replace(":id", encodeURIComponent(id));
 
 /**
- * Whether the address is one the app answers: a page of its own or a shared note's. Anything else
- * is a place that doesn't exist, which the app says in a page of its own (web/main.tsx) without
- * asking the server anything.
+ * The id an open note's address carries, as written; null for any other address. Not checked
+ * here: an id that names no note is told so by the page it opens (a note that isn't there).
+ */
+export function noteIdOf(pathname: string): string | null {
+  const id = /^\/notes\/([^/]+)\/?$/.exec(pathname)?.[1];
+  if (id === undefined) return null;
+  try {
+    return decodeURIComponent(id);
+  } catch {
+    return id;
+  }
+}
+
+export const pageOf = (pathname: string): Page =>
+  noteIdOf(pathname) !== null
+    ? "notes"
+    : ((Object.keys(PAGES) as Page[]).find(
+        (p) => PAGES[p] === (pathname.replace(/\/+$/, "") || "/"),
+      ) ?? "home");
+
+/**
+ * Whether the address is one the app answers: a page of its own, an open note's, or a shared
+ * note's. Anything else is a place that doesn't exist, which the app says in a page of its own
+ * (web/main.tsx) without asking the server anything.
  */
 export const isAppAddress = (pathname: string) =>
   Object.values(PAGES).includes((pathname.replace(/\/+$/, "") || "/") as (typeof PAGES)[Page]) ||
+  noteIdOf(pathname) !== null ||
   shareTokenOf(pathname) !== null;
 
 /**

@@ -153,7 +153,7 @@ describeE2E("Home and Spaces hub", () => {
     await spacesSection.getByRole("link", { name: "Blog" }).click();
     await page.getByPlaceholder("Title").waitFor();
     expect(await page.getByPlaceholder("Title").inputValue()).toBe("Blog");
-    expect(new URL(page.url()).searchParams.get("note")).toBe(blog.id);
+    expect(new URL(page.url()).pathname).toBe(`/notes/${blog.id}`);
 
     // Clicking a Recent row opens that note.
     await rail(page).getByRole("link", { name: "Home", exact: true }).click();

@@ -22,8 +22,10 @@ describe("routes", () => {
       note: "abc12345",
     };
     expect(at("/notes?q=%23work%20-%23log&layout=table&note=abc12345")).toEqual(route);
+    expect(at("/notes/abc12345?q=%23work%20-%23log&layout=table")).toEqual(route);
     expect(at("/?q=%23work%20-%23log&layout=table&note=abc12345")).toEqual(route);
     expect(at("/?note=abc12345")).toEqual({ page: "notes", ...empty, note: "abc12345" });
+    expect(at("/notes/abc12345")).toEqual({ page: "notes", ...empty, note: "abc12345" });
     expect(at("/?view=Tasks")).toEqual({ page: "notes", ...empty, view: "Tasks" });
     expect(at("/?layout=board")).toEqual({ page: "notes", ...empty, layout: "board" });
   });
@@ -40,6 +42,15 @@ describe("routes", () => {
     expect(
       hrefOf({ page: "notes", ...empty, view: "Tasks", layout: "sections", space: "launch01" }),
     ).toBe("/notes?view=Tasks&layout=sections&space=launch01");
+  });
+
+  test("an open note is the path: the list's parameters stay in the query, and the path wins over an older ?note=", () => {
+    expect(hrefOf({ page: "notes", ...empty, note: "abc12345" })).toBe("/notes/abc12345");
+    expect(
+      hrefOf({ page: "notes", ...empty, note: "abc12345", view: "Tasks", layout: "board" }),
+    ).toBe("/notes/abc12345?view=Tasks&layout=board");
+    expect(at("/notes/new?note=old")).toEqual({ page: "notes", ...empty, note: "new" });
+    expect(hrefOf({ page: "notes", ...empty, note: "a b/c" })).toBe("/notes/a%20b%2Fc");
   });
 
   test("another page has no parameters", () => {
@@ -67,6 +78,7 @@ describe("routes", () => {
         note: "a_b-c123",
       },
       { page: "notes", ...empty, note: "only-a-note" },
+      { page: "notes", ...empty, note: "a b/c?d#e" },
       { page: "notes", ...empty, view: "Tasks" },
       { page: "notes", ...empty, view: "Tasks", layout: "board", space: "none" },
       { page: "shared", ...empty },

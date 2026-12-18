@@ -6,6 +6,9 @@ import { expect } from "bun:test";
 import { describeE2E, eventually, rail, railViews, row, test, useApp } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
+/** The id of the note the address opens: its path (`/notes/<id>`), null on any other. */
+const noteAt = (page: Page) => /^\/notes\/([^/]+)$/.exec(new URL(page.url()).pathname)?.[1] ?? null;
+
 type HistoryEvent = { kind: "push" | "replace" | "pop"; href: string };
 
 /** Instruments `history.pushState` / `replaceState` and `popstate` on a page before navigation. */
@@ -86,7 +89,7 @@ describeE2E("browser Back and Forward navigation", () => {
       expect(await page.getByPlaceholder("Title").inputValue()).toBe("Note A"),
     );
     const noteAHref = pathAndSearch(page);
-    expect(new URL(page.url()).searchParams.get("note")).toBe(noteA.id);
+    expect(noteAt(page)).toBe(noteA.id);
     expect(new URL(page.url()).searchParams.get("view")).toBe("Tasks");
 
     // Note A -> Note B via [[Note B]] link
@@ -95,7 +98,7 @@ describeE2E("browser Back and Forward navigation", () => {
       expect(await page.getByPlaceholder("Title").inputValue()).toBe("Note B"),
     );
     const noteBHref = pathAndSearch(page);
-    expect(new URL(page.url()).searchParams.get("note")).toBe(noteB.id);
+    expect(noteAt(page)).toBe(noteB.id);
 
     // Note B -> Back to list (pushes list entry)
     await page.getByRole("button", { name: "Back to list" }).click();
@@ -199,7 +202,7 @@ describeE2E("browser Back and Forward navigation", () => {
     await eventually(async () =>
       expect(await page.getByPlaceholder("Title").inputValue()).toBe("Project Alpha"),
     );
-    expect(new URL(page.url()).searchParams.get("note")).toBe(space.id);
+    expect(noteAt(page)).toBe(space.id);
     expect((await historyLog(page)).filter((e) => e.kind === "push").length).toBe(1);
 
     await page.goBack();
@@ -320,14 +323,14 @@ describeE2E("browser Back and Forward navigation", () => {
     await eventually(async () =>
       expect(await page.getByPlaceholder("Title").inputValue()).toBe("Alpha Beta Note"),
     );
-    expect(new URL(page.url()).searchParams.get("note")).toBe(target.id);
+    expect(noteAt(page)).toBe(target.id);
 
     await page.goBack();
     await page.locator("nav[aria-label=Notes][data-layout=grid]").waitFor();
     expect(await search.inputValue()).toBe("Alpha Beta");
     expect(new URL(page.url()).searchParams.get("q")).toBe("Alpha Beta");
     expect(new URL(page.url()).searchParams.get("layout")).toBe("grid");
-    expect(new URL(page.url()).searchParams.get("note")).toBeNull();
+    expect(noteAt(page)).toBeNull();
 
     // Typing in rail search while inside a note pushes once to leave the note, then replaces in place.
     await page.goForward();

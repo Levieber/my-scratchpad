@@ -88,8 +88,10 @@ class FakeHistory implements HistoryPort {
 /** Independent route parser for the law's oracle (does not import `src/web/lib/routes.ts`). */
 function parseHref(href: string) {
   const url = new URL(href, "https://pad.test");
+  // An open note is the path (`/notes/<id>`); the query form is what older links wrote.
+  const pathNote = /^\/notes\/([^/]+)\/?$/.exec(url.pathname)?.[1];
   const page: Page =
-    url.pathname === "/notes"
+    url.pathname === "/notes" || pathNote
       ? "notes"
       : url.pathname === "/agents"
         ? "agents"
@@ -104,7 +106,7 @@ function parseHref(href: string) {
     return { page, q: "", layout: null, note: null, view: null, space: null, sort: null };
   const q = url.searchParams.get("q") ?? "";
   const layout = url.searchParams.get("layout") || null;
-  const note = url.searchParams.get("note") || null;
+  const note = pathNote ? decodeURIComponent(pathNote) : url.searchParams.get("note") || null;
   const view = url.searchParams.get("view") || null;
   const space = url.searchParams.get("space") || null;
   const sort = url.searchParams.get("sort") || null;
@@ -137,6 +139,9 @@ law(
         "/notes?q=%23task&layout=board",
         "/notes?view=Tasks&layout=sections&space=s1",
         "/?note=n1",
+        "/notes?note=n1&layout=board",
+        "/notes/n1",
+        "/notes/n1?q=%23task&layout=board",
         "/settings",
       ),
       ops: fc.array(opArb, { maxLength: 35 }),
@@ -149,6 +154,7 @@ law(
       "popped-forward",
       "off-notes-replace-ignored",
       "legacy-initial",
+      "note-address-initial",
       "view-kept-by-note",
       "view-popped-to",
     ],
@@ -210,6 +216,14 @@ law(
         },
       },
       {
+        name: "a note's own address opens the note, and closing it returns to the list it came from",
+        enters: ["note-address-initial"],
+        input: {
+          initial: "/notes/n1?q=%23task&layout=board",
+          ops: [{ type: "closeNote" }, { type: "back" }],
+        },
+      },
+      {
         name: "legacy /?note= initial URL routes to notes and navigates cleanly",
         enters: ["legacy-initial"],
         input: {
@@ -220,7 +234,8 @@ law(
     ],
     seeds: [42, 148, 2026],
     check: ({ initial, ops }, reach) => {
-      if (initial.startsWith("/?")) reach("legacy-initial");
+      if (initial.startsWith("/?") || initial.includes("note=")) reach("legacy-initial");
+      if (initial.startsWith("/notes/")) reach("note-address-initial");
       const fake = new FakeHistory(initial);
       const router = new Router(fake);
       const fallback = "list";

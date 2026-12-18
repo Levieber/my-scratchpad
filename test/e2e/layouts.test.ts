@@ -134,7 +134,7 @@ describeE2E("layouts", () => {
     await shownAs(page, "table");
     await page.getByRole("table").getByRole("button", { name: "Linked", exact: true }).click();
     await page.getByPlaceholder("Title").waitFor();
-    await eventually(() => expect(new URL(page.url()).searchParams.get("note")).toBeTruthy());
+    await eventually(() => expect(new URL(page.url()).pathname).toMatch(/^\/notes\/[^/]+$/));
     const url = page.url();
     expect(Object.fromEntries(new URL(url).searchParams)).toMatchObject({
       q: "#linked",
