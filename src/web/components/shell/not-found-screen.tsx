@@ -1,9 +1,8 @@
-import { SearchXIcon } from "lucide-react";
-import { useEffect } from "react";
+import { ArrowLeftIcon } from "lucide-react";
 
 import { isAppAddress } from "@/shared/pages";
 import { Button } from "@/web/components/shell/button";
-import { APP } from "@/web/components/shell/page";
+import { StatusScreen } from "@/web/components/shell/status-screen";
 import { t } from "@/web/lib/lang";
 
 /** Whether the page before this one is a page of the app, so Back leads somewhere in it. */
@@ -18,30 +17,24 @@ export function cameFromApp() {
  * shows signed out and offline alike. Home leads to the sign-in screen when there is no session.
  */
 export function NotFoundScreen() {
-  useEffect(() => {
-    document.title = `${t.shell.notFoundTitle} · ${APP}`;
-  }, []);
   return (
-    <div
-      data-slot="pad-not-found"
-      className="flex h-dvh items-center justify-center overflow-y-auto p-4 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
-    >
-      <main className="flex w-full max-w-sm flex-col items-center gap-4 text-center">
-        <SearchXIcon aria-hidden className="size-6 text-muted-foreground" />
-        <div className="flex flex-col gap-1.5">
-          <h1 className="text-title font-bold text-balance">{t.shell.notFoundTitle}</h1>
-          <p className="text-sm text-pretty text-muted-foreground">{t.shell.notFoundBody}</p>
-        </div>
-        <div className="flex flex-wrap justify-center gap-2">
+    <StatusScreen
+      slot="pad-not-found"
+      title={t.shell.notFoundTitle}
+      body={t.shell.notFoundBody}
+      glyph="404"
+      actions={
+        <>
           {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label -- Button's children are the link's text */}
           <Button render={<a href="/" />}>{t.shell.goHome}</Button>
           {cameFromApp() && (
-            <Button variant="outline" onClick={() => history.back()}>
+            <Button variant="ghost" onClick={() => history.back()}>
+              <ArrowLeftIcon aria-hidden />
               {t.shell.goBack}
             </Button>
           )}
-        </div>
-      </main>
-    </div>
+        </>
+      }
+    />
   );
 }

@@ -324,7 +324,14 @@ describe("a prebuilt PWA", () => {
     expect(res.status).toBe(404);
     expect(res.headers.get("content-type")).toContain("text/html");
     expect(res.headers.get("content-security-policy")).toBe(contentSecurityPolicy(false));
-    expect(await res.text()).toContain('name="pad-auth"');
+    const html = await res.text();
+    expect(html).toContain('name="pad-auth"');
+    // Named and kept out of search results before any script runs.
+    expect(html).toContain("<title>Page not found · Scratchpad</title>");
+    expect(html).toContain('<meta name="robots" content="noindex">');
+    // A real page is untouched.
+    const home = await (await fetchPrebuilt("/notes")).text();
+    expect(home).not.toContain("noindex");
   });
 
   test("an unknown path under /api, or one asked for by a client, stays JSON", async () => {

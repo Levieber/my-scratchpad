@@ -136,6 +136,29 @@ const scenario: Scenario<Busy> = {
           await page.getByRole("figure").first().waitFor();
         },
       }),
+      // The notices that stand over a busy list: a note the address names that is gone, and an
+      // error nothing caught.
+      ...at([390, 1280], {
+        name: "notes-missing-note",
+        path: "/notes?note=no-such-note",
+        act: async (page) => {
+          await page.locator("[data-slot=pad-missing-note]").waitFor();
+          await notes(page).getByText(deep.title).first().waitFor();
+        },
+      }),
+      ...at([390, 1280], {
+        name: "notes-uncaught",
+        path: "/notes",
+        act: async (page) => {
+          await notes(page).getByText(deep.title).first().waitFor();
+          await page.evaluate(() =>
+            setTimeout(() => {
+              throw new Error("outside rendering");
+            }),
+          );
+          await page.locator("[data-slot=pad-uncaught-notice]").waitFor();
+        },
+      }),
     ];
   },
 };

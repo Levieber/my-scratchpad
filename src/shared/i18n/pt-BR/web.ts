@@ -166,7 +166,8 @@ export const web: typeof en = {
     uncaughtBody:
       "Um erro interrompeu parte do app. Se ele não funcionar como deveria, recarregue.",
     notFoundTitle: "Página não encontrada",
-    notFoundBody: "Não há nada neste endereço.",
+    notFoundBody: "Desculpe, a página que você procura não existe ou foi movida.",
+    crashGlyph: "Ops!",
     goHome: "Início",
     goBack: "Voltar",
     missingNoteTitle: "Nota não encontrada",

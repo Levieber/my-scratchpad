@@ -18,7 +18,7 @@ const SAME_EVERYWHERE: Record<string, string[]> = {
   "src/web/lib/keys.ts": ["Ctrl", "Control", "Mod", "Meta"],
   // Names of things.
   "src/web/components/settings/about-section.tsx": ["Bun", "llms.txt"],
-  "src/web/components/shell/page.tsx": ["Scratchpad"],
+  "src/web/lib/app-name.ts": ["Scratchpad"],
   "src/web/lib/device.ts": [
     "Edge",
     "Opera",

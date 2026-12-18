@@ -6,11 +6,10 @@ import { Menu, MenuContent, MenuItem, MoreActionsTrigger } from "@/web/component
 import { UnreadScope } from "@/web/components/shell/offline-notice";
 import { SectionLabel } from "@/web/components/shell/section-label";
 import { useKeptPlace } from "@/web/hooks/kept-place.hook";
+import { useTitle } from "@/web/hooks/title.hook";
 import { ariaKeysOf } from "@/web/lib/keys";
 import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
-
-export const APP = "Scratchpad";
 
 // How wide a page's column grows: a reading sheet (standalone shared page, 960 px), a compact
 // list, or the full canvas beside the rail (notes in every layout, the note editor, History,
@@ -111,15 +110,7 @@ export function PageHeader({
   onAction?: (value: string) => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    // Always after the app's own name (index.html's <title>), never after another page's, and
-    // taken back only while it is still this page's.
-    const mine = `${title} · ${APP}`;
-    document.title = mine;
-    return () => {
-      if (document.title === mine) document.title = APP;
-    };
-  }, [title]);
+  useTitle(title);
   // A page that arrives because the person is typing (the rail's search brings the notes back)
   // leaves the field its focus, or the next key would be lost.
   useEffect(() => {
