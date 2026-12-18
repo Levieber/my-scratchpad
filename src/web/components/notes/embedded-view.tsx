@@ -7,7 +7,12 @@ import { NoteLayout } from "@/web/components/notes/note-layout";
 import { SortPicker } from "@/web/components/notes/sort-picker";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { Loading } from "@/web/components/shell/loading";
-import { PageBusy } from "@/web/components/shell/loading-bar";
+import {
+  LoadingSeam,
+  PageBusy,
+  useLoadingPhase,
+  usePageBusyCounter,
+} from "@/web/components/shell/loading-bar";
 import { QuietButton } from "@/web/components/shell/quiet";
 import { closeNote } from "@/web/hooks/editor.hook";
 import { useEmbedListed } from "@/web/hooks/listed.hook";
@@ -40,11 +45,8 @@ export function EmbeddedView({ embed, nested = false }: { embed: Embed; nested?:
         !nested && "my-3",
       )}
     >
-      {/* Its waits are its own, not the page's. */}
       {query !== undefined ? (
-        <PageBusy value={null}>
-          <Shown embed={embed} query={query} view={view} />
-        </PageBusy>
+        <Shown embed={embed} query={query} view={view} />
       ) : answered ? (
         <ListMessage className="p-1">{t.notes.noSavedView(embed.view ?? "")}</ListMessage>
       ) : (
@@ -76,8 +78,11 @@ function Shown({
   );
   const { filter } = useSearch();
   const wide = useWide();
+  // Its waits are its own, not the page's: its bar runs along the line under its header.
+  const { busy, report } = usePageBusyCounter();
+  const phase = useLoadingPhase(busy);
   return (
-    <>
+    <PageBusy value={report}>
       <header className="flex items-center gap-2 border-b border-border px-3 py-1.5">
         <h3
           className={cn(
@@ -98,6 +103,7 @@ function Shown({
           {t.notes.openAsSearch}
         </QuietButton>
       </header>
+      <LoadingSeam phase={phase} />
       <div className="p-2">
         <NoteLayout
           layout={shownLayout(embed.layout ?? view?.layout ?? null).layout}
@@ -116,6 +122,6 @@ function Shown({
           }}
         />
       </div>
-    </>
+    </PageBusy>
   );
 }

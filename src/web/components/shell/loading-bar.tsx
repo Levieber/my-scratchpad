@@ -51,6 +51,18 @@ export function LoadingBar({ phase, className }: { phase: Phase; className?: str
 }
 
 /**
+ * Where a bar sits between a header and its body: a box of no height, with the bar on the line
+ * the header ends with. Over no content, and taking no room.
+ */
+export function LoadingSeam({ phase }: { phase: Phase }) {
+  return (
+    <div aria-hidden="true" className="relative z-10 h-0 flex-none">
+      <LoadingBar phase={phase} className="-top-px" />
+    </div>
+  );
+}
+
+/**
  * The words for a wait over what is dimmed. There only while a wait is (so its words are on no
  * screen otherwise); it waits a moment to show, so an answer that comes at once is only the bar,
  * and fades out as the answer arrives. It never takes a click from the notes under it.

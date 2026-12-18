@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import {
-  LoadingBar,
+  LoadingSeam,
   PageBusy,
   useLoadingPhase,
   usePageBusyCounter,
@@ -30,9 +30,7 @@ export function PageBody({
   const phase = useLoadingPhase(busy);
   return (
     <>
-      <div aria-hidden="true" className="relative z-10 h-0 flex-none">
-        <LoadingBar phase={phase} className="-top-px" />
-      </div>
+      <LoadingSeam phase={phase} />
       <div
         ref={body}
         data-slot="pad-page-body"

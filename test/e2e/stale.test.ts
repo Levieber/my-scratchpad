@@ -135,13 +135,30 @@ describeE2E("stale notes while a new answer loads", () => {
       expect((await state(page, "[aria-label^='Embedded view']")).dimmed).toBe(true),
     );
     const during = await state(page, "[aria-label^='Embedded view']");
-    // A view in a note has no chrome of its own to carry the bar: it is in the view's box.
+    // The bar is the view's own, along the line under its header, over none of its notes.
     expect(during).toMatchObject({
       dimmed: true,
       bar: true,
-      barInRegion: true,
+      barInRegion: false,
       height: before.height,
     });
+    const line = await embedded.evaluate((box) => {
+      const bar = box.querySelector("[data-slot=pad-stale-bar]")!.getBoundingClientRect();
+      const header = box.querySelector("header")!.getBoundingClientRect();
+      const region = box.querySelector("[data-slot=pad-notes-region]")!.getBoundingClientRect();
+      return {
+        barTop: bar.top,
+        barBottom: bar.bottom,
+        headerBottom: header.bottom,
+        regionTop: region.top,
+        width: bar.width,
+        box: box.clientWidth,
+      };
+    });
+    expect(Math.abs(line.barTop - (line.headerBottom - 1))).toBeLessThan(1.5);
+    expect(line.barBottom).toBeLessThanOrEqual(line.regionTop);
+    expect(line.width).toBe(line.box);
+    expect(await embedded.locator("[data-slot=pad-stale-bar]").count()).toBe(1);
     await held.release();
     await eventually(async () =>
       expect((await state(page, "[aria-label^='Embedded view']")).busy).toBe("false"),
