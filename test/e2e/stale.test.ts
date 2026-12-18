@@ -102,6 +102,26 @@ describeE2E("stale notes while a new answer loads", () => {
     );
   }, 25_000);
 
+  test("offline, a new sort never leaves the old notes dimmed and busy: the read fails into the offline warning", async () => {
+    await seed("staleoff");
+    const context = await app.context(1280);
+    const page = await context.newPage();
+    await page.goto("/?q=%23staleoff&layout=list&sort=due");
+    await page.getByText("staleoff 0").first().waitFor();
+    await context.setOffline(true);
+    await page.getByText("offline", { exact: true }).waitFor({ timeout: 15_000 });
+    await page.getByRole("button", { name: /^Sort/ }).click();
+    await page
+      .getByRole("dialog", { name: "Sort order" })
+      .getByRole("radio", { name: "Descending" })
+      .click();
+    await page.locator("[data-slot=pad-offline-notice]").first().waitFor();
+    await eventually(async () =>
+      expect(await state(page)).toMatchObject({ busy: "false", dimmed: false, bar: false }),
+    );
+    await context.setOffline(false);
+  }, 40_000);
+
   test("the next page, and the poll, never dim what is shown", async () => {
     await seed("stalepage", 60);
     const page = await app.open(1280, "/?q=%23stalepage&layout=list");
