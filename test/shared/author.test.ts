@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { normalizeAuthor } from "@/mcp/author";
+import { normalizeAuthor } from "@/shared/author";
 
 describe("normalizeAuthor", () => {
   test("lowercases and turns each run of other characters into one dash", () => {

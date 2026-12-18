@@ -1386,6 +1386,162 @@ export const openapi = {
         },
       },
     },
+    "/api/oauth/authorization": {
+      get: {
+        operationId: "getAuthorization",
+        summary: "What an app's sign-in request asks, checked: the consent screen's content",
+        description:
+          "Needs the person's session (`oauth:approve:self`, which no app holds). Takes the authorization request's query (`client_id`, `redirect_uri`, `response_type=code`, `code_challenge`, `code_challenge_method=S256`, `scope`, `state`). A request that can't be trusted is a 400 told on the screen, never redirected to the app.",
+        responses: {
+          200: {
+            description: "Who asks and what",
+            ...json({
+              type: "object",
+              required: ["client_name", "redirect_uri", "scopes", "author"],
+              properties: {
+                client_name: { type: "string" },
+                redirect_uri: { type: "string" },
+                scopes: { type: "array", items: { type: "string" } },
+                author: {
+                  type: "string",
+                  description: "The name its writes carry unless it writes as the person",
+                },
+              },
+            }),
+          },
+          400: error("The request isn't valid (invalidAuthorization)"),
+        },
+      },
+      post: {
+        operationId: "answerAuthorization",
+        summary: "Allow or deny an app: the address to send the browser to",
+        requestBody: {
+          required: true,
+          ...json({
+            type: "object",
+            required: [
+              "client_id",
+              "code_challenge",
+              "code_challenge_method",
+              "response_type",
+              "decision",
+            ],
+            properties: {
+              decision: { type: "string", enum: ["allow", "deny"] },
+              as: {
+                type: "string",
+                enum: ["human", "app"],
+                description: "`human`: the app's writes carry the person's name",
+              },
+              client_id: { type: "string" },
+              redirect_uri: { type: "string" },
+              response_type: { type: "string", enum: ["code"] },
+              code_challenge: { type: "string" },
+              code_challenge_method: { type: "string", enum: ["S256"] },
+              scope: { type: "string" },
+              state: { type: "string" },
+            },
+          }),
+        },
+        responses: {
+          200: {
+            description:
+              "Where to send the browser: the app's redirect with `code` (or `error`), `state` and `iss`",
+            ...json({
+              type: "object",
+              required: ["redirect_to"],
+              properties: { redirect_to: { type: "string" } },
+            }),
+          },
+          400: error("The request isn't valid (invalidAuthorization)"),
+          403: error("Sent by another site's page, or by an app (forbidden)"),
+          415: unsupportedMediaType(["application/json"]),
+        },
+      },
+    },
+    "/api/oauth/grants": {
+      get: {
+        operationId: "listGrants",
+        summary: "The connected apps, the last used first",
+        responses: {
+          200: {
+            description: "Apps signed in with OAuth",
+            ...json({
+              type: "array",
+              items: {
+                type: "object",
+                required: ["id", "name", "scopes", "as_human", "created_at", "last_used_at"],
+                properties: {
+                  id: { type: "string" },
+                  name: { type: "string" },
+                  scopes: { type: "array", items: { type: "string" } },
+                  as_human: { type: "boolean" },
+                  created_at: { type: "string", format: "date-time" },
+                  last_used_at: { type: "string", format: "date-time" },
+                },
+              },
+            }),
+          },
+        },
+      },
+    },
+    "/api/oauth/grants/{id}": {
+      parameters: [idParam],
+      delete: {
+        operationId: "revokeGrant",
+        summary: "Disconnect an app: its access and refresh tokens stop working at once",
+        responses: {
+          204: { description: "Disconnected" },
+          404: error("No connected app has this id (grantNotFound)"),
+        },
+      },
+    },
+    "/oauth/register": {
+      post: {
+        operationId: "registerClient",
+        summary: "RFC 7591 dynamic client registration",
+        security: [{}],
+        description:
+          "Open to anyone, for apps whose redirect URIs are loopback or listed in `PAD_OAUTH_REDIRECTS`. Errors are OAuth's (`{ error, error_description }`). Not on a server without PAD_TOKEN.",
+        responses: {
+          201: {
+            description:
+              "Registered: `client_id`, and `client_secret` unless `token_endpoint_auth_method` is `none`",
+          },
+        },
+      },
+    },
+    "/oauth/token": {
+      post: {
+        operationId: "oauthToken",
+        summary: "Trade a code or a refresh token for access and refresh tokens",
+        security: [{}],
+        description:
+          "Form-encoded: `grant_type=authorization_code` (`code`, `redirect_uri`, `code_verifier`) or `refresh_token`. A refresh token used twice ends the grant. Errors are OAuth's.",
+        responses: {
+          200: {
+            description:
+              "`access_token` (an hour), `refresh_token`, `token_type`, `expires_in`, `scope`",
+          },
+        },
+      },
+    },
+    "/oauth/revoke": {
+      post: {
+        operationId: "oauthRevoke",
+        summary: "RFC 7009: end the grant a token belongs to",
+        security: [{}],
+        responses: { 200: { description: "Revoked, or the token was unknown" } },
+      },
+    },
+    "/.well-known/oauth-authorization-server": {
+      get: {
+        operationId: "oauthMetadata",
+        summary: "RFC 8414 authorization server metadata",
+        security: [{}],
+        responses: { 200: { description: "The endpoints, PKCE `S256` only" } },
+      },
+    },
     "/api/notes": {
       get: {
         operationId: "listNotes",

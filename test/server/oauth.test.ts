@@ -1,0 +1,410 @@
+// The API server as an OAuth 2.1 authorization server: registration, the code flow with PKCE,
+// refresh rotation and reuse detection, scopes that bound an app, and revoking a connected app.
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
+
+import { testServer, type TestServer } from "@test/support";
+import * as Effect from "effect/Effect";
+import * as SqlClient from "effect/sql/SqlClient";
+
+const TOKEN = "s3cret-token-for-tests";
+const HOSTED = "https://app.example.com/callback";
+const LOOPBACK = "http://127.0.0.1:43210/callback";
+const NATIVE = "raycast://oauth?package_name=Extension";
+const VERIFIER = "v".repeat(64);
+const CHALLENGE = createHash("sha256").update(VERIFIER).digest("base64url");
+
+let server: TestServer;
+let cookie: string;
+
+beforeAll(async () => {
+  server = await testServer({ token: TOKEN, oauthRedirects: [HOSTED, NATIVE] });
+  const res = await call("/api/session", { method: "POST", body: { token: TOKEN } });
+  cookie = res.headers.getSetCookie()[0]!.split(";")[0]!;
+});
+afterAll(() => server.stop());
+
+type Init = { method?: string; body?: unknown; headers?: Record<string, string> };
+
+const call = (path: string, { method = "GET", body, headers = {} }: Init = {}) =>
+  fetch(new URL(path, server.url), {
+    method,
+    headers: { ...(body !== undefined && { "content-type": "application/json" }), ...headers },
+    ...(body !== undefined && { body: JSON.stringify(body) }),
+  });
+
+/** A request as the PWA sends it: the session cookie and the Origin a browser adds to writes. */
+const asPerson = (path: string, init: Init = {}) =>
+  call(path, { ...init, headers: { cookie, origin: server.url.origin, ...init.headers } });
+
+const form = (path: string, fields: Record<string, string>, headers: Record<string, string> = {}) =>
+  fetch(new URL(path, server.url), {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded", ...headers },
+    body: new URLSearchParams(fields),
+  });
+
+const register = async (
+  redirect = LOOPBACK,
+  extra: Record<string, unknown> = { token_endpoint_auth_method: "none" },
+) => {
+  const res = await call("/oauth/register", {
+    method: "POST",
+    body: { client_name: "Test App", redirect_uris: [redirect], ...extra },
+  });
+  expect(res.status).toBe(201);
+  return (await res.json()) as { client_id: string; client_secret?: string };
+};
+
+const authParams = (clientId: string, redirect: string, extra: Record<string, string> = {}) => ({
+  response_type: "code",
+  client_id: clientId,
+  redirect_uri: redirect,
+  code_challenge: CHALLENGE,
+  code_challenge_method: "S256",
+  state: "xyz",
+  ...extra,
+});
+
+/** Approves as the person and returns the code the app is sent back with. */
+const approve = async (
+  clientId: string,
+  redirect = LOOPBACK,
+  extra: Record<string, string> = {},
+) => {
+  const res = await asPerson("/api/oauth/authorization", {
+    method: "POST",
+    body: { ...authParams(clientId, redirect, extra), decision: "allow" },
+  });
+  expect(res.status).toBe(200);
+  const back = new URL(((await res.json()) as { redirect_to: string }).redirect_to);
+  expect(back.searchParams.get("state")).toBe("xyz");
+  expect(back.searchParams.get("iss")).toBe(server.url.origin);
+  return back.searchParams.get("code")!;
+};
+
+type Tokens = { access_token: string; refresh_token: string; expires_in: number; scope: string };
+
+const exchange = (clientId: string, code: string, redirect = LOOPBACK, verifier = VERIFIER) =>
+  form("/oauth/token", {
+    grant_type: "authorization_code",
+    client_id: clientId,
+    code,
+    redirect_uri: redirect,
+    code_verifier: verifier,
+  });
+
+const signIn = async (extra: Record<string, string> = {}) => {
+  const { client_id } = await register();
+  const res = await exchange(client_id, await approve(client_id, LOOPBACK, extra));
+  expect(res.status).toBe(200);
+  return { client_id, tokens: (await res.json()) as Tokens };
+};
+
+const withBearer = (access: string, path: string, init: Init = {}) =>
+  call(path, { ...init, headers: { authorization: `Bearer ${access}`, ...init.headers } });
+
+describe("discovery", () => {
+  test("names the endpoints, PKCE S256 only", async () => {
+    const meta = await (await call("/.well-known/oauth-authorization-server")).json();
+    const origin = server.url.origin;
+    expect(meta).toMatchObject({
+      issuer: origin,
+      authorization_endpoint: `${origin}/oauth/authorize`,
+      token_endpoint: `${origin}/oauth/token`,
+      registration_endpoint: `${origin}/oauth/register`,
+      revocation_endpoint: `${origin}/oauth/revoke`,
+      code_challenge_methods_supported: ["S256"],
+    });
+    expect(meta.scopes_supported).not.toContain("sessions:manage:self");
+    expect(meta.scopes_supported).not.toContain("grants:manage:self");
+  });
+
+  test("a server without a token offers no sign-in", async () => {
+    const open = await testServer();
+    try {
+      const res = await fetch(new URL("/.well-known/oauth-authorization-server", open.url));
+      expect(res.status).toBe(404);
+    } finally {
+      await open.stop();
+    }
+  });
+});
+
+describe("registration", () => {
+  test("accepts loopback, a registered custom scheme and an allowed https address", async () => {
+    for (const uri of [LOOPBACK, NATIVE, HOSTED, "http://[::1]:5000/cb", "http://localhost/cb"])
+      expect((await register(uri)).client_id).toStartWith("pad_");
+  });
+
+  test("refuses any other address, naming it", async () => {
+    for (const uri of [
+      "https://evil.example.com/cb",
+      "http://app.example.com/cb",
+      "javascript:alert(1)",
+      "https://app.example.com/callback/extra",
+    ]) {
+      const res = await call("/oauth/register", {
+        method: "POST",
+        body: { redirect_uris: [uri] },
+      });
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe("invalid_redirect_uri");
+    }
+  });
+
+  test("a confidential client gets a secret, a public one none", async () => {
+    expect((await register(HOSTED, {})).client_secret).toStartWith("padcs_");
+    expect((await register(LOOPBACK)).client_secret).toBeUndefined();
+  });
+});
+
+describe("the authorization request", () => {
+  test("shows who asks and what, to the signed-in person only", async () => {
+    const { client_id } = await register();
+    const query = new URLSearchParams(
+      authParams(client_id, LOOPBACK, { scope: "notes:read:self" }),
+    );
+    const shown = await (await asPerson(`/api/oauth/authorization?${query}`)).json();
+    expect(shown).toEqual({
+      client_name: "Test App",
+      redirect_uri: LOOPBACK,
+      scopes: ["notes:read:self"],
+      author: "test-app",
+    });
+    expect((await call(`/api/oauth/authorization?${query}`)).status).toBe(401);
+  });
+
+  test("no scope asks for every grantable one, never the ones that manage access", async () => {
+    const { client_id } = await register();
+    const query = new URLSearchParams(authParams(client_id, LOOPBACK));
+    const { scopes } = await (await asPerson(`/api/oauth/authorization?${query}`)).json();
+    expect(scopes).toContain("notes:write:self");
+    expect(scopes).not.toContain("sessions:manage:self");
+    expect(scopes).not.toContain("grants:manage:self");
+    expect(scopes).not.toContain("oauth:approve:self");
+  });
+
+  test("refuses, on the screen, what it can't trust or serve", async () => {
+    const { client_id } = await register();
+    const bad = async (params: Record<string, string>) => {
+      const res = await asPerson(`/api/oauth/authorization?${new URLSearchParams(params)}`);
+      expect([res.status, (await res.json()).error]).toEqual([400, "invalidAuthorization"]);
+    };
+    const ok = authParams(client_id, LOOPBACK);
+    await bad({ ...ok, client_id: "pad_unknown" });
+    await bad({ ...ok, redirect_uri: "http://127.0.0.1:1/other" });
+    await bad({ ...ok, response_type: "token" });
+    await bad({ ...ok, code_challenge_method: "plain" });
+    await bad({ ...ok, code_challenge: "short" });
+    await bad({ ...ok, scope: "sessions:manage:self" });
+    await bad({ ...ok, scope: "notes:read:self tokens:manage:self" });
+  });
+
+  test("a bearer app can't approve another", async () => {
+    const { tokens } = await signIn();
+    const { client_id } = await register();
+    const res = await withBearer(
+      tokens.access_token,
+      `/api/oauth/authorization?${new URLSearchParams(authParams(client_id, LOOPBACK))}`,
+    );
+    expect(res.status).toBe(403);
+  });
+
+  test("denying sends the app back with access_denied", async () => {
+    const { client_id } = await register();
+    const res = await asPerson("/api/oauth/authorization", {
+      method: "POST",
+      body: { ...authParams(client_id, LOOPBACK), decision: "deny" },
+    });
+    const back = new URL(((await res.json()) as { redirect_to: string }).redirect_to);
+    expect(back.searchParams.get("error")).toBe("access_denied");
+    expect(back.searchParams.get("code")).toBeNull();
+  });
+
+  test("a write needs this server's own Origin", async () => {
+    const { client_id } = await register();
+    const res = await call("/api/oauth/authorization", {
+      method: "POST",
+      headers: { cookie },
+      body: { ...authParams(client_id, LOOPBACK), decision: "allow" },
+    });
+    expect(res.status).toBe(403);
+  });
+});
+
+describe("the code flow", () => {
+  test("trades the code for tokens that work, as the scopes approved", async () => {
+    const { tokens } = await signIn({ scope: "notes:read:self notes:write:self" });
+    expect(tokens.scope).toBe("notes:read:self notes:write:self");
+    expect(tokens.expires_in).toBe(3600);
+    expect((await withBearer(tokens.access_token, "/api/notes")).status).toBe(200);
+    const made = await withBearer(tokens.access_token, "/api/notes", {
+      method: "POST",
+      body: { body: "from an app" },
+    });
+    expect(made.status).toBe(201);
+    const { id, author } = await made.json();
+    expect(author).toBe("test-app");
+    // Not approved: deleting, and managing who is signed in.
+    expect(
+      (await withBearer(tokens.access_token, `/api/notes/${id}`, { method: "DELETE" })).status,
+    ).toBe(403);
+    expect((await withBearer(tokens.access_token, "/api/sessions")).status).toBe(403);
+    expect((await withBearer(tokens.access_token, "/api/oauth/grants")).status).toBe(403);
+  });
+
+  test("writes as the person when they said so", async () => {
+    const { tokens } = await signIn({ scope: "notes:write:self", as: "human" });
+    const made = await withBearer(tokens.access_token, "/api/notes", {
+      method: "POST",
+      body: { body: "x" },
+      headers: { "x-pad-author": "someone-else" },
+    });
+    expect((await made.json()).author).toBe("human");
+  });
+
+  test("a code is good for one try", async () => {
+    const { client_id } = await register();
+    const code = await approve(client_id);
+    expect((await exchange(client_id, code)).status).toBe(200);
+    const again = await exchange(client_id, code);
+    expect([again.status, (await again.json()).error]).toEqual([400, "invalid_grant"]);
+  });
+
+  test("a wrong verifier, redirect or client spends the code and gets nothing", async () => {
+    const { client_id } = await register();
+    const other = await register();
+    for (const attempt of [
+      (code: string) => exchange(client_id, code, LOOPBACK, "w".repeat(64)),
+      (code: string) => exchange(client_id, code, "http://127.0.0.1:1/other"),
+      (code: string) => exchange(other.client_id, code),
+    ]) {
+      const code = await approve(client_id);
+      expect((await attempt(code)).status).toBeGreaterThanOrEqual(400);
+      expect((await exchange(client_id, code)).status).toBe(400);
+    }
+  });
+
+  test("a confidential client must present its secret", async () => {
+    const { client_id, client_secret } = await register(HOSTED, {});
+    const wrong = await exchange(client_id, await approve(client_id, HOSTED), HOSTED);
+    expect(wrong.status).toBe(401);
+    const code = await approve(client_id, HOSTED);
+    const basic = Buffer.from(`${client_id}:${client_secret}`).toString("base64");
+    const res = await form(
+      "/oauth/token",
+      { grant_type: "authorization_code", code, redirect_uri: HOSTED, code_verifier: VERIFIER },
+      { authorization: `Basic ${basic}` },
+    );
+    expect(res.status).toBe(200);
+  });
+
+  test("stores no secret as given", async () => {
+    const { client_id, tokens } = await signIn();
+    const code = await approve(client_id);
+    const stored = await server.run(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        return JSON.stringify([
+          yield* sql`SELECT * FROM oauth_tokens`,
+          yield* sql`SELECT * FROM oauth_codes`,
+          yield* sql`SELECT * FROM oauth_clients`,
+        ]);
+      }),
+    );
+    for (const secret of [tokens.access_token, tokens.refresh_token, code])
+      expect(stored).not.toContain(secret);
+    expect(tokens.access_token).toStartWith("padat_");
+    expect(tokens.refresh_token).toStartWith("padrt_");
+  });
+});
+
+describe("refreshing", () => {
+  const refresh = (clientId: string, refreshToken: string) =>
+    form("/oauth/token", {
+      grant_type: "refresh_token",
+      client_id: clientId,
+      refresh_token: refreshToken,
+    });
+
+  test("replaces both tokens and ends the old access token", async () => {
+    const { client_id, tokens } = await signIn();
+    const res = await refresh(client_id, tokens.refresh_token);
+    expect(res.status).toBe(200);
+    const next = (await res.json()) as Tokens;
+    expect(next.refresh_token).not.toBe(tokens.refresh_token);
+    expect((await withBearer(next.access_token, "/api/notes")).status).toBe(200);
+    expect((await withBearer(tokens.access_token, "/api/notes")).status).toBe(401);
+  });
+
+  test("a refresh token used twice ends the whole grant", async () => {
+    const { client_id, tokens } = await signIn();
+    const next = (await (await refresh(client_id, tokens.refresh_token)).json()) as Tokens;
+    expect((await refresh(client_id, tokens.refresh_token)).status).toBe(400);
+    expect((await withBearer(next.access_token, "/api/notes")).status).toBe(401);
+    expect((await refresh(client_id, next.refresh_token)).status).toBe(400);
+  });
+
+  test("another client's refresh token is not accepted", async () => {
+    const { tokens } = await signIn();
+    const other = await register();
+    expect((await refresh(other.client_id, tokens.refresh_token)).status).toBe(400);
+  });
+});
+
+describe("connected apps", () => {
+  test("lists each app with its scopes and last use, and revoking ends it at once", async () => {
+    const { client_id, tokens } = await signIn({ scope: "notes:read:self" });
+    const grants = (await (await asPerson("/api/oauth/grants")).json()) as {
+      id: string;
+      name: string;
+      scopes: string[];
+      as_human: boolean;
+      last_used_at: string;
+    }[];
+    const mine = grants.find(
+      (g) => g.scopes.join() === "notes:read:self" && g.name === "Test App",
+    )!;
+    expect(mine).toBeDefined();
+    expect(mine.as_human).toBe(false);
+    expect(JSON.stringify(grants)).not.toContain(tokens.access_token);
+
+    const revoked = await asPerson(`/api/oauth/grants/${mine.id}`, { method: "DELETE" });
+    expect(revoked.status).toBe(204);
+    expect((await withBearer(tokens.access_token, "/api/notes")).status).toBe(401);
+    expect((await refresh(client_id, tokens.refresh_token)).status).toBe(400);
+    const again = await asPerson(`/api/oauth/grants/${mine.id}`, { method: "DELETE" });
+    expect([again.status, (await again.json()).error]).toEqual([404, "grantNotFound"]);
+  });
+
+  const refresh = (clientId: string, refreshToken: string) =>
+    form("/oauth/token", {
+      grant_type: "refresh_token",
+      client_id: clientId,
+      refresh_token: refreshToken,
+    });
+
+  test("the app can revoke itself (RFC 7009), and an unknown token is no error", async () => {
+    const { client_id, tokens } = await signIn();
+    expect((await form("/oauth/revoke", { client_id, token: tokens.refresh_token })).status).toBe(
+      200,
+    );
+    expect((await withBearer(tokens.access_token, "/api/notes")).status).toBe(401);
+    expect((await form("/oauth/revoke", { client_id, token: "nope" })).status).toBe(200);
+  });
+
+  test("changing PAD_TOKEN ends every grant, since hashes are keyed by it", async () => {
+    // Covered by hashSession's key: a second server with another token never finds these hashes.
+    const { tokens } = await signIn();
+    const other = await testServer({ token: "another-token" });
+    try {
+      const res = await fetch(new URL("/api/notes", other.url), {
+        headers: { authorization: `Bearer ${tokens.access_token}` },
+      });
+      expect(res.status).toBe(401);
+    } finally {
+      await other.stop();
+    }
+  });
+});

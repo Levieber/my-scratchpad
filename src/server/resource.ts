@@ -9,6 +9,7 @@ import * as Option from "effect/Option";
 import type * as Redacted from "effect/Redacted";
 
 import type { Store } from "@/server/storage/store";
+import { normalizeAuthor } from "@/shared/author";
 import { PUBLIC_SCOPES, type Scope } from "@/shared/scopes";
 
 import { errorJson, type Failure, refuse } from "./http";
@@ -114,6 +115,26 @@ export const resourceWith = (
       return session.value.touched ? withSessionCookie(response, req, value, publicUrl) : response;
     });
 
+  // An app signed in with OAuth holds the scopes its grant was approved with, and writes as the
+  // person when they said so, else as the app.
+  const approved = (
+    handler: Handler,
+    req: HttpServerRequest.HttpServerRequest,
+    needed: Scope,
+    bearer: string,
+  ) =>
+    Effect.gen(function* () {
+      const grant = token ? yield* store.useAccessToken(hashSession(bearer, token)) : Option.none();
+      if (Option.isNone(grant)) return yield* refuse("unauthorized", 401);
+      const { scopes, name, as_human } = grant.value;
+      return yield* runAs(
+        { scopes: new Set(scopes), author: as_human ? "human" : normalizeAuthor(name) },
+        needed,
+        handler,
+        req,
+      );
+    });
+
   const authorized = (
     handler: Handler,
     req: HttpServerRequest.HttpServerRequest,
@@ -122,8 +143,10 @@ export const resourceWith = (
     const sent = req.headers["authorization"];
     if (!token || (sent !== undefined && isBearer(sent, token)))
       return runAs({ scopes: "all" }, needed, handler, req);
-    return sent === undefined
-      ? signedIn(handler, req, needed)
+    if (sent === undefined) return signedIn(handler, req, needed);
+    const bearer = /^Bearer\s+(\S+)$/i.exec(sent)?.[1];
+    return bearer
+      ? approved(handler, req, needed, bearer)
       : Effect.fail(refuse("unauthorized", 401));
   };
 
@@ -180,6 +203,7 @@ export const resourceWith = (
         PinLimit: () => Effect.succeed(errorJson("pinLimit", 409)),
         ShareNotFound: () => Effect.succeed(errorJson("shareNotFound", 404)),
         SessionNotFound: () => Effect.succeed(errorJson("sessionNotFound", 404)),
+        GrantNotFound: () => Effect.succeed(errorJson("grantNotFound", 404)),
         // The driver's error is the diagnosis (a locked, missing or corrupt file), so it is logged.
         DatabaseUnavailable: (e) =>
           Effect.as(

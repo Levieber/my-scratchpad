@@ -9,8 +9,8 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
-import { isLoopbackRedirect } from "@/config/mcp-http";
 import { ERROR_MESSAGES } from "@/shared/errors";
+import { isLoopbackRedirect } from "@/shared/oauth";
 
 import { consentHeaders, consentPage, destination, errorPage } from "./consent";
 import {

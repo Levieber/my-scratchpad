@@ -226,6 +226,47 @@ export const MIGRATIONS: Migration[] = [
        )`,
     ],
   },
+  {
+    // Apps signed in with OAuth. Credentials, not the person's data: no export carries them, and
+    // every secret (code, access token, refresh token, client secret) is stored as a hash.
+    id: "0018.oauth",
+    statements: [
+      `CREATE TABLE oauth_clients (
+         id TEXT PRIMARY KEY,
+         name TEXT NOT NULL,
+         redirect_uris TEXT NOT NULL,
+         auth_method TEXT NOT NULL,
+         secret_hash TEXT,
+         created_at TEXT NOT NULL
+       )`,
+      `CREATE TABLE oauth_codes (
+         code_hash TEXT PRIMARY KEY,
+         client_id TEXT NOT NULL,
+         redirect_uri TEXT NOT NULL,
+         challenge TEXT NOT NULL,
+         scopes TEXT NOT NULL,
+         as_human INTEGER NOT NULL,
+         expires_at TEXT NOT NULL
+       )`,
+      `CREATE TABLE oauth_grants (
+         id TEXT PRIMARY KEY,
+         client_id TEXT NOT NULL,
+         scopes TEXT NOT NULL,
+         as_human INTEGER NOT NULL,
+         created_at TEXT NOT NULL,
+         last_used_at TEXT NOT NULL
+       )`,
+      `CREATE TABLE oauth_tokens (
+         token_hash TEXT PRIMARY KEY,
+         grant_id TEXT NOT NULL,
+         kind TEXT NOT NULL,
+         expires_at TEXT NOT NULL,
+         used_at TEXT
+       )`,
+      "CREATE INDEX oauth_tokens_grant ON oauth_tokens(grant_id)",
+      "CREATE INDEX oauth_grants_client ON oauth_grants(client_id)",
+    ],
+  },
 ];
 
 /**

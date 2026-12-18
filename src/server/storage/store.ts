@@ -7,6 +7,7 @@ import * as SqlError from "effect/sql/SqlError";
 import { makeActivity } from "./activity";
 import { DatabaseUnavailable } from "./errors";
 import { makeNotes } from "./notes";
+import { makeOAuth } from "./oauth";
 import { makePins } from "./pins";
 import { makeRecurring } from "./recurring";
 import { makeRevert } from "./revert";
@@ -41,6 +42,7 @@ const make = Effect.gen(function* () {
     ...makeRecurring(sql, notes, templates),
     ...shares,
     ...makeSessions(sql),
+    ...makeOAuth(sql),
     ...makeVersion(sql),
     ...makeTransfer(sql, { ...notes, ...views, ...pins, activity }),
     ...makeTrash(sql, activity),

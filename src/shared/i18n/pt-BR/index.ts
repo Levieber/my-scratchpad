@@ -16,6 +16,9 @@ const errors: Dictionary["errors"] = {
   unauthorized: "Token ou sessão ausente ou inválido",
   forbidden: "Um navegador conectado só altera dados pelas páginas deste servidor",
   sessionNotFound: "Nenhuma sessão conectada tem este id",
+  grantNotFound: "Nenhum app conectado tem este id",
+  invalidAuthorization:
+    "O pedido de acesso do app não é válido (a mensagem diz o que há de errado)",
   noteNotFound: "Nota não encontrada",
   noteExists: "Já existe uma nota com este id",
   noteChanged: "A nota mudou desde a versão do If-Match; busque-a de novo e junte as mudanças",

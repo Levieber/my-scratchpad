@@ -63,6 +63,7 @@ export async function testServer({
   maxImportBytes,
   publicUrl,
   bucket,
+  oauthRedirects,
   db = ":memory:",
 }: {
   db?: string | undefined;
@@ -72,6 +73,7 @@ export async function testServer({
   maxImportBytes?: number | undefined;
   publicUrl?: string | undefined;
   bucket?: Bucket | undefined;
+  oauthRedirects?: readonly string[] | undefined;
 } = {}) {
   const logs: LogEntry[] = [];
   const sink = Logger.map(Logger.formatStructured, (entry) => void logs.push(entry));
@@ -83,6 +85,7 @@ export async function testServer({
       maxImportBytes,
       publicUrl,
       bucket,
+      oauthRedirects,
     }).pipe(Layer.provideMerge(Store.layer(db)), Layer.provide(Logger.layer([sink]))),
   );
   const run = runner(runtime);

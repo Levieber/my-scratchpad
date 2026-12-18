@@ -5,6 +5,8 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
+import { redirectProblem } from "@/shared/oauth";
+
 import { bindHost, optional, publicOrigin } from "./env";
 
 export const DEFAULT_MCP_PORT = 7778;
@@ -14,40 +16,6 @@ export const DEFAULT_OAUTH_REDIRECTS = [
   "https://claude.ai/api/mcp/auth_callback",
   "https://claude.com/api/mcp/auth_callback",
 ];
-
-const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
-
-/**
- * `http://` on the person's own machine: how a local client (Claude Code, the MCP Inspector)
- * receives a code. Always allowed, whatever PAD_OAUTH_REDIRECTS says.
- */
-export const isLoopbackRedirect = (uri: string) => {
-  try {
-    const url = new URL(uri);
-    return url.protocol === "http:" && LOOPBACK_HOSTS.has(url.hostname) && !uri.includes("#");
-  } catch {
-    return false;
-  }
-};
-
-// Schemes a browser handles itself rather than handing to an app: a code sent there goes nowhere
-// anyone registered, or runs as a page.
-const NOT_AN_APP = new Set(["javascript:", "data:", "file:", "blob:", "about:", "vbscript:"]);
-
-/** Why `entry` can't be an allowed redirect, if it can't. */
-const redirectProblem = (entry: string) => {
-  let url: URL;
-  try {
-    url = new URL(entry);
-  } catch {
-    return "is not an absolute URI";
-  }
-  if (entry.includes("#")) return "has a fragment";
-  if (url.protocol === "http:" && !LOOPBACK_HOSTS.has(url.hostname))
-    return "is http: to a host other than loopback (use https:)";
-  if (NOT_AN_APP.has(url.protocol)) return `uses ${url.protocol}, which no app receives`;
-  return undefined;
-};
 
 const entries = (list: string) =>
   list
@@ -75,7 +43,9 @@ const RedirectList = Schema.String.pipe(
  * replaces claude.ai's callbacks; a bad entry fails startup rather than falling back, since a
  * fallback would let in clients the owner meant to leave out.
  */
-const oauthRedirects = Config.option(Config.schema(RedirectList, "PAD_OAUTH_REDIRECTS")).pipe(
+export const oauthRedirects = Config.option(
+  Config.schema(RedirectList, "PAD_OAUTH_REDIRECTS"),
+).pipe(
   Config.map((value) =>
     Option.match(
       Option.filter(value, (list) => list.trim() !== ""),
