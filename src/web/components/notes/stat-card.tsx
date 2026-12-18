@@ -1,5 +1,6 @@
 import type { PadStatData } from "@/shared/components";
 import { CARD_SURFACE } from "@/web/components/notes/card-surface";
+import { Loading } from "@/web/components/shell/loading";
 import { closeNote } from "@/web/hooks/editor.hook";
 import { useCount } from "@/web/hooks/notes.hook";
 import { useSearch } from "@/web/hooks/search.hook";
@@ -23,7 +24,7 @@ function StatBody({
   query: string | null;
   count: number | undefined;
 }) {
-  const formatted = count === undefined ? "…" : count.toLocaleString(locale);
+  const formatted = count === undefined ? <Loading shape="figure" /> : count.toLocaleString(locale);
   return (
     <>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 wide:contents">

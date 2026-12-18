@@ -3,6 +3,7 @@ import { ListIcon, SearchIcon } from "lucide-react";
 import { isLayout } from "@/shared/layouts";
 import { LayoutIcon } from "@/web/components/notes/layout-icon";
 import { LinkButton } from "@/web/components/shell/button";
+import { Loading } from "@/web/components/shell/loading";
 import { PageSection } from "@/web/components/shell/page";
 import { ShowAll } from "@/web/components/shell/show-all";
 import { useViews } from "@/web/hooks/notes.hook";
@@ -15,7 +16,7 @@ const addressOf = (q: string) => hrefOf({ page: "notes", q, layout: null, note: 
 
 /** Quick-jump pills for All notes and the saved views, each with its layout icon: a few, then all. */
 export function ViewsSection() {
-  const views = useViews();
+  const { views, answered } = useViews();
   const { shown, cut, toggle } = useShowAll(views);
   const show = useShowNotes();
   const jump = (q: string) => (event: React.MouseEvent<HTMLAnchorElement>) => {
@@ -49,6 +50,7 @@ export function ViewsSection() {
             {view.name}
           </LinkButton>
         ))}
+        {!answered && <Loading shape="chips" className="self-center" />}
         {cut && (
           <ShowAll
             all={t.home.showAllViews(views.length)}

@@ -9,7 +9,8 @@ const GROUP = "flex min-w-0 flex-col gap-0.5";
 
 type Labelled = {
   label: string;
-  count: number;
+  /** How many it holds; none until the server has said. */
+  count: number | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 };
@@ -37,7 +38,7 @@ export function RailGroup({
         size="xs"
         aria-expanded={open}
         aria-labelledby={id}
-        aria-describedby={`${id}-count`}
+        aria-describedby={count === undefined ? undefined : `${id}-count`}
         className="w-full justify-start px-2 text-muted-foreground"
         onClick={() => onOpenChange(!open)}
       >
@@ -45,7 +46,7 @@ export function RailGroup({
         <SectionLabel id={id} render={<span />} className="min-w-0 flex-1 truncate text-left">
           {label}
         </SectionLabel>
-        <RailCount id={`${id}-count`}>{count}</RailCount>
+        {count !== undefined && <RailCount id={`${id}-count`}>{count}</RailCount>}
       </DisclosureButton>
       {open && children}
     </fieldset>

@@ -26,6 +26,7 @@ const layouts: Record<Layout, string> = {
 export const web = {
   common: {
     loading: "Loading…",
+    offlineUnread: "Offline: this hasn’t been read on this device yet.",
     close: "Close",
     cancel: "Cancel",
     save: "Save",
@@ -146,6 +147,9 @@ export const web = {
     },
   },
   shell: {
+    offlineTitle: "You’re offline",
+    offlineBody:
+      "Some of this screen hasn’t been read on this device yet. It loads when you’re back online.",
     workspace: "Workspace",
     workspaceNavigation: "Workspace navigation",
     openNavigation: "Open navigation",

@@ -1,6 +1,7 @@
 import { type LayoutSettings } from "@/web/components/notes/layout-settings";
 import { NoteLayout } from "@/web/components/notes/note-layout";
 import { ListMessage } from "@/web/components/shell/list-message";
+import { Loading } from "@/web/components/shell/loading";
 import { PageSection } from "@/web/components/shell/page";
 import { useNotes } from "@/web/hooks/notes.hook";
 import { t } from "@/web/lib/lang";
@@ -20,10 +21,12 @@ const noop = () => {};
 
 /** Latest updated notes on Home, rendered through the shared list layout and row component. */
 export function RecentSection() {
-  const { notes, loading } = useNotes("", RECENT_LIMIT);
+  const { notes, answered, loading } = useNotes("", RECENT_LIMIT);
   return (
     <PageSection id="recent" title={t.home.recent}>
-      {notes.length === 0 ? (
+      {!answered ? (
+        <Loading shape="rows" />
+      ) : notes.length === 0 ? (
         <ListMessage className="p-0">{t.notes.noNotes}</ListMessage>
       ) : (
         <NoteLayout
@@ -35,6 +38,7 @@ export function RecentSection() {
             searching: false,
             currentId: undefined,
             canLoadMore: false,
+            answered,
             loading,
             loadMore: noop,
           }}

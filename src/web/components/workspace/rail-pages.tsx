@@ -25,7 +25,7 @@ import { cn } from "@/web/lib/utils";
  * Pages layout does. Nothing while there are none: a list of plain notes is the list's.
  */
 export function RailPages() {
-  const pages = useSubpages(null, { pages: true });
+  const { notes: pages } = useSubpages(null, { pages: true });
   const group = useRailGroup("pages");
   const { open, current } = useEditor();
   const shown = usePage() === "notes" && open ? current : null;
@@ -90,7 +90,7 @@ function PageItem({ note: n, trail }: InTree & { note: Note }) {
 }
 
 function Under({ parent, trail }: InTree & { parent: Note }) {
-  const notes = useSubpages(parent.id);
+  const { notes } = useSubpages(parent.id);
   const on = trail.find((n) => n.parent_id === parent.id);
   // Past what the server sends of a huge page, the open note is known only from being open.
   const kept = notes.find((n) => n.id === on?.id) ?? (cutShort(notes) ? on : undefined);

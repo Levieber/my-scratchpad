@@ -74,7 +74,7 @@ function LinkedNotes({
 
 /** The notes under the open note, each opening, and a new one under it. */
 export function Subpages({ note }: { note: Note }) {
-  const subpages = useSubpages(note.id, { enabled: note.subpages > 0 });
+  const { notes: subpages } = useSubpages(note.id, { enabled: note.subpages > 0 });
   const openAs = useOpenAs();
   const under = `in:${note.id}`;
   return (

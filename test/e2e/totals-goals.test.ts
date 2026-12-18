@@ -5,7 +5,7 @@ import { expect } from "bun:test";
 
 import { describeE2E, eventually, openNote, test, useApp, violations } from "@test/e2e/support";
 
-import type { ShareResult } from "@/shared/domain";
+import type { ShareResult, SharedNote } from "@/shared/domain";
 
 describeE2E("totals and goals", () => {
   const app = useApp();
@@ -130,6 +130,26 @@ describeE2E("totals and goals", () => {
     expect(await page.getByText("#tab").count()).toBe(0);
     expect(await violations(page)).toEqual([]);
   }, 30_000);
+
+  test("a shared card with no figures shows a dash, not that it is loading", async () => {
+    const hub = await app.api.create({
+      title: "Uncomputed",
+      body: ["```pad-total", 'query = "#tab"', 'total = "Sum = sum(amount)"', "```"].join("\n"),
+    });
+    const link = await share(hub.id);
+    const context = await app.context(1280);
+    await context.route(/\/api\/shared\//, async (route) => {
+      const response = await route.fetch();
+      const note = (await response.json()) as SharedNote;
+      const totals = note.totals?.map((x) => ({ ...x, answer: null }));
+      await route.fulfill({ response, json: { ...note, totals } });
+    });
+    const page = await context.newPage();
+    await page.goto(new URL(link.path, app.server.url).href);
+    const card = page.locator('[data-slot="pad-total"]');
+    await card.getByText("—").waitFor();
+    expect(await card.getByRole("status").count()).toBe(0);
+  });
 
   test("a pad-progress shows both values and the percentage on a bar, at every size", async () => {
     await seedSavings();

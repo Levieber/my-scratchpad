@@ -6,6 +6,7 @@ import { NeedsHand } from "@/web/components/agents/needs-hand";
 import { SessionCard } from "@/web/components/agents/session-card";
 import { ChipButton } from "@/web/components/shell/chip";
 import { ListMessage } from "@/web/components/shell/list-message";
+import { Loading } from "@/web/components/shell/loading";
 import { Page, PageHeader, PageSection } from "@/web/components/shell/page";
 import { PageNav } from "@/web/components/workspace/page-nav";
 import { useAgentActivity } from "@/web/hooks/agents.hook";
@@ -60,7 +61,7 @@ export function AgentsPage() {
         </PageSection>
       ))}
       {!entries ? (
-        <ListMessage className="p-0">{t.common.loading}</ListMessage>
+        <Loading shape="rows" />
       ) : (
         sessions.length === 0 && <NothingHere entries={entries.length} filter={filter} />
       )}

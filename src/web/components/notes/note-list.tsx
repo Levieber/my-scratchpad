@@ -46,7 +46,7 @@ export function NoteList({ listed, grid }: { listed: Listed; grid: boolean }) {
       ) : (
         <ul className={list}>{notes.map((n) => item(n))}</ul>
       )}
-      <ListEnd listed={listed} />
+      <ListEnd listed={listed} standIn={grid ? "cards" : "rows"} />
     </>
   );
 }

@@ -10,7 +10,8 @@ import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
 /**
  * The list for a search, as it will be once the outbox is sent (`withPending`, applied on every
  * read, so an answer from before an edit never shows over it). While a new search, or a longer
- * page of it, loads, the last one stays on screen (`loading`).
+ * page of it, loads, the last one stays on screen (`loading`). Until an answer (`answered`)
+ * an empty list says nothing of the notes; a refused read is no answer.
  */
 export function useNotes(
   q: string,
@@ -46,7 +47,12 @@ export function useNotes(
     refetchInterval: POLL_MS,
     select,
   });
-  return { ...(data ?? { notes: [], canLoadMore: false }), loading: isPlaceholderData };
+  return {
+    ...(data ?? { notes: [], canLoadMore: false }),
+    // An empty list kept from the last search, while this one loads, is no answer to this one.
+    answered: data !== undefined && !(isPlaceholderData && data.notes.length === 0),
+    loading: data === undefined || isPlaceholderData,
+  };
 }
 
 /** How many notes a search finds; undefined until the server says, or while `q` is null. */
@@ -88,15 +94,21 @@ export function usePins() {
 export const useTags = () =>
   useQuery({ queryKey: keys.tags, queryFn: api.tags, refetchInterval: POLL_MS }).data ?? EMPTY;
 
-/** The properties in use, for a note's property rows: their names, types and values. */
-export const useProperties = () =>
-  useQuery({ queryKey: keys.properties, queryFn: api.properties, refetchInterval: POLL_MS }).data ??
-  EMPTY;
+/** The properties in use, their names, types and values; undefined until the server says. */
+export const usePropertiesData = () =>
+  useQuery({ queryKey: keys.properties, queryFn: api.properties, refetchInterval: POLL_MS }).data;
+
+/** The same, empty until then: for a note's property rows. */
+export const useProperties = () => usePropertiesData() ?? EMPTY;
 
 export const useViewsQuery = () =>
   useQuery({ queryKey: keys.views, queryFn: api.views, refetchInterval: POLL_MS });
 
-export const useViews = () => useViewsQuery().data ?? EMPTY;
+/** The saved views; an empty list says nothing until the server has answered. */
+export function useViews() {
+  const { data } = useViewsQuery();
+  return { views: data ?? EMPTY, answered: data !== undefined };
+}
 
 /** A note any list read so far holds, for when the server can't be asked. */
 export const listedNote = (id: string) =>

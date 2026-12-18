@@ -8,6 +8,8 @@ import type { ConflictChoice } from "@/shared/diff/conflicts";
 import { WriteView } from "@/web/components/editor/write-view";
 import { renderLiveComponent } from "@/web/components/notes/note-components";
 import { type NoteInputs, NoteInputsContext } from "@/web/components/notes/note-inputs";
+import { Loading } from "@/web/components/shell/loading";
+import { UnreadScope } from "@/web/components/shell/offline-notice";
 import { openLink, useNoteLinks } from "@/web/hooks/pages.hook";
 import { toggleTask } from "@/web/lib/checklist-edit";
 import type { EditorMode } from "@/web/lib/editor-session";
@@ -82,25 +84,27 @@ function ReadView({
     // Positioned so absolutely placed descendants (`sr-only` hints on links) scroll inside the
     // body rather than escaping `overflow-hidden` to stretch the viewport.
     <div className="relative min-h-0 flex-1 overflow-y-auto px-6 py-4 text-base/[1.6] wrap-break-word max-wide:px-3.5 max-wide:py-3">
-      {value.trim() ? (
-        <Suspense fallback={<p className="text-xs text-muted-foreground">{t.common.loading}</p>}>
-          <NoteInputsContext.Provider value={noteInputs}>
-            <NoteMarkdown
-              body={value}
-              onToggle={readOnly ? undefined : toggle}
-              onOpenLink={links?.follow ?? followLink}
-              isMissing={links?.isMissing}
-              renderComponent={renderComponent}
-              activeConflict={activeConflict}
-              rawConflicts={rawConflicts}
-              onToggleRawConflict={readOnly ? undefined : onToggleRawConflict}
-              onResolveConflict={readOnly ? undefined : onResolveConflict}
-            />
-          </NoteInputsContext.Provider>
-        </Suspense>
-      ) : (
-        <p className="text-muted-foreground">{t.editor.nothingYet}</p>
-      )}
+      <UnreadScope>
+        {value.trim() ? (
+          <Suspense fallback={<Loading shape="lines" code />}>
+            <NoteInputsContext.Provider value={noteInputs}>
+              <NoteMarkdown
+                body={value}
+                onToggle={readOnly ? undefined : toggle}
+                onOpenLink={links?.follow ?? followLink}
+                isMissing={links?.isMissing}
+                renderComponent={renderComponent}
+                activeConflict={activeConflict}
+                rawConflicts={rawConflicts}
+                onToggleRawConflict={readOnly ? undefined : onToggleRawConflict}
+                onResolveConflict={readOnly ? undefined : onResolveConflict}
+              />
+            </NoteInputsContext.Provider>
+          </Suspense>
+        ) : (
+          <p className="text-muted-foreground">{t.editor.nothingYet}</p>
+        )}
+      </UnreadScope>
     </div>
   );
 }

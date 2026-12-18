@@ -3,6 +3,7 @@ import { memo } from "react";
 import { fieldsOf } from "@/shared/activity";
 import { FieldChanges, HistoryDiff } from "@/web/components/editor/history-diff";
 import { ListMessage } from "@/web/components/shell/list-message";
+import { Loading } from "@/web/components/shell/loading";
 import { useChange } from "@/web/hooks/agents.hook";
 import { hasMore } from "@/web/lib/agents";
 import type { ActivityChange, ActivityEntry } from "@/web/lib/api";
@@ -43,10 +44,10 @@ export const ChangeDetail = memo(function ChangeDetail({
   const { data, isError } = useChange(entry, hasMore(entry));
   if (!hasMore(entry)) return null;
   if (!data)
-    return (
-      <ListMessage className="p-0">
-        {isError ? t.agents.changeFailed : t.common.loading}
-      </ListMessage>
+    return isError ? (
+      <ListMessage className="p-0">{t.agents.changeFailed}</ListMessage>
+    ) : (
+      <Loading shape="lines" />
     );
   return <ChangeParts change={data} name={name} />;
 });

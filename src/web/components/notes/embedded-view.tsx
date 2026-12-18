@@ -6,6 +6,7 @@ import { useNoteInputs } from "@/web/components/notes/note-inputs";
 import { NoteLayout } from "@/web/components/notes/note-layout";
 import { SortPicker } from "@/web/components/notes/sort-picker";
 import { ListMessage } from "@/web/components/shell/list-message";
+import { Loading } from "@/web/components/shell/loading";
 import { QuietButton } from "@/web/components/shell/quiet";
 import { closeNote } from "@/web/hooks/editor.hook";
 import { useEmbedListed } from "@/web/hooks/listed.hook";
@@ -26,7 +27,7 @@ import { cn } from "@/web/lib/utils";
  * its notes.
  */
 export function EmbeddedView({ embed, nested = false }: { embed: Embed; nested?: boolean }) {
-  const views = useViews();
+  const { views, answered } = useViews();
   const view = embed.view ? views.find((v) => sameTitle(v.name, embed.view!)) : undefined;
   const query = embed.query ?? view?.query;
   const label = embed.view ?? embed.query ?? "";
@@ -38,10 +39,12 @@ export function EmbeddedView({ embed, nested = false }: { embed: Embed; nested?:
         !nested && "my-3",
       )}
     >
-      {query === undefined ? (
+      {query !== undefined ? (
+        <Shown embed={embed} query={query} view={view} />
+      ) : answered ? (
         <ListMessage className="p-1">{t.notes.noSavedView(embed.view ?? "")}</ListMessage>
       ) : (
-        <Shown embed={embed} query={query} view={view} />
+        <Loading shape="rows" className="p-2" />
       )}
     </section>
   );

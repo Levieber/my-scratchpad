@@ -2,17 +2,42 @@ import { useEffect, useRef } from "react";
 
 import { ChipButton } from "@/web/components/shell/chip";
 import { ListMessage } from "@/web/components/shell/list-message";
+import { Loading, type Shape } from "@/web/components/shell/loading";
 import type { Listed } from "@/web/hooks/listed.hook";
+import { useOnline } from "@/web/hooks/online.hook";
+import { useSaid } from "@/web/hooks/said.hook";
+import { useUnread } from "@/web/hooks/unread.hook";
 import { t } from "@/web/lib/lang";
+import { cn } from "@/web/lib/utils";
 
 /**
  * Below any layout: why it is empty, or more to load. The next page loads by itself as the end of
  * the list nears (a screenful early); the button stays for the keyboard, and where it doesn't.
  * `pressed`: only when the button is, below what loads as it scrolls itself (a board's columns).
  */
-export function ListEnd({ listed, pressed = false }: { listed: Listed; pressed?: boolean }) {
+export function ListEnd({
+  listed,
+  pressed = false,
+  standIn,
+  quiet = false,
+}: {
+  listed: Listed;
+  pressed?: boolean;
+  /** What stands in for a list with nothing to show yet; without it, the words alone. */
+  standIn?: Shape;
+  /** Placeholders stand elsewhere (a board's columns), so loading is only said, not shown. */
+  quiet?: boolean;
+}) {
   const { top, rest, searching, canLoadMore, loadMore, loading } = listed;
   const more = useRef<HTMLButtonElement>(null);
+  const online = useOnline();
+  const empty = rest.length === 0 && top.length === 0;
+  const first = standIn !== undefined && loading && empty;
+  const loadingWords = online ? t.common.loading : t.common.offlineUnread;
+  // A board's and a table's placeholders are their own, so the screen's warning is asked for here.
+  const unread = !online && loading && empty && standIn === undefined;
+  const warned = useUnread(unread) && unread;
+  const said = useSaid(loading && !first && !warned ? loadingWords : "");
   useEffect(() => {
     const el = more.current;
     if (pressed || !canLoadMore || loading || !el) return undefined;
@@ -32,12 +57,19 @@ export function ListEnd({ listed, pressed = false }: { listed: Listed; pressed?:
   }, [pressed, canLoadMore, loading, loadMore]);
   return (
     <>
-      {rest.length === 0 && top.length === 0 && !loading && (
+      {empty && !loading && (
         <ListMessage>{searching ? t.shell.noMatches : t.notes.noNotes}</ListMessage>
       )}
+      {first && <Loading shape={standIn} />}
       {/* Always there, so a screen reader hears it fill; it takes room only when it says something. */}
-      <output className="block text-center text-xs text-muted-foreground not-empty:p-2.5">
-        {loading ? t.common.loading : ""}
+      <output
+        className={cn(
+          "block text-center text-xs text-muted-foreground not-empty:p-2.5",
+          // Pinned notes can show before the rest: without the words they would pass for them all.
+          quiet && online && empty && !listed.answered && "sr-only",
+        )}
+      >
+        {said}
       </output>
       {canLoadMore && (
         <ChipButton ref={more} className="mx-auto my-2 flex" onClick={loadMore}>

@@ -25,7 +25,8 @@ import {
 } from "@/web/components/shell/multi-select-popover";
 import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/shell/popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/web/components/shell/tabs";
-import { useProperties } from "@/web/hooks/notes.hook";
+import { usePropertiesData } from "@/web/hooks/notes.hook";
+import { useOnline } from "@/web/hooks/online.hook";
 import { formulaNames, noteOnlyNames } from "@/web/lib/computing";
 import { t } from "@/web/lib/lang";
 import { TABLE_LABELS } from "@/web/lib/table-labels";
@@ -47,6 +48,7 @@ function PropertiesAndHighlights({
   formulas,
   noteOnly,
   options,
+  unread,
   onShownChange,
   onRulesChange,
   onTotalsChange,
@@ -66,6 +68,8 @@ function PropertiesAndHighlights({
   onTotalsChange: (next: string[]) => void;
   onFormulasChange: (next: string[]) => void;
   options: readonly MultiSelectOption[];
+  /** What to say of the list in place of "none", while the properties aren't read. */
+  unread?: string | undefined;
   onShownChange: (next: string[]) => void;
   onRulesChange: (next: HighlightRule[]) => void;
 }) {
@@ -101,6 +105,7 @@ function PropertiesAndHighlights({
               label={t.properties.pickShown}
               listLabel={t.properties.shownList}
               options={options}
+              emptyListMessage={unread}
               value={shown}
               onValueChange={onShownChange}
               search={{ label: t.properties.find, empty: t.properties.noneNamed }}
@@ -153,7 +158,9 @@ export function PropertiesPicker({
   /** Whether a table was chosen, even where a phone shows the list for it. */
   table?: boolean;
 }) {
-  const inUse = useProperties();
+  const read = usePropertiesData();
+  const online = useOnline();
+  const inUse = read ?? [];
   const shown = readPropertyNames(options.get("properties"));
   const rules = readHighlightRules(options.get("highlight"));
   const totals = readTotalLines(options.get("totals"));
@@ -182,6 +189,9 @@ export function PropertiesPicker({
         rules={rules}
         totals={totals}
         formulas={formulas}
+        unread={
+          read === undefined ? (online ? t.common.loading : t.common.offlineUnread) : undefined
+        }
         noteOnly={noteOnlyNames(formulas, new Set(inUse.map((p) => p.name)))}
         onTotalsChange={(next) => options.set("totals", next.length ? next : null)}
         onFormulasChange={(next) => options.set("formulas", next.length ? next : null)}

@@ -2,6 +2,7 @@ import { ListIcon, SearchIcon } from "lucide-react";
 
 import { isLayout } from "@/shared/layouts";
 import { LayoutIcon } from "@/web/components/notes/layout-icon";
+import { Loading } from "@/web/components/shell/loading";
 import { RailGroup } from "@/web/components/shell/rail-group";
 import { RailItem } from "@/web/components/shell/rail-item";
 import { ViewContextMenu, ViewMenu } from "@/web/components/views/view-menu";
@@ -22,14 +23,14 @@ const addressOf = (q: string) => hrefOf({ page: "notes", q, layout: null, note: 
  * shows now is the current place.
  */
 export function RailViews() {
-  const views = useViews();
+  const { views, answered } = useViews();
   const { q } = useSearch();
   const active = useActiveView();
   const listShown = useListShown();
   const show = useShowNotes();
   const group = useRailGroup("views");
   return (
-    <RailGroup label={t.shell.views} count={views.length} {...group}>
+    <RailGroup label={t.shell.views} count={answered ? views.length : undefined} {...group}>
       <AllNotes current={listShown && !q.trim()} onNavigate={() => show("")} />
       {views.map((v) => (
         <ViewItem
@@ -39,6 +40,7 @@ export function RailViews() {
           onNavigate={() => show(v.query)}
         />
       ))}
+      {!answered && <Loading shape="rail" />}
     </RailGroup>
   );
 }

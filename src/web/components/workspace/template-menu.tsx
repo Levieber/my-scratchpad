@@ -1,6 +1,7 @@
 import { ChevronDownIcon, FileTextIcon } from "lucide-react";
 
 import { Button } from "@/web/components/shell/button";
+import { Loading } from "@/web/components/shell/loading";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/web/components/shell/menu";
 import { startFromTemplate, useTemplates } from "@/web/hooks/templates.hook";
 import { t } from "@/web/lib/lang";
@@ -31,7 +32,9 @@ export function TemplateMenu({ onPick }: { onPick?: (() => void) | undefined }) 
         <ChevronDownIcon />
       </MenuTrigger>
       <MenuContent align="end" className="w-auto min-w-52 max-w-[min(20rem,90vw)]">
-        {templates === undefined ? null : templates.length ? (
+        {templates === undefined ? (
+          <Loading className="px-2 py-1.5" />
+        ) : templates.length ? (
           templates.map((template) => (
             <MenuItem key={template.id} value={template.id}>
               <FileTextIcon />

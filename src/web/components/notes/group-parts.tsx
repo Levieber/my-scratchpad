@@ -17,34 +17,45 @@ import { cn } from "@/web/lib/utils";
  * limit when it has one. Over it, the count turns `destructive` with an icon and a line says by
  * how much: a warning, never a block.
  */
-export function GroupHeading({ group, className }: { group: Group; className?: string }) {
+export function GroupHeading({
+  group,
+  answered,
+  className,
+}: {
+  group: Group;
+  /** Whether the notes are known: before that the heading gives no figure. */
+  answered: boolean;
+  className?: string;
+}) {
   const { label, notes, shown, rules } = group;
   const over = overLimit(group);
   return (
     <div className={cn("mx-1", className)}>
       <SectionLabel className="flex items-baseline justify-between gap-1.5">
         <span className="min-w-0 wrap-anywhere">{label}</span>
-        <span
-          className={cn(
-            "flex flex-none items-baseline gap-1 font-normal normal-case tabular-nums",
-            over > 0 && "text-destructive",
-          )}
-        >
-          {over > 0 && <TriangleAlertIcon aria-hidden className="size-3.5 self-center" />}
-          {rules.limit === undefined && shown.length < notes.length && (
-            <>
-              {shown.length} {t.groups.of}{" "}
-            </>
-          )}
-          {notes.length}
-          {rules.limit !== undefined && (
-            <>
-              <span aria-hidden> / </span>
-              <span className="sr-only"> {t.groups.ofAtMost} </span>
-              {rules.limit}
-            </>
-          )}
-        </span>
+        {answered && (
+          <span
+            className={cn(
+              "flex flex-none items-baseline gap-1 font-normal normal-case tabular-nums",
+              over > 0 && "text-destructive",
+            )}
+          >
+            {over > 0 && <TriangleAlertIcon aria-hidden className="size-3.5 self-center" />}
+            {rules.limit === undefined && shown.length < notes.length && (
+              <>
+                {shown.length} {t.groups.of}{" "}
+              </>
+            )}
+            {notes.length}
+            {rules.limit !== undefined && (
+              <>
+                <span aria-hidden> / </span>
+                <span className="sr-only"> {t.groups.ofAtMost} </span>
+                {rules.limit}
+              </>
+            )}
+          </span>
+        )}
       </SectionLabel>
       {over > 0 && (
         <p className="text-caption text-destructive">{t.groups.overLimit(over, rules.limit!)}</p>

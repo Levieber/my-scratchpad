@@ -4,6 +4,7 @@ import { useState } from "react";
 import { TRASH_DAYS } from "@/shared/trash";
 import { ConfirmDialog } from "@/web/components/shell/confirm-dialog";
 import { ListMessage } from "@/web/components/shell/list-message";
+import { Loading } from "@/web/components/shell/loading";
 import { Page, PageHeader, PageSection } from "@/web/components/shell/page";
 import { layoutLabel } from "@/web/components/views/view-menu";
 import { PageNav } from "@/web/components/workspace/page-nav";
@@ -89,7 +90,7 @@ export function TrashPage() {
       >
         {!online && <output className="text-sm text-destructive">{t.trash.offline}</output>}
         {!trash ? (
-          <ListMessage className="p-0">{t.common.loading}</ListMessage>
+          <Loading shape="rows" />
         ) : items.length === 0 ? (
           <div className="rounded-lg border border-border bg-card p-6 text-center max-wide:p-4">
             <p className="text-sm font-semibold">{t.trash.empty}</p>

@@ -9,6 +9,7 @@ import { NoteOpen } from "@/web/components/notes/note-open";
 import { DisclosureButton } from "@/web/components/shell/disclosure-button";
 import { Hint } from "@/web/components/shell/hint";
 import { ListMessage } from "@/web/components/shell/list-message";
+import { Loading } from "@/web/components/shell/loading";
 import { PageSection } from "@/web/components/shell/page";
 import { Row } from "@/web/components/shell/row";
 import type { Listed } from "@/web/hooks/listed.hook";
@@ -40,7 +41,7 @@ function Counted({ listed }: { listed: Listed }) {
   const { searching } = listed;
   const { asked, space } = useSearch();
   const found = useCount(searching ? asked : null, space);
-  const atTop = useSubpages(null, { enabled: !searching });
+  const { notes: atTop } = useSubpages(null, { enabled: !searching });
   const count = searching ? found : atTop.length;
   const more = !searching && cutShort(atTop) ? "+" : "";
   return (
@@ -63,7 +64,7 @@ function Tree({ listed }: { listed: Listed }) {
           <Branch parent={null} depth={0} currentId={currentId} />
         )}
       </ul>
-      {searching && <ListEnd listed={listed} />}
+      {searching && <ListEnd listed={listed} standIn="rows" />}
     </>
   );
 }
@@ -79,7 +80,13 @@ function Branch({
 }) {
   // The pages under a page are in the view's order too, each page's own notes asked in it.
   const sort = sortOfOption(useLayoutSettings().options.get("sort"));
-  const notes = useSubpages(parent, { sort });
+  const { notes, answered } = useSubpages(parent, { sort });
+  if (!answered)
+    return (
+      <li>
+        <Loading shape="rows" />
+      </li>
+    );
   if (parent === null && notes.length === 0)
     return <ListMessage render={<li />}>{t.notes.noNotes}</ListMessage>;
   return (

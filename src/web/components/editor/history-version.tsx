@@ -1,7 +1,7 @@
 import { lazy, type ReactElement, type ReactNode, Suspense } from "react";
 
 import { Badge } from "@/web/components/shell/badge";
-import { ListMessage } from "@/web/components/shell/list-message";
+import { Loading } from "@/web/components/shell/loading";
 import type { FullRevision, NoteDiff } from "@/web/lib/api";
 import type { Mark } from "@/web/lib/changes";
 import { t } from "@/web/lib/lang";
@@ -19,11 +19,7 @@ export const SnapshotMarkdown = lazy(() =>
 
 /** Where snapshots render, saying so while the renderer loads. */
 export function SnapshotSuspense({ children }: { children: ReactNode }) {
-  return (
-    <Suspense fallback={<ListMessage className="p-0">{t.common.loading}</ListMessage>}>
-      {children}
-    </Suspense>
-  );
+  return <Suspense fallback={<Loading shape="lines" code />}>{children}</Suspense>;
 }
 
 /** How each mark looks on badges in a revision's header. */

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ShowcaseCard } from "@/web/components/dev/workbench-frame";
 import { ClickableCard, CoverButton } from "@/web/components/shell/clickable-card";
 import { ListMessage } from "@/web/components/shell/list-message";
+import { Loading } from "@/web/components/shell/loading";
 import {
   Menu,
   MenuContent,
@@ -12,6 +13,7 @@ import {
   RowMenuButton,
 } from "@/web/components/shell/menu";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
+import { OfflineNotice } from "@/web/components/shell/offline-notice";
 import { PageSection } from "@/web/components/shell/page";
 import { RailBranch, RailMore, RailNote } from "@/web/components/shell/rail-branch";
 import { RailGroup } from "@/web/components/shell/rail-group";
@@ -113,7 +115,13 @@ export function SurfacesSection() {
               Empty & status messages
             </SectionLabel>
             <ListMessage>No matches.</ListMessage>
-            <ListMessage>Loading…</ListMessage>
+            <Loading />
+            {(["rows", "table", "cards", "chips", "rail", "lines", "figure"] as const).map(
+              (shape) => (
+                <Loading key={shape} shape={shape} />
+              ),
+            )}
+            <OfflineNotice />
             <ListMessage className="text-destructive">
               Couldn&apos;t load notes. Check your connection and try again.
             </ListMessage>
@@ -122,6 +130,9 @@ export function SurfacesSection() {
 
         <ShowcaseCard title="Rail tree & tokens" note="RailGroup, RailBranch, RailMore, palette">
           <div className="flex flex-col gap-2 rounded-lg border border-border bg-rail p-2">
+            <RailGroup label="Not read yet" count={undefined} open onOpenChange={() => {}}>
+              <Loading className="px-2 py-1" />
+            </RailGroup>
             <RailGroup label="Sample pages" count={3} open={groupOpen} onOpenChange={setGroupOpen}>
               <RailItem
                 href="#surfaces"

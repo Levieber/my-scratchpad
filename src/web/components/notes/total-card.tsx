@@ -2,6 +2,7 @@ import type { PadTotalData } from "@/shared/components";
 import { type TotalsAnswer } from "@/shared/formula";
 import { CARD_SURFACE } from "@/web/components/notes/card-surface";
 import { TotalsList } from "@/web/components/notes/totals-line";
+import { Loading } from "@/web/components/shell/loading";
 import { useTotalCard } from "@/web/hooks/totals.hook";
 import type { SharedNote } from "@/web/lib/api";
 import { locale, t } from "@/web/lib/lang";
@@ -31,8 +32,11 @@ function CardBody({
         <span role="alert" className="text-caption text-destructive">
           {t.groups.totalsFailed(failed)}
         </span>
+      ) : answer === null && query === null ? (
+        // A shared page's figures come with the page: none here means none is on its way.
+        <span className="text-2xl font-bold text-foreground">—</span>
       ) : answer === null ? (
-        <span className="text-2xl font-bold text-foreground">…</span>
+        <Loading shape="figure" />
       ) : (
         <>
           <TotalsList

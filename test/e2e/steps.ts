@@ -12,6 +12,16 @@ export const still = (l: Locator) =>
       await Promise.all(at.getAnimations().map((a) => a.finished.catch(() => undefined)));
   });
 
+/** The sign-in screen. */
+export const signInScreen = (page: Page) =>
+  page.getByRole("form", { name: "Sign in to Scratchpad" });
+
+/** Fills in and sends the sign-in screen's form. */
+export async function signIn(page: Page, token: string) {
+  await signInScreen(page).getByLabel("Access token").fill(token);
+  await signInScreen(page).getByRole("button", { name: "Sign in" }).click();
+}
+
 /** The workspace rail in sight and still: beside the page, or in the drawer it opens on a phone. */
 export async function openRail(page: Page): Promise<Locator> {
   const shown = rail(page);

@@ -1,6 +1,7 @@
 import { SettingsSection } from "@/web/components/settings/settings-section";
 import { Badge } from "@/web/components/shell/badge";
 import { Button } from "@/web/components/shell/button";
+import { Loading } from "@/web/components/shell/loading";
 import { useOnline } from "@/web/hooks/online.hook";
 import { useSessions } from "@/web/hooks/sessions.hook";
 import { deviceOf } from "@/web/lib/device";
@@ -18,16 +19,17 @@ const nameOf = (userAgent: string) => {
  * token, which has none.
  */
 export function DevicesSection() {
-  const { sessions, signOut, busy } = useSessions();
+  const { sessions, loading, signOut, busy } = useSessions();
   const online = useOnline();
-  if (sessions.length === 0) return null;
+  if (sessions.length === 0 && !loading) return null;
   return (
     <SettingsSection
       id="devices"
       title={t.settings.devices}
       description={t.settings.devicesDescription}
-      unavailable={!online && t.settings.devicesOffline}
+      unavailable={!online && !loading && t.settings.devicesOffline}
     >
+      {loading && <Loading shape="rows" />}
       <ul className="flex flex-col gap-2">
         {sessions.map((s) => {
           const name = nameOf(s.user_agent);

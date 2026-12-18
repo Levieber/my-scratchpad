@@ -34,6 +34,7 @@ const byTitle = (notes: Note[]) => notes.toSorted((a, b) => TITLES.compare(a.tit
  * The notes under `parent` (`none`: at the top), by title, including those not synced yet. With
  * `pages`, only those that are pages, asked of the server as pages so plain notes never crowd them
  * out (the rail's tree); a note that just became a page shows once its new subpage is sent.
+ * Until the server answers (`answered`), an empty list says nothing of what is there.
  */
 export function useSubpages(
   parent: string | null,
@@ -64,7 +65,7 @@ export function useSubpages(
     refetchInterval: POLL_MS,
     select,
   });
-  return data ?? EMPTY;
+  return { notes: data ?? EMPTY, answered: data !== undefined };
 }
 
 /** Whether a page's list stopped at `MOST`: the server sends the latest, the rest unsaid. */

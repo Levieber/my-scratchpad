@@ -8,6 +8,7 @@ import { NoteEditor } from "@/web/components/editor/note-editor";
 import { NoteProperties } from "@/web/components/editor/note-properties";
 import { NoteSchedule } from "@/web/components/editor/note-schedule";
 import { RenameLinksBanner } from "@/web/components/editor/rename-links-banner";
+import { Loading } from "@/web/components/shell/loading";
 import { GUTTER, WIDTH } from "@/web/components/shell/page";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/web/components/shell/tabs";
 import { Input } from "@/web/components/shell/text-input";
@@ -41,7 +42,7 @@ export function Editor() {
     return (
       <Suspense
         fallback={
-          <p className="flex-1 p-5 text-xs text-muted-foreground">{t.editor.loadingHistory}</p>
+          <Loading shape="lines" label={t.editor.loadingHistory} code className="flex-1 p-5" />
         }
       >
         <History

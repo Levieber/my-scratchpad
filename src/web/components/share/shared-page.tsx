@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo } from "react";
 
 import { renderSharedComponent } from "@/web/components/notes/note-components";
-import { ListMessage } from "@/web/components/shell/list-message";
+import { Loading } from "@/web/components/shell/loading";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
 import { GUTTER, WIDTH } from "@/web/components/shell/page";
 import { useSharedNote } from "@/web/hooks/shares.hook";
@@ -54,7 +54,7 @@ export function SharedPage({ token }: { token: string }) {
             className="flex min-w-0 flex-col gap-1 rounded-lg border border-border bg-card p-6 max-wide:p-4"
           >
             <div className="min-w-0 text-base/relaxed">
-              <Suspense fallback={<ListMessage className="p-0">{t.common.loading}</ListMessage>}>
+              <Suspense fallback={<Loading shape="lines" code />}>
                 <NoteMarkdown
                   body={note.body}
                   linkTo={(target) => paths.get(target) ?? null}
@@ -86,7 +86,7 @@ export function SharedPage({ token }: { token: string }) {
           </p>
         </section>
       ) : (
-        <ListMessage className="my-auto text-center">{t.common.loading}</ListMessage>
+        <Loading shape="lines" className="my-auto" />
       )}
     </main>
   );
