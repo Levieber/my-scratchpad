@@ -3,10 +3,9 @@ import { useEffect, useRef } from "react";
 import { ChipButton } from "@/web/components/shell/chip";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { Loading, type Shape } from "@/web/components/shell/loading";
-import { useFailed } from "@/web/hooks/failed.hook";
 import type { Listed } from "@/web/hooks/listed.hook";
-import { useOnline } from "@/web/hooks/online.hook";
 import { useSaid } from "@/web/hooks/said.hook";
+import { useUnreadCause } from "@/web/hooks/unread-cause.hook";
 import { useUnread } from "@/web/hooks/unread.hook";
 import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
@@ -31,13 +30,13 @@ export function ListEnd({
 }) {
   const { top, rest, searching, canLoadMore, loadMore, loading } = listed;
   const more = useRef<HTMLButtonElement>(null);
-  const online = useOnline();
+  const cause = useUnreadCause();
+  const online = cause !== "offline";
   const empty = rest.length === 0 && top.length === 0;
   const first = standIn !== undefined && loading && empty;
   const loadingWords = online ? t.common.loading : t.common.offlineUnread;
   // A board's and a table's placeholders are their own, so the screen's warning is asked for here.
-  const failed = useFailed();
-  const unread = (!online || failed) && loading && empty && standIn === undefined;
+  const unread = cause !== null && loading && empty && standIn === undefined;
   const warned = useUnread(unread) && unread;
   const said = useSaid(loading && !first && !warned ? loadingWords : "");
   useEffect(() => {

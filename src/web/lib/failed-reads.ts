@@ -10,26 +10,26 @@ type Query = Q<unknown, unknown>;
 
 const failed = new Map<string, Query>();
 
-/** How many reads are failed now; the notice shows while it isn't zero. */
-export const failedReads = new Store(0);
+/** Whether any read is failed now: what the notice follows. */
+export const failedReads = new Store(false);
 
 /** Whether the person has to be told: not offline, not a missing session, not a refusal of the request. */
-export const tellsFailure = (e: unknown) =>
+const tellsFailure = (e: unknown) =>
   !(e instanceof Offline || e instanceof Unauthorized) &&
   (!(e instanceof ApiError) || e.status >= 500);
 
-const sync = () => failedReads.set(failed.size);
+const sync = () => failedReads.set(failed.size > 0);
 
 /** A read gave up: kept until a read of the same thing succeeds or nothing asks for it any more. */
 export function readFailed(query: Query, e: unknown) {
-  // A session that is gone ends every read: the sign-in screen is what says so.
+  // A session that is gone ends every read: the sign-in screen is what says so. Otherwise what
+  // is on screen stays, and the next poll tries again.
   if (e instanceof Unauthorized) failed.clear();
-  // What is on screen stays; the next poll tries again.
   else if (query.state.data === undefined && tellsFailure(e)) failed.set(query.queryHash, query);
   sync();
 }
 
-export function readSucceeded(query: Query) {
+export function forgetRead(query: Query) {
   if (failed.delete(query.queryHash)) sync();
 }
 
@@ -37,8 +37,9 @@ export function readSucceeded(query: Query) {
 export function watchReads(client: QueryClient) {
   return client.getQueryCache().subscribe((event) => {
     const { type, query } = event;
+    if (failed.size === 0) return;
     if (type === "removed" || (type === "observerRemoved" && query.getObserversCount() === 0))
-      readSucceeded(query);
+      forgetRead(query);
   });
 }
 
@@ -47,6 +48,7 @@ export const retrying = new Store(false);
 
 /** Asks again for everything that failed; settles when every one has been answered or has failed again. */
 export async function retryReads() {
+  if (retrying.get()) return;
   retrying.set(true);
   try {
     await Promise.allSettled([...failed.values()].map((query) => query.fetch()));

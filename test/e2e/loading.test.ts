@@ -2,7 +2,7 @@
 // that a search finds no notes, a saved view is missing, or a count is zero.
 import { expect } from "bun:test";
 
-import { openRail, signIn, signInScreen } from "@test/e2e/steps";
+import { failedNotice, openRail, signIn, signInScreen } from "@test/e2e/steps";
 import {
   describeE2E,
   openNote,
@@ -386,7 +386,7 @@ describeE2E("loading after signing in", () => {
     );
     await page.goto("/settings");
     const devices = page.getByRole("region", { name: "Signed-in devices" });
-    await page.locator("[data-slot=pad-failed-notice]").waitFor({ timeout: 15_000 });
+    await failedNotice(page).waitFor({ timeout: 15_000 });
     expect(await devices.count()).toBe(1);
   });
 

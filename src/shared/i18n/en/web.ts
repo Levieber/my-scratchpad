@@ -154,7 +154,7 @@ export const web = {
     offlineBody:
       "Some of this screen hasn’t been read on this device yet. It loads when you’re back online.",
     failedTitle: "Couldn’t load this",
-    failedBody: "The server didn’t answer some of what this screen shows. Your notes are safe.",
+    failedBody: "The server didn’t answer some of what this screen shows. Try again in a moment.",
     retry: "Retry",
     retrying: "Retrying…",
     workspace: "Workspace",

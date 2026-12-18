@@ -1,7 +1,10 @@
+import { TriangleAlertIcon } from "lucide-react";
+
 import { SettingsSection } from "@/web/components/settings/settings-section";
 import { Badge } from "@/web/components/shell/badge";
 import { Button } from "@/web/components/shell/button";
 import { Loading } from "@/web/components/shell/loading";
+import { WarningCard } from "@/web/components/shell/warning-card";
 import { useOnline } from "@/web/hooks/online.hook";
 import { useSessions } from "@/web/hooks/sessions.hook";
 import { deviceOf } from "@/web/lib/device";
@@ -21,28 +24,21 @@ const nameOf = (userAgent: string) => {
 export function DevicesSection() {
   const { sessions, loading, open, signOut, busy } = useSessions();
   const online = useOnline();
-  if (open)
-    return (
-      <SettingsSection
-        id="devices"
-        title={t.settings.devices}
-        description={t.settings.devicesDescription}
-      >
-        <output className="flex flex-col gap-0.5 rounded-lg border border-warning/50 bg-warning/10 p-3.5">
-          <span className="text-sm font-semibold">{t.settings.noTokenTitle}</span>
-          <span className="text-caption text-pretty text-muted-foreground">
-            {t.settings.noTokenBody}
-          </span>
-        </output>
-      </SettingsSection>
-    );
   return (
     <SettingsSection
       id="devices"
       title={t.settings.devices}
       description={t.settings.devicesDescription}
-      unavailable={!online && !loading && t.settings.devicesOffline}
+      unavailable={!open && !online && !loading && t.settings.devicesOffline}
     >
+      {open && (
+        <WarningCard
+          slot="pad-no-token-notice"
+          icon={TriangleAlertIcon}
+          title={t.settings.noTokenTitle}
+          body={t.settings.noTokenBody}
+        />
+      )}
       {loading && <Loading shape="rows" />}
       <ul className="flex flex-col gap-2">
         {sessions.map((s) => {

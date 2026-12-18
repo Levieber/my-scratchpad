@@ -241,6 +241,19 @@ export async function holdNext(page: Page, url: RegExp = LIST) {
   };
 }
 
+/**
+ * Makes the reads `only` matches (all but the session's and the health's, by default) answer 500;
+ * the returned function lets them through again.
+ */
+export async function failing(context: BrowserContext, only = /\/api\/(?!(session|health)\b)/) {
+  const handler = (route: Route) =>
+    route.request().method() === "GET" && only.test(route.request().url())
+      ? route.fulfill({ status: 500, json: { error: "internal", message: "boom" } })
+      : route.fallback().catch(() => {});
+  await context.route("**/api/**", handler);
+  return () => context.unroute("**/api/**", handler);
+}
+
 /** What the poll does every 5 s, now: the app refreshes when the page becomes visible (the real event bubbles, and Query listens on window). */
 export const poll = (page: Page) =>
   page.evaluate(() => document.dispatchEvent(new Event("visibilitychange", { bubbles: true })));

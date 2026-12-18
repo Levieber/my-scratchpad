@@ -1,8 +1,7 @@
 import { ListMessage } from "@/web/components/shell/list-message";
 import { ReadNotice } from "@/web/components/shell/offline-notice";
-import { useFailed } from "@/web/hooks/failed.hook";
-import { useOnline } from "@/web/hooks/online.hook";
 import { useSaid } from "@/web/hooks/said.hook";
+import { useUnreadCause } from "@/web/hooks/unread-cause.hook";
 import { useUnread } from "@/web/hooks/unread.hook";
 import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
@@ -80,9 +79,7 @@ function Shapes({
 
 /** The shapes alone, for where something else says that it is loading or can't be. */
 export function Skeleton({ shape, className }: { shape: Shape; className?: string }) {
-  const online = useOnline();
-  const failed = useFailed();
-  return <Shapes shape={shape} still={!online || failed} className={className} />;
+  return <Shapes shape={shape} still={useUnreadCause() !== null} className={className} />;
 }
 
 /**
@@ -103,20 +100,27 @@ export function Loading({
   code?: boolean;
   className?: string;
 }) {
-  const online = useOnline() || code;
-  const failed = useFailed() && !code;
-  const said = useSaid(online ? label : t.common.offlineUnread);
+  const read = useUnreadCause();
+  // The app's own code is no read, so no cause of a read applies to it.
+  const cause = code ? null : read;
+  const said = useSaid(cause === "offline" ? t.common.offlineUnread : label);
   // The rail stands beside whatever screen is open, which says its own.
   // A failed read has no shape to wait for: where none fits, the notice is all there is.
-  const unread = shape !== "rail" && (failed || (!online && shape !== undefined));
+  const unread =
+    shape !== "rail" && (cause === "failed" || (cause === "offline" && shape !== undefined));
   const covered = useUnread(unread);
   const placed = cn(shape === "figure" ? "inline-block" : "block", className);
   if (unread)
     return (
       <span className={placed}>
         {/* A figure has no room for a card; what it stands in has one. */}
-        {!covered && shape !== "figure" && <ReadNotice />}
-        {shape && <Shapes shape={shape} still />}
+        {!covered && shape !== undefined && shape !== "figure" && <ReadNotice />}
+        {shape ? (
+          <Shapes shape={shape} still />
+        ) : (
+          // Where no shape fits (a menu's entries) a card would not: the words say it.
+          <ListMessage render={<output />}>{t.shell.failedTitle}</ListMessage>
+        )}
       </span>
     );
   // One element whatever it shows: a live region swapped for another would arrive filled.
@@ -129,7 +133,7 @@ export function Loading({
       {shape ? (
         <>
           <span className="sr-only">{said}</span>
-          <Shapes shape={shape} still={!online || failed} />
+          <Shapes shape={shape} still={cause !== null} />
         </>
       ) : (
         said

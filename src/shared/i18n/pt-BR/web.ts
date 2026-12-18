@@ -155,7 +155,7 @@ export const web: typeof en = {
       "Parte desta tela ainda não foi lida neste dispositivo. Ela carrega quando a conexão voltar.",
     failedTitle: "Não foi possível carregar isto",
     failedBody:
-      "O servidor não respondeu a parte do que esta tela mostra. Suas notas estão seguras.",
+      "O servidor não respondeu a parte do que esta tela mostra. Tente de novo em instantes.",
     retry: "Tentar de novo",
     retrying: "Tentando de novo…",
     workspace: "Área de trabalho",
