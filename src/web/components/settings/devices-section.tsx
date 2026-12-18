@@ -1,7 +1,10 @@
+import { TriangleAlertIcon } from "lucide-react";
+
 import { SettingsSection } from "@/web/components/settings/settings-section";
 import { Badge } from "@/web/components/shell/badge";
 import { Button } from "@/web/components/shell/button";
 import { Loading } from "@/web/components/shell/loading";
+import { WarningCard } from "@/web/components/shell/warning-card";
 import { useOnline } from "@/web/hooks/online.hook";
 import { useSessions } from "@/web/hooks/sessions.hook";
 import { deviceOf } from "@/web/lib/device";
@@ -15,20 +18,27 @@ const nameOf = (userAgent: string) => {
 };
 
 /**
- * The browsers signed in, each with a way to sign it out. Absent from a server that asks for no
- * token, which has none.
+ * The browsers signed in, each with a way to sign it out. On a server that asks for no token,
+ * which has none, a warning that anyone may read and change the notes.
  */
 export function DevicesSection() {
-  const { sessions, loading, signOut, busy } = useSessions();
+  const { sessions, loading, open, signOut, busy } = useSessions();
   const online = useOnline();
-  if (sessions.length === 0 && !loading) return null;
   return (
     <SettingsSection
       id="devices"
       title={t.settings.devices}
       description={t.settings.devicesDescription}
-      unavailable={!online && !loading && t.settings.devicesOffline}
+      unavailable={!open && !online && !loading && t.settings.devicesOffline}
     >
+      {open && (
+        <WarningCard
+          slot="pad-no-token-notice"
+          icon={TriangleAlertIcon}
+          title={t.settings.noTokenTitle}
+          body={t.settings.noTokenBody}
+        />
+      )}
       {loading && <Loading shape="rows" />}
       <ul className="flex flex-col gap-2">
         {sessions.map((s) => {

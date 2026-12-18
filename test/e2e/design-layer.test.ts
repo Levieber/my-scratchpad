@@ -87,8 +87,9 @@ describeE2E("design layer DOM contract", () => {
         title: "Settings",
         focused: true,
         // Shared and Trash are their own pages, /shared and /trash.
-        sections: ["Appearance", "Dates", "Language", "Data", "About"],
-        labels: ["uppercase", "uppercase", "uppercase", "uppercase", "uppercase"],
+        // Without a token the devices section is there, to warn that there is none.
+        sections: ["Appearance", "Dates", "Language", "Signed-in devices", "Data", "About"],
+        labels: ["uppercase", "uppercase", "uppercase", "uppercase", "uppercase", "uppercase"],
       });
       expect(shape.documentTitle).toStartWith("Settings · ");
       // Header's leading controls line up with the sections' column edge.

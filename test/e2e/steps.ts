@@ -68,3 +68,6 @@ export async function openSession(page: Page, author: string) {
     .first()
     .waitFor();
 }
+
+/** The notice that the server didn't answer what a screen reads, with its Retry. */
+export const failedNotice = (page: Page) => page.locator("[data-slot=pad-failed-notice]");

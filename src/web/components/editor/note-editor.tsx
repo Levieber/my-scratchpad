@@ -84,7 +84,7 @@ function ReadView({
     // Positioned so absolutely placed descendants (`sr-only` hints on links) scroll inside the
     // body rather than escaping `overflow-hidden` to stretch the viewport.
     <div className="relative min-h-0 flex-1 overflow-y-auto px-6 py-4 text-base/[1.6] wrap-break-word max-wide:px-3.5 max-wide:py-3">
-      <UnreadScope>
+      <UnreadScope inner>
         {value.trim() ? (
           <Suspense fallback={<Loading shape="lines" code />}>
             <NoteInputsContext.Provider value={noteInputs}>

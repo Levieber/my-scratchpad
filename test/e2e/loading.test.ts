@@ -2,7 +2,7 @@
 // that a search finds no notes, a saved view is missing, or a count is zero.
 import { expect } from "bun:test";
 
-import { openRail, signIn, signInScreen } from "@test/e2e/steps";
+import { failedNotice, openRail, signIn, signInScreen } from "@test/e2e/steps";
 import {
   describeE2E,
   openNote,
@@ -376,20 +376,18 @@ describeE2E("loading after signing in", () => {
       .waitFor();
   });
 
-  test("signed-in devices that can't be read are left out, not loading for good", async () => {
+  test("signed-in devices that can't be read say so, not loading for good", async () => {
     const context = await app.context();
     const page = await context.newPage();
     await page.goto("/");
     await signedIn(page);
-    let refused = 0;
-    await context.route(/\/api\/sessions/, (route) => {
-      refused++;
-      return route.fulfill({ status: 500, json: { error: "internal", message: "no" } });
-    });
+    await context.route(/\/api\/sessions/, (route) =>
+      route.fulfill({ status: 500, json: { error: "internal", message: "no" } }),
+    );
     await page.goto("/settings");
     const devices = page.getByRole("region", { name: "Signed-in devices" });
-    await eventually(() => expect(refused).toBeGreaterThan(2), 15_000);
-    await eventually(async () => expect(await devices.count()).toBe(0), 10_000);
+    await failedNotice(page).waitFor({ timeout: 15_000 });
+    expect(await devices.count()).toBe(1);
   });
 
   test("signed-in devices stay on the screen when they can't be read offline", async () => {

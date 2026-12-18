@@ -1,20 +1,19 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 
-import { useOnline } from "@/web/hooks/online.hook";
-import { api, type Session } from "@/web/lib/api";
+import { ApiError, api, type Session } from "@/web/lib/api";
 import { authHint } from "@/web/lib/auth-hint";
 import { handle } from "@/web/lib/failures";
 import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
 
 /** The browsers signed in, and signing one out. */
 export function useSessions() {
-  const online = useOnline();
-  const { data, isError } = useQuery({
+  // A server that asks for no token has no devices to list.
+  const open = authHint() === "none";
+  const { data, error } = useQuery({
     queryKey: keys.sessions,
     queryFn: api.sessions,
     refetchInterval: POLL_MS,
-    // A server that asks for no token has no devices to list.
-    enabled: authHint() !== "none",
+    enabled: !open,
   });
   const signOut = useMutation({
     mutationFn: async (session: Session) => {
@@ -27,10 +26,14 @@ export function useSessions() {
     onError: handle,
     onSettled: () => queryClient.invalidateQueries({ queryKey: keys.sessions }),
   });
+  // A refusal of the request (a 4xx) is toasted, not a failure to tell: nothing is on its way.
+  const refused = error instanceof ApiError && error.status < 500;
   return {
     sessions: data ?? [],
-    /** Whether there is a list to wait for, and it hasn't come or been refused (offline it is neither). */
-    loading: data === undefined && (!isError || !online) && authHint() !== "none",
+    /** Whether there is a list to wait for: not yet read, offline or failed (the screen says which), but not refused. */
+    loading: data === undefined && !open && !refused,
+    /** A server that asks for no token: anyone who reaches it may read and change the notes. */
+    open,
     signOut: signOut.mutate,
     busy: signOut.isPending,
   };

@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { ShowcaseCard } from "@/web/components/dev/workbench-frame";
 import { ClickableCard, CoverButton } from "@/web/components/shell/clickable-card";
+import { FailedNotice } from "@/web/components/shell/failed-notice";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { Loading } from "@/web/components/shell/loading";
 import {
@@ -122,6 +123,7 @@ export function SurfacesSection() {
               ),
             )}
             <OfflineNotice />
+            <FailedNotice />
             <ListMessage className="text-destructive">
               Couldn&apos;t load notes. Check your connection and try again.
             </ListMessage>

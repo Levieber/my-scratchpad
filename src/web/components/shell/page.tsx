@@ -68,7 +68,7 @@ export function Page({
           className,
         )}
       >
-        <UnreadScope>{children}</UnreadScope>
+        <UnreadScope stale>{children}</UnreadScope>
       </div>
     </main>
   );
