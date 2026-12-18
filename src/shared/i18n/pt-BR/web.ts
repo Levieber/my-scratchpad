@@ -24,6 +24,7 @@ const layouts: Record<Layout, string> = {
 export const web: typeof en = {
   common: {
     loading: "Carregando…",
+    undoing: "Desfazendo…",
     working: "Trabalhando…",
     refresh: "Atualizar",
     offlineUnread: "Sem conexão: isto ainda não foi lido neste dispositivo.",

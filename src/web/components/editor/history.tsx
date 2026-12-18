@@ -15,7 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/web/components/shell
 import { useWorkspace } from "@/web/components/shell/workspace-rail";
 import {
   historyError,
-  loadRevision,
+  useRestore,
   useDiff,
   useRevision,
   useRevisions,
@@ -70,16 +70,7 @@ export function History({
     noteId,
     mode === "changes" ? (before ?? diff?.from ?? null) : null,
   );
-  const [restoreError, setRestoreError] = useState<unknown>(null);
-
-  const restore = async () => {
-    if (!entry) return;
-    try {
-      onRestore(await loadRevision(noteId, entry));
-    } catch (e) {
-      setRestoreError(e);
-    }
-  };
+  const { restore, restoring, error: restoreError, clear } = useRestore(noteId, entry, onRestore);
 
   const { railBeside } = useWorkspace();
   // The note's own pages, then the note, which leads back to it.
@@ -112,6 +103,7 @@ export function History({
                     short: t.common.restore,
                     icon: <RotateCcwIcon />,
                     primary: !railBeside,
+                    pending: restoring,
                   },
                 ]
               : []
@@ -152,7 +144,7 @@ export function History({
                 aria-current={r.id === selected}
                 onClick={() => {
                   setChosen(r.id);
-                  setRestoreError(null);
+                  clear();
                 }}
               >
                 <span className="flex items-center justify-between gap-2 text-sm font-semibold">
@@ -185,7 +177,7 @@ export function History({
             value={mode}
             onValueChange={(v) => {
               setMode(v);
-              setRestoreError(null);
+              clear();
             }}
           >
             <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-2 max-wide:px-3.5">
