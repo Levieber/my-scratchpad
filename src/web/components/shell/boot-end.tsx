@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
 /**
- * Ends what index.html shows until the app's code has run (the turning logo): once the first
+ * Ends what index.html shows until the app's code has run (the fading logo): once the first
  * render is on screen, it fades out and goes, so the app appears from under it rather than
  * replacing it. With reduced motion it goes at once.
  */

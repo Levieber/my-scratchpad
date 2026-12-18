@@ -248,7 +248,7 @@
 }
 
 /* What the page shows from the first byte until the app's code has run (index.html): the logo,
-   turning, over the page's background, which covers the empty root. The logo waits a moment to
+   fading in and out, over the page's background, which covers the empty root. The logo waits a moment to
    appear, so a fast load shows nothing before the app; the app's first render fades the whole
    thing out (components/shell/boot-end.tsx). */
 #boot {
@@ -270,7 +270,7 @@
   height: 3.5rem;
   animation:
     boot-in 200ms ease-out 300ms both,
-    boot-spin 1.2s linear infinite;
+    boot-breathe 1.6s ease-in-out 500ms infinite;
   @media (prefers-reduced-motion: reduce) {
     animation: boot-in 200ms ease-out 300ms both;
   }
@@ -280,8 +280,9 @@
     opacity: 0;
   }
 }
-@keyframes boot-spin {
-  to {
-    rotate: 1turn;
+/* From the opacity boot-in ends on, to a dim one and back. */
+@keyframes boot-breathe {
+  50% {
+    opacity: 0.25;
   }
 }

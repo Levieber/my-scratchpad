@@ -1,4 +1,4 @@
-// Before the app's code is here the page still shows something: first the turning logo in
+// Before the app's code is here the page still shows something: first the fading logo in
 // index.html, then, for a page that is a chunk of its own, that page's placeholder.
 import { expect } from "bun:test";
 
@@ -26,7 +26,7 @@ async function holdScripts(context: BrowserContext, entry = false) {
 describeE2E("first paint", () => {
   const app = useApp();
 
-  test("the page shows the turning logo before any script has run, and the app replaces it", async () => {
+  test("the page shows the fading logo before any script has run, and the app replaces it", async () => {
     const context = await app.context();
     const release = await holdScripts(context);
     const page = await context.newPage();
@@ -37,14 +37,16 @@ describeE2E("first paint", () => {
     await eventually(async () =>
       expect(await logo.evaluate((el) => getComputedStyle(el).opacity)).toBe("1"),
     );
-    expect(await logo.evaluate((el) => getComputedStyle(el).animationName)).toContain("boot-spin");
+    expect(await logo.evaluate((el) => getComputedStyle(el).animationName)).toContain(
+      "boot-breathe",
+    );
     expect(await page.locator("[data-slot=pad-rail]").count()).toBe(0);
     release();
     await page.locator("[data-slot=pad-rail]").waitFor();
     await page.locator("#boot").waitFor({ state: "detached" });
   });
 
-  test("the logo doesn't turn under reduced motion, and goes at once", async () => {
+  test("the logo doesn't fade in and out under reduced motion, and goes at once", async () => {
     const context = await app.context();
     const release = await holdScripts(context);
     const page = await context.newPage();
@@ -53,7 +55,7 @@ describeE2E("first paint", () => {
     const logo = page.locator("#boot .boot-logo");
     await logo.waitFor();
     expect(await logo.evaluate((el) => getComputedStyle(el).animationName)).not.toContain(
-      "boot-spin",
+      "boot-breathe",
     );
     release();
     await page.locator("#boot").waitFor({ state: "detached" });
