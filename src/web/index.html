@@ -13,7 +13,16 @@
     <link rel="stylesheet" href="./index.css" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Before the code arrives: the app's frame, drawn by index.css alone. The first render replaces it. -->
+      <div class="boot" aria-hidden="true">
+        <div class="boot-rail"><i></i><i></i><i></i><i></i></div>
+        <div class="boot-page">
+          <div class="boot-header"><i></i><i></i><b></b></div>
+          <i></i><i></i><i></i>
+        </div>
+      </div>
+    </div>
     <script type="module" src="./main.tsx"></script>
   </body>
 </html>

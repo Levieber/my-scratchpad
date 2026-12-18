@@ -246,3 +246,76 @@
     cursor: default;
   }
 }
+
+/* What the page shows from the first byte, before any script runs (index.html): the rail beside a
+   page's header and rows, in the palette, as the app's own placeholders look. React's first render
+   replaces it. The rail is a drawer on a phone, so it isn't drawn there. */
+.boot {
+  display: flex;
+  height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  & i,
+  & b {
+    display: block;
+    border-radius: var(--radius-lg);
+    background: color-mix(in srgb, var(--foreground) 10%, transparent);
+    animation: boot-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+}
+.boot-rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 15.5rem;
+  padding: 0.75rem;
+  background: var(--rail);
+  border-right: 1px solid var(--border);
+  & i {
+    height: 1.75rem;
+  }
+  @media not all and (min-width: 721px) {
+    display: none;
+  }
+}
+.boot-page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.875rem 1.25rem;
+  & > i {
+    height: 3.5rem;
+    border: 1px solid var(--border);
+    background: var(--card);
+    animation: none;
+  }
+  @media not all and (min-width: 721px) {
+    padding: 0.625rem 1rem;
+  }
+}
+.boot-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  & i {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+  & b {
+    width: 10rem;
+    max-width: 100%;
+    height: 1.25rem;
+  }
+}
+@keyframes boot-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}

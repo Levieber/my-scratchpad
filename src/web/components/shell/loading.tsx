@@ -1,5 +1,6 @@
 import { ListMessage } from "@/web/components/shell/list-message";
 import { ReadNotice } from "@/web/components/shell/offline-notice";
+import { Page } from "@/web/components/shell/page";
 import { useSaid } from "@/web/hooks/said.hook";
 import { useUnreadCause } from "@/web/hooks/unread-cause.hook";
 import { useUnread } from "@/web/hooks/unread.hook";
@@ -143,16 +144,31 @@ export function Loading({
 }
 
 /**
- * What holds a page's place while its code downloads: the page's column, so the frame doesn't jump
- * when the page arrives, with its rows still on their way.
+ * What holds a utility page's place (Agents, Shared, Trash, Settings) while its code downloads: the
+ * page's own frame, so nothing moves when it arrives: its header with the rail's toggle and the
+ * way back (two ghost buttons) beside the title, then the rows. The page's `PageNav` is theirs.
  */
 export function PageLoading() {
   return (
-    <main
-      data-slot="pad-page-loading"
-      className="flex h-full min-h-0 min-w-0 flex-1 flex-col p-5 max-wide:p-4"
+    <Page
+      width="wide"
+      header={
+        <header
+          data-slot="pad-page-header"
+          aria-hidden="true"
+          className="flex aligned-column items-center gap-2 pt-3.5 pb-2.5 max-wide:pt-2.5 max-wide:pb-2"
+        >
+          <span className="flex flex-none items-center gap-1">
+            <span className={cn(BOX, "size-9 border-0 bg-foreground/10")} />
+            <span className={cn(BOX, "size-9 border-0 bg-foreground/10")} />
+          </span>
+          <span
+            className={cn(BAR, "h-5 w-40 max-w-full animate-pulse motion-reduce:animate-none")}
+          />
+        </header>
+      }
     >
       <Loading shape="rows" code />
-    </main>
+    </Page>
   );
 }
