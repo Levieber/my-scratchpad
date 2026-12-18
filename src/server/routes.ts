@@ -58,7 +58,7 @@ import {
 import { noteDiff } from "./note-diff";
 import { propertyHistory, readHistory } from "./property-history";
 import { pwaRoutes } from "./pwa";
-import { resourceWith } from "./resource";
+import { type Needs, resourceWith, withScopes } from "./resource";
 import { sessionRoutes } from "./sessions";
 import { embeddedNotes, linkedNotes, sharedNote, shareOf, sharePreview } from "./shares";
 import { totalsFor } from "./totals";
@@ -103,7 +103,8 @@ export const routes = (
     Effect.gen(function* () {
       const store = yield* Store;
 
-      const resource = resourceWith(token, store, publicUrl);
+      const declared = new Map<string, Needs>();
+      const resource = resourceWith(token, store, publicUrl, declared);
 
       const request = HttpServerRequest.HttpServerRequest;
 
@@ -147,48 +148,50 @@ export const routes = (
         // Open to anyone, since a platform's checker has no token; it only says whether the
         // database answers, and never why (that goes to the log), and which build answers: the
         // commit is public anyway, in the repository.
-        resource(
-          "/api/health",
-          { GET: Effect.as(store.ping, json({ ok: true, version: shortCommit(BUILD.commit) })) },
-          { auth: false },
-        ),
+        resource("/api/health", "health:read:public", {
+          GET: Effect.as(store.ping, json({ ok: true, version: shortCommit(BUILD.commit) })),
+        }),
 
         ...sessionRoutes(resource, store, token, publicUrl),
 
-        resource("/api/notes", {
-          GET: Effect.gen(function* () {
-            const params = searchParams(yield* request);
-            const computing = yield* readComputing(params);
-            return yield* searched((query) =>
-              computing ? listComputed(store, params, query, computing) : store.list(query),
-            );
-          }),
-          POST: Effect.gen(function* () {
-            const req = yield* request;
-            const input = yield* readInput(req, true);
-            const { template: ref, now: given, ...rest } = input;
-            // From a template: its title, body and tags, placeholders filled on the caller's clock.
-            const made = ref === undefined ? rest : yield* fromTemplate(ref, given, rest);
-            if (!made.body?.trim() && !made.title?.trim()) return yield* refuse("emptyNote", 400);
-            const created = yield* store.create(
-              {
-                ...made,
-                ...(made.body !== undefined && {
-                  body: (yield* linkedById(req, [made.body]))[0]!,
-                }),
-              },
-              authorOf(req),
-            );
-            return noteJson(created, 201, {
-              location: `/api/notes/${encodeURIComponent(created.id)}`,
-            });
-          }),
-        }),
+        resource(
+          "/api/notes",
+          { GET: "notes:read:self", POST: "notes:write:self" },
+          {
+            GET: Effect.gen(function* () {
+              const params = searchParams(yield* request);
+              const computing = yield* readComputing(params);
+              return yield* searched((query) =>
+                computing ? listComputed(store, params, query, computing) : store.list(query),
+              );
+            }),
+            POST: Effect.gen(function* () {
+              const req = yield* request;
+              const input = yield* readInput(req, true);
+              const { template: ref, now: given, ...rest } = input;
+              // From a template: its title, body and tags, placeholders filled on the caller's clock.
+              const made = ref === undefined ? rest : yield* fromTemplate(ref, given, rest);
+              if (!made.body?.trim() && !made.title?.trim()) return yield* refuse("emptyNote", 400);
+              const created = yield* store.create(
+                {
+                  ...made,
+                  ...(made.body !== undefined && {
+                    body: (yield* linkedById(req, [made.body]))[0]!,
+                  }),
+                },
+                authorOf(req),
+              );
+              return noteJson(created, 201, {
+                location: `/api/notes/${encodeURIComponent(created.id)}`,
+              });
+            }),
+          },
+        ),
 
         // The note an id names and those titled so, for a `pad-form`'s `into` and the `from` of a
         // `pad-history` or `pad-chart`: a search reads `#` and `in:` as operators and can't find a
         // title of symbols.
-        resource("/api/notes/named", {
+        resource("/api/notes/named", "notes:read:self", {
           GET: Effect.gen(function* () {
             const name = searchParams(yield* request).get("name");
             if (!name) return yield* refuse("invalidParam", 400, "name is required");
@@ -197,12 +200,12 @@ export const routes = (
         }),
 
         // Every page of what a search finds, counted: the same search as `GET /api/notes`.
-        resource("/api/notes/count", {
+        resource("/api/notes/count", "notes:read:self", {
           GET: searched((query) => Effect.map(store.count(query), (count) => ({ count }))),
         }),
 
         // The totals of a search (formulas over every match), overall and for each group.
-        resource("/api/totals", {
+        resource("/api/totals", "notes:read:self", {
           GET: Effect.gen(function* () {
             const params = searchParams(yield* request);
             const day = yield* formulaDay(params);
@@ -210,44 +213,50 @@ export const routes = (
           }),
         }),
 
-        resource("/api/notes/:id", {
-          GET: Effect.gen(function* () {
-            const req = yield* request;
-            const note = yield* store.get(yield* routeId);
-            if (ifNoneMatches(req, note.updated_at))
-              return HttpServerResponse.empty({
-                status: 304,
-                headers: { etag: `"${note.updated_at}"`, "cache-control": "private, no-cache" },
-              });
-            return noteJson(note, 200, { "cache-control": "private, no-cache" });
-          }),
-          PATCH: Effect.gen(function* () {
-            const req = yield* request;
-            const { id: _, ...input } = yield* readInput(req);
-            const patch = {
-              ...input,
-              ...(input.body !== undefined && { body: (yield* linkedById(req, [input.body]))[0]! }),
-            };
-            return noteJson(
-              yield* store.update(yield* routeId, patch, authorOf(req), ifMatchOf(req)),
-            );
-          }),
-          // To the trash: `POST …/restore` brings it back, `DELETE /api/trash/notes/:id` ends it.
-          DELETE: Effect.gen(function* () {
-            const req = yield* request;
-            yield* store.delete(yield* routeId, authorOf(req), ifMatchOf(req));
-            return noContent;
-          }),
-        }),
+        resource(
+          "/api/notes/:id",
+          { GET: "notes:read:self", PATCH: "notes:write:self", DELETE: "notes:delete:self" },
+          {
+            GET: Effect.gen(function* () {
+              const req = yield* request;
+              const note = yield* store.get(yield* routeId);
+              if (ifNoneMatches(req, note.updated_at))
+                return HttpServerResponse.empty({
+                  status: 304,
+                  headers: { etag: `"${note.updated_at}"`, "cache-control": "private, no-cache" },
+                });
+              return noteJson(note, 200, { "cache-control": "private, no-cache" });
+            }),
+            PATCH: Effect.gen(function* () {
+              const req = yield* request;
+              const { id: _, ...input } = yield* readInput(req);
+              const patch = {
+                ...input,
+                ...(input.body !== undefined && {
+                  body: (yield* linkedById(req, [input.body]))[0]!,
+                }),
+              };
+              return noteJson(
+                yield* store.update(yield* routeId, patch, authorOf(req), ifMatchOf(req)),
+              );
+            }),
+            // To the trash: `POST …/restore` brings it back, `DELETE /api/trash/notes/:id` ends it.
+            DELETE: Effect.gen(function* () {
+              const req = yield* request;
+              yield* store.delete(yield* routeId, authorOf(req), ifMatchOf(req));
+              return noContent;
+            }),
+          },
+        ),
 
-        resource("/api/notes/:id/restore", {
+        resource("/api/notes/:id/restore", "trash:restore:self", {
           POST: Effect.gen(function* () {
             const req = yield* request;
             return noteJson(yield* store.restore(yield* routeId, authorOf(req)));
           }),
         }),
 
-        resource("/api/notes/:id/append", {
+        resource("/api/notes/:id/append", "notes:write:self", {
           POST: Effect.gen(function* () {
             const req = yield* request;
             const text = yield* readAppendText(req);
@@ -263,7 +272,7 @@ export const routes = (
           }),
         }),
 
-        resource("/api/notes/:id/replace", {
+        resource("/api/notes/:id/replace", "notes:write:self", {
           POST: Effect.gen(function* () {
             const req = yield* request;
             const read = yield* readEdits(req);
@@ -278,31 +287,36 @@ export const routes = (
           }),
         }),
 
-        resource("/api/notes/:id/backlinks", {
+        resource("/api/notes/:id/backlinks", "notes:read:self", {
           GET: Effect.flatMap(routeId, (id) => polled(store.version, store.backlinks(id))),
         }),
 
-        resource("/api/notes/:id/links", {
+        resource("/api/notes/:id/links", "notes:read:self", {
           GET: Effect.flatMap(routeId, (id) => polled(store.version, store.links(id))),
         }),
 
-        resource("/api/notes/:id/links/rename", {
-          GET: Effect.gen(function* () {
-            const req = yield* request;
-            const id = yield* routeId;
-            const from = searchParams(req).get("from")?.trim();
-            if (!from) return yield* refuse("invalidParam", 400, "from must be a non-empty string");
-            return json(yield* store.previewRenameLinks(id, from));
-          }),
-          POST: Effect.gen(function* () {
-            const req = yield* request;
-            const id = yield* routeId;
-            const from = yield* readRenameFrom(req);
-            return json(yield* store.renameLinks(id, from, authorOf(req), ifMatchOf(req)));
-          }),
-        }),
+        resource(
+          "/api/notes/:id/links/rename",
+          { GET: "notes:read:self", POST: "notes:write:self" },
+          {
+            GET: Effect.gen(function* () {
+              const req = yield* request;
+              const id = yield* routeId;
+              const from = searchParams(req).get("from")?.trim();
+              if (!from)
+                return yield* refuse("invalidParam", 400, "from must be a non-empty string");
+              return json(yield* store.previewRenameLinks(id, from));
+            }),
+            POST: Effect.gen(function* () {
+              const req = yield* request;
+              const id = yield* routeId;
+              const from = yield* readRenameFrom(req);
+              return json(yield* store.renameLinks(id, from, authorOf(req), ifMatchOf(req)));
+            }),
+          },
+        ),
 
-        resource("/api/notes/:id/revisions", {
+        resource("/api/notes/:id/revisions", "notes:read:self", {
           GET: Effect.gen(function* () {
             const id = yield* routeId;
             yield* store.get(id);
@@ -310,7 +324,7 @@ export const routes = (
           }),
         }),
 
-        resource("/api/notes/:id/revisions/:rev", {
+        resource("/api/notes/:id/revisions/:rev", "notes:read:self", {
           GET: Effect.gen(function* () {
             const id = yield* routeId;
             const rev = Number((yield* HttpRouter.params)["rev"]);
@@ -322,7 +336,7 @@ export const routes = (
 
         // How a property changed. A range such as `this-year` moves with the day, so it is part
         // of the version.
-        resource("/api/notes/:id/properties/:name/history", {
+        resource("/api/notes/:id/properties/:name/history", "notes:read:self", {
           GET: Effect.gen(function* () {
             const id = yield* routeId;
             const { name = "" } = yield* HttpRouter.params;
@@ -336,7 +350,7 @@ export const routes = (
           }),
         }),
 
-        resource("/api/notes/:id/diff", {
+        resource("/api/notes/:id/diff", "notes:read:self", {
           GET: Effect.gen(function* () {
             return json(yield* noteDiff(store, yield* routeId, searchParams(yield* request)));
           }),
@@ -345,49 +359,53 @@ export const routes = (
         // One link per note: POST again answers the same one (and shares the embedded and linked
         // notes it didn't before), DELETE succeeds when there is none. Both on the note, so a client
         // retries either blindly.
-        resource("/api/notes/:id/share", {
-          GET: Effect.gen(function* () {
-            const zone = yield* readTimeZone(searchParams(yield* request));
-            return json(yield* sharePreview(store, yield* routeId, yield* origin, zone));
-          }),
-          POST: Effect.gen(function* () {
-            const req = yield* request;
-            const id = yield* routeId;
-            const asked = yield* readShareInput(req);
-            const zone = yield* readTimeZone(searchParams(req));
-            const embedded = asked.embeds ? yield* embeddedNotes(store, id, zone) : [];
-            const linked = asked.links ? yield* linkedNotes(store, id) : [];
-            const result = yield* store.share(
-              id,
-              [...embedded, ...linked].map((n) => n.id),
-              authorOf(req),
-            );
-            const at = yield* origin;
-            const membersOf = (notes: readonly { id: string }[]) =>
-              notes.flatMap((n) => {
-                const row = result.members.get(n.id);
-                return row ? [shareOf(row, at)] : [];
-              });
-            return json(
-              {
-                share: shareOf(result.share, at),
-                embedded: membersOf(embedded),
-                linked: membersOf(linked),
-              } satisfies ShareResult,
-              result.created ? 201 : 200,
-              result.created
-                ? { location: `/api/notes/${encodeURIComponent(id)}/share` }
-                : undefined,
-            );
-          }),
-          DELETE: Effect.gen(function* () {
-            const req = yield* request;
-            yield* store.unshare(yield* routeId, authorOf(req));
-            return noContent;
-          }),
-        }),
+        resource(
+          "/api/notes/:id/share",
+          { GET: "shares:read:self", POST: "shares:write:self", DELETE: "shares:write:self" },
+          {
+            GET: Effect.gen(function* () {
+              const zone = yield* readTimeZone(searchParams(yield* request));
+              return json(yield* sharePreview(store, yield* routeId, yield* origin, zone));
+            }),
+            POST: Effect.gen(function* () {
+              const req = yield* request;
+              const id = yield* routeId;
+              const asked = yield* readShareInput(req);
+              const zone = yield* readTimeZone(searchParams(req));
+              const embedded = asked.embeds ? yield* embeddedNotes(store, id, zone) : [];
+              const linked = asked.links ? yield* linkedNotes(store, id) : [];
+              const result = yield* store.share(
+                id,
+                [...embedded, ...linked].map((n) => n.id),
+                authorOf(req),
+              );
+              const at = yield* origin;
+              const membersOf = (notes: readonly { id: string }[]) =>
+                notes.flatMap((n) => {
+                  const row = result.members.get(n.id);
+                  return row ? [shareOf(row, at)] : [];
+                });
+              return json(
+                {
+                  share: shareOf(result.share, at),
+                  embedded: membersOf(embedded),
+                  linked: membersOf(linked),
+                } satisfies ShareResult,
+                result.created ? 201 : 200,
+                result.created
+                  ? { location: `/api/notes/${encodeURIComponent(id)}/share` }
+                  : undefined,
+              );
+            }),
+            DELETE: Effect.gen(function* () {
+              const req = yield* request;
+              yield* store.unshare(yield* routeId, authorOf(req));
+              return noContent;
+            }),
+          },
+        ),
 
-        resource("/api/shares", {
+        resource("/api/shares", "shares:read:self", {
           GET: polled(
             store.version,
             Effect.gen(function* () {
@@ -402,6 +420,7 @@ export const routes = (
         // it stays out of the request log.
         resource(
           "/api/shared/:token",
+          "shared:read:public",
           {
             GET: Effect.gen(function* () {
               const { token: shared = "" } = yield* HttpRouter.params;
@@ -414,10 +433,10 @@ export const routes = (
               });
             }),
           },
-          { auth: false, redactedParams: ["token"] },
+          { redactedParams: ["token"] },
         ),
 
-        resource("/api/activity", {
+        resource("/api/activity", "activity:read:self", {
           GET: polled(
             store.version,
             Effect.gen(function* () {
@@ -428,7 +447,7 @@ export const routes = (
         }),
 
         // Every page of what a query of the log finds, counted.
-        resource("/api/activity/count", {
+        resource("/api/activity/count", "activity:read:self", {
           GET: polled(
             store.version,
             Effect.gen(function* () {
@@ -438,20 +457,20 @@ export const routes = (
           ),
         }),
 
-        resource("/api/activity/reviewed", {
+        resource("/api/activity/reviewed", "activity:review:self", {
           POST: Effect.gen(function* () {
             const ids = yield* readActivityIds(yield* request);
             return json({ reviewed: yield* store.reviewActivity(ids) });
           }),
         }),
 
-        resource("/api/activity/revert", {
+        resource("/api/activity/revert", "activity:revert:self", {
           POST: Effect.gen(function* () {
             return json(yield* revertActivity(store, yield* readActivityIds(yield* request)));
           }),
         }),
 
-        resource("/api/activity/:id", {
+        resource("/api/activity/:id", "activity:read:self", {
           GET: Effect.gen(function* () {
             const id = Number(yield* routeId);
             if (!Number.isSafeInteger(id)) return yield* new ActivityNotFound({ id });
@@ -459,24 +478,34 @@ export const routes = (
           }),
         }),
 
-        resource("/api/tags", { GET: polled(store.version, store.tags) }),
+        resource("/api/tags", "notes:read:self", { GET: polled(store.version, store.tags) }),
 
-        resource("/api/properties", { GET: polled(store.version, store.properties) }),
-
-        // The shared component registry (TOML syntax, fields, canonical examples).
-        resource("/api/components", { GET: Effect.succeed(json(componentsCatalog())) }),
-
-        resource("/api/views", {
-          GET: polled(store.version, store.views),
-          POST: Effect.gen(function* () {
-            const req = yield* request;
-            const view = yield* readView(req, { create: true });
-            const created = yield* store.createView(view, authorOf(req));
-            return json(created, 201, { location: `/api/views/${encodeURIComponent(created.id)}` });
-          }),
+        resource("/api/properties", "notes:read:self", {
+          GET: polled(store.version, store.properties),
         }),
 
-        resource("/api/views/:id", {
+        // The shared component registry (TOML syntax, fields, canonical examples).
+        resource("/api/components", "notes:read:self", {
+          GET: Effect.succeed(json(componentsCatalog())),
+        }),
+
+        resource(
+          "/api/views",
+          { GET: "views:read:self", POST: "views:write:self" },
+          {
+            GET: polled(store.version, store.views),
+            POST: Effect.gen(function* () {
+              const req = yield* request;
+              const view = yield* readView(req, { create: true });
+              const created = yield* store.createView(view, authorOf(req));
+              return json(created, 201, {
+                location: `/api/views/${encodeURIComponent(created.id)}`,
+              });
+            }),
+          },
+        ),
+
+        resource("/api/views/:id", "views:write:self", {
           PATCH: Effect.gen(function* () {
             const req = yield* request;
             const patch = yield* readView(req, { create: false });
@@ -489,7 +518,7 @@ export const routes = (
           }),
         }),
 
-        resource("/api/views/:id/copy", {
+        resource("/api/views/:id/copy", "views:write:self", {
           POST: Effect.gen(function* () {
             const req = yield* request;
             const { name } = yield* readCopy(req);
@@ -498,7 +527,7 @@ export const routes = (
           }),
         }),
 
-        resource("/api/views/:id/restore", {
+        resource("/api/views/:id/restore", "trash:restore:self", {
           POST: Effect.gen(function* () {
             const req = yield* request;
             return json(yield* store.restoreView(yield* routeId, authorOf(req)));
@@ -506,7 +535,7 @@ export const routes = (
         }),
 
         // "Recently deleted": what a delete moved there, and the only way to delete for good.
-        resource("/api/trash", {
+        resource("/api/trash", "trash:read:self", {
           GET: polled(
             store.version,
             Effect.gen(function* () {
@@ -522,7 +551,7 @@ export const routes = (
           ),
         }),
 
-        resource("/api/trash/notes/:id", {
+        resource("/api/trash/notes/:id", "trash:purge:self", {
           DELETE: Effect.gen(function* () {
             const req = yield* request;
             yield* store.purge(yield* routeId, authorOf(req));
@@ -530,7 +559,7 @@ export const routes = (
           }),
         }),
 
-        resource("/api/trash/views/:id", {
+        resource("/api/trash/views/:id", "trash:purge:self", {
           DELETE: Effect.gen(function* () {
             const req = yield* request;
             yield* store.purgeView(yield* routeId, authorOf(req));
@@ -538,16 +567,20 @@ export const routes = (
           }),
         }),
 
-        resource("/api/pins", { GET: polled(store.version, store.pins) }),
+        resource("/api/pins", "notes:read:self", { GET: polled(store.version, store.pins) }),
 
-        resource("/api/templates", { GET: polled(store.version, store.templates) }),
-        resource("/api/recurring", { GET: polled(store.version, store.recurring) }),
+        resource("/api/templates", "notes:read:self", {
+          GET: polled(store.version, store.templates),
+        }),
+        resource("/api/recurring", "notes:read:self", {
+          GET: polled(store.version, store.recurring),
+        }),
 
-        resource("/api/recurring/run", {
+        resource("/api/recurring/run", "recurring:run:self", {
           POST: Effect.map(store.runRecurring(timeZone), (created) => json({ created })),
         }),
 
-        resource("/api/recurring/:id/run", {
+        resource("/api/recurring/:id/run", "recurring:run:self", {
           POST: Effect.gen(function* () {
             const req = yield* request;
             const made = yield* store.runRecurringNow(yield* routeId, authorOf(req));
@@ -555,17 +588,17 @@ export const routes = (
           }),
         }),
 
-        resource("/api/recurring/:id/skip", {
+        resource("/api/recurring/:id/skip", "recurring:run:self", {
           POST: Effect.gen(function* () {
             const req = yield* request;
             return noteJson(yield* store.skipRecurring(yield* routeId, authorOf(req)));
           }),
         }),
 
-        resource("/api/spaces", { GET: polled(store.version, store.spaces) }),
+        resource("/api/spaces", "notes:read:self", { GET: polled(store.version, store.spaces) }),
 
         // PUT and DELETE on the note's id: both idempotent, so a client can retry either blindly.
-        resource("/api/pins/:id", {
+        resource("/api/pins/:id", "notes:write:self", {
           PUT: Effect.gen(function* () {
             const req = yield* request;
             yield* store.pin(yield* routeId, authorOf(req));
@@ -579,18 +612,18 @@ export const routes = (
         }),
 
         // A download, so it carries a filename; the notes are all of them, not a page.
-        resource("/api/export", {
+        resource("/api/export", "export:read:self", {
           GET: Effect.flatMap(request, (req) => exportArchive(store, req)),
         }),
 
         // GET says what a client may send, and that this server imports at all.
-        resource("/api/import", {
+        resource("/api/import", "import:write:self", {
           GET: Effect.succeed(importLimits(maxImportBytes)),
           POST: Effect.flatMap(request, (req) => importArchive(store, req, maxImportBytes)),
         }),
 
         // Read-only: backups are taken on a schedule and pruned by a rule, never by a request.
-        resource("/api/backups", {
+        resource("/api/backups", "backups:read:all", {
           GET: Effect.gen(function* () {
             const backups = bucket
               ? yield* Effect.catchTag(listBackups(bucket), "BucketError", bucketDown)
@@ -604,7 +637,7 @@ export const routes = (
           }),
         }),
 
-        resource("/api/backups/:name", {
+        resource("/api/backups/:name", "backups:read:all", {
           GET: Effect.gen(function* () {
             const { name = "" } = yield* HttpRouter.params;
             const data = bucket
@@ -621,7 +654,7 @@ export const routes = (
           }),
         }),
 
-        HttpRouter.route("GET", "/openapi.json", json(openapi)),
+        HttpRouter.route("GET", "/openapi.json", json(withScopes(openapi, declared))),
         HttpRouter.route("GET", "/llms.txt", (req) =>
           Effect.succeed(
             HttpServerResponse.text(llmsTxt(new URL(req.originalUrl).origin), {

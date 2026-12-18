@@ -63,6 +63,11 @@ export const sessionRoutes = (
     resource(
       "/api/session",
       {
+        GET: "session:read:public",
+        POST: "session:create:public",
+        DELETE: "session:end:public",
+      },
+      {
         GET: Effect.gen(function* () {
           const req = yield* request;
           const sent = req.headers["authorization"];
@@ -109,10 +114,9 @@ export const sessionRoutes = (
           return withoutSessionCookie(noContent, req, publicUrl);
         }),
       },
-      { auth: false },
     ),
 
-    resource("/api/sessions", {
+    resource("/api/sessions", "sessions:manage:self", {
       GET: Effect.gen(function* () {
         const id = (yield* current)?.id;
         const rows = token ? yield* store.sessions : [];
@@ -124,7 +128,7 @@ export const sessionRoutes = (
       }),
     }),
 
-    resource("/api/sessions/:id", {
+    resource("/api/sessions/:id", "sessions:manage:self", {
       DELETE: Effect.gen(function* () {
         const id = yield* routeId;
         yield* store.revokeSession(id);
