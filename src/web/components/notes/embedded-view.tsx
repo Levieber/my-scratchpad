@@ -5,14 +5,10 @@ import { sortOfOption } from "@/shared/sorting";
 import { useNoteInputs } from "@/web/components/notes/note-inputs";
 import { NoteLayout } from "@/web/components/notes/note-layout";
 import { SortPicker } from "@/web/components/notes/sort-picker";
+import { BusyScope, BusySeam } from "@/web/components/shell/busy";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { Loading } from "@/web/components/shell/loading";
-import {
-  LoadingSeam,
-  PageBusy,
-  useLoadingPhase,
-  usePageBusyCounter,
-} from "@/web/components/shell/loading-bar";
+import { PageBusy, usePageBusyCounter } from "@/web/components/shell/loading-bar";
 import { QuietButton } from "@/web/components/shell/quiet";
 import { closeNote } from "@/web/hooks/editor.hook";
 import { useEmbedListed } from "@/web/hooks/listed.hook";
@@ -80,48 +76,49 @@ function Shown({
   const wide = useWide();
   // Its waits are its own, not the page's: its bar runs along the line under its header.
   const { busy, report } = usePageBusyCounter();
-  const phase = useLoadingPhase(busy);
   return (
     <PageBusy value={report}>
-      <header className="flex items-center gap-2 border-b border-border px-3 py-1.5">
-        <h3
-          className={cn(
-            "min-w-0 flex-1 truncate text-xs font-semibold text-muted-foreground",
-            !embed.view && "font-mono",
-          )}
-        >
-          {label}
-        </h3>
-        <SortPicker options={options} />
-        <QuietButton
-          onClick={() => {
-            filter(query);
-            // A phone shows the note or the list: the search is in the list.
-            if (!wide) closeNote();
-          }}
-        >
-          {t.notes.openAsSearch}
-        </QuietButton>
-      </header>
-      <LoadingSeam phase={phase} />
-      <div className="p-2">
-        <NoteLayout
-          layout={shownLayout(embed.layout ?? view?.layout ?? null).layout}
-          listed={listed}
-          settings={{
-            editable: true,
-            here: listed.currentId,
-            sections: false,
-            roomy: false,
-            compact: true,
-            query,
-            unscoped: true,
-            ...(embed.tz && { zone: embed.tz }),
-            columns: TABLE_COLUMNS,
-            options,
-          }}
-        />
-      </div>
+      <BusyScope busy={busy}>
+        <header className="flex items-center gap-2 border-b border-border px-3 py-1.5">
+          <h3
+            className={cn(
+              "min-w-0 flex-1 truncate text-xs font-semibold text-muted-foreground",
+              !embed.view && "font-mono",
+            )}
+          >
+            {label}
+          </h3>
+          <SortPicker options={options} />
+          <QuietButton
+            onClick={() => {
+              filter(query);
+              // A phone shows the note or the list: the search is in the list.
+              if (!wide) closeNote();
+            }}
+          >
+            {t.notes.openAsSearch}
+          </QuietButton>
+        </header>
+        <BusySeam />
+        <div className="p-2">
+          <NoteLayout
+            layout={shownLayout(embed.layout ?? view?.layout ?? null).layout}
+            listed={listed}
+            settings={{
+              editable: true,
+              here: listed.currentId,
+              sections: false,
+              roomy: false,
+              compact: true,
+              query,
+              unscoped: true,
+              ...(embed.tz && { zone: embed.tz }),
+              columns: TABLE_COLUMNS,
+              options,
+            }}
+          />
+        </div>
+      </BusyScope>
     </PageBusy>
   );
 }

@@ -1,11 +1,7 @@
 import type { ReactNode } from "react";
 
-import {
-  LoadingSeam,
-  PageBusy,
-  useLoadingPhase,
-  usePageBusyCounter,
-} from "@/web/components/shell/loading-bar";
+import { BusyScope, BusySeam } from "@/web/components/shell/busy";
+import { PageBusy, usePageBusyCounter } from "@/web/components/shell/loading-bar";
 import { UnreadScope } from "@/web/components/shell/offline-notice";
 import { useKeptPlace } from "@/web/hooks/kept-place.hook";
 import { cn } from "@/web/lib/utils";
@@ -27,10 +23,9 @@ export function PageBody({
 }) {
   const body = useKeptPlace(keepPlace);
   const { busy, report } = usePageBusyCounter();
-  const phase = useLoadingPhase(busy);
   return (
-    <>
-      <LoadingSeam phase={phase} />
+    <BusyScope busy={busy}>
+      <BusySeam />
       <div
         ref={body}
         data-slot="pad-page-body"
@@ -45,6 +40,6 @@ export function PageBody({
           <UnreadScope stale>{children}</UnreadScope>
         </PageBusy>
       </div>
-    </>
+    </BusyScope>
   );
 }
