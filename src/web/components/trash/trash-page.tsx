@@ -1,15 +1,16 @@
-import { Trash2Icon } from "lucide-react";
+import { Trash2Icon, WifiOffIcon } from "lucide-react";
 import { useState } from "react";
 
 import { TRASH_DAYS } from "@/shared/trash";
 import { ConfirmDialog } from "@/web/components/shell/confirm-dialog";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { Loading } from "@/web/components/shell/loading";
+import { Notice } from "@/web/components/shell/notice";
 import { Page, PageHeader, PageSection } from "@/web/components/shell/page";
 import { layoutLabel } from "@/web/components/views/view-menu";
 import { PageNav } from "@/web/components/workspace/page-nav";
 import { useOnline } from "@/web/hooks/online.hook";
-import { useTrash, useTrashActions, useTrashAuthors } from "@/web/hooks/trash.hook";
+import { isWorking, useTrash, useTrashActions, useTrashAuthors } from "@/web/hooks/trash.hook";
 import { t } from "@/web/lib/lang";
 
 import { type TrashItem, TrashRow } from "./trash-row";
@@ -50,10 +51,8 @@ export function TrashPage() {
   const authors = useTrashAuthors(items.length > 0);
   const days = trash?.days ?? TRASH_DAYS;
 
-  const restore = (item: TrashItem) =>
-    item.kind === "note" ? actions.restoreNote(item.id) : actions.restoreView(item.id);
-  const purge = (item: TrashItem) =>
-    item.kind === "note" ? actions.purgeNote(item.id) : actions.purgeView(item.id);
+  const run = (op: "restore" | "purge", item: TrashItem) =>
+    actions.run({ op, kind: item.kind, id: item.id, name: item.name });
 
   return (
     <Page
@@ -88,7 +87,12 @@ export function TrashPage() {
         }
         description={t.trash.description(days)}
       >
-        {!online && <output className="text-sm text-destructive">{t.trash.offline}</output>}
+        {!online && (
+          <Notice tone="warning" icon={WifiOffIcon}>
+            {t.trash.offline}
+          </Notice>
+        )}
+        {actions.work?.op === "empty" && <Notice tone="working">{t.trash.emptying}</Notice>}
         {!trash ? (
           <Loading shape="rows" />
         ) : items.length === 0 ? (
@@ -104,7 +108,14 @@ export function TrashPage() {
                 item={item}
                 author={authors.get(`${item.kind}:${item.id}`)}
                 disabled={!online || actions.busy}
-                onRestore={() => restore(item)}
+                working={
+                  isWorking(actions.work, "restore", item.id)
+                    ? "restore"
+                    : isWorking(actions.work, "purge", item.id)
+                      ? "purge"
+                      : null
+                }
+                onRestore={() => run("restore", item)}
                 onDelete={() => setEnding(item)}
               />
             ))}
@@ -123,7 +134,7 @@ export function TrashPage() {
         confirmLabel={t.trash.forever}
         destructive
         onConfirm={() => {
-          if (ending) purge(ending);
+          if (ending) run("purge", ending);
         }}
       />
       <ConfirmDialog
@@ -134,7 +145,7 @@ export function TrashPage() {
         confirmLabel={t.trash.emptyTrash}
         destructive
         onConfirm={() => {
-          if (trash) actions.emptyTrash(trash);
+          if (trash) actions.run({ op: "empty", trash });
         }}
       />
     </Page>

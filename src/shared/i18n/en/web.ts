@@ -26,6 +26,7 @@ const layouts: Record<Layout, string> = {
 export const web = {
   common: {
     loading: "Loading…",
+    working: "Working…",
     offlineUnread: "Offline: this hasn’t been read on this device yet.",
     close: "Close",
     cancel: "Cancel",
@@ -101,6 +102,8 @@ export const web = {
       "Your notes are yours. Export them all, with their history, saved searches and pins, to keep a backup or to move to another server; importing a file adds what it has and never changes a note that is already here.",
     dataOffline: "Export and import need the server.",
     exportAll: "Export all",
+    exported: "Export saved",
+    signingOut: (device: string) => `Signing out ${device}…`,
     exportThese: "Export these",
     includeHistory: "Include history",
     includeDeleted: "Include recently deleted",
@@ -469,6 +472,7 @@ export const web = {
     shareThem: "Share them too",
     offline: "Sharing needs the server.",
     stop: "Stop sharing",
+    stopped: (title: string) => `Stopped sharing "${title}"`,
     create: "Create link",
     copied: "Link copied",
     copyFailed: "Couldn't copy: select the link and copy it",
@@ -531,6 +535,10 @@ export const web = {
     byHuman: "by human",
     restoreOf: (name: string) => `Restore "${name}"`,
     foreverOf: (name: string) => `Delete "${name}" forever`,
+    restored: (name: string) => `Restored "${name}"`,
+    deletedForever: (name: string) => `Deleted "${name}" forever`,
+    emptied: (n: number) => `Deleted ${count(n, "item", "items")} forever`,
+    emptying: "Deleting everything forever…",
   },
   editor: {
     deleteTitle: (title: string | undefined) => `Delete "${title ?? ""}"?`,

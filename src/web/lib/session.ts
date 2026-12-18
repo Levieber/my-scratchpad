@@ -53,15 +53,21 @@ authState.subscribe(() => {
   queryClient.removeQueries();
 });
 
-/** Signs in with the token the person typed. Answers why it couldn't, worded for them, or null. */
-export async function signIn(token: string) {
+/** Why a sign-in failed: worded for the person, and whether it is the connection (a warning) or the token. */
+export type SignInFailure = { message: string; offline: boolean };
+
+/** Signs in with the token the person typed. Answers why it couldn't, or null. */
+export async function signIn(token: string): Promise<SignInFailure | null> {
   try {
     await api.signIn(token);
   } catch (e) {
-    if (e instanceof Unauthorized) return t.shell.wrongToken;
-    if (e instanceof Offline) return t.shell.signInOffline;
+    if (e instanceof Unauthorized) return { message: t.shell.wrongToken, offline: false };
+    if (e instanceof Offline) return { message: t.shell.signInOffline, offline: true };
     // Anything else, such as a proxy's error page, still has to be said.
-    return refusal(e) || t.shell.signInOffline;
+    const message = refusal(e);
+    return message
+      ? { message, offline: false }
+      : { message: t.shell.signInOffline, offline: true };
   }
   return null;
 }

@@ -1,3 +1,4 @@
+import { WifiOffIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import type { ActivitySession } from "@/shared/activity";
@@ -7,6 +8,7 @@ import { SessionCard } from "@/web/components/agents/session-card";
 import { ChipButton } from "@/web/components/shell/chip";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { Loading } from "@/web/components/shell/loading";
+import { Notice } from "@/web/components/shell/notice";
 import { Page, PageHeader, PageSection } from "@/web/components/shell/page";
 import { PageNav } from "@/web/components/workspace/page-nav";
 import { useAgentActivity } from "@/web/hooks/agents.hook";
@@ -43,7 +45,11 @@ export function AgentsPage() {
       header={<PageHeader title={t.shell.agents} leading={<PageNav />} />}
       toolbar={<AgentsToolbar entries={entries ?? []} filter={filter} onFilterChange={setFilter} />}
     >
-      {!online && <output className="text-sm text-destructive">{t.agents.offline}</output>}
+      {!online && (
+        <Notice tone="warning" icon={WifiOffIcon}>
+          {t.agents.offline}
+        </Notice>
+      )}
       <NeedsHand />
       {byAge(sessions, (s) => s.ended_at).map(({ label, items }) => (
         <PageSection key={label} title={sectionTitle(label, items)}>

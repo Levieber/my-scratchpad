@@ -1,5 +1,7 @@
+import { WifiOffIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { Notice } from "@/web/components/shell/notice";
 import { PageSection } from "@/web/components/shell/page";
 
 /**
@@ -16,13 +18,17 @@ export function SettingsSection({
   id: string;
   title: string;
   description: ReactNode;
-  /** Said, in the destructive color, while the section's controls can't work. */
+  /** Said, as a warning, while the section's controls can't work. */
   unavailable?: string | false;
   children: ReactNode;
 }) {
   return (
     <PageSection id={id} title={title} description={description}>
-      {unavailable && <output className="text-sm text-destructive">{unavailable}</output>}
+      {unavailable && (
+        <Notice tone="warning" icon={WifiOffIcon}>
+          {unavailable}
+        </Notice>
+      )}
       {children}
     </PageSection>
   );

@@ -3,6 +3,9 @@ import { toast } from "sonner";
 
 import { ApiError, Offline, Unauthorized } from "@/web/lib/api";
 
+/** Says an action worked, when nothing on screen already shows it. */
+export const done = (message: string) => toast.success(message, { id: message });
+
 /**
  * Offline is already on screen (the footer), and a missing token on the sign-in screen, which the
  * refusal itself brings up (session-gate.ts). The

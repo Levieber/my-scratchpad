@@ -90,7 +90,7 @@ async function revertAll(entries: readonly ActivityEntry[]) {
   if (result.needs_hand.length) unfinished.set(result);
   else {
     settleUnfinished(result);
-    toast(revertSummary(result.reverted.length, 0));
+    toast.success(revertSummary(result.reverted.length, 0));
   }
 }
 
@@ -110,9 +110,26 @@ export function useAgentActions() {
     // What was undone may be anything: notes, views, pins and links alike.
     onSettled: () => Promise.all([refetchNotes(), refetch(keys.shares)]),
   });
+  // A second click while one is on its way sends nothing.
+  const busy = review.isPending || revert.isPending;
+  /** Which of `entries` an action is on its way for, so the button that sent it can say so. */
+  const working = (entries: readonly ActivityEntry[]) => {
+    const ids = new Set(idsOf(entries));
+    const touches = (sent: readonly ActivityEntry[] | undefined) =>
+      sent?.some((e) => ids.has(e.id)) ?? false;
+    return {
+      review: review.isPending && touches(review.variables),
+      revert: revert.isPending && touches(revert.variables),
+    };
+  };
   return {
-    busy: review.isPending || revert.isPending,
-    review: review.mutate,
-    revert: revert.mutate,
+    busy,
+    working,
+    review: (entries: readonly ActivityEntry[]) => {
+      if (!busy) review.mutate(entries);
+    },
+    revert: (entries: readonly ActivityEntry[]) => {
+      if (!busy) revert.mutate(entries);
+    },
   };
 }

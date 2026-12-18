@@ -34,7 +34,12 @@ export function useSessions() {
     loading: data === undefined && !open && !refused,
     /** A server that asks for no token: anyone who reaches it may read and change the notes. */
     open,
-    signOut: signOut.mutate,
+    // One at a time: a second click while one is on its way sends nothing.
+    signOut: (session: Session) => {
+      if (!signOut.isPending) signOut.mutate(session);
+    },
     busy: signOut.isPending,
+    /** The device being signed out, so its own button can say so. */
+    signingOut: signOut.isPending ? signOut.variables : undefined,
   };
 }

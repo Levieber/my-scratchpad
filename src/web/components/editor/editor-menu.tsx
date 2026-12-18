@@ -50,12 +50,24 @@ export function EditorMenu({ className }: { className?: string }) {
         </MenuItem>
         <MenuItem value="share" disabled={notOnServer}>
           <Link2Icon />
-          {shared ? t.notes.sharedLink : t.notes.shareEllipsis}
+          <span>
+            {shared ? t.notes.sharedLink : t.notes.shareEllipsis}
+            {notOnServer && (
+              <span className="block text-xs text-muted-foreground">{t.editor.linkOnceSynced}</span>
+            )}
+          </span>
         </MenuItem>
         {/* History opens a page of its own: a navigation item, not a toggle. */}
         <MenuItem value="history" disabled={notOnServer}>
           <HistoryIcon />
-          {t.editor.history}
+          <span>
+            {t.editor.history}
+            {notOnServer && (
+              <span className="block text-xs text-muted-foreground">
+                {t.editor.historyOnceSynced}
+              </span>
+            )}
+          </span>
         </MenuItem>
         <MenuSeparator />
         <MenuItem value="delete" destructive>

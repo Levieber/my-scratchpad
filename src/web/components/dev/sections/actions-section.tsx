@@ -6,6 +6,7 @@ import {
   SearchIcon,
   Share2Icon,
   Trash2Icon,
+  WifiOffIcon,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -14,6 +15,7 @@ import { Button, LinkButton } from "@/web/components/shell/button";
 import { DisclosureButton } from "@/web/components/shell/disclosure-button";
 import { Hint, Kbd } from "@/web/components/shell/hint";
 import { IconButton } from "@/web/components/shell/icon-button";
+import { Notice } from "@/web/components/shell/notice";
 import { PageSection } from "@/web/components/shell/page";
 import { QuietButton, QuietLink, QuietLinkButton } from "@/web/components/shell/quiet";
 import { ShowAll } from "@/web/components/shell/show-all";
@@ -53,6 +55,24 @@ export function ActionsSection() {
             <Button variant="ghost" destructive>
               Remove
             </Button>
+          </StateRow>
+          <StateRow label="Pending (waiting on the server)">
+            <Button variant="outline" pending>
+              <PlusIcon />
+              Restore
+            </Button>
+            <Button pending>Sign in</Button>
+            <Button variant="outline" destructive pending>
+              Revoke link
+            </Button>
+          </StateRow>
+          <StateRow label="Notices (icon and words, never color alone)">
+            <Notice tone="working">Signing out Chrome on Linux…</Notice>
+            <Notice tone="success">Restored “Trip”</Notice>
+            <Notice tone="warning" icon={WifiOffIcon}>
+              Restoring needs the server.
+            </Notice>
+            <Notice tone="error">That token didn’t work.</Notice>
           </StateRow>
           <StateRow label="Sizes & disabled">
             <Button variant="outline" size="xs">

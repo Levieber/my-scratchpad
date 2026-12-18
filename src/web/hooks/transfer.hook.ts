@@ -2,7 +2,8 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { api, isApiError } from "@/web/lib/api";
 import { saveFile } from "@/web/lib/download";
-import { handle } from "@/web/lib/failures";
+import { done, handle } from "@/web/lib/failures";
+import { t } from "@/web/lib/lang";
 import { keys, refetchNotes } from "@/web/lib/queries";
 import { exportFilename } from "@/web/lib/transfer";
 
@@ -40,6 +41,7 @@ export function useExport() {
       const archive = await api.exportArchive(q, history, deleted);
       saveFile(exportFilename(archive.exported_at), JSON.stringify(archive, null, 2) + "\n");
     },
+    onSuccess: () => done(t.settings.exported),
     onError: handle,
   });
   return {

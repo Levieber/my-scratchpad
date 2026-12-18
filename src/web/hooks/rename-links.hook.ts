@@ -91,7 +91,7 @@ export function useRenameLinksPrompt() {
         queryClient.invalidateQueries({ queryKey: keys.backlinks(active.noteId) }),
         ...changed.map((n) => queryClient.invalidateQueries({ queryKey: keys.revisions(n.id) })),
       ]);
-      toast(t.editor.updatedLinks(changed.length));
+      toast.success(t.editor.updatedLinks(changed.length));
     } catch (e) {
       handle(e);
     } finally {

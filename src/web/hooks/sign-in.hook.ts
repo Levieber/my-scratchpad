@@ -2,7 +2,7 @@ import { useEffect } from "react";
 
 import { followAddress } from "@/web/hooks/address.hook";
 import { queryClient } from "@/web/lib/queries";
-import { session, signIn } from "@/web/lib/session";
+import { session, signIn, type SignInFailure } from "@/web/lib/session";
 import { gate } from "@/web/lib/session-gate";
 import { announceSignIn, onSignInElsewhere } from "@/web/lib/tab-signals";
 
@@ -23,7 +23,7 @@ function resume() {
 export function useSignIn() {
   useEffect(() => onSignInElsewhere(resume), []);
 
-  return async (token: string) => {
+  return async (token: string): Promise<SignInFailure | null> => {
     const failed = await signIn(token);
     if (failed !== null) return failed;
     announceSignIn();

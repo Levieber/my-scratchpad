@@ -1,4 +1,4 @@
-import { CopyIcon } from "lucide-react";
+import { CopyIcon, WifiOffIcon } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/web/components/shell/button";
@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/web/components/shell/dialog";
 import { FormField } from "@/web/components/shell/form-field";
+import { Notice } from "@/web/components/shell/notice";
 import { Input } from "@/web/components/shell/text-input";
 import { useOnline } from "@/web/hooks/online.hook";
 import {
@@ -45,7 +46,7 @@ export function ShareDialog() {
 function ShareBody({ note }: { note: Note }) {
   const preview = useSharePreview(note.id).data;
   const share = useShareOf()(note.id) ?? preview?.share ?? null;
-  const { share: makeLink, unshare, busy } = useShareActions();
+  const { share: makeLink, unshare, busy, making, revoking } = useShareActions();
   const online = useOnline();
   const [along, setAlong] = useState(true);
   const set = shareSet(preview);
@@ -92,7 +93,8 @@ function ShareBody({ note }: { note: Note }) {
           <Button
             variant="link"
             className="h-auto p-0"
-            disabled={disabled}
+            disabled={disabled && making !== note.id}
+            pending={making === note.id}
             onClick={() => void makeLink(note.id, set.flags)}
           >
             {t.share.shareThem}
@@ -101,21 +103,28 @@ function ShareBody({ note }: { note: Note }) {
       )}
 
       <DialogFooter>
-        {!online && <p className="mr-auto text-sm text-destructive">{t.share.offline}</p>}
+        {!online && (
+          <Notice tone="warning" icon={WifiOffIcon} className="mr-auto">
+            {t.share.offline}
+          </Notice>
+        )}
         {share ? (
           <Button
             destructive
-            disabled={disabled}
+            disabled={disabled && !revoking}
+            pending={revoking === note.id}
             onClick={() => {
-              unshare(note.id);
-              sharing.set(null);
+              void unshare(note.id, note.title || t.common.untitled).then(
+                (gone) => gone && sharing.set(null),
+              );
             }}
           >
             {t.share.stop}
           </Button>
         ) : (
           <Button
-            disabled={disabled}
+            disabled={disabled && making !== note.id}
+            pending={making === note.id}
             onClick={() =>
               void makeLink(note.id, along ? set.flags : { embeds: false, links: false })
             }

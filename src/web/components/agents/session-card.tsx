@@ -32,8 +32,9 @@ export function SessionCard({
   onOpenChange: (open: boolean) => void;
 }) {
   const { author, entries, ended_at } = session;
-  const { busy, review, revert } = useAgentActions();
+  const { busy, working, review, revert } = useAgentActions();
   const disabled = !useOnline() || busy;
+  const sessionWork = working(entries);
   const id = useId();
   const left = unreviewed(entries);
   const names = changeNames(entries, dictionary.activity);
@@ -78,7 +79,12 @@ export function SessionCard({
         </div>
         <span className="flex max-w-full flex-wrap items-center gap-1.5">
           {left.length > 0 ? (
-            <ReviewButton aria-describedby={id} disabled={disabled} onClick={() => review(left)}>
+            <ReviewButton
+              aria-describedby={id}
+              disabled={disabled && !sessionWork.review}
+              pending={sessionWork.review}
+              onClick={() => review(left)}
+            >
               <span className="max-wide:sr-only">{t.agents.markSession}</span>
               <span aria-hidden className="wide:hidden">
                 {t.agents.markReviewed}
@@ -88,7 +94,12 @@ export function SessionCard({
             <span className="px-1 text-xs text-muted-foreground">{t.agents.reviewed}</span>
           )}
           {entries.some(canRevert) && (
-            <RevertButton aria-describedby={id} disabled={disabled} onClick={() => revert(entries)}>
+            <RevertButton
+              aria-describedby={id}
+              disabled={disabled && !sessionWork.revert}
+              pending={sessionWork.revert}
+              onClick={() => revert(entries)}
+            >
               <span className="max-wide:sr-only">{t.agents.revertSession}</span>
               <span aria-hidden className="wide:hidden">
                 {t.agents.revert}
@@ -106,6 +117,7 @@ export function SessionCard({
               name={names.get(e.id)!}
               trashed={trashed.has(e.target)}
               disabled={disabled}
+              working={working([e])}
               onReview={() => review([e])}
               onRevert={() => revert([e])}
             />

@@ -4,6 +4,7 @@ import { SettingsSection } from "@/web/components/settings/settings-section";
 import { Badge } from "@/web/components/shell/badge";
 import { Button } from "@/web/components/shell/button";
 import { Loading } from "@/web/components/shell/loading";
+import { Notice } from "@/web/components/shell/notice";
 import { WarningCard } from "@/web/components/shell/warning-card";
 import { useOnline } from "@/web/hooks/online.hook";
 import { useSessions } from "@/web/hooks/sessions.hook";
@@ -22,7 +23,7 @@ const nameOf = (userAgent: string) => {
  * which has none, a warning that anyone may read and change the notes.
  */
 export function DevicesSection() {
-  const { sessions, loading, open, signOut, busy } = useSessions();
+  const { sessions, loading, open, signOut, busy, signingOut } = useSessions();
   const online = useOnline();
   return (
     <SettingsSection
@@ -40,6 +41,9 @@ export function DevicesSection() {
         />
       )}
       {loading && <Loading shape="rows" />}
+      {signingOut && (
+        <Notice tone="working">{t.settings.signingOut(nameOf(signingOut.user_agent))}</Notice>
+      )}
       <ul className="flex flex-col gap-2">
         {sessions.map((s) => {
           const name = nameOf(s.user_agent);
@@ -59,7 +63,8 @@ export function DevicesSection() {
               </span>
               <Button
                 variant="outline"
-                disabled={!online || busy}
+                disabled={!online || (busy && signingOut?.id !== s.id)}
+                pending={signingOut?.id === s.id}
                 aria-label={s.current ? t.settings.signOutThis : t.settings.signOutNamed(name)}
                 onClick={() => signOut(s)}
               >

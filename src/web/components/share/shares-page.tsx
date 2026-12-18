@@ -1,10 +1,11 @@
-import { CopyIcon, ExternalLinkIcon } from "lucide-react";
+import { CopyIcon, ExternalLinkIcon, WifiOffIcon } from "lucide-react";
 import { useState } from "react";
 
 import { Button, LinkButton } from "@/web/components/shell/button";
 import { ConfirmDialog } from "@/web/components/shell/confirm-dialog";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { Loading } from "@/web/components/shell/loading";
+import { Notice } from "@/web/components/shell/notice";
 import { Page, PageHeader, PageSection } from "@/web/components/shell/page";
 import { QuietLinkButton } from "@/web/components/shell/quiet";
 import { PageNav } from "@/web/components/workspace/page-nav";
@@ -21,7 +22,7 @@ export function SharesPage() {
   const shares = loaded ?? [];
   const parents = useShareParents(shares);
   const online = useOnline();
-  const { unshare, busy } = useShareActions();
+  const { unshare, busy, revoking: revokingId } = useShareActions();
   const [revoking, setRevoking] = useState<Share | null>(null);
   const [named, setNamed] = useState<Share | null>(null);
   if (revoking && revoking !== named) setNamed(revoking);
@@ -37,7 +38,11 @@ export function SharesPage() {
         title={shares.length > 0 ? t.share.activeLinksCount(shares.length) : t.share.activeLinks}
         description={t.share.description}
       >
-        {!online && <output className="text-sm text-destructive">{t.share.offline}</output>}
+        {!online && (
+          <Notice tone="warning" icon={WifiOffIcon}>
+            {t.share.offline}
+          </Notice>
+        )}
         {!loaded ? (
           <Loading shape="rows" />
         ) : shares.length === 0 ? (
@@ -110,7 +115,8 @@ export function SharesPage() {
                       size="sm"
                       destructive
                       aria-label={t.share.revokeOf(title)}
-                      disabled={!online || busy}
+                      disabled={!online || (busy && revokingId !== s.note_id)}
+                      pending={revokingId === s.note_id}
                       onClick={() => setRevoking(s)}
                     >
                       {t.share.revoke}
@@ -135,7 +141,7 @@ export function SharesPage() {
         confirmLabel={t.share.revoke}
         destructive
         onConfirm={() => {
-          if (revoking) unshare(revoking.note_id);
+          if (revoking) void unshare(revoking.note_id, namedTitle);
         }}
       />
     </Page>

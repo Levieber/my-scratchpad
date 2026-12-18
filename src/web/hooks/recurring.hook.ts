@@ -28,7 +28,7 @@ export function useScheduleActions(id: string) {
   const create = useMutation({
     mutationFn: () => api.runRecurringNow(id),
     onSuccess: ({ created }) => {
-      for (const note of created) toast(t.recurring.made(note.title));
+      for (const note of created) toast.success(t.recurring.made(note.title));
     },
     onError: handle,
     onSettled: refresh,
@@ -37,14 +37,20 @@ export function useScheduleActions(id: string) {
     mutationFn: () => api.skipRecurring(id),
     onSuccess: (template: Note) => {
       const next = template.tags.find((tag) => tag.startsWith("next:"))?.slice(5) ?? null;
-      toast(t.recurring.skipped(next));
+      toast.success(t.recurring.skipped(next));
     },
     onError: handle,
     onSettled: refresh,
   });
   return {
-    createNow: () => create.mutate(),
-    skipNext: () => skip.mutate(),
+    createNow: () => {
+      if (!create.isPending && !skip.isPending) create.mutate();
+    },
+    skipNext: () => {
+      if (!create.isPending && !skip.isPending) skip.mutate();
+    },
     pending: create.isPending || skip.isPending,
+    creating: create.isPending,
+    skipping: skip.isPending,
   };
 }
