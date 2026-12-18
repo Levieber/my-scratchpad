@@ -54,7 +54,7 @@ export function SharedPage({ token }: { token: string }) {
             className="flex min-w-0 flex-col gap-1 rounded-lg border border-border bg-card p-6 max-wide:p-4"
           >
             <div className="min-w-0 text-base/relaxed">
-              <Suspense fallback={<Loading shape="lines" />}>
+              <Suspense fallback={<Loading shape="lines" code />}>
                 <NoteMarkdown
                   body={note.body}
                   linkTo={(target) => paths.get(target) ?? null}

@@ -41,7 +41,9 @@ export function Editor() {
   if (showHistory && current)
     return (
       <Suspense
-        fallback={<Loading shape="lines" label={t.editor.loadingHistory} className="flex-1 p-5" />}
+        fallback={
+          <Loading shape="lines" label={t.editor.loadingHistory} code className="flex-1 p-5" />
+        }
       >
         <History
           key={current.id}

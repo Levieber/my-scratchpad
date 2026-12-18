@@ -53,12 +53,7 @@ function piece(shape: Shape, width: string) {
   return <span key={width} className={cn(BAR, shape === "figure" && "h-6", width)} />;
 }
 
-/**
- * The shapes alone, for where something else says that it is loading. Nothing while offline, when
- * nothing is on its way.
- */
-export function Skeleton({ shape, className }: { shape: Shape; className?: string }) {
-  if (!useOnline()) return null;
+function Shapes({ shape, className }: { shape: Shape; className?: string | undefined }) {
   return (
     <span
       aria-hidden="true"
@@ -72,20 +67,31 @@ export function Skeleton({ shape, className }: { shape: Shape; className?: strin
 }
 
 /**
+ * The shapes alone, for where something else says that it is loading. Nothing while offline, when
+ * nothing is on its way.
+ */
+export function Skeleton({ shape, className }: { shape: Shape; className?: string }) {
+  return useOnline() ? <Shapes shape={shape} className={className} /> : null;
+}
+
+/**
  * In the place of what the server hasn't answered for yet: its `shape`, or the words where no shape
- * fits, said to a screen reader either way. Offline, it says in words that this was never read here.
+ * fits, said to a screen reader either way. Offline, it says in words that this was never read here,
+ * unless what loads is the app's own `code`, which is no read of anything.
  */
 export function Loading({
   shape,
   label = t.common.loading,
+  code = false,
   className,
 }: {
   shape?: Shape;
   /** What is loading, where the plain word wouldn't say enough. */
   label?: string;
+  code?: boolean;
   className?: string;
 }) {
-  const online = useOnline();
+  const online = useOnline() || code;
   const said = useSaid(online ? label : t.common.offlineUnread);
   const inWords = !shape || !online;
   // One element whatever it shows: a live region swapped for another would arrive filled.
@@ -94,7 +100,9 @@ export function Loading({
       render={<output />}
       className={cn(
         shape === "figure" && online ? "inline-block" : "block",
-        !inWords && "p-0",
+        // The words sit where the shapes would, flush; the rail's keep its entries' inset.
+        shape && "p-0",
+        shape === "rail" && inWords && "px-2 py-1",
         className,
       )}
     >
@@ -103,7 +111,7 @@ export function Loading({
       ) : (
         <>
           <span className="sr-only">{said}</span>
-          <Skeleton shape={shape} />
+          <Shapes shape={shape} />
         </>
       )}
     </ListMessage>

@@ -7,7 +7,7 @@ import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
 
 /** The browsers signed in, and signing one out. */
 export function useSessions() {
-  const { data } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: keys.sessions,
     queryFn: api.sessions,
     refetchInterval: POLL_MS,
@@ -27,8 +27,8 @@ export function useSessions() {
   });
   return {
     sessions: data ?? [],
-    /** Whether there is a list to wait for, and it hasn't come. */
-    loading: data === undefined && authHint() !== "none",
+    /** Whether there is a list to wait for, and it hasn't come or been refused. */
+    loading: data === undefined && !isError && authHint() !== "none",
     signOut: signOut.mutate,
     busy: signOut.isPending,
   };

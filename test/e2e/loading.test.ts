@@ -3,7 +3,15 @@
 import { expect } from "bun:test";
 
 import { openRail, signIn, signInScreen } from "@test/e2e/steps";
-import { describeE2E, eventually, railViews, saveView, test, useApp } from "@test/e2e/support";
+import {
+  describeE2E,
+  openNote,
+  eventually,
+  railViews,
+  saveView,
+  test,
+  useApp,
+} from "@test/e2e/support";
 import type { BrowserContext, Locator, Page, Route } from "playwright-core";
 
 const TOKEN = "correct-horse-battery-staple";
@@ -240,6 +248,75 @@ describeE2E("loading", () => {
       );
     });
 
+  test("a board gives no zeros for a new search while the last one had no column to show", async () => {
+    await app.api.create({ title: "Loose alpha", body: "x" });
+    const context = await app.context(1280);
+    const page = await context.newPage();
+    await page.goto("/notes?q=alpha&layout=board");
+    const board = page.locator("[data-slot=pad-board]");
+    await board.getByText("Loose alpha").waitFor();
+    await hold(context);
+    await page.getByRole("combobox", { name: /Search/ }).fill("other");
+    await eventually(() => expect(new URL(page.url()).searchParams.get("q")).toBe("other"));
+    await page
+      .getByRole("radiogroup", { name: "Layout" })
+      .getByRole("radio", { name: "Board" })
+      .click();
+    // Without the column for notes with no status, the last search's note is in none.
+    await page.getByRole("button", { name: /^Columns/ }).click();
+    const columns = page.getByRole("dialog");
+    await columns.getByRole("checkbox", { name: /Show/ }).click();
+    await columns.locator("button[type=submit]").click();
+    await board.getByText("Loose alpha").waitFor({ state: "detached" });
+    await loadingIn(page, notes(page)).waitFor();
+    expect(await board.locator(".tabular-nums").count()).toBe(0);
+  });
+
+  test("a table showing only the pinned notes still says, in sight, that more are loading", async () => {
+    const pinned = await app.api.create({ title: "Kept on top", body: "x" });
+    const put = await fetch(new URL(`/api/pins/${pinned.id}`, app.server.url), { method: "PUT" });
+    expect(put.status).toBe(204);
+    const { page, release } = await held("/notes?layout=table", /\/api\/notes(\?|$)/, 1280);
+    await notes(page).getByText("Kept on top").waitFor();
+    const words = loadingIn(page, notes(page));
+    await words.waitFor();
+    // Words kept for a screen reader alone are a sliver; shown, they span the list.
+    expect((await words.boundingBox())?.width).toBeGreaterThan(200);
+    release();
+  });
+
+  test("an unread stat card leaves its label room on a phone, offline", async () => {
+    await app.api.create({
+      title: "Counted",
+      body: ["```pad-stat", 'label = "Open questions"', 'query = "#question"', "```"].join("\n"),
+    });
+    const context = await app.context(360);
+    const page = await context.newPage();
+    await page.goto("/notes");
+    await page.getByRole("button", { name: "Counted", exact: true }).waitFor();
+    await context.route("**/api/**", (route) => route.abort());
+    await openNote(page, "Counted");
+    const card = page.locator("[data-slot=pad-stat]");
+    await card.getByRole("status").filter({ hasText: OFFLINE }).waitFor();
+    const label = await card.getByText("Open questions").boundingBox();
+    expect(label?.width).toBeGreaterThan(100);
+  });
+
+  test("an app's own code on its way is never called unread for being offline", async () => {
+    await app.api.create({ title: "Coded", body: "x" });
+    const page = await app.open();
+    await notes(page).getByRole("button", { name: "Coded", exact: true }).waitFor();
+    await hold(page.context(), /\.js$/);
+    await page.context().route("**/api/**", (route) => route.abort());
+    await page.getByText("offline", { exact: true }).waitFor({ timeout: 15_000 });
+    await page
+      .getByRole("radiogroup", { name: "Layout" })
+      .getByRole("radio", { name: "Table" })
+      .click();
+    await loadingIn(page, notes(page)).waitFor();
+    expect(await notes(page).getByText(OFFLINE).count()).toBe(0);
+  });
+
   test("a table says it is loading while its code does", async () => {
     await app.api.create({ title: "Tabled", body: "x" });
     const page = await app.open();
@@ -294,6 +371,22 @@ describeE2E("loading after signing in", () => {
       .getByRole("button", { name: /Sign out/ })
       .first()
       .waitFor();
+  });
+
+  test("signed-in devices that can't be read are left out, not loading for good", async () => {
+    const context = await app.context();
+    const page = await context.newPage();
+    await page.goto("/");
+    await signedIn(page);
+    let refused = 0;
+    await context.route(/\/api\/sessions/, (route) => {
+      refused++;
+      return route.fulfill({ status: 500, json: { error: "internal", message: "no" } });
+    });
+    await page.goto("/settings");
+    const devices = page.getByRole("region", { name: "Signed-in devices" });
+    await eventually(() => expect(refused).toBeGreaterThan(2), 15_000);
+    await eventually(async () => expect(await devices.count()).toBe(0), 10_000);
   });
 
   test("a revoked session's reads never say there is nothing before the sign-in screen", async () => {

@@ -74,7 +74,7 @@ export function NoteLayout({
           ) : shown === "sections" ? (
             <NoteSections listed={listed} />
           ) : shown === "table" ? (
-            <Suspense fallback={<Loading shape="rows" />}>
+            <Suspense fallback={<Loading shape="rows" code />}>
               <NoteTable listed={listed} />
             </Suspense>
           ) : (

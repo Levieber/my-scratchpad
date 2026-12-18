@@ -32,6 +32,9 @@ function CardBody({
         <span role="alert" className="text-caption text-destructive">
           {t.groups.totalsFailed(failed)}
         </span>
+      ) : answer === null && query === null ? (
+        // A shared page's figures come with the page: none here means none is on its way.
+        <span className="text-2xl font-bold text-foreground">—</span>
       ) : answer === null ? (
         <Loading shape="figure" />
       ) : (

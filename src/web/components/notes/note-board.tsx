@@ -45,6 +45,8 @@ export function NoteBoard({ listed }: { listed: Listed }) {
   const rows = lanes && !compact && g.rowsBy === "space" ? lanesOf(shown, names) : [];
 
   const columnsEnd = useColumnsEnd(listed, fills);
+  // While a new search loads over one with nothing in any column, its zeros are not this search's.
+  const counted = listed.answered && !(listed.loading && shown.length === 0);
 
   return (
     <>
@@ -61,7 +63,7 @@ export function NoteBoard({ listed }: { listed: Listed }) {
           <div className="flex min-w-min flex-col gap-3 pb-2">
             <div className={cn(ROW, "sticky top-0 z-20 bg-background py-1")}>
               {g.groups.map((c) => (
-                <GroupHeading key={c.key} group={c} answered={listed.answered} className="px-2.5" />
+                <GroupHeading key={c.key} group={c} answered={counted} className="px-2.5" />
               ))}
             </div>
             {rows.map((lane) => (
@@ -123,7 +125,7 @@ export function NoteBoard({ listed }: { listed: Listed }) {
               cards={c.shown}
               {...board}
               scrolls={fills}
-              above={<GroupHeading group={c} answered={listed.answered} className="mb-2" />}
+              above={<GroupHeading group={c} answered={counted} className="mb-2" />}
               below={
                 <>
                   {!listed.answered && c.shown.length === 0 && (

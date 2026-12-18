@@ -19,7 +19,7 @@ export const SnapshotMarkdown = lazy(() =>
 
 /** Where snapshots render, saying so while the renderer loads. */
 export function SnapshotSuspense({ children }: { children: ReactNode }) {
-  return <Suspense fallback={<Loading shape="lines" />}>{children}</Suspense>;
+  return <Suspense fallback={<Loading shape="lines" code />}>{children}</Suspense>;
 }
 
 /** How each mark looks on badges in a revision's header. */

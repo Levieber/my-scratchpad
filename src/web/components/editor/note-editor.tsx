@@ -1,3 +1,5 @@
+// The body's editor, whatever its mode: the editor form and the outbox talk only to this, so a
+// richer editor later is one more mode here rather than a change to them.
 import { lazy, Suspense, useCallback, useMemo } from "react";
 
 import { setInputValue } from "@/shared/block-inputs";
@@ -6,8 +8,6 @@ import type { ConflictChoice } from "@/shared/diff/conflicts";
 import { WriteView } from "@/web/components/editor/write-view";
 import { renderLiveComponent } from "@/web/components/notes/note-components";
 import { type NoteInputs, NoteInputsContext } from "@/web/components/notes/note-inputs";
-// The body's editor, whatever its mode: the editor form and the outbox talk only to this, so a
-// richer editor later is one more mode here rather than a change to them.
 import { Loading } from "@/web/components/shell/loading";
 import { openLink, useNoteLinks } from "@/web/hooks/pages.hook";
 import { toggleTask } from "@/web/lib/checklist-edit";
@@ -84,7 +84,7 @@ function ReadView({
     // body rather than escaping `overflow-hidden` to stretch the viewport.
     <div className="relative min-h-0 flex-1 overflow-y-auto px-6 py-4 text-base/[1.6] wrap-break-word max-wide:px-3.5 max-wide:py-3">
       {value.trim() ? (
-        <Suspense fallback={<Loading shape="lines" />}>
+        <Suspense fallback={<Loading shape="lines" code />}>
           <NoteInputsContext.Provider value={noteInputs}>
             <NoteMarkdown
               body={value}

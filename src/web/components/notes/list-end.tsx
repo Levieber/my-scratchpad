@@ -30,7 +30,8 @@ export function ListEnd({
   const { top, rest, searching, canLoadMore, loadMore, loading } = listed;
   const more = useRef<HTMLButtonElement>(null);
   const online = useOnline();
-  const first = standIn !== undefined && loading && rest.length === 0 && top.length === 0;
+  const empty = rest.length === 0 && top.length === 0;
+  const first = standIn !== undefined && loading && empty;
   const loadingWords = online ? t.common.loading : t.common.offlineUnread;
   const said = useSaid(loading && !first ? loadingWords : "");
   useEffect(() => {
@@ -52,7 +53,7 @@ export function ListEnd({
   }, [pressed, canLoadMore, loading, loadMore]);
   return (
     <>
-      {rest.length === 0 && top.length === 0 && !loading && (
+      {empty && !loading && (
         <ListMessage>{searching ? t.shell.noMatches : t.notes.noNotes}</ListMessage>
       )}
       {first && <Loading shape={standIn} />}
@@ -60,7 +61,8 @@ export function ListEnd({
       <output
         className={cn(
           "block text-center text-xs text-muted-foreground not-empty:p-2.5",
-          quiet && online && !listed.answered && "sr-only",
+          // Pinned notes can show before the rest: without the words they would pass for them all.
+          quiet && online && empty && !listed.answered && "sr-only",
         )}
       >
         {said}
