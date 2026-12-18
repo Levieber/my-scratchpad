@@ -23,7 +23,7 @@ const addressOf = (q: string) => hrefOf({ page: "notes", q, layout: null, note: 
  * shows now is the current place.
  */
 export function RailViews() {
-  const { views, answered } = useViews();
+  const { views, answered, stale } = useViews();
   const { q } = useSearch();
   const active = useActiveView();
   const listShown = useListShown();
@@ -40,7 +40,7 @@ export function RailViews() {
           onNavigate={() => show(v.query)}
         />
       ))}
-      {!answered && <Loading shape="rail" />}
+      {!answered && !stale && <Loading shape="rail" />}
     </RailGroup>
   );
 }

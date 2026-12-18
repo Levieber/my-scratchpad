@@ -8,3 +8,19 @@ export async function forgetCached() {
       if (new URL(request.url).pathname.startsWith("/api/")) await cache.delete(request);
   }
 }
+
+/**
+ * What the service worker last kept for `path` (`GET /api/…`), if anything. Read before the first
+ * network answer arrives so reopening a screen on the same device paints at once (marked
+ * provisional) instead of waiting on placeholders.
+ */
+export async function readCached<T>(path: string): Promise<T | undefined> {
+  if (!("caches" in globalThis)) return undefined;
+  try {
+    const res = await caches.match(path);
+    if (!res?.ok) return undefined;
+    return (await res.json()) as T;
+  } catch {
+    return undefined;
+  }
+}

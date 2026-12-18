@@ -21,7 +21,7 @@ const noop = () => {};
 
 /** Latest updated notes on Home, rendered through the shared list layout and row component. */
 export function RecentSection() {
-  const { notes, answered, loading } = useNotes("", RECENT_LIMIT);
+  const { notes, answered, loading, stale } = useNotes("", RECENT_LIMIT);
   return (
     <PageSection id="recent" title={t.home.recent}>
       {!answered ? (
@@ -40,7 +40,7 @@ export function RecentSection() {
             canLoadMore: false,
             answered,
             loading,
-            stale: false,
+            stale,
             loadMore: noop,
           }}
         />
