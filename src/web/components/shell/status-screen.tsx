@@ -38,6 +38,9 @@ function StatusArt({ glyph }: { glyph: string }) {
   );
 }
 
+/** The size of a status screen's buttons: a comfortable target, larger on a large screen. */
+export const STATUS_BUTTON = "h-10 px-4 text-base 2xl:h-12 2xl:px-6 2xl:text-lg";
+
 /**
  * A whole screen that tells the person something has gone wrong and offers a way on: its words and
  * actions on one side and art on the other, above them on a phone. It needs nothing from the
@@ -64,19 +67,25 @@ export function StatusScreen({
       data-slot={slot}
       className="h-dvh overflow-y-auto pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
     >
-      <div className="flex min-h-full flex-col wide:grid wide:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <div className="flex min-h-full flex-col lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <div
           data-slot="pad-status-art"
-          className="flex h-44 items-center justify-center bg-accent p-4 wide:order-2 wide:h-auto wide:border-l wide:border-border wide:p-10"
+          className="flex h-44 items-center justify-center bg-accent p-4 wide:h-60 lg:order-2 lg:h-auto lg:border-l lg:border-border lg:p-10"
         >
           <StatusArt glyph={glyph} />
         </div>
-        <main className="flex flex-1 flex-col justify-center gap-6 p-6 wide:p-16">
-          <div className="flex max-w-md flex-col gap-3">
-            <h1 className="text-3xl font-bold text-balance wide:text-5xl">{title}</h1>
-            <output className="text-base text-pretty text-muted-foreground">{body}</output>
+        <main className="flex flex-1 flex-col items-center justify-center gap-6 p-6 text-center wide:p-12 lg:p-16">
+          <div className="flex max-w-md flex-col gap-3 2xl:max-w-xl 2xl:gap-4">
+            <h1 className="text-3xl font-bold text-balance wide:text-4xl lg:text-5xl 2xl:text-6xl">
+              {title}
+            </h1>
+            <output className="text-base text-pretty text-muted-foreground 2xl:text-xl">
+              {body}
+            </output>
           </div>
-          <div className="flex flex-wrap items-center gap-2">{actions}</div>
+          <div className="flex flex-wrap items-center justify-center gap-2 2xl:gap-3">
+            {actions}
+          </div>
         </main>
       </div>
     </div>

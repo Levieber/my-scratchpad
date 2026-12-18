@@ -1,7 +1,7 @@
 import { ArrowRightIcon } from "lucide-react";
 
 import { Button } from "@/web/components/shell/button";
-import { StatusScreen } from "@/web/components/shell/status-screen";
+import { STATUS_BUTTON, StatusScreen } from "@/web/components/shell/status-screen";
 import { t } from "@/web/lib/lang";
 
 /**
@@ -17,9 +17,11 @@ export function CrashScreen({ onReload }: { onReload: () => void }) {
       glyph={t.shell.crashGlyph}
       actions={
         <>
-          <Button onClick={onReload}>{t.shell.reload}</Button>
+          <Button className={STATUS_BUTTON} onClick={onReload}>
+            {t.shell.reload}
+          </Button>
           {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label -- Button's children are the link's text */}
-          <Button variant="ghost" render={<a href="/" />}>
+          <Button variant="ghost" className={STATUS_BUTTON} render={<a href="/" />}>
             {t.shell.goHome}
             <ArrowRightIcon aria-hidden />
           </Button>

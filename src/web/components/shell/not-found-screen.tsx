@@ -2,7 +2,7 @@ import { ArrowLeftIcon } from "lucide-react";
 
 import { isAppAddress } from "@/shared/pages";
 import { Button } from "@/web/components/shell/button";
-import { StatusScreen } from "@/web/components/shell/status-screen";
+import { STATUS_BUTTON, StatusScreen } from "@/web/components/shell/status-screen";
 import { t } from "@/web/lib/lang";
 
 /** Whether the page before this one is a page of the app, so Back leads somewhere in it. */
@@ -26,9 +26,11 @@ export function NotFoundScreen() {
       actions={
         <>
           {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label -- Button's children are the link's text */}
-          <Button render={<a href="/" />}>{t.shell.goHome}</Button>
+          <Button className={STATUS_BUTTON} render={<a href="/" />}>
+            {t.shell.goHome}
+          </Button>
           {cameFromApp() && (
-            <Button variant="ghost" onClick={() => history.back()}>
+            <Button variant="ghost" className={STATUS_BUTTON} onClick={() => history.back()}>
               <ArrowLeftIcon aria-hidden />
               {t.shell.goBack}
             </Button>
