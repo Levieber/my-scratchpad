@@ -1,10 +1,11 @@
-import { lazy, Suspense, useEffect, useMemo } from "react";
+import { lazy, Suspense, useMemo } from "react";
 
 import { renderSharedComponent } from "@/web/components/notes/note-components";
 import { Loading } from "@/web/components/shell/loading";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
 import { GUTTER, WIDTH } from "@/web/components/shell/page";
 import { useSharedNote } from "@/web/hooks/shares.hook";
+import { useTitle } from "@/web/hooks/title.hook";
 import { locale, t } from "@/web/lib/lang";
 import { ago } from "@/web/lib/listing";
 import { leavesOut, linkPaths } from "@/web/lib/shared-note";
@@ -27,9 +28,7 @@ export function SharedPage({ token }: { token: string }) {
   const { note, problem } = useSharedNote(token);
   const paths = useMemo(() => (note ? linkPaths(note) : new Map<string, string>()), [note]);
   const renderComponent = useMemo(() => (note ? renderSharedComponent(note) : undefined), [note]);
-  useEffect(() => {
-    if (note) document.title = note.title || t.visitor.sharedNote;
-  }, [note]);
+  useTitle(note ? note.title || t.visitor.sharedNote : undefined, { bare: true });
 
   return (
     // The note's own column (`reading`), centred without a workspace rail.

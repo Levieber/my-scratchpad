@@ -2,9 +2,10 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "@/web/components/shell/button";
 import { FormField } from "@/web/components/shell/form-field";
-import { APP } from "@/web/components/shell/page";
 import { SignInBanner } from "@/web/components/shell/sign-in-banner";
 import { Input } from "@/web/components/shell/text-input";
+import { useTitle } from "@/web/hooks/title.hook";
+import { APP } from "@/web/lib/app-name";
 import { t } from "@/web/lib/lang";
 
 /**
@@ -25,10 +26,9 @@ export function SignInScreen({
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
-    document.title = `${t.shell.signIn} · ${APP}`;
     field.current?.focus();
-    return () => void (document.title = APP);
   }, []);
+  useTitle(t.shell.signIn);
 
   const submit = async () => {
     setPending(true);

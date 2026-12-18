@@ -319,6 +319,37 @@ describe("a prebuilt PWA", () => {
     }
   });
 
+  test("a browser opening an address that is no page is given the app, which says so", async () => {
+    const res = await fetch(new URL("/nope", prebuilt.url), { headers: { accept: "text/html" } });
+    expect(res.status).toBe(404);
+    expect(res.headers.get("content-type")).toContain("text/html");
+    expect(res.headers.get("content-security-policy")).toBe(contentSecurityPolicy(false));
+    const html = await res.text();
+    expect(html).toContain('name="pad-auth"');
+    // Named and kept out of search results before any script runs.
+    expect(html).toContain("<title>Page not found · Scratchpad</title>");
+    expect(html).toContain('<meta name="robots" content="noindex">');
+    // A real page is untouched.
+    const home = await (await fetchPrebuilt("/notes")).text();
+    expect(home).not.toContain("noindex");
+  });
+
+  test("an unknown path under /api, or one asked for by a client, stays JSON", async () => {
+    const api = await fetch(new URL("/api/nope", prebuilt.url), {
+      headers: { accept: "text/html" },
+    });
+    expect([api.status, ((await api.json()) as { error: string }).error]).toEqual([
+      404,
+      "notFound",
+    ]);
+    const post = await fetch(new URL("/nope", prebuilt.url), {
+      method: "POST",
+      headers: { accept: "text/html" },
+    });
+    expect(post.status).toBe(404);
+    expect(post.headers.get("content-type")).toContain("application/json");
+  });
+
   test("dev workbench addresses are unreachable on a prebuilt production server", async () => {
     for (const path of [
       "/_dev",

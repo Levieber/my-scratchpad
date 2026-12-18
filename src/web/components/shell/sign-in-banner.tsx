@@ -1,6 +1,6 @@
 import { BotIcon, FileTextIcon, WifiOffIcon } from "lucide-react";
 
-import { APP } from "@/web/components/shell/page";
+import { APP } from "@/web/lib/app-name";
 import { t } from "@/web/lib/lang";
 
 /**

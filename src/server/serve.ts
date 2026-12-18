@@ -16,7 +16,7 @@ import { Store } from "@/server/storage/store";
 
 import { backupLoop, type Bucket, s3Bucket } from "./backups";
 import { logsLayer, requestLogging } from "./observability";
-import { embeddedPwa, pageRoutes } from "./pages";
+import { embeddedPwa, pagesOf } from "./pages";
 import { buildPwa } from "./pwa-build";
 import { routes } from "./routes";
 
@@ -48,9 +48,13 @@ export const serverLayer = ({
   publicUrl,
   bucket,
   timeZone,
-}: ServerOptions) =>
-  HttpRouter.serve(
-    Layer.merge(routes(token, maxImportBytes, publicUrl, bucket, timeZone), requestLogging),
+}: ServerOptions) => {
+  const pages = pagesOf(development, prebuilt, { token: token !== undefined });
+  return HttpRouter.serve(
+    Layer.merge(
+      routes(token, maxImportBytes, publicUrl, bucket, timeZone, pages.missing),
+      requestLogging,
+    ),
     {
       disableLogger: true,
       disableListenLog: true,
@@ -64,11 +68,12 @@ export const serverLayer = ({
         // fly in development (with HMR, and browser console logs streamed to the terminal), and
         // on the first request otherwise, unless the app was built ahead of time. Every page's
         // address serves it, so a reload or a bookmark opens that page, under the CSP (pages.ts).
-        routes: pageRoutes(development, prebuilt, { token: token !== undefined }),
+        routes: pages.routes,
         development: development && { hmr: true, console: true },
       }),
     ),
   );
+};
 
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "::1"]);
 

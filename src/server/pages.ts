@@ -58,11 +58,35 @@ const SHARED = { "referrer-policy": "no-referrer", "x-robots-tag": "noindex, nof
 /** Who the pages are served to: whether the server asks for a token. */
 type Auth = { token: boolean };
 
+/**
+ * What the server says of a page before any script runs, which the app then keeps right (web/hooks/
+ * title.hook.ts): its title in the tab and whether a search engine may list it. Only English, the
+ * one language the server writes in; the app words the tab again in the person's.
+ */
+type Metadata = { title?: string; robots?: string };
+
+const escaped = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+
 // Says nothing of who asks: the service worker keeps one page for everyone (public/sw.js).
-const hinted = (html: string, { token }: Auth, more = "") => {
+const hinted = (html: string, { token }: Auth, more = "", { title, robots }: Metadata = {}) => {
   const hint: AuthHint = token ? "required" : "none";
-  return html.replace("</head>", `<meta name="${AUTH_META}" content="${hint}">${more}</head>`);
+  const meta = robots ? `<meta name="robots" content="${escaped(robots)}">` : "";
+  const named = title
+    ? html.replace(/<title>[^<]*<\/title>/, `<title>${escaped(title)}</title>`)
+    : html;
+  return named.replace(
+    "</head>",
+    `<meta name="${AUTH_META}" content="${hint}">${meta}${more}</head>`,
+  );
 };
+
+/** The page of an address that is none: not to be listed, and named for what it says. */
+const MISSING: Metadata = { title: "Page not found · Scratchpad", robots: "noindex" };
+
+/** The page as the answer to an address that is none: the same document, which says so itself. */
+const notFound = (page: Response) =>
+  new Response(page.body, { status: 404, headers: page.headers });
 
 /** The app as Bun built it ahead of time, when this is an executable (`files` exists only then). */
 const EMBEDDED = homepage.files ? dirname(homepage.index) : undefined;
@@ -109,10 +133,11 @@ function builtRoutes(dir: string, html: string, csp: string, auth: Auth) {
   const { served, lazy } = builtFiles(dir, html);
   const prefetch = lazy.map((name) => `<link rel="prefetch" crossorigin href="/${name}">`).join("");
   const body = hinted(html, auth, prefetch);
+  const missingBody = hinted(html, auth, prefetch, MISSING);
   const page =
-    (extra: Record<string, string> = {}) =>
+    (extra: Record<string, string> = {}, text = body) =>
     () =>
-      new Response(body, {
+      new Response(text, {
         headers: {
           "content-type": "text/html;charset=utf-8",
           "content-security-policy": csp,
@@ -121,23 +146,27 @@ function builtRoutes(dir: string, html: string, csp: string, auth: Auth) {
         },
       });
   return {
-    ...Object.fromEntries(
-      served.map((name) => [
-        `/${name}`,
-        () => new Response(Bun.file(join(dir, name)), { headers: HASHED }),
-      ]),
-    ),
-    ...Object.fromEntries(Object.values(PAGES).map((path) => [path, page()])),
-    [SHARE_PAGE]: page(SHARED),
+    routes: {
+      ...Object.fromEntries(
+        served.map((name) => [
+          `/${name}`,
+          () => new Response(Bun.file(join(dir, name)), { headers: HASHED }),
+        ]),
+      ),
+      ...Object.fromEntries(Object.values(PAGES).map((path) => [path, page()])),
+      [SHARE_PAGE]: page(SHARED),
+    },
+    missing: async () => notFound(page({}, missingBody)()),
   };
 }
 
 /**
- * Bun's `routes`: with `prebuilt` (the folder of a build), its files; in an executable, the files
+ * The pages: Bun's `routes`, and `missing`, the same document answering an address that is no page
+ * of the app (a browser asking for one is told so by the app itself, web/main.tsx). With `prebuilt` (the folder of a build), its files; in an executable, the files
  * it carries; otherwise the bundle at its own address, and each page's address serving it with
  * the policy. A shared note's page (shared/pages.ts) is the same document, which shows only it.
  */
-export function pageRoutes(development: boolean, prebuilt: string | undefined, auth: Auth) {
+export function pagesOf(development: boolean, prebuilt: string | undefined, auth: Auth) {
   const csp = contentSecurityPolicy(development);
   if (prebuilt)
     return builtRoutes(prebuilt, readFileSync(join(prebuilt, "index.html"), "utf8"), csp, auth);
@@ -145,8 +174,8 @@ export function pageRoutes(development: boolean, prebuilt: string | undefined, a
   const bundle = `/_app/${crypto.randomUUID()}`;
   // Only the server's address is read, so any Bun server will do.
   const page =
-    (extra: Record<string, string> = {}) =>
-    async (_req: Request, server: Pick<Server<unknown>, "url">) => {
+    (extra: Record<string, string> = {}, meta?: Metadata) =>
+    async (_req: unknown, server: Pick<Server<unknown>, "url">) => {
       const res = await fetch(new URL(bundle, server.url));
       const headers = new Headers(res.headers);
       // They describe the bundle's body, which the hint changes.
@@ -154,7 +183,10 @@ export function pageRoutes(development: boolean, prebuilt: string | undefined, a
       headers.delete("etag");
       headers.set("content-security-policy", csp);
       for (const [name, value] of Object.entries(extra)) headers.set(name, value);
-      return new Response(hinted(await res.text(), auth), { status: res.status, headers });
+      return new Response(hinted(await res.text(), auth, "", meta), {
+        status: res.status,
+        headers,
+      });
     };
   // Dev workbench routes are served only by the dev server, never in production or prebuilt bundles.
   const devRoutes =
@@ -162,9 +194,16 @@ export function pageRoutes(development: boolean, prebuilt: string | undefined, a
       ? Object.fromEntries(DEV_PAGES.map((path) => [path, page()]))
       : {};
   return {
-    [bundle]: homepage,
-    ...Object.fromEntries(Object.values(PAGES).map((path) => [path, page()])),
-    ...devRoutes,
-    [SHARE_PAGE]: page(SHARED),
+    routes: {
+      [bundle]: homepage,
+      ...Object.fromEntries(Object.values(PAGES).map((path) => [path, page()])),
+      ...devRoutes,
+      [SHARE_PAGE]: page(SHARED),
+    },
+    missing: async (origin: string) =>
+      notFound(await page({}, MISSING)(undefined, { url: new URL(origin) })),
   };
 }
+
+export const pageRoutes = (development: boolean, prebuilt: string | undefined, auth: Auth) =>
+  pagesOf(development, prebuilt, auth).routes;
