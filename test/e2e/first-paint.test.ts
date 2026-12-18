@@ -1,8 +1,8 @@
-// Before the app's code is here the page still shows its frame: first the static one in
+// Before the app's code is here the page still shows something: first the turning logo in
 // index.html, then, for a page that is a chunk of its own, that page's placeholder.
 import { expect } from "bun:test";
 
-import { describeE2E, test, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, test, useApp } from "@test/e2e/support";
 import type { BrowserContext, Route } from "playwright-core";
 
 /**
@@ -26,27 +26,37 @@ async function holdScripts(context: BrowserContext, entry = false) {
 describeE2E("first paint", () => {
   const app = useApp();
 
-  test("the page draws its frame before any script has run, and the app replaces it", async () => {
+  test("the page shows the turning logo before any script has run, and the app replaces it", async () => {
     const context = await app.context();
     const release = await holdScripts(context);
     const page = await context.newPage();
     await page.goto("/notes", { waitUntil: "commit" });
-    const boot = page.locator(".boot");
-    await boot.waitFor();
-    expect(await page.locator(".boot-rail").isVisible()).toBe(true);
+    const logo = page.locator("#boot .boot-logo");
+    await logo.waitFor();
+    // It waits a moment to appear, so a fast load never flashes it; held, it does show.
+    await eventually(async () =>
+      expect(await logo.evaluate((el) => getComputedStyle(el).opacity)).toBe("1"),
+    );
+    expect(await logo.evaluate((el) => getComputedStyle(el).animationName)).toContain("boot-spin");
     expect(await page.locator("[data-slot=pad-rail]").count()).toBe(0);
     release();
     await page.locator("[data-slot=pad-rail]").waitFor();
-    await boot.waitFor({ state: "detached" });
+    await page.locator("#boot").waitFor({ state: "detached" });
   });
 
-  test("a phone's frame leaves the rail out", async () => {
-    const context = await app.context(390);
-    await holdScripts(context);
+  test("the logo doesn't turn under reduced motion, and goes at once", async () => {
+    const context = await app.context();
+    const release = await holdScripts(context);
     const page = await context.newPage();
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/notes", { waitUntil: "commit" });
-    await page.locator(".boot-page").waitFor();
-    expect(await page.locator(".boot-rail").isVisible()).toBe(false);
+    const logo = page.locator("#boot .boot-logo");
+    await logo.waitFor();
+    expect(await logo.evaluate((el) => getComputedStyle(el).animationName)).not.toContain(
+      "boot-spin",
+    );
+    release();
+    await page.locator("#boot").waitFor({ state: "detached" });
   });
 
   test("a page's chunk is held by that page's header and rows", async () => {
