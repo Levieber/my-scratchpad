@@ -8,6 +8,13 @@ export class Unauthorized extends Error {}
 /** The server couldn't be reached, and the service worker had nothing cached for the request. */
 export class Offline extends Error {}
 
+/**
+ * The server was reached (or may have been) and didn't answer in time. Unlike `Offline` it says
+ * nothing of the connection, and a write may still have happened: the person is told to check,
+ * and what was asked for is read again.
+ */
+export class TimedOut extends Error {}
+
 export class ApiError extends Error {
   constructor(
     public status: number,

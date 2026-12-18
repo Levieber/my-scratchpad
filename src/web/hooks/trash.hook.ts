@@ -4,7 +4,7 @@ import { toast } from "sonner";
 
 import { openNote } from "@/web/hooks/editor.hook";
 import { api, isApiError, type Note, type Trash } from "@/web/lib/api";
-import { done, handle } from "@/web/lib/failures";
+import { done, handle, thenRead } from "@/web/lib/failures";
 import { t } from "@/web/lib/lang";
 import { keys, POLL_MS, refetchNotes } from "@/web/lib/queries";
 import { session } from "@/web/lib/session";
@@ -120,7 +120,7 @@ export function useTrashActions() {
             : t.trash.deletedForever(work.name),
       ),
     onError: handle,
-    onSettled: () => refetchNotes(),
+    onSettled: thenRead(() => refetchNotes()),
   });
   const work = isPending ? variables : undefined;
   return {

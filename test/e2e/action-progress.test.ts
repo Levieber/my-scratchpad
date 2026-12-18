@@ -124,3 +124,76 @@ describeE2E("editing a note says how its save went", () => {
     expect(await status(page).textContent()).toContain("saved on this device");
   });
 });
+
+describeE2E("a server that doesn't answer", () => {
+  const app = useApp();
+
+  test("an action that gets no answer says so, may have happened, and leaves nothing working", async () => {
+    const note = await app.api.create({ title: "Slow server", body: "x" });
+    await app.call("DELETE", `/api/notes/${note.id}`);
+    const page = await app.open(1280, "/trash");
+    const button = page.getByRole("button", { name: 'Restore "Slow server"' });
+    await button.waitFor();
+    // The page's timers are the test's to move: the request waits for one, not for the real 15 s.
+    await page.clock.install();
+    const held = await hold(page);
+    // A server that answers nothing answers the read after the action no better.
+    await page.route(/\/api\/(trash|notes\?)/, () => {});
+    await button.click();
+    await page.locator("[data-slot=pad-button][data-pending]").waitFor();
+    await page.clock.fastForward(16_000);
+    await toasts(page).getByText("didn’t answer in time").waitFor();
+    await page.locator("[data-slot=pad-button][data-pending]").waitFor({ state: "detached" });
+    expect(await button.isEnabled()).toBe(true);
+    // Not a refusal and not offline: the row stays, to be looked at, and the footer says online.
+    expect(await page.getByText("offline", { exact: true }).count()).toBe(0);
+    await held.release();
+  });
+});
+
+describeE2E("duplicating a view", () => {
+  const app = useApp();
+
+  test("says it is working while the server answers, then what it made", async () => {
+    await app.api.saveView({ name: "Reading", query: "#reading", layout: "list" });
+    const page = await app.open(1280);
+    await page.getByRole("button", { name: 'Options for the view "Reading"' }).click();
+    const sent: Route[] = [];
+    await page.route(/\/api\/views\/[^/]+\/copy$/, (route) => void sent.push(route));
+    await page.getByRole("menuitem", { name: "Duplicate" }).click();
+    await toasts(page).getByText('Duplicating "Reading"…').waitFor();
+    await Promise.all(sent.splice(0).map((r) => r.continue()));
+    await toasts(page).getByText('Duplicated as "Reading copy"').waitFor();
+  });
+});
+
+describeE2E("what is on screen after the server changed elsewhere", () => {
+  const app = useApp();
+
+  test("Refresh asks again for the screen's data, saying it is working", async () => {
+    const note = await app.api.create({ title: "Restored elsewhere", body: "x" });
+    await app.call("DELETE", `/api/notes/${note.id}`);
+    const page = await app.open(1280, "/trash");
+    await page.getByRole("button", { name: 'Restore "Restored elsewhere"' }).waitFor();
+    await app.call("POST", `/api/notes/${note.id}/restore`);
+    await page.getByRole("button", { name: "Refresh" }).click();
+    await page
+      .getByRole("button", { name: 'Restore "Restored elsewhere"' })
+      .waitFor({ state: "detached" });
+  });
+
+  test("an item already restored elsewhere is refused, and then no longer listed", async () => {
+    const note = await app.api.create({ title: "Gone already", body: "x" });
+    await app.call("DELETE", `/api/notes/${note.id}`);
+    const page = await app.open(1280, "/trash");
+    const button = page.getByRole("button", { name: 'Restore "Gone already"' });
+    await button.waitFor();
+    await app.call("POST", `/api/notes/${note.id}/restore`);
+    await button.click();
+    await toasts(page)
+      .getByText(/not found|isn.t in/i)
+      .first()
+      .waitFor();
+    await button.waitFor({ state: "detached" });
+  });
+});

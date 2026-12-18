@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { listedNote } from "@/web/hooks/notes.hook";
 import { useParentTitles } from "@/web/hooks/pages.hook";
 import { api, ApiError, type Note, Offline, type Share, unlessGone } from "@/web/lib/api";
-import { done, handle } from "@/web/lib/failures";
+import { done, handle, thenRead } from "@/web/lib/failures";
 import { t } from "@/web/lib/lang";
 import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
 import { sharedNote } from "@/web/lib/shared-note";
@@ -85,13 +85,13 @@ export function useShareActions() {
     mutationFn: ({ id, with_ }: { id: string; with_: { embeds: boolean; links: boolean } }) =>
       api.share(id, with_),
     onError: handle,
-    onSettled: settled,
+    onSettled: thenRead(settled),
   });
   const unshare = useMutation({
     mutationFn: ({ id }: { id: string; title: string }) => api.unshare(id),
     onSuccess: (_, { title }) => done(t.share.stopped(title)),
     onError: handle,
-    onSettled: settled,
+    onSettled: thenRead(settled),
   });
   return {
     /** `with_`: also share what its embedded views show, and the notes it links to. */

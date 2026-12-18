@@ -2,7 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { ApiError, api, type Session } from "@/web/lib/api";
 import { authHint } from "@/web/lib/auth-hint";
-import { handle } from "@/web/lib/failures";
+import { handle, thenRead } from "@/web/lib/failures";
 import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
 
 /** The browsers signed in, and signing one out. */
@@ -24,7 +24,7 @@ export function useSessions() {
       await api.signOut();
     },
     onError: handle,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.sessions }),
+    onSettled: thenRead(() => queryClient.invalidateQueries({ queryKey: keys.sessions })),
   });
   // A refusal of the request (a 4xx) is toasted, not a failure to tell: nothing is on its way.
   const refused = error instanceof ApiError && error.status < 500;

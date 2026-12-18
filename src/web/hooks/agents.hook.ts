@@ -6,7 +6,7 @@ import { inWholeSessions } from "@/shared/activity";
 import { useStore } from "@/web/hooks/store.hook";
 import { revertSummary, unreviewed } from "@/web/lib/agents";
 import { type ActivityEntry, api, type RevertResult } from "@/web/lib/api";
-import { handle } from "@/web/lib/failures";
+import { handle, thenRead } from "@/web/lib/failures";
 import { t } from "@/web/lib/lang";
 import { keys, POLL_MS, queryClient, refetchNotes } from "@/web/lib/queries";
 import { session } from "@/web/lib/session";
@@ -102,13 +102,13 @@ export function useAgentActions() {
   const review = useMutation({
     mutationFn: (entries: readonly ActivityEntry[]) => api.reviewActivity(idsOf(entries)),
     onError: handle,
-    onSettled: () => refetch(keys.agentActivity, keys.unreviewed),
+    onSettled: thenRead(() => refetch(keys.agentActivity, keys.unreviewed)),
   });
   const revert = useMutation({
     mutationFn: revertAll,
     onError: handle,
     // What was undone may be anything: notes, views, pins and links alike.
-    onSettled: () => Promise.all([refetchNotes(), refetch(keys.shares)]),
+    onSettled: thenRead(() => Promise.all([refetchNotes(), refetch(keys.shares)])),
   });
   // A second click while one is on its way sends nothing.
   const busy = review.isPending || revert.isPending;

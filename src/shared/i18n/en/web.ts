@@ -27,6 +27,7 @@ export const web = {
   common: {
     loading: "Loading…",
     working: "Working…",
+    refresh: "Refresh",
     offlineUnread: "Offline: this hasn’t been read on this device yet.",
     close: "Close",
     cancel: "Cancel",
@@ -214,6 +215,8 @@ export const web = {
     bannerAgents: "Agents read and write them with pad and MCP",
     bannerOffline: "Edits made offline are sent when you're back",
     wrongToken: "That isn't this server's access token.",
+    timedOut:
+      "The server didn’t answer in time. What you asked for may still have happened: look before trying again.",
     signInOffline: "Can't reach the server. Try again when you're online.",
     otherVersion: (server: string) =>
       `The server runs another version (${server}): reload to get it.`,
@@ -429,6 +432,8 @@ export const web = {
     totalsFailed: (message: string) => `The totals can't be calculated: ${message}`,
   },
   views: {
+    duplicating: (name: string) => `Duplicating "${name}"…`,
+    duplicated: (name: string) => `Duplicated as "${name}"`,
     layout: "Layout",
     layouts,
     ofTheView: (layout: string) => `${layout} (the view's)`,

@@ -1,7 +1,7 @@
 // The app's one editor session, on the outbox and syncer of this browser (storage.ts), and how
 // what it sends settles into the read cache (queries.ts).
 import { newId } from "@/shared/ids";
-import { api, Offline, Unauthorized } from "@/web/lib/api";
+import { api, Offline, TimedOut, Unauthorized } from "@/web/lib/api";
 import { editorModes } from "@/web/lib/editor-prefs";
 import { EditorSession } from "@/web/lib/editor-session";
 import { refusal } from "@/web/lib/failures";
@@ -63,6 +63,7 @@ export async function signIn(token: string): Promise<SignInFailure | null> {
   } catch (e) {
     if (e instanceof Unauthorized) return { message: t.shell.wrongToken, offline: false };
     if (e instanceof Offline) return { message: t.shell.signInOffline, offline: true };
+    if (e instanceof TimedOut) return { message: t.shell.timedOut, offline: true };
     // Anything else, such as a proxy's error page, still has to be said.
     const message = refusal(e);
     return message

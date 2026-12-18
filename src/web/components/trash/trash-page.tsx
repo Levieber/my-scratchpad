@@ -10,8 +10,10 @@ import { Page, PageHeader, PageSection } from "@/web/components/shell/page";
 import { layoutLabel } from "@/web/components/views/view-menu";
 import { PageNav } from "@/web/components/workspace/page-nav";
 import { useOnline } from "@/web/hooks/online.hook";
+import { useRefresh } from "@/web/hooks/refresh.hook";
 import { isWorking, useTrash, useTrashActions, useTrashAuthors } from "@/web/hooks/trash.hook";
 import { t } from "@/web/lib/lang";
+import { keys } from "@/web/lib/queries";
 
 import { type TrashItem, TrashRow } from "./trash-row";
 
@@ -23,6 +25,7 @@ export function TrashPage() {
   const trash = useTrash();
   const online = useOnline();
   const actions = useTrashActions();
+  const reload = useRefresh(keys.trash, keys.activity);
   const [ending, setEnding] = useState<TrashItem | null>(null);
   const [named, setNamed] = useState<TrashItem | null>(null);
   const [emptying, setEmptying] = useState(false);
@@ -61,8 +64,9 @@ export function TrashPage() {
         <PageHeader
           title={t.shell.trash}
           leading={<PageNav />}
-          actions={
-            items.length > 0
+          actions={[
+            reload.action,
+            ...(items.length > 0
               ? [
                   {
                     value: "empty",
@@ -72,10 +76,11 @@ export function TrashPage() {
                     disabled: !online || actions.busy,
                   },
                 ]
-              : []
-          }
+              : []),
+          ]}
           onAction={(action) => {
             if (action === "empty") setEmptying(true);
+            else if (action === "refresh") reload.refresh();
           }}
         />
       }

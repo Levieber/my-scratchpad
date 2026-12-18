@@ -2,7 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { api, type Note, type RecurringRule } from "@/web/lib/api";
-import { handle } from "@/web/lib/failures";
+import { handle, thenRead } from "@/web/lib/failures";
 import { t } from "@/web/lib/lang";
 import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
 
@@ -31,7 +31,7 @@ export function useScheduleActions(id: string) {
       for (const note of created) toast.success(t.recurring.made(note.title));
     },
     onError: handle,
-    onSettled: refresh,
+    onSettled: thenRead(refresh),
   });
   const skip = useMutation({
     mutationFn: () => api.skipRecurring(id),
@@ -40,7 +40,7 @@ export function useScheduleActions(id: string) {
       toast.success(t.recurring.skipped(next));
     },
     onError: handle,
-    onSettled: refresh,
+    onSettled: thenRead(refresh),
   });
   return {
     createNow: () => {

@@ -25,6 +25,7 @@ export const web: typeof en = {
   common: {
     loading: "Carregando…",
     working: "Trabalhando…",
+    refresh: "Atualizar",
     offlineUnread: "Sem conexão: isto ainda não foi lido neste dispositivo.",
     close: "Fechar",
     cancel: "Cancelar",
@@ -216,6 +217,8 @@ export const web: typeof en = {
     bannerAgents: "Agentes leem e escrevem nelas com pad e MCP",
     bannerOffline: "Edições feitas offline são enviadas quando você voltar",
     wrongToken: "Esse não é o token de acesso deste servidor.",
+    timedOut:
+      "O servidor não respondeu a tempo. O que você pediu pode ter acontecido: confira antes de tentar de novo.",
     signInOffline: "Não foi possível falar com o servidor. Tente quando estiver online.",
     otherVersion: (server) => `O servidor roda outra versão (${server}): recarregue para usá-la.`,
   },
@@ -429,6 +432,8 @@ export const web: typeof en = {
     totalsFailed: (message) => `Não foi possível calcular os totais: ${message}`,
   },
   views: {
+    duplicating: (name) => `Duplicando "${name}"…`,
+    duplicated: (name) => `Duplicada como "${name}"`,
     layout: "Layout",
     layouts,
     ofTheView: (layout) => `${layout} (o da visualização)`,
