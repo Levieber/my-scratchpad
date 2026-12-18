@@ -200,7 +200,9 @@ export function NoteLoading() {
           <div className="flex items-center gap-2 border-b border-border px-5 py-3 max-wide:px-3">
             <span className={cn(BAR, "w-40")} />
           </div>
-          <Loading shape="lines" code className="p-5 max-wide:p-3" />
+          <div className="p-5 max-wide:p-3">
+            <Loading shape="lines" code />
+          </div>
         </div>
       </div>
     </main>
