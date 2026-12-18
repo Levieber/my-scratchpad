@@ -50,8 +50,11 @@ export const pageOf = (pathname: string): Page =>
  * note's. Anything else is a place that doesn't exist, which the app says in a page of its own
  * (web/main.tsx) without asking the server anything.
  */
+export const isOAuthPage = (pathname: string) =>
+  (pathname.replace(/\/+$/, "") || "/") === OAUTH_PAGE;
+
 export const isAppAddress = (pathname: string) =>
-  (pathname.replace(/\/+$/, "") || "/") === OAUTH_PAGE ||
+  isOAuthPage(pathname) ||
   Object.values(PAGES).includes((pathname.replace(/\/+$/, "") || "/") as (typeof PAGES)[Page]) ||
   noteIdOf(pathname) !== null ||
   shareTokenOf(pathname) !== null;

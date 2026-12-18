@@ -72,6 +72,8 @@ export const keys = {
   propertyHistory: (host: string, block: object) =>
     [server, "notes", "property-history", host, block] as const,
   sessions: [server, "sessions"] as const,
+  grants: [server, "oauth", "grants"] as const,
+  authorization: (query: string) => [server, "oauth", "authorization", query] as const,
   note: (id: string) => [server, "notes", "one", id] as const,
   /** The notes under a page (`none`: at the top); with `pages`, only those that are pages. */
   children: (parent: string, pages = false, sort?: string) =>
