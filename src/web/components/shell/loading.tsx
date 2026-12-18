@@ -141,3 +141,18 @@ export function Loading({
     </ListMessage>
   );
 }
+
+/**
+ * What holds a page's place while its code downloads: the page's column, so the frame doesn't jump
+ * when the page arrives, with its rows still on their way.
+ */
+export function PageLoading() {
+  return (
+    <main
+      data-slot="pad-page-loading"
+      className="flex h-full min-h-0 min-w-0 flex-1 flex-col p-5 max-wide:p-4"
+    >
+      <Loading shape="rows" code />
+    </main>
+  );
+}

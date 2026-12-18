@@ -3,6 +3,7 @@ import { lazy, Suspense } from "react";
 import { Editor } from "@/web/components/editor/editor";
 import { HomePage } from "@/web/components/home/home-page";
 import { NotesPage } from "@/web/components/notes/notes-page";
+import { PageLoading } from "@/web/components/shell/loading";
 import { Workspace } from "@/web/components/shell/workspace-rail";
 import { AppRail } from "@/web/components/workspace/app-rail";
 import { useAddress } from "@/web/hooks/address.hook";
@@ -46,19 +47,19 @@ export function Shell() {
         {page === "home" ? (
           <HomePage />
         ) : page === "agents" ? (
-          <Suspense>
+          <Suspense fallback={<PageLoading />}>
             <AgentsPage />
           </Suspense>
         ) : page === "shared" ? (
-          <Suspense>
+          <Suspense fallback={<PageLoading />}>
             <SharesPage />
           </Suspense>
         ) : page === "trash" ? (
-          <Suspense>
+          <Suspense fallback={<PageLoading />}>
             <TrashPage />
           </Suspense>
         ) : page === "settings" ? (
-          <Suspense>
+          <Suspense fallback={<PageLoading />}>
             <Settings />
           </Suspense>
         ) : open ? (
