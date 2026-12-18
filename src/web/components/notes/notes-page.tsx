@@ -1,5 +1,6 @@
 import { BookmarkPlusIcon, PlusIcon } from "lucide-react";
 
+import { MissingNoteNotice } from "@/web/components/notes/missing-note-notice";
 import { useShownLayout } from "@/web/components/notes/note-layout";
 import { Notes } from "@/web/components/notes/notes";
 import { NotesToolbar } from "@/web/components/notes/notes-toolbar";
@@ -60,6 +61,7 @@ export function NotesPage() {
       // Closing a note mounts the list again: it comes back where it was, for the same search.
       keepPlace={`notes ${q}`}
     >
+      <MissingNoteNotice />
       <Notes />
     </Page>
   );

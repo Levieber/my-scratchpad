@@ -3,7 +3,7 @@
 // settles into this cache.
 import { QueryCache, QueryClient } from "@tanstack/react-query";
 
-import { ApiError, type Note, Offline, Unauthorized } from "@/web/lib/api";
+import { ApiError, isApiError, type Note, Offline, Unauthorized } from "@/web/lib/api";
 import { type Computing, NO_COMPUTING } from "@/web/lib/computing";
 import { readAnswered, readFailed, watchReads } from "@/web/lib/failed-reads";
 import { handle } from "@/web/lib/failures";
@@ -135,9 +135,11 @@ export const queryClient = new QueryClient({
   queryCache: new QueryCache({
     // A server failure is told once, by the notice that stands where its content would be
     // (failed-reads.ts), not also by a toast at every poll; a refusal of the request is still the
-    // person's to read.
+    // person's to read. A note that doesn't exist is the one exception: opening it says so on the
+    // screen, until dismissed (hooks/editor.hook.ts).
     onError: (e, query) => {
       readFailed(query, e);
+      if (isApiError(e, "noteNotFound")) return;
       if (!(e instanceof ApiError) || e.status < 500) handle(e);
     },
     onSuccess: (_data, query) => readAnswered(query),

@@ -43,6 +43,10 @@ Follow these rules and checklists for every code change. Deep reference: `docs/a
 - **File size & props**: kebab-case files, hooks as `<name>.hook.ts`, plain logic in `web/lib/`. In `src/web/` (except `ui/`), >200 LOC fails lint (split it); past ~8 props, use a hook or context.
 - **Languages (`en` and `pt-BR`)**: every user-visible PWA string goes through `t` (`web/lib/lang.ts`) in both `src/shared/i18n/en/web.ts` and `pt-BR/web.ts` as whole sentences; format dates/numbers with `locale` from `lib/lang.ts` (never `undefined`). Checked by `test/shared/i18n.test.ts`, `test/web/hardcoded-text.test.ts`, and `test/web/unused-text.test.ts`. Refused import/parent rules go in `src/shared/rules.ts` and `pt-BR/rules.ts`.
 
+## Where the PWA catches errors
+
+One place per kind (details in `docs/architecture.md`): rendering errors in `ErrorBoundary` (Reload, typed text kept), uncaught errors and rejections once in `web/lib/uncaught.ts`, failed reads in the one `FailedNotice`, errors the app catches itself in `handle` (`web/lib/failures.ts`), an address that is no page in `NotFoundScreen` (`isAppAddress`, no server asks), a missing note in `MissingNoteNotice`. `Unauthorized` and `Offline` are never reported as crashes. Don't add a `try/catch` that shows its own text, or a bare `console.error`, for these.
+
 ## Property tests (laws) & lint
 
 - Stateful modules (outbox) or pure algebra/parsers/merges get `law()` tests (`test/laws.ts` on `fast-check`, copy `test/web/outbox-laws.test.ts`). Fix bugs there law-first.

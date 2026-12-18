@@ -1,6 +1,14 @@
 import { describe, expect, test } from "bun:test";
 
-import { DEV_PAGES, devRouteOf, pageOf, PAGES, sharePath, shareTokenOf } from "@/shared/pages";
+import {
+  DEV_PAGES,
+  devRouteOf,
+  isAppAddress,
+  pageOf,
+  PAGES,
+  sharePath,
+  shareTokenOf,
+} from "@/shared/pages";
 
 describe("pageOf", () => {
   test("names the page an address is for, with or without a trailing slash", () => {
@@ -95,5 +103,20 @@ describe("devRouteOf", () => {
     const prod = new Set<string>(Object.values(PAGES));
     for (const path of DEV_PAGES) expect(prod.has(path)).toBe(false);
     expect(pageOf("/_dev/components")).toBe("home");
+  });
+});
+
+describe("isAppAddress", () => {
+  test("is true for every page and a shared note's, with or without a trailing slash", () => {
+    for (const path of Object.values(PAGES)) {
+      expect(isAppAddress(path)).toBe(true);
+      expect(isAppAddress(`${path}/`)).toBe(true);
+    }
+    expect(isAppAddress(sharePath("abc"))).toBe(true);
+  });
+
+  test("is false for any other address", () => {
+    for (const path of ["/nope", "/notes/extra", "/s", "/s/a/b", "/api/notes", "/_dev"])
+      expect(isAppAddress(path)).toBe(false);
   });
 });

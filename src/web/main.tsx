@@ -2,11 +2,15 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 
-import { devRouteOf, shareTokenOf } from "@/shared/pages";
+import { devRouteOf, isAppAddress, shareTokenOf } from "@/shared/pages";
+import { ErrorBoundary } from "@/web/components/shell/error-boundary";
+import { NotFoundScreen } from "@/web/components/shell/not-found-screen";
+import { UncaughtNotice } from "@/web/components/shell/uncaught-notice";
 import { lang } from "@/web/lib/lang";
 import { queryClient } from "@/web/lib/queries";
 import { startAuth } from "@/web/lib/session-gate";
 import { startTheme } from "@/web/lib/theme";
+import { watchUncaught } from "@/web/lib/uncaught";
 
 import { App } from "./app";
 
@@ -26,12 +30,15 @@ const SharedPage = lazy(() =>
   import("@/web/components/share/shared-page").then((m) => ({ default: m.SharedPage })),
 );
 const shared = dev ? null : shareTokenOf(location.pathname);
+// An address that is none of the app's: said by a page that asks the server nothing, so it shows
+// signed out and offline too (the worker serves the app at any address offline).
+const missing = !dev && !isAppAddress(location.pathname);
 
 // PWA files are served from public/ at runtime; added here so the bundler doesn't try to resolve
 // them. (The apple-touch-icon is a static tag in index.html instead: iOS reads it when the page is
 // added to the home screen, and the bundler can hand it over as an asset.)
 for (const [rel, href] of [
-  ...(shared || dev ? [] : ([["manifest", "/manifest.webmanifest"]] as const)),
+  ...(shared || dev || missing ? [] : ([["manifest", "/manifest.webmanifest"]] as const)),
   ["icon", "/icon.svg"],
 ] as const) {
   const link = document.createElement("link");
@@ -43,25 +50,31 @@ for (const [rel, href] of [
 // Before the first render, so a chosen theme paints from the start.
 startTheme();
 document.documentElement.lang = lang;
-startAuth();
+watchUncaught();
+if (!missing) startAuth();
 
 createRoot(document.getElementById("root")!).render(
-  dev && DevWorkbench ? (
-    <Suspense>
-      <DevWorkbench />
-    </Suspense>
-  ) : (
-    <QueryClientProvider client={queryClient}>
-      {shared ? (
-        <Suspense>
-          <SharedPage token={shared} />
-        </Suspense>
-      ) : (
-        <App />
-      )}
-    </QueryClientProvider>
-  ),
+  <ErrorBoundary>
+    {dev && DevWorkbench ? (
+      <Suspense>
+        <DevWorkbench />
+      </Suspense>
+    ) : missing ? (
+      <NotFoundScreen />
+    ) : (
+      <QueryClientProvider client={queryClient}>
+        {shared ? (
+          <Suspense>
+            <SharedPage token={shared} />
+          </Suspense>
+        ) : (
+          <App />
+        )}
+      </QueryClientProvider>
+    )}
+    <UncaughtNotice />
+  </ErrorBoundary>,
 );
 
-if (!shared && !dev && "serviceWorker" in navigator)
+if (!shared && !dev && !missing && "serviceWorker" in navigator)
   navigator.serviceWorker.register("/sw.js").catch(() => {});

@@ -85,12 +85,19 @@ const bucketDown = (e: BucketError) =>
  * `publicUrl`, else on the address each request came to; backups are in `bucket`, if any; a
  * recurring note's day is read in its own `tz:`, else in `timeZone`.
  */
+/** A browser opening an address, as opposed to a client of the API: it asks for a page. */
+const asksForPage = (req: HttpServerRequest.HttpServerRequest) =>
+  req.method === "GET" &&
+  !new URL(req.originalUrl).pathname.startsWith("/api/") &&
+  (req.headers["accept"] ?? "").includes("text/html");
+
 export const routes = (
   token: Redacted.Redacted | undefined,
   maxImportBytes = DEFAULT_MAX_IMPORT_BYTES,
   publicUrl?: string,
   bucket?: Bucket,
   timeZone = "UTC",
+  missingPage?: (origin: string) => Promise<Response>,
 ) =>
   HttpRouter.addAll(
     Effect.gen(function* () {
@@ -625,8 +632,15 @@ export const routes = (
 
         ...pwaRoutes,
 
-        // Everything else, under /api or not.
-        HttpRouter.route("*", "*", errorJson("notFound", 404)),
+        // Everything else, under /api or not. A browser asking for a page that isn't one is told so
+        // by the app itself, which needs nothing from the server (web/main.tsx).
+        HttpRouter.route("*", "*", (req) =>
+          missingPage && asksForPage(req)
+            ? Effect.promise(() => missingPage(new URL(req.originalUrl).origin)).pipe(
+                Effect.map(HttpServerResponse.fromWeb),
+              )
+            : Effect.succeed(errorJson("notFound", 404)),
+        ),
       ];
       return all;
     }),

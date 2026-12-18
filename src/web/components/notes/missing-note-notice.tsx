@@ -1,0 +1,41 @@
+import { FileQuestionIcon } from "lucide-react";
+import { useEffect, useRef } from "react";
+
+import { Button } from "@/web/components/shell/button";
+import { WarningCard } from "@/web/components/shell/warning-card";
+import { useRouterState } from "@/web/hooks/route.hook";
+import { useStore } from "@/web/hooks/store.hook";
+import { t } from "@/web/lib/lang";
+import { missingNote } from "@/web/lib/missing-note";
+
+/**
+ * Says the note the address named doesn't exist, until it is dismissed or the person moves on
+ * (another note, Back or Forward, another page). No Retry: asking again can't help.
+ */
+export function MissingNoteNotice() {
+  const shown = useStore(missingNote);
+  const { route, popSeq } = useRouterState();
+  const seen = useRef(popSeq);
+
+  useEffect(() => {
+    if (seen.current !== popSeq || route.note) missingNote.set(false);
+    seen.current = popSeq;
+  }, [route.note, popSeq]);
+  // Leaving the notes ends it too, so it isn't waiting on coming back.
+  useEffect(() => () => missingNote.set(false), []);
+
+  if (!shown) return null;
+  return (
+    <WarningCard
+      slot="pad-missing-note"
+      icon={FileQuestionIcon}
+      title={t.shell.missingNoteTitle}
+      body={t.shell.missingNoteBody}
+      action={
+        <Button variant="outline" onClick={() => missingNote.set(false)}>
+          {t.shell.dismiss}
+        </Button>
+      }
+    />
+  );
+}

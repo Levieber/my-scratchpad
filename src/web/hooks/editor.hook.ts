@@ -10,8 +10,9 @@ import {
   navigateToNote,
   setOpeningNote,
 } from "@/web/hooks/route.hook";
-import { api, type Note, Unauthorized, unlessGone } from "@/web/lib/api";
+import { api, isApiError, type Note, Unauthorized, unlessGone } from "@/web/lib/api";
 import { handle } from "@/web/lib/failures";
+import { missingNote } from "@/web/lib/missing-note";
 import { localNote } from "@/web/lib/pending";
 import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
 import { session } from "@/web/lib/session";
@@ -39,7 +40,11 @@ export const loadNote = (id: string) => {
         throw e;
       }
     })
-    .catch(handle)
+    .catch((e: unknown) => {
+      // Said on the notes until dismissed, not in a toast that passes: asking again can't help.
+      if (isApiError(e, "noteNotFound")) missingNote.set(true);
+      else handle(e);
+    })
     .finally(() => finishOpeningNote(id));
 };
 

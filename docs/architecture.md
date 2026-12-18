@@ -48,6 +48,16 @@ Every non-2xx body is `{ "error": "<code>", "message": "<english>" }`. The code 
 
 Clients get `ApiError` (`client/client.ts`) carrying the status and code; the PWA reads bodies with `readError()`.
 
+### Where the PWA catches errors
+
+Nothing leaves a blank screen or raw JSON; each kind of failure is caught in one place:
+
+- **Rendering** (a script that didn't download, a read in a shape nobody expected): `ErrorBoundary` (`shell/error-boundary.tsx`) around the whole app shows `CrashScreen` with Reload, after putting what was typed in the outbox (`keepTyped`). There is no Retry: `React.lazy` remembers a failed import, so drawing again would throw the same error.
+- **Outside rendering** (an exception or a rejected promise nothing caught): `lib/uncaught.ts` listens on `window` and `UncaughtNotice` says so once, however often it repeats. `Unauthorized` and `Offline` are never crashes: the sign-in screen and the offline footer say them.
+- **A read the server fails**: the one `FailedNotice` (`lib/failed-reads.ts`); errors the app catches itself (a refused write, a background poll) go through `handle` (`lib/failures.ts`).
+- **An address that is no page** (`isAppAddress`, `shared/pages.ts`): the server answers a browser (`GET` asking for `text/html`, outside `/api/`) with the app's own page and status `404`; `web/main.tsx` then shows `NotFoundScreen`, which mounts no app shell and asks the server nothing, so it shows signed out and offline too. Every other unknown path, and anything under `/api/`, answers the JSON `notFound`.
+- **A note the address names that doesn't exist**: `MissingNoteNotice` on the notes, until dismissed or the person moves on. It asks to sign in first, since only the server can say the note is missing.
+
 ## Languages
 
 The server, `pad` and MCP speak English; the PWA is in English or Portuguese (pt-BR). `shared/i18n/` holds the texts of each (`en/`, `pt-BR/`): errors, the activity log's words and the PWA's own (`web.ts`). An error is worded from its code (`wordError`), in `web/lib/api-error.ts`, where every request's failure is made. What a message says beyond its code is a named rule (`shared/rules.ts`, sent as `rule` and `params`) where an import or a parent is refused, so it is translated too; elsewhere it follows in English.
