@@ -4,6 +4,8 @@ import {
   DEV_PAGES,
   devRouteOf,
   isAppAddress,
+  noteIdOf,
+  notePath,
   pageOf,
   PAGES,
   sharePath,
@@ -113,10 +115,32 @@ describe("isAppAddress", () => {
       expect(isAppAddress(`${path}/`)).toBe(true);
     }
     expect(isAppAddress(sharePath("abc"))).toBe(true);
+    expect(isAppAddress(notePath("abc"))).toBe(true);
+    expect(isAppAddress(`${notePath("abc")}/`)).toBe(true);
   });
 
   test("is false for any other address", () => {
-    for (const path of ["/nope", "/notes/extra", "/s", "/s/a/b", "/api/notes", "/_dev"])
+    for (const path of ["/nope", "/notes/a/b", "/s", "/s/a/b", "/api/notes", "/_dev"])
       expect(isAppAddress(path)).toBe(false);
+  });
+});
+
+describe("a note's address", () => {
+  test("is the notes page with the id as its path, and reads back as it", () => {
+    expect(notePath("abc12345")).toBe("/notes/abc12345");
+    expect(noteIdOf("/notes/abc12345")).toBe("abc12345");
+    expect(noteIdOf("/notes/abc12345/")).toBe("abc12345");
+    expect(pageOf("/notes/abc12345")).toBe("notes");
+    for (const id of ["a_b-c123", "with space", "100%", "ünï"])
+      expect(noteIdOf(notePath(id))).toBe(id);
+  });
+
+  test("is no address for the list itself, another page or a longer path", () => {
+    for (const path of ["/notes", "/notes/", "/", "/agents/x", "/notes/a/b", "/s/abc"])
+      expect(noteIdOf(path)).toBeNull();
+  });
+
+  test("an id that isn't valid percent-encoding is read as written", () => {
+    expect(noteIdOf("/notes/%E0%A4%A")).toBe("%E0%A4%A");
   });
 });

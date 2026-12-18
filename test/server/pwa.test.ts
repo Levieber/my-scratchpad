@@ -9,7 +9,7 @@ import * as Effect from "effect/Effect";
 
 import { contentSecurityPolicy, pageRoutes } from "@/server/pages";
 import { buildPwaTo, PREBUILT } from "@/server/pwa-build";
-import { PAGES, sharePath } from "@/shared/pages";
+import { notePath, PAGES, sharePath } from "@/shared/pages";
 
 let server: TestServer;
 beforeAll(async () => {
@@ -197,8 +197,8 @@ describe("PWA Content-Security-Policy", () => {
     );
   };
 
-  test("every page is served under it: only this site's scripts, no plugins, no framing", async () => {
-    for (const path of Object.values(PAGES)) {
+  test("every page, and a note's address, is served under it: only this site's scripts, no plugins, no framing", async () => {
+    for (const path of [...Object.values(PAGES), notePath("a_b-c123")]) {
       const csp = await policy(path);
       expect([path, csp["script-src"]]).toEqual([path, ["'self'"]]);
       expect(csp["object-src"]).toEqual(["'none'"]);
@@ -265,11 +265,11 @@ describe("a prebuilt PWA", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  test("every page's address serves the built page, under the policy, prefetching what loads later", async () => {
+  test("every page's address, and a note's, serves the built page, under the policy, prefetching what loads later", async () => {
     // The lazy chunks only: fetched when the browser is idle, not run, so they cost no memory
     // until used and the service worker has them offline. What the entry imports loads anyway.
     const page = `${HEAD}<meta name="pad-auth" content="none"><link rel="prefetch" crossorigin href="/chunk-b2b2.js"><link rel="prefetch" crossorigin href="/chunk-c3c3.js"></head><body><div id="root"></div></body></html>`;
-    for (const path of Object.values(PAGES)) {
+    for (const path of [...Object.values(PAGES), notePath("a_b-c123")]) {
       const res = await fetchPrebuilt(path);
       expect([path, res.status, res.headers.get("content-type")]).toEqual([
         path,

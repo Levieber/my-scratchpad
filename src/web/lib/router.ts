@@ -55,6 +55,12 @@ export class Router {
     this.port = port;
     this.href = port.href();
     const initial = routeOf(urlParts(this.href));
+    // The note an older link named in the query (`/?note=…`, `/notes?note=…`) is at its own
+    // address now: the entry is replaced, so Back doesn't return to the old form.
+    if (initial.page === "notes" && initial.note && hrefOf(initial) !== this.href) {
+      this.href = hrefOf(initial);
+      port.replace(this.href);
+    }
     this.notes =
       initial.page === "notes" ? initial : routeOf({ pathname: PAGES.notes, search: "" });
     this.state = {

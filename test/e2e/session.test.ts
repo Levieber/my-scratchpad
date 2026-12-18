@@ -433,7 +433,7 @@ describeE2E("signing in", () => {
     await signIn(page, TOKEN);
     await page.getByRole("button", { name: "Left behind", exact: true }).waitFor();
     await settled(page);
-    expect(new URL(page.url()).searchParams.get("note")).toBe(null);
+    expect(new URL(page.url()).pathname).toBe("/notes");
     expect(await title.count()).toBe(0);
   });
 
@@ -443,7 +443,7 @@ describeE2E("signing in", () => {
     await signIn(page, TOKEN);
     const title = page.getByRole("textbox", { name: "Title" });
     await eventually(async () => expect(await title.inputValue()).toBe("Linked to"));
-    expect(new URL(page.url()).searchParams.get("note")).toBe(note.id);
+    expect(new URL(page.url()).pathname).toBe(`/notes/${note.id}`);
   });
 
   test("a waiting tab opens its page once another signs in, asking nothing before", async () => {

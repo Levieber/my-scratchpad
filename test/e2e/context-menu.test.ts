@@ -30,7 +30,7 @@ describeE2E("context menus", () => {
       page.getByRole("menuitem", { name: "Open in new tab" }).click(),
     ]);
     await tab.waitForLoadState("domcontentloaded");
-    expect(new URL(tab.url()).searchParams.get("note")).toBe(note.id);
+    expect(new URL(tab.url()).pathname).toBe(`/notes/${note.id}`);
     await tab.close();
 
     // Right-click Delete removes the note from the list.
@@ -177,7 +177,7 @@ describeE2E("context menus", () => {
       page.getByRole("menuitem", { name: "Open in new tab" }).click(),
     ]);
     await noteTab.waitForLoadState("domcontentloaded");
-    expect(new URL(noteTab.url()).searchParams.get("note")).toBe(parent.id);
+    expect(new URL(noteTab.url()).pathname).toBe(`/notes/${parent.id}`);
     await noteTab.close();
 
     // Expand rail page and right-click subpage
