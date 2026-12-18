@@ -1,6 +1,7 @@
 import { queryOptions, skipToken, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 
-import { api, Offline, TimedOut, type Revision } from "@/web/lib/api";
+import { api, type FullRevision, Offline, TimedOut, type Revision } from "@/web/lib/api";
 import { t } from "@/web/lib/lang";
 import { keys, queryClient } from "@/web/lib/queries";
 
@@ -36,6 +37,31 @@ export const useRevision = (id: string, rev: RevisionRef | null) => useQuery(rev
 
 /** A revision whole, to restore it: the one just read, if it was. */
 export const loadRevision = (id: string, rev: RevisionRef) => queryClient.query(revision(id, rev));
+
+/**
+ * Restoring `entry`: `restore` loads it (the one just read, if it was) and hands it to
+ * `onRestore`, once at a time; `restoring` is the wait, `error` why it failed until `clear`.
+ */
+export function useRestore(
+  id: string,
+  entry: RevisionRef | undefined,
+  onRestore: (revision: FullRevision) => void,
+) {
+  const [restoring, setRestoring] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const restore = async () => {
+    if (!entry || restoring) return;
+    setRestoring(true);
+    try {
+      onRestore(await loadRevision(id, entry));
+    } catch (e) {
+      setError(e);
+    } finally {
+      setRestoring(false);
+    }
+  };
+  return { restore, restoring, error, clear: () => setError(null) };
+}
 
 /** Why history isn't shown, for the person. */
 export const historyError = (e: unknown) =>

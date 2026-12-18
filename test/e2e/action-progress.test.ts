@@ -3,8 +3,8 @@
 // and a failed answer, and one refused for want of a session.
 import { expect } from "bun:test";
 
-import { signIn, signInScreen } from "@test/e2e/steps";
-import { describeE2E, test, useApp } from "@test/e2e/support";
+import { openHistory, signIn, signInScreen } from "@test/e2e/steps";
+import { describeE2E, openNote, test, useApp } from "@test/e2e/support";
 import type { Page, Route } from "playwright-core";
 
 const TOKEN = "action-progress-token";
@@ -182,6 +182,51 @@ describeE2E("a timed out action, looked at afterwards", () => {
     await toasts(page).getByText("It didn’t go through").waitFor();
     expect(await toasts(page).getByText("didn’t answer in time").count()).toBe(0);
   });
+});
+
+describeE2E("the actions that follow a note", () => {
+  const app = useApp();
+
+  test("Undo after a delete says it is working until the note is back", async () => {
+    await app.api.create({ title: "Undo slowly", body: "kept" });
+    const page = await app.open(1280);
+    await openNote(page, "Undo slowly");
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+    await page.getByText('Deleted "Undo slowly"').waitFor();
+    const held = await hold(page);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await toasts(page).getByText("Undoing…").waitFor();
+    await held.release();
+    await toasts(page).getByText("Undoing…").waitFor({ state: "detached" });
+    await page.getByPlaceholder("Title").waitFor();
+    expect(await page.getByPlaceholder("Title").inputValue()).toBe("Undo slowly");
+  }, 20_000);
+
+  test("restoring a version waits visibly and is sent once", async () => {
+    const note = await app.api.create({ title: "Versions", body: "first" });
+    await app.api.update(note.id, { body: "second" }, "claude-code");
+    const page = await app.open(1280);
+    await openNote(page, "Versions");
+    await openHistory(page);
+    await page
+      .getByRole("region", { name: "History" })
+      .getByRole("listitem")
+      .last()
+      .getByRole("button")
+      .click();
+    const asked: Route[] = [];
+    await page.route(/\/api\/notes\/[^/]+\/revisions\/\d+$/, (route) => void asked.push(route));
+    const restore = page.getByRole("button", { name: "Restore this version" });
+    await restore.click();
+    await page.locator("[data-pending]").waitFor();
+    expect(await restore.getAttribute("aria-busy")).toBe("true");
+    await restore.click({ force: true });
+    expect(asked).toHaveLength(1);
+    await Promise.all(asked.map((r) => r.continue()));
+    await page.getByPlaceholder("Title").waitFor();
+    expect(await page.getByPlaceholder("Body").count()).toBeLessThanOrEqual(1);
+  }, 20_000);
 });
 
 describeE2E("duplicating a view", () => {

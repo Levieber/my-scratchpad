@@ -11,6 +11,7 @@ import { session } from "@/web/lib/session";
 
 /** How long a delete offers Undo; Trash (/trash) keeps it for 30 days after. */
 const UNDO_MS = 10_000;
+const UNDOING = "undoing";
 
 /** Recently deleted: polled, as an agent or the CLI may delete or restore too. */
 export const useTrash = () =>
@@ -60,11 +61,15 @@ export function offerUndo(
     duration: UNDO_MS,
     action: {
       label: t.common.undo,
-      onClick: () =>
+      // Undo is a request like any other, and its toast is gone once pressed: another says it waits.
+      onClick: () => {
+        toast.loading(t.common.undoing, { id: UNDOING });
         void deleted
           .then(undo)
           .then(() => refetchNotes())
-          .catch(handle),
+          .catch(handle)
+          .finally(() => toast.dismiss(UNDOING));
+      },
     },
   });
 }
