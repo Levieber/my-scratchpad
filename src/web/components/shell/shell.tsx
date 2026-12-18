@@ -1,15 +1,16 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 
 import { Editor } from "@/web/components/editor/editor";
 import { HomePage } from "@/web/components/home/home-page";
 import { NotesPage } from "@/web/components/notes/notes-page";
-import { PageLoading } from "@/web/components/shell/loading";
+import { Busy } from "@/web/components/shell/busy";
+import { NoteLoading, PageLoading } from "@/web/components/shell/loading";
 import { Workspace } from "@/web/components/shell/workspace-rail";
 import { AppRail } from "@/web/components/workspace/app-rail";
 import { useAddress } from "@/web/hooks/address.hook";
 import { useBackgroundSync } from "@/web/hooks/background-sync.hook";
 import { useEditor } from "@/web/hooks/editor.hook";
-import { usePage } from "@/web/hooks/route.hook";
+import { usePage, useRouterState } from "@/web/hooks/route.hook";
 import { useShortcuts } from "@/web/hooks/shortcuts.hook";
 
 // Most visits never open Settings, Agents, Shared or Trash: chunks of their own, loaded when opened,
@@ -29,6 +30,24 @@ const TrashPage = lazy(() =>
 );
 
 /**
+ * What the notes page shows. A note being fetched keeps the screen that is up, busy, if there is
+ * one that is a note's or the list's; with none (the page opened at the note's address, or from
+ * another screen), the note's own frame stands in for it.
+ */
+function Notes() {
+  const { open } = useEditor();
+  const { opening } = useRouterState();
+  const waiting = opening !== null;
+  // The screen shown when nothing was being fetched, last: the one to keep while a note is.
+  const [kept, setKept] = useState<"list" | "note" | null>(null);
+  const settled = open ? "note" : "list";
+  if (!waiting && kept !== settled) setKept(settled);
+  const screen = waiting ? (open ? "note" : kept) : settled;
+  if (screen === null) return <NoteLoading />;
+  return <Busy busy={waiting}>{screen === "note" ? <Editor /> : <NotesPage />}</Busy>;
+}
+
+/**
  * The page's frame: the workspace rail beside one page, which is Agents, Shared, Trash, Settings, the open
  * note, or the notes. A note takes the whole canvas, as any page does; the rail is how to move.
  */
@@ -37,7 +56,6 @@ export function Shell() {
   useBackgroundSync();
   useAddress();
   const page = usePage();
-  const { open } = useEditor();
   return (
     // One row, the screen's height: what is taller scrolls inside its own area, never the page,
     // so there is one scrollbar.
@@ -62,10 +80,8 @@ export function Shell() {
           <Suspense fallback={<PageLoading />}>
             <Settings />
           </Suspense>
-        ) : open ? (
-          <Editor />
         ) : (
-          <NotesPage />
+          <Notes />
         )}
       </Workspace>
     </div>

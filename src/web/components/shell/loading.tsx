@@ -1,6 +1,6 @@
 import { ListMessage } from "@/web/components/shell/list-message";
 import { ReadNotice } from "@/web/components/shell/offline-notice";
-import { Page } from "@/web/components/shell/page";
+import { GUTTER, Page, WIDTH } from "@/web/components/shell/page";
 import { useSaid } from "@/web/hooks/said.hook";
 import { useUnreadCause } from "@/web/hooks/unread-cause.hook";
 import { useUnread } from "@/web/hooks/unread.hook";
@@ -170,5 +170,41 @@ export function PageLoading() {
     >
       <Loading shape="rows" code />
     </Page>
+  );
+}
+
+/**
+ * What holds the open note's place while it is fetched and nothing is on screen to keep (the page
+ * was opened at its address, or from a screen that is not the notes): the note's own frame, its
+ * header and its sheet, so nothing moves when it arrives. The note is the whole screen, with no
+ * `Page`, so this is a `main` of its own, as the note's is.
+ */
+export function NoteLoading() {
+  return (
+    <main
+      data-slot="pad-note-loading"
+      className={cn("flex h-full min-h-0 min-w-0 flex-1 flex-col", GUTTER, WIDTH.wide)}
+    >
+      <header
+        aria-hidden="true"
+        className="flex aligned-column items-center gap-2 pt-3.5 pb-2.5 max-wide:pt-2.5 max-wide:pb-2"
+      >
+        <span className="flex flex-none items-center gap-1">
+          <span className={cn(BOX, "size-9 border-0 bg-foreground/10 max-wide:hidden")} />
+          <span className={cn(BOX, "size-9 border-0 bg-foreground/10")} />
+        </span>
+        <span className={cn(BAR, "h-5 w-56 max-w-full animate-pulse motion-reduce:animate-none")} />
+      </header>
+      <div className="flex min-h-0 flex-1 content-column flex-col gap-2.5 pt-1 pb-3 max-wide:pb-2.5">
+        <div className="flex min-h-0 flex-1 flex-col rounded-lg border border-border bg-card">
+          <div className="flex items-center gap-2 border-b border-border px-5 py-3 max-wide:px-3">
+            <span className={cn(BAR, "w-40")} />
+          </div>
+          <div className="p-5 max-wide:p-3">
+            <Loading shape="lines" code />
+          </div>
+        </div>
+      </div>
+    </main>
   );
 }

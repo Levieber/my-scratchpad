@@ -2,6 +2,7 @@ import { ListIcon, SearchIcon } from "lucide-react";
 
 import { isLayout } from "@/shared/layouts";
 import { LayoutIcon } from "@/web/components/notes/layout-icon";
+import { BUSY_DIM, busyAttrs } from "@/web/components/shell/busy";
 import { LinkButton } from "@/web/components/shell/button";
 import { Loading } from "@/web/components/shell/loading";
 import { PageSection } from "@/web/components/shell/page";
@@ -11,6 +12,7 @@ import { useShowAll } from "@/web/hooks/show-all.hook";
 import { useShowNotes } from "@/web/hooks/show-notes.hook";
 import { t } from "@/web/lib/lang";
 import { hrefOf, opensElsewhere } from "@/web/lib/routes";
+import { cn } from "@/web/lib/utils";
 
 const addressOf = (q: string) => hrefOf({ page: "notes", q, layout: null, note: null, view: null });
 
@@ -26,11 +28,7 @@ export function ViewsSection() {
   };
   return (
     <PageSection id="views" title={t.shell.views}>
-      <div
-        aria-busy={stale}
-        data-stale={stale || undefined}
-        className="flex flex-wrap gap-2 transition-opacity data-stale:opacity-75"
-      >
+      <div {...busyAttrs(stale)} className={cn(BUSY_DIM, "flex flex-wrap gap-2")}>
         <LinkButton
           variant="outline"
           size="sm"

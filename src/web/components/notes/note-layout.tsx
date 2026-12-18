@@ -12,13 +12,9 @@ import { NoteSections } from "@/web/components/notes/note-sections";
 import { PageTree } from "@/web/components/notes/page-tree";
 import { ParentTitles } from "@/web/components/notes/parent-page";
 import { PropertyContextProvider } from "@/web/components/notes/property-context";
+import { BusyBadge, BusyBar, BusyDim, BusyScope, busyAttrs } from "@/web/components/shell/busy";
 import { Loading } from "@/web/components/shell/loading";
-import {
-  LoadingBadge,
-  LoadingBar,
-  useLoadingPhase,
-  usePageBusy,
-} from "@/web/components/shell/loading-bar";
+import { usePageBusy } from "@/web/components/shell/loading-bar";
 import type { Listed } from "@/web/hooks/listed.hook";
 import { useParentTitles } from "@/web/hooks/pages.hook";
 import { useWide } from "@/web/hooks/wide.hook";
@@ -72,43 +68,41 @@ export function NoteLayout({
   );
   // A page shows the wait in its own chrome; a view in a note, which has none, in its own box.
   const inPage = usePageBusy(listed.stale);
-  const phase = useLoadingPhase(listed.stale);
   // Always these two boxes, so a note list turning stale changes colour and moves nothing.
   const room = settings.fills && "flex min-h-0 flex-1 flex-col";
   return (
     <LayoutSettingsProvider value={settings}>
       <PropertyContextProvider>
         <ParentTitles value={parents}>
-          <div
-            data-slot="pad-notes-region"
-            aria-busy={listed.stale}
-            className={cn("relative", room)}
-          >
-            {/* No height, stuck to the top of the scroll area: seen over a long result, moves nothing. */}
-            <div aria-hidden="true" className="sticky top-0 z-10 h-0">
-              {!inPage && <LoadingBar phase={phase} className="top-0" />}
-              {/* Over the notes, so it says what is going on and still takes no room. */}
-              <LoadingBadge phase={phase} className="top-3" />
-            </div>
+          <BusyScope busy={listed.stale}>
             <div
-              data-stale={listed.stale || undefined}
-              className={cn("transition-opacity data-stale:opacity-75", room)}
+              data-slot="pad-notes-region"
+              {...busyAttrs(listed.stale)}
+              className={cn("relative", room)}
             >
-              {shown === "pages" ? (
-                <PageTree listed={listed} />
-              ) : shown === "board" ? (
-                <NoteBoard listed={listed} />
-              ) : shown === "sections" ? (
-                <NoteSections listed={listed} />
-              ) : shown === "table" ? (
-                <Suspense fallback={<Loading shape="rows" code />}>
-                  <NoteTable listed={listed} />
-                </Suspense>
-              ) : (
-                <NoteList listed={listed} grid={shown === "grid"} />
-              )}
+              {/* No height, stuck to the top of the scroll area: seen over a long result, moves nothing. */}
+              <div aria-hidden="true" className="sticky top-0 z-10 h-0">
+                {!inPage && <BusyBar />}
+                {/* Over the notes, so it says what is going on and still takes no room. */}
+                <BusyBadge />
+              </div>
+              <BusyDim className={room || undefined}>
+                {shown === "pages" ? (
+                  <PageTree listed={listed} />
+                ) : shown === "board" ? (
+                  <NoteBoard listed={listed} />
+                ) : shown === "sections" ? (
+                  <NoteSections listed={listed} />
+                ) : shown === "table" ? (
+                  <Suspense fallback={<Loading shape="rows" code />}>
+                    <NoteTable listed={listed} />
+                  </Suspense>
+                ) : (
+                  <NoteList listed={listed} grid={shown === "grid"} />
+                )}
+              </BusyDim>
             </div>
-          </div>
+          </BusyScope>
         </ParentTitles>
       </PropertyContextProvider>
     </LayoutSettingsProvider>

@@ -2,6 +2,7 @@ import { FolderIcon, PinIcon, PlusIcon } from "lucide-react";
 
 import { SPACE_TAG } from "@/shared/spaces";
 import { ProgressMeter } from "@/web/components/notes/note-meta";
+import { BUSY_DIM, busyAttrs } from "@/web/components/shell/busy";
 import { Button } from "@/web/components/shell/button";
 import { ClickableCard, CoverButton } from "@/web/components/shell/clickable-card";
 import { Loading } from "@/web/components/shell/loading";
@@ -15,6 +16,7 @@ import type { Space } from "@/web/lib/api";
 import { t } from "@/web/lib/lang";
 import { ago } from "@/web/lib/listing";
 import { hrefOf, opensElsewhere } from "@/web/lib/routes";
+import { cn } from "@/web/lib/utils";
 
 /**
  * Top-level `kind:space` cards on Home: 2 columns on a phone, up to 4 across wide monitors. A few of
@@ -44,9 +46,11 @@ export function SpacesSection() {
       ) : (
         <ul
           data-slot="pad-spaces-grid"
-          aria-busy={stale}
-          data-stale={stale || undefined}
-          className="grid grid-cols-2 items-stretch gap-3 transition-opacity data-stale:opacity-75 max-wide:gap-2.5 lg:grid-cols-4"
+          {...busyAttrs(stale)}
+          className={cn(
+            BUSY_DIM,
+            "grid grid-cols-2 items-stretch gap-3 max-wide:gap-2.5 lg:grid-cols-4",
+          )}
         >
           {shown.map((space) => (
             <SpaceCard key={space.id} space={space} />
