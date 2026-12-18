@@ -9,32 +9,33 @@ Screens import **only** `src/web/components/shell/` — never `components/ui/`, 
 
 ## Choosing a component
 
-| User needs to…                             | Use from `src/web/components/shell/`                                                            |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| Trigger the screen's single main action    | `Button` (`default`) or `PageHeader`'s `primary` action                                         |
-| Trigger any other action                   | `Button` (`outline`/`ghost`); `IconButton` for icon-only (bundles `Hint` + `aria-label`)        |
-| Pick an item action from a list            | `Menu` ("Options for …", items by `value`, `onAction(value)`); `ContextMenu` desktop shortcut   |
-| Confirm an irreversible action             | `ConfirmDialog` (`destructive`, `role="alertdialog"`)                                           |
-| Navigate inside the app                    | `RailItem` in rail; `QuietLink` / `QuietLinkButton` in chrome                                   |
-| Pick one of a few (always one chosen)      | `Segmented` (filter track, layout); `SingleChoice` (theme)                                      |
-| Pick one in a form (compact or searchable) | `Select` (omit `search` for short lists; pass `search` for long lists)                          |
-| Pick one attached to an input              | `InputGroupSelect` (e.g. currency beside money input)                                           |
-| Filter a toolbar by one of many            | `FilterSelect` (`Space: … ⌄`, `Agent: … ⌄`, `Note: … ⌄`)                                        |
-| Pick any number of a few                   | `MultiChoice` + `ChipToggle`                                                                    |
-| Pick several from a searchable list        | `MultiSelect` (form field) or `FilterMultiSelect` (toolbar chip, e.g. `TagPicker`)              |
-| Pick a calendar date                       | `DateField` (custom UTC calendar, keyboard grid nav, `locale`/`weekStart`)                      |
-| Type free text with live suggestions       | `Combobox` (focus-gated popup, closes immediately on blur; pass `container` inside a `Drawer`)  |
-| Complete a token inline while typing       | `CaretList` (anchored to textarea caret, WAI-ARIA listbox)                                      |
-| Insert a note link with Space/tag filters  | `NoteLinkDialog` (`Mod+Shift+K` / `Browse all…`)                                                |
-| Toggle a state or setting                  | `Toggle` (pressed state like Pin); `Switch` (setting)                                           |
-| Agree to a form option                     | `Checkbox` with `label`                                                                         |
-| Enter text                                 | `FormField` wrapping `Input` or `Textarea`                                                      |
-| Switch what view is shown (not a value)    | `Tabs` (underlined `line` default)                                                              |
-| Show/hide adjacent content                 | `DisclosureButton` (`aria-expanded`); `RailToggle` for rail; `ShowAll` + `useShowAll` for lists |
-| Open an item from a list or grid           | `Row` (list), `ClickableCard` + `CoverButton` (card; inner clickables need `relative z-10`)     |
-| Label a section or list state              | `PageSection` / `SectionLabel`; `ListMessage` for empty/tail text                               |
-| Stand in for what isn't read yet           | `Loading` with a `shape`; never an empty message or a `0` before the query has data             |
-| Notify or display metadata                 | `Toaster` (toast); `Badge` / `MetaBadge`                                                        |
+| User needs to…                             | Use from `src/web/components/shell/`                                                                                                        |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Trigger the screen's single main action    | `Button` (`default`) or `PageHeader`'s `primary` action                                                                                     |
+| Trigger any other action                   | `Button` (`outline`/`ghost`); `IconButton` for icon-only (bundles `Hint` + `aria-label`)                                                    |
+| Pick an item action from a list            | `Menu` ("Options for …", items by `value`, `onAction(value)`); `ContextMenu` desktop shortcut                                               |
+| Confirm an irreversible action             | `ConfirmDialog` (`destructive`, `role="alertdialog"`)                                                                                       |
+| Navigate inside the app                    | `RailItem` in rail; `QuietLink` / `QuietLinkButton` in chrome                                                                               |
+| Pick one of a few (always one chosen)      | `Segmented` (filter track, layout); `SingleChoice` (theme)                                                                                  |
+| Pick one in a form (compact or searchable) | `Select` (omit `search` for short lists; pass `search` for long lists)                                                                      |
+| Pick one attached to an input              | `InputGroupSelect` (e.g. currency beside money input)                                                                                       |
+| Filter a toolbar by one of many            | `FilterSelect` (`Space: … ⌄`, `Agent: … ⌄`, `Note: … ⌄`)                                                                                    |
+| Pick any number of a few                   | `MultiChoice` + `ChipToggle`                                                                                                                |
+| Pick several from a searchable list        | `MultiSelect` (form field) or `FilterMultiSelect` (toolbar chip, e.g. `TagPicker`)                                                          |
+| Pick a calendar date                       | `DateField` (custom UTC calendar, keyboard grid nav, `locale`/`weekStart`)                                                                  |
+| Type free text with live suggestions       | `Combobox` (focus-gated popup, closes immediately on blur; pass `container` inside a `Drawer`)                                              |
+| Complete a token inline while typing       | `CaretList` (anchored to textarea caret, WAI-ARIA listbox)                                                                                  |
+| Insert a note link with Space/tag filters  | `NoteLinkDialog` (`Mod+Shift+K` / `Browse all…`)                                                                                            |
+| Toggle a state or setting                  | `Toggle` (pressed state like Pin); `Switch` (setting)                                                                                       |
+| Agree to a form option                     | `Checkbox` with `label`                                                                                                                     |
+| Enter text                                 | `FormField` wrapping `Input` or `Textarea`                                                                                                  |
+| Switch what view is shown (not a value)    | `Tabs` (underlined `line` default)                                                                                                          |
+| Show/hide adjacent content                 | `DisclosureButton` (`aria-expanded`); `RailToggle` for rail; `ShowAll` + `useShowAll` for lists                                             |
+| Open an item from a list or grid           | `Row` (list), `ClickableCard` + `CoverButton` (card; inner clickables need `relative z-10`)                                                 |
+| Label a section or list state              | `PageSection` / `SectionLabel`; `ListMessage` for empty/tail text                                                                           |
+| Stand in for what isn't read yet           | `Loading` with a `shape`; never an empty message or a `0` before the query has data                                                         |
+| Say a read failed, with Retry              | Nothing new: `Loading` (and `Page`) show the one `FailedNotice` by themselves; a new screen waits on `Loading`, never on its own error text |
+| Notify or display metadata                 | `Toaster` (toast); `Badge` / `MetaBadge`                                                                                                    |
 
 ## Contracts, state attributes & a11y names
 

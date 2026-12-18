@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { ChipButton } from "@/web/components/shell/chip";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { Loading, type Shape } from "@/web/components/shell/loading";
+import { useFailed } from "@/web/hooks/failed.hook";
 import type { Listed } from "@/web/hooks/listed.hook";
 import { useOnline } from "@/web/hooks/online.hook";
 import { useSaid } from "@/web/hooks/said.hook";
@@ -35,7 +36,8 @@ export function ListEnd({
   const first = standIn !== undefined && loading && empty;
   const loadingWords = online ? t.common.loading : t.common.offlineUnread;
   // A board's and a table's placeholders are their own, so the screen's warning is asked for here.
-  const unread = !online && loading && empty && standIn === undefined;
+  const failed = useFailed();
+  const unread = (!online || failed) && loading && empty && standIn === undefined;
   const warned = useUnread(unread) && unread;
   const said = useSaid(loading && !first && !warned ? loadingWords : "");
   useEffect(() => {

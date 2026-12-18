@@ -1,5 +1,6 @@
 import { ListMessage } from "@/web/components/shell/list-message";
-import { OfflineNotice } from "@/web/components/shell/offline-notice";
+import { ReadNotice } from "@/web/components/shell/offline-notice";
+import { useFailed } from "@/web/hooks/failed.hook";
 import { useOnline } from "@/web/hooks/online.hook";
 import { useSaid } from "@/web/hooks/said.hook";
 import { useUnread } from "@/web/hooks/unread.hook";
@@ -79,7 +80,9 @@ function Shapes({
 
 /** The shapes alone, for where something else says that it is loading or can't be. */
 export function Skeleton({ shape, className }: { shape: Shape; className?: string }) {
-  return <Shapes shape={shape} still={!useOnline()} className={className} />;
+  const online = useOnline();
+  const failed = useFailed();
+  return <Shapes shape={shape} still={!online || failed} className={className} />;
 }
 
 /**
@@ -101,17 +104,19 @@ export function Loading({
   className?: string;
 }) {
   const online = useOnline() || code;
+  const failed = useFailed() && !code;
   const said = useSaid(online ? label : t.common.offlineUnread);
   // The rail stands beside whatever screen is open, which says its own.
-  const unread = !online && shape !== undefined && shape !== "rail";
+  // A failed read has no shape to wait for: where none fits, the notice is all there is.
+  const unread = shape !== "rail" && (failed || (!online && shape !== undefined));
   const covered = useUnread(unread);
   const placed = cn(shape === "figure" ? "inline-block" : "block", className);
   if (unread)
     return (
       <span className={placed}>
         {/* A figure has no room for a card; what it stands in has one. */}
-        {!covered && shape !== "figure" && <OfflineNotice />}
-        <Shapes shape={shape} still />
+        {!covered && shape !== "figure" && <ReadNotice />}
+        {shape && <Shapes shape={shape} still />}
       </span>
     );
   // One element whatever it shows: a live region swapped for another would arrive filled.
@@ -124,7 +129,7 @@ export function Loading({
       {shape ? (
         <>
           <span className="sr-only">{said}</span>
-          <Shapes shape={shape} still={!online} />
+          <Shapes shape={shape} still={!online || failed} />
         </>
       ) : (
         said

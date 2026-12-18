@@ -38,7 +38,7 @@ Follow these rules and checklists for every code change. Deep reference: `docs/a
 
 ## PWA & i18n rules
 
-- **State**: server reads via TanStack Query hooks (`web/lib/queries.ts`); note writes only through the outbox (`web/lib/outbox.ts`, `sync.ts`); pins/views via optimistic `useMutation`; open note via synchronous `EditorSession.commit()`.
+- **State**: server reads via TanStack Query hooks (`web/lib/queries.ts`); note writes only through the outbox (`web/lib/outbox.ts`, `sync.ts`); a hook returns `undefined`/not `answered` until data exists and never turns a failed read into an empty list: the cache's `onError` records it (`web/lib/failed-reads.ts`), so `Loading` shows the failed notice (the session gate's `Unauthorized` and `Offline` are not failures); pins/views via optimistic `useMutation`; open note via synchronous `EditorSession.commit()`.
 - **Note bodies are markdown byte-for-byte** (API contract): never rewrite markdown on save. Extend dialect additively in `src/shared/markdown.ts` and component registry in `src/shared/components.ts`.
 - **File size & props**: kebab-case files, hooks as `<name>.hook.ts`, plain logic in `web/lib/`. In `src/web/` (except `ui/`), >200 LOC fails lint (split it); past ~8 props, use a hook or context.
 - **Languages (`en` and `pt-BR`)**: every user-visible PWA string goes through `t` (`web/lib/lang.ts`) in both `src/shared/i18n/en/web.ts` and `pt-BR/web.ts` as whole sentences; format dates/numbers with `locale` from `lib/lang.ts` (never `undefined`). Checked by `test/shared/i18n.test.ts`, `test/web/hardcoded-text.test.ts`, and `test/web/unused-text.test.ts`. Refused import/parent rules go in `src/shared/rules.ts` and `pt-BR/rules.ts`.

@@ -65,6 +65,9 @@ export const web: typeof en = {
     devicesDescription:
       "Navegadores que entraram com o token de acesso. A sessão termina após 30 dias sem uso.",
     devicesOffline: "Offline: não dá para listar nem desconectar dispositivos.",
+    noTokenTitle: "Nenhum token de acesso definido",
+    noTokenBody:
+      "Qualquer pessoa que alcance este servidor pode ler e alterar suas notas. Defina PAD_TOKEN para exigir login (veja docs/self-hosting.md).",
     thisDevice: "Este dispositivo",
     unknownDevice: "Dispositivo desconhecido",
     deviceOn: (browser: string, system: string) => `${browser} no ${system}`,
@@ -150,6 +153,11 @@ export const web: typeof en = {
     offlineTitle: "Você está sem conexão",
     offlineBody:
       "Parte desta tela ainda não foi lida neste dispositivo. Ela carrega quando a conexão voltar.",
+    failedTitle: "Não foi possível carregar isto",
+    failedBody:
+      "O servidor não respondeu a parte do que esta tela mostra. Suas notas estão seguras.",
+    retry: "Tentar de novo",
+    retrying: "Tentando de novo…",
     workspace: "Área de trabalho",
     workspaceNavigation: "Navegação da área de trabalho",
     openNavigation: "Abrir a navegação",

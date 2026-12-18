@@ -15,13 +15,27 @@ const nameOf = (userAgent: string) => {
 };
 
 /**
- * The browsers signed in, each with a way to sign it out. Absent from a server that asks for no
- * token, which has none.
+ * The browsers signed in, each with a way to sign it out. On a server that asks for no token,
+ * which has none, a warning that anyone may read and change the notes.
  */
 export function DevicesSection() {
-  const { sessions, loading, signOut, busy } = useSessions();
+  const { sessions, loading, open, signOut, busy } = useSessions();
   const online = useOnline();
-  if (sessions.length === 0 && !loading) return null;
+  if (open)
+    return (
+      <SettingsSection
+        id="devices"
+        title={t.settings.devices}
+        description={t.settings.devicesDescription}
+      >
+        <output className="flex flex-col gap-0.5 rounded-lg border border-warning/50 bg-warning/10 p-3.5">
+          <span className="text-sm font-semibold">{t.settings.noTokenTitle}</span>
+          <span className="text-caption text-pretty text-muted-foreground">
+            {t.settings.noTokenBody}
+          </span>
+        </output>
+      </SettingsSection>
+    );
   return (
     <SettingsSection
       id="devices"

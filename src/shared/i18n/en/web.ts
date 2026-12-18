@@ -67,6 +67,9 @@ export const web = {
     devicesDescription:
       "Browsers signed in with the access token. A session ends after 30 days without use.",
     devicesOffline: "Offline: devices can't be listed or signed out.",
+    noTokenTitle: "No access token is set",
+    noTokenBody:
+      "Anyone who can reach this server can read and change your notes. Set PAD_TOKEN to require a sign-in (see docs/self-hosting.md).",
     thisDevice: "This device",
     unknownDevice: "Unknown device",
     deviceOn: (browser: string, system: string) => `${browser} on ${system}`,
@@ -150,6 +153,10 @@ export const web = {
     offlineTitle: "You’re offline",
     offlineBody:
       "Some of this screen hasn’t been read on this device yet. It loads when you’re back online.",
+    failedTitle: "Couldn’t load this",
+    failedBody: "The server didn’t answer some of what this screen shows. Your notes are safe.",
+    retry: "Retry",
+    retrying: "Retrying…",
     workspace: "Workspace",
     workspaceNavigation: "Workspace navigation",
     openNavigation: "Open navigation",

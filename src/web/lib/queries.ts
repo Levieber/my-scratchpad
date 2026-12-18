@@ -3,8 +3,9 @@
 // settles into this cache.
 import { QueryCache, QueryClient } from "@tanstack/react-query";
 
-import { type Note, Offline, Unauthorized } from "@/web/lib/api";
+import { ApiError, type Note, Offline, Unauthorized } from "@/web/lib/api";
 import { type Computing, NO_COMPUTING } from "@/web/lib/computing";
+import { readFailed, readSucceeded, watchReads } from "@/web/lib/failed-reads";
 import { handle } from "@/web/lib/failures";
 import { withSettled, withSettledUnder } from "@/web/lib/pending";
 import type { Outcome } from "@/web/lib/sync";
@@ -131,7 +132,15 @@ export const keys = {
 export const POLL_MS = 5000;
 
 export const queryClient = new QueryClient({
-  queryCache: new QueryCache({ onError: handle }),
+  queryCache: new QueryCache({
+    // A failed read is told once, by the notice that stands where its content would be
+    // (failed-reads.ts), not also by a toast at every poll.
+    onError: (e, query) => {
+      readFailed(query, e);
+      if (!(e instanceof ApiError)) handle(e);
+    },
+    onSuccess: (_data, query) => readSucceeded(query),
+  }),
   defaultOptions: {
     queries: {
       // Asking again can't help without a connection or a token; the poll tries later anyway.
@@ -145,6 +154,8 @@ export const queryClient = new QueryClient({
     mutations: { networkMode: "always" },
   },
 });
+
+watchReads(queryClient);
 
 /**
  * A save or delete the server accepted, in the cache at once: the outbox forgets the entry the

@@ -1,6 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 
-import { useOnline } from "@/web/hooks/online.hook";
 import { api, type Session } from "@/web/lib/api";
 import { authHint } from "@/web/lib/auth-hint";
 import { handle } from "@/web/lib/failures";
@@ -8,8 +7,7 @@ import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
 
 /** The browsers signed in, and signing one out. */
 export function useSessions() {
-  const online = useOnline();
-  const { data, isError } = useQuery({
+  const { data } = useQuery({
     queryKey: keys.sessions,
     queryFn: api.sessions,
     refetchInterval: POLL_MS,
@@ -29,8 +27,10 @@ export function useSessions() {
   });
   return {
     sessions: data ?? [],
-    /** Whether there is a list to wait for, and it hasn't come or been refused (offline it is neither). */
-    loading: data === undefined && (!isError || !online) && authHint() !== "none",
+    /** Whether there is a list to wait for: not yet read, offline or failed (the screen says which). */
+    loading: data === undefined && authHint() !== "none",
+    /** A server that asks for no token: anyone who reaches it may read and change the notes. */
+    open: authHint() === "none",
     signOut: signOut.mutate,
     busy: signOut.isPending,
   };

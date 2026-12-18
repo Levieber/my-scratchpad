@@ -1,6 +1,8 @@
 import { WifiOffIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
+import { FailedNotice } from "@/web/components/shell/failed-notice";
+import { useFailed } from "@/web/hooks/failed.hook";
 import { useSaid } from "@/web/hooks/said.hook";
 import { useStore } from "@/web/hooks/store.hook";
 import { Unread } from "@/web/hooks/unread.hook";
@@ -26,12 +28,15 @@ export function OfflineNotice() {
   );
 }
 
+/** What stands in for reads that can't be had: the connection, else the server, is the cause. */
+export const ReadNotice = () => (useFailed() ? <FailedNotice /> : <OfflineNotice />);
+
 /** A screen, or a note's text, that warns once, at its top, however many of its parts are unread. */
 export function UnreadScope({ children }: { children: ReactNode }) {
   const [unread] = useState(() => new Store(0));
   return (
     <Unread value={unread}>
-      {useStore(unread) > 0 && <OfflineNotice />}
+      {useStore(unread) > 0 && <ReadNotice />}
       {children}
     </Unread>
   );
