@@ -6,7 +6,7 @@ import { openNote } from "@/web/hooks/editor.hook";
 import { api, isApiError, type Note, type Trash } from "@/web/lib/api";
 import { done, handle, thenRead } from "@/web/lib/failures";
 import { t } from "@/web/lib/lang";
-import { keys, POLL_MS, refetchNotes } from "@/web/lib/queries";
+import { keys, POLL_MS, queryClient, refetchNotes } from "@/web/lib/queries";
 import { session } from "@/web/lib/session";
 
 /** How long a delete offers Undo; Trash (/trash) keeps it for 30 days after. */
@@ -120,7 +120,17 @@ export function useTrashActions() {
             : t.trash.deletedForever(work.name),
       ),
     onError: handle,
-    onSettled: thenRead(() => refetchNotes()),
+    onSettled: thenRead(
+      () => refetchNotes(),
+      (work: TrashWork) => {
+        // Only a restore is told from the list: a purge leaves it the same way a restore elsewhere does.
+        if (work.op !== "restore") return undefined;
+        const inTrash = queryClient.getQueryData<Trash>(keys.trash);
+        if (!inTrash) return undefined;
+        const there = [...inTrash.notes, ...inTrash.views].some((x) => x.id === work.id);
+        return there ? false : t.trash.restored(work.name);
+      },
+    ),
   });
   const work = isPending ? variables : undefined;
   return {

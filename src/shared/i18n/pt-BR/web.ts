@@ -102,6 +102,7 @@ export const web: typeof en = {
     dataOffline: "Exportar e importar precisam do servidor.",
     exportAll: "Exportar tudo",
     exported: "Exportação salva",
+    signedOut: (device) => `${device} desconectado`,
     signingOut: (device) => `Desconectando ${device}…`,
     exportThese: "Exportar estas",
     includeHistory: "Incluir histórico",
@@ -219,6 +220,7 @@ export const web: typeof en = {
     wrongToken: "Esse não é o token de acesso deste servidor.",
     timedOut:
       "O servidor não respondeu a tempo. O que você pediu pode ter acontecido: confira antes de tentar de novo.",
+    notDone: "Não foi concluído. Você pode tentar de novo.",
     signInOffline: "Não foi possível falar com o servidor. Tente quando estiver online.",
     otherVersion: (server) => `O servidor roda outra versão (${server}): recarregue para usá-la.`,
   },

@@ -151,6 +151,39 @@ describeE2E("a server that doesn't answer", () => {
   });
 });
 
+describeE2E("a timed out action, looked at afterwards", () => {
+  const app = useApp();
+
+  /** Clicks Restore on a note, lets the answer time out, and says what the read after it shows. */
+  async function timedOut(title: string, happened: boolean) {
+    const note = await app.api.create({ title, body: "x" });
+    await app.call("DELETE", `/api/notes/${note.id}`);
+    const page = await app.open(1280, "/trash");
+    const button = page.getByRole("button", { name: `Restore "${title}"` });
+    await button.waitFor();
+    await page.clock.install();
+    await hold(page);
+    // The request never reaches the server from here: what the server did is the test's to say.
+    if (happened) await app.call("POST", `/api/notes/${note.id}/restore`);
+    await button.click();
+    await page.locator("[data-slot=pad-button][data-pending]").waitFor();
+    await page.clock.fastForward(16_000);
+    return page;
+  }
+
+  test("what happened anyway is confirmed", async () => {
+    const page = await timedOut("Done anyway", true);
+    await toasts(page).getByText("Restored").waitFor();
+    expect(await toasts(page).getByText("didn’t answer in time").count()).toBe(0);
+  });
+
+  test("what didn't happen is said not to have", async () => {
+    const page = await timedOut("Not done", false);
+    await toasts(page).getByText("It didn’t go through").waitFor();
+    expect(await toasts(page).getByText("didn’t answer in time").count()).toBe(0);
+  });
+});
+
 describeE2E("duplicating a view", () => {
   const app = useApp();
 

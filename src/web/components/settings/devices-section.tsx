@@ -8,15 +8,9 @@ import { Notice } from "@/web/components/shell/notice";
 import { WarningCard } from "@/web/components/shell/warning-card";
 import { useOnline } from "@/web/hooks/online.hook";
 import { useSessions } from "@/web/hooks/sessions.hook";
-import { deviceOf } from "@/web/lib/device";
+import { nameOf } from "@/web/lib/device";
 import { t } from "@/web/lib/lang";
 import { ago } from "@/web/lib/listing";
-
-const nameOf = (userAgent: string) => {
-  const { browser, system } = deviceOf(userAgent);
-  if (browser && system) return t.settings.deviceOn(browser, system);
-  return browser ?? system ?? t.settings.unknownDevice;
-};
 
 /**
  * The browsers signed in, each with a way to sign it out. On a server that asks for no token,

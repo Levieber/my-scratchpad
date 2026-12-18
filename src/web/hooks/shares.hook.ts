@@ -91,7 +91,11 @@ export function useShareActions() {
     mutationFn: ({ id }: { id: string; title: string }) => api.unshare(id),
     onSuccess: (_, { title }) => done(t.share.stopped(title)),
     onError: handle,
-    onSettled: thenRead(settled),
+    onSettled: thenRead(settled, ({ id, title }: { id: string; title: string }) => {
+      const shared = queryClient.getQueryData<Share[]>(keys.shares);
+      if (!shared) return undefined;
+      return shared.some((s) => s.note_id === id) ? false : t.share.stopped(title);
+    }),
   });
   return {
     /** `with_`: also share what its embedded views show, and the notes it links to. */

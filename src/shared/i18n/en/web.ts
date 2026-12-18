@@ -104,6 +104,7 @@ export const web = {
     dataOffline: "Export and import need the server.",
     exportAll: "Export all",
     exported: "Export saved",
+    signedOut: (device: string) => `Signed out ${device}`,
     signingOut: (device: string) => `Signing out ${device}…`,
     exportThese: "Export these",
     includeHistory: "Include history",
@@ -217,6 +218,7 @@ export const web = {
     wrongToken: "That isn't this server's access token.",
     timedOut:
       "The server didn’t answer in time. What you asked for may still have happened: look before trying again.",
+    notDone: "It didn’t go through. You can try again.",
     signInOffline: "Can't reach the server. Try again when you're online.",
     otherVersion: (server: string) =>
       `The server runs another version (${server}): reload to get it.`,

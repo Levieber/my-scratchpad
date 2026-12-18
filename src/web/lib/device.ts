@@ -1,3 +1,5 @@
+import { t } from "@/web/lib/lang";
+
 // A browser's name for the list of signed-in devices, read from its User-Agent. Each entry is
 // looked for in order: Edge and Opera also say Chrome, and Chrome also says Safari.
 const BROWSERS = [
@@ -28,3 +30,10 @@ export function deviceOf(userAgent: string): {
     system: SYSTEMS.find(([pattern]) => pattern.test(userAgent))?.[1],
   };
 }
+
+/** What the list of devices calls one: browser on system, whichever of them is known. */
+export const nameOf = (userAgent: string) => {
+  const { browser, system } = deviceOf(userAgent);
+  if (browser && system) return t.settings.deviceOn(browser, system);
+  return browser ?? system ?? t.settings.unknownDevice;
+};
