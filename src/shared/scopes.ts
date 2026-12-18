@@ -1,0 +1,26 @@
+// The permissions a credential can hold. A scope is `<resource>:<action>:<modifier>` and is matched
+// exactly: `:all` (instance-wide) grants neither `:self` nor `:others`, so a later account or a
+// shared Space adds its own scopes without renaming these.
+
+export const SCOPES = [
+  "notes:read:self",
+  "notes:write:self",
+  "notes:delete:self",
+  "trash:read:self",
+  "trash:restore:self",
+  "trash:purge:self",
+  "views:read:self",
+  "views:write:self",
+  "shares:read:self",
+  "shares:write:self",
+  "activity:read:self",
+  "activity:review:self",
+  "activity:revert:self",
+  "recurring:run:self",
+  "export:read:self",
+  "import:write:self",
+  "sessions:manage:self",
+  "backups:read:all",
+] as const;
+
+export type Scope = (typeof SCOPES)[number];

@@ -28,7 +28,8 @@ Follow these rules and checklists for every code change. Deep reference: `docs/a
    - Wrap check-then-write in `sql.withTransaction`.
    - Soft deletes only (`deleted_at`); every read of notes/views must filter `deleted_at IS NULL` (`ALIVE` in `storage/rows.ts`).
    - Any schema change appends `{ id: "000N.name", statements }` to `MIGRATIONS` in `src/server/storage/migrations.ts` (no `IF NOT EXISTS`, never edit shipped migrations; test data transforms in `test/server/migrations.test.ts`; **load `risky-change`**).
-3. **Route**: add in `src/server/routes.ts` via `resource(path, { GET, POST, … })` following `docs/http.md`.
+3. **Route**: add in `src/server/routes.ts` via `resource(path, access, { GET, POST, … })` following `docs/http.md`.
+   - **Scope**: `access` is the narrowest `<resource>:<action>:<modifier>` scope that fits the route (one per method as `{ GET: "notes:read:self", POST: … }` when they differ), or `"public"` for the rare route anyone may call. To add a scope, append it to `SCOPES` in `src/shared/scopes.ts` and to the table in `docs/http.md#scopes`; exact matching means `:all` never grants `:self`. A route with no scope fails `test/server/scopes.test.ts`.
    - Refuse with `yield* refuse(code, status, detail?)` using a code from `src/shared/errors.ts` (add one there — never invent a bare string).
    - Map new storage errors in `guard` (`src/server/resource.ts`) and `Failure` (`src/server/http.ts`).
    - Put secret path params in `redactedParams`.

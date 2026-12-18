@@ -1173,13 +1173,18 @@ export const openapi = {
   servers: [{ url: "/" }],
   components: {
     securitySchemes: {
-      bearer: { type: "http", scheme: "bearer" },
+      bearer: {
+        type: "http",
+        scheme: "bearer",
+        description:
+          "PAD_TOKEN: holds every scope. Each operation's `x-pad-scope` is the `<resource>:<action>:<modifier>` scope it needs; a credential without it gets 403 forbidden naming the scope, and a missing or wrong one 401 unauthorized. Scopes match exactly: `:all` does not grant `:self`.",
+      },
       session: {
         type: "apiKey",
         in: "cookie",
         name: "pad_session",
         description:
-          "A signed-in browser's cookie (POST /api/session). It can do what the token does, writes as `human`, and needs this server's own Origin to change data (403 forbidden).",
+          "A signed-in browser's cookie (POST /api/session). It holds every scope, like the token, writes as `human`, and needs this server's own Origin to change data (403 forbidden).",
       },
     },
     schemas: {

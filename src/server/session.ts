@@ -25,7 +25,7 @@ export const isToken = (given: string, token: Redacted.Redacted) => {
 };
 
 export const isBearer = (authorization: string, token: Redacted.Redacted) =>
-  authorization === `Bearer ${Redacted.value(token)}`;
+  isToken(authorization, Redacted.make(`Bearer ${Redacted.value(token)}`));
 
 export const sessionCookie = (req: Request): string | undefined => req.cookies[COOKIE];
 

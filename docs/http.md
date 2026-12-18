@@ -12,32 +12,52 @@ The HTTP API follows HTTP's standards so generic clients, caches, proxies and ag
 
 ## Status codes (RFC 9110 §15)
 
-| Status                       | Meaning here                                                                                                                             | Reference                        |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| `200 OK`                     | Read, update, restore, already-shared link, import result                                                                                | RFC 9110 §15.3.1                 |
-| `201 Created`                | New resource created; always carries a `Location` header                                                                                 | RFC 9110 §10.2.2, §15.3.2        |
-| `204 No Content`             | Delete, unshare, pin/unpin; empty body                                                                                                   | RFC 9110 §15.3.5                 |
-| `304 Not Modified`           | Conditional `GET` whose `If-None-Match` matches the current `ETag`; carries `ETag`, no body                                              | RFC 9110 §15.4.5                 |
-| `400 Bad Request`            | Malformed JSON, wrong body shape, invalid query parameter, invalid parent/layout/options, a retired `kind` other than `note`/`reference` | RFC 9110 §15.5.1                 |
-| `401 Unauthorized`           | No valid bearer token or session cookie (checked before preconditions so unauthenticated callers never get `304` or `412`)               | RFC 9110 §15.5.2                 |
-| `403 Forbidden`              | A change sent with a session cookie from another origin, or with no `Origin` (`forbidden`)                                               | RFC 9110 §15.5.4                 |
-| `404 Not Found`              | Unknown path or missing/trashed resource                                                                                                 | RFC 9110 §15.5.5                 |
-| `405 Method Not Allowed`     | Method not defined on that path; carries `Allow`                                                                                         | RFC 9110 §15.5.6                 |
-| `409 Conflict`               | Duplicate id or view name, pin limit, or failed `replace` match                                                                          | RFC 9110 §15.5.10                |
-| `412 Precondition Failed`    | `If-Match` did not match the note's current `ETag` (`noteChanged`)                                                                       | RFC 9110 §15.5.13                |
-| `413 Content Too Large`      | Import body exceeds the configured byte limit (`payloadTooLarge`)                                                                        | RFC 9110 §15.5.14                |
-| `415 Unsupported Media Type` | Unknown `Content-Type` on a request body (`unsupportedMediaType`), naming accepted types; `PATCH` also sends `Accept-Patch`              | RFC 9110 §15.5.16, RFC 5789 §3.1 |
-| `422 Unprocessable Content`  | Well-formed export archive from a newer format version (`unsupportedFormat`)                                                             | RFC 9110 §15.5.21                |
-| `500` / `502` / `503`        | Unhandled defect (`internal`), unreachable backup bucket (`backupsUnavailable`), unreachable database (`unavailable`)                    | RFC 9110 §15.6                   |
+| Status                       | Meaning here                                                                                                                                                   | Reference                        |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `200 OK`                     | Read, update, restore, already-shared link, import result                                                                                                      | RFC 9110 §15.3.1                 |
+| `201 Created`                | New resource created; always carries a `Location` header                                                                                                       | RFC 9110 §10.2.2, §15.3.2        |
+| `204 No Content`             | Delete, unshare, pin/unpin; empty body                                                                                                                         | RFC 9110 §15.3.5                 |
+| `304 Not Modified`           | Conditional `GET` whose `If-None-Match` matches the current `ETag`; carries `ETag`, no body                                                                    | RFC 9110 §15.4.5                 |
+| `400 Bad Request`            | Malformed JSON, wrong body shape, invalid query parameter, invalid parent/layout/options, a retired `kind` other than `note`/`reference`                       | RFC 9110 §15.5.1                 |
+| `401 Unauthorized`           | No valid bearer token or session cookie (checked before preconditions so unauthenticated callers never get `304` or `412`)                                     | RFC 9110 §15.5.2                 |
+| `403 Forbidden`              | A change sent with a session cookie from another origin, or with no `Origin`, or a credential that lacks the route's scope (`forbidden`, the message names it) | RFC 9110 §15.5.4                 |
+| `404 Not Found`              | Unknown path or missing/trashed resource                                                                                                                       | RFC 9110 §15.5.5                 |
+| `405 Method Not Allowed`     | Method not defined on that path; carries `Allow`                                                                                                               | RFC 9110 §15.5.6                 |
+| `409 Conflict`               | Duplicate id or view name, pin limit, or failed `replace` match                                                                                                | RFC 9110 §15.5.10                |
+| `412 Precondition Failed`    | `If-Match` did not match the note's current `ETag` (`noteChanged`)                                                                                             | RFC 9110 §15.5.13                |
+| `413 Content Too Large`      | Import body exceeds the configured byte limit (`payloadTooLarge`)                                                                                              | RFC 9110 §15.5.14                |
+| `415 Unsupported Media Type` | Unknown `Content-Type` on a request body (`unsupportedMediaType`), naming accepted types; `PATCH` also sends `Accept-Patch`                                    | RFC 9110 §15.5.16, RFC 5789 §3.1 |
+| `422 Unprocessable Content`  | Well-formed export archive from a newer format version (`unsupportedFormat`)                                                                                   | RFC 9110 §15.5.21                |
+| `500` / `502` / `503`        | Unhandled defect (`internal`), unreachable backup bucket (`backupsUnavailable`), unreachable database (`unavailable`)                                          | RFC 9110 §15.6                   |
 
 ## Authentication
 
-With `PAD_TOKEN` set, every route but the health check and a shared note's needs one of:
+With `PAD_TOKEN` set, every route but the health check, a shared note's and signing in needs one of:
 
 - **A bearer token** (`Authorization: Bearer <PAD_TOKEN>`): `pad`, MCP, scripts and apps. A request that sends `Authorization` is judged by it alone.
 - **A session cookie** (`pad_session`): the PWA. `POST /api/session` with `{ "token": … }` answers `204` and sets it: `HttpOnly`, `SameSite=Strict`, `Path=/`, and `Secure` except over plain http on loopback. It does what the token does, its writes are by `human`, and it ends after 30 days without use (`GET /api/session` answers when), on `DELETE /api/session`, or when another device revokes it (`DELETE /api/sessions/{id}`). Changing `PAD_TOKEN` ends every session. Beside it goes `pad_signed_in`, with the same attributes except that it is not `HttpOnly`: the PWA reads it to know, without asking, whether to show itself or the sign-in screen. Its value is another for each sign-in (a one-way hash of the session cookie), so the PWA can tell that a `401` answers a request sent before the latest one, from any tab, and send it again. It proves nothing and no request is judged by it. It is set, refreshed and cleared with `pad_session`; a `401` sets or clears neither, so one that arrives after a later sign-in leaves the new session alone: the PWA removes the marker itself.
 
 A cookie goes along with any request a browser is made to send, so anything but `GET` and `HEAD` sent with one needs an `Origin` of this server: `PAD_PUBLIC_URL`, or the host the request was sent to (whatever the scheme, as a proxy that ends TLS passes it on as http). The server stores a session as a hash, and no export carries it.
+
+## Scopes
+
+A scope is permission to do one kind of action, named `<resource>:<action>:<modifier>`: `notes:read:self`, `backups:read:all`; `:others` is for shared Spaces and other accounts' resources, later. Every route declares the one it needs per method (`resource(path, access, handlers)` in `src/server/routes.ts`; the list is `src/shared/scopes.ts`) or is `public`. Each operation of `GET /openapi.json` carries it as `x-pad-scope`.
+
+| Scope                                                                | Routes                                                                                                                                                      |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `notes:read:self`                                                    | reading notes, search, count, totals, tags, properties, templates, recurring, pins, spaces, links, revisions, diff, property history, the component catalog |
+| `notes:write:self`                                                   | creating, editing, appending, replacing, renaming links, pinning                                                                                            |
+| `notes:delete:self`                                                  | `DELETE /api/notes/{id}` (to the trash)                                                                                                                     |
+| `trash:read:self`, `trash:restore:self`, `trash:purge:self`          | the trash, restoring a note or view, deleting for good                                                                                                      |
+| `views:read:self`, `views:write:self`                                | saved views                                                                                                                                                 |
+| `shares:read:self`, `shares:write:self`                              | share links: reading, creating and revoking                                                                                                                 |
+| `activity:read:self`, `activity:review:self`, `activity:revert:self` | the log, marking entries reviewed, undoing them                                                                                                             |
+| `recurring:run:self`                                                 | running or skipping recurring notes                                                                                                                         |
+| `export:read:self`, `import:write:self`                              | the archive                                                                                                                                                 |
+| `sessions:manage:self`                                               | listing and revoking sessions                                                                                                                               |
+| `backups:read:all`                                                   | the scheduled backups                                                                                                                                       |
+
+Scopes match exactly: `:all` grants neither `:self` nor `:others`. The token and a signed-in browser hold every scope. A request with no credential or a wrong one is `401 unauthorized`; a credential without the scope is `403 forbidden` and its message names the scope. A credential tied to an author (the signed-in browser is `human`) writes as it, whatever `X-Pad-Author` says. The token is compared in constant time.
 
 ## Conditional requests (RFC 9110 §13)
 

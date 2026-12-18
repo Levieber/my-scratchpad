@@ -15,7 +15,8 @@ export const ERROR_MESSAGES = {
   invalidKind: "Unknown kind",
   invalidParam: "A query parameter has the wrong shape",
   unauthorized: "Missing or invalid bearer token or session",
-  forbidden: "A signed-in browser can change data only from this server's own pages",
+  forbidden:
+    "Refused: a signed-in browser can change data only from this server's own pages, or the credential lacks the scope the route needs (the message names it)",
   sessionNotFound: "No signed-in session has this id",
   noteNotFound: "Note not found",
   templateNotFound: "No note tagged kind:template has this id or title",

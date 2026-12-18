@@ -9,6 +9,7 @@ import * as Option from "effect/Option";
 import type * as Redacted from "effect/Redacted";
 
 import type { Store } from "@/server/storage/store";
+import type { Scope } from "@/shared/scopes";
 
 import { errorJson, type Failure, refuse } from "./http";
 import { redactPath } from "./observability";
@@ -26,17 +27,80 @@ export type Handler = Effect.Effect<
 >;
 
 /**
+ * Who a request is, once its credentials are checked: what it may do, and the author its writes
+ * carry whatever `X-Pad-Author` says (a credential tied to a person or an app can't be spoofed).
+ */
+export type Credential = {
+  /** `all` is every scope there is, now and later: the token and a signed-in browser. */
+  scopes: ReadonlySet<Scope> | "all";
+  author?: string;
+};
+
+/** The scope a credential lacks to do what a route needs, if any. Matched exactly. */
+export const missingScope = (credential: Credential, needed: Scope) =>
+  credential.scopes === "all" || credential.scopes.has(needed) ? undefined : needed;
+
+/** The scope a route needs: one for the whole path, or one per method. */
+export type Needs = Scope | Partial<Record<Method, Scope>>;
+
+/** What a route needs: a scope, or `public` for the few anyone may call. */
+export type Access = Needs | "public";
+
+const scopeOf = (needs: Needs, method: Method): Scope | undefined =>
+  typeof needs === "string" ? needs : needs[method];
+
+/** The API description with each operation's scope as `x-pad-scope`, from what the routes declared. */
+export const withScopes = (description: object, declared: ReadonlyMap<string, Needs>) => {
+  const paths: Record<string, Record<string, unknown>> = {};
+  for (const [path, operations] of Object.entries(
+    (description as { paths: Record<string, Record<string, unknown>> }).paths,
+  )) {
+    const needs = declared.get(path.replace(/\{(\w+)\}/g, ":$1"));
+    paths[path] = Object.fromEntries(
+      Object.entries(operations).map(([method, operation]) => {
+        const scope = needs && scopeOf(needs, method.toUpperCase() as Method);
+        return [method, scope ? { ...(operation as object), "x-pad-scope": scope } : operation];
+      }),
+    );
+  }
+  return { ...description, paths };
+};
+
+// Runs the handler for a credential that holds the scope, as the credential's author if it has
+// one.
+export const runAs = (
+  credential: Credential,
+  needed: Scope,
+  handler: Handler,
+  req: HttpServerRequest.HttpServerRequest,
+) => {
+  const lacks = missingScope(credential, needed);
+  if (lacks)
+    return Effect.fail(refuse("forbidden", 403, `This credential lacks the scope ${lacks}`));
+  return credential.author === undefined
+    ? handler
+    : Effect.provideService(
+        handler,
+        HttpServerRequest.HttpServerRequest,
+        req.modify({ headers: Headers.set(req.headers, "x-pad-author", credential.author) }),
+      );
+};
+
+/**
  * `resource` for a server: with `token`, every resource but those opened with `auth: false` needs
- * it as a bearer token, or a signed-in browser's session cookie.
+ * it as a bearer token, or a signed-in browser's session cookie, and that credential must hold the
+ * scope the route declares (401 for no credential, 403 naming the scope it lacks).
  */
 export const resourceWith = (
   token: Redacted.Redacted | undefined,
   store: Store["Service"],
   publicUrl?: string,
+  /** Filled with the scope each route declares, for the API description. */
+  declared?: Map<string, Needs>,
 ) => {
   // A cookie goes along with whatever makes the browser send a request, so a write with one must
   // come from this server's own pages; a bearer token is only ever added on purpose.
-  const signedIn = (handler: Handler, req: HttpServerRequest.HttpServerRequest) =>
+  const signedIn = (handler: Handler, req: HttpServerRequest.HttpServerRequest, needed: Scope) =>
     Effect.gen(function* () {
       const value = sessionCookie(req);
       if (!token || !value) return yield* refuse("unauthorized", 401);
@@ -45,27 +109,30 @@ export const resourceWith = (
       if (req.method !== "GET" && req.method !== "HEAD" && !ownOrigin(req, publicUrl))
         return yield* refuse("forbidden", 403);
       // Whoever is signed in is the person, whatever the request names.
-      const response = yield* Effect.provideService(
-        handler,
-        HttpServerRequest.HttpServerRequest,
-        req.modify({ headers: Headers.set(req.headers, "x-pad-author", "human") }),
-      );
+      const response = yield* runAs({ scopes: "all", author: "human" }, needed, handler, req);
       // Its expiry moved, and the cookie's moves with it.
       return session.value.touched ? withSessionCookie(response, req, value, publicUrl) : response;
     });
 
-  const authorized = (handler: Handler, req: HttpServerRequest.HttpServerRequest) => {
+  const authorized = (
+    handler: Handler,
+    req: HttpServerRequest.HttpServerRequest,
+    needed: Scope,
+  ) => {
     const sent = req.headers["authorization"];
-    if (!token || (sent !== undefined && isBearer(sent, token))) return handler;
-    return sent === undefined ? signedIn(handler, req) : Effect.fail(refuse("unauthorized", 401));
+    if (!token || (sent !== undefined && isBearer(sent, token)))
+      return runAs({ scopes: "all" }, needed, handler, req);
+    return sent === undefined
+      ? signedIn(handler, req, needed)
+      : Effect.fail(refuse("unauthorized", 401));
   };
 
   // Turns refusals and the store's typed failures into error responses. Defects are bugs:
   // logged in full, answered with `internal`.
-  const guard = (handler: Handler, { auth = true } = {}) =>
+  const guard = (handler: Handler, needed: Scope | undefined) =>
     Effect.gen(function* () {
       const req = yield* HttpServerRequest.HttpServerRequest;
-      return yield* auth ? authorized(handler, req) : handler;
+      return yield* needed ? authorized(handler, req, needed) : handler;
     }).pipe(
       Effect.catchTags({
         HttpError: (e) =>
@@ -123,25 +190,31 @@ export const resourceWith = (
       ),
     );
 
-  // One route per path: each method's handler, and 405 + Allow for every other method.
+  // One route per path: each method's handler, and 405 + Allow for every other method. A route
+  // declares the scope it needs, or is `public`, never neither.
   return (
     path: HttpRouter.PathInput,
+    access: Access,
     handlers: Partial<Record<Method, Handler>>,
     options?: {
-      auth?: boolean;
       /** Path params that are secrets: the request log shows `REDACTED` in their place. */
       redactedParams?: ReadonlyArray<string>;
     },
   ) => {
     const allow = Object.keys(handlers).join(", ");
     const redacts = (options?.redactedParams?.length ?? 0) > 0;
+    const needs = access === "public" ? undefined : access;
+    if (needs) declared?.set(path, needs);
+    for (const method of Object.keys(handlers) as Method[])
+      if (needs && !scopeOf(needs, method)) throw new Error(`${method} ${path} declares no scope`);
     return HttpRouter.route(
       "*",
       path,
       (req) => {
-        const handler = handlers[req.method as Method];
+        const method = req.method as Method;
+        const handler = handlers[method];
         const response = handler
-          ? guard(handler, options)
+          ? guard(handler, needs && scopeOf(needs, method))
           : Effect.succeed(errorJson("methodNotAllowed", 405, undefined, { allow }));
         return redacts ? Effect.andThen(redactPath, response) : response;
       },

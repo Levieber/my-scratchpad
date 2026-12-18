@@ -15,6 +15,7 @@ Base URL: ${base}
 OpenAPI: ${base}/openapi.json
 Auth: if the server has PAD_TOKEN set, send \`Authorization: Bearer <token>\`.
 Browsers instead sign in for a session cookie (POST /api/session {token}, GET/DELETE /api/session, GET /api/sessions, DELETE /api/sessions/:id); agents and scripts keep the bearer token.
+Every route needs one scope (\`<resource>:<action>:<modifier>\`, see \`x-pad-scope\` in /openapi.json); the token holds them all, a credential without one gets 403 forbidden naming it.
 Attribution: send \`X-Pad-Author: <agent-name>\` on writes.
 
 ## Endpoints
