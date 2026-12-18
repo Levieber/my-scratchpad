@@ -13,16 +13,20 @@
     <link rel="stylesheet" href="./index.css" />
   </head>
   <body>
-    <div id="root">
-      <!-- Before the code arrives: the app's frame, drawn by index.css alone. The first render replaces it. -->
-      <div class="boot" aria-hidden="true">
-        <div class="boot-rail"><i></i><i></i><i></i><i></i></div>
-        <div class="boot-page">
-          <div class="boot-header"><i></i><i></i><b></b></div>
-          <i></i><i></i><i></i>
-        </div>
-      </div>
+    <!-- Until the app's code has run: the logo, fading in and out. The first render's end (components/shell/boot-end.tsx) fades it out. -->
+    <div id="boot" aria-hidden="true">
+      <svg class="boot-logo" viewBox="0 0 512 512">
+        <rect width="512" height="512" rx="96" fill="#b83d14" />
+        <rect x="136" y="112" width="240" height="288" rx="24" fill="#fff7ed" />
+        <path
+          d="M176 184h160M176 240h160M176 296h104"
+          stroke="#b83d14"
+          stroke-width="24"
+          stroke-linecap="round"
+        />
+      </svg>
     </div>
+    <div id="root"></div>
     <script type="module" src="./main.tsx"></script>
   </body>
 </html>

@@ -3,6 +3,7 @@ import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 
 import { devRouteOf, isAppAddress, shareTokenOf } from "@/shared/pages";
+import { BootEnd } from "@/web/components/shell/boot-end";
 import { ErrorBoundary } from "@/web/components/shell/error-boundary";
 import { PageLoading } from "@/web/components/shell/loading";
 import { NotFoundScreen } from "@/web/components/shell/not-found-screen";
@@ -74,6 +75,7 @@ createRoot(document.getElementById("root")!).render(
       </QueryClientProvider>
     )}
     <UncaughtNotice />
+    <BootEnd />
   </ErrorBoundary>,
 );
 
