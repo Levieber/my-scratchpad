@@ -7,6 +7,7 @@ import { NoteLayout } from "@/web/components/notes/note-layout";
 import { SortPicker } from "@/web/components/notes/sort-picker";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { Loading } from "@/web/components/shell/loading";
+import { PageBusy } from "@/web/components/shell/loading-bar";
 import { QuietButton } from "@/web/components/shell/quiet";
 import { closeNote } from "@/web/hooks/editor.hook";
 import { useEmbedListed } from "@/web/hooks/listed.hook";
@@ -39,8 +40,11 @@ export function EmbeddedView({ embed, nested = false }: { embed: Embed; nested?:
         !nested && "my-3",
       )}
     >
+      {/* Its waits are its own, not the page's. */}
       {query !== undefined ? (
-        <Shown embed={embed} query={query} view={view} />
+        <PageBusy value={null}>
+          <Shown embed={embed} query={query} view={view} />
+        </PageBusy>
       ) : answered ? (
         <ListMessage className="p-1">{t.notes.noSavedView(embed.view ?? "")}</ListMessage>
       ) : (
