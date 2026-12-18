@@ -17,6 +17,7 @@ import type { Listed } from "@/web/hooks/listed.hook";
 import { useParentTitles } from "@/web/hooks/pages.hook";
 import { useWide } from "@/web/hooks/wide.hook";
 import { parentsOf } from "@/web/lib/listing";
+import { cn } from "@/web/lib/utils";
 
 // TanStack Table comes with the table alone: a chunk of its own, loaded when it is first shown.
 const NoteTable = lazy(() =>
@@ -63,23 +64,45 @@ export function NoteLayout({
   const parents = useParentTitles(
     named ? parentsOf([...listed.top, ...listed.rest], settings.here) : [],
   );
+  // Always these two boxes, so a note list turning stale changes colour and moves nothing.
+  const room = settings.fills && "flex min-h-0 flex-1 flex-col";
   return (
     <LayoutSettingsProvider value={settings}>
       <PropertyContextProvider>
         <ParentTitles value={parents}>
-          {shown === "pages" ? (
-            <PageTree listed={listed} />
-          ) : shown === "board" ? (
-            <NoteBoard listed={listed} />
-          ) : shown === "sections" ? (
-            <NoteSections listed={listed} />
-          ) : shown === "table" ? (
-            <Suspense fallback={<Loading shape="rows" code />}>
-              <NoteTable listed={listed} />
-            </Suspense>
-          ) : (
-            <NoteList listed={listed} grid={shown === "grid"} />
-          )}
+          <div
+            data-slot="pad-notes-region"
+            aria-busy={listed.stale}
+            className={cn("relative", room)}
+          >
+            {/* No height, stuck to the top of the scroll area: seen over a long result, moves nothing. */}
+            <div aria-hidden="true" className="sticky top-0 z-10 h-0">
+              {listed.stale && (
+                <span
+                  data-slot="pad-stale-bar"
+                  className="absolute inset-x-0 top-0 block h-0.5 animate-pulse bg-primary motion-reduce:animate-none"
+                />
+              )}
+            </div>
+            <div
+              data-stale={listed.stale || undefined}
+              className={cn("transition-opacity data-stale:opacity-75", room)}
+            >
+              {shown === "pages" ? (
+                <PageTree listed={listed} />
+              ) : shown === "board" ? (
+                <NoteBoard listed={listed} />
+              ) : shown === "sections" ? (
+                <NoteSections listed={listed} />
+              ) : shown === "table" ? (
+                <Suspense fallback={<Loading shape="rows" code />}>
+                  <NoteTable listed={listed} />
+                </Suspense>
+              ) : (
+                <NoteList listed={listed} grid={shown === "grid"} />
+              )}
+            </div>
+          </div>
         </ParentTitles>
       </PropertyContextProvider>
     </LayoutSettingsProvider>

@@ -1,0 +1,144 @@
+// Notes kept on screen while a new sort, search or Space loads are marked as not the answer yet:
+// dimmed, the region busy, a bar at the top, and nothing moves when it shows or goes. The next
+// page of the same search and the 5 s poll are no such wait.
+import { expect } from "bun:test";
+
+import { contrastProblems } from "@test/e2e/a11y";
+import { describeE2E, eventually, holdNext, openNote, poll, test, useApp } from "@test/e2e/support";
+import type { Page } from "playwright-core";
+
+const REGION = "[data-slot=pad-notes-region]";
+
+describeE2E("stale notes while a new answer loads", () => {
+  const app = useApp();
+
+  const seed = async (tag: string, count = 6) => {
+    for (let i = 0; i < count; i++)
+      await app.api.create({
+        title: `${tag} ${i}`,
+        body: "x",
+        tags: [tag, `due:${new Date(Date.UTC(2026, 0, count - i)).toISOString().slice(0, 10)}`],
+      });
+  };
+
+  /** Where the region's top sits, how tall it is, and whether it is dimmed and busy. */
+  const state = (page: Page, within = "body") =>
+    page
+      .locator(within)
+      .locator(REGION)
+      .first()
+      .evaluate((el) => ({
+        busy: el.getAttribute("aria-busy"),
+        dimmed: Number(getComputedStyle(el.children[1]!).opacity) < 1,
+        bar: el.querySelector("[data-slot=pad-stale-bar]") !== null,
+        height: el.getBoundingClientRect().height,
+        top: el.getBoundingClientRect().top,
+      }));
+
+  for (const layout of ["list", "table"] as const)
+    test(`the main list as a ${layout}: old notes dimmed and busy, moving nothing, then the new ones`, async () => {
+      await seed("stalemain");
+      const page = await app.open(1280, `/?q=%23stalemain&layout=${layout}&sort=due`);
+      await page.getByText("stalemain 0").first().waitFor();
+      const before = await state(page);
+      expect(before).toMatchObject({ busy: "false", dimmed: false, bar: false });
+
+      const held = await holdNext(page);
+      await page.getByRole("button", { name: /^Sort/ }).click();
+      await page
+        .getByRole("dialog", { name: "Sort order" })
+        .getByRole("radio", { name: "Descending" })
+        .click();
+      await held.started;
+      await eventually(async () => expect((await state(page)).dimmed).toBe(true));
+      const during = await state(page);
+      expect(during).toMatchObject({ dimmed: true, bar: true });
+      expect(during.height).toBe(before.height);
+      expect(during.top).toBe(before.top);
+
+      await held.release();
+      await eventually(async () => expect((await state(page)).busy).toBe("false"));
+      await eventually(async () => expect((await state(page)).dimmed).toBe(false));
+      const after = await state(page);
+      expect(after).toMatchObject({ bar: false });
+      expect(after.height).toBe(before.height);
+    });
+
+  test("a view embedded in a note, limited to 3 of 6, is marked too", async () => {
+    await seed("stalembed");
+    await app.api.create({
+      title: "Stale dashboard",
+      body: "```pad-view\nquery: #stalembed\nlayout: table\nlimit: 3\n```",
+    });
+    const page = await app.open();
+    await openNote(page, "Stale dashboard");
+    const embedded = page.getByRole("region", { name: "Embedded view: #stalembed" });
+    await embedded.locator(REGION).waitFor();
+    await eventually(async () =>
+      expect((await state(page, "[aria-label^='Embedded view']")).busy).toBe("false"),
+    );
+    const before = await state(page, "[aria-label^='Embedded view']");
+    const held = await holdNext(page);
+    await embedded.getByRole("button", { name: /^Sort/ }).click();
+    await page
+      .getByRole("dialog", { name: "Sort order" })
+      .getByRole("radio", { name: "Due", exact: true })
+      .click();
+    await held.started;
+    await eventually(async () =>
+      expect((await state(page, "[aria-label^='Embedded view']")).busy).toBe("true"),
+    );
+    const during = await state(page, "[aria-label^='Embedded view']");
+    expect(during).toMatchObject({ dimmed: true, bar: true, height: before.height });
+    await held.release();
+    await eventually(async () =>
+      expect((await state(page, "[aria-label^='Embedded view']")).busy).toBe("false"),
+    );
+  }, 25_000);
+
+  test("the next page, and the poll, never dim what is shown", async () => {
+    await seed("stalepage", 60);
+    const page = await app.open(1280, "/?q=%23stalepage&layout=list");
+    await page.getByText("stalepage 59").first().waitFor();
+    const held = await holdNext(page);
+    await page.getByRole("button", { name: "Load more" }).click();
+    await held.started;
+    expect(await state(page)).toMatchObject({ busy: "false", dimmed: false, bar: false });
+    await held.release();
+
+    const slow = await holdNext(page);
+    await poll(page);
+    await slow.started;
+    expect(await state(page)).toMatchObject({ busy: "false", dimmed: false, bar: false });
+    await slow.release();
+  }, 25_000);
+
+  for (const scheme of ["light", "dark"] as const)
+    for (const width of [320, 1280])
+      test(`dimmed notes stay legible in ${scheme} at ${width} px`, async () => {
+        await seed(`stalecontrast${scheme}${width}`);
+        const page = await (await app.context(width)).newPage();
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.goto(`/?q=%23stalecontrast${scheme}${width}&layout=list`);
+        await page.getByText(`stalecontrast${scheme}${width} 0`).first().waitFor();
+        const held = await holdNext(page);
+        await page.getByRole("button", { name: /^Sort/ }).click();
+        await page
+          .getByRole("dialog", { name: "Sort order" })
+          .getByRole("radio", { name: "Due", exact: true })
+          .click();
+        await held.started;
+        await eventually(async () => expect((await state(page)).busy).toBe("true"));
+        // The dim fades in: measure once it has settled.
+        await page.waitForTimeout(400);
+        await page.keyboard.press("Escape");
+        // Provisional text is held to 3:1, the floor for large text, not the 4.5:1 of the answer (its
+        // muted text is 5.5:1 at best, so no dimming would be left). A count in the header already
+        // falls short of 4.5:1 without any dimming: not this test's.
+        const under = (await contrastProblems(page, "text")).filter(
+          (p) => !p.startsWith('text span "6"') && Number(/is ([\d.]+):1/.exec(p)?.[1]) < 3,
+        );
+        expect(under).toEqual([]);
+        await held.release();
+      });
+});

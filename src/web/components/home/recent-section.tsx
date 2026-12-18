@@ -40,6 +40,7 @@ export function RecentSection() {
             canLoadMore: false,
             answered,
             loading,
+            stale: false,
             loadMore: noop,
           }}
         />

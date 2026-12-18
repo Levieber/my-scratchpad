@@ -68,6 +68,8 @@ export function ListEnd({
           "block text-center text-xs text-muted-foreground not-empty:p-2.5",
           // Pinned notes can show before the rest: without the words they would pass for them all.
           quiet && online && empty && !listed.answered && "sr-only",
+          // Notes dimmed under a bar at the top say it already; words below would only add height.
+          listed.stale && "sr-only",
         )}
       >
         {said}

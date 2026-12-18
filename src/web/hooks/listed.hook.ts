@@ -23,6 +23,8 @@ export type Listed = {
   answered: boolean;
   /** The first answer, a new search or the next page of this one is on its way. */
   loading: boolean;
+  /** The notes shown answer an earlier search, sort or Space: this one's are on their way. */
+  stale: boolean;
   currentId: string | undefined;
 };
 
@@ -34,7 +36,7 @@ export function useListed(): Listed {
   const sort = sortOfOption(options.get("sort"));
   const records = useStore(includeRecords);
   const computing = computingOf(options);
-  const { notes, canLoadMore, answered, loading } = useNotes(
+  const { notes, canLoadMore, answered, loading, stale } = useNotes(
     asked,
     limit,
     space,
@@ -57,6 +59,7 @@ export function useListed(): Listed {
     loadMore,
     answered,
     loading,
+    stale,
     currentId,
   };
 }
@@ -74,7 +77,7 @@ export function useEmbedListed(
   sort?: PropertySort | null,
   computing: Computing = NO_COMPUTING,
 ): Listed {
-  const { notes, answered, loading } = useNotes(
+  const { notes, answered, loading, stale } = useNotes(
     query,
     limit,
     null,
@@ -92,6 +95,7 @@ export function useEmbedListed(
     loadMore: nothing,
     answered,
     loading,
+    stale,
     currentId,
   };
 }
