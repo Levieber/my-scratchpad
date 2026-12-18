@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 
 import { devRouteOf, isAppAddress, shareTokenOf } from "@/shared/pages";
 import { ErrorBoundary } from "@/web/components/shell/error-boundary";
+import { PageLoading } from "@/web/components/shell/loading";
 import { NotFoundScreen } from "@/web/components/shell/not-found-screen";
 import { UncaughtNotice } from "@/web/components/shell/uncaught-notice";
 import { lang } from "@/web/lib/lang";
@@ -64,7 +65,7 @@ createRoot(document.getElementById("root")!).render(
     ) : (
       <QueryClientProvider client={queryClient}>
         {shared ? (
-          <Suspense>
+          <Suspense fallback={<PageLoading />}>
             <SharedPage token={shared} />
           </Suspense>
         ) : (
