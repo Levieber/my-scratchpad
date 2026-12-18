@@ -31,11 +31,14 @@ describeE2E("stale notes while a new answer loads", () => {
         busy: el.getAttribute("aria-busy"),
         dimmed: Number(getComputedStyle(el.children[1]!).opacity) < 1,
         bar: el.querySelector("[data-slot=pad-stale-bar]") !== null,
+        // What the indicator itself takes: its box's height, and how far it pushes the notes down.
+        room: el.children[0]!.getBoundingClientRect().height,
+        pushed: el.children[1]!.getBoundingClientRect().top - el.getBoundingClientRect().top,
         height: el.getBoundingClientRect().height,
         top: el.getBoundingClientRect().top,
       }));
 
-  for (const layout of ["list", "table"] as const)
+  for (const layout of ["list", "grid", "table", "board", "sections", "pages"] as const)
     test(`the main list as a ${layout}: old notes dimmed and busy, moving nothing, then the new ones`, async () => {
       await seed("stalemain");
       const page = await app.open(1280, `/?q=%23stalemain&layout=${layout}&sort=due`);
@@ -54,15 +57,17 @@ describeE2E("stale notes while a new answer loads", () => {
       const during = await state(page);
       expect(during).toMatchObject({ dimmed: true, bar: true });
       expect(await page.locator("[data-slot=pad-stale-label]").innerText()).toBe("Loading…");
-      expect(during.height).toBe(before.height);
-      expect(during.top).toBe(before.top);
+      expect(during).toMatchObject({ room: 0, pushed: 0, top: before.top });
+      // The grid and the pages re-flow by themselves on a re-sort (a card's wrap, each page's own
+      // sub-pages asked again), so their height is no measure of the indicator alone.
+      if (layout !== "grid" && layout !== "pages") expect(during.height).toBe(before.height);
 
       await held.release();
       await eventually(async () => expect((await state(page)).busy).toBe("false"));
       await eventually(async () => expect((await state(page)).dimmed).toBe(false));
       const after = await state(page);
-      expect(after).toMatchObject({ bar: false });
-      expect(after.height).toBe(before.height);
+      expect(after).toMatchObject({ bar: false, room: 0, pushed: 0 });
+      if (layout !== "grid" && layout !== "pages") expect(after.height).toBe(before.height);
     });
 
   test("a view embedded in a note, limited to 3 of 6, is marked too", async () => {
