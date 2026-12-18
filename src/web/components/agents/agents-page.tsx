@@ -1,3 +1,4 @@
+import { WifiOffIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import type { ActivitySession } from "@/shared/activity";
@@ -7,13 +8,16 @@ import { SessionCard } from "@/web/components/agents/session-card";
 import { ChipButton } from "@/web/components/shell/chip";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { Loading } from "@/web/components/shell/loading";
+import { Notice } from "@/web/components/shell/notice";
 import { Page, PageHeader, PageSection } from "@/web/components/shell/page";
 import { PageNav } from "@/web/components/workspace/page-nav";
 import { useAgentActivity } from "@/web/hooks/agents.hook";
 import { useOnline } from "@/web/hooks/online.hook";
+import { useRefresh } from "@/web/hooks/refresh.hook";
 import { type AgentFilter, keptSessions, unreviewed } from "@/web/lib/agents";
 import { t } from "@/web/lib/lang";
 import { byAge } from "@/web/lib/listing";
+import { keys } from "@/web/lib/queries";
 
 const sectionTitle = (label: string, group: readonly ActivitySession[]) => {
   const left = group.filter((s) => unreviewed(s.entries).length > 0).length;
@@ -25,6 +29,7 @@ const EVERYTHING: AgentFilter = { agent: "", target: "", reviewed: false };
 /** What agents changed, in sessions, the latest first: to look over, mark reviewed, or undo. */
 export function AgentsPage() {
   const { entries, hasMore, loadMore } = useAgentActivity();
+  const reload = useRefresh(keys.activity, keys.unreviewed);
   const online = useOnline();
   const [filter, setFilter] = useState(EVERYTHING);
   // By its changes: a session grows as its agent works, and stays open.
@@ -40,10 +45,21 @@ export function AgentsPage() {
     <Page
       width="wide"
       keepPlace="agents"
-      header={<PageHeader title={t.shell.agents} leading={<PageNav />} />}
+      header={
+        <PageHeader
+          title={t.shell.agents}
+          leading={<PageNav />}
+          actions={[reload.action]}
+          onAction={reload.refresh}
+        />
+      }
       toolbar={<AgentsToolbar entries={entries ?? []} filter={filter} onFilterChange={setFilter} />}
     >
-      {!online && <output className="text-sm text-destructive">{t.agents.offline}</output>}
+      {!online && (
+        <Notice tone="warning" icon={WifiOffIcon}>
+          {t.agents.offline}
+        </Notice>
+      )}
       <NeedsHand />
       {byAge(sessions, (s) => s.ended_at).map(({ label, items }) => (
         <PageSection key={label} title={sectionTitle(label, items)}>

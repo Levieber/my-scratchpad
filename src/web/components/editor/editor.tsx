@@ -8,6 +8,7 @@ import { NoteEditor } from "@/web/components/editor/note-editor";
 import { NoteProperties } from "@/web/components/editor/note-properties";
 import { NoteSchedule } from "@/web/components/editor/note-schedule";
 import { RenameLinksBanner } from "@/web/components/editor/rename-links-banner";
+import { SaveStatus } from "@/web/components/editor/save-status";
 import { FailedNotice } from "@/web/components/shell/failed-notice";
 import { Loading } from "@/web/components/shell/loading";
 import { GUTTER, WIDTH } from "@/web/components/shell/page";
@@ -154,11 +155,14 @@ function NoteForm() {
             : t.editor.newNote}
         </span>
         {/* Announced, since it can say an edit is only on this device or conflicted. */}
-        <output className={showConflictFooter ? "text-warning" : undefined}>
-          {showConflictFooter
-            ? t.editor.status.conflicts(conflicts.count)
-            : saveLabel(saveState, saveError)}
-        </output>
+        <SaveStatus
+          state={showConflictFooter ? "conflict" : saveState}
+          label={
+            showConflictFooter
+              ? t.editor.status.conflicts(conflicts.count)
+              : saveLabel(saveState, saveError)
+          }
+        />
       </footer>
     </main>
   );

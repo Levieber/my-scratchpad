@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 
 import { DeleteDialog } from "@/web/components/editor/delete-dialog";
 import { ShareDialog } from "@/web/components/notes/share-dialog";
+import { ActionStatus } from "@/web/components/shell/action-status";
 import { TooltipProvider } from "@/web/components/shell/hint";
 import { Shell } from "@/web/components/shell/shell";
 import { SignInScreen } from "@/web/components/shell/sign-in-screen";
@@ -33,7 +34,12 @@ function SignIn() {
 /** The app, or the sign-in screen in its place: nothing of the app mounts while signed out. */
 export function App() {
   const auth = useStore(authState);
-  return auth === "out" ? <SignIn /> : <SignedIn />;
+  return (
+    <>
+      {auth === "out" ? <SignIn /> : <SignedIn />}
+      <ActionStatus />
+    </>
+  );
 }
 
 /** The providers, the shell, and what overlays it (dialogs, toasts), portalled to the body. */

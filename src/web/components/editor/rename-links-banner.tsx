@@ -60,7 +60,12 @@ function PromptBody({
         }
       />
       <div className="flex items-center gap-1.5">
-        <Button size="sm" disabled={!online || busy || !update} onClick={() => void onAccept()}>
+        <Button
+          size="sm"
+          disabled={!online || !update}
+          pending={busy}
+          onClick={() => void onAccept()}
+        >
           {busy ? t.editor.updating : t.common.update}
         </Button>
         <IconButton label={t.common.dismiss} size="icon-sm" disabled={busy} onClick={onDismiss}>

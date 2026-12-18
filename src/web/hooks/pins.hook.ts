@@ -2,7 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 
 import { usePins } from "@/web/hooks/notes.hook";
 import { useUnsyncedIds } from "@/web/hooks/pending.hook";
-import { api, type Note } from "@/web/lib/api";
+import { api, type Note, TimedOut } from "@/web/lib/api";
 import { handle } from "@/web/lib/failures";
 import { pinState, withPin } from "@/web/lib/pins";
 import { keys, queryClient } from "@/web/lib/queries";
@@ -28,7 +28,8 @@ export function usePinToggle() {
       return { before };
     },
     onError: (e, _, context) => {
-      queryClient.setQueryData(keys.pins, context?.before);
+      // A pin that got no answer may have happened: it stays as shown, and the read after it says.
+      if (!(e instanceof TimedOut)) queryClient.setQueryData(keys.pins, context?.before);
       handle(e);
     },
     onSettled: () =>

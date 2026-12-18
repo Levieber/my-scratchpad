@@ -1,9 +1,10 @@
 import { useMutation } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import { mergeViewOptions } from "@/shared/layouts";
 import { useViews } from "@/web/hooks/notes.hook";
 import { useSearch } from "@/web/hooks/search.hook";
-import { api, isApiError, type NewView, type View, type ViewPatch } from "@/web/lib/api";
+import { api, isApiError, type NewView, TimedOut, type View, type ViewPatch } from "@/web/lib/api";
 import { handle } from "@/web/lib/failures";
 import { t } from "@/web/lib/lang";
 import { keys, queryClient } from "@/web/lib/queries";
@@ -68,8 +69,9 @@ async function optimistic(change: (views: View[]) => View[]) {
   return { before };
 }
 
-const rollback = (_e: unknown, _v: unknown, context: { before?: View[] | undefined } | undefined) =>
-  queryClient.setQueryData(keys.views, context?.before);
+// A change that got no answer may have happened: it stays as shown, and the read after it says.
+const rollback = (e: unknown, _v: unknown, context: { before?: View[] | undefined } | undefined) =>
+  e instanceof TimedOut ? undefined : queryClient.setQueryData(keys.views, context?.before);
 const refetch = () => queryClient.invalidateQueries({ queryKey: keys.views });
 
 /** Saving the search in force as a view, changing one and deleting one; all show at once. */
@@ -102,9 +104,15 @@ export function useViewMutations() {
     },
     onSettled: refetch,
   });
+  // Not shown at once (the server picks the name), so a toast says it is working, then what it made.
   const copy = useMutation({
     mutationFn: (view: View) => api.copyView(view.id),
-    onError: handle,
+    onMutate: (view) => void toast.loading(t.views.duplicating(view.name), { id: "view-copy" }),
+    onSuccess: (made) => void toast.success(t.views.duplicated(made.name), { id: "view-copy" }),
+    onError: (e) => {
+      toast.dismiss("view-copy");
+      handle(e);
+    },
     onSettled: refetch,
   });
   const remove = useMutation({

@@ -21,12 +21,15 @@ export function TrashRow({
   item,
   author,
   disabled,
+  working,
   onRestore,
   onDelete,
 }: {
   item: TrashItem;
   author: string | undefined;
   disabled: boolean;
+  /** What this row is waiting on the server for, if anything. */
+  working: "restore" | "purge" | null;
   onRestore: () => void;
   onDelete: () => void;
 }) {
@@ -72,7 +75,8 @@ export function TrashRow({
           variant="outline"
           size="sm"
           aria-label={t.trash.restoreOf(item.name)}
-          disabled={disabled}
+          disabled={disabled && working !== "restore"}
+          pending={working === "restore"}
           onClick={onRestore}
         >
           <RotateCcwIcon />
@@ -83,7 +87,8 @@ export function TrashRow({
           size="sm"
           destructive
           aria-label={t.trash.foreverOf(item.name)}
-          disabled={disabled}
+          disabled={disabled && working !== "purge"}
+          pending={working === "purge"}
           onClick={onDelete}
         >
           {t.trash.forever}

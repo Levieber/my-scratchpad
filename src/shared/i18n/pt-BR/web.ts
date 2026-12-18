@@ -24,6 +24,8 @@ const layouts: Record<Layout, string> = {
 export const web: typeof en = {
   common: {
     loading: "Carregando…",
+    working: "Trabalhando…",
+    refresh: "Atualizar",
     offlineUnread: "Sem conexão: isto ainda não foi lido neste dispositivo.",
     close: "Fechar",
     cancel: "Cancelar",
@@ -99,6 +101,9 @@ export const web: typeof en = {
       "Suas notas são suas. Exporte todas, com histórico, buscas salvas e fixadas, para guardar um backup ou mudar de servidor; importar um arquivo acrescenta o que ele tem e nunca altera uma nota que já está aqui.",
     dataOffline: "Exportar e importar precisam do servidor.",
     exportAll: "Exportar tudo",
+    exported: "Exportação salva",
+    signedOut: (device) => `${device} desconectado`,
+    signingOut: (device) => `Desconectando ${device}…`,
     exportThese: "Exportar estas",
     includeHistory: "Incluir histórico",
     includeDeleted: "Incluir excluídas recentemente",
@@ -213,6 +218,9 @@ export const web: typeof en = {
     bannerAgents: "Agentes leem e escrevem nelas com pad e MCP",
     bannerOffline: "Edições feitas offline são enviadas quando você voltar",
     wrongToken: "Esse não é o token de acesso deste servidor.",
+    timedOut:
+      "O servidor não respondeu a tempo. O que você pediu pode ter acontecido: confira antes de tentar de novo.",
+    notDone: "Não foi concluído. Você pode tentar de novo.",
     signInOffline: "Não foi possível falar com o servidor. Tente quando estiver online.",
     otherVersion: (server) => `O servidor roda outra versão (${server}): recarregue para usá-la.`,
   },
@@ -426,6 +434,8 @@ export const web: typeof en = {
     totalsFailed: (message) => `Não foi possível calcular os totais: ${message}`,
   },
   views: {
+    duplicating: (name) => `Duplicando "${name}"…`,
+    duplicated: (name) => `Duplicada como "${name}"`,
     layout: "Layout",
     layouts,
     ofTheView: (layout) => `${layout} (o da visualização)`,
@@ -470,6 +480,7 @@ export const web: typeof en = {
     shareThem: "Compartilhar também",
     offline: "Compartilhar precisa do servidor.",
     stop: "Parar de compartilhar",
+    stopped: (title) => `Compartilhamento de "${title}" encerrado`,
     create: "Criar link",
     copied: "Link copiado",
     copyFailed: "Não foi possível copiar: selecione o link e copie",
@@ -533,6 +544,10 @@ export const web: typeof en = {
     byHuman: "por você",
     restoreOf: (name) => `Restaurar "${name}"`,
     foreverOf: (name) => `Excluir "${name}" permanentemente`,
+    restored: (name) => `"${name}" restaurado`,
+    deletedForever: (name) => `"${name}" excluído permanentemente`,
+    emptied: (n) => `${count(n, "item excluído", "itens excluídos")} permanentemente`,
+    emptying: "Excluindo tudo permanentemente…",
   },
   editor: {
     deleteTitle: (title) => `Excluir "${title ?? ""}"?`,

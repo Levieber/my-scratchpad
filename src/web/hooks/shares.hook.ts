@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { listedNote } from "@/web/hooks/notes.hook";
 import { useParentTitles } from "@/web/hooks/pages.hook";
 import { api, ApiError, type Note, Offline, type Share, unlessGone } from "@/web/lib/api";
-import { handle } from "@/web/lib/failures";
+import { done, handle, thenRead } from "@/web/lib/failures";
 import { t } from "@/web/lib/lang";
 import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
 import { sharedNote } from "@/web/lib/shared-note";
@@ -85,19 +85,34 @@ export function useShareActions() {
     mutationFn: ({ id, with_ }: { id: string; with_: { embeds: boolean; links: boolean } }) =>
       api.share(id, with_),
     onError: handle,
-    onSettled: settled,
+    onSettled: thenRead(settled),
   });
   const unshare = useMutation({
-    mutationFn: (id: string) => api.unshare(id),
+    mutationFn: ({ id }: { id: string; title: string }) => api.unshare(id),
+    onSuccess: (_, { title }) => done(t.share.stopped(title)),
     onError: handle,
-    onSettled: settled,
+    onSettled: thenRead(settled, ({ id, title }: { id: string; title: string }) => {
+      const shared = queryClient.getQueryData<Share[]>(keys.shares);
+      if (!shared) return undefined;
+      return shared.some((s) => s.note_id === id) ? false : t.share.stopped(title);
+    }),
   });
   return {
     /** `with_`: also share what its embedded views show, and the notes it links to. */
     share: (id: string, with_ = { embeds: false, links: false }) =>
       share.mutateAsync({ id, with_ }).catch(() => null),
-    unshare: (id: string) => unshare.mutate(id),
+    /** Resolves whether the link is gone, so a dialog closes only then. */
+    unshare: (id: string, title: string) =>
+      unshare.isPending
+        ? Promise.resolve(false)
+        : unshare.mutateAsync({ id, title }).then(
+            () => true,
+            () => false,
+          ),
     busy: share.isPending || unshare.isPending,
+    /** The note whose link is being made or revoked, so its own button can say so. */
+    making: share.isPending ? share.variables.id : undefined,
+    revoking: unshare.isPending ? unshare.variables.id : undefined,
   };
 }
 
@@ -105,7 +120,7 @@ export function useShareActions() {
 export async function copyLink(url: string) {
   try {
     await navigator.clipboard.writeText(url);
-    toast(t.share.copied, { id: "link-copied" });
+    toast.success(t.share.copied, { id: "link-copied" });
   } catch {
     toast.error(t.share.copyFailed, { id: "link-copied" });
   }

@@ -45,6 +45,7 @@ export function ChangeRow({
   name,
   trashed,
   disabled,
+  working,
   onReview,
   onRevert,
 }: {
@@ -54,6 +55,8 @@ export function ChangeRow({
   /** Whether what it changed is in the trash now. */
   trashed: boolean;
   disabled: boolean;
+  /** Which of its two actions is on its way to the server. */
+  working: { review: boolean; revert: boolean };
   onReview: () => void;
   onRevert: () => void;
 }) {
@@ -77,7 +80,8 @@ export function ChangeRow({
           ) : (
             <ReviewButton
               aria-label={t.agents.markOne(name)}
-              disabled={disabled}
+              disabled={disabled && !working.review}
+              pending={working.review}
               onClick={onReview}
             >
               {t.agents.markReviewed}
@@ -86,7 +90,8 @@ export function ChangeRow({
           {canRevert(entry) && (
             <RevertButton
               aria-label={t.agents.revertOne(name)}
-              disabled={disabled}
+              disabled={disabled && !working.revert}
+              pending={working.revert}
               onClick={onRevert}
             >
               {t.agents.revert}

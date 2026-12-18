@@ -37,6 +37,10 @@ const Toaster = ({ ...props }: ToasterProps) => {
         closeButtonAriaLabel: t.shell.closeToast,
         classNames: {
           toast: "cn-toast",
+          // The words stay in the text color; the icon of its own shape carries the kind.
+          success: "[&_[data-icon]]:text-success",
+          warning: "[&_[data-icon]]:text-warning",
+          error: "[&_[data-icon]]:text-destructive",
           // Undo and the like: the toast's one action, in the primary color. Sonner's own colors
           // for it lose to the base layer's transparent buttons, which left it white on white.
           actionButton: "bg-primary! font-medium text-primary-foreground!",

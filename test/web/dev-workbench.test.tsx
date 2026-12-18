@@ -30,6 +30,8 @@ describe("dev workbench", () => {
       "pad-page-toolbar",
       "pad-page-section",
       "pad-button",
+      "pad-spinner",
+      "pad-notice",
       "pad-disclosure-button",
       "pad-show-all",
       "pad-quiet-link",

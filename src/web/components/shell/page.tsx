@@ -84,6 +84,8 @@ export type PageAction = {
   primary?: boolean;
   destructive?: boolean;
   disabled?: boolean;
+  /** Waiting on the server: its button spins (a phone's menu item is disabled). */
+  pending?: boolean;
   /** Its shortcut, as `Hint` writes it (`"Ctrl+Alt+N"`), shown on hover and said to a reader. */
   keys?: string;
 };
@@ -134,6 +136,7 @@ export function PageHeader({
         variant={a.primary ? "default" : "outline"}
         destructive={a.destructive}
         disabled={a.disabled}
+        pending={a.pending}
         aria-label={a.short && a.label}
         aria-keyshortcuts={a.keys && ariaKeysOf(a.keys)}
         onClick={() => onAction?.(a.value)}
@@ -176,8 +179,13 @@ export function PageHeader({
           <Menu onAction={onAction}>
             <MoreActionsTrigger className="wide:hidden" />
             <MenuContent align="end" className="w-auto min-w-48">
-              {rest.map(({ value, label, icon, destructive, disabled }) => (
-                <MenuItem key={value} value={value} destructive={destructive} disabled={disabled}>
+              {rest.map(({ value, label, icon, destructive, disabled, pending }) => (
+                <MenuItem
+                  key={value}
+                  value={value}
+                  destructive={destructive}
+                  disabled={disabled || pending}
+                >
                   {icon}
                   {label}
                 </MenuItem>

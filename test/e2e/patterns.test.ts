@@ -295,9 +295,7 @@ describeE2E("WAI-ARIA patterns", () => {
     const phone = await app.open(390, "/trash");
     await phone.getByText("Pattern trashed").waitFor();
     await phone.getByRole("button", { name: "More actions" }).click();
-    expect(await patternProblems(phone, OPEN_MENU, "menu")).toEqual([
-      // Its only item, Empty trash, opens an alertdialog, so Enter moves focus into the dialog.
-      'button: focus should return here when an item\'s Enter closes the menu, but went to button "Cancel" (APG menu button).',
-    ]);
+    // Refresh is its first item, and no dialog follows it: focus returns to the button.
+    expect(await patternProblems(phone, OPEN_MENU, "menu")).toEqual([]);
   }, 25_000);
 });

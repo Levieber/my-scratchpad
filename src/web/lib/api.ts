@@ -30,7 +30,7 @@ import { timeZoneFor } from "@/shared/query";
 import type { Session } from "@/shared/sessions";
 import type { Trash } from "@/shared/trash";
 import { ifMatchHeader } from "@/shared/versions";
-import { ApiError, Offline, Unauthorized } from "@/web/lib/api-error";
+import { ApiError, Offline, TimedOut, Unauthorized } from "@/web/lib/api-error";
 import { historyPath, type ListArgs, listPath, params, totalsPath } from "@/web/lib/api-query";
 import { gate, throughGate } from "@/web/lib/session-gate";
 import { timeZone } from "@/web/lib/time-zone";
@@ -71,24 +71,38 @@ export function onConnectivity(fn: (online: boolean) => void) {
 }
 const report = (online: boolean) => listeners.forEach((fn) => fn(online));
 
+/** How long the server has to answer before the person is told it didn't. */
+const ANSWER_MS = 15_000;
+/** An archive is as large as the notes: its export and import are given longer. */
+const ARCHIVE_MS = 120_000;
+
 async function req<T>(
   method: string,
   path: string,
   body?: unknown,
   extra: Record<string, string> = {},
+  timeoutMs = ANSWER_MS,
 ): Promise<T> {
   const headers: Record<string, string> = { "x-pad-author": "human", ...extra };
   if (body !== undefined) headers["content-type"] = "application/json";
   const send = async () => {
+    // Not AbortSignal.timeout: a timer the tests' clock can move.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       return await fetch(path, {
         method,
         headers,
+        signal: controller.signal,
         ...(body !== undefined && { body: JSON.stringify(body) }),
       });
     } catch {
+      // The server answers slowly, or not at all: not a lost connection, which fails at once.
+      if (controller.signal.aborted) throw new TimedOut();
       report(false);
       throw new Offline();
+    } finally {
+      clearTimeout(timer);
     }
   };
   const res = await throughGate(path, send);
@@ -210,7 +224,8 @@ export const api = {
     req<RevertResult>("POST", "/api/activity/revert", { ids }),
   /** Every note a search lists (all, for none), with their history unless off, the trash if asked. */
   exportArchive: (q: string, history: boolean, deleted = false) =>
-    req<ExportArchive>("GET", exportPath(q, history, deleted)),
+    req<ExportArchive>("GET", exportPath(q, history, deleted), undefined, {}, ARCHIVE_MS),
   importLimits: () => req<ImportLimits>("GET", "/api/import"),
-  importArchive: (archive: unknown) => req<ImportResult>("POST", "/api/import", archive),
+  importArchive: (archive: unknown) =>
+    req<ImportResult>("POST", "/api/import", archive, {}, ARCHIVE_MS),
 };

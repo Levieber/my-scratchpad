@@ -2,7 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { api, type Note, type RecurringRule } from "@/web/lib/api";
-import { handle } from "@/web/lib/failures";
+import { handle, thenRead } from "@/web/lib/failures";
 import { t } from "@/web/lib/lang";
 import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
 
@@ -28,23 +28,29 @@ export function useScheduleActions(id: string) {
   const create = useMutation({
     mutationFn: () => api.runRecurringNow(id),
     onSuccess: ({ created }) => {
-      for (const note of created) toast(t.recurring.made(note.title));
+      for (const note of created) toast.success(t.recurring.made(note.title));
     },
     onError: handle,
-    onSettled: refresh,
+    onSettled: thenRead(refresh),
   });
   const skip = useMutation({
     mutationFn: () => api.skipRecurring(id),
     onSuccess: (template: Note) => {
       const next = template.tags.find((tag) => tag.startsWith("next:"))?.slice(5) ?? null;
-      toast(t.recurring.skipped(next));
+      toast.success(t.recurring.skipped(next));
     },
     onError: handle,
-    onSettled: refresh,
+    onSettled: thenRead(refresh),
   });
   return {
-    createNow: () => create.mutate(),
-    skipNext: () => skip.mutate(),
+    createNow: () => {
+      if (!create.isPending && !skip.isPending) create.mutate();
+    },
+    skipNext: () => {
+      if (!create.isPending && !skip.isPending) skip.mutate();
+    },
     pending: create.isPending || skip.isPending,
+    creating: create.isPending,
+    skipping: skip.isPending,
   };
 }

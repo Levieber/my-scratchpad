@@ -39,7 +39,7 @@ export function NoteSchedule({ id, tags }: { id: string; tags: readonly string[]
   const rule = useScheduleOf(id);
   // A note the server hasn't seen yet has no schedule to act on.
   const unsynced = useUnsyncedIds().has(id);
-  const { createNow, skipNext, pending } = useScheduleActions(id);
+  const { createNow, skipNext, pending, creating, skipping } = useScheduleActions(id);
   if (!rule) {
     const ended = endedSchedule(tags);
     return ended ? (
@@ -77,7 +77,8 @@ export function NoteSchedule({ id, tags }: { id: string; tags: readonly string[]
         <Button
           size="sm"
           className="max-wide:flex-1"
-          disabled={pending || unsynced || rule.problem !== null}
+          disabled={(pending && !creating) || unsynced || rule.problem !== null}
+          pending={creating}
           onClick={createNow}
         >
           {t.recurring.createNow}
@@ -86,7 +87,8 @@ export function NoteSchedule({ id, tags }: { id: string; tags: readonly string[]
           size="sm"
           variant="outline"
           className="max-wide:flex-1"
-          disabled={pending || unsynced}
+          disabled={(pending && !skipping) || unsynced}
+          pending={skipping}
           onClick={skipNext}
         >
           {t.recurring.skipNext}

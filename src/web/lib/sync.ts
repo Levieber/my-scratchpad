@@ -5,6 +5,7 @@ import {
   ApiError,
   isApiError,
   Offline,
+  TimedOut,
   Unauthorized,
   type Note,
   type NoteInput,
@@ -202,7 +203,8 @@ export class Syncer {
         this.outbox.settle(entry, outcome.note, outcome.merged);
         this.listeners.forEach((fn) => fn(outcome));
       } catch (e) {
-        if (e instanceof Offline) return { status: "offline" };
+        // A save that got no answer waits for the next run, as one made offline does.
+        if (e instanceof Offline || e instanceof TimedOut) return { status: "offline" };
         if (e instanceof Unauthorized) return { status: "unauthorized" };
         // Kept for the next run: stopping here keeps later edits behind the one that failed.
         return { status: "error", message: e instanceof Error ? e.message : String(e) };

@@ -1,12 +1,15 @@
+import { WifiOffIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "@/web/components/shell/button";
 import { FormField } from "@/web/components/shell/form-field";
+import { Notice } from "@/web/components/shell/notice";
 import { SignInBanner } from "@/web/components/shell/sign-in-banner";
 import { Input } from "@/web/components/shell/text-input";
 import { useTitle } from "@/web/hooks/title.hook";
 import { APP } from "@/web/lib/app-name";
 import { t } from "@/web/lib/lang";
+import type { SignInFailure } from "@/web/lib/session";
 
 /**
  * The whole screen of a browser that isn't signed in: the access token, and nothing of the app
@@ -16,13 +19,13 @@ export function SignInScreen({
   onSignIn,
 }: {
   /** Answers why the token didn't sign this browser in, worded for the person, or null. */
-  onSignIn: (token: string) => Promise<string | null>;
+  onSignIn: (token: string) => Promise<SignInFailure | null>;
 }) {
   const heading = useId();
   const failure = useId();
   const field = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<SignInFailure | null>(null);
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
@@ -90,11 +93,17 @@ export function SignInScreen({
               />
             </FormField>
             {error !== null && (
-              <p id={failure} role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
+              <div id={failure}>
+                {error.offline ? (
+                  <Notice tone="warning" icon={WifiOffIcon}>
+                    {error.message}
+                  </Notice>
+                ) : (
+                  <Notice tone="error">{error.message}</Notice>
+                )}
+              </div>
             )}
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" pending={pending}>
               {t.shell.signIn}
             </Button>
           </form>

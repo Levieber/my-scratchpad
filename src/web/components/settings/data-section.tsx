@@ -5,6 +5,7 @@ import { wordImportFailure } from "@/shared/i18n";
 import { SettingsSection } from "@/web/components/settings/settings-section";
 import { Button } from "@/web/components/shell/button";
 import { Checkbox } from "@/web/components/shell/checkbox";
+import { Notice } from "@/web/components/shell/notice";
 import { useOnline } from "@/web/hooks/online.hook";
 import { useExport, useImport, useImportLimits } from "@/web/hooks/transfer.hook";
 import { refusal } from "@/web/lib/failures";
@@ -61,7 +62,8 @@ export function DataSection() {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Button
             variant="outline"
-            disabled={!online || exporting}
+            pending={exporting}
+            disabled={!online}
             onClick={() => exportNotes("", history, deleted)}
           >
             {t.settings.exportAll}
@@ -82,7 +84,8 @@ export function DataSection() {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-3">
           <Button
             variant="outline"
-            disabled={!online || importing}
+            pending={importing}
+            disabled={!online}
             onClick={() => fileInput.current?.click()}
           >
             {t.settings.import}
@@ -103,11 +106,7 @@ export function DataSection() {
             {t.settings.importHint(Math.floor(limits.max_bytes / 1024 ** 2))}
           </span>
         </div>
-        {outcome && "error" in outcome && (
-          <p role="alert" className="text-sm text-destructive">
-            {outcome.error}
-          </p>
-        )}
+        {outcome && "error" in outcome && <Notice tone="error">{outcome.error}</Notice>}
         {outcome && "result" in outcome && <ImportOutcome result={outcome.result} />}
       </div>
     </SettingsSection>
@@ -122,7 +121,7 @@ function ImportOutcome({ result }: { result: ImportResult }) {
       ))}
       {result.failed.length > 0 && (
         <>
-          <span className="text-destructive">{t.settings.importFailed(result.failed.length)}</span>
+          <Notice tone="error">{t.settings.importFailed(result.failed.length)}</Notice>
           <ul className="list-disc pl-5 text-destructive">
             {result.failed.map((f, i) => (
               // Two entries of a file can fail alike, and the list never changes under its keys.

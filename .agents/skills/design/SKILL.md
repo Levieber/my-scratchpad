@@ -43,12 +43,13 @@ Never use hex values or Tailwind's built-in palette (`bg-gray-100`). `test/web/s
 | `primary-foreground`         | `#ffffff` | `#161513` | text on `primary`                                                             |
 | `accent` (= `secondary`)     | `#f8e8df` | `#38261c` | a tinted surface: a highlighted menu item, an agent's badge                   |
 | `accent-foreground`          | `#9a3110` | `#f6a574` | text on `accent`                                                              |
-| `destructive`                | `#b91c1c` | `#f87171` | delete, errors, offline; a removed line's bar                                 |
+| `destructive`                | `#b91c1c` | `#f87171` | delete, refusals and errors (a wrong token); a removed line's bar             |
 | `success`                    | `#157347` | `#34d399` | online, a ticked task; an added line's bar; a highlight rule's `success` tone |
-| `warning`                    | `#8a5a00` | `#fbbf24` | a highlight rule's `warning` tone (amber, on its own 14% tint)                |
+| `warning`                    | `#8a5a00` | `#fbbf24` | offline and what can't be done now; a highlight rule's `warning` tone         |
 | `diff-add-bg`, `diff-del-bg` | 6%        | 8%        | raw diff line tint (`success` / `destructive` relative color)                 |
 | `scrollbar`                  | `#cbc5ba` | `#4b4741` | scrollbar thumb (`index.css`, base layer)                                     |
 
+- **What a state takes** (one `Notice` or toast variant, never a new look): _working_ is `muted-foreground` with a spinning `Loader2Icon`; _success_ `success` with `CircleCheckIcon`; _warning_ `warning` with `TriangleAlertIcon` (offline has `WifiOffIcon`); _error_ `destructive` with `OctagonXIcon`. The color is on the icon only, the words stay in the text color, so a kind is told by its shape and its words as well as by color. Offline is a warning, in Trash, Shared, Agents, Settings and the sign-in screen; a wrong token or a refusal is an error.
 - **Contrast (WCAG AA, `test/e2e/contrast.test.ts`)**: all text (including `muted-foreground`) ≥ 4.5:1; control edges (`border-input`, never `border-border`), chosen states (`foreground` fill with `background` text — never `accent` alone; underlined `foreground` for selected tabs), diff bars, and focus rings ≥ 3:1 in light and dark.
 - **Theme**: System / Light / Dark (`ThemeSwitcher`, `lib/theme.ts` in `localStorage` → `data-theme` on `<html>`, absent for System). Custom `dark:` variant in `index.css` drives `:root { @variant dark { … } }`, `color-scheme`, Sonner `theme`, and `theme-color` metas. Re-render icons (`bun run build:icons`) if light `background` or `primary` changes.
 

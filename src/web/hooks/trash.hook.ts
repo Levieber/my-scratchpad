@@ -4,9 +4,9 @@ import { toast } from "sonner";
 
 import { openNote } from "@/web/hooks/editor.hook";
 import { api, isApiError, type Note, type Trash } from "@/web/lib/api";
-import { handle } from "@/web/lib/failures";
+import { done, handle, thenRead } from "@/web/lib/failures";
 import { t } from "@/web/lib/lang";
-import { keys, POLL_MS, refetchNotes } from "@/web/lib/queries";
+import { keys, POLL_MS, queryClient, refetchNotes } from "@/web/lib/queries";
 import { session } from "@/web/lib/session";
 
 /** How long a delete offers Undo; Trash (/trash) keeps it for 30 days after. */
@@ -78,31 +78,68 @@ export function deleteNote(note: Note) {
   });
 }
 
+/** What Recently deleted is doing: one item, or everything. */
+export type TrashWork =
+  | { op: "restore" | "purge"; kind: "note" | "view"; id: string; name: string }
+  | { op: "empty"; trash: Trash };
+
+/** Whether `work` is `op` of the item `kind:id`. */
+export const isWorking = (work: TrashWork | undefined, op: "restore" | "purge", id: string) =>
+  work !== undefined && work.op === op && "id" in work && work.id === id;
+
+const act = async (work: TrashWork) => {
+  if (work.op === "empty") {
+    const { trash } = work;
+    const results = await Promise.allSettled([
+      ...trash.notes.map((n) => api.purge(n.id)),
+      ...trash.views.map((v) => api.purgeView(v.id)),
+    ]);
+    const failure = results.find(
+      (r): r is PromiseRejectedResult =>
+        r.status === "rejected" &&
+        !(isApiError(r.reason, "noteNotFound") || isApiError(r.reason, "viewNotFound")),
+    );
+    if (failure) throw failure.reason;
+    return;
+  }
+  const note = work.kind === "note";
+  if (work.op === "restore") await (note ? api.restore(work.id) : api.restoreView(work.id));
+  else await (note ? api.purge(work.id) : api.purgeView(work.id));
+};
+
 /** Restoring and ending what is in Recently deleted: never optimistic, the server decides. */
 export function useTrashActions() {
-  const { mutate, isPending } = useMutation({
-    mutationFn: (action: () => Promise<unknown>) => action(),
+  const { mutate, isPending, variables } = useMutation({
+    mutationFn: act,
+    onSuccess: (_, work) =>
+      done(
+        work.op === "empty"
+          ? t.trash.emptied(work.trash.notes.length + work.trash.views.length)
+          : work.op === "restore"
+            ? t.trash.restored(work.name)
+            : t.trash.deletedForever(work.name),
+      ),
     onError: handle,
-    onSettled: () => refetchNotes(),
+    onSettled: thenRead(
+      () => refetchNotes(),
+      (work: TrashWork) => {
+        // Only a restore is told from the list: a purge leaves it the same way a restore elsewhere does.
+        if (work.op !== "restore") return undefined;
+        const inTrash = queryClient.getQueryData<Trash>(keys.trash);
+        if (!inTrash) return undefined;
+        const there = [...inTrash.notes, ...inTrash.views].some((x) => x.id === work.id);
+        return there ? false : t.trash.restored(work.name);
+      },
+    ),
   });
+  const work = isPending ? variables : undefined;
   return {
     busy: isPending,
-    restoreNote: (id: string) => mutate(() => api.restore(id)),
-    restoreView: (id: string) => mutate(() => api.restoreView(id)),
-    purgeNote: (id: string) => mutate(() => api.purge(id)),
-    purgeView: (id: string) => mutate(() => api.purgeView(id)),
-    emptyTrash: (trash: Trash) =>
-      mutate(async () => {
-        const results = await Promise.allSettled([
-          ...trash.notes.map((n) => api.purge(n.id)),
-          ...trash.views.map((v) => api.purgeView(v.id)),
-        ]);
-        const failure = results.find(
-          (r): r is PromiseRejectedResult =>
-            r.status === "rejected" &&
-            !(isApiError(r.reason, "noteNotFound") || isApiError(r.reason, "viewNotFound")),
-        );
-        if (failure) throw failure.reason;
-      }),
+    /** What is being sent, so the one button that sent it can say so. */
+    work,
+    // A second click while one is on its way sends nothing.
+    run: (next: TrashWork) => {
+      if (!isPending) mutate(next);
+    },
   };
 }
