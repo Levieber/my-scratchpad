@@ -23,12 +23,17 @@ export const OfflineNotice = () => (
 export const ReadNotice = () =>
   useUnreadCause() === "failed" ? <FailedNotice /> : <OfflineNotice />;
 
-/** A screen, or a note's text, that warns once, at its top, however many of its parts are unread. */
-export function UnreadScope({ children }: { children: ReactNode }) {
+/**
+ * A screen, or a note's text, that warns once, at its top, however many of its parts are unread.
+ * With `stale`, also while a read has failed behind content that stays on screen (a `Page`, not a
+ * note beside it: one notice for the screen).
+ */
+export function UnreadScope({ children, stale = false }: { children: ReactNode; stale?: boolean }) {
   const [unread] = useState(() => new Store(0));
+  const cause = useUnreadCause();
   return (
     <Unread value={unread}>
-      {useStore(unread) > 0 && <ReadNotice />}
+      {(useStore(unread) > 0 || (stale && cause === "failed")) && <ReadNotice />}
       {children}
     </Unread>
   );

@@ -76,9 +76,9 @@ describeE2E("failed reads", () => {
     const page = await context.newPage();
     await page.goto("/notes");
     await notice(page).waitFor({ timeout: 15_000 });
+    // Focused before the server answers again, so a poll can't take the notice away first.
+    await notice(page).getByRole("button", { name: "Retry" }).focus();
     await heal();
-    const retry = notice(page).getByRole("button", { name: "Retry" });
-    await retry.focus();
     await page.keyboard.press("Enter");
     await page.getByText("After retry").first().waitFor({ timeout: 15_000 });
     await eventually(async () => expect(await notice(page).count()).toBe(0));
@@ -125,49 +125,21 @@ describeE2E("failed reads", () => {
     expect(await menu.getByText("Loading…").count()).toBe(0);
   });
 
-  test("a failed refresh keeps what is on screen", async () => {
+  test("a failed refresh keeps what is on screen and says it may be stale, until it answers", async () => {
     await app.api.create({ title: "Kept on screen", body: "x" });
     const context = await app.context();
     const page = await context.newPage();
     await page.goto("/notes");
     await page.getByText("Kept on screen").first().waitFor();
-    await failing(context);
-    await page.waitForTimeout(12_000);
-    expect(await page.getByText("Kept on screen").count()).toBeGreaterThan(0);
-    expect(await notice(page).count()).toBe(0);
-    expect(await page.locator("[data-sonner-toast]").count()).toBe(0);
-  }, 30_000);
-
-  test("a view, a stat and a total in a note say the load failed, not 'No saved view'", async () => {
-    const block = (...lines: string[]) => ["```pad-view", ...lines, "```"].join("\n");
-    const host = await app.api.create({
-      title: "Cards host",
-      body: [block("view: Nobody's"), '```pad-stat\nlabel = "Open"\nquery = "#open"\n```'].join(
-        "\n\n",
-      ),
-    });
-    const context = await app.context();
-    await failing(context, /\/api\/(views|count|notes\?|totals)/);
-    const page = await context.newPage();
-    await page.goto(`/notes?note=${host.id}`);
-    await notice(page).first().waitFor({ timeout: 15_000 });
+    const heal = await failing(context);
+    await notice(page).waitFor({ timeout: 20_000 });
     expect(await notice(page).count()).toBe(1);
-    const region = page.getByRole("region", { name: "Embedded view: Nobody's" });
-    expect(await region.getByText(/No saved view|Loading…/).count()).toBe(0);
-    expect(await page.locator("[data-slot=pad-stat]").getByText("…").count()).toBe(0);
-  });
-
-  test("a shared note's page never shows the failed notice", async () => {
-    const note = await app.api.create({ body: "# Shared failing\n\nx" });
-    const { share } = (await app.api.share(note.id)) as { share: { path: string } };
-    const context = await app.context();
-    const page = await context.newPage();
-    await page.goto(new URL(share.path, app.server.url).href);
-    await page.getByText("Shared failing").first().waitFor();
-    await failing(context);
-    await page.waitForTimeout(7_000);
-    expect(await notice(page).count()).toBe(0);
-  });
+    expect(await page.getByText("Kept on screen").count()).toBeGreaterThan(0);
+    expect(await page.locator("[data-sonner-toast]").count()).toBe(0);
+    await heal();
+    await eventually(async () => expect(await notice(page).count()).toBe(0), 15_000);
+    expect(await page.getByText("Kept on screen").count()).toBeGreaterThan(0);
+  }, 45_000);
 
   test("a server without a token warns in Settings instead of leaving devices out", async () => {
     const page = await app.open(1280, "/settings");

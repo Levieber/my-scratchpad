@@ -5,7 +5,7 @@ import { QueryCache, QueryClient } from "@tanstack/react-query";
 
 import { ApiError, type Note, Offline, Unauthorized } from "@/web/lib/api";
 import { type Computing, NO_COMPUTING } from "@/web/lib/computing";
-import { forgetRead, readFailed, watchReads } from "@/web/lib/failed-reads";
+import { readAnswered, readFailed, watchReads } from "@/web/lib/failed-reads";
 import { handle } from "@/web/lib/failures";
 import { withSettled, withSettledUnder } from "@/web/lib/pending";
 import type { Outcome } from "@/web/lib/sync";
@@ -140,7 +140,7 @@ export const queryClient = new QueryClient({
       readFailed(query, e);
       if (!(e instanceof ApiError) || e.status < 500) handle(e);
     },
-    onSuccess: (_data, query) => forgetRead(query),
+    onSuccess: (_data, query) => readAnswered(query),
   }),
   defaultOptions: {
     queries: {
