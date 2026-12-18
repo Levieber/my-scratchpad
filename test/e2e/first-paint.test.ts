@@ -33,9 +33,12 @@ describeE2E("first paint", () => {
     await page.goto("/notes", { waitUntil: "commit" });
     const logo = page.locator("#boot .boot-logo");
     await logo.waitFor();
-    // It waits a moment to appear, so a fast load never flashes it; held, it does show.
+    // It waits a moment to appear, so a fast load never flashes it; held, it does show. Then it
+    // breathes between full and dim (never below a quarter), so "shown" is anywhere above that.
     await eventually(async () =>
-      expect(await logo.evaluate((el) => getComputedStyle(el).opacity)).toBe("1"),
+      expect(
+        Number(await logo.evaluate((el) => getComputedStyle(el).opacity)),
+      ).toBeGreaterThanOrEqual(0.25),
     );
     expect(await logo.evaluate((el) => getComputedStyle(el).animationName)).toContain(
       "boot-breathe",

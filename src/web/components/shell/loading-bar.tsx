@@ -51,17 +51,21 @@ export function LoadingBar({ phase, className }: { phase: Phase; className?: str
 }
 
 /**
- * The words for a wait over what is dimmed. Always there, so it can fade; it waits a moment to
- * show, so an answer that comes at once is only the bar.
+ * The words for a wait over what is dimmed. There only while a wait is (so its words are on no
+ * screen otherwise); it waits a moment to show, so an answer that comes at once is only the bar,
+ * and fades out as the answer arrives. It never takes a click from the notes under it.
  */
 export function LoadingBadge({ phase, className }: { phase: Phase; className?: string }) {
+  if (phase === "idle") return null;
   return (
     <span
       data-slot="pad-stale-label"
       data-phase={phase}
       className={cn(
-        "absolute left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-xs text-foreground shadow-sm transition-opacity duration-200",
-        phase === "loading" ? "opacity-100 delay-200" : "opacity-0",
+        "pointer-events-none absolute left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-xs text-foreground shadow-sm",
+        phase === "loading"
+          ? "animate-in fill-mode-backwards delay-200 duration-200 fade-in motion-reduce:animate-none"
+          : "opacity-0 transition-opacity duration-200",
         className,
       )}
     >
