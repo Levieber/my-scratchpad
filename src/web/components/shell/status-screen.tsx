@@ -39,7 +39,7 @@ function StatusArt({ glyph }: { glyph: string }) {
 }
 
 /** The size of a status screen's buttons: a comfortable target, larger on a large screen. */
-export const STATUS_BUTTON = "h-10 px-4 text-base 2xl:h-12 2xl:px-6 2xl:text-lg";
+export const STATUS_BUTTON = "h-10 px-4 text-base 2xl:h-14 2xl:px-8 2xl:text-xl";
 
 /**
  * A whole screen that tells the person something has gone wrong and offers a way on: its words and
