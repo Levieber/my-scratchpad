@@ -14,13 +14,15 @@ export function searchBox(input: HTMLInputElement | null): (() => void) | undefi
   if (!input) return undefined;
   searchBoxes.push(input);
   return () => {
-    searchBoxes.splice(searchBoxes.indexOf(input), 1);
+    const i = searchBoxes.indexOf(input);
+    if (i !== -1) searchBoxes.splice(i, 1);
   };
 }
 
-/** The last search box shown: the drawer's while it is open (it covers the page's). */
+/** The drawer's search box while it is open (it covers the page's), else the last one shown. */
 export function focusSearch(): boolean {
-  const input = searchBoxes.at(-1);
+  const input =
+    searchBoxes.findLast((el) => el.closest("[role=dialog]") !== null) ?? searchBoxes.at(-1);
   if (!input) return false;
   input.focus();
   input.select();

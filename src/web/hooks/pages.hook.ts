@@ -5,6 +5,7 @@ import { NOTE_ID } from "@/shared/ids";
 import { sameTitle } from "@/shared/links";
 import type { PropertySort } from "@/shared/properties";
 import { orderNotes, readNoteSort, sortText } from "@/shared/sorting";
+import { useCached } from "@/web/hooks/cached.hook";
 import { openNote } from "@/web/hooks/editor.hook";
 import { newNote } from "@/web/hooks/focus";
 import { listedNote } from "@/web/hooks/notes.hook";
@@ -17,6 +18,7 @@ import {
   Unauthorized,
   unlessGone,
 } from "@/web/lib/api";
+import { listPath } from "@/web/lib/api-query";
 import { locale, t } from "@/web/lib/lang";
 import { LINK_CHOICE_LIMIT, LINK_FETCH_LIMIT, rankLinkChoices } from "@/web/lib/link-picker";
 import { pendingUnder } from "@/web/lib/pending";
@@ -57,15 +59,22 @@ export function useSubpages(
     },
     [pending, under, pages, text],
   );
+  const args = { parent: under, pages, limit: MOST, ...(text && { sort: text }) };
   const { data } = useQuery({
     queryKey: keys.children(under, pages, text),
-    queryFn: enabled
-      ? () => api.list({ parent: under, pages, limit: MOST, ...(text && { sort: text }) })
-      : skipToken,
+    queryFn: enabled ? () => api.list(args) : skipToken,
     refetchInterval: POLL_MS,
     select,
   });
-  return { notes: data ?? EMPTY, answered: data !== undefined };
+  const cachedList = useCached<Note[]>(
+    enabled && data === undefined ? listPath(args) : null,
+    EMPTY,
+  );
+  const cached = useMemo(
+    () => (cachedList.length > 0 ? select(cachedList) : undefined),
+    [cachedList, select],
+  );
+  return { notes: data ?? cached ?? EMPTY, answered: data !== undefined || cached !== undefined };
 }
 
 /** Whether a page's list stopped at `MOST`: the server sends the latest, the rest unsaid. */

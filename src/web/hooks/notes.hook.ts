@@ -1,8 +1,10 @@
 import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 
+import { useCached } from "@/web/hooks/cached.hook";
 import { usePending } from "@/web/hooks/pending.hook";
-import { api, type Note } from "@/web/lib/api";
+import { api, type Note, type View } from "@/web/lib/api";
+import { listPath } from "@/web/lib/api-query";
 import { type Computing, NO_COMPUTING } from "@/web/lib/computing";
 import { withPending } from "@/web/lib/pending";
 import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
@@ -33,32 +35,44 @@ export function useNotes(
     }),
     [pending, q, limit, space],
   );
+  const args = {
+    q,
+    limit,
+    space,
+    records,
+    ...(zone && { zone }),
+    ...(sort && { sort }),
+    ...(computing.formula.length && computing),
+  };
+  const path = listPath(args);
   // Everything that makes the answer another one, but its length: the last search that was answered.
   const asked = JSON.stringify([q, space, zone, sort, records, computing]);
   const [answeredFor, setAnsweredFor] = useState(asked);
-  const { data, isPlaceholderData } = useQuery({
+  const { data, isPlaceholderData, isFetching } = useQuery({
     queryKey: keys.list(q, limit, space, zone, sort, records, computing),
-    queryFn: () =>
-      api.list({
-        q,
-        limit,
-        space,
-        records,
-        ...(zone && { zone }),
-        ...(sort && { sort }),
-        ...(computing.formula.length && computing),
-      }),
+    queryFn: () => api.list(args),
     placeholderData: keepPreviousData,
     refetchInterval: POLL_MS,
     select,
   });
+  const cachedList = useCached<Note[]>(data === undefined ? path : null, EMPTY);
+  const cached = useMemo(
+    () => (cachedList.length > 0 ? select(cachedList) : undefined),
+    [cachedList, select],
+  );
   // Set while rendering, as React allows for state that follows what is rendered.
   if (data !== undefined && !isPlaceholderData && answeredFor !== asked) setAnsweredFor(asked);
+  const shown = data ?? cached;
   return {
-    ...(data ?? { notes: [], canLoadMore: false }),
-    stale: data !== undefined && isPlaceholderData && answeredFor !== asked,
-    // An empty list kept from the last search, while this one loads, is no answer to this one.
-    answered: data !== undefined && !(isPlaceholderData && data.notes.length === 0),
+    ...(shown ?? { notes: [], canLoadMore: false }),
+    stale:
+      data !== undefined
+        ? isPlaceholderData && answeredFor !== asked
+        : cached !== undefined && isFetching,
+    // An empty list kept from the last search, or from the cache, while this one loads is no answer.
+    answered:
+      (data !== undefined && !(isPlaceholderData && data.notes.length === 0)) ||
+      cached !== undefined,
     loading: data === undefined || isPlaceholderData,
   };
 }
@@ -93,9 +107,16 @@ export function usePinnedIds(yours: boolean): ReadonlySet<string> {
 export function usePins() {
   const pending = usePending();
   const select = useCallback((pins: Note[]) => withPending(pins, pending, false), [pending]);
-  return (
-    useQuery({ queryKey: keys.pins, queryFn: api.pins, refetchInterval: POLL_MS, select }).data ??
-    EMPTY
+  const { data } = useQuery({
+    queryKey: keys.pins,
+    queryFn: api.pins,
+    refetchInterval: POLL_MS,
+    select,
+  });
+  const cached = useCached<Note[]>(data === undefined ? "/api/pins" : null, EMPTY);
+  return useMemo(
+    () => data ?? (cached.length > 0 ? select(cached) : EMPTY),
+    [data, cached, select],
   );
 }
 
@@ -114,8 +135,14 @@ export const useViewsQuery = () =>
 
 /** The saved views; an empty list says nothing until the server has answered. */
 export function useViews() {
-  const { data } = useViewsQuery();
-  return { views: data ?? EMPTY, answered: data !== undefined };
+  const { data, isFetching } = useViewsQuery();
+  const cached = useCached<View[]>(data === undefined ? "/api/views" : null, EMPTY);
+  const provisional = data === undefined && cached.length > 0;
+  return {
+    views: data ?? (provisional ? cached : EMPTY),
+    answered: data !== undefined,
+    stale: provisional && isFetching,
+  };
 }
 
 /** A note any list read so far holds, for when the server can't be asked. */

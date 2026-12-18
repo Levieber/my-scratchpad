@@ -16,7 +16,7 @@ const addressOf = (q: string) => hrefOf({ page: "notes", q, layout: null, note: 
 
 /** Quick-jump pills for All notes and the saved views, each with its layout icon: a few, then all. */
 export function ViewsSection() {
-  const { views, answered } = useViews();
+  const { views, answered, stale } = useViews();
   const { shown, cut, toggle } = useShowAll(views);
   const show = useShowNotes();
   const jump = (q: string) => (event: React.MouseEvent<HTMLAnchorElement>) => {
@@ -26,7 +26,11 @@ export function ViewsSection() {
   };
   return (
     <PageSection id="views" title={t.shell.views}>
-      <div className="flex flex-wrap gap-2">
+      <div
+        aria-busy={stale}
+        data-stale={stale || undefined}
+        className="flex flex-wrap gap-2 transition-opacity data-stale:opacity-75"
+      >
         <LinkButton
           variant="outline"
           size="sm"
@@ -50,7 +54,7 @@ export function ViewsSection() {
             {view.name}
           </LinkButton>
         ))}
-        {!answered && <Loading shape="chips" className="self-center" />}
+        {!answered && !stale && <Loading shape="chips" className="self-center" />}
         {cut && (
           <ShowAll
             all={t.home.showAllViews(views.length)}

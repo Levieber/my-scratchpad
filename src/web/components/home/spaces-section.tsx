@@ -10,7 +10,7 @@ import { ShowAll } from "@/web/components/shell/show-all";
 import { openNote } from "@/web/hooks/editor.hook";
 import { useShowAll } from "@/web/hooks/show-all.hook";
 import { startNote } from "@/web/hooks/show-notes.hook";
-import { useSpacesData } from "@/web/hooks/spaces.hook";
+import { useSpaces } from "@/web/hooks/spaces.hook";
 import type { Space } from "@/web/lib/api";
 import { t } from "@/web/lib/lang";
 import { ago } from "@/web/lib/listing";
@@ -21,7 +21,7 @@ import { hrefOf, opensElsewhere } from "@/web/lib/routes";
  * them, so that what is recent stays near; the rest at a press.
  */
 export function SpacesSection() {
-  const loaded = useSpacesData();
+  const { spaces: loaded, stale } = useSpaces();
   const spaces = loaded ?? [];
   const { shown, cut, toggle } = useShowAll(spaces);
   return (
@@ -44,7 +44,9 @@ export function SpacesSection() {
       ) : (
         <ul
           data-slot="pad-spaces-grid"
-          className="grid grid-cols-2 items-stretch gap-3 max-wide:gap-2.5 lg:grid-cols-4"
+          aria-busy={stale}
+          data-stale={stale || undefined}
+          className="grid grid-cols-2 items-stretch gap-3 transition-opacity data-stale:opacity-75 max-wide:gap-2.5 lg:grid-cols-4"
         >
           {shown.map((space) => (
             <SpaceCard key={space.id} space={space} />

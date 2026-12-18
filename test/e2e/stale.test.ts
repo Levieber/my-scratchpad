@@ -171,4 +171,145 @@ describeE2E("stale notes while a new answer loads", () => {
         expect(under).toEqual([]);
         await held.release();
       });
+
+  /** A browser context with the service worker enabled, and `path` cached in it. */
+  const withWorker = async (url: string, match: string) => {
+    // Service workers allowed, unlike `app.context()` which blocks them.
+    const context = await app.browser.newContext({
+      baseURL: app.server.url.href,
+      viewport: { width: 1280, height: 800 },
+      locale: "en-US",
+    });
+    const page = await context.newPage();
+    await page.goto(url);
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+    await eventually(async () => {
+      await poll(page);
+      const hit = await page.evaluate(async (path) => {
+        const keys = await caches.keys();
+        for (const name of keys) {
+          const cache = await caches.open(name);
+          for (const req of await cache.keys())
+            if (new URL(req.url).pathname.startsWith(path)) return true;
+        }
+        return false;
+      }, match);
+      expect(hit).toBe(true);
+    }, 15_000);
+    return { context, page };
+  };
+
+  test("reopening the same address paints cached notes as stale, then replaces them", async () => {
+    await seed("revisit", 3);
+    const url = "/notes?q=%23revisit&layout=list";
+    const { context, page } = await withWorker(url, "/api/notes");
+    try {
+      await page.getByText("revisit 0").first().waitFor();
+
+      // A note created while away will arrive once the held request is released.
+      await app.api.create({ title: "revisit fresh", body: "x", tags: ["revisit"] });
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await context.route(/\/api\/notes\?(?!.*parent=)/, async (route) => {
+        if (route.request().method() === "GET") await held;
+        await route.fallback().catch(() => {});
+      });
+
+      await page.goto(url);
+      await page.getByText("revisit 0").first().waitFor();
+      await eventually(async () => expect((await state(page)).dimmed).toBe(true));
+      expect(await state(page)).toMatchObject({
+        busy: "true",
+        dimmed: true,
+        bar: true,
+        room: 0,
+        pushed: 0,
+      });
+      expect(await page.locator("[data-slot=pad-skeleton]").count()).toBe(0);
+
+      release();
+      await context.unroute(/\/api\/notes\?(?!.*parent=)/);
+      await page.getByText("revisit fresh").first().waitFor();
+      await eventually(async () =>
+        expect(await state(page)).toMatchObject({ busy: "false", dimmed: false, bar: false }),
+      );
+    } finally {
+      await context.close();
+    }
+  }, 30_000);
+
+  test("reopening Home paints cached recent notes, Spaces and views before the server answers", async () => {
+    await app.api.create({ title: "Home cached note", body: "x" });
+    await app.api.create({ title: "Work space", body: "x", tags: ["kind:space"] });
+    await app.api.saveView({ name: "Saved home view", query: "#revisit", layout: "list" });
+
+    const { context, page } = await withWorker("/", "/api/notes");
+    try {
+      await page.getByText("Home cached note").first().waitFor();
+      await page.getByText("Work space").first().waitFor();
+      await page.getByText("Saved home view").first().waitFor();
+
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await context.route("**/api/**", async (route) => {
+        if (route.request().method() === "GET") await held;
+        await route.fallback().catch(() => {});
+      });
+
+      await app.api.create({ title: "Home fresh note", body: "x" });
+      await page.goto("/");
+      await page.getByText("Home cached note").first().waitFor();
+      await page.getByText("Work space").first().waitFor();
+      await page.getByText("Saved home view").first().waitFor();
+      await eventually(async () => expect((await state(page)).dimmed).toBe(true));
+      expect(await page.locator("[data-slot=pad-spaces-grid]").getAttribute("aria-busy")).toBe(
+        "true",
+      );
+      expect(await page.locator("main [data-slot=pad-skeleton]").count()).toBe(0);
+
+      release();
+      await context.unroute("**/api/**");
+      await page.getByText("Home fresh note").first().waitFor();
+      await eventually(async () =>
+        expect(await state(page)).toMatchObject({ busy: "false", dimmed: false, bar: false }),
+      );
+      await eventually(async () =>
+        expect(await page.locator("[data-slot=pad-spaces-grid]").getAttribute("aria-busy")).toBe(
+          "false",
+        ),
+      );
+    } finally {
+      await context.close();
+    }
+  }, 30_000);
+
+  test("reopening an empty list still waits for the server instead of claiming it is empty", async () => {
+    const url = "/notes?q=%23emptyrevisit&layout=list";
+    const { context, page } = await withWorker(url, "/api/notes");
+    try {
+      await page.getByText("No matches.").waitFor();
+
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await context.route(/\/api\/notes\?(?!.*parent=)/, async (route) => {
+        if (route.request().method() === "GET") await held;
+        await route.fallback().catch(() => {});
+      });
+
+      await page.goto(url);
+      await page.locator("[data-slot=pad-skeleton]").first().waitFor();
+      expect(await page.getByText("No matches.").count()).toBe(0);
+      release();
+      await context.unroute(/\/api\/notes\?(?!.*parent=)/);
+      await page.getByText("No matches.").waitFor();
+    } finally {
+      await context.close();
+    }
+  }, 30_000);
 });
