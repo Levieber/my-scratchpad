@@ -16,6 +16,7 @@ import { Loading } from "@/web/components/shell/loading";
 import type { Listed } from "@/web/hooks/listed.hook";
 import { useParentTitles } from "@/web/hooks/pages.hook";
 import { useWide } from "@/web/hooks/wide.hook";
+import { t } from "@/web/lib/lang";
 import { parentsOf } from "@/web/lib/listing";
 import { cn } from "@/web/lib/utils";
 
@@ -78,10 +79,19 @@ export function NoteLayout({
             {/* No height, stuck to the top of the scroll area: seen over a long result, moves nothing. */}
             <div aria-hidden="true" className="sticky top-0 z-10 h-0">
               {listed.stale && (
-                <span
-                  data-slot="pad-stale-bar"
-                  className="absolute inset-x-0 top-0 block h-0.5 animate-pulse bg-primary motion-reduce:animate-none"
-                />
+                <>
+                  <span
+                    data-slot="pad-stale-bar"
+                    className="absolute inset-x-0 top-0 block h-0.5 animate-pulse bg-primary motion-reduce:animate-none"
+                  />
+                  {/* Over the notes, so it says what is going on and still takes no room. */}
+                  <span
+                    data-slot="pad-stale-label"
+                    className="absolute top-3 left-1/2 -translate-x-1/2 rounded-full border border-border bg-card px-3 py-1 text-xs text-foreground shadow-sm"
+                  >
+                    {t.common.loading}
+                  </span>
+                </>
               )}
             </div>
             <div

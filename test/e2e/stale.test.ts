@@ -53,6 +53,7 @@ describeE2E("stale notes while a new answer loads", () => {
       await eventually(async () => expect((await state(page)).dimmed).toBe(true));
       const during = await state(page);
       expect(during).toMatchObject({ dimmed: true, bar: true });
+      expect(await page.locator("[data-slot=pad-stale-label]").innerText()).toBe("Loading…");
       expect(during.height).toBe(before.height);
       expect(during.top).toBe(before.top);
 
@@ -86,7 +87,7 @@ describeE2E("stale notes while a new answer loads", () => {
       .click();
     await held.started;
     await eventually(async () =>
-      expect((await state(page, "[aria-label^='Embedded view']")).busy).toBe("true"),
+      expect((await state(page, "[aria-label^='Embedded view']")).dimmed).toBe(true),
     );
     const during = await state(page, "[aria-label^='Embedded view']");
     expect(during).toMatchObject({ dimmed: true, bar: true, height: before.height });
@@ -100,8 +101,12 @@ describeE2E("stale notes while a new answer loads", () => {
     await seed("stalepage", 60);
     const page = await app.open(1280, "/?q=%23stalepage&layout=list");
     await page.getByText("stalepage 59").first().waitFor();
-    const held = await holdNext(page);
-    await page.getByRole("button", { name: "Load more" }).click();
+    // The next page loads by itself as its end nears, or by the button: held either way.
+    const held = await holdNext(page, /\/api\/notes\?.*limit=100/);
+    await page
+      .getByRole("button", { name: "Load more" })
+      .dispatchEvent("click", undefined, { timeout: 1000 })
+      .catch(() => {});
     await held.started;
     expect(await state(page)).toMatchObject({ busy: "false", dimmed: false, bar: false });
     await held.release();
