@@ -13,10 +13,15 @@ import { PageTree } from "@/web/components/notes/page-tree";
 import { ParentTitles } from "@/web/components/notes/parent-page";
 import { PropertyContextProvider } from "@/web/components/notes/property-context";
 import { Loading } from "@/web/components/shell/loading";
+import {
+  LoadingBadge,
+  LoadingBar,
+  useLoadingPhase,
+  usePageBusy,
+} from "@/web/components/shell/loading-bar";
 import type { Listed } from "@/web/hooks/listed.hook";
 import { useParentTitles } from "@/web/hooks/pages.hook";
 import { useWide } from "@/web/hooks/wide.hook";
-import { t } from "@/web/lib/lang";
 import { parentsOf } from "@/web/lib/listing";
 import { cn } from "@/web/lib/utils";
 
@@ -65,6 +70,9 @@ export function NoteLayout({
   const parents = useParentTitles(
     named ? parentsOf([...listed.top, ...listed.rest], settings.here) : [],
   );
+  // A page shows the wait in its own chrome; a view in a note, which has none, in its own box.
+  const inPage = usePageBusy(listed.stale);
+  const phase = useLoadingPhase(listed.stale);
   // Always these two boxes, so a note list turning stale changes colour and moves nothing.
   const room = settings.fills && "flex min-h-0 flex-1 flex-col";
   return (
@@ -78,21 +86,9 @@ export function NoteLayout({
           >
             {/* No height, stuck to the top of the scroll area: seen over a long result, moves nothing. */}
             <div aria-hidden="true" className="sticky top-0 z-10 h-0">
-              {listed.stale && (
-                <>
-                  <span
-                    data-slot="pad-stale-bar"
-                    className="absolute inset-x-0 top-0 block h-0.5 animate-pulse bg-primary motion-reduce:animate-none"
-                  />
-                  {/* Over the notes, so it says what is going on and still takes no room. */}
-                  <span
-                    data-slot="pad-stale-label"
-                    className="absolute top-3 left-1/2 -translate-x-1/2 rounded-full border border-border bg-card px-3 py-1 text-xs text-foreground shadow-sm"
-                  >
-                    {t.common.loading}
-                  </span>
-                </>
-              )}
+              {!inPage && <LoadingBar phase={phase} className="top-0" />}
+              {/* Over the notes, so it says what is going on and still takes no room. */}
+              <LoadingBadge phase={phase} className="top-3" />
             </div>
             <div
               data-stale={listed.stale || undefined}

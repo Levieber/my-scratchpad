@@ -3,9 +3,8 @@ import { type ReactNode, useEffect, useId, useRef } from "react";
 import { Button } from "@/web/components/shell/button";
 import { Hint } from "@/web/components/shell/hint";
 import { Menu, MenuContent, MenuItem, MoreActionsTrigger } from "@/web/components/shell/menu";
-import { UnreadScope } from "@/web/components/shell/offline-notice";
+import { PageBody } from "@/web/components/shell/page-body";
 import { SectionLabel } from "@/web/components/shell/section-label";
-import { useKeptPlace } from "@/web/hooks/kept-place.hook";
 import { useTitle } from "@/web/hooks/title.hook";
 import { ariaKeysOf } from "@/web/lib/keys";
 import { t } from "@/web/lib/lang";
@@ -49,7 +48,6 @@ export function Page({
   className?: string;
   children: ReactNode;
 }) {
-  const body = useKeptPlace(keepPlace);
   return (
     <main
       data-slot="pad-page"
@@ -57,18 +55,9 @@ export function Page({
     >
       {header}
       {toolbar}
-      <div
-        ref={body}
-        data-slot="pad-page-body"
-        // Its top padding is a variable, so what sticks inside (a table's header) can stick above
-        // it, flush with the scroll's edge, rather than leave a band where the rows show through.
-        className={cn(
-          "flex min-h-0 flex-1 scroll-column flex-col gap-6 pt-(--page-top) pb-6 [--page-top:--spacing(2)] max-wide:gap-5",
-          className,
-        )}
-      >
-        <UnreadScope stale>{children}</UnreadScope>
-      </div>
+      <PageBody keepPlace={keepPlace} className={className}>
+        {children}
+      </PageBody>
     </main>
   );
 }
@@ -210,7 +199,7 @@ export function PageToolbar({
     <fieldset
       data-slot="pad-page-toolbar"
       className={cn(
-        "flex aligned-column min-w-0 flex-col gap-2 border-b border-border pb-3 max-wide:gap-1.5 max-wide:pb-2",
+        "flex aligned-column min-w-0 flex-col gap-2 border-b border-border pb-3 max-wide:gap-1.5 max-wide:pb-3",
         className,
       )}
       {...props}

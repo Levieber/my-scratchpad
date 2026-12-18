@@ -175,10 +175,12 @@ describe("hover", () => {
     expect(variant).toContain("pointer: fine");
     expect(variant).toContain("min-width");
     // A pseudo-element (`after:`, `before:`) is decoration, such as the tabs' underline, not
-    // content kept from a phone.
+    // content kept from a phone. Nor are the loading indicators, aria-hidden marks of a wait that
+    // fade in and out (components/shell/loading-bar.tsx); what waits is said by `aria-busy`.
     const hidden = opacityClasses()
       .filter(
-        ({ c }) =>
+        ({ file, c }) =>
+          file !== "components/shell/loading-bar.tsx" &&
           /(^|:)opacity-0$/.test(c) &&
           !c.startsWith("desktop-mouse:") &&
           !/(^|:)(after|before):/.test(c),

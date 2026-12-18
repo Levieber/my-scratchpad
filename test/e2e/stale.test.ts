@@ -30,7 +30,9 @@ describeE2E("stale notes while a new answer loads", () => {
       .evaluate((el) => ({
         busy: el.getAttribute("aria-busy"),
         dimmed: Number(getComputedStyle(el.children[1]!).opacity) < 1,
-        bar: el.querySelector("[data-slot=pad-stale-bar]") !== null,
+        bar: document.querySelector("[data-slot=pad-stale-bar][data-phase=loading]") !== null,
+        // Whether it sits in this region (a view in a note) rather than in the page's chrome.
+        barInRegion: el.querySelector("[data-slot=pad-stale-bar]") !== null,
         // What the indicator itself takes: its box's height, and how far it pushes the notes down.
         room: el.children[0]!.getBoundingClientRect().height,
         pushed: el.children[1]!.getBoundingClientRect().top - el.getBoundingClientRect().top,
@@ -55,8 +57,20 @@ describeE2E("stale notes while a new answer loads", () => {
       await held.started;
       await eventually(async () => expect((await state(page)).dimmed).toBe(true));
       const during = await state(page);
-      expect(during).toMatchObject({ dimmed: true, bar: true });
-      expect(await page.locator("[data-slot=pad-stale-label]").innerText()).toBe("Loading…");
+      expect(during).toMatchObject({ dimmed: true, bar: true, barInRegion: false });
+      // The bar is the page's, along the seam under its header and toolbar: over no notes.
+      const seam = await page.evaluate(() => {
+        const bar = document.querySelector("[data-slot=pad-stale-bar]")!.getBoundingClientRect();
+        const body = document.querySelector("[data-slot=pad-page-body]")!.getBoundingClientRect();
+        return { barBottom: bar.bottom, bodyTop: body.top };
+      });
+      expect(seam.barBottom).toBeLessThanOrEqual(seam.bodyTop + 1);
+      // The words come a moment after the bar, over the dimmed notes.
+      const label = page.locator("[data-slot=pad-stale-label]");
+      await eventually(async () =>
+        expect(await label.evaluate((e) => getComputedStyle(e).opacity)).toBe("1"),
+      );
+      expect(await label.innerText()).toBe("Loading…");
       expect(during).toMatchObject({ room: 0, pushed: 0, top: before.top });
       // The grid and the pages re-flow by themselves on a re-sort (a card's wrap, each page's own
       // sub-pages asked again), so their height is no measure of the indicator alone.
@@ -69,6 +83,32 @@ describeE2E("stale notes while a new answer loads", () => {
       expect(after).toMatchObject({ bar: false, room: 0, pushed: 0 });
       if (layout !== "grid" && layout !== "pages") expect(after.height).toBe(before.height);
     });
+
+  test("an answer that comes at once still finishes the bar: a sweep, then a fade", async () => {
+    await seed("stalefast");
+    const page = await app.open(1280, "/?q=%23stalefast&layout=list&sort=due");
+    await page.getByText("stalefast 0").first().waitFor();
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      (window as unknown as { phases: string[] }).phases = seen;
+      const bar = document.querySelector("[data-slot=pad-stale-bar]")!;
+      seen.push(bar.getAttribute("data-phase")!);
+      new MutationObserver(() => seen.push(bar.getAttribute("data-phase")!)).observe(bar, {
+        attributes: true,
+        attributeFilter: ["data-phase"],
+      });
+    });
+    await page.getByRole("button", { name: /^Sort/ }).click();
+    await page
+      .getByRole("dialog", { name: "Sort order" })
+      .getByRole("radio", { name: "Descending" })
+      .click();
+    await eventually(async () =>
+      expect(await page.evaluate(() => (window as unknown as { phases: string[] }).phases)).toEqual(
+        ["idle", "loading", "done", "idle"],
+      ),
+    );
+  });
 
   test("a view embedded in a note, limited to 3 of 6, is marked too", async () => {
     await seed("stalembed");
@@ -95,7 +135,30 @@ describeE2E("stale notes while a new answer loads", () => {
       expect((await state(page, "[aria-label^='Embedded view']")).dimmed).toBe(true),
     );
     const during = await state(page, "[aria-label^='Embedded view']");
-    expect(during).toMatchObject({ dimmed: true, bar: true, height: before.height });
+    // The bar is the view's own, along the line under its header, over none of its notes.
+    expect(during).toMatchObject({
+      dimmed: true,
+      bar: true,
+      barInRegion: false,
+      height: before.height,
+    });
+    const line = await embedded.evaluate((box) => {
+      const bar = box.querySelector("[data-slot=pad-stale-bar]")!.getBoundingClientRect();
+      const header = box.querySelector("header")!.getBoundingClientRect();
+      const region = box.querySelector("[data-slot=pad-notes-region]")!.getBoundingClientRect();
+      return {
+        barTop: bar.top,
+        barBottom: bar.bottom,
+        headerBottom: header.bottom,
+        regionTop: region.top,
+        width: bar.width,
+        box: box.clientWidth,
+      };
+    });
+    expect(Math.abs(line.barTop - (line.headerBottom - 1))).toBeLessThan(1.5);
+    expect(line.barBottom).toBeLessThanOrEqual(line.regionTop);
+    expect(line.width).toBe(line.box);
+    expect(await embedded.locator("[data-slot=pad-stale-bar]").count()).toBe(1);
     await held.release();
     await eventually(async () =>
       expect((await state(page, "[aria-label^='Embedded view']")).busy).toBe("false"),
