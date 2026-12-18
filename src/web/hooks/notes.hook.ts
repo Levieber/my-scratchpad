@@ -1,5 +1,5 @@
 import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { usePending } from "@/web/hooks/pending.hook";
 import { api, type Note } from "@/web/lib/api";
@@ -10,8 +10,10 @@ import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
 /**
  * The list for a search, as it will be once the outbox is sent (`withPending`, applied on every
  * read, so an answer from before an edit never shows over it). While a new search, or a longer
- * page of it, loads, the last one stays on screen (`loading`). Until an answer (`answered`)
- * an empty list says nothing of the notes; a refused read is no answer.
+ * page of it, loads, the last one stays on screen (`loading`); `stale` says those notes answer an
+ * earlier search or sort, not this one (a longer page of the same search is not stale, nor is a
+ * poll). Until an answer (`answered`) an empty list says nothing of the notes; a refused read is
+ * no answer.
  */
 export function useNotes(
   q: string,
@@ -31,6 +33,9 @@ export function useNotes(
     }),
     [pending, q, limit, space],
   );
+  // Everything that makes the answer another one, but its length: the last search that was answered.
+  const asked = JSON.stringify([q, space, zone, sort, records, computing]);
+  const [answeredFor, setAnsweredFor] = useState(asked);
   const { data, isPlaceholderData } = useQuery({
     queryKey: keys.list(q, limit, space, zone, sort, records, computing),
     queryFn: () =>
@@ -47,8 +52,11 @@ export function useNotes(
     refetchInterval: POLL_MS,
     select,
   });
+  // Set while rendering, as React allows for state that follows what is rendered.
+  if (data !== undefined && !isPlaceholderData && answeredFor !== asked) setAnsweredFor(asked);
   return {
     ...(data ?? { notes: [], canLoadMore: false }),
+    stale: data !== undefined && isPlaceholderData && answeredFor !== asked,
     // An empty list kept from the last search, while this one loads, is no answer to this one.
     answered: data !== undefined && !(isPlaceholderData && data.notes.length === 0),
     loading: data === undefined || isPlaceholderData,
