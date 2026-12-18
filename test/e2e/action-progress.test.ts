@@ -105,3 +105,22 @@ describeE2E("an action refused for want of a session", () => {
     await signInScreen(page).locator("[data-slot=pad-notice][data-tone=warning]").waitFor();
   });
 });
+
+describeE2E("editing a note says how its save went", () => {
+  const app = useApp();
+  const status = (page: Page) => page.locator("[data-slot=pad-save-status]");
+
+  test("a saved edit shows a success icon with its words, and an edit made offline a warning", async () => {
+    const note = await app.api.create({ title: "Saved here", body: "x" });
+    const page = await app.open(1280, `/?note=${note.id}`);
+    const title = page.getByRole("textbox", { name: "Title" });
+    await title.fill("Saved here, renamed");
+    await status(page).locator("[data-tone=success]").waitFor();
+    expect(await status(page).textContent()).toBe("saved");
+
+    await page.context().setOffline(true);
+    await title.fill("Renamed offline");
+    await status(page).locator("[data-tone=warning]").waitFor();
+    expect(await status(page).textContent()).toContain("saved on this device");
+  });
+});
