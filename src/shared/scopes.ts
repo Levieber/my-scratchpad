@@ -21,6 +21,17 @@ export const SCOPES = [
   "import:write:self",
   "sessions:manage:self",
   "backups:read:all",
+  // What anyone may do with no credential: the anonymous principal holds exactly these.
+  "health:read:public",
+  "shared:read:public",
+  "session:read:public",
+  "session:create:public",
+  "session:end:public",
 ] as const;
 
 export type Scope = (typeof SCOPES)[number];
+
+/** The scopes of the anonymous principal: a request that presents no credential. */
+export const PUBLIC_SCOPES: ReadonlySet<Scope> = new Set(
+  SCOPES.filter((s) => s.endsWith(":public")),
+);

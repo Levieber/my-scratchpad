@@ -148,7 +148,7 @@ export const routes = (
         // Open to anyone, since a platform's checker has no token; it only says whether the
         // database answers, and never why (that goes to the log), and which build answers: the
         // commit is public anyway, in the repository.
-        resource("/api/health", "public", {
+        resource("/api/health", "health:read:public", {
           GET: Effect.as(store.ping, json({ ok: true, version: shortCommit(BUILD.commit) })),
         }),
 
@@ -420,7 +420,7 @@ export const routes = (
         // it stays out of the request log.
         resource(
           "/api/shared/:token",
-          "public",
+          "shared:read:public",
           {
             GET: Effect.gen(function* () {
               const { token: shared = "" } = yield* HttpRouter.params;

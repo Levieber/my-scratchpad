@@ -9,7 +9,7 @@ import * as Option from "effect/Option";
 import type * as Redacted from "effect/Redacted";
 
 import type { Store } from "@/server/storage/store";
-import type { Scope } from "@/shared/scopes";
+import { PUBLIC_SCOPES, type Scope } from "@/shared/scopes";
 
 import { errorJson, type Failure, refuse } from "./http";
 import { redactPath } from "./observability";
@@ -43,8 +43,8 @@ export const missingScope = (credential: Credential, needed: Scope) =>
 /** The scope a route needs: one for the whole path, or one per method. */
 export type Needs = Scope | Partial<Record<Method, Scope>>;
 
-/** What a route needs: a scope, or `public` for the few anyone may call. */
-export type Access = Needs | "public";
+/** Who a request is when it presents no credential: it holds the `:public` scopes only. */
+export const ANONYMOUS: Credential = { scopes: PUBLIC_SCOPES };
 
 const scopeOf = (needs: Needs, method: Method): Scope | undefined =>
   typeof needs === "string" ? needs : needs[method];
@@ -129,10 +129,12 @@ export const resourceWith = (
 
   // Turns refusals and the store's typed failures into error responses. Defects are bugs:
   // logged in full, answered with `internal`.
-  const guard = (handler: Handler, needed: Scope | undefined) =>
+  const guard = (handler: Handler, needed: Scope) =>
     Effect.gen(function* () {
       const req = yield* HttpServerRequest.HttpServerRequest;
-      return yield* needed ? authorized(handler, req, needed) : handler;
+      // Anyone holds a public scope, so no credential is looked at: a stale cookie or token
+      // sent along to a public route changes nothing, as the health checker needs.
+      return yield* missingScope(ANONYMOUS, needed) ? authorized(handler, req, needed) : handler;
     }).pipe(
       Effect.catchTags({
         HttpError: (e) =>
@@ -191,10 +193,10 @@ export const resourceWith = (
     );
 
   // One route per path: each method's handler, and 405 + Allow for every other method. A route
-  // declares the scope it needs, or is `public`, never neither.
+  // declares the scope it needs; a `:public` one is held by the anonymous principal too.
   return (
     path: HttpRouter.PathInput,
-    access: Access,
+    needs: Needs,
     handlers: Partial<Record<Method, Handler>>,
     options?: {
       /** Path params that are secrets: the request log shows `REDACTED` in their place. */
@@ -203,10 +205,9 @@ export const resourceWith = (
   ) => {
     const allow = Object.keys(handlers).join(", ");
     const redacts = (options?.redactedParams?.length ?? 0) > 0;
-    const needs = access === "public" ? undefined : access;
-    if (needs) declared?.set(path, needs);
+    declared?.set(path, needs);
     for (const method of Object.keys(handlers) as Method[])
-      if (needs && !scopeOf(needs, method)) throw new Error(`${method} ${path} declares no scope`);
+      if (!scopeOf(needs, method)) throw new Error(`${method} ${path} declares no scope`);
     return HttpRouter.route(
       "*",
       path,
@@ -214,7 +215,7 @@ export const resourceWith = (
         const method = req.method as Method;
         const handler = handlers[method];
         const response = handler
-          ? guard(handler, needs && scopeOf(needs, method))
+          ? guard(handler, scopeOf(needs, method)!)
           : Effect.succeed(errorJson("methodNotAllowed", 405, undefined, { allow }));
         return redacts ? Effect.andThen(redactPath, response) : response;
       },

@@ -10,14 +10,14 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Redacted from "effect/Redacted";
 
 import type { HttpError } from "@/server/http";
-import { type Credential, missingScope, resourceWith, runAs } from "@/server/resource";
+import { ANONYMOUS, type Credential, missingScope, resourceWith, runAs } from "@/server/resource";
 import { isBearer } from "@/server/session";
 import { type Scope, SCOPES } from "@/shared/scopes";
 
 const TOKEN = "s3cret-token-for-tests";
 
 describe("every route declares its scope", () => {
-  const SCOPE = /^[a-z]+:[a-z]+:(self|others|all)$/;
+  const SCOPE = /^[a-z]+:[a-z]+:(self|others|all|public)$/;
   const files = [...new Glob("src/server/**/*.ts").scanSync(".")].filter(
     (f) => !f.endsWith("resource.ts"),
   );
@@ -31,10 +31,9 @@ describe("every route declares its scope", () => {
     expect(calls.length).toBeGreaterThan(40);
   });
 
-  test("each route is public or names a <resource>:<action>:<modifier> scope per method", () => {
+  test("each route names a <resource>:<action>:<modifier> scope per method", () => {
     for (const [file, path, access] of calls) {
-      const ok =
-        access === '"public",' || access === "{" || SCOPE.test(access.replace(/[",]/g, ""));
+      const ok = access === "{" || SCOPE.test(access.replace(/[",]/g, ""));
       expect([file, path, ok]).toEqual([file, path, true]);
     }
   });
@@ -105,6 +104,15 @@ describe("a credential with an author", () => {
   });
 });
 
+describe("the anonymous principal", () => {
+  test("holds the :public scopes and nothing else", () => {
+    expect(missingScope(ANONYMOUS, "health:read:public")).toBeUndefined();
+    expect(missingScope(ANONYMOUS, "session:create:public")).toBeUndefined();
+    for (const scope of SCOPES.filter((s) => !s.endsWith(":public")))
+      expect(missingScope(ANONYMOUS, scope)).toBe(scope);
+  });
+});
+
 describe("the bearer token", () => {
   const token = Redacted.make(TOKEN);
   test("is compared as a whole", () => {
@@ -126,6 +134,11 @@ describe("401 and 403 over HTTP", () => {
   const call = (headers: Record<string, string> = {}, path = "/api/backups") =>
     fetch(new URL(path, server.url), { headers });
 
+  test("public routes need no credential, even a wrong one", async () => {
+    expect((await call({}, "/api/health")).status).toBe(200);
+    expect((await call({ authorization: "Bearer nope" }, "/api/health")).status).toBe(200);
+  });
+
   test("no credential is 401, a wrong one is 401", async () => {
     expect((await call()).status).toBe(401);
     expect((await call({ authorization: "Bearer nope" })).status).toBe(401);
@@ -136,16 +149,11 @@ describe("401 and 403 over HTTP", () => {
     expect((await call({ authorization: `Bearer ${TOKEN}` })).status).not.toBe(403);
   });
 
-  test("every operation of the served description names its scope, but the public ones", async () => {
+  test("every operation of the served description names its scope", async () => {
     const doc = await (await call({}, "/openapi.json")).json();
     for (const [path, ops] of Object.entries<Record<string, any>>(doc.paths))
       for (const [method, op] of Object.entries(ops).filter(([m]) => m !== "parameters")) {
-        const open = path === "/api/session" || JSON.stringify(op.security) === "[{}]";
-        expect([path, method, open || typeof op["x-pad-scope"] === "string"]).toEqual([
-          path,
-          method,
-          true,
-        ]);
+        expect([path, method, typeof op["x-pad-scope"] === "string"]).toEqual([path, method, true]);
       }
     expect(doc.paths["/api/backups"].get["x-pad-scope"]).toBe("backups:read:all");
   });
