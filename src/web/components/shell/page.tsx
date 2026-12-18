@@ -199,7 +199,7 @@ export function PageToolbar({
     <fieldset
       data-slot="pad-page-toolbar"
       className={cn(
-        "flex aligned-column min-w-0 flex-col gap-2 border-b border-border pb-3 max-wide:gap-1.5 max-wide:pb-2",
+        "flex aligned-column min-w-0 flex-col gap-2 border-b border-border pb-3 max-wide:gap-1.5 max-wide:pb-3",
         className,
       )}
       {...props}
