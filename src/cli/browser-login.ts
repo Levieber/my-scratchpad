@@ -5,7 +5,7 @@
 import { randomBytes } from "node:crypto";
 
 import { authorizeUrl, discover, exchangeCode, OAuthRefused, pkce, register } from "@/client/oauth";
-import type { StoredOAuth } from "@/shared/oauth";
+import type { AskedAttribution, StoredOAuth } from "@/shared/oauth";
 
 const WAIT_MS = 5 * 60 * 1000;
 
@@ -18,10 +18,12 @@ const NOT_DONE = page("You can close this tab", "pad was not signed in. Go back 
 
 export type LoginOptions = {
   waitMs?: number;
-  /** The name the approval screen shows, and its writes carry: `pad` unless it is an agent's. */
+  /** The name the approval screen shows: `pad` unless it is an agent's. */
   clientName?: string;
   /** What is asked for: everything `pad` can be given, unless named. */
   scopes?: readonly string[];
+  /** What it asks its writes to be recorded as, which the person can change. */
+  writes?: AskedAttribution;
 };
 
 /**
@@ -31,7 +33,7 @@ export type LoginOptions = {
 export const browserLogin = async (
   url: string,
   show: (authorizeAddress: string) => void,
-  { waitMs = WAIT_MS, clientName, scopes }: LoginOptions = {},
+  { waitMs = WAIT_MS, clientName, scopes, writes }: LoginOptions = {},
 ): Promise<StoredOAuth> => {
   const endpoints = await discover(url);
   const { verifier, challenge } = pkce();
@@ -58,7 +60,7 @@ export const browserLogin = async (
   try {
     const redirectUri = `http://127.0.0.1:${server.port}/callback`;
     const clientId = await register(endpoints, redirectUri, clientName);
-    show(authorizeUrl(endpoints, { clientId, redirectUri, challenge, state, scopes }));
+    show(authorizeUrl(endpoints, { clientId, redirectUri, challenge, state, scopes, writes }));
     const back = await Promise.race([
       arrived,
       new Promise<never>((_, fail) => {

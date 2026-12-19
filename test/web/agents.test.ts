@@ -9,6 +9,8 @@ const entry = (minutes: number, more: Partial<ActivityEntry> = {}): ActivityEntr
   id: ++id,
   created_at: new Date(START + minutes * 60_000).toISOString(),
   author: "ann",
+  client: null,
+  caller: null,
   action: "note.edit",
   target: "plan",
   title: "Plan",
@@ -60,6 +62,8 @@ test("touched names a few things, and counts the rest", () => {
   const of = (...titles: (string | null)[]) =>
     touched({
       author: "ann",
+      client: null,
+      caller: null,
       started_at: "",
       ended_at: "",
       entries: titles.map((title, i) => entry(i, { target: `t${i}`, title })),

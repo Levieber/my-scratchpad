@@ -13,6 +13,8 @@ export function localNote(id: string, fields: Fields): Note {
     ...fields,
     title: fields.title.trim() || deriveTitle(fields.body),
     author: "human",
+    client: "pwa",
+    caller: null,
     created_at: now,
     updated_at: now,
     progress: noteProgress(fields),

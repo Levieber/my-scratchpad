@@ -237,6 +237,23 @@ describe("MCP server", () => {
     }
   });
 
+  test("every write says it came through the MCP server, and from which program", async () => {
+    const codex = await connect("Codex CLI");
+    try {
+      const { data } = await callWith(codex, "scratchpad_create", { body: "# From Codex" });
+      expect(data).toMatchObject({ author: "codex-cli", client: "mcp", caller: "codex-cli" });
+      const found = await callWith(codex, "scratchpad_search", {
+        query: "Codex client:mcp",
+        caller: "codex-cli",
+      });
+      expect(found.data).toContainEqual(
+        expect.objectContaining({ id: data.id, client: "mcp", caller: "codex-cli" }),
+      );
+    } finally {
+      await codex.close();
+    }
+  });
+
   test("files a note under a page and finds it by the page", async () => {
     const page = await call("scratchpad_create", { body: "# MCP project" });
     const sub = await call("scratchpad_create", { body: "under it", parent_id: page.data.id });

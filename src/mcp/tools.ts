@@ -60,12 +60,26 @@ const inputParam = described(
   "Values the formulas read, `name=value` (`usd_brl=5.40`, `limit=usd 10`, `due=2026-12-31`), as a note's `pad-input` blocks hold them",
 );
 
+/** Where a write came from, as a search and the activity log filter by it. */
+const originFilters = {
+  client: Schema.optional(
+    described(
+      Schema.String,
+      "Only what was written through this client: pwa, pad, mcp, or a connected app's name",
+    ),
+  ),
+  caller: Schema.optional(
+    described(Schema.String, "Only what was written by this program, such as claude-code"),
+  ),
+};
+
 /** What narrows a search besides its words: scratchpad_search's and scratchpad_count's. */
 const searchFilters = {
   tags: Schema.optional(described(Schema.Array(Schema.String), "Notes must carry all of these")),
   author: Schema.optional(
     described(Schema.String, "human, agent (anyone who isn't the human), or an author's name"),
   ),
+  ...originFilters,
   parent: Schema.optional(
     described(Schema.String, "Only the notes under this page's id; none for those at the top"),
   ),
@@ -94,7 +108,7 @@ const Search = tool(
     query: Schema.optional(
       described(
         Schema.String,
-        "Full-text search terms; omit to list recent notes. Also takes `author:agent` and `#tag` operators, `#status:*` (any value of a tag prefix), `#a|#b` (either tag), property comparisons `#amount<0`, `#pages>=300`, `#due<2026-12-20`, `#amount<brl-100`, `#due<today`, `#due<=7d` (within a week), magnitude `#abs(amount)>=100` / `#abs(amount)=20` and ranges `#date:this-week` / `this-month` / `last-month` / `this-year`, `in:<page id or title>` (under a page, at any depth) and a leading `-` to exclude (`-#log`, `-author:human`)",
+        "Full-text search terms; omit to list recent notes. Also takes `author:agent`, `client:mcp`, `caller:claude-code` and `#tag` operators, `#status:*` (any value of a tag prefix), `#a|#b` (either tag), property comparisons `#amount<0`, `#pages>=300`, `#due<2026-12-20`, `#amount<brl-100`, `#due<today`, `#due<=7d` (within a week), magnitude `#abs(amount)>=100` / `#abs(amount)=20` and ranges `#date:this-week` / `this-month` / `last-month` / `this-year`, `in:<page id or title>` (under a page, at any depth) and a leading `-` to exclude (`-#log`, `-author:human`)",
       ),
     ),
     ...searchFilters,
@@ -251,7 +265,7 @@ const Replace = tool(
 
 const History = tool(
   "scratchpad_history",
-  "List a note's revisions, newest first: who changed it, when, and how many lines were added/removed. Use scratchpad_diff to see a change, scratchpad_revision to read one whole, or scratchpad_restore_revision to restore it.",
+  "List a note's revisions, newest first: who changed it and through what (`client`, `caller`, when known), when, and how many lines were added/removed. Use scratchpad_diff to see a change, scratchpad_revision to read one whole, or scratchpad_restore_revision to restore it.",
   { id, limit },
 )
   .annotate(Tool.Title, "Note history")
@@ -321,11 +335,12 @@ const Diff = tool(
 
 const Activity = tool(
   "scratchpad_activity",
-  "List writes to the scratchpad (notes, views, shares, pins), newest first: who changed what, when, and whether the user has reviewed it. They come as sessions: one author's writes with no gap over 30 minutes. `limit` and `offset` count writes, so the last session may go on past them.",
+  "List writes to the scratchpad (notes, views, shares, pins), newest first: who changed what, through what (`client`, `caller`, when known), when, and whether the user has reviewed it. They come as sessions: one author's writes from one client and caller with no gap over 30 minutes. `limit` and `offset` count writes, so the last session may go on past them.",
   {
     author: Schema.optional(
       described(Schema.String, "human, agent (anyone who isn't the human), or an author's name"),
     ),
+    ...originFilters,
     since: Schema.optional(
       described(Schema.String, "ISO date-time; entries at or after this time"),
     ),

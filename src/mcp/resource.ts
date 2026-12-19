@@ -9,9 +9,8 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import { ERROR_MESSAGES } from "@/shared/errors";
+import { MCP_PATH } from "@/shared/oauth";
 import type { Scope } from "@/shared/scopes";
-
-export const MCP_PATH = "/mcp";
 
 /**
  * What the tools need between them, asked for by the challenge so a client requests no more:

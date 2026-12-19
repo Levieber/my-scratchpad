@@ -10,6 +10,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 
+import { normalizeAuthor } from "@/shared/author";
 import type { StoredOAuth } from "@/shared/oauth";
 
 import { configFile, optional, port, readJsonFile } from "./env";
@@ -21,6 +22,9 @@ export type ClientFile = {
   oauth?: StoredOAuth;
   /** The scopes the sign-in was asked for: an agent's grant is renewed when they change. */
   scopes?: string[];
+  /** Who an agent's writes are by, and the program it is, as its sign-in was asked for. */
+  author?: string;
+  caller?: string;
 };
 
 const readOAuth = (value: unknown): StoredOAuth | undefined => {
@@ -43,6 +47,8 @@ export const readClientFile = (path: string) =>
       ...(oauth && { oauth }),
       ...(Array.isArray(file["scopes"]) &&
         file["scopes"].every((s) => typeof s === "string") && { scopes: file["scopes"] }),
+      ...(typeof file["author"] === "string" && { author: file["author"] }),
+      ...(typeof file["caller"] === "string" && { caller: file["caller"] }),
     };
   });
 
@@ -70,6 +76,15 @@ export const agentFile = (name: string) =>
     return yield* configFile(join("agents", `${name}.json`));
   });
 
+/** Whose sign-in to use: an agent's own file, by its name, or any file. */
+export type SignIn = { agent: string } | { file: string };
+
+/**
+ * An agent's sign-in, chosen by name. It is never traded for another: without its file there is no
+ * server to ask and nobody to write as, and what is then asked of the API says so instead.
+ */
+export type Profile = { name: string; author: string; caller: string; missing: boolean };
+
 /** Where the API lives and the token to send. Env wins over `pad login`. */
 export class ClientConfig extends Context.Service<
   ClientConfig,
@@ -83,22 +98,34 @@ export class ClientConfig extends Context.Service<
      * from the environment or typed in at login comes first.
      */
     readonly oauth: Option.Option<StoredOAuth>;
+    /** Set when the sign-in is an agent's, chosen by its name. */
+    readonly profile: Option.Option<Profile>;
   }
 >()("pad/ClientConfig") {
   /**
-   * Reading `file` (an agent's grant, which holds no secret in any config or argument) in place of
-   * `pad login`'s. `PAD_TOKEN` and `PAD_URL` still win over what it holds.
+   * The sign-in chosen on the command line, which holds no secret there; else the agent `PAD_AGENT`
+   * names, the file `PAD_TOKEN_FILE` names, or `pad login`'s.
    */
-  static readonly layerAt = (file?: string) => ClientConfig.build(file);
+  static readonly layerAt = (chosen?: SignIn) => ClientConfig.build(chosen);
 
-  /** `pad login`'s file, or the one `PAD_TOKEN_FILE` names. */
   static readonly layer = ClientConfig.build();
 
-  private static build(chosen?: string) {
+  /** The person's own, whichever agent's shell this runs in. */
+  static readonly operator = ClientConfig.build(undefined, false);
+
+  private static build(chosen?: SignIn, readsAgent = true) {
     return Layer.effect(
       ClientConfig,
       Effect.gen(function* () {
-        const named = chosen ?? Option.getOrUndefined(yield* optional("PAD_TOKEN_FILE"));
+        const envAgent = chosen || !readsAgent ? Option.none() : yield* optional("PAD_AGENT");
+        const agent =
+          chosen && "agent" in chosen ? chosen.agent : Option.getOrUndefined(envAgent)?.trim();
+        const named =
+          agent !== undefined
+            ? yield* agentFile(agent)
+            : chosen && "file" in chosen
+              ? chosen.file
+              : Option.getOrUndefined(yield* optional("PAD_TOKEN_FILE"));
         const path = named ?? (yield* configFile("config.json"));
         const file = yield* readClientFile(path);
         const env = yield* Config.all({
@@ -127,6 +154,12 @@ export class ClientConfig extends Context.Service<
           url: effective,
           token: Option.map(token, Redacted.make),
           oauth,
+          profile: Option.map(Option.fromUndefinedOr(agent), (name): Profile => ({
+            name,
+            author: file.author ?? normalizeAuthor(name),
+            caller: file.caller ?? name,
+            missing: file.url === undefined,
+          })),
         };
       }),
     );

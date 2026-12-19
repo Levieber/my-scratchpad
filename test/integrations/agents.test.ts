@@ -115,7 +115,7 @@ describe("what each adapter writes", () => {
     return adapter;
   };
 
-  test("claude-code: `claude mcp add` at user scope, its permissions, and PAD_AUTHOR for `pad`", () => {
+  test("claude-code: `claude mcp add` at user scope, its permissions, and PAD_AGENT for `pad`", () => {
     install("claude-code");
     expect(calls).toContainEqual([
       "claude",
@@ -129,7 +129,7 @@ describe("what each adapter writes", () => {
       ...SERVER.args,
     ]);
     const settings = JSON.parse(read(join(home, ".claude", "settings.json")));
-    expect(settings.env).toEqual({ PAD_AUTHOR: "claude-code" });
+    expect(settings.env).toEqual({ PAD_AGENT: "claude-code" });
     expect(settings.permissions.allow).toContain("mcp__scratchpad__scratchpad_search");
     expect(settings.permissions.allow).toContain("mcp__scratchpad__scratchpad_links");
     expect(settings.permissions.allow).toContain("Bash(pad links:*)");
@@ -138,25 +138,37 @@ describe("what each adapter writes", () => {
     expect(readlinkSync(join(home, ".claude", "skills", "scratchpad"))).toBe(SKILL);
   });
 
+  test("claude-code: the PAD_AUTHOR an earlier install set goes; one of the person's stays", () => {
+    const path = join(home, ".claude", "settings.json");
+    const envAfter = (author: string) => {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, JSON.stringify({ env: { PAD_AUTHOR: author } }));
+      install("claude-code");
+      return JSON.parse(read(path)).env;
+    };
+    expect(envAfter("claude-code")).toEqual({ PAD_AGENT: "claude-code" });
+    expect(envAfter("me")).toEqual({ PAD_AUTHOR: "me", PAD_AGENT: "claude-code" });
+  });
+
   test("claude-code follows CLAUDE_CONFIG_DIR", () => {
     install("claude-code", { CLAUDE_CONFIG_DIR: join(home, "elsewhere") });
     expect(existsSync(join(home, "elsewhere", "settings.json"))).toBe(true);
     expect(existsSync(join(home, ".claude"))).toBe(false);
   });
 
-  test("codex: a TOML table for the server, PAD_AUTHOR for its shell, AGENTS.md, ~/.agents/skills", () => {
+  test("codex: a TOML table for the server, PAD_AGENT for its shell, AGENTS.md, ~/.agents/skills", () => {
     install("codex");
     const config = Bun.TOML.parse(read(join(home, ".codex", "config.toml"))) as {
       mcp_servers: { scratchpad: unknown };
       shell_environment_policy: { set: Record<string, string> };
     };
     expect(config.mcp_servers.scratchpad).toEqual(SERVER);
-    expect(config.shell_environment_policy.set).toEqual({ PAD_AUTHOR: "codex" });
+    expect(config.shell_environment_policy.set).toEqual({ PAD_AGENT: "codex" });
     expect(read(join(home, ".codex", "AGENTS.md"))).toContain("## Scratchpad");
     expect(readlinkSync(join(home, ".agents", "skills", "scratchpad"))).toBe(SKILL);
   });
 
-  test("codex adds PAD_AUTHOR to a [shell_environment_policy.set] table that is already there", () => {
+  test("codex adds PAD_AGENT to a [shell_environment_policy.set] table that is already there", () => {
     const path = join(home, ".codex", "config.toml");
     mkdirSync(dirname(path), { recursive: true });
     const mine = '[shell_environment_policy.set]\nEDITOR = "vim"\n\n[profiles.fast]\nmodel = "x"\n';
@@ -165,7 +177,7 @@ describe("what each adapter writes", () => {
     const config = Bun.TOML.parse(read(path)) as {
       shell_environment_policy: { set: Record<string, string> };
     };
-    expect(config.shell_environment_policy.set).toEqual({ EDITOR: "vim", PAD_AUTHOR: "codex" });
+    expect(config.shell_environment_policy.set).toEqual({ EDITOR: "vim", PAD_AGENT: "codex" });
     uninstallAgent(adapter, context());
     expect(read(path)).toBe(mine);
   });
@@ -175,7 +187,7 @@ describe("what each adapter writes", () => {
     expect(existsSync(join(home, "codex-home", "config.toml"))).toBe(true);
   });
 
-  test("opencode: a local server under mcp.servers, and no PAD_AUTHOR (it has no setting for it)", () => {
+  test("opencode: a local server under mcp.servers, and no PAD_AGENT (it has no setting for it)", () => {
     install("opencode");
     const config = JSON.parse(read(join(home, ".config", "opencode", "opencode.json")));
     expect(config.mcp.servers.scratchpad).toEqual({
@@ -194,7 +206,7 @@ describe("what each adapter writes", () => {
     expect(readlinkSync(join(home, ".gemini", "config", "skills", "scratchpad"))).toBe(SKILL);
   });
 
-  test("no MCP entry sets PAD_AUTHOR: the client's own name is the author", () => {
+  test("no MCP entry sets PAD_AUTHOR: whose sign-in it is says who it writes as", () => {
     for (const adapter of ADAPTERS) installAgent(adapter, context());
     const entries = [
       JSON.parse(read(join(home, ".config", "opencode", "opencode.json"))).mcp.servers.scratchpad,

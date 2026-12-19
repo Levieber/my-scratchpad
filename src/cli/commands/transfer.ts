@@ -6,7 +6,7 @@ import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import { author, parent, space, tag, tz } from "@/cli/flags";
+import { author, caller, client, parent, space, tag, tz } from "@/cli/flags";
 import { out, readText, reported, usage } from "@/cli/root";
 import { exportNotes, importFile } from "@/client/transfer";
 import type { ImportResult, ImportTally } from "@/shared/archive";
@@ -26,6 +26,8 @@ export const exportCmd = Command.make(
     ),
     tag,
     author,
+    client,
+    caller,
     parent,
     space,
     tz,
@@ -44,6 +46,8 @@ export const exportCmd = Command.make(
         q: Option.getOrUndefined(a.query),
         tag: a.tag,
         author: Option.getOrUndefined(a.author),
+        client: Option.getOrUndefined(a.client),
+        caller: Option.getOrUndefined(a.caller),
         parent: Option.getOrUndefined(a.parent),
         space: Option.getOrUndefined(a.space),
         tz: Option.getOrUndefined(a.tz) || timeZoneFor(Option.getOrElse(a.query, () => "")),

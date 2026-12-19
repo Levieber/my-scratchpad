@@ -43,12 +43,32 @@ const approve = async (address: string) => {
 };
 
 describe("an agent's grant on a real server", () => {
+  test("one sign-in serves its MCP server and its pad, each write saying which", async () => {
+    const path = join(dir, "claude-code.json");
+    const ways = realWays((address) => void approve(address));
+    const writes = { author: "claude", caller: "claude-code" };
+    const options = { name: "claude-code", path, url: server.url.origin, scopes: scopesFor([]) };
+    await ensureGrant({ ...options, writes }, ways);
+
+    const made = (client: "mcp" | "pad") =>
+      Effect.runPromise(
+        Effect.provide(
+          Effect.flatMap(Client, (c) => c.create({ body: `from ${client}` })),
+          Client.layer(client, "someone", ClientConfig.layerAt({ file: path })),
+        ),
+      );
+    expect(await made("mcp")).toMatchObject({ ...writes, client: "mcp" });
+    expect(await made("pad")).toMatchObject({ ...writes, client: "pad" });
+  });
+
   test("reads and writes as the agent, and is refused a delete naming the scope", async () => {
     const path = join(dir, "codex.json");
     const ways = realWays((address) => void approve(address));
-    await ensureGrant({ name: "codex", path, url: server.url.origin, scopes: scopesFor([]) }, ways);
+    const writes = { author: "codex", caller: "codex-cli" };
+    const options = { name: "codex", path, url: server.url.origin, scopes: scopesFor([]) };
+    await ensureGrant({ ...options, writes }, ways);
 
-    const layer = Client.layer("agent", ClientConfig.layerAt(path));
+    const layer = Client.layer("mcp", "agent", ClientConfig.layerAt({ file: path }));
     const use = <A>(call: (client: Client["Service"]) => Effect.Effect<A, ApiError>) =>
       Effect.runPromise(Effect.provide(Effect.flatMap(Client, call), layer));
 

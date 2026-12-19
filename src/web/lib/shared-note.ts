@@ -55,6 +55,8 @@ export const sharedListed = (notes: readonly SharedListedNote[]): Listed => ({
     ...n,
     id: path,
     author: "",
+    client: null,
+    caller: null,
     created_at: n.updated_at,
     parent_id: null,
     subpages: 0,

@@ -1,4 +1,5 @@
 // How `pad` prints a note for a person. Pure, so it can be tested without a terminal.
+import { type Origin, originWords } from "@/shared/author";
 import type { FullRevision, Note, NoteDiff, Space } from "@/shared/domain";
 
 const ago = (iso: string) => {
@@ -7,6 +8,12 @@ const ago = (iso: string) => {
   if (s < 3600) return `${Math.floor(s / 60)}m`;
   if (s < 86400) return `${Math.floor(s / 3600)}h`;
   return `${Math.floor(s / 86400)}d`;
+};
+
+/** Who wrote something and, when it is known, through what: `claude (mcp · claude-code)`. */
+export const writer = ({ author, ...from }: Partial<Origin> & { author: string }) => {
+  const origin = originWords(from);
+  return origin ? `${author} (${origin})` : author;
 };
 
 const done = (n: Note) => (n.progress.total ? ` ${n.progress.done}/${n.progress.total}` : "");
@@ -20,13 +27,13 @@ export const line = (n: Note) =>
 
 /** A note with its header and body, for reading. */
 export const full = (n: Note) =>
-  `${n.title}\nid: ${n.id}${n.parent_id ? ` · under ${n.parent_id}` : ""} · by ${n.author} · updated ${n.updated_at}${
+  `${n.title}\nid: ${n.id}${n.parent_id ? ` · under ${n.parent_id}` : ""} · by ${writer(n)} · updated ${n.updated_at}${
     n.tags.length ? " · #" + n.tags.join(" #") : ""
   }\n\n${n.body}`;
 
 /** One past revision with its header and body, for reading. */
 export const fullRevision = (r: FullRevision) =>
-  `${r.title}\nid: ${r.note_id} · rev ${r.id} · by ${r.author} · ${r.updated_at}${r.tags.length ? " · #" + r.tags.join(" #") : ""}\n\n${r.body}`;
+  `${r.title}\nid: ${r.note_id} · rev ${r.id} · by ${writer(r)} · ${r.updated_at}${r.tags.length ? " · #" + r.tags.join(" #") : ""}\n\n${r.body}`;
 
 /** What changed between two revisions: its fields, then its text. */
 export const diffLines = (d: NoteDiff) =>

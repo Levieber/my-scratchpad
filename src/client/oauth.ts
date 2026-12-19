@@ -4,7 +4,7 @@
 // in the CLI and in the MCP server, and none of it needs the API's own client.
 import { createHash, randomBytes } from "node:crypto";
 
-import { GRANTABLE_SCOPES, type StoredOAuth } from "@/shared/oauth";
+import { type AskedAttribution, GRANTABLE_SCOPES, HINTS, type StoredOAuth } from "@/shared/oauth";
 
 export type Endpoints = {
   authorization_endpoint: string;
@@ -101,9 +101,11 @@ export const authorizeUrl = (
     challenge: string;
     state: string;
     scopes?: readonly string[] | undefined;
+    writes?: AskedAttribution | undefined;
   },
 ) => {
   const url = new URL(endpoints.authorization_endpoint);
+  const { author, caller, clients } = params.writes ?? {};
   url.search = new URLSearchParams({
     response_type: "code",
     client_id: params.clientId,
@@ -112,6 +114,9 @@ export const authorizeUrl = (
     code_challenge_method: "S256",
     state: params.state,
     scope: (params.scopes ?? GRANTABLE_SCOPES).join(" "),
+    ...(author && { [HINTS.author]: author }),
+    ...(caller && { [HINTS.caller]: caller }),
+    ...(clients && { [HINTS.clients]: clients.join(" ") }),
   }).toString();
   return url.toString();
 };

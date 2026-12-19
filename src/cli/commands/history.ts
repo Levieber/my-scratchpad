@@ -7,7 +7,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import { id, ifMatch, limit, tz } from "@/cli/flags";
-import { diffLines, line } from "@/cli/format";
+import { diffLines, writer, line } from "@/cli/format";
 import { out, reported, usage } from "@/cli/root";
 import { Client } from "@/client/client";
 import { deviceTimeZone } from "@/shared/properties";
@@ -55,7 +55,7 @@ export const history = Command.make(
         revs
           .map(
             (r) =>
-              `${String(r.id).padStart(6)}  ${r.updated_at}  +${r.added} -${r.removed}  ${r.author}  ${r.title}`,
+              `${String(r.id).padStart(6)}  ${r.updated_at}  +${r.added} -${r.removed}  ${writer(r)}  ${r.title}`,
           )
           .join("\n"),
       );

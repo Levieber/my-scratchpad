@@ -3,9 +3,9 @@ import { describe, expect, test } from "bun:test";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 
-import { signInFile } from "@/mcp/args";
+import { signInNamed } from "@/mcp/args";
 
-const run = (...argv: string[]) => Effect.runPromiseExit(signInFile(argv));
+const run = (...argv: string[]) => Effect.runPromiseExit(signInNamed(argv));
 
 describe("which sign-in the stdio server uses", () => {
   test("pad login's own when told nothing", async () => {
@@ -13,12 +13,11 @@ describe("which sign-in the stdio server uses", () => {
   });
 
   test("--token-file names the file", async () => {
-    expect(await run("--token-file", "/x/y.json")).toEqual(Exit.succeed("/x/y.json"));
+    expect(await run("--token-file", "/x/y.json")).toEqual(Exit.succeed({ file: "/x/y.json" }));
   });
 
-  test("--agent names the agent's file under the config folder", async () => {
-    const exit = await run("--agent", "codex");
-    expect(Exit.isSuccess(exit) && exit.value).toEndWith("/scratchpad/agents/codex.json");
+  test("--agent names the agent", async () => {
+    expect(await run("--agent", "codex")).toEqual(Exit.succeed({ agent: "codex" }));
   });
 
   test("a name that could leave the folder, or both flags, are refused", async () => {

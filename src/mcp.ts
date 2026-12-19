@@ -12,7 +12,7 @@ import * as Option from "effect/Option";
 import { Client } from "@/client/client";
 import { ClientConfig } from "@/config/client";
 import { optional } from "@/config/env";
-import { signInFile } from "@/mcp/args";
+import { signInNamed } from "@/mcp/args";
 import { authorMiddleware } from "@/mcp/author";
 import { Handlers } from "@/mcp/handlers";
 import { Server } from "@/mcp/server";
@@ -22,7 +22,9 @@ import { Notes } from "@/mcp/tools";
 const Author = Layer.unwrap(
   Effect.gen(function* () {
     const fixed = yield* optional("PAD_AUTHOR");
+    const { profile } = yield* ClientConfig;
     return authorMiddleware(
+      Option.getOrUndefined(profile),
       Option.getOrUndefined(fixed),
       ({ requestContext }) => requestContext.clientInfo?.name,
     );
@@ -48,13 +50,13 @@ const stdinClosed = Effect.callback<void>((resume) => {
 // An agent's own sign-in when its entry says `--agent <name>` (or `--token-file <path>`): the
 // secret is in a private file, not in the agent's config or this process's arguments.
 const config = Layer.unwrap(
-  Effect.map(Effect.orDie(signInFile(process.argv.slice(2))), (file) => ClientConfig.layerAt(file)),
+  Effect.map(Effect.orDie(signInNamed(process.argv.slice(2))), ClientConfig.layerAt),
 );
 
 const mcpLayer = McpServer.toolkit(Notes).pipe(
   Layer.provide([Handlers, Author]),
   // Its own author is the fallback: Author sets each call's.
-  Layer.provide([Client.layer("agent", config), Server]),
+  Layer.provide([Client.layer("mcp", "agent", config), Server]),
   Layer.provide([config, BunStdio.layer]),
   // stdout is the protocol; anything logged goes to stderr.
   Layer.provide(Layer.succeed(Logger.LogToStderr, true)),

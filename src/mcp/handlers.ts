@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import { ApiError, Client } from "@/client/client";
 import { submitForm } from "@/client/forms";
 import { sessionsOf } from "@/shared/activity";
+import type { Origin } from "@/shared/author";
 import type { ListedNote } from "@/shared/domain";
 import { sameTitle } from "@/shared/links";
 import { revisionContent } from "@/shared/revisions";
@@ -24,9 +25,16 @@ const summary = (n: ListedNote) => ({
   ...(n.space_id && { space_id: n.space_id }),
   ...(n.subpages > 0 && { subpages: n.subpages }),
   ...(n.computed && { computed: n.computed }),
-  author: n.author,
+  ...knownOrigin({ author: n.author, client: n.client, caller: n.caller }),
   updated_at: n.updated_at,
   preview: n.body.length > 200 ? n.body.slice(0, 200) + "…" : n.body,
+});
+
+/** The same, without a client or caller that isn't known: most of an old log names neither. */
+const knownOrigin = <T extends Partial<Origin>>({ client, caller, ...rest }: T) => ({
+  ...rest,
+  ...(client && { client }),
+  ...(caller && { caller }),
 });
 
 /** The view of that name (case and outer spaces aside) in a list, or a 404 naming the tool that lists them. */
@@ -51,6 +59,8 @@ export const Handlers = Notes.toLayer(
         query,
         tags,
         author,
+        client: from,
+        caller,
         parent,
         space,
         pages,
@@ -67,6 +77,8 @@ export const Handlers = Notes.toLayer(
             q: query,
             tag: tags,
             author,
+            client: from,
+            caller,
             parent,
             space,
             pages,
@@ -80,8 +92,8 @@ export const Handlers = Notes.toLayer(
           }),
           (notes) => notes.map(summary),
         ),
-      scratchpad_count: ({ query, tags, author, parent, space, pages, records, tz }) =>
-        client.count({ q: query, tag: tags, author, parent, space, pages, records, tz }),
+      scratchpad_count: ({ query, tags, ...filters }) =>
+        client.count({ q: query, tag: tags, ...filters }),
       scratchpad_totals: ({ query, total, group, tz, formula, input, sort }) =>
         client.totals({ q: query, total, group, tz, formula, input, sort }),
       scratchpad_get: ({ id }) => client.get(id),
@@ -112,7 +124,8 @@ export const Handlers = Notes.toLayer(
           : client.update(id, patch, { ifMatch: if_match, ...byId }),
       scratchpad_replace: ({ id, edits, if_match }) =>
         client.replace(id, edits, { ifMatch: if_match, ...byId }),
-      scratchpad_history: ({ id, limit }) => client.revisions(id, { limit: limit ?? 20 }),
+      scratchpad_history: ({ id, limit }) =>
+        Effect.map(client.revisions(id, { limit: limit ?? 20 }), (revs) => revs.map(knownOrigin)),
       scratchpad_property_history: ({ id, name, limit, ...q }) =>
         client.propertyHistory(id, name, { ...q, limit: limit ?? 20 }),
       scratchpad_revision: ({ id, rev }) => client.revision(id, rev),
@@ -121,10 +134,12 @@ export const Handlers = Notes.toLayer(
           client.update(id, revisionContent(r), { ifMatch: if_match }),
         ),
       scratchpad_diff: ({ id, ...q }) => client.diff(id, q),
-      scratchpad_activity: ({ author, since, target, reviewed, limit, offset }) =>
-        Effect.map(
-          client.activity({ author, since, target, reviewed, limit: limit ?? 20, offset }),
-          sessionsOf,
+      scratchpad_activity: ({ limit, ...filters }) =>
+        Effect.map(client.activity({ ...filters, limit: limit ?? 20 }), (entries) =>
+          sessionsOf(entries).map((session) => ({
+            ...knownOrigin(session),
+            entries: session.entries.map(knownOrigin),
+          })),
         ),
       scratchpad_delete: ({ id, if_match }) =>
         Effect.as(client.delete(id, { ifMatch: if_match }), {

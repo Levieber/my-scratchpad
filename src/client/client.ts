@@ -40,6 +40,7 @@ import type {
 import { readError } from "@/shared/errors";
 import type { NamedPages } from "@/shared/forms";
 import type { TotalsAnswer } from "@/shared/formula";
+import type { AGENT_CLIENTS } from "@/shared/oauth";
 import type { PropertyUse } from "@/shared/properties";
 import type { Edit } from "@/shared/replace";
 import type { Trash } from "@/shared/trash";
@@ -52,6 +53,10 @@ export type ListParams = {
   q?: string | undefined;
   /** `human`, `agent` (anyone else), or an author's name. */
   author?: string | undefined;
+  /** Only the notes created through this client (`pwa`, `pad`, `mcp`, …). */
+  client?: string | undefined;
+  /** Only the notes created by this program (`claude-code`, …). */
+  caller?: string | undefined;
   /** Notes must carry every one of these. */
   tag?: readonly string[] | undefined;
   /** Only the notes under this page; `none` for those at the top. */
@@ -107,6 +112,9 @@ export type HistoryParams = {
 export type ActivityParams = {
   /** `human`, `agent` (anyone else), or an author's name. */
   author?: string | undefined;
+  /** Only the writes made through this client, or by this program. */
+  client?: string | undefined;
+  caller?: string | undefined;
   /** ISO date-time; entries at or after this time. */
   since?: string | undefined;
   /** Only entries for this note or view id. */
@@ -134,11 +142,14 @@ const ARCHIVE_TIMEOUT: Duration.Input = "10 minutes";
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
+/** Who a request writes as, and the program driving this client when it isn't the person. */
+export type Writer = { author: string; caller?: string | null | undefined };
+
 /**
- * Who a request writes as, when not the client's own author: the MCP server serves many agents with
+ * Who a request writes as, when not the Client's own writer: the MCP server serves many agents with
  * one Client, and sets this per tool call to the agent calling.
  */
-export const WritingAs = Context.Reference<string | undefined>("pad/Client/WritingAs", {
+export const WritingAs = Context.Reference<Writer | undefined>("pad/Client/WritingAs", {
   defaultValue: () => undefined,
 });
 
@@ -174,21 +185,34 @@ const linkIds = ({ links }: LinkIds = {}) => (links ? `?links=${links}` : "");
 const ifMatching = ({ ifMatch }: IfMatch = {}): Record<string, string> =>
   ifMatch ? { "if-match": ifMatchHeader(ifMatch) } : {};
 
+/** Which of the scratchpad's own clients this is, as the API records it. */
+type OwnClient = (typeof AGENT_CLIENTS)[number];
+
 const make = Effect.fnUntraced(function* ({
   url,
   author,
+  caller: program,
+  client,
   token,
   renew,
+  signIn = "pad login <url>",
+  refusal,
   timeout,
 }: {
   url: string;
   author: string;
+  caller?: string | undefined;
+  client?: OwnClient | undefined;
   token: Option.Option<Redacted.Redacted>;
   /**
    * For a browser sign-in, whose access token lasts an hour: new tokens when the server refuses
    * these, or none when the sign-in is over. The request is then sent once more.
    */
   renew?: (() => Promise<Option.Option<Redacted.Redacted>>) | undefined;
+  /** The command that signs in again, for the message that the sign-in is over. */
+  signIn?: string | undefined;
+  /** Why nothing can be asked of the API: every request then fails with it, sent nowhere. */
+  refusal?: string | undefined;
   timeout?: Duration.Input | undefined;
 }) {
   let bearer = token;
@@ -215,12 +239,18 @@ const make = Effect.fnUntraced(function* ({
         ? ""
         : " The change may or may not have been made: check before repeating it.";
     return Effect.gen(function* () {
-      const writer = (yield* WritingAs) ?? author;
+      if (refusal !== undefined) return yield* new ApiError({ status: 0, message: refusal });
+      const writer: Writer = (yield* WritingAs) ?? { author, caller: program };
+      const writes = {
+        "x-pad-author": writer.author,
+        ...(client && { "x-pad-client": client }),
+        ...(writer.caller && { "x-pad-caller": writer.caller }),
+      };
       const caller = yield* CallerToken;
       const send = (with_: Option.Option<Redacted.Redacted>) => {
         let request = HttpClientRequest.make(method)(url + path).pipe(
           HttpClientRequest.setHeaders(headers),
-          HttpClientRequest.setHeader("x-pad-author", writer),
+          HttpClientRequest.setHeaders(writes),
         );
         if (Option.isSome(with_))
           request = HttpClientRequest.bearerToken(request, Redacted.value(with_.value));
@@ -241,7 +271,7 @@ const make = Effect.fnUntraced(function* ({
         if (Option.isNone(next))
           return yield* new ApiError({
             status: 401,
-            message: "Signed out: run `pad login <url>` to sign in again.",
+            message: `Signed out: run \`${signIn}\` to sign in again.`,
             code: "unauthorized",
           });
         bearer = next;
@@ -426,6 +456,7 @@ export class Client extends Context.Service<Client, Effect.Success<ReturnType<ty
   static readonly layerWith = (options: {
     url: string;
     author: string;
+    client?: OwnClient;
     token?: Option.Option<Redacted.Redacted>;
     renew?: () => Promise<Option.Option<Redacted.Redacted>>;
     /** In place of each request's own limit. */
@@ -435,13 +466,28 @@ export class Client extends Context.Service<Client, Effect.Success<ReturnType<ty
       Layer.provide(FetchHttpClient.layer),
     );
 
-  /** Against the configured server (env, then `pad login`), writing as `author`. */
-  static readonly layer = (author: string, config = ClientConfig.layer) =>
+  /**
+   * Against the configured server, as one of the scratchpad's own clients: writing as the agent
+   * whose sign-in it is, else as `author`.
+   */
+  static readonly layer = (client: OwnClient, author: string, config = ClientConfig.layer) =>
     Layer.effect(
       Client,
       Effect.gen(function* () {
-        const { url, token, oauth, path } = yield* ClientConfig;
-        if (Option.isNone(oauth)) return yield* make({ url, author, token });
+        const { url, token, oauth, path, profile: chosen } = yield* ClientConfig;
+        const profile = Option.getOrUndefined(chosen);
+        const setup = profile && `bun run setup --agent ${profile.name}`;
+        const base = {
+          url,
+          client,
+          author: profile?.author ?? author,
+          caller: profile?.caller,
+          signIn: setup,
+          ...(profile?.missing && {
+            refusal: `No sign-in for the agent "${profile.name}" (${path}): make it with \`${setup}\` in the scratchpad's repository.`,
+          }),
+        };
+        if (Option.isNone(oauth)) return yield* make({ ...base, token });
         // A browser sign-in: its access token is replaced when the server refuses it, from the
         // refresh token, which is whatever the file holds at that moment.
         let held = oauth.value.refresh_token;
@@ -452,8 +498,7 @@ export class Client extends Context.Service<Client, Effect.Success<ReturnType<ty
           return Option.some(Redacted.make(next.access_token));
         };
         return yield* make({
-          url,
-          author,
+          ...base,
           token: Option.some(Redacted.make(oauth.value.access_token)),
           renew,
         });

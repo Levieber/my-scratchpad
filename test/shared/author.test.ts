@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { normalizeAuthor } from "@/shared/author";
+import { authorNames, normalizeAuthor, normalizeName, originWords } from "@/shared/author";
 
 describe("normalizeAuthor", () => {
   test("lowercases and turns each run of other characters into one dash", () => {
@@ -23,5 +23,30 @@ describe("normalizeAuthor", () => {
 
   test("a client can't pass itself off as the person", () => {
     expect(normalizeAuthor("Human")).toBe("agent");
+  });
+});
+
+describe("a client's or caller's name", () => {
+  test("is shaped as an author's, and is none rather than a stand-in", () => {
+    expect(normalizeName("Claude Code")).toBe("claude-code");
+    expect(normalizeName("claude.ai")).toBe("claude-ai");
+    for (const name of [undefined, "", "  ", "✨"]) expect(normalizeName(name)).toBeNull();
+  });
+
+  test("reads as one line, saying only what is known", () => {
+    expect(originWords({ client: "mcp", caller: "claude-code" })).toBe("mcp · claude-code");
+    expect(originWords({ client: "pwa", caller: null })).toBe("pwa");
+    expect(originWords({ client: null, caller: "cron" })).toBe("cron");
+    expect(originWords({ client: null, caller: null })).toBe("");
+    // A server from before they were recorded sends neither.
+    expect(originWords({})).toBe("");
+  });
+});
+
+describe("the names an author is searched by", () => {
+  test("claude's earlier ones too; anyone else's, their own", () => {
+    expect(authorNames("Claude")).toEqual(["claude", "claude-code", "claude-ai"]);
+    expect(authorNames("claude-code")).toEqual(["claude-code"]);
+    expect(authorNames("constructor")).toEqual(["constructor"]);
   });
 });

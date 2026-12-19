@@ -12,6 +12,8 @@ describe("withPending", () => {
     ...fields({ title: "Listed", body: "old" }),
     id: "listed-1",
     author: "claude-code",
+    client: null,
+    caller: null,
     created_at: "t0",
     updated_at: "t1",
     progress: { done: 0, total: 0 },

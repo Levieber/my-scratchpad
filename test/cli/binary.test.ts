@@ -722,6 +722,8 @@ describe("compiled pad", () => {
     ) as Note;
     const revs = JSON.parse((await run(["history", created.id, "--json"])).out) as { id: number }[];
     expect(revs.length).toBe(2);
+    expect(second).toMatchObject({ author: "human", client: "pad", caller: null });
+    expect((await run(["history", created.id])).out).toContain("  other-author (pad)  Rev Two");
     const firstRev = String(revs[1]!.id);
 
     const shown = await run(["show", created.id, "--rev", firstRev]);
@@ -835,7 +837,11 @@ describe("compiled pad", () => {
         ],
       },
     ]);
-    expect(text.out.split("\n")[0]).toContain("cli-agent · 2 changes");
+    expect(text.out.split("\n")[0]).toContain("cli-agent (pad) · 2 changes");
+
+    const ofPad = await run(["activity", "--target", id, "--client", "pad", "--count"]);
+    const ofMcp = await run(["activity", "--target", id, "--client", "mcp", "--count"]);
+    expect([ofPad.out, ofMcp.out]).toEqual(["2", "0"]);
 
     const reviewed = await run(["activity", "--target", id, "--reviewed"]);
     expect([reviewed.code, reviewed.out]).toEqual([0, "(no activity)"]);

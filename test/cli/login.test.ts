@@ -1,7 +1,7 @@
 // `pad login`: signing in through the browser (a loopback redirect with PKCE), keeping the sign-in
 // alive from its refresh token, and the token that is still given on stdin.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -105,6 +105,8 @@ describe("pad login", () => {
     const params = new URL(address).searchParams;
     expect(params.get("code_challenge_method")).toBe("S256");
     expect(params.get("redirect_uri")).toStartWith("http://127.0.0.1:");
+    // It is the person at the keyboard: the consent screen starts from that.
+    expect(params.get("pad_author")).toBe("human");
     // The access token is an OAuth token, never the server's.
     const file = JSON.parse(readFileSync(configOf(xdg), "utf8"));
     expect(file.token).toBeUndefined();
@@ -162,6 +164,62 @@ describe("pad login", () => {
     await login(xdg);
     const status = await run(["status", "--json"], xdg, "", { PAD_TOKEN: TOKEN });
     expect(JSON.parse(status.out)).toMatchObject({ auth: "token" });
+  });
+});
+
+describe("an agent's own sign-in", () => {
+  const agent = async () => {
+    const xdg = home();
+    await login(xdg);
+    const { url, oauth } = JSON.parse(readFileSync(configOf(xdg), "utf8"));
+    const path = join(xdg, "scratchpad", "agents", "codex.json");
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, JSON.stringify({ url, oauth, author: "codex", caller: "codex-cli" }));
+    return { xdg, path };
+  };
+
+  test("--agent, before or after the command, and PAD_AGENT choose it", async () => {
+    const { xdg, path } = await agent();
+    const ways: [string[], Record<string, string>][] = [
+      [["--agent", "codex", "status", "--json"], {}],
+      [["status", "--agent", "codex", "--json"], {}],
+      [["status", "--json"], { PAD_AGENT: "codex" }],
+    ];
+    for (const [args, env] of ways)
+      expect(JSON.parse((await run(args, xdg, "", env)).out)).toMatchObject({
+        agent: "codex",
+        author: "codex",
+        caller: "codex-cli",
+        config: path,
+        reachable: true,
+      });
+    expect(JSON.parse((await run(["status", "--json"], xdg)).out)).toMatchObject({
+      agent: null,
+      author: "human",
+    });
+  });
+
+  test("without one, nothing is asked as anybody else", async () => {
+    const { xdg } = await agent();
+    for (const [args, env] of [
+      [["ls", "--agent", "opencode"], {}],
+      [["ls"], { PAD_AGENT: "opencode", PAD_TOKEN: TOKEN }],
+    ] as [string[], Record<string, string>][]) {
+      const { code, err } = await run(args, xdg, "", env);
+      expect([code, err]).toEqual([1, expect.stringContaining("bun run setup --agent opencode")]);
+    }
+    const { code, err } = await run(["ls", "--agent", "../config"], xdg);
+    expect([code !== 0, err]).toEqual([true, expect.stringContaining("not an agent name")]);
+  });
+
+  test("pad login and pad logout leave it alone", async () => {
+    const { xdg, path } = await agent();
+    const before = readFileSync(path, "utf8");
+    for (const command of [["login", server.url.origin], ["logout"]]) {
+      const { code, err } = await run(command, xdg, "", { PAD_AGENT: "codex" });
+      expect([code, err]).toEqual([1, expect.stringContaining("your own sign-in")]);
+    }
+    expect(readFileSync(path, "utf8")).toBe(before);
   });
 });
 

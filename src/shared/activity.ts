@@ -3,6 +3,7 @@ import { activity as words } from "@/shared/i18n/en/activity";
 // The activity log: every write to the scratchpad, recorded with who made it, when, what it
 // touched, and what undoing it needs; how its entries group into sessions and what each is called.
 // Pure, safe for the PWA too.
+import { type Origin, originOf } from "./author";
 import type { LinkedNote, NoteDiff } from "./domain";
 
 type Words = typeof words;
@@ -49,10 +50,10 @@ export type ActivityDetail = {
 };
 
 /** One entry of the activity log (`GET /api/activity`). */
-export type ActivityEntry = {
+export type ActivityEntry = Origin & {
   id: number;
   created_at: string;
-  /** Who made the write (`X-Pad-Author`, default `human`). */
+  /** Who made the write. */
   author: string;
   action: ActivityAction;
   /** The note's or view's id. */
@@ -112,8 +113,8 @@ export const isAgent = (author: string) => author !== "human" && author !== SERV
 /** Two of an author's changes further apart than this are in two sessions. */
 export const SESSION_GAP_MS = 30 * 60_000;
 
-/** One author's changes made together, newest first. */
-export type ActivitySession = {
+/** One author's changes made together from one place, newest first. */
+export type ActivitySession = Origin & {
   author: string;
   /** When its first change was made. */
   started_at: string;
@@ -123,8 +124,8 @@ export type ActivitySession = {
 };
 
 /**
- * Entries as sessions, the latest first: one author's, with no gap over SESSION_GAP_MS. Each
- * author's are apart, however their changes interleave.
+ * Entries as sessions, the latest first: one author's through one client and caller, with no gap
+ * over SESSION_GAP_MS. Each is apart, however their changes interleave.
  */
 export function sessionsOf(entries: readonly ActivityEntry[]): ActivitySession[] {
   const newestFirst = [...new Map(entries.map((e) => [e.id, e])).values()].toSorted(
@@ -133,7 +134,9 @@ export function sessionsOf(entries: readonly ActivityEntry[]): ActivitySession[]
   const sessions: ActivitySession[] = [];
   const latest = new Map<string, ActivitySession>();
   for (const e of newestFirst) {
-    const open = latest.get(e.author);
+    const from = originOf(e);
+    const key = JSON.stringify([e.author, from.client, from.caller]);
+    const open = latest.get(key);
     if (open && Date.parse(open.started_at) - Date.parse(e.created_at) <= SESSION_GAP_MS) {
       open.entries.push(e);
       open.started_at = e.created_at;
@@ -141,12 +144,13 @@ export function sessionsOf(entries: readonly ActivityEntry[]): ActivitySession[]
     }
     const session = {
       author: e.author,
+      ...from,
       started_at: e.created_at,
       ended_at: e.created_at,
       entries: [e],
     };
     sessions.push(session);
-    latest.set(e.author, session);
+    latest.set(key, session);
   }
   return sessions;
 }

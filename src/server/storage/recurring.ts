@@ -13,6 +13,7 @@ import { renderTemplate } from "@/shared/templates";
 
 import { RecurringNotFound, RecurringTargetMissing } from "./errors";
 import type { makeNotes } from "./notes";
+import { byServer } from "./origin";
 import { run } from "./sql";
 import type { makeTemplates } from "./templates";
 
@@ -132,9 +133,11 @@ export const makeRecurring = (
         }),
         ...(stampsDate ? [`date:${rule.next}`] : []),
       ];
-      const made = yield* notes.create(
-        { title: rendered.title, body: rendered.body, tags, parent_id: target?.id ?? null },
-        SCHEDULE_AUTHOR,
+      const made = yield* byServer(
+        notes.create(
+          { title: rendered.title, body: rendered.body, tags, parent_id: target?.id ?? null },
+          SCHEDULE_AUTHOR,
+        ),
       );
       yield* notes.update(rule.note.id, { tags: advance(rule) }, templateAuthor, undefined, {
         fold: false,
@@ -162,7 +165,7 @@ export const makeRecurring = (
           );
           return undefined;
         }
-        return yield* make(rule, target, SCHEDULE_AUTHOR);
+        return yield* byServer(make(rule, target, SCHEDULE_AUTHOR));
       }).pipe(sql.withTransaction),
     );
 

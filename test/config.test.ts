@@ -159,11 +159,49 @@ describe("client config", () => {
         Effect.gen(function* () {
           return yield* ClientConfig;
         }).pipe(
-          Effect.provide(ClientConfig.layerAt(own)),
+          Effect.provide(ClientConfig.layerAt({ file: own })),
           Effect.provide(ConfigProvider.layer(env({ XDG_CONFIG_HOME: dir }))),
         ),
       );
       expect(Option.map(viaLayer.token, Redacted.value)).toEqual(Option.some("narrow"));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("PAD_AGENT reads the agent's own sign-in, and no other when it has none", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "pad-config-"));
+    try {
+      mkdirSync(join(dir, "scratchpad", "agents"), { recursive: true });
+      const keep = (name: string, file: object) =>
+        writeFileSync(join(dir, "scratchpad", name), JSON.stringify(file));
+      keep("config.json", { url: "https://pad.example", token: "operator" });
+      keep("agents/claude-code.json", {
+        url: "https://agent.example",
+        token: "narrow",
+        author: "claude",
+        caller: "claude-code",
+      });
+      const operators = { XDG_CONFIG_HOME: dir, PAD_TOKEN: "operator", PAD_URL: "http://x:1" };
+      const agent = await load({ ...operators, PAD_AGENT: "claude-code", PAD_TOKEN_FILE: "/x" });
+      expect([agent.url, Option.map(agent.token, Redacted.value)]).toEqual([
+        "https://agent.example",
+        Option.some("narrow"),
+      ]);
+      expect(Option.getOrNull(agent.profile)).toEqual({
+        name: "claude-code",
+        author: "claude",
+        caller: "claude-code",
+        missing: false,
+      });
+
+      // Never the person's, whatever else is at hand.
+      const none = await load({ ...operators, PAD_AGENT: "codex" });
+      expect(Option.isNone(none.token)).toBe(true);
+      expect(Option.getOrNull(none.profile)).toMatchObject({ name: "codex", missing: true });
+
+      const person = await load({ XDG_CONFIG_HOME: dir });
+      expect(Option.isNone(person.profile)).toBe(true);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -1,5 +1,6 @@
 // How a property changed over a note's revisions, read from their tags alone: the API, a shared
 // page and every client show the same rows.
+import { authorNames } from "./author";
 import type { PropertyChange } from "./domain";
 import { decimalOf, minorOf } from "./formula";
 import { dayIn, rawValue, readValue } from "./properties";
@@ -97,14 +98,14 @@ export function selectChanges(
     limit: number;
   },
 ): PropertyChange[] {
-  // As the other author filters read a name: in any case.
-  const wanted = author?.toLowerCase();
+  // As the other author filters read a name: in any case, with its earlier ones.
+  const wanted = author === undefined ? undefined : authorNames(author);
   const rows = changes
     .filter(
       (c) =>
         (since === undefined || c.date >= since) &&
         (until === undefined || c.date <= until) &&
-        (wanted === undefined || c.author.toLowerCase() === wanted),
+        (wanted === undefined || wanted.includes(c.author.toLowerCase())),
     )
     .toSorted((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.revision - b.revision));
   return (order === "desc" ? rows.toReversed() : rows).slice(0, limit);

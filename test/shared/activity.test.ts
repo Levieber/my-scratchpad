@@ -28,6 +28,8 @@ const entry = (id: number, author: string, minutes: number, more = {}): Activity
   title: "Plan",
   detail: null,
   reviewed_at: null,
+  client: null,
+  caller: null,
   ...more,
 });
 
@@ -48,6 +50,23 @@ describe("sessionsOf", () => {
   test("two agents at once are two sessions, whatever order their changes come in", () => {
     const entries = [entry(2, "codex", 5), entry(1, "claude", 0), entry(3, "claude", 10)];
     expect(ids(entries)).toEqual([[3, 1], [2]]);
+  });
+
+  test("one agent's changes from two clients, or two callers, are apart, each saying which", () => {
+    const entries = [
+      entry(1, "claude", 0, { client: "mcp", caller: "claude-code" }),
+      entry(2, "claude", 1, { client: "pad", caller: "claude-code" }),
+      entry(3, "claude", 2, { client: "mcp", caller: "claude-ai" }),
+      entry(4, "claude", 3, { client: "mcp", caller: "claude-code" }),
+      entry(5, "claude", 4),
+    ];
+    expect(ids(entries)).toEqual([[5], [4, 1], [3], [2]]);
+    expect(sessionsOf(entries).map((s) => [s.client, s.caller])).toEqual([
+      [null, null],
+      ["mcp", "claude-code"],
+      ["mcp", "claude-ai"],
+      ["pad", "claude-code"],
+    ]);
   });
 
   test("a change read twice (a page that moved under the reader) counts once", () => {

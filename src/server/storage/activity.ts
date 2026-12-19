@@ -11,6 +11,7 @@ import type {
   ViewSnapshot,
 } from "@/shared/activity";
 import { SERVER_AUTHOR } from "@/shared/activity";
+import { authorNames } from "@/shared/author";
 import {
   ActivityDetail as ActivityDetailSchema,
   ActivityEntry as ActivityEntrySchema,
@@ -18,11 +19,15 @@ import {
 } from "@/shared/domain";
 
 import { ActivityNotFound } from "./errors";
+import { WritingFrom } from "./origin";
 import { nowIso, run } from "./sql";
 
 export type ActivityQuery = {
   /** `human`, `agent` (anyone else), or an author's name. */
   author?: string | undefined;
+  /** The client the write came through, and the program that drove it. */
+  client?: string | undefined;
+  caller?: string | undefined;
   /** ISO date-time; entries at or after this time. */
   since?: string | undefined;
   /** Only entries for this note or view id. */
@@ -40,6 +45,9 @@ export type NewActivity = {
   target: string;
   detail?: ActivityDetail | null;
   reviewed_at?: string | null;
+  /** As an archive recorded them; left out, the origin of the request being answered. */
+  client?: string | null;
+  caller?: string | null;
 };
 
 const StoredDetail = Schema.NullOr(Schema.fromJsonString(ActivityDetailSchema));
@@ -77,15 +85,22 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
     target,
     detail = null,
     reviewed_at = null,
+    ...said
   }: NewActivity) =>
-    sql`INSERT INTO activity ${sql.insert({
-      created_at,
-      author,
-      action,
-      target,
-      detail: serializeDetail(detail),
-      reviewed_at,
-    })}`.pipe(Effect.asVoid);
+    Effect.flatMap(
+      WritingFrom,
+      (from) =>
+        sql`INSERT INTO activity ${sql.insert({
+          created_at,
+          author,
+          client: said.client === undefined ? from.client : said.client,
+          caller: said.caller === undefined ? from.caller : said.caller,
+          action,
+          target,
+          detail: serializeDetail(detail),
+          reviewed_at,
+        })}`,
+    ).pipe(Effect.asVoid);
 
   const findByRevision = (target: string, revisionId: number) =>
     Effect.flatMap(
@@ -96,7 +111,7 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
     );
 
   /**
-   * Keeps folded edits (same author within the revision window) as one activity entry, matching
+   * Keeps folded edits (same author and origin within the revision window) as one activity entry, matching
    * `note_revisions`. If the revision predates the activity log, starts an entry for it.
    */
   const foldRevision = Effect.fnUntraced(function* (
@@ -173,14 +188,16 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
     }
   });
 
-  const filterOf = ({ author, since, target, reviewed }: ActivityQuery) => {
+  const filterOf = ({ author, client, caller, since, target, reviewed }: ActivityQuery) => {
     const where = [];
     if (author)
       where.push(
         author.toLowerCase() === "agent"
           ? sql`author NOT IN ('human', ${SERVER_AUTHOR})`
-          : sql`lower(author) = ${author.toLowerCase()}`,
+          : sql`lower(author) IN ${sql.in(authorNames(author))}`,
       );
+    if (client) where.push(sql`lower(client) = ${client.toLowerCase()}`);
+    if (caller) where.push(sql`lower(caller) = ${caller.toLowerCase()}`);
     if (since) where.push(sql`created_at >= ${since}`);
     if (target) where.push(sql`target = ${target}`);
     if (reviewed !== undefined)
@@ -300,6 +317,8 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
               AND action = ${entry.action}
               AND target = ${entry.target}
               AND detail IS ${detailJson}
+              AND client IS ${entry.client ?? null}
+              AND caller IS ${entry.caller ?? null}
             LIMIT 1`;
           if (existing.length) skipped++;
           else {

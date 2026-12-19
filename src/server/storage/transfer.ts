@@ -15,6 +15,7 @@ import type {
   ImportResult,
   ImportTally,
 } from "@/shared/archive";
+import { originOf } from "@/shared/author";
 import { diffStats } from "@/shared/diff/lines";
 import { newId } from "@/shared/ids";
 import { kindOf, withStoredKind } from "@/shared/reference";
@@ -25,6 +26,7 @@ import { deriveTitle } from "@/shared/title";
 import type { ActivityLog, NewActivity } from "./activity";
 import type { NoteNotFound, PinLimit } from "./errors";
 import { type ListQuery, makeNotes } from "./notes";
+import { WritingFrom } from "./origin";
 import type { makePins } from "./pins";
 import { decodeRevision } from "./rows";
 import { nowIso, run } from "./sql";
@@ -50,10 +52,14 @@ const isFiltered = (q: ExportQuery) =>
   Boolean(
     q.q?.trim() ||
     q.author ||
+    q.client ||
+    q.caller ||
     q.tags?.length ||
     q.anyTags?.length ||
     q.notTags?.length ||
     q.notAuthors?.length ||
+    q.notClients?.length ||
+    q.notCallers?.length ||
     q.under ||
     q.parent ||
     q.pages ||
@@ -158,16 +164,16 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
         const ids = new Set(notes.map((n) => n.id));
         const activity: ArchiveActivity[] | undefined =
           whole && history
-            ? (yield* parts.activity.allActivity).map(
-                ({ created_at, author, action, target, detail, reviewed_at }): ArchiveActivity => ({
-                  created_at,
-                  author,
-                  action,
-                  target,
-                  detail: exportDetail(detail, revisionIndex),
-                  reviewed_at,
-                }),
-              )
+            ? (yield* parts.activity.allActivity).map((entry): ArchiveActivity => ({
+                created_at: entry.created_at,
+                author: entry.author,
+                client: entry.client,
+                caller: entry.caller,
+                action: entry.action,
+                target: entry.target,
+                detail: exportDetail(entry.detail, revisionIndex),
+                reviewed_at: entry.reviewed_at,
+              }))
             : undefined;
         return {
           // A parent is "by its id in the same archive": one this export left out would only
@@ -200,6 +206,9 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
         body,
         tags: withStoredKind(normTags(note.tags), note.kind),
         author: note.author ?? importer,
+        // A note that names its author says where from too, or that nobody recorded it; one that
+        // names none is the importer's, written from where they import.
+        ...(note.author === undefined ? yield* WritingFrom : originOf(note)),
         created_at: note.created_at ?? note.updated_at ?? now,
         updated_at: note.updated_at ?? note.created_at ?? now,
       };
@@ -218,6 +227,8 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
               body: row.body,
               tags: row.tags,
               author: row.author,
+              client: row.client,
+              caller: row.caller,
               updated_at: row.updated_at,
             },
           ];
@@ -233,6 +244,7 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
           tags: JSON.stringify(tags),
           kind: kindOf(tags),
           author: revision.author,
+          ...originOf(revision),
           updated_at: revision.updated_at,
           added: revision.added ?? stats.added,
           removed: revision.removed ?? stats.removed,
@@ -365,6 +377,7 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
           toImport.push({
             created_at: entry.created_at,
             author: entry.author,
+            ...originOf(entry),
             action: entry.action,
             target: entry.target,
             detail,

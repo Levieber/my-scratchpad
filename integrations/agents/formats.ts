@@ -74,6 +74,16 @@ export const atPath = (path: readonly string[], value: unknown): JsonOp => {
   };
 };
 
+/** Takes `value` away from `path`, where an earlier install put it; any other value is the person's. */
+export const retiredAt = (path: readonly string[], value: string): JsonOp => {
+  const { remove } = atPath(path, value);
+  const held = (doc: Json) => lookup(doc, path) === value;
+  const drop = (doc: Json) => {
+    if (held(doc)) remove(doc);
+  };
+  return { has: held, add: drop, remove: drop };
+};
+
 // The person's indentation, so a file they format their own way stays readable.
 const indentOf = (text: string | undefined) => /\n([ \t]+)"/.exec(text ?? "")?.[1] ?? "  ";
 

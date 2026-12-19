@@ -16,12 +16,26 @@ import { type ClientFile, ClientConfig, readClientFile, writeClientFile } from "
 import type { StoredOAuth } from "@/shared/oauth";
 import { openCommand } from "@/shared/platform";
 
+// `pad login` writes the file the sign-in is read from: under an agent's it would hand the agent the
+// person's access, and `logout` would take the agent's away.
+const notAnAgents = (command: string) =>
+  Effect.flatMap(ClientConfig, ({ profile }) =>
+    Option.match(profile, {
+      onNone: () => Effect.void,
+      onSome: ({ name }) =>
+        usage(
+          `${command} is for your own sign-in, and this is the agent ${name}'s: run it without --agent and PAD_AGENT. An agent's is made by \`bun run setup --agent ${name}\`.`,
+        ),
+    }),
+  );
+
 export const status = Command.make(
   "status",
   {},
   Effect.fn(function* () {
     const config = yield* ClientConfig;
-    const who = yield* Author;
+    const profile = Option.getOrUndefined(config.profile);
+    const who = profile?.author ?? (yield* Author);
     const health = yield* (yield* Client).health().pipe(Effect.option);
     const ok = Option.isSome(health);
     const version = Option.getOrUndefined(health)?.version ?? null;
@@ -34,12 +48,14 @@ export const status = Command.make(
       token,
       auth,
       author: who,
+      caller: profile?.caller ?? null,
+      agent: profile?.name ?? null,
       config: config.path,
     };
     yield* out(
       info,
       () =>
-        `${config.url}  ${ok ? "reachable" : "UNREACHABLE"}${version ? ` (${version})` : ""}${token ? " (token set)" : auth === "browser" ? " (signed in with the browser)" : ""}  as ${who}`,
+        `${config.url}  ${ok ? "reachable" : "UNREACHABLE"}${version ? ` (${version})` : ""}${token ? " (token set)" : auth === "browser" ? " (signed in with the browser)" : ""}  as ${who}${profile ? ` (agent ${profile.name}${profile.missing ? ", not signed in" : ""})` : ""}`,
     );
   }, reported),
 ).pipe(Command.withDescription("Show which server is in use"));
@@ -56,6 +72,7 @@ export const login = Command.make(
     ),
   },
   Effect.fn(function* (a) {
+    yield* notAnAgents("pad login");
     const url = a.url.replace(/\/$/, "");
     const { path } = yield* ClientConfig;
     // Checked through the API itself: a notes request is the first thing that needs the token.
@@ -89,19 +106,24 @@ export const login = Command.make(
 
     const signedIn = yield* Effect.tryPromise({
       try: () =>
-        browserLogin(url, (address) => {
-          process.stderr.write(
-            `Approve pad in your browser. If it doesn't open, visit:\n${address}\n(No browser here? Use: pad login ${url} --token-stdin)\n`,
-          );
-          try {
-            Bun.spawn(openCommand(process.platform, address), {
-              stdout: "ignore",
-              stderr: "ignore",
-            }).unref();
-          } catch {
-            // The address above is how to go on.
-          }
-        }),
+        browserLogin(
+          url,
+          (address) => {
+            process.stderr.write(
+              `Approve pad in your browser. If it doesn't open, visit:\n${address}\n(No browser here? Use: pad login ${url} --token-stdin)\n`,
+            );
+            try {
+              Bun.spawn(openCommand(process.platform, address), {
+                stdout: "ignore",
+                stderr: "ignore",
+              }).unref();
+            } catch {
+              // The address above is how to go on.
+            }
+          },
+          // It is the person at the keyboard, unless they say otherwise as they approve.
+          { writes: { author: "human" } },
+        ),
       catch: (e) => e,
     }).pipe(
       Effect.map(Option.some),
@@ -137,6 +159,7 @@ export const logout = Command.make(
   "logout",
   {},
   Effect.fn(function* () {
+    yield* notAnAgents("pad logout");
     const { path } = yield* ClientConfig;
     // The server forgets the grant too, so a copy of the file is no way back in. The file's own
     // sign-in and server, whatever PAD_TOKEN or PAD_URL say for this run.

@@ -5,7 +5,17 @@ import * as Flag from "effect/cli/Flag";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import { author, limit, parent, space, tag, tz, words } from "@/cli/flags";
+import {
+  author,
+  caller,
+  client as clientFlag,
+  limit,
+  parent,
+  space,
+  tag,
+  tz,
+  words,
+} from "@/cli/flags";
 import { line } from "@/cli/format";
 import { out, reported, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
@@ -40,6 +50,8 @@ export const ls = Command.make(
     query: words("query"),
     tag,
     author,
+    client: clientFlag,
+    caller,
     parent,
     space,
     pages: Flag.Boolean("pages").pipe(
@@ -91,6 +103,8 @@ export const ls = Command.make(
       q: queryWords.join(" ") || undefined,
       tag: a.tag,
       author: Option.getOrUndefined(a.author),
+      client: Option.getOrUndefined(a.client),
+      caller: Option.getOrUndefined(a.caller),
       parent: Option.getOrUndefined(a.parent),
       space: Option.getOrUndefined(a.space),
       // Left out unless asked, so the address stays as it was for every other search.
