@@ -29,7 +29,7 @@ docker build -t scratchpad .
 docker run -d -p 7777:7777 -v scratchpad:/data -e PAD_TOKEN=<token> scratchpad
 ```
 
-Put HTTPS in front of it as below. For remote MCP clients too (Claude's connectors, ChatGPT…), run `/app/pad-services` instead, which serves `/mcp` on the same origin as the API: `docker run -d -p 7777:7777 -v scratchpad:/data -e PAD_TOKEN=<token> scratchpad /app/pad-services`. Port 7778 stays inside the container.
+Put HTTPS in front of it as below. For remote MCP clients too (Claude's connectors, ChatGPT…), run `/app/pad-services` instead, which serves `/mcp` on the same origin as the API: `docker run -d -p 7777:7777 -v scratchpad:/data -e PAD_TOKEN=<token> scratchpad /app/pad-services`.
 
 ## On a server
 
