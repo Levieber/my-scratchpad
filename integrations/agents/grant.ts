@@ -54,7 +54,8 @@ const bare = (url: string) => url.replace(/\/$/, "");
 
 /**
  * Makes the agent's sign-in at `path` the one for `url` with exactly `scopes`, asked to write as
- * `writes`: kept when it is already that, else the old one is revoked and the person approves a new one in the browser.
+ * `writes`: kept when it is already that, else the old one is revoked and the person approves a new
+ * one in the browser.
  * A server that asks for no token needs no grant: the file only names it.
  */
 export const ensureGrant = async (

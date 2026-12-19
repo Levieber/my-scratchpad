@@ -1,4 +1,3 @@
-import { originWords } from "@/shared/author";
 import type { ConnectedApp } from "@/shared/oauth";
 import { SettingsSection } from "@/web/components/settings/settings-section";
 import { Badge } from "@/web/components/shell/badge";
@@ -7,12 +6,13 @@ import { Loading } from "@/web/components/shell/loading";
 import { Notice } from "@/web/components/shell/notice";
 import { useGrants } from "@/web/hooks/grants.hook";
 import { useOnline } from "@/web/hooks/online.hook";
+import { appOrigin } from "@/web/lib/app-origin";
 import { t } from "@/web/lib/lang";
 import { ago } from "@/web/lib/listing";
 
 /** Where its changes say they come from: ` via mcp or pad · claude-code`. */
-const from = ({ allowed_clients, caller }: ConnectedApp) => {
-  const origin = originWords({ client: allowed_clients.join(t.query.or) || null, caller });
+const from = (app: ConnectedApp) => {
+  const origin = appOrigin(app);
   return origin && ` ${t.query.via(origin)}`;
 };
 

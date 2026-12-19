@@ -13,7 +13,7 @@ import { WritingFrom } from "./origin";
 import { decodeRevision, decodeTagRevision, type TagRevision } from "./rows";
 import { run } from "./sql";
 
-/** How long after a revision further saves by the same author, from the same place, still belong to it. */
+/** How long after a revision more saves by its author, from the same origin, still belong to it. */
 export const REVISION_WINDOW_MS = 5 * 60_000;
 
 /** Notes asked for in one statement: well under what a database takes as parameters. */

@@ -1,9 +1,9 @@
-import { originWords } from "@/shared/author";
 import type { AuthorizationRequest } from "@/shared/oauth";
 import { SingleChoice, SingleChoiceItem } from "@/web/components/shell/choice";
 import { FormField } from "@/web/components/shell/form-field";
 import { Input } from "@/web/components/shell/text-input";
 import type { ConsentAnswer } from "@/web/lib/api-access";
+import { appOrigin } from "@/web/lib/app-origin";
 import { t } from "@/web/lib/lang";
 
 type Writer = Pick<ConsentAnswer, "as" | "author">;
@@ -22,8 +22,7 @@ export function ConsentWriter({
   writer: Writer;
   onChange: (next: Partial<Writer>) => void;
 }) {
-  const client = request.allowed_clients.join(t.query.or) || null;
-  const origin = originWords({ client, caller: request.caller });
+  const origin = appOrigin(request);
   return (
     <div className="flex flex-col gap-2.5">
       <span id="pad-consent-as" className="text-sm font-semibold">

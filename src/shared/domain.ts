@@ -86,8 +86,8 @@ export const NewNote = Schema.Struct({
 export type NewNote = typeof NewNote.Type;
 
 /**
- * A note's content as of `updated_at`. Saves by one author from one place close together are one revision, so an
- * autosaving editor records an editing session rather than every pause in typing.
+ * A note's content as of `updated_at`. Saves by one author from one place close together are one
+ * revision, so an autosaving editor records an editing session rather than every pause in typing.
  */
 export const Revision = Schema.Struct({
   id: Schema.Number,

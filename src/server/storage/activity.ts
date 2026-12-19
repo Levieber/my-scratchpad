@@ -112,8 +112,8 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
     );
 
   /**
-   * Keeps folded edits (same author and origin within the revision window) as one activity entry, matching
-   * `note_revisions`. If the revision predates the activity log, starts an entry for it.
+   * Keeps folded edits (same author and origin within the revision window) as one activity entry,
+   * matching `note_revisions`. If the revision predates the activity log, starts an entry for it.
    */
   const foldRevision = Effect.fnUntraced(function* (
     target: string,
