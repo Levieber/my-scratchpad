@@ -25,10 +25,11 @@ const NonEmpty = Schema.String.pipe(
 );
 const Tags = Schema.mutable(Schema.Array(Schema.String));
 // Where a write came from (shared/author.ts Origin); an archive from before it was recorded has
-// neither, which reads as null.
+// none of it, which reads as null.
 const OriginFields = {
   client: Schema.optionalKey(Schema.NullOr(Schema.String)),
   caller: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  model: Schema.optionalKey(Schema.NullOr(Schema.String)),
 };
 
 /**

@@ -15,7 +15,7 @@ import type {
   ImportResult,
   ImportTally,
 } from "@/shared/archive";
-import { originOf } from "@/shared/author";
+import { ORIGIN_FILTERS, ORIGIN_PARTS, originOf } from "@/shared/author";
 import { diffStats } from "@/shared/diff/lines";
 import { newId } from "@/shared/ids";
 import { kindOf, withStoredKind } from "@/shared/reference";
@@ -52,14 +52,11 @@ const isFiltered = (q: ExportQuery) =>
   Boolean(
     q.q?.trim() ||
     q.author ||
-    q.client ||
-    q.caller ||
+    ORIGIN_PARTS.some((part) => q[part] || q[ORIGIN_FILTERS[part]]?.length) ||
     q.tags?.length ||
     q.anyTags?.length ||
     q.notTags?.length ||
     q.notAuthors?.length ||
-    q.notClients?.length ||
-    q.notCallers?.length ||
     q.under ||
     q.parent ||
     q.pages ||
@@ -167,8 +164,7 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
             ? (yield* parts.activity.allActivity).map((entry): ArchiveActivity => ({
                 created_at: entry.created_at,
                 author: entry.author,
-                client: entry.client,
-                caller: entry.caller,
+                ...originOf(entry),
                 action: entry.action,
                 target: entry.target,
                 detail: exportDetail(entry.detail, revisionIndex),
@@ -227,8 +223,7 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
               body: row.body,
               tags: row.tags,
               author: row.author,
-              client: row.client,
-              caller: row.caller,
+              ...originOf(row),
               updated_at: row.updated_at,
             },
           ];
@@ -377,7 +372,7 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
           toImport.push({
             created_at: entry.created_at,
             author: entry.author,
-            ...originOf(entry),
+            origin: originOf(entry),
             action: entry.action,
             target: entry.target,
             detail,

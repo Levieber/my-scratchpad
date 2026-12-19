@@ -10,7 +10,7 @@ import type * as Redacted from "effect/Redacted";
 
 import { WritingFrom } from "@/server/storage/origin";
 import type { Store } from "@/server/storage/store";
-import { normalizeName, type Origin } from "@/shared/author";
+import { normalizeModel, normalizeName, type Origin } from "@/shared/author";
 import { clientOf } from "@/shared/oauth";
 import { PUBLIC_SCOPES, type Scope } from "@/shared/scopes";
 
@@ -33,7 +33,7 @@ export type Handler = Effect.Effect<
  * Who a request is, once its credentials are checked: what it may do, and who its writes are by and
  * where from. A credential tied to a person or an app says so itself, whatever the request's
  * `X-Pad-*` headers claim, so it can't pass for another; only the server's own token, which is tied
- * to nobody, goes by them.
+ * to nobody, goes by them. The model is the exception: it names nobody, and no sign-in knows it.
  */
 export type Credential = {
   /** `all` is every scope there is, now and later: the token and a signed-in browser. */
@@ -75,11 +75,16 @@ export const withScopes = (description: object, declared: ReadonlyMap<string, Ne
 const named = (req: HttpServerRequest.HttpServerRequest, header: string) =>
   normalizeName(req.headers[header]);
 
+/** The model that wrote, which only the program running it can say: under its credential or not. */
+const modelOf = (req: HttpServerRequest.HttpServerRequest) =>
+  normalizeModel(req.headers["x-pad-model"]);
+
 /** Who and where from, as the request itself says: for the server's own token, tied to nobody. */
 const claimed = (req: HttpServerRequest.HttpServerRequest) => ({
   author: authorOf(req),
   client: named(req, "x-pad-client"),
   caller: named(req, "x-pad-caller"),
+  model: modelOf(req),
 });
 
 // Runs the handler for a credential that holds the scope, its writes by and from whom it says.
@@ -93,9 +98,9 @@ export const runAs = (
   if (lacks)
     return Effect.fail(refuse("forbidden", 403, `This credential lacks the scope ${lacks}`));
   if (!credential.writes) return handler;
-  const { author, client, caller } = credential.writes;
+  const { author, ...origin } = credential.writes;
   return handler.pipe(
-    Effect.provideService(WritingFrom, { client, caller }),
+    Effect.provideService(WritingFrom, origin),
     Effect.provideService(
       HttpServerRequest.HttpServerRequest,
       req.modify({ headers: Headers.set(req.headers, "x-pad-author", author) }),
@@ -126,7 +131,7 @@ export const resourceWith = (
       if (req.method !== "GET" && req.method !== "HEAD" && !ownOrigin(req, publicUrl))
         return yield* refuse("forbidden", 403);
       // Whoever is signed in is the person, in the PWA, whatever the request names.
-      const writes = { author: "human", client: "pwa", caller: null };
+      const writes = { author: "human", client: "pwa", caller: null, model: null };
       const response = yield* runAs({ scopes: "all", writes }, needed, handler, req);
       // Its expiry moved, and the cookie's moves with it.
       return session.value.touched ? withSessionCookie(response, req, value, publicUrl) : response;
@@ -145,7 +150,7 @@ export const resourceWith = (
       if (Option.isNone(grant)) return yield* refuse("unauthorized", 401);
       const { scopes, author, caller, allowed_clients } = grant.value;
       const client = clientOf(allowed_clients, named(req, "x-pad-client"));
-      const writes = { author, client, caller };
+      const writes = { author, client, caller, model: modelOf(req) };
       return yield* runAs({ scopes: new Set(scopes), writes }, needed, handler, req);
     });
 

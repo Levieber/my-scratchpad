@@ -48,7 +48,7 @@ export function operatorChips(q: string): OperatorChip[] {
       add(t.query.by(lower.slice(8)), true);
     else {
       // Where from: no row shows these, so the one kept is a chip too.
-      const from = /^(-?)(client|caller):(.+)$/.exec(lower);
+      const from = /^(-?)(client|caller|model):(.+)$/.exec(lower);
       if (from) add(t.query.via(from[3]!), from[1] === "-");
     }
   }

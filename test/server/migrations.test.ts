@@ -228,6 +228,7 @@ describe("migrations", () => {
       "reviewed_at",
       "client",
       "caller",
+      "model",
     ]);
     expect(count).toBe(0);
   });
@@ -246,14 +247,14 @@ describe("migrations", () => {
                    VALUES ('g', 'c', '[]', 1, '2026-01-01', '2026-01-01')`;
         yield* migrate;
         return [
-          yield* sql`SELECT author, client, caller FROM notes`,
-          yield* sql`SELECT author, client, caller FROM note_revisions`,
-          yield* sql`SELECT author, client, caller FROM activity`,
+          yield* sql`SELECT author, client, caller, model FROM notes`,
+          yield* sql`SELECT author, client, caller, model FROM note_revisions`,
+          yield* sql`SELECT author, client, caller, model FROM activity`,
           yield* sql`SELECT as_human, author, caller, allowed_clients FROM oauth_grants`,
         ];
       }),
     );
-    const none = { author: "human", client: null, caller: null };
+    const none = { author: "human", client: null, caller: null, model: null };
     expect(read).toEqual([
       [none],
       [none],

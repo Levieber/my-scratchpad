@@ -13,7 +13,7 @@ import { Client } from "@/client/client";
 import { ClientConfig } from "@/config/client";
 import { optional } from "@/config/env";
 import { signInNamed } from "@/mcp/args";
-import { authorMiddleware } from "@/mcp/author";
+import { authorMiddleware, modelMiddleware } from "@/mcp/author";
 import { Handlers } from "@/mcp/handlers";
 import { Server } from "@/mcp/server";
 import { Notes } from "@/mcp/tools";
@@ -54,9 +54,9 @@ const config = Layer.unwrap(
 );
 
 const mcpLayer = McpServer.toolkit(Notes).pipe(
-  Layer.provide([Handlers, Author]),
+  Layer.provide([Handlers, Author, modelMiddleware]),
   // Its own author is the fallback: Author sets each call's.
-  Layer.provide([Client.layer("mcp", "agent", config), Server]),
+  Layer.provide([Client.layer("mcp", { author: "agent" }, config), Server]),
   Layer.provide([config, BunStdio.layer]),
   // stdout is the protocol; anything logged goes to stderr.
   Layer.provide(Layer.succeed(Logger.LogToStderr, true)),

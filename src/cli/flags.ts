@@ -17,6 +17,15 @@ export const agent = Flag.String("agent").pipe(
   ),
   Flag.optional,
 );
+/**
+ * Shared too, as a command either reads or writes: on one that lists, only what the model wrote.
+ */
+export const model = Flag.String("model").pipe(
+  Flag.withDescription(
+    "The AI model making the change (default: PAD_MODEL); on ls, export and activity, only what it wrote",
+  ),
+  Flag.optional,
+);
 /** A flag given any number of times. */
 export const many = (name: string, description: string) =>
   Flag.String(name).pipe(Flag.atLeast(0), Flag.withDescription(description));

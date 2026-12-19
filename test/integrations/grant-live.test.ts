@@ -54,7 +54,7 @@ describe("an agent's grant on a real server", () => {
       Effect.runPromise(
         Effect.provide(
           Effect.flatMap(Client, (c) => c.create({ body: `from ${client}` })),
-          Client.layer(client, "someone", ClientConfig.layerAt({ file: path })),
+          Client.layer(client, { author: "someone" }, ClientConfig.layerAt({ file: path })),
         ),
       );
     expect(await made("mcp")).toMatchObject({ ...writes, client: "mcp" });
@@ -68,7 +68,7 @@ describe("an agent's grant on a real server", () => {
     const options = { name: "codex", path, url: server.url.origin, scopes: scopesFor([]) };
     await ensureGrant({ ...options, writes }, ways);
 
-    const layer = Client.layer("mcp", "agent", ClientConfig.layerAt({ file: path }));
+    const layer = Client.layer("mcp", { author: "agent" }, ClientConfig.layerAt({ file: path }));
     const use = <A>(call: (client: Client["Service"]) => Effect.Effect<A, ApiError>) =>
       Effect.runPromise(Effect.provide(Effect.flatMap(Client, call), layer));
 

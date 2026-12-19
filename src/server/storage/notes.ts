@@ -5,7 +5,13 @@ import * as Option from "effect/Option";
 import * as SqlClient from "effect/sql/SqlClient";
 import type { Fragment } from "effect/sql/Statement";
 
-import { authorNames } from "@/shared/author";
+import {
+  authorNames,
+  type Origin,
+  ORIGIN_FILTERS,
+  ORIGIN_PARTS,
+  type OriginQuery,
+} from "@/shared/author";
 import { noteProgress } from "@/shared/checklist";
 import type { LinkedNote, Note, NoteInput, ResolvedLink, Tag } from "@/shared/domain";
 import { newId } from "@/shared/ids";
@@ -39,14 +45,11 @@ import { type makeRevisions, sameContent } from "./revisions";
 import { ALIVE, decodeNote, NOTE_COLUMNS, SPACE_OF } from "./rows";
 import { nowIso, run } from "./sql";
 
-export type ListQuery = {
+export type ListQuery = OriginQuery & {
   /** Full-text search words; the search operators are parsed before this (shared/query.ts). */
   q?: string | undefined;
   /** `human`, `agent` (anyone else), or an author's name. */
   author?: string | undefined;
-  /** The client the note was created through, and the program that drove it. */
-  client?: string | undefined;
-  caller?: string | undefined;
   /** Notes must carry every one of these. */
   tags?: readonly string[] | undefined;
   /**
@@ -58,9 +61,6 @@ export type ListQuery = {
   notTags?: readonly string[] | undefined;
   /** As author, each one excluded. */
   notAuthors?: readonly string[] | undefined;
-  /** As client and caller; a note that says neither isn't excluded. */
-  notClients?: readonly string[] | undefined;
-  notCallers?: readonly string[] | undefined;
   /** Only the notes under this page at any depth: an id, or a title as a link reads it. */
   under?: string | undefined;
   /** Only the notes under this page; `none` for those at the top. */
@@ -149,8 +149,8 @@ export const makeNotes = (
       ? sql`n.author <> 'human'`
       : sql`lower(n.author) IN ${sql.in(authorNames(author))}`;
   // `IS`, which is never null: excluding a client keeps the notes that name none.
-  const clientIs = (client: string) => sql`lower(n.client) IS ${client.toLowerCase()}`;
-  const callerIs = (caller: string) => sql`lower(n.caller) IS ${caller.toLowerCase()}`;
+  const originIs = (part: keyof Origin, value: string) =>
+    sql`${sql.literal(`lower(n.${part})`)} IS ${value.toLowerCase()}`;
 
   // The page is read as a link reads its target, so `in:` and `[[...]]` never disagree; a title
   // that names no note finds nothing.
@@ -345,20 +345,17 @@ export const makeNotes = (
     {
       q,
       author,
-      client,
-      caller,
       tags = [],
       anyTags = [],
       notTags = [],
       notAuthors = [],
-      notClients = [],
-      notCallers = [],
       parent,
       pages = false,
       space,
       trash = false,
       shared = false,
       hideRecords = false,
+      ...origin
     }: ListQuery,
     met: ReadonlyMap<string, string>,
     page?: string,
@@ -377,10 +374,11 @@ export const makeNotes = (
     }
     if (author) where.push(authorIs(author));
     for (const a of notAuthors) where.push(sql`NOT (${authorIs(a)})`);
-    if (client) where.push(clientIs(client));
-    for (const c of notClients) where.push(sql`NOT (${clientIs(c)})`);
-    if (caller) where.push(callerIs(caller));
-    for (const c of notCallers) where.push(sql`NOT (${callerIs(c)})`);
+    for (const part of ORIGIN_PARTS) {
+      if (origin[part]) where.push(originIs(part, origin[part]));
+      for (const value of origin[ORIGIN_FILTERS[part]] ?? [])
+        where.push(sql`NOT (${originIs(part, value)})`);
+    }
     for (const tag of tags) where.push(tagIs(tag));
     // A property condition is met by one of the tags `meeting` found for it.
     const carries = (pattern: string) => {

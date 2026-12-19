@@ -4,9 +4,9 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 
-import type { Origin } from "@/shared/author";
+import { type Origin, originOf } from "@/shared/author";
 
-const NOWHERE: Origin = { client: null, caller: null };
+const NOWHERE = originOf({});
 
 /** Set by the API from the request's credential; nothing is known of a write made without it. */
 export const WritingFrom = Context.Reference<Origin>("pad/storage/WritingFrom", {

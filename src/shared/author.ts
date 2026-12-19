@@ -1,5 +1,6 @@
 // Who a credential or an MCP client writes as, from the name it gives itself, and where it writes
-// from: the scratchpad client it used (docs/clients.md) and the program that drove that client.
+// from: the scratchpad client it used (docs/clients.md), the program that drove that client and the
+// model it ran.
 
 const MAX_LENGTH = 40;
 
@@ -48,14 +49,50 @@ export type Origin = {
   client: string | null;
   /** The program that drove that client, such as `claude-code`; null for the person. */
   caller: string | null;
+  /**
+   * The AI model that wrote, such as `claude-opus-5-5`, as it says itself: a program changes model
+   * between two writes, so no credential can vouch for it and nothing is decided by it.
+   */
+  model: string | null;
+};
+
+/** Each part of an origin a search can ask for, and the filter that leaves it out. */
+export const ORIGIN_FILTERS = {
+  client: "notClients",
+  caller: "notCallers",
+  model: "notModels",
+} as const;
+export const ORIGIN_PARTS = ["client", "caller", "model"] as const satisfies (keyof Origin)[];
+
+/** A search's filters by origin: one value of each part, and any number left out. */
+export type OriginQuery = { [Part in keyof Origin]?: string | undefined } & {
+  [Excluded in (typeof ORIGIN_FILTERS)[keyof Origin]]?: readonly string[] | undefined;
 };
 
 /** The same origin, however a server or an archive from before they were recorded leaves them out. */
-export const originOf = ({ client, caller }: Partial<Origin>): Origin => ({
+export const originOf = ({ client, caller, model }: Partial<Origin>): Origin => ({
   client: client ?? null,
   caller: caller ?? null,
+  model: model ?? null,
 });
 
-/** An origin in one line, `mcp · claude-code`; empty when nothing is known. */
-export const originWords = ({ client, caller }: Partial<Origin>) =>
-  [client, caller].filter(Boolean).join(" · ");
+export const sameOrigin = (a: Origin, b: Origin) =>
+  ORIGIN_PARTS.every((part) => a[part] === b[part]);
+
+/** An origin in one line, `mcp · claude-code · claude-opus-5-5`; empty when nothing is known. */
+export const originWords = (origin: Partial<Origin>) =>
+  ORIGIN_PARTS.map((part) => origin[part])
+    .filter(Boolean)
+    .join(" · ");
+
+/**
+ * A model's id as it is recorded: lowercase, keeping the dots, slashes and colons ids have
+ * (`openai/gpt-5.2`), at most 80 characters; null when that leaves nothing.
+ */
+export const normalizeModel = (id: string | undefined) =>
+  (id ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9._:/-]+/g, "-")
+    .replace(/^-+/, "")
+    .slice(0, 80)
+    .replace(/-+$/, "") || null;

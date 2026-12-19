@@ -57,6 +57,8 @@ export type ListParams = {
   client?: string | undefined;
   /** Only the notes created by this program (`claude-code`, …). */
   caller?: string | undefined;
+  /** Only the notes this model created (`claude-opus-5-5`, …). */
+  model?: string | undefined;
   /** Notes must carry every one of these. */
   tag?: readonly string[] | undefined;
   /** Only the notes under this page; `none` for those at the top. */
@@ -112,9 +114,10 @@ export type HistoryParams = {
 export type ActivityParams = {
   /** `human`, `agent` (anyone else), or an author's name. */
   author?: string | undefined;
-  /** Only the writes made through this client, or by this program. */
+  /** Only the writes made through this client, by this program, or by this model. */
   client?: string | undefined;
   caller?: string | undefined;
+  model?: string | undefined;
   /** ISO date-time; entries at or after this time. */
   since?: string | undefined;
   /** Only entries for this note or view id. */
@@ -150,6 +153,14 @@ export type Writer = { author: string; caller?: string | null | undefined };
  * one Client, and sets this per tool call to the agent calling.
  */
 export const WritingAs = Context.Reference<Writer | undefined>("pad/Client/WritingAs", {
+  defaultValue: () => undefined,
+});
+
+/**
+ * The model one call writes as, when the call itself says: an agent changes model while its MCP
+ * server runs, so each tool call may name its own.
+ */
+export const WritingModel = Context.Reference<string | undefined>("pad/Client/WritingModel", {
   defaultValue: () => undefined,
 });
 
@@ -193,6 +204,7 @@ const make = Effect.fnUntraced(function* ({
   author,
   caller: program,
   client,
+  model,
   token,
   renew,
   signIn = "pad login <url>",
@@ -203,6 +215,8 @@ const make = Effect.fnUntraced(function* ({
   author: string;
   caller?: string | undefined;
   client?: OwnClient | undefined;
+  /** The model its writes are by, unless a call says another. */
+  model?: string | undefined;
   token: Option.Option<Redacted.Redacted>;
   /**
    * For a browser sign-in, whose access token lasts an hour: new tokens when the server refuses
@@ -241,10 +255,12 @@ const make = Effect.fnUntraced(function* ({
     return Effect.gen(function* () {
       if (refusal !== undefined) return yield* new ApiError({ status: 0, message: refusal });
       const writer: Writer = (yield* WritingAs) ?? { author, caller: program };
+      const writtenBy = (yield* WritingModel) ?? model;
       const writes = {
         "x-pad-author": writer.author,
         ...(client && { "x-pad-client": client }),
         ...(writer.caller && { "x-pad-caller": writer.caller }),
+        ...(writtenBy && { "x-pad-model": writtenBy }),
       };
       const caller = yield* CallerToken;
       const send = (with_: Option.Option<Redacted.Redacted>) => {
@@ -470,7 +486,11 @@ export class Client extends Context.Service<Client, Effect.Success<ReturnType<ty
    * Against the configured server, as one of the scratchpad's own clients: writing as the agent
    * whose sign-in it is, else as `author`.
    */
-  static readonly layer = (client: OwnClient, author: string, config = ClientConfig.layer) =>
+  static readonly layer = (
+    client: OwnClient,
+    { author, model }: { author: string; model?: string | undefined },
+    config = ClientConfig.layer,
+  ) =>
     Layer.effect(
       Client,
       Effect.gen(function* () {
@@ -480,6 +500,7 @@ export class Client extends Context.Service<Client, Effect.Success<ReturnType<ty
         const base = {
           url,
           client,
+          model,
           author: profile?.author ?? author,
           caller: profile?.caller,
           signIn: setup,

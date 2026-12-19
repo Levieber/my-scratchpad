@@ -88,7 +88,10 @@ describe("a credential with an author", () => {
     await Effect.runPromise(
       Effect.provideService(
         run(
-          { scopes: "all", writes: { author: "claude-code", client: "pad", caller: null } },
+          {
+            scopes: "all",
+            writes: { author: "claude-code", client: "pad", caller: null, model: null },
+          },
           "notes:read:self",
         ),
         HttpServerRequest.HttpServerRequest,
@@ -102,7 +105,7 @@ describe("a credential with an author", () => {
     const refused = await Effect.runPromise(
       Effect.flip(
         run(
-          { scopes: new Set(), writes: { author: "x", client: null, caller: null } },
+          { scopes: new Set(), writes: { author: "x", client: null, caller: null, model: null } },
           "backups:read:all",
         ),
       ),

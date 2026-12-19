@@ -124,8 +124,8 @@ export type ActivitySession = Origin & {
 };
 
 /**
- * Entries as sessions, the latest first: one author's through one client and caller, with no gap
- * over SESSION_GAP_MS. Each is apart, however their changes interleave.
+ * Entries as sessions, the latest first: one author's from one origin, with no gap over
+ * SESSION_GAP_MS. Each is apart, however their changes interleave.
  */
 export function sessionsOf(entries: readonly ActivityEntry[]): ActivitySession[] {
   const newestFirst = [...new Map(entries.map((e) => [e.id, e])).values()].toSorted(
@@ -135,7 +135,7 @@ export function sessionsOf(entries: readonly ActivityEntry[]): ActivitySession[]
   const latest = new Map<string, ActivitySession>();
   for (const e of newestFirst) {
     const from = originOf(e);
-    const key = JSON.stringify([e.author, from.client, from.caller]);
+    const key = JSON.stringify([e.author, ...Object.values(from)]);
     const open = latest.get(key);
     if (open && Date.parse(open.started_at) - Date.parse(e.created_at) <= SESSION_GAP_MS) {
       open.entries.push(e);

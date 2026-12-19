@@ -61,9 +61,9 @@ Adding or removing a few tags (`pad set --add-tag`/`--remove-tag`, from the note
 
 Restoring a past revision reads it and writes back its `title`, `body` and `tags` (`revisionContent` in `src/shared/revisions.ts`), keeping the note's page (`parent_id`) and recording a new revision so history is never erased.
 
-History and the activity log say where each write came from (`client` and `caller`, [http.md](http.md#who-and-where-from)) in every client, and nothing when it isn't known. A search takes `client:` and `caller:` in all three; `pad ls`, `pad export` and `pad activity` also take `--client` and `--caller`, and `scratchpad_search`, `scratchpad_count` and `scratchpad_activity` the same parameters. The Agents page filters by agent only, whatever it wrote through: each session there says where it came from.
+History and the activity log say where each write came from (`client`, `caller` and `model`, [http.md](http.md#who-and-where-from)) in every client, and nothing when it isn't known. A search takes `client:`, `caller:` and `model:` in all three; `pad ls`, `pad export` and `pad activity` also take `--client`, `--caller` and `--model`, and `scratchpad_search`, `scratchpad_count` and `scratchpad_activity` the same parameters. The Agents page filters by agent only, whatever it wrote through: each session there says where it came from. An agent names its model on a change with `--model` or `PAD_MODEL` in `pad`, and with the `model` argument in MCP; the PWA has none to name, as the person is writing.
 
-The writes come in sessions, one author's from one client and caller with no gap over 30 minutes (`sessionsOf` in `src/shared/activity.ts`), the same in all three. `pad activity` and `scratchpad_activity` group the entries they asked the API for, so a session is what their filters and `limit` found of it; the PWA, which reviews and undoes a session whole, reads all of it first.
+The writes come in sessions, one author's from one client, caller and model with no gap over 30 minutes (`sessionsOf` in `src/shared/activity.ts`), the same in all three. `pad activity` and `scratchpad_activity` group the entries they asked the API for, so a session is what their filters and `limit` found of it; the PWA, which reviews and undoes a session whole, reads all of it first.
 
 ## Signing in
 

@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import { ApiError, Client } from "@/client/client";
 import { submitForm } from "@/client/forms";
 import { sessionsOf } from "@/shared/activity";
-import type { Origin } from "@/shared/author";
+import { type Origin, originOf } from "@/shared/author";
 import type { ListedNote } from "@/shared/domain";
 import { sameTitle } from "@/shared/links";
 import { revisionContent } from "@/shared/revisions";
@@ -25,16 +25,18 @@ const summary = (n: ListedNote) => ({
   ...(n.space_id && { space_id: n.space_id }),
   ...(n.subpages > 0 && { subpages: n.subpages }),
   ...(n.computed && { computed: n.computed }),
-  ...knownOrigin({ author: n.author, client: n.client, caller: n.caller }),
+  author: n.author,
+  ...knownOrigin(originOf(n)),
   updated_at: n.updated_at,
   preview: n.body.length > 200 ? n.body.slice(0, 200) + "…" : n.body,
 });
 
-/** The same, without a client or caller that isn't known: most of an old log names neither. */
-const knownOrigin = <T extends Partial<Origin>>({ client, caller, ...rest }: T) => ({
+/** The same, without what isn't known of where it came from: an old log says nothing of it. */
+const knownOrigin = <T extends Partial<Origin>>({ client, caller, model, ...rest }: T) => ({
   ...rest,
   ...(client && { client }),
   ...(caller && { caller }),
+  ...(model && { model }),
 });
 
 /** The view of that name (case and outer spaces aside) in a list, or a 404 naming the tool that lists them. */
@@ -61,6 +63,7 @@ export const Handlers = Notes.toLayer(
         author,
         client: from,
         caller,
+        model,
         parent,
         space,
         pages,
@@ -79,6 +82,7 @@ export const Handlers = Notes.toLayer(
             author,
             client: from,
             caller,
+            model,
             parent,
             space,
             pages,

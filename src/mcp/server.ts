@@ -22,7 +22,7 @@ export const serverOptions = ({ url }: { url: string }) => ({
   ] as const,
   instructions: `The user's personal scratchpad, shared between them (via a PWA and the \`pad\` CLI) and you.
 Use it to: look up context the user jotted down (search before asking them to repeat themselves), save notes/findings/TODOs they ask you to remember, and keep a running log on long tasks.
-Your writes are recorded under the author your sign-in was approved with, else your client's own name (lowercased, e.g. "codex-cli") or the PAD_AUTHOR a local server sets, and say they came through this server (\`client:mcp\`) and from which program (\`caller:<name>\`); \`author:agent\` finds every agent's notes. Web UI: ${url}`,
+Your writes are recorded under the author your sign-in was approved with, else your client's own name (lowercased, e.g. "codex-cli") or the PAD_AUTHOR a local server sets, and say they came through this server (\`client:mcp\`) and from which program (\`caller:<name>\`). When you change something, pass \`model\`, the id of the model you are, if you know it. \`author:agent\` finds every agent's notes. Web UI: ${url}`,
 });
 
 /** Over stdio, for the app the client config points at. */

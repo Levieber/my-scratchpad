@@ -428,6 +428,8 @@ export const web: typeof en = {
     whichCaller: "o programa que escreveu",
     withoutClient: "não por um cliente",
     withoutCaller: "não por um programa",
+    whichModel: "o modelo de IA que escreveu",
+    withoutModel: "não por um modelo",
     anyValue: "qualquer valor de um prefixo de tag",
     withoutThisTag: "sem esta tag",
     valueCount: (n) => count(n, "valor", "valores"),

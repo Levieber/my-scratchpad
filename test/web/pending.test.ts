@@ -14,6 +14,7 @@ describe("withPending", () => {
     author: "claude-code",
     client: null,
     caller: null,
+    model: null,
     created_at: "t0",
     updated_at: "t1",
     progress: { done: 0, total: 0 },

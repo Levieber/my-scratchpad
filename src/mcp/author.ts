@@ -4,9 +4,10 @@
 import * as McpServer from "effect/ai/McpServer";
 import * as Effect from "effect/Effect";
 
-import { WritingAs } from "@/client/client";
+import { WritingAs, WritingModel } from "@/client/client";
 import type { Profile } from "@/config/client";
 import { normalizeAuthor, normalizeName } from "@/shared/author";
+import { isObject } from "@/shared/layouts";
 
 /**
  * Sets who every tool call writes as: the `profile` of the sign-in, else PAD_AUTHOR (`fixed`) when
@@ -28,3 +29,13 @@ export const authorMiddleware = (
     );
   }).layer;
 };
+
+/**
+ * The model each tool call says is writing, its `model` argument: an agent changes model while the
+ * server runs, so no setting could tell. On a tool that only reads, it is a filter and writes nothing.
+ */
+export const modelMiddleware = McpServer.middleware((effect, { payload }) => {
+  const args = isObject(payload) ? payload["arguments"] : undefined;
+  const model = isObject(args) ? args["model"] : undefined;
+  return typeof model === "string" ? Effect.provideService(effect, WritingModel, model) : effect;
+}).layer;

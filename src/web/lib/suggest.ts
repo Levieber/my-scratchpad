@@ -51,12 +51,14 @@ const OPERATORS: [string, string][] = [
   ["author:", t.query.whoWrote],
   ["client:", t.query.whichClient],
   ["caller:", t.query.whichCaller],
+  ["model:", t.query.whichModel],
 ];
 const EXCLUSIONS: [string, string][] = [
   ["-#", t.query.withoutTag],
   ["-author:", t.query.withoutAuthor],
   ["-client:", t.query.withoutClient],
   ["-caller:", t.query.withoutCaller],
+  ["-model:", t.query.withoutModel],
 ];
 
 function candidates(
@@ -117,9 +119,10 @@ function candidates(
 
   for (const [name, values] of [
     ["author:", ["human", "agent"]],
-    // The scratchpad's own; a connected app's, or a caller, is whatever it is called.
+    // The scratchpad's own; a connected app, a program or a model is whatever it is called.
     ["client:", ["pwa", "pad", "mcp"]],
     ["caller:", []],
+    ["model:", []],
   ] as const) {
     if (!lower.startsWith(name)) continue;
     return values

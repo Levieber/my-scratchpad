@@ -32,6 +32,7 @@ const Tags = Schema.mutable(Schema.Array(Schema.String));
 const OriginFields = {
   client: Schema.NullOr(Schema.String),
   caller: Schema.NullOr(Schema.String),
+  model: Schema.NullOr(Schema.String),
 };
 
 export const Note = Schema.Struct({

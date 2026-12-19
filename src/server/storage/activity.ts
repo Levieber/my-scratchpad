@@ -11,7 +11,13 @@ import type {
   ViewSnapshot,
 } from "@/shared/activity";
 import { SERVER_AUTHOR } from "@/shared/activity";
-import { authorNames } from "@/shared/author";
+import {
+  authorNames,
+  type Origin,
+  ORIGIN_PARTS,
+  originOf,
+  type OriginQuery,
+} from "@/shared/author";
 import {
   ActivityDetail as ActivityDetailSchema,
   ActivityEntry as ActivityEntrySchema,
@@ -22,12 +28,9 @@ import { ActivityNotFound } from "./errors";
 import { WritingFrom } from "./origin";
 import { nowIso, run } from "./sql";
 
-export type ActivityQuery = {
+export type ActivityQuery = Pick<OriginQuery, keyof Origin> & {
   /** `human`, `agent` (anyone else), or an author's name. */
   author?: string | undefined;
-  /** The client the write came through, and the program that drove it. */
-  client?: string | undefined;
-  caller?: string | undefined;
   /** ISO date-time; entries at or after this time. */
   since?: string | undefined;
   /** Only entries for this note or view id. */
@@ -45,9 +48,8 @@ export type NewActivity = {
   target: string;
   detail?: ActivityDetail | null;
   reviewed_at?: string | null;
-  /** As an archive recorded them; left out, the origin of the request being answered. */
-  client?: string | null;
-  caller?: string | null;
+  /** As an archive recorded it; left out, that of the request being answered. */
+  origin?: Origin;
 };
 
 const StoredDetail = Schema.NullOr(Schema.fromJsonString(ActivityDetailSchema));
@@ -85,7 +87,7 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
     target,
     detail = null,
     reviewed_at = null,
-    ...said
+    origin,
   }: NewActivity) =>
     Effect.flatMap(
       WritingFrom,
@@ -93,8 +95,7 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
         sql`INSERT INTO activity ${sql.insert({
           created_at,
           author,
-          client: said.client === undefined ? from.client : said.client,
-          caller: said.caller === undefined ? from.caller : said.caller,
+          ...(origin ?? from),
           action,
           target,
           detail: serializeDetail(detail),
@@ -188,7 +189,7 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
     }
   });
 
-  const filterOf = ({ author, client, caller, since, target, reviewed }: ActivityQuery) => {
+  const filterOf = ({ author, since, target, reviewed, ...origin }: ActivityQuery) => {
     const where = [];
     if (author)
       where.push(
@@ -196,8 +197,9 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
           ? sql`author NOT IN ('human', ${SERVER_AUTHOR})`
           : sql`lower(author) IN ${sql.in(authorNames(author))}`,
       );
-    if (client) where.push(sql`lower(client) = ${client.toLowerCase()}`);
-    if (caller) where.push(sql`lower(caller) = ${caller.toLowerCase()}`);
+    for (const part of ORIGIN_PARTS)
+      if (origin[part])
+        where.push(sql`${sql.literal(`lower(${part})`)} = ${origin[part].toLowerCase()}`);
     if (since) where.push(sql`created_at >= ${since}`);
     if (target) where.push(sql`target = ${target}`);
     if (reviewed !== undefined)
@@ -310,6 +312,7 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
         let skipped = 0;
         for (const entry of entries) {
           const detailJson = serializeDetail(entry.detail);
+          const { client, caller, model } = originOf(entry.origin ?? {});
           const existing = yield* sql`
             SELECT 1 FROM activity
             WHERE created_at = ${entry.created_at}
@@ -317,8 +320,9 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
               AND action = ${entry.action}
               AND target = ${entry.target}
               AND detail IS ${detailJson}
-              AND client IS ${entry.client ?? null}
-              AND caller IS ${entry.caller ?? null}
+              AND client IS ${client}
+              AND caller IS ${caller}
+              AND model IS ${model}
             LIMIT 1`;
           if (existing.length) skipped++;
           else {

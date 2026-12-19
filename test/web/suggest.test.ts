@@ -72,7 +72,7 @@ describe("suggest", () => {
   });
 
   test("operators from the start of their name, half-picks keep suggesting", () => {
-    expect(labels("-")).toEqual(["-#", "-author:", "-client:", "-caller:"]);
+    expect(labels("-")).toEqual(["-#", "-author:", "-client:", "-caller:", "-model:"]);
     expect(at("au")[0]).toMatchObject({ label: "author:", next: "author:", more: true });
     expect(labels("in")).toEqual(["in:"]);
     expect(labels("invoice")).toEqual([]);

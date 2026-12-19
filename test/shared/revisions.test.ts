@@ -14,6 +14,7 @@ describe("revisionContent", () => {
       author: "claude-code",
       client: null,
       caller: null,
+      model: null,
       updated_at: "2026-01-02T03:04:05.000Z",
       added: 2,
       removed: 1,

@@ -30,6 +30,7 @@ const entry = (id: number, author: string, minutes: number, more = {}): Activity
   reviewed_at: null,
   client: null,
   caller: null,
+  model: null,
   ...more,
 });
 
@@ -52,17 +53,19 @@ describe("sessionsOf", () => {
     expect(ids(entries)).toEqual([[3, 1], [2]]);
   });
 
-  test("one agent's changes from two clients, or two callers, are apart, each saying which", () => {
+  test("one agent's changes from two clients, callers or models are apart, each saying which", () => {
     const entries = [
       entry(1, "claude", 0, { client: "mcp", caller: "claude-code" }),
       entry(2, "claude", 1, { client: "pad", caller: "claude-code" }),
       entry(3, "claude", 2, { client: "mcp", caller: "claude-ai" }),
       entry(4, "claude", 3, { client: "mcp", caller: "claude-code" }),
       entry(5, "claude", 4),
+      entry(6, "claude", 5, { client: "mcp", caller: "claude-code", model: "claude-opus-5-5" }),
     ];
-    expect(ids(entries)).toEqual([[5], [4, 1], [3], [2]]);
-    expect(sessionsOf(entries).map((s) => [s.client, s.caller])).toEqual([
-      [null, null],
+    expect(ids(entries)).toEqual([[6], [5], [4, 1], [3], [2]]);
+    expect(sessionsOf(entries).map((s) => [s.client, s.caller, s.model].filter(Boolean))).toEqual([
+      ["mcp", "claude-code", "claude-opus-5-5"],
+      [],
       ["mcp", "claude-code"],
       ["mcp", "claude-ai"],
       ["pad", "claude-code"],

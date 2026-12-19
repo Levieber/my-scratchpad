@@ -104,6 +104,8 @@ Each write also says where it came from, its `client` and `caller` ([http.md](ht
 
 `author:agent` in a search finds everything not written as `human`; `client:mcp` and `caller:claude-code` what came from there.
 
+An agent may also say which **model** it is, since it can change between two writes of one sign-in: the `model` argument of the MCP tools that change something, `pad --model <id>`, or `PAD_MODEL` in its shell. The server's instructions and the skill ask for it. It is what the agent says of itself, not something its sign-in proves, and a change without it is recorded without one; `model:claude-opus-5-5` finds what one wrote.
+
 ## `pad` is compiled
 
 `bun run build:pad` compiles `src/cli.ts` with bytecode into `dist/pad` (Bun's runtime included), several times faster to start than running from source ([effect.md](effect.md)). The PWA and the files `pad serve` needs are inside it too; `test/binary.test.ts` builds it and checks that.

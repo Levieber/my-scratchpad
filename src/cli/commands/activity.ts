@@ -7,7 +7,7 @@ import * as Option from "effect/Option";
 
 import { author, caller, client as clientFlag, limit } from "@/cli/flags";
 import { diffLines, writer } from "@/cli/format";
-import { out, reported, usage } from "@/cli/root";
+import { pad, out, reported, usage } from "@/cli/root";
 import { Client } from "@/client/client";
 import {
   type ActivityChange,
@@ -92,6 +92,7 @@ export const activity = Command.make(
       author: Option.getOrUndefined(a.author),
       client: Option.getOrUndefined(a.client),
       caller: Option.getOrUndefined(a.caller),
+      model: Option.getOrUndefined((yield* pad).model),
       since: Option.getOrUndefined(a.since),
       target: Option.getOrUndefined(a.target),
       reviewed: a.reviewed ? true : a.unreviewed ? false : undefined,

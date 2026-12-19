@@ -1,3 +1,4 @@
+import { ORIGIN_FILTERS } from "./author";
 import { readsDay } from "./formula";
 import { deviceTimeZone, isHalfCondition, parseCondition, usesToday } from "./properties";
 import { kindNeedsTag, REFERENCE_TAG } from "./reference";
@@ -9,8 +10,9 @@ import { kindNeedsTag, REFERENCE_TAG } from "./reference";
  *
  * - `author:<who>`: one author: `human`, `agent` (anyone who isn't the human) or an author's
  *   name, e.g. `author:claude` (which also finds its earlier names, shared/author.ts).
- * - `client:<name>` and `caller:<name>`: where the note was created from: the scratchpad client
- *   (`client:pwa`, `client:mcp`) and the program that drove it (`caller:claude-code`).
+ * - `client:<name>`, `caller:<name>` and `model:<id>`: where the note was created from: the
+ *   scratchpad client (`client:pwa`, `client:mcp`), the program that drove it
+ *   (`caller:claude-code`) and the model it ran (`model:claude-opus-5-5`).
  * - `#tag`: every one must be on the note. `#status:*` matches any value of the prefix `status:`,
  *   and `#a|#b` either tag (a group may mix in a prefix: `#status:*|#urgent`).
  * - `#amount<0`, `#pages>=300`, `#due<2026-12-20`: a property's value compared (`<`, `<=`, `>`,
@@ -30,6 +32,7 @@ export type ParsedQuery = {
   author?: string;
   client?: string;
   caller?: string;
+  model?: string;
   /** Plain `#tag`s, the ones a tag chip shows pressed. */
   tags: string[];
   in?: string;
@@ -42,6 +45,7 @@ export type ParsedQuery = {
   notAuthors?: string[];
   notClients?: string[];
   notCallers?: string[];
+  notModels?: string[];
 };
 
 // A word, in which a closed quote keeps its spaces (`in:"Two words"`). An open one does only
@@ -68,11 +72,11 @@ export const tagPatterns = (token: string) =>
 const isPrefix = (pattern: string) => pattern.endsWith("*");
 
 /** The operators that name who or where from: one value each, and any number excluded. */
-const NAMING = { author: "notAuthors", client: "notClients", caller: "notCallers" } as const;
+const NAMING = { author: "notAuthors", ...ORIGIN_FILTERS } as const;
 type Naming = keyof typeof NAMING;
 
 const namingOf = (token: string) => {
-  const match = /^(-?)(author|client|caller):(.*)$/s.exec(token);
+  const match = /^(-?)(author|client|caller|model):(.*)$/s.exec(token);
   return match && { excluded: match[1] === "-", name: match[2] as Naming, value: match[3]! };
 };
 

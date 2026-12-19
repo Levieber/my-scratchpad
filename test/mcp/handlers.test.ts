@@ -61,7 +61,7 @@ describe("MCP handlers (in-process)", () => {
     const { id } = (await made.json()) as Note;
     const [revision] = (await call("scratchpad_history", { id })) as Revision[];
     expect(Object.keys(revision!)).not.toContain("client");
-    const from = { client: "pad", caller: "codex-cli" };
+    const from = { client: "pad", caller: "codex-cli", model: "gpt-5.5" };
     await fetch(new URL(`/api/notes/${id}/append`, server.url), {
       method: "POST",
       headers: {
@@ -69,6 +69,7 @@ describe("MCP handlers (in-process)", () => {
         "x-pad-author": "codex",
         "x-pad-client": from.client,
         "x-pad-caller": from.caller,
+        "x-pad-model": from.model,
       },
       body: JSON.stringify({ text: "more" }),
     });
@@ -77,6 +78,7 @@ describe("MCP handlers (in-process)", () => {
     expect(sessions[0]).toMatchObject({ author: "codex", ...from, entries: [from] });
     expect(Object.keys(sessions[1]!)).not.toContain("client");
     expect(Object.keys(sessions[1]!.entries[0]!)).not.toContain("caller");
+    expect(Object.keys(sessions[1]!.entries[0]!)).not.toContain("model");
     expect(await call("scratchpad_activity", { target: id, ...from })).toHaveLength(1);
   });
 

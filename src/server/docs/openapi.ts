@@ -53,6 +53,11 @@ const origin = {
     type: ["string", "null"],
     description: "The program that drove the client, such as `claude-code`; null for the person",
   },
+  model: {
+    type: ["string", "null"],
+    description:
+      "The AI model that wrote, such as `claude-opus-5-5`, as the request said in `X-Pad-Model`: a claim no credential vouches for; null when not said, and for a signed-in browser",
+  },
 };
 const originFilters = [
   {
@@ -66,6 +71,12 @@ const originFilters = [
     in: "query",
     schema: { type: "string" },
     description: "Only what was written by this program, such as `claude-code`",
+  },
+  {
+    name: "model",
+    in: "query",
+    schema: { type: "string" },
+    description: "Only what this AI model wrote, such as `claude-opus-5-5`",
   },
 ];
 /** What an app's writes are recorded as, bound to its sign-in. */
@@ -90,6 +101,7 @@ const Note = {
     "author",
     "client",
     "caller",
+    "model",
     "created_at",
     "updated_at",
     "progress",
@@ -170,7 +182,7 @@ const NoteInput = {
 const Revision = {
   type: "object",
   description:
-    "A note's content as of updated_at. Saves by one author from one client and caller within 5 minutes are one revision.",
+    "A note's content as of updated_at. Saves by one author from one client, caller and model within 5 minutes are one revision.",
   required: [
     "id",
     "note_id",
@@ -179,6 +191,7 @@ const Revision = {
     "author",
     "client",
     "caller",
+    "model",
     "updated_at",
     "added",
     "removed",
@@ -450,6 +463,7 @@ const ActivityEntry = {
     "author",
     "client",
     "caller",
+    "model",
     "action",
     "target",
     "title",
@@ -855,7 +869,7 @@ const listFilters = [
     in: "query",
     schema: { type: "string" },
     description:
-      "Full-text search. `author:<who>`, `client:<name>`, `caller:<name>` and `#<tag>` narrow it, e.g. `#checklist #launch seo`, `author:agent` or `client:mcp`. `#status:*` is any value of a tag prefix, `#a|#b` either tag, a property's value compared (`#amount<0`, `#pages>=300`, `#due<2026-12-20`, `#amount<brl-100`: `<`, `<=`, `>`, `>=` with a date, a number or money; a number fits money in any currency, money only its own; a date may be `today`, `7d` or `-7d`) a property's magnitude (`#abs(amount)>=100`, `#abs(amount)=20`, `#abs(amount)>=brl100`: `abs()` is the one function, `=` is allowed only with it; dates and text never match) or a range of dates (`#date:this-week`, `this-month`, `last-month`, `this-year`; weeks start on Monday), `in:<page id or title>` the notes under a page at any depth (a title names the latest updated note with it; quote one with spaces), and a leading `-` excludes: `-#log`, `-author:human`, `-client:mcp` (which keeps the notes that name no client). The retired `kind:reference` still reads as `#reference`, and `kind:note` as `-#reference`",
+      "Full-text search. `author:<who>`, `client:<name>`, `caller:<name>`, `model:<id>` and `#<tag>` narrow it, e.g. `#checklist #launch seo`, `author:agent` or `client:mcp`. `#status:*` is any value of a tag prefix, `#a|#b` either tag, a property's value compared (`#amount<0`, `#pages>=300`, `#due<2026-12-20`, `#amount<brl-100`: `<`, `<=`, `>`, `>=` with a date, a number or money; a number fits money in any currency, money only its own; a date may be `today`, `7d` or `-7d`) a property's magnitude (`#abs(amount)>=100`, `#abs(amount)=20`, `#abs(amount)>=brl100`: `abs()` is the one function, `=` is allowed only with it; dates and text never match) or a range of dates (`#date:this-week`, `this-month`, `last-month`, `this-year`; weeks start on Monday), `in:<page id or title>` the notes under a page at any depth (a title names the latest updated note with it; quote one with spaces), and a leading `-` excludes: `-#log`, `-author:human`, `-client:mcp` (which keeps the notes that name no client). The retired `kind:reference` still reads as `#reference`, and `kind:note` as `-#reference`",
   },
   {
     name: "kind",

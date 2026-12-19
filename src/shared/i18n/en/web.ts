@@ -428,6 +428,8 @@ export const web = {
     whichCaller: "the program that wrote it",
     withoutClient: "not through a client",
     withoutCaller: "not by a program",
+    whichModel: "the AI model that wrote it",
+    withoutModel: "not by a model",
     anyValue: "any value of a tag prefix",
     withoutThisTag: "without this tag",
     valueCount: (n: number) => count(n, "value", "values"),

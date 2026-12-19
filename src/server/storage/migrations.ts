@@ -276,6 +276,7 @@ export const MIGRATIONS: Migration[] = [
       ...["notes", "note_revisions", "activity"].flatMap((table) => [
         `ALTER TABLE ${table} ADD COLUMN client TEXT`,
         `ALTER TABLE ${table} ADD COLUMN caller TEXT`,
+        `ALTER TABLE ${table} ADD COLUMN model TEXT`,
       ]),
       ...["oauth_codes", "oauth_grants"].flatMap((table) => [
         `ALTER TABLE ${table} ADD COLUMN author TEXT`,

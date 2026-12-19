@@ -843,11 +843,22 @@ describe("compiled pad", () => {
     const ofMcp = await run(["activity", "--target", id, "--client", "mcp", "--count"]);
     expect([ofPad.out, ofMcp.out]).toEqual(["2", "0"]);
 
+    // On a change, the model making it, --model before PAD_MODEL; on a list, what one made.
+    const env = { PAD_AUTHOR: "cli-agent", PAD_MODEL: "gpt-5.5" };
+    await run(["append", id, "more"], "", env);
+    await run(["append", id, "and more", "--model", "claude-opus-5-5"], "", env);
+    const history = await run(["history", id], "", env);
+    expect(history.out).toContain("cli-agent (pad · gpt-5.5)");
+    expect(history.out).toContain("cli-agent (pad · claude-opus-5-5)");
+    const ofModel = await run(["activity", "--target", id, "--model", "gpt-5.5", "--count"]);
+    const ofAny = await run(["activity", "--target", id, "--count"], "", env);
+    expect([ofModel.out, ofAny.out]).toEqual(["1", "4"]);
+
     const reviewed = await run(["activity", "--target", id, "--reviewed"]);
     expect([reviewed.code, reviewed.out]).toEqual([0, "(no activity)"]);
 
     const count = await run(["activity", "--target", id, "--count"]);
-    expect([count.code, count.out]).toEqual([0, "2"]);
+    expect([count.code, count.out]).toEqual([0, "4"]);
 
     const conflict = await run(["activity", "--reviewed", "--unreviewed"]);
     expect(conflict.code).toBe(1);

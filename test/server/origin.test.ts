@@ -1,5 +1,5 @@
 // Where a write came from: the client and caller recorded beside its author, bound to the
-// credential that made it, and never folded into a write from somewhere else.
+// credential that made it, the model it says itself, and never folded into a write from elsewhere.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 
@@ -211,6 +211,52 @@ describe("who and where from, by credential", () => {
       client: null,
       caller: null,
     });
+  });
+});
+
+describe("the model", () => {
+  const modelOf = async (headers: Headers) =>
+    (await read<Note>("POST", "/api/notes", headers, { body: "which model" })).model;
+  const SAID = { "x-pad-model": "Claude-Opus-5-5" };
+
+  test("is what a program says it ran, with its sign-in or the server's token", async () => {
+    const agent = await allowed(AGENT);
+    expect(await modelOf({ ...agent, ...SAID })).toBe("claude-opus-5-5");
+    expect(await modelOf({ ...agent, "x-pad-model": "openai/gpt-5.5" })).toBe("openai/gpt-5.5");
+    expect(await modelOf(agent)).toBeNull();
+    expect(await modelOf({ ...ROOT, ...SAID })).toBe("claude-opus-5-5");
+    expect(await modelOf(ROOT)).toBeNull();
+  });
+
+  test("is never a signed-in browser's", async () => {
+    expect(await modelOf({ ...person(), ...SAID })).toBeNull();
+  });
+
+  test("a save by another model is a revision and an entry of its own", async () => {
+    const by = (model: string) => ({ ...ROOT, "x-pad-author": "claude", "x-pad-model": model });
+    const { id } = await read<Note>("POST", "/api/notes", by("one"), { body: "a" });
+    await read("PATCH", `/api/notes/${id}`, by("one"), { body: "a\nb" });
+    await read("PATCH", `/api/notes/${id}`, by("two"), { body: "a\nb\nc" });
+    for (const path of [`/api/notes/${id}/revisions`, `/api/activity?target=${id}`]) {
+      const rows = await read<{ model: string | null }[]>("GET", path, ROOT);
+      expect(rows.map((r) => r.model)).toEqual(["two", "one"]);
+    }
+  });
+
+  test("filters notes, the export and the log, and a leading - leaves it out", async () => {
+    const make = (title: string, headers: Headers = {}) =>
+      read("POST", "/api/notes", { ...ROOT, ...headers }, { title, tags: ["by-model"] });
+    await make("dotted", { "x-pad-model": "gpt-5.5" });
+    await make("unsaid");
+    const titles = (notes: readonly { title: string | null }[]) => notes.map((n) => n.title);
+    const found = async (q: string) =>
+      titles(await read<Note[]>("GET", `/api/notes?q=${encodeURIComponent(q)}`, ROOT));
+    expect(await found("#by-model model:GPT-5.5")).toEqual(["dotted"]);
+    expect(await found("#by-model -model:gpt-5.5")).toEqual(["unsaid"]);
+    expect(titles(await read("GET", "/api/notes?model=gpt-5.5", ROOT))).toEqual(["dotted"]);
+    expect(titles(await read("GET", "/api/activity?model=gpt-5.5", ROOT))).toEqual(["dotted"]);
+    const archive = await read<{ notes: Note[] }>("GET", "/api/export?model=gpt-5.5", ROOT);
+    expect(titles(archive.notes)).toEqual(["dotted"]);
   });
 });
 

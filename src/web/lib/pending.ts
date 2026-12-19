@@ -15,6 +15,7 @@ export function localNote(id: string, fields: Fields): Note {
     author: "human",
     client: "pwa",
     caller: null,
+    model: null,
     created_at: now,
     updated_at: now,
     progress: noteProgress(fields),

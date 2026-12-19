@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type * as SqlClient from "effect/sql/SqlClient";
 
+import { sameOrigin } from "@/shared/author";
 import { diffStats } from "@/shared/diff/lines";
 import { type Note, withoutBody } from "@/shared/domain";
 import { kindOf } from "@/shared/reference";
@@ -32,24 +33,23 @@ const firstRevision = (rows: readonly unknown[]) =>
 export const makeRevisions = (sql: SqlClient.SqlClient) => {
   /**
    * Adds `note`'s content to its history, or folds it into the latest revision when the same
-   * author saved within the window from the same client and caller: a revision never says it came
-   * from one place and holds what was written from another. A folded revision that ends up equal to the one before it
-   * (an edit typed and then undone) is dropped.
+   * author saved within the window from the same origin: a revision never says it came from one
+   * place and holds what was written from another. A folded revision that ends up equal to the one
+   * before it (an edit typed and then undone) is dropped.
    */
   const record = Effect.fnUntraced(function* (
     note: Note,
     author: string,
     options: { fold?: boolean } = {},
   ) {
-    const { client, caller } = yield* WritingFrom;
+    const origin = yield* WritingFrom;
     const rows =
       yield* sql`SELECT * FROM note_revisions WHERE note_id = ${note.id} ORDER BY id DESC LIMIT 2`;
     const [last, before] = yield* Effect.forEach(rows, decodeRevision);
     const fold =
       options.fold !== false &&
       last?.author === author &&
-      last.client === client &&
-      last.caller === caller &&
+      sameOrigin(last, origin) &&
       Date.parse(note.updated_at) - Date.parse(last.updated_at) < REVISION_WINDOW_MS;
     const previous = fold ? before : last;
     if (fold && previous && sameContent(previous, note)) {
@@ -69,7 +69,7 @@ export const makeRevisions = (sql: SqlClient.SqlClient) => {
       return { kind: "folded", id: last.id };
     }
     const [inserted] = yield* sql<{ id: number }>`
-      INSERT INTO note_revisions ${sql.insert({ ...content, note_id: note.id, author, client, caller })} RETURNING id`;
+      INSERT INTO note_revisions ${sql.insert({ ...content, note_id: note.id, author, ...origin })} RETURNING id`;
     return { kind: "created", id: inserted!.id };
   });
 

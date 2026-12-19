@@ -59,7 +59,7 @@ bun run build:pad  # compile `pad` after changing code
 
 ```sh
 pad add "idea: …" --tag ideas        # or: echo … | pad add
-pad ls [query] [--tag x]... [--author agent] [--client mcp] [--caller claude-code] [--json]   # query: words, author:agent, client:mcp, '#tag', '#status:*', '#a|#b', in:<page>, @view; exclusions after --: pad ls -- -#log
+pad ls [query] [--tag x]... [--author agent] [--client mcp] [--caller claude-code] [--model <id>] [--json]   # query: words, author:agent, client:mcp, '#tag', '#status:*', '#a|#b', in:<page>, @view; exclusions after --: pad ls -- -#log
 pad history <id> · pad show <id> --rev <n> · pad diff <id> [--since <time>] · pad revert <id> <rev> [--if-match <updated_at>]   # who changed a note, what changed, and restoring a version
 pad show <id> [--body] · pad links <id> · pad append <id> [--if-match <updated_at>] "…" · pad replace <id> [--all] [--if-match <updated_at>] -- "old" "new" · pad edit <id> [--update-links] · pad rm <id> [--if-match <updated_at>]
 pad set <id> [--body "…" | --file f.md | --file -] [--title t] [--tag x... | --add-tag x... --remove-tag y... | --clear-tags] [--parent <id>|none] [--update-links] [--if-match <updated_at>]   # one revision

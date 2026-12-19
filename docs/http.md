@@ -43,9 +43,9 @@ A cookie goes along with any request a browser is made to send, so anything but 
 
 ### Who and where from
 
-Every note, revision and activity entry says who wrote it (`author`) and where from: `client`, what called the API (`pwa`, `pad`, `mcp`, or a connected app's name), and `caller`, the program that drove that client (`claude-code`), `null` for the person. Both are `null` on what was written before they were recorded: nothing fills those in. The server's own writes (a recurring note it makes) name neither.
+Every note, revision and activity entry says who wrote it (`author`) and where from: `client`, what called the API (`pwa`, `pad`, `mcp`, or a connected app's name), and `caller`, the program that drove that client (`claude-code`), `null` for the person. A write by an agent may also name the AI `model` that made it (`claude-opus-5-5`). All three are `null` on what was written before they were recorded: nothing fills those in. The server's own writes (a recurring note it makes) name none.
 
-The credential decides (`src/server/resource.ts`), so nothing signed in can pass for another:
+The credential decides who, through what and by which program (`src/server/resource.ts`), so nothing signed in can pass for another:
 
 | Credential           | `author`                        | `client`                                                                                       | `caller`                       |
 | -------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------ |
@@ -53,7 +53,11 @@ The credential decides (`src/server/resource.ts`), so nothing signed in can pass
 | OAuth access token   | the one the person approved     | the grant's only one, or, of several, the one `X-Pad-Client` names (`null` when it names none) | the grant's                    |
 | `PAD_TOKEN`, or none | `X-Pad-Author`, `human` without | `X-Pad-Client`, `null` without                                                                 | `X-Pad-Caller`, `null` without |
 
-The headers are normalized as author names are: lowercase, other characters a dash, at most 40. `GET /api/notes`, its count and export, and `GET /api/activity` filter with `client=` and `caller=`; a search takes `client:mcp`, `-client:mcp` (which keeps what names no client) and the same with `caller:`. Saves fold into one revision, and changes into one session, only when all three agree. `author:claude` also finds what Claude wrote as `claude-code` and `claude-ai`, its names before it had one for every surface (`authorNames`, `src/shared/author.ts`).
+The headers are normalized as author names are: lowercase, other characters a dash, at most 40.
+
+**`model` is the request's own word**, in `X-Pad-Model`, with an OAuth access token as with `PAD_TOKEN`: an agent changes model between two writes, so no sign-in could vouch for it. It is optional, nothing is decided by it, and a session cookie's is ignored (the person is no model). It is kept lowercase, with the dots, slashes and colons ids have (`openai/gpt-5.5`), at most 80.
+
+`GET /api/notes`, its count and export, and `GET /api/activity` filter with `client=`, `caller=` and `model=`; a search takes `client:mcp`, `-client:mcp` (which keeps what names no client) and the same with `caller:` and `model:`. Saves fold into one revision, and changes into one session, only when author, client, caller and model all agree. `author:claude` also finds what Claude wrote as `claude-code` and `claude-ai`, its names before it had one for every surface (`authorNames`, `src/shared/author.ts`).
 
 ## Signing apps in with OAuth
 

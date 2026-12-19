@@ -254,6 +254,33 @@ describe("MCP server", () => {
     }
   });
 
+  test("a change says its model when the call does, and only that change", async () => {
+    const model = "claude-opus-5-5";
+    const said = await call("scratchpad_create", { body: "# By a model", model });
+    expect(said.data.model).toBe(model);
+    const unsaid = await call("scratchpad_create", { body: "# By who knows" });
+    expect(unsaid.data.model ?? null).toBeNull();
+    await call("scratchpad_append", { id: unsaid.data.id, text: "more", model: "gpt-5.5" });
+    const history = await call("scratchpad_history", { id: unsaid.data.id });
+    expect(history.data[0].model).toBe("gpt-5.5");
+    // On a search it is a filter.
+    const found = await call("scratchpad_search", { model });
+    expect(found.data.map((n: { id: string }) => n.id)).toEqual([said.data.id]);
+  });
+
+  test("every tool that changes something takes a model, and none that reads writes one", async () => {
+    const { tools } = await mcp.listTools();
+    const takes = (t: (typeof tools)[number]) => "model" in (t.inputSchema.properties ?? {});
+    const reads = tools.filter((t) => t.annotations?.readOnlyHint);
+    expect(tools.filter((t) => !reads.includes(t) && !takes(t)).map((t) => t.name)).toEqual([]);
+    expect(
+      reads
+        .filter(takes)
+        .map((t) => t.name)
+        .toSorted(),
+    ).toEqual(["scratchpad_activity", "scratchpad_count", "scratchpad_search"]);
+  });
+
   test("files a note under a page and finds it by the page", async () => {
     const page = await call("scratchpad_create", { body: "# MCP project" });
     const sub = await call("scratchpad_create", { body: "under it", parent_id: page.data.id });

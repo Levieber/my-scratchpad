@@ -67,6 +67,7 @@ describe("dictionaries", () => {
       "history.diff",
       "shell.emptySearch",
       "editor.item",
+      "query.via",
     ]);
     const english = new Map(texts(en.web, 2));
     expect(

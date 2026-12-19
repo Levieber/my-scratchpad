@@ -10,7 +10,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
 import { commands } from "@/cli/commands/all";
-import { Author, pad } from "@/cli/root";
+import { Author, Model, pad } from "@/cli/root";
 import { updateCheck, RELEASES_API } from "@/cli/update";
 import { Client } from "@/client/client";
 import { ClientConfig } from "@/config/client";
@@ -37,18 +37,21 @@ const notice = Effect.gen(function* () {
 });
 
 /** The sign-in `--agent` or the environment chooses, and the API client that uses it. */
-const signedIn = (agent: Option.Option<string>) => {
-  const chosen = Option.map(agent, (name) => ({ agent: name }));
+const signedIn = (given: { agent: Option.Option<string>; model: Option.Option<string> }) => {
+  const chosen = Option.map(given.agent, (agent) => ({ agent }));
   const config = ClientConfig.layerAt(Option.getOrUndefined(chosen));
-  return Layer.merge(
-    Layer.unwrap(Effect.map(Author, (author) => Client.layer("pad", author, config))),
-    config,
-  );
+  const client = Effect.gen(function* () {
+    const author = yield* Author;
+    const usual = yield* Model;
+    const model = Option.getOrUndefined(Option.orElse(given.model, () => usual));
+    return Client.layer("pad", { author, model }, config);
+  });
+  return Layer.merge(Layer.unwrap(client), config);
 };
 
 pad.pipe(
   Command.withSubcommands(commands),
-  Command.provide(({ agent }) => signedIn(agent)),
+  Command.provide(({ agent, model }) => signedIn({ agent, model })),
   Command.run({ version: VERSION }),
   (run) => Effect.andThen(notice, run),
   Effect.provide(BunServices.layer),
