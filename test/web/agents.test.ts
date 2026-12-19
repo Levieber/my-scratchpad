@@ -22,6 +22,12 @@ const ALL = { agent: "", target: "", reviewed: false };
 const DONE = { reviewed_at: "2026-12-02T10:00:00.000Z" };
 
 describe("keptSessions", () => {
+  test("an author's filter keeps what it wrote under its earlier names", () => {
+    const entries = ["claude", "claude-code", "codex"].map((author, i) => entry(i, { author }));
+    const kept = keptSessions(entries, { ...ALL, agent: "claude" });
+    expect(kept.map((s) => s.author).toSorted()).toEqual(["claude", "claude-code"]);
+  });
+
   test("keeps a session while anything in it is unreviewed, and all when asked", () => {
     const half = [entry(0, DONE), entry(1)];
     const whole = [entry(100, DONE)];

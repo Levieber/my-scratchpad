@@ -30,7 +30,7 @@ import { timeZoneFor } from "@/shared/query";
 import type { Session } from "@/shared/sessions";
 import type { Trash } from "@/shared/trash";
 import { ifMatchHeader } from "@/shared/versions";
-import { accessApi } from "@/web/lib/api-access";
+import { accessApi, AS_PERSON } from "@/web/lib/api-access";
 import { ApiError, Offline, TimedOut, Unauthorized } from "@/web/lib/api-error";
 import { historyPath, type ListArgs, listPath, params, totalsPath } from "@/web/lib/api-query";
 import { gate, throughGate } from "@/web/lib/session-gate";
@@ -84,7 +84,7 @@ async function req<T>(
   extra: Record<string, string> = {},
   timeoutMs = ANSWER_MS,
 ): Promise<T> {
-  const headers: Record<string, string> = { "x-pad-author": "human", ...extra };
+  const headers: Record<string, string> = { ...AS_PERSON, ...extra };
   if (body !== undefined) headers["content-type"] = "application/json";
   const send = async () => {
     // Not AbortSignal.timeout: a timer the tests' clock can move.

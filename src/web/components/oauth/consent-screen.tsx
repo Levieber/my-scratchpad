@@ -1,7 +1,5 @@
-import { useState } from "react";
-
+import { ConsentWriter } from "@/web/components/oauth/consent-writer";
 import { Button } from "@/web/components/shell/button";
-import { SingleChoice, SingleChoiceItem } from "@/web/components/shell/choice";
 import { Loading } from "@/web/components/shell/loading";
 import { Notice } from "@/web/components/shell/notice";
 import { useConsent } from "@/web/hooks/consent.hook";
@@ -19,8 +17,7 @@ const hostOf = (uri: string) => {
  * what lets them answer; a request the server won't take is told here and sends nothing to the app.
  */
 export function ConsentScreen() {
-  const { request, refusal, answer, answering, sent } = useConsent();
-  const [as, setAs] = useState<"human" | "app">("app");
+  const { request, refusal, writer, setWriter, answer, answering, sent } = useConsent();
   useTitle(request ? t.oauth.consentTitle(request.client_name) : t.oauth.invalidTitle);
   return (
     <div
@@ -53,20 +50,7 @@ export function ConsentScreen() {
                 </li>
               ))}
             </ul>
-            <div className="flex flex-col gap-2">
-              <span id="pad-consent-as" className="text-sm font-semibold">
-                {t.oauth.writesAs}
-              </span>
-              <SingleChoice<"human" | "app">
-                aria-labelledby="pad-consent-as"
-                value={as}
-                onValueChange={setAs}
-                className="flex-wrap"
-              >
-                <SingleChoiceItem value="app">{t.oauth.asApp(request.author)}</SingleChoiceItem>
-                <SingleChoiceItem value="human">{t.oauth.asHuman}</SingleChoiceItem>
-              </SingleChoice>
-            </div>
+            <ConsentWriter request={request} writer={writer} onChange={setWriter} />
             <p className="text-xs text-muted-foreground wrap-break-word">
               {t.oauth.sendsBackTo(hostOf(request.redirect_uri))}
             </p>
@@ -76,14 +60,14 @@ export function ConsentScreen() {
                 variant="outline"
                 disabled={answering !== undefined && answering !== "deny"}
                 pending={answering === "deny"}
-                onClick={() => answer("deny", as)}
+                onClick={() => answer("deny")}
               >
                 {answering === "deny" ? t.oauth.denying : t.oauth.deny}
               </Button>
               <Button
                 disabled={answering !== undefined && answering !== "allow"}
                 pending={answering === "allow"}
-                onClick={() => answer("allow", as)}
+                onClick={() => answer("allow")}
               >
                 {answering === "allow" ? t.oauth.allowing : t.oauth.allow}
               </Button>

@@ -49,10 +49,14 @@ export function tagPrefixes(tags: Tag[]): Map<string, Tag[]> {
 const OPERATORS: [string, string][] = [
   ["in:", t.query.underPage],
   ["author:", t.query.whoWrote],
+  ["client:", t.query.whichClient],
+  ["caller:", t.query.whichCaller],
 ];
 const EXCLUSIONS: [string, string][] = [
   ["-#", t.query.withoutTag],
   ["-author:", t.query.withoutAuthor],
+  ["-client:", t.query.withoutClient],
+  ["-caller:", t.query.withoutCaller],
 ];
 
 function candidates(
@@ -111,7 +115,12 @@ function candidates(
       }));
   }
 
-  for (const [name, values] of [["author:", ["human", "agent"]]] as const) {
+  for (const [name, values] of [
+    ["author:", ["human", "agent"]],
+    // The scratchpad's own; a connected app's, or a caller, is whatever it is called.
+    ["client:", ["pwa", "pad", "mcp"]],
+    ["caller:", []],
+  ] as const) {
     if (!lower.startsWith(name)) continue;
     return values
       .filter((v) => v.startsWith(lower.slice(name.length)))

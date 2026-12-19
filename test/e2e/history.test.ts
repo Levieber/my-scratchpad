@@ -12,6 +12,7 @@ import {
   test,
   type App,
   useApp,
+  violations,
 } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
@@ -339,6 +340,37 @@ describeE2E("history", () => {
       expect(saved).toMatchObject({ tags: ["launch"] });
       expect(saved.body).toContain("- [ ] Book the launch call");
     }, 10_000);
+  });
+
+  test("says where each revision was written from, when it is known", async () => {
+    const note = await app.api.create({ title: "Where from", body: "one" });
+    const long = "a-program-with-a-name-as-long-as-allowed";
+    const append = (client: string, caller: string) =>
+      fetch(new URL(`/api/notes/${note.id}/append`, app.server.url), {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-pad-author": "claude",
+          "x-pad-client": client,
+          "x-pad-caller": caller,
+        },
+        body: JSON.stringify({ text: `from ${caller}` }),
+      });
+    await append("mcp", "claude-code");
+    await append(long, long);
+    for (const width of [320, 1280]) {
+      const page = await app.open(width);
+      await openHistory(page, "Where from");
+      await revision(page, 0).getByText(`via ${long} · ${long}`).waitFor();
+      await revision(page, 1).getByText("claude", { exact: true }).waitFor();
+      await revision(page, 1).getByText("via mcp · claude-code").waitFor();
+      expect(await revision(page, 2).getByText("via").count()).toBe(0);
+      await revision(page, 1).click();
+      await history(page)
+        .getByText(/ by claude via mcp · claude-code$/)
+        .waitFor();
+      expect(await violations(page)).toEqual([]);
+    }
   });
 
   test("Changes says it is loading, then why it can't show a revision offline", async () => {

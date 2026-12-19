@@ -1,6 +1,7 @@
 import { ArrowLeftIcon, RotateCcwIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
+import { originWords } from "@/shared/author";
 import { HistoryChanges } from "@/web/components/editor/history-changes";
 import { HistoryDiff } from "@/web/components/editor/history-diff";
 import { HistoryVersion } from "@/web/components/editor/history-version";
@@ -20,12 +21,16 @@ import {
   useRevision,
   useRevisions,
 } from "@/web/hooks/history.hook";
-import type { FullRevision, Note } from "@/web/lib/api";
+import type { FullRevision, Note, Revision } from "@/web/lib/api";
 import { t } from "@/web/lib/lang";
 import { ago, dateTime } from "@/web/lib/listing";
 import { cn } from "@/web/lib/utils";
 
 const meta = "text-xs text-muted-foreground";
+
+/** `claude via mcp · claude-code`; the author alone when nothing says where from. */
+const writtenBy = (r: Revision) =>
+  [r.author, originWords(r) && t.query.via(originWords(r))].filter(Boolean).join(" ");
 
 type Mode = "diff" | "changes" | "read";
 
@@ -157,6 +162,9 @@ export function History({
                   ) : (
                     <span>{r.author || "human"}</span>
                   )}
+                  {originWords(r) && (
+                    <span className="min-w-0 wrap-anywhere">{t.query.via(originWords(r))}</span>
+                  )}
                   <span>
                     · <span className="text-success">+{r.added}</span>{" "}
                     <span className="text-destructive">−{r.removed}</span>
@@ -182,7 +190,7 @@ export function History({
           >
             <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-2 max-wide:px-3.5">
               <span className={meta}>
-                {t.history.by(dateTime(entry.updated_at), entry.author, !!diff && !diff.from)}
+                {t.history.by(dateTime(entry.updated_at), writtenBy(entry), !!diff && !diff.from)}
               </span>
               <TabsList aria-label={t.history.showAs}>
                 <TabsTrigger value="diff">{t.history.diff}</TabsTrigger>

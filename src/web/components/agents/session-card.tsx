@@ -2,6 +2,7 @@ import { BotIcon, ChevronRightIcon } from "lucide-react";
 import { useId } from "react";
 
 import { type ActivitySession, canRevert, changeNames } from "@/shared/activity";
+import { originWords } from "@/shared/author";
 import {
   AgentContextMenu,
   ReviewButton,
@@ -32,6 +33,7 @@ export function SessionCard({
   onOpenChange: (open: boolean) => void;
 }) {
   const { author, entries, ended_at } = session;
+  const from = originWords(session);
   const { busy, working, review, revert } = useAgentActions();
   const disabled = !useOnline() || busy;
   const sessionWork = working(entries);
@@ -72,6 +74,7 @@ export function SessionCard({
               </MetaBadge>
               <span className="text-caption font-normal text-muted-foreground tabular-nums">
                 {t.agents.changeCount(entries.length)} · {ago(ended_at)}
+                {from && ` · ${t.query.via(from)}`}
               </span>
             </span>
           </DisclosureButton>

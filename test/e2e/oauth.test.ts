@@ -119,6 +119,50 @@ describeE2E("signing an app in", () => {
     expect((await made.json()).author).toBe("human");
   });
 
+  test("the author is a name the person can change, and where it writes from is told", async () => {
+    const { page, clientId } = await consentOf("Claude Code", 1280, {
+      pad_author: "claude",
+      pad_caller: "claude-code",
+      pad_clients: "mcp pad",
+    });
+    const author = page.getByRole("textbox", { name: "Author name" });
+    expect(await author.inputValue()).toBe("claude");
+    await page.getByText("where it came from: mcp or pad · claude-code").waitFor();
+    await author.fill("My Claude");
+    await page.getByRole("button", { name: "Allow" }).click();
+    await page.waitForURL(/127\.0\.0\.1:43210\/callback/);
+    const { access_token } = await tokenFor(
+      clientId,
+      new URL(page.url()).searchParams.get("code")!,
+    );
+    const made = await fetch(new URL("/api/notes", app.server.url), {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${access_token}`,
+        "content-type": "application/json",
+        "x-pad-client": "pad",
+      },
+      body: JSON.stringify({ body: "from its pad" }),
+    });
+    expect(await made.json()).toMatchObject({
+      author: "my-claude",
+      client: "pad",
+      caller: "claude-code",
+    });
+    await page.goto("/settings");
+    const apps = page.getByRole("region", { name: "Connected apps" });
+    await apps.getByText("Writes as my-claude via mcp or pad · claude-code").waitFor();
+  });
+
+  test("a program that asks to write as the person starts from that", async () => {
+    const { page } = await consentOf("pad", 320, { pad_author: "human" });
+    expect(await page.getByRole("radio", { name: "You" }).isChecked()).toBe(true);
+    expect(await page.getByRole("textbox", { name: "Author name" }).count()).toBe(0);
+    await page.getByRole("radio", { name: "The app" }).click();
+    expect(await page.getByRole("textbox", { name: "Author name" }).inputValue()).toBe("pad");
+    expect(await violations(page)).toEqual([]);
+  });
+
   test("denying sends the app back with access_denied and no code", async () => {
     const { page } = await consentOf("Launcher");
     await page.getByRole("button", { name: "Deny" }).click();
