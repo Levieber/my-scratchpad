@@ -65,7 +65,7 @@ describeE2E("agents", () => {
   test("one author's changes from two places are two sessions, each saying where from", async () => {
     const note = await written("Two places");
     const long = "a-program-with-a-name-as-long-as-allowed";
-    const append = (client: string, caller: string) =>
+    const append = (client: string, caller: string, model?: string) =>
       fetch(new URL(`/api/notes/${note.id}/append`, app.server.url), {
         method: "POST",
         headers: {
@@ -73,17 +73,28 @@ describeE2E("agents", () => {
           "x-pad-author": "claude",
           "x-pad-client": client,
           "x-pad-caller": caller,
+          ...(model && { "x-pad-model": model }),
         },
         body: JSON.stringify({ text: `from ${caller}` }),
       });
-    await append("mcp", "claude-code");
+    await append("mcp", "claude-code", "claude-opus-5-5");
     await append("pad", "claude-code");
     await append("mcp", long);
     const page = await app.open(320, "/agents");
     await eventually(async () => expect(await sessions(page, "claude").count()).toBe(3));
-    await page.getByText("via mcp · claude-code").waitFor();
+    await page.getByText("via mcp · claude-code · claude-opus-5-5").waitFor();
     await page.getByText("via pad · claude-code").waitFor();
     await page.getByText(`via mcp · ${long}`).waitFor();
+    // Told whole, inside its card.
+    const outside = await page.getByText(/ via /).evaluateAll((all) =>
+      all.flatMap((via) => {
+        const words = document.createRange();
+        words.selectNodeContents(via);
+        const card = via.closest("li")!.getBoundingClientRect();
+        return words.getBoundingClientRect().right > card.right ? [via.textContent] : [];
+      }),
+    );
+    expect(outside).toEqual([]);
     expect(await violations(page)).toEqual([]);
   });
 

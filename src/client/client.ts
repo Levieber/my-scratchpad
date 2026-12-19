@@ -15,6 +15,7 @@ import { ClientConfig } from "@/config/client";
 import type { Backup } from "@/server/backups";
 import type { ActivityChange, ActivityEntry, RevertResult } from "@/shared/activity";
 import type { ExportArchive, ImportResult } from "@/shared/archive";
+import { normalizeModel } from "@/shared/author";
 import type { Health } from "@/shared/build";
 import type { ComponentsCatalog } from "@/shared/components";
 import type {
@@ -255,7 +256,9 @@ const make = Effect.fnUntraced(function* ({
     return Effect.gen(function* () {
       if (refusal !== undefined) return yield* new ApiError({ status: 0, message: refusal });
       const writer: Writer = (yield* WritingAs) ?? { author, caller: program };
-      const writtenBy = (yield* WritingModel) ?? model;
+      // As the API would record it: a header can't carry every character an agent may put in its
+      // name, and a change isn't lost over that.
+      const writtenBy = normalizeModel((yield* WritingModel) ?? model);
       const writes = {
         "x-pad-author": writer.author,
         ...(client && { "x-pad-client": client }),

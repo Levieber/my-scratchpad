@@ -29,6 +29,12 @@ describe("keptSessions", () => {
     expect(kept.map((s) => s.author).toSorted()).toEqual(["claude", "claude-code"]);
   });
 
+  test("an author written with capitals is kept by its own filter", () => {
+    const entries = [entry(0, { author: "MyAgent" }), entry(1)];
+    const kept = keptSessions(entries, { ...ALL, agent: "MyAgent" });
+    expect(kept.map((s) => s.author)).toEqual(["MyAgent"]);
+  });
+
   test("keeps a session while anything in it is unreviewed, and all when asked", () => {
     const half = [entry(0, DONE), entry(1)];
     const whole = [entry(100, DONE)];

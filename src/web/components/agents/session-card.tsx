@@ -9,6 +9,7 @@ import {
   RevertButton,
 } from "@/web/components/agents/agent-actions";
 import { ChangeRow } from "@/web/components/agents/change-row";
+import { Via } from "@/web/components/notes/origin";
 import { DisclosureButton } from "@/web/components/shell/disclosure-button";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
 import { useAgentActions } from "@/web/hooks/agents.hook";
@@ -33,7 +34,6 @@ export function SessionCard({
   onOpenChange: (open: boolean) => void;
 }) {
   const { author, entries, ended_at } = session;
-  const from = originWords(session);
   const { busy, working, review, revert } = useAgentActions();
   const disabled = !useOnline() || busy;
   const sessionWork = working(entries);
@@ -72,9 +72,10 @@ export function SessionCard({
                 <BotIcon />
                 <span className="min-w-0 truncate">{author}</span>
               </MetaBadge>
-              <span className="text-caption font-normal text-muted-foreground tabular-nums">
+              <span className="min-w-0 text-left text-caption font-normal whitespace-normal text-muted-foreground tabular-nums">
                 {t.agents.changeCount(entries.length)} · {ago(ended_at)}
-                {from && ` · ${t.query.via(from)}`}
+                {originWords(session) && " · "}
+                <Via origin={session} />
               </span>
             </span>
           </DisclosureButton>

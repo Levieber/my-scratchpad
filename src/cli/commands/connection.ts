@@ -13,7 +13,7 @@ import { Author, chomp, out, readText, reported, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
 import { NoOAuth, revoke } from "@/client/oauth";
 import { type ClientFile, ClientConfig, readClientFile, writeClientFile } from "@/config/client";
-import type { StoredOAuth } from "@/shared/oauth";
+import { AGENT_CLIENTS, type StoredOAuth } from "@/shared/oauth";
 import { openCommand } from "@/shared/platform";
 
 // `pad login` writes the file the sign-in is read from: under an agent's it would hand the agent the
@@ -121,8 +121,9 @@ export const login = Command.make(
               // The address above is how to go on.
             }
           },
-          // It is the person at the keyboard, unless they say otherwise as they approve.
-          { writes: { author: "human" } },
+          // It is the person at the keyboard, unless they say otherwise as they approve. An MCP
+          // server given no agent's sign-in uses this one too, and says so on what it writes.
+          { writes: { author: "human", clients: AGENT_CLIENTS } },
         ),
       catch: (e) => e,
     }).pipe(

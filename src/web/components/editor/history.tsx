@@ -6,6 +6,7 @@ import { HistoryChanges } from "@/web/components/editor/history-changes";
 import { HistoryDiff } from "@/web/components/editor/history-diff";
 import { HistoryVersion } from "@/web/components/editor/history-version";
 import { Trail, usePathCrumbs } from "@/web/components/editor/page-links";
+import { Via } from "@/web/components/notes/origin";
 import { IconButton } from "@/web/components/shell/icon-button";
 import { Loading } from "@/web/components/shell/loading";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
@@ -162,14 +163,12 @@ export function History({
                   ) : (
                     <span>{r.author || "human"}</span>
                   )}
-                  {originWords(r) && (
-                    <span className="min-w-0 wrap-anywhere">{t.query.via(originWords(r))}</span>
-                  )}
                   <span>
                     · <span className="text-success">+{r.added}</span>{" "}
                     <span className="text-destructive">−{r.removed}</span>
                   </span>
                 </span>
+                <Via origin={r} className={meta} />
               </Row>
             </li>
           ))}

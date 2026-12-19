@@ -32,7 +32,7 @@ export const keptSessions = (
 ): ActivitySession[] => {
   const names = authorNames(agent);
   return sessionsOf(entries).flatMap((s) => {
-    if (!isAgent(s.author) || (agent && !names.includes(s.author))) return [];
+    if (!isAgent(s.author) || (agent && !names.includes(s.author.toLowerCase()))) return [];
     const kept = target ? s.entries.filter((e) => e.target === target) : s.entries;
     if (kept.length === 0 || !(reviewed || unreviewed(kept).length)) return [];
     return [{ ...s, entries: kept }];

@@ -79,11 +79,12 @@ export const originOf = ({ client, caller, model }: Partial<Origin>): Origin => 
 export const sameOrigin = (a: Origin, b: Origin) =>
   ORIGIN_PARTS.every((part) => a[part] === b[part]);
 
+/** The names an origin is known by, client first. */
+export const originNames = (origin: Partial<Origin>) =>
+  ORIGIN_PARTS.flatMap((part) => origin[part] || []);
+
 /** An origin in one line, `mcp · claude-code · claude-opus-5-5`; empty when nothing is known. */
-export const originWords = (origin: Partial<Origin>) =>
-  ORIGIN_PARTS.map((part) => origin[part])
-    .filter(Boolean)
-    .join(" · ");
+export const originWords = (origin: Partial<Origin>) => originNames(origin).join(" · ");
 
 /**
  * A model's id as it is recorded: lowercase, keeping the dots, slashes and colons ids have
