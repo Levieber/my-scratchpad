@@ -107,7 +107,7 @@ describe("pad login", () => {
     expect(params.get("redirect_uri")).toStartWith("http://127.0.0.1:");
     // It is the person at the keyboard: the consent screen starts from that.
     expect(params.get("pad_author")).toBe("human");
-    expect(params.get("pad_clients")).toBe("mcp pad");
+    expect(params.get("pad_clients")).toBeNull();
     // The access token is an OAuth token, never the server's.
     const file = JSON.parse(readFileSync(configOf(xdg), "utf8"));
     expect(file.token).toBeUndefined();

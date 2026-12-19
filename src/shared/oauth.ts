@@ -169,7 +169,8 @@ export const attributionOf = ({
 }): Attribution => {
   const local = isLoopbackRedirect(redirectUri);
   const hint = (value: string | null) => normalizeName((local && value) || undefined);
-  const author = hint(hints.author) ?? normalizeAuthor(name);
+  const wanted = hint(hints.author);
+  const author = wanted === "human" ? wanted : normalizeAuthor(wanted ?? name);
   if (forMcp) {
     // A hosted connector is known by where it runs, which the allowed redirects vouch for; its
     // name is only what it says. A local one has no such place.

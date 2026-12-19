@@ -6,10 +6,11 @@ const MAX_LENGTH = 40;
 
 /**
  * `author:agent` already means anyone but the person, so a nameless client lands there. `human` is
- * the person's own name: a client calling itself that would hide its writes among theirs.
+ * the person's own name: a client calling itself that would hide its writes among theirs. `system` is
+ * the server's (SERVER_AUTHOR, shared/activity.ts), which is no agent whose changes are reviewed.
  */
 const FALLBACK_AUTHOR = "agent";
-const NOT_A_NAME = new Set(["unknown", "human"]);
+const NOT_A_NAME = new Set(["unknown", "human", "system"]);
 
 /**
  * Lowercase, each run outside `a-z0-9` one dash, trimmed of dashes, at most 40 characters; null
@@ -23,7 +24,7 @@ export const normalizeName = (name: string | undefined) =>
     .slice(0, MAX_LENGTH)
     .replace(/-$/, "") || null;
 
-/** An author's name is never missing, nor the person's. */
+/** An author's name is never missing, nor the person's or the server's. */
 export const normalizeAuthor = (name: string | undefined) => {
   const slug = normalizeName(name);
   return slug === null || NOT_A_NAME.has(slug) ? FALLBACK_AUTHOR : slug;

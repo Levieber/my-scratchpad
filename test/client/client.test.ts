@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { type TestServer, testServer } from "@test/support";
 import * as Effect from "effect/Effect";
 
-import { type ApiError, Client } from "@/client/client";
+import { type ApiError, Client, WritingModel } from "@/client/client";
 
 let server: TestServer;
 let layer: ReturnType<typeof Client.layerWith>;
@@ -28,6 +28,15 @@ const failure = <A>(call: Call<A>) =>
       onFailure: (e) => ({ status: e.status, code: e.code }),
     }),
   );
+
+test("a model's name that no header can carry is recorded all the same", async () => {
+  for (const said of ["Claude Opus 5.5 — high", "claude-opus-5.5\nhigh"]) {
+    const made = await withClient((c) =>
+      Effect.provideService(c.create({ body: "by a model" }), WritingModel, said),
+    );
+    expect(made.model).toBe("claude-opus-5.5-high");
+  }
+});
 
 describe("Client: replace and If-Match", () => {
   test("replace edits the body, and an old version is refused for replace and update", async () => {

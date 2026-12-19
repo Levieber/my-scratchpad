@@ -276,6 +276,15 @@ describe("what the consent screen is told", () => {
     });
   });
 
+  test("an app can't ask to write as the server, whose changes nobody reviews", async () => {
+    expect(await shown({ ...AGENT, ask: { ...AGENT.ask, pad_author: "system" } })).toMatchObject({
+      author: "agent",
+      as_human: false,
+    });
+    const typed = await allowed({ ...AGENT, answer: { as: "app", author: "System" } });
+    expect((await writtenBy(typed)).author).toBe("agent");
+  });
+
   test("a hosted app's aren't listened to, nor a client that is neither mcp nor pad", async () => {
     const hints = { pad_author: "human", pad_caller: "claude-code", pad_clients: "mcp pad" };
     expect(await shown({ name: "Raycast", redirect: NATIVE, ask: hints })).toMatchObject({

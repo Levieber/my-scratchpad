@@ -78,8 +78,42 @@ describe("renewSignIn", () => {
   });
 
   test("tokens another process already renewed are used, not spent again", async () => {
-    const renewed = { ...oauth, access_token: "padat_new", refresh_token: "padrt_new" };
+    const renewed = {
+      ...oauth,
+      access_token: "padat_new",
+      refresh_token: "padrt_new",
+      expires_at: Date.now() + 60_000,
+    };
     const path = configAt("http://127.0.0.1:9", renewed);
     expect(await renewSignIn(path, "http://127.0.0.1:9", oauth.refresh_token)).toEqual(renewed);
+  });
+
+  test("tokens another process renewed so long ago that they ended are renewed in turn", async () => {
+    const spent: (string | null)[] = [];
+    const server = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch: async (req) => {
+        const { origin, pathname } = new URL(req.url);
+        if (pathname !== "/oauth/token")
+          return Response.json({
+            issuer: origin,
+            authorization_endpoint: `${origin}/oauth/authorize`,
+            token_endpoint: `${origin}/oauth/token`,
+            registration_endpoint: `${origin}/oauth/register`,
+            revocation_endpoint: `${origin}/oauth/revoke`,
+          });
+        spent.push(new URLSearchParams(await req.text()).get("refresh_token"));
+        return Response.json({ access_token: "padat_3", refresh_token: "padrt_3", expires_in: 60 });
+      },
+    });
+    try {
+      const url = `http://127.0.0.1:${server.port}`;
+      const path = configAt(url, { ...oauth, access_token: "padat_2", refresh_token: "padrt_2" });
+      const next = await renewSignIn(path, url, oauth.refresh_token);
+      expect([next?.access_token, spent]).toEqual(["padat_3", ["padrt_2"]]);
+    } finally {
+      await server.stop(true);
+    }
   });
 });

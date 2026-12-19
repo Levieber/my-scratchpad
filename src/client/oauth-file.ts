@@ -53,10 +53,10 @@ const withLock = async <A>(path: string, run: () => Promise<A>): Promise<A> => {
 
 /**
  * New tokens for the sign-in whose refresh token is `held`: the ones another process already made
- * if it got there first, else a refresh, written to the file. `undefined` when there is no
- * sign-in to keep (logged out, or the server ended it): the person has to `pad login` again. A
- * refresh that failed for another reason (no network, a server error) throws: the sign-in may be
- * fine, and saying otherwise would send the person to make a new one.
+ * if it got there first and they still last, else a refresh, written to the file. `undefined` when
+ * there is no sign-in to keep (logged out, or the server ended it): the person has to `pad login`
+ * again. A refresh that failed for another reason (no network, a server error) throws: the sign-in
+ * may be fine, and saying otherwise would send the person to make a new one.
  */
 export const renewSignIn = (
   path: string,
@@ -67,7 +67,8 @@ export const renewSignIn = (
     const file = await Effect.runPromise(readClientFile(path));
     const onDisk = file.oauth;
     if (!onDisk) return undefined;
-    if (onDisk.refresh_token !== held) return onDisk;
+    // Another process may have renewed it hours ago: what it left has then ended as well.
+    if (onDisk.refresh_token !== held && onDisk.expires_at > Date.now()) return onDisk;
     try {
       const next = await refreshTokens(url, onDisk);
       writeClientFile(path, { ...file, oauth: next });

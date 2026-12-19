@@ -30,6 +30,10 @@ describe("normalizeAuthor", () => {
   test("a client can't pass itself off as the person", () => {
     expect(normalizeAuthor("Human")).toBe("agent");
   });
+
+  test("nor as the server, whose writes are in no list of agents' changes", () => {
+    expect(normalizeAuthor("System")).toBe("agent");
+  });
 });
 
 describe("a client's or caller's name", () => {
