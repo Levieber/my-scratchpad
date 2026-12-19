@@ -8,6 +8,16 @@ A scope is `<resource>:<action>:<modifier>` (`notes:read:self`). Ask for what th
 
 Sign an app in with OAuth 2.1 (public client, PKCE `S256`, loopback or registered redirect) rather than asking for the server's token: it can be narrow, it is listed in Settings › Connected apps, it refreshes, and it is revoked alone. `PAD_TOKEN` holds every scope and is for the operator.
 
+### Example: a read-only launcher extension
+
+A Raycast-style extension that only searches notes registers as a public client (`POST /oauth/register`, `token_endpoint_auth_method: "none"`, its loopback or custom-scheme redirect) and sends the person to:
+
+```
+GET /oauth/authorize?response_type=code&client_id=…&redirect_uri=…&code_challenge=…&code_challenge_method=S256&state=…&scope=notes:read:self
+```
+
+The consent screen then lists one permission. Searching works; if the extension later tries `POST /api/notes`, the API answers `403 forbidden` naming `notes:write:self`, and the extension shows "needs permission to edit notes" and offers a new sign-in that asks for it, rather than failing silently. A `401` on the search means the grant ended: it refreshes once, and on `invalid_grant` it asks the person to sign in again.
+
 ## `401` and `403`
 
 - **`401 unauthorized`**: no valid credential. Refresh an OAuth access token once from its refresh token and retry the request once; if that fails, the grant is gone (`invalid_grant`): ask the person to sign in again. Don't retry in a loop.

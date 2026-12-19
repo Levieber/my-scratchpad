@@ -16,6 +16,7 @@ const fake = () => {
     revoked: [] as string[],
   };
   let n = 0;
+  let ended = false;
   const ways: Ways = {
     show: () => {},
     login: async (_url, _show, { clientName, scopes }) => {
@@ -31,8 +32,9 @@ const fake = () => {
     revoke: async (_url, grant) => {
       calls.revoked.push(grant.client_id);
     },
+    renew: async (_path, _url, grant) => (ended ? undefined : grant),
   };
-  return { ways, calls };
+  return { ways, calls, end: () => (ended = true) };
 };
 
 const folder = () => mkdtempSync(join(tmpdir(), "pad-grant-"));
@@ -111,6 +113,21 @@ describe("an agent's sign-in", () => {
       expect(await ensureGrant(options, ways)).toBe("kept");
       expect(calls.logins.length).toBe(1);
       expect(calls.revoked).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("is made again when the server no longer holds it", async () => {
+    const dir = folder();
+    try {
+      const path = join(dir, "codex.json");
+      const { ways, calls, end } = fake();
+      const options = { name: "codex", path, url: URL, scopes: scopesFor([]) };
+      await ensureGrant(options, ways);
+      end();
+      expect(await ensureGrant(options, ways)).toBe("granted");
+      expect(calls.logins.length).toBe(2);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -145,6 +145,16 @@ describe("client config", () => {
       expect(viaEnv.url).toBe("https://agent.example");
       expect(Option.map(viaEnv.token, Redacted.value)).toEqual(Option.some("narrow"));
 
+      // A token or address left in the agent's shell doesn't override the file it was pointed at.
+      const shell = await load({
+        XDG_CONFIG_HOME: dir,
+        PAD_TOKEN_FILE: own,
+        PAD_TOKEN: "operator",
+        PAD_URL: "http://elsewhere:1",
+      });
+      expect(shell.url).toBe("https://agent.example");
+      expect(Option.map(shell.token, Redacted.value)).toEqual(Option.some("narrow"));
+
       const viaLayer = await Effect.runPromise(
         Effect.gen(function* () {
           return yield* ClientConfig;

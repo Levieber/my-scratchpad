@@ -245,6 +245,18 @@ describe("what each adapter writes", () => {
     expect(read(path)).toBe(mine);
   });
 
+  test("an install from before each agent had its own sign-in is rewired to it, not refused", () => {
+    const adapter = adapterNamed("codex")!;
+    installAgent(adapter, context());
+    installAgent(adapter, {
+      ...context(),
+      server: { ...SERVER, args: [...SERVER.args, "--agent", "codex"] },
+    });
+    const config = read(join(home, ".codex", "config.toml"));
+    expect(config).toContain('args = ["/repo/src/mcp.ts", "--agent", "codex"]');
+    expect(config.match(/\[mcp_servers\.scratchpad\]/g)?.length).toBe(1);
+  });
+
   test("a skill folder of the person's own is never replaced", () => {
     const own = join(home, ".agents", "skills", "scratchpad");
     mkdirSync(own, { recursive: true });

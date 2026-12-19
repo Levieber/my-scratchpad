@@ -63,7 +63,7 @@ const { values } = (() => {
     });
   } catch (e) {
     return fail(
-      `${(e as Error).message}\nFlags: --agent <name> (repeatable), --scope <scope> (repeatable), --uninstall, --no-service.`,
+      `${(e as Error).message}\nFlags: --agent <name> (repeatable), --scope <scope> (repeatable; see docs/agents.md for the list), --uninstall, --no-service.`,
     );
   }
 })();
@@ -147,6 +147,19 @@ const showAddress = (address: string) => {
   }
 };
 
+const ways = realWays(showAddress);
+
+const serverUp = async (url: string) => {
+  for (let i = 0; i < 20; i++) {
+    try {
+      if ((await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(1000) })).ok) return;
+    } catch {
+      // Not listening yet.
+    }
+    await Bun.sleep(500);
+  }
+};
+
 async function install() {
   // Compiled with bytecode: `pad` starts in ~25 ms instead of ~100 ms from source.
   step(`pad CLI (compiled) -> ${PAD_LINK}`);
@@ -181,10 +194,19 @@ WantedBy=default.target
     await $`systemctl --user restart scratchpad.service`;
   }
 
+  const { url: server } = await place(agents[0]!);
+  // The service was just restarted: the approval needs it listening.
+  if (!noService) await serverUp(server);
   const failed = await eachAgent("wiring", async (agent) => {
     // Approved first: an agent whose sign-in was refused is not wired to a file that isn't there.
     const { path, url } = await place(agent);
-    const how = await ensureGrant({ name: agent.name, path, url, scopes }, realWays(showAddress));
+    const hadOne = existsSync(path);
+    const how = await ensureGrant({ name: agent.name, path, url, scopes }, ways).catch(
+      (e: unknown) => {
+        // A denied or unreachable approval is this agent's failure, not the other agents'.
+        throw new Refused(`no sign-in made: ${e instanceof Error ? e.message : String(e)}`);
+      },
+    );
     console.log(
       how === "kept"
         ? `  sign-in kept (${path})`
@@ -192,7 +214,14 @@ WantedBy=default.target
           ? `  the server asks for no token (${path})`
           : `  signed in with ${scopes.length} scopes (${path})`,
     );
-    installAgent(agent, contextFor(agent));
+    try {
+      installAgent(agent, contextFor(agent));
+    } catch (e) {
+      // A grant made for wiring that then refused would be left with nothing using it, unless
+      // the agent was already wired to a file of its own: that one is what it still names.
+      if (how === "granted" && !hadOne) await dropGrant(path, ways);
+      throw e;
+    }
   });
 
   step("check");
@@ -205,7 +234,7 @@ WantedBy=default.target
 async function uninstall() {
   const failed = await eachAgent("removing", async (agent) => {
     uninstallAgent(agent, contextFor(agent));
-    await dropGrant((await place(agent)).path, realWays(showAddress));
+    await dropGrant((await place(agent)).path, ways);
   });
   if (names.length === 0) {
     step("removing pad and the local service");

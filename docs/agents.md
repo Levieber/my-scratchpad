@@ -16,15 +16,28 @@ It is **narrower than yours**: `notes:read:self`, `notes:write:self`, `views:rea
 
 What the agent can't do, you do with your own `pad` (bare `pad` uses your `pad login`). Credentials for scripts and apps: [tokens.md](tokens.md).
 
+### Common cases
+
+| You want                                        | Run                                                                                                                                                                                                                                                  |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An agent that may tidy up (delete to the trash) | `bun run setup --agent claude-code --scope notes:delete:self`                                                                                                                                                                                        |
+| An agent that may publish share links           | `bun run setup --agent codex --scope shares:write:self`                                                                                                                                                                                              |
+| An agent that may run recurring notes           | `bun run setup --agent codex --scope recurring:run:self`                                                                                                                                                                                             |
+| Back to the defaults                            | `bun run setup --agent codex` (no `--scope`: the sign-in is replaced by the default one)                                                                                                                                                             |
+| See or revoke what an agent holds               | Settings › Connected apps                                                                                                                                                                                                                            |
+| An agent with no adapter                        | `pad login <url>` with `XDG_CONFIG_HOME` set to a folder of its own, then `--token-file <that>/scratchpad/config.json` in its MCP entry (a file only you can read; that sign-in has all of `pad`'s scopes, not the narrow ones, and writes as `pad`) |
+
+When an agent hits a missing scope the API answers `403 forbidden` and the message names it (`needs notes:delete:self`): the agent should tell you rather than work around it. Deleting, exporting and backups are better done with your own `pad`. There is no shell completion for `--scope`: a scope that doesn't exist is refused with the list of the ones that do, and the table is in [http.md](http.md#scopes).
+
 **Moving from an older install:** your `~/.config/scratchpad/config.json` login keeps working, and an old entry without `--agent` still uses it, with all your access. Re-run `bun run setup --agent <name>` for each agent and restart its sessions to move it onto its own narrow sign-in.
 
-`--token-file <path>` (or `PAD_TOKEN_FILE`) points the MCP server or `pad` at any file shaped like `config.json`, for a client that isn't one of the adapters.
+`--token-file <path>` (the MCP server) or `PAD_TOKEN_FILE` (the MCP server and `pad`) points it at any file shaped like `config.json`, for a client that isn't one of the adapters. A file named this way is the whole answer: a `PAD_TOKEN` or `PAD_URL` in the agent's shell doesn't override it (it would give the agent your full access).
 
 ## What the scratchpad needs from an agent
 
 Enough to wire up an agent with no adapter by hand:
 
-- **The MCP server**, over stdio, named `scratchpad`: `<bun> <repo>/src/mcp.ts --agent <name>`, with no secret in its environment or arguments. Its tools: `scratchpad_search|count|get|links|create|append|update|replace|history|revision|restore_revision|diff|activity|delete|restore|trash|tags|spaces`, pins (`scratchpad_pins`, `scratchpad_pin`, `scratchpad_unpin`), the views (`scratchpad_views`, `scratchpad_save_view`, `scratchpad_update_view`, `scratchpad_duplicate_view`, `scratchpad_delete_view`, `scratchpad_restore_view`) and sharing (`scratchpad_share_preview`, `scratchpad_share`, `scratchpad_unshare`, `scratchpad_shares`). Writes are attributed to the name the client gives itself in the MCP handshake (`clientInfo.name`), normalized: lowercase, each run of other characters a `-`, at most 40 characters, `agent` for a client with no usable name. So no setting is needed to tell agents apart; `PAD_AUTHOR` in the server's environment would override it. `author:agent` finds every agent's notes.
+- **The MCP server**, over stdio, named `scratchpad`: `<bun> <repo>/src/mcp.ts --agent <name>`, with no secret in its environment or arguments. Its tools: `scratchpad_search|count|get|links|create|append|update|replace|history|revision|restore_revision|diff|activity|delete|restore|trash|tags|spaces`, pins (`scratchpad_pins`, `scratchpad_pin`, `scratchpad_unpin`), the views (`scratchpad_views`, `scratchpad_save_view`, `scratchpad_update_view`, `scratchpad_duplicate_view`, `scratchpad_delete_view`, `scratchpad_restore_view`) and sharing (`scratchpad_share_preview`, `scratchpad_share`, `scratchpad_unshare`, `scratchpad_shares`). Writes of an agent with its own sign-in are attributed to the name it was set up under (`codex`): a credential tied to an author writes as it, whatever the client says. Without one (`pad login`'s credentials, or no token) they are attributed to the name the client gives itself in the MCP handshake (`clientInfo.name`), normalized: lowercase, each run of other characters a `-`, at most 40 characters, `agent` for a client with no usable name. So no setting is needed to tell agents apart; `PAD_AUTHOR` in the server's environment would override it. `author:agent` finds every agent's notes.
 - **The skill** `integrations/agents/skill/` (a folder with `SKILL.md`), linked as `scratchpad` into the agent's skills folder: when to use the scratchpad, tagging and logging conventions.
 - **The instructions block** `integrations/agents/instructions.md` in the agent's global instructions file, between `<!-- scratchpad:start/end -->` markers: search before asking, save when told to remember, never delete unprompted.
 - **`PAD_AUTHOR` for `pad`** in the agent's shell, so `pad` run by the agent writes as it rather than as `human`.
@@ -59,7 +72,7 @@ Everything else is merged, not replaced. The permissions add ours to your `allow
 
 So, for a different author or server than the installer's:
 
-- **A different author for an agent's MCP writes:** don't edit the installer's entry. Set `PAD_AUTHOR` in the MCP server's environment by hand, and don't run `bun run setup` for that agent again: it would put its own entry back.
+- **A different author for an agent's MCP writes:** don't edit the installer's entry. With an agent's own sign-in the name is the one it was approved under, and `PAD_AUTHOR` doesn't change it: use `--token-file` with a sign-in of your own (`pad login` writes one) and set `PAD_AUTHOR` in the server's environment by hand, and don't run `bun run setup` for that agent again: it would put its own entry back.
 - **A different author for `pad` in Claude Code:** the same applies to `env.PAD_AUTHOR`. Re-running the install sets it back to `claude-code`.
 - **After an uninstall took your value:** copy it back from `<file>.bak-scratchpad`, or re-add your Claude Code server with `claude mcp add`.
 
@@ -71,7 +84,7 @@ When a note's author isn't what you expected, the first rule that applies decide
 
 | Written through                              | Author                                                                                                                                                                                                               |
 | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| the MCP server over stdio (`src/mcp.ts`)     | `PAD_AUTHOR` in the server's environment, else the client's handshake name normalized (`Codex CLI` → `codex-cli`), else `agent`.                                                                                     |
+| the MCP server over stdio (`src/mcp.ts`)     | The agent's own sign-in's name (`--agent codex` → `codex`); else `PAD_AUTHOR` in the server's environment, else the client's handshake name normalized (`Codex CLI` → `codex-cli`), else `agent`.                    |
 | the MCP server over HTTP (`src/mcp/http.ts`) | The API's, from the connector's token: `human` when the person chose that on the consent screen, else the name the client registered with, normalized (`unnamed-app` when it gave none). `PAD_AUTHOR` doesn't apply. |
 | `pad`                                        | `PAD_AUTHOR` in its environment, else `human`: an agent with no setting for its shell's environment (OpenCode, Antigravity) writes as `human` through `pad`.                                                         |
 | the PWA                                      | `human`.                                                                                                                                                                                                             |

@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect";
 
 import { browserLogin } from "@/cli/browser-login";
 import { NoOAuth, revoke } from "@/client/oauth";
+import { renewSignIn } from "@/client/oauth-file";
 import { readClientFile, writeClientFile } from "@/config/client";
 import { AGENT_SCOPES, GRANTABLE_SCOPES, type StoredOAuth } from "@/shared/oauth";
 
@@ -17,12 +18,15 @@ export type Ways = {
     options: { clientName: string; scopes: readonly string[] },
   ) => Promise<StoredOAuth>;
   revoke: (url: string, grant: StoredOAuth) => Promise<void>;
+  /** Spends the grant's refresh token: `undefined` when the server no longer holds the grant. */
+  renew: (path: string, url: string, grant: StoredOAuth) => Promise<StoredOAuth | undefined>;
   show: (address: string) => void;
 };
 
 export const realWays = (show: (address: string) => void): Ways => ({
   login: browserLogin,
   revoke,
+  renew: (path, url, grant) => renewSignIn(path, url, grant.refresh_token),
   show,
 });
 
@@ -30,7 +34,9 @@ export const realWays = (show: (address: string) => void): Ways => ({
 export const scopesFor = (extra: readonly string[]) => {
   const unknown = extra.filter((s) => !(GRANTABLE_SCOPES as readonly string[]).includes(s));
   if (unknown.length > 0)
-    throw new Error(`Not a scope an agent can be given: ${unknown.join(", ")}`);
+    throw new Error(
+      `Not a scope an agent can be given: ${unknown.join(", ")}. Scopes: ${GRANTABLE_SCOPES.join(", ")}`,
+    );
   return [...new Set([...AGENT_SCOPES, ...extra])];
 };
 
@@ -51,12 +57,21 @@ export const ensureGrant = async (
   const { name, path, scopes } = options;
   const url = bare(options.url);
   const held = await Effect.runPromise(readClientFile(path));
-  if (held.oauth && bare(held.url ?? "") === url && sameScopes(held.scopes, scopes)) return "kept";
+  if (held.oauth && bare(held.url ?? "") === url && sameScopes(held.scopes, scopes)) {
+    // Kept only while the server still holds it: one revoked in Settings is made again.
+    const live = await ways.renew(path, url, held.oauth).then(
+      (next) => next !== undefined,
+      // A server that can't be reached says nothing about the grant.
+      () => true,
+    );
+    if (live) return "kept";
+  }
   let grant: StoredOAuth;
   try {
     grant = await ways.login(url, ways.show, { clientName: name, scopes });
   } catch (error) {
     if (!(error instanceof NoOAuth)) throw error;
+    if (held.oauth && held.url) await ways.revoke(bare(held.url), held.oauth);
     writeClientFile(path, { url });
     return "open";
   }

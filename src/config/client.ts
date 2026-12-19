@@ -98,18 +98,22 @@ export class ClientConfig extends Context.Service<
     return Layer.effect(
       ClientConfig,
       Effect.gen(function* () {
-        const path =
-          chosen ??
-          Option.getOrUndefined(yield* optional("PAD_TOKEN_FILE")) ??
-          (yield* configFile("config.json"));
+        const named = chosen ?? Option.getOrUndefined(yield* optional("PAD_TOKEN_FILE"));
+        const path = named ?? (yield* configFile("config.json"));
         const file = yield* readClientFile(path);
         const env = yield* Config.all({
           url: optional("PAD_URL"),
           token: optional("PAD_TOKEN"),
           port,
         });
-        const url = Option.getOrElse(env.url, () => file.url ?? `http://127.0.0.1:${env.port}`);
-        const token = Option.orElse(env.token, () => Option.fromNullishOr(file.token || undefined));
+        // A file named on purpose (an agent's own sign-in) is the whole answer: a PAD_TOKEN or
+        // PAD_URL left in the agent's shell must not hand it the person's full access.
+        const fromEnv =
+          named === undefined ? env : { ...env, url: Option.none(), token: Option.none() };
+        const url = Option.getOrElse(fromEnv.url, () => file.url ?? `http://127.0.0.1:${env.port}`);
+        const token = Option.orElse(fromEnv.token, () =>
+          Option.fromNullishOr(file.token || undefined),
+        );
         const effective = url.replace(/\/$/, "");
         // A sign-in is the server's that issued it: pointed at another by PAD_URL, `pad` doesn't
         // hand it that server's token, nor post its refresh token there.
