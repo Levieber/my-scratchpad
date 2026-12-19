@@ -12,7 +12,7 @@ import { browserLogin } from "@/cli/browser-login";
 import { Author, chomp, out, readText, reported, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
 import { NoOAuth, revoke } from "@/client/oauth";
-import { type ClientFile, ClientConfig, writeClientFile } from "@/config/client";
+import { type ClientFile, ClientConfig, readClientFile, writeClientFile } from "@/config/client";
 import type { StoredOAuth } from "@/shared/oauth";
 import { openCommand } from "@/shared/platform";
 
@@ -66,7 +66,12 @@ export const login = Command.make(
           e.status === 0
             ? new ApiError({ status: 0, message: `Cannot reach ${url}` })
             : e.status === 401
-              ? new ApiError({ status: 401, message: "Server rejected the token." })
+              ? new ApiError({
+                  status: 401,
+                  message: Option.isSome(token)
+                    ? "Server rejected the token."
+                    : `${url} needs a sign-in and offers none through the browser: pad login ${url} --token-stdin`,
+                })
               : e,
         ),
       );
@@ -115,6 +120,10 @@ export const login = Command.make(
       yield* save({ url });
       return yield* saved(" (it asks for no token)");
     }
+    // Signing in again replaces the old sign-in, which the server should not go on holding.
+    const before = yield* readClientFile(path);
+    if (before.oauth && before.url?.replace(/\/$/, "") === url)
+      yield* Effect.promise(() => revoke(url, before.oauth!));
     yield* save({ url, oauth: signedIn.value });
     return yield* saved(", signed in with your browser");
   }, reported),
@@ -128,9 +137,14 @@ export const logout = Command.make(
   "logout",
   {},
   Effect.fn(function* () {
-    const { path, url, oauth } = yield* ClientConfig;
-    // The server forgets the grant too, so a copy of the file is no way back in.
-    if (Option.isSome(oauth)) yield* Effect.promise(() => revoke(url, oauth.value));
+    const { path } = yield* ClientConfig;
+    // The server forgets the grant too, so a copy of the file is no way back in. The file's own
+    // sign-in and server, whatever PAD_TOKEN or PAD_URL say for this run.
+    const file = yield* readClientFile(path);
+    if (file.oauth && file.url) {
+      const { oauth, url } = file;
+      yield* Effect.promise(() => revoke(url.replace(/\/$/, ""), oauth));
+    }
     yield* Effect.sync(() => rmSync(path, { force: true }));
     yield* out({ removed: path }, () => "Back to the local server.");
   }, reported),

@@ -209,6 +209,18 @@ describe("keeping the sign-in alive", () => {
     expect(listed.err).toContain("pad login");
   });
 
+  test("signing in again ends the sign-in it replaces", async () => {
+    const xdg = home();
+    await login(xdg);
+    const { access_token } = oauthOf(xdg);
+    await login(xdg);
+    const old = await fetch(new URL("/api/notes", server.url), {
+      headers: { authorization: `Bearer ${access_token}` },
+    });
+    expect(old.status).toBe(401);
+    expect((await run(["ls", "--json"], xdg)).code).toBe(0);
+  });
+
   test("logout ends the grant at the server and removes the file", async () => {
     const xdg = home();
     await login(xdg);

@@ -148,6 +148,11 @@ describe("client config", () => {
       expect(Option.getOrNull(signedIn.oauth)).toEqual(oauth);
       expect(Option.isNone(signedIn.token)).toBe(true);
 
+      // Another server than the one that issued it is never handed it.
+      const elsewhere = await load({ XDG_CONFIG_HOME: dir, PAD_URL: "https://evil.example" });
+      expect(Option.isNone(elsewhere.oauth)).toBe(true);
+      expect(Option.isNone(elsewhere.token)).toBe(true);
+
       const withToken = await load({ XDG_CONFIG_HOME: dir, PAD_TOKEN: "t" });
       expect(Option.isNone(withToken.oauth)).toBe(true);
       expect(Option.map(withToken.token, Redacted.value)).toEqual(Option.some("t"));

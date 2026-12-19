@@ -29,17 +29,19 @@ export const browserLogin = async (
   const { verifier, challenge } = pkce();
   const state = randomBytes(16).toString("base64url");
   const { promise: arrived, resolve: arrive } = Promise.withResolvers<URL>();
+  // What the browser's tab says waits for the outcome: it must not claim a sign-in that then fails.
+  const { promise: outcome, resolve: finish } = Promise.withResolvers<boolean>();
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
-    fetch: (req) => {
+    fetch: async (req) => {
       const back = new URL(req.url);
       // Only the answer to this request counts: anything else that reaches the port (a favicon, a
       // page elsewhere guessing at it) is turned away without ending the wait.
       if (back.pathname !== "/callback" || back.searchParams.get("state") !== state)
         return new Response("Not found", { status: 404 });
       arrive(back);
-      return new Response(back.searchParams.has("error") ? NOT_DONE : DONE, {
+      return new Response((await outcome) ? DONE : NOT_DONE, {
         headers: { "content-type": "text/html; charset=utf-8" },
       });
     },
@@ -70,8 +72,12 @@ export const browserLogin = async (
       throw new OAuthRefused("The answer did not come from the server that was asked.");
     const code = back.searchParams.get("code");
     if (!code) throw new OAuthRefused("The browser's answer carried no code.");
-    return await exchangeCode(endpoints, { clientId, code, redirectUri, verifier });
+    const tokens = await exchangeCode(endpoints, { clientId, code, redirectUri, verifier });
+    finish(true);
+    return tokens;
   } finally {
+    // A no after a yes changes nothing: the page already went out.
+    finish(false);
     clearTimeout(timer);
     // Not forced: the page the browser is waiting for is still being sent.
     void server.stop();

@@ -218,7 +218,14 @@ const make = Effect.fnUntraced(function* ({
       };
       let res = yield* send(bearer);
       if (res.status === 401 && renew) {
-        const next = yield* Effect.promise(renew);
+        const next = yield* Effect.tryPromise({
+          try: renew,
+          catch: (error) =>
+            new ApiError({
+              status: 0,
+              message: `Couldn't renew the sign-in (${error instanceof Error ? error.message : "failed"}): try again.`,
+            }),
+        });
         if (Option.isNone(next))
           return yield* new ApiError({
             status: 401,

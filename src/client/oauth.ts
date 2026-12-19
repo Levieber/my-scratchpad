@@ -16,8 +16,23 @@ export type Endpoints = {
 /** The server has no OAuth sign-in (it asks for no token), or isn't a scratchpad. */
 export class NoOAuth extends Error {}
 
-/** The server refused: its words, for the person to read. */
-export class OAuthRefused extends Error {}
+/** The server refused: its words, for the person to read, and OAuth's `error` code if it sent one. */
+export class OAuthRefused extends Error {
+  constructor(
+    message: string,
+    readonly code?: string,
+  ) {
+    super(message);
+  }
+}
+
+/** A sign-in the server no longer holds: only the person can make another. */
+export const isEnded = (error: unknown) =>
+  error instanceof NoOAuth ||
+  (error instanceof OAuthRefused && ["invalid_grant", "invalid_client"].includes(error.code ?? ""));
+
+// No request waits longer than this, so a lock held across two of them never goes stale under it.
+const LIMIT = AbortSignal.timeout.bind(AbortSignal, 10_000);
 
 const json = async (res: Response) => {
   try {
@@ -35,11 +50,13 @@ const said = (body: Record<string, unknown>, fallback: string) => {
 export const discover = async (url: string): Promise<Endpoints> => {
   let res: Response;
   try {
-    res = await fetch(`${url}/.well-known/oauth-authorization-server`);
+    res = await fetch(`${url}/.well-known/oauth-authorization-server`, { signal: LIMIT() });
   } catch {
     throw new OAuthRefused(`Cannot reach ${url}`);
   }
-  if (!res.ok) throw new NoOAuth(`${url} has no OAuth sign-in`);
+  // Only "not found" says there is no sign-in here; a server failing for a moment is not that.
+  if (res.status === 404) throw new NoOAuth(`${url} has no OAuth sign-in`);
+  if (!res.ok) throw new OAuthRefused(`${url} answered ${res.status}`);
   const meta = await json(res);
   const endpoints = {
     authorization_endpoint: meta["authorization_endpoint"],
@@ -62,6 +79,7 @@ export const register = async (endpoints: Endpoints, redirectUri: string) => {
   const res = await fetch(endpoints.registration_endpoint, {
     method: "POST",
     headers: { "content-type": "application/json" },
+    signal: LIMIT(),
     body: JSON.stringify({
       client_name: "pad",
       redirect_uris: [redirectUri],
@@ -108,12 +126,17 @@ const stored = (clientId: string, body: Record<string, unknown>, now: number): S
 
 const tokenRequest = async (endpoints: Endpoints, clientId: string, fields: object) => {
   const res = await fetch(endpoints.token_endpoint, {
+    signal: LIMIT(),
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ client_id: clientId, ...fields }),
   });
   const body = await json(res);
-  if (!res.ok) throw new OAuthRefused(said(body, `The server answered ${res.status}`));
+  if (!res.ok)
+    throw new OAuthRefused(
+      said(body, `The server answered ${res.status}`),
+      typeof body["error"] === "string" ? body["error"] : undefined,
+    );
   return stored(clientId, body, Date.now());
 };
 
@@ -140,6 +163,7 @@ export const revoke = async (url: string, current: StoredOAuth) => {
   try {
     const endpoints = await discover(url);
     await fetch(endpoints.revocation_endpoint, {
+      signal: LIMIT(),
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ client_id: current.client_id, token: current.refresh_token }),

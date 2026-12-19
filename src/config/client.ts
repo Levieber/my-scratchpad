@@ -1,8 +1,8 @@
+// Client-side settings written by `pad login`, so the CLI and MCP server can point at a
+// local or a deployed (Railway) server without juggling env vars.
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-// Client-side settings written by `pad login`, so the CLI and MCP server can point at a
-// local or a deployed (Railway) server without juggling env vars.
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -76,10 +76,17 @@ export class ClientConfig extends Context.Service<
       });
       const url = Option.getOrElse(env.url, () => file.url ?? `http://127.0.0.1:${env.port}`);
       const token = Option.orElse(env.token, () => Option.fromNullishOr(file.token || undefined));
-      const oauth = Option.isNone(token) ? Option.fromNullishOr(file.oauth) : Option.none();
+      const effective = url.replace(/\/$/, "");
+      // A sign-in is the server's that issued it: pointed at another by PAD_URL, `pad` doesn't
+      // hand it that server's token, nor post its refresh token there.
+      const issuer = file.url?.replace(/\/$/, "");
+      const oauth =
+        Option.isNone(token) && issuer === effective
+          ? Option.fromNullishOr(file.oauth)
+          : Option.none();
       return {
         path,
-        url: url.replace(/\/$/, ""),
+        url: effective,
         token: Option.map(token, Redacted.make),
         oauth,
       };
