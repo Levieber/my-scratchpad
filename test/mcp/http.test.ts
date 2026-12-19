@@ -8,89 +8,54 @@ import {
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { type TestServer, testServer } from "@test/support";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as Logger from "effect/Logger";
-import * as ManagedRuntime from "effect/ManagedRuntime";
 
-import { mcpHttpLayer, type McpHttpOptions } from "@/mcp/http";
 import { MCP_SCOPES } from "@/mcp/resource";
 
-// The MCP server as a hosted client reaches it: over HTTP, in front of a real API that is also the
-// authorization server. A person approves on the API; the MCP server only recognizes the token.
+// The remote MCP server as a hosted client reaches it: mounted on a real API, which is also the
+// authorization server and the resource's origin. A person approves on the API; the MCP routes
+// only recognize the token.
 const TOKEN = "owner-token-for-tests";
 const CALLBACK = "http://127.0.0.1:43210/callback";
 const VERIFIER = "v".repeat(64);
 const CHALLENGE = createHash("sha256").update(VERIFIER).digest("base64url");
 
-const freePort = () => {
+const closedPort = () => {
   const probe = Bun.serve({ port: 0, fetch: () => new Response() });
   const port = probe.port as number;
   void probe.stop(true);
   return port;
 };
 
-type Log = { level: string; message: unknown; annotations: Record<string, unknown> };
-
 let api: TestServer;
-let apiOrigin: string;
-let cookie: string;
 let base: string;
-let logs: Log[];
-let stop: () => Promise<void>;
-
-const startServer = async (
-  options: Partial<Pick<McpHttpOptions, "oauthRedirects" | "authorizationServer">> = {},
-  apiUrl = apiOrigin,
-  sink: Logger.Logger<unknown, void> = Logger.map(Logger.formatStructured, () => undefined),
-) => {
-  // Another process can take the port between the probe and the bind: pick again.
-  for (let attempt = 1; ; attempt++) {
-    const port = freePort();
-    const url = `http://127.0.0.1:${port}`;
-    const runtime = ManagedRuntime.make(
-      mcpHttpLayer({ api: { url: apiUrl }, publicUrl: url, ...options, port }).pipe(
-        Layer.provide(Logger.layer([sink])),
-      ),
-    );
-    try {
-      await runtime.runPromise(Effect.void);
-    } catch (error) {
-      await runtime.dispose();
-      if (attempt < 5 && /EADDRINUSE|in use/.test(String(error))) continue;
-      throw error;
-    }
-    return { url, stop: () => runtime.dispose() };
-  }
-};
 
 beforeAll(async () => {
-  api = await testServer({ token: TOKEN });
-  apiOrigin = api.url.origin;
-  const res = await fetch(new URL("/api/session", api.url), {
+  api = await testServer({ token: TOKEN, mcp: {} });
+  base = api.url.origin;
+});
+
+afterAll(() => api.stop());
+
+/** The person's session at a server, as the PWA holds it. */
+const signIn = async (server = api) => {
+  const session = await fetch(new URL("/api/session", server.url), {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ token: TOKEN }),
   });
-  cookie = res.headers.getSetCookie()[0]!.split(";")[0]!;
-  logs = [];
-  const server = await startServer(
-    {},
-    apiOrigin,
-    Logger.map(Logger.formatStructured, (entry) => void logs.push(entry)),
-  );
-  base = server.url;
-  stop = server.stop;
-});
-
-afterAll(async () => {
-  await stop();
-  await api.stop();
-});
+  return session.headers.getSetCookie()[0]!.split(";")[0]!;
+};
 
 /** What a connector does at the API: register, be approved by the person, swap the code. */
-const connectorToken = async (name?: string, scope = MCP_SCOPES.join(" "), asHuman = false) => {
-  const registered = await fetch(new URL("/oauth/register", api.url), {
+const connectorToken = async (
+  name?: string,
+  scope = MCP_SCOPES.join(" "),
+  asHuman = false,
+  server = api,
+) => {
+  const origin = server.url.origin;
+  const cookie = await signIn(server);
+  const registered = await fetch(new URL("/oauth/register", server.url), {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -100,9 +65,9 @@ const connectorToken = async (name?: string, scope = MCP_SCOPES.join(" "), asHum
     }),
   });
   const { client_id } = (await registered.json()) as { client_id: string };
-  const approval = await fetch(new URL("/api/oauth/authorization", api.url), {
+  const approval = await fetch(new URL("/api/oauth/authorization", server.url), {
     method: "POST",
-    headers: { "content-type": "application/json", cookie, origin: apiOrigin },
+    headers: { "content-type": "application/json", cookie, origin },
     body: JSON.stringify({
       response_type: "code",
       client_id,
@@ -116,7 +81,7 @@ const connectorToken = async (name?: string, scope = MCP_SCOPES.join(" "), asHum
     }),
   });
   const back = new URL(((await approval.json()) as { redirect_to: string }).redirect_to);
-  const res = await fetch(new URL("/oauth/token", api.url), {
+  const res = await fetch(new URL("/oauth/token", server.url), {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
@@ -186,35 +151,15 @@ describe("discovery", () => {
     const resource = await discoverOAuthProtectedResourceMetadata(`${base}/mcp`);
     expect(resource).toMatchObject({
       resource: `${base}/mcp`,
-      authorization_servers: [apiOrigin],
+      authorization_servers: [base],
       scopes_supported: [...MCP_SCOPES],
     });
-    const server = await discoverAuthorizationServerMetadata(apiOrigin);
+    const server = await discoverAuthorizationServerMetadata(base);
     expect(server).toMatchObject({
-      issuer: apiOrigin,
-      registration_endpoint: `${apiOrigin}/oauth/register`,
+      issuer: base,
+      registration_endpoint: `${base}/oauth/register`,
       code_challenge_methods_supported: ["S256"],
     });
-  });
-
-  test("the MCP server has no authorization endpoints of its own", async () => {
-    for (const path of [
-      "/register",
-      "/authorize",
-      "/token",
-      "/.well-known/oauth-authorization-server",
-    ])
-      expect((await fetch(`${base}${path}`)).status).toBe(404);
-  });
-
-  test("health and the root page need no token; anything else is a 404", async () => {
-    expect(await (await fetch(`${base}/health`)).json()).toEqual({ ok: true });
-    expect(await (await fetch(base)).text()).toContain(`${base}/mcp`);
-    const res = await fetch(`${base}/nowhere`);
-    expect([res.status, ((await res.json()) as { error: string }).error]).toEqual([
-      404,
-      "notFound",
-    ]);
   });
 });
 
@@ -251,7 +196,7 @@ describe("a connector signed in at the API", () => {
   });
 
   test("nothing logged carries a token", () => {
-    const logged = JSON.stringify(logs);
+    const logged = JSON.stringify(api.logs);
     expect(logged).not.toContain(TOKEN);
     expect(logged).not.toContain(access);
   });
@@ -260,6 +205,7 @@ describe("a connector signed in at the API", () => {
 describe("the MCP endpoint", () => {
   test("refuses what is no live access token, naming invalid_token", async () => {
     const access = await connectorToken("Revoked");
+    const cookie = await signIn();
     const registered = (await (
       await fetch(new URL("/api/oauth/grants", api.url), { headers: { cookie } })
     ).json()) as { id: string; name: string }[];
@@ -272,7 +218,7 @@ describe("the MCP endpoint", () => {
     const grant = registered.find((g) => g.name === "Revoked")!;
     await fetch(new URL(`/api/oauth/grants/${grant.id}`, api.url), {
       method: "DELETE",
-      headers: { cookie, origin: apiOrigin },
+      headers: { cookie, origin: base },
     });
     expect((await postMcp({ authorization: `Bearer ${access}` })).status).toBe(401);
   });
@@ -301,9 +247,12 @@ describe("the MCP endpoint", () => {
 
   test("an API that can't be reached is a 503, not a reason to sign in again", async () => {
     const access = await connectorToken("Offline");
-    const server = await startServer({}, `http://127.0.0.1:${freePort()}`);
+    const server = await testServer({
+      token: TOKEN,
+      mcp: { apiUrl: `http://127.0.0.1:${closedPort()}` },
+    });
     try {
-      const res = await postMcp({ authorization: `Bearer ${access}` }, server.url);
+      const res = await postMcp({ authorization: `Bearer ${access}` }, server.url.origin);
       expect(res.status).toBe(503);
     } finally {
       await server.stop();
@@ -311,16 +260,19 @@ describe("the MCP endpoint", () => {
   });
 
   test("the Origin check follows the https entries of the allowed redirects", async () => {
-    const server = await startServer({
-      oauthRedirects: [
-        "https://chatgpt.com/connector_platform_oauth_redirect",
-        "cursor://anysphere.cursor-retrieval/oauth/user-callback",
-      ],
+    const server = await testServer({
+      token: TOKEN,
+      mcp: {
+        oauthRedirects: [
+          "https://chatgpt.com/connector_platform_oauth_redirect",
+          "cursor://anysphere.cursor-retrieval/oauth/user-callback",
+        ],
+      },
     });
     try {
-      const access = await connectorToken("Origins");
+      const access = await connectorToken("Origins", undefined, false, server);
       const post = (origin: string) =>
-        postMcp({ authorization: `Bearer ${access}`, origin }, server.url);
+        postMcp({ authorization: `Bearer ${access}`, origin }, server.url.origin);
       expect((await post("https://chatgpt.com")).status).toBe(200);
       expect((await post("https://claude.ai")).status).toBe(403);
     } finally {

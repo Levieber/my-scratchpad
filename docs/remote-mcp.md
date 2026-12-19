@@ -1,12 +1,12 @@
 # Remote MCP clients (Claude's connectors, ChatGPT, …)
 
-A coding agent starts the MCP server as a process on your machine (`src/mcp.ts`, see [agents.md](agents.md)). A hosted client can't: Claude on the web, desktop and phone, ChatGPT, or an editor connecting to a URL, calls a **remote MCP server** over HTTPS and signs in with OAuth. `src/mcp-http.ts` is that server. It is a client of the API like the others, and holds no secret: the API is the authorization server (see [http.md](http.md#signing-apps-in-with-oauth)), and the MCP server passes each connector's own token on to it.
+A coding agent starts the MCP server as a process on your machine (`src/mcp.ts`, see [agents.md](agents.md)). A hosted client can't: Claude on the web, desktop and phone, ChatGPT, or an editor connecting to a URL, calls a **remote MCP server** over HTTPS and signs in with OAuth. `src/mcp/http.ts` is that server, mounted on the API's own server. It is a client of the API like the others, and holds no secret: the API is the authorization server (see [http.md](http.md#signing-apps-in-with-oauth)), and the MCP server passes each connector's own token on to it.
 
 ```
  an MCP client ──sign in──▶ the API (consent screen, OAuth server) ──▶ SQLite
  (Claude, ChatGPT, …)  │
-                       └──/mcp + its token──▶ MCP server (src/mcp-http.ts) ──the same token──▶ the API
-                                              the API's origin hands /mcp to it; Streamable HTTP
+                       └──/mcp + its token──▶ MCP routes (src/mcp/http.ts) ──the same token──▶ the API
+                                              on the API's own origin; Streamable HTTP
 ```
 
 It offers the same tools as the stdio server (search, get, create, append, update, replace, history, revision, restore revision, diff, delete, restore, trash, tags, pins, pin, unpin, views, save view, update view, duplicate view, delete view, restore view, share preview, share, unshare, shares). Each call reaches the API as the connector, so its writes carry the `client_name` it registered with, normalized (Claude's `Claude` writes as `claude`), or `human` when you chose that on the consent screen, and it can do only what you approved there. `PAD_AUTHOR` doesn't apply to it.
@@ -26,7 +26,7 @@ Where each client takes these is in its own documentation, since its screens cha
 
 ## Setting it up on Railway
 
-On Railway it runs in the `web` service's process, beside the API (`/app/pad-services`, `src/services.ts`): its own port (`PAD_MCP_PORT`, 7778, loopback only), with no token, and calls to the API over loopback. The API hands `/mcp` and `/.well-known/oauth-protected-resource*` to it (`src/server/mcp-proxy.ts`, which only moves bytes), so connectors have one origin, the API's (`PAD_PUBLIC_URL`, or Railway's domain for the service): the resource they are given and the authorization server they sign in at. One process because Railway counts Bun's runtime once per container ([deployment.md](deployment.md#per-container-as-railway-counts-it)); it stays a client all the same, reaching the API only over HTTP. From a clone, alone, `bun run start:mcp`. Once the IaC is applied (see [deployment.md](deployment.md#railway)):
+On Railway it runs in the `web` service, in the API's own process (`/app/pad-services`, `src/services.ts`, the composition root): its routes (`/mcp` and `/.well-known/oauth-protected-resource*`) are mounted on the API's server, so connectors have one origin, the API's (`PAD_PUBLIC_URL`, or Railway's domain for the service): the resource they are given and the authorization server they sign in at. It holds no token and stays a client all the same: its tools call the API over HTTP, on loopback, with the connector's own token. From a clone: `bun run start:services`. Once the IaC is applied (see [deployment.md](deployment.md#railway)):
 
 ```sh
 # only for clients other than Claude: their exact redirect URIs, Claude's kept if you use it
@@ -57,11 +57,10 @@ Registration, the consent screen, tokens and revoking are the API's ([http.md](h
 ## Running it locally
 
 ```sh
-PAD_TOKEN=dev bun run dev                        # the API on :7777
-PAD_TOKEN=dev bun src/mcp-http.ts                # http://127.0.0.1:7778/mcp
+PAD_TOKEN=dev bun src/services.ts                # the API and /mcp on http://127.0.0.1:7777
 ```
 
-It takes the API's address from `pad login`, like the stdio server (`PAD_URL` overrides it), and needs no token; sign-in happens at that address, or at `PAD_PUBLIC_URL` when the API is reached by another name. Hosted clients only connect to https, so a local server is for the MCP Inspector (`bunx @modelcontextprotocol/inspector`, transport "Streamable HTTP", URL above) or `claude mcp add --transport http scratchpad http://127.0.0.1:7778/mcp`.
+Hosted clients only connect to https, so a local server is for the MCP Inspector (`bunx @modelcontextprotocol/inspector`, transport "Streamable HTTP", `http://127.0.0.1:7777/mcp`) or `claude mcp add --transport http scratchpad http://127.0.0.1:7777/mcp`. Sign-in happens at the API's address, or at `PAD_PUBLIC_URL` when it is reached by another name.
 
 Claude Code also loads the connectors of the claude.ai account it is signed in with. With both, the scratchpad's tools appear twice (the stdio server's and the connector's); turn one off in `/mcp`.
 

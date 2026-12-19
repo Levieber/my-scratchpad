@@ -37,5 +37,5 @@ COPY --from=build /src/dist/pad-server /src/dist/pad-services ./
 # Every interface, as a container must; the server still refuses to listen so without PAD_TOKEN.
 # The port is PAD_PORT, else the platform's PORT, else 7777, so neither is set here.
 ENV NODE_ENV=production PAD_HOST=0.0.0.0 PAD_DB=/data/pad.db
-EXPOSE 7777 7778
+EXPOSE 7777
 CMD ["/app/pad-server"]

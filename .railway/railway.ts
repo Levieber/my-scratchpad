@@ -32,7 +32,6 @@ export default defineRailway(() => {
       NODE_ENV: "production",
       PAD_DB: "/data/pad.db",
       PAD_TOKEN: preserve(),
-      PAD_MCP_PORT: "7778",
       PAD_OAUTH_REDIRECTS: preserve(),
       PAD_BACKUP_BUCKET: ref(storage, "BUCKET"),
       PAD_BACKUP_ENDPOINT: ref(storage, "ENDPOINT"),

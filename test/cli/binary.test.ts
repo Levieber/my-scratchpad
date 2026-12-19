@@ -37,7 +37,6 @@ beforeAll(async () => {
   await Promise.all([
     buildTarget("pad", pad),
     buildTarget("server", join(dir, "pad-server")),
-    buildTarget("mcp", join(dir, "pad-mcp")),
     buildTarget("services", join(dir, "pad-services")),
   ]);
   server = await testServer();
@@ -1130,41 +1129,16 @@ describe("the servers as executables", () => {
     expect(await new Response(proc.stdout).text()).toContain("PWA built into the executable");
   }, 60_000);
 
-  test("the MCP server over HTTP starts and answers its health check", async () => {
-    const port = "7798";
-    const proc = Bun.spawn([join(dir, "pad-mcp")], {
-      env: spawnEnv({
-        PAD_MCP_PORT: port,
-        PORT: "",
-        PAD_URL: server.url.origin,
-        PAD_TOKEN: "test-token",
-        NODE_ENV: "production",
-      }),
-      stdout: "ignore",
-      stderr: "ignore",
-    });
-    try {
-      await upAt(`http://127.0.0.1:${port}/health`);
-      expect((await fetch(`http://127.0.0.1:${port}/health`)).status).toBe(200);
-    } finally {
-      proc.kill("SIGINT");
-      await proc.exited;
-    }
-  }, 60_000);
-
-  // What Railway runs: both in one process. The platform's PORT must go to the API alone, which
-  // hands `/mcp` to the MCP server beside it: one origin, whatever PAD_URL and PAD_MCP_URL say. The
-  // MCP server's own port answers on loopback only.
-  test("both servers in one process: each on its port, MCP's tools calling the API beside it", async () => {
-    const [apiPort, mcpPort] = ["7799", "7800"];
+  // What Railway runs: the API with the remote MCP server on its origin. The platform's PORT is the
+  // one port, and the MCP tools call the API beside them on loopback, whatever PAD_URL says.
+  test("the services executable: /mcp on the API's port, its tools calling the API", async () => {
+    const apiPort = "7799";
     const token = "services-token";
     const mcpBase = `http://127.0.0.1:${apiPort}`;
     const proc = Bun.spawn([join(dir, "pad-services")], {
       env: spawnEnv({
         PORT: apiPort,
         PAD_PORT: "",
-        PAD_MCP_PORT: mcpPort,
-        PAD_MCP_URL: "https://stale.example.com",
         PAD_URL: "http://127.0.0.1:9",
         PAD_DB: join(dir, "services.db"),
         PAD_TOKEN: token,
@@ -1175,7 +1149,6 @@ describe("the servers as executables", () => {
     });
     try {
       await upAt(`http://127.0.0.1:${apiPort}/api/health`);
-      await upAt(`http://127.0.0.1:${mcpPort}/health`);
       // The API's origin is the resource's: a connector is given one address.
       const metadata = (await (
         await fetch(`${mcpBase}/.well-known/oauth-protected-resource/mcp`)

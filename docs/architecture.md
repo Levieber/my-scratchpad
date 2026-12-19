@@ -10,7 +10,7 @@ Each folder of `src/` is one responsibility, and what it may import is enforced 
 
 ```
 src/
-  server.ts, cli.ts, mcp.ts, mcp-http.ts   The API, `pad`, the MCP server over stdio (coding agents) and over HTTP (hosted clients).
+  server.ts, cli.ts, mcp.ts, services.ts   The API, `pad`, the MCP server over stdio (coding agents), and the API with the MCP server over HTTP (hosted clients) mounted on it.
   services.ts   The API and the MCP server over HTTP in one process, the latter calling the API over loopback: what Railway runs.
   shared/       Pure code every process uses, the PWA included: the API's shapes as Schemas (domain.ts), error codes (errors.ts),
                 the texts of each language (i18n/), the export archive (archive.ts), the search language (query.ts), the formula language behind totals (formula.ts, [formulas.md](formulas.md)), the markdown dialect (markdown.ts), the note component registry (components.ts, TOML behind toml.ts), checklists,

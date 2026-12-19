@@ -37,8 +37,11 @@ type ServerOptions = {
   timeZone?: string | undefined;
   /** Where an app signed in with OAuth may be sent back to, besides loopback (PAD_OAUTH_REDIRECTS). */
   oauthRedirects?: readonly string[] | undefined;
-  /** Where the remote MCP server listens beside this one: `/mcp` and its metadata are handed to it. */
-  mcpUpstream?: string | undefined;
+  /**
+   * More routes for the same router, from the composition root: the server itself imports no client,
+   * so the remote MCP server (a client of this API) is mounted here by src/services.ts.
+   */
+  extraRoutes?: Layer.Layer<never, never, HttpRouter.HttpRouter> | undefined;
 };
 
 /** The API and PWA served by Bun, on whatever Store is provided. Port 0 picks a free one. */
@@ -53,22 +56,13 @@ export const serverLayer = ({
   bucket,
   timeZone,
   oauthRedirects,
-  mcpUpstream,
+  extraRoutes = Layer.empty,
 }: ServerOptions) => {
   const pages = pagesOf(development, prebuilt, { token: token !== undefined });
   return HttpRouter.serve(
     Layer.merge(
-      routes(
-        token,
-        maxImportBytes,
-        publicUrl,
-        bucket,
-        timeZone,
-        pages.missing,
-        oauthRedirects,
-        mcpUpstream,
-      ),
-      requestLogging,
+      routes(token, maxImportBytes, publicUrl, bucket, timeZone, pages.missing, oauthRedirects),
+      Layer.merge(requestLogging, extraRoutes),
     ),
     {
       disableLogger: true,
@@ -115,86 +109,90 @@ export const teardown: Runtime.Teardown = (exit, onExit) => {
 };
 
 /** `pad serve` and `bun src/server.ts`: the server on the configured address and database. */
-export const main = Effect.gen(function* () {
-  const config = yield* ServerConfig;
-  if (!LOOPBACK.has(config.host) && Option.isNone(config.token))
-    return yield* new UnsafeListen({ host: config.host });
-  const token = Option.getOrUndefined(config.token);
-  // In production only: development keeps Bun's dev server and its HMR. An executable carries the
-  // PWA built already (scripts/builds.ts).
-  const prebuilt = config.production && !embeddedPwa ? yield* buildPwa : undefined;
-  if (config.production)
-    yield* embeddedPwa
-      ? Effect.log("PWA built into the executable")
-      : prebuilt
-        ? Effect.log("PWA built ahead of time")
-        : Effect.logWarning("PWA not prebuilt: Bun will bundle it on the first request");
-  const bucket = Option.getOrUndefined(Option.map(config.backupBucket, s3Bucket));
-  // Beside the server for as long as it runs; it logs its own failures and never ends it.
-  const backups = bucket
-    ? Layer.effectDiscard(
-        Effect.gen(function* () {
-          yield* Effect.forkScoped(backupLoop(yield* Store, bucket));
-        }),
-      )
-    : Layer.empty;
-  // Empties what has been in the trash past its days: at start, then every hour. A failure is a
-  // defect of the database, logged; the next hour tries again.
-  const trash = Layer.effectDiscard(
-    Effect.gen(function* () {
-      const store = yield* Store;
-      const sweep = store.purgeExpired.pipe(
-        Effect.tap(({ notes, views }) =>
-          notes || views
-            ? Effect.log("trash emptied").pipe(Effect.annotateLogs({ notes, views }))
-            : Effect.void,
+export const serve = (extraRoutes?: ServerOptions["extraRoutes"]) =>
+  Effect.gen(function* () {
+    const config = yield* ServerConfig;
+    if (!LOOPBACK.has(config.host) && Option.isNone(config.token))
+      return yield* new UnsafeListen({ host: config.host });
+    const token = Option.getOrUndefined(config.token);
+    // In production only: development keeps Bun's dev server and its HMR. An executable carries the
+    // PWA built already (scripts/builds.ts).
+    const prebuilt = config.production && !embeddedPwa ? yield* buildPwa : undefined;
+    if (config.production)
+      yield* embeddedPwa
+        ? Effect.log("PWA built into the executable")
+        : prebuilt
+          ? Effect.log("PWA built ahead of time")
+          : Effect.logWarning("PWA not prebuilt: Bun will bundle it on the first request");
+    const bucket = Option.getOrUndefined(Option.map(config.backupBucket, s3Bucket));
+    // Beside the server for as long as it runs; it logs its own failures and never ends it.
+    const backups = bucket
+      ? Layer.effectDiscard(
+          Effect.gen(function* () {
+            yield* Effect.forkScoped(backupLoop(yield* Store, bucket));
+          }),
+        )
+      : Layer.empty;
+    // Empties what has been in the trash past its days: at start, then every hour. A failure is a
+    // defect of the database, logged; the next hour tries again.
+    const trash = Layer.effectDiscard(
+      Effect.gen(function* () {
+        const store = yield* Store;
+        const sweep = store.purgeExpired.pipe(
+          Effect.tap(({ notes, views }) =>
+            notes || views
+              ? Effect.log("trash emptied").pipe(Effect.annotateLogs({ notes, views }))
+              : Effect.void,
+          ),
+          Effect.catchCause((cause) => Effect.logError("emptying the trash failed", cause)),
+        );
+        yield* Effect.forkScoped(Effect.repeat(sweep, Schedule.spaced("1 hour")));
+      }),
+    );
+    // Makes the recurring notes that have come due: at start, then every hour. A failure is logged
+    // and the next hour tries again; it never ends the server.
+    const recurring = Layer.effectDiscard(
+      Effect.gen(function* () {
+        const store = yield* Store;
+        const due = store.runRecurring(config.timeZone).pipe(
+          Effect.tap((made) =>
+            made.length
+              ? Effect.log("recurring notes made").pipe(Effect.annotateLogs({ notes: made.length }))
+              : Effect.void,
+          ),
+          Effect.catchCause((cause) => Effect.logError("making recurring notes failed", cause)),
+        );
+        yield* Effect.forkScoped(Effect.repeat(due, Schedule.spaced("1 hour")));
+      }),
+    );
+    const live = serverLayer({
+      token,
+      hostname: config.host,
+      port: config.port,
+      development: !config.production,
+      prebuilt,
+      maxImportBytes: config.maxImportBytes,
+      publicUrl: Option.getOrUndefined(config.publicUrl),
+      bucket,
+      timeZone: config.timeZone,
+      oauthRedirects: config.oauthRedirects,
+      extraRoutes,
+    }).pipe(
+      Layer.merge(backups),
+      Layer.merge(trash),
+      Layer.merge(recurring),
+      Layer.provide(Store.layer(config.db)),
+    );
+    return yield* Layer.launch(
+      Layer.effectDiscard(
+        HttpServer.addressFormattedWith((url) =>
+          Effect.log(
+            `scratchpad listening on ${url} (db: ${config.db}${token ? ", token auth on" : ""}${bucket ? ", backups on" : ""})`,
+          ),
         ),
-        Effect.catchCause((cause) => Effect.logError("emptying the trash failed", cause)),
-      );
-      yield* Effect.forkScoped(Effect.repeat(sweep, Schedule.spaced("1 hour")));
-    }),
-  );
-  // Makes the recurring notes that have come due: at start, then every hour. A failure is logged
-  // and the next hour tries again; it never ends the server.
-  const recurring = Layer.effectDiscard(
-    Effect.gen(function* () {
-      const store = yield* Store;
-      const due = store.runRecurring(config.timeZone).pipe(
-        Effect.tap((made) =>
-          made.length
-            ? Effect.log("recurring notes made").pipe(Effect.annotateLogs({ notes: made.length }))
-            : Effect.void,
-        ),
-        Effect.catchCause((cause) => Effect.logError("making recurring notes failed", cause)),
-      );
-      yield* Effect.forkScoped(Effect.repeat(due, Schedule.spaced("1 hour")));
-    }),
-  );
-  const live = serverLayer({
-    token,
-    hostname: config.host,
-    port: config.port,
-    development: !config.production,
-    prebuilt,
-    maxImportBytes: config.maxImportBytes,
-    publicUrl: Option.getOrUndefined(config.publicUrl),
-    bucket,
-    timeZone: config.timeZone,
-    oauthRedirects: config.oauthRedirects,
-    mcpUpstream: Option.getOrUndefined(config.mcpUpstream),
-  }).pipe(
-    Layer.merge(backups),
-    Layer.merge(trash),
-    Layer.merge(recurring),
-    Layer.provide(Store.layer(config.db)),
-  );
-  return yield* Layer.launch(
-    Layer.effectDiscard(
-      HttpServer.addressFormattedWith((url) =>
-        Effect.log(
-          `scratchpad listening on ${url} (db: ${config.db}${token ? ", token auth on" : ""}${bucket ? ", backups on" : ""})`,
-        ),
-      ),
-    ).pipe(Layer.provideMerge(live), Layer.provide(logsLayer(config.production))),
-  );
-});
+      ).pipe(Layer.provideMerge(live), Layer.provide(logsLayer(config.production))),
+    );
+  });
+
+/** `bun src/server.ts`: the API and the PWA alone. */
+export const main = serve();

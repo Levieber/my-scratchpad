@@ -6,13 +6,7 @@ const knipConfig = {
   // HTTP and the services entry (built by scripts/build.ts and started by scripts/start.sh or the
   // Dockerfile). src/server.ts and the agents' installer are found from `bun run dev` and `bun run
   // setup`.
-  entry: [
-    "src/web/main.tsx",
-    "src/web/index.css",
-    "public/sw.js",
-    "src/mcp-http.ts",
-    "src/services.ts",
-  ],
+  entry: ["src/web/main.tsx", "src/web/index.css", "public/sw.js", "src/services.ts"],
   // A module's own vocabulary is exported for readers; only what nothing at all uses is dead.
   ignoreExportsUsedInFile: true,
   // .railway is a separate mini-project with its own manifest, read by the Railway CLI.

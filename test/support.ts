@@ -10,6 +10,7 @@ import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Redacted from "effect/Redacted";
 import * as TestClock from "effect/testing/TestClock";
 
+import { mcpRoutes } from "@/mcp/http";
 import type { Bucket } from "@/server/backups";
 import { serverLayer } from "@/server/serve";
 import { Store } from "@/server/storage/store";
@@ -52,6 +53,14 @@ export async function testStore(start = "2026-09-29T10:00:00.000Z") {
   };
 }
 
+/** A port nothing listens on now. */
+const freePort = () => {
+  const probe = Bun.serve({ port: 0, fetch: () => new Response() });
+  const port = probe.port as number;
+  void probe.stop(true);
+  return port;
+};
+
 /**
  * The API on a random port, on a fresh database. What the server logs is kept in `logs` (as
  * `Logger.formatStructured` shapes it) instead of printed.
@@ -64,7 +73,7 @@ export async function testServer({
   publicUrl,
   bucket,
   oauthRedirects,
-  mcpUpstream,
+  mcp,
   db = ":memory:",
 }: {
   db?: string | undefined;
@@ -75,8 +84,12 @@ export async function testServer({
   publicUrl?: string | undefined;
   bucket?: Bucket | undefined;
   oauthRedirects?: readonly string[] | undefined;
-  mcpUpstream?: string | undefined;
+  /** Mount the remote MCP server on it (as src/services.ts does); `apiUrl` is where its tools call. */
+  mcp?: { apiUrl?: string; oauthRedirects?: readonly string[] } | undefined;
 } = {}) {
+  // The MCP routes name the address they are served at, so it is chosen before it is bound.
+  const port = mcp ? freePort() : undefined;
+  const origin = `http://127.0.0.1:${port}`;
   const logs: LogEntry[] = [];
   const sink = Logger.map(Logger.formatStructured, (entry) => void logs.push(entry));
   const runtime = ManagedRuntime.make(
@@ -88,7 +101,16 @@ export async function testServer({
       publicUrl,
       bucket,
       oauthRedirects,
-      mcpUpstream,
+      ...(mcp && {
+        port,
+        extraRoutes: Layer.orDie(
+          mcpRoutes({
+            apiUrl: mcp.apiUrl ?? origin,
+            publicUrl: origin,
+            oauthRedirects: mcp.oauthRedirects,
+          }),
+        ),
+      }),
     }).pipe(Layer.provideMerge(Store.layer(db)), Layer.provide(Logger.layer([sink]))),
   );
   const run = runner(runtime);

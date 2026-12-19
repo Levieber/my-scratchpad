@@ -9,7 +9,7 @@ Every change to deploy, runtime config, or backups is also a risky change: **loa
 
 ## Environment variables & config
 
-1. Read env vars **only** in `src/config/` (`server.ts`, `client.ts`, `mcp-http.ts`; shared helpers in `env.ts`) via Effect `Config`.
+1. Read env vars **only** in `src/config/` (`server.ts`, `client.ts`, `oauth.ts`; shared helpers in `env.ts`) via Effect `Config`.
    - Wrap optional vars in `Config.option` so a malformed value stops startup rather than falling back silently.
    - Wrap secrets/tokens in `Redacted` so they never appear in logs.
    - Keep `PAD_TOKEN` mandatory whenever binding to a non-loopback host.
@@ -21,7 +21,7 @@ Every change to deploy, runtime config, or backups is also a risky change: **loa
 ## Builds, runtime & memory rules
 
 - **Prebuilt executables in production**: `scripts/start.sh` (from clone) and `Dockerfile` (Railway) compile `dist/pad-server` and `dist/pad-services` (`scripts/builds.ts`). **Never** let the running server bundle HTML/Tailwind in-process, and never ship source/bundler in the runtime Docker stage.
-- **Single container process (`src/services.ts`)**: API (`PORT`) and HTTP MCP (`PAD_MCP_PORT`, default 7778, loopback to API) share one process because Railway bills Bun's runtime per container. The MCP port is loopback only: the API hands `/mcp` and `/.well-known/oauth-protected-resource*` to it (`src/server/mcp-proxy.ts`), so connectors use the API's origin, which is also their authorization server. No second Railway domain.
+- **Single container process (`src/services.ts`)**: the API and the remote MCP routes (`/mcp`, `/.well-known/oauth-protected-resource*`) are one server on `PORT`, composed there because `src/server/` imports no client. Connectors use the API's origin, which is also their authorization server: no second port or Railway domain.
 - **Measure memory as Railway bills it**: container cgroup `memory.current` (page cache included, executable evicted first) — not RSS or `docker stats`.
 - **Polled collections stay cheap**: list, tags, views, and pins keep weak `ETag` / `304` handling (`polled` in `src/server/http.ts`, `test/e2e/polling.test.ts`).
 - **Graceful shutdown**: SIGINT/SIGTERM must exit `0` (`src/server/serve.ts`) so redeploys never look like crashes.
