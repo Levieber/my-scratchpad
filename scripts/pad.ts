@@ -34,12 +34,6 @@ export const ownEnv = (
     XDG_DATA_HOME: join(home, ".local", "share"),
     XDG_STATE_HOME: join(home, ".local", "state"),
     XDG_CACHE_HOME: join(home, ".cache"),
-    // Empty rather than absent: the program would otherwise read them from a .env in its folder.
-    PAD_URL: "",
-    PAD_TOKEN: "",
-    PAD_TOKEN_FILE: "",
-    PAD_AGENT: "",
-    PAD_DB: "",
     // The daily look for a release asks GitHub, which nobody named.
     PAD_NO_UPDATE_CHECK: "1",
   };

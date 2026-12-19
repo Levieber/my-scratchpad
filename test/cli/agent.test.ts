@@ -19,7 +19,6 @@ import { dirname, join } from "node:path";
 
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { ownEnv } from "@scripts/pad";
 import { buildTarget, decideAs, sessionCookie, snapshot } from "@test/cli/support";
 import { ROOT, testServer, type TestServer } from "@test/support";
 
@@ -424,26 +423,28 @@ describe("pad mcp", () => {
   });
 });
 
-// `bun run pad --built`: the program reads a .env in the folder it runs in, as a checkout has.
-test("in the home of bun run pad, a .env's sign-in isn't used", async () => {
-  const at = join(dir, "checkout");
-  mkdirSync(at);
+test("a .env in the folder it runs in sets nothing: that folder is somebody's project", async () => {
+  const at = home();
+  const asked: string[] = [];
+  const answering = (name: string) =>
+    Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch() {
+        asked.push(name);
+        return Response.json([]);
+      },
+    });
+  const servers = ["saved", "named", "proxy"].map(answering);
+  const [saved, named, proxy] = servers.map((s) => s.url.origin);
   writeFileSync(
-    join(at, ".env"),
-    `PAD_URL=${server.url.origin}\nPAD_TOKEN=${TOKEN}\nPAD_AGENT=codex\n`,
+    join(at, ".config", "scratchpad", "config.json"),
+    JSON.stringify({ url: saved, token: "a-token" }),
   );
-  const own = join(dir, "own");
-  const local = await testServer();
-  const proc = Bun.spawn([pad, "status", "--json"], {
-    cwd: at,
-    env: ownEnv({ PAD_DEV_HOME: own, PAD_PORT: local.url.port }),
-    stdout: "pipe",
-  });
-  expect(JSON.parse(await new Response(proc.stdout).text())).toMatchObject({
-    url: `http://127.0.0.1:${local.url.port}`,
-    auth: "none",
-    agent: null,
-    config: join(own, ".config", "scratchpad", "config.json"),
-  });
-  await local.stop();
+  for (const line of [`PAD_URL=${named}`, `HTTP_PROXY=${proxy}\nhttp_proxy=${proxy}`]) {
+    writeFileSync(join(at, ".env"), `${line}\n`);
+    await run(at, ["ls"]);
+  }
+  await Promise.all(servers.map((s) => s.stop(true)));
+  expect(asked).toEqual(["saved", "saved"]);
 });

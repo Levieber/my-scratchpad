@@ -140,7 +140,7 @@ bun run setup --agent codex               # [--agent …] [--scope …], as pad 
 bun run setup --uninstall --agent codex   # or pad agent remove codex
 ```
 
-It is `pad agent add` through the same code, but the MCP entry runs the source (`<bun> <repo>/src/mcp.ts --agent <name>`) and the skill is a link to `integrations/agents/skill/`, so both follow what you change once the agent's session restarts. It records the paths of the folder it runs in: run it from a checkout that stays. `pad agent add codex` moves the agent back to the program, keeping its sign-in.
+It is `pad agent add` through the same code, but the MCP entry runs the source (`<bun> <repo>/src/mcp.ts --agent <name>`, with flags that keep Bun from reading the `.env` and `bunfig.toml` of the folder the agent works in) and the skill is a link to `integrations/agents/skill/`, so both follow what you change once the agent's session restarts. It records the paths of the folder it runs in: run it from a checkout that stays. `pad agent add codex` moves the agent back to the program, keeping its sign-in.
 
 It installs no `pad` and no service. `bun run setup --uninstall` without an agent removes every agent's wiring, and the link at `~/.local/bin/pad` and the systemd service that earlier versions of it made; any other `pad` there stays. For a server that runs on its own, [self-hosting.md](self-hosting.md) says how to write the unit.
 

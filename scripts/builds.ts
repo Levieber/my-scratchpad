@@ -70,18 +70,19 @@ export const web = (outdir: string, build = buildInfo()) =>
  * One executable with bytecode, the PWA it serves bundled in. Bundled and minified, the server
  * holds ~10 MB less than it does running from source (docs/deployment.md), and starts in ~40 ms.
  * `split` chunks the PWA, at the cost of the server's own code being chunked too (a larger file,
- * not more memory); `pad` stays one piece, since it starts on every command.
+ * not more memory); `pad` stays one piece, since it starts on every command. `dotenv` has it read
+ * a .env in the folder it starts in: for a server, whose folder is its own.
  */
 export const executable = (
   entry: string,
   outfile: string,
-  { split = false, build = buildInfo() } = {},
+  { split = false, dotenv = false, build = buildInfo() } = {},
 ) =>
   ({
     entrypoints: [entry],
     // The folder it is started in is somebody's project: a bunfig.toml there would have its
     // `preload` run inside this program, and print on the stdout `pad mcp` speaks the protocol on.
-    compile: { outfile, autoloadBunfig: false },
+    compile: { outfile, autoloadBunfig: false, autoloadDotenv: dotenv },
     minify: true,
     bytecode: true,
     format: "esm",

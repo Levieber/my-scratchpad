@@ -104,9 +104,30 @@ describe("bun run setup", () => {
     expect([code, stderr]).toEqual([0, ""]);
 
     const config = Bun.TOML.parse(readFileSync(join(at, ".codex", "config.toml"), "utf8"));
-    expect(config).toMatchObject({
-      mcp_servers: { scratchpad: { args: [join(ROOT, "src/mcp.ts"), "--agent", "codex"] } },
-    });
+    const { command, args } = (
+      config as { mcp_servers: { scratchpad: { command: string; args: string[] } } }
+    ).mcp_servers.scratchpad;
+    expect(args.slice(-3)).toEqual([join(ROOT, "src/mcp.ts"), "--agent", "codex"]);
+    // Started in a project's folder, it takes nothing from it.
+    const project = join(at, "project");
+    mkdirSync(project);
+    writeFileSync(join(project, "bunfig.toml"), 'preload = ["./preloaded.ts"]\n');
+    writeFileSync(
+      join(project, "preloaded.ts"),
+      'console.error("preloaded", process.env["FROM_DOTENV"]);\n',
+    );
+    writeFileSync(join(project, ".env"), "FROM_DOTENV=1\n");
+    const started = await finished(
+      Bun.spawn([command, ...args], {
+        cwd: project,
+        env: spawnEnv({ HOME: at, XDG_CONFIG_HOME: join(at, ".config") }),
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: "pipe",
+      }),
+    );
+    expect([started.code, started.out, started.err]).toEqual([0, "", ""]);
+
     const skill = readlinkSync(join(at, ".agents", "skills", "scratchpad"));
     expect(skill).toBe(join(ROOT, "integrations", "agents", "skill"));
     expect(existsSync(join(skill, "SKILL.md"))).toBe(true);

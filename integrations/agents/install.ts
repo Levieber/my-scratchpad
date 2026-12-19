@@ -21,7 +21,17 @@ const REPO = resolve(import.meta.dir, "../..");
 const BUN = Bun.which("bun") ?? process.execPath;
 
 const source: Source = {
-  server: (agent) => ({ command: BUN, args: [join(REPO, "src/mcp.ts"), "--agent", agent] }),
+  // Agents start it in the folder they work in, whose .env and bunfig.toml are not for this program.
+  server: (agent) => ({
+    command: BUN,
+    args: [
+      "--no-env-file",
+      `--config=${join(REPO, "bunfig.toml")}`,
+      join(REPO, "src/mcp.ts"),
+      "--agent",
+      agent,
+    ],
+  }),
   skill: { link: join(import.meta.dir, "skill") },
 };
 
