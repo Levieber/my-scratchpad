@@ -4,8 +4,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { ALLOW, ASK } from "./antigravity-settings";
 import { ALLOW_OP } from "./claude-settings";
-import { type Edit, jsonAt, jsonEdit, markdownBlock, retiredAt, tomlIn } from "./formats";
+import { type Edit, inList, jsonAt, jsonEdit, markdownBlock, retiredAt, tomlIn } from "./formats";
 
 /** How the agent starts the stdio server: `bun src/mcp.ts`. */
 export type Server = { command: string; args: readonly string[] };
@@ -129,6 +130,18 @@ export const ADAPTERS: readonly Adapter[] = [
         command: ctx.server.command,
         args: [...ctx.server.args],
       }),
+      // Read by its CLI; its app keeps its permissions in its own settings screen.
+      ...(
+        [
+          ["allow", ALLOW],
+          ["ask", ASK],
+        ] as const
+      ).map(([list, rules]) =>
+        jsonEdit(
+          join(antigravity(ctx), "antigravity-cli", "settings.json"),
+          inList(["permissions", list], rules),
+        ),
+      ),
       markdownBlock(join(antigravity(ctx), "GEMINI.md"), ctx.instructions),
     ],
     // Shared by its CLI and its app; ~/.gemini/skills is read by the CLI only.

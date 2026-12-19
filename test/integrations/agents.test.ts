@@ -235,6 +235,53 @@ describe("what each adapter writes", () => {
     expect(readlinkSync(join(home, ".gemini", "config", "skills", "scratchpad"))).toBe(SKILL);
   });
 
+  const agySettings = () => join(home, ".gemini", "antigravity-cli", "settings.json");
+  const writeAgySettings = (settings: unknown) => {
+    mkdirSync(dirname(agySettings()), { recursive: true });
+    writeFileSync(agySettings(), JSON.stringify(settings, null, 2));
+  };
+
+  test("antigravity may read and save without asking, with --agent or not, and asks to purge", () => {
+    install("antigravity");
+    const { allow, ask } = JSON.parse(read(agySettings())).permissions;
+    expect(allow).toContain("mcp(scratchpad/scratchpad_search)");
+    expect(allow).toContain("mcp(scratchpad/scratchpad_append)");
+    expect(allow).toContain("command(pad --agent antigravity ls)");
+    expect(allow).toContain("command(pad ls)");
+    for (const rule of allow) expect(rule).not.toMatch(/delete|purge|unshare|_share\)|\*/);
+    // A rule matches every command that starts with its words, so `pad trash` would purge too.
+    expect(ask).toContain("command(pad --agent antigravity trash purge)");
+    expect(ask).toContain("command(pad trash purge)");
+    expect(ask).toContain("command(regex:pad trash .*)");
+  });
+
+  test("antigravity keeps the person's rules and their order, adding only what is missing", () => {
+    const permissions = {
+      allow: ["command(gh)", "command(pad ls)", "read_file(/opt)"],
+      ask: ["command(rm)"],
+      deny: ["command(sudo)"],
+    };
+    writeAgySettings({ model: "x", permissions });
+    const adapter = install("antigravity");
+    const installed = JSON.parse(read(agySettings())).permissions;
+    expect(installed.allow.slice(0, 3)).toEqual(permissions.allow);
+    expect(new Set(installed.allow).size).toBe(installed.allow.length);
+    expect(installed.ask[0]).toBe("command(rm)");
+    expect(installed.deny).toEqual(permissions.deny);
+    uninstallAgent(adapter, context());
+    expect(JSON.parse(read(agySettings()))).toEqual({
+      model: "x",
+      permissions: { ...permissions, allow: ["command(gh)", "read_file(/opt)"] },
+    });
+  });
+
+  test("antigravity permissions in a shape it doesn't know are left alone", () => {
+    writeAgySettings({ permissions: { allow: "everything" } });
+    const before = read(agySettings());
+    expect(() => install("antigravity")).toThrow(/isn't a list/);
+    expect(read(agySettings())).toBe(before);
+  });
+
   test("no MCP entry sets PAD_AUTHOR: whose sign-in it is says who it writes as", () => {
     for (const adapter of ADAPTERS) installAgent(adapter, context());
     const entries = [

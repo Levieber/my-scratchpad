@@ -74,6 +74,31 @@ export const atPath = (path: readonly string[], value: unknown): JsonOp => {
   };
 };
 
+/** `values` in the list at `path`, beside the person's own; those already there stay in place. */
+export const inList = (path: readonly string[], values: readonly string[]): JsonOp => {
+  const listed = (doc: Json) => {
+    const list = lookup(doc, path) ?? [];
+    if (!Array.isArray(list)) throw new Refused(`has a \`${path.join(".")}\` that isn't a list`);
+    return list as unknown[];
+  };
+  const isOurs = (item: unknown) => values.includes(item as string);
+  return {
+    has: (doc) => listed(doc).some(isOurs),
+    add: (doc) => {
+      const list = listed(doc);
+      atPath(path, [...list, ...values.filter((v) => !list.includes(v))]).add(doc);
+    },
+    remove: (doc) => {
+      const list = listed(doc);
+      const kept = list.filter((item) => !isOurs(item));
+      if (kept.length === list.length) return;
+      const op = atPath(path, kept);
+      if (kept.length) op.add(doc);
+      else op.remove(doc);
+    },
+  };
+};
+
 /** Takes `value` away from `path`, where an earlier install put it; any other value is the person's. */
 export const retiredAt = (path: readonly string[], value: string): JsonOp => {
   const { remove } = atPath(path, value);
