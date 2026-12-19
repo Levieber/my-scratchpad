@@ -75,7 +75,7 @@ It declares one service, `web`, deployed from `github.com/Levieber/my-scratchpad
 - a `/api/health` healthcheck, which reads the database: a deploy whose volume can't be queried never goes live (see [Observability](architecture.md#observability));
 - `PAD_TOKEN` via `preserve()`: set once in Railway, never in the repo. The server refuses to start publicly without it;
 - a storage bucket, `storage` (region `iad`, beside the volume), that the server backs the database up to every 6 hours under `backups/` ([backups.md](backups.md)). The `PAD_BACKUP_*` variables are references to the bucket's own, so its keys are never copied by hand. The volume's region is written in too: left out, a plan reads it as a change to the volume;
-- for the MCP server, `PAD_MCP_URL` (its domain's https origin) via `preserve()`. It holds no secret: it calls the API over loopback: no egress, and no private network needed. The healthcheck is the API's; the MCP server failing to start ends the process, so a deploy fails with it.
+- for the MCP server, `PAD_MCP_URL` (its domain's https origin) and `PAD_OAUTH_REDIRECTS` (the API's redirect allowlist) via `preserve()`: a variable the IaC doesn't name is one `config apply` deletes. It holds no secret: it calls the API over loopback: no egress, and no private network needed. The healthcheck is the API's; the MCP server failing to start ends the process, so a deploy fails with it.
 
 ```sh
 bun install --cwd .railway                       # once, to fetch the DSL package

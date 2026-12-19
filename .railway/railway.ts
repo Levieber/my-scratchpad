@@ -34,6 +34,7 @@ export default defineRailway(() => {
       PAD_TOKEN: preserve(),
       PAD_MCP_PORT: "7778",
       PAD_MCP_URL: preserve(),
+      PAD_OAUTH_REDIRECTS: preserve(),
       PAD_BACKUP_BUCKET: ref(storage, "BUCKET"),
       PAD_BACKUP_ENDPOINT: ref(storage, "ENDPOINT"),
       PAD_BACKUP_REGION: ref(storage, "REGION"),

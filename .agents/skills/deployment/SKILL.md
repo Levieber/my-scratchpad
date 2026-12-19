@@ -30,7 +30,7 @@ Every change to deploy, runtime config, or backups is also a risky change: **loa
 
 - Infrastructure lives in `.railway/railway.ts` (its own mini-project with its own `package.json`/`bun.lock`). **Do not** add `railway.json` or `railway.toml`.
 - Single service `web`, **exactly 1 replica** (1 GB SQLite volume at `/data` + in-memory MCP OAuth codes).
-- Keep `PAD_TOKEN` and `PAD_MCP_URL` under `preserve()` (never in repo); keep `PAD_BACKUP_*` referencing the `storage` bucket via `ref(storage, …)`; keep the volume's region explicit.
+- Keep `PAD_TOKEN`, `PAD_MCP_URL` and `PAD_OAUTH_REDIRECTS` under `preserve()` (never in repo); keep `PAD_BACKUP_*` referencing the `storage` bucket via `ref(storage, …)`; keep the volume's region explicit.
 - After editing `.railway/`, `Dockerfile`, or `scripts/*.sh`:
   ```sh
   bun install --cwd .railway
