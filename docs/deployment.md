@@ -20,7 +20,7 @@ Every variable is read in `src/config/` (`env.ts` has what the configs share), a
 | `PAD_AUTHOR`           | `pad`: `human` / `claude-code`; MCP: the client's own name    | attribution on writes; set, it wins over the MCP client's name                                                         |
 | `NODE_ENV`             | –                                                             | `production` disables HMR and builds the PWA at start (see below)                                                      |
 
-Clients (CLI, MCP server) prefer `pad login <url> <token>`, which writes `~/.config/scratchpad/config.json` (mode 600). Env vars override it.
+Clients (CLI, MCP server) prefer `pad login <url>`, which signs in through the browser (OAuth with a loopback redirect and PKCE: no token is typed or pasted) and writes the sign-in to `~/.config/scratchpad/config.json` (mode 600); the access token lasts an hour and is replaced from the refresh token on use, by whichever of `pad` and the MCP server needs it first. `pad login <url> --token-stdin` reads `PAD_TOKEN` from stdin instead, for SSH and scripts (a token is never taken as an argument, where it would land in shell history and `ps`). Env vars override the file, so `PAD_TOKEN` still works everywhere. `pad logout` ends the sign-in at the server too.
 
 The MCP server over HTTP (`src/mcp-http.ts`, for hosted MCP clients such as Claude's connectors, see [remote-mcp.md](remote-mcp.md)) is a client too: `PAD_URL` and `PAD_TOKEN` (required) say which API it calls. It also reads:
 
@@ -87,7 +87,7 @@ railway config apply                             # changes the live project — 
 TOKEN=$(openssl rand -hex 32); echo "$TOKEN"     # first deploy only; keep it, it's your login
 railway variables --service web --set "PAD_TOKEN=$TOKEN"
 railway domain --service web
-pad login https://<domain> "$TOKEN"              # CLI and MCP now use Railway
+pad login https://<domain>                        # CLI and MCP now use Railway (approve in the browser, signed in with "$TOKEN")
 
 # remote MCP clients, once: a second domain, targeting port 7778. The CLI generates one
 # Railway domain per service, so this one comes from the dashboard: web → Settings → Networking →

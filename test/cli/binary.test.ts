@@ -956,7 +956,7 @@ describe("compiled pad: backups", () => {
 
   test("uses the pad login, with no PAD_* override", async () => {
     const env = { PAD_URL: "", PAD_TOKEN: "", XDG_CONFIG_HOME: mkdtempSync(join(dir, "login-")) };
-    expect((await run(["login", backed.url.origin, "t"], "", env)).code).toBe(0);
+    expect((await run(["login", backed.url.origin, "--token-stdin"], "t", env)).code).toBe(0);
     const r = await run(["backups"], "", env);
     expect([r.code, r.out]).toEqual([0, listing.join("\n")]);
   });

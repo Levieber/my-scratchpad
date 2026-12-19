@@ -1,0 +1,71 @@
+// Keeping a browser sign-in alive from the file `pad login` wrote. A refresh token works once, so
+// two processes (a shell's `pad` and an MCP server, say) must not both spend it: the server would
+// take the second for a replay and end the sign-in. One refreshes at a time, under a lock file, and
+// the other, finding new tokens on disk when it gets the lock, uses those.
+import { closeSync, openSync, rmSync, statSync } from "node:fs";
+
+import * as Effect from "effect/Effect";
+
+import { readClientFile, writeClientFile } from "@/config/client";
+import type { StoredOAuth } from "@/shared/oauth";
+
+import { refreshTokens } from "./oauth";
+
+// A lock older than this was left by a process that died holding it.
+const STALE_MS = 30_000;
+const WAIT_MS = 15_000;
+
+const sleep = (ms: number) =>
+  new Promise<void>((done) => {
+    setTimeout(done, ms);
+  });
+
+const withLock = async <A>(path: string, run: () => Promise<A>): Promise<A> => {
+  const lock = `${path}.lock`;
+  const giveUp = Date.now() + WAIT_MS;
+  for (;;) {
+    try {
+      closeSync(openSync(lock, "wx", 0o600));
+      break;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      try {
+        if (Date.now() - statSync(lock).mtimeMs > STALE_MS) rmSync(lock, { force: true });
+      } catch {
+        // Released between the two calls: try to take it again.
+      }
+      if (Date.now() > giveUp)
+        throw new Error("Another pad is refreshing the sign-in", { cause: error });
+      await sleep(50);
+    }
+  }
+  try {
+    return await run();
+  } finally {
+    rmSync(lock, { force: true });
+  }
+};
+
+/**
+ * New tokens for the sign-in whose refresh token is `held`: the ones another process already made
+ * if it got there first, else a refresh, written to the file. `undefined` when there is no
+ * sign-in to keep (logged out, or the server ended it): the person has to `pad login` again.
+ */
+export const renewSignIn = (
+  path: string,
+  url: string,
+  held: string,
+): Promise<StoredOAuth | undefined> =>
+  withLock(path, async () => {
+    const file = await Effect.runPromise(readClientFile(path));
+    const onDisk = file.oauth;
+    if (!onDisk) return undefined;
+    if (onDisk.refresh_token !== held) return onDisk;
+    try {
+      const next = await refreshTokens(url, onDisk);
+      writeClientFile(path, { ...file, oauth: next });
+      return next;
+    } catch {
+      return undefined;
+    }
+  }).catch(() => undefined);

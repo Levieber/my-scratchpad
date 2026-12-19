@@ -1,0 +1,223 @@
+// `pad login`: signing in through the browser (a loopback redirect with PKCE), keeping the sign-in
+// alive from its refresh token, and the token that is still given on stdin.
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+
+import { ROOT, spawnEnv, testServer, type TestServer } from "@test/support";
+
+const TOKEN = "s3cret-token-for-tests";
+let server: TestServer;
+let cookie: string;
+const dir = mkdtempSync(join(tmpdir(), "pad-login-"));
+let n = 0;
+
+beforeAll(async () => {
+  server = await testServer({ token: TOKEN });
+  const res = await fetch(new URL("/api/session", server.url), {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ token: TOKEN }),
+  });
+  cookie = res.headers.getSetCookie()[0]!.split(";")[0]!;
+});
+afterAll(() => server.stop());
+
+/** A config folder of its own, so each test signs in from nothing. */
+const home = () => mkdtempSync(join(dir, `h${n++}-`));
+const configOf = (xdg: string) => join(xdg, "scratchpad", "config.json");
+
+const spawnPad = (args: string[], xdg: string, stdin = "", env: Record<string, string> = {}) =>
+  Bun.spawn([process.execPath, "src/cli.ts", ...args], {
+    cwd: ROOT,
+    stdin: new Blob([stdin]),
+    // No browser to open: the address printed is how a test plays the person.
+    env: spawnEnv({
+      PAD_URL: "",
+      PAD_TOKEN: "",
+      XDG_CONFIG_HOME: xdg,
+      PATH: dirname(process.execPath),
+      ...env,
+    }),
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+
+const run = async (args: string[], xdg: string, stdin = "", env: Record<string, string> = {}) => {
+  const proc = spawnPad(args, xdg, stdin, env);
+  const [out, err] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+  ]);
+  return { code: await proc.exited, out: out.trim(), err: err.trim() };
+};
+
+/**
+ * The address `pad login` asks the person to open, read from what it prints as it waits, and the
+ * whole of what it printed once it is done.
+ */
+const watch = (proc: ReturnType<typeof spawnPad>) => {
+  const { promise: address, resolve } = Promise.withResolvers<string>();
+  const all = (async () => {
+    let seen = "";
+    for await (const chunk of proc.stderr) {
+      seen += new TextDecoder().decode(chunk);
+      const found = /(http\S*\/oauth\/authorize\?\S+)/.exec(seen);
+      if (found) resolve(found[1]);
+    }
+    return seen;
+  })();
+  return { address, all };
+};
+
+/** What the person does in the browser: approves (or not) as they are signed in, and is sent back. */
+const decide = async (address: string, decision: "allow" | "deny") => {
+  const query = Object.fromEntries(new URL(address).searchParams);
+  const asked = await fetch(new URL("/api/oauth/authorization", server.url), {
+    method: "POST",
+    headers: { cookie, origin: server.url.origin, "content-type": "application/json" },
+    body: JSON.stringify({ ...query, decision }),
+  });
+  const { redirect_to } = (await asked.json()) as { redirect_to: string };
+  return fetch(redirect_to);
+};
+
+const login = async (xdg: string, decision: "allow" | "deny" = "allow") => {
+  const proc = spawnPad(["login", server.url.origin], xdg);
+  const stderr = watch(proc);
+  const address = await stderr.address;
+  const shown = await decide(address, decision);
+  expect(await shown.text()).toContain("You can close this tab");
+  const [err, out] = await Promise.all([stderr.all, new Response(proc.stdout).text()]);
+  return { code: await proc.exited, address, shown, err, out };
+};
+
+const oauthOf = (xdg: string) => JSON.parse(readFileSync(configOf(xdg), "utf8")).oauth;
+
+describe("pad login", () => {
+  test("signs in through the browser, and keeps no token in the file but its own", async () => {
+    const xdg = home();
+    const { code, out, address, shown } = await login(xdg);
+    expect(code).toBe(0);
+    expect(out).toContain("signed in with your browser");
+    expect(shown.status).toBe(200);
+    const params = new URL(address).searchParams;
+    expect(params.get("code_challenge_method")).toBe("S256");
+    expect(params.get("redirect_uri")).toStartWith("http://127.0.0.1:");
+    // The access token is an OAuth token, never the server's.
+    const file = JSON.parse(readFileSync(configOf(xdg), "utf8"));
+    expect(file.token).toBeUndefined();
+    expect(JSON.stringify(file)).not.toContain(TOKEN);
+    expect(file.oauth.access_token).toStartWith("padat_");
+    const status = await run(["status", "--json"], xdg);
+    expect(JSON.parse(status.out)).toMatchObject({ auth: "browser", reachable: true });
+  });
+
+  test("the sign-in works for the API, as the app and never as the person's token", async () => {
+    const xdg = home();
+    await login(xdg);
+    const made = await run(["new", "--title", "from pad login", "--json"], xdg);
+    expect(made.code).toBe(0);
+    expect(JSON.parse(made.out).author).toBe("pad");
+  });
+
+  test("denying in the browser fails, and writes nothing", async () => {
+    const xdg = home();
+    const { code, err } = await login(xdg, "deny");
+    expect(code).not.toBe(0);
+    expect(err).toContain("denied");
+    expect(existsSync(configOf(xdg))).toBe(false);
+  });
+
+  test("a positional token is no longer taken", async () => {
+    const xdg = home();
+    const { code } = await run(["login", server.url.origin, TOKEN], xdg);
+    expect(code).not.toBe(0);
+    expect(existsSync(configOf(xdg))).toBe(false);
+  });
+
+  test("--token-stdin signs in with a token read from stdin", async () => {
+    const xdg = home();
+    const { code, out } = await run(
+      ["login", server.url.origin, "--token-stdin"],
+      xdg,
+      `${TOKEN}\n`,
+    );
+    expect([code, out]).toEqual([0, expect.stringContaining("Now using")]);
+    expect(JSON.parse(readFileSync(configOf(xdg), "utf8")).token).toBe(TOKEN);
+    expect((await run(["ls", "--json"], xdg)).code).toBe(0);
+  });
+
+  test("--token-stdin refuses a wrong token, writing nothing", async () => {
+    const xdg = home();
+    const { code, err } = await run(["login", server.url.origin, "--token-stdin"], xdg, "wrong");
+    expect(code).not.toBe(0);
+    expect(err).toContain("rejected");
+    expect(existsSync(configOf(xdg))).toBe(false);
+  });
+
+  test("PAD_TOKEN still wins over a login", async () => {
+    const xdg = home();
+    await login(xdg);
+    const status = await run(["status", "--json"], xdg, "", { PAD_TOKEN: TOKEN });
+    expect(JSON.parse(status.out)).toMatchObject({ auth: "token" });
+  });
+});
+
+describe("keeping the sign-in alive", () => {
+  test("an access token the server no longer takes is replaced from the refresh token", async () => {
+    const xdg = home();
+    await login(xdg);
+    const before = oauthOf(xdg);
+    // As if the hour passed: the server no longer knows this access token.
+    const file = JSON.parse(readFileSync(configOf(xdg), "utf8"));
+    file.oauth.access_token = "padat_expired";
+    writeFileSync(configOf(xdg), JSON.stringify(file));
+    const listed = await run(["ls", "--json"], xdg);
+    expect(listed.code).toBe(0);
+    const after = oauthOf(xdg);
+    expect(after.refresh_token).not.toBe(before.refresh_token);
+    expect(after.access_token).not.toBe("padat_expired");
+  });
+
+  test("two pads refreshing at once spend the refresh token once, and both succeed", async () => {
+    const xdg = home();
+    await login(xdg);
+    const file = JSON.parse(readFileSync(configOf(xdg), "utf8"));
+    file.oauth.access_token = "padat_expired";
+    writeFileSync(configOf(xdg), JSON.stringify(file));
+    const results = await Promise.all(Array.from({ length: 4 }, () => run(["ls", "--json"], xdg)));
+    expect(results.map((r) => r.code)).toEqual([0, 0, 0, 0]);
+    // The grant is alive: a replayed refresh token would have ended it.
+    expect((await run(["ls", "--json"], xdg)).code).toBe(0);
+  });
+
+  test("a sign-in the person ended in Settings says to log in again", async () => {
+    const xdg = home();
+    await login(xdg);
+    const grants = (await (
+      await fetch(new URL("/api/oauth/grants", server.url), { headers: { cookie } })
+    ).json()) as { id: string; name: string }[];
+    for (const g of grants.filter((grant) => grant.name === "pad"))
+      await fetch(new URL(`/api/oauth/grants/${g.id}`, server.url), {
+        method: "DELETE",
+        headers: { cookie, origin: server.url.origin },
+      });
+    const listed = await run(["ls"], xdg);
+    expect(listed.code).not.toBe(0);
+    expect(listed.err).toContain("pad login");
+  });
+
+  test("logout ends the grant at the server and removes the file", async () => {
+    const xdg = home();
+    await login(xdg);
+    const { access_token } = oauthOf(xdg);
+    expect((await run(["logout"], xdg)).code).toBe(0);
+    expect(existsSync(configOf(xdg))).toBe(false);
+    const res = await fetch(new URL("/api/notes", server.url), {
+      headers: { authorization: `Bearer ${access_token}` },
+    });
+    expect(res.status).toBe(401);
+  });
+});
