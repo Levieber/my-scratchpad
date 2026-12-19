@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.8.1](https://github.com/Levieber/my-scratchpad/compare/v0.8.0...v0.8.1) (2026-12-19)
+
+
+### Features
+
+* **cli:** set up a coding agent with the released pad ([b065cef](https://github.com/Levieber/my-scratchpad/commit/b065cef3ff9097d4d1d5ca5210cd22b8cab6abe7))
+
+
+### Bug Fixes
+
+* **cli:** send a saved token only to its own server, and read no .env where pad runs ([b065cef](https://github.com/Levieber/my-scratchpad/commit/b065cef3ff9097d4d1d5ca5210cd22b8cab6abe7))
+
 ## [0.8.0](https://github.com/Levieber/my-scratchpad/compare/v0.7.0...v0.8.0) (2026-12-19)
 
 
