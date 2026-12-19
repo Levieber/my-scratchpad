@@ -55,6 +55,7 @@ import {
   routeId,
   searchParams,
 } from "./http";
+import { mcpProxyRoutes } from "./mcp-proxy";
 import { noteDiff } from "./note-diff";
 import { oauthRoutes } from "./oauth";
 import { propertyHistory, readHistory } from "./property-history";
@@ -100,6 +101,7 @@ export const routes = (
   timeZone = "UTC",
   missingPage?: (origin: string) => Promise<Response>,
   oauthRedirects: readonly string[] = [],
+  mcpUpstream?: string,
 ) =>
   HttpRouter.addAll(
     Effect.gen(function* () {
@@ -665,6 +667,8 @@ export const routes = (
             }),
           ),
         ),
+
+        ...mcpProxyRoutes(mcpUpstream),
 
         ...pwaRoutes,
 

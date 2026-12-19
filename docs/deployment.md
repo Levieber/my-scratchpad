@@ -24,13 +24,13 @@ Clients (CLI, MCP server) prefer `pad login <url>`, which signs in through the b
 
 The MCP server over HTTP (`src/mcp-http.ts`, for hosted MCP clients such as Claude's connectors, see [remote-mcp.md](remote-mcp.md)) is a client too: `PAD_URL` and `PAD_TOKEN` (required) say which API it calls. It also reads:
 
-| Var                     | Default                                         |                                                                                                                                                          |
-| ----------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PORT` / `PAD_MCP_PORT` | 7778                                            | `PORT` first (the platform's), and it binds `0.0.0.0`; `PAD_HOST` overrides                                                                              |
-| `PAD_MCP_URL`           | `https://$RAILWAY_PUBLIC_DOMAIN`, else loopback | the origin clients reach it at (no path): the OAuth issuer and resource                                                                                  |
-| `PAD_OAUTH_REDIRECTS`   | Claude's two callbacks                          | the exact redirect URIs codes may go to, comma-separated; set, it replaces the default (loopback `http://` is always allowed); a bad entry stops startup |
+| Var                     | Default                                         |                                                                                                                                                              |
+| ----------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `PORT` / `PAD_MCP_PORT` | 7778                                            | alone (`bun src/mcp-http.ts`): `PORT` first (the platform's), and it binds `0.0.0.0`; `PAD_HOST` overrides. Beside the API: `PAD_MCP_PORT` only, on loopback |
+| `PAD_MCP_URL`           | `https://$RAILWAY_PUBLIC_DOMAIN`, else loopback | alone: the origin clients reach it at (no path), the resource they are given. Beside the API it is the API's own origin and this is ignored                  |
+| `PAD_OAUTH_REDIRECTS`   | Claude's two callbacks                          | the exact redirect URIs codes may go to, comma-separated; set, it replaces the default (loopback `http://` is always allowed); a bad entry stops startup     |
 
-In one process with the API (`src/services.ts`, `/app/pad-services`) it never sees `PORT` or `RAILWAY_PUBLIC_DOMAIN`, which are the API's: it listens on `PAD_MCP_PORT` (else 7778), needs `PAD_MCP_URL` for its own https origin, and calls the API at `http://127.0.0.1:<the API's port>` whatever `PAD_URL` says.
+In one process with the API (`src/services.ts`, `/app/pad-services`) it never sees `PORT` or `RAILWAY_PUBLIC_DOMAIN`, which are the API's: it listens on `PAD_MCP_PORT` (else 7778) on loopback only, the API hands `/mcp` and its metadata to it, so its origin is the API's (`PAD_PUBLIC_URL`, else Railway's domain), and it calls the API at `http://127.0.0.1:<the API's port>` whatever `PAD_URL` says.
 
 ## Logs
 
@@ -69,13 +69,13 @@ Railway bills memory held and traffic out, so these choices stand until a measur
 
 Infrastructure as Code in `.railway/railway.ts`; `.railway/package.json` pins the `railway/iac` DSL and `.railway/` is its own mini-project (own tsconfig, ignored by the root tsconfig and knip). The service is built from the `Dockerfile`: a build stage with Bun (pinned to match `packageManager`; see [`.agents/skills/dependencies/SKILL.md`](../.agents/skills/dependencies/SKILL.md)), the dependencies and the source compiles `dist/pad-server` and `dist/pad-services` (`scripts/builds.ts`), and the image keeps only those two on Debian slim. `.dockerignore` lets in only what the build stage copies.
 
-It declares one service, `web`, deployed from `github.com/Levieber/my-scratchpad` on every push to `main`: the image's `/app/pad-services`, the API and the PWA on the `PORT` Railway gives it, and the MCP server over HTTP for hosted MCP clients ([remote-mcp.md](remote-mcp.md)) on `PAD_MCP_PORT` (7778), each behind a domain of its own. One process rather than a service each, because Railway counts Bun's runtime once per container ([Memory and egress](#memory-and-egress)). It has:
+It declares one service, `web`, deployed from `github.com/Levieber/my-scratchpad` on every push to `main`: the image's `/app/pad-services`, the API and the PWA on the `PORT` Railway gives it, and the MCP server over HTTP for hosted MCP clients ([remote-mcp.md](remote-mcp.md)) on `PAD_MCP_PORT` (7778, loopback only; the API hands `/mcp` to it), behind the one domain. One process rather than a service each, because Railway counts Bun's runtime once per container ([Memory and egress](#memory-and-egress)). It has:
 
 - a 1 GB volume at `/data` holding the SQLite file — that volume _is_ the database, so exactly one replica;
 - a `/api/health` healthcheck, which reads the database: a deploy whose volume can't be queried never goes live (see [Observability](architecture.md#observability));
 - `PAD_TOKEN` via `preserve()`: set once in Railway, never in the repo. The server refuses to start publicly without it;
 - a storage bucket, `storage` (region `iad`, beside the volume), that the server backs the database up to every 6 hours under `backups/` ([backups.md](backups.md)). The `PAD_BACKUP_*` variables are references to the bucket's own, so its keys are never copied by hand. The volume's region is written in too: left out, a plan reads it as a change to the volume;
-- for the MCP server, `PAD_MCP_URL` (its domain's https origin) and `PAD_OAUTH_REDIRECTS` (the API's redirect allowlist) via `preserve()`: a variable the IaC doesn't name is one `config apply` deletes. It holds no secret: it calls the API over loopback: no egress, and no private network needed. The healthcheck is the API's; the MCP server failing to start ends the process, so a deploy fails with it.
+- for the MCP server, `PAD_OAUTH_REDIRECTS` (the API's redirect allowlist) via `preserve()`: a variable the IaC doesn't name is one `config apply` deletes. It holds no secret: it calls the API over loopback: no egress, and no private network needed. The healthcheck is the API's; the MCP server failing to start ends the process, so a deploy fails with it.
 
 ```sh
 bun install --cwd .railway                       # once, to fetch the DSL package
@@ -88,11 +88,7 @@ railway variables --service web --set "PAD_TOKEN=$TOKEN"
 railway domain --service web
 pad login https://<domain>                        # CLI and MCP now use Railway (approve in the browser, signed in with "$TOKEN")
 
-# remote MCP clients, once: a second domain, targeting port 7778. The CLI generates one
-# Railway domain per service, so this one comes from the dashboard: web → Settings → Networking →
-# Generate Domain, port 7778.
-railway domain update <that domain> --service web --domain <name>
-railway variables --service web --set "PAD_MCP_URL=https://<that domain>"   # then give https://<that domain>/mcp to the client
+# remote MCP clients: nothing more to set up. Give https://<domain>/mcp to the client.
 ```
 
 `railway config plan` never changes anything. `railway config apply` does, so read the plan first.

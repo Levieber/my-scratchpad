@@ -21,7 +21,7 @@ Every change to deploy, runtime config, or backups is also a risky change: **loa
 ## Builds, runtime & memory rules
 
 - **Prebuilt executables in production**: `scripts/start.sh` (from clone) and `Dockerfile` (Railway) compile `dist/pad-server` and `dist/pad-services` (`scripts/builds.ts`). **Never** let the running server bundle HTML/Tailwind in-process, and never ship source/bundler in the runtime Docker stage.
-- **Single container process (`src/services.ts`)**: API (`PORT`) and HTTP MCP (`PAD_MCP_PORT`, default 7778, loopback to API) share one process because Railway bills Bun's runtime per container. Keep separate origins so MCP OAuth never shares the PWA origin.
+- **Single container process (`src/services.ts`)**: API (`PORT`) and HTTP MCP (`PAD_MCP_PORT`, default 7778, loopback to API) share one process because Railway bills Bun's runtime per container. The MCP port is loopback only: the API hands `/mcp` and `/.well-known/oauth-protected-resource*` to it (`src/server/mcp-proxy.ts`), so connectors use the API's origin, which is also their authorization server. No second Railway domain.
 - **Measure memory as Railway bills it**: container cgroup `memory.current` (page cache included, executable evicted first) — not RSS or `docker stats`.
 - **Polled collections stay cheap**: list, tags, views, and pins keep weak `ETag` / `304` handling (`polled` in `src/server/http.ts`, `test/e2e/polling.test.ts`).
 - **Graceful shutdown**: SIGINT/SIGTERM must exit `0` (`src/server/serve.ts`) so redeploys never look like crashes.
@@ -30,7 +30,7 @@ Every change to deploy, runtime config, or backups is also a risky change: **loa
 
 - Infrastructure lives in `.railway/railway.ts` (its own mini-project with its own `package.json`/`bun.lock`). **Do not** add `railway.json` or `railway.toml`.
 - Single service `web`, **exactly 1 replica** (1 GB SQLite volume at `/data` + in-memory MCP OAuth codes).
-- Keep `PAD_TOKEN`, `PAD_MCP_URL` and `PAD_OAUTH_REDIRECTS` under `preserve()` (never in repo); keep `PAD_BACKUP_*` referencing the `storage` bucket via `ref(storage, …)`; keep the volume's region explicit.
+- Keep `PAD_TOKEN` and `PAD_OAUTH_REDIRECTS` under `preserve()` (never in repo); keep `PAD_BACKUP_*` referencing the `storage` bucket via `ref(storage, …)`; keep the volume's region explicit.
 - After editing `.railway/`, `Dockerfile`, or `scripts/*.sh`:
   ```sh
   bun install --cwd .railway

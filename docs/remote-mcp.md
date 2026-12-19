@@ -6,14 +6,14 @@ A coding agent starts the MCP server as a process on your machine (`src/mcp.ts`,
  an MCP client ──sign in──▶ the API (consent screen, OAuth server) ──▶ SQLite
  (Claude, ChatGPT, …)  │
                        └──/mcp + its token──▶ MCP server (src/mcp-http.ts) ──the same token──▶ the API
-                                              own domain and port, Streamable HTTP
+                                              the API's origin hands /mcp to it; Streamable HTTP
 ```
 
 It offers the same tools as the stdio server (search, get, create, append, update, replace, history, revision, restore revision, diff, delete, restore, trash, tags, pins, pin, unpin, views, save view, update view, duplicate view, delete view, restore view, share preview, share, unshare, shares). Each call reaches the API as the connector, so its writes carry the `client_name` it registered with, normalized (Claude's `Claude` writes as `claude`), or `human` when you chose that on the consent screen, and it can do only what you approved there. `PAD_AUTHOR` doesn't apply to it.
 
 ## What a client needs
 
-- **The URL**: `https://<the mcp domain>/mcp` (`PAD_MCP_URL` plus `/mcp`). Streamable HTTP; the server speaks MCP from 2024-11-05 to 2026-07-28.
+- **The URL**: `https://<your domain>/mcp`, on the same origin as the API. Streamable HTTP; the server speaks MCP from 2024-11-05 to 2026-07-28.
 - **OAuth with dynamic registration**: leave a client's OAuth client id and secret fields empty. It discovers the server from the first 401, registers itself (RFC 7591), and sends you to the API's consent screen in your browser (signing you in first if you aren't). **Allow** sends you back to the client, connected. The connector appears in Settings › Connected apps, where you can disconnect it.
 - **Its redirect URI allowed**: the API sends a code only to the exact redirect URIs in `PAD_OAUTH_REDIRECTS` (comma-separated), plus `http://` on `localhost`, `127.0.0.1` and `[::1]` for clients on your own machine. Unset, the list is Claude's callbacks (`https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback`). Setting it replaces them, so list Claude's too if you use both. A client whose redirect isn't listed is refused at registration, and the API's log line `oauth registration refused` names the URI it asked for: add it if you trust that client, and restart. Removing an entry locks out the clients approved through it, at their next approval or refresh. The variable is read by the API's process; the MCP server reads it only for the origins its browser check allows.
 - **Which tools to leave on asking**: a client that lets you allow tools always or ask each time should keep `scratchpad_delete`, `scratchpad_restore_revision`, `scratchpad_pin`, `scratchpad_unpin`, `scratchpad_delete_view`, `scratchpad_save_view`, `scratchpad_update_view`, `scratchpad_duplicate_view`, `scratchpad_share` and `scratchpad_unshare` on asking, as Claude Code's permissions do: sharing makes a note public to whoever holds its link.
@@ -26,17 +26,14 @@ Where each client takes these is in its own documentation, since its screens cha
 
 ## Setting it up on Railway
 
-On Railway it runs in the `web` service's process, beside the API (`/app/pad-services`, `src/services.ts`): its own port (`PAD_MCP_PORT`, 7778) behind its own domain, with no token, and calls to the API over loopback. Connectors sign in at the API's public address (`PAD_PUBLIC_URL`, or Railway's domain for the service), which `src/services.ts` hands to it. One process because Railway counts Bun's runtime once per container ([deployment.md](deployment.md#per-container-as-railway-counts-it)); it stays a client all the same, reaching the API only over HTTP. From a clone, alone, `bun run start:mcp`. Once the IaC is applied (see [deployment.md](deployment.md#railway)):
+On Railway it runs in the `web` service's process, beside the API (`/app/pad-services`, `src/services.ts`): its own port (`PAD_MCP_PORT`, 7778, loopback only), with no token, and calls to the API over loopback. The API hands `/mcp` and `/.well-known/oauth-protected-resource*` to it (`src/server/mcp-proxy.ts`, which only moves bytes), so connectors have one origin, the API's (`PAD_PUBLIC_URL`, or Railway's domain for the service): the resource they are given and the authorization server they sign in at. One process because Railway counts Bun's runtime once per container ([deployment.md](deployment.md#per-container-as-railway-counts-it)); it stays a client all the same, reaching the API only over HTTP. From a clone, alone, `bun run start:mcp`. Once the IaC is applied (see [deployment.md](deployment.md#railway)):
 
 ```sh
-# its public https address: in the dashboard, web → Settings → Networking → Generate Domain,
-# port 7778 (the CLI generates one Railway domain per service, which the API has)
-railway variables --service web --set "PAD_MCP_URL=https://<that domain>"   # its origin
 # only for clients other than Claude: their exact redirect URIs, Claude's kept if you use it
 railway variables --service web --set "PAD_OAUTH_REDIRECTS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api/mcp/auth_callback,<another client's>"
 ```
 
-Then give `https://<the mcp domain>/mcp` to the client, as its documentation above says.
+Then give `https://<your domain>/mcp` to the client, as its documentation above says.
 
 ## How it signs in
 

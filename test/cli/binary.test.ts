@@ -1152,18 +1152,19 @@ describe("the servers as executables", () => {
     }
   }, 60_000);
 
-  // What Railway runs: both in one process. The platform's PORT must go to the API alone, and the
-  // MCP server's calls must reach the API beside it, whatever PAD_URL says.
+  // What Railway runs: both in one process. The platform's PORT must go to the API alone, which
+  // hands `/mcp` to the MCP server beside it: one origin, whatever PAD_URL and PAD_MCP_URL say. The
+  // MCP server's own port answers on loopback only.
   test("both servers in one process: each on its port, MCP's tools calling the API beside it", async () => {
     const [apiPort, mcpPort] = ["7799", "7800"];
     const token = "services-token";
-    const mcpBase = `http://127.0.0.1:${mcpPort}`;
+    const mcpBase = `http://127.0.0.1:${apiPort}`;
     const proc = Bun.spawn([join(dir, "pad-services")], {
       env: spawnEnv({
         PORT: apiPort,
         PAD_PORT: "",
         PAD_MCP_PORT: mcpPort,
-        PAD_MCP_URL: mcpBase,
+        PAD_MCP_URL: "https://stale.example.com",
         PAD_URL: "http://127.0.0.1:9",
         PAD_DB: join(dir, "services.db"),
         PAD_TOKEN: token,
@@ -1174,7 +1175,16 @@ describe("the servers as executables", () => {
     });
     try {
       await upAt(`http://127.0.0.1:${apiPort}/api/health`);
-      await upAt(`${mcpBase}/health`);
+      await upAt(`http://127.0.0.1:${mcpPort}/health`);
+      // The API's origin is the resource's: a connector is given one address.
+      const metadata = (await (
+        await fetch(`${mcpBase}/.well-known/oauth-protected-resource/mcp`)
+      ).json()) as { resource: string; authorization_servers: string[] };
+      expect(metadata).toMatchObject({
+        resource: `${mcpBase}/mcp`,
+        authorization_servers: [mcpBase],
+      });
+      expect((await fetch(`${mcpBase}/mcp`, { method: "POST" })).status).toBe(401);
 
       // The owner approves a connector at the API, as claude.ai would have them do; the MCP half
       // only recognizes the token it is given.

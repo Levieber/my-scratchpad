@@ -11,7 +11,7 @@ import type { BucketConfig } from "@/server/backups";
 import { DEFAULT_MAX_IMPORT_BYTES } from "@/shared/archive";
 import { isTimeZone } from "@/shared/properties";
 
-import { bindHost, optional, port, publicOrigin, xdg } from "./env";
+import { bindHost, explicitOrigin, optional, port, publicOrigin, xdg } from "./env";
 import { oauthRedirects } from "./mcp-http";
 
 // The bucket backups go to (server/backups.ts): none without PAD_BACKUP_BUCKET, and with it the
@@ -62,6 +62,8 @@ export const ServerConfig = Config.all({
   ),
   // The exact redirect URIs an app signed in with OAuth may be sent back to, besides loopback.
   oauthRedirects,
+  // Where the remote MCP server runs beside this one (src/services.ts sets it): `/mcp` is handed to it.
+  mcpUpstream: explicitOrigin("PAD_MCP_UPSTREAM"),
   backupBucket,
   production: Config.map(optional("NODE_ENV"), (env) => Option.getOrNull(env) === "production"),
 });

@@ -37,6 +37,8 @@ type ServerOptions = {
   timeZone?: string | undefined;
   /** Where an app signed in with OAuth may be sent back to, besides loopback (PAD_OAUTH_REDIRECTS). */
   oauthRedirects?: readonly string[] | undefined;
+  /** Where the remote MCP server listens beside this one: `/mcp` and its metadata are handed to it. */
+  mcpUpstream?: string | undefined;
 };
 
 /** The API and PWA served by Bun, on whatever Store is provided. Port 0 picks a free one. */
@@ -51,11 +53,21 @@ export const serverLayer = ({
   bucket,
   timeZone,
   oauthRedirects,
+  mcpUpstream,
 }: ServerOptions) => {
   const pages = pagesOf(development, prebuilt, { token: token !== undefined });
   return HttpRouter.serve(
     Layer.merge(
-      routes(token, maxImportBytes, publicUrl, bucket, timeZone, pages.missing, oauthRedirects),
+      routes(
+        token,
+        maxImportBytes,
+        publicUrl,
+        bucket,
+        timeZone,
+        pages.missing,
+        oauthRedirects,
+        mcpUpstream,
+      ),
       requestLogging,
     ),
     {
@@ -169,6 +181,7 @@ export const main = Effect.gen(function* () {
     bucket,
     timeZone: config.timeZone,
     oauthRedirects: config.oauthRedirects,
+    mcpUpstream: Option.getOrUndefined(config.mcpUpstream),
   }).pipe(
     Layer.merge(backups),
     Layer.merge(trash),

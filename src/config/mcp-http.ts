@@ -71,9 +71,9 @@ export const McpHttpConfig = Config.all({
       ),
     ),
   ),
-  // The address clients reach this server at. Railway names it in RAILWAY_PUBLIC_DOMAIN once
-  // the service has a domain. The issuer and the resource are this origin: OAuth compares them as
-  // strings, so a path or a trailing slash would make every token's audience disagree.
+  // The address clients reach this server at, when it is reached alone; beside the API it is the
+  // API's own origin (src/services.ts). A path or a trailing slash would make the resource and
+  // what clients compare it to disagree.
   publicUrl: publicOrigin("PAD_MCP_URL"),
   // Where people reach the API, and so its authorization server: connectors sign in there. Unset,
   // the API the tools call (PAD_URL), which is right wherever that is also what people reach.

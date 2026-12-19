@@ -64,6 +64,7 @@ export async function testServer({
   publicUrl,
   bucket,
   oauthRedirects,
+  mcpUpstream,
   db = ":memory:",
 }: {
   db?: string | undefined;
@@ -74,6 +75,7 @@ export async function testServer({
   publicUrl?: string | undefined;
   bucket?: Bucket | undefined;
   oauthRedirects?: readonly string[] | undefined;
+  mcpUpstream?: string | undefined;
 } = {}) {
   const logs: LogEntry[] = [];
   const sink = Logger.map(Logger.formatStructured, (entry) => void logs.push(entry));
@@ -86,6 +88,7 @@ export async function testServer({
       publicUrl,
       bucket,
       oauthRedirects,
+      mcpUpstream,
     }).pipe(Layer.provideMerge(Store.layer(db)), Layer.provide(Logger.layer([sink]))),
   );
   const run = runner(runtime);
