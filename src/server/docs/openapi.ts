@@ -1459,6 +1459,31 @@ export const openapi = {
         },
       },
     },
+    "/api/oauth/grant": {
+      get: {
+        operationId: "getGrant",
+        summary: "The app a bearer access token belongs to, for servers that pass it on",
+        security: [{}],
+        description:
+          "Answers for an OAuth access token only: `PAD_TOKEN`, a session and a refresh token get 401.",
+        responses: {
+          200: {
+            description: "A live access token",
+            ...json({
+              type: "object",
+              required: ["id", "name", "scopes", "as_human"],
+              properties: {
+                id: { type: "string" },
+                name: { type: "string" },
+                scopes: { type: "array", items: { type: "string" } },
+                as_human: { type: "boolean" },
+              },
+            }),
+          },
+          401: error("Not a live access token (unauthorized)"),
+        },
+      },
+    },
     "/api/oauth/grants": {
       get: {
         operationId: "listGrants",

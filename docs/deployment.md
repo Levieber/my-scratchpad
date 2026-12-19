@@ -28,7 +28,6 @@ The MCP server over HTTP (`src/mcp-http.ts`, for hosted MCP clients such as Clau
 | ----------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `PORT` / `PAD_MCP_PORT` | 7778                                            | `PORT` first (the platform's), and it binds `0.0.0.0`; `PAD_HOST` overrides                                                                              |
 | `PAD_MCP_URL`           | `https://$RAILWAY_PUBLIC_DOMAIN`, else loopback | the origin clients reach it at (no path): the OAuth issuer and resource                                                                                  |
-| `PAD_OAUTH_SECRET`      | derived from `PAD_TOKEN`                        | signs the clients' tokens; a new one signs every client out                                                                                              |
 | `PAD_OAUTH_REDIRECTS`   | Claude's two callbacks                          | the exact redirect URIs codes may go to, comma-separated; set, it replaces the default (loopback `http://` is always allowed); a bad entry stops startup |
 
 In one process with the API (`src/services.ts`, `/app/pad-services`) it never sees `PORT` or `RAILWAY_PUBLIC_DOMAIN`, which are the API's: it listens on `PAD_MCP_PORT` (else 7778), needs `PAD_MCP_URL` for its own https origin, and calls the API at `http://127.0.0.1:<the API's port>` whatever `PAD_URL` says.
@@ -76,7 +75,7 @@ It declares one service, `web`, deployed from `github.com/Levieber/my-scratchpad
 - a `/api/health` healthcheck, which reads the database: a deploy whose volume can't be queried never goes live (see [Observability](architecture.md#observability));
 - `PAD_TOKEN` via `preserve()`: set once in Railway, never in the repo. The server refuses to start publicly without it;
 - a storage bucket, `storage` (region `iad`, beside the volume), that the server backs the database up to every 6 hours under `backups/` ([backups.md](backups.md)). The `PAD_BACKUP_*` variables are references to the bucket's own, so its keys are never copied by hand. The volume's region is written in too: left out, a plan reads it as a change to the volume;
-- for the MCP server, `PAD_MCP_URL` (its domain's https origin, its OAuth issuer) and `PAD_OAUTH_SECRET` via `preserve()`. The one replica holds its authorization codes in memory too. It calls the API over loopback: no egress, and no private network needed. The healthcheck is the API's; the MCP server failing to start ends the process, so a deploy fails with it.
+- for the MCP server, `PAD_MCP_URL` (its domain's https origin) via `preserve()`. It holds no secret: it calls the API over loopback: no egress, and no private network needed. The healthcheck is the API's; the MCP server failing to start ends the process, so a deploy fails with it.
 
 ```sh
 bun install --cwd .railway                       # once, to fetch the DSL package
@@ -93,8 +92,7 @@ pad login https://<domain>                        # CLI and MCP now use Railway 
 # Railway domain per service, so this one comes from the dashboard: web → Settings → Networking →
 # Generate Domain, port 7778.
 railway domain update <that domain> --service web --domain <name>
-railway variables --service web --set "PAD_MCP_URL=https://<that domain>" \
-  --set "PAD_OAUTH_SECRET=$(openssl rand -hex 32)"  # then give https://<that domain>/mcp to the client
+railway variables --service web --set "PAD_MCP_URL=https://<that domain>"   # then give https://<that domain>/mcp to the client
 ```
 
 `railway config plan` never changes anything. `railway config apply` does, so read the plan first.

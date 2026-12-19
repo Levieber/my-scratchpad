@@ -207,10 +207,15 @@ describe("MCP over HTTP config", () => {
       ).toBe(true);
   });
 
-  test("no fixed author unless PAD_AUTHOR is set: each client writes as its own name", async () => {
-    expect(Option.isNone((await mcp()).author)).toBe(true);
-    expect(Option.isNone((await mcp({ PAD_AUTHOR: "" })).author)).toBe(true);
-    expect((await mcp({ PAD_AUTHOR: "ops-bot" })).author).toEqual(Option.some("ops-bot"));
+  test("sign-in happens at PAD_PUBLIC_URL when it is set, else at the API the tools call", async () => {
+    expect(Option.isNone((await mcp()).authorizationServer)).toBe(true);
+    expect((await mcp({ PAD_PUBLIC_URL: "https://pad.example.com/" })).authorizationServer).toEqual(
+      Option.some("https://pad.example.com"),
+    );
+    // The platform's domain belongs to the API's own process, not to this one.
+    expect(
+      Option.isNone((await mcp({ RAILWAY_PUBLIC_DOMAIN: "x.up.railway.app" })).authorizationServer),
+    ).toBe(true);
   });
 
   test("PAD_OAUTH_REDIRECTS: unset, claude.ai's callbacks; set, exactly the listed URIs", async () => {
@@ -255,13 +260,6 @@ describe("MCP over HTTP config", () => {
       McpHttpConfig.parse(env({ PAD_OAUTH_REDIRECTS: " , " })),
     );
     expect(Exit.isFailure(blank)).toBe(true);
-  });
-
-  test("the signing secret is optional and redacted", async () => {
-    expect(Option.isNone((await mcp()).oauthSecret)).toBe(true);
-    const { oauthSecret } = await mcp({ PAD_OAUTH_SECRET: "rotate-me" });
-    expect(Option.map(oauthSecret, Redacted.value)).toEqual(Option.some("rotate-me"));
-    expect(Bun.inspect({ oauthSecret })).not.toContain("rotate-me");
   });
 });
 

@@ -1,10 +1,10 @@
 // The MCP server over Streamable HTTP, for hosted MCP clients (Claude's connectors, ChatGPT…),
-// which can't start a process the way a coding agent does. It is a client like the stdio server: its tools
-// call the API with PAD_TOKEN, and it signs in whoever connects with OAuth (oauth/).
+// which can't start a process the way a coding agent does. It is a client like the stdio server, and
+// holds no credential of its own: whoever connects signs in with OAuth at the API server, and its
+// tools call the API with the access token that gave them (resource.ts).
 import * as BunHttpServer from "@effect/platform-bun/BunHttpServer";
 import * as McpServer from "effect/ai/McpServer";
 import * as Cause from "effect/Cause";
-import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as HttpRouter from "effect/http/HttpRouter";
@@ -17,14 +17,13 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import type * as Runtime from "effect/Runtime";
 
-import { Client } from "@/client/client";
+import { CallerToken, Client } from "@/client/client";
 import { ClientConfig } from "@/config/client";
 import { DEFAULT_OAUTH_REDIRECTS, McpHttpConfig } from "@/config/mcp-http";
 import { ERROR_MESSAGES } from "@/shared/errors";
 
-import { authorMiddleware } from "./author";
 import { Handlers } from "./handlers";
-import { MCP_PATH, makeOAuth } from "./oauth/routes";
+import { bearerOf, MCP_PATH, makeResource } from "./resource";
 import { serverOptions } from "./server";
 import { Notes } from "./tools";
 
@@ -72,16 +71,14 @@ const requestLogging = HttpRouter.middleware(
 );
 
 export type McpHttpOptions = {
-  /** The API the tools call, and the token they call it with (PAD_TOKEN). */
-  api: { url: string; token: Redacted.Redacted };
+  /** The API the tools call. */
+  api: { url: string };
   /** The origin clients reach this server at. */
   publicUrl: string;
-  /** Signs the connectors' tokens; PAD_TOKEN when unset. */
-  oauthSecret?: Redacted.Redacted | undefined;
+  /** Where people reach the API, which is where a client signs in; the API's own address when unset. */
+  authorizationServer?: string | undefined;
   /** PAD_OAUTH_REDIRECTS: claude.ai's callbacks when unset. */
   oauthRedirects?: readonly string[] | undefined;
-  /** PAD_AUTHOR: every write's author. Unset, each client writes as the name it registered with. */
-  author?: string | undefined;
   hostname?: string | undefined;
   /** 0 picks a free one. */
   port?: number | undefined;
@@ -91,33 +88,30 @@ export type McpHttpOptions = {
 export const mcpHttpLayer = ({
   api,
   publicUrl,
-  oauthSecret,
+  authorizationServer = api.url,
   oauthRedirects = DEFAULT_OAUTH_REDIRECTS,
-  author,
   hostname = "127.0.0.1",
   port = 0,
 }: McpHttpOptions) => {
-  const oauth = makeOAuth({
-    publicUrl,
-    ownerToken: Redacted.value(api.token),
-    secret: Redacted.value(oauthSecret ?? api.token),
-    redirects: oauthRedirects,
-  });
+  const resource = makeResource({ publicUrl, authorizationServer, apiUrl: api.url });
+  // Each tool call is made with the token its request carried: the API, not this server, decides
+  // what that connector may do and who its writes are by.
+  const callerToken = McpServer.middleware((effect, { headers }) => {
+    const token = bearerOf(headers["authorization"]);
+    return token === undefined
+      ? effect
+      : Effect.provideService(effect, CallerToken, Option.some(Redacted.make(token)));
+  }).layer;
   const mcp = McpServer.toolkit(Notes).pipe(
-    Layer.provide([
-      Handlers,
-      authorMiddleware(author, ({ headers }) => oauth.clientName(headers["authorization"])),
-    ]),
-    // Its own author is the fallback: the middleware sets each call's.
-    Layer.provide(
-      Client.layerWith({ url: api.url, author: "agent", token: Option.some(api.token) }),
-    ),
+    Layer.provide([Handlers, callerToken]),
+    // No token of its own: every call names the connector's.
+    Layer.provide(Client.layerWith({ url: api.url, author: "agent" })),
     Layer.provide(
       McpServer.layerHttp({
-        ...serverOptions({ url: api.url }),
+        ...serverOptions({ url: authorizationServer }),
         path: MCP_PATH,
         allowedOrigins: allowedOrigins(oauthRedirects),
-      }).pipe(Layer.provide(oauth.requireToken)),
+      }).pipe(Layer.provide(resource.requireToken)),
     ),
   );
   const pages: ReadonlyArray<HttpRouter.Route> = [
@@ -127,7 +121,7 @@ export const mcpHttpLayer = ({
       "GET",
       "/",
       HttpServerResponse.text(
-        `Scratchpad's MCP server. Give ${publicUrl}${MCP_PATH} to your MCP client as a remote server; it signs in with OAuth.\n`,
+        `Scratchpad's MCP server. Give ${publicUrl}${MCP_PATH} to your MCP client as a remote server; it signs in with OAuth at ${authorizationServer}.\n`,
       ),
     ),
     HttpRouter.route(
@@ -139,34 +133,27 @@ export const mcpHttpLayer = ({
       ),
     ),
   ];
-  const app = Layer.mergeAll(mcp, oauth.routes, HttpRouter.addAll(pages), requestLogging);
+  const app = Layer.mergeAll(mcp, resource.routes, HttpRouter.addAll(pages), requestLogging);
   return HttpRouter.serve(app, {
     disableLogger: true,
     disableListenLog: true,
   }).pipe(Layer.provideMerge(BunHttpServer.layer({ hostname, port })));
 };
 
-class MissingToken extends Data.TaggedError("MissingToken") {
-  override get message() {
-    return "MCP over HTTP needs PAD_TOKEN: its tools call the API with it, and it is what you approve a connector with.";
-  }
-}
-
 /** `bun src/mcp-http.ts`: the server on the configured address, in front of the configured API. */
 export const main = Effect.gen(function* () {
   const config = yield* McpHttpConfig;
   const client = yield* ClientConfig;
-  if (Option.isNone(client.token)) return yield* new MissingToken();
   if (!config.publicUrl.startsWith("https://") && config.production)
     yield* Effect.logWarning(
       `${config.publicUrl} is not https: hosted MCP clients only connect to https servers. Set PAD_MCP_URL.`,
     );
+  const authorizationServer = Option.getOrElse(config.authorizationServer, () => client.url);
   const live = mcpHttpLayer({
-    api: { url: client.url, token: client.token.value },
+    api: { url: client.url },
     publicUrl: config.publicUrl,
-    oauthSecret: Option.getOrUndefined(config.oauthSecret),
+    authorizationServer,
     oauthRedirects: config.oauthRedirects,
-    author: Option.getOrUndefined(config.author),
     hostname: config.host,
     port: config.port,
   });
@@ -174,7 +161,7 @@ export const main = Effect.gen(function* () {
     Layer.effectDiscard(
       HttpServer.addressFormattedWith((address) =>
         Effect.log(
-          `scratchpad MCP listening on ${address}: connect ${config.publicUrl}${MCP_PATH} (API: ${client.url})`,
+          `scratchpad MCP listening on ${address}: connect ${config.publicUrl}${MCP_PATH} (sign-in at ${authorizationServer}, API: ${client.url})`,
         ),
       ),
     ).pipe(

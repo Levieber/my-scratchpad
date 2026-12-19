@@ -1176,13 +1176,22 @@ describe("the servers as executables", () => {
       await upAt(`http://127.0.0.1:${apiPort}/api/health`);
       await upAt(`${mcpBase}/health`);
 
-      // The owner approves a connector, as claude.ai would have them do.
+      // The owner approves a connector at the API, as claude.ai would have them do; the MCP half
+      // only recognizes the token it is given.
+      const apiBase = `http://127.0.0.1:${apiPort}`;
+      const json = { "content-type": "application/json" };
+      const session = await fetch(`${apiBase}/api/session`, {
+        method: "POST",
+        headers: json,
+        body: JSON.stringify({ token }),
+      });
+      const cookie = session.headers.getSetCookie()[0]!.split(";")[0]!;
       const callback = "https://claude.ai/api/mcp/auth_callback";
       const verifier = "v".repeat(43);
       const { client_id } = (await (
-        await fetch(`${mcpBase}/register`, {
+        await fetch(`${apiBase}/oauth/register`, {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: json,
           body: JSON.stringify({
             client_name: "Claude",
             redirect_uris: [callback],
@@ -1190,24 +1199,26 @@ describe("the servers as executables", () => {
           }),
         })
       ).json()) as { client_id: string };
-      const consent = await fetch(`${mcpBase}/authorize`, {
+      const consent = await fetch(`${apiBase}/api/oauth/authorization`, {
         method: "POST",
-        redirect: "manual",
-        body: new URLSearchParams({
+        headers: { ...json, cookie, origin: apiBase },
+        body: JSON.stringify({
           response_type: "code",
           client_id,
           redirect_uri: callback,
           code_challenge: new Bun.CryptoHasher("sha256").update(verifier).digest("base64url"),
           code_challenge_method: "S256",
           state: "s",
-          resource: `${mcpBase}/mcp`,
           decision: "allow",
-          token,
+          as: "app",
         }),
       });
-      const code = new URL(consent.headers.get("location") ?? "").searchParams.get("code") ?? "";
+      const code =
+        new URL(((await consent.json()) as { redirect_to: string }).redirect_to).searchParams.get(
+          "code",
+        ) ?? "";
       const { access_token } = (await (
-        await fetch(`${mcpBase}/token`, {
+        await fetch(`${apiBase}/oauth/token`, {
           method: "POST",
           body: new URLSearchParams({
             grant_type: "authorization_code",

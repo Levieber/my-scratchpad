@@ -2,12 +2,11 @@
 // API lives and the token it is called with come from ClientConfig, as for the stdio server.
 import * as Config from "effect/Config";
 import * as Option from "effect/Option";
-import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
 import { redirectProblem } from "@/shared/oauth";
 
-import { bindHost, optional, publicOrigin } from "./env";
+import { bindHost, explicitOrigin, optional, publicOrigin } from "./env";
 
 export const DEFAULT_MCP_PORT = 7778;
 
@@ -39,7 +38,8 @@ const RedirectList = Schema.String.pipe(
 );
 
 /**
- * PAD_OAUTH_REDIRECTS: the exact redirect URIs a code may be sent to, comma-separated. Set, it
+ * PAD_OAUTH_REDIRECTS: the exact redirect URIs a code may be sent to, comma-separated (the API
+ * server enforces them; the MCP server reads them for the origins of hosted clients). Set, it
  * replaces claude.ai's callbacks; a bad entry fails startup rather than falling back, since a
  * fallback would let in clients the owner meant to leave out.
  */
@@ -75,12 +75,10 @@ export const McpHttpConfig = Config.all({
   // the service has a domain. The issuer and the resource are this origin: OAuth compares them as
   // strings, so a path or a trailing slash would make every token's audience disagree.
   publicUrl: publicOrigin("PAD_MCP_URL"),
-  // Signs the connectors' tokens. Unset, it is derived from PAD_TOKEN; set it to sign every
-  // connector out without changing PAD_TOKEN.
-  oauthSecret: Config.map(optional("PAD_OAUTH_SECRET"), Option.map(Redacted.make)),
+  // Where people reach the API, and so its authorization server: connectors sign in there. Unset,
+  // the API the tools call (PAD_URL), which is right wherever that is also what people reach.
+  authorizationServer: explicitOrigin("PAD_PUBLIC_URL"),
   oauthRedirects,
-  // Unset, each connector writes as the client_name it registered with.
-  author: optional("PAD_AUTHOR"),
   production: Config.map(optional("NODE_ENV"), (env) => Option.getOrNull(env) === "production"),
 }).pipe(
   Config.map(({ publicUrl, ...config }) => ({

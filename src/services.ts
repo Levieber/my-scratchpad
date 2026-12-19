@@ -6,9 +6,10 @@
 import * as BunRuntime from "@effect/platform-bun/BunRuntime";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 
 import { ClientConfig } from "@/config/client";
-import { port } from "@/config/env";
+import { port, publicOrigin } from "@/config/env";
 import { main as mcp } from "@/mcp/http";
 import { main as server, teardown } from "@/server/serve";
 
@@ -18,11 +19,15 @@ const both = Effect.gen(function* () {
   // PAD_MCP_PORT (else 7778) and PAD_MCP_URL, which must name its own domain: an issuer at the
   // API's would sign every connector in at the wrong origin. PAD_URL is pinned to the API beside
   // it, so a stray one never sends its calls the long way.
+  // Where people reach the API is where connectors sign in: read here, with the platform's domain
+  // that the MCP server's own view of the environment lacks.
+  const apiPublic = yield* publicOrigin("PAD_PUBLIC_URL");
   const mcpEnv = ConfigProvider.fromEnvRecord({
     ...process.env,
     PORT: undefined,
     RAILWAY_PUBLIC_DOMAIN: undefined,
     PAD_URL: `http://127.0.0.1:${apiPort}`,
+    PAD_PUBLIC_URL: Option.getOrUndefined(apiPublic),
   });
   // Either one failing ends the other and the process, so the platform restarts both.
   yield* Effect.all(

@@ -75,7 +75,7 @@ The PWA asks for the token once, trades it for a session cookie no script on the
 Do this if the token may have leaked, and once after upgrading from a version whose PWA kept it in the browser's storage (before sessions, anything running on the page could read it):
 
 1. Make a new one: `openssl rand -hex 32`.
-2. Set it as `PAD_TOKEN` where the server runs (on Railway, the service's variables) and restart or redeploy. Every browser is signed out. Connectors approved over MCP are too, unless `PAD_OAUTH_SECRET` is set.
+2. Set it as `PAD_TOKEN` where the server runs (on Railway, the service's variables) and restart or redeploy. Every browser is signed out. Connected apps (`pad login`, MCP connectors) are signed out too: their tokens are keyed by it.
 3. Run `pad login <url>` again on each machine (a changed `PAD_TOKEN` ends every browser sign-in and every app signed in with OAuth, and signs `pad` out), and update any script, app or MCP configuration that has the old one.
 4. Sign each browser in again.
 
