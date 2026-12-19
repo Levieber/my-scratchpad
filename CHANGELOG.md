@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.8.0](https://github.com/Levieber/my-scratchpad/compare/v0.7.0...v0.8.0) (2026-12-19)
+
+
+### ⚠ BREAKING CHANGES
+
+* **mcp:** The remote MCP server is now at `https://<your domain>/mcp`, on the same origin as the API, instead of its own domain. Remote MCP connectors (Claude, ChatGPT…) approved before this release stop working: remove each and add it again with the new URL, which sends you to the API's consent screen (sign in to the PWA first). The separate MCP domain (Railway: the one targeting port 7778), `PAD_MCP_URL` and `PAD_MCP_PORT` are gone; delete the domain. Running the MCP server alone (`bun src/mcp-http.ts`, `start:mcp`) is removed: use `bun run start:services`. They then appear in Settings › Connected apps and can be disconnected one by one. `PAD_OAUTH_SECRET` is no longer read. `PAD_OAUTH_REDIRECTS` is unchanged but now applies at the API. `pad login <url>` signs in through the browser and no longer takes a positional token (`--token-stdin` or `PAD_TOKEN` for scripts and SSH), as in the previous release.
+* **cli:** `pad login <url> <token>` is no longer accepted, since a token on the command line is kept in shell history and shown by `ps`. Run `pad login <url>` and approve in the browser, or `echo "$TOKEN" | pad login <url> --token-stdin` over SSH and in scripts. `PAD_TOKEN` keeps working as before and overrides the sign-in. A server needs the OAuth sign-in from this release's server (a server with no `PAD_TOKEN` is used as it is).
+* browsers that were signed in are asked for the token once after upgrading. Nothing to change on the server.
+
+### Features
+
+* **cli:** each local coding agent signs in with its own narrow OAuth grant ([#323](https://github.com/Levieber/my-scratchpad/issues/323)) ([5d864bc](https://github.com/Levieber/my-scratchpad/commit/5d864bca2672357c112376a8f91ce37a98cc51c9))
+* **cli:** pad login signs in through the browser ([61e1f58](https://github.com/Levieber/my-scratchpad/commit/61e1f58d491d91d011b063d150a385b12a946577))
+* **mcp:** the remote MCP server signs in through the API's OAuth server ([344807d](https://github.com/Levieber/my-scratchpad/commit/344807d06f21a8b6894da93ac2231de226584751))
+* **server:** every route declares the scope it needs ([#311](https://github.com/Levieber/my-scratchpad/issues/311)) ([4a95ad8](https://github.com/Levieber/my-scratchpad/commit/4a95ad82fb21febf8f372e242e36642a9d6ff0fa))
+* **server:** the API signs apps in with OAuth 2.1 ([#318](https://github.com/Levieber/my-scratchpad/issues/318)) ([2c0043f](https://github.com/Levieber/my-scratchpad/commit/2c0043f7029f7363a84fa8efeb639123d75b3295))
+* sign in on a screen of its own ([3e31dd5](https://github.com/Levieber/my-scratchpad/commit/3e31dd5d2f25ce9e270820e9f6a3e97f943b7af4))
+* **web:** a wait over dimmed notes shows a badge and a bar in the page's chrome ([#315](https://github.com/Levieber/my-scratchpad/issues/315)) ([1803fbd](https://github.com/Levieber/my-scratchpad/commit/1803fbd21a8b78802f25a44cfb0eaf4607a2e645))
+* **web:** actions show that they are working and that they worked ([#309](https://github.com/Levieber/my-scratchpad/issues/309)) ([0e32c24](https://github.com/Levieber/my-scratchpad/commit/0e32c24942728c0f2fc46d9e6406f6458964f860))
+* **web:** an open note has its own address, /notes/:id ([#316](https://github.com/Levieber/my-scratchpad/issues/316)) ([5912df3](https://github.com/Levieber/my-scratchpad/commit/5912df399c8f2841fd9c51e936eb5c0915b44105))
+* **web:** loading states match the frame, and the first load has one ([#313](https://github.com/Levieber/my-scratchpad/issues/313)) ([25b9bdb](https://github.com/Levieber/my-scratchpad/commit/25b9bdbf023c86021de5f91ef7a37da694ebd55d))
+* **web:** opening a note is a busy state, on the screen it came from or the note's own frame ([#317](https://github.com/Levieber/my-scratchpad/issues/317)) ([3c7ebff](https://github.com/Levieber/my-scratchpad/commit/3c7ebffa832c5c3be5bd0091ebc5d90cf1876b1d))
+* **web:** paint cached screens as stale on reopen ([#308](https://github.com/Levieber/my-scratchpad/issues/308)) ([92162fb](https://github.com/Levieber/my-scratchpad/commit/92162fbfd9b3f593742fa8de318a7bf51e47f697))
+* **web:** the first load shows a fading logo that fades into the app ([#314](https://github.com/Levieber/my-scratchpad/issues/314)) ([e199bc0](https://github.com/Levieber/my-scratchpad/commit/e199bc0d84966227982c05c31056924b4466d5d6))
+* **web:** Undo and Restore this version say they are working ([#310](https://github.com/Levieber/my-scratchpad/issues/310)) ([57cc830](https://github.com/Levieber/my-scratchpad/commit/57cc830a62ec2e498e93dead862fd8f19c6ecd0a))
+
+
+### Bug Fixes
+
+* **web:** a missing page or a crash never leaves a blank screen ([#307](https://github.com/Levieber/my-scratchpad/issues/307)) ([40f746e](https://github.com/Levieber/my-scratchpad/commit/40f746e87e8600ed7eafb9a85d0fc900340624bd))
+* **web:** lazy pages show a loading state while their code downloads ([#312](https://github.com/Levieber/my-scratchpad/issues/312)) ([4f83b34](https://github.com/Levieber/my-scratchpad/commit/4f83b34c86ed4be7e1862a0146612ed349765392))
+* **web:** mark old notes as stale while a new sort or search loads ([#306](https://github.com/Levieber/my-scratchpad/issues/306)) ([5361b77](https://github.com/Levieber/my-scratchpad/commit/5361b7726cbd3f2c9716b895a7d6ba56552a2380))
+* **web:** say a failed load failed, with a Retry ([#305](https://github.com/Levieber/my-scratchpad/issues/305)) ([32ff6b0](https://github.com/Levieber/my-scratchpad/commit/32ff6b09e96edcd85a809544ab0c2d20e974c200))
+* **web:** say a screen is loading, never that it is empty ([#304](https://github.com/Levieber/my-scratchpad/issues/304)) ([6100249](https://github.com/Levieber/my-scratchpad/commit/6100249230b7d04dbeaddb036d5ea80fab5deb83))
+
 ## [0.7.0](https://github.com/Levieber/my-scratchpad/compare/v0.6.0...v0.7.0) (2026-12-17)
 
 
