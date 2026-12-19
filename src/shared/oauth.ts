@@ -68,14 +68,20 @@ const isGrantable = (scope: string): scope is Scope =>
   (GRANTABLE_SCOPES as readonly string[]).includes(scope);
 
 /**
- * The scopes a `scope` parameter asks for (space-separated); none named asks for every grantable
- * one. A scope that is not grantable is `invalid`, listed so the page can name it.
+ * What an app that names no scope is asked for: reading and writing notes. Importing, exporting
+ * and backups are broad enough that an app must say it wants them, for the person to see.
+ */
+const DEFAULT_SCOPES: readonly Scope[] = ["notes:read:self", "notes:write:self"];
+
+/**
+ * The scopes a `scope` parameter asks for (space-separated); none named asks for the default ones.
+ * A scope that is not grantable is `invalid`, listed so the page can name it.
  */
 export const readScopes = (
   param: string | null,
 ): { scopes: Scope[]; invalid?: undefined } | { invalid: string[] } => {
   const named = (param ?? "").split(/\s+/).filter((s) => s !== "");
-  if (named.length === 0) return { scopes: [...GRANTABLE_SCOPES] };
+  if (named.length === 0) return { scopes: [...DEFAULT_SCOPES] };
   const invalid = named.filter((s) => !isGrantable(s));
   if (invalid.length > 0) return { invalid };
   return { scopes: [...new Set(named.filter(isGrantable))] };

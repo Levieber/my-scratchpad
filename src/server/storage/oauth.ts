@@ -17,7 +17,7 @@ import { nowIso, run } from "./sql";
 // down at most this often.
 const TOUCH_AFTER = 60 * 60 * 1000;
 // Clients that registered and were never approved are forgotten after this, so open registration
-// can't fill the table; and no more than MAX_CLIENTS exist at once.
+// can't fill the table; and no more than MAX_CLIENTS exist at once (the oldest unapproved goes).
 const UNUSED_CLIENT_MS = 24 * 60 * 60 * 1000;
 const MAX_CLIENTS = 500;
 
@@ -57,21 +57,21 @@ type RawGrant = {
   last_used_at: string;
 };
 
-/** What a refresh did: a new pair, no such token, or a token already used (the grant is gone). */
-export type Rotation = "rotated" | "unknown" | "reused";
+/** What a refresh did: a new pair (for these scopes), no such token, or a token already used (the grant is gone). */
+export type Rotation = { scopes: Scope[] } | "unknown" | "reused";
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
-export const makeOAuth = (sql: SqlClient.SqlClient) => {
-  const grantOf = (row: RawGrant): GrantRow => ({
-    id: row.id,
-    name: row.name,
-    scopes: JSON.parse(row.scopes) as Scope[],
-    as_human: row.as_human === 1,
-    created_at: row.created_at,
-    last_used_at: row.last_used_at,
-  });
+const grantOf = (row: RawGrant): GrantRow => ({
+  id: row.id,
+  name: row.name,
+  scopes: JSON.parse(row.scopes) as Scope[],
+  as_human: row.as_human === 1,
+  created_at: row.created_at,
+  last_used_at: row.last_used_at,
+});
 
+export const makeOAuth = (sql: SqlClient.SqlClient) => {
   const deleteGrant = (id: string) =>
     Effect.gen(function* () {
       yield* sql`DELETE FROM oauth_tokens WHERE grant_id = ${id}`;
@@ -117,7 +117,17 @@ export const makeOAuth = (sql: SqlClient.SqlClient) => {
             WHERE created_at <= ${iso(now - UNUSED_CLIENT_MS)}
               AND NOT EXISTS (SELECT 1 FROM oauth_grants WHERE client_id = oauth_clients.id)`;
           const counted = yield* sql<{ n: number }>`SELECT COUNT(*) AS n FROM oauth_clients`;
-          if ((counted[0]?.n ?? 0) >= MAX_CLIENTS) return undefined;
+          const over = (counted[0]?.n ?? 0) - (MAX_CLIENTS - 1);
+          // Open registration must not be a way to lock the owner's apps out: the oldest client
+          // nobody approved makes room. Only when every one is approved is there none.
+          if (over > 0) {
+            yield* sql`DELETE FROM oauth_clients WHERE id IN (
+              SELECT id FROM oauth_clients
+              WHERE NOT EXISTS (SELECT 1 FROM oauth_grants WHERE client_id = oauth_clients.id)
+              ORDER BY created_at, id LIMIT ${over})`;
+            const left = yield* sql<{ n: number }>`SELECT COUNT(*) AS n FROM oauth_clients`;
+            if ((left[0]?.n ?? 0) >= MAX_CLIENTS) return undefined;
+          }
           const id = `pad_${newId()}${crypto.randomUUID().replaceAll("-", "")}`;
           yield* sql`INSERT INTO oauth_clients ${sql.insert({
             id,
@@ -198,6 +208,9 @@ export const makeOAuth = (sql: SqlClient.SqlClient) => {
           const now = yield* Clock.currentTimeMillis;
           const id = newId();
           yield* sql`DELETE FROM oauth_tokens WHERE expires_at <= ${iso(now)}`;
+          // A grant with no token left can never be used again: it is not an app still connected.
+          yield* sql`DELETE FROM oauth_grants
+            WHERE NOT EXISTS (SELECT 1 FROM oauth_tokens WHERE grant_id = oauth_grants.id)`;
           yield* sql`INSERT INTO oauth_grants ${sql.insert({
             id,
             client_id: clientId,
@@ -229,21 +242,22 @@ export const makeOAuth = (sql: SqlClient.SqlClient) => {
             grant_id: string;
             expires_at: string;
             used_at: string | null;
+            scopes: string;
           }>`
-            SELECT t.grant_id, t.expires_at, t.used_at FROM oauth_tokens t
+            SELECT t.grant_id, t.expires_at, t.used_at, g.scopes FROM oauth_tokens t
             JOIN oauth_grants g ON g.id = t.grant_id
             WHERE t.token_hash = ${refreshHash} AND t.kind = 'refresh' AND g.client_id = ${clientId}`;
-          if (!token || token.expires_at <= iso(now)) return "unknown";
+          if (!token || token.expires_at <= iso(now)) return "unknown" as const;
           if (token.used_at !== null) {
             yield* deleteGrant(token.grant_id);
-            return "reused";
+            return "reused" as const;
           }
           yield* sql`UPDATE oauth_tokens SET used_at = ${iso(now)} WHERE token_hash = ${refreshHash}`;
           yield* sql`DELETE FROM oauth_tokens WHERE grant_id = ${token.grant_id} AND kind = 'access'`;
           yield* sql`DELETE FROM oauth_tokens WHERE grant_id = ${token.grant_id}
             AND kind = 'refresh' AND expires_at <= ${iso(now)}`;
           yield* insertTokens(token.grant_id, access, newRefreshHash, now);
-          return "rotated";
+          return { scopes: JSON.parse(token.scopes) as Scope[] };
         }).pipe(sql.withTransaction),
       ),
 
@@ -268,11 +282,16 @@ export const makeOAuth = (sql: SqlClient.SqlClient) => {
 
     /** Every connected app, the last used first. */
     grants: run(
-      Effect.map(
-        sql<RawGrant>`SELECT g.id, c.name, g.scopes, g.as_human, g.created_at, g.last_used_at
-          FROM oauth_grants g JOIN oauth_clients c ON c.id = g.client_id
-          ORDER BY g.last_used_at DESC, g.id`,
-        (rows) => rows.map(grantOf),
+      Effect.flatMap(Clock.currentTimeMillis, (now) =>
+        Effect.map(
+          sql<RawGrant>`SELECT g.id, c.name, g.scopes, g.as_human, g.created_at, g.last_used_at
+            FROM oauth_grants g JOIN oauth_clients c ON c.id = g.client_id
+            WHERE EXISTS (SELECT 1 FROM oauth_tokens t WHERE t.grant_id = g.id
+                          AND t.kind = 'refresh' AND t.used_at IS NULL
+                          AND t.expires_at > ${iso(now)})
+            ORDER BY g.last_used_at DESC, g.id`,
+          (rows) => rows.map(grantOf),
+        ),
       ),
     ),
 

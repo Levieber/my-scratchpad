@@ -59,8 +59,9 @@ The decisions:
 
 - **PKCE `S256` is required of every client**, public or confidential. A code lasts 5 minutes and is spent on its first try.
 - **Redirects are exact.** A client registers redirect URIs; each must be `http://` on loopback (`localhost`, `127.0.0.1`, `[::1]`, any port), or listed in `PAD_OAUTH_REDIRECTS` (comma-separated: an app's own scheme such as `raycast://…`, or an `https:` address). The check runs again at the consent screen and the token endpoint, so removing an entry locks out the apps registered with it. Unset, the list is Claude's callbacks.
-- **A grant never exceeds what an app may hold.** The person sees the scopes asked (`scope`, space-separated; none asks for all of them) and allows or denies the lot. `sessions:manage:self`, `grants:manage:self`, `oauth:approve:self` and the `:public` scopes are never granted, so an app can't widen itself or approve another. A fault in the request is told on the consent screen and sends nothing to the app.
+- **A grant never exceeds what an app may hold.** The person sees the scopes asked (`scope`, space-separated; none asks for reading and writing notes) and allows or denies the lot. `sessions:manage:self`, `grants:manage:self`, `oauth:approve:self` and the `:public` scopes are never granted, so an app can't widen itself or approve another. A fault in the request is told on the consent screen and sends nothing to the app.
 - **Attribution is the person's choice** at consent: the app's writes carry its name, or `human`.
+- **Registration is open and bounded.** At most 500 clients exist; past that, the oldest one nobody approved is forgotten, and one never approved is forgotten after a day. An app approved once keeps its client. Browser-based clients are not supported: these endpoints send no CORS headers.
 - **Everything is stored hashed**, keyed by `PAD_TOKEN`, so changing it ends every grant: codes, access and refresh tokens, and client secrets. Refresh tokens are replaced on every use; one used twice ends the whole grant (reuse detection).
 
 ## Scopes

@@ -175,14 +175,11 @@ describe("the authorization request", () => {
     expect((await call(`/api/oauth/authorization?${query}`)).status).toBe(401);
   });
 
-  test("no scope asks for every grantable one, never the ones that manage access", async () => {
+  test("no scope asks for reading and writing notes, and nothing broader", async () => {
     const { client_id } = await register();
     const query = new URLSearchParams(authParams(client_id, LOOPBACK));
     const { scopes } = await (await asPerson(`/api/oauth/authorization?${query}`)).json();
-    expect(scopes).toContain("notes:write:self");
-    expect(scopes).not.toContain("sessions:manage:self");
-    expect(scopes).not.toContain("grants:manage:self");
-    expect(scopes).not.toContain("oauth:approve:self");
+    expect(scopes).toEqual(["notes:read:self", "notes:write:self"]);
   });
 
   test("refuses, on the screen, what it can't trust or serve", async () => {
@@ -384,6 +381,22 @@ describe("connected apps", () => {
       client_id: clientId,
       refresh_token: refreshToken,
     });
+
+  test("a grant whose tokens are all gone is no connected app", async () => {
+    const { client_id, tokens } = await signIn({ scope: "notes:read:self" });
+    await form("/oauth/revoke", { client_id, token: tokens.access_token });
+    const names = ((await (await asPerson("/api/oauth/grants")).json()) as { id: string }[]).length;
+    // The revoked grant is gone, not left behind to be disconnected by hand.
+    await signIn({ scope: "notes:read:self" });
+    const after = ((await (await asPerson("/api/oauth/grants")).json()) as { id: string }[]).length;
+    expect(after).toBe(names + 1);
+  });
+
+  test("a refresh answers with the scopes the grant holds", async () => {
+    const { client_id, tokens } = await signIn({ scope: "notes:read:self" });
+    const res = await refresh(client_id, tokens.refresh_token);
+    expect(((await res.json()) as Tokens).scope).toBe("notes:read:self");
+  });
 
   test("the app can revoke itself (RFC 7009), and an unknown token is no error", async () => {
     const { client_id, tokens } = await signIn();

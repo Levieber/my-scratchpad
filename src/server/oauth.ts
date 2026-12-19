@@ -39,6 +39,10 @@ const PKCE = /^[\w.~-]{43,128}$/;
 const MAX_REDIRECTS = 10;
 const NO_STORE = { "cache-control": "no-store", pragma: "no-cache" };
 
+// What a stranger sent, as it is logged: no control characters, and not unbounded.
+const printable = (value: string) =>
+  Array.from(value.slice(0, 200), (c) => (c < " " || c === "\u007f" ? "?" : c)).join("");
+
 const randomToken = (prefix: string) => `${prefix}${randomBytes(32).toString("base64url")}`;
 
 const s256 = (verifier: string) => createHash("sha256").update(verifier).digest("base64url");
@@ -187,7 +191,7 @@ export const oauthRoutes = (
     // Logged so the owner can read the exact URI an app uses, and allow it if they trust it.
     if (refused !== undefined) {
       yield* Effect.logWarning("oauth registration refused").pipe(
-        Effect.annotateLogs({ client: name, redirectUri: refused }),
+        Effect.annotateLogs({ client: printable(name), redirectUri: printable(refused) }),
       );
       return oauthError(
         400,
@@ -214,7 +218,7 @@ export const oauthRoutes = (
     if (id === undefined)
       return oauthError(503, "temporarily_unavailable", "Too many apps are registered");
     yield* Effect.logInfo("oauth client registered").pipe(
-      Effect.annotateLogs({ client: name, redirectUris: uris }),
+      Effect.annotateLogs({ client: printable(name), redirectUris: uris.map(printable) }),
     );
     return HttpServerResponse.jsonUnsafe(
       {
@@ -331,14 +335,14 @@ export const oauthRoutes = (
           pair,
           hashed(refresh),
         );
-        if (rotated !== "rotated") {
+        if (typeof rotated === "string") {
           if (rotated === "reused")
             yield* Effect.logWarning("oauth refresh token replayed: grant ended").pipe(
               Effect.annotateLogs({ client: client.name }),
             );
           return oauthError(400, "invalid_grant", "The refresh token is unknown, expired or used");
         }
-        return tokenResponse(access, refresh, []);
+        return tokenResponse(access, refresh, rotated.scopes);
       }
       case null:
       default:
