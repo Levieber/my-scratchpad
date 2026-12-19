@@ -436,7 +436,7 @@ export class Client extends Context.Service<Client, Effect.Success<ReturnType<ty
     );
 
   /** Against the configured server (env, then `pad login`), writing as `author`. */
-  static readonly layer = (author: string) =>
+  static readonly layer = (author: string, config = ClientConfig.layer) =>
     Layer.effect(
       Client,
       Effect.gen(function* () {
@@ -458,5 +458,5 @@ export class Client extends Context.Service<Client, Effect.Success<ReturnType<ty
           renew,
         });
       }),
-    ).pipe(Layer.provide([ClientConfig.layer, FetchHttpClient.layer]));
+    ).pipe(Layer.provide([config, FetchHttpClient.layer]));
 }

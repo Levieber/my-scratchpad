@@ -28,6 +28,7 @@ MCP writes are recorded under the name your client gives itself, normalized (`cl
 - **Changing part of a note:** to change a few lines of a long note (tick a checklist item, fix a line of a log), use `scratchpad_replace` with the exact old text, made unique with a line around it, rather than sending the whole body to `scratchpad_update`: all its edits apply or none do, and the error names the one that failed. Pass `if_match` (the `updated_at` you read) to either, so a change the user made meanwhile is refused (412) rather than overwritten: read the note again and redo the edit.
 - **Logs:** for multi-step work, create one note tagged `log` and `append` timestamped lines (`2026-09-23 14:02 — migrated schema`) rather than creating many notes.
 - **History:** every change is kept. Before reworking a note you touched earlier, `scratchpad_diff` with `since` = the `updated_at` you last saw shows what the user changed meanwhile (`pad diff <id> --since …`); `scratchpad_history` lists who changed it when.
+- **Your sign-in is narrow on purpose** (reading and non-destructive writing). A `403 forbidden` naming a scope (deleting a note, sharing, purging, exporting) isn't a fault to work around: tell the user, who can run it with their own `pad` or widen you with `bun run setup --agent <you> --scope <scope>`. Never look for, copy or write down a token.
 - **Never delete** unless the user explicitly asks. Never store secrets (API keys, passwords, tokens) in notes.
 - Mention the note id/title when you save something so the user can find it.
 

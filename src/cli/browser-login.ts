@@ -16,6 +16,14 @@ const page = (heading: string, body: string) =>
 const DONE = page("You can close this tab", "pad is signed in.");
 const NOT_DONE = page("You can close this tab", "pad was not signed in. Go back to the terminal.");
 
+export type LoginOptions = {
+  waitMs?: number;
+  /** The name the approval screen shows, and its writes carry: `pad` unless it is an agent's. */
+  clientName?: string;
+  /** What is asked for: everything `pad` can be given, unless named. */
+  scopes?: readonly string[];
+};
+
 /**
  * Sends the person to `url` to approve `pad`, and resolves with the tokens it gets. `show` is told
  * the address to open (a browser that can't be opened leaves the person the address to visit).
@@ -23,7 +31,7 @@ const NOT_DONE = page("You can close this tab", "pad was not signed in. Go back 
 export const browserLogin = async (
   url: string,
   show: (authorizeAddress: string) => void,
-  waitMs = WAIT_MS,
+  { waitMs = WAIT_MS, clientName, scopes }: LoginOptions = {},
 ): Promise<StoredOAuth> => {
   const endpoints = await discover(url);
   const { verifier, challenge } = pkce();
@@ -49,8 +57,8 @@ export const browserLogin = async (
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const redirectUri = `http://127.0.0.1:${server.port}/callback`;
-    const clientId = await register(endpoints, redirectUri);
-    show(authorizeUrl(endpoints, { clientId, redirectUri, challenge, state }));
+    const clientId = await register(endpoints, redirectUri, clientName);
+    show(authorizeUrl(endpoints, { clientId, redirectUri, challenge, state, scopes }));
     const back = await Promise.race([
       arrived,
       new Promise<never>((_, fail) => {

@@ -34,6 +34,18 @@ describe("bun run setup", () => {
     expect(stderr).toContain("--agent <name>");
   });
 
+  test.concurrent("a scope no app can be given is refused before anything is installed", async () => {
+    const { code, stderr } = await setup(
+      "--agent",
+      "codex",
+      "--scope",
+      "sessions:manage:self",
+      "--no-service",
+    );
+    expect(code).toBe(1);
+    expect(stderr).toContain("sessions:manage:self");
+  });
+
   test("ships claude-code, codex, opencode and antigravity", () => {
     expect(ADAPTERS.map((a) => a.name)).toEqual([
       "claude-code",

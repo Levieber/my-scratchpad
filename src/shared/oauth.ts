@@ -64,6 +64,22 @@ export const GRANTABLE_SCOPES: readonly Scope[] = SCOPES.filter(
     scope !== "oauth:approve:self",
 );
 
+/**
+ * What a local coding agent is signed in with: reading, and writing that the trash and history can
+ * undo. Deleting, sharing publicly, purging, reverting, exporting, importing and backups are left
+ * out, so an agent that goes wrong (or is talked into it) can't do what can't be taken back.
+ */
+export const AGENT_SCOPES: readonly Scope[] = [
+  "notes:read:self",
+  "notes:write:self",
+  "views:read:self",
+  "views:write:self",
+  "shares:read:self",
+  "trash:read:self",
+  "trash:restore:self",
+  "activity:read:self",
+];
+
 const isGrantable = (scope: string): scope is Scope =>
   (GRANTABLE_SCOPES as readonly string[]).includes(scope);
 

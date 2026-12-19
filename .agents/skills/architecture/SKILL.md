@@ -37,6 +37,15 @@ Follow these rules and checklists for every code change. Deep reference: `docs/a
 5. **Every client**: wire `src/client/client.ts` → `src/cli/commands/` (`pad`), `src/mcp/tools.ts` + `src/mcp/handlers.ts` (MCP), and `src/web/lib/api.ts` + hooks (PWA). Any intentional client omission **must** be documented as a row in `docs/clients.md` (`test/clients.test.ts` checks parity).
 6. **Activity revert**: if a new activity action is added, add its inverse in `src/server/storage/revert.ts`.
 
+## Checklist: a client's credentials
+
+Details: [docs/tokens.md](../../../docs/tokens.md).
+
+- Ask for the narrowest scopes that do the job (`AGENT_SCOPES` for a coding agent), never `GRANTABLE_SCOPES` by habit.
+- A secret lives in a `0600` file (`writeClientFile`), never in an environment variable a config sets, a command line, a note, a URL, a log, an agent's config or page storage. A config names a file (`--agent <name>`, `--token-file`), not a token.
+- Treat `401` as "sign in again" and `403` as "this credential lacks the scope": never retry a `403` with broader credentials on its own.
+- Keep the one-refresh-at-a-time lock (`renewSignIn`) for any file that holds a refresh token.
+
 ## PWA & i18n rules
 
 - **State**: server reads via TanStack Query hooks (`web/lib/queries.ts`); note writes only through the outbox (`web/lib/outbox.ts`, `sync.ts`); a hook returns `undefined`/not `answered` until data exists and never turns a failed read into an empty list: the cache's `onError` records it (`web/lib/failed-reads.ts`), so `Loading` shows the failed notice (the session gate's `Unauthorized` and `Offline` are not failures); pins/views via optimistic `useMutation`; open note via synchronous `EditorSession.commit()`.

@@ -130,6 +130,35 @@ describe("client config", () => {
     }
   });
 
+  test("PAD_TOKEN_FILE and an agent's own file are read in place of pad login's", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "pad-config-"));
+    try {
+      mkdirSync(join(dir, "scratchpad"));
+      writeFileSync(
+        join(dir, "scratchpad", "config.json"),
+        JSON.stringify({ url: "https://pad.example", token: "operator" }),
+      );
+      const own = join(dir, "agent.json");
+      writeFileSync(own, JSON.stringify({ url: "https://agent.example", token: "narrow" }));
+      const viaEnv = await load({ XDG_CONFIG_HOME: dir, PAD_TOKEN_FILE: own });
+      expect(viaEnv.path).toBe(own);
+      expect(viaEnv.url).toBe("https://agent.example");
+      expect(Option.map(viaEnv.token, Redacted.value)).toEqual(Option.some("narrow"));
+
+      const viaLayer = await Effect.runPromise(
+        Effect.gen(function* () {
+          return yield* ClientConfig;
+        }).pipe(
+          Effect.provide(ClientConfig.layerAt(own)),
+          Effect.provide(ConfigProvider.layer(env({ XDG_CONFIG_HOME: dir }))),
+        ),
+      );
+      expect(Option.map(viaLayer.token, Redacted.value)).toEqual(Option.some("narrow"));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test("a browser sign-in is what authenticates only when no token is given", async () => {
     const dir = mkdtempSync(join(tmpdir(), "pad-config-"));
     try {

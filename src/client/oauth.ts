@@ -75,13 +75,13 @@ export const pkce = () => {
 };
 
 /** A public client of this server, for the loopback address `pad` is listening at. */
-export const register = async (endpoints: Endpoints, redirectUri: string) => {
+export const register = async (endpoints: Endpoints, redirectUri: string, name = "pad") => {
   const res = await fetch(endpoints.registration_endpoint, {
     method: "POST",
     headers: { "content-type": "application/json" },
     signal: LIMIT(),
     body: JSON.stringify({
-      client_name: "pad",
+      client_name: name,
       redirect_uris: [redirectUri],
       token_endpoint_auth_method: "none",
     }),
@@ -92,10 +92,16 @@ export const register = async (endpoints: Endpoints, redirectUri: string) => {
   return body["client_id"];
 };
 
-/** Everything `pad` asks to be allowed; the person sees the list and decides. */
+/** What is asked to be allowed (everything `pad` can be given, unless named); the person sees the list and decides. */
 export const authorizeUrl = (
   endpoints: Endpoints,
-  params: { clientId: string; redirectUri: string; challenge: string; state: string },
+  params: {
+    clientId: string;
+    redirectUri: string;
+    challenge: string;
+    state: string;
+    scopes?: readonly string[] | undefined;
+  },
 ) => {
   const url = new URL(endpoints.authorization_endpoint);
   url.search = new URLSearchParams({
@@ -105,7 +111,7 @@ export const authorizeUrl = (
     code_challenge: params.challenge,
     code_challenge_method: "S256",
     state: params.state,
-    scope: GRANTABLE_SCOPES.join(" "),
+    scope: (params.scopes ?? GRANTABLE_SCOPES).join(" "),
   }).toString();
   return url.toString();
 };
