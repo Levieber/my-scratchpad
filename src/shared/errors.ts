@@ -18,6 +18,9 @@ export const ERROR_MESSAGES = {
   forbidden:
     "Refused: a signed-in browser can change data only from this server's own pages, or the credential lacks the scope the route needs (the message names it)",
   sessionNotFound: "No signed-in session has this id",
+  grantNotFound: "No connected app has this id",
+  invalidAuthorization:
+    "The app's sign-in request is not valid (the message says what is wrong with it)",
   noteNotFound: "Note not found",
   templateNotFound: "No note tagged kind:template has this id or title",
   ambiguousTemplate:

@@ -35,6 +35,8 @@ type ServerOptions = {
   bucket?: Bucket | undefined;
   /** The zone a recurring note's day is read in when it names none (PAD_TZ); UTC without it. */
   timeZone?: string | undefined;
+  /** Where an app signed in with OAuth may be sent back to, besides loopback (PAD_OAUTH_REDIRECTS). */
+  oauthRedirects?: readonly string[] | undefined;
 };
 
 /** The API and PWA served by Bun, on whatever Store is provided. Port 0 picks a free one. */
@@ -48,11 +50,12 @@ export const serverLayer = ({
   publicUrl,
   bucket,
   timeZone,
+  oauthRedirects,
 }: ServerOptions) => {
   const pages = pagesOf(development, prebuilt, { token: token !== undefined });
   return HttpRouter.serve(
     Layer.merge(
-      routes(token, maxImportBytes, publicUrl, bucket, timeZone, pages.missing),
+      routes(token, maxImportBytes, publicUrl, bucket, timeZone, pages.missing, oauthRedirects),
       requestLogging,
     ),
     {
@@ -165,6 +168,7 @@ export const main = Effect.gen(function* () {
     publicUrl: Option.getOrUndefined(config.publicUrl),
     bucket,
     timeZone: config.timeZone,
+    oauthRedirects: config.oauthRedirects,
   }).pipe(
     Layer.merge(backups),
     Layer.merge(trash),

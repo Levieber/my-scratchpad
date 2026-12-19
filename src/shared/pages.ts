@@ -35,6 +35,9 @@ export function noteIdOf(pathname: string): string | null {
   }
 }
 
+/** Where an app sends a person to approve it: the consent screen, reached by that address alone. */
+export const OAUTH_PAGE = "/oauth/authorize";
+
 export const pageOf = (pathname: string): Page =>
   noteIdOf(pathname) !== null
     ? "notes"
@@ -47,7 +50,11 @@ export const pageOf = (pathname: string): Page =>
  * note's. Anything else is a place that doesn't exist, which the app says in a page of its own
  * (web/main.tsx) without asking the server anything.
  */
+export const isOAuthPage = (pathname: string) =>
+  (pathname.replace(/\/+$/, "") || "/") === OAUTH_PAGE;
+
 export const isAppAddress = (pathname: string) =>
+  isOAuthPage(pathname) ||
   Object.values(PAGES).includes((pathname.replace(/\/+$/, "") || "/") as (typeof PAGES)[Page]) ||
   noteIdOf(pathname) !== null ||
   shareTokenOf(pathname) !== null;

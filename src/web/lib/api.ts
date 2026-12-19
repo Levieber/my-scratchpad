@@ -30,6 +30,7 @@ import { timeZoneFor } from "@/shared/query";
 import type { Session } from "@/shared/sessions";
 import type { Trash } from "@/shared/trash";
 import { ifMatchHeader } from "@/shared/versions";
+import { accessApi } from "@/web/lib/api-access";
 import { ApiError, Offline, TimedOut, Unauthorized } from "@/web/lib/api-error";
 import { historyPath, type ListArgs, listPath, params, totalsPath } from "@/web/lib/api-query";
 import { gate, throughGate } from "@/web/lib/session-gate";
@@ -129,8 +130,7 @@ export const api = {
     await req<void>("DELETE", "/api/session");
     gate.signedOut();
   },
-  sessions: () => req<Session[]>("GET", "/api/sessions"),
-  revokeSession: (id: string) => req<void>("DELETE", `/api/sessions/${id}`),
+  ...accessApi(req),
   // Author and tags travel inside `q` as operators (shared/query.ts). `parent`: only the notes
   // under that page, `space` in that Space; `none`: at the top, in no Space. Empty is left out.
   pagesNamed: (name: string) => req<NamedPages>("GET", `/api/notes/named?${params({ name })}`),

@@ -1,7 +1,9 @@
 import { lazy, Suspense } from "react";
 
+import { isOAuthPage } from "@/shared/pages";
 import { DeleteDialog } from "@/web/components/editor/delete-dialog";
 import { ShareDialog } from "@/web/components/notes/share-dialog";
+import { ConsentScreen } from "@/web/components/oauth/consent-screen";
 import { ActionStatus } from "@/web/components/shell/action-status";
 import { TooltipProvider } from "@/web/components/shell/hint";
 import { Shell } from "@/web/components/shell/shell";
@@ -31,12 +33,23 @@ function SignIn() {
   return <SignInScreen onSignIn={useSignIn()} />;
 }
 
+/** The consent screen alone, with the providers and toasts it needs: no workspace around it. */
+function Consent() {
+  const chosen = useStore(theme);
+  return (
+    <TooltipProvider delay={400}>
+      <ConsentScreen />
+      <Toaster theme={chosen} position="bottom-center" />
+    </TooltipProvider>
+  );
+}
+
 /** The app, or the sign-in screen in its place: nothing of the app mounts while signed out. */
 export function App() {
   const auth = useStore(authState);
   return (
     <>
-      {auth === "out" ? <SignIn /> : <SignedIn />}
+      {auth === "out" ? <SignIn /> : isOAuthPage(location.pathname) ? <Consent /> : <SignedIn />}
       <ActionStatus />
     </>
   );

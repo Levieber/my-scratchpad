@@ -79,3 +79,4 @@ export class PinLimit extends Schema.TaggedError<PinLimit>()("PinLimit", {
 export class ShareNotFound extends Schema.TaggedError<ShareNotFound>()("ShareNotFound", {}) {}
 
 export class SessionNotFound extends Schema.TaggedError<SessionNotFound>()("SessionNotFound", {}) {}
+export class GrantNotFound extends Schema.TaggedError<GrantNotFound>()("GrantNotFound", {}) {}

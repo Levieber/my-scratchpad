@@ -20,6 +20,8 @@ export const SCOPES = [
   "export:read:self",
   "import:write:self",
   "sessions:manage:self",
+  "grants:manage:self",
+  "oauth:approve:self",
   "backups:read:all",
   // What anyone may do with no credential: the anonymous principal holds exactly these.
   "health:read:public",
@@ -27,6 +29,7 @@ export const SCOPES = [
   "session:read:public",
   "session:create:public",
   "session:end:public",
+  "oauth:use:public",
 ] as const;
 
 export type Scope = (typeof SCOPES)[number];

@@ -1,4 +1,5 @@
 import { AboutSection } from "@/web/components/settings/about-section";
+import { AppsSection } from "@/web/components/settings/apps-section";
 import { DataSection } from "@/web/components/settings/data-section";
 import { DatesSection } from "@/web/components/settings/dates-section";
 import { DevicesSection } from "@/web/components/settings/devices-section";
@@ -37,6 +38,8 @@ export function Settings() {
       <LanguageSection />
 
       <DevicesSection />
+
+      <AppsSection />
 
       <DataSection />
 

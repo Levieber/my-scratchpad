@@ -56,6 +56,7 @@ import {
   searchParams,
 } from "./http";
 import { noteDiff } from "./note-diff";
+import { oauthRoutes } from "./oauth";
 import { propertyHistory, readHistory } from "./property-history";
 import { pwaRoutes } from "./pwa";
 import { type Needs, resourceWith, withScopes } from "./resource";
@@ -98,6 +99,7 @@ export const routes = (
   bucket?: Bucket,
   timeZone = "UTC",
   missingPage?: (origin: string) => Promise<Response>,
+  oauthRedirects: readonly string[] = [],
 ) =>
   HttpRouter.addAll(
     Effect.gen(function* () {
@@ -153,6 +155,7 @@ export const routes = (
         }),
 
         ...sessionRoutes(resource, store, token, publicUrl),
+        ...oauthRoutes(resource, store, token, publicUrl, oauthRedirects),
 
         resource(
           "/api/notes",

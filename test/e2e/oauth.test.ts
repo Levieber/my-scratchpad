@@ -1,0 +1,187 @@
+// Signing an app in: the consent screen the PWA shows, and the connected apps in Settings.
+import { expect } from "bun:test";
+import { createHash } from "node:crypto";
+
+import { signIn, signInScreen } from "@test/e2e/steps";
+import { describeE2E, test, useApp, violations } from "@test/e2e/support";
+import type { Page } from "playwright-core";
+
+const TOKEN = "correct-horse-battery-staple";
+const REDIRECT = "http://127.0.0.1:43210/callback";
+const VERIFIER = "v".repeat(64);
+const CHALLENGE = createHash("sha256").update(VERIFIER).digest("base64url");
+
+describeE2E("signing an app in", () => {
+  const app = useApp({ token: TOKEN });
+
+  const register = async (name = "Raycast") => {
+    const res = await fetch(new URL("/oauth/register", app.server.url), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        client_name: name,
+        redirect_uris: [REDIRECT],
+        token_endpoint_auth_method: "none",
+      }),
+    });
+    return ((await res.json()) as { client_id: string }).client_id;
+  };
+
+  const addressOf = (clientId: string, extra: Record<string, string> = {}) =>
+    `/oauth/authorize?${new URLSearchParams({
+      response_type: "code",
+      client_id: clientId,
+      redirect_uri: REDIRECT,
+      code_challenge: CHALLENGE,
+      code_challenge_method: "S256",
+      state: "abc",
+      scope: "notes:read:self notes:write:self",
+      ...extra,
+    })}`;
+
+  /** The app's callback answers with nothing, so the page can be read where it was sent. */
+  const callback = (page: Page) =>
+    page.route(`${new URL(REDIRECT).origin}/**`, (route) => route.fulfill({ body: "ok" }));
+
+  const consentOf = async (name: string, width = 1280, extra: Record<string, string> = {}) => {
+    const clientId = await register(name);
+    const page = await app.open(width, addressOf(clientId, extra));
+    await callback(page);
+    await signIn(page, TOKEN);
+    await page.getByRole("heading", { name: `Allow ${name}?` }).waitFor();
+    return { page, clientId };
+  };
+
+  const tokenFor = async (clientId: string, code: string) => {
+    const res = await fetch(new URL("/oauth/token", app.server.url), {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        client_id: clientId,
+        code,
+        redirect_uri: REDIRECT,
+        code_verifier: VERIFIER,
+      }),
+    });
+    return (await res.json()) as { access_token: string };
+  };
+
+  test("signed out, the person signs in first and is then asked, at the same address", async () => {
+    const clientId = await register("Raycast");
+    const page = await app.open(1280, addressOf(clientId));
+    await signInScreen(page).waitFor();
+    await signIn(page, TOKEN);
+    await page.getByRole("heading", { name: "Allow Raycast?" }).waitFor();
+    expect(new URL(page.url()).pathname).toBe("/oauth/authorize");
+    expect(await page.getByRole("complementary", { name: "Workspace" }).count()).toBe(0);
+    expect(await page.title()).toBe("Allow Raycast? · Scratchpad");
+  });
+
+  test("shows the permissions asked in words, and where the person goes back to", async () => {
+    const { page } = await consentOf("Raycast");
+    const screen = page.locator("[data-slot=pad-consent]");
+    await screen.getByText("Read your notes, tags, pins and searches").waitFor();
+    await screen.getByText("Create and edit notes").waitFor();
+    expect(await screen.getByText("Delete notes for good").count()).toBe(0);
+    await screen.getByText("You will be sent back to 127.0.0.1:43210.").waitFor();
+  });
+
+  test("allowing sends the app back with a code that signs it in, as itself", async () => {
+    const { page, clientId } = await consentOf("Raycast");
+    await page.getByRole("button", { name: "Allow" }).click();
+    await page.waitForURL(/127\.0\.0\.1:43210\/callback/);
+    const back = new URL(page.url());
+    expect(back.searchParams.get("state")).toBe("abc");
+    const { access_token } = await tokenFor(clientId, back.searchParams.get("code")!);
+    const made = await fetch(new URL("/api/notes", app.server.url), {
+      method: "POST",
+      headers: { authorization: `Bearer ${access_token}`, "content-type": "application/json" },
+      body: JSON.stringify({ body: "from raycast" }),
+    });
+    expect((await made.json()).author).toBe("raycast");
+  });
+
+  test("writing as the person is the person's choice", async () => {
+    const { page, clientId } = await consentOf("Alfred");
+    await page.getByRole("radio", { name: "You" }).click();
+    await page.getByRole("button", { name: "Allow" }).click();
+    await page.waitForURL(/127\.0\.0\.1:43210\/callback/);
+    const { access_token } = await tokenFor(
+      clientId,
+      new URL(page.url()).searchParams.get("code")!,
+    );
+    const made = await fetch(new URL("/api/notes", app.server.url), {
+      method: "POST",
+      headers: { authorization: `Bearer ${access_token}`, "content-type": "application/json" },
+      body: JSON.stringify({ body: "as me" }),
+    });
+    expect((await made.json()).author).toBe("human");
+  });
+
+  test("denying sends the app back with access_denied and no code", async () => {
+    const { page } = await consentOf("Launcher");
+    await page.getByRole("button", { name: "Deny" }).click();
+    await page.waitForURL(/127\.0\.0\.1:43210\/callback/);
+    const back = new URL(page.url());
+    expect(back.searchParams.get("error")).toBe("access_denied");
+    expect(back.searchParams.has("code")).toBe(false);
+  });
+
+  test("a request the server won't take is told here and sends nothing to the app", async () => {
+    const clientId = await register("Sneaky");
+    const page = await app.open(
+      1280,
+      addressOf(clientId, { scope: "sessions:manage:self", state: "s" }),
+    );
+    let sent = false;
+    page.on("request", (r) => {
+      if (r.url().startsWith(new URL(REDIRECT).origin)) sent = true;
+    });
+    await signIn(page, TOKEN);
+    await page.getByRole("heading", { name: "This request can’t be approved" }).waitFor();
+    await page
+      .locator("[data-slot=pad-consent]")
+      .getByText(/sessions:manage:self/)
+      .waitFor();
+    expect(await page.getByRole("button", { name: "Allow" }).count()).toBe(0);
+    expect(sent).toBe(false);
+  });
+
+  test("fits a phone and a large screen in both themes", async () => {
+    for (const width of [320, 1280, 2560])
+      for (const scheme of ["light", "dark"] as const) {
+        const clientId = await register(`Long app name ${width}`.repeat(3));
+        const page = await app.open(width, addressOf(clientId));
+        await page.emulateMedia({ colorScheme: scheme });
+        await signIn(page, TOKEN);
+        await page.locator("[data-slot=pad-consent]").waitFor();
+        await page.getByRole("button", { name: "Allow" }).waitFor();
+        expect([width, scheme, await violations(page)]).toEqual([width, scheme, []]);
+        await page.context().close();
+      }
+  });
+
+  test("Settings lists each connected app, and disconnecting ends it at once", async () => {
+    const { page, clientId } = await consentOf("Hammerspoon");
+    await page.getByRole("button", { name: "Allow" }).click();
+    await page.waitForURL(/127\.0\.0\.1:43210\/callback/);
+    const { access_token } = await tokenFor(
+      clientId,
+      new URL(page.url()).searchParams.get("code")!,
+    );
+    const alive = () =>
+      fetch(new URL("/api/notes", app.server.url), {
+        headers: { authorization: `Bearer ${access_token}` },
+      });
+    expect((await alive()).status).toBe(200);
+
+    await page.goto("/settings");
+    const apps = page.getByRole("region", { name: "Connected apps" });
+    await apps.getByText("Hammerspoon", { exact: true }).waitFor();
+    await apps.getByText("2 permissions").first().waitFor();
+    await apps.getByRole("button", { name: "Disconnect Hammerspoon" }).click();
+    await apps.getByText("Hammerspoon", { exact: true }).waitFor({ state: "detached" });
+    expect((await alive()).status).toBe(401);
+  });
+});
