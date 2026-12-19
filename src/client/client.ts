@@ -142,6 +142,16 @@ export const WritingAs = Context.Reference<string | undefined>("pad/Client/Writi
   defaultValue: () => undefined,
 });
 
+/**
+ * The bearer token one call is made with, in place of the Client's own: the remote MCP server
+ * holds none of its own, and sets this per tool call to the one the connector presented, so the API
+ * judges every call as that connector.
+ */
+export const CallerToken = Context.Reference<Option.Option<Redacted.Redacted>>(
+  "pad/Client/CallerToken",
+  { defaultValue: () => Option.none() },
+);
+
 function query(q: Record<string, string | number | boolean | readonly string[] | undefined>) {
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(q))
@@ -206,6 +216,7 @@ const make = Effect.fnUntraced(function* ({
         : " The change may or may not have been made: check before repeating it.";
     return Effect.gen(function* () {
       const writer = (yield* WritingAs) ?? author;
+      const caller = yield* CallerToken;
       const send = (with_: Option.Option<Redacted.Redacted>) => {
         let request = HttpClientRequest.make(method)(url + path).pipe(
           HttpClientRequest.setHeaders(headers),
@@ -216,8 +227,9 @@ const make = Effect.fnUntraced(function* ({
         if (body !== undefined) request = HttpClientRequest.bodyJsonUnsafe(request, body);
         return Effect.mapError(http.execute(request), () => unreachable);
       };
-      let res = yield* send(bearer);
-      if (res.status === 401 && renew) {
+      let res = yield* send(Option.isSome(caller) ? caller : bearer);
+      // A token that was handed in is not the Client's to renew.
+      if (res.status === 401 && renew && Option.isNone(caller)) {
         const next = yield* Effect.tryPromise({
           try: renew,
           catch: (error) =>

@@ -45,15 +45,16 @@ A cookie goes along with any request a browser is made to send, so anything but 
 
 An app (`pad`, a desktop or mobile app, an integration) signs a person in through the browser instead of being given `PAD_TOKEN`. The server is an OAuth 2.1 authorization server, on servers that have a `PAD_TOKEN` (one without has no one to ask):
 
-| Endpoint                                      | What it is                                                                                                                                        |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /.well-known/oauth-authorization-server` | RFC 8414 metadata: the endpoints below, `S256` as the only PKCE method, `iss` in the response                                                     |
-| `POST /oauth/register`                        | RFC 7591 dynamic registration: `client_name`, `redirect_uris`, `token_endpoint_auth_method` (`none`, `client_secret_basic`, `client_secret_post`) |
-| `GET /oauth/authorize`                        | the consent screen, a page of the PWA: the person signs in with their session if they have none, then allows or denies                            |
-| `POST /oauth/token`                           | `authorization_code` (with the PKCE verifier) and `refresh_token`; answers `{ error, error_description }` as OAuth clients expect                 |
-| `POST /oauth/revoke`                          | RFC 7009: ends the grant a token of the client belongs to                                                                                         |
-| `GET`, `POST /api/oauth/authorization`        | what the consent screen reads and answers with (`oauth:approve:self`); the answer carries the `redirect_to` the browser is sent to                |
-| `GET /api/oauth/grants`, `DELETE …/{id}`      | connected apps, each with its scopes, whether it writes as the person, and its last use; revoking ends it at once (`grants:manage:self`)          |
+| Endpoint                                      | What it is                                                                                                                                              |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /.well-known/oauth-authorization-server` | RFC 8414 metadata: the endpoints below, `S256` as the only PKCE method, `iss` in the response                                                           |
+| `POST /oauth/register`                        | RFC 7591 dynamic registration: `client_name`, `redirect_uris`, `token_endpoint_auth_method` (`none`, `client_secret_basic`, `client_secret_post`)       |
+| `GET /oauth/authorize`                        | the consent screen, a page of the PWA: the person signs in with their session if they have none, then allows or denies                                  |
+| `POST /oauth/token`                           | `authorization_code` (with the PKCE verifier) and `refresh_token`; answers `{ error, error_description }` as OAuth clients expect                       |
+| `POST /oauth/revoke`                          | RFC 7009: ends the grant a token of the client belongs to                                                                                               |
+| `GET`, `POST /api/oauth/authorization`        | what the consent screen reads and answers with (`oauth:approve:self`); the answer carries the `redirect_to` the browser is sent to                      |
+| `GET /api/oauth/grant`                        | what the remote MCP server asks: the app a bearer access token belongs to (`id`, `name`, `scopes`, `as_human`), or `401`; never answers for `PAD_TOKEN` |
+| `GET /api/oauth/grants`, `DELETE …/{id}`      | connected apps, each with its scopes, whether it writes as the person, and its last use; revoking ends it at once (`grants:manage:self`)                |
 
 The decisions:
 

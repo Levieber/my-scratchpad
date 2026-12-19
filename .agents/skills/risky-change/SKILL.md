@@ -12,7 +12,7 @@ Changes that could lose notes, lock the owner out, or take the deploy down follo
 - Any SQLite migration (`src/server/storage/migrations.ts`) or code writing a new shape of stored data.
 - Code that deletes, purges, imports, or merges what a person made.
 - Export/import archive (`src/shared/archive.ts`, [docs/export-format.md](../../../docs/export-format.md)), which is also the backup format.
-- Access control: token check, share links, MCP OAuth (`src/mcp/oauth/`).
+- Access control: token check, share links, OAuth sign-in (`src/server/oauth.ts`, `src/server/storage/oauth.ts`) and the remote MCP server's token check (`src/mcp/resource.ts`).
 - **Behavior changes reading existing data**: a tag/name/value gaining or changing meaning (`#space`, `#record`, `status:`), lists hiding notes, or search/sort matching differently with no schema change. (Migration rules don't apply; the Behavior changes section below does.)
 - Deploy & runtime: `Dockerfile`, `.railway/`, `scripts/start.sh`, `src/config/`, `src/services.ts`, `src/server/backups.ts`, or background jobs writing notes.
 

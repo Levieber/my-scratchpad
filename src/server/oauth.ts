@@ -432,6 +432,19 @@ export const oauthRoutes = (
       },
     ),
 
+    // What the remote MCP server asks to know whether a connector's token is live, since it holds
+    // no store of its own: judged here by the bearer, so it is open like the rest of sign-in. Only
+    // an access token answers: the server's own token never does.
+    resource("/api/oauth/grant", "oauth:use:public", {
+      GET: Effect.gen(function* () {
+        const req = yield* request;
+        const bearer = /^Bearer\s+(\S+)$/i.exec(req.headers["authorization"] ?? "")?.[1];
+        const grant = bearer ? yield* store.useAccessToken(hashed(bearer)) : Option.none();
+        if (Option.isNone(grant)) return yield* refuse("unauthorized", 401);
+        return json(grant.value, 200, NO_STORE);
+      }),
+    }),
+
     resource("/api/oauth/grants", "grants:manage:self", {
       GET: Effect.map(store.grants, (rows) => json(rows, 200, NO_STORE)),
     }),

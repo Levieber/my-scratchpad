@@ -56,12 +56,12 @@ Making the installer keep your value would need it to record what it wrote, and 
 
 When a note's author isn't what you expected, the first rule that applies decides:
 
-| Written through                              | Author                                                                                                                                                                              |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| the MCP server over stdio (`src/mcp.ts`)     | `PAD_AUTHOR` in the server's environment, else the client's handshake name normalized (`Codex CLI` → `codex-cli`), else `agent`.                                                    |
-| the MCP server over HTTP (`src/mcp-http.ts`) | `PAD_AUTHOR` on the server, else the name the client registered with, else `agent`. A token from before names were recorded writes as `agent` until it refreshes (at most an hour). |
-| `pad`                                        | `PAD_AUTHOR` in its environment, else `human`: an agent with no setting for its shell's environment (OpenCode, Antigravity) writes as `human` through `pad`.                        |
-| the PWA                                      | `human`.                                                                                                                                                                            |
+| Written through                              | Author                                                                                                                                                                                                               |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the MCP server over stdio (`src/mcp.ts`)     | `PAD_AUTHOR` in the server's environment, else the client's handshake name normalized (`Codex CLI` → `codex-cli`), else `agent`.                                                                                     |
+| the MCP server over HTTP (`src/mcp/http.ts`) | The API's, from the connector's token: `human` when the person chose that on the consent screen, else the name the client registered with, normalized (`unnamed-app` when it gave none). `PAD_AUTHOR` doesn't apply. |
+| `pad`                                        | `PAD_AUTHOR` in its environment, else `human`: an agent with no setting for its shell's environment (OpenCode, Antigravity) writes as `human` through `pad`.                                                         |
+| the PWA                                      | `human`.                                                                                                                                                                                                             |
 
 `author:agent` in a search finds everything not written as `human`.
 

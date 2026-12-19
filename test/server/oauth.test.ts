@@ -421,3 +421,23 @@ describe("connected apps", () => {
     }
   });
 });
+
+describe("the grant probe", () => {
+  test("answers for a live access token, and for nothing else", async () => {
+    const { client_id, tokens } = await signIn({ scope: "notes:read:self" });
+    const res = await withBearer(tokens.access_token, "/api/oauth/grant");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      name: "Test App",
+      scopes: ["notes:read:self"],
+      as_human: false,
+    });
+    for (const bearer of [TOKEN, `${tokens.access_token}x`, tokens.refresh_token])
+      expect((await withBearer(bearer, "/api/oauth/grant")).status).toBe(401);
+    expect((await call("/api/oauth/grant")).status).toBe(401);
+    expect((await asPerson("/api/oauth/grant")).status).toBe(401);
+
+    await form("/oauth/revoke", { client_id, token: tokens.access_token });
+    expect((await withBearer(tokens.access_token, "/api/oauth/grant")).status).toBe(401);
+  });
+});

@@ -12,7 +12,7 @@ import { DEFAULT_MAX_IMPORT_BYTES } from "@/shared/archive";
 import { isTimeZone } from "@/shared/properties";
 
 import { bindHost, optional, port, publicOrigin, xdg } from "./env";
-import { oauthRedirects } from "./mcp-http";
+import { oauthRedirects } from "./oauth";
 
 // The bucket backups go to (server/backups.ts): none without PAD_BACKUP_BUCKET, and with it the
 // rest is required, so a half-set one stops startup instead of failing every six hours.

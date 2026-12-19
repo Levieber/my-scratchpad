@@ -1,6 +1,6 @@
 #!/bin/sh
-# Production start: `sh scripts/start.sh server` (the API and the PWA) or `sh scripts/start.sh mcp`
-# (the MCP server over HTTP). Builds that one into an executable (scripts/build.ts) and becomes it
+# Production start: `sh scripts/start.sh server` (the API and the PWA) or `sh scripts/start.sh services`
+# (the same with the remote MCP server on its origin). Builds that one into an executable (scripts/build.ts) and becomes it
 # with `exec`, so nothing stays resident beside it: bundled, it holds ~10 MB less than from source,
 # and `bun run start` alone would keep ~10 MB of its own for as long as the server runs
 # (docs/deployment.md). Built at every start (under a second), so a pulled change is never served
@@ -11,9 +11,9 @@ export NODE_ENV=production
 
 case "${1:-}" in
   server) entry=src/server.ts ;;
-  mcp) entry=src/mcp-http.ts ;;
+  services) entry=src/services.ts ;;
   *)
-    echo "usage: scripts/start.sh server|mcp" >&2
+    echo "usage: scripts/start.sh server|services" >&2
     exit 2
     ;;
 esac
