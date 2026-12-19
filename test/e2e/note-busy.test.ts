@@ -42,13 +42,15 @@ describeE2E("a note being fetched", () => {
     await held.started;
 
     await busy(page).and(page.locator("[aria-busy=true]")).waitFor();
-    // Still the list, its rows in place and dimmed; no frame for the note yet.
+    // Still the list, its rows in place and dimmed; no frame for the note yet. The dim fades in
+    // via a CSS transition, so wait for its opacity to drop instead of sampling on the first frame.
     expect(await row(page, "Busy beside").isVisible()).toBe(true);
     expect(await frame(page).count()).toBe(0);
-    const dimmed = await busy(page).evaluate(
-      (el) => Number(getComputedStyle(el.children[2]!).opacity) < 1,
+    await eventually(async () =>
+      expect(
+        await busy(page).evaluate((el) => Number(getComputedStyle(el.children[2]!).opacity)),
+      ).toBeLessThan(1),
     );
-    expect(dimmed).toBe(true);
     await eventually(async () =>
       expect(await bar(page).getAttribute("data-phase")).toBe("loading"),
     );
