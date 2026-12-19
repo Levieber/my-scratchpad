@@ -7,7 +7,10 @@ Thanks for helping. The short version: keep the API as the only way in, and keep
 ```sh
 bun install
 bun run dev          # http://127.0.0.1:7777 with HMR
+bun run pad ls       # the CLI from source against it, in a home of its own
 ```
+
+Trying `pad`, setting up agents with it, and connecting a real agent to the source: [Testing the CLI locally](docs/agents.md#testing-the-cli-locally).
 
 Bun is the only toolchain: no Node, npm, Jest, Vite or Express. Use the version `packageManager` in `package.json` names, or a newer patch. Adding or upgrading a dependency: see [.agents/skills/dependencies/SKILL.md](.agents/skills/dependencies/SKILL.md).
 

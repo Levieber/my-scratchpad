@@ -1,4 +1,4 @@
-// The rules the installer owns in Antigravity's `permissions`: `mcp(server/tool)` for a tool and
+// The rules `pad agent` owns in Antigravity's `permissions`: `mcp(server/tool)` for a tool and
 // `command(words)` for a command starting with those words. Ask wins over allow.
 import { LISTS, READS, TOOLS } from "./allowed";
 

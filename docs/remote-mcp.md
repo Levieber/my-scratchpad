@@ -1,6 +1,6 @@
 # Remote MCP clients (Claude's connectors, ChatGPT, …)
 
-A coding agent starts the MCP server as a process on your machine (`src/mcp.ts`, see [agents.md](agents.md)). A hosted client can't: Claude on the web, desktop and phone, ChatGPT, or an editor connecting to a URL, calls a **remote MCP server** over HTTPS and signs in with OAuth. `src/mcp/http.ts` is that server, mounted on the API's own server. It is a client of the API like the others, and holds no secret: the API is the authorization server (see [http.md](http.md#signing-apps-in-with-oauth)), and the MCP server passes each connector's own token on to it.
+A coding agent starts the MCP server as a process on your machine (`pad mcp`, see [agents.md](agents.md)). A hosted client can't: Claude on the web, desktop and phone, ChatGPT, or an editor connecting to a URL, calls a **remote MCP server** over HTTPS and signs in with OAuth. `src/mcp/http.ts` is that server, mounted on the API's own server. It is a client of the API like the others, and holds no secret: the API is the authorization server (see [http.md](http.md#signing-apps-in-with-oauth)), and the MCP server passes each connector's own token on to it.
 
 ```
  an MCP client ──sign in──▶ the API (consent screen, OAuth server) ──▶ SQLite
@@ -22,7 +22,7 @@ Where each client takes these is in its own documentation, since its screens cha
 
 - Claude (web, desktop, mobile): [custom connectors using remote MCP](https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp). Its callbacks are the default list.
 - ChatGPT: [adding a custom MCP server](https://developers.openai.com/api/docs/guides/developer-mode).
-- Claude Code, when you'd rather connect to the remote server than run `src/mcp.ts`: [remote MCP servers](https://code.claude.com/docs/en/mcp). It receives its code on loopback, which is always allowed.
+- Claude Code, when you'd rather connect to the remote server than run `pad mcp`: [remote MCP servers](https://code.claude.com/docs/en/mcp). It receives its code on loopback, which is always allowed.
 
 ## Setting it up on Railway
 

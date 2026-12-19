@@ -34,4 +34,4 @@ And never in: browser page storage (`localStorage`, `sessionStorage`, IndexedDB;
 
 ## Revoking
 
-A grant that leaked: Settings › Connected apps › Revoke (`DELETE /api/oauth/grants/{id}`), or `pad logout` / `bun run setup --uninstall --agent <name>` on the machine that holds it. Revoking ends the access and refresh tokens at once. If the server's own token leaked, change `PAD_TOKEN`: that ends every browser sign-in and every grant ([self-hosting.md](self-hosting.md)).
+A grant that leaked: Settings › Connected apps › Revoke (`DELETE /api/oauth/grants/{id}`), or `pad logout` / `pad agent remove <name>` on the machine that holds it. Revoking ends the access and refresh tokens at once. If the server's own token leaked, change `PAD_TOKEN`: that ends every browser sign-in and every grant ([self-hosting.md](self-hosting.md)).

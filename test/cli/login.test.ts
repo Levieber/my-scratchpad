@@ -207,7 +207,7 @@ describe("an agent's own sign-in", () => {
       [["ls"], { PAD_AGENT: "opencode", PAD_TOKEN: TOKEN }],
     ] as [string[], Record<string, string>][]) {
       const { code, err } = await run(args, xdg, "", env);
-      expect([code, err]).toEqual([1, expect.stringContaining("bun run setup --agent opencode")]);
+      expect([code, err]).toEqual([1, expect.stringContaining("pad agent add opencode")]);
     }
     const { code, err } = await run(["ls", "--agent", "../config"], xdg);
     expect([code !== 0, err]).toEqual([true, expect.stringContaining("not an agent name")]);

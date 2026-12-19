@@ -7,7 +7,7 @@ A release is a version number, a changelog entry and `pad` for four systems, pub
 1. **Pull request titles are the changelog.** They are Conventional Commits ([`.agents/skills/implement-issue/SKILL.md`](../.agents/skills/implement-issue/SKILL.md)) and become the commits on `main`. [release-please](https://github.com/googleapis/release-please-action) reads them after each merge and keeps one **release pull request** open, holding the next version (in `package.json`, `.release-please-manifest.json`) and its notes (`CHANGELOG.md`).
 2. **The changelog** lists `feat` (Features), `fix` (Bug Fixes) and `perf` (Performance), each as `**scope:** title` with a link to its pull request, so the part that changed (`web`, `cli`, `mcp`, `server`) shows. `docs`, `test`, `ci`, `build`, `chore` and `refactor` stay out (`release-please-config.json`).
 3. **The maintainer merges the release pull request.** release-please tags `v<version>` and makes a _draft_ release with the notes.
-4. **`.github/workflows/release.yml` builds and checks it**, on each system's own runner: Linux x64 and arm64, macOS arm64, Windows x64. Each binary runs `scripts/smoke-release.ts`: `pad --version` says the release's version, then it adds, reads and lists a note on a `pad serve` of its own. One failure and nothing is published.
+4. **`.github/workflows/release.yml` builds and checks it**, on each system's own runner: Linux x64 and arm64, macOS arm64, Windows x64. Each binary runs `scripts/smoke-release.ts`: `pad --version` says the release's version, then it adds, reads and lists a note on a `pad serve` of its own, and `pad mcp` lists its tools. One failure and nothing is published.
 5. **It signs and publishes.** The files and `SHA256SUMS` get a keyless signature (Sigstore, through GitHub's OIDC identity), recorded as a GitHub artifact attestation; then the draft is published with the files. There is no key to store, rotate or leak.
 
 A run that fails after step 3 leaves the draft: fix the cause and run the workflow again from the Actions tab (_Run workflow_, with the tag).
@@ -25,7 +25,7 @@ END_COMMIT_OVERRIDE
 ```
 
 - The first line repeats the title, `!` included, since it replaces it.
-- The `BREAKING CHANGE:` text is listed under **BREAKING CHANGES**. A change that breaks nothing has no use for the block.
+- The `BREAKING CHANGE:` text is listed under **BREAKING CHANGES**. A change that breaks nothing needs the block only for a `Release-As` footer ([Changing the version](#changing-the-version)).
 - Write the two marker words nowhere else in a description: release-please takes what is between them, wherever they are.
 - A plain footer would have to end the description, where the screenshots are.
 
@@ -63,7 +63,7 @@ While it is `0.x`, a feature or a breaking change raises the middle number and a
 
 Nobody edits `version` in `package.json` or `.release-please-manifest.json` by hand, and an ordinary pull request never touches them: the release pull request is the only thing that bumps them, together, from the commit titles since the last release. They must stay equal (`test/releases.test.ts`).
 
-To force a version (the `1.0` the maintainer calls, say), put a `Release-As: 1.0.0` footer in the body of a commit that reaches `main`, for example an empty one in a pull request; release-please then proposes exactly that version.
+To force a version (the `1.0` the maintainer calls, say), put a `Release-As: 1.0.0` footer in the body of a commit that reaches `main`, for example an empty one in a pull request, or in the [commit override block](#release-notes-beyond-the-title) of a pull request's description; release-please then proposes exactly that version.
 
 ## Installing `pad`
 
@@ -79,7 +79,7 @@ sha256sum --check --ignore-missing SHA256SUMS
 
 ## Updates
 
-`pad` says, at most once a day, when a newer release is out: one line on stderr with its version and its release page. `PAD_NO_UPDATE_CHECK=1` turns it off. It never runs in `pad serve` or the MCP server over stdio, and never fails a command.
+`pad` says, at most once a day, when a newer release is out: one line on stderr with its version and its release page. `PAD_NO_UPDATE_CHECK=1` turns it off. It never runs in `pad serve` or `pad mcp`, and never fails a command.
 
 `pad update` installs it, and only then; nothing replaces the program otherwise. It:
 
@@ -90,6 +90,8 @@ sha256sum --check --ignore-missing SHA256SUMS
 5. replaces the running program (on Windows the old file is moved to `pad.exe.old`, since a running program can't be overwritten), and prints the release notes.
 
 Any step failing stops the update with the reason and leaves `pad` as it was.
+
+Coding agents start `pad mcp`, so they get the new server when their sessions restart. `pad agent list` says whether the skill and instructions written for them earlier differ from what the new `pad` would write; `pad agent add <name>` refreshes them ([agents.md](agents.md)).
 
 ## Upgrading
 

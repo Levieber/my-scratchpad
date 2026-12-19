@@ -26,7 +26,7 @@ src/
   web/          The React PWA. lib/ is plain logic tested without React; hooks/ how components read and act; components/ by
                 feature (shell, notes, views, editor, share, settings) with shadcn's in ui/; index.css the only stylesheet.
 public/         Files at the site root: service worker, manifest, icons.
-integrations/   coding agents' wiring: installer, adapters, skill, instructions block.
+integrations/   what coding agents are given: the skill, the instructions block, and the setup that wires one to a checkout.
 test/           Mirrors src/, plus e2e/ (the PWA in a real browser); support.ts has the fixtures.
 ```
 

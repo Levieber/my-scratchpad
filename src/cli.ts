@@ -17,10 +17,10 @@ import { ClientConfig } from "@/config/client";
 import { configFile } from "@/config/env";
 import { VERSION } from "@/shared/version";
 
-// Once a day, a line on stderr when a newer release is out. Never for `serve`, which runs for
-// days and has a log of its own, nor where it would be noise (`update` says it itself, and
+// Once a day, a line on stderr when a newer release is out. Never for `serve` and `mcp`, which run
+// for days and whose stderr is a log, nor where it would be noise (`update` says it itself, and
 // --version and --help are asked for), and never able to fail the command.
-const QUIET = new Set(["serve", "update", "--version", "--help", "-h"]);
+const QUIET = new Set(["serve", "mcp", "update", "--version", "--help", "-h"]);
 const notice = Effect.gen(function* () {
   if (process.argv.slice(2).some((a) => QUIET.has(a))) return;
   const statePath = yield* configFile("update-check.json");
@@ -49,11 +49,19 @@ const signedIn = (given: { agent: Option.Option<string>; model: Option.Option<st
   return Layer.merge(Layer.unwrap(client), config);
 };
 
+// `pad mcp` speaks the protocol on stdout, so what the CLI itself prints (the help that comes with a
+// mistyped flag) goes to stderr there.
+const printed: Console.Console =
+  process.argv[2] === "mcp"
+    ? Object.assign(Object.create(console), { log: console.error.bind(console) })
+    : console;
+
 pad.pipe(
   Command.withSubcommands(commands),
   Command.provide(({ agent, model }) => signedIn({ agent, model })),
   Command.run({ version: VERSION }),
   (run) => Effect.andThen(notice, run),
+  Effect.provideService(Console.Console, printed),
   Effect.provide(BunServices.layer),
   BunRuntime.runMain,
 );

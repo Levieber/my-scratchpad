@@ -2,7 +2,7 @@
 
 ## Scratchpad
 
-I keep a personal scratchpad shared between me and my agents (PWA + `pad` CLI + API; repo: <repo>).
+I keep a personal scratchpad shared between me and my agents (PWA + `pad` CLI + API; at <url>).
 
 - Use the `scratchpad_*` MCP tools (fallback: `pad` CLI) — see the `scratchpad` skill for conventions.
 - Run `pad` as yourself: where your shell has no `PAD_AGENT`, add `--agent <name>` with your own name (<agents>).

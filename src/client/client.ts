@@ -499,7 +499,7 @@ export class Client extends Context.Service<Client, Effect.Success<ReturnType<ty
       Effect.gen(function* () {
         const { url, token, oauth, path, profile: chosen } = yield* ClientConfig;
         const profile = Option.getOrUndefined(chosen);
-        const setup = profile && `bun run setup --agent ${profile.name}`;
+        const setup = profile && `pad agent add ${profile.name}`;
         const base = {
           url,
           client,
@@ -508,7 +508,7 @@ export class Client extends Context.Service<Client, Effect.Success<ReturnType<ty
           caller: profile?.caller,
           signIn: setup,
           ...(profile?.missing && {
-            refusal: `No sign-in for the agent "${profile.name}" (${path}): make it with \`${setup}\` in the scratchpad's repository.`,
+            refusal: `No sign-in for the agent "${profile.name}" (${path}): make it with \`${setup}\`.`,
           }),
         };
         if (Option.isNone(oauth)) return yield* make({ ...base, token });

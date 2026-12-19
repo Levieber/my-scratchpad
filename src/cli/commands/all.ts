@@ -1,6 +1,7 @@
 // Every `pad` command, in the order help lists them: apart from cli.ts, which runs them, so what
 // pad can do is readable without running it (test/clients.test.ts checks docs/clients.md by it).
 import { activity } from "./activity";
+import { agent } from "./agent";
 import { backups } from "./backups";
 import { components } from "./components";
 import { login, logout, open, serve, status } from "./connection";
@@ -8,6 +9,7 @@ import { ls, properties, tags, totals, views } from "./find";
 import { form } from "./form";
 import { diff, history, revert } from "./history";
 import { links } from "./links";
+import { mcp } from "./mcp";
 import { add, append, edit, replace, rm, set, show } from "./notes";
 import { pin, pins, unpin } from "./pins";
 import { recurring } from "./recurring";
@@ -54,6 +56,8 @@ export const commands = [
   status,
   login,
   logout,
+  agent,
+  mcp,
   serve,
   open,
   update,

@@ -16,7 +16,7 @@ import { shortCommit } from "@/shared/build";
 import type { Note } from "@/shared/domain";
 import { VERSION } from "@/shared/version";
 
-// `pad` as `bun run setup` installs it: one executable with bytecode. What only breaks once
+// `pad` as a release ships it: one executable with bytecode. What only breaks once
 // compiled (files read from disk, lazy imports, bytecode) breaks here.
 const dir = mkdtempSync(join(tmpdir(), "pad-binary-"));
 const pad = join(dir, "pad");
