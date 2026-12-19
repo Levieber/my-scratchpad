@@ -69,17 +69,6 @@ const isOrigin = (value: string) => {
 /** An address with no path, query or fragment: `https://pad.example.com`. */
 const Origin = Schema.String.pipe(Schema.check(Schema.makeFilter(isOrigin)));
 
-/** `name` as an origin when it is set; no fallback to a platform's domain. */
-export const explicitOrigin = (name: string) =>
-  Config.option(Config.schema(Schema.Union([Schema.Literal(""), Origin]), name)).pipe(
-    Config.map((value) =>
-      Option.map(
-        Option.filter(value, (v) => v !== ""),
-        (url) => new URL(url).origin,
-      ),
-    ),
-  );
-
 /**
  * `name` as an origin, else `https://$RAILWAY_PUBLIC_DOMAIN`: the address people reach a server at
  * when that isn't where it listens (behind a proxy, on a platform). None when neither is set.
