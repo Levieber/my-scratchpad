@@ -17,8 +17,9 @@ bun test <file>      # single test file directly (self-contained, no wrapper nee
 bun run lint         # oxlint (rules and types) + oxfmt + knip   (bun run lint:fix to fix)
 bun run lint:iac     # .railway/, the Dockerfile and shell scripts   (tools from mise.toml)
 bun run lint:actions # the GitHub workflows: actionlint + zizmor      (tools from mise.toml)
-bun run setup --agent <name>  # user-scope wiring for a coding agent (integrations/agents/)
-bun run build:pad    # recompile dist/pad (= ~/.local/bin/pad) after changing code
+bun run pad <args>   # the CLI from source against `bun run dev`, in a home of its own (.dev-home/); --built first: compiled
+bun run setup --agent <name>  # wire a real coding agent to this checkout (docs/agents.md)
+bun run build:pad    # compile dist/pad; nothing puts it on the PATH (link it yourself to use it as your `pad`)
 bun run build:icons  # re-render the PWA icons (public/*.png) from the SVGs; needs Chrome
 bun run build:screenshots  # re-render the README's screenshots (docs/images/); needs Chrome
 bun run screenshots:busy  # a busy workspace's screens, to look at (dist/busy-screenshots/); needs Chrome

@@ -2,7 +2,7 @@
 // due (the once-a-day notice), and the notice never fails a command. Every outside effect is a
 // parameter, so test/cli/update.test.ts runs it all without a network.
 import { createHash } from "node:crypto";
-import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 
 import { type Bundle, verifyAttestation } from "@/cli/attestation";
@@ -182,18 +182,33 @@ export const installRelease = async ({
 };
 
 /**
+ * Where the running program is moved aside to: `<exe>.old`, or another name beside it while that one
+ * is still there. A session open since an earlier update runs it (`pad mcp`), and Windows removes no
+ * running program: it goes with the first update after that session ends.
+ */
+const asideOf = async (exe: string) => {
+  const old = `${exe}.old`;
+  const left = (await readdir(dirname(exe)))
+    .filter(
+      (name) =>
+        name.startsWith(basename(old)) && /^(-\d+)?$/.test(name.slice(basename(old).length)),
+    )
+    .map((name) => join(dirname(exe), name));
+  await Promise.allSettled(left.map((path) => rm(path, { force: true })));
+  return (await readdir(dirname(exe))).includes(basename(old)) ? `${old}-${Date.now()}` : old;
+};
+
+/**
  * Writes `bytes` as the program at `exe`. A running program can't be overwritten on Windows, so
- * there the old file is moved aside (`<exe>.old`, removed by the next update); elsewhere the new
- * file replaces it in one rename.
+ * there the old file is moved aside (`asideOf`); elsewhere the new file replaces it in one rename.
  */
 export const replaceExecutable = async (exe: string, bytes: Uint8Array, platform: string) => {
   const next = join(dirname(exe), `.${basename(exe)}.new`);
-  const old = `${exe}.old`;
   await writeFile(next, bytes);
   try {
     await chmod(next, 0o755);
     if (platform === "win32") {
-      await rm(old, { force: true });
+      const old = await asideOf(exe);
       await rename(exe, old);
       try {
         await rename(next, exe);

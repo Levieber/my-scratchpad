@@ -59,7 +59,7 @@ The repo declares its Railway service in `.railway/railway.ts`. Before applying 
 ```sh
 pad login https://pad.example.com            # approve in the browser; CLI and MCP server use it from now on
 # over SSH, with no browser: echo "$TOKEN" | pad login https://pad.example.com --token-stdin
-bun run setup --agent claude-code            # optional: wire up a coding agent, signed in with its own narrow grant (see agents.md)
+pad agent add claude-code                    # optional: wire up a coding agent, signed in with its own narrow grant (see agents.md)
 ```
 
 Hosted MCP clients (Claude on the web, desktop and phone, ChatGPT…) connect to the MCP server over HTTP: `bun run start:services` instead of `bun run start`, which serves `/mcp` on the API's origin, behind HTTPS. Only Claude's callbacks may receive a code until you list another client's redirect URI in `PAD_OAUTH_REDIRECTS` (see [remote-mcp.md](remote-mcp.md)).

@@ -17,6 +17,7 @@
     "build:screenshots": "bun scripts/readme-screenshots.ts",
     "build:pad": "bun scripts/build.ts pad",
     "mcp": "bun src/mcp.ts",
+    "pad": "bun scripts/pad.ts",
     "pr:assets": "bun scripts/pr-assets.ts",
     "screenshots:busy": "bun scripts/busy-screenshots.ts",
     "videos": "bun scripts/videos.ts",

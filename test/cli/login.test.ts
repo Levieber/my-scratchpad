@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
+import { decideAs, finished, sessionCookie } from "@test/cli/support";
 import { ROOT, spawnEnv, testServer, type TestServer } from "@test/support";
 
 const TOKEN = "s3cret-token-for-tests";
@@ -15,12 +16,7 @@ let n = 0;
 
 beforeAll(async () => {
   server = await testServer({ token: TOKEN });
-  const res = await fetch(new URL("/api/session", server.url), {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ token: TOKEN }),
-  });
-  cookie = res.headers.getSetCookie()[0]!.split(";")[0]!;
+  cookie = await sessionCookie(server, TOKEN);
 });
 afterAll(() => server.stop());
 
@@ -45,12 +41,7 @@ const spawnPad = (args: string[], xdg: string, stdin = "", env: Record<string, s
   });
 
 const run = async (args: string[], xdg: string, stdin = "", env: Record<string, string> = {}) => {
-  const proc = spawnPad(args, xdg, stdin, env);
-  const [out, err] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  return { code: await proc.exited, out: out.trim(), err: err.trim() };
+  return finished(spawnPad(args, xdg, stdin, env));
 };
 
 /**
@@ -71,23 +62,11 @@ const watch = (proc: ReturnType<typeof spawnPad>) => {
   return { address, all };
 };
 
-/** What the person does in the browser: approves (or not) as they are signed in, and is sent back. */
-const decide = async (address: string, decision: "allow" | "deny") => {
-  const query = Object.fromEntries(new URL(address).searchParams);
-  const asked = await fetch(new URL("/api/oauth/authorization", server.url), {
-    method: "POST",
-    headers: { cookie, origin: server.url.origin, "content-type": "application/json" },
-    body: JSON.stringify({ ...query, decision }),
-  });
-  const { redirect_to } = (await asked.json()) as { redirect_to: string };
-  return fetch(redirect_to);
-};
-
 const login = async (xdg: string, decision: "allow" | "deny" = "allow") => {
   const proc = spawnPad(["login", server.url.origin], xdg);
   const stderr = watch(proc);
   const address = await stderr.address;
-  const shown = await decide(address, decision);
+  const shown = await decideAs(server, cookie)(address, { decision });
   expect(await shown.text()).toContain("You can close this tab");
   const [err, out] = await Promise.all([stderr.all, new Response(proc.stdout).text()]);
   return { code: await proc.exited, address, shown, err, out };
@@ -207,7 +186,7 @@ describe("an agent's own sign-in", () => {
       [["ls"], { PAD_AGENT: "opencode", PAD_TOKEN: TOKEN }],
     ] as [string[], Record<string, string>][]) {
       const { code, err } = await run(args, xdg, "", env);
-      expect([code, err]).toEqual([1, expect.stringContaining("bun run setup --agent opencode")]);
+      expect([code, err]).toEqual([1, expect.stringContaining("pad agent add opencode")]);
     }
     const { code, err } = await run(["ls", "--agent", "../config"], xdg);
     expect([code !== 0, err]).toEqual([true, expect.stringContaining("not an agent name")]);

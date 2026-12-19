@@ -1,11 +1,14 @@
 #!/usr/bin/env bun
 // What the release workflow runs on each system before a release is published, on the binary it
 // built: `bun scripts/smoke-release.ts <path to pad> <version>`. It says the release's version, then
-// adds, reads and lists a note on a `pad serve` of its own, so a binary that starts but can't do
-// its job (a missing file, a broken runtime on that system) stops the release.
+// adds, reads and lists a note on a `pad serve` of its own, and has `pad mcp` list its tools, so a
+// binary that starts but can't do its job (a missing file, a broken runtime on that system) stops the release.
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
 const [pad, version] = process.argv.slice(2);
 if (!pad || !version) {
@@ -25,7 +28,8 @@ const env: Record<string, string | undefined> = {
   XDG_CONFIG_HOME: dir,
   XDG_DATA_HOME: dir,
 };
-delete env["PAD_TOKEN"];
+// The sign-ins of the shell this runs in, an agent's included.
+for (const name of ["PAD_TOKEN", "PAD_TOKEN_FILE", "PAD_AGENT"]) delete env[name];
 
 const run = (args: string[]) => {
   const done = Bun.spawnSync([pad, ...args], { env, stderr: "pipe" });
@@ -57,6 +61,19 @@ try {
   check("add, then show", shown.includes("written by the release workflow"), shown);
   const listed = run(["ls"]);
   check("ls lists it", listed.includes("Smoke test"), listed);
+
+  const mcp = new Client({ name: "smoke", version: version });
+  const strays: string[] = [];
+  // oxlint-disable-next-line unicorn/prefer-add-event-listener -- the SDK's client is no EventTarget
+  mcp.onerror = (error) => void strays.push(error.message);
+  const set = Object.entries(env).filter((e): e is [string, string] => e[1] !== undefined);
+  await mcp.connect(
+    new StdioClientTransport({ command: pad, args: ["mcp"], env: Object.fromEntries(set) }),
+  );
+  const tools = (await mcp.listTools()).tools.map((t) => t.name);
+  await mcp.close();
+  check("mcp lists its tools", tools.includes("scratchpad_search"), tools);
+  check("mcp writes only the protocol on stdout", strays.length === 0, strays);
 } finally {
   server.kill();
   await server.exited;

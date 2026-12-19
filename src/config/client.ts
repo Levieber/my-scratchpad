@@ -137,18 +137,18 @@ export class ClientConfig extends Context.Service<
         // PAD_URL left in the agent's shell must not hand it the person's full access.
         const fromEnv =
           named === undefined ? env : { ...env, url: Option.none(), token: Option.none() };
-        const url = Option.getOrElse(fromEnv.url, () => file.url ?? `http://127.0.0.1:${env.port}`);
-        const token = Option.orElse(fromEnv.token, () =>
-          Option.fromNullishOr(file.token || undefined),
-        );
+        const local = `http://127.0.0.1:${env.port}`;
+        const url = Option.getOrElse(fromEnv.url, () => file.url ?? local);
         const effective = url.replace(/\/$/, "");
-        // A sign-in is the server's that issued it: pointed at another by PAD_URL, `pad` doesn't
-        // hand it that server's token, nor post its refresh token there.
-        const issuer = file.url?.replace(/\/$/, "");
+        // What the file holds is for the server it names (the local one, if none): pointed at
+        // another by PAD_URL, `pad` sends it neither the token, typed in or issued, nor the
+        // refresh token.
+        const isItsServer = effective === (file.url ?? local).replace(/\/$/, "");
+        const token = Option.orElse(fromEnv.token, () =>
+          Option.fromNullishOr((isItsServer && file.token) || undefined),
+        );
         const oauth =
-          Option.isNone(token) && issuer === effective
-            ? Option.fromNullishOr(file.oauth)
-            : Option.none();
+          Option.isNone(token) && isItsServer ? Option.fromNullishOr(file.oauth) : Option.none();
         return {
           path,
           url: effective,

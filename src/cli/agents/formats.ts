@@ -1,4 +1,4 @@
-// How the installer edits each kind of file an agent keeps its configuration in: JSON, TOML and a
+// How setting up an agent edits each kind of file an agent keeps its configuration in: JSON, TOML and a
 // Markdown instructions file. Each takes a file's text (undefined when it doesn't exist) and gives
 // the text with our part added or removed, leaving everything else as the person wrote it. Pure,
 // so they are tested without a real HOME; engine.ts does the reading and writing.
@@ -12,6 +12,12 @@ export type Format<Op> = {
   remove: (text: string, ops: readonly Op[]) => string;
 };
 
+/**
+ * How one thing we write stands in a file: as we would write it, in another way, not there, or in a
+ * file we can't read.
+ */
+export type State = "same" | "differs" | "missing" | "unreadable";
+
 /** Why an agent was skipped: something the person does themselves, which the message says. */
 export class Refused extends Error {}
 
@@ -23,6 +29,8 @@ const marked = (start: string, end: string) => {
   const pattern = new RegExp(`\\n*${escapePattern(start)}[\\s\\S]*?${escapePattern(end)}\\n?`, "g");
   return {
     has: (text: string) => text.includes(start),
+    /** The block as it stands, markers included. */
+    find: (text: string) => text.match(pattern)?.[0].trim(),
     strip: (text: string) => text.replace(pattern, "\n"),
     wrap: (body: string) => `${start}\n${body.trim()}\n${end}\n`,
   };
@@ -161,6 +169,20 @@ const tomlValue = (value: string | string[]) =>
 
 const header = (table: readonly string[]) => `[${table.join(".")}]`;
 
+const parseToml = (text: string, problem = "isn't TOML that can be read"): unknown => {
+  try {
+    return Bun.TOML.parse(text);
+  } catch {
+    throw new Refused(problem);
+  }
+};
+
+/** Only our keys: Codex keeps the tools the person always allows in the server's table. */
+const holds = (doc: unknown, { table, values }: TomlOp) =>
+  Object.entries(values).every(([key, value]) =>
+    Bun.deepEquals(lookup(doc, [...table, key]), value),
+  );
+
 const stripToml = (text: string) => BLOCK.strip(text).replace(MARKED, "");
 
 export const toml: Format<TomlOp> = {
@@ -179,16 +201,10 @@ export const toml: Format<TomlOp> = {
     const block = tables.length ? BLOCK.wrap(tables.join("\n\n")) : "";
     const next = rest && block ? `${rest}\n${block}` : rest + block;
     // A table of the person's that TOML reads differently (an inline `set = {…}`) shows up here.
-    let doc: unknown;
-    try {
-      doc = Bun.TOML.parse(next);
-    } catch {
-      throw new Refused("couldn't take our tables without breaking it");
-    }
+    const doc = parseToml(next, "couldn't take our tables without breaking it");
     for (const op of ops)
-      for (const [key, value] of Object.entries(op.values))
-        if (JSON.stringify(lookup(doc, [...op.table, key])) !== JSON.stringify(value))
-          throw new Refused(`already sets ${header(op.table)} in a way we can't add to`);
+      if (!holds(doc, op))
+        throw new Refused(`already sets ${header(op.table)} in a way we can't add to`);
     return next;
   },
   remove: (text) => tidy(stripToml(text)),
@@ -217,16 +233,43 @@ export const markdown: Format<MarkdownOp> = {
 /** One thing an adapter puts in one file; engine.ts groups them by file. */
 export type Edit = { path: string; format: Format<never>; op: unknown };
 
+/** An edit whose place in the file can be told apart, so `pad agent list` can say how it stands. */
+export type Entry = Edit & { state: (text: string) => State };
+
+const compared = (found: unknown, same: boolean): State =>
+  found === undefined ? "missing" : same ? "same" : "differs";
+
 export const jsonEdit = (path: string, op: JsonOp): Edit => ({ path, format: json, op });
-export const jsonAt = (path: string, keys: readonly string[], value: unknown) =>
-  jsonEdit(path, atPath(keys, value));
-export const tomlIn = (path: string, table: readonly string[], values: TomlOp["values"]): Edit => ({
-  path,
-  format: toml,
-  op: { table, values } satisfies TomlOp,
+export const jsonAt = (
+  path: string,
+  keys: readonly string[],
+  value: unknown,
+  isSame: (found: unknown) => boolean = (found) => Bun.deepEquals(found, value),
+): Entry => ({
+  ...jsonEdit(path, atPath(keys, value)),
+  state: (text) => {
+    const found = lookup(parseJson(text), keys);
+    return compared(found, isSame(found));
+  },
 });
-export const markdownBlock = (path: string, block: string): Edit => ({
+export const tomlIn = (path: string, table: readonly string[], values: TomlOp["values"]): Entry => {
+  const op = { table, values } satisfies TomlOp;
+  return {
+    path,
+    format: toml,
+    op,
+    state: (text) => {
+      const doc = parseToml(text);
+      return compared(lookup(doc, table), holds(doc, op));
+    },
+  };
+};
+export const markdownBlock = (path: string, block: string): Entry => ({
   path,
   format: markdown,
   op: { block } satisfies MarkdownOp,
+  state: (text) => {
+    const found = MD_BLOCK.find(text);
+    return compared(found, found === block.trim());
+  },
 });

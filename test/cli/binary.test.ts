@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { gitHead } from "@scripts/builds";
+import { buildTarget, finished } from "@test/cli/support";
 import { memoryBucket, ROOT, spawnEnv, type TestServer, testServer } from "@test/support";
 import * as Effect from "effect/Effect";
 
@@ -16,22 +17,11 @@ import { shortCommit } from "@/shared/build";
 import type { Note } from "@/shared/domain";
 import { VERSION } from "@/shared/version";
 
-// `pad` as `bun run setup` installs it: one executable with bytecode. What only breaks once
+// `pad` as a release ships it: one executable with bytecode. What only breaks once
 // compiled (files read from disk, lazy imports, bytecode) breaks here.
 const dir = mkdtempSync(join(tmpdir(), "pad-binary-"));
 const pad = join(dir, "pad");
 let server: TestServer;
-
-const buildTarget = async (target: string, outfile: string) => {
-  const proc = Bun.spawn(["bun", "scripts/build.ts", target, `--outfile=${outfile}`], {
-    cwd: ROOT,
-    env: spawnEnv(),
-    stdout: "ignore",
-    stderr: "pipe",
-  });
-  const [code, err] = await Promise.all([proc.exited, new Response(proc.stderr).text()]);
-  if (code !== 0) throw new Error(`build ${target} failed (${code}): ${err}`);
-};
 
 beforeAll(async () => {
   await Promise.all([
@@ -77,11 +67,7 @@ const run = async (args: string[], stdin = "", env: Record<string, string> = {})
     stdout: "pipe",
     stderr: "pipe",
   });
-  const [out, err] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  return { code: await proc.exited, out: out.trim(), err: err.trim(), raw: out };
+  return finished(proc);
 };
 
 const noteOf = async (id: string) => JSON.parse((await run(["show", id, "--json"])).out) as Note;

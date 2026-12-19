@@ -3,6 +3,7 @@
 // at this path; the commands are in cli/commands/, one file per area.
 import * as BunRuntime from "@effect/platform-bun/BunRuntime";
 import * as BunServices from "@effect/platform-bun/BunServices";
+import * as CliOutput from "effect/cli/CliOutput";
 import * as Command from "effect/cli/Command";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
@@ -17,10 +18,10 @@ import { ClientConfig } from "@/config/client";
 import { configFile } from "@/config/env";
 import { VERSION } from "@/shared/version";
 
-// Once a day, a line on stderr when a newer release is out. Never for `serve`, which runs for
-// days and has a log of its own, nor where it would be noise (`update` says it itself, and
+// Once a day, a line on stderr when a newer release is out. Never for `serve` and `mcp`, which run
+// for days and whose stderr is a log, nor where it would be noise (`update` says it itself, and
 // --version and --help are asked for), and never able to fail the command.
-const QUIET = new Set(["serve", "update", "--version", "--help", "-h"]);
+const QUIET = new Set(["serve", "mcp", "update", "--version", "--help", "-h"]);
 const notice = Effect.gen(function* () {
   if (process.argv.slice(2).some((a) => QUIET.has(a))) return;
   const statePath = yield* configFile("update-check.json");
@@ -49,11 +50,25 @@ const signedIn = (given: { agent: Option.Option<string>; model: Option.Option<st
   return Layer.merge(Layer.unwrap(client), config);
 };
 
+// The help that comes with a mistyped command goes to stderr with its error: stdout is what a pipe
+// reads, and `pad mcp` speaks the protocol on it.
+const stderrAlone: Console.Console = Object.assign(Object.create(console), {
+  log: console.error.bind(console),
+});
+const presenter = CliOutput.layerPresenter({
+  present: (event) => {
+    const shown = CliOutput.defaultPresenter.present(event);
+    return event._tag === "InvalidInvocation"
+      ? Effect.provideService(shown, Console.Console, stderrAlone)
+      : shown;
+  },
+});
+
 pad.pipe(
   Command.withSubcommands(commands),
   Command.provide(({ agent, model }) => signedIn({ agent, model })),
   Command.run({ version: VERSION }),
   (run) => Effect.andThen(notice, run),
-  Effect.provide(BunServices.layer),
+  Effect.provide(Layer.merge(BunServices.layer, presenter)),
   BunRuntime.runMain,
 );

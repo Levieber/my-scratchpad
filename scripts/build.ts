@@ -18,8 +18,10 @@ const { positionals, values } = parseArgs({
 
 const BUILDS = {
   pad: (out = "dist/pad") => executable("src/cli.ts", out),
-  server: (out = "dist/pad-server") => executable("src/server.ts", out, { split: true }),
-  services: (out = "dist/pad-services") => executable("src/services.ts", out, { split: true }),
+  server: (out = "dist/pad-server") =>
+    executable("src/server.ts", out, { split: true, dotenv: true }),
+  services: (out = "dist/pad-services") =>
+    executable("src/services.ts", out, { split: true, dotenv: true }),
   web: (out = "dist/web") => web(out),
 };
 

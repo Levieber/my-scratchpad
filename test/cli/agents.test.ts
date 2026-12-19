@@ -4,7 +4,6 @@ import {
   lstatSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   readlinkSync,
   rmSync,
@@ -12,17 +11,22 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative } from "node:path";
+import { dirname, join } from "node:path";
 
-import {
-  ADAPTERS,
-  adapterNamed,
-  type Adapter,
-  type Context,
-  instructionsIn,
-} from "@integrations/agents/adapters";
-import { filesOf, installAgent, skillLinkOf, uninstallAgent } from "@integrations/agents/engine";
+import { snapshot } from "@test/cli/support";
 import { ROOT } from "@test/support";
+
+import { ADAPTERS, adapterNamed, type Adapter, type Context } from "@/cli/agents/adapters";
+import {
+  filesOf,
+  installAgent,
+  markedSkill,
+  skillOf,
+  uninstallAgent,
+  wiringOf,
+} from "@/cli/agents/engine";
+import { AGENT_NAMES } from "@/cli/agents/names";
+import { builtInSkill, instructionsFor } from "@/cli/agents/wiring";
 
 // Each adapter, installed into a temporary HOME and removed again: the files it edits keep what the
 // person wrote, a second install changes nothing, and an uninstall leaves them as they were.
@@ -30,13 +34,14 @@ let home: string;
 let calls: string[][];
 
 const SERVER = { command: "/usr/bin/bun", args: ["/repo/src/mcp.ts"] };
+const URL = "https://pad.example";
 const SKILL = join(ROOT, "integrations", "agents", "skill");
 
 const context = (env: Record<string, string> = {}): Context => ({
   home,
   env,
   server: SERVER,
-  skill: SKILL,
+  skill: { link: SKILL },
   instructions:
     "<!-- scratchpad:start -->\n\n## Scratchpad\n\nUse it.\n\n<!-- scratchpad:end -->\n",
   run: (argv) => void calls.push(argv),
@@ -47,22 +52,6 @@ beforeEach(() => {
   calls = [];
 });
 afterEach(() => rmSync(home, { recursive: true, force: true }));
-
-/** Every file under HOME, symlinks as `-> target`, so a comparison sees links too. */
-const snapshot = () => {
-  const files = new Map<string, string>();
-  const walk = (dir: string) => {
-    for (const name of readdirSync(dir)) {
-      const path = join(dir, name);
-      const stat = lstatSync(path);
-      if (stat.isSymbolicLink()) files.set(relative(home, path), `-> ${readlinkSync(path)}`);
-      else if (stat.isDirectory()) walk(path);
-      else files.set(relative(home, path), readFileSync(path, "utf8"));
-    }
-  };
-  walk(home);
-  return files;
-};
 
 // What a person might already have, in each format, unusually formatted on purpose.
 const SEEDS = {
@@ -80,10 +69,14 @@ const seed = (adapter: Adapter) => {
 
 const read = (path: string) => readFileSync(path, "utf8");
 
+test("the agents it names are those it can set up, in the same order", () => {
+  expect(ADAPTERS.map((a) => a.name)).toEqual([...AGENT_NAMES]);
+});
+
 test("agents whose instructions are one linked file each read how to run pad as themselves", () => {
   const shared = join(home, "shared.md");
   writeFileSync(shared, SEEDS.markdown);
-  const at = { ...context(), instructions: instructionsIn("/repo") };
+  const at = { ...context(), instructions: instructionsFor(URL) };
   const agents = ["claude-code", "antigravity"].map((name) => adapterNamed(name)!);
   const files = agents.flatMap((a) => filesOf(a, at)).filter((f) => f.format.name === "markdown");
   for (const { path } of files) {
@@ -96,7 +89,8 @@ test("agents whose instructions are one linked file each read how to run pad as 
   // Told to whoever reads it, by name only where the shell can't say who it is.
   expect(once).toContain("where your shell has no `PAD_AGENT`, add `--agent <name>`");
   expect(once).toContain("(`opencode`, `antigravity`)");
-  expect(once).not.toMatch(/pad --agent (antigravity|claude-code)|<repo>|<agents>/);
+  expect(once).not.toMatch(/pad --agent (antigravity|claude-code)|<url>|<agents>/);
+  expect(once).toContain(`; at ${URL})`);
   for (const agent of agents.toReversed()) installAgent(agent, at);
   expect(read(shared)).toBe(once);
   for (const { path } of files) expect(lstatSync(path).isSymbolicLink()).toBe(true);
@@ -106,12 +100,12 @@ describe.each(ADAPTERS.map((a) => [a.name, a] as const))("%s", (_name, adapter) 
   for (const seeded of [true, false]) {
     test(`installs, re-runs unchanged, and uninstalls to the bytes it found (${seeded ? "files there" : "no files"})`, () => {
       if (seeded) seed(adapter);
-      const before = snapshot();
+      const before = snapshot(home);
 
       installAgent(adapter, context());
-      const installed = snapshot();
+      const installed = snapshot(home);
       expect(installed).not.toEqual(before);
-      expect(lstatSync(skillLinkOf(adapter, context())).isSymbolicLink()).toBe(true);
+      expect(lstatSync(skillOf(adapter, context())).isSymbolicLink()).toBe(true);
       for (const {
         path,
         format: { name: format },
@@ -124,11 +118,11 @@ describe.each(ADAPTERS.map((a) => [a.name, a] as const))("%s", (_name, adapter) 
 
       const commands = calls.length;
       installAgent(adapter, context());
-      expect(snapshot()).toEqual(installed);
+      expect(snapshot(home)).toEqual(installed);
       expect(calls.length - commands).toBe(commands);
 
       uninstallAgent(adapter, context());
-      const after = snapshot();
+      const after = snapshot(home);
       for (const [path, bytes] of before) expect([path, after.get(path)]).toEqual([path, bytes]);
       for (const path of after.keys())
         if (!before.has(path)) expect(path).toEndWith(".bak-scratchpad");
@@ -352,4 +346,121 @@ describe("what each adapter writes", () => {
     expect(() => install("codex")).toThrow(/scratchpad/);
     expect(read(join(own, "SKILL.md"))).toBe("mine");
   });
+});
+
+describe("the skill as a file", () => {
+  const codex = adapterNamed("codex")!;
+  const written = () => ({ ...context(), skill: builtInSkill });
+  const folder = () => skillOf(codex, context());
+  const file = () => join(folder(), "SKILL.md");
+
+  test("keeps its front matter first, then says whose it is", () => {
+    expect(builtInSkill.text).toMatch(
+      /^---\nname: scratchpad\n[\s\S]*?\n---\n\n<!-- scratchpad:skill/,
+    );
+    expect(read(join(SKILL, "SKILL.md"))).not.toContain("scratchpad:skill");
+  });
+
+  test("replaces a checkout's link without following it, and a link replaces it back", () => {
+    installAgent(codex, context());
+    installAgent(codex, written());
+    expect(lstatSync(folder()).isDirectory()).toBe(true);
+    expect(read(file())).toBe(builtInSkill.text);
+    expect(read(join(SKILL, "SKILL.md"))).not.toContain("scratchpad:skill");
+    installAgent(codex, context());
+    expect(readlinkSync(folder())).toBe(SKILL);
+  });
+
+  test("an older one of ours is refreshed", () => {
+    mkdirSync(folder(), { recursive: true });
+    writeFileSync(file(), markedSkill("---\nname: scratchpad\n---\nold\n"));
+    expect(wiringOf(codex, written()).skill).toBe("differs");
+    installAgent(codex, written());
+    expect(wiringOf(codex, written()).skill).toBe("same");
+  });
+
+  test("one the person wrote is neither replaced nor removed", () => {
+    mkdirSync(folder(), { recursive: true });
+    writeFileSync(file(), "mine");
+    expect(() => installAgent(codex, written())).toThrow(/isn't the scratchpad's/);
+    uninstallAgent(codex, written());
+    expect(read(file())).toBe("mine");
+  });
+
+  test("what the person keeps beside it stays, and no link takes the folder's place", () => {
+    installAgent(codex, written());
+    writeFileSync(join(folder(), "notes.md"), "mine");
+    expect(() => installAgent(codex, context())).toThrow(/isn't the scratchpad's/);
+    uninstallAgent(codex, written());
+    expect(existsSync(file())).toBe(false);
+    expect(read(join(folder(), "notes.md"))).toBe("mine");
+    installAgent(codex, written());
+    expect(read(file())).toBe(builtInSkill.text);
+  });
+});
+
+describe.each(ADAPTERS.map((a) => [a.name, a] as const))("how %s's wiring stands", (_, adapter) => {
+  // Its own command writes the entry of an agent that has one.
+  const at = (): Context => ({
+    ...context(),
+    run: (argv) => {
+      if (!argv.includes("add")) return;
+      const server = { type: "stdio", command: SERVER.command, args: SERVER.args, env: {} };
+      writeFileSync(
+        join(home, ".claude.json"),
+        JSON.stringify({ mcpServers: { scratchpad: server } }),
+      );
+    },
+  });
+
+  test("missing, then the same, then different once what we would write changes", () => {
+    expect(wiringOf(adapter, at())).toEqual({
+      mcp: "missing",
+      skill: "missing",
+      instructions: "missing",
+    });
+    installAgent(adapter, at());
+    expect(wiringOf(adapter, at())).toEqual({ mcp: "same", skill: "same", instructions: "same" });
+    const other = {
+      ...at(),
+      server: { command: "/opt/pad", args: ["mcp"] },
+      skill: builtInSkill,
+      instructions: "<!-- scratchpad:start -->\nother\n<!-- scratchpad:end -->\n",
+    };
+    expect(wiringOf(adapter, other)).toEqual({
+      mcp: "differs",
+      skill: "differs",
+      instructions: "differs",
+    });
+  });
+
+  test("a file it can't read is said to be so", () => {
+    const { path } = adapter.mcp(at());
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, "{ // mine\n");
+    expect(wiringOf(adapter, at()).mcp).toBe("unreadable");
+  });
+});
+
+test("codex: what it or the person keeps in our server's table isn't a difference", () => {
+  const codex = adapterNamed("codex")!;
+  installAgent(codex, context());
+  const { path } = codex.mcp(context());
+  writeFileSync(
+    path,
+    `${read(path)}\n[mcp_servers.scratchpad.tools.scratchpad_search]\napproval_mode = "approve"\n`,
+  );
+  expect(wiringOf(codex, context()).mcp).toBe("same");
+  const moved = { ...context(), server: { ...SERVER, command: "/opt/pad" } };
+  expect(wiringOf(codex, moved).mcp).toBe("differs");
+});
+
+test("an agent's own command isn't run again for an entry that is already as it should be", () => {
+  const claude = adapterNamed("claude-code")!;
+  writeFileSync(
+    join(home, ".claude.json"),
+    JSON.stringify({ mcpServers: { scratchpad: { type: "stdio", ...SERVER, env: {} } } }),
+  );
+  installAgent(claude, context());
+  expect(calls).toEqual([]);
 });

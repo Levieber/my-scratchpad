@@ -1,4 +1,4 @@
-// The part of ~/.claude/settings.json the installer owns: our permissions, added and removed
+// The part of ~/.claude/settings.json `pad agent` owns: our permissions, added and removed
 // without touching anything else there. Pure, so it can be tested without a real HOME.
 import { LISTS, READS, TOOLS } from "./allowed";
 import type { JsonOp } from "./formats";
@@ -25,7 +25,7 @@ const RETIRED_ALLOW = new Set([
 
 // Earlier installs added Claude Code hooks: first as scripts (`bun …/integrations/claude-code/
 // <script>.ts`), then as `pad hook <name>`. Matched by shape rather than by path, so entries from
-// any pad or bun path are found; the installer adds none any more, only removes these.
+// any pad or bun path are found; none is added any more, only removes these.
 const SCRIPTS = /integrations\/claude-code\/(session-start|record-edit|review-hook)\.ts$/;
 const PAD_HOOK = /(^|\/)pad hook (session-start|record-edit|review)$/;
 
@@ -63,7 +63,7 @@ export function withOurs(s: Settings): Settings {
   };
 }
 
-/** The same, as an edit of the settings document the installer applies with the others. */
+/** The same, as an edit of the settings document applied with the others. */
 export const ALLOW_OP: JsonOp = {
   has: (doc) => JSON.stringify(withoutOurs(doc)) !== JSON.stringify(doc),
   add: (doc) => replace(doc, withOurs(doc)),

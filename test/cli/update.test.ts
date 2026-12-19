@@ -1,6 +1,14 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -157,6 +165,19 @@ describe("pad update", () => {
       "newer",
       "new",
     ]);
+    // One still running (an agent's open session) can't be removed: it stays, and the update lands.
+    // A folder stands for it, which can't be removed as a file either.
+    rmSync(`${exe}.old`);
+    mkdirSync(`${exe}.old`);
+    await replaceExecutable(exe, new TextEncoder().encode("newest"), "win32");
+    expect(readFileSync(exe, "utf8")).toBe("newest");
+    rmSync(`${exe}.old`, { recursive: true });
+    await replaceExecutable(exe, new TextEncoder().encode("last"), "win32");
+    expect(
+      readdirSync(dir)
+        .filter((name) => name.startsWith("pad.exe"))
+        .toSorted(),
+    ).toEqual(["pad.exe", "pad.exe.old"]);
     // A folder that doesn't exist: nothing to rename, nothing left behind.
     expect(
       await failure(

@@ -137,6 +137,18 @@ describe("docs/clients.md: API parity", () => {
     }
   });
 
+  test("the program's own commands exist, and say why no other client has them", () => {
+    const own = table("The program itself");
+    expect(own.length).toBeGreaterThan(0);
+    for (const [feature, pwa, pad, mcp] of own) {
+      for (const cell of [pwa, mcp]) expect([feature, refusal(cell!)]).toEqual([feature, true]);
+      const named = quoted(pad!);
+      expect([feature, named.length > 0]).toEqual([feature, true]);
+      for (const name of named)
+        expect([feature, name, isPadCommand(name)]).toEqual([feature, name, true]);
+    }
+  });
+
   test("every MCP tool is documented in the tables", () => {
     const documentedTools = new Set(
       rows.filter(({ row }) => !refusal(row[4]!)).flatMap(({ row }) => quoted(row[4]!)),

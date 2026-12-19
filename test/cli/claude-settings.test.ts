@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { ALLOW, type Settings, withOurs, withoutOurs } from "@integrations/agents/claude-settings";
+import { ALLOW, type Settings, withOurs, withoutOurs } from "@/cli/agents/claude-settings";
 
 const mine: Settings = {
   model: "opus",
@@ -35,7 +35,7 @@ const hookInstall = (pad: string): Settings => ({
   },
 });
 
-describe("installer settings", () => {
+describe("Claude Code settings", () => {
   test("installing adds the permissions, no hooks, and keeps the user's own settings", () => {
     const s = withOurs(mine);
     expect(commands(s)).toEqual(["Stop notify-send done"]);

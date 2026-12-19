@@ -47,6 +47,16 @@ pad --version
 
 On Windows, put `pad-windows-x64.exe` in a folder on your `PATH` and rename it `pad.exe`. The programs aren't signed with a Windows or macOS certificate (those cost money every year), so the first run shows a warning: Windows SmartScreen says "Windows protected your PC" (More info → Run anyway); macOS says it can't verify the developer (System Settings → Privacy & Security → Open Anyway, or `xattr -d com.apple.quarantine pad-macos-arm64`). Each release is signed another way, which `pad update` checks and you can too ([docs/releases.md](docs/releases.md)).
 
+### Connect a coding agent
+
+```sh
+pad login https://pad.example.com   # your server; approve in the browser
+pad agent add claude-code           # or codex, opencode, antigravity: approve its own, narrower sign-in
+pad agent list                      # which are set up, and what a newer pad would refresh
+```
+
+The agent gets the scratchpad's tools (`pad mcp`), a skill and instructions; `pad agent remove <name>` undoes it ([docs/agents.md](docs/agents.md)).
+
 ### From source
 
 ```sh
@@ -54,7 +64,8 @@ bun install
 bun run dev        # http://127.0.0.1:7777 with HMR
 bun test           # API, migrations and architecture tests
 bun run lint       # oxlint + oxfmt + knip
-bun run build:pad  # compile `pad` after changing code
+bun run pad ls     # the CLI from source, in a home of its own (docs/agents.md)
+bun run build:pad  # compile `pad` into dist/pad
 ```
 
 ```sh
@@ -71,6 +82,7 @@ pad share <id> [--preview | --embeds --links] · pad unshare <id> · pad shares 
 pad export [file] [--query q] [--tag x] [--parent id] [--no-history] [--deleted] · pad import [file]   # an archive as JSON: notes with their history, views, pins; import skips ids that already exist
 pad backups   # the server's scheduled backups, newest first
 pad status · pad login <url> [--token-stdin] · pad logout
+pad agent add <name>... [--scope <scope>] · pad agent list · pad agent remove <name>... · pad mcp [--agent <name> | --token-file <path>]   # coding agents, and the MCP server they start
 ```
 
 API summary for agents: `GET /llms.txt`; full contract: `GET /openapi.json`.
@@ -87,7 +99,7 @@ API summary for agents: `GET /llms.txt`; full contract: `GET /openapi.json`.
 - [docs/backups.md](docs/backups.md) — the scheduled backups to a bucket, how long they are kept, and how to restore one.
 - [docs/effect.md](docs/effect.md) — why everything but the PWA is written with Effect, and the decisions behind it.
 - [docs/clients.md](docs/clients.md) — what each client (the PWA, `pad`, MCP, a `pad-view` block) can do, and why where one can't.
-- [docs/agents.md](docs/agents.md) — `bun run setup --agent <name>` for Claude Code, Codex, OpenCode or Antigravity, what it installs, the narrow sign-in each agent gets (and how to widen it for tidying up or sharing), and what any agent needs.
+- [docs/agents.md](docs/agents.md) — `pad agent add <name>` for Claude Code, Codex, OpenCode or Antigravity, what it writes, the narrow sign-in each agent gets (and how to widen it for tidying up or sharing), what any agent needs, and testing the CLI locally.
 - [docs/tokens.md](docs/tokens.md) — credentials for clients and apps: the narrowest scopes, `401` vs `403`, where a token may and may not live, revoking one.
 - [docs/remote-mcp.md](docs/remote-mcp.md) — the MCP server over HTTP for hosted clients (Claude's connectors, ChatGPT…): what a client needs, `PAD_OAUTH_REDIRECTS`, and its OAuth.
 - [docs/releases.md](docs/releases.md) — how a release is made, what its version means, installing and updating `pad`, and moving between versions.

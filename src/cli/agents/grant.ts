@@ -6,9 +6,10 @@ import { rmSync } from "node:fs";
 import * as Effect from "effect/Effect";
 
 import { browserLogin } from "@/cli/browser-login";
+import { Client } from "@/client/client";
 import { NoOAuth, revoke } from "@/client/oauth";
 import { renewSignIn } from "@/client/oauth-file";
-import { readClientFile, writeClientFile } from "@/config/client";
+import { ClientConfig, readClientFile, writeClientFile } from "@/config/client";
 import {
   AGENT_CLIENTS,
   AGENT_SCOPES,
@@ -105,4 +106,21 @@ export const dropGrant = async (path: string, ways: Pick<Ways, "revoke">) => {
   const held = await Effect.runPromise(readClientFile(path));
   if (held.oauth && held.url) await ways.revoke(bare(held.url), held.oauth);
   rmSync(path, { force: true });
+};
+
+/**
+ * Who the sign-in at `path` writes as: what the server holds, since the person may have typed
+ * another name as they approved it; what the file says when the server can't be asked, or asks for
+ * no token. `undefined` when there is no sign-in, or the server has ended it.
+ */
+export const authorOf = async (path: string): Promise<string | undefined> => {
+  const { url, oauth, author } = await Effect.runPromise(readClientFile(path));
+  if (url === undefined) return undefined;
+  if (!oauth) return author;
+  return Effect.flatMap(Client, (client) => client.grant()).pipe(
+    Effect.map((grant): string | undefined => grant.author),
+    Effect.catch((e) => Effect.succeed(e.status === 401 ? undefined : author)),
+    Effect.provide(Client.layer("pad", { author: "agent" }, ClientConfig.layerAt({ file: path }))),
+    Effect.runPromise,
+  );
 };

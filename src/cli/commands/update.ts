@@ -1,9 +1,8 @@
 // Keeping `pad` itself current: the program, not the notes.
-import { basename } from "node:path";
-
 import * as Command from "effect/cli/Command";
 import * as Effect from "effect/Effect";
 
+import { runsFromSource } from "@/cli/program";
 import { out, reported } from "@/cli/root";
 import { installRelease, latestRelease, RELEASES_API } from "@/cli/update";
 import { ApiError } from "@/client/client";
@@ -21,7 +20,7 @@ export const update = Command.make(
   Effect.fn(function* () {
     const exe = process.execPath;
     // Run from source, the program is Bun itself: nothing of pad's to replace.
-    if (/^bun(\.exe)?$/i.test(basename(exe)))
+    if (runsFromSource(exe))
       yield* Effect.fail(
         new ApiError({ status: 1, message: "pad runs from source here; update it with git pull." }),
       );

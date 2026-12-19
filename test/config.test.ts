@@ -130,6 +130,30 @@ describe("client config", () => {
     }
   });
 
+  test("a saved token is only for the server it was saved with", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "pad-config-"));
+    try {
+      mkdirSync(join(dir, "scratchpad"));
+      const keep = (file: object) =>
+        writeFileSync(join(dir, "scratchpad", "config.json"), JSON.stringify(file));
+      const tokenWith = async (vars: Record<string, string>) =>
+        Option.getOrNull(
+          Option.map((await load({ XDG_CONFIG_HOME: dir, ...vars })).token, Redacted.value),
+        );
+      keep({ url: "https://pad.example/", token: "saved" });
+      expect(await tokenWith({ PAD_URL: "https://elsewhere.example" })).toBeNull();
+      expect(await tokenWith({ PAD_URL: "https://pad.example" })).toBe("saved");
+      expect(await tokenWith({ PAD_URL: "https://elsewhere.example", PAD_TOKEN: "t" })).toBe("t");
+
+      // A file that names no server is the local one's.
+      keep({ token: "local" });
+      expect(await tokenWith({})).toBe("local");
+      expect(await tokenWith({ PAD_URL: "https://elsewhere.example" })).toBeNull();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test("PAD_TOKEN_FILE and an agent's own file are read in place of pad login's", async () => {
     const dir = mkdtempSync(join(tmpdir(), "pad-config-"));
     try {

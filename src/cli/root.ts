@@ -4,9 +4,11 @@ import * as Command from "effect/cli/Command";
 import * as Config from "effect/Config";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 
 import { agent, json, model } from "@/cli/flags";
 import { ApiError } from "@/client/client";
+import { ClientConfig } from "@/config/client";
 import { optional } from "@/config/env";
 
 // Who `pad` writes as when its sign-in isn't an agent's: PAD_AUTHOR, else the human.
@@ -23,12 +25,28 @@ export const pad = Command.make("pad").pipe(
 Import keeps ids, authors, dates and history, so re-importing skips notes that exist and changes nothing.
 Search operators: pad ls '#launch' author:agent seo (author: human, agent, or a name); '#status:*' any value of a prefix, '#a|#b' either tag, '#amount<0' or '#due<=7d' compares a property, '#abs(amount)>=100' its magnitude (quote it: < and > are the shell's), '#date:this-month' a range of dates, in:<page id> or 'in:"Page title"' under a page, and a leading - excludes, after -- so it isn't read as a flag: pad ls -- -#log -author:human
 client:mcp and caller:claude-code find what was written through a client or by a program.
-An agent's own sign-in (made by \`bun run setup --agent <name>\`): --agent <name>, or PAD_AGENT=<name> in its shell. An agent may say which model it is: --model <id> on a change, or PAD_MODEL.
+An agent's own sign-in (made by \`pad agent add <name>\`): --agent <name>, or PAD_AGENT=<name> in its shell. An agent may say which model it is: --model <id> on a change, or PAD_MODEL.
 Env (overrides \`pad login\`): PAD_URL, PAD_TOKEN, PAD_AUTHOR. PAD_NO_UPDATE_CHECK=1 turns off the daily look for a newer release.`,
   ),
 );
 
 export const usage = (message: string) => new ApiError({ status: 400, message });
+
+/**
+ * Refuses a command that is the person's alone in an agent's shell. `pad login` writes the file the
+ * sign-in is read from: under an agent's it would hand the agent the person's access, and `logout`
+ * would take the agent's away; an agent that could set itself up could widen its own sign-in.
+ */
+export const notAnAgents = (command: string) =>
+  Effect.flatMap(ClientConfig, ({ profile }) =>
+    Option.match(profile, {
+      onNone: () => Effect.void,
+      onSome: ({ name }) =>
+        usage(
+          `${command} is for you and your own sign-in, and this is the agent ${name}'s: run it without --agent and PAD_AGENT. An agent's is made by \`pad agent add ${name}\`.`,
+        ),
+    }),
+  );
 
 /** API errors become one line on stderr (or a JSON error with --json) and exit status 1. */
 export const reported = <A, E, R>(effect: Effect.Effect<A, E | ApiError, R>) =>

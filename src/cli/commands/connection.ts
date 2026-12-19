@@ -9,25 +9,12 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 
 import { browserLogin } from "@/cli/browser-login";
-import { Author, chomp, out, readText, reported, usage } from "@/cli/root";
+import { Author, chomp, notAnAgents, out, readText, reported, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
 import { NoOAuth, revoke } from "@/client/oauth";
 import { type ClientFile, ClientConfig, readClientFile, writeClientFile } from "@/config/client";
 import type { StoredOAuth } from "@/shared/oauth";
 import { openCommand } from "@/shared/platform";
-
-// `pad login` writes the file the sign-in is read from: under an agent's it would hand the agent the
-// person's access, and `logout` would take the agent's away.
-const notAnAgents = (command: string) =>
-  Effect.flatMap(ClientConfig, ({ profile }) =>
-    Option.match(profile, {
-      onNone: () => Effect.void,
-      onSome: ({ name }) =>
-        usage(
-          `${command} is for your own sign-in, and this is the agent ${name}'s: run it without --agent and PAD_AGENT. An agent's is made by \`bun run setup --agent ${name}\`.`,
-        ),
-    }),
-  );
 
 export const status = Command.make(
   "status",
