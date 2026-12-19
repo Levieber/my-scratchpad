@@ -223,15 +223,33 @@ describe("the MCP endpoint", () => {
     expect((await postMcp({ authorization: `Bearer ${access}` })).status).toBe(401);
   });
 
-  test("the scopes the person approved bound the tools", async () => {
+  test("the scopes the person approved bound every tool, reads and writes alike", async () => {
+    const owner = await connectWith(await connectorToken("Owner"));
     const reader = await connectWith(await connectorToken("Reader", "notes:read:self"));
     try {
-      const result = (await reader.callTool({
-        name: "scratchpad_create",
-        arguments: { body: "# Not allowed" },
-      })) as { isError?: boolean };
-      expect(result.isError).toBe(true);
+      const { id } = await createNote(owner, "# Held by the owner");
+      const call = async (name: string, args: Record<string, unknown>) =>
+        ((await reader.callTool({ name, arguments: args })) as { isError?: boolean }).isError ??
+        false;
+      // What the token's scope covers works...
+      expect(await call("scratchpad_search", { query: "owner" })).toBe(false);
+      expect(await call("scratchpad_get", { id })).toBe(false);
+      // ...and nothing else does, through any tool: each is refused by the API, not by the tool.
+      for (const [name, args] of [
+        ["scratchpad_create", { body: "# Not allowed" }],
+        ["scratchpad_update", { id, body: "# Changed" }],
+        ["scratchpad_delete", { id }],
+        ["scratchpad_pin", { id }],
+        ["scratchpad_share", { id }],
+        ["scratchpad_trash", {}],
+        ["scratchpad_views", {}],
+        ["scratchpad_activity", {}],
+      ] as const)
+        expect([name, await call(name, args)]).toEqual([name, true]);
+      const kept = await owner.callTool({ name: "scratchpad_get", arguments: { id } });
+      expect(JSON.stringify(kept)).toContain("Held by the owner");
     } finally {
+      await owner.close();
       await reader.close();
     }
   });
