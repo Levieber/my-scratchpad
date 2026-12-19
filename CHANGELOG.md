@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.2](https://github.com/Levieber/my-scratchpad/compare/v0.8.1...v0.8.2) (2026-12-19)
+
+
+### Bug Fixes
+
+* **agents:** remove progress log note instruction ([#331](https://github.com/Levieber/my-scratchpad/issues/331)) ([efc95a3](https://github.com/Levieber/my-scratchpad/commit/efc95a34a4f94de8b9bb8e7c9af60bd636f905c4))
+
 ## [0.8.1](https://github.com/Levieber/my-scratchpad/compare/v0.8.0...v0.8.1) (2026-12-19)
 
 
