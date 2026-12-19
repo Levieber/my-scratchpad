@@ -57,7 +57,8 @@ The repo declares its Railway service in `.railway/railway.ts`. Before applying 
 ## Connect your clients
 
 ```sh
-pad login https://pad.example.com <token>    # CLI and MCP server use it from now on
+pad login https://pad.example.com            # approve in the browser; CLI and MCP server use it from now on
+# over SSH, with no browser: echo "$TOKEN" | pad login https://pad.example.com --token-stdin
 bun run setup --agent claude-code            # optional: wire up a coding agent (see agents.md)
 ```
 
@@ -75,7 +76,7 @@ Do this if the token may have leaked, and once after upgrading from a version wh
 
 1. Make a new one: `openssl rand -hex 32`.
 2. Set it as `PAD_TOKEN` where the server runs (on Railway, the service's variables) and restart or redeploy. Every browser is signed out. Connectors approved over MCP are too, unless `PAD_OAUTH_SECRET` is set.
-3. Run `pad login <url> <new token>` on each machine, and update any script, app or MCP configuration that has the old one.
+3. Run `pad login <url>` again on each machine (a changed `PAD_TOKEN` ends every browser sign-in and every app signed in with OAuth, and signs `pad` out), and update any script, app or MCP configuration that has the old one.
 4. Sign each browser in again.
 
 ## Back up, or move to another server

@@ -73,7 +73,7 @@ The executable doesn't follow the source: **after changing or pulling code, run 
 
 Claude on the web, desktop and phone, and other hosted clients, reach the scratchpad over HTTP instead: the same tools, see [remote-mcp.md](remote-mcp.md).
 
-The MCP server and CLI read the same client config, so `pad login <url> <token>` switches both between the local server and Railway with no reinstall.
+The MCP server and CLI read the same client config, so `pad login <url>` switches both between the local server and Railway with no reinstall.
 
 `pad` writes as `PAD_AUTHOR`, else `human`: the adapters set it where the agent has a setting for its shell's environment. An install from before `bun run setup` relied on Claude Code's `CLAUDECODE` instead, which `pad` no longer reads: re-run `bun run setup --agent claude-code` after pulling, or Claude Code's `pad` writes show as yours.
 

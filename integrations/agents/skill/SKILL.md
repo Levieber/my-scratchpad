@@ -33,4 +33,4 @@ MCP writes are recorded under the name your client gives itself, normalized (`cl
 
 ## If the server is unreachable
 
-Tell the user and suggest `pad status`; locally it runs as `systemctl --user start scratchpad`, and a deployed instance is selected with `pad login <url> <token>`.
+Tell the user and suggest `pad status`; locally it runs as `systemctl --user start scratchpad`, and a deployed instance is selected with `pad login <url>`.

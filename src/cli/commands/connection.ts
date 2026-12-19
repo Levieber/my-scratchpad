@@ -1,16 +1,19 @@
 // Which server `pad` talks to, and running one.
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { rmSync } from "node:fs";
 
 import * as Argument from "effect/cli/Argument";
 import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 
-import { Author, out, reported, usage } from "@/cli/root";
+import { browserLogin } from "@/cli/browser-login";
+import { Author, chomp, out, readText, reported, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
-import { ClientConfig } from "@/config/client";
+import { NoOAuth, revoke } from "@/client/oauth";
+import { type ClientFile, ClientConfig, readClientFile, writeClientFile } from "@/config/client";
+import type { StoredOAuth } from "@/shared/oauth";
 import { openCommand } from "@/shared/platform";
 
 export const status = Command.make(
@@ -23,61 +26,125 @@ export const status = Command.make(
     const ok = Option.isSome(health);
     const version = Option.getOrUndefined(health)?.version ?? null;
     const token = Option.isSome(config.token);
+    const auth = Option.isSome(config.oauth) ? "browser" : token ? "token" : "none";
     const info = {
       url: config.url,
       reachable: ok,
       version,
       token,
+      auth,
       author: who,
       config: config.path,
     };
     yield* out(
       info,
       () =>
-        `${config.url}  ${ok ? "reachable" : "UNREACHABLE"}${version ? ` (${version})` : ""}${token ? " (token set)" : ""}  as ${who}`,
+        `${config.url}  ${ok ? "reachable" : "UNREACHABLE"}${version ? ` (${version})` : ""}${token ? " (token set)" : auth === "browser" ? " (signed in with the browser)" : ""}  as ${who}`,
     );
   }, reported),
 ).pipe(Command.withDescription("Show which server is in use"));
 
 export const login = Command.make(
   "login",
-  { url: Argument.String("url"), token: Argument.String("token").pipe(Argument.optional) },
+  {
+    url: Argument.String("url"),
+    tokenStdin: Flag.Boolean("token-stdin").pipe(
+      Flag.withDescription(
+        "Read an access token from stdin instead of signing in through the browser (SSH, scripts)",
+      ),
+      Flag.withDefault(false),
+    ),
+  },
   Effect.fn(function* (a) {
     const url = a.url.replace(/\/$/, "");
-    const token = Option.filter(
-      Option.orElse(a.token, () =>
-        Option.fromNullishOr(process.stdin.isTTY ? prompt("Token (blank for none):") : undefined),
-      ),
-      (t) => t !== "",
-    );
+    const { path } = yield* ClientConfig;
     // Checked through the API itself: a notes request is the first thing that needs the token.
-    yield* Effect.flatMap(Effect.service(Client), (c) => c.list({ limit: 1 })).pipe(
-      Effect.provide(
-        Client.layerWith({ url, author: "human", token: Option.map(token, Redacted.make) }),
+    const check = (token: Option.Option<Redacted.Redacted>) =>
+      Effect.flatMap(Effect.service(Client), (c) => c.list({ limit: 1 })).pipe(
+        Effect.provide(Client.layerWith({ url, author: "human", token })),
+        Effect.mapError((e) =>
+          e.status === 0
+            ? new ApiError({ status: 0, message: `Cannot reach ${url}` })
+            : e.status === 401
+              ? new ApiError({
+                  status: 401,
+                  message: Option.isSome(token)
+                    ? "Server rejected the token."
+                    : `${url} needs a sign-in and offers none through the browser: pad login ${url} --token-stdin`,
+                })
+              : e,
+        ),
+      );
+    const save = (file: ClientFile) => Effect.sync(() => writeClientFile(path, file));
+    const saved = (how: string) =>
+      out({ url, saved: path }, () => `Now using ${url}${how} (saved to ${path})`);
+
+    if (a.tokenStdin) {
+      const token = yield* Effect.map(readText(), chomp);
+      if (token === "") return yield* usage("--token-stdin needs the token on stdin.");
+      yield* check(Option.some(Redacted.make(token)));
+      yield* save({ url, token });
+      return yield* saved("");
+    }
+
+    const signedIn = yield* Effect.tryPromise({
+      try: () =>
+        browserLogin(url, (address) => {
+          process.stderr.write(
+            `Approve pad in your browser. If it doesn't open, visit:\n${address}\n(No browser here? Use: pad login ${url} --token-stdin)\n`,
+          );
+          try {
+            Bun.spawn(openCommand(process.platform, address), {
+              stdout: "ignore",
+              stderr: "ignore",
+            }).unref();
+          } catch {
+            // The address above is how to go on.
+          }
+        }),
+      catch: (e) => e,
+    }).pipe(
+      Effect.map(Option.some),
+      // A server that asks for no token has no sign-in: nothing to approve, so it is used as it is.
+      Effect.catchIf(
+        (e) => e instanceof NoOAuth,
+        () => Effect.as(check(Option.none()), Option.none<StoredOAuth>()),
       ),
       Effect.mapError((e) =>
-        e.status === 0
-          ? new ApiError({ status: 0, message: `Cannot reach ${url}` })
-          : e.status === 401
-            ? new ApiError({ status: 401, message: "Server rejected the token." })
-            : e,
+        e instanceof ApiError
+          ? e
+          : usage(e instanceof Error ? e.message : "The browser sign-in failed."),
       ),
     );
-    const { path } = yield* ClientConfig;
-    yield* Effect.sync(() => {
-      mkdirSync(dirname(path), { recursive: true });
-      const saved = { url, token: Option.getOrUndefined(token) };
-      writeFileSync(path, JSON.stringify(saved, null, 2) + "\n", { mode: 0o600 });
-    });
-    yield* out({ url, saved: path }, () => `Now using ${url} (saved to ${path})`);
+    if (Option.isNone(signedIn)) {
+      yield* save({ url });
+      return yield* saved(" (it asks for no token)");
+    }
+    // Signing in again replaces the old sign-in, which the server should not go on holding.
+    const before = yield* readClientFile(path);
+    if (before.oauth && before.url?.replace(/\/$/, "") === url)
+      yield* Effect.promise(() => revoke(url, before.oauth!));
+    yield* save({ url, oauth: signedIn.value });
+    return yield* saved(", signed in with your browser");
   }, reported),
-).pipe(Command.withDescription("Point CLI/MCP at a server (e.g. Railway)"));
+).pipe(
+  Command.withDescription(
+    "Sign in to a server (e.g. Railway) through the browser; --token-stdin for SSH and scripts",
+  ),
+);
 
 export const logout = Command.make(
   "logout",
   {},
   Effect.fn(function* () {
     const { path } = yield* ClientConfig;
+    // The server forgets the grant too, so a copy of the file is no way back in. The file's own
+    // sign-in and server, whatever PAD_TOKEN or PAD_URL say for this run.
+    const file = yield* readClientFile(path);
+    if (file.oauth && file.url) {
+      const { oauth, url } = file;
+      yield* Effect.promise(() => revoke(url.replace(/\/$/, ""), oauth));
+    }
     yield* Effect.sync(() => rmSync(path, { force: true }));
     yield* out({ removed: path }, () => "Back to the local server.");
   }, reported),

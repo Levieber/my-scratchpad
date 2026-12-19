@@ -130,6 +130,37 @@ describe("client config", () => {
     }
   });
 
+  test("a browser sign-in is what authenticates only when no token is given", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "pad-config-"));
+    try {
+      mkdirSync(join(dir, "scratchpad"));
+      const oauth = {
+        client_id: "pad_c",
+        access_token: "padat_a",
+        refresh_token: "padrt_r",
+        expires_at: 1,
+      };
+      writeFileSync(
+        join(dir, "scratchpad", "config.json"),
+        JSON.stringify({ url: "https://pad.example", oauth }),
+      );
+      const signedIn = await load({ XDG_CONFIG_HOME: dir });
+      expect(Option.getOrNull(signedIn.oauth)).toEqual(oauth);
+      expect(Option.isNone(signedIn.token)).toBe(true);
+
+      // Another server than the one that issued it is never handed it.
+      const elsewhere = await load({ XDG_CONFIG_HOME: dir, PAD_URL: "https://evil.example" });
+      expect(Option.isNone(elsewhere.oauth)).toBe(true);
+      expect(Option.isNone(elsewhere.token)).toBe(true);
+
+      const withToken = await load({ XDG_CONFIG_HOME: dir, PAD_TOKEN: "t" });
+      expect(Option.isNone(withToken.oauth)).toBe(true);
+      expect(Option.map(withToken.token, Redacted.value)).toEqual(Option.some("t"));
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  });
+
   test("without a login, the local server on the configured port", async () => {
     const config = await load({ XDG_CONFIG_HOME: "/nonexistent", PAD_PORT: "7000" });
     expect(config.url).toBe("http://127.0.0.1:7000");

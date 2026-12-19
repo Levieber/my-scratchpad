@@ -107,3 +107,12 @@ export type AuthorizationRequest = {
   /** The name its writes carry when it doesn't write as the person. */
   author: string;
 };
+
+/** What `pad login` keeps of a sign-in: enough to call the API and to replace the tokens. */
+export type StoredOAuth = {
+  client_id: string;
+  access_token: string;
+  refresh_token: string;
+  /** Epoch milliseconds the access token stops working. */
+  expires_at: number;
+};

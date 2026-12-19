@@ -45,6 +45,8 @@ import type { Edit } from "@/shared/replace";
 import type { Trash } from "@/shared/trash";
 import { ifMatchHeader } from "@/shared/versions";
 
+import { renewSignIn } from "./oauth-file";
+
 /** `GET /api/notes` parameters. `q` may carry `author:x` and `#tag` operators. */
 export type ListParams = {
   q?: string | undefined;
@@ -166,13 +168,20 @@ const make = Effect.fnUntraced(function* ({
   url,
   author,
   token,
+  renew,
   timeout,
 }: {
   url: string;
   author: string;
   token: Option.Option<Redacted.Redacted>;
+  /**
+   * For a browser sign-in, whose access token lasts an hour: new tokens when the server refuses
+   * these, or none when the sign-in is over. The request is then sent once more.
+   */
+  renew?: (() => Promise<Option.Option<Redacted.Redacted>>) | undefined;
   timeout?: Duration.Input | undefined;
 }) {
+  let bearer = token;
   const http = yield* HttpClient.HttpClient;
   const unreachable = new ApiError({
     status: 0,
@@ -196,14 +205,36 @@ const make = Effect.fnUntraced(function* ({
         ? ""
         : " The change may or may not have been made: check before repeating it.";
     return Effect.gen(function* () {
-      let request = HttpClientRequest.make(method)(url + path).pipe(
-        HttpClientRequest.setHeaders(headers),
-        HttpClientRequest.setHeader("x-pad-author", (yield* WritingAs) ?? author),
-      );
-      if (Option.isSome(token))
-        request = HttpClientRequest.bearerToken(request, Redacted.value(token.value));
-      if (body !== undefined) request = HttpClientRequest.bodyJsonUnsafe(request, body);
-      const res = yield* Effect.mapError(http.execute(request), () => unreachable);
+      const writer = (yield* WritingAs) ?? author;
+      const send = (with_: Option.Option<Redacted.Redacted>) => {
+        let request = HttpClientRequest.make(method)(url + path).pipe(
+          HttpClientRequest.setHeaders(headers),
+          HttpClientRequest.setHeader("x-pad-author", writer),
+        );
+        if (Option.isSome(with_))
+          request = HttpClientRequest.bearerToken(request, Redacted.value(with_.value));
+        if (body !== undefined) request = HttpClientRequest.bodyJsonUnsafe(request, body);
+        return Effect.mapError(http.execute(request), () => unreachable);
+      };
+      let res = yield* send(bearer);
+      if (res.status === 401 && renew) {
+        const next = yield* Effect.tryPromise({
+          try: renew,
+          catch: (error) =>
+            new ApiError({
+              status: 0,
+              message: `Couldn't renew the sign-in (${error instanceof Error ? error.message : "failed"}): try again.`,
+            }),
+        });
+        if (Option.isNone(next))
+          return yield* new ApiError({
+            status: 401,
+            message: "Signed out: run `pad login <url>` to sign in again.",
+            code: "unauthorized",
+          });
+        bearer = next;
+        res = yield* send(next);
+      }
       if (res.status === 204) return undefined as T;
       const data: unknown = yield* res.json.pipe(Effect.orElseSucceed(() => ({})));
       if (res.status >= 400) {
@@ -384,6 +415,7 @@ export class Client extends Context.Service<Client, Effect.Success<ReturnType<ty
     url: string;
     author: string;
     token?: Option.Option<Redacted.Redacted>;
+    renew?: () => Promise<Option.Option<Redacted.Redacted>>;
     /** In place of each request's own limit. */
     timeout?: Duration.Input;
   }) =>
@@ -396,8 +428,23 @@ export class Client extends Context.Service<Client, Effect.Success<ReturnType<ty
     Layer.effect(
       Client,
       Effect.gen(function* () {
-        const { url, token } = yield* ClientConfig;
-        return yield* make({ url, author, token });
+        const { url, token, oauth, path } = yield* ClientConfig;
+        if (Option.isNone(oauth)) return yield* make({ url, author, token });
+        // A browser sign-in: its access token is replaced when the server refuses it, from the
+        // refresh token, which is whatever the file holds at that moment.
+        let held = oauth.value.refresh_token;
+        const renew = async () => {
+          const next = await renewSignIn(path, url, held);
+          if (!next) return Option.none<Redacted.Redacted>();
+          held = next.refresh_token;
+          return Option.some(Redacted.make(next.access_token));
+        };
+        return yield* make({
+          url,
+          author,
+          token: Option.some(Redacted.make(oauth.value.access_token)),
+          renew,
+        });
       }),
     ).pipe(Layer.provide([ClientConfig.layer, FetchHttpClient.layer]));
 }
