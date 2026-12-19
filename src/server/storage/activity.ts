@@ -12,15 +12,23 @@ import type {
 } from "@/shared/activity";
 import { SERVER_AUTHOR } from "@/shared/activity";
 import {
+  authorNames,
+  type Origin,
+  ORIGIN_PARTS,
+  originOf,
+  type OriginQuery,
+} from "@/shared/author";
+import {
   ActivityDetail as ActivityDetailSchema,
   ActivityEntry as ActivityEntrySchema,
   ViewSnapshot as ViewSnapshotSchema,
 } from "@/shared/domain";
 
 import { ActivityNotFound } from "./errors";
+import { WritingFrom } from "./origin";
 import { nowIso, run } from "./sql";
 
-export type ActivityQuery = {
+export type ActivityQuery = Pick<OriginQuery, keyof Origin> & {
   /** `human`, `agent` (anyone else), or an author's name. */
   author?: string | undefined;
   /** ISO date-time; entries at or after this time. */
@@ -40,6 +48,8 @@ export type NewActivity = {
   target: string;
   detail?: ActivityDetail | null;
   reviewed_at?: string | null;
+  /** As an archive recorded it; left out, that of the request being answered. */
+  origin?: Origin;
 };
 
 const StoredDetail = Schema.NullOr(Schema.fromJsonString(ActivityDetailSchema));
@@ -77,15 +87,21 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
     target,
     detail = null,
     reviewed_at = null,
+    origin,
   }: NewActivity) =>
-    sql`INSERT INTO activity ${sql.insert({
-      created_at,
-      author,
-      action,
-      target,
-      detail: serializeDetail(detail),
-      reviewed_at,
-    })}`.pipe(Effect.asVoid);
+    Effect.flatMap(
+      WritingFrom,
+      (from) =>
+        sql`INSERT INTO activity ${sql.insert({
+          created_at,
+          author,
+          ...(origin ?? from),
+          action,
+          target,
+          detail: serializeDetail(detail),
+          reviewed_at,
+        })}`,
+    ).pipe(Effect.asVoid);
 
   const findByRevision = (target: string, revisionId: number) =>
     Effect.flatMap(
@@ -96,8 +112,8 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
     );
 
   /**
-   * Keeps folded edits (same author within the revision window) as one activity entry, matching
-   * `note_revisions`. If the revision predates the activity log, starts an entry for it.
+   * Keeps folded edits (same author and origin within the revision window) as one activity entry,
+   * matching `note_revisions`. If the revision predates the activity log, starts an entry for it.
    */
   const foldRevision = Effect.fnUntraced(function* (
     target: string,
@@ -173,14 +189,17 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
     }
   });
 
-  const filterOf = ({ author, since, target, reviewed }: ActivityQuery) => {
+  const filterOf = ({ author, since, target, reviewed, ...origin }: ActivityQuery) => {
     const where = [];
     if (author)
       where.push(
         author.toLowerCase() === "agent"
           ? sql`author NOT IN ('human', ${SERVER_AUTHOR})`
-          : sql`lower(author) = ${author.toLowerCase()}`,
+          : sql`lower(author) IN ${sql.in(authorNames(author))}`,
       );
+    for (const part of ORIGIN_PARTS)
+      if (origin[part])
+        where.push(sql`${sql.literal(`lower(${part})`)} = ${origin[part].toLowerCase()}`);
     if (since) where.push(sql`created_at >= ${since}`);
     if (target) where.push(sql`target = ${target}`);
     if (reviewed !== undefined)
@@ -293,6 +312,7 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
         let skipped = 0;
         for (const entry of entries) {
           const detailJson = serializeDetail(entry.detail);
+          const { client, caller, model } = originOf(entry.origin ?? {});
           const existing = yield* sql`
             SELECT 1 FROM activity
             WHERE created_at = ${entry.created_at}
@@ -300,6 +320,9 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
               AND action = ${entry.action}
               AND target = ${entry.target}
               AND detail IS ${detailJson}
+              AND client IS ${client}
+              AND caller IS ${caller}
+              AND model IS ${model}
             LIMIT 1`;
           if (existing.length) skipped++;
           else {

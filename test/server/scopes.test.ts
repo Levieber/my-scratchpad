@@ -87,7 +87,13 @@ describe("a credential with an author", () => {
   test("writes as it, whatever X-Pad-Author says", async () => {
     await Effect.runPromise(
       Effect.provideService(
-        run({ scopes: "all", author: "claude-code" }, "notes:read:self"),
+        run(
+          {
+            scopes: "all",
+            writes: { author: "claude-code", client: "pad", caller: null, model: null },
+          },
+          "notes:read:self",
+        ),
         HttpServerRequest.HttpServerRequest,
         req,
       ),
@@ -97,7 +103,12 @@ describe("a credential with an author", () => {
 
   test("without the scope it is 403 naming the scope", async () => {
     const refused = await Effect.runPromise(
-      Effect.flip(run({ scopes: new Set(), author: "x" }, "backups:read:all")),
+      Effect.flip(
+        run(
+          { scopes: new Set(), writes: { author: "x", client: null, caller: null, model: null } },
+          "backups:read:all",
+        ),
+      ),
     );
     expect([refused.status, refused.code]).toEqual([403, "forbidden"]);
     expect(refused.message).toContain("backups:read:all");

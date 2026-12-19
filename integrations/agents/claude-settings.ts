@@ -1,5 +1,6 @@
 // The part of ~/.claude/settings.json the installer owns: our permissions, added and removed
 // without touching anything else there. Pure, so it can be tested without a real HOME.
+import { LISTS, READS, TOOLS } from "./allowed";
 import type { JsonOp } from "./formats";
 
 type Hook = { type: string; command: string; timeout?: number };
@@ -10,36 +11,9 @@ export type Settings = {
 };
 
 export const ALLOW = [
-  ...[
-    "search",
-    "get",
-    "links",
-    "create",
-    "append",
-    "update",
-    "replace",
-    "history",
-    "revision",
-    "diff",
-    "tags",
-    "pins",
-    "views",
-    "share_preview",
-    "shares",
-    "trash",
-  ].map((t) => `mcp__scratchpad__scratchpad_${t}`),
-  ...[
-    "pad ls:*",
-    "pad show:*",
-    "pad links:*",
-    "pad history:*",
-    "pad diff:*",
-    "pad tags",
-    "pad pins",
-    "pad shares",
-    "pad trash",
-    "pad status",
-  ].map((c) => `Bash(${c})`),
+  ...TOOLS.map((t) => `mcp__scratchpad__${t}`),
+  ...READS.map((c) => `Bash(pad ${c}:*)`),
+  ...LISTS.map((c) => `Bash(pad ${c})`),
 ];
 
 // Permissions earlier installs added for the agent hooks, which are gone: removed on every run.

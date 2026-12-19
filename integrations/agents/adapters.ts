@@ -1,10 +1,12 @@
 // The coding agents `bun run setup --agent <name>` knows: where each keeps its MCP servers, skills,
 // global instructions and shell environment, as its own documentation says (docs/agents.md links
 // each source). Supporting another agent is another entry here; the formats are formats.ts's.
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { ALLOW, ASK } from "./antigravity-settings";
 import { ALLOW_OP } from "./claude-settings";
-import { type Edit, jsonAt, jsonEdit, markdownBlock, tomlIn } from "./formats";
+import { type Edit, inList, jsonAt, jsonEdit, markdownBlock, retiredAt, tomlIn } from "./formats";
 
 /** How the agent starts the stdio server: `bun src/mcp.ts`. */
 export type Server = { command: string; args: readonly string[] };
@@ -26,9 +28,19 @@ type Where = (at: Pick<Context, "home" | "env">) => string;
 export type Adapter = {
   name: string;
   /**
-   * What it puts in its files: the MCP server `scratchpad` (with no PAD_AUTHOR: the client's own
-   * name is the author), the instructions block, PAD_AUTHOR for `pad` in its shell where it has a
-   * setting for that, and its allowlist where it has one (elsewhere it asks before each tool).
+   * What its sign-in asks to write as, and the program it is: one author may have several programs
+   * (a coding agent and the same maker's chat app), told apart by the caller.
+   */
+  writes: { author: string; caller: string };
+  /**
+   * Whether its shell can be given PAD_AGENT, which makes `pad` there use the agent's own sign-in;
+   * elsewhere the instructions name it as one that runs `pad --agent <name>`.
+   */
+  hasShellEnv: boolean;
+  /**
+   * What it puts in its files: the MCP server `scratchpad` (which its arguments tell whose sign-in
+   * to use), the instructions block, PAD_AGENT for its shell where it has a setting for that, and
+   * its allowlist where it has one (elsewhere it asks before each tool).
    */
   edits: (ctx: Context) => Edit[];
   /** An agent that adds MCP servers with its own command rather than a file we edit. */
@@ -51,8 +63,11 @@ const under =
 export const ADAPTERS: readonly Adapter[] = [
   {
     name: "claude-code",
+    writes: { author: "claude", caller: "claude-code" },
+    hasShellEnv: true,
     edits: (ctx) => [
-      jsonAt(join(claude(ctx), "settings.json"), ["env", "PAD_AUTHOR"], "claude-code"),
+      jsonEdit(join(claude(ctx), "settings.json"), retiredAt(["env", "PAD_AUTHOR"], "claude-code")),
+      jsonAt(join(claude(ctx), "settings.json"), ["env", "PAD_AGENT"], "claude-code"),
       jsonEdit(join(claude(ctx), "settings.json"), ALLOW_OP),
       markdownBlock(join(claude(ctx), "CLAUDE.md"), ctx.instructions),
     ],
@@ -79,13 +94,15 @@ export const ADAPTERS: readonly Adapter[] = [
   },
   {
     name: "codex",
+    writes: { author: "codex", caller: "codex-cli" },
+    hasShellEnv: true,
     edits: (ctx) => [
       tomlIn(join(codex(ctx), "config.toml"), ["mcp_servers", "scratchpad"], {
         command: ctx.server.command,
         args: [...ctx.server.args],
       }),
       tomlIn(join(codex(ctx), "config.toml"), ["shell_environment_policy", "set"], {
-        PAD_AUTHOR: "codex",
+        PAD_AGENT: "codex",
       }),
       markdownBlock(join(codex(ctx), "AGENTS.md"), ctx.instructions),
     ],
@@ -93,6 +110,8 @@ export const ADAPTERS: readonly Adapter[] = [
   },
   {
     name: "opencode",
+    writes: { author: "opencode", caller: "opencode" },
+    hasShellEnv: false,
     edits: (ctx) => [
       jsonAt(join(opencode(ctx), "opencode.json"), ["mcp", "servers", "scratchpad"], {
         type: "local",
@@ -104,16 +123,44 @@ export const ADAPTERS: readonly Adapter[] = [
   },
   {
     name: "antigravity",
+    writes: { author: "antigravity", caller: "antigravity" },
+    hasShellEnv: false,
     edits: (ctx) => [
       jsonAt(join(antigravity(ctx), "config", "mcp_config.json"), ["mcpServers", "scratchpad"], {
         command: ctx.server.command,
         args: [...ctx.server.args],
       }),
+      // Read by its CLI; its app keeps its permissions in its own settings screen.
+      ...(
+        [
+          ["allow", ALLOW],
+          ["ask", ASK],
+        ] as const
+      ).map(([list, rules]) =>
+        jsonEdit(
+          join(antigravity(ctx), "antigravity-cli", "settings.json"),
+          inList(["permissions", list], rules),
+        ),
+      ),
       markdownBlock(join(antigravity(ctx), "GEMINI.md"), ctx.instructions),
     ],
     // Shared by its CLI and its app; ~/.gemini/skills is read by the CLI only.
     skills: under(antigravity, "config", "skills"),
   },
 ];
+
+/**
+ * The instructions block, the same for every agent: several may read one file (their own linked to
+ * a shared one), where a block written for the last one set up would have the others act as it.
+ */
+export const instructionsIn = (repo: string) =>
+  readFileSync(join(import.meta.dir, "instructions.md"), "utf8")
+    .replaceAll("<repo>", repo)
+    .replaceAll(
+      "<agents>",
+      ADAPTERS.filter((a) => !a.hasShellEnv)
+        .map((a) => `\`${a.name}\``)
+        .join(", "),
+    );
 
 export const adapterNamed = (name: string) => ADAPTERS.find((a) => a.name === name);

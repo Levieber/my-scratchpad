@@ -12,9 +12,11 @@ import * as Redacted from "effect/Redacted";
 
 import { CallerToken, Client } from "@/client/client";
 import { DEFAULT_OAUTH_REDIRECTS } from "@/config/oauth";
+import { MCP_PATH } from "@/shared/oauth";
 
+import { modelMiddleware } from "./author";
 import { Handlers } from "./handlers";
-import { bearerOf, MCP_PATH, makeResource } from "./resource";
+import { bearerOf, makeResource } from "./resource";
 import { serverOptions } from "./server";
 import { Notes } from "./tools";
 
@@ -54,9 +56,9 @@ export const mcpRoutes = ({
       : Effect.provideService(effect, CallerToken, Option.some(Redacted.make(token)));
   }).layer;
   const mcp = McpServer.toolkit(Notes).pipe(
-    Layer.provide([Handlers, callerToken]),
+    Layer.provide([Handlers, callerToken, modelMiddleware]),
     // No token of its own: every call names the connector's.
-    Layer.provide(Client.layerWith({ url: apiUrl, author: "agent" })),
+    Layer.provide(Client.layerWith({ url: apiUrl, author: "agent", client: "mcp" })),
     Layer.provide(
       McpServer.layerHttp({
         ...serverOptions({ url: publicUrl }),

@@ -43,6 +43,22 @@ const tool = <const Name extends string, Fields extends Schema.Struct.Fields>(
     failure: ApiError,
   });
 
+/** A tool that changes something, which may say the model making the change (author.ts reads it). */
+const change = <const Name extends string, Fields extends Schema.Struct.Fields>(
+  name: Name,
+  description: string,
+  fields: Fields,
+) =>
+  tool(name, description, {
+    ...fields,
+    model: Schema.optional(
+      described(
+        Schema.String,
+        "The id of the model you are (`claude-opus-5-5`), recorded with the change; leave it out if you don't know",
+      ),
+    ),
+  });
+
 const tz = Schema.optional(
   described(
     Schema.String,
@@ -60,12 +76,29 @@ const inputParam = described(
   "Values the formulas read, `name=value` (`usd_brl=5.40`, `limit=usd 10`, `due=2026-12-31`), as a note's `pad-input` blocks hold them",
 );
 
+/** Where a write came from, as a search and the activity log filter by it. */
+const originFilters = {
+  client: Schema.optional(
+    described(
+      Schema.String,
+      "Only what was written through this client: pwa, pad, mcp, or a connected app's name",
+    ),
+  ),
+  caller: Schema.optional(
+    described(Schema.String, "Only what was written by this program, such as claude-code"),
+  ),
+  model: Schema.optional(
+    described(Schema.String, "Only what this model wrote, such as claude-opus-5-5"),
+  ),
+};
+
 /** What narrows a search besides its words: scratchpad_search's and scratchpad_count's. */
 const searchFilters = {
   tags: Schema.optional(described(Schema.Array(Schema.String), "Notes must carry all of these")),
   author: Schema.optional(
     described(Schema.String, "human, agent (anyone who isn't the human), or an author's name"),
   ),
+  ...originFilters,
   parent: Schema.optional(
     described(Schema.String, "Only the notes under this page's id; none for those at the top"),
   ),
@@ -94,7 +127,7 @@ const Search = tool(
     query: Schema.optional(
       described(
         Schema.String,
-        "Full-text search terms; omit to list recent notes. Also takes `author:agent` and `#tag` operators, `#status:*` (any value of a tag prefix), `#a|#b` (either tag), property comparisons `#amount<0`, `#pages>=300`, `#due<2026-12-20`, `#amount<brl-100`, `#due<today`, `#due<=7d` (within a week), magnitude `#abs(amount)>=100` / `#abs(amount)=20` and ranges `#date:this-week` / `this-month` / `last-month` / `this-year`, `in:<page id or title>` (under a page, at any depth) and a leading `-` to exclude (`-#log`, `-author:human`)",
+        "Full-text search terms; omit to list recent notes. Also takes `author:agent`, `client:mcp`, `caller:claude-code`, `model:claude-opus-5-5` and `#tag` operators, `#status:*` (any value of a tag prefix), `#a|#b` (either tag), property comparisons `#amount<0`, `#pages>=300`, `#due<2026-12-20`, `#amount<brl-100`, `#due<today`, `#due<=7d` (within a week), magnitude `#abs(amount)>=100` / `#abs(amount)=20` and ranges `#date:this-week` / `this-month` / `last-month` / `this-year`, `in:<page id or title>` (under a page, at any depth) and a leading `-` to exclude (`-#log`, `-author:human`)",
       ),
     ),
     ...searchFilters,
@@ -171,7 +204,7 @@ const Links = tool(
   .annotate(Tool.Title, "Note links")
   .annotate(Tool.Readonly, true);
 
-const Create = tool(
+const Create = change(
   "scratchpad_create",
   "Create a scratchpad note (markdown). Title defaults to the body's first line. A [[Title]] link in the body is stored as [[id|Title]], so it keeps pointing at that note after a rename. With `template` (a note tagged kind:template, as scratchpad_templates lists them) the note is made from it: its title, body and tags, with {{date}}, {{time}}, {{datetime}} and {{title}} filled in; a body or title given here replaces the template's, tags join them.",
   {
@@ -204,13 +237,13 @@ const ifMatch = Schema.optional(
   ),
 );
 
-const Append = tool(
+const Append = change(
   "scratchpad_append",
   "Append text to an existing note on a new line. Prefer this for logs, journals and running lists. [[Title]] links in the text are stored as [[id|Title]].",
   { id, text: Schema.String, if_match: ifMatch },
 ).annotate(Tool.Title, "Append to note");
 
-const Update = tool(
+const Update = change(
   "scratchpad_update",
   "Replace a note's title, body or tags, or move it under another page. Omitted fields are unchanged. To change a few lines of a long body, prefer scratchpad_replace.",
   {
@@ -231,7 +264,7 @@ const Update = tool(
   .annotate(Tool.Title, "Update note")
   .annotate(Tool.Idempotent, true);
 
-const Replace = tool(
+const Replace = change(
   "scratchpad_replace",
   "Change text inside a note's body without sending it whole: each edit replaces its exact old text (not a pattern) by new, in order, each on what the ones before left. All or none: if an old text isn't there, or is there more than once without replace_all, nothing changes and the error names the edit (edits[i]); add surrounding lines to old to make it unique.",
   {
@@ -251,7 +284,7 @@ const Replace = tool(
 
 const History = tool(
   "scratchpad_history",
-  "List a note's revisions, newest first: who changed it, when, and how many lines were added/removed. Use scratchpad_diff to see a change, scratchpad_revision to read one whole, or scratchpad_restore_revision to restore it.",
+  "List a note's revisions, newest first: who changed it and through what (`client`, `caller`, `model`, when known), when, and how many lines were added/removed. Use scratchpad_diff to see a change, scratchpad_revision to read one whole, or scratchpad_restore_revision to restore it.",
   { id, limit },
 )
   .annotate(Tool.Title, "Note history")
@@ -296,7 +329,7 @@ const Revision = tool(
   .annotate(Tool.Title, "Read revision")
   .annotate(Tool.Readonly, true);
 
-const RestoreRevision = tool(
+const RestoreRevision = change(
   "scratchpad_restore_revision",
   "Restore a note's title, body and tags to an earlier revision (keeps its page and records a new revision; history is never erased). Only do this when the user asks.",
   { id, rev, if_match: ifMatch },
@@ -321,11 +354,12 @@ const Diff = tool(
 
 const Activity = tool(
   "scratchpad_activity",
-  "List writes to the scratchpad (notes, views, shares, pins), newest first: who changed what, when, and whether the user has reviewed it. They come as sessions: one author's writes with no gap over 30 minutes. `limit` and `offset` count writes, so the last session may go on past them.",
+  "List writes to the scratchpad (notes, views, shares, pins), newest first: who changed what, through what (`client`, `caller`, `model`, when known), when, and whether the user has reviewed it. They come as sessions: one author's writes from one client, caller and model with no gap over 30 minutes. `limit` and `offset` count writes, so the last session may go on past them.",
   {
     author: Schema.optional(
       described(Schema.String, "human, agent (anyone who isn't the human), or an author's name"),
     ),
+    ...originFilters,
     since: Schema.optional(
       described(Schema.String, "ISO date-time; entries at or after this time"),
     ),
@@ -342,7 +376,7 @@ const Activity = tool(
   .annotate(Tool.Title, "Activity log")
   .annotate(Tool.Readonly, true);
 
-const Delete = tool(
+const Delete = change(
   "scratchpad_delete",
   `Delete a scratchpad note: it goes to Recently deleted, with its history, for ${TRASH_DAYS} days, where scratchpad_restore brings it back. Check scratchpad_links first, since deleting a note leaves any links to it missing. Only do this when the user asks.`,
   { id, if_match: ifMatch },
@@ -350,7 +384,7 @@ const Delete = tool(
   .annotate(Tool.Title, "Delete note")
   .annotate(Tool.Destructive, true);
 
-const Restore = tool(
+const Restore = change(
   "scratchpad_restore",
   "Bring a deleted note back from Recently deleted (scratchpad_trash lists it), as it was: history, pin and page.",
   { id },
@@ -389,7 +423,7 @@ const Pins = Tool.make("scratchpad_pins", {
   .annotate(Tool.Title, "Pinned notes")
   .annotate(Tool.Readonly, true);
 
-const Pin = tool(
+const Pin = change(
   "scratchpad_pin",
   `Pin a note to the user's home page (at most ${MAX_PINS}). Doesn't change the note's updated_at or history. Only do this when the user asks.`,
   { id },
@@ -397,7 +431,7 @@ const Pin = tool(
   .annotate(Tool.Title, "Pin note")
   .annotate(Tool.Idempotent, true);
 
-const Unpin = tool(
+const Unpin = change(
   "scratchpad_unpin",
   "Unpin a note from the user's home page. Only do this when the user asks.",
   { id },
@@ -413,7 +447,7 @@ const SharePreview = tool(
   .annotate(Tool.Title, "Preview share")
   .annotate(Tool.Readonly, true);
 
-const Share = tool(
+const Share = change(
   "scratchpad_share",
   "Make a public, read-only link to a note (the same link if it has one): anyone holding it can read the note as it is now, without the token, but not its tags, author or history. Check scratchpad_share_preview first when using `embeds` or `links`. Only do this when the user asks, and give them the `url`.",
   {
@@ -437,7 +471,7 @@ const Share = tool(
   .annotate(Tool.Idempotent, true)
   .annotate(Tool.OpenWorld, true);
 
-const Unshare = tool(
+const Unshare = change(
   "scratchpad_unshare",
   "Revoke a note's link, and the links it brought in with `embeds` or `links`. Only do this when the user asks.",
   { id },
@@ -478,7 +512,7 @@ const viewOptions = (how: string) =>
     ),
   );
 
-const SaveView = tool(
+const SaveView = change(
   "scratchpad_save_view",
   "Save a search as a named view in the user's app. Only do this when the user asks. A name another view has (one in Recently deleted too) is refused, never overwritten.",
   {
@@ -493,7 +527,7 @@ const SaveView = tool(
 
 const viewName = described(Schema.String, "The view's name, as scratchpad_views lists it");
 
-const UpdateView = tool(
+const UpdateView = change(
   "scratchpad_update_view",
   "Change a saved view, by its name: rename it, or change its query, layout or layout options. Only what is given changes. Only do this when the user asks.",
   {
@@ -514,7 +548,7 @@ const UpdateView = tool(
   },
 ).annotate(Tool.Title, "Update view");
 
-const DuplicateView = tool(
+const DuplicateView = change(
   "scratchpad_duplicate_view",
   "Save a view again, by its name: the same search, layout and options under another name. Only do this when the user asks.",
   {
@@ -528,7 +562,7 @@ const DuplicateView = tool(
   },
 ).annotate(Tool.Title, "Duplicate view");
 
-const DeleteView = tool(
+const DeleteView = change(
   "scratchpad_delete_view",
   `Delete a saved view: it goes to Recently deleted for ${TRASH_DAYS} days and keeps its name there; the notes it shows stay. Only do this when the user asks.`,
   { name: viewName },
@@ -536,7 +570,7 @@ const DeleteView = tool(
   .annotate(Tool.Title, "Delete view")
   .annotate(Tool.Destructive, true);
 
-const RestoreView = tool(
+const RestoreView = change(
   "scratchpad_restore_view",
   "Bring a deleted view back from Recently deleted, by its name, as it was.",
   { name: described(Schema.String, "The view's name, as scratchpad_trash lists it") },
@@ -551,7 +585,7 @@ const Components = Tool.make("scratchpad_components", {
   .annotate(Tool.Title, "Components")
   .annotate(Tool.Readonly, true);
 
-const SubmitForm = tool(
+const SubmitForm = change(
   "scratchpad_submit_form",
   "Fill in a note's `pad-form` block: each submission becomes a new note under the form's page, its number, money, date, choice and email answers as property tags and its text and long answers in the body (see scratchpad_components for pad-form). Answers is a map of field name to text; a wrong answer is answered as { ok: false, errors: [{ field, message }] } and nothing is created, otherwise { ok: true, note }.",
   {

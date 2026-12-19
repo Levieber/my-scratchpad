@@ -93,7 +93,7 @@ Schema changes are named migrations in `src/server/storage/migrations.ts`, appli
 
 ## History
 
-Every create and content change (title, body, tags; not pinning, which lives in `pins` and leaves `updated_at` alone) is written to `note_revisions` in the same transaction, attributed to the request's `X-Pad-Author`. Saves by one author within `REVISION_WINDOW_MS` (5 minutes) fold into the latest revision, so autosave records sessions, not keystrokes. Each revision stores its full content, so diffs are computed on read and any revision can be restored with a plain PATCH.
+Every create and content change (title, body, tags; not pinning, which lives in `pins` and leaves `updated_at` alone) is written to `note_revisions` in the same transaction, attributed to the request's author, client and caller ([http.md](http.md#who-and-where-from)), the credential's, and the model it names, which `runAs` sets before the handler runs and the storage reads from `WritingFrom` (`storage/origin.ts`), so a new write needs no argument for it. Saves by one author from one place within `REVISION_WINDOW_MS` (5 minutes) fold into the latest revision, so autosave records sessions, not keystrokes. Each revision stores its full content, so diffs are computed on read and any revision can be restored with a plain PATCH.
 
 ### Reverting
 

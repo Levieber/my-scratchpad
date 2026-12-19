@@ -15,6 +15,9 @@ const NoteRow = Schema.Struct({
   body: Schema.String,
   tags: StoredTags,
   author: Schema.String,
+  client: Schema.NullOr(Schema.String),
+  caller: Schema.NullOr(Schema.String),
+  model: Schema.NullOr(Schema.String),
   created_at: Schema.String,
   updated_at: Schema.String,
   parent_id: Schema.NullOr(Schema.String),
@@ -48,7 +51,7 @@ export const SPACE_OF = `(WITH RECURSIVE up(id, parent_id, depth) AS (
  * one: what is under it reads as at the top, and its subpages count only what isn't in the trash.
  * The stored parent stays, so restoring the page puts them back under it.
  */
-export const NOTE_COLUMNS = `n.id, n.title, n.body, n.tags, n.author, n.created_at, n.updated_at,
+export const NOTE_COLUMNS = `n.id, n.title, n.body, n.tags, n.author, n.client, n.caller, n.model, n.created_at, n.updated_at,
   CASE WHEN EXISTS (SELECT 1 FROM notes p WHERE p.id = n.parent_id AND p.deleted_at IS NULL)
     THEN n.parent_id END AS parent_id,
   (SELECT COUNT(*) FROM notes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL) AS subpages,

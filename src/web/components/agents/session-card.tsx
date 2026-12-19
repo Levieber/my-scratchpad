@@ -2,12 +2,14 @@ import { BotIcon, ChevronRightIcon } from "lucide-react";
 import { useId } from "react";
 
 import { type ActivitySession, canRevert, changeNames } from "@/shared/activity";
+import { originWords } from "@/shared/author";
 import {
   AgentContextMenu,
   ReviewButton,
   RevertButton,
 } from "@/web/components/agents/agent-actions";
 import { ChangeRow } from "@/web/components/agents/change-row";
+import { Via } from "@/web/components/notes/origin";
 import { DisclosureButton } from "@/web/components/shell/disclosure-button";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
 import { useAgentActions } from "@/web/hooks/agents.hook";
@@ -70,8 +72,10 @@ export function SessionCard({
                 <BotIcon />
                 <span className="min-w-0 truncate">{author}</span>
               </MetaBadge>
-              <span className="text-caption font-normal text-muted-foreground tabular-nums">
+              <span className="min-w-0 text-left text-caption font-normal whitespace-normal text-muted-foreground tabular-nums">
                 {t.agents.changeCount(entries.length)} · {ago(ended_at)}
+                {originWords(session) && " · "}
+                <Via origin={session} />
               </span>
             </span>
           </DisclosureButton>

@@ -397,10 +397,16 @@ export const readListQuery = (p: URLSearchParams) =>
     const listed = ({ pages, timeZone, now }: Read): ListQuery => ({
       q: parsed.text || undefined,
       author: p.get("author") ?? parsed.author,
+      client: p.get("client") ?? parsed.client,
+      caller: p.get("caller") ?? parsed.caller,
+      model: p.get("model") ?? parsed.model,
       tags: [...p.getAll("tag"), ...parsed.tags, ...(needsReference ? [REFERENCE_TAG] : [])],
       anyTags: parsed.anyTags,
       notTags: [...(parsed.notTags ?? []), ...(needsReference === false ? [REFERENCE_TAG] : [])],
       notAuthors: parsed.notAuthors,
+      notClients: parsed.notClients,
+      notCallers: parsed.notCallers,
+      notModels: parsed.notModels,
       ...(parsed.in !== undefined && { under: parsed.in }),
       ...(parent !== null && { parent }),
       ...(space !== null && { space }),
@@ -435,12 +441,15 @@ export const readActivityQuery = (p: URLSearchParams) =>
     const reviewedParam = p.get("reviewed");
     if (reviewedParam !== null && reviewedParam !== "true" && reviewedParam !== "false")
       return Effect.fail(refuse("invalidParam", 400, "reviewed must be true or false"));
-    const author = p.get("author");
-    const target = p.get("target");
+    const text = (name: "author" | "client" | "caller" | "model" | "target") =>
+      p.get(name)?.trim() || undefined;
     return Effect.succeed({
-      ...(author !== null && author.trim() !== "" && { author: author.trim() }),
+      author: text("author"),
+      client: text("client"),
+      caller: text("caller"),
+      model: text("model"),
+      target: text("target"),
       ...(sinceTime !== undefined && { since: new Date(sinceTime).toISOString() }),
-      ...(target !== null && target.trim() !== "" && { target: target.trim() }),
       ...(reviewedParam !== null && { reviewed: reviewedParam === "true" }),
       ...page(p),
     });

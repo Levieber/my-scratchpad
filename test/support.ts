@@ -53,14 +53,6 @@ export async function testStore(start = "2026-09-29T10:00:00.000Z") {
   };
 }
 
-/** A port nothing listens on now. */
-const freePort = () => {
-  const probe = Bun.serve({ port: 0, fetch: () => new Response() });
-  const port = probe.port as number;
-  void probe.stop(true);
-  return port;
-};
-
 /**
  * The API on a random port, on a fresh database. What the server logs is kept in `logs` (as
  * `Logger.formatStructured` shapes it) instead of printed.
@@ -87,9 +79,7 @@ export async function testServer({
   /** Mount the remote MCP server on it (as src/services.ts does); `apiUrl` is where its tools call. */
   mcp?: { apiUrl?: string; oauthRedirects?: readonly string[] } | undefined;
 } = {}) {
-  // The MCP routes name the address they are served at, so it is chosen before it is bound.
-  const port = mcp ? freePort() : undefined;
-  const origin = `http://127.0.0.1:${port}`;
+  const address = HttpServer.addressFormattedWith(Effect.succeed);
   const logs: LogEntry[] = [];
   const sink = Logger.map(Logger.formatStructured, (entry) => void logs.push(entry));
   const runtime = ManagedRuntime.make(
@@ -102,19 +92,24 @@ export async function testServer({
       bucket,
       oauthRedirects,
       ...(mcp && {
-        port,
+        // They name the address they are served at. It is read from the bound server: a port chosen
+        // beforehand could be given to another test's server before this one takes it.
         extraRoutes: Layer.orDie(
-          mcpRoutes({
-            apiUrl: mcp.apiUrl ?? origin,
-            publicUrl: origin,
-            oauthRedirects: mcp.oauthRedirects,
-          }),
+          Layer.unwrap(
+            Effect.map(address, (origin) =>
+              mcpRoutes({
+                apiUrl: mcp.apiUrl ?? origin,
+                publicUrl: origin,
+                oauthRedirects: mcp.oauthRedirects,
+              }),
+            ),
+          ),
         ),
       }),
     }).pipe(Layer.provideMerge(Store.layer(db)), Layer.provide(Logger.layer([sink]))),
   );
   const run = runner(runtime);
-  const url = new URL(await run(HttpServer.addressFormattedWith(Effect.succeed)));
+  const url = new URL(await run(address));
   return { url, run, logs, stop: () => runtime.dispose() };
 }
 
@@ -124,6 +119,22 @@ type LogEntry = {
   cause: string | undefined;
   annotations: Record<string, unknown>;
 };
+
+/**
+ * An address nothing answers at: its port is held and every connection dropped. A port that was
+ * only just closed could be given to a server another test starts.
+ */
+export function unreachable() {
+  const listener = Bun.listen({
+    hostname: "127.0.0.1",
+    port: 0,
+    socket: { open: (socket) => socket.terminate(), data: () => {} },
+  });
+  return {
+    url: `http://127.0.0.1:${listener.port}`,
+    [Symbol.dispose]: () => listener.stop(true),
+  };
+}
 
 export type TestServer = Awaited<ReturnType<typeof testServer>>;
 

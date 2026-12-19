@@ -16,16 +16,19 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 
 import type { Store } from "@/server/storage/store";
-import { normalizeAuthor } from "@/shared/author";
+import { normalizeAuthor, normalizeName } from "@/shared/author";
 import { isObject } from "@/shared/layouts";
 import {
   ACCESS_TTL_S,
+  attributionOf,
   AUTH_METHODS,
   type AuthMethod,
   type AuthorizationRequest,
   CODE_TTL_MS,
   GRANTABLE_SCOPES,
+  HINTS,
   isAllowedRedirect,
+  MCP_PATH,
   readScopes,
 } from "@/shared/oauth";
 
@@ -129,6 +132,13 @@ const tokenResponse = (access: string, refresh: string, scopes: readonly string[
     },
     { headers: NO_STORE },
   );
+
+/** Who the person said the app writes as: themselves, or the name they left or typed for it. */
+const chosenAuthor = (fields: URLSearchParams, suggested: string) => {
+  const typed = normalizeName(fields.get("author") ?? undefined);
+  if (fields.get("as") === "human" || typed === "human") return "human";
+  return typed === null ? suggested : normalizeAuthor(typed);
+};
 
 export const oauthRoutes = (
   resource: ReturnType<typeof resourceWith>,
@@ -259,11 +269,25 @@ export const oauthRoutes = (
       const scopes = readScopes(q.get("scope"));
       if (scopes.invalid)
         return yield* bad(`The app asked for scopes it can't have: ${scopes.invalid.join(", ")}`);
+      const { name } = client.value;
+      const { author, ...from } = attributionOf({
+        name,
+        redirectUri: asked,
+        forMcp: q.get("resource")?.replace(/\/$/, "") === `${yield* issuer}${MCP_PATH}`,
+        hints: {
+          author: q.get(HINTS.author),
+          caller: q.get(HINTS.caller),
+          clients: q.get(HINTS.clients),
+        },
+      });
+      const asHuman = author === "human";
       const shown: AuthorizationRequest = {
-        client_name: client.value.name,
+        client_name: name,
         redirect_uri: asked,
         scopes: scopes.scopes,
-        author: normalizeAuthor(client.value.name),
+        as_human: asHuman,
+        author: asHuman ? normalizeAuthor(name) : author,
+        ...from,
       };
       return { client: client.value, redirectUri: asked, challenge, shown };
     });
@@ -319,13 +343,7 @@ export const oauthRoutes = (
             "unauthorized_client",
             "This server no longer sends codes to this app's redirect URI: connect again",
           );
-        yield* store.createGrant(
-          client.id,
-          spent.value.scopes,
-          spent.value.as_human,
-          pair,
-          hashed(refresh),
-        );
+        yield* store.createGrant(client.id, spent.value, pair, hashed(refresh));
         return tokenResponse(access, refresh, spent.value.scopes);
       }
       case "refresh_token": {
@@ -409,14 +427,19 @@ export const oauthRoutes = (
             );
           }
           const code = randomToken("padac_");
+          const { scopes, caller, allowed_clients } = checked.shown;
+          const author = chosenAuthor(fields, checked.shown.author);
           yield* store.createCode(
             hashed(code),
             {
               client_id: checked.client.id,
               redirect_uri: checked.redirectUri,
               challenge: checked.challenge,
-              scopes: checked.shown.scopes,
-              as_human: fields.get("as") === "human",
+              scopes,
+              as_human: author === "human",
+              author,
+              caller,
+              allowed_clients,
             },
             CODE_TTL_MS,
           );

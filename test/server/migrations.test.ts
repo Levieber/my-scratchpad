@@ -226,8 +226,41 @@ describe("migrations", () => {
       "target",
       "detail",
       "reviewed_at",
+      "client",
+      "caller",
+      "model",
     ]);
     expect(count).toBe(0);
+  });
+
+  test("0019 records no origin for what was written before it, and keeps every sign-in", async () => {
+    const read = await onFreshDb((sql) =>
+      Effect.gen(function* () {
+        yield* before("0019");
+        yield* sql`INSERT INTO notes (id, title, body, created_at, updated_at)
+                   VALUES ('pre', 'Pre', 'body', '2026-01-01', '2026-01-01')`;
+        yield* sql`INSERT INTO note_revisions (note_id, title, body, tags, kind, author, updated_at)
+                   VALUES ('pre', 'Pre', 'body', '[]', 'note', 'human', '2026-01-01')`;
+        yield* sql`INSERT INTO activity (created_at, author, action, target)
+                   VALUES ('2026-01-01', 'human', 'note.create', 'pre')`;
+        yield* sql`INSERT INTO oauth_grants (id, client_id, scopes, as_human, created_at, last_used_at)
+                   VALUES ('g', 'c', '[]', 1, '2026-01-01', '2026-01-01')`;
+        yield* migrate;
+        return [
+          yield* sql`SELECT author, client, caller, model FROM notes`,
+          yield* sql`SELECT author, client, caller, model FROM note_revisions`,
+          yield* sql`SELECT author, client, caller, model FROM activity`,
+          yield* sql`SELECT as_human, author, caller, allowed_clients FROM oauth_grants`,
+        ];
+      }),
+    );
+    const none = { author: "human", client: null, caller: null, model: null };
+    expect(read).toEqual([
+      [none],
+      [none],
+      [none],
+      [{ as_human: 1, author: null, caller: null, allowed_clients: null }],
+    ]);
   });
 
   test("a failing migration rolls back the whole batch", async () => {

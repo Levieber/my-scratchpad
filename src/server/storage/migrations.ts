@@ -267,6 +267,24 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX oauth_grants_client ON oauth_grants(client_id)",
     ],
   },
+  {
+    // Where each write came from (shared/author.ts Origin), and what a grant's writes are recorded
+    // as. Nothing is backfilled: null is "not recorded", which is true of every row before this. A
+    // grant from before keeps `as_human` and its client's name as its author (storage/oauth.ts).
+    id: "0019.write_origin",
+    statements: [
+      ...["notes", "note_revisions", "activity"].flatMap((table) => [
+        `ALTER TABLE ${table} ADD COLUMN client TEXT`,
+        `ALTER TABLE ${table} ADD COLUMN caller TEXT`,
+        `ALTER TABLE ${table} ADD COLUMN model TEXT`,
+      ]),
+      ...["oauth_codes", "oauth_grants"].flatMap((table) => [
+        `ALTER TABLE ${table} ADD COLUMN author TEXT`,
+        `ALTER TABLE ${table} ADD COLUMN caller TEXT`,
+        `ALTER TABLE ${table} ADD COLUMN allowed_clients TEXT`,
+      ]),
+    ],
+  },
 ];
 
 /**

@@ -5,9 +5,9 @@ import * as Flag from "effect/cli/Flag";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import { author, limit } from "@/cli/flags";
-import { diffLines } from "@/cli/format";
-import { out, reported, usage } from "@/cli/root";
+import { author, caller, client as clientFlag, limit } from "@/cli/flags";
+import { diffLines, writer } from "@/cli/format";
+import { pad, out, reported, usage } from "@/cli/root";
 import { Client } from "@/client/client";
 import {
   type ActivityChange,
@@ -25,9 +25,9 @@ const formatEntry = (e: ActivityEntry) => {
   return `${String(e.id).padStart(6)}  ${e.created_at}  ${e.action}  ${e.target}  ${changeName(e)}${rev}${status}`;
 };
 
-const formatSession = ({ author: by, started_at, ended_at, entries }: ActivitySession) =>
+const formatSession = ({ started_at, ended_at, entries, ...by }: ActivitySession) =>
   [
-    `${by} · ${entries.length} ${entries.length === 1 ? "change" : "changes"} · ${
+    `${writer(by)} · ${entries.length} ${entries.length === 1 ? "change" : "changes"} · ${
       started_at === ended_at ? ended_at : `${started_at} to ${ended_at}`
     }`,
     ...entries.map(formatEntry),
@@ -35,7 +35,7 @@ const formatSession = ({ author: by, started_at, ended_at, entries }: ActivitySe
 
 const formatChange = (change: ActivityChange) =>
   [
-    `${changeName(change.entry)}  (${change.entry.author}, ${change.entry.created_at})`,
+    `${changeName(change.entry)}  (${writer(change.entry)}, ${change.entry.created_at})`,
     ...Object.entries(fieldsOf(change)).map(([field, { from, to }]) => `${field}: ${from} → ${to}`),
     ...(change.diff ? [diffLines(change.diff)] : []),
   ].join("\n");
@@ -57,6 +57,8 @@ export const activity = Command.make(
   "activity",
   {
     author,
+    client: clientFlag,
+    caller,
     since: Flag.String("since").pipe(
       Flag.withDescription("ISO date-time; entries at or after this time"),
       Flag.optional,
@@ -88,6 +90,9 @@ export const activity = Command.make(
     const client = yield* Client;
     const query = {
       author: Option.getOrUndefined(a.author),
+      client: Option.getOrUndefined(a.client),
+      caller: Option.getOrUndefined(a.caller),
+      model: Option.getOrUndefined((yield* pad).model),
       since: Option.getOrUndefined(a.since),
       target: Option.getOrUndefined(a.target),
       reviewed: a.reviewed ? true : a.unreviewed ? false : undefined,
@@ -107,7 +112,7 @@ export const activity = Command.make(
   }, reported),
 ).pipe(
   Command.withDescription(
-    "List writes to the scratchpad in sessions (one author's, no gap over 30 minutes), newest first",
+    "List writes to the scratchpad in sessions (one author's from one place, no gap over 30 minutes), newest first",
   ),
   Command.withSubcommands([
     Command.make(

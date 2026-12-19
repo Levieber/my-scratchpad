@@ -1,26 +1,33 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { dropGrant, ensureGrant, scopesFor, type Ways } from "@integrations/agents/grant";
 
 import { NoOAuth } from "@/client/oauth";
-import { AGENT_SCOPES, GRANTABLE_SCOPES, type StoredOAuth } from "@/shared/oauth";
+import {
+  AGENT_SCOPES,
+  type AskedAttribution,
+  GRANTABLE_SCOPES,
+  type StoredOAuth,
+} from "@/shared/oauth";
 
 const URL = "https://pad.example";
+/** What the sign-in asks to write as. */
+const writes = { author: "codex", caller: "codex-cli" };
 
 const fake = () => {
   const calls = {
-    logins: [] as { name: string; scopes: readonly string[] }[],
+    logins: [] as { name: string; scopes: readonly string[]; writes: AskedAttribution }[],
     revoked: [] as string[],
   };
   let n = 0;
   let ended = false;
   const ways: Ways = {
     show: () => {},
-    login: async (_url, _show, { clientName, scopes }) => {
-      calls.logins.push({ name: clientName, scopes });
+    login: async (_url, _show, { clientName, scopes, writes: asked }) => {
+      calls.logins.push({ name: clientName, scopes, writes: asked });
       n += 1;
       return {
         client_id: `c${n}`,
@@ -87,16 +94,24 @@ describe("an agent's sign-in", () => {
       const path = join(dir, "agents", "codex.json");
       const { ways, calls } = fake();
       const how = await ensureGrant(
-        { name: "codex", path, url: `${URL}/`, scopes: scopesFor([]) },
+        { name: "codex", path, url: `${URL}/`, scopes: scopesFor([]), writes },
         ways,
       );
       expect(how).toBe("granted");
-      expect(calls.logins).toEqual([{ name: "codex", scopes: scopesFor([]) }]);
+      expect(calls.logins).toEqual([
+        {
+          name: "codex",
+          scopes: scopesFor([]),
+          // One sign-in for its MCP server and its pad.
+          writes: { ...writes, clients: ["mcp", "pad"] },
+        },
+      ]);
       expect(statSync(path).mode & 0o777).toBe(0o600);
       expect(JSON.parse(readFileSync(path, "utf8"))).toMatchObject({
         url: URL,
         oauth: { client_id: "c1" },
         scopes: scopesFor([]),
+        ...writes,
       });
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -108,7 +123,7 @@ describe("an agent's sign-in", () => {
     try {
       const path = join(dir, "codex.json");
       const { ways, calls } = fake();
-      const options = { name: "codex", path, url: URL, scopes: scopesFor([]) };
+      const options = { name: "codex", path, url: URL, scopes: scopesFor([]), writes };
       await ensureGrant(options, ways);
       expect(await ensureGrant(options, ways)).toBe("kept");
       expect(calls.logins.length).toBe(1);
@@ -123,7 +138,7 @@ describe("an agent's sign-in", () => {
     try {
       const path = join(dir, "codex.json");
       const { ways, calls, end } = fake();
-      const options = { name: "codex", path, url: URL, scopes: scopesFor([]) };
+      const options = { name: "codex", path, url: URL, scopes: scopesFor([]), writes };
       await ensureGrant(options, ways);
       end();
       expect(await ensureGrant(options, ways)).toBe("granted");
@@ -138,19 +153,36 @@ describe("an agent's sign-in", () => {
     try {
       const path = join(dir, "codex.json");
       const { ways, calls } = fake();
-      await ensureGrant({ name: "codex", path, url: URL, scopes: scopesFor([]) }, ways);
+      await ensureGrant({ name: "codex", path, url: URL, scopes: scopesFor([]), writes }, ways);
       const wider = scopesFor(["notes:delete:self"]);
-      expect(await ensureGrant({ name: "codex", path, url: URL, scopes: wider }, ways)).toBe(
-        "granted",
-      );
+      expect(
+        await ensureGrant({ name: "codex", path, url: URL, scopes: wider, writes }, ways),
+      ).toBe("granted");
       expect(calls.revoked).toEqual(["c1"]);
       expect(JSON.parse(readFileSync(path, "utf8"))).toMatchObject({
         oauth: { client_id: "c2" },
         scopes: wider,
       });
       // Re-running without --scope narrows it again.
-      await ensureGrant({ name: "codex", path, url: URL, scopes: scopesFor([]) }, ways);
+      await ensureGrant({ name: "codex", path, url: URL, scopes: scopesFor([]), writes }, ways);
       expect(calls.revoked).toEqual(["c1", "c2"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("is made again when it was made to write as another, or before it said as whom", async () => {
+    const dir = folder();
+    try {
+      const path = join(dir, "codex.json");
+      const { ways, calls } = fake();
+      const options = { name: "codex", path, url: URL, scopes: scopesFor([]), writes };
+      await ensureGrant(options, ways);
+      const { author: _, caller: __, ...before } = JSON.parse(readFileSync(path, "utf8"));
+      writeFileSync(path, JSON.stringify(before));
+      expect(await ensureGrant(options, ways)).toBe("granted");
+      expect(calls.revoked).toEqual(["c1"]);
+      expect(JSON.parse(readFileSync(path, "utf8"))).toMatchObject(writes);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -161,7 +193,7 @@ describe("an agent's sign-in", () => {
     try {
       const path = join(dir, "codex.json");
       const { ways, calls } = fake();
-      await ensureGrant({ name: "codex", path, url: URL, scopes: scopesFor([]) }, ways);
+      await ensureGrant({ name: "codex", path, url: URL, scopes: scopesFor([]), writes }, ways);
       const refusing: Ways = {
         ...ways,
         login: async () => {
@@ -169,7 +201,7 @@ describe("an agent's sign-in", () => {
         },
       };
       const failure = await ensureGrant(
-        { name: "codex", path, url: URL, scopes: scopesFor(["notes:delete:self"]) },
+        { name: "codex", path, url: URL, scopes: scopesFor(["notes:delete:self"]), writes },
         refusing,
       ).catch((error: unknown) => error);
       expect((failure as Error).message).toBe("denied");
@@ -192,9 +224,9 @@ describe("an agent's sign-in", () => {
         },
       };
       expect(
-        await ensureGrant({ name: "codex", path, url: URL, scopes: scopesFor([]) }, open),
+        await ensureGrant({ name: "codex", path, url: URL, scopes: scopesFor([]), writes }, open),
       ).toBe("open");
-      expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({ url: URL });
+      expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({ url: URL, ...writes });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -205,7 +237,7 @@ describe("an agent's sign-in", () => {
     try {
       const path = join(dir, "codex.json");
       const { ways, calls } = fake();
-      await ensureGrant({ name: "codex", path, url: URL, scopes: scopesFor([]) }, ways);
+      await ensureGrant({ name: "codex", path, url: URL, scopes: scopesFor([]), writes }, ways);
       await dropGrant(path, ways);
       expect(calls.revoked).toEqual(["c1"]);
       expect(existsSync(path)).toBe(false);

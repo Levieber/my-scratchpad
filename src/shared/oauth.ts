@@ -1,5 +1,6 @@
 // How apps sign in: which redirect addresses may receive a code, which scopes an app may ask for,
 // and how long what it is given lasts. Pure, so the server, the config and the PWA read one rule.
+import { normalizeAuthor, normalizeName } from "./author";
 import { SCOPES, type Scope } from "./scopes";
 
 export const CODE_TTL_MS = 5 * 60 * 1000;
@@ -103,8 +104,88 @@ export const readScopes = (
   return { scopes: [...new Set(named.filter(isGrantable))] };
 };
 
+/** The path of the remote MCP server: a connector signs in for this resource (RFC 8707). */
+export const MCP_PATH = "/mcp";
+
+/**
+ * The clients a local agent's one sign-in may write through: its MCP server and its `pad` share
+ * it, and each request says which of the two it is (`X-Pad-Client`).
+ */
+export const AGENT_CLIENTS = ["mcp", "pad"] as const;
+
+/** What a local program may ask to be recorded as, in its authorization request. */
+export const HINTS = {
+  author: "pad_author",
+  caller: "pad_caller",
+  clients: "pad_clients",
+} as const;
+
+/** A local program's `HINTS`, as it asks for them: who to write as, and through which clients. */
+export type AskedAttribution = {
+  author: string;
+  caller?: string | undefined;
+  clients?: readonly string[] | undefined;
+};
+
+/** What an app's writes are recorded as: bound to its sign-in, whatever its requests say. */
+export type Attribution = {
+  author: string;
+  /** The program driving the client; null when the app is the client itself. */
+  caller: string | null;
+  /** One is what every write says; of several, a request names one; none leaves it unsaid. */
+  allowed_clients: string[];
+};
+
+/** The client a write came through: what the sign-in allows, or null when it says neither. */
+export const clientOf = (allowed: readonly string[], asked: string | null) =>
+  allowed.length === 1 ? allowed[0]! : asked !== null && allowed.includes(asked) ? asked : null;
+
+// `pwa` is never an app, `mcp` is one only when it signs in for that resource, and `pad` runs on
+// the person's own machine: an app that merely goes by one of these names isn't it.
+const ownClient = (name: string, local: boolean) => {
+  const slug = normalizeName(name);
+  return slug === null || slug === "pwa" || slug === "mcp" || (slug === "pad" && !local)
+    ? []
+    : [slug];
+};
+
+/**
+ * What an app asking to sign in would be recorded as, for the person to see and change the author
+ * of. Only a program on their own machine may say it for itself (a setup names the agent it is
+ * for): anyone can host an app that calls itself anything. `author` is `human` when it asks to
+ * write as the person.
+ */
+export const attributionOf = ({
+  name,
+  redirectUri,
+  forMcp,
+  hints,
+}: {
+  name: string;
+  redirectUri: string;
+  /** Whether it signs in for the remote MCP server. */
+  forMcp: boolean;
+  hints: { author: string | null; caller: string | null; clients: string | null };
+}): Attribution => {
+  const local = isLoopbackRedirect(redirectUri);
+  const hint = (value: string | null) => normalizeName((local && value) || undefined);
+  const wanted = hint(hints.author);
+  const author = wanted === "human" ? wanted : normalizeAuthor(wanted ?? name);
+  if (forMcp) {
+    // A hosted connector is known by where it runs, which the allowed redirects vouch for; its
+    // name is only what it says. A local one has no such place.
+    const { protocol, host } = new URL(redirectUri);
+    const caller = normalizeName(protocol === "https:" ? host : name);
+    return { author, caller, allowed_clients: ["mcp"] };
+  }
+  const asked = (local && hints.clients?.split(/\s+/).filter(Boolean)) || [];
+  if (asked.length > 0 && asked.every((c) => (AGENT_CLIENTS as readonly string[]).includes(c)))
+    return { author, caller: hint(hints.caller), allowed_clients: [...new Set(asked)] };
+  return { author, caller: null, allowed_clients: ownClient(name, local) };
+};
+
 /** An app signed in with OAuth, as the API lists it. */
-export type ConnectedApp = {
+export type ConnectedApp = Attribution & {
   id: string;
   name: string;
   scopes: Scope[];
@@ -115,13 +196,13 @@ export type ConnectedApp = {
 };
 
 /** What the consent screen shows about a request, once the server has checked it. */
-export type AuthorizationRequest = {
+export type AuthorizationRequest = Attribution & {
   client_name: string;
   /** Where the person goes back to: only its host is shown. */
   redirect_uri: string;
   scopes: Scope[];
-  /** The name its writes carry when it doesn't write as the person. */
-  author: string;
+  /** Whether it asks to write as the person; `author` is what it writes as otherwise. */
+  as_human: boolean;
 };
 
 /** What `pad login` keeps of a sign-in: enough to call the API and to replace the tokens. */

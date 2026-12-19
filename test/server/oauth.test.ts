@@ -171,6 +171,9 @@ describe("the authorization request", () => {
       redirect_uri: LOOPBACK,
       scopes: ["notes:read:self"],
       author: "test-app",
+      as_human: false,
+      caller: null,
+      allowed_clients: ["test-app"],
     });
     expect((await call(`/api/oauth/authorization?${query}`)).status).toBe(401);
   });

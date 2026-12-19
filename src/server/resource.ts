@@ -8,11 +8,13 @@ import type * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
 import type * as Redacted from "effect/Redacted";
 
+import { WritingFrom } from "@/server/storage/origin";
 import type { Store } from "@/server/storage/store";
-import { normalizeAuthor } from "@/shared/author";
+import { normalizeModel, normalizeName, type Origin } from "@/shared/author";
+import { clientOf } from "@/shared/oauth";
 import { PUBLIC_SCOPES, type Scope } from "@/shared/scopes";
 
-import { errorJson, type Failure, refuse } from "./http";
+import { authorOf, errorJson, type Failure, refuse } from "./http";
 import { redactPath } from "./observability";
 import { hashSession, isBearer, ownOrigin, sessionCookie, withSessionCookie } from "./session";
 
@@ -28,13 +30,16 @@ export type Handler = Effect.Effect<
 >;
 
 /**
- * Who a request is, once its credentials are checked: what it may do, and the author its writes
- * carry whatever `X-Pad-Author` says (a credential tied to a person or an app can't be spoofed).
+ * Who a request is, once its credentials are checked: what it may do, and who its writes are by and
+ * where from. A credential tied to a person or an app says so itself, whatever the request's
+ * `X-Pad-*` headers claim, so it can't pass for another; only the server's own token, which is tied
+ * to nobody, goes by them. The model is the exception: it names nobody, and no sign-in knows it.
  */
 export type Credential = {
   /** `all` is every scope there is, now and later: the token and a signed-in browser. */
   scopes: ReadonlySet<Scope> | "all";
-  author?: string;
+  /** None for a request with no credential, which writes nothing. */
+  writes?: Origin & { author: string };
 };
 
 /** The scope a credential lacks to do what a route needs, if any. Matched exactly. */
@@ -67,8 +72,22 @@ export const withScopes = (description: object, declared: ReadonlyMap<string, Ne
   return { ...description, paths };
 };
 
-// Runs the handler for a credential that holds the scope, as the credential's author if it has
-// one.
+const named = (req: HttpServerRequest.HttpServerRequest, header: string) =>
+  normalizeName(req.headers[header]);
+
+/** The model that wrote, which only the program running it can say: under its credential or not. */
+const modelOf = (req: HttpServerRequest.HttpServerRequest) =>
+  normalizeModel(req.headers["x-pad-model"]);
+
+/** Who and where from, as the request itself says: for the server's own token, tied to nobody. */
+const claimed = (req: HttpServerRequest.HttpServerRequest) => ({
+  author: authorOf(req),
+  client: named(req, "x-pad-client"),
+  caller: named(req, "x-pad-caller"),
+  model: modelOf(req),
+});
+
+// Runs the handler for a credential that holds the scope, its writes by and from whom it says.
 export const runAs = (
   credential: Credential,
   needed: Scope,
@@ -78,13 +97,15 @@ export const runAs = (
   const lacks = missingScope(credential, needed);
   if (lacks)
     return Effect.fail(refuse("forbidden", 403, `This credential lacks the scope ${lacks}`));
-  return credential.author === undefined
-    ? handler
-    : Effect.provideService(
-        handler,
-        HttpServerRequest.HttpServerRequest,
-        req.modify({ headers: Headers.set(req.headers, "x-pad-author", credential.author) }),
-      );
+  if (!credential.writes) return handler;
+  const { author, ...origin } = credential.writes;
+  return handler.pipe(
+    Effect.provideService(WritingFrom, origin),
+    Effect.provideService(
+      HttpServerRequest.HttpServerRequest,
+      req.modify({ headers: Headers.set(req.headers, "x-pad-author", author) }),
+    ),
+  );
 };
 
 /**
@@ -109,14 +130,15 @@ export const resourceWith = (
       if (Option.isNone(session)) return yield* refuse("unauthorized", 401);
       if (req.method !== "GET" && req.method !== "HEAD" && !ownOrigin(req, publicUrl))
         return yield* refuse("forbidden", 403);
-      // Whoever is signed in is the person, whatever the request names.
-      const response = yield* runAs({ scopes: "all", author: "human" }, needed, handler, req);
+      // Whoever is signed in is the person, in the PWA, whatever the request names.
+      const writes = { author: "human", client: "pwa", caller: null, model: null };
+      const response = yield* runAs({ scopes: "all", writes }, needed, handler, req);
       // Its expiry moved, and the cookie's moves with it.
       return session.value.touched ? withSessionCookie(response, req, value, publicUrl) : response;
     });
 
-  // An app signed in with OAuth holds the scopes its grant was approved with, and writes as the
-  // person when they said so, else as the app.
+  // An app signed in with OAuth holds the scopes its grant was approved with, and writes as and
+  // from what the person approved. Only a grant shared by two clients asks the request which.
   const approved = (
     handler: Handler,
     req: HttpServerRequest.HttpServerRequest,
@@ -126,13 +148,10 @@ export const resourceWith = (
     Effect.gen(function* () {
       const grant = token ? yield* store.useAccessToken(hashSession(bearer, token)) : Option.none();
       if (Option.isNone(grant)) return yield* refuse("unauthorized", 401);
-      const { scopes, name, as_human } = grant.value;
-      return yield* runAs(
-        { scopes: new Set(scopes), author: as_human ? "human" : normalizeAuthor(name) },
-        needed,
-        handler,
-        req,
-      );
+      const { scopes, author, caller, allowed_clients } = grant.value;
+      const client = clientOf(allowed_clients, named(req, "x-pad-client"));
+      const writes = { author, client, caller, model: modelOf(req) };
+      return yield* runAs({ scopes: new Set(scopes), writes }, needed, handler, req);
     });
 
   const authorized = (
@@ -142,7 +161,7 @@ export const resourceWith = (
   ) => {
     const sent = req.headers["authorization"];
     if (!token || (sent !== undefined && isBearer(sent, token)))
-      return runAs({ scopes: "all" }, needed, handler, req);
+      return runAs({ scopes: "all", writes: claimed(req) }, needed, handler, req);
     if (sent === undefined) return signedIn(handler, req, needed);
     const bearer = /^Bearer\s+(\S+)$/i.exec(sent)?.[1];
     return bearer

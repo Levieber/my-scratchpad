@@ -4,10 +4,10 @@ import { parseArgs } from "node:util";
 
 import * as Effect from "effect/Effect";
 
-import { agentFile } from "@/config/client";
+import { agentFile, type SignIn } from "@/config/client";
 
-/** The sign-in file named by `--token-file <path>` or `--agent <name>`; none for `pad login`'s own. */
-export const signInFile = (argv: readonly string[]) =>
+/** The sign-in named by `--token-file <path>` or `--agent <name>`; none leaves it to the environment. */
+export const signInNamed = (argv: readonly string[]) =>
   Effect.gen(function* () {
     const { values } = parseArgs({
       args: [...argv],
@@ -15,6 +15,8 @@ export const signInFile = (argv: readonly string[]) =>
     });
     if (values["token-file"] !== undefined && values.agent !== undefined)
       return yield* Effect.fail(new Error("Give --token-file or --agent, not both."));
-    if (values.agent !== undefined) return yield* agentFile(values.agent);
-    return values["token-file"];
+    if (values.agent !== undefined)
+      return yield* Effect.as(agentFile(values.agent), { agent: values.agent } satisfies SignIn);
+    const file = values["token-file"];
+    return file === undefined ? undefined : ({ file } satisfies SignIn);
   });

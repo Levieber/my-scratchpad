@@ -7,6 +7,7 @@ import {
   isViewChange,
   sessionsOf,
 } from "@/shared/activity";
+import { authorNames } from "@/shared/author";
 import { locale, t } from "@/web/lib/lang";
 
 export type AgentFilter = {
@@ -28,13 +29,15 @@ export const unreviewed = (entries: readonly ActivityEntry[]) =>
 export const keptSessions = (
   entries: readonly ActivityEntry[],
   { agent, target, reviewed }: AgentFilter,
-): ActivitySession[] =>
-  sessionsOf(entries).flatMap((s) => {
-    if (!isAgent(s.author) || (agent && s.author !== agent)) return [];
+): ActivitySession[] => {
+  const names = authorNames(agent);
+  return sessionsOf(entries).flatMap((s) => {
+    if (!isAgent(s.author) || (agent && !names.includes(s.author.toLowerCase()))) return [];
     const kept = target ? s.entries.filter((e) => e.target === target) : s.entries;
     if (kept.length === 0 || !(reviewed || unreviewed(kept).length)) return [];
     return [{ ...s, entries: kept }];
   });
+};
 
 const nameOf = (e: ActivityEntry) =>
   e.title && (isViewChange(e) ? t.agents.viewName(e.title) : e.title);

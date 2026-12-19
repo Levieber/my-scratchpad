@@ -1,3 +1,4 @@
+import { ORIGIN_FILTERS } from "./author";
 import { readsDay } from "./formula";
 import { deviceTimeZone, isHalfCondition, parseCondition, usesToday } from "./properties";
 import { kindNeedsTag, REFERENCE_TAG } from "./reference";
@@ -8,7 +9,10 @@ import { kindNeedsTag, REFERENCE_TAG } from "./reference";
  * full-text search. The operators:
  *
  * - `author:<who>`: one author: `human`, `agent` (anyone who isn't the human) or an author's
- *   name, e.g. `author:claude-code`.
+ *   name, e.g. `author:claude` (which also finds its earlier names, shared/author.ts).
+ * - `client:<name>`, `caller:<name>` and `model:<id>`: where the note was created from: the
+ *   scratchpad client (`client:pwa`, `client:mcp`), the program that drove it
+ *   (`caller:claude-code`) and the model it ran (`model:claude-opus-5-5`).
  * - `#tag`: every one must be on the note. `#status:*` matches any value of the prefix `status:`,
  *   and `#a|#b` either tag (a group may mix in a prefix: `#status:*|#urgent`).
  * - `#amount<0`, `#pages>=300`, `#due<2026-12-20`: a property's value compared (`<`, `<=`, `>`,
@@ -19,13 +23,16 @@ import { kindNeedsTag, REFERENCE_TAG } from "./reference";
  *   `#date:this-week`, `this-month`, `last-month` and `this-year` match a date in that range.
  * - `in:<page>`: the notes under a page, at any depth; a page id, or a title (`in:"Two words"`),
  *   which names the page a link with that title opens.
- * - A leading `-` excludes: `-#tag`, `-#status:*`, `-author:human`.
+ * - A leading `-` excludes: `-#tag`, `-#status:*`, `-author:human`, `-client:mcp`.
  * - `kind:` is retired (shared/reference.ts) and read as the tag it became: `kind:reference` is
  *   `#reference`, `kind:note` is `-#reference`, and a leading `-` turns them round.
  */
 export type ParsedQuery = {
   text: string;
   author?: string;
+  client?: string;
+  caller?: string;
+  model?: string;
   /** Plain `#tag`s, the ones a tag chip shows pressed. */
   tags: string[];
   in?: string;
@@ -36,6 +43,9 @@ export type ParsedQuery = {
   anyTags?: string[][];
   notTags?: string[];
   notAuthors?: string[];
+  notClients?: string[];
+  notCallers?: string[];
+  notModels?: string[];
 };
 
 // A word, in which a closed quote keeps its spaces (`in:"Two words"`). An open one does only
@@ -61,26 +71,39 @@ export const tagPatterns = (token: string) =>
 
 const isPrefix = (pattern: string) => pattern.endsWith("*");
 
+/** The operators that name who or where from: one value each, and any number excluded. */
+const NAMING = { author: "notAuthors", ...ORIGIN_FILTERS } as const;
+type Naming = keyof typeof NAMING;
+
+const namingOf = (token: string) => {
+  const match = /^(-?)(author|client|caller|model):(.*)$/s.exec(token);
+  return match && { excluded: match[1] === "-", name: match[2] as Naming, value: match[3]! };
+};
+
 export function parseQuery(q: string): ParsedQuery {
   const words: string[] = [];
   const tags: string[] = [];
   const anyTags: string[][] = [];
   const notTags: string[] = [];
-  const notAuthors: string[] = [];
+  const named: Partial<Record<Naming, string>> = {};
+  const excluded: Partial<Record<(typeof NAMING)[Naming], string[]>> = {};
   // A retired `kind:` is the tag it became, once, whichever way round it is written.
-  const kind = (value: string, excluded: boolean) => {
-    const needs = kindNeedsTag(value, excluded);
+  const kind = (value: string, without: boolean) => {
+    const needs = kindNeedsTag(value, without);
     const list = needs === null ? null : needs ? tags : notTags;
     if (list && !list.includes(REFERENCE_TAG)) list.push(REFERENCE_TAG);
   };
-  let author: string | undefined;
   let page: string | undefined;
   for (const token of tokens(q)) {
     const lower = token.toLowerCase();
+    const naming = namingOf(lower);
     // A bare `#`, `-` or `kind:` is a half-typed operator, not a search word.
     if (lower.startsWith("kind:")) kind(lower.slice(5), false);
-    else if (lower.startsWith("author:")) author = lower.slice(7) || author;
-    else if (lower.startsWith("in:")) page = unquote(token.slice(3)) || page;
+    else if (naming) {
+      const { name, value } = naming;
+      if (value && naming.excluded) (excluded[NAMING[name]] ??= []).push(value);
+      else if (value) named[name] = value;
+    } else if (lower.startsWith("in:")) page = unquote(token.slice(3)) || page;
     else if (token.startsWith("#")) {
       const patterns = tagPatterns(token);
       // `#a|` is a group still being typed, not the plain tag a tag chip would toggle.
@@ -88,19 +111,17 @@ export function parseQuery(q: string): ParsedQuery {
       if (patterns.length === 1 && plain && !token.includes("|")) tags.push(patterns[0]!);
       else if (patterns.length) anyTags.push(patterns);
     } else if (lower.startsWith("-kind:")) kind(lower.slice(6), true);
-    else if (lower.startsWith("-author:")) {
-      if (lower.length > 8) notAuthors.push(lower.slice(8));
-    } else if (token.startsWith("-#")) notTags.push(...tagPatterns(token.slice(1)));
+    else if (token.startsWith("-#")) notTags.push(...tagPatterns(token.slice(1)));
     else if (token !== "-") words.push(token);
   }
   return {
     text: words.join(" "),
-    ...(author && { author }),
+    ...named,
     tags,
     ...(page && { in: page }),
     ...(anyTags.length > 0 && { anyTags }),
     ...(notTags.length > 0 && { notTags }),
-    ...(notAuthors.length > 0 && { notAuthors }),
+    ...excluded,
   };
 }
 

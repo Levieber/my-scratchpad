@@ -8,6 +8,7 @@ import * as Stream from "effect/Stream";
 import { Client, WritingAs } from "@/client/client";
 import { Handlers } from "@/mcp/handlers";
 import { Notes } from "@/mcp/tools";
+import type { ActivitySession } from "@/shared/activity";
 import type {
   FullRevision,
   Note,
@@ -45,12 +46,42 @@ const call = (
       const run = handlers
         .handle(name as never, params as never)
         .pipe(Effect.flatMap(Stream.runCollect));
-      const [outcome] = yield* author ? Effect.provideService(run, WritingAs, author) : run;
+      const [outcome] = yield* author ? Effect.provideService(run, WritingAs, { author }) : run;
       return outcome?.result;
     }).pipe(Effect.provide(layer)),
   );
 
 describe("MCP handlers (in-process)", () => {
+  test("history and activity say where from, and leave out what isn't known", async () => {
+    const made = await fetch(new URL("/api/notes", server.url), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ body: "# By curl" }),
+    });
+    const { id } = (await made.json()) as Note;
+    const [revision] = (await call("scratchpad_history", { id })) as Revision[];
+    expect(Object.keys(revision!)).not.toContain("client");
+    const from = { client: "pad", caller: "codex-cli", model: "gpt-5.5" };
+    await fetch(new URL(`/api/notes/${id}/append`, server.url), {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-pad-author": "codex",
+        "x-pad-client": from.client,
+        "x-pad-caller": from.caller,
+        "x-pad-model": from.model,
+      },
+      body: JSON.stringify({ text: "more" }),
+    });
+    expect(((await call("scratchpad_history", { id })) as Revision[])[0]).toMatchObject(from);
+    const sessions = (await call("scratchpad_activity", { target: id })) as ActivitySession[];
+    expect(sessions[0]).toMatchObject({ author: "codex", ...from, entries: [from] });
+    expect(Object.keys(sessions[1]!)).not.toContain("client");
+    expect(Object.keys(sessions[1]!.entries[0]!)).not.toContain("caller");
+    expect(Object.keys(sessions[1]!.entries[0]!)).not.toContain("model");
+    expect(await call("scratchpad_activity", { target: id, ...from })).toHaveLength(1);
+  });
+
   test("tags, pins, share preview, revision read and restore revision", async () => {
     const parent = (await call("scratchpad_create", { body: "# Parent" })) as Note;
     const target = (await call("scratchpad_create", { body: "# Linked" })) as Note;

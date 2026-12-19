@@ -24,6 +24,13 @@ const NonEmpty = Schema.String.pipe(
   Schema.check(Schema.makeFilter((s) => s.trim() !== "" || "must not be empty")),
 );
 const Tags = Schema.mutable(Schema.Array(Schema.String));
+// Where a write came from (shared/author.ts Origin); an archive from before it was recorded has
+// none of it, which reads as null.
+const OriginFields = {
+  client: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  caller: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  model: Schema.optionalKey(Schema.NullOr(Schema.String)),
+};
 
 /**
  * A revision as it was written: content as of `updated_at`. Its place in the list is its place in
@@ -36,6 +43,7 @@ export const ArchiveRevision = Schema.Struct({
   /** Retired: written for older readers, read as the `reference` tag (shared/reference.ts). */
   kind: Schema.optionalKey(LegacyKind),
   author: Schema.String,
+  ...OriginFields,
   updated_at: Timestamp,
   /** Left out, they are counted again from the bodies. */
   added: Schema.optionalKey(Schema.Number),
@@ -56,6 +64,7 @@ export const ArchiveNote = Schema.Struct({
   /** Retired: written for older readers, read as the `reference` tag (shared/reference.ts). */
   kind: Schema.optionalKey(LegacyKind),
   author: Schema.optionalKey(Schema.String),
+  ...OriginFields,
   created_at: Schema.optionalKey(Timestamp),
   updated_at: Schema.optionalKey(Timestamp),
   /** Oldest first. Without them the note's history starts at its current content. */
@@ -108,6 +117,7 @@ export type ArchiveActivityDetail = typeof ArchiveActivityDetail.Type;
 export const ArchiveActivity = Schema.Struct({
   created_at: Timestamp,
   author: Schema.String,
+  ...OriginFields,
   action: ActivityAction,
   target: Schema.String,
   detail: Schema.optionalKey(Schema.NullOr(ArchiveActivityDetail)),

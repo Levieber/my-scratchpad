@@ -2,9 +2,29 @@
 import * as Argument from "effect/cli/Argument";
 import * as Flag from "effect/cli/Flag";
 
+import { AGENT_NAME } from "@/config/client";
+
 export const json = Flag.Boolean("json").pipe(
   Flag.withDescription("Machine-readable output"),
   Flag.withDefault(false),
+);
+/** Shared by every command, like `json`: whose sign-in the command uses. */
+export const agent = Flag.String("agent").pipe(
+  Flag.withDescription("Use this agent's own sign-in and write as it (default: PAD_AGENT)"),
+  Flag.filter(
+    (name) => AGENT_NAME.test(name),
+    (name) => `"${name}" is not an agent name: lowercase letters, digits and dashes`,
+  ),
+  Flag.optional,
+);
+/**
+ * Shared too, as a command either reads or writes: on one that lists, only what the model wrote.
+ */
+export const model = Flag.String("model").pipe(
+  Flag.withDescription(
+    "The AI model making the change (default: PAD_MODEL); on ls, export and activity, only what it wrote",
+  ),
+  Flag.optional,
 );
 /** A flag given any number of times. */
 export const many = (name: string, description: string) =>
@@ -12,6 +32,16 @@ export const many = (name: string, description: string) =>
 export const tag = many("tag", "Repeatable");
 export const author = Flag.String("author").pipe(
   Flag.withDescription("human, agent, or an author's name"),
+  Flag.optional,
+);
+export const client = Flag.String("client").pipe(
+  Flag.withDescription(
+    "Only what was written through this client: pwa, pad, mcp, or an app's name",
+  ),
+  Flag.optional,
+);
+export const caller = Flag.String("caller").pipe(
+  Flag.withDescription("Only what was written by this program, such as claude-code"),
   Flag.optional,
 );
 export const limit = Flag.Int("limit").pipe(Flag.withAlias("n"), Flag.optional);

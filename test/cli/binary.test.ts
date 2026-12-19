@@ -722,6 +722,8 @@ describe("compiled pad", () => {
     ) as Note;
     const revs = JSON.parse((await run(["history", created.id, "--json"])).out) as { id: number }[];
     expect(revs.length).toBe(2);
+    expect(second).toMatchObject({ author: "human", client: "pad", caller: null });
+    expect((await run(["history", created.id])).out).toContain("  other-author (pad)  Rev Two");
     const firstRev = String(revs[1]!.id);
 
     const shown = await run(["show", created.id, "--rev", firstRev]);
@@ -835,13 +837,28 @@ describe("compiled pad", () => {
         ],
       },
     ]);
-    expect(text.out.split("\n")[0]).toContain("cli-agent · 2 changes");
+    expect(text.out.split("\n")[0]).toContain("cli-agent (pad) · 2 changes");
+
+    const ofPad = await run(["activity", "--target", id, "--client", "pad", "--count"]);
+    const ofMcp = await run(["activity", "--target", id, "--client", "mcp", "--count"]);
+    expect([ofPad.out, ofMcp.out]).toEqual(["2", "0"]);
+
+    // On a change, the model making it, --model before PAD_MODEL; on a list, what one made.
+    const env = { PAD_AUTHOR: "cli-agent", PAD_MODEL: "gpt-5.5" };
+    await run(["append", id, "more"], "", env);
+    await run(["append", id, "and more", "--model", "claude-opus-5-5"], "", env);
+    const history = await run(["history", id], "", env);
+    expect(history.out).toContain("cli-agent (pad · gpt-5.5)");
+    expect(history.out).toContain("cli-agent (pad · claude-opus-5-5)");
+    const ofModel = await run(["activity", "--target", id, "--model", "gpt-5.5", "--count"]);
+    const ofAny = await run(["activity", "--target", id, "--count"], "", env);
+    expect([ofModel.out, ofAny.out]).toEqual(["1", "4"]);
 
     const reviewed = await run(["activity", "--target", id, "--reviewed"]);
     expect([reviewed.code, reviewed.out]).toEqual([0, "(no activity)"]);
 
     const count = await run(["activity", "--target", id, "--count"]);
-    expect([count.code, count.out]).toEqual([0, "2"]);
+    expect([count.code, count.out]).toEqual([0, "4"]);
 
     const conflict = await run(["activity", "--reviewed", "--unreviewed"]);
     expect(conflict.code).toBe(1);

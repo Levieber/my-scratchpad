@@ -66,12 +66,13 @@ describe("suggest", () => {
   test("author: values, excluded or not; the retired kind: isn't offered", () => {
     expect(labels("author:a")).toEqual(["author:agent"]);
     expect(labels("-author:h")).toEqual(["-author:human"]);
+    expect(labels("client:p")).toEqual(["client:pwa", "client:pad"]);
     expect(labels("kind:")).toEqual([]);
     expect(labels("ki")).toEqual([]);
   });
 
   test("operators from the start of their name, half-picks keep suggesting", () => {
-    expect(labels("-")).toEqual(["-#", "-author:"]);
+    expect(labels("-")).toEqual(["-#", "-author:", "-client:", "-caller:", "-model:"]);
     expect(at("au")[0]).toMatchObject({ label: "author:", next: "author:", more: true });
     expect(labels("in")).toEqual(["in:"]);
     expect(labels("invoice")).toEqual([]);

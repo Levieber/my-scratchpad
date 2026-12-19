@@ -64,7 +64,7 @@ bun run setup --agent claude-code            # optional: wire up a coding agent,
 
 Hosted MCP clients (Claude on the web, desktop and phone, ChatGPT…) connect to the MCP server over HTTP: `bun run start:services` instead of `bun run start`, which serves `/mcp` on the API's origin, behind HTTPS. Only Claude's callbacks may receive a code until you list another client's redirect URI in `PAD_OAUTH_REDIRECTS` (see [remote-mcp.md](remote-mcp.md)).
 
-Agents attribute their writes with `X-Pad-Author: <name>`.
+Scripts that use `PAD_TOKEN` attribute their writes with `X-Pad-Author: <name>`, and may say where they come from ([http.md](http.md#who-and-where-from)); signed-in apps and agents write as who they were approved as.
 
 ## Signing in from a browser
 

@@ -28,12 +28,21 @@ export type Progress = typeof Progress.Type;
 
 const Tags = Schema.mutable(Schema.Array(Schema.String));
 
+/** Where a write came from (shared/author.ts Origin): for a note, the one that created it. */
+const OriginFields = {
+  client: Schema.NullOr(Schema.String),
+  caller: Schema.NullOr(Schema.String),
+  model: Schema.NullOr(Schema.String),
+};
+
 export const Note = Schema.Struct({
   id: Schema.String,
   title: Schema.String,
   body: Schema.String,
   tags: Tags,
+  /** Who created it. */
   author: Schema.String,
+  ...OriginFields,
   created_at: Schema.String,
   updated_at: Schema.String,
   /** Derived from the body's checkboxes on every read, never stored. */
@@ -77,16 +86,17 @@ export const NewNote = Schema.Struct({
 export type NewNote = typeof NewNote.Type;
 
 /**
- * A note's content as of `updated_at`. Saves by one author close together are one revision, so an
- * autosaving editor records an editing session rather than every pause in typing.
+ * A note's content as of `updated_at`. Saves by one author from one place close together are one
+ * revision, so an autosaving editor records an editing session rather than every pause in typing.
  */
 export const Revision = Schema.Struct({
   id: Schema.Number,
   note_id: Schema.String,
   title: Schema.String,
   tags: Tags,
-  /** Who made the change (X-Pad-Author), unlike the note's author, who created it. */
+  /** Who made the change, unlike the note's author, who created it. */
   author: Schema.String,
+  ...OriginFields,
   updated_at: Schema.String,
   /** Lines added and removed since the previous revision. */
   added: Schema.Number,
@@ -421,6 +431,7 @@ export const ActivityEntry = Schema.Struct({
   id: Schema.Number,
   created_at: Schema.String,
   author: Schema.String,
+  ...OriginFields,
   action: ActivityAction,
   target: Schema.String,
   title: Schema.NullOr(Schema.String),

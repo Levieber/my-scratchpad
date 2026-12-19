@@ -23,7 +23,7 @@ An API-first scratchpad shared by you and your AI agents. One HTTP API is the so
                 ┌──────────── Bun server (src/server.ts) ────────────┐
  PWA (React) ──▶│ /api/notes …   /openapi.json   /llms.txt           │──▶ SQLite + FTS5
  pad CLI ──────▶│ Bearer token, or the PWA's session cookie          │    (local file or
- MCP (Claude) ─▶│ X-Pad-Author → every note records who wrote it     │     Railway volume)
+ MCP (Claude) ─▶│ every note records who wrote it, and where from    │     Railway volume)
  curl / agents ▶└────────────────────────────────────────────────────┘
 ```
 
@@ -59,13 +59,13 @@ bun run build:pad  # compile `pad` after changing code
 
 ```sh
 pad add "idea: …" --tag ideas        # or: echo … | pad add
-pad ls [query] [--tag x]... [--author agent] [--json]   # query: words, author:agent, '#tag', '#status:*', '#a|#b', in:<page>, @view; exclusions after --: pad ls -- -#log
+pad ls [query] [--tag x]... [--author agent] [--client mcp] [--caller claude-code] [--model <id>] [--json]   # query: words, author:agent, client:mcp, '#tag', '#status:*', '#a|#b', in:<page>, @view; exclusions after --: pad ls -- -#log
 pad history <id> · pad show <id> --rev <n> · pad diff <id> [--since <time>] · pad revert <id> <rev> [--if-match <updated_at>]   # who changed a note, what changed, and restoring a version
 pad show <id> [--body] · pad links <id> · pad append <id> [--if-match <updated_at>] "…" · pad replace <id> [--all] [--if-match <updated_at>] -- "old" "new" · pad edit <id> [--update-links] · pad rm <id> [--if-match <updated_at>]
 pad set <id> [--body "…" | --file f.md | --file -] [--title t] [--tag x... | --add-tag x... --remove-tag y... | --clear-tags] [--parent <id>|none] [--update-links] [--if-match <updated_at>]   # one revision
 pad show --body <id> | sed 's/old/new/' | pad set <id> --file -   # raw markdown out and back in; set reads stdin only with --file -
 pad views · pad views add <name> <query> [--layout board] [--sort -due] [--options '<json>'] · pad views set <name> [--query q] [--layout l|none] [--sort name|none] [--options '{"groupBy":{"hideNone":true}}'] · pad views copy <name> [new-name]   # saved searches; options merge into the view's
-pad activity [--author agent] [--unreviewed] · pad activity show <id> · pad activity review <id>... · pad activity revert <id>...   # what agents changed, in sessions, to review or undo
+pad activity [--author agent] [--client mcp] [--unreviewed] · pad activity show <id> · pad activity review <id>... · pad activity revert <id>...   # what agents changed, in sessions, to review or undo
 pad trash · pad trash restore <id|view> · pad trash purge <id|view>   # Recently deleted: pad rm and pad views rm keep things there 30 days
 pad share <id> [--preview | --embeds --links] · pad unshare <id> · pad shares   # a read-only link anyone can open without the token
 pad export [file] [--query q] [--tag x] [--parent id] [--no-history] [--deleted] · pad import [file]   # an archive as JSON: notes with their history, views, pins; import skips ids that already exist

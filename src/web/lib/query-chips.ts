@@ -19,8 +19,8 @@ const tagLabel = (patterns: string[]) =>
 
 /**
  * A chip for each operator in `q` that the Filters and Tags rows can't already show pressed: a
- * page, a tag prefix, either tag, a property compared, and what is excluded. So a typed query reads like a clicked
- * one, and each part comes out with one press.
+ * page, a tag prefix, either tag, a property compared, where it was written from, and what is
+ * excluded. So a typed query reads like a clicked one, and each part comes out with one press.
  */
 export function operatorChips(q: string): OperatorChip[] {
   const chips: OperatorChip[] = [];
@@ -46,6 +46,11 @@ export function operatorChips(q: string): OperatorChip[] {
       if (needsTag !== null) add(`#${REFERENCE_TAG}`, !needsTag);
     } else if (lower.startsWith("-author:") && lower.length > 8)
       add(t.query.by(lower.slice(8)), true);
+    else {
+      // Where from: no row shows these, so the one kept is a chip too.
+      const from = /^(-?)(client|caller|model):(.+)$/.exec(lower);
+      if (from) add(t.query.via(from[3]!), from[1] === "-");
+    }
   }
   return chips;
 }

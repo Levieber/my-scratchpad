@@ -7,7 +7,7 @@ import {
 } from "@modelcontextprotocol/sdk/client/auth.js";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { type TestServer, testServer } from "@test/support";
+import { type TestServer, testServer, unreachable } from "@test/support";
 
 import { MCP_SCOPES } from "@/mcp/resource";
 
@@ -18,13 +18,6 @@ const TOKEN = "owner-token-for-tests";
 const CALLBACK = "http://127.0.0.1:43210/callback";
 const VERIFIER = "v".repeat(64);
 const CHALLENGE = createHash("sha256").update(VERIFIER).digest("base64url");
-
-const closedPort = () => {
-  const probe = Bun.serve({ port: 0, fetch: () => new Response() });
-  const port = probe.port as number;
-  void probe.stop(true);
-  return port;
-};
 
 let api: TestServer;
 let base: string;
@@ -265,10 +258,8 @@ describe("the MCP endpoint", () => {
 
   test("an API that can't be reached is a 503, not a reason to sign in again", async () => {
     const access = await connectorToken("Offline");
-    const server = await testServer({
-      token: TOKEN,
-      mcp: { apiUrl: `http://127.0.0.1:${closedPort()}` },
-    });
+    using nowhere = unreachable();
+    const server = await testServer({ token: TOKEN, mcp: { apiUrl: nowhere.url } });
     try {
       const res = await postMcp({ authorization: `Bearer ${access}` }, server.url.origin);
       expect(res.status).toBe(503);

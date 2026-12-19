@@ -40,6 +40,57 @@ const archiveKind = {
 };
 
 // The API contract. Every client (PWA, CLI, MCP, curl, other agents) goes through these endpoints.
+const WHO_SAYS =
+  "(the signed-in person or app; with the server's own token, the request's X-Pad-Author)";
+/** Where a write came from, on everything that says who made it. */
+const origin = {
+  client: {
+    type: ["string", "null"],
+    description:
+      "The client it was written through: `pwa`, `pad`, `mcp` or a connected app's name; null when not said, or written before it was recorded",
+  },
+  caller: {
+    type: ["string", "null"],
+    description: "The program that drove the client, such as `claude-code`; null for the person",
+  },
+  model: {
+    type: ["string", "null"],
+    description:
+      "The AI model that wrote, such as `claude-opus-5-5`, as the request said in `X-Pad-Model`: a claim no credential vouches for; null when not said, and for a signed-in browser",
+  },
+};
+const originFilters = [
+  {
+    name: "client",
+    in: "query",
+    schema: { type: "string" },
+    description: "Only what was written through this client: `pwa`, `pad`, `mcp` or an app's name",
+  },
+  {
+    name: "caller",
+    in: "query",
+    schema: { type: "string" },
+    description: "Only what was written by this program, such as `claude-code`",
+  },
+  {
+    name: "model",
+    in: "query",
+    schema: { type: "string" },
+    description: "Only what this AI model wrote, such as `claude-opus-5-5`",
+  },
+];
+/** What an app's writes are recorded as, bound to its sign-in. */
+const attribution = {
+  author: { type: "string", description: "Who its writes are by" },
+  caller: { type: ["string", "null"], description: "The program its writes name; null for none" },
+  allowed_clients: {
+    type: "array",
+    items: { type: "string" },
+    description:
+      "The clients its writes may come through: one is what they all say; of several, each request names one in `X-Pad-Client`",
+  },
+};
+
 const Note = {
   type: "object",
   required: [
@@ -48,6 +99,9 @@ const Note = {
     "body",
     "tags",
     "author",
+    "client",
+    "caller",
+    "model",
     "created_at",
     "updated_at",
     "progress",
@@ -62,8 +116,9 @@ const Note = {
     tags: { type: "array", items: { type: "string" } },
     author: {
       type: "string",
-      description: "Who created it: 'human', 'claude-code', ... (from X-Pad-Author)",
+      description: `Who created it: 'human', 'claude', … ${WHO_SAYS}`,
     },
+    ...origin,
     created_at: { type: "string", format: "date-time" },
     updated_at: { type: "string", format: "date-time" },
     progress: {
@@ -127,8 +182,20 @@ const NoteInput = {
 const Revision = {
   type: "object",
   description:
-    "A note's content as of updated_at. Saves by one author within 5 minutes are one revision.",
-  required: ["id", "note_id", "title", "tags", "author", "updated_at", "added", "removed"],
+    "A note's content as of updated_at. Saves by one author from one client, caller and model within 5 minutes are one revision.",
+  required: [
+    "id",
+    "note_id",
+    "title",
+    "tags",
+    "author",
+    "client",
+    "caller",
+    "model",
+    "updated_at",
+    "added",
+    "removed",
+  ],
   properties: {
     id: { type: "integer" },
     note_id: { type: "string" },
@@ -138,7 +205,8 @@ const Revision = {
       items: { type: "string" },
       description: `A revision from before kinds were retired reads its \`reference\` kind as the tag \`${REFERENCE_TAG}\``,
     },
-    author: { type: "string", description: "Who made this change (from X-Pad-Author)" },
+    author: { type: "string", description: `Who made this change ${WHO_SAYS}` },
+    ...origin,
     updated_at: { type: "string", format: "date-time" },
     added: { type: "integer", description: "Lines added since the previous revision" },
     removed: { type: "integer", description: "Lines removed since the previous revision" },
@@ -389,11 +457,24 @@ const ActivityEntry = {
   type: "object",
   description:
     "One write to the scratchpad, recorded in the same transaction as the write. Edits folded into one revision are one entry.",
-  required: ["id", "created_at", "author", "action", "target", "title", "detail", "reviewed_at"],
+  required: [
+    "id",
+    "created_at",
+    "author",
+    "client",
+    "caller",
+    "model",
+    "action",
+    "target",
+    "title",
+    "detail",
+    "reviewed_at",
+  ],
   properties: {
     id: { type: "integer" },
     created_at: { type: "string", format: "date-time" },
-    author: { type: "string", description: "Who made the write (from X-Pad-Author)" },
+    author: { type: "string", description: `Who made the write ${WHO_SAYS}` },
+    ...origin,
     action: ActivityAction,
     target: { type: "string", description: "The note's or view's id" },
     title: {
@@ -446,8 +527,9 @@ const activityFilters = [
     in: "query",
     schema: { type: "string" },
     description:
-      "`human`, `agent` (anyone who isn't the human) or an author's name such as `claude-code`",
+      "`human`, `agent` (anyone who isn't the human) or an author's name such as `codex`; `claude` also finds what it wrote as `claude-code` or `claude-ai`",
   },
+  ...originFilters,
   {
     name: "since",
     in: "query",
@@ -541,6 +623,7 @@ const ExportedActivity = {
   properties: {
     created_at: { type: "string", format: "date-time" },
     author: { type: "string" },
+    ...origin,
     action: ActivityAction,
     target: { type: "string" },
     detail: {
@@ -572,6 +655,7 @@ const ExportedRevision = {
     tags: { type: "array", items: { type: "string" } },
     kind: archiveKind,
     author: { type: "string" },
+    ...origin,
     updated_at: { type: "string", format: "date-time" },
     added: { type: "integer", description: "Counted again from the bodies when left out" },
     removed: { type: "integer", description: "Counted again from the bodies when left out" },
@@ -588,12 +672,14 @@ const inTrash = {
 // A note as exported: the note without what is derived on each read (so never written), and its
 // history.
 const DERIVED = new Set(["progress", "subpages", "space_id"]);
+// An archive from before they were recorded has neither.
+const NOT_REQUIRED = new Set([...DERIVED, ...Object.keys(origin)]);
 const exportedProperties = Object.fromEntries(
   Object.entries(Note.properties).filter(([name]) => !DERIVED.has(name)),
 );
 const ExportedNote = {
   type: "object",
-  required: [...Note.required.filter((name) => !DERIVED.has(name)), "kind"],
+  required: [...Note.required.filter((name) => !NOT_REQUIRED.has(name)), "kind"],
   properties: {
     ...exportedProperties,
     kind: archiveKind,
@@ -783,7 +869,7 @@ const listFilters = [
     in: "query",
     schema: { type: "string" },
     description:
-      "Full-text search. `author:<who>` and `#<tag>` narrow it, e.g. `#checklist #launch seo` or `author:agent`. `#status:*` is any value of a tag prefix, `#a|#b` either tag, a property's value compared (`#amount<0`, `#pages>=300`, `#due<2026-12-20`, `#amount<brl-100`: `<`, `<=`, `>`, `>=` with a date, a number or money; a number fits money in any currency, money only its own; a date may be `today`, `7d` or `-7d`) a property's magnitude (`#abs(amount)>=100`, `#abs(amount)=20`, `#abs(amount)>=brl100`: `abs()` is the one function, `=` is allowed only with it; dates and text never match) or a range of dates (`#date:this-week`, `this-month`, `last-month`, `this-year`; weeks start on Monday), `in:<page id or title>` the notes under a page at any depth (a title names the latest updated note with it; quote one with spaces), and a leading `-` excludes: `-#log`, `-author:human`. The retired `kind:reference` still reads as `#reference`, and `kind:note` as `-#reference`",
+      "Full-text search. `author:<who>`, `client:<name>`, `caller:<name>`, `model:<id>` and `#<tag>` narrow it, e.g. `#checklist #launch seo`, `author:agent` or `client:mcp`. `#status:*` is any value of a tag prefix, `#a|#b` either tag, a property's value compared (`#amount<0`, `#pages>=300`, `#due<2026-12-20`, `#amount<brl-100`: `<`, `<=`, `>`, `>=` with a date, a number or money; a number fits money in any currency, money only its own; a date may be `today`, `7d` or `-7d`) a property's magnitude (`#abs(amount)>=100`, `#abs(amount)=20`, `#abs(amount)>=brl100`: `abs()` is the one function, `=` is allowed only with it; dates and text never match) or a range of dates (`#date:this-week`, `this-month`, `last-month`, `this-year`; weeks start on Monday), `in:<page id or title>` the notes under a page at any depth (a title names the latest updated note with it; quote one with spaces), and a leading `-` excludes: `-#log`, `-author:human`, `-client:mcp` (which keeps the notes that name no client). The retired `kind:reference` still reads as `#reference`, and `kind:note` as `-#reference`",
   },
   {
     name: "kind",
@@ -797,8 +883,9 @@ const listFilters = [
     in: "query",
     schema: { type: "string" },
     description:
-      "`human`, `agent` (anyone who isn't the human) or an author's name such as `claude-code`",
+      "`human`, `agent` (anyone who isn't the human) or an author's name such as `codex`; `claude` also finds what it wrote as `claude-code` or `claude-ai`",
   },
+  ...originFilters,
   {
     name: "tag",
     in: "query",
@@ -1168,7 +1255,7 @@ export const openapi = {
     title: "Scratchpad API",
     version: VERSION,
     description:
-      "API-first scratchpad shared by humans and AI agents. Send `X-Pad-Author: <name>` to attribute writes.",
+      "API-first scratchpad shared by humans and AI agents. With the server's own token, send `X-Pad-Author: <name>` to attribute writes, and optionally `X-Pad-Client` and `X-Pad-Caller` to say where they come from; a signed-in browser or app writes as who it signed in as, whatever it sends.",
   },
   servers: [{ url: "/" }],
   components: {
@@ -1391,20 +1478,34 @@ export const openapi = {
         operationId: "getAuthorization",
         summary: "What an app's sign-in request asks, checked: the consent screen's content",
         description:
-          "Needs the person's session (`oauth:approve:self`, which no app holds). Takes the authorization request's query (`client_id`, `redirect_uri`, `response_type=code`, `code_challenge`, `code_challenge_method=S256`, `scope`, `state`). A request that can't be trusted is a 400 told on the screen, never redirected to the app.",
+          "Needs the person's session (`oauth:approve:self`, which no app holds). Takes the authorization request's query (`client_id`, `redirect_uri`, `response_type=code`, `code_challenge`, `code_challenge_method=S256`, `scope`, `state`). A program on the person's own machine (a loopback redirect) may also say what it would be recorded as: `pad_author`, `pad_caller` and `pad_clients` (`mcp pad`). A request that can't be trusted is a 400 told on the screen, never redirected to the app.",
         responses: {
           200: {
             description: "Who asks and what",
             ...json({
               type: "object",
-              required: ["client_name", "redirect_uri", "scopes", "author"],
+              required: [
+                "client_name",
+                "redirect_uri",
+                "scopes",
+                "as_human",
+                "author",
+                "caller",
+                "allowed_clients",
+              ],
               properties: {
                 client_name: { type: "string" },
                 redirect_uri: { type: "string" },
                 scopes: { type: "array", items: { type: "string" } },
+                as_human: {
+                  type: "boolean",
+                  description: "Whether it asks to write as the person",
+                },
+                ...attribution,
                 author: {
                   type: "string",
-                  description: "The name its writes carry unless it writes as the person",
+                  description:
+                    "The name its writes carry unless it writes as the person, to show and let them change",
                 },
               },
             }),
@@ -1432,6 +1533,11 @@ export const openapi = {
                 type: "string",
                 enum: ["human", "app"],
                 description: "`human`: the app's writes carry the person's name",
+              },
+              author: {
+                type: "string",
+                description:
+                  "With `as: app`, the name its writes carry (normalized; `human` is the person). Left out, the one suggested",
               },
               client_id: { type: "string" },
               redirect_uri: { type: "string" },
@@ -1471,12 +1577,13 @@ export const openapi = {
             description: "A live access token",
             ...json({
               type: "object",
-              required: ["id", "name", "scopes", "as_human"],
+              required: ["id", "name", "scopes", "as_human", "author", "caller", "allowed_clients"],
               properties: {
                 id: { type: "string" },
                 name: { type: "string" },
                 scopes: { type: "array", items: { type: "string" } },
                 as_human: { type: "boolean" },
+                ...attribution,
               },
             }),
           },
@@ -1495,12 +1602,23 @@ export const openapi = {
               type: "array",
               items: {
                 type: "object",
-                required: ["id", "name", "scopes", "as_human", "created_at", "last_used_at"],
+                required: [
+                  "id",
+                  "name",
+                  "scopes",
+                  "as_human",
+                  "author",
+                  "caller",
+                  "allowed_clients",
+                  "created_at",
+                  "last_used_at",
+                ],
                 properties: {
                   id: { type: "string" },
                   name: { type: "string" },
                   scopes: { type: "array", items: { type: "string" } },
                   as_human: { type: "boolean" },
+                  ...attribution,
                   created_at: { type: "string", format: "date-time" },
                   last_used_at: { type: "string", format: "date-time" },
                 },

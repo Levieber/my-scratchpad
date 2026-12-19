@@ -41,6 +41,16 @@ describe("operatorChips", () => {
   });
 });
 
+describe("operatorChips, where from", () => {
+  test("a client, a caller and a model, kept or excluded, are removable chips", () => {
+    expect(operatorChips("client:mcp -caller:claude-code client: model:gpt-5.5")).toEqual([
+      { token: "client:mcp", label: "via mcp", excluded: false },
+      { token: "-caller:claude-code", label: "via claude-code", excluded: true },
+      { token: "model:gpt-5.5", label: "via gpt-5.5", excluded: false },
+    ]);
+  });
+});
+
 describe("operatorChips, property conditions", () => {
   test("an abs comparison is a removable chip", () => {
     expect(operatorChips("#abs(amount)>=100 -#abs(amount)=20")).toEqual([

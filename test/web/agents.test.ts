@@ -9,6 +9,9 @@ const entry = (minutes: number, more: Partial<ActivityEntry> = {}): ActivityEntr
   id: ++id,
   created_at: new Date(START + minutes * 60_000).toISOString(),
   author: "ann",
+  client: null,
+  caller: null,
+  model: null,
   action: "note.edit",
   target: "plan",
   title: "Plan",
@@ -20,6 +23,18 @@ const ALL = { agent: "", target: "", reviewed: false };
 const DONE = { reviewed_at: "2026-12-02T10:00:00.000Z" };
 
 describe("keptSessions", () => {
+  test("an author's filter keeps what it wrote under its earlier names", () => {
+    const entries = ["claude", "claude-code", "codex"].map((author, i) => entry(i, { author }));
+    const kept = keptSessions(entries, { ...ALL, agent: "claude" });
+    expect(kept.map((s) => s.author).toSorted()).toEqual(["claude", "claude-code"]);
+  });
+
+  test("an author written with capitals is kept by its own filter", () => {
+    const entries = [entry(0, { author: "MyAgent" }), entry(1)];
+    const kept = keptSessions(entries, { ...ALL, agent: "MyAgent" });
+    expect(kept.map((s) => s.author)).toEqual(["MyAgent"]);
+  });
+
   test("keeps a session while anything in it is unreviewed, and all when asked", () => {
     const half = [entry(0, DONE), entry(1)];
     const whole = [entry(100, DONE)];
@@ -60,6 +75,9 @@ test("touched names a few things, and counts the rest", () => {
   const of = (...titles: (string | null)[]) =>
     touched({
       author: "ann",
+      client: null,
+      caller: null,
+      model: null,
       started_at: "",
       ended_at: "",
       entries: titles.map((title, i) => entry(i, { target: `t${i}`, title })),

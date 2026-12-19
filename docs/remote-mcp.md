@@ -47,10 +47,10 @@ The MCP authorization spec asks a remote server to be an OAuth 2.1 resource, dis
 
 Registration, the consent screen, tokens and revoking are the API's ([http.md](http.md#signing-apps-in-with-oauth)). The decisions:
 
-- **The token is the API's.** The MCP server holds no store and no secret. It asks the API (`GET /api/oauth/grant`) whether a bearer is a live access token, then makes each tool call to the API with that same token, so the API enforces the scopes and names the author. `PAD_TOKEN` is never accepted on `/mcp`. When the API can't be reached the answer is `503`, not `401`, so a connector isn't sent through sign-in again for an outage.
+- **The token is the API's.** The MCP server holds no store and no secret. It asks the API (`GET /api/oauth/grant`) whether a bearer is a live access token, then makes each tool call to the API with that same token, so the API enforces the scopes and says who and where from: the author approved at sign-in, the client `mcp`, and the connector's host as the caller (`claude-ai`). `PAD_TOKEN` is never accepted on `/mcp`. When the API can't be reached the answer is `503`, not `401`, so a connector isn't sent through sign-in again for an outage.
 - **Scopes.** The challenge asks for notes (read, write, delete), the trash (read, restore), saved searches and share links. Import, export, backups and activity aren't asked for, so a connector can't do them even if its person would allow it.
 - **You approve on the API.** You are signed in there with your session, so the secret is never typed into a page of a connector. Codes go only to the exact redirect URIs in `PAD_OAUTH_REDIRECTS` (no patterns) and loopback; the browser `Origin` check (against DNS rebinding) on `/mcp` allows the origins of the listed `https:` entries.
-- **Lifetimes.** An access token lasts an hour; the refresh token lasts 30 days and is replaced on every refresh. A refresh token used twice ends its grant. Audience (RFC 8707 `resource`) isn't enforced: the API ignores it.
+- **Lifetimes.** An access token lasts an hour; the refresh token lasts 30 days and is replaced on every refresh. A refresh token used twice ends its grant. Audience (RFC 8707 `resource`) isn't enforced: the API reads it only to record the sign-in's writes as the MCP server's.
 
 **Disconnecting one connector:** Settings › Connected apps (or `DELETE /api/oauth/grants/{id}`): its tokens stop working at once. **Signing every client out:** set a new `PAD_TOKEN` (also signs out the PWA and every `pad login`).
 

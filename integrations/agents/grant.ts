@@ -1,5 +1,6 @@
 // Each local agent's own OAuth sign-in: narrower than the person's `pad login`, in a private file
 // of its own that the agent's config only names (`--agent <name>`), and revoked when it is removed.
+// Its MCP server and its `pad` share the one sign-in.
 import { rmSync } from "node:fs";
 
 import * as Effect from "effect/Effect";
@@ -8,14 +9,20 @@ import { browserLogin } from "@/cli/browser-login";
 import { NoOAuth, revoke } from "@/client/oauth";
 import { renewSignIn } from "@/client/oauth-file";
 import { readClientFile, writeClientFile } from "@/config/client";
-import { AGENT_SCOPES, GRANTABLE_SCOPES, type StoredOAuth } from "@/shared/oauth";
+import {
+  AGENT_CLIENTS,
+  AGENT_SCOPES,
+  type AskedAttribution,
+  GRANTABLE_SCOPES,
+  type StoredOAuth,
+} from "@/shared/oauth";
 
 /** What the grant needs from the outside, so a test can stand in for the browser and the server. */
 export type Ways = {
   login: (
     url: string,
     show: (address: string) => void,
-    options: { clientName: string; scopes: readonly string[] },
+    options: { clientName: string; scopes: readonly string[]; writes: AskedAttribution },
   ) => Promise<StoredOAuth>;
   revoke: (url: string, grant: StoredOAuth) => Promise<void>;
   /** Spends the grant's refresh token: `undefined` when the server no longer holds the grant. */
@@ -46,18 +53,26 @@ const sameScopes = (held: readonly string[] | undefined, wanted: readonly string
 const bare = (url: string) => url.replace(/\/$/, "");
 
 /**
- * Makes the agent's sign-in at `path` the one for `url` with exactly `scopes`: kept when it is
- * already that, else the old one is revoked and the person approves a new one in the browser.
+ * Makes the agent's sign-in at `path` the one for `url` with exactly `scopes`, asked to write as
+ * `writes`: kept when it is already that, else the old one is revoked and the person approves a new
+ * one in the browser.
  * A server that asks for no token needs no grant: the file only names it.
  */
 export const ensureGrant = async (
-  options: { name: string; path: string; url: string; scopes: readonly string[] },
+  options: {
+    name: string;
+    path: string;
+    url: string;
+    scopes: readonly string[];
+    writes: { author: string; caller: string };
+  },
   ways: Ways,
 ): Promise<"kept" | "granted" | "open"> => {
-  const { name, path, scopes } = options;
+  const { name, path, scopes, writes } = options;
   const url = bare(options.url);
   const held = await Effect.runPromise(readClientFile(path));
-  if (held.oauth && bare(held.url ?? "") === url && sameScopes(held.scopes, scopes)) {
+  const sameWriter = held.author === writes.author && held.caller === writes.caller;
+  if (held.oauth && bare(held.url ?? "") === url && sameScopes(held.scopes, scopes) && sameWriter) {
     // Kept only while the server still holds it: one revoked in Settings is made again.
     const live = await ways.renew(path, url, held.oauth).then(
       (next) => next !== undefined,
@@ -68,16 +83,20 @@ export const ensureGrant = async (
   }
   let grant: StoredOAuth;
   try {
-    grant = await ways.login(url, ways.show, { clientName: name, scopes });
+    grant = await ways.login(url, ways.show, {
+      clientName: name,
+      scopes,
+      writes: { ...writes, clients: AGENT_CLIENTS },
+    });
   } catch (error) {
     if (!(error instanceof NoOAuth)) throw error;
     if (held.oauth && held.url) await ways.revoke(bare(held.url), held.oauth);
-    writeClientFile(path, { url });
+    writeClientFile(path, { url, ...writes });
     return "open";
   }
   // Replaced only once the new one is in hand, so a refusal in the browser loses nothing.
   if (held.oauth && held.url) await ways.revoke(bare(held.url), held.oauth);
-  writeClientFile(path, { url, oauth: grant, scopes: [...scopes] });
+  writeClientFile(path, { url, oauth: grant, scopes: [...scopes], ...writes });
   return "granted";
 };
 

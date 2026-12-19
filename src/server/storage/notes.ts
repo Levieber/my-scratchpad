@@ -5,6 +5,13 @@ import * as Option from "effect/Option";
 import * as SqlClient from "effect/sql/SqlClient";
 import type { Fragment } from "effect/sql/Statement";
 
+import {
+  authorNames,
+  type Origin,
+  ORIGIN_FILTERS,
+  ORIGIN_PARTS,
+  type OriginQuery,
+} from "@/shared/author";
 import { noteProgress } from "@/shared/checklist";
 import type { LinkedNote, Note, NoteInput, ResolvedLink, Tag } from "@/shared/domain";
 import { newId } from "@/shared/ids";
@@ -33,11 +40,12 @@ import { deriveTitle } from "@/shared/title";
 
 import type { ActivityLog } from "./activity";
 import { EditRefused, InvalidParent, NoteChanged, NoteExists, NoteNotFound } from "./errors";
+import { WritingFrom } from "./origin";
 import { type makeRevisions, sameContent } from "./revisions";
 import { ALIVE, decodeNote, NOTE_COLUMNS, SPACE_OF } from "./rows";
 import { nowIso, run } from "./sql";
 
-export type ListQuery = {
+export type ListQuery = OriginQuery & {
   /** Full-text search words; the search operators are parsed before this (shared/query.ts). */
   q?: string | undefined;
   /** `human`, `agent` (anyone else), or an author's name. */
@@ -139,7 +147,10 @@ export const makeNotes = (
   const authorIs = (author: string) =>
     author.toLowerCase() === "agent"
       ? sql`n.author <> 'human'`
-      : sql`lower(n.author) = ${author.toLowerCase()}`;
+      : sql`lower(n.author) IN ${sql.in(authorNames(author))}`;
+  // `IS`, which is never null: excluding a client keeps the notes that name none.
+  const originIs = (part: keyof Origin, value: string) =>
+    sql`${sql.literal(`lower(n.${part})`)} IS ${value.toLowerCase()}`;
 
   // The page is read as a link reads its target, so `in:` and `[[...]]` never disagree; a title
   // that names no note finds nothing.
@@ -344,6 +355,7 @@ export const makeNotes = (
       trash = false,
       shared = false,
       hideRecords = false,
+      ...origin
     }: ListQuery,
     met: ReadonlyMap<string, string>,
     page?: string,
@@ -362,6 +374,11 @@ export const makeNotes = (
     }
     if (author) where.push(authorIs(author));
     for (const a of notAuthors) where.push(sql`NOT (${authorIs(a)})`);
+    for (const part of ORIGIN_PARTS) {
+      if (origin[part]) where.push(originIs(part, origin[part]));
+      for (const value of origin[ORIGIN_FILTERS[part]] ?? [])
+        where.push(sql`NOT (${originIs(part, value)})`);
+    }
     for (const tag of tags) where.push(tagIs(tag));
     // A property condition is met by one of the tags `meeting` found for it.
     const carries = (pattern: string) => {
@@ -430,6 +447,7 @@ export const makeNotes = (
           body,
           tags,
           author,
+          ...(yield* WritingFrom),
           created_at: now,
           updated_at: now,
           progress: noteProgress({ tags, body }),

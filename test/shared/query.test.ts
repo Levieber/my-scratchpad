@@ -51,6 +51,29 @@ describe("kind:, read as the reference tag", () => {
   });
 });
 
+describe("client, caller and model operators", () => {
+  test("parse as author does, and exclude with a leading -", () => {
+    expect(parseQuery("client:MCP caller:claude-code -client:pwa -caller:cron seo")).toEqual({
+      text: "seo",
+      client: "mcp",
+      caller: "claude-code",
+      tags: [],
+      notClients: ["pwa"],
+      notCallers: ["cron"],
+    });
+    expect(parseQuery("model:OpenAI/GPT-5.5 -model:claude-opus-5-5")).toEqual({
+      text: "",
+      model: "openai/gpt-5.5",
+      tags: [],
+      notModels: ["claude-opus-5-5"],
+    });
+    expect(parseQuery("client: caller: -client: -caller: model: -model:")).toEqual({
+      text: "",
+      tags: [],
+    });
+  });
+});
+
 describe("author operator", () => {
   test("parses author next to the other operators", () => {
     expect(parseQuery("Author:Agent #log seo")).toEqual({

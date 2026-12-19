@@ -1,4 +1,4 @@
-import { normalizeAuthor } from "@/shared/author";
+import type { ConnectedApp } from "@/shared/oauth";
 import { SettingsSection } from "@/web/components/settings/settings-section";
 import { Badge } from "@/web/components/shell/badge";
 import { Button } from "@/web/components/shell/button";
@@ -6,8 +6,15 @@ import { Loading } from "@/web/components/shell/loading";
 import { Notice } from "@/web/components/shell/notice";
 import { useGrants } from "@/web/hooks/grants.hook";
 import { useOnline } from "@/web/hooks/online.hook";
+import { appOrigin } from "@/web/lib/app-origin";
 import { t } from "@/web/lib/lang";
 import { ago } from "@/web/lib/listing";
+
+/** Where its changes say they come from: ` via mcp or pad · claude-code`. */
+const from = (app: ConnectedApp) => {
+  const origin = appOrigin(app);
+  return origin && ` ${t.query.via(origin)}`;
+};
 
 /** The apps signed in with OAuth, each with its permissions, its last use and a way to end it. */
 export function AppsSection() {
@@ -41,9 +48,8 @@ export function AppsSection() {
                 <Badge variant="secondary">{t.settings.appScopes(app.scopes.length)}</Badge>
               </span>
               <span className="text-xs text-muted-foreground">
-                {app.as_human
-                  ? t.settings.appWritesAsYou
-                  : t.settings.appWritesAsApp(normalizeAuthor(app.name))}
+                {app.as_human ? t.settings.appWritesAsYou : t.settings.appWritesAsApp(app.author)}
+                {from(app)}
                 {" · "}
                 {t.settings.lastUsed(ago(app.last_used_at))}
               </span>
