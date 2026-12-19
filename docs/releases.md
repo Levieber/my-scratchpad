@@ -87,7 +87,7 @@ sha256sum --check --ignore-missing SHA256SUMS
 2. downloads the file for this system and `SHA256SUMS`;
 3. checks each one's **GitHub artifact attestation**: a Sigstore signature, whose certificate must name this repository's `release.yml` running on `main` (pinned in `src/shared/release.ts`, with the digest the attestation is about), checked by `sigstore` (`src/cli/attestation.ts`);
 4. checks the file against `SHA256SUMS`;
-5. replaces the running program (on Windows the old file is moved to `pad.exe.old`, since a running program can't be overwritten), and prints the release notes.
+5. replaces the running program (on Windows the old file is moved to `pad.exe.old`, since a running program can't be overwritten, or beside it while an agent's open session still runs that one; a later update removes them), and prints the release notes.
 
 Any step failing stops the update with the reason and leaves `pad` as it was.
 

@@ -11,7 +11,7 @@ import { agentFile, ClientConfig } from "@/config/client";
 import { openCommand } from "@/shared/platform";
 
 import { type Adapter, ADAPTERS, adapterNamed, type Context, type Server } from "./adapters";
-import { installAgent, markedSkill, uninstallAgent, wiringOf } from "./engine";
+import { hasOurSkill, installAgent, markedSkill, uninstallAgent, wiringOf } from "./engine";
 import { Refused } from "./formats";
 import { authorOf, dropGrant, ensureGrant, realWays } from "./grant";
 import type { AgentName } from "./names";
@@ -144,8 +144,10 @@ export const removeAgents = (names: readonly AgentName[], source: Source) =>
   each(names, async (agent) => {
     const { path, url } = await placeOf(agent);
     const context = contextOf(agent, source, url);
-    const removed = isSetUp(existsSync(path), wiringOf(agent, context));
+    const signedIn = existsSync(path);
+    const before = wiringOf(agent, context);
     uninstallAgent(agent, context);
+    const removed = signedIn || !Bun.deepEquals(wiringOf(agent, context), before);
     await dropGrant(
       path,
       realWays(() => {}),
@@ -153,20 +155,22 @@ export const removeAgents = (names: readonly AgentName[], source: Source) =>
     return { name: agent.name, removed };
   });
 
-const isSetUp = (signedIn: boolean, { mcp, skill: placed, instructions: told }: Wiring) =>
-  signedIn || [mcp, placed, told].some((state) => state === "same" || state === "differs");
-type Wiring = ReturnType<typeof wiringOf>;
-
 /** Every known agent: whether it is set up, who it writes as, and what `source` would change. */
 export const listAgents = (source: Source) =>
   Promise.all(
     ADAPTERS.map(async (agent) => {
       const { path, url } = await placeOf(agent);
-      const wiring = wiringOf(agent, contextOf(agent, source, url));
+      const context = contextOf(agent, source, url);
+      const wiring = wiringOf(agent, context);
       const author = await authorOf(path);
       return {
         name: agent.name,
-        set_up: isSetUp(existsSync(path), wiring),
+        // The instructions alone don't say so: their file may be linked to another agent's.
+        set_up:
+          existsSync(path) ||
+          wiring.mcp === "same" ||
+          wiring.mcp === "differs" ||
+          hasOurSkill(agent, context),
         signed_in: author !== undefined,
         author: author ?? null,
         ...wiring,

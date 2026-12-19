@@ -116,6 +116,10 @@ const skillAt = (path: string): "link" | "file" | "theirs" | "none" => {
   return text === undefined ? "none" : text.includes("<!-- scratchpad:skill") ? "file" : "theirs";
 };
 
+/** Whether the agent has a `scratchpad` skill that we put there. */
+export const hasOurSkill = (adapter: Adapter, ctx: Context) =>
+  ["link", "file"].includes(skillAt(skillOf(adapter, ctx)));
+
 // Whatever else the person keeps in the folder stays, and the folder with it.
 const removeSkill = (path: string) => {
   const at = skillAt(path);

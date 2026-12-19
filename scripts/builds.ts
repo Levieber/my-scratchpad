@@ -79,7 +79,9 @@ export const executable = (
 ) =>
   ({
     entrypoints: [entry],
-    compile: { outfile },
+    // The folder it is started in is somebody's project: a bunfig.toml there would have its
+    // `preload` run inside this program, and print on the stdout `pad mcp` speaks the protocol on.
+    compile: { outfile, autoloadBunfig: false },
     minify: true,
     bytecode: true,
     format: "esm",

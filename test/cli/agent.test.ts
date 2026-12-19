@@ -326,6 +326,24 @@ describe("pad agent", () => {
     expect(await listed(at, "opencode")).toMatchObject({ signed_in: false, mcp: "unreadable" });
   });
 
+  test("what the person wrote, or another agent's, doesn't make an agent set up", async () => {
+    const at = home();
+    const skill = join(at, ".agents", "skills", "scratchpad", "SKILL.md");
+    mkdirSync(dirname(skill), { recursive: true });
+    writeFileSync(skill, "mine");
+    expect(await listed(at, "codex")).toMatchObject({ set_up: false, signed_in: false });
+    const { out } = await run(at, ["agent", "remove", "codex"]);
+    expect(out).toContain("wasn't set up");
+    expect(read(skill)).toBe("mine");
+    // Antigravity reads the instructions Claude Code was given, through a link to one file.
+    mkdirSync(join(at, ".claude"));
+    mkdirSync(join(at, ".gemini"));
+    symlinkSync(join(at, ".claude", "CLAUDE.md"), join(at, ".gemini", "GEMINI.md"));
+    await run(at, ["agent", "add", "claude-code"]);
+    expect(await listed(at, "claude-code")).toMatchObject({ set_up: true });
+    expect(await listed(at, "antigravity")).toMatchObject({ set_up: false, instructions: "same" });
+  });
+
   test("the entry names pad as the PATH does, so replacing what a link points at keeps it working", async () => {
     const at = home();
     const bin = join(at, "bin");
@@ -384,6 +402,17 @@ describe("pad mcp", () => {
     const { client } = await connect(at, ["--token-file", file], { PAD_TOKEN: "wrong" });
     expect(await create(client)).toMatchObject({ author: "someone", client: "mcp" });
     await client.close();
+  });
+
+  test("runs nothing of the folder it is started in, a project of Bun's included", async () => {
+    const at = home();
+    writeFileSync(join(at, "bunfig.toml"), 'preload = ["./preload.ts"]\n');
+    writeFileSync(join(at, "preload.ts"), 'console.log("preloaded");\n');
+    const { client, strays } = await connect(at, []);
+    expect((await client.listTools()).tools.length).toBeGreaterThan(0);
+    await client.close();
+    expect(strays).toEqual([]);
+    expect((await run(at, ["agent", "list"])).out).not.toContain("preloaded");
   });
 
   test("ends when its client goes, and says what is wrong on stderr alone", async () => {

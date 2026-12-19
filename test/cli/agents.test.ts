@@ -442,6 +442,19 @@ describe.each(ADAPTERS.map((a) => [a.name, a] as const))("how %s's wiring stands
   });
 });
 
+test("codex: what it or the person keeps in our server's table isn't a difference", () => {
+  const codex = adapterNamed("codex")!;
+  installAgent(codex, context());
+  const { path } = codex.mcp(context());
+  writeFileSync(
+    path,
+    `${read(path)}\n[mcp_servers.scratchpad.tools.scratchpad_search]\napproval_mode = "approve"\n`,
+  );
+  expect(wiringOf(codex, context()).mcp).toBe("same");
+  const moved = { ...context(), server: { ...SERVER, command: "/opt/pad" } };
+  expect(wiringOf(codex, moved).mcp).toBe("differs");
+});
+
 test("an agent's own command isn't run again for an entry that is already as it should be", () => {
   const claude = adapterNamed("claude-code")!;
   writeFileSync(

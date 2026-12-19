@@ -262,7 +262,11 @@ export const tomlIn = (
   op: { table, values } satisfies TomlOp,
   state: (text) => {
     const found = lookup(parseToml(text), table);
-    return compared(found, Bun.deepEquals(found, values));
+    // Only our keys: Codex keeps the tools the person always allows in the server's table.
+    const same = Object.entries(values).every(([key, value]) =>
+      Bun.deepEquals(lookup(found, [key]), value),
+    );
+    return compared(found, same);
   },
 });
 export const markdownBlock = (path: string, block: string): Entry => ({
