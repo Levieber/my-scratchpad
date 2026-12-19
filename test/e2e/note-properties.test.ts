@@ -92,6 +92,27 @@ describeE2E("note properties", () => {
     expect(await trigger(page).textContent()).toContain("2");
   });
 
+  test("the calendar is at its full size from its first frame, so a press on a day is never lost", async () => {
+    const note = await app.api.create({ title: "Due", body: "Body.", tags: ["due:2026-12-10"] });
+    const page = await app.open(1280, `/?note=${note.id}`);
+    await page.getByPlaceholder("Title").waitFor();
+    await openProperties(page);
+    const { drawn, whole } = await page.evaluate(async () => {
+      const day = new Promise<HTMLElement>((resolve) => {
+        new MutationObserver((_, observer) => {
+          const found = document.querySelector<HTMLElement>('[data-date="2026-12-20"]');
+          if (!found) return;
+          observer.disconnect();
+          resolve(found);
+        }).observe(document.body, { childList: true, subtree: true });
+      });
+      document.querySelector<HTMLElement>('[data-slot="pad-date-field"]')!.click();
+      const el = await day;
+      return { drawn: el.getBoundingClientRect().width, whole: el.offsetWidth };
+    });
+    expect(drawn).toBe(whole);
+  });
+
   test("the currency picker and the value suggestions work inside the drawer", async () => {
     const stamp = Date.now().toString(36);
     const note = await app.api.create({
