@@ -5,6 +5,8 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { unreachable } from "@test/support";
+
 import { renewSignIn } from "@/client/oauth-file";
 
 const oauth = {
@@ -27,17 +29,10 @@ const failure = (path: string, url: string) =>
     (error: unknown) => error,
   );
 
-/** An address nothing answers at: a port that was just given back. */
-const closedPort = async () => {
-  const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("") });
-  const url = `http://127.0.0.1:${server.port}`;
-  await server.stop(true);
-  return url;
-};
-
 describe("renewSignIn", () => {
   test("a server that can't be reached is an error, not a sign-in that ended", async () => {
-    const url = await closedPort();
+    using server = unreachable();
+    const { url } = server;
     const error = await failure(configAt(url, oauth), url);
     expect(error).toBeInstanceOf(Error);
     expect((error as Error).message).toContain("Cannot reach");

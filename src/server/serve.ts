@@ -39,9 +39,12 @@ type ServerOptions = {
   oauthRedirects?: readonly string[] | undefined;
   /**
    * More routes for the same router, from the composition root: the server itself imports no client,
-   * so the remote MCP server (a client of this API) is mounted here by src/services.ts.
+   * so the remote MCP server (a client of this API) is mounted here by src/services.ts. They are
+   * built once the server is bound, so they may ask it for its address.
    */
-  extraRoutes?: Layer.Layer<never, never, HttpRouter.HttpRouter> | undefined;
+  extraRoutes?:
+    | Layer.Layer<never, never, HttpRouter.HttpRouter | HttpServer.HttpServer>
+    | undefined;
 };
 
 /** The API and PWA served by Bun, on whatever Store is provided. Port 0 picks a free one. */
