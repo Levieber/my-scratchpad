@@ -1,9 +1,13 @@
 // Shared test fixtures: the real server and store, built from the same layers production uses, on
 // an in-memory database. Each fixture owns a ManagedRuntime, so `run` reaches its services directly.
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import * as Effect from "effect/Effect";
+import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServer from "effect/http/HttpServer";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as ManagedRuntime from "effect/ManagedRuntime";
@@ -34,6 +38,90 @@ export function spawnEnv(set: Record<string, string> = {}): Record<string, strin
   );
   // A spawned `pad` never asks GitHub whether it is current, unless a test says it should.
   return { ...Object.fromEntries(inherited), PAD_NO_UPDATE_CHECK: "1", ...set };
+}
+
+/**
+ * Which server answered. Every test server stamps its API responses with `x-test-server`, and a
+ * fetch that comes back from an address this process has served on, with another server's stamp,
+ * throws and says who answered, so a stray answer can't pass for the server's own.
+ *
+ * Processes of one run (`bun test --parallel`) also write each server to a ledger, a file per
+ * server; a wrong answer's error reads it, to name who held that address before, and who the
+ * answering server is, whatever process it is in.
+ */
+const SERVER_HEADER = "x-test-server";
+// `forwards`: a stand-in that answers some requests itself, with no stamp.
+type Owner = { id: string; stopped: boolean; forwards?: true };
+const serversByOrigin = new Map<string, Owner>();
+let serverCount = 0;
+
+type LedgerEntry = { id: string; origin: string; file: string; started: number; stopped?: number };
+// The workers of one run share their parent; a lone `bun test` has its shell, whose runs don't mix.
+const ledgerDir = join(tmpdir(), `pad-test-servers-${process.ppid}`);
+const ledgerFile = (id: string) => join(ledgerDir, `${id.replace("#", "-")}.json`);
+
+function writeLedger(entry: LedgerEntry) {
+  mkdirSync(ledgerDir, { recursive: true });
+  writeFileSync(ledgerFile(entry.id), JSON.stringify(entry));
+}
+
+function readLedger(): LedgerEntry[] {
+  try {
+    return readdirSync(ledgerDir).map(
+      (name) => JSON.parse(readFileSync(join(ledgerDir, name), "utf8")) as LedgerEntry,
+    );
+  } catch {
+    return [];
+  }
+}
+
+function describeLedger(origin: string, answeredBy: string | null) {
+  const entries = readLedger();
+  const show = (e: LedgerEntry) =>
+    `${e.id} (${e.file}, started ${new Date(e.started).toISOString()}` +
+    `${e.stopped ? `, stopped ${new Date(e.stopped).toISOString()}` : ", still running"})`;
+  const held = entries.filter((e) => e.origin === origin).toSorted((a, b) => a.started - b.started);
+  const answerer = entries.find((e) => e.id === answeredBy);
+  return [
+    `held ${origin}: ${held.length ? held.map(show).join("; ") : "no server in the ledger"}`,
+    `answering server: ${answerer ? `${show(answerer)} at ${answerer.origin}` : "not in the ledger"}`,
+  ].join("\n");
+}
+
+const plainFetch = globalThis.fetch;
+const checkedFetch = Object.assign(
+  async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+    const request = {
+      method: init?.method ?? (input instanceof Request ? input.method : "GET"),
+      url: input instanceof Request ? input.url : String(input),
+    };
+    const res = await plainFetch(input, init);
+    const { origin, pathname } = new URL(request.url);
+    const owner = serversByOrigin.get(origin);
+    const answeredBy = res.headers.get(SERVER_HEADER);
+    // Bun serves the PWA's pages itself, ahead of the router that stamps: only the API must carry it.
+    const stamped = answeredBy !== null || (!owner?.forwards && pathname.startsWith("/api/"));
+    if (owner && stamped && answeredBy !== owner.id) {
+      const body = await res.clone().text();
+      throw new Error(
+        `${request.method} ${request.url} was answered by ${answeredBy ?? "a server with no stamp"}` +
+          `, not by ${owner.id}, which this process ${owner.stopped ? "has stopped" : "serves there"}` +
+          ` (pid ${process.pid}): ${res.status} ${body.slice(0, 300)}\n` +
+          describeLedger(origin, answeredBy),
+      );
+    }
+    return res;
+  },
+  plainFetch,
+);
+globalThis.fetch = checkedFetch;
+
+/**
+ * Says that what answers at `origin` is `server`, which it forwards to (a stand-in in front of a
+ * real server, which answers some requests itself): a stamp it returns must be that server's.
+ */
+export function answersFor(origin: string, server: { id: string }) {
+  serversByOrigin.set(origin, { id: server.id, stopped: false, forwards: true });
 }
 
 const runner =
@@ -80,6 +168,11 @@ export async function testServer({
   mcp?: { apiUrl?: string; oauthRedirects?: readonly string[] } | undefined;
 } = {}) {
   const address = HttpServer.addressFormattedWith(Effect.succeed);
+  const id = `${process.pid}#${++serverCount}`;
+  const stamp = HttpRouter.middleware(
+    (handler) => Effect.map(handler, (res) => HttpServerResponse.setHeader(res, SERVER_HEADER, id)),
+    { global: true },
+  );
   const logs: LogEntry[] = [];
   const sink = Logger.map(Logger.formatStructured, (entry) => void logs.push(entry));
   const runtime = ManagedRuntime.make(
@@ -91,26 +184,48 @@ export async function testServer({
       publicUrl,
       bucket,
       oauthRedirects,
-      ...(mcp && {
-        // They name the address they are served at. It is read from the bound server: a port chosen
-        // beforehand could be given to another test's server before this one takes it.
-        extraRoutes: Layer.orDie(
-          Layer.unwrap(
-            Effect.map(address, (origin) =>
-              mcpRoutes({
-                apiUrl: mcp.apiUrl ?? origin,
-                publicUrl: origin,
-                oauthRedirects: mcp.oauthRedirects,
-              }),
+      extraRoutes: mcp
+        ? Layer.merge(
+            stamp,
+            // They name the address they are served at. It is read from the bound server: a port
+            // chosen beforehand could be given to another test's server before this one takes it.
+            Layer.orDie(
+              Layer.unwrap(
+                Effect.map(address, (origin) =>
+                  mcpRoutes({
+                    apiUrl: mcp.apiUrl ?? origin,
+                    publicUrl: origin,
+                    oauthRedirects: mcp.oauthRedirects,
+                  }),
+                ),
+              ),
             ),
-          ),
-        ),
-      }),
+          )
+        : stamp,
     }).pipe(Layer.provideMerge(Store.layer(db)), Layer.provide(Logger.layer([sink]))),
   );
   const run = runner(runtime);
   const url = new URL(await run(address));
-  return { url, run, logs, stop: () => runtime.dispose() };
+  const owner = { id, stopped: false };
+  serversByOrigin.set(url.origin, owner);
+  const entry: LedgerEntry = {
+    id,
+    origin: url.origin,
+    file: Bun.main.replace(`${ROOT}/`, ""),
+    started: Date.now(),
+  };
+  writeLedger(entry);
+  return {
+    id,
+    url,
+    run,
+    logs,
+    stop: () => {
+      owner.stopped = true;
+      writeLedger({ ...entry, stopped: Date.now() });
+      return runtime.dispose();
+    },
+  };
 }
 
 type LogEntry = {
