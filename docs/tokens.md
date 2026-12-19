@@ -27,7 +27,7 @@ A refresh token works once: two processes sharing a file must refresh one at a t
 
 ## Where a credential may live
 
-- In a file only the person can read (mode `0600`), written whole and moved into place, which a config **names** (`--agent <name>`, `--token-file <path>`, `PAD_TOKEN_FILE`).
+- In a file only the person can read (mode `0600`), written whole and moved into place, which a config **names** (`--agent <name>`, `PAD_AGENT`, `--token-file <path>`, `PAD_TOKEN_FILE`).
 - In the OS's secret store, where an app has one.
 
 And never in: browser page storage (`localStorage`, `sessionStorage`, IndexedDB; the PWA uses an `HttpOnly` cookie so no script reads it), a URL or query string, a note, an agent's config file (`~/.claude.json`, `~/.codex/config.toml`, `opencode.json`, `mcp_config.json`, which people sync and inspect), a command-line argument (it shows in `ps`), a shell history, a commit, or a log. A client that logs requests redacts `Authorization`.

@@ -12,7 +12,7 @@ import { ago } from "@/web/lib/listing";
 
 /** Where its changes say they come from: ` via mcp or pad · claude-code`. */
 const from = ({ allowed_clients, caller }: ConnectedApp) => {
-  const origin = originWords({ client: t.oauth.clients(allowed_clients) || null, caller });
+  const origin = originWords({ client: allowed_clients.join(t.query.or) || null, caller });
   return origin && ` ${t.query.via(origin)}`;
 };
 

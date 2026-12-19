@@ -76,7 +76,6 @@ export const web = {
     asHuman: "You",
     author: "Author name",
     alsoRecorded: "Each change also says where it came from:",
-    clients: (clients: string[]) => clients.join(" or "),
     sendsBackTo: (host: string) => `You will be sent back to ${host}.`,
     allow: "Allow",
     deny: "Deny",

@@ -22,7 +22,7 @@ export function ConsentWriter({
   writer: Writer;
   onChange: (next: Partial<Writer>) => void;
 }) {
-  const client = t.oauth.clients(request.allowed_clients) || null;
+  const client = request.allowed_clients.join(t.query.or) || null;
   const origin = originWords({ client, caller: request.caller });
   return (
     <div className="flex flex-col gap-2.5">

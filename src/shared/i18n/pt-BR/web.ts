@@ -74,7 +74,6 @@ export const web: typeof en = {
     asHuman: "Você",
     author: "Nome do autor",
     alsoRecorded: "Cada alteração também diz de onde veio:",
-    clients: (clients) => clients.join(" ou "),
     sendsBackTo: (host: string) => `Você voltará para ${host}.`,
     allow: "Permitir",
     deny: "Negar",
