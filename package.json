@@ -37,6 +37,7 @@
     "lint:fix:styles": "oxfmt",
     "test": "bun scripts/run-tests.ts all",
     "test:unit": "bun test --parallel --timings=test/timings.json --path-ignore-patterns=\"test/e2e/**\"",
+    "test:stress": "bun scripts/stress-unit.ts",
     "test:e2e": "bun scripts/run-tests.ts e2e",
     "test:changed": "bun scripts/run-tests.ts changed",
     "setup": "bun integrations/agents/install.ts"

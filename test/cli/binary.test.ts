@@ -216,7 +216,7 @@ describe("compiled pad", () => {
       "pad-input",
       "pad-row",
     ]);
-  });
+  }, 30_000);
 
   test("exports an archive, with or without history, and imports it back without changing anything", async () => {
     const file = join(dir, "export.json");

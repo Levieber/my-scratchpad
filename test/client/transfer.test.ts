@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { type TestServer, testServer } from "@test/support";
+import { answersFor, type TestServer, testServer } from "@test/support";
 import * as Effect from "effect/Effect";
 
 import { Client } from "@/client/client";
@@ -48,6 +48,7 @@ async function bootOlder() {
       return fetch(new URL(url.pathname + url.search, real.url), req);
     },
   });
+  answersFor(older.url.origin, real);
   stand.push({ stop: () => void older.stop(true) });
   return runner(older.url.origin);
 }

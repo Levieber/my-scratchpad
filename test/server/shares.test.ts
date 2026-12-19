@@ -132,7 +132,15 @@ describe("share links", () => {
     const b = await post("# Beta");
     await share(b.id);
     await share(a.id);
-    const list = (await call("GET", "/api/shares")).data as Share[];
+    const res = await call("GET", "/api/shares");
+    // A status and a body say what answered when it was not the list.
+    expect({ status: res.status, list: Array.isArray(res.data) }, JSON.stringify(res.data)).toEqual(
+      {
+        status: 200,
+        list: true,
+      },
+    );
+    const list = res.data as Share[];
     expect(list.map((s) => [s.title, s.via])).toEqual([
       ["Beta", null],
       ["Alpha", null],
