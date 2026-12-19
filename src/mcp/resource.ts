@@ -15,7 +15,8 @@ export const MCP_PATH = "/mcp";
 
 /**
  * What the tools need between them, asked for by the challenge so a client requests no more:
- * notes, their trash, saved searches and share links. Not import, export, backups or activity.
+ * notes, their trash, saved searches, share links and the activity feed. Not import, export,
+ * backups or reverting.
  */
 export const MCP_SCOPES: readonly Scope[] = [
   "notes:read:self",
@@ -27,6 +28,7 @@ export const MCP_SCOPES: readonly Scope[] = [
   "views:write:self",
   "shares:read:self",
   "shares:write:self",
+  "activity:read:self",
 ];
 
 /** The token a request carries, as `Authorization: Bearer` gives it. */
@@ -85,8 +87,31 @@ export const makeResource = ({
         headers: { authorization: `Bearer ${token}` },
         signal: AbortSignal.timeout(10_000),
       });
-      return res.ok ? true : res.status === 401 ? false : undefined;
-    }).pipe(Effect.orElseSucceed(() => undefined));
+      // Nothing here reads the body, and an unread one holds the connection.
+      await res.body?.cancel();
+      return res.status;
+    }).pipe(
+      Effect.orElseSucceed(() => undefined),
+      Effect.flatMap((status) =>
+        status === 404
+          ? // An API without a PAD_TOKEN has no sign-in at all: say so, since every connector sees 503.
+            Effect.as(
+              Effect.logError(
+                `${apiUrl} has no OAuth sign-in: the API needs a PAD_TOKEN for hosted MCP clients`,
+              ),
+              undefined,
+            )
+          : Effect.succeed(
+              status === undefined
+                ? undefined
+                : status === 200
+                  ? true
+                  : status === 401
+                    ? false
+                    : undefined,
+            ),
+      ),
+    );
 
   /**
    * Wraps the MCP endpoint: a request without a live access token is answered 401 with the

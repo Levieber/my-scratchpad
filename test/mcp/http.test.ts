@@ -243,6 +243,13 @@ describe("a connector signed in at the API", () => {
     expect(((await res.json()) as { title: string }).title).toBe("From a connector");
   });
 
+  test("every tool the server offers is within the scopes it asks for", async () => {
+    for (const name of ["scratchpad_activity", "scratchpad_trash", "scratchpad_views"]) {
+      const result = (await mcp.callTool({ name, arguments: {} })) as { isError?: boolean };
+      expect([name, result.isError ?? false]).toEqual([name, false]);
+    }
+  });
+
   test("nothing logged carries a token", () => {
     const logged = JSON.stringify(logs);
     expect(logged).not.toContain(TOKEN);
