@@ -8,12 +8,19 @@ import {
   readFileSync,
   readlinkSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 
-import { ADAPTERS, adapterNamed, type Adapter, type Context } from "@integrations/agents/adapters";
+import {
+  ADAPTERS,
+  adapterNamed,
+  type Adapter,
+  type Context,
+  instructionsIn,
+} from "@integrations/agents/adapters";
 import { filesOf, installAgent, skillLinkOf, uninstallAgent } from "@integrations/agents/engine";
 import { ROOT } from "@test/support";
 
@@ -72,6 +79,28 @@ const seed = (adapter: Adapter) => {
 };
 
 const read = (path: string) => readFileSync(path, "utf8");
+
+test("agents whose instructions are one linked file each read how to run pad as themselves", () => {
+  const shared = join(home, "shared.md");
+  writeFileSync(shared, SEEDS.markdown);
+  const at = { ...context(), instructions: instructionsIn("/repo") };
+  const agents = ["claude-code", "antigravity"].map((name) => adapterNamed(name)!);
+  const files = agents.flatMap((a) => filesOf(a, at)).filter((f) => f.format.name === "markdown");
+  for (const { path } of files) {
+    mkdirSync(dirname(path), { recursive: true });
+    symlinkSync(shared, path);
+  }
+  for (const agent of agents) installAgent(agent, at);
+  const once = read(shared);
+  expect(once.split("scratchpad:start").length).toBe(2);
+  // Told to whoever reads it, by name only where the shell can't say who it is.
+  expect(once).toContain("where your shell has no `PAD_AGENT`, add `--agent <name>`");
+  expect(once).toContain("(`opencode`, `antigravity`)");
+  expect(once).not.toMatch(/pad --agent (antigravity|claude-code)|<repo>|<agents>/);
+  for (const agent of agents.toReversed()) installAgent(agent, at);
+  expect(read(shared)).toBe(once);
+  for (const { path } of files) expect(lstatSync(path).isSymbolicLink()).toBe(true);
+});
 
 describe.each(ADAPTERS.map((a) => [a.name, a] as const))("%s", (_name, adapter) => {
   for (const seeded of [true, false]) {

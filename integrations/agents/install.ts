@@ -7,15 +7,7 @@
 //   bun run setup --uninstall                          everything this script added
 // The few keys it owns (an MCP entry named scratchpad, Claude Code's env.PAD_AGENT) replace a
 // value set by hand, and an uninstall deletes it: docs/agents.md, "When you already set it yourself".
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -26,7 +18,7 @@ import * as Effect from "effect/Effect";
 import { agentFile, ClientConfig } from "@/config/client";
 import { openCommand } from "@/shared/platform";
 
-import { ADAPTERS, type Adapter, adapterNamed, type Context } from "./adapters";
+import { ADAPTERS, type Adapter, adapterNamed, type Context, instructionsIn } from "./adapters";
 import { installAgent, uninstallAgent } from "./engine";
 import { Refused } from "./formats";
 import { dropGrant, ensureGrant, realWays, scopesFor } from "./grant";
@@ -90,9 +82,7 @@ const contextFor = (agent: Adapter): Context => ({
   env: process.env,
   server: { command: BUN, args: [join(REPO, "src/mcp.ts"), "--agent", agent.name] },
   skill: join(import.meta.dir, "skill"),
-  instructions: readFileSync(join(import.meta.dir, "instructions.md"), "utf8")
-    .replaceAll("<repo>", REPO)
-    .replaceAll("<pad>", agent.hasShellEnv ? "pad" : `pad --agent ${agent.name}`),
+  instructions: instructionsIn(REPO),
   run: (command, { mayFail = false } = {}) => {
     let ok = false;
     try {

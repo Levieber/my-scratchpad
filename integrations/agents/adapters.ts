@@ -1,6 +1,7 @@
 // The coding agents `bun run setup --agent <name>` knows: where each keeps its MCP servers, skills,
 // global instructions and shell environment, as its own documentation says (docs/agents.md links
 // each source). Supporting another agent is another entry here; the formats are formats.ts's.
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { ALLOW_OP } from "./claude-settings";
@@ -32,7 +33,7 @@ export type Adapter = {
   writes: { author: string; caller: string };
   /**
    * Whether its shell can be given PAD_AGENT, which makes `pad` there use the agent's own sign-in;
-   * elsewhere its instructions say `pad --agent <name>`.
+   * elsewhere the instructions name it as one that runs `pad --agent <name>`.
    */
   hasShellEnv: boolean;
   /**
@@ -134,5 +135,19 @@ export const ADAPTERS: readonly Adapter[] = [
     skills: under(antigravity, "config", "skills"),
   },
 ];
+
+/**
+ * The instructions block, the same for every agent: several may read one file (their own linked to
+ * a shared one), where a block written for the last one set up would have the others act as it.
+ */
+export const instructionsIn = (repo: string) =>
+  readFileSync(join(import.meta.dir, "instructions.md"), "utf8")
+    .replaceAll("<repo>", repo)
+    .replaceAll(
+      "<agents>",
+      ADAPTERS.filter((a) => !a.hasShellEnv)
+        .map((a) => `\`${a.name}\``)
+        .join(", "),
+    );
 
 export const adapterNamed = (name: string) => ADAPTERS.find((a) => a.name === name);
