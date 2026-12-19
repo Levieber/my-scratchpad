@@ -119,6 +119,21 @@ const defaultPrebuilt = () =>
   })());
 
 /**
+ * Popups open at their full size, with no zoom or slide in. A test presses a button within
+ * milliseconds of its popup showing, as no person does: on a busy machine the press landed at the
+ * animation's first frame and the release after it, when the button had moved from under the
+ * pointer, so there was no click. Playwright waits for a button to hold still, which an animation
+ * yet to start does.
+ */
+const openWhole = () => {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(
+    "[data-open] { animation-duration: 0s !important; animation-delay: 0s !important; }",
+  );
+  document.adoptedStyleSheets.push(sheet);
+};
+
+/**
  * One server and one browser for the file; each test opens the contexts it needs. `prebuilt`
  * builds the PWA as it ships and says where, for a server that serves that build.
  */
@@ -184,6 +199,7 @@ export function useApp({
     // naming its locator, and the browser stays up for the next test, instead of bun killing it
     // with the test and failing every test after it in the file.
     context.setDefaultTimeout(10_000);
+    await context.addInitScript(openWhole);
     // Every step replayable in `playwright show-trace`, kept only for a test that fails.
     if (process.env["E2E_TRACE"]) await context.tracing.start({ snapshots: true });
     contexts.push(context);
