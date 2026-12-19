@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { ownEnv, planOf } from "@scripts/pad";
-import { snapshot } from "@test/cli/support";
+import { finished, snapshot } from "@test/cli/support";
 import { ROOT, spawnEnv, testServer, type TestServer } from "@test/support";
 
 const dir = mkdtempSync(join(tmpdir(), "pad-dev-"));
@@ -69,11 +69,7 @@ const run = async (own: string, args: string[], env: Record<string, string> = {}
     stdout: "pipe",
     stderr: "pipe",
   });
-  const [out, err] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  return { code: await proc.exited, out: out.trim(), err: err.trim() };
+  return finished(proc);
 };
 
 const untouched = () => {

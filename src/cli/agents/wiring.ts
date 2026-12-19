@@ -7,6 +7,7 @@ import instructions from "@integrations/agents/instructions.md" with { type: "te
 import skill from "@integrations/agents/skill/SKILL.md" with { type: "text" };
 import * as Effect from "effect/Effect";
 
+import { revoke } from "@/client/oauth";
 import { agentFile, ClientConfig } from "@/config/client";
 import { openCommand } from "@/shared/platform";
 
@@ -15,6 +16,8 @@ import { hasOurSkill, installAgent, markedSkill, uninstallAgent, wiringOf } from
 import { Refused } from "./formats";
 import { authorOf, dropGrant, ensureGrant, realWays } from "./grant";
 import type { AgentName } from "./names";
+
+export { scopesFor } from "./grant";
 
 /** How the MCP server an agent starts is run, and where its skill comes from. */
 export type Source = { server: (agent: AgentName) => Server; skill: Context["skill"] };
@@ -56,23 +59,26 @@ const run: Context["run"] = (command, { mayFail = false } = {}) => {
     throw new Refused(`\`${command.join(" ")}\` failed: run it yourself once ${command[0]} works`);
 };
 
-// The server `pad login` points at (or PAD_URL), even in the shell of an agent with a sign-in of its
-// own, and the file the agent's goes in.
-const placeOf = ({ name }: Adapter) =>
-  Effect.runPromise(
+/**
+ * The server `pad login` points at (or PAD_URL), even in the shell of an agent with a sign-in of its
+ * own; the file the agent's goes in; and what its wiring is to be.
+ */
+const placeOf = async ({ name }: Adapter, source: Source) => {
+  const { path, url } = await Effect.runPromise(
     Effect.gen(function* () {
       return { path: yield* agentFile(name), url: (yield* ClientConfig).url };
     }).pipe(Effect.provide(ClientConfig.operator)),
   );
-
-const contextOf = ({ name }: Adapter, source: Source, url: string): Context => ({
-  home: homedir(),
-  env: process.env,
-  server: source.server(name),
-  skill: source.skill,
-  instructions: instructionsFor(url),
-  run,
-});
+  const context: Context = {
+    home: homedir(),
+    env: process.env,
+    server: source.server(name),
+    skill: source.skill,
+    instructions: instructionsFor(url),
+    run,
+  };
+  return { path, url, context };
+};
 
 const showAddress = (say: Say) => (address: string) => {
   say(`  Approve the agent in your browser. If it doesn't open, visit:\n  ${address}`);
@@ -119,7 +125,7 @@ export const addAgents = (
     const { name, writes } = agent;
     say(`Setting up ${name}`);
     // Approved first: an agent whose sign-in was refused is not wired to a file that isn't there.
-    const { path, url } = await placeOf(agent);
+    const { path, url, context } = await placeOf(agent, source);
     const hadOne = existsSync(path);
     const signIn = await ensureGrant({ name, path, url, scopes, writes }, ways).catch(
       (e: unknown) => {
@@ -128,7 +134,7 @@ export const addAgents = (
       },
     );
     try {
-      installAgent(agent, contextOf(agent, source, url));
+      installAgent(agent, context);
     } catch (e) {
       // A sign-in made for wiring that then refused would be left with nothing using it, unless
       // the agent was already wired to a file of its own: that one is what it still names.
@@ -142,16 +148,10 @@ export const addAgents = (
 /** Takes each agent's wiring away, whichever source it was set up from, and ends its sign-in. */
 export const removeAgents = (names: readonly AgentName[], source: Source) =>
   each(names, async (agent) => {
-    const { path, url } = await placeOf(agent);
-    const context = contextOf(agent, source, url);
-    const signedIn = existsSync(path);
-    const before = wiringOf(agent, context);
-    uninstallAgent(agent, context);
-    const removed = signedIn || !Bun.deepEquals(wiringOf(agent, context), before);
-    await dropGrant(
-      path,
-      realWays(() => {}),
-    );
+    const { path, context } = await placeOf(agent, source);
+    const wasWired = uninstallAgent(agent, context);
+    const removed = existsSync(path) || wasWired;
+    await dropGrant(path, { revoke });
     return { name: agent.name, removed };
   });
 
@@ -159,8 +159,7 @@ export const removeAgents = (names: readonly AgentName[], source: Source) =>
 export const listAgents = (source: Source) =>
   Promise.all(
     ADAPTERS.map(async (agent) => {
-      const { path, url } = await placeOf(agent);
-      const context = contextOf(agent, source, url);
+      const { path, context } = await placeOf(agent, source);
       const wiring = wiringOf(agent, context);
       const author = await authorOf(path);
       return {

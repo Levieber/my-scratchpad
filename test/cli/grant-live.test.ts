@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { decideAs, sessionCookie } from "@test/cli/support";
 import { testServer, type TestServer } from "@test/support";
 import * as Effect from "effect/Effect";
 
@@ -13,34 +14,17 @@ import { ClientConfig } from "@/config/client";
 
 const TOKEN = "s3cret-token-for-tests";
 let server: TestServer;
-let cookie: string;
+let approve: (address: string) => Promise<unknown>;
 const dir = mkdtempSync(join(tmpdir(), "pad-grant-live-"));
 
 beforeAll(async () => {
   server = await testServer({ token: TOKEN });
-  const res = await fetch(new URL("/api/session", server.url), {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ token: TOKEN }),
-  });
-  cookie = res.headers.getSetCookie()[0]!.split(";")[0]!;
+  approve = decideAs(server, await sessionCookie(server, TOKEN));
 });
 afterAll(() => {
   void server.stop();
   rmSync(dir, { recursive: true, force: true });
 });
-
-/** The person approving in the browser, as they are signed in. */
-const approve = async (address: string) => {
-  const query = Object.fromEntries(new URL(address).searchParams);
-  const asked = await fetch(new URL("/api/oauth/authorization", server.url), {
-    method: "POST",
-    headers: { cookie, origin: server.url.origin, "content-type": "application/json" },
-    body: JSON.stringify({ ...query, decision: "allow" }),
-  });
-  const { redirect_to } = (await asked.json()) as { redirect_to: string };
-  await fetch(redirect_to);
-};
 
 describe("an agent's grant on a real server", () => {
   test("one sign-in serves its MCP server and its pad, each write saying which", async () => {

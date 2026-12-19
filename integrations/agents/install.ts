@@ -13,9 +13,8 @@ import { parseArgs } from "node:util";
 
 import { $ } from "bun";
 
-import { scopesFor } from "@/cli/agents/grant";
 import { AGENT_NAMES, type AgentName } from "@/cli/agents/names";
-import { addAgents, type Failed, removeAgents, type Source } from "@/cli/agents/wiring";
+import { addAgents, type Failed, removeAgents, scopesFor, type Source } from "@/cli/agents/wiring";
 
 const REPO = resolve(import.meta.dir, "../..");
 // Prefer the PATH entry (e.g. a mise shim) over execPath, which pins a version directory that upgrades remove.

@@ -60,7 +60,7 @@ const plan = ({ path, format, ops }: File, install: boolean) => {
       writeFileSync(path, next);
     };
   }
-  if (current === undefined || !format.has(current, ops)) return () => {};
+  if (current === undefined || !format.has(current, ops)) return undefined;
   const before = read(backup);
   const next =
     before !== undefined && !format.has(before, ops) && format.add(before, ops) === current
@@ -79,7 +79,7 @@ const planAll = (adapter: Adapter, ctx: Context, install: boolean) =>
       return plan(file, install);
     } catch (e) {
       if (!(e instanceof Refused)) throw e;
-      if (!install) return () => {};
+      if (!install) return undefined;
       throw new Refused(
         `${file.path} ${e.message}: add the scratchpad there by hand (docs/agents.md says what it needs)`,
       );
@@ -120,33 +120,44 @@ const skillAt = (path: string): "link" | "file" | "theirs" | "none" => {
 export const hasOurSkill = (adapter: Adapter, ctx: Context) =>
   ["link", "file"].includes(skillAt(skillOf(adapter, ctx)));
 
-// Whatever else the person keeps in the folder stays, and the folder with it.
+/** Whether there was one of ours to remove. What else the person keeps in the folder stays in it. */
 const removeSkill = (path: string) => {
   const at = skillAt(path);
   if (at === "link") rmSync(path);
-  if (at !== "file") return;
-  rmSync(skillFile(path));
-  if (lstat(path)?.isDirectory() && readdirSync(path).length === 0) rmdirSync(path);
+  if (at === "file") {
+    rmSync(skillFile(path));
+    if (lstat(path)?.isDirectory() && readdirSync(path).length === 0) rmdirSync(path);
+  }
+  return at === "link" || at === "file";
 };
 
-const isPlaced = (path: string, skill: Context["skill"]) =>
-  "link" in skill
-    ? isOurLink(path) && readlinkSync(path) === skill.link
-    : skillAt(path) === "file" && read(skillFile(path)) === skill.text;
+/** How the skill at `path` stands against `skill`. */
+const skillState = (path: string, skill: Context["skill"]): State => {
+  const at = skillAt(path);
+  if (at === "none") return "missing";
+  const same =
+    "link" in skill
+      ? at === "link" && readlinkSync(path) === skill.link
+      : at === "file" && read(skillFile(path)) === skill.text;
+  return same ? "same" : "differs";
+};
+
+/** A link takes the folder's place: only ours, or a folder holding nothing but our skill. */
+const canLinkAt = (path: string, at: ReturnType<typeof skillAt>) => {
+  const here = lstat(path);
+  return (
+    !here ||
+    at === "link" ||
+    (here.isDirectory() && readdirSync(path).every((name) => at === "file" && name === "SKILL.md"))
+  );
+};
 
 const placeSkill = (adapter: Adapter, ctx: Context) => {
   const path = skillOf(adapter, ctx);
   const { skill } = ctx;
-  if (isPlaced(path, skill)) return () => {};
+  if (skillState(path, skill) === "same") return () => {};
   const at = skillAt(path);
-  // A link takes the folder's place, so nothing of the person's may be in it.
-  const inTheWay =
-    "link" in skill &&
-    at !== "link" &&
-    lstat(path) !== undefined &&
-    (!lstat(path)?.isDirectory() ||
-      readdirSync(path).some((name) => at !== "file" || name !== "SKILL.md"));
-  if (at === "theirs" || inTheWay)
+  if (at === "theirs" || ("link" in skill && !canLinkAt(path, at)))
     throw new Refused(`${path} is already there and isn't the scratchpad's: move it, then re-run`);
   return () => {
     if ("link" in skill) {
@@ -175,17 +186,11 @@ const stateOf = ({ path, state }: Entry): State => {
 };
 
 /** How the agent's wiring stands against what `ctx` would write. */
-export const wiringOf = (adapter: Adapter, ctx: Context) => {
-  const path = skillOf(adapter, ctx);
-  return {
-    mcp: stateOf(adapter.mcp(ctx)),
-    skill: ((): State => {
-      if (isPlaced(path, ctx.skill)) return "same";
-      return skillAt(path) === "none" ? "missing" : "differs";
-    })(),
-    instructions: stateOf(instructionsOf(adapter, ctx)),
-  };
-};
+export const wiringOf = (adapter: Adapter, ctx: Context) => ({
+  mcp: stateOf(adapter.mcp(ctx)),
+  skill: skillState(skillOf(adapter, ctx), ctx.skill),
+  instructions: stateOf(instructionsOf(adapter, ctx)),
+});
 
 const retire = (adapter: Adapter, ctx: Context) => {
   for (const where of adapter.retired ?? []) rmSync(where(ctx), { recursive: true, force: true });
@@ -193,7 +198,7 @@ const retire = (adapter: Adapter, ctx: Context) => {
 
 export const installAgent = (adapter: Adapter, ctx: Context) => {
   const steps = [...planAll(adapter, ctx, true), placeSkill(adapter, ctx)];
-  for (const step of steps) step();
+  for (const step of steps) step?.();
   if (adapter.mcpCommand && stateOf(adapter.mcp(ctx)) !== "same") {
     ctx.run(adapter.mcpCommand.remove, { mayFail: true });
     ctx.run(adapter.mcpCommand.add(ctx.server));
@@ -201,10 +206,13 @@ export const installAgent = (adapter: Adapter, ctx: Context) => {
   retire(adapter, ctx);
 };
 
+/** Takes the agent's wiring away, and says whether there was any. */
 export const uninstallAgent = (adapter: Adapter, ctx: Context) => {
-  const steps = planAll(adapter, ctx, false);
+  const steps = planAll(adapter, ctx, false).filter((step) => step !== undefined);
+  const hadServer = ["same", "differs"].includes(stateOf(adapter.mcp(ctx)));
   if (adapter.mcpCommand) ctx.run(adapter.mcpCommand.remove, { mayFail: true });
   for (const step of steps) step();
-  removeSkill(skillOf(adapter, ctx));
+  const hadSkill = removeSkill(skillOf(adapter, ctx));
   retire(adapter, ctx);
+  return steps.length > 0 || hadServer || hadSkill;
 };

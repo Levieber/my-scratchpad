@@ -5,12 +5,15 @@
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
+import { HOME_VARIABLES } from "@/cli/agents/adapters";
+
 const REPO = resolve(import.meta.dir, "..");
 
 // What of the scratchpad's own settings says nothing about whose notes are used.
 const KEPT = new Set(["PAD_PORT", "PAD_HOST", "PAD_AUTHOR", "PAD_MODEL", "PAD_RELEASES_API"]);
 // Where programs are told to keep their things, in place of the home.
-const ELSEWHERE = /^(XDG_\w+_HOME|CLAUDE_CONFIG_DIR|CODEX_HOME)$/;
+const isElsewhere = (name: string) =>
+  /^XDG_\w+_HOME$/.test(name) || (HOME_VARIABLES as readonly string[]).includes(name);
 
 /**
  * The environment `pad` starts with: `env`, in a home of its own. Only for the program started, and
@@ -21,7 +24,7 @@ export const ownEnv = (
 ): Record<string, string | undefined> => {
   const home = resolve(env["PAD_DEV_HOME"] || join(REPO, ".dev-home"));
   const passed = Object.entries(env).filter(
-    ([name]) => !ELSEWHERE.test(name) && (!name.startsWith("PAD_") || KEPT.has(name)),
+    ([name]) => !isElsewhere(name) && (!name.startsWith("PAD_") || KEPT.has(name)),
   );
   return {
     ...Object.fromEntries(passed),

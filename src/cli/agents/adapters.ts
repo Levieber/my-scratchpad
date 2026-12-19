@@ -59,8 +59,15 @@ export type Adapter = {
   retired?: Where[];
 };
 
-const claude: Where = ({ home, env }) => env["CLAUDE_CONFIG_DIR"] || join(home, ".claude");
-const codex: Where = ({ home, env }) => env["CODEX_HOME"] || join(home, ".codex");
+/** The variables that move an agent's files out of the home, which `bun run pad` must not pass on. */
+export const HOME_VARIABLES = ["CLAUDE_CONFIG_DIR", "CODEX_HOME"] as const;
+const movable =
+  (variable: (typeof HOME_VARIABLES)[number], folder: string): Where =>
+  ({ home, env }) =>
+    env[variable] || join(home, folder);
+
+const claude = movable("CLAUDE_CONFIG_DIR", ".claude");
+const codex = movable("CODEX_HOME", ".codex");
 const opencode: Where = ({ home }) => join(home, ".config", "opencode");
 const antigravity: Where = ({ home }) => join(home, ".gemini");
 const under =

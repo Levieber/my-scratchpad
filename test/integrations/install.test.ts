@@ -13,7 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { snapshot } from "@test/cli/support";
+import { finished, snapshot } from "@test/cli/support";
 import { ROOT, spawnEnv, testServer, type TestServer } from "@test/support";
 
 import { ADAPTERS } from "@/cli/agents/adapters";
@@ -56,16 +56,12 @@ const setup = async (at: string, args: string[], path = dirname(process.execPath
       stderr: "pipe",
     },
   );
-  const [stdout, stderr] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  return { code: await proc.exited, stdout, stderr };
+  return finished(proc);
 };
 
 describe("bun run setup", () => {
   test("an unknown agent is refused, listing the known ones", async () => {
-    const { code, stderr } = await setup(home(), ["--agent", "nope"]);
+    const { code, err: stderr } = await setup(home(), ["--agent", "nope"]);
     expect(code).toBe(1);
     expect(stderr).toContain('No agent named "nope"');
     for (const { name } of ADAPTERS) expect(stderr).toContain(name);
@@ -73,7 +69,7 @@ describe("bun run setup", () => {
 
   test("a mistyped or retired flag is refused rather than ignored", async () => {
     for (const flag of ["--uninstal", "--no-service"]) {
-      const { code, stderr } = await setup(home(), [flag, "--agent", "codex"]);
+      const { code, err: stderr } = await setup(home(), [flag, "--agent", "codex"]);
       expect(code).toBe(1);
       expect(stderr).toContain(flag);
       expect(stderr).toContain("Flags:");
@@ -81,14 +77,14 @@ describe("bun run setup", () => {
   });
 
   test("installing names its agents", async () => {
-    const { code, stderr } = await setup(home(), []);
+    const { code, err: stderr } = await setup(home(), []);
     expect(code).toBe(1);
     expect(stderr).toContain("--agent <name>");
   });
 
   test("a scope no app can be given is refused before anything is installed", async () => {
     const at = home();
-    const { code, stderr } = await setup(at, [
+    const { code, err: stderr } = await setup(at, [
       "--agent",
       "codex",
       "--scope",
@@ -104,7 +100,7 @@ describe("bun run setup", () => {
     const pad = join(at, ".local", "bin", "pad");
     mkdirSync(dirname(pad), { recursive: true });
     writeFileSync(pad, "downloaded");
-    const { code, stderr } = await setup(at, ["--agent", "codex"]);
+    const { code, err: stderr } = await setup(at, ["--agent", "codex"]);
     expect([code, stderr]).toEqual([0, ""]);
 
     const config = Bun.TOML.parse(readFileSync(join(at, ".codex", "config.toml"), "utf8"));

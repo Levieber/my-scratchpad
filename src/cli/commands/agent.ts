@@ -2,16 +2,14 @@
 // writes where is in cli/agents/, loaded only here: no other command needs it.
 import * as Argument from "effect/cli/Argument";
 import * as Command from "effect/cli/Command";
-import * as Flag from "effect/cli/Flag";
 import * as Effect from "effect/Effect";
 
 import { AGENT_NAMES } from "@/cli/agents/names";
 import type { Failed, Listed, Source } from "@/cli/agents/wiring";
+import { many } from "@/cli/flags";
 import { padCommand } from "@/cli/program";
 import { notAnAgents, out, reported, usage } from "@/cli/root";
 import { ApiError } from "@/client/client";
-
-const load = Effect.promise(() => import("@/cli/agents/wiring"));
 
 const doing = <A>(act: () => Promise<A>) =>
   Effect.tryPromise({
@@ -19,14 +17,18 @@ const doing = <A>(act: () => Promise<A>) =>
     catch: (e) => new ApiError({ status: 1, message: e instanceof Error ? e.message : String(e) }),
   });
 
-/** The agents run this very program, which carries the skill it writes. */
-const sourceOf = ({ builtInSkill }: { builtInSkill: Source["skill"] }): Source => {
-  const [command, ...before] = padCommand();
-  return {
-    server: (agent) => ({ command: command!, args: [...before, "mcp", "--agent", agent] }),
-    skill: builtInSkill,
-  };
-};
+const load = Effect.map(
+  Effect.promise(() => import("@/cli/agents/wiring")),
+  (agents) => {
+    const [command, ...before] = padCommand();
+    // The agents run this very program, which carries the skill it writes.
+    const source: Source = {
+      server: (agent) => ({ command: command!, args: [...before, "mcp", "--agent", agent] }),
+      skill: agents.builtInSkill,
+    };
+    return { agents, source };
+  },
+);
 
 const say = (line: string) => void process.stderr.write(`${line}\n`);
 
@@ -60,22 +62,19 @@ const add = Command.make(
   "add",
   {
     names,
-    scope: Flag.String("scope").pipe(
-      Flag.withDescription(
-        "Also allow this in its sign-in, such as notes:delete:self; repeatable. Without it, only the defaults",
-      ),
-      Flag.atLeast(0),
+    scope: many(
+      "scope",
+      "Also allow this in its sign-in, such as notes:delete:self; repeatable. Without it, only the defaults",
     ),
   },
   Effect.fn(function* (a) {
     yield* notAnAgents("pad agent add");
-    const { scopesFor } = yield* Effect.promise(() => import("@/cli/agents/grant"));
+    const { agents, source } = yield* load;
     const scopes = yield* Effect.try({
-      try: () => scopesFor(a.scope),
+      try: () => agents.scopesFor(a.scope),
       catch: (e) => usage((e as Error).message),
     });
-    const agents = yield* load;
-    const results = yield* doing(() => agents.addAgents(a.names, scopes, sourceOf(agents), say));
+    const results = yield* doing(() => agents.addAgents(a.names, scopes, source, say));
     if (results.some((r) => !isFailed(r)))
       say("Restart the agents' sessions to pick up the MCP server and the skill.");
     yield* outcome(results, (r) => `${r.name}  set up, ${SIGNED_IN[r.sign_in]}`);
@@ -91,8 +90,8 @@ const remove = Command.make(
   { names },
   Effect.fn(function* (a) {
     yield* notAnAgents("pad agent remove");
-    const agents = yield* load;
-    const results = yield* doing(() => agents.removeAgents(a.names, sourceOf(agents)));
+    const { agents, source } = yield* load;
+    const results = yield* doing(() => agents.removeAgents(a.names, source));
     yield* outcome(results, (r) => `${r.name}  ${r.removed ? "removed" : "wasn't set up"}`);
   }, reported),
 ).pipe(
@@ -121,8 +120,8 @@ const list = Command.make(
   "list",
   {},
   Effect.fn(function* () {
-    const agents = yield* load;
-    const listed = yield* doing(() => agents.listAgents(sourceOf(agents)));
+    const { agents, source } = yield* load;
+    const listed = yield* doing(() => agents.listAgents(source));
     yield* out(listed, () => listed.map(listedLine).join("\n"));
   }, reported),
 ).pipe(

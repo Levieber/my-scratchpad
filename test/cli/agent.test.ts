@@ -20,8 +20,8 @@ import { dirname, join } from "node:path";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { ownEnv } from "@scripts/pad";
-import { approver, snapshot } from "@test/cli/support";
-import { ROOT, spawnEnv, testServer, type TestServer } from "@test/support";
+import { buildTarget, decideAs, sessionCookie, snapshot } from "@test/cli/support";
+import { ROOT, testServer, type TestServer } from "@test/support";
 
 import { ADAPTERS } from "@/cli/agents/adapters";
 import { Notes } from "@/mcp/tools";
@@ -31,7 +31,7 @@ const TOKEN = "s3cret-token-for-tests";
 const dir = realpathSync(mkdtempSync(join(tmpdir(), "pad-agent-")));
 const pad = join(dir, "bin", "pad");
 let server: TestServer;
-let approve: (address: string, author?: string) => Promise<unknown>;
+let decide: ReturnType<typeof decideAs>;
 let n = 0;
 
 // Stands for Claude Code's own command, which keeps its servers in ~/.claude.json.
@@ -47,18 +47,12 @@ esac
 `;
 
 beforeAll(async () => {
-  const build = Bun.spawn(["bun", "scripts/build.ts", "pad", `--outfile=${pad}`], {
-    cwd: ROOT,
-    env: spawnEnv(),
-    stdout: "ignore",
-    stderr: "pipe",
-  });
-  if ((await build.exited) !== 0) throw new Error(await new Response(build.stderr).text());
+  await buildTarget("pad", pad);
   mkdirSync(join(dir, "path"));
   writeFileSync(join(dir, "path", "claude"), CLAUDE);
   chmodSync(join(dir, "path", "claude"), 0o755);
   server = await testServer({ token: TOKEN });
-  approve = await approver(server, TOKEN);
+  decide = decideAs(server, await sessionCookie(server, TOKEN));
 }, 60_000);
 afterAll(async () => {
   await server.stop();
@@ -105,7 +99,7 @@ const run = async (
       for (const [address] of err.matchAll(/http\S*\/oauth\/authorize\?\S+(?=\n)/g))
         if (!approved.has(address)) {
           approved.add(address);
-          await approve(address, author);
+          await decide(address, { author });
         }
     }
   })();
@@ -425,6 +419,8 @@ describe("pad mcp", () => {
     const mistyped = await run(at, ["mcp", "--agnt", "codex"]);
     expect([mistyped.code, mistyped.out]).toEqual([1, ""]);
     expect(mistyped.err).toContain("--agnt");
+    const after = await run(at, ["--agent", "codex", "mcp", "--agnt", "codex"]);
+    expect([after.code, after.out]).toEqual([1, ""]);
   });
 });
 

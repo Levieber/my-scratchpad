@@ -6,9 +6,10 @@ import { rmSync } from "node:fs";
 import * as Effect from "effect/Effect";
 
 import { browserLogin } from "@/cli/browser-login";
+import { Client } from "@/client/client";
 import { NoOAuth, revoke } from "@/client/oauth";
 import { renewSignIn } from "@/client/oauth-file";
-import { readClientFile, writeClientFile } from "@/config/client";
+import { ClientConfig, readClientFile, writeClientFile } from "@/config/client";
 import {
   AGENT_CLIENTS,
   AGENT_SCOPES,
@@ -113,25 +114,13 @@ export const dropGrant = async (path: string, ways: Pick<Ways, "revoke">) => {
  * no token. `undefined` when there is no sign-in, or the server has ended it.
  */
 export const authorOf = async (path: string): Promise<string | undefined> => {
-  const { url: named, oauth, author } = await Effect.runPromise(readClientFile(path));
-  if (named === undefined || !oauth) return named === undefined ? undefined : author;
-  const url = bare(named);
-  const ask = (token: string) =>
-    fetch(`${url}/api/oauth/grant`, {
-      headers: { authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(10_000),
-    });
-  try {
-    let res = await ask(oauth.access_token);
-    if (res.status === 401) {
-      const next = await renewSignIn(path, url, oauth.refresh_token);
-      if (!next) return undefined;
-      res = await ask(next.access_token);
-    }
-    if (!res.ok) return author;
-    const grant = (await res.json()) as { author?: unknown };
-    return typeof grant.author === "string" ? grant.author : author;
-  } catch {
-    return author;
-  }
+  const { url, oauth, author } = await Effect.runPromise(readClientFile(path));
+  if (url === undefined) return undefined;
+  if (!oauth) return author;
+  return Effect.flatMap(Client, (client) => client.grant()).pipe(
+    Effect.map((grant): string | undefined => grant.author),
+    Effect.catch((e) => Effect.succeed(e.status === 401 ? undefined : author)),
+    Effect.provide(Client.layer("pad", { author: "agent" }, ClientConfig.layerAt({ file: path }))),
+    Effect.runPromise,
+  );
 };

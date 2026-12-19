@@ -169,13 +169,19 @@ const tomlValue = (value: string | string[]) =>
 
 const header = (table: readonly string[]) => `[${table.join(".")}]`;
 
-const parseToml = (text: string): unknown => {
+const parseToml = (text: string, problem = "isn't TOML that can be read"): unknown => {
   try {
     return Bun.TOML.parse(text);
   } catch {
-    throw new Refused("isn't TOML that can be read");
+    throw new Refused(problem);
   }
 };
+
+/** Only our keys: Codex keeps the tools the person always allows in the server's table. */
+const holds = (doc: unknown, { table, values }: TomlOp) =>
+  Object.entries(values).every(([key, value]) =>
+    Bun.deepEquals(lookup(doc, [...table, key]), value),
+  );
 
 const stripToml = (text: string) => BLOCK.strip(text).replace(MARKED, "");
 
@@ -195,16 +201,10 @@ export const toml: Format<TomlOp> = {
     const block = tables.length ? BLOCK.wrap(tables.join("\n\n")) : "";
     const next = rest && block ? `${rest}\n${block}` : rest + block;
     // A table of the person's that TOML reads differently (an inline `set = {…}`) shows up here.
-    let doc: unknown;
-    try {
-      doc = Bun.TOML.parse(next);
-    } catch {
-      throw new Refused("couldn't take our tables without breaking it");
-    }
+    const doc = parseToml(next, "couldn't take our tables without breaking it");
     for (const op of ops)
-      for (const [key, value] of Object.entries(op.values))
-        if (JSON.stringify(lookup(doc, [...op.table, key])) !== JSON.stringify(value))
-          throw new Refused(`already sets ${header(op.table)} in a way we can't add to`);
+      if (!holds(doc, op))
+        throw new Refused(`already sets ${header(op.table)} in a way we can't add to`);
     return next;
   },
   remove: (text) => tidy(stripToml(text)),
@@ -252,23 +252,18 @@ export const jsonAt = (
     return compared(found, isSame(found));
   },
 });
-export const tomlIn = (
-  path: string,
-  table: readonly string[],
-  values: TomlOp["values"],
-): Entry => ({
-  path,
-  format: toml,
-  op: { table, values } satisfies TomlOp,
-  state: (text) => {
-    const found = lookup(parseToml(text), table);
-    // Only our keys: Codex keeps the tools the person always allows in the server's table.
-    const same = Object.entries(values).every(([key, value]) =>
-      Bun.deepEquals(lookup(found, [key]), value),
-    );
-    return compared(found, same);
-  },
-});
+export const tomlIn = (path: string, table: readonly string[], values: TomlOp["values"]): Entry => {
+  const op = { table, values } satisfies TomlOp;
+  return {
+    path,
+    format: toml,
+    op,
+    state: (text) => {
+      const doc = parseToml(text);
+      return compared(lookup(doc, table), holds(doc, op));
+    },
+  };
+};
 export const markdownBlock = (path: string, block: string): Entry => ({
   path,
   format: markdown,

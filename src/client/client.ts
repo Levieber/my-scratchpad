@@ -435,6 +435,8 @@ const make = Effect.fnUntraced(function* ({
       req<ImportResult>("POST", "/api/import", archive, {}, ARCHIVE_TIMEOUT),
     /** Whether it answers, and the commit it was built from (absent from an older server). */
     health: () => req<Health>("GET", "/api/health"),
+    /** Who the sign-in in use writes as, as the person approved it. */
+    grant: () => req<{ author: string }>("GET", "/api/oauth/grant"),
     /** The scheduled backups, newest first; `enabled` is false for a server with no bucket. */
     backups: () => req<{ enabled: boolean; backups: Backup[] }>("GET", "/api/backups"),
     /** A note's history, newest first. */

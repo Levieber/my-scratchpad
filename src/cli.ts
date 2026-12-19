@@ -3,6 +3,7 @@
 // at this path; the commands are in cli/commands/, one file per area.
 import * as BunRuntime from "@effect/platform-bun/BunRuntime";
 import * as BunServices from "@effect/platform-bun/BunServices";
+import * as CliOutput from "effect/cli/CliOutput";
 import * as Command from "effect/cli/Command";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
@@ -49,19 +50,25 @@ const signedIn = (given: { agent: Option.Option<string>; model: Option.Option<st
   return Layer.merge(Layer.unwrap(client), config);
 };
 
-// `pad mcp` speaks the protocol on stdout, so what the CLI itself prints (the help that comes with a
-// mistyped flag) goes to stderr there.
-const printed: Console.Console =
-  process.argv[2] === "mcp"
-    ? Object.assign(Object.create(console), { log: console.error.bind(console) })
-    : console;
+// The help that comes with a mistyped command goes to stderr with its error: stdout is what a pipe
+// reads, and `pad mcp` speaks the protocol on it.
+const stderrAlone: Console.Console = Object.assign(Object.create(console), {
+  log: console.error.bind(console),
+});
+const presenter = CliOutput.layerPresenter({
+  present: (event) => {
+    const shown = CliOutput.defaultPresenter.present(event);
+    return event._tag === "InvalidInvocation"
+      ? Effect.provideService(shown, Console.Console, stderrAlone)
+      : shown;
+  },
+});
 
 pad.pipe(
   Command.withSubcommands(commands),
   Command.provide(({ agent, model }) => signedIn({ agent, model })),
   Command.run({ version: VERSION }),
   (run) => Effect.andThen(notice, run),
-  Effect.provideService(Console.Console, printed),
-  Effect.provide(BunServices.layer),
+  Effect.provide(Layer.merge(BunServices.layer, presenter)),
   BunRuntime.runMain,
 );
