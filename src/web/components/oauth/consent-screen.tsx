@@ -25,7 +25,7 @@ export function ConsentScreen() {
   return (
     <div
       data-slot="pad-consent"
-      className="flex h-dvh justify-center overflow-y-auto p-4 pt-[max(1rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] wide:items-center"
+      className="flex h-dvh justify-center overflow-y-auto p-4 pt-[max(1rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] items-start wide:items-center"
     >
       <main className="flex w-full max-w-lg flex-col gap-5 rounded-lg border border-border bg-card p-6 max-wide:p-4">
         {refusal !== undefined ? (

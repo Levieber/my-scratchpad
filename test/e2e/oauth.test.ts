@@ -139,7 +139,7 @@ describeE2E("signing an app in", () => {
       if (r.url().startsWith(new URL(REDIRECT).origin)) sent = true;
     });
     await signIn(page, TOKEN);
-    await page.getByRole("heading", { name: "This request can't be approved" }).waitFor();
+    await page.getByRole("heading", { name: "This request can’t be approved" }).waitFor();
     await page
       .locator("[data-slot=pad-consent]")
       .getByText(/sessions:manage:self/)

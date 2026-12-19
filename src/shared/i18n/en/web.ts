@@ -69,7 +69,7 @@ export const web = {
     consentTitle: (app: string) => `Allow ${app}?`,
     consentIntro: "This app wants to sign in to your scratchpad. If you allow it, it can:",
     checking: "Checking the request…",
-    invalidTitle: "This request can't be approved",
+    invalidTitle: "This request can’t be approved",
     invalidBody: "Go back to the app and connect it again.",
     writesAs: "Its changes are recorded as",
     asApp: (author: string) => `The app (${author})`,
@@ -107,7 +107,7 @@ export const web = {
     apps: "Connected apps",
     appsDescription:
       "Apps and tools you signed in with your browser. Disconnecting one ends its access at once.",
-    appsOffline: "Offline: apps can't be listed or disconnected.",
+    appsOffline: "Offline: apps can’t be listed or disconnected.",
     appsNone: "No app is connected.",
     appScopes: (n: number) => `${n} ${n === 1 ? "permission" : "permissions"}`,
     appWritesAsYou: "Writes as you",
