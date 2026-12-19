@@ -87,7 +87,8 @@ API summary for agents: `GET /llms.txt`; full contract: `GET /openapi.json`.
 - [docs/backups.md](docs/backups.md) — the scheduled backups to a bucket, how long they are kept, and how to restore one.
 - [docs/effect.md](docs/effect.md) — why everything but the PWA is written with Effect, and the decisions behind it.
 - [docs/clients.md](docs/clients.md) — what each client (the PWA, `pad`, MCP, a `pad-view` block) can do, and why where one can't.
-- [docs/agents.md](docs/agents.md) — `bun run setup --agent <name>` for Claude Code, Codex, OpenCode or Antigravity, what it installs, and what any agent needs.
+- [docs/agents.md](docs/agents.md) — `bun run setup --agent <name>` for Claude Code, Codex, OpenCode or Antigravity, what it installs, the narrow sign-in each agent gets (and how to widen it for tidying up or sharing), and what any agent needs.
+- [docs/tokens.md](docs/tokens.md) — credentials for clients and apps: the narrowest scopes, `401` vs `403`, where a token may and may not live, revoking one.
 - [docs/remote-mcp.md](docs/remote-mcp.md) — the MCP server over HTTP for hosted clients (Claude's connectors, ChatGPT…): what a client needs, `PAD_OAUTH_REDIRECTS`, and its OAuth.
 - [docs/releases.md](docs/releases.md) — how a release is made, what its version means, installing and updating `pad`, and moving between versions.
 - [.agents/skills/](.agents/skills/) — workflow runbooks for people and agents ([implement-issue](.agents/skills/implement-issue/SKILL.md), [create-issue](.agents/skills/create-issue/SKILL.md), [risky-change](.agents/skills/risky-change/SKILL.md), [screenshots](.agents/skills/screenshots/SKILL.md), [prototype](.agents/skills/prototype/SKILL.md), [design-audit](.agents/skills/design-audit/SKILL.md), [dependencies](.agents/skills/dependencies/SKILL.md)).

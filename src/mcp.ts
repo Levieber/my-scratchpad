@@ -12,6 +12,7 @@ import * as Option from "effect/Option";
 import { Client } from "@/client/client";
 import { ClientConfig } from "@/config/client";
 import { optional } from "@/config/env";
+import { signInFile } from "@/mcp/args";
 import { authorMiddleware } from "@/mcp/author";
 import { Handlers } from "@/mcp/handlers";
 import { Server } from "@/mcp/server";
@@ -44,11 +45,17 @@ const stdinClosed = Effect.callback<void>((resume) => {
   });
 });
 
+// An agent's own sign-in when its entry says `--agent <name>` (or `--token-file <path>`): the
+// secret is in a private file, not in the agent's config or this process's arguments.
+const config = Layer.unwrap(
+  Effect.map(Effect.orDie(signInFile(process.argv.slice(2))), (file) => ClientConfig.layerAt(file)),
+);
+
 const mcpLayer = McpServer.toolkit(Notes).pipe(
   Layer.provide([Handlers, Author]),
   // Its own author is the fallback: Author sets each call's.
-  Layer.provide([Client.layer("agent"), Server]),
-  Layer.provide([ClientConfig.layer, BunStdio.layer]),
+  Layer.provide([Client.layer("agent", config), Server]),
+  Layer.provide([config, BunStdio.layer]),
   // stdout is the protocol; anything logged goes to stderr.
   Layer.provide(Layer.succeed(Logger.LogToStderr, true)),
 );

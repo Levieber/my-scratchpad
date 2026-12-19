@@ -61,6 +61,10 @@ Changes that could lose notes, lock the owner out, or take the deploy down follo
 
 4. **Do NOT enable auto-merge.** Ask the maintainer to review and merge manually.
 
+## When an agent's narrow grant gets `403`
+
+A coding agent's own sign-in (`~/.config/scratchpad/agents/<name>.json`, [docs/agents.md](../../../docs/agents.md#each-agents-own-sign-in)) lacks `export:read:self` and `backups:read:all`, so the rehearsal's `pad export --deleted` and `pad backups` answer `403 forbidden` from it. Run those two with the operator's own `pad` (bare `pad`, which uses `pad login`) in the operator's shell, or ask the user to; don't widen the agent's grant for it, and never copy the operator's token.
+
 ## After merge
 
 1. Confirm `GET /api/health` returns `200` with `version` matching the merged commit.

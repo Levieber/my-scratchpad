@@ -65,7 +65,7 @@ The writes come in sessions, one author's with no gap over 30 minutes (`sessions
 
 ## Signing in
 
-The PWA signs in with a session cookie, so no script on its pages can read a credential. `pad`, MCP, scripts and apps send `PAD_TOKEN` as a bearer token, and have no session.
+The PWA signs in with a session cookie, so no script on its pages can read a credential. `pad`, MCP, scripts and apps send a bearer token (`PAD_TOKEN`, or an OAuth access token), and have no session. Local coding agents each sign in with their own narrow OAuth grant, kept in `~/.config/scratchpad/agents/<name>.json` and named by the MCP entry (`--agent <name>`), never written in an agent's config ([agents.md](agents.md#each-agents-own-sign-in)); the rules for every client and app are in [tokens.md](tokens.md).
 
 | Feature                  | API                                                                                                              | PWA                                    | `pad`                                                                  | MCP                                                                            |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
