@@ -29,6 +29,7 @@ export function SignInScreen({ handlers }: { handlers: SignInHandlers }) {
   const heading = useId();
   const failure = useId();
   const firstField = useRef<HTMLInputElement>(null);
+  const setupField = useRef<HTMLInputElement>(null);
   const { needsSetup } = handlers;
   const [setupToken, setSetupToken] = useState("");
   const [name, setName] = useState("");
@@ -38,8 +39,9 @@ export function SignInScreen({ handlers }: { handlers: SignInHandlers }) {
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
-    firstField.current?.focus();
-  }, []);
+    if (needsSetup) setupField.current?.focus();
+    else firstField.current?.focus();
+  }, [needsSetup]);
 
   useTitle(needsSetup ? t.shell.setupTitle : t.shell.signIn);
 
@@ -60,7 +62,7 @@ export function SignInScreen({ handlers }: { handlers: SignInHandlers }) {
       : await handlers.signIn(username.trim(), password);
     setPending(false);
     setError(failed);
-    if (failed !== null) firstField.current?.focus();
+    if (failed !== null) (needsSetup ? setupField : firstField).current?.focus();
   };
 
   return (
@@ -91,7 +93,7 @@ export function SignInScreen({ handlers }: { handlers: SignInHandlers }) {
             {needsSetup && (
               <FormField label={t.shell.setupToken}>
                 <Input
-                  ref={firstField}
+                  ref={setupField}
                   type="password"
                   name="setup_token"
                   autoComplete="one-time-code"
@@ -105,7 +107,7 @@ export function SignInScreen({ handlers }: { handlers: SignInHandlers }) {
             )}
             <FormField label={t.shell.username}>
               <Input
-                ref={needsSetup ? undefined : firstField}
+                ref={firstField}
                 type="text"
                 name="username"
                 autoComplete="username"

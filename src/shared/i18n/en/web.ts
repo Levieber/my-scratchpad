@@ -931,7 +931,7 @@ export const web = {
       `This unused ${role} invite link will stop working right away.`,
     revoked: "Invite revoked.",
     inviteTitle: "Accept invite",
-    inviteSubtitle: (role: string) => `Create your account to join as ${role}.`,
+    inviteSubtitle: (role: string) => `Create your account to join as ${role}`,
     inviteSubmit: "Create account",
     inviteNotFound: "This invite link isn't valid or was revoked.",
     inviteUsed: "This invite link has already been used.",

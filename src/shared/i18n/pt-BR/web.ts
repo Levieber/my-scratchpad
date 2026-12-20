@@ -940,7 +940,7 @@ export const web: typeof en = {
       `Este link de convite não usado (${role}) deixará de funcionar imediatamente.`,
     revoked: "Convite revogado.",
     inviteTitle: "Aceitar convite",
-    inviteSubtitle: (role) => `Crie sua conta para entrar como ${role}.`,
+    inviteSubtitle: (role) => `Crie sua conta para entrar como ${role}`,
     inviteSubmit: "Criar conta",
     inviteNotFound: "Este link de convite não é válido ou foi revogado.",
     inviteUsed: "Este link de convite já foi usado.",
