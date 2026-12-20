@@ -27,6 +27,10 @@ import type {
   RecurringTargetMissing,
   SessionNotFound,
   GrantNotFound,
+  InviteNotFound,
+  InviteExpired,
+  UsernameTaken,
+  SetupClosed,
   ViewExists,
   ViewInTrash,
   ViewNotFound,
@@ -75,6 +79,10 @@ export type Failure =
   | ShareNotFound
   | SessionNotFound
   | GrantNotFound
+  | InviteNotFound
+  | InviteExpired
+  | UsernameTaken
+  | SetupClosed
   | AmbiguousTemplate
   | TemplateNotFound
   | RecurringNotFound

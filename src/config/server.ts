@@ -47,6 +47,8 @@ export const ServerConfig = Config.all({
   ),
   // Optional shared secret; required when listening on a non-loopback address.
   token: Config.map(optional("PAD_TOKEN"), Option.map(Redacted.make)),
+  // Optional override for first-run owner setup; generated and logged once on boot when unset.
+  setupToken: Config.map(optional("PAD_SETUP_TOKEN"), Option.map(Redacted.make)),
   // The most one import (POST /api/import) may send; clients read it from GET /api/import.
   maxImportBytes: Config.Int("PAD_MAX_IMPORT_BYTES").pipe(
     Config.withDefault(DEFAULT_MAX_IMPORT_BYTES),

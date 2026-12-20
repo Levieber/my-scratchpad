@@ -2,7 +2,7 @@
 import { lstatSync, readdirSync, readFileSync, readlinkSync } from "node:fs";
 import { join, relative } from "node:path";
 
-import { ROOT, spawnEnv, type TestServer } from "@test/support";
+import { ownerSessionCookies, ROOT, spawnEnv, type TestServer } from "@test/support";
 
 /** Builds one of scripts/build.ts's targets as it ships. */
 export const buildTarget = async (target: string, outfile: string) => {
@@ -30,12 +30,8 @@ export const finished = async (proc: {
 };
 
 /** The session cookie of the person, signed in to `server` in a browser. */
-export const sessionCookie = async (server: TestServer, token: string) => {
-  const res = await fetch(new URL("/api/session", server.url), {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ token }),
-  });
+export const sessionCookie = async (server: TestServer, _token: string) => {
+  const res = await ownerSessionCookies(server);
   return res.headers.getSetCookie()[0]!.split(";")[0]!;
 };
 

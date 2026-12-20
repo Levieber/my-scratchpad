@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 
-import { ownerStore, testServer, type TestServer } from "@test/support";
+import { ownerSessionCookies, ownerStore, testServer, type TestServer } from "@test/support";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -44,7 +44,7 @@ const person = () => ({ cookie, origin: server.url.origin });
 
 beforeAll(async () => {
   server = await testServer({ token: TOKEN, oauthRedirects: [CLAUDE, NATIVE] });
-  const res = await send("POST", "/api/session", {}, { token: TOKEN });
+  const res = await ownerSessionCookies(server);
   cookie = res.headers.getSetCookie()[0]!.split(";")[0]!;
 });
 afterAll(() => server.stop());

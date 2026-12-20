@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
-import { testServer, type TestServer } from "@test/support";
+import { ownerSessionCookies, testServer, type TestServer } from "@test/support";
 import { Glob } from "bun";
 import * as Effect from "effect/Effect";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
@@ -170,11 +170,7 @@ describe("401 and 403 over HTTP", () => {
   });
 
   test("a signed-in browser is judged the same way", async () => {
-    const res = await fetch(new URL("/api/session", server.url), {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ token: TOKEN }),
-    });
+    const res = await ownerSessionCookies(server);
     const cookie = res.headers.getSetCookie()[0]!.split(";")[0]!;
     const got = await call({ cookie }, "/api/notes");
     expect(got.status).toBe(200);

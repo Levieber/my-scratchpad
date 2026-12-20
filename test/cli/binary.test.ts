@@ -1149,6 +1149,7 @@ describe("the servers as executables", () => {
         PAD_URL: "http://127.0.0.1:9",
         PAD_DB: join(dir, "services.db"),
         PAD_TOKEN: token,
+        PAD_SETUP_TOKEN: "services-setup-token",
         NODE_ENV: "production",
       }),
       stdout: "ignore",
@@ -1170,10 +1171,14 @@ describe("the servers as executables", () => {
       // only recognizes the token it is given.
       const apiBase = `http://127.0.0.1:${apiPort}`;
       const json = { "content-type": "application/json" };
-      const session = await fetch(`${apiBase}/api/session`, {
+      const session = await fetch(`${apiBase}/api/auth/setup`, {
         method: "POST",
         headers: json,
-        body: JSON.stringify({ token }),
+        body: JSON.stringify({
+          setup_token: "services-setup-token",
+          username: "owner",
+          password: "owner-long-password",
+        }),
       });
       const cookie = session.headers.getSetCookie()[0]!.split(";")[0]!;
       const callback = "https://claude.ai/api/mcp/auth_callback";

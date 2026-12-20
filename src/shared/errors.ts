@@ -19,6 +19,11 @@ export const ERROR_MESSAGES = {
     "Refused: a signed-in browser can change data only from this server's own pages, or the credential lacks the scope the route needs (the message names it)",
   sessionNotFound: "No signed-in session has this id",
   grantNotFound: "No connected app has this id",
+  inviteNotFound: "Invite link not found or revoked",
+  inviteExpired: "This invite link has expired or has already been used",
+  usernameTaken: "That username is already taken",
+  setupClosed: "Initial setup has already been completed",
+  tooManyRequests: "Too many attempts; try again later",
   invalidAuthorization:
     "The app's sign-in request is not valid (the message says what is wrong with it)",
   noteNotFound: "Note not found",

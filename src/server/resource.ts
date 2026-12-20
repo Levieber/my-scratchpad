@@ -140,10 +140,12 @@ export const resourceWith = (
       if (Option.isNone(session)) return yield* refuse("unauthorized", 401);
       if (req.method !== "GET" && req.method !== "HEAD" && !ownOrigin(req, publicUrl))
         return yield* refuse("forbidden", 403);
+      const role = yield* store.roleOf(session.value.owner_id);
+      if (Option.isNone(role)) return yield* refuse("unauthorized", 401);
       // Whoever is signed in is the person, in the PWA, whatever the request names.
       const writes = { author: "human", client: "pwa", caller: null, model: null };
       const response = yield* runAs(
-        { scopes: "all", userId: session.value.owner_id, writes },
+        { scopes: new Set(role.value.scopes), userId: session.value.owner_id, writes },
         needed,
         handler,
         req,
@@ -255,6 +257,10 @@ export const resourceWith = (
         ShareNotFound: () => Effect.succeed(errorJson("shareNotFound", 404)),
         SessionNotFound: () => Effect.succeed(errorJson("sessionNotFound", 404)),
         GrantNotFound: () => Effect.succeed(errorJson("grantNotFound", 404)),
+        InviteNotFound: () => Effect.succeed(errorJson("inviteNotFound", 404)),
+        InviteExpired: () => Effect.succeed(errorJson("inviteExpired", 410)),
+        UsernameTaken: () => Effect.succeed(errorJson("usernameTaken", 409)),
+        SetupClosed: () => Effect.succeed(errorJson("setupClosed", 409)),
         // The driver's error is the diagnosis (a locked, missing or corrupt file), so it is logged.
         DatabaseUnavailable: (e) =>
           Effect.as(

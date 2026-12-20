@@ -1376,17 +1376,71 @@ export const openapi = {
   },
   security: [{ bearer: [] }, { session: [] }, {}],
   paths: {
+    "/api/auth/status": {
+      get: {
+        operationId: "authStatus",
+        summary: "Whether first-run owner setup is still required",
+        security: [{}],
+        responses: {
+          200: {
+            description: "Setup status",
+            ...json({
+              type: "object",
+              required: ["needs_setup"],
+              properties: { needs_setup: { type: "boolean" } },
+            }),
+          },
+        },
+      },
+    },
+    "/api/auth/setup": {
+      post: {
+        operationId: "setupOwner",
+        summary: "Claim the initial owner account once with the setup token and credentials",
+        security: [{}],
+        requestBody: {
+          required: true,
+          ...json({
+            type: "object",
+            required: ["setup_token", "username", "password"],
+            properties: {
+              setup_token: { type: "string" },
+              username: { type: "string" },
+              password: { type: "string" },
+              name: { type: "string" },
+            },
+          }),
+        },
+        responses: {
+          201: {
+            description: "Owner configured and signed in",
+            headers: {
+              Location: { description: "The current session", schema: { type: "string" } },
+            },
+          },
+          400: error("Invalid setup payload (invalidBody, invalidJson)"),
+          401: error("Invalid setup token (unauthorized)"),
+          403: error("Sent by another site's page (forbidden)"),
+          409: error("Setup already completed or username taken (setupClosed, usernameTaken)"),
+          429: error("Too many setup attempts (tooManyRequests)"),
+          415: unsupportedMediaType(["application/json"]),
+        },
+      },
+    },
     "/api/session": {
       get: {
         operationId: "getSession",
-        summary: "When the session this request came with expires",
+        summary: "The signed-in user and when the session expires",
         responses: {
           200: {
-            description: "The session",
+            description: "The session and signed-in user",
             ...json({
               type: "object",
-              required: ["expires_at"],
-              properties: { expires_at: { type: "string", format: "date-time" } },
+              required: ["expires_at", "user"],
+              properties: {
+                expires_at: { type: "string", format: "date-time" },
+                user: { type: "object" },
+              },
             }),
           },
           401: error(
@@ -1398,14 +1452,17 @@ export const openapi = {
       post: {
         operationId: "signIn",
         summary:
-          "Sign a browser in: trades PAD_TOKEN for a session cookie that ends after 30 days without use",
+          "Sign a browser in with username and password for a session cookie that ends after 30 days without use",
         security: [{}],
         requestBody: {
           required: true,
           ...json({
             type: "object",
-            required: ["token"],
-            properties: { token: { type: "string" } },
+            required: ["username", "password"],
+            properties: {
+              username: { type: "string" },
+              password: { type: "string" },
+            },
           }),
         },
         responses: {
@@ -1413,9 +1470,12 @@ export const openapi = {
             description:
               "Signed in: Set-Cookie pad_session (HttpOnly, SameSite=Strict, Secure except over http on loopback), and beside it pad_signed_in, readable by the page, another for each sign-in and proof of nothing. A server without PAD_TOKEN sets none",
           },
-          400: error("token is missing, or the body is over 16 KiB (invalidBody, invalidJson)"),
-          401: error("Not this server's token (unauthorized)"),
+          400: error(
+            "username or password is missing, or the body is over 16 KiB (invalidBody, invalidJson)",
+          ),
+          401: error("Wrong username or password (unauthorized)"),
           403: error("Sent by another site's page (forbidden)"),
+          429: error("Too many sign-in attempts (tooManyRequests)"),
           415: unsupportedMediaType(["application/json"]),
         },
       },
@@ -1426,6 +1486,122 @@ export const openapi = {
         responses: {
           204: { description: "Signed out (or already was)" },
           403: error("Sent by another site's page (forbidden)"),
+        },
+      },
+    },
+    "/api/users": {
+      get: {
+        operationId: "listUsers",
+        summary: "List users and their assigned roles",
+        responses: {
+          200: {
+            description: "Users (never includes password hashes)",
+            ...json({ type: "array", items: { type: "object" } }),
+          },
+        },
+      },
+    },
+    "/api/roles": {
+      get: {
+        operationId: "listRoles",
+        summary: "List roles with their rank positions and scopes",
+        responses: {
+          200: {
+            description: "Roles ordered by highest position first",
+            ...json({ type: "array", items: { type: "object" } }),
+          },
+        },
+      },
+    },
+    "/api/invites": {
+      get: {
+        operationId: "listInvites",
+        summary: "List invite links without their secret tokens",
+        responses: {
+          200: {
+            description: "Invites, newest first",
+            ...json({ type: "array", items: { type: "object" } }),
+          },
+        },
+      },
+      post: {
+        operationId: "createInvite",
+        summary: "Create a single-use expiring invite link for a strictly lower-ranked role",
+        requestBody: {
+          required: true,
+          ...json({
+            type: "object",
+            required: ["role_id"],
+            properties: { role_id: { type: "string" } },
+          }),
+        },
+        responses: {
+          201: {
+            description: "Created invite with its secret token and URL, returned once",
+            headers: {
+              Location: { description: "The created invite", schema: { type: "string" } },
+            },
+          },
+          400: error("Unknown or missing role_id (invalidBody)"),
+          403: error("Role is equal to or above the caller's rank (forbidden)"),
+          415: unsupportedMediaType(["application/json"]),
+        },
+      },
+    },
+    "/api/invites/{id}": {
+      parameters: [idParam],
+      delete: {
+        operationId: "revokeInvite",
+        summary: "Revoke an unused invite link for a strictly lower-ranked role",
+        responses: {
+          204: { description: "Invite revoked" },
+          403: error("Role is equal to or above the caller's rank (forbidden)"),
+          404: error("No unused invite has this id (inviteNotFound)"),
+        },
+      },
+    },
+    "/api/invites/preview/{token}": {
+      get: {
+        operationId: "previewInvite",
+        summary: "Preview an invite's role, expiry, and status without revealing secrets",
+        security: [{}],
+        responses: {
+          200: { description: "Invite preview", ...json({ type: "object" }) },
+          404: error("Invite token not found or revoked (inviteNotFound)"),
+        },
+      },
+    },
+    "/api/invites/{token}/accept": {
+      post: {
+        operationId: "acceptInvite",
+        summary: "Accept a single-use invite, create the user, and sign in",
+        security: [{}],
+        requestBody: {
+          required: true,
+          ...json({
+            type: "object",
+            required: ["username", "password"],
+            properties: {
+              username: { type: "string" },
+              password: { type: "string" },
+              name: { type: "string" },
+            },
+          }),
+        },
+        responses: {
+          201: {
+            description: "Account created and signed in",
+            headers: {
+              Location: { description: "The current session", schema: { type: "string" } },
+            },
+          },
+          400: error("Invalid credentials (invalidBody, invalidJson)"),
+          403: error("Sent by another site's page (forbidden)"),
+          404: error("Invite token not found or revoked (inviteNotFound)"),
+          409: error("Username already taken (usernameTaken)"),
+          410: error("Invite expired or already used (inviteExpired)"),
+          429: error("Too many accept attempts (tooManyRequests)"),
+          415: unsupportedMediaType(["application/json"]),
         },
       },
     },

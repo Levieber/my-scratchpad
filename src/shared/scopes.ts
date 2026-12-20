@@ -23,12 +23,17 @@ export const SCOPES = [
   "grants:manage:self",
   "oauth:approve:self",
   "backups:read:all",
+  "users:read:all",
+  "invites:manage:all",
   // What anyone may do with no credential: the anonymous principal holds exactly these.
   "health:read:public",
   "shared:read:public",
+  "auth:setup:public",
   "session:read:public",
   "session:create:public",
   "session:end:public",
+  "invites:read:public",
+  "invites:accept:public",
   "oauth:use:public",
 ] as const;
 
