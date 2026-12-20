@@ -21,14 +21,7 @@ import {
   USERNAME_MIN,
 } from "@/shared/users";
 
-import {
-  clientKey,
-  createRateLimiter,
-  dummyVerify,
-  hashPassword,
-  matchesSecret,
-  verifyPassword,
-} from "./auth";
+import { clientKey, dummyVerify, hashPassword, matchesSecret, verifyPassword } from "./auth";
 import { json, noContent, readJson, refuse, routeId } from "./http";
 import type { resourceWith } from "./resource";
 import {
@@ -92,9 +85,6 @@ export const sessionRoutes = (
   setupToken?: Redacted.Redacted,
 ) => {
   const request = HttpServerRequest.HttpServerRequest;
-  const limitLoginByIp = createRateLimiter({ max: 20, windowMs: FIFTEEN_MINUTES });
-  const limitLoginByUser = createRateLimiter({ max: 10, windowMs: FIFTEEN_MINUTES });
-  const limitSetupByIp = createRateLimiter({ max: 10, windowMs: FIFTEEN_MINUTES });
 
   /** The session the request's cookie names, when it is live. */
   const current = Effect.gen(function* () {
@@ -122,7 +112,11 @@ export const sessionRoutes = (
         const req = yield* request;
         if (req.headers["origin"] !== undefined && !ownOrigin(req, publicUrl))
           return yield* refuse("forbidden", 403);
-        const retryAfter = limitSetupByIp.hit(clientKey(req));
+        const retryAfter = yield* store.rateLimitHit(
+          `setup:ip:${clientKey(req)}`,
+          10,
+          FIFTEEN_MINUTES,
+        );
         if (retryAfter !== undefined)
           return yield* refuse("tooManyRequests", 429, undefined, {
             "retry-after": String(retryAfter),
@@ -206,8 +200,10 @@ export const sessionRoutes = (
           const username = normalizeUsername(rawUsername);
           if (!username || !rawPassword)
             return yield* refuse("invalidBody", 400, "username and password are required");
-          const ip = clientKey(req);
-          const retryAfter = limitLoginByIp.check(ip) ?? limitLoginByUser.check(username);
+          const ipKey = `login:ip:${clientKey(req)}`;
+          const userKey = `login:user:${username}`;
+          const retryAfter =
+            (yield* store.rateLimitCheck(ipKey, 20)) ?? (yield* store.rateLimitCheck(userKey, 10));
           if (retryAfter !== undefined)
             return yield* refuse("tooManyRequests", 429, undefined, {
               "retry-after": String(retryAfter),
@@ -217,19 +213,19 @@ export const sessionRoutes = (
           const user = Option.getOrUndefined(found);
           if (!user?.password_hash) {
             yield* Effect.promise(() => dummyVerify(rawPassword));
-            limitLoginByIp.fail(ip);
-            limitLoginByUser.fail(username);
+            yield* store.rateLimitFail(ipKey, 20, FIFTEEN_MINUTES);
+            yield* store.rateLimitFail(userKey, 10, FIFTEEN_MINUTES);
             return yield* refuse("unauthorized", 401);
           }
           const valid = yield* Effect.promise(() =>
             verifyPassword(rawPassword, user.password_hash!),
           );
           if (!valid) {
-            limitLoginByIp.fail(ip);
-            limitLoginByUser.fail(username);
+            yield* store.rateLimitFail(ipKey, 20, FIFTEEN_MINUTES);
+            yield* store.rateLimitFail(userKey, 10, FIFTEEN_MINUTES);
             return yield* refuse("unauthorized", 401);
           }
-          limitLoginByUser.reset(username);
+          yield* store.rateLimitReset(userKey);
           const value = mintSession();
           yield* store.createSession(
             hashSession(value, token),
