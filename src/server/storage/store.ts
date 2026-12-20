@@ -6,6 +6,7 @@ import * as SqlError from "effect/sql/SqlError";
 
 import { makeActivity } from "./activity";
 import { DatabaseUnavailable } from "./errors";
+import { makeInvites } from "./invites";
 import { makeNotes } from "./notes";
 import { makeOAuth } from "./oauth";
 import { makePins } from "./pins";
@@ -66,6 +67,7 @@ export type UserStoreShape = ReturnType<typeof makeForUser>;
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const users = makeUsers(sql);
+  const invites = makeInvites(sql);
   const sessions = makeSessions(sql);
   const oauth = makeOAuth(sql);
   const cache = new Map<string, UserStoreShape>();
@@ -80,6 +82,7 @@ const make = Effect.gen(function* () {
 
   return {
     ...users,
+    ...invites,
     createSession: sessions.createSession,
     useSession: sessions.useSession,
     endSession: sessions.endSession,

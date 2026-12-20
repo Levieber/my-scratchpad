@@ -7,13 +7,14 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServer from "effect/http/HttpServer";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import type * as Redacted from "effect/Redacted";
+import * as Redacted from "effect/Redacted";
 import type * as Runtime from "effect/Runtime";
 import * as Schedule from "effect/Schedule";
 
 import { ServerConfig } from "@/config/server";
 import { Store } from "@/server/storage/store";
 
+import { mintOpaqueToken } from "./auth";
 import { backupLoop, type Bucket, s3Bucket } from "./backups";
 import { logsLayer, requestLogging } from "./observability";
 import { embeddedPwa, pagesOf } from "./pages";
@@ -22,6 +23,8 @@ import { routes } from "./routes";
 
 type ServerOptions = {
   token?: Redacted.Redacted | undefined;
+  /** Token accepted by POST /api/auth/setup while no user has credentials yet. */
+  setupToken?: Redacted.Redacted | undefined;
   hostname?: string | undefined;
   port?: number | undefined;
   development?: boolean | undefined;
@@ -50,6 +53,7 @@ type ServerOptions = {
 /** The API and PWA served by Bun, on whatever Store is provided. Port 0 picks a free one. */
 export const serverLayer = ({
   token,
+  setupToken,
   hostname = "127.0.0.1",
   port = 0,
   development = false,
@@ -64,7 +68,16 @@ export const serverLayer = ({
   const pages = pagesOf(development, prebuilt, { token: token !== undefined });
   return HttpRouter.serve(
     Layer.merge(
-      routes(token, maxImportBytes, publicUrl, bucket, timeZone, pages.missing, oauthRedirects),
+      routes(
+        token,
+        maxImportBytes,
+        publicUrl,
+        bucket,
+        timeZone,
+        pages.missing,
+        oauthRedirects,
+        setupToken,
+      ),
       Layer.merge(requestLogging, extraRoutes),
     ),
     {
@@ -197,23 +210,39 @@ export const serve = (extraRoutes?: ServerOptions["extraRoutes"]) =>
         yield* Effect.forkScoped(Effect.repeat(due, Schedule.spaced("1 hour")));
       }),
     );
-    const live = serverLayer({
-      token,
-      hostname: config.host,
-      port: config.port,
-      development: !config.production,
-      prebuilt,
-      maxImportBytes: config.maxImportBytes,
-      publicUrl: Option.getOrUndefined(config.publicUrl),
-      bucket,
-      timeZone: config.timeZone,
-      oauthRedirects: config.oauthRedirects,
-      extraRoutes,
-    }).pipe(
+    const configuredSetup = Option.getOrUndefined(config.setupToken);
+    const storeLayer = Store.layer(config.db);
+    const live = Layer.unwrap(
+      Effect.gen(function* () {
+        const store = yield* Store;
+        let setupToken = configuredSetup;
+        if (!setupToken && (yield* store.needsSetup)) {
+          const generated = mintOpaqueToken();
+          setupToken = Redacted.make(generated);
+          yield* Effect.logWarning(
+            `First-run setup token (use once to create admin): ${generated}`,
+          );
+        }
+        return serverLayer({
+          token,
+          setupToken,
+          hostname: config.host,
+          port: config.port,
+          development: !config.production,
+          prebuilt,
+          maxImportBytes: config.maxImportBytes,
+          publicUrl: Option.getOrUndefined(config.publicUrl),
+          bucket,
+          timeZone: config.timeZone,
+          oauthRedirects: config.oauthRedirects,
+          extraRoutes,
+        });
+      }),
+    ).pipe(
       Layer.merge(backups),
       Layer.merge(trash),
       Layer.merge(recurring),
-      Layer.provide(Store.layer(config.db)),
+      Layer.provide(storeLayer),
     );
     return yield* Layer.launch(
       Layer.effectDiscard(

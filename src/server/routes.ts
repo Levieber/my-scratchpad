@@ -64,6 +64,7 @@ import { sessionRoutes } from "./sessions";
 import { embeddedNotes, linkedNotes, sharedNote, shareOf, sharePreview } from "./shares";
 import { totalsFor } from "./totals";
 import { exportArchive, importArchive, importLimits } from "./transfer";
+import { userRoutes } from "./users";
 import { readCopy, readView } from "./views";
 
 /** The day a request's formulas and totals are read on, when what they come to changes with it. */
@@ -135,6 +136,7 @@ export const routes = (
   timeZone = "UTC",
   missingPage?: (origin: string) => Promise<Response>,
   oauthRedirects: readonly string[] = [],
+  setupToken?: Redacted.Redacted,
 ) =>
   HttpRouter.addAll(
     Effect.gen(function* () {
@@ -168,7 +170,8 @@ export const routes = (
           GET: Effect.as(globalStore.ping, json({ ok: true, version: shortCommit(BUILD.commit) })),
         }),
 
-        ...sessionRoutes(resource, globalStore, token, publicUrl),
+        ...sessionRoutes(resource, globalStore, token, publicUrl, setupToken),
+        ...userRoutes(resource, globalStore, token, publicUrl),
         ...oauthRoutes(resource, globalStore, token, publicUrl, oauthRedirects),
 
         resource(

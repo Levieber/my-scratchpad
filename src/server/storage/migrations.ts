@@ -334,6 +334,28 @@ export const MIGRATIONS: Migration[] = [
       "ALTER TABLE views_by_owner RENAME TO views",
     ],
   },
+  {
+    id: "0021.auth_and_invites",
+    statements: [
+      "ALTER TABLE users ADD COLUMN username TEXT",
+      "ALTER TABLE users ADD COLUMN password_hash TEXT",
+      "CREATE UNIQUE INDEX users_username ON users(username COLLATE NOCASE) WHERE username IS NOT NULL",
+      `CREATE TABLE invites (
+         id TEXT PRIMARY KEY,
+         token_hash TEXT NOT NULL UNIQUE,
+         role_id TEXT NOT NULL REFERENCES roles(id),
+         created_by TEXT NOT NULL REFERENCES users(id),
+         expires_at TEXT NOT NULL,
+         used_at TEXT,
+         used_by TEXT REFERENCES users(id),
+         created_at TEXT NOT NULL
+       )`,
+      "CREATE INDEX invites_created ON invites(created_at DESC, id)",
+      `UPDATE roles
+       SET scopes = json_insert(scopes, '$[#]', 'users:read:all', '$[#]', 'invites:manage:all')
+       WHERE id = 'admin'`,
+    ],
+  },
 ];
 
 /**

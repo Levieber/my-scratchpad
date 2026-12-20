@@ -6,7 +6,9 @@ import type * as SqlClient from "effect/sql/SqlClient";
 
 import { newId } from "@/shared/ids";
 import type { Scope } from "@/shared/scopes";
+import type { UserSummary } from "@/shared/users";
 
+import { SetupClosed, UsernameTaken } from "./errors";
 import { nowIso, run } from "./sql";
 
 export type RoleRow = {
@@ -27,6 +29,8 @@ const decodeRole = (row: RawRoleRow): RoleRow => ({
 export type UserRow = {
   id: string;
   name: string;
+  username: string | null;
+  password_hash: string | null;
   role_id: string;
   version: number;
   created_at: string;
@@ -41,14 +45,22 @@ export const MEMBER_ROLE_ID = "member";
  */
 export const DEFAULT_OWNER_ID = "owner";
 
-const USER_COLUMNS = "id, name, role_id, version, created_at";
+const USER_COLUMNS = "id, name, username, password_hash, role_id, version, created_at";
 const ROLE_COLUMNS = "id, name, position, scopes, created_at";
+const SUMMARY_COLUMNS =
+  "u.id, u.name, u.username, u.role_id, r.name AS role_name, r.position AS role_position, u.created_at";
 
 export const makeUsers = (sql: SqlClient.SqlClient) => {
   const boot = crypto.randomUUID().slice(0, 8);
 
   const bumpVersion = (userId: string) =>
     run(Effect.asVoid(sql`UPDATE users SET version = version + 1 WHERE id = ${userId}`));
+
+  const readSummary = (id: string) =>
+    sql<UserSummary>`
+      SELECT ${sql.literal(SUMMARY_COLUMNS)}
+      FROM users u JOIN roles r ON r.id = u.role_id
+      WHERE u.id = ${id}`.pipe(Effect.map((rows) => Option.fromNullishOr(rows[0])));
 
   return {
     roles: run(
@@ -81,6 +93,14 @@ export const makeUsers = (sql: SqlClient.SqlClient) => {
         }),
       ),
 
+    getRole: (id: string) =>
+      run(
+        Effect.map(
+          sql<RawRoleRow>`SELECT ${sql.literal(ROLE_COLUMNS)} FROM roles WHERE id = ${id}`,
+          (rows) => (rows[0] ? Option.some(decodeRole(rows[0])) : Option.none<RoleRow>()),
+        ),
+      ),
+
     roleOf: (userId: string) =>
       run(
         Effect.map(
@@ -97,8 +117,24 @@ export const makeUsers = (sql: SqlClient.SqlClient) => {
         Effect.gen(function* () {
           const id = newId();
           const created_at = yield* nowIso;
-          yield* sql`INSERT INTO users ${sql.insert({ id, name, role_id: roleId, version: 0, created_at })}`;
-          return { id, name, role_id: roleId, version: 0, created_at } satisfies UserRow;
+          yield* sql`INSERT INTO users ${sql.insert({
+            id,
+            name,
+            username: null,
+            password_hash: null,
+            role_id: roleId,
+            version: 0,
+            created_at,
+          })}`;
+          return {
+            id,
+            name,
+            username: null,
+            password_hash: null,
+            role_id: roleId,
+            version: 0,
+            created_at,
+          } satisfies UserRow;
         }),
       ),
 
@@ -110,12 +146,72 @@ export const makeUsers = (sql: SqlClient.SqlClient) => {
         ),
       ),
 
+    userSummary: (id: string) => run(readSummary(id)),
+
+    userByUsername: (username: string) =>
+      run(
+        Effect.map(
+          sql<UserRow>`
+            SELECT ${sql.literal(USER_COLUMNS)} FROM users
+            WHERE username = ${username} COLLATE NOCASE`,
+          (rows) => Option.fromNullishOr(rows[0]),
+        ),
+      ),
+
     users: run(
       Effect.map(
         sql<UserRow>`SELECT ${sql.literal(USER_COLUMNS)} FROM users ORDER BY created_at, id`,
         (rows) => [...rows],
       ),
     ),
+
+    listUsers: run(
+      Effect.map(
+        sql<UserSummary>`
+          SELECT ${sql.literal(SUMMARY_COLUMNS)}
+          FROM users u JOIN roles r ON r.id = u.role_id
+          ORDER BY r.position DESC, u.created_at, u.id`,
+        (rows) => [...rows],
+      ),
+    ),
+
+    /** True while no user has credentials set yet (first-run setup is still open). */
+    needsSetup: run(
+      Effect.map(
+        sql<{ id: string }>`SELECT id FROM users WHERE password_hash IS NOT NULL LIMIT 1`,
+        (rows) => rows.length === 0,
+      ),
+    ),
+
+    /**
+     * Claims the seeded `owner` row once with username/password credentials. Runs inside a single
+     * transaction so concurrent requests cannot claim twice.
+     */
+    setupOwner: (input: { username: string; passwordHash: string; name?: string }) =>
+      run(
+        Effect.gen(function* () {
+          const configured = yield* sql<{ id: string }>`
+            SELECT id FROM users WHERE password_hash IS NOT NULL LIMIT 1`;
+          if (configured.length > 0) return yield* new SetupClosed();
+          const taken = yield* sql<{ id: string }>`
+            SELECT id FROM users WHERE username = ${input.username} COLLATE NOCASE LIMIT 1`;
+          if (taken.length > 0) return yield* new UsernameTaken();
+          const updated = input.name
+            ? yield* sql`
+                UPDATE users
+                SET username = ${input.username}, password_hash = ${input.passwordHash}, name = ${input.name}
+                WHERE id = ${DEFAULT_OWNER_ID} AND password_hash IS NULL
+                RETURNING id`
+            : yield* sql`
+                UPDATE users
+                SET username = ${input.username}, password_hash = ${input.passwordHash}
+                WHERE id = ${DEFAULT_OWNER_ID} AND password_hash IS NULL
+                RETURNING id`;
+          if (updated.length === 0) return yield* new SetupClosed();
+          const summary = yield* readSummary(DEFAULT_OWNER_ID);
+          return Option.getOrThrow(summary);
+        }).pipe(sql.withTransaction),
+      ),
 
     bumpVersion,
 
