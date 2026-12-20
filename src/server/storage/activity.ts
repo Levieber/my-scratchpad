@@ -79,21 +79,16 @@ const serializeDetail = (detail: ActivityDetail | null | undefined) =>
 export const makeActivity = (sql: SqlClient.SqlClient) => {
   const ENTRY = sql.literal(ENTRY_COLUMNS);
 
-  /** Low-level insert for callers already inside a write transaction. */
-  const append = ({
-    created_at,
-    author,
-    action,
-    target,
-    detail = null,
-    reviewed_at = null,
-    origin,
-  }: NewActivity) =>
+  /** Writes `entry` at `at`, as given. */
+  const insert = (
+    { author, action, target, detail = null, reviewed_at = null, origin }: NewActivity,
+    at: string,
+  ) =>
     Effect.flatMap(
       WritingFrom,
       (from) =>
         sql`INSERT INTO activity ${sql.insert({
-          created_at,
+          created_at: at,
           author,
           ...(origin ?? from),
           action,
@@ -102,6 +97,21 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
           reviewed_at,
         })}`,
     ).pipe(Effect.asVoid);
+
+  /**
+   * Logs a write being made now, for callers already inside its transaction. Never before the
+   * latest entry: an edit is logged at its note's version, which a quick run of edits moves a
+   * millisecond past the clock each time, and a write after it on the clock's time would then
+   * list as made before it. At the same time, the order they were written (`id`) decides.
+   */
+  const append = (entry: NewActivity) =>
+    Effect.gen(function* () {
+      const [latest] = yield* sql<{
+        at: string | null;
+      }>`SELECT MAX(created_at) AS at FROM activity`;
+      const at = latest?.at && latest.at > entry.created_at ? latest.at : entry.created_at;
+      yield* insert(entry, at);
+    });
 
   const findByRevision = (target: string, revisionId: number) =>
     Effect.flatMap(
@@ -326,7 +336,8 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
             LIMIT 1`;
           if (existing.length) skipped++;
           else {
-            yield* append(entry);
+            // As the archive recorded it: what was done then stays then.
+            yield* insert(entry, entry.created_at);
             created++;
           }
         }

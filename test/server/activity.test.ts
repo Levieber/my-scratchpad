@@ -340,6 +340,23 @@ describe("activity log: folding and expiry", () => {
     expect(afterUndo.map((e) => e.author)).toEqual(["human", "human"]);
   });
 
+  test("lists writes newest first in the order they were made, within one millisecond too", async () => {
+    // The clock stands still: each edit moves the note's version a millisecond past the last, so
+    // its entry is ahead of the clock when the delete after it is logged.
+    const { store } = await clockedStore();
+    const n = await store((s) => s.create({ body: "a" }));
+    await store((s) => s.update(n.id, { body: "b" }, "claude-code"));
+    await store((s) => s.update(n.id, { body: "c" }, "gemini"));
+    await store((s) => s.delete(n.id));
+    const all = await store((s) => s.activity());
+    expect(all.map((e) => [e.action, e.author])).toEqual([
+      ["note.delete", "human"],
+      ["note.edit", "gemini"],
+      ["note.edit", "claude-code"],
+      ["note.create", "human"],
+    ]);
+  });
+
   test("purgeExpired logs note.purge and view.purge in the same transaction", async () => {
     const { store, advance } = await clockedStore();
     const n = await store((s) => s.create({ body: "expiring" }));
