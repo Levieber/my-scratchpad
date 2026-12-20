@@ -42,13 +42,13 @@ Put HTTPS in front of it as below. For remote MCP clients too (Claude's connecto
    ```
 
 4. Put a reverse proxy with HTTPS (Caddy, nginx, Cloudflare Tunnel) in front. The token travels in a header, so never expose the plain HTTP port. The app also needs HTTPS to sign in: its session cookie is `Secure`, which a browser drops over plain http on any address but `localhost`. The proxy should pass the `Host` header through; if it can't, set `PAD_PUBLIC_URL` to the address people open.
-5. Keep it running with your service manager. A systemd unit is enough: `ExecStart=/bin/sh <the clone>/scripts/start.sh server`, `WorkingDirectory=<the clone>`, a `PATH` that finds `bun`, and the variables above in `Environment=` or an `EnvironmentFile=`. The script builds the server into one executable and becomes it; `bun run start` does the same but stays resident above it ([deployment.md](deployment.md#running)).
+5. Keep it running with your service manager. A systemd unit is enough: `ExecStart=/bin/sh <the clone>/scripts/start.sh server`, `WorkingDirectory=<the clone>`, a `PATH` that finds `bun`, and the variables above in `Environment=` or an `EnvironmentFile=`. The script builds the server into one executable and becomes it; `bun run start` does the same but stays resident above it ([deployment.md](deployment.md#logs--builds)).
 
 Back up by copying `pad.db` (with its `-wal` file, or after stopping the server). Schema changes ship as migrations that run on startup, so updating is `git pull && bun install` and a restart.
 
 ## On a small machine
 
-It is one process, and starting builds the server into an executable first ([deployment.md](deployment.md#running)), which needs the clone to be writable; if it isn't, the server logs a warning and runs from source, holding more memory. Polling tabs cost almost no traffic: unchanged collections answer `304` ([Memory and egress](deployment.md#memory-and-egress)).
+It is one process, and starting builds the server into an executable first ([deployment.md](deployment.md#logs--builds)), which needs the clone to be writable; if it isn't, the server logs a warning and runs from source, holding more memory. Polling tabs cost almost no traffic: unchanged collections answer `304` ([Logs & builds](deployment.md#logs--builds)).
 
 ## On Railway
 

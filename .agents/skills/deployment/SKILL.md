@@ -5,36 +5,17 @@ description: Configuration, environment variables, builds, and Railway IaC for m
 
 # Deployment
 
-Every change to deploy, runtime config, or backups is also a risky change: **load `risky-change` before starting.** Deep reference: `docs/deployment.md`, `docs/backups.md`, and `docs/remote-mcp.md`.
+Deploy, runtime config, and backup changes are risky — **load `risky-change` first.** Reference: `docs/deployment.md`, `docs/backups.md`.
 
-## Environment variables & config
+## Rules
 
-1. Read env vars **only** in `src/config/` (`server.ts`, `client.ts`, `oauth.ts`; shared helpers in `env.ts`) via Effect `Config`.
-   - Wrap optional vars in `Config.option` so a malformed value stops startup rather than falling back silently.
-   - Wrap secrets/tokens in `Redacted` so they never appear in logs.
-   - Keep `PAD_TOKEN` mandatory whenever binding to a non-loopback host.
-2. Whenever adding or changing an env var, update:
-   - `src/config/` + `test/config.test.ts`
-   - `.env.example`
-   - The env table in `docs/deployment.md`
+- **Config (`src/config/`)**: read env vars only there via Effect `Config` (`Config.option` for optionals, `Redacted` for secrets, `PAD_TOKEN` required off loopback). On any change, update `test/config.test.ts`, `.env.example`, and the table in `docs/deployment.md`.
+- **Prebuilt single process**: `Dockerfile` and `scripts/start.sh` compile `dist/pad-server` and `dist/pad-services` (`src/services.ts` serves API + remote MCP on one `PORT`). Never bundle HTML/Tailwind inside the running server.
+- **Railway memory & shutdown**: measure cgroup `memory.current` (not RSS); keep weak `ETag`/`304` on polled reads; SIGINT/SIGTERM exit `0`.
 
-## Builds, runtime & memory rules
+## Railway IaC (`.railway/railway.ts`)
 
-- **Prebuilt executables in production**: `scripts/start.sh` (from clone) and `Dockerfile` (Railway) compile `dist/pad-server` and `dist/pad-services` (`scripts/builds.ts`). **Never** let the running server bundle HTML/Tailwind in-process, and never ship source/bundler in the runtime Docker stage.
-- **Single container process (`src/services.ts`)**: the API and the remote MCP routes (`/mcp`, `/.well-known/oauth-protected-resource*`) are one server on `PORT`, composed there because `src/server/` imports no client. Connectors use the API's origin, which is also their authorization server: no second port or Railway domain.
-- **Measure memory as Railway bills it**: container cgroup `memory.current` (page cache included, executable evicted first) — not RSS or `docker stats`.
-- **Polled collections stay cheap**: list, tags, views, and pins keep weak `ETag` / `304` handling (`polled` in `src/server/http.ts`, `test/e2e/polling.test.ts`).
-- **Graceful shutdown**: SIGINT/SIGTERM must exit `0` (`src/server/serve.ts`) so redeploys never look like crashes.
-
-## Railway IaC checklist
-
-- Infrastructure lives in `.railway/railway.ts` (its own mini-project with its own `package.json`/`bun.lock`). **Do not** add `railway.json` or `railway.toml`.
-- Single service `web`, **exactly 1 replica** (1 GB SQLite volume at `/data` + in-memory MCP OAuth codes).
-- Keep `PAD_TOKEN` and `PAD_OAUTH_REDIRECTS` under `preserve()` (never in repo); keep `PAD_BACKUP_*` referencing the `storage` bucket via `ref(storage, …)`; keep the volume's region explicit.
-- After editing `.railway/`, `Dockerfile`, or `scripts/*.sh`:
-  ```sh
-  bun install --cwd .railway
-  bun run lint:iac
-  ```
-- **Preview before applying**: run `railway config plan` (read-only), show the plan to the user, and run `railway config apply` **only after explicit user confirmation**.
-- **Never push `main`** (pushing `main` deploys to Railway).
+- Keep its isolated `package.json`/`bun.lock`; do not add `railway.json` or `railway.toml`.
+- Keep 1 service (`web`), **1 replica** (1 GB volume at `/data` with explicit region), `PAD_TOKEN` and `PAD_OAUTH_REDIRECTS` under `preserve()`, `PAD_BACKUP_*` referencing `storage` via `ref(storage, …)`.
+- Verify with `bun install --cwd .railway && bun run lint:iac`.
+- Run `railway config plan` and get explicit user confirmation before `railway config apply`. Never push `main`.
