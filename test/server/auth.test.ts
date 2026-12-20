@@ -126,27 +126,47 @@ describe("first-run setup and username/password sign-in", () => {
     ).toEqual([400, "invalidBody"]);
   });
 
-  test("rate-limits repeated sign-in attempts per username", async () => {
-    const limited = await testServer({ token: TOKEN, setupToken: SETUP_TOKEN });
-    await fetch(new URL("/api/auth/setup", limited.url), {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ setup_token: SETUP_TOKEN, ...OWNER_CREDS }),
-    });
-    let last: Response | undefined;
-    for (let i = 0; i < 11; i++) {
-      last = await fetch(new URL("/api/session", limited.url), {
+  test("rate-limits repeated sign-in attempts per username and persists across restarts", async () => {
+    const { mkdtempSync, rmSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const dir = mkdtempSync(join(tmpdir(), "pad-rate-limit-"));
+    const db = join(dir, "pad.db");
+    try {
+      const before = await testServer({ token: TOKEN, setupToken: SETUP_TOKEN, db });
+      await fetch(new URL("/api/auth/setup", before.url), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ setup_token: SETUP_TOKEN, ...OWNER_CREDS }),
+      });
+      for (let i = 0; i < 10; i++) {
+        const res = await fetch(new URL("/api/session", before.url), {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-forwarded-for": `198.51.100.${i}`,
+          },
+          body: JSON.stringify({ username: "owner", password: "wrong-password" }),
+        });
+        expect(res.status).toBe(401);
+      }
+      await before.stop();
+
+      const after = await testServer({ token: TOKEN, setupToken: SETUP_TOKEN, db });
+      const blocked = await fetch(new URL("/api/session", after.url), {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          "x-forwarded-for": `198.51.100.${i}`,
+          "x-forwarded-for": "203.0.113.1",
         },
         body: JSON.stringify({ username: "owner", password: "wrong-password" }),
       });
+      expect(blocked.status).toBe(429);
+      expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThan(0);
+      await after.stop();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
-    expect(last?.status).toBe(429);
-    expect(Number(last?.headers.get("retry-after"))).toBeGreaterThan(0);
-    await limited.stop();
   });
 });
 

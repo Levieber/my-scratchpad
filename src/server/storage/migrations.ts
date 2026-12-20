@@ -351,6 +351,12 @@ export const MIGRATIONS: Migration[] = [
          created_at TEXT NOT NULL
        )`,
       "CREATE INDEX invites_created ON invites(created_at DESC, id)",
+      `CREATE TABLE rate_limits (
+         key TEXT PRIMARY KEY,
+         count INTEGER NOT NULL,
+         reset_at INTEGER NOT NULL
+       )`,
+      "CREATE INDEX rate_limits_reset ON rate_limits(reset_at)",
       `UPDATE roles
        SET scopes = json_insert(scopes, '$[#]', 'users:read:all', '$[#]', 'invites:manage:all')
        WHERE id = 'admin'`,

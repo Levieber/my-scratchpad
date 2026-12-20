@@ -13,13 +13,7 @@ import { isObject } from "@/shared/layouts";
 import { outranks } from "@/shared/scopes";
 import { type CreatedInvite, INVITE_DAYS, type InvitePreview } from "@/shared/users";
 
-import {
-  clientKey,
-  createRateLimiter,
-  hashOpaqueToken,
-  hashPassword,
-  mintOpaqueToken,
-} from "./auth";
+import { clientKey, hashOpaqueToken, hashPassword, mintOpaqueToken } from "./auth";
 import { json, noContent, readJson, refuse, routeId } from "./http";
 import type { resourceWith } from "./resource";
 import { hashSession, mintSession, ownOrigin, withSessionCookie } from "./session";
@@ -36,7 +30,6 @@ export const userRoutes = (
   publicUrl: string | undefined,
 ) => {
   const request = HttpServerRequest.HttpServerRequest;
-  const limitAcceptByIp = createRateLimiter({ max: 15, windowMs: FIFTEEN_MINUTES });
 
   const actorRole = Effect.gen(function* () {
     const userStore = yield* UserStore;
@@ -127,7 +120,11 @@ export const userRoutes = (
           const req = yield* request;
           if (req.headers["origin"] !== undefined && !ownOrigin(req, publicUrl))
             return yield* refuse("forbidden", 403);
-          const retryAfter = limitAcceptByIp.hit(clientKey(req));
+          const retryAfter = yield* store.rateLimitHit(
+            `invite:ip:${clientKey(req)}`,
+            15,
+            FIFTEEN_MINUTES,
+          );
           if (retryAfter !== undefined)
             return yield* refuse("tooManyRequests", 429, undefined, {
               "retry-after": String(retryAfter),
