@@ -31,11 +31,12 @@ export type ClientRow = {
   created_at: string;
 };
 
-/** What the person approved: the scopes, and what its writes are recorded as. */
+/** What the person approved: the scopes, which user owns it, and what its writes are recorded as. */
 export type Approval = Attribution & {
   scopes: Scope[];
   /** Whether `author` is the person. */
   as_human: boolean;
+  owner_id: string;
 };
 
 export type CodeRow = Approval & {
@@ -52,6 +53,7 @@ type RawClient = Omit<ClientRow, "redirect_uris"> & { redirect_uris: string };
 type RawApproval = {
   scopes: string;
   as_human: number;
+  owner_id: string;
   author: string | null;
   caller: string | null;
   allowed_clients: string | null;
@@ -72,6 +74,7 @@ const iso = (ms: number) => new Date(ms).toISOString();
 const approvalOf = (row: RawApproval, name: string): Approval => ({
   scopes: JSON.parse(row.scopes) as Scope[],
   as_human: row.as_human === 1,
+  owner_id: row.owner_id,
   author: row.author ?? (row.as_human === 1 ? "human" : normalizeAuthor(name)),
   caller: row.caller,
   allowed_clients: JSON.parse(row.allowed_clients ?? "[]") as string[],
@@ -80,12 +83,13 @@ const approvalOf = (row: RawApproval, name: string): Approval => ({
 const rawApproval = (approval: Approval): RawApproval => ({
   scopes: JSON.stringify(approval.scopes),
   as_human: approval.as_human ? 1 : 0,
+  owner_id: approval.owner_id,
   author: approval.author,
   caller: approval.caller,
   allowed_clients: JSON.stringify(approval.allowed_clients),
 });
 
-const GRANT_COLUMNS = `g.id, c.name, g.scopes, g.as_human, g.author, g.caller, g.allowed_clients,
+const GRANT_COLUMNS = `g.id, c.name, g.scopes, g.as_human, g.owner_id, g.author, g.caller, g.allowed_clients,
   g.created_at, g.last_used_at`;
 
 const grantOf = (row: RawGrant): GrantRow => ({
@@ -304,24 +308,29 @@ export const makeOAuth = (sql: SqlClient.SqlClient) => {
         }),
       ),
 
-    /** Every connected app, the last used first. */
-    grants: run(
-      Effect.flatMap(Clock.currentTimeMillis, (now) =>
-        Effect.map(
-          sql<RawGrant>`SELECT ${sql.literal(GRANT_COLUMNS)}
-            FROM oauth_grants g JOIN oauth_clients c ON c.id = g.client_id
-            WHERE EXISTS (SELECT 1 FROM oauth_tokens t WHERE t.grant_id = g.id
-                          AND t.kind = 'refresh' AND t.used_at IS NULL
-                          AND t.expires_at > ${iso(now)})
-            ORDER BY g.last_used_at DESC, g.id`,
-          (rows) => rows.map(grantOf),
+    /** Every connected app of `ownerId`, the last used first. */
+    grantsFor: (ownerId: string) =>
+      run(
+        Effect.flatMap(Clock.currentTimeMillis, (now) =>
+          Effect.map(
+            sql<RawGrant>`SELECT ${sql.literal(GRANT_COLUMNS)}
+              FROM oauth_grants g JOIN oauth_clients c ON c.id = g.client_id
+              WHERE g.owner_id = ${ownerId}
+                AND EXISTS (SELECT 1 FROM oauth_tokens t WHERE t.grant_id = g.id
+                            AND t.kind = 'refresh' AND t.used_at IS NULL
+                            AND t.expires_at > ${iso(now)})
+              ORDER BY g.last_used_at DESC, g.id`,
+            (rows) => rows.map(grantOf),
+          ),
         ),
       ),
-    ),
 
-    revokeGrant: (id: string) =>
+    revokeGrantFor: (ownerId: string, id: string) =>
       run(
         Effect.gen(function* () {
+          const own =
+            yield* sql`SELECT 1 FROM oauth_grants WHERE id = ${id} AND owner_id = ${ownerId}`;
+          if (!own.length) return yield* new GrantNotFound();
           return (yield* deleteGrant(id)) ? undefined : yield* new GrantNotFound();
         }).pipe(sql.withTransaction),
       ),

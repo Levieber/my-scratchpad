@@ -2,7 +2,7 @@
 // it is restored or deleted for good.
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { memoryBucket, type TestServer, testServer, testStore } from "@test/support";
+import { memoryBucket, ownerStore, type TestServer, testServer, testStore } from "@test/support";
 import * as Effect from "effect/Effect";
 
 import { PREFIX, takeBackup } from "@/server/backups";
@@ -154,7 +154,7 @@ describe("deleting for good", () => {
     const s = store;
     const ids = await s.run(
       Effect.gen(function* () {
-        const st = yield* Store;
+        const st = yield* ownerStore;
         const a = yield* st.create({ body: "old" });
         const v = yield* st.createView({ name: "Old", query: "old" });
         yield* st.delete(a.id);
@@ -162,16 +162,18 @@ describe("deleting for good", () => {
         return { note: a.id, view: v.id };
       }),
     );
-    const sweep = () => s.run(Effect.flatMap(Store, (st) => st.purgeExpired));
+    const sweep = () => s.run(Effect.flatMap(ownerStore, (st) => st.purgeExpired));
     await s.advance(30 * DAY - 1);
     expect(await sweep()).toEqual({ notes: 0, views: 0 });
     await s.advance(1);
     expect(await sweep()).toEqual({ notes: 1, views: 1 });
     const left = await s.run(
-      Effect.flatMap(Store, (st) => Effect.all([st.trashedNotes, st.trashedViews])),
+      Effect.flatMap(ownerStore, (st) => Effect.all([st.trashedNotes, st.trashedViews])),
     );
     expect(left).toEqual([[], []]);
-    const restore = await s.run(Effect.flip(Effect.flatMap(Store, (st) => st.restore(ids.note))));
+    const restore = await s.run(
+      Effect.flip(Effect.flatMap(ownerStore, (st) => st.restore(ids.note))),
+    );
     expect(restore._tag).toBe("NoteNotFound");
   });
 });

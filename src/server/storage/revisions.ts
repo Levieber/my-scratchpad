@@ -30,7 +30,10 @@ const revisionRows = (rows: readonly unknown[]) =>
 const firstRevision = (rows: readonly unknown[]) =>
   rows[0] ? Effect.map(decodeRevision(rows[0]), Option.some) : Effect.succeed(Option.none());
 
-export const makeRevisions = (sql: SqlClient.SqlClient) => {
+export const makeRevisions = (sql: SqlClient.SqlClient, userId: string) => {
+  const ownsNote = (noteId: string) =>
+    sql`EXISTS (SELECT 1 FROM notes n WHERE n.id = ${noteId} AND n.owner_id = ${userId})`;
+
   /**
    * Adds `note`'s content to its history, or folds it into the latest revision when the same
    * author saved within the window from the same origin: a revision never says it came from one
@@ -44,7 +47,7 @@ export const makeRevisions = (sql: SqlClient.SqlClient) => {
   ) {
     const origin = yield* WritingFrom;
     const rows =
-      yield* sql`SELECT * FROM note_revisions WHERE note_id = ${note.id} ORDER BY id DESC LIMIT 2`;
+      yield* sql`SELECT * FROM note_revisions WHERE note_id = ${note.id} AND ${ownsNote(note.id)} ORDER BY id DESC LIMIT 2`;
     const [last, before] = yield* Effect.forEach(rows, decodeRevision);
     const fold =
       options.fold !== false &&
@@ -80,8 +83,10 @@ export const makeRevisions = (sql: SqlClient.SqlClient) => {
         const found = new Map<string, TagRevision[]>();
         for (let at = 0; at < noteIds.length; at += IN_AT_ONCE) {
           const rows = yield* sql<{ note_id: string }>`
-              SELECT note_id, id, tags, kind, author, updated_at FROM note_revisions
-              WHERE note_id IN ${sql.in(noteIds.slice(at, at + IN_AT_ONCE))} ORDER BY id`;
+              SELECT r.note_id, r.id, r.tags, r.kind, r.author, r.updated_at
+              FROM note_revisions r JOIN notes n ON n.id = r.note_id
+              WHERE n.owner_id = ${userId} AND r.note_id IN ${sql.in(noteIds.slice(at, at + IN_AT_ONCE))}
+              ORDER BY r.id`;
           for (const row of rows) {
             const revision = yield* decodeTagRevision(row);
             const mine = found.get(row.note_id);
@@ -105,7 +110,7 @@ export const makeRevisions = (sql: SqlClient.SqlClient) => {
     revisions: (noteId: string, { limit = 50, offset = 0 } = {}) =>
       run(
         Effect.flatMap(
-          sql`SELECT * FROM note_revisions WHERE note_id = ${noteId}
+          sql`SELECT * FROM note_revisions WHERE note_id = ${noteId} AND ${ownsNote(noteId)}
               ORDER BY id DESC LIMIT ${Math.min(limit, 500)} OFFSET ${offset}`,
           revisionRows,
         ),
@@ -114,7 +119,7 @@ export const makeRevisions = (sql: SqlClient.SqlClient) => {
     revision: (noteId: string, id: number) =>
       run(
         Effect.flatMap(
-          sql`SELECT * FROM note_revisions WHERE note_id = ${noteId} AND id = ${id}`,
+          sql`SELECT * FROM note_revisions WHERE note_id = ${noteId} AND id = ${id} AND ${ownsNote(noteId)}`,
           (rows) => (rows[0] ? decodeRevision(rows[0]) : Effect.fail(new RevisionNotFound({ id }))),
         ),
       ),
@@ -123,7 +128,7 @@ export const makeRevisions = (sql: SqlClient.SqlClient) => {
     previousRevision: (noteId: string, id: number) =>
       run(
         Effect.flatMap(
-          sql`SELECT * FROM note_revisions WHERE note_id = ${noteId} AND id < ${id}
+          sql`SELECT * FROM note_revisions WHERE note_id = ${noteId} AND id < ${id} AND ${ownsNote(noteId)}
               ORDER BY id DESC LIMIT 1`,
           firstRevision,
         ),
@@ -134,8 +139,8 @@ export const makeRevisions = (sql: SqlClient.SqlClient) => {
       run(
         Effect.flatMap(
           until === undefined
-            ? sql`SELECT * FROM note_revisions WHERE note_id = ${noteId} ORDER BY id DESC LIMIT 1`
-            : sql`SELECT * FROM note_revisions WHERE note_id = ${noteId} AND updated_at <= ${until}
+            ? sql`SELECT * FROM note_revisions WHERE note_id = ${noteId} AND ${ownsNote(noteId)} ORDER BY id DESC LIMIT 1`
+            : sql`SELECT * FROM note_revisions WHERE note_id = ${noteId} AND ${ownsNote(noteId)} AND updated_at <= ${until}
                   ORDER BY id DESC LIMIT 1`,
           firstRevision,
         ),

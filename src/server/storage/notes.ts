@@ -94,13 +94,17 @@ const invalidParent = (rule: NonNullable<InvalidParent["rule"]>, ...params: stri
 
 export const makeNotes = (
   sql: SqlClient.SqlClient,
+  userId: string,
   record: ReturnType<typeof makeRevisions>["record"],
   activity: ActivityLog,
 ) => {
+  const mine = sql`owner_id = ${userId}`;
+
   // A note in the trash is not found: only restoring it, or deleting it for good, reaches it.
   const findNote = (id: string) =>
     Effect.flatMap(
-      sql`SELECT ${sql.literal(NOTE_COLUMNS)} FROM notes n WHERE n.id = ${id} AND ${sql.literal(ALIVE)}`,
+      sql`SELECT ${sql.literal(NOTE_COLUMNS)} FROM notes n
+          WHERE n.owner_id = ${userId} AND n.id = ${id} AND ${sql.literal(ALIVE)}`,
       (rows) =>
         rows[0] ? Effect.map(decodeNote(rows[0]), Option.some) : Effect.succeed(Option.none()),
     );
@@ -120,13 +124,13 @@ export const makeNotes = (
       if (parent === id) yield* invalidParent("parentSelf");
       else {
         const alive = trash ? sql.literal("") : sql.literal("AND deleted_at IS NULL");
-        if (!(yield* sql`SELECT 1 FROM notes WHERE id = ${parent} ${alive}`).length)
+        if (!(yield* sql`SELECT 1 FROM notes WHERE ${mine} AND id = ${parent} ${alive}`).length)
           yield* invalidParent("parentMissing", parent);
         else {
           const above = yield* sql`
             WITH RECURSIVE up(id) AS (
-              SELECT parent_id FROM notes WHERE id = ${parent}
-              UNION SELECT n.parent_id FROM notes n JOIN up ON n.id = up.id
+              SELECT parent_id FROM notes WHERE ${mine} AND id = ${parent}
+              UNION SELECT n.parent_id FROM notes n JOIN up ON n.id = up.id WHERE n.owner_id = ${userId}
             )
             SELECT 1 FROM up WHERE id = ${id} LIMIT 1`;
           if (above.length) yield* invalidParent("parentLoop");
@@ -157,7 +161,9 @@ export const makeNotes = (
   const pageOf = (under: string) =>
     Effect.gen(function* () {
       // An id is asked for directly; only a title needs the scan a link's target does.
-      const byId = yield* run(sql`SELECT 1 FROM notes WHERE id = ${under} AND deleted_at IS NULL`);
+      const byId = yield* run(
+        sql`SELECT 1 FROM notes WHERE ${mine} AND id = ${under} AND deleted_at IS NULL`,
+      );
       return byId.length ? under : (yield* resolveLinks([under])).get(under);
     });
 
@@ -182,7 +188,7 @@ export const makeNotes = (
         if (!tags) {
           const rows = yield* run(sql<{ tag: string }>`
             SELECT DISTINCT t.value AS tag FROM notes n, json_each(n.tags) t
-            WHERE instr(t.value, ${`${condition.name}:`}) = 1`);
+            WHERE n.owner_id = ${userId} AND instr(t.value, ${`${condition.name}:`}) = 1`);
           tags = rows.map((r) => r.tag);
           stored.set(condition.name, tags);
         }
@@ -245,7 +251,8 @@ export const makeNotes = (
   const inIdOrder = (ids: readonly string[]) =>
     // `key` is each id's place in the array.
     sql`SELECT ${sql.literal(NOTE_COLUMNS)}
-      FROM json_each(${JSON.stringify(ids)}) p JOIN notes n ON n.id = p.value ORDER BY p.key`;
+      FROM json_each(${JSON.stringify(ids)}) p JOIN notes n ON n.id = p.value
+      WHERE n.owner_id = ${userId} ORDER BY p.key`;
 
   /**
    * A page of the matches in the order of a sort (a column or a property): what the sort reads of
@@ -360,7 +367,7 @@ export const makeNotes = (
     met: ReadonlyMap<string, string>,
     page?: string,
   ): [from: Fragment, filter: Fragment] => {
-    const where = trash ? [] : [sql.literal(ALIVE)];
+    const where = [sql`n.owner_id = ${userId}`, ...(trash ? [] : [sql.literal(ALIVE)])];
     let from = sql.literal("notes n");
     if (q?.trim()) {
       from = sql.literal("notes n JOIN notes_fts f ON f.rowid = n.rowid");
@@ -396,8 +403,9 @@ export const makeNotes = (
     if (page)
       where.push(sql`n.id IN (
         WITH RECURSIVE under(id) AS (
-          SELECT id FROM notes WHERE parent_id = ${page} ${alive}
-          UNION SELECT c.id FROM notes c JOIN under u ON c.parent_id = u.id WHERE 1 ${alive}
+          SELECT id FROM notes WHERE ${mine} AND parent_id = ${page} ${alive}
+          UNION SELECT c.id FROM notes c JOIN under u ON c.parent_id = u.id
+          WHERE c.owner_id = ${userId} ${alive}
         )
         SELECT id FROM under)`);
     // At the top: no page, or a page in the trash (NOTE_COLUMNS reads its parent as none).
@@ -405,12 +413,12 @@ export const makeNotes = (
       where.push(
         parent === "none"
           ? sql`(n.parent_id IS NULL OR NOT EXISTS (
-                  SELECT 1 FROM notes p WHERE p.id = n.parent_id AND p.deleted_at IS NULL))`
+                  SELECT 1 FROM notes p WHERE p.id = n.parent_id AND p.owner_id = ${userId} AND p.deleted_at IS NULL))`
           : sql`n.parent_id = ${parent}`,
       );
     if (pages)
       where.push(
-        sql`EXISTS (SELECT 1 FROM notes c WHERE c.parent_id = n.id AND c.deleted_at IS NULL)`,
+        sql`EXISTS (SELECT 1 FROM notes c WHERE c.parent_id = n.id AND c.owner_id = ${userId} AND c.deleted_at IS NULL)`,
       );
     if (shared) where.push(sql`EXISTS (SELECT 1 FROM shares s WHERE s.note_id = n.id)`);
     // One walk down from every live record page, not a lookup up from each note, so a list stays
@@ -420,10 +428,11 @@ export const makeNotes = (
       where.push(sql`n.id NOT IN (
         WITH RECURSIVE entries(id) AS (
           SELECT c.id FROM notes r JOIN notes c ON c.parent_id = r.id
-          WHERE r.deleted_at IS NULL AND c.deleted_at IS NULL
+          WHERE r.owner_id = ${userId} AND c.owner_id = ${userId}
+            AND r.deleted_at IS NULL AND c.deleted_at IS NULL
             AND EXISTS (SELECT 1 FROM json_each(r.tags) WHERE value = ${roleTag("records")})
           UNION SELECT c.id FROM notes c JOIN entries e ON c.parent_id = e.id
-          WHERE c.deleted_at IS NULL
+          WHERE c.owner_id = ${userId} AND c.deleted_at IS NULL
         )
         SELECT id FROM entries)`);
     if (space)
@@ -463,6 +472,7 @@ export const makeNotes = (
         const { progress: _, subpages: __, space_id: ___, ...row } = note;
         yield* sql`INSERT INTO notes ${sql.insert({
           ...row,
+          owner_id: userId,
           tags: JSON.stringify(note.tags),
           kind: kindOf(note.tags),
         })}`;
@@ -504,7 +514,7 @@ export const makeNotes = (
         // As stored: `cur` reads a note under a page in the trash as at the top, and moving it to
         // the top is still a move, or restoring that page would take it back.
         const [stored] = yield* sql<{ parent_id: string | null }>`
-          SELECT parent_id FROM notes WHERE id = ${id}`;
+          SELECT parent_id FROM notes WHERE ${mine} AND id = ${id}`;
         const wasUnder = stored!.parent_id;
         const parentChanged = patch.parent_id !== undefined && parent_id !== wasUnder;
         // A no-op keeps the version, so it doesn't refuse another client's If-Match for nothing.
@@ -528,7 +538,7 @@ export const makeNotes = (
           kind: kindOf(next.tags),
           ...(patch.parent_id !== undefined && { parent_id: next.parent_id }),
           updated_at: next.updated_at,
-        })} WHERE id = ${id}`;
+        })} WHERE ${mine} AND id = ${id}`;
         const previousParent = parentChanged ? wasUnder : undefined;
         if (contentChanged) {
           const rev = yield* record(next, author, { fold });
@@ -610,11 +620,11 @@ export const makeNotes = (
         // Titles are compared as the PWA does (sameTitle), not by SQLite's NOCASE, which folds
         // ASCII only: "Ção" and "ção" are one title to a link.
         const titles = yield* sql<{ id: string; title: string }>`
-          SELECT id, title FROM notes WHERE deleted_at IS NULL ORDER BY updated_at DESC, rowid DESC`;
+          SELECT id, title FROM notes WHERE ${mine} AND deleted_at IS NULL ORDER BY updated_at DESC, rowid DESC`;
         const byTitle = titles.find((t) => sameTitle(t.title, note.title))?.id === id;
         const rows = yield* sql`
           SELECT ${sql.literal(NOTE_COLUMNS)} FROM notes n
-          WHERE n.id != ${id} AND instr(n.body, '[[') > 0 AND ${sql.literal(ALIVE)}
+          WHERE n.owner_id = ${userId} AND n.id != ${id} AND instr(n.body, '[[') > 0 AND ${sql.literal(ALIVE)}
           ORDER BY n.updated_at DESC, n.rowid DESC`;
         const linking = yield* Effect.forEach(rows, decodeNote);
         return linking.filter((n) =>
@@ -635,7 +645,7 @@ export const makeNotes = (
         const found = new Map<string, LinkedNote>();
         if (!targets.length) return found;
         const notes = yield* sql<LinkedNote>`
-          SELECT id, title FROM notes WHERE deleted_at IS NULL ORDER BY updated_at DESC, rowid DESC`;
+          SELECT id, title FROM notes WHERE ${mine} AND deleted_at IS NULL ORDER BY updated_at DESC, rowid DESC`;
         const byId = new Map(notes.map((n) => [n.id, n]));
         // Latest first, so the first note with a title is the one it names.
         const byTitle = new Map<string, LinkedNote>();
@@ -653,7 +663,10 @@ export const makeNotes = (
   const pagesNamed = (name: string) =>
     run(
       Effect.map(
-        sql<{ id: string; title: string }>`SELECT id, title FROM notes WHERE deleted_at IS NULL`,
+        sql<{
+          id: string;
+          title: string;
+        }>`SELECT id, title FROM notes WHERE ${mine} AND deleted_at IS NULL`,
         (notes) => ({
           byId: notes.find((n) => n.id === name) ?? null,
           byTitle: notes.filter((n) => sameTitle(n.title, name)),
@@ -685,12 +698,12 @@ export const makeNotes = (
       if (!needle || !isValidLinkTarget(target.title) || sameTitle(needle, target.title))
         return { target, matches: [] as { note: Note; nextBody: string }[] };
       const titles = yield* sql<{ id: string; title: string }>`
-        SELECT id, title FROM notes WHERE deleted_at IS NULL`;
+        SELECT id, title FROM notes WHERE ${mine} AND deleted_at IS NULL`;
       if (titles.some((t) => t.id === needle || sameTitle(t.title, needle)))
         return { target, matches: [] as { note: Note; nextBody: string }[] };
       const rows = yield* sql`
         SELECT ${sql.literal(NOTE_COLUMNS)} FROM notes n
-        WHERE n.id != ${id} AND instr(n.body, '[[') > 0 AND ${sql.literal(ALIVE)}
+        WHERE n.owner_id = ${userId} AND n.id != ${id} AND instr(n.body, '[[') > 0 AND ${sql.literal(ALIVE)}
         ORDER BY n.updated_at DESC, n.rowid DESC`;
       const linking = yield* Effect.forEach(rows, decodeNote);
       const matches: { note: Note; nextBody: string }[] = [];
@@ -731,7 +744,7 @@ export const makeNotes = (
           yield* sql`UPDATE notes SET ${sql.update({
             body: next.body,
             updated_at: next.updated_at,
-          })} WHERE id = ${note.id}`;
+          })} WHERE ${mine} AND id = ${note.id}`;
           // Always a distinct revision, never folded into an earlier edit: every rewrite shows in
           // history and can be restored independently.
           const rev = yield* record(next, author, { fold: false });
@@ -779,7 +792,7 @@ export const makeNotes = (
           if (!ifMatch(cur)) yield* new NoteChanged({ id });
           else {
             const now = yield* nowIso;
-            yield* sql`UPDATE notes SET deleted_at = ${now} WHERE id = ${id} AND deleted_at IS NULL`;
+            yield* sql`UPDATE notes SET deleted_at = ${now} WHERE ${mine} AND id = ${id} AND deleted_at IS NULL`;
             yield* sql`DELETE FROM shares WHERE note_id = ${id}`;
             yield* activity.append({ created_at: now, author, action: "note.delete", target: id });
           }
@@ -791,7 +804,7 @@ export const makeNotes = (
       run(
         Effect.gen(function* () {
           const rows = yield* sql`UPDATE notes SET deleted_at = NULL
-                                  WHERE id = ${id} AND deleted_at IS NOT NULL RETURNING id`;
+                                  WHERE ${mine} AND id = ${id} AND deleted_at IS NOT NULL RETURNING id`;
           if (!rows.length) return yield* new NoteNotFound({ id });
           yield* activity.append({
             created_at: yield* nowIso,
@@ -811,7 +824,7 @@ export const makeNotes = (
       run(
         Effect.gen(function* () {
           const rows =
-            yield* sql`DELETE FROM notes WHERE id = ${id} AND deleted_at IS NOT NULL RETURNING id`;
+            yield* sql`DELETE FROM notes WHERE ${mine} AND id = ${id} AND deleted_at IS NOT NULL RETURNING id`;
           if (!rows.length) yield* new NoteNotFound({ id });
           else
             yield* activity.append({
@@ -825,7 +838,7 @@ export const makeNotes = (
 
     tags: run(
       sql<Tag>`SELECT value AS tag, COUNT(*) AS count FROM notes, json_each(notes.tags)
-               WHERE notes.deleted_at IS NULL
+               WHERE notes.owner_id = ${userId} AND notes.deleted_at IS NULL
                GROUP BY value ORDER BY count DESC, tag`,
     ).pipe(Effect.map((rows) => [...rows])),
 
@@ -834,7 +847,7 @@ export const makeNotes = (
     properties: run(
       sql<{ id: string; tag: string }>`SELECT n.id AS id, t.value AS tag
                FROM notes n, json_each(n.tags) t
-               WHERE n.deleted_at IS NULL AND instr(t.value, ':') > 0`,
+               WHERE n.owner_id = ${userId} AND n.deleted_at IS NULL AND instr(t.value, ':') > 0`,
     ).pipe(
       Effect.map((rows) => {
         const byNote = new Map<string, string[]>();

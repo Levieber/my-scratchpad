@@ -3,7 +3,7 @@
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import type { Store } from "@/server/storage/store";
+import type { UserStoreShape } from "@/server/storage/store";
 import {
   type ActivityChange,
   type ActivityEntry,
@@ -14,7 +14,7 @@ import {
 import { revisionDiff } from "./note-diff";
 
 /** What a note's creation or edit wrote; null for another change, or once its revision is gone. */
-const diffOf = (store: Store["Service"], { target, detail }: ActivityEntry) =>
+const diffOf = (store: UserStoreShape, { target, detail }: ActivityEntry) =>
   Effect.gen(function* () {
     if (detail?.revision_id === undefined) return null;
     const to = yield* store.revision(target, detail.revision_id);
@@ -23,7 +23,7 @@ const diffOf = (store: Store["Service"], { target, detail }: ActivityEntry) =>
 
 /** `GET /api/activity/:id`: an entry with what it changed. */
 export const activityChange = Effect.fnUntraced(function* (
-  store: Store["Service"],
+  store: UserStoreShape,
   entry: ActivityEntry,
 ) {
   return {
@@ -36,7 +36,7 @@ export const activityChange = Effect.fnUntraced(function* (
 
 /** `POST /api/activity/revert`: what was undone, and what is left for a person to undo. */
 export const revertActivity = Effect.fnUntraced(function* (
-  store: Store["Service"],
+  store: UserStoreShape,
   ids: readonly number[],
 ) {
   const { reverted, needs_hand } = yield* store.revert(ids);

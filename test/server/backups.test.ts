@@ -16,6 +16,7 @@ import {
   takeBackup,
 } from "@/server/backups";
 import { Store } from "@/server/storage/store";
+import { DEFAULT_OWNER_ID } from "@/server/storage/users";
 import type { ExportArchive } from "@/shared/archive";
 
 const HOUR = 3_600_000;
@@ -133,30 +134,42 @@ describe("taking backups", () => {
     store = await testStore("2027-01-01T00:00:00.000Z");
     const { bucket, objects } = memoryBucket();
     // One from two years ago: the rule lets it go once a newer one exists.
-    objects.set(PREFIX + backupName("2025-01-01T00:00:00.000Z"), new Uint8Array([1]));
+    objects.set(
+      PREFIX + backupName("2025-01-01T00:00:00.000Z", DEFAULT_OWNER_ID),
+      new Uint8Array([1]),
+    );
     const fiber = await store.run(
       Effect.flatMap(Store, (s) => Effect.forkDetach(backupLoop(s, bucket))),
     );
-    await until(() => objects.has(PREFIX + backupName("2027-01-01T00:00:00.000Z")));
+    await until(() =>
+      objects.has(PREFIX + backupName("2027-01-01T00:00:00.000Z", DEFAULT_OWNER_ID)),
+    );
     await until(() => objects.size === 1);
     await store.run(TestClock.adjust(BACKUP_EVERY - 1));
     expect(objects.size).toBe(1);
     await store.run(TestClock.adjust(1));
-    await until(() => objects.has(PREFIX + backupName("2027-01-01T06:00:00.000Z")));
+    await until(() =>
+      objects.has(PREFIX + backupName("2027-01-01T06:00:00.000Z", DEFAULT_OWNER_ID)),
+    );
     await store.run(Fiber.interrupt(fiber));
   });
 
   test("after a restart it waits for the newest backup to be six hours old", async () => {
     store = await testStore("2027-01-01T03:00:00.000Z");
     const { bucket, objects } = memoryBucket();
-    objects.set(PREFIX + backupName("2027-01-01T00:00:00.000Z"), new Uint8Array([1]));
+    objects.set(
+      PREFIX + backupName("2027-01-01T00:00:00.000Z", DEFAULT_OWNER_ID),
+      new Uint8Array([1]),
+    );
     const fiber = await store.run(
       Effect.flatMap(Store, (s) => Effect.forkDetach(backupLoop(s, bucket))),
     );
     await Bun.sleep(20);
     expect(objects.size).toBe(1);
     await store.run(TestClock.adjust(3 * HOUR));
-    await until(() => objects.has(PREFIX + backupName("2027-01-01T06:00:00.000Z")));
+    await until(() =>
+      objects.has(PREFIX + backupName("2027-01-01T06:00:00.000Z", DEFAULT_OWNER_ID)),
+    );
     await store.run(Fiber.interrupt(fiber));
   });
 
@@ -173,7 +186,9 @@ describe("taking backups", () => {
     await Bun.sleep(20);
     state.down = false;
     await store.run(TestClock.adjust(15 * 60 * 1000));
-    await until(() => objects.has(PREFIX + backupName("2027-01-01T00:15:00.000Z")));
+    await until(() =>
+      objects.has(PREFIX + backupName("2027-01-01T00:15:00.000Z", DEFAULT_OWNER_ID)),
+    );
     await store.run(Fiber.interrupt(fiber));
   });
 });

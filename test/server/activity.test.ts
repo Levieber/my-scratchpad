@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { type TestServer, testServer, testStore } from "@test/support";
+import { ownerStore, type TestServer, testServer, testStore } from "@test/support";
 import * as Effect from "effect/Effect";
 
 import { REVISION_WINDOW_MS } from "@/server/storage/revisions";
-import { Store } from "@/server/storage/store";
+import type { UserStoreShape } from "@/server/storage/store";
 import type { ActivityEntry } from "@/shared/activity";
 import type { Note, Revision, ShareResult, View } from "@/shared/domain";
 import { TRASH_DAYS } from "@/shared/trash";
@@ -47,8 +47,8 @@ async function boot(options: { token?: string } = {}) {
 async function clockedStore() {
   storeFixture = await testStore();
   const { run, advance } = storeFixture;
-  const store = <A, E>(f: (store: Store["Service"]) => Effect.Effect<A, E>) =>
-    run(Effect.flatMap(Store, f));
+  const store = <A, E>(f: (store: UserStoreShape) => Effect.Effect<A, E>) =>
+    run(Effect.flatMap(ownerStore, f));
   return { store, advance };
 }
 

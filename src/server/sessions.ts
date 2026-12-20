@@ -7,7 +7,8 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import type * as Redacted from "effect/Redacted";
 
 import type { SessionRow } from "@/server/storage/sessions";
-import type { Store } from "@/server/storage/store";
+import { type Store, UserStore } from "@/server/storage/store";
+import { DEFAULT_OWNER_ID } from "@/server/storage/users";
 import { isObject } from "@/shared/layouts";
 import { type Session, SESSION_DAYS } from "@/shared/sessions";
 
@@ -103,6 +104,7 @@ export const sessionRoutes = (
           yield* store.createSession(
             hashSession(value, token),
             (req.headers["user-agent"] ?? "").slice(0, 300),
+            DEFAULT_OWNER_ID,
           );
           return withSessionCookie(noContent, req, value, publicUrl);
         }),
@@ -118,8 +120,9 @@ export const sessionRoutes = (
 
     resource("/api/sessions", "sessions:manage:self", {
       GET: Effect.gen(function* () {
+        const userStore = yield* UserStore;
         const id = (yield* current)?.id;
-        const rows = token ? yield* store.sessions : [];
+        const rows = token ? yield* userStore.sessions : [];
         return json(
           rows.map((row) => describe(row, id)),
           200,
@@ -130,8 +133,9 @@ export const sessionRoutes = (
 
     resource("/api/sessions/:id", "sessions:manage:self", {
       DELETE: Effect.gen(function* () {
+        const userStore = yield* UserStore;
         const id = yield* routeId;
-        yield* store.revokeSession(id);
+        yield* userStore.revokeSession(id);
         return noContent;
       }),
     }),

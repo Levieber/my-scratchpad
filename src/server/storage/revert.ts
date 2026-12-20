@@ -86,18 +86,27 @@ const live = <R extends Written>(row: R | undefined) =>
 
 export const makeRevert = (
   sql: SqlClient.SqlClient,
+  userId: string,
   { activity, notes, history, views, pins, shares }: Parts,
 ) => {
+  const mine = sql`owner_id = ${userId}`;
   const noteRow = (id: string) =>
     Effect.map(
       sql<Written & { parent_id: string | null }>`
-        SELECT parent_id, deleted_at FROM notes WHERE id = ${id}`,
+        SELECT parent_id, deleted_at FROM notes WHERE id = ${id} AND ${mine}`,
       ([row]) => row,
     );
   const viewRow = (id: string) =>
-    Effect.map(sql<Written>`SELECT deleted_at FROM views WHERE id = ${id}`, ([row]) => row);
+    Effect.map(
+      sql<Written>`SELECT deleted_at FROM views WHERE id = ${id} AND ${mine}`,
+      ([row]) => row,
+    );
   const isThere = (table: "shares" | "pins", id: string) =>
-    Effect.map(sql`SELECT 1 FROM ${sql(table)} WHERE note_id = ${id}`, (rows) => rows.length > 0);
+    Effect.map(
+      sql`SELECT 1 FROM ${sql(table)} t JOIN notes n ON n.id = t.note_id
+          WHERE t.note_id = ${id} AND n.owner_id = ${userId}`,
+      (rows) => rows.length > 0,
+    );
 
   const MOVES = sql.literal(IS_MOVE);
 
@@ -109,7 +118,7 @@ export const makeRevert = (
     Effect.map(
       sql<Write>`
         SELECT author, created_at FROM activity
-        WHERE target = ${entry.target} AND id > ${entry.id} AND id <= ${until} AND ${which}
+        WHERE ${mine} AND target = ${entry.target} AND id > ${entry.id} AND id <= ${until} AND ${which}
         ORDER BY id DESC LIMIT 1`,
       ([row]) => row,
     );
@@ -132,8 +141,8 @@ export const makeRevert = (
    */
   const unlessWrittenSince = (entry: ActivityEntry) =>
     Effect.gen(function* () {
-      const rows =
-        yield* sql`SELECT * FROM note_revisions WHERE note_id = ${entry.target} ORDER BY id`;
+      const rows = yield* sql`SELECT r.* FROM note_revisions r JOIN notes n ON n.id = r.note_id
+                   WHERE r.note_id = ${entry.target} AND n.owner_id = ${userId} ORDER BY r.id`;
       const revisions = yield* Effect.forEach(rows, decodeRevision);
       const own = entry.detail?.revision_id;
       const base = revisions.findLastIndex((r) =>
@@ -164,7 +173,7 @@ export const makeRevert = (
       yield* unlessChosenSince(entry, until, SHARING);
       const brought = yield* sql<Write>`
         SELECT a.author, a.created_at FROM shares s JOIN activity a ON a.target = s.note_id
-        WHERE s.via = ${id} AND a.action = 'note.share' AND a.author = ${BY}
+        WHERE a.owner_id = ${userId} AND s.via = ${id} AND a.action = 'note.share' AND a.author = ${BY}
           AND a.created_at = s.created_at LIMIT 1`;
       if (brought[0]) yield* changedBy(brought[0]);
     });
@@ -356,7 +365,9 @@ export const makeRevert = (
           // In the order they were first made: an edit folded into an earlier one moves that one's
           // date past what was done in between, which has to be undone before it.
           const entries = (yield* activity.entriesOf(ids)).toSorted((a, b) => b.id - a.id);
-          const [last] = yield* sql<{ id: number }>`SELECT MAX(id) AS id FROM activity`;
+          const [last] = yield* sql<{
+            id: number;
+          }>`SELECT MAX(id) AS id FROM activity WHERE ${mine}`;
           const undone: number[] = [];
           const needs_hand: Conflict[] = [];
           for (const entry of entries) {

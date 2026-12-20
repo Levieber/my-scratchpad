@@ -65,8 +65,8 @@ export const IS_MOVE = `json_type(detail, '$.previous_parent_id') IS NOT NULL`;
 
 // `title` is read from what the entry names, each time: what it is called now, in the trash too.
 const ENTRY_COLUMNS = `*, COALESCE(
-  (SELECT n.title FROM notes n WHERE n.id = activity.target),
-  (SELECT v.name FROM views v WHERE v.id = activity.target)) AS title`;
+  (SELECT n.title FROM notes n WHERE n.id = activity.target AND n.owner_id = activity.owner_id),
+  (SELECT v.name FROM views v WHERE v.id = activity.target AND v.owner_id = activity.owner_id)) AS title`;
 
 const SnapshotRow = Schema.Struct({
   ...ViewSnapshotSchema.fields,
@@ -76,8 +76,13 @@ const SnapshotRow = Schema.Struct({
 const serializeDetail = (detail: ActivityDetail | null | undefined) =>
   detail === null || detail === undefined ? null : JSON.stringify(detail);
 
-export const makeActivity = (sql: SqlClient.SqlClient) => {
+export const makeActivity = (
+  sql: SqlClient.SqlClient,
+  userId: string,
+  touch: () => Effect.Effect<void>,
+) => {
   const ENTRY = sql.literal(ENTRY_COLUMNS);
+  const mine = sql`owner_id = ${userId}`;
 
   /** Low-level insert for callers already inside a write transaction. */
   const append = ({
@@ -89,24 +94,23 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
     reviewed_at = null,
     origin,
   }: NewActivity) =>
-    Effect.flatMap(
-      WritingFrom,
-      (from) =>
-        sql`INSERT INTO activity ${sql.insert({
-          created_at,
-          author,
-          ...(origin ?? from),
-          action,
-          target,
-          detail: serializeDetail(detail),
-          reviewed_at,
-        })}`,
-    ).pipe(Effect.asVoid);
+    Effect.flatMap(WritingFrom, (from) =>
+      sql`INSERT INTO activity ${sql.insert({
+        owner_id: userId,
+        created_at,
+        author,
+        ...(origin ?? from),
+        action,
+        target,
+        detail: serializeDetail(detail),
+        reviewed_at,
+      })}`.pipe(Effect.andThen(touch())),
+    );
 
   const findByRevision = (target: string, revisionId: number) =>
     Effect.flatMap(
       sql`SELECT ${ENTRY} FROM activity
-          WHERE target = ${target} AND json_extract(detail, '$.revision_id') = ${revisionId}
+          WHERE ${mine} AND target = ${target} AND json_extract(detail, '$.revision_id') = ${revisionId}
           ORDER BY id DESC LIMIT 1`,
       (rows) => (rows[0] ? decodeActivity(rows[0]) : Effect.succeed(undefined)),
     );
@@ -148,7 +152,8 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
       created_at: updatedAt,
       detail: serializeDetail(detail),
       reviewed_at: null,
-    })} WHERE id = ${existing.id}`;
+    })} WHERE id = ${existing.id} AND ${mine}`;
+    yield* touch();
   });
 
   /**
@@ -172,10 +177,11 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
           created_at: updatedAt,
           detail: serializeDetail({ previous_parent_id: parent }),
           reviewed_at: null,
-        })} WHERE id = ${existing.id}`;
+        })} WHERE id = ${existing.id} AND ${mine}`;
       } else {
-        yield* sql`DELETE FROM activity WHERE id = ${existing.id}`;
+        yield* sql`DELETE FROM activity WHERE id = ${existing.id} AND ${mine}`;
       }
+      yield* touch();
       return;
     }
     if (previousParentId !== undefined) {
@@ -190,7 +196,7 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
   });
 
   const filterOf = ({ author, since, target, reviewed, ...origin }: ActivityQuery) => {
-    const where = [];
+    const where = [mine];
     if (author)
       where.push(
         author.toLowerCase() === "agent"
@@ -233,7 +239,7 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
   /** The entries with these ids, newest first; fails when one isn't there. */
   const entriesOf = (ids: readonly number[]) =>
     Effect.gen(function* () {
-      const rows = yield* sql`SELECT ${ENTRY} FROM activity WHERE id IN ${listed(ids)}
+      const rows = yield* sql`SELECT ${ENTRY} FROM activity WHERE ${mine} AND id IN ${listed(ids)}
                               ORDER BY created_at DESC, id DESC`;
       const entries = yield* Effect.forEach(rows, decodeActivity);
       const found = new Set(entries.map((e) => e.id));
@@ -244,10 +250,11 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
 
   /** Marks entries reviewed; one already marked keeps when it first was. */
   const markReviewed = (ids: readonly number[]) =>
-    Effect.flatMap(
-      nowIso,
-      (now) => sql`UPDATE activity SET reviewed_at = ${now}
-                   WHERE id IN ${listed(ids)} AND reviewed_at IS NULL`,
+    Effect.flatMap(nowIso, (now) =>
+      sql`UPDATE activity SET reviewed_at = ${now}
+          WHERE ${mine} AND id IN ${listed(ids)} AND reviewed_at IS NULL`.pipe(
+        Effect.andThen(touch()),
+      ),
     );
 
   const reviewActivity = (ids: readonly number[]) =>
@@ -267,17 +274,17 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
     Effect.gen(function* () {
       const [next] = yield* sql<{ parent: string | null }>`
         SELECT json_extract(detail, '$.previous_parent_id') AS parent FROM activity
-        WHERE target = ${move.target} AND id > ${move.id} AND ${sql.literal(IS_MOVE)}
+        WHERE ${mine} AND target = ${move.target} AND id > ${move.id} AND ${sql.literal(IS_MOVE)}
         ORDER BY id LIMIT 1`;
       if (next) return next.parent;
       const [note] = yield* sql<{ parent_id: string | null }>`
-        SELECT parent_id FROM notes WHERE id = ${move.target}`;
+        SELECT parent_id FROM notes WHERE id = ${move.target} AND ${mine}`;
       return note?.parent_id ?? null;
     });
 
   const viewNow = (id: string) =>
     Effect.flatMap(
-      sql`SELECT name, query, layout, options FROM views WHERE id = ${id}`,
+      sql`SELECT name, query, layout, options FROM views WHERE id = ${id} AND ${mine}`,
       (rows): Effect.Effect<ViewSnapshot | null> =>
         rows[0]
           ? Effect.orDie(Schema.decodeUnknownEffect(SnapshotRow)(rows[0]))
@@ -288,7 +295,7 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
   const viewAfter = (entry: ActivityEntry) =>
     Effect.gen(function* () {
       const rows = yield* sql`SELECT ${ENTRY} FROM activity
-        WHERE target = ${entry.target} AND id > ${entry.id} AND action = 'view.update'
+        WHERE ${mine} AND target = ${entry.target} AND id > ${entry.id} AND action = 'view.update'
         ORDER BY id LIMIT 1`;
       const next = rows[0] ? yield* decodeActivity(rows[0]) : undefined;
       return next?.detail?.previous ?? (yield* viewNow(entry.target));
@@ -296,8 +303,9 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
 
   /** Every entry, oldest first, as written to an export archive. */
   const allActivity: Effect.Effect<ActivityEntry[]> = run(
-    Effect.flatMap(sql`SELECT ${ENTRY} FROM activity ORDER BY created_at ASC, id ASC`, (rows) =>
-      Effect.forEach(rows, decodeActivity),
+    Effect.flatMap(
+      sql`SELECT ${ENTRY} FROM activity WHERE ${mine} ORDER BY created_at ASC, id ASC`,
+      (rows) => Effect.forEach(rows, decodeActivity),
     ),
   );
 
@@ -315,7 +323,8 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
           const { client, caller, model } = originOf(entry.origin ?? {});
           const existing = yield* sql`
             SELECT 1 FROM activity
-            WHERE created_at = ${entry.created_at}
+            WHERE ${mine}
+              AND created_at = ${entry.created_at}
               AND author = ${entry.author}
               AND action = ${entry.action}
               AND target = ${entry.target}
@@ -338,7 +347,7 @@ export const makeActivity = (sql: SqlClient.SqlClient) => {
     id === null
       ? Effect.succeed(null)
       : Effect.map(
-          sql<{ title: string }>`SELECT title FROM notes WHERE id = ${id}`,
+          sql<{ title: string }>`SELECT title FROM notes WHERE id = ${id} AND ${mine}`,
           ([page]): MovedPage => ({ id, title: page?.title ?? null }),
         );
 

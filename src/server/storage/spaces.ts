@@ -28,7 +28,7 @@ const decodeSpace = (row: unknown): Effect.Effect<Space> =>
     Effect.orDie,
   );
 
-export const makeSpaces = (sql: SqlClient.SqlClient) => ({
+export const makeSpaces = (sql: SqlClient.SqlClient, userId: string) => ({
   /**
    * Every live `kind:space` note, pinned first then latest activity across the space and its
    * non-deleted descendants at any depth. Traverses only through live notes so children under a
@@ -39,19 +39,19 @@ export const makeSpaces = (sql: SqlClient.SqlClient) => ({
       sql`WITH RECURSIVE
             spaces(id) AS (
               SELECT n.id FROM notes n
-              WHERE ${sql.literal(ALIVE)}
+              WHERE n.owner_id = ${userId} AND ${sql.literal(ALIVE)}
                 AND EXISTS (SELECT 1 FROM json_each(n.tags) WHERE value = ${SPACE_TAG})
             ),
             tree(space_id, note_id, updated_at) AS (
               SELECT c.parent_id, c.id, c.updated_at
               FROM notes c
               JOIN spaces s ON c.parent_id = s.id
-              WHERE c.deleted_at IS NULL
+              WHERE c.owner_id = ${userId} AND c.deleted_at IS NULL
               UNION
               SELECT t.space_id, c.id, c.updated_at
               FROM notes c
               JOIN tree t ON c.parent_id = t.note_id
-              WHERE c.deleted_at IS NULL
+              WHERE c.owner_id = ${userId} AND c.deleted_at IS NULL
             ),
             stats(space_id, note_count, max_descendant_updated_at) AS (
               SELECT space_id, COUNT(*), MAX(updated_at)
