@@ -2,7 +2,7 @@
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
-import type { Store } from "@/server/storage/store";
+import type { UserStoreShape } from "@/server/storage/store";
 import { dayIn, dayRange, propertyName } from "@/shared/properties";
 import {
   HISTORY_LIMITS,
@@ -64,7 +64,7 @@ export const readHistory = (name: string, params: URLSearchParams) =>
 
 /** Every change of a live note's property, and those `query` shows. */
 export const propertyHistory = (
-  store: Store["Service"],
+  store: UserStoreShape,
   id: string,
   property: string,
   query: HistoryQuery,

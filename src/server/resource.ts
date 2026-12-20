@@ -9,7 +9,8 @@ import * as Option from "effect/Option";
 import type * as Redacted from "effect/Redacted";
 
 import { WritingFrom } from "@/server/storage/origin";
-import type { Store } from "@/server/storage/store";
+import { type Store, UserStore } from "@/server/storage/store";
+import { DEFAULT_OWNER_ID } from "@/server/storage/users";
 import { normalizeModel, normalizeName, type Origin } from "@/shared/author";
 import { clientOf } from "@/shared/oauth";
 import { PUBLIC_SCOPES, type Scope } from "@/shared/scopes";
@@ -22,22 +23,25 @@ const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 
 type Method = (typeof METHODS)[number];
 
-/** A route's handler: it reads the request and its route params, nothing else per request. */
+/** A route's handler: it reads the request, its route params, and (when authenticated) `UserStore`. */
 export type Handler = Effect.Effect<
   HttpServerResponse.HttpServerResponse,
   Failure,
-  HttpServerRequest.HttpServerRequest | HttpRouter.RouteContext
+  HttpServerRequest.HttpServerRequest | HttpRouter.RouteContext | UserStore
 >;
 
 /**
- * Who a request is, once its credentials are checked: what it may do, and who its writes are by and
- * where from. A credential tied to a person or an app says so itself, whatever the request's
- * `X-Pad-*` headers claim, so it can't pass for another; only the server's own token, which is tied
- * to nobody, goes by them. The model is the exception: it names nobody, and no sign-in knows it.
+ * Who a request is, once its credentials are checked: what it may do, which user's data it reaches,
+ * and who its writes are by and where from. A credential tied to a person or an app says so itself,
+ * whatever the request's `X-Pad-*` headers claim, so it can't pass for another; only the server's
+ * own token, which is tied to nobody, goes by them. The model is the exception: it names nobody,
+ * and no sign-in knows it.
  */
 export type Credential = {
   /** `all` is every scope there is, now and later: the token and a signed-in browser. */
   scopes: ReadonlySet<Scope> | "all";
+  /** The user whose data this request reaches. None for anonymous public requests. */
+  userId?: string;
   /** None for a request with no credential, which writes nothing. */
   writes?: Origin & { author: string };
 };
@@ -87,19 +91,25 @@ const claimed = (req: HttpServerRequest.HttpServerRequest) => ({
   model: modelOf(req),
 });
 
-// Runs the handler for a credential that holds the scope, its writes by and from whom it says.
+// Runs the handler for a credential that holds the scope, bound to its user's store, its writes by
+// and from whom it says.
 export const runAs = (
   credential: Credential,
   needed: Scope,
   handler: Handler,
   req: HttpServerRequest.HttpServerRequest,
+  store?: Store["Service"],
 ) => {
   const lacks = missingScope(credential, needed);
   if (lacks)
     return Effect.fail(refuse("forbidden", 403, `This credential lacks the scope ${lacks}`));
-  if (!credential.writes) return handler;
+  const scoped =
+    store && credential.userId !== undefined
+      ? Effect.provideService(handler, UserStore, store.forUser(credential.userId))
+      : handler;
+  if (!credential.writes) return scoped;
   const { author, ...origin } = credential.writes;
-  return handler.pipe(
+  return scoped.pipe(
     Effect.provideService(WritingFrom, origin),
     Effect.provideService(
       HttpServerRequest.HttpServerRequest,
@@ -132,7 +142,13 @@ export const resourceWith = (
         return yield* refuse("forbidden", 403);
       // Whoever is signed in is the person, in the PWA, whatever the request names.
       const writes = { author: "human", client: "pwa", caller: null, model: null };
-      const response = yield* runAs({ scopes: "all", writes }, needed, handler, req);
+      const response = yield* runAs(
+        { scopes: "all", userId: session.value.owner_id, writes },
+        needed,
+        handler,
+        req,
+        store,
+      );
       // Its expiry moved, and the cookie's moves with it.
       return session.value.touched ? withSessionCookie(response, req, value, publicUrl) : response;
     });
@@ -148,10 +164,16 @@ export const resourceWith = (
     Effect.gen(function* () {
       const grant = token ? yield* store.useAccessToken(hashSession(bearer, token)) : Option.none();
       if (Option.isNone(grant)) return yield* refuse("unauthorized", 401);
-      const { scopes, author, caller, allowed_clients } = grant.value;
+      const { scopes, author, caller, allowed_clients, owner_id } = grant.value;
       const client = clientOf(allowed_clients, named(req, "x-pad-client"));
       const writes = { author, client, caller, model: modelOf(req) };
-      return yield* runAs({ scopes: new Set(scopes), writes }, needed, handler, req);
+      return yield* runAs(
+        { scopes: new Set(scopes), userId: owner_id, writes },
+        needed,
+        handler,
+        req,
+        store,
+      );
     });
 
   const authorized = (
@@ -160,8 +182,15 @@ export const resourceWith = (
     needed: Scope,
   ) => {
     const sent = req.headers["authorization"];
+    // The server's own token (and no-token loopback mode) acts for the initial owner row until #190.
     if (!token || (sent !== undefined && isBearer(sent, token)))
-      return runAs({ scopes: "all", writes: claimed(req) }, needed, handler, req);
+      return runAs(
+        { scopes: "all", userId: DEFAULT_OWNER_ID, writes: claimed(req) },
+        needed,
+        handler,
+        req,
+        store,
+      );
     if (sent === undefined) return signedIn(handler, req, needed);
     const bearer = /^Bearer\s+(\S+)$/i.exec(sent)?.[1];
     return bearer
@@ -175,8 +204,11 @@ export const resourceWith = (
     Effect.gen(function* () {
       const req = yield* HttpServerRequest.HttpServerRequest;
       // Anyone holds a public scope, so no credential is looked at: a stale cookie or token
-      // sent along to a public route changes nothing, as the health checker needs.
-      return yield* missingScope(ANONYMOUS, needed) ? authorized(handler, req, needed) : handler;
+      // sent along to a public route changes nothing, as the health checker needs. Public routes
+      // that read a user's data look up that user explicitly (e.g. share token -> ownerId).
+      return yield* (
+        missingScope(ANONYMOUS, needed) ? authorized(handler, req, needed) : handler
+      ).pipe(Effect.provideService(UserStore, store.forUser(DEFAULT_OWNER_ID)));
     }).pipe(
       Effect.catchTags({
         HttpError: (e) =>

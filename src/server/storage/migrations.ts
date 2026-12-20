@@ -285,6 +285,55 @@ export const MIGRATIONS: Migration[] = [
       ]),
     ],
   },
+  {
+    // Discord-style roles (named scope bundles with rankable `position`) and users who own data.
+    // Identity (`users.id`) is separate from privilege (`users.role_id`). Each `owner_id` defaults
+    // to the seeded initial owner row so old code still writes safely on revert. `views` is rebuilt
+    // because SQLite cannot drop a table-wide UNIQUE(name) constraint in place.
+    id: "0020.users",
+    statements: [
+      `CREATE TABLE roles (
+         id TEXT PRIMARY KEY,
+         name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+         position INTEGER NOT NULL,
+         scopes TEXT NOT NULL DEFAULT '[]',
+         created_at TEXT NOT NULL
+       )`,
+      `INSERT INTO roles (id, name, position, scopes, created_at) VALUES
+         ('admin', 'Admin', 100, '["notes:read:self","notes:write:self","notes:delete:self","trash:read:self","trash:restore:self","trash:purge:self","views:read:self","views:write:self","shares:read:self","shares:write:self","activity:read:self","activity:review:self","activity:revert:self","recurring:run:self","export:read:self","import:write:self","sessions:manage:self","grants:manage:self","oauth:approve:self","backups:read:all"]', strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+         ('member', 'Member', 10, '["notes:read:self","notes:write:self","notes:delete:self","trash:read:self","trash:restore:self","trash:purge:self","views:read:self","views:write:self","shares:read:self","shares:write:self","activity:read:self","activity:review:self","activity:revert:self","recurring:run:self","export:read:self","import:write:self","sessions:manage:self","grants:manage:self","oauth:approve:self"]', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
+      `CREATE TABLE users (
+         id TEXT PRIMARY KEY,
+         name TEXT NOT NULL,
+         role_id TEXT NOT NULL REFERENCES roles(id),
+         version INTEGER NOT NULL DEFAULT 0,
+         created_at TEXT NOT NULL
+       )`,
+      `INSERT INTO users (id, name, role_id, created_at)
+       VALUES ('owner', 'Owner', 'admin', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
+      ...["notes", "activity", "sessions", "oauth_codes", "oauth_grants"].map(
+        (table) => `ALTER TABLE ${table} ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'owner'`,
+      ),
+      "CREATE INDEX notes_owner ON notes(owner_id, updated_at DESC)",
+      "CREATE INDEX activity_owner ON activity(owner_id, created_at DESC, id DESC)",
+      "CREATE INDEX activity_owner_target ON activity(owner_id, target, created_at DESC, id DESC)",
+      `CREATE TABLE views_by_owner (
+         id TEXT PRIMARY KEY,
+         name TEXT NOT NULL COLLATE NOCASE,
+         query TEXT NOT NULL,
+         created_at TEXT NOT NULL,
+         layout TEXT,
+         options TEXT NOT NULL DEFAULT '{}',
+         deleted_at TEXT,
+         owner_id TEXT NOT NULL DEFAULT 'owner' REFERENCES users(id),
+         UNIQUE (owner_id, name)
+       )`,
+      `INSERT INTO views_by_owner (id, name, query, created_at, layout, options, deleted_at)
+       SELECT id, name, query, created_at, layout, options, deleted_at FROM views`,
+      "DROP TABLE views",
+      "ALTER TABLE views_by_owner RENAME TO views",
+    ],
+  },
 ];
 
 /**

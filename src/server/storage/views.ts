@@ -74,12 +74,14 @@ export const sameSettings = (a: ViewSnapshot, b: ViewSnapshot) =>
   a.layout === b.layout &&
   JSON.stringify(a.options) === JSON.stringify(b.options);
 
-export const makeViews = (sql: SqlClient.SqlClient, activity: ActivityLog) => {
+export const makeViews = (sql: SqlClient.SqlClient, userId: string, activity: ActivityLog) => {
+  const mine = sql`owner_id = ${userId}`;
+
   // Ignoring case, as the column's collation compares. A view in the trash keeps its name.
   const nameTaken = (name: string, except = "") =>
     Effect.map(
       sql<{ deleted_at: string | null }>`
-        SELECT deleted_at FROM views WHERE name = ${name} AND id != ${except}`,
+        SELECT deleted_at FROM views WHERE ${mine} AND name = ${name} AND id != ${except}`,
       (rows) => (rows[0] ? (rows[0].deleted_at ? "trash" : "alive") : null),
     );
 
@@ -98,14 +100,15 @@ export const makeViews = (sql: SqlClient.SqlClient, activity: ActivityLog) => {
   /** The view `id` names, if it isn't in the trash. */
   const liveView = (id: string) =>
     Effect.gen(function* () {
-      const [row] = yield* sql`SELECT * FROM views WHERE id = ${id} AND deleted_at IS NULL`;
+      const [row] =
+        yield* sql`SELECT * FROM views WHERE ${mine} AND id = ${id} AND deleted_at IS NULL`;
       if (!row) return yield* new ViewNotFound({ id });
       return yield* decodeView(row);
     });
 
   /** Every view's name, lowercase, Recently deleted's too. */
   const takenNames = Effect.map(
-    sql<{ name: string }>`SELECT name FROM views`,
+    sql<{ name: string }>`SELECT name FROM views WHERE ${mine}`,
     (rows) => new Set(rows.map((r) => r.name.toLowerCase())),
   );
 
@@ -113,7 +116,11 @@ export const makeViews = (sql: SqlClient.SqlClient, activity: ActivityLog) => {
   const insertView = (view: View, author: string) =>
     Effect.gen(function* () {
       yield* checkName(view.name);
-      yield* sql`INSERT INTO views ${sql.insert({ ...view, options: JSON.stringify(view.options) })}`;
+      yield* sql`INSERT INTO views ${sql.insert({
+        ...view,
+        owner_id: userId,
+        options: JSON.stringify(view.options),
+      })}`;
       yield* activity.append({
         created_at: view.created_at,
         author,
@@ -129,7 +136,7 @@ export const makeViews = (sql: SqlClient.SqlClient, activity: ActivityLog) => {
       yield* sql`UPDATE views SET ${sql.update({
         ...settingsOf(next),
         options: JSON.stringify(next.options),
-      })} WHERE id = ${id}`;
+      })} WHERE id = ${id} AND ${mine}`;
       yield* activity.append({
         created_at: yield* nowIso,
         author,
@@ -141,13 +148,15 @@ export const makeViews = (sql: SqlClient.SqlClient, activity: ActivityLog) => {
 
   // Each view as decoded, beside when it went to the trash (null: it isn't there).
   const listViews = (where: string) =>
-    Effect.flatMap(sql`SELECT * FROM views WHERE ${sql.literal(where)} ORDER BY name`, (rows) =>
-      Effect.forEach(rows, (row) =>
-        Effect.map(decodeView(row), (view) => ({
-          view,
-          deleted_at: (row as { deleted_at: string | null }).deleted_at,
-        })),
-      ),
+    Effect.flatMap(
+      sql`SELECT * FROM views WHERE ${mine} AND ${sql.literal(where)} ORDER BY name`,
+      (rows) =>
+        Effect.forEach(rows, (row) =>
+          Effect.map(decodeView(row), (view) => ({
+            view,
+            deleted_at: (row as { deleted_at: string | null }).deleted_at,
+          })),
+        ),
     );
 
   return {
@@ -248,11 +257,14 @@ export const makeViews = (sql: SqlClient.SqlClient, activity: ActivityLog) => {
      * replaced by a new one. A layout this server doesn't know is kept, as a newer one wrote it:
      * clients show it as the list.
      */
-    importView: (view: ArchiveView, { author }: { author?: string } = {}) =>
+    importView: (
+      view: ArchiveView,
+      { author }: { author?: string } = {},
+    ): Effect.Effect<{ outcome: "created" | "skipped"; id?: string }> =>
       run(
         Effect.gen(function* () {
           const name = view.name.trim().slice(0, 64);
-          if (yield* nameTaken(name)) return "skipped";
+          if (yield* nameTaken(name)) return { outcome: "skipped" as const };
           const idTaken = view.id
             ? (yield* sql`SELECT 1 FROM views WHERE id = ${view.id}`).length > 0
             : true;
@@ -267,6 +279,7 @@ export const makeViews = (sql: SqlClient.SqlClient, activity: ActivityLog) => {
           };
           yield* sql`INSERT INTO views ${sql.insert({
             ...row,
+            owner_id: userId,
             options: JSON.stringify(row.options),
             deleted_at: view.deleted_at ?? null,
           })}`;
@@ -277,7 +290,7 @@ export const makeViews = (sql: SqlClient.SqlClient, activity: ActivityLog) => {
               action: "view.create",
               target: row.id,
             });
-          return "created";
+          return { outcome: "created" as const, id: row.id };
         }).pipe(sql.withTransaction),
       ),
 
@@ -287,7 +300,7 @@ export const makeViews = (sql: SqlClient.SqlClient, activity: ActivityLog) => {
         Effect.gen(function* () {
           const now = yield* nowIso;
           const rows = yield* sql`UPDATE views SET deleted_at = ${now}
-                                  WHERE id = ${id} AND deleted_at IS NULL RETURNING id`;
+                                  WHERE ${mine} AND id = ${id} AND deleted_at IS NULL RETURNING id`;
           if (!rows.length) yield* new ViewNotFound({ id });
           else
             yield* activity.append({ created_at: now, author, action: "view.delete", target: id });
@@ -299,7 +312,7 @@ export const makeViews = (sql: SqlClient.SqlClient, activity: ActivityLog) => {
       run(
         Effect.gen(function* () {
           const [row] = yield* sql`UPDATE views SET deleted_at = NULL
-                                   WHERE id = ${id} AND deleted_at IS NOT NULL RETURNING *`;
+                                   WHERE ${mine} AND id = ${id} AND deleted_at IS NOT NULL RETURNING *`;
           if (!row) return yield* new ViewNotFound({ id });
           yield* activity.append({
             created_at: yield* nowIso,
@@ -316,7 +329,7 @@ export const makeViews = (sql: SqlClient.SqlClient, activity: ActivityLog) => {
       run(
         Effect.gen(function* () {
           const rows =
-            yield* sql`DELETE FROM views WHERE id = ${id} AND deleted_at IS NOT NULL RETURNING id`;
+            yield* sql`DELETE FROM views WHERE ${mine} AND id = ${id} AND deleted_at IS NOT NULL RETURNING id`;
           if (!rows.length) yield* new ViewNotFound({ id });
           else
             yield* activity.append({

@@ -3,7 +3,7 @@ import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
-import type { Store } from "@/server/storage/store";
+import type { UserStoreShape } from "@/server/storage/store";
 import type { ExportQuery } from "@/server/storage/transfer";
 import {
   ARCHIVE_FORMAT,
@@ -28,7 +28,7 @@ import {
 
 /** The archive of what `query` matches, as of now: what the export downloads and a backup keeps. */
 export const buildArchive = (
-  store: Store["Service"],
+  store: UserStoreShape,
   query: ExportQuery,
   options: { history: boolean; deleted?: boolean },
 ) =>
@@ -44,7 +44,7 @@ export const buildArchive = (
   });
 
 /** Every note the list's filters match (not a page of them), as a download. */
-export const exportArchive = (store: Store["Service"], req: Request) =>
+export const exportArchive = (store: UserStoreShape, req: Request) =>
   Effect.gen(function* () {
     const p = searchParams(req);
     const { limit: _, offset: __, ...query } = yield* readListQuery(p);
@@ -78,7 +78,7 @@ const tooLarge = (maxBytes: number) => {
  * from the declared length before the body is read, and again on what was read, since the
  * declared one can be missing (chunked) or wrong.
  */
-export const importArchive = (store: Store["Service"], req: Request, maxBytes: number) =>
+export const importArchive = (store: UserStoreShape, req: Request, maxBytes: number) =>
   Effect.gen(function* () {
     yield* requireKnownType(req, ["application/json"]);
     if (Number(req.headers["content-length"]) > maxBytes) return yield* tooLarge(maxBytes);

@@ -1,6 +1,8 @@
 // Moving everything out of the database and into another: the export archive's two ends
 // (shared/archive.ts). Notes are written here, history included; views and pins go through their
 // own areas.
+import { createHash } from "node:crypto";
+
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
 
@@ -18,6 +20,7 @@ import type {
 import { ORIGIN_FILTERS, ORIGIN_PARTS, originOf } from "@/shared/author";
 import { diffStats } from "@/shared/diff/lines";
 import { newId } from "@/shared/ids";
+import { rewriteLinks } from "@/shared/links";
 import { kindOf, withStoredKind } from "@/shared/reference";
 import { ruled } from "@/shared/rules";
 import { normTags } from "@/shared/tags";
@@ -86,14 +89,43 @@ const exportDetail = (
   return Object.keys(out).length ? out : null;
 };
 
-export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
+const remappedId = (userId: string, original: string, attempt: number) =>
+  createHash("sha256")
+    .update(attempt === 0 ? `${userId}:${original}` : `${userId}:${original}:${attempt}`)
+    .digest("base64url")
+    .slice(0, 16);
+
+const rewriteRemappedIds = (body: string, renamed: ReadonlyMap<string, string>) => {
+  if (!renamed.size || !body.includes("[[")) return body;
+  let next = body;
+  for (const [oldId, nextId] of renamed) next = rewriteLinks(next, oldId, nextId);
+  return next;
+};
+
+export const makeTransfer = (sql: SqlClient.SqlClient, userId: string, parts: Parts) => {
+  const mine = sql`owner_id = ${userId}`;
+
+  const chooseId = (original: string) =>
+    Effect.gen(function* () {
+      const [existing] = yield* sql<{ owner_id: string }>`
+        SELECT owner_id FROM notes WHERE id = ${original}`;
+      if (!existing || existing.owner_id === userId) return original;
+      for (let attempt = 0; ; attempt++) {
+        const candidate = remappedId(userId, original, attempt);
+        const [taken] = yield* sql<{ owner_id: string }>`
+          SELECT owner_id FROM notes WHERE id = ${candidate}`;
+        if (!taken || taken.owner_id === userId) return candidate;
+      }
+    });
+
   const revisionsOf = (ids: readonly string[]) =>
     Effect.gen(function* () {
       const byNote = new Map<string, ArchiveRevision[]>();
       const indexById = new Map<number, number>();
       if (!ids.length) return { byNote, indexById };
-      const rows =
-        yield* sql`SELECT * FROM note_revisions WHERE note_id IN ${sql.in(ids)} ORDER BY id`;
+      const rows = yield* sql`
+        SELECT r.* FROM note_revisions r JOIN notes n ON n.id = r.note_id
+        WHERE n.owner_id = ${userId} AND r.note_id IN ${sql.in(ids)} ORDER BY r.id`;
       for (const row of yield* Effect.forEach(rows, decodeRevision)) {
         const { id, note_id, ...revision } = row;
         const list = byNote.get(note_id) ?? [];
@@ -112,7 +144,7 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
     Effect.map(
       ids.length
         ? sql<{ id: string; parent_id: string | null; deleted_at: string | null }>`
-            SELECT id, parent_id, deleted_at FROM notes WHERE id IN ${sql.in(ids)}`
+            SELECT id, parent_id, deleted_at FROM notes WHERE ${mine} AND id IN ${sql.in(ids)}`
         : Effect.succeed([]),
       (rows) => new Map(rows.map((r) => [r.id, r])),
     );
@@ -189,15 +221,21 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
    * without the folding that live edits get. What it leaves out is filled in; a note that exists
    * is left alone. When the archive carries no activity log, records `note.import` for the note.
    */
-  const importNote = (note: ArchiveNote, importer: string, recordActivity: boolean) =>
+  const importNote = (
+    note: ArchiveNote,
+    id: string,
+    renamed: ReadonlyMap<string, string>,
+    importer: string,
+    recordActivity: boolean,
+  ) =>
     Effect.gen(function* () {
-      const id = note.id ?? newId();
-      if ((yield* sql`SELECT 1 FROM notes WHERE id = ${id}`).length)
+      if ((yield* sql`SELECT 1 FROM notes WHERE ${mine} AND id = ${id}`).length)
         return { id, created: false, revisionIds: [] as number[] };
       const now = yield* nowIso;
-      const body = note.body ?? "";
+      const body = rewriteRemappedIds(note.body ?? "", renamed);
       const row = {
         id,
+        owner_id: userId,
         title: note.title?.trim() || deriveTitle(body),
         body,
         tags: withStoredKind(normTags(note.tags), note.kind),
@@ -216,7 +254,7 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
         deleted_at: note.deleted_at ?? null,
       })}`;
       const history: readonly ArchiveRevision[] = note.revisions?.length
-        ? note.revisions
+        ? note.revisions.map((r) => ({ ...r, body: rewriteRemappedIds(r.body, renamed) }))
         : [
             {
               title: row.title,
@@ -275,10 +313,29 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
         };
         const imported = new Set<string>();
         const revisionIdsByNote = new Map<string, number[]>();
+        const renamed = new Map<string, string>();
+        const plannedIds: string[] = [];
+        for (const note of archive.notes) {
+          if (note.id === undefined) {
+            plannedIds.push(newId());
+          } else {
+            const targetId = yield* chooseId(note.id);
+            if (targetId !== note.id) renamed.set(note.id, targetId);
+            plannedIds.push(targetId);
+          }
+        }
+        const idOf = (id: string) => renamed.get(id) ?? id;
         const recordWrites = !archive.hasActivity;
 
-        for (const note of archive.notes) {
-          const { id, created, revisionIds } = yield* importNote(note, importer, recordWrites);
+        for (let i = 0; i < archive.notes.length; i++) {
+          const note = archive.notes[i]!;
+          const { id, created, revisionIds } = yield* importNote(
+            note,
+            plannedIds[i]!,
+            renamed,
+            importer,
+            recordWrites,
+          );
           if (created) {
             imported.add(id);
             revisionIdsByNote.set(id, revisionIds);
@@ -288,10 +345,13 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
         // Parents once every note is in, since an archive may list a page after what is under it.
         // Only for the notes created now; one that already existed keeps its place.
         for (const note of archive.notes) {
-          const id = note.id;
-          if (!id || !note.parent_id || !imported.has(id)) continue;
-          yield* parts.checkParent(id, note.parent_id, { trash: true }).pipe(
-            Effect.andThen(sql`UPDATE notes SET parent_id = ${note.parent_id} WHERE id = ${id}`),
+          if (!note.id || !note.parent_id || !imported.has(idOf(note.id))) continue;
+          const id = idOf(note.id);
+          const parent = idOf(note.parent_id);
+          yield* parts.checkParent(id, parent, { trash: true }).pipe(
+            Effect.andThen(
+              sql`UPDATE notes SET parent_id = ${parent} WHERE ${mine} AND id = ${id}`,
+            ),
             Effect.catchTag("InvalidParent", (e) =>
               Effect.sync(
                 () =>
@@ -308,13 +368,17 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
             ),
           );
         }
-        for (const view of archive.views)
-          count(
-            result.views,
-            yield* parts.importView(view, recordWrites ? { author: importer } : {}),
+        for (const view of archive.views) {
+          const { outcome, id } = yield* parts.importView(
+            view,
+            recordWrites ? { author: importer } : {},
           );
+          if (view.id !== undefined && id !== undefined && id !== view.id) renamed.set(view.id, id);
+          count(result.views, outcome);
+        }
 
-        for (const pin of archive.pins) {
+        for (const archived of archive.pins) {
+          const pin = { ...archived, note_id: idOf(archived.note_id) };
           const failed = (error: "noteNotFound" | "pinLimit") =>
             void result.failed.push({
               item: `pin ${pin.note_id}`,
@@ -324,7 +388,7 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
               id: pin.note_id,
             });
           if (!imported.has(pin.note_id)) {
-            const known = yield* sql`SELECT 1 FROM notes WHERE id = ${pin.note_id}`;
+            const known = yield* sql`SELECT 1 FROM notes WHERE ${mine} AND id = ${pin.note_id}`;
             if (known.length) count(result.pins, "skipped");
             else failed("noteNotFound");
             continue;
@@ -345,7 +409,8 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
             const cached = revisionIdsByNote.get(noteId);
             if (cached) return cached;
             const rows = yield* sql<{ id: number }>`
-              SELECT id FROM note_revisions WHERE note_id = ${noteId} ORDER BY id`;
+              SELECT r.id FROM note_revisions r JOIN notes n ON n.id = r.note_id
+              WHERE n.owner_id = ${userId} AND r.note_id = ${noteId} ORDER BY r.id`;
             const ids = rows.map((r) => r.id);
             revisionIdsByNote.set(noteId, ids);
             return ids;
@@ -357,15 +422,14 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
           if (entry.detail) {
             const revisionId =
               entry.detail.revision_index !== undefined
-                ? (yield* revisionsFor(entry.target))[entry.detail.revision_index]
+                ? (yield* revisionsFor(idOf(entry.target)))[entry.detail.revision_index]
                 : undefined;
+            const { previous_parent_id: page, via } = entry.detail;
             const mapped: ActivityDetail = {
               ...(revisionId !== undefined && { revision_id: revisionId }),
-              ...(entry.detail.previous_parent_id !== undefined && {
-                previous_parent_id: entry.detail.previous_parent_id,
-              }),
+              ...(page !== undefined && { previous_parent_id: page === null ? null : idOf(page) }),
               ...(entry.detail.previous !== undefined && { previous: entry.detail.previous }),
-              ...(entry.detail.via !== undefined && { via: entry.detail.via }),
+              ...(via !== undefined && { via: idOf(via) }),
             };
             if (Object.keys(mapped).length) detail = mapped;
           }
@@ -374,7 +438,7 @@ export const makeTransfer = (sql: SqlClient.SqlClient, parts: Parts) => {
             author: entry.author,
             origin: originOf(entry),
             action: entry.action,
-            target: entry.target,
+            target: idOf(entry.target),
             detail,
             reviewed_at: entry.reviewed_at ?? null,
           });

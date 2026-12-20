@@ -2,7 +2,7 @@
 // them, so shared/formula.ts stays pure: every note's revisions in one query, never one per row.
 import * as Effect from "effect/Effect";
 
-import type { Store } from "@/server/storage/store";
+import type { UserStoreShape } from "@/server/storage/store";
 import { pageFor } from "@/shared/forms";
 import {
   type HistoryData,
@@ -29,7 +29,7 @@ const noTarget = (from: string, reason: "ambiguous" | "none") => {
 };
 
 export const resolveNote = (
-  store: Store["Service"],
+  store: UserStoreShape,
   from: string,
   { host, onlyShared }: Pick<HistoryOptions, "host" | "onlyShared">,
 ) =>
@@ -49,7 +49,7 @@ export const resolveNote = (
  * when the formulas read no history. The caller hands in only notes its reader may see.
  */
 export const historyLoader = (
-  store: Store["Service"],
+  store: UserStoreShape,
   requests: readonly HistoryRequest[],
   options: HistoryOptions,
 ) => {

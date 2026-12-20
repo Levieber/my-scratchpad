@@ -5,7 +5,7 @@ import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
 import type { ListQuery } from "@/server/storage/notes";
-import type { Store } from "@/server/storage/store";
+import type { UserStoreShape } from "@/server/storage/store";
 import type { Note } from "@/shared/domain";
 import {
   compileNoteFormulas,
@@ -162,7 +162,7 @@ export type Accumulation = { ordered: Row[]; unplaced: Row[] };
  * order depend on what it comes to, so that is refused.
  */
 export const accumulation = (
-  store: Store["Service"],
+  store: UserStoreShape,
   query: ListQuery,
   computing: Computing,
   searches: ReadonlyMap<string, readonly Row[]>,
@@ -201,7 +201,7 @@ export const accumulation = (
  * can't be done in SQL: then every match is worked out, ordered, and the page cut from that.
  */
 export const listComputed = (
-  store: Store["Service"],
+  store: UserStoreShape,
   params: URLSearchParams,
   query: ListQuery,
   computing: Computing,

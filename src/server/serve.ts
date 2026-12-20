@@ -136,33 +136,62 @@ export const serve = (extraRoutes?: ServerOptions["extraRoutes"]) =>
           }),
         )
       : Layer.empty;
-    // Empties what has been in the trash past its days: at start, then every hour. A failure is a
-    // defect of the database, logged; the next hour tries again.
+    // Empties what has been in the trash past its days, per user: at start, then every hour.
     const trash = Layer.effectDiscard(
       Effect.gen(function* () {
         const store = yield* Store;
-        const sweep = store.purgeExpired.pipe(
-          Effect.tap(({ notes, views }) =>
-            notes || views
-              ? Effect.log("trash emptied").pipe(Effect.annotateLogs({ notes, views }))
-              : Effect.void,
+        const sweep = Effect.flatMap(store.users, (users) =>
+          Effect.forEach(
+            users,
+            (user) =>
+              store.forUser(user.id).purgeExpired.pipe(
+                Effect.tap(({ notes, views }) =>
+                  notes || views
+                    ? Effect.log("trash emptied").pipe(
+                        Effect.annotateLogs({ user: user.id, notes, views }),
+                      )
+                    : Effect.void,
+                ),
+                Effect.catchCause((cause) =>
+                  Effect.logError("emptying the trash failed", cause).pipe(
+                    Effect.annotateLogs({ user: user.id }),
+                  ),
+                ),
+              ),
+            { discard: true },
           ),
-          Effect.catchCause((cause) => Effect.logError("emptying the trash failed", cause)),
-        );
+        ).pipe(Effect.catchCause((cause) => Effect.logError("emptying the trash failed", cause)));
         yield* Effect.forkScoped(Effect.repeat(sweep, Schedule.spaced("1 hour")));
       }),
     );
-    // Makes the recurring notes that have come due: at start, then every hour. A failure is logged
-    // and the next hour tries again; it never ends the server.
+    // Makes the recurring notes that have come due, per user: at start, then every hour.
     const recurring = Layer.effectDiscard(
       Effect.gen(function* () {
         const store = yield* Store;
-        const due = store.runRecurring(config.timeZone).pipe(
-          Effect.tap((made) =>
-            made.length
-              ? Effect.log("recurring notes made").pipe(Effect.annotateLogs({ notes: made.length }))
-              : Effect.void,
+        const due = Effect.flatMap(store.users, (users) =>
+          Effect.forEach(
+            users,
+            (user) =>
+              store
+                .forUser(user.id)
+                .runRecurring(config.timeZone)
+                .pipe(
+                  Effect.tap((made) =>
+                    made.length
+                      ? Effect.log("recurring notes made").pipe(
+                          Effect.annotateLogs({ user: user.id, notes: made.length }),
+                        )
+                      : Effect.void,
+                  ),
+                  Effect.catchCause((cause) =>
+                    Effect.logError("making recurring notes failed", cause).pipe(
+                      Effect.annotateLogs({ user: user.id }),
+                    ),
+                  ),
+                ),
+            { discard: true },
           ),
+        ).pipe(
           Effect.catchCause((cause) => Effect.logError("making recurring notes failed", cause)),
         );
         yield* Effect.forkScoped(Effect.repeat(due, Schedule.spaced("1 hour")));
