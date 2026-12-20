@@ -36,7 +36,7 @@ How an issue becomes one squashed commit on `main` (which deploys to Railway). F
    - Run `gh issue edit <n> --add-label "in progress"` immediately so nobody else starts it.
 
 3. **Create the branch.**
-   - Ask or choose whether to use a worktree (`git worktree add .worktrees/issue-<n>-<slug> -b issue-<n>-<slug> origin/main`, then `bun install`, which leaves the checkout and dev server alone) or a branch in the checkout.
+   - Default to a worktree (`git worktree add .worktrees/issue-<n>-<slug> -b issue-<n>-<slug> origin/main`, then `bun install`) so the main checkout and `bun run dev` stay untouched; use a checkout branch only when the user asks.
    - Branch `issue-<n>-<short-slug>` from the latest `origin/main` (or from the lower PR's branch when stacking). **Never commit or push directly to `main`.**
 
 4. **Read the issue and load needed skills.**
@@ -48,7 +48,7 @@ How an issue becomes one squashed commit on `main` (which deploys to Railway). F
      - `design` and `design-components` for any PWA UI change.
      - `prototype` if the issue still needs approved UI sketches before building.
 
-   - **Design checkpoint (non-trivial work):** before editing code, align briefly with the maintainer on the files to touch, the data shape/contract, and a slice plan aiming for **≤400 LOC per PR**. If a multi-part feature shouldn't leave production in a half-state, plan it as stacked PRs (`gh stack`) to merge together once reviewed.
+   - **Design checkpoint (non-trivial work):** pause once before editing code and align briefly with the maintainer on the files to touch, the data shape/contract, and a slice plan aiming for **≤400 LOC per PR**. If a multi-part feature shouldn't leave production in a half-state, plan it as stacked PRs (`gh stack`) to merge together once reviewed. Once agreed, build that slice end-to-end.
 
 5. **Write tests first, then implement.**
    - Turn each `Done when` criterion into a failing test first (unit, `test/server/`, `test/e2e/`), watch it fail, then implement until it passes. Note any untestable criterion in the PR.
@@ -63,14 +63,15 @@ How an issue becomes one squashed commit on `main` (which deploys to Railway). F
    - **Never retry a flaky test** (`test/no-retries.test.ts` forbids retries): fix its root cause or file an issue. A failing browser test prints where its pages were and what they logged above its error; its screenshot, accessibility tree and trace are in the run's `e2e-failures-*` artifacts (locally, the folder the log names; set `E2E_TRACE=1` for a trace).
    - Non-e2e coverage floor (`scripts/check-coverage.ts`, enforced in CI) only goes up; explain in the PR if lowered.
 
-8. **Review the diff.**
+8. **Review and walk through the diff.**
    - Review the full branch diff first for bugs, then for reuse and quality. Run the agent's review commands if available (e.g. `/code-review high --fix`, then `/simplify`).
    - Keep real fixes, re-run `bun run test:unit && bun run lint`, and record what the review fixed for `## Notes`.
+   - For non-trivial PRs, walk through the diff and key files with the maintainer **before** opening or merging the PR, so the human owns and understands the code instead of skimming a summary.
 
 9. **Audit UI and capture screenshots (if the PWA changed).**
    - Load `design-audit`: for layout, navigation, list, toolbar, header, Home, or other major UI PRs, run the full audit (sizes 320→2560 px, light & dark, busy workspace, all 8 layout-break causes, a11y patterns/names/contrast). For small visual tweaks, verify the affected view and sizes. Fix findings on this branch with geometry tests first.
    - Load `screenshots`: run a scenario (`scripts/screenshots.ts`), run `bun run screenshots:busy` when touching navigation, lists, toolbars, layouts, headers, or Home, **open every PNG to inspect it**, and upload with `bun run pr:assets <png>...`.
-   - If the change alters anything shown in the README's gallery, run `bun run build:screenshots`, inspect `docs/images/`, check README `alt` descriptions, and commit them on this branch whether or not the issue mentions it.
+   - Skip rebuilding the README's gallery (`docs/images/`) during feature PRs; rebuild it occasionally in a batched PR instead.
 
 10. **Open the pull request.**
     - **Title** (becomes the squashed commit on `main` and the changelog line for `feat`/`fix`/`perf`, [docs/releases.md](../../../docs/releases.md)):
@@ -91,12 +92,13 @@ How an issue becomes one squashed commit on `main` (which deploys to Railway). F
       - `## Screenshots` — tables from `bun run pr:assets` placed **last**; or `none`.
 
 11. **Merge gate.**
-    - **Do NOT turn on auto-merge** if any of these four exceptions apply (wait for maintainer review & merge):
+    - **Keep auto-merge OFF by default for non-trivial PRs** so the maintainer walks through and merges.
+    - Enable squash auto-merge (`gh pr merge --auto --squash`) **only** for tiny chores, dependency bumps, or docs PRs — and never if any of these four apply:
       1. It is a **risky change** (`risky-change`).
       2. It changes **what the PWA shows** (maintainer judges the screenshots).
       3. It reports **a better way** (`## A better way?`).
       4. It has anything other than `none` under `## Needs a decision`.
-    - Otherwise, enable squash auto-merge: `gh pr merge --auto --squash`. Never push `main`. Fix red CI on the branch.
+    - Never push `main`. Fix red CI on the branch.
     - A fix to an unmerged screen goes into the open PR that built it (or its base in a stack), not a separate PR. Once merged, a follow-up fix PR carries its own screenshots and `## Design audit`.
 
 12. **Verify after merge.**
