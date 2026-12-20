@@ -353,7 +353,9 @@ describe("design system", () => {
     // pseudo-elements; one that has it ignores them.
     expect(css).toMatch(/@supports +not \(scrollbar-color: *auto\)/);
     const bar = (part: string) =>
-      rules().find((r) => r.selector.endsWith(`::-webkit-scrollbar${part}`));
+      rules().find((r) =>
+        r.selector.split(",").some((s) => s.trim().endsWith(`::-webkit-scrollbar${part}`)),
+      );
     expect(bar("")?.declarations).toMatchObject({ width: "10px", height: "10px" });
     expect(bar("-thumb")?.declarations["background-color"]).toBe("var(--scrollbar)");
     expect(bar("-track")?.declarations["background-color"]).toMatch(/^(transparent|#0000)$/);

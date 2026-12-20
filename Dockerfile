@@ -11,7 +11,7 @@
 #   docker run -p 7777:7777 -v scratchpad:/data -e PAD_TOKEN=<token> scratchpad /app/pad-services   # /mcp too
 
 # The Bun this project is developed and tested with.
-FROM oven/bun:1.4.5 AS build
+FROM oven/bun:1.5.0 AS build
 WORKDIR /src
 COPY package.json bun.lock bunfig.toml ./
 RUN bun install --frozen-lockfile

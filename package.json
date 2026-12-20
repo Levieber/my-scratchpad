@@ -67,7 +67,7 @@
   "devDependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
     "@tanstack/react-query-devtools": "5.108.7",
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@ui-sdk/core": "0.1.0-beta.25",
@@ -79,5 +79,5 @@
     "playwright-core": "1.66.0",
     "tsrs": "7.1.0-rc.4"
   },
-  "packageManager": "bun@1.4.5"
+  "packageManager": "bun@1.5.0"
 }
