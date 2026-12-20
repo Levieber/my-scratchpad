@@ -36,14 +36,14 @@ const pickFreePort = async () => {
 async function startServer(signal: "SIGTERM" | "SIGINT") {
   for (let attempt = 0; attempt < 5; attempt++) {
     const port = await pickFreePort();
-    const token = crypto.randomUUID();
+    const setupToken = crypto.randomUUID();
     const proc = Bun.spawn(["bun", "src/server.ts"], {
       cwd: ROOT,
       env: spawnEnv({
         NODE_ENV: "production",
         PAD_PORT: String(port),
         PAD_DB: join(dir, `${signal}.db`),
-        PAD_TOKEN: token,
+        PAD_SETUP_TOKEN: setupToken,
       }),
       stdout: "pipe",
       stderr: "pipe",
@@ -82,7 +82,7 @@ async function startServer(signal: "SIGTERM" | "SIGINT") {
     });
     await Promise.race([ready, proc.exited, timer]);
     clearTimeout(timeoutId);
-    if (isReady) return { proc, port, token };
+    if (isReady) return { proc, port, setupToken };
 
     if (proc.exitCode === null) proc.kill("SIGKILL");
     await Promise.all([proc.exited, outDone, errDone]);
@@ -113,14 +113,25 @@ describe("exit code", () => {
   test.each(["SIGTERM", "SIGINT"] as const)(
     "the real server exits 0 on %s",
     async (signal) => {
-      const { proc, port, token } = await startServer(signal);
+      const { proc, port, setupToken } = await startServer(signal);
+      const base = `http://127.0.0.1:${port}`;
       const status = (headers: Record<string, string>) =>
-        fetch(`http://127.0.0.1:${port}/api/notes?limit=1`, { headers }).then(
+        fetch(`${base}/api/notes?limit=1`, { headers }).then(
           (r) => r.status,
           () => 0,
         );
-      expect(await status({ authorization: `Bearer ${token}` })).toBe(200);
       expect(await status({})).toBe(401);
+      const setup = await fetch(`${base}/api/auth/setup`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          setup_token: setupToken,
+          username: "owner",
+          password: "correct-horse-battery",
+        }),
+      });
+      const cookie = setup.headers.getSetCookie()[0]!.split(";")[0]!;
+      expect(await status({ cookie })).toBe(200);
       proc.kill(signal);
       expect(await proc.exited).toBe(0);
     },

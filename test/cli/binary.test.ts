@@ -1140,7 +1140,6 @@ describe("the servers as executables", () => {
   // one port, and the MCP tools call the API beside them on loopback, whatever PAD_URL says.
   test("the services executable: /mcp on the API's port, its tools calling the API", async () => {
     const apiPort = "7799";
-    const token = "services-token";
     const mcpBase = `http://127.0.0.1:${apiPort}`;
     const proc = Bun.spawn([join(dir, "pad-services")], {
       env: spawnEnv({
@@ -1148,7 +1147,6 @@ describe("the servers as executables", () => {
         PAD_PORT: "",
         PAD_URL: "http://127.0.0.1:9",
         PAD_DB: join(dir, "services.db"),
-        PAD_TOKEN: token,
         PAD_SETUP_TOKEN: "services-setup-token",
         NODE_ENV: "production",
       }),
@@ -1239,7 +1237,7 @@ describe("the servers as executables", () => {
       expect(created.isError).toBeFalsy();
       const notes = (await (
         await fetch(`http://127.0.0.1:${apiPort}/api/notes?q=loopback`, {
-          headers: { authorization: `Bearer ${token}` },
+          headers: { cookie },
         })
       ).json()) as { title: string; author: string }[];
       expect(notes).toMatchObject([{ title: "Through loopback", author: "claude" }]);

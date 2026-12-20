@@ -19,11 +19,13 @@ if (!pad || !version) {
 const dir = mkdtempSync(join(tmpdir(), "pad-smoke-"));
 const port = 20000 + Math.floor(Math.random() * 20000);
 const url = `http://127.0.0.1:${port}`;
+const setupToken = crypto.randomUUID();
 const env: Record<string, string | undefined> = {
   ...process.env,
   PAD_URL: url,
   PAD_PORT: String(port),
   PAD_DB: join(dir, "pad.db"),
+  PAD_SETUP_TOKEN: setupToken,
   PAD_NO_UPDATE_CHECK: "1",
   XDG_CONFIG_HOME: dir,
   XDG_DATA_HOME: dir,
@@ -55,6 +57,29 @@ try {
     if (i === 299) throw new Error("pad serve didn't come up");
     await Bun.sleep(100);
   }
+
+  const setup = await fetch(`${url}/api/auth/setup`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      setup_token: setupToken,
+      username: "smoke",
+      password: "smoke-long-password",
+    }),
+  });
+  if (!setup.ok) throw new Error(`setup failed: ${setup.status} ${await setup.text()}`);
+  const cookie = setup.headers.getSetCookie()[0]!.split(";")[0]!;
+  const patRes = await fetch(`${url}/api/tokens`, {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie, origin: url },
+    body: JSON.stringify({
+      name: "smoke",
+      scopes: ["notes:read:self", "notes:write:self"],
+      expires_in: "1h",
+    }),
+  });
+  if (!patRes.ok) throw new Error(`token create failed: ${patRes.status} ${await patRes.text()}`);
+  env["PAD_TOKEN"] = ((await patRes.json()) as { token: string }).token;
 
   const added = JSON.parse(run(["add", "# Smoke test\nwritten by the release workflow", "--json"]));
   const shown = run(["show", added.id, "--body"]);
