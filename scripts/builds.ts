@@ -62,6 +62,8 @@ export const web = (outdir: string, build = buildInfo()) =>
     publicPath: "/",
     minify: true,
     splitting: true,
+    // Fold tiny side-effect-free chunks into a shared chunk so the browser fetches fewer files.
+    minChunkSize: 16384,
     plugins: [tailwind],
     define: production(build),
   }) satisfies BuildConfig;
