@@ -22,7 +22,8 @@ How an issue becomes one squashed commit on `main` (which deploys to Railway). F
 
 ## Steps
 
-1. **Pick the issue.**
+1. **Pick the issue (skip for direct or small follow-up PRs without an issue).**
+   - For work without an issue, skip Steps 1–2 and omit `Closes #<n>` from the PR.
    - Use the issue number the user named, or run `issue-order -n` (`.github/issue-order.toml` holds the same rule; change both together).
    - Without `issue-order`, run:
      ```sh
@@ -47,6 +48,8 @@ How an issue becomes one squashed commit on `main` (which deploys to Railway). F
      - `design` and `design-components` for any PWA UI change.
      - `prototype` if the issue still needs approved UI sketches before building.
 
+   - **Design checkpoint (non-trivial work):** before editing code, align briefly with the maintainer on the files to touch, the data shape/contract, and a slice plan aiming for **≤400 LOC per PR**. If a multi-part feature shouldn't leave production in a half-state, plan it as stacked PRs (`gh stack`) to merge together once reviewed.
+
 5. **Write tests first, then implement.**
    - Turn each `Done when` criterion into a failing test first (unit, `test/server/`, `test/e2e/`), watch it fail, then implement until it passes. Note any untestable criterion in the PR.
    - **Laws (property tests)**: stateful modules (like `src/web/lib/outbox.ts`) or pure functions with invariants/round-trips (merges, parsers) get `law()` tests (`test/laws.ts`). Bugs in modules with laws are fixed **law-first** (a failing law, constructed input, or fixed seed before the fix; explain any changed law in the PR).
@@ -65,7 +68,7 @@ How an issue becomes one squashed commit on `main` (which deploys to Railway). F
    - Keep real fixes, re-run `bun run test:unit && bun run lint`, and record what the review fixed for `## Notes`.
 
 9. **Audit UI and capture screenshots (if the PWA changed).**
-   - Load `design-audit` and run every check (sizes 320→2560 px, light & dark, busy workspace, all 8 layout-break causes, a11y patterns/names/contrast). Fix findings on this branch with geometry tests first.
+   - Load `design-audit`: for layout, navigation, list, toolbar, header, Home, or other major UI PRs, run the full audit (sizes 320→2560 px, light & dark, busy workspace, all 8 layout-break causes, a11y patterns/names/contrast). For small visual tweaks, verify the affected view and sizes. Fix findings on this branch with geometry tests first.
    - Load `screenshots`: run a scenario (`scripts/screenshots.ts`), run `bun run screenshots:busy` when touching navigation, lists, toolbars, layouts, headers, or Home, **open every PNG to inspect it**, and upload with `bun run pr:assets <png>...`.
    - If the change alters anything shown in the README's gallery, run `bun run build:screenshots`, inspect `docs/images/`, check README `alt` descriptions, and commit them on this branch whether or not the issue mentions it.
 
@@ -75,15 +78,16 @@ How an issue becomes one squashed commit on `main` (which deploys to Railway). F
       - Types: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`, `ci`, `chore` (append `!` for breaking changes).
       - Scopes: `web`, `server`, `cli`, `mcp`, `shared`, `deploy`, `deps`, `e2e` (omit if spanning several).
       - **Never** change the version in `package.json` (the release PR owns it).
-    - **Body** (skeleton in `.github/PULL_REQUEST_TEMPLATE.md`), keeping these exact headings:
-      - `Closes #<n>` and a concise summary for someone reading `git log` a year from now.
-      - `## Done when` — every criterion from the issue ticked (or left open with reason).
+    - **Body** (skeleton in `.github/PULL_REQUEST_TEMPLATE.md`), keeping these headings:
+      - `Closes #<n>` (omit when there is no issue) and a concise summary for someone reading `git log` a year from now.
+      - `## Done when` — every criterion from the issue or request ticked (or left open with reason).
+      - `## Walkthrough` — for non-trivial PRs, the 3–6 key files, data shapes, or decisions to read first so review stays fast. Delete if the diff is tiny.
       - `## Needs a decision` — open items only the maintainer can settle, each with a recommendation; write `none` if none (a decision already settled is a note, not a question).
       - `## Notes` — decisions taken while building and why, known design limits, what the review fixed, and whether to merge the release PR once this lands ([docs/releases.md](../../../docs/releases.md#when-to-cut-a-release)) — never merge or auto-merge the release PR yourself.
       - `## Design audit` — causes checked from `design-audit`, sizes verified, busy workspace status; or `none`.
       - `## Risk` — required if `risky-change` applies.
-      - `## Release note` — only when readers of the changelog must be told more than the title says (upgrade steps, a breaking change): the commit override block of [docs/releases.md](../../../docs/releases.md#release-notes-beyond-the-title). Leave the section out otherwise.
-      - `## Tooling` — always required: check times (local and CI), flaky tests met (fixed/filed or `none`), type/lint findings (real bug vs noise), setup/loop friction (file an issue via `create-issue` for any problem and link it).
+      - `## Release note` — only when readers of the changelog must be told more than the title says (upgrade steps, a breaking change): the commit override block of [docs/releases.md](../../../docs/releases.md#release-notes-beyond-the-title). Delete the section otherwise.
+      - `## Tooling` — optional (delete if nothing noteworthy): check times (local and CI), flaky tests met, type/lint findings (real bug vs noise), or setup/loop friction (note it here or fix it in a small follow-up PR; only file an issue if it needs investigation or a plan).
       - `## Screenshots` — tables from `bun run pr:assets` placed **last**; or `none`.
 
 11. **Merge gate.**
@@ -109,8 +113,8 @@ How an issue becomes one squashed commit on `main` (which deploys to Railway). F
 - **Blocked** (open user-facing choice, impossible decision, destructive migration, missing access, or same CI failure after 3 fixes):
   1. Push current work and open a draft PR (`gh pr create --draft`) stating what is done, what blocks, and the options.
   2. On the issue, replace `in progress` with `needs-decision` (a choice) or `blocked` (external access) and link the draft PR. If it needs another repo issue first, put that issue before it in a series line and remove `in progress` instead of `blocked`.
-- **Stacked PRs** (building on an open PR; requires `gh extension install github/gh-stack` once):
+- **Stacked PRs** (building on an open PR, or splitting a multi-part feature so production never sits in a half-state; requires `gh extension install github/gh-stack` once):
   1. Branch from that open PR's branch: `git worktree add .worktrees/issue-<n>-<slug> -b issue-<n>-<slug> <lower-branch>`.
   2. Open the PR against it (`gh pr create --base <lower-branch>`) and say what it is stacked on.
   3. Link bottom-first: `gh stack link <lower-pr> <this-pr>` (or `gh stack link <stack-number> <this-pr>`).
-  4. Turn on `--auto` only after the base retargets to `main` (a risky PR below waits for the maintainer). If GitHub cannot rebase after a lower merge, rebase on `main` yourself and push with `--force-with-lease`.
+  4. Turn on `--auto` only after the base retargets to `main` (a risky PR below waits for the maintainer). For a feature that must not land half-done, hold merges until the full stack is reviewed and merge the stack together. If GitHub cannot rebase after a lower merge, rebase on `main` yourself and push with `--force-with-lease`.

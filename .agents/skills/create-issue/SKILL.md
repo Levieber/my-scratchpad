@@ -7,6 +7,19 @@ description: Write a GitHub issue for my-scratchpad in the repository's format (
 
 An issue is the contract its pull request is checked against — write it so someone with no memory of this conversation can build it without asking. Follow these steps in order; never file an issue without the user's explicit approval of the draft. Skeleton templates live in `.github/ISSUE_TEMPLATE/` (`gh issue create --body-file` ignores them, so the draft must include the sections below).
 
+## When to open an issue (and when not to)
+
+Open an issue for:
+
+- **Bug reports** that need investigation or reproduction steps.
+- **Agreed implementation plans** (multi-step work, cross-session work, a series, or work someone else will pick up).
+
+Do **not** open an issue in advance when:
+
+- The user asks to implement a change directly in a PR, or a small follow-up PR covers it without an issue.
+- The implementation is not decided yet — keep ideas and undecided plans as notes until ready, rather than filing placeholder issues.
+- Minor deferred work or tooling friction turns up during a PR — note it in the PR instead of eagerly filing issues.
+
 ## Steps
 
 1. **Search existing issues first.**
@@ -24,7 +37,7 @@ An issue is the contract its pull request is checked against — write it so som
    - Any dependency on another issue (even a series of two) goes after a `---` at the bottom on its own line:
      `Part of a planned series, in build order: #a → #b → …`
    - An issue belonging to multiple series gets one line per series (the pick order in `implement-issue` / `.github/issue-order.toml` follows these lines).
-   - **Never leave deferred work in passing**: anything put off is either filed as its own issue and linked (`#N`) or explicitly written as not wanted.
+   - **Be explicit about deferred work**: write what is out of scope or deferred in `## Decisions` (linking an existing issue if one already tracks it). Do **not** file speculative issues in advance for undecided ideas or minor follow-ups; keep undecided plans as notes until ready, or handle small fixes directly in a follow-up PR.
 
 5. **Offer a prototype for PWA changes.**
    - If the issue changes what the PWA shows, offer to build a prototype first (load the `prototype` skill).

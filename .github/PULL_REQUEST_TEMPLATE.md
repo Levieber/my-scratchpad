@@ -1,10 +1,12 @@
-Closes #
-
-<!-- What changed and why, for someone reading `git log` a year from now. The title is the changelog line: Conventional Commits, lower case, no period (.agents/skills/implement-issue/SKILL.md). -->
+<!-- Start with `Closes #<n>` if this PR implements an issue; omit it for direct or small follow-up PRs. What changed and why, for someone reading `git log` a year from now. The title is the changelog line: Conventional Commits, lower case, no period (.agents/skills/implement-issue/SKILL.md). -->
 
 ## Done when
 
-- [ ] <each criterion from the issue, ticked, or left open with the reason>
+- [ ] <each criterion from the issue or request, ticked, or left open with the reason>
+
+## Walkthrough
+
+<!-- For non-trivial PRs: the 3–6 key files, data shapes, or decisions to read first so review stays fast. Delete if the diff is tiny. -->
 
 ## Needs a decision
 
@@ -23,6 +25,8 @@ Closes #
 <!-- Only when the title can't say everything the changelog must, such as what to do after upgrading: a commit override block (docs/releases.md#release-notes-beyond-the-title). Otherwise delete this section. -->
 
 ## Tooling
+
+<!-- Optional: delete if nothing noteworthy. Record check times, flaky tests, real lint bugs, or setup friction worth flagging (don't eagerly file issues for minor snags). -->
 
 - Check times (local and CI):
 - Flaky tests met:
