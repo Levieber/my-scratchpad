@@ -24,7 +24,8 @@ description: Plan, build, verify, walk through, and ship a change (from a GitHub
 4. **Review, walkthrough & PR.**
    - For non-trivial PRs, run `code-review` (and `simplify` if the diff feels busy), then walk through the diff and key files with the maintainer **before** opening or merging so they own the code.
    - Title: `<type>(<scope>): <lower case, no period>` (Conventional Commits — it becomes the changelog line; never bump `package.json`).
-   - Body (from `.github/PULL_REQUEST_TEMPLATE.md`): optional `Closes #<n>`, summary, `## Done when`, `## Walkthrough` (key files), `## Needs a decision` (`none` if empty), plus `## Risk` / `## Screenshots` / `## Release note` only when applicable. Link stacks bottom-first (`gh stack link <lower-pr> <this-pr>`).
+   - Body (from `.github/PULL_REQUEST_TEMPLATE.md`): optional `Closes #<n>`, summary, `## Done when`, `## Walkthrough` (key files), `## Needs a decision` (`none` if empty), plus `## Risk` / `## Screenshots` only when applicable. Link stacks bottom-first (`gh stack link <lower-pr> <this-pr>`).
+   - **Release note & release PR timing** (`docs/releases.md`): for breaking changes or anything requiring upgrade steps, add a `## Release note` section containing a `BEGIN_COMMIT_OVERRIDE` / `END_COMMIT_OVERRIDE` block with `BREAKING CHANGE: <what changes and what to do>`. Always state in `## Release note` whether this is a good point to merge the release PR once it lands (or why to hold off, e.g., waiting for the rest of a stack).
 
 5. **Merge & verify.**
    - Keep auto-merge **OFF** by default for non-trivial PRs. Use `gh pr merge --auto --squash` only for tiny chores, deps, or docs (never for risky changes, UI changes, `## A better way?`, or open `## Needs a decision`).
