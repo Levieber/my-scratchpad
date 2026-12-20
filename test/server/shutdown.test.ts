@@ -25,6 +25,75 @@ const exitCodeOf = (exit: Exit.Exit<unknown, unknown>) => {
   return codes;
 };
 
+const pickFreePort = async () => {
+  const probe = Bun.serve({ port: 0, fetch: () => new Response() });
+  const port = probe.port;
+  await probe.stop(true);
+  return port;
+};
+
+/** Wait until this child process logs its own bound address, so we never probe another test's port. */
+async function startServer(signal: "SIGTERM" | "SIGINT") {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const port = await pickFreePort();
+    const token = crypto.randomUUID();
+    const proc = Bun.spawn(["bun", "src/server.ts"], {
+      cwd: ROOT,
+      env: spawnEnv({
+        NODE_ENV: "production",
+        PAD_PORT: String(port),
+        PAD_DB: join(dir, `${signal}.db`),
+        PAD_TOKEN: token,
+      }),
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+
+    let output = "";
+    let markReady: (() => void) | undefined;
+    let isReady = false;
+    const ready = new Promise<void>((resolve) => {
+      markReady = resolve;
+    });
+    const drain = (stream: ReadableStream<Uint8Array>) =>
+      (async () => {
+        const reader = stream.getReader();
+        const decoder = new TextDecoder();
+        try {
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            output += decoder.decode(value, { stream: true });
+            if (!isReady && output.includes("scratchpad listening on")) {
+              isReady = true;
+              markReady?.();
+            }
+          }
+        } catch {
+          // Process exited or stream closed.
+        }
+      })();
+    const outDone = drain(proc.stdout);
+    const errDone = drain(proc.stderr);
+
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    const timer = new Promise<void>((resolve) => {
+      timeoutId = setTimeout(resolve, 10_000);
+    });
+    await Promise.race([ready, proc.exited, timer]);
+    clearTimeout(timeoutId);
+    if (isReady) return { proc, port, token };
+
+    if (proc.exitCode === null) proc.kill("SIGKILL");
+    await Promise.all([proc.exited, outDone, errDone]);
+    if (output.includes("EADDRINUSE") || output.includes("address already in use")) continue;
+    throw new Error(
+      `the server exited before listening (code ${proc.exitCode}): ${output.slice(0, 500)}`,
+    );
+  }
+  throw new Error("could not bind a free port after 5 attempts");
+}
+
 describe("exit code", () => {
   test("a signal's interrupt is a requested shutdown, not a crash", () => {
     expect(exitCodeOf(Exit.failCause(Cause.interrupt(1)))).toEqual([0]);
@@ -44,39 +113,14 @@ describe("exit code", () => {
   test.each(["SIGTERM", "SIGINT"] as const)(
     "the real server exits 0 on %s",
     async (signal) => {
-      // The config refuses port 0, so borrow a free one from the OS.
-      const probe = Bun.serve({ port: 0, fetch: () => new Response() });
-      const port = probe.port;
-      await probe.stop(true);
-      // A token of this run's own: in a parallel run, another test's server can be given the port
-      // just borrowed, and a signal sent on its answer would reach this one still loading, before
-      // runMain's handlers, and kill it as no handler would (exit 130).
-      const token = crypto.randomUUID();
-      const proc = Bun.spawn(["bun", "src/server.ts"], {
-        cwd: ROOT,
-        env: spawnEnv({
-          NODE_ENV: "production",
-          PAD_PORT: String(port),
-          PAD_DB: join(dir, `${signal}.db`),
-          PAD_TOKEN: token,
-        }),
-        stdout: "pipe",
-        stderr: "pipe",
-      });
+      const { proc, port, token } = await startServer(signal);
       const status = (headers: Record<string, string>) =>
         fetch(`http://127.0.0.1:${port}/api/notes?limit=1`, { headers }).then(
           (r) => r.status,
           () => 0,
         );
-      // Ours: it takes this token, and refuses a request without it.
-      const ours = async () =>
-        (await status({ authorization: `Bearer ${token}` })) === 200 && (await status({})) === 401;
-      const deadline = Date.now() + 10_000;
-      while (!(await ours())) {
-        if (proc.exitCode !== null) throw new Error("the server exited before it answered");
-        if (Date.now() > deadline) throw new Error("the server did not answer in time");
-        await Bun.sleep(25);
-      }
+      expect(await status({ authorization: `Bearer ${token}` })).toBe(200);
+      expect(await status({})).toBe(401);
       proc.kill(signal);
       expect(await proc.exited).toBe(0);
     },
