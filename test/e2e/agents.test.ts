@@ -221,11 +221,14 @@ describeE2E("agents", () => {
   });
 
   test("a session longer than is read at a time is there whole", async () => {
-    await Promise.all(
-      Array.from({ length: 505 }, (_, i) =>
-        app.call("POST", "/api/notes", { title: `Bulk ${i}`, body: "bulk" }, "jo"),
-      ),
-    );
+    // In batches: 505 connections opened at once overflow a listen backlog (macOS keeps 128),
+    // and the ones it drops are reset before the server sees them.
+    for (let start = 0; start < 505; start += 50)
+      await Promise.all(
+        Array.from({ length: Math.min(50, 505 - start) }, (_, i) =>
+          app.call("POST", "/api/notes", { title: `Bulk ${start + i}`, body: "bulk" }, "jo"),
+        ),
+      );
     for (const offset of [0, 500]) {
       const some = await app.call<ActivityEntry[]>(
         "GET",
