@@ -166,7 +166,7 @@ describeE2E("failed reads", () => {
   test("a server without a token warns in Settings instead of leaving devices out", async () => {
     const page = await app.open(1280, "/settings");
     const devices = page.getByRole("region", { name: "Signed-in devices" });
-    await devices.getByText("No access token is set").waitFor();
+    await devices.getByText("Authentication disabled").waitFor();
     await devices.getByText(/PAD_TOKEN/).waitFor();
   });
 });
