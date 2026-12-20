@@ -73,6 +73,7 @@ export function AccountSection() {
             <p className="text-caption text-muted-foreground">{t.settings.leaveExportHint}</p>
             <Button
               variant="outline"
+              className="self-start"
               disabled={!online || exporting}
               pending={exporting}
               onClick={() => exportNotes("", true, true)}
