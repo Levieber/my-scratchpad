@@ -5,7 +5,7 @@ description: Backup, rehearsal, revert plan and manual merge for my-scratchpad c
 
 # Risky change
 
-Changes that could lose notes, lock the owner out, or take the deploy down follow `implement-issue` plus these rules, and are always merged manually by the maintainer. Apply these rules **before** writing code and **before** opening the PR. Backup restore steps live in [docs/backups.md](../../../docs/backups.md).
+Changes that could lose notes, lock the owner out, or take the deploy down follow `ship-change` plus these rules, and are always merged manually by the maintainer. Apply these rules **before** writing code and **before** opening the PR. Backup restore steps live in [docs/backups.md](../../../docs/backups.md).
 
 ## What counts as a risky change
 

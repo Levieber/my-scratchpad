@@ -94,7 +94,7 @@ export function formatBody(failure: Failure, run: Run): string {
     "",
     "## Decisions",
     "",
-    "- No retry and no longer timeout (`.agents/skills/implement-issue/SKILL.md`).",
+    "- No retry and no longer timeout (`.agents/skills/ship-change/SKILL.md`).",
   ].join("\n");
 }
 

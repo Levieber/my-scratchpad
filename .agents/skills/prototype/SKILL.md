@@ -67,7 +67,7 @@ _(Everything under `src/web/components/dev/` is gated behind `NODE_ENV !== "prod
        ```
      - Place under `## Prototype`, starting with `"A sketch with sample data, not the final design."` followed by each image and an italic caption.
      - Do **not** leave temporary prototype files uncommitted/committed on `main`.
-   - **For an interactive draft PR awaiting design sign-off (`implement-issue`)**:
+   - **For an interactive draft PR awaiting design sign-off (`ship-change`)**:
      - You may keep the prototype committed on the feature branch while waiting for approval, linking `/_dev/prototypes/<slug>` and uploaded screenshots in the draft PR.
 
 7. **Clean up before shipping.**

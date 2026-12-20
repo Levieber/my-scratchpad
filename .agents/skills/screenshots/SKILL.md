@@ -73,7 +73,7 @@ bun scripts/screenshots.ts <scenario.ts> <out-dir>
 
 ## 5. Upload PR screenshots (`assets` branch)
 
-- Run only when the user asked for the PR/screenshots or under `implement-issue` / `create-issue` (this pushes to the orphan `assets` branch using git plumbing without touching your working tree or current branch; each upload replaces this folder while keeping other PRs' folders and pinning links to the commit SHA):
+- Run only when the user asked for the PR/screenshots or under `ship-change` / `create-issue` (this pushes to the orphan `assets` branch using git plumbing without touching your working tree or current branch; each upload replaces this folder while keeping other PRs' folders and pinning links to the commit SHA):
 
   ```sh
   bun run pr:assets <png>...                 # folder = current branch

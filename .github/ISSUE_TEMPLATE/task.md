@@ -18,4 +18,4 @@ labels: documentation
 
 ## Decisions
 
-<!-- What is settled, and what is left out (filed as its own issue, or not wanted). -->
+<!-- What is settled, and what is left out (link an existing issue if one tracks it; don't file speculative issues in advance). -->
