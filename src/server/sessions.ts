@@ -21,12 +21,17 @@ import {
   USERNAME_MIN,
 } from "@/shared/users";
 
-import { clientKey, dummyVerify, hashPassword, matchesSecret, verifyPassword } from "./auth";
+import {
+  clientKey,
+  dummyVerify,
+  hashOpaqueToken,
+  hashPassword,
+  matchesSecret,
+  verifyPassword,
+} from "./auth";
 import { json, noContent, readJson, refuse, routeId } from "./http";
 import type { resourceWith } from "./resource";
 import {
-  hashSession,
-  isBearer,
   mintSession,
   ownOrigin,
   sessionCookie,
@@ -80,7 +85,7 @@ export const readCredentials = (body: unknown) => {
 export const sessionRoutes = (
   resource: ReturnType<typeof resourceWith>,
   store: Store["Service"],
-  token: Redacted.Redacted | undefined,
+  auth: boolean,
   publicUrl: string | undefined,
   setupToken?: Redacted.Redacted,
 ) => {
@@ -89,8 +94,8 @@ export const sessionRoutes = (
   /** The session the request's cookie names, when it is live. */
   const current = Effect.gen(function* () {
     const value = sessionCookie(yield* request);
-    if (!token || !value) return undefined;
-    const found = yield* store.useSession(hashSession(value, token));
+    if (!auth || !value) return undefined;
+    const found = yield* store.useSession(hashOpaqueToken(value));
     return found._tag === "Some" ? found.value : undefined;
   });
 
@@ -140,10 +145,10 @@ export const sessionRoutes = (
         });
         const user = yield* sessionUserOf(owner.id);
         const response = json(user ?? owner, 201, { ...NO_STORE, location: "/api/session" });
-        if (!token) return response;
+        if (!auth) return response;
         const value = mintSession();
         yield* store.createSession(
-          hashSession(value, token),
+          hashOpaqueToken(value),
           (req.headers["user-agent"] ?? "").slice(0, 300),
           owner.id,
         );
@@ -164,10 +169,9 @@ export const sessionRoutes = (
         GET: Effect.gen(function* () {
           const req = yield* request;
           const sent = req.headers["authorization"];
-          // Asked with the token, or of a server that has none: signed in to nothing. As on every
-          // route, a request that sends Authorization is judged by it alone.
-          if (!token || sent !== undefined)
-            return yield* !token || isBearer(sent!, token)
+          // Asked with a bearer token, or of a server without auth: signed in to no session.
+          if (!auth || sent !== undefined)
+            return yield* !auth
               ? refuse("sessionNotFound", 404, "This request carries no session")
               : refuse("unauthorized", 401);
           const value = sessionCookie(req);
@@ -208,7 +212,7 @@ export const sessionRoutes = (
             return yield* refuse("tooManyRequests", 429, undefined, {
               "retry-after": String(retryAfter),
             });
-          if (!token) return noContent;
+          if (!auth) return noContent;
           const found = yield* store.userByUsername(username);
           const user = Option.getOrUndefined(found);
           if (!user?.password_hash) {
@@ -228,7 +232,7 @@ export const sessionRoutes = (
           yield* store.rateLimitReset(userKey);
           const value = mintSession();
           yield* store.createSession(
-            hashSession(value, token),
+            hashOpaqueToken(value),
             (req.headers["user-agent"] ?? "").slice(0, 300),
             user.id,
           );
@@ -238,7 +242,7 @@ export const sessionRoutes = (
           const req = yield* request;
           const value = sessionCookie(req);
           if (value && !ownOrigin(req, publicUrl)) return yield* refuse("forbidden", 403);
-          if (token && value) yield* store.endSession(hashSession(value, token));
+          if (auth && value) yield* store.endSession(hashOpaqueToken(value));
           return withoutSessionCookie(noContent, req, publicUrl);
         }),
       },
@@ -248,7 +252,7 @@ export const sessionRoutes = (
       GET: Effect.gen(function* () {
         const userStore = yield* UserStore;
         const id = (yield* current)?.id;
-        const rows = token ? yield* userStore.sessions : [];
+        const rows = auth ? yield* userStore.sessions : [];
         return json(
           rows.map((row) => describe(row, id)),
           200,

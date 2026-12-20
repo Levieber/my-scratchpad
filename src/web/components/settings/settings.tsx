@@ -6,6 +6,7 @@ import { DatesSection } from "@/web/components/settings/dates-section";
 import { DevicesSection } from "@/web/components/settings/devices-section";
 import { LanguageSection } from "@/web/components/settings/language-section";
 import { SettingsSection } from "@/web/components/settings/settings-section";
+import { TokensSection } from "@/web/components/settings/tokens-section";
 import { Page, PageHeader } from "@/web/components/shell/page";
 import { ThemeSwitcher } from "@/web/components/shell/theme-switcher";
 import { PageNav } from "@/web/components/workspace/page-nav";
@@ -41,6 +42,8 @@ export function Settings() {
       <DevicesSection />
 
       <AppsSection />
+
+      <TokensSection />
 
       <DataSection />
 

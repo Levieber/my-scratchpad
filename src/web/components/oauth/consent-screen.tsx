@@ -2,6 +2,7 @@ import { ConsentWriter } from "@/web/components/oauth/consent-writer";
 import { Button } from "@/web/components/shell/button";
 import { Loading } from "@/web/components/shell/loading";
 import { Notice } from "@/web/components/shell/notice";
+import { PermissionsList } from "@/web/components/shell/permissions";
 import { useConsent } from "@/web/hooks/consent.hook";
 import { useTitle } from "@/web/hooks/title.hook";
 import { t } from "@/web/lib/lang";
@@ -42,14 +43,7 @@ export function ConsentScreen() {
               {t.oauth.consentTitle(request.client_name)}
             </h1>
             <p className="text-sm text-muted-foreground">{t.oauth.consentIntro}</p>
-            <ul className="flex flex-col gap-1.5 text-sm">
-              {request.scopes.map((scope) => (
-                <li key={scope} className="flex gap-2">
-                  <span aria-hidden>•</span>
-                  <span>{t.oauth.scopes[scope] ?? scope}</span>
-                </li>
-              ))}
-            </ul>
+            <PermissionsList scopes={request.scopes} />
             <ConsentWriter request={request} writer={writer} onChange={setWriter} />
             <p className="text-xs text-muted-foreground wrap-break-word">
               {t.oauth.sendsBackTo(hostOf(request.redirect_uri))}

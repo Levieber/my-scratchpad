@@ -44,6 +44,7 @@ import type { TotalsAnswer } from "@/shared/formula";
 import type { AGENT_CLIENTS } from "@/shared/oauth";
 import type { PropertyUse } from "@/shared/properties";
 import type { Edit } from "@/shared/replace";
+import type { CreatedToken, CreateTokenInput, TokenSummary } from "@/shared/tokens";
 import type { Trash } from "@/shared/trash";
 import { ifMatchHeader } from "@/shared/versions";
 
@@ -437,6 +438,10 @@ const make = Effect.fnUntraced(function* ({
     health: () => req<Health>("GET", "/api/health"),
     /** Who the sign-in in use writes as, as the person approved it. */
     grant: () => req<{ author: string }>("GET", "/api/oauth/grant"),
+    /** Personal access tokens belonging to the signed-in user. */
+    tokens: () => req<TokenSummary[]>("GET", "/api/tokens"),
+    createToken: (input: CreateTokenInput) => req<CreatedToken>("POST", "/api/tokens", input),
+    revokeToken: (id: string) => req<void>("DELETE", `/api/tokens/${encodeURIComponent(id)}`),
     /** The scheduled backups, newest first; `enabled` is false for a server with no bucket. */
     backups: () => req<{ enabled: boolean; backups: Backup[] }>("GET", "/api/backups"),
     /** A note's history, newest first. */

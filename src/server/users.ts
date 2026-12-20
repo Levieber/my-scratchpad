@@ -6,7 +6,6 @@ import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as Option from "effect/Option";
-import type * as Redacted from "effect/Redacted";
 
 import { type Store, UserStore } from "@/server/storage/store";
 import { isObject } from "@/shared/layouts";
@@ -16,7 +15,7 @@ import { type CreatedInvite, INVITE_DAYS, type InvitePreview } from "@/shared/us
 import { clientKey, hashOpaqueToken, hashPassword, mintOpaqueToken } from "./auth";
 import { json, noContent, readJson, refuse, routeId } from "./http";
 import type { resourceWith } from "./resource";
-import { hashSession, mintSession, ownOrigin, withSessionCookie } from "./session";
+import { mintSession, ownOrigin, withSessionCookie } from "./session";
 import { readCredentials } from "./sessions";
 
 const NO_STORE = { "cache-control": "no-store" };
@@ -26,7 +25,7 @@ const FIFTEEN_MINUTES = 15 * 60 * 1000;
 export const userRoutes = (
   resource: ReturnType<typeof resourceWith>,
   store: Store["Service"],
-  token: Redacted.Redacted | undefined,
+  auth: boolean,
   publicUrl: string | undefined,
 ) => {
   const request = HttpServerRequest.HttpServerRequest;
@@ -147,10 +146,10 @@ export const userRoutes = (
             201,
             { ...NO_STORE, location: "/api/session" },
           );
-          if (!token) return response;
+          if (!auth) return response;
           const sessionValue = mintSession();
           yield* store.createSession(
-            hashSession(sessionValue, token),
+            hashOpaqueToken(sessionValue),
             (req.headers["user-agent"] ?? "").slice(0, 300),
             created.id,
           );

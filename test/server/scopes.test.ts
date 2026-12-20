@@ -7,11 +7,9 @@ import { Glob } from "bun";
 import * as Effect from "effect/Effect";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
-import * as Redacted from "effect/Redacted";
 
 import type { HttpError } from "@/server/http";
 import { ANONYMOUS, type Credential, missingScope, resourceWith, runAs } from "@/server/resource";
-import { isBearer } from "@/server/session";
 import { type Scope, SCOPES } from "@/shared/scopes";
 
 const TOKEN = "s3cret-token-for-tests";
@@ -49,7 +47,7 @@ describe("every route declares its scope", () => {
   });
 
   test("a method with no scope is refused when the route is made", () => {
-    const resource = resourceWith(undefined, {} as never);
+    const resource = resourceWith(false, {} as never);
     expect(() =>
       resource("/x", { GET: "notes:read:self" }, { GET: {} as never, POST: {} as never }),
     ).toThrow("POST /x declares no scope");
@@ -121,17 +119,6 @@ describe("the anonymous principal", () => {
     expect(missingScope(ANONYMOUS, "session:create:public")).toBeUndefined();
     for (const scope of SCOPES.filter((s) => !s.endsWith(":public")))
       expect(missingScope(ANONYMOUS, scope)).toBe(scope);
-  });
-});
-
-describe("the bearer token", () => {
-  const token = Redacted.make(TOKEN);
-  test("is compared as a whole", () => {
-    expect(isBearer(`Bearer ${TOKEN}`, token)).toBe(true);
-    expect(isBearer(`Bearer ${TOKEN}x`, token)).toBe(false);
-    expect(isBearer(`Bearer ${TOKEN.slice(1)}`, token)).toBe(false);
-    expect(isBearer(TOKEN, token)).toBe(false);
-    expect(isBearer("", token)).toBe(false);
   });
 });
 

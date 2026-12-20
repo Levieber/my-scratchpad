@@ -27,6 +27,7 @@ import type {
   RecurringTargetMissing,
   SessionNotFound,
   GrantNotFound,
+  TokenNotFound,
   InviteNotFound,
   InviteExpired,
   UsernameTaken,
@@ -81,6 +82,7 @@ export type Failure =
   | ShareNotFound
   | SessionNotFound
   | GrantNotFound
+  | TokenNotFound
   | InviteNotFound
   | InviteExpired
   | UsernameTaken

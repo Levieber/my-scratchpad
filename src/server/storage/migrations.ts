@@ -376,6 +376,28 @@ export const MIGRATIONS: Migration[] = [
        WHERE id = 'admin'`,
     ],
   },
+  {
+    id: "0023.personal_tokens",
+    statements: [
+      `CREATE TABLE personal_tokens (
+         id TEXT PRIMARY KEY,
+         owner_id TEXT NOT NULL REFERENCES users(id),
+         name TEXT NOT NULL,
+         token_hash TEXT NOT NULL UNIQUE,
+         scopes TEXT NOT NULL,
+         author TEXT,
+         caller TEXT,
+         allowed_clients TEXT NOT NULL DEFAULT '[]',
+         expires_at TEXT,
+         created_at TEXT NOT NULL,
+         last_used_at TEXT
+       )`,
+      "CREATE INDEX personal_tokens_owner ON personal_tokens(owner_id, created_at DESC, id)",
+      `UPDATE roles
+       SET scopes = json_insert(scopes, '$[#]', 'tokens:manage:self')
+       WHERE id IN ('admin', 'member')`,
+    ],
+  },
 ];
 
 /**

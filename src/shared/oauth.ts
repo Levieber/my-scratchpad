@@ -62,7 +62,8 @@ export const GRANTABLE_SCOPES: readonly Scope[] = SCOPES.filter(
     !scope.endsWith(":public") &&
     scope !== "sessions:manage:self" &&
     scope !== "grants:manage:self" &&
-    scope !== "oauth:approve:self",
+    scope !== "oauth:approve:self" &&
+    scope !== "tokens:manage:self",
 );
 
 /**

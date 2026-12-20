@@ -1,9 +1,9 @@
 import type { ConnectedApp } from "@/shared/oauth";
 import { SettingsSection } from "@/web/components/settings/settings-section";
-import { Badge } from "@/web/components/shell/badge";
 import { Button } from "@/web/components/shell/button";
 import { Loading } from "@/web/components/shell/loading";
 import { Notice } from "@/web/components/shell/notice";
+import { PermissionsButton } from "@/web/components/shell/permissions";
 import { useGrants } from "@/web/hooks/grants.hook";
 import { useOnline } from "@/web/hooks/online.hook";
 import { appOrigin } from "@/web/lib/app-origin";
@@ -45,7 +45,11 @@ export function AppsSection() {
             <span className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
               <span className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                 <span className="min-w-0 wrap-break-word">{app.name}</span>
-                <Badge variant="secondary">{t.settings.appScopes(app.scopes.length)}</Badge>
+                <PermissionsButton
+                  name={app.name}
+                  scopes={app.scopes}
+                  label={t.settings.appScopes(app.scopes.length)}
+                />
               </span>
               <span className="text-xs text-muted-foreground">
                 {app.as_human ? t.settings.appWritesAsYou : t.settings.appWritesAsApp(app.author)}

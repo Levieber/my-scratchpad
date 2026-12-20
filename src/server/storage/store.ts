@@ -19,6 +19,7 @@ import { findSharedNote, makeShares } from "./shares";
 import { makeSpaces } from "./spaces";
 import { sqlite } from "./sqlite";
 import { makeTemplates } from "./templates";
+import { makeTokens } from "./tokens";
 import { makeTransfer } from "./transfer";
 import { makeTrash } from "./trash";
 import { makeUsers } from "./users";
@@ -30,6 +31,7 @@ const makeForUser = (
   users: ReturnType<typeof makeUsers>,
   sessions: ReturnType<typeof makeSessions>,
   oauth: ReturnType<typeof makeOAuth>,
+  tokens: ReturnType<typeof makeTokens>,
 ) => {
   const touch = () => users.bumpVersion(userId);
   const activity = makeActivity(sql, userId, touch);
@@ -58,6 +60,8 @@ const makeForUser = (
     revokeSession: (id: string) => sessions.revokeSessionFor(userId, id),
     grants: oauth.grantsFor(userId),
     revokeGrant: (id: string) => oauth.revokeGrantFor(userId, id),
+    tokens: tokens.tokensFor(userId),
+    revokeToken: (id: string) => tokens.revokeTokenFor(userId, id),
     version: users.userVersion(userId),
   };
 };
@@ -72,12 +76,13 @@ const make = Effect.gen(function* () {
   const rateLimits = makeRateLimits(sql);
   const sessions = makeSessions(sql);
   const oauth = makeOAuth(sql);
+  const tokens = makeTokens(sql);
   const cache = new Map<string, UserStoreShape>();
 
   const forUser = (userId: string): UserStoreShape => {
     const existing = cache.get(userId);
     if (existing) return existing;
-    const scoped = makeForUser(sql, userId, users, sessions, oauth);
+    const scoped = makeForUser(sql, userId, users, sessions, oauth, tokens);
     cache.set(userId, scoped);
     return scoped;
   };
@@ -97,6 +102,8 @@ const make = Effect.gen(function* () {
     rotateRefresh: oauth.rotateRefresh,
     useAccessToken: oauth.useAccessToken,
     revokeByToken: oauth.revokeByToken,
+    createToken: tokens.createToken,
+    usePersonalToken: tokens.usePersonalToken,
     sharedNote: (token: string) => findSharedNote(sql, token),
     forUser,
 

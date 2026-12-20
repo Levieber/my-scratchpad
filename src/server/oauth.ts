@@ -13,7 +13,6 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
-import * as Redacted from "effect/Redacted";
 
 import { type Store, UserStore } from "@/server/storage/store";
 import { normalizeAuthor, normalizeName } from "@/shared/author";
@@ -33,9 +32,9 @@ import {
 } from "@/shared/oauth";
 import { intersectScopes } from "@/shared/scopes";
 
+import { hashOpaqueToken } from "./auth";
 import { json, noContent, readJson, refuse, routeId } from "./http";
 import type { resourceWith } from "./resource";
-import { hashSession } from "./session";
 
 // RFC 7636: 43 to 128 unreserved characters, for the verifier and (base64url of a SHA-256) the
 // challenge alike.
@@ -144,14 +143,14 @@ const chosenAuthor = (fields: URLSearchParams, suggested: string) => {
 export const oauthRoutes = (
   resource: ReturnType<typeof resourceWith>,
   store: Store["Service"],
-  token: Redacted.Redacted | undefined,
+  auth: boolean,
   publicUrl: string | undefined,
   redirects: readonly string[],
 ) => {
-  // Apps sign in with a person who proved who they are: a server with no token has no one to ask.
-  if (!token) return [];
+  // Apps sign in with a person who proved who they are: a server without auth has no one to ask.
+  if (!auth) return [];
   const request = HttpServerRequest.HttpServerRequest;
-  const hashed = (value: string) => hashSession(value, token);
+  const hashed = hashOpaqueToken;
   const issuer = Effect.map(request, (req) => publicUrl ?? new URL(req.originalUrl).origin);
 
   const metadata = Effect.gen(function* () {

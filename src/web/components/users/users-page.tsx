@@ -10,12 +10,14 @@ import { ListMessage } from "@/web/components/shell/list-message";
 import { Loading } from "@/web/components/shell/loading";
 import { Notice } from "@/web/components/shell/notice";
 import { Page, PageHeader } from "@/web/components/shell/page";
+import { PermissionsButton } from "@/web/components/shell/permissions";
 import { SectionLabel } from "@/web/components/shell/section-label";
 import { InvitesSection } from "@/web/components/users/invites-section";
+import { RolesSection } from "@/web/components/users/roles-section";
 import { PageNav } from "@/web/components/workspace/page-nav";
 import { useOnline } from "@/web/hooks/online.hook";
 import { useSessionUser } from "@/web/hooks/session-user.hook";
-import { useRemoveUser, useUsersDirectory } from "@/web/hooks/users.hook";
+import { useRemoveUser, useRoles, useUsersDirectory } from "@/web/hooks/users.hook";
 import { t } from "@/web/lib/lang";
 import { dateTime } from "@/web/lib/listing";
 
@@ -28,6 +30,8 @@ export function UsersPage() {
   const { user: me, canReadUsers, canRemoveUsers, canManageInvites } = useSessionUser();
   const online = useOnline();
   const usersQuery = useUsersDirectory(canReadUsers);
+  const rolesQuery = useRoles(canManageInvites);
+  const rolesById = new Map((rolesQuery.data ?? []).map((r) => [r.id, r]));
   const { remove, busy: removing, error: removeError, removedName } = useRemoveUser();
   const [target, setTarget] = useState<UserSummary | null>(null);
   const [purge, setPurge] = useState(false);
@@ -55,6 +59,7 @@ export function UsersPage() {
                     me !== null &&
                     me.id !== member.id &&
                     outranks(me.role_position, member.role_position);
+                  const roleScopes = rolesById.get(member.role_id)?.scopes;
                   return (
                     <li
                       key={member.id}
@@ -63,7 +68,16 @@ export function UsersPage() {
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                           <span className="truncate">{member.name}</span>
-                          <Badge variant="outline">{member.role_name}</Badge>
+                          {roleScopes ? (
+                            <PermissionsButton
+                              name={`${member.name} (${member.role_name})`}
+                              scopes={roleScopes}
+                              label={member.role_name}
+                              variant="outline"
+                            />
+                          ) : (
+                            <Badge variant="outline">{member.role_name}</Badge>
+                          )}
                           {me?.id === member.id && <Badge variant="secondary">{t.users.you}</Badge>}
                         </span>
                         <span className="text-xs text-muted-foreground">
@@ -93,6 +107,8 @@ export function UsersPage() {
         )}
 
         {canManageInvites && <InvitesSection me={me} />}
+
+        {canManageInvites && <RolesSection roles={rolesQuery.data ?? []} />}
       </div>
 
       <ConfirmDialog
