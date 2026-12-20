@@ -263,6 +263,8 @@ export const resourceWith = (
         InviteExpired: () => Effect.succeed(errorJson("inviteExpired", 410)),
         UsernameTaken: () => Effect.succeed(errorJson("usernameTaken", 409)),
         SetupClosed: () => Effect.succeed(errorJson("setupClosed", 409)),
+        UserNotFound: () => Effect.succeed(errorJson("userNotFound", 404)),
+        LastAdmin: () => Effect.succeed(errorJson("lastAdmin", 409)),
         // The driver's error is the diagnosis (a locked, missing or corrupt file), so it is logged.
         DatabaseUnavailable: (e) =>
           Effect.as(

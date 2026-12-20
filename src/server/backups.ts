@@ -150,12 +150,43 @@ export const prune = (bucket: Bucket) =>
   });
 
 /**
+ * Deletes every per-user backup belonging to `userId` (`backups/pad-<user_id>-<ts>.json.gz`),
+ * never touching legacy root backups or any other user's backups.
+ */
+export const deleteUserBackups = (bucket: Bucket, userId: string) =>
+  Effect.gen(function* () {
+    const objects = yield* call(() => bucket.list(PREFIX));
+    const mine = objects.filter(
+      ({ key }) => parseBackupKey(key.slice(PREFIX.length))?.group === userId,
+    );
+    for (const obj of mine) yield* call(() => bucket.remove(obj.key));
+    return mine.length;
+  });
+
+/** Drains queued backup deletions for removed/purged users so transient bucket failures retry. */
+export const drainBackupDeletions = (store: Store["Service"], bucket: Bucket) =>
+  Effect.gen(function* () {
+    const pending = yield* store.pendingBackupDeletions;
+    let removed = 0;
+    for (const userId of pending) {
+      removed += yield* deleteUserBackups(bucket, userId);
+      yield* store.clearBackupDeletion(userId);
+    }
+    return removed;
+  });
+
+/**
  * Takes a backup whenever the newest is `BACKUP_EVERY` old, at start too, then prunes; forever.
  * Timed from the bucket rather than from the start, so redeploys neither skip nor pile them up. A
  * failure is logged and tried again in a while: the server goes on serving either way.
  */
 export const backupLoop = (store: Store["Service"], bucket: Bucket) =>
   Effect.gen(function* () {
+    const deleted = yield* drainBackupDeletions(store, bucket);
+    if (deleted > 0)
+      yield* Effect.log("departed user backups deleted").pipe(
+        Effect.annotateLogs({ objects: deleted }),
+      );
     const [newest] = yield* listBackups(bucket);
     const now = yield* Clock.currentTimeMillis;
     const due = newest ? Date.parse(newest.taken_at) + BACKUP_EVERY : now;

@@ -21,6 +21,8 @@ const errors: Dictionary["errors"] = {
   inviteExpired: "Este link de convite expirou ou já foi usado",
   usernameTaken: "Esse nome de usuário já está em uso",
   setupClosed: "A configuração inicial já foi concluída",
+  userNotFound: "Usuário não encontrado",
+  lastAdmin: "Não é possível remover o último administrador ativo",
   tooManyRequests: "Muitas tentativas; tente novamente mais tarde",
   invalidAuthorization:
     "O pedido de acesso do app não é válido (a mensagem diz o que há de errado)",

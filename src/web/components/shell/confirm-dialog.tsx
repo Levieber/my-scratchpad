@@ -20,6 +20,7 @@ export type ConfirmDialogProps = {
   confirmLabel: string;
   cancelLabel?: string | undefined;
   destructive?: boolean | undefined;
+  children?: ReactNode;
   onConfirm: () => void;
 };
 
@@ -32,6 +33,7 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel = t.common.cancel,
   destructive = false,
+  children,
   onConfirm,
 }: ConfirmDialogProps) {
   return (
@@ -41,6 +43,7 @@ export function ConfirmDialog({
           <AlertDialogTitle className="wrap-anywhere">{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {children}
         <AlertDialogFooter>
           <AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
           <AlertDialogAction

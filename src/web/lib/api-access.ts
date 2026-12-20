@@ -29,6 +29,9 @@ export const accessApi = (req: Send) => ({
   sessions: () => req<Session[]>("GET", "/api/sessions"),
   revokeSession: (id: string) => req<void>("DELETE", `/api/sessions/${id}`),
   users: () => req<UserSummary[]>("GET", "/api/users"),
+  removeUser: (id: string, purge = false) =>
+    req<void>("DELETE", `/api/users/${encodeURIComponent(id)}${purge ? "?purge=true" : ""}`),
+  leaveAccount: (purge = false) => req<void>("DELETE", `/api/account${purge ? "?purge=true" : ""}`),
   roles: () => req<RoleSummary[]>("GET", "/api/roles"),
   invites: () => req<InviteSummary[]>("GET", "/api/invites"),
   createInvite: (role_id: string) => req<CreatedInvite>("POST", "/api/invites", { role_id }),
