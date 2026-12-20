@@ -18,6 +18,10 @@ import { mcpRoutes } from "@/mcp/http";
 import type { Bucket } from "@/server/backups";
 import { serverLayer } from "@/server/serve";
 import { Store } from "@/server/storage/store";
+import { DEFAULT_OWNER_ID } from "@/server/storage/users";
+
+/** The initial owner's scoped store, for tests exercising storage directly. */
+export const ownerStore = Effect.map(Store, (s) => s.forUser(DEFAULT_OWNER_ID));
 
 /** The repository root, for tests that run the real `pad` or the MCP server from source. */
 export const ROOT = join(import.meta.dir, "..");

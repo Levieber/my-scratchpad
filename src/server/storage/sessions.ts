@@ -17,12 +17,13 @@ const TOUCH_AFTER = 60 * 60 * 1000;
 
 export type SessionRow = {
   id: string;
+  owner_id: string;
   user_agent: string;
   created_at: string;
   last_used_at: string;
 };
 
-const COLUMNS = "id, user_agent, created_at, last_used_at";
+const COLUMNS = "id, owner_id, user_agent, created_at, last_used_at";
 
 const ago = (ms: number) =>
   Effect.map(Clock.currentTimeMillis, (now) => new Date(now - ms).toISOString());
@@ -33,13 +34,14 @@ export const makeSessions = (sql: SqlClient.SqlClient) => {
 
   return {
     /** Also forgets the sessions that have ended, so they don't pile up. */
-    createSession: (tokenHash: string, userAgent: string) =>
+    createSession: (tokenHash: string, userAgent: string, ownerId: string) =>
       run(
         Effect.gen(function* () {
           yield* sql`DELETE FROM sessions WHERE last_used_at <= ${yield* ended}`;
           const now = yield* nowIso;
           yield* sql`INSERT INTO sessions ${sql.insert({
             id: newId(),
+            owner_id: ownerId,
             token_hash: tokenHash,
             user_agent: userAgent,
             created_at: now,
@@ -67,21 +69,23 @@ export const makeSessions = (sql: SqlClient.SqlClient) => {
         }),
       ),
 
-    /** Every live session, the last used first. */
-    sessions: run(
-      Effect.flatMap(
-        ended,
-        (before) =>
-          sql<SessionRow>`SELECT ${sql.literal(COLUMNS)} FROM sessions
-                        WHERE last_used_at > ${before} ORDER BY last_used_at DESC, id`,
+    /** Every live session of `ownerId`, the last used first. */
+    sessionsFor: (ownerId: string) =>
+      run(
+        Effect.flatMap(
+          ended,
+          (before) =>
+            sql<SessionRow>`SELECT ${sql.literal(COLUMNS)} FROM sessions
+                          WHERE owner_id = ${ownerId} AND last_used_at > ${before}
+                          ORDER BY last_used_at DESC, id`,
+        ),
       ),
-    ),
 
-    revokeSession: (id: string) =>
+    revokeSessionFor: (ownerId: string, id: string) =>
       run(
         Effect.gen(function* () {
           const removed = yield* sql`DELETE FROM sessions
-            WHERE id = ${id} AND last_used_at > ${yield* ended} RETURNING id`;
+            WHERE owner_id = ${ownerId} AND id = ${id} AND last_used_at > ${yield* ended} RETURNING id`;
           return removed.length ? undefined : yield* new SessionNotFound();
         }),
       ),

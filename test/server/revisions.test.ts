@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { testStore } from "@test/support";
+import { ownerStore, testStore } from "@test/support";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import { REVISION_WINDOW_MS } from "@/server/storage/revisions";
-import { Store } from "@/server/storage/store";
+import type { UserStoreShape } from "@/server/storage/store";
 
 let fixture: Awaited<ReturnType<typeof testStore>> | undefined;
 
@@ -14,8 +14,8 @@ let fixture: Awaited<ReturnType<typeof testStore>> | undefined;
 async function clockedStore() {
   fixture = await testStore();
   const { run, advance } = fixture;
-  const store = <A, E>(f: (store: Store["Service"]) => Effect.Effect<A, E>) =>
-    run(Effect.flatMap(Store, f));
+  const store = <A, E>(f: (store: UserStoreShape) => Effect.Effect<A, E>) =>
+    run(Effect.flatMap(ownerStore, f));
   return { store, advance };
 }
 

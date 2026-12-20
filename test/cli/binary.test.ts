@@ -7,11 +7,17 @@ import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { gitHead } from "@scripts/builds";
 import { buildTarget, finished } from "@test/cli/support";
-import { memoryBucket, ROOT, spawnEnv, type TestServer, testServer } from "@test/support";
+import {
+  memoryBucket,
+  ownerStore,
+  ROOT,
+  spawnEnv,
+  type TestServer,
+  testServer,
+} from "@test/support";
 import * as Effect from "effect/Effect";
 
 import { backupName, PREFIX } from "@/server/backups";
-import { Store } from "@/server/storage/store";
 import type { ActivitySession } from "@/shared/activity";
 import { shortCommit } from "@/shared/build";
 import type { Note } from "@/shared/domain";
@@ -30,9 +36,7 @@ beforeAll(async () => {
     buildTarget("services", join(dir, "pad-services")),
   ]);
   server = await testServer();
-  await server.run(
-    Effect.flatMap(Effect.service(Store), (s) => s.create({ title: "Binary note" })),
-  );
+  await server.run(Effect.flatMap(ownerStore, (s) => s.create({ title: "Binary note" })));
 }, 60_000);
 
 const upAt = async (url: string) => {

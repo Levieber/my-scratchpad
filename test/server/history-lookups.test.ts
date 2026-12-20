@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import * as Effect from "effect/Effect";
 
 import { historyLoader } from "@/server/history-lookups";
-import type { Store } from "@/server/storage/store";
+import type { UserStoreShape } from "@/server/storage/store";
 
 /** A store that only says what it was asked. */
 const recording = () => {
@@ -15,7 +15,7 @@ const recording = () => {
         return new Map();
       }),
     pagesNamed: () => Effect.succeed({ byId: null, byTitle: [{ id: "rent", title: "Rent" }] }),
-  } as unknown as Store["Service"];
+  } as unknown as UserStoreShape;
   return { asked, store };
 };
 const options = { host: null, onlyShared: false, timeZone: "UTC" };

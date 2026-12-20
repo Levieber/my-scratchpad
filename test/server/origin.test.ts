@@ -3,11 +3,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 
-import { testServer, type TestServer } from "@test/support";
+import { ownerStore, testServer, type TestServer } from "@test/support";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import { Store } from "@/server/storage/store";
+import type { UserStoreShape } from "@/server/storage/store";
 import type { ActivityEntry } from "@/shared/activity";
 import type { Note, Revision } from "@/shared/domain";
 
@@ -478,8 +478,8 @@ describe("the archive", () => {
     const archive = { format: "pad-export", version: 2, notes: [note], activity: [entry] };
     await fresh(async (url, other) => {
       await post(url, "/api/import", archive);
-      const store = <A, E>(f: (s: Store["Service"]) => Effect.Effect<A, E>) =>
-        other.run(Effect.flatMap(Store, f));
+      const store = <A, E>(f: (s: UserStoreShape) => Effect.Effect<A, E>) =>
+        other.run(Effect.flatMap(ownerStore, f));
       const none = { client: null, caller: null };
       expect(await store((s) => s.get(note.id))).toMatchObject(none);
       expect((await store((s) => s.revisions(note.id)))[0]).toMatchObject(none);

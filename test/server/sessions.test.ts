@@ -8,6 +8,7 @@ import { testServer, testStore, type TestServer } from "@test/support";
 import * as Effect from "effect/Effect";
 
 import { Store } from "@/server/storage/store";
+import { DEFAULT_OWNER_ID } from "@/server/storage/users";
 
 const TOKEN = "s3cret-token-for-tests";
 let server: TestServer;
@@ -226,7 +227,7 @@ describe("expiry", () => {
     const make = <A>(f: (s: Store["Service"]) => Effect.Effect<A>) =>
       store.run(Effect.flatMap(Store, f));
     const day = 86_400_000;
-    await make((s) => s.createSession("hash", "agent"));
+    await make((s) => s.createSession("hash", "agent", DEFAULT_OWNER_ID));
     await store.advance(29 * day);
     expect(await make((s) => s.useSession("hash"))).toMatchObject({ _tag: "Some" });
     await store.advance(29 * day);

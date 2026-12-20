@@ -7,7 +7,7 @@ import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
 import type { ShareRow } from "@/server/storage/shares";
-import type { Store } from "@/server/storage/store";
+import type { Store, UserStoreShape } from "@/server/storage/store";
 import {
   type PadChartData,
   type PadHistoryData,
@@ -56,7 +56,7 @@ import { propertyHistory } from "./property-history";
 import { withoutComponents, withPlaceholders } from "./shared-body";
 import { totalsFor } from "./totals";
 
-type Shares = Store["Service"];
+type Shares = UserStoreShape;
 
 /** A stored share with its note's address: on `origin`, the server's public one or the request's. */
 export const shareOf = (row: ShareRow, origin: string): Share => {
@@ -396,9 +396,13 @@ export const sharePreview = (store: Shares, id: string, origin: string, timeZone
  * totals, and the links that name a shared note. The rest stay out: a visitor learns nothing of a
  * note nobody shared, not even that it is there.
  */
-export const sharedNote = (store: Shares, token: string, timeZone: string) =>
+export const sharedNote = (store: Store["Service"], token: string, timeZone: string) =>
+  Effect.flatMap(store.sharedNote(token), ({ note, ownerId }) =>
+    sharedIn(store.forUser(ownerId), note, timeZone),
+  );
+
+const sharedIn = (store: Shares, note: Note, timeZone: string) =>
   Effect.gen(function* () {
-    const note = yield* store.sharedNote(token);
     // Each leaf component gets a ref in document order; a row is a placeholder of its items' refs.
     const leaves: { ref: number; component: ShowingComponent }[] = [];
     const leaf = (component: ShowingComponent): number => {
