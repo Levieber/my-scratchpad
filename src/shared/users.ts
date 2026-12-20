@@ -1,4 +1,5 @@
 // Shared user, role, invite, and auth DTOs and validation rules.
+import type { Scope } from "./scopes";
 
 export const USERNAME_MIN = 3;
 export const USERNAME_MAX = 32;
@@ -18,6 +19,17 @@ export const isValidUsername = (value: string) =>
 export const isValidPassword = (value: string) =>
   value.length >= PASSWORD_MIN && value.length <= PASSWORD_MAX;
 
+export type AuthStatus = {
+  needs_setup: boolean;
+};
+
+export type RoleSummary = {
+  id: string;
+  name: string;
+  position: number;
+  scopes: Scope[];
+};
+
 export type UserSummary = {
   id: string;
   name: string;
@@ -26,6 +38,10 @@ export type UserSummary = {
   role_name: string;
   role_position: number;
   created_at: string;
+};
+
+export type SessionUser = UserSummary & {
+  scopes: Scope[];
 };
 
 export type InviteStatus = "valid" | "used" | "expired";

@@ -1,6 +1,6 @@
 // Whether this browser is signed in, as far as the app knows: what needs a session isn't asked
 // for while it isn't, so a signed-out page sends nothing to be refused and doesn't poll.
-import { shareTokenOf } from "@/shared/pages";
+import { inviteTokenOf, shareTokenOf } from "@/shared/pages";
 import { Unauthorized } from "@/web/lib/api-error";
 import { authHint, clearMarker, marker } from "@/web/lib/auth-hint";
 import { forgetCached } from "@/web/lib/offline-cache";
@@ -69,7 +69,7 @@ export const gate = new SessionGate((open) => {
 export function startAuth() {
   // A shared note's page is a visitor's: the layouts it borrows from the app ask for nothing that
   // takes a session, and the owner's cache is left alone when they read their own link.
-  if (shareTokenOf(location.pathname) !== null) return;
+  if (shareTokenOf(location.pathname) !== null || inviteTokenOf(location.pathname) !== null) return;
   // A page that says nothing is taken for one that asks for a token.
   if (authHint() !== "none" && marker() === undefined) {
     gate.signedOut();
@@ -80,9 +80,11 @@ export function startAuth() {
 }
 
 // What anyone may ask: these go whether or not this browser is signed in.
-const OPEN_TO_ALL = new Set(["/api/session", "/api/health"]);
+const OPEN_TO_ALL = new Set(["/api/session", "/api/health", "/api/auth/status", "/api/auth/setup"]);
+const isOpenInvite = (path: string) =>
+  path.startsWith("/api/invites/preview/") || /^\/api\/invites\/[^/]+\/accept$/.test(path);
 
 export const throughGate = <T extends { status: number }>(
   path: string,
   request: () => Promise<T>,
-) => (OPEN_TO_ALL.has(path) ? request() : gate.send(request));
+) => (OPEN_TO_ALL.has(path) || isOpenInvite(path) ? request() : gate.send(request));

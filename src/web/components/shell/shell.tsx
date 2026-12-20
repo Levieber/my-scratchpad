@@ -28,6 +28,9 @@ const SharesPage = lazy(() =>
 const TrashPage = lazy(() =>
   import("@/web/components/trash/trash-page").then((m) => ({ default: m.TrashPage })),
 );
+const UsersPage = lazy(() =>
+  import("@/web/components/users/users-page").then((m) => ({ default: m.UsersPage })),
+);
 
 /**
  * What the notes page shows. A note being fetched keeps the screen that is up, busy, if there is
@@ -75,6 +78,10 @@ export function Shell() {
         ) : page === "trash" ? (
           <Suspense fallback={<PageLoading />}>
             <TrashPage />
+          </Suspense>
+        ) : page === "users" ? (
+          <Suspense fallback={<PageLoading />}>
+            <UsersPage />
           </Suspense>
         ) : page === "settings" ? (
           <Suspense fallback={<PageLoading />}>
