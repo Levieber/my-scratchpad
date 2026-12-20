@@ -17,8 +17,9 @@ export const signInScreen = (page: Page) =>
   page.getByRole("form", { name: "Sign in to Scratchpad" });
 
 /** Fills in and sends the sign-in screen's form. */
-export async function signIn(page: Page, token: string) {
-  await signInScreen(page).getByLabel("Access token").fill(token);
+export async function signIn(page: Page, password: string, username = "owner") {
+  await signInScreen(page).getByLabel("Username").fill(username);
+  await signInScreen(page).getByLabel("Password").fill(password);
   await signInScreen(page).getByRole("button", { name: "Sign in" }).click();
 }
 

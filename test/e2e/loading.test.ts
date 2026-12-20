@@ -12,6 +12,7 @@ import {
   test,
   useApp,
 } from "@test/e2e/support";
+import { TEST_OWNER } from "@test/support";
 import type { BrowserContext, Locator, Page, Route } from "playwright-core";
 
 const TOKEN = "correct-horse-battery-staple";
@@ -339,7 +340,7 @@ describeE2E("loading", () => {
 describeE2E("loading after signing in", () => {
   const app = useApp({ token: TOKEN });
   const signedIn = async (page: Page) => {
-    await signIn(page, TOKEN);
+    await signIn(page, TEST_OWNER.password);
     await signInScreen(page).waitFor({ state: "detached" });
   };
 

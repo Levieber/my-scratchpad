@@ -7,39 +7,60 @@ import { Notice } from "@/web/components/shell/notice";
 import { SignInBanner } from "@/web/components/shell/sign-in-banner";
 import { Input } from "@/web/components/shell/text-input";
 import { useTitle } from "@/web/hooks/title.hook";
-import { APP } from "@/web/lib/app-name";
 import { t } from "@/web/lib/lang";
 import type { SignInFailure } from "@/web/lib/session";
 
+export type SignInHandlers = {
+  needsSetup: boolean;
+  signIn: (username: string, password: string) => Promise<SignInFailure | null>;
+  setup: (input: {
+    setup_token: string;
+    username: string;
+    password: string;
+    name?: string;
+  }) => Promise<SignInFailure | null>;
+};
+
 /**
- * The whole screen of a browser that isn't signed in: the access token, and nothing of the app
- * behind it. It scrolls on its own, for a short screen with its keyboard up.
+ * The whole screen of a browser that isn't signed in: username/password sign-in, or first-run
+ * owner setup when the server has no credentials yet. Scrolls on its own for short keyboards.
  */
-export function SignInScreen({
-  onSignIn,
-}: {
-  /** Answers why the token didn't sign this browser in, worded for the person, or null. */
-  onSignIn: (token: string) => Promise<SignInFailure | null>;
-}) {
+export function SignInScreen({ handlers }: { handlers: SignInHandlers }) {
   const heading = useId();
   const failure = useId();
-  const field = useRef<HTMLInputElement>(null);
-  const [value, setValue] = useState("");
+  const firstField = useRef<HTMLInputElement>(null);
+  const { needsSetup } = handlers;
+  const [setupToken, setSetupToken] = useState("");
+  const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState<SignInFailure | null>(null);
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
-    field.current?.focus();
+    firstField.current?.focus();
   }, []);
-  useTitle(t.shell.signIn);
+
+  useTitle(needsSetup ? t.shell.setupTitle : t.shell.signIn);
+
+  const canSubmit = needsSetup
+    ? Boolean(setupToken.trim() && username.trim() && password)
+    : Boolean(username.trim() && password);
 
   const submit = async () => {
     setPending(true);
     setError(null);
-    const failed = await onSignIn(value);
+    const failed = needsSetup
+      ? await handlers.setup({
+          setup_token: setupToken.trim(),
+          username: username.trim(),
+          password,
+          ...(name.trim() && { name: name.trim() }),
+        })
+      : await handlers.signIn(username.trim(), password);
     setPending(false);
     setError(failed);
-    if (failed !== null) field.current?.focus();
+    if (failed !== null) firstField.current?.focus();
   };
 
   return (
@@ -56,38 +77,65 @@ export function SignInScreen({
             className="flex w-full max-w-sm flex-col gap-4"
             onSubmit={(e) => {
               e.preventDefault();
-              if (value && !pending) void submit();
+              if (canSubmit && !pending) void submit();
             }}
           >
             <div className="flex flex-col gap-1.5 text-center">
               <h1 id={heading} className="text-title font-bold text-balance">
-                {t.shell.signInTitle}
+                {needsSetup ? t.shell.setupTitle : t.shell.signInTitle}
               </h1>
               <p className="text-sm text-pretty text-muted-foreground">
-                {t.shell.accessTokenNeeded}
+                {needsSetup ? t.shell.setupNeeded : t.shell.signInNeeded}
               </p>
             </div>
-            {/* The account a password manager files the token under: there is only the one. */}
-            <input
-              type="text"
-              name="username"
-              autoComplete="username"
-              value={APP}
-              readOnly
-              tabIndex={-1}
-              aria-hidden
-              className="sr-only"
-            />
-            <FormField label={t.shell.accessToken}>
+            {needsSetup && (
+              <FormField label={t.shell.setupToken}>
+                <Input
+                  ref={firstField}
+                  type="password"
+                  name="setup_token"
+                  autoComplete="one-time-code"
+                  spellCheck={false}
+                  value={setupToken}
+                  onValueChange={setSetupToken}
+                  aria-invalid={error !== null || undefined}
+                  aria-describedby={error === null ? undefined : failure}
+                />
+              </FormField>
+            )}
+            <FormField label={t.shell.username}>
               <Input
-                ref={field}
+                ref={needsSetup ? undefined : firstField}
+                type="text"
+                name="username"
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={username}
+                onValueChange={setUsername}
+                aria-invalid={error !== null || undefined}
+                aria-describedby={error === null ? undefined : failure}
+              />
+            </FormField>
+            {needsSetup && (
+              <FormField label={t.shell.displayName}>
+                <Input
+                  type="text"
+                  name="name"
+                  autoComplete="name"
+                  value={name}
+                  onValueChange={setName}
+                />
+              </FormField>
+            )}
+            <FormField label={t.shell.password}>
+              <Input
                 type="password"
                 name="password"
-                autoComplete="current-password"
+                autoComplete={needsSetup ? "new-password" : "current-password"}
                 spellCheck={false}
-                placeholder="PAD_TOKEN"
-                value={value}
-                onValueChange={setValue}
+                value={password}
+                onValueChange={setPassword}
                 aria-invalid={error !== null || undefined}
                 aria-describedby={error === null ? undefined : failure}
               />
@@ -103,8 +151,8 @@ export function SignInScreen({
                 )}
               </div>
             )}
-            <Button type="submit" pending={pending}>
-              {t.shell.signIn}
+            <Button type="submit" pending={pending} disabled={!canSubmit}>
+              {needsSetup ? t.shell.setupSubmit : t.shell.signIn}
             </Button>
           </form>
         </main>

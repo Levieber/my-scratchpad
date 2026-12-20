@@ -1,5 +1,14 @@
 import type { AuthorizationRequest, ConnectedApp } from "@/shared/oauth";
 import type { Session } from "@/shared/sessions";
+import type {
+  AuthStatus,
+  CreatedInvite,
+  InvitePreview,
+  InviteSummary,
+  RoleSummary,
+  SessionUser,
+  UserSummary,
+} from "@/shared/users";
 
 type Send = <T>(method: string, path: string, body?: unknown) => Promise<T>;
 
@@ -9,10 +18,25 @@ export const AS_PERSON = { "x-pad-author": "human", "x-pad-client": "pwa" };
 /** The person's answer to an app, and who its changes are recorded as: them, or a name. */
 export type ConsentAnswer = { decision: "allow" | "deny"; as: "human" | "app"; author: string };
 
-/** Who has access: the signed-in browsers, the apps signed in with OAuth and the consent screen's two calls. */
+/** Who has access: auth/setup, sessions, users, roles, invites, and OAuth grants/consent. */
 export const accessApi = (req: Send) => ({
+  signIn: (username: string, password: string) =>
+    req<void>("POST", "/api/session", { username, password }),
+  authStatus: () => req<AuthStatus>("GET", "/api/auth/status"),
+  setupOwner: (body: { setup_token: string; username: string; password: string; name?: string }) =>
+    req<SessionUser>("POST", "/api/auth/setup", body),
+  sessionInfo: () => req<{ expires_at: string; user: SessionUser }>("GET", "/api/session"),
   sessions: () => req<Session[]>("GET", "/api/sessions"),
   revokeSession: (id: string) => req<void>("DELETE", `/api/sessions/${id}`),
+  users: () => req<UserSummary[]>("GET", "/api/users"),
+  roles: () => req<RoleSummary[]>("GET", "/api/roles"),
+  invites: () => req<InviteSummary[]>("GET", "/api/invites"),
+  createInvite: (role_id: string) => req<CreatedInvite>("POST", "/api/invites", { role_id }),
+  revokeInvite: (id: string) => req<void>("DELETE", `/api/invites/${id}`),
+  previewInvite: (token: string) =>
+    req<InvitePreview>("GET", `/api/invites/preview/${encodeURIComponent(token)}`),
+  acceptInvite: (token: string, body: { username: string; password: string; name?: string }) =>
+    req<SessionUser>("POST", `/api/invites/${encodeURIComponent(token)}/accept`, body),
   /** What an app's sign-in request (the page's own query string) asks, as the server checked it. */
   authorization: (query: string) =>
     req<AuthorizationRequest>("GET", `/api/oauth/authorization${query}`),

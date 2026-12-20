@@ -4,6 +4,7 @@ import { expect } from "bun:test";
 
 import { signIn, signInScreen } from "@test/e2e/steps";
 import { describeE2E, eventually, poll, test, useApp } from "@test/e2e/support";
+import { TEST_OWNER } from "@test/support";
 import type { BrowserContext, Page, Route } from "playwright-core";
 
 const TOKEN = "correct-horse-battery-staple";
@@ -192,7 +193,7 @@ describeE2E("fallbacks, signed out", () => {
     await page.goto("/notes?note=no-such-note");
     await signInScreen(page).waitFor();
     expect(await missing(page).count()).toBe(0);
-    await signIn(page, TOKEN);
+    await signIn(page, TEST_OWNER.password);
     await missing(page).waitFor();
   });
 });

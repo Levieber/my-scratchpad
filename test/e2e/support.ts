@@ -18,7 +18,7 @@ import { buildInfo, web } from "@scripts/builds";
 import { findChrome } from "@scripts/chrome";
 import { failureContext } from "@test/e2e/failure-context";
 import { rail } from "@test/e2e/steps";
-import { type Api, apiOn, type TestServer, testServer } from "@test/support";
+import { type Api, apiOn, ensureTestOwner, type TestServer, testServer } from "@test/support";
 import {
   type Browser,
   type BrowserContext,
@@ -150,6 +150,7 @@ export function useApp({
 
   beforeAll(async () => {
     app.server = await testServer({ token, prebuilt: await (prebuilt ?? defaultPrebuilt)() });
+    if (token) await ensureTestOwner(app.server);
     // Reuse the shared Chromium server under `scripts/run-tests.ts`, else launch on demand for
     // standalone `bun test <file>` runs. Scrollbars drawn as a person sees them (`scroll.test.ts`).
     const ws = process.env["E2E_BROWSER_WS"];

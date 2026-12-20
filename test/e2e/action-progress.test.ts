@@ -5,6 +5,7 @@ import { expect } from "bun:test";
 
 import { openHistory, signIn, signInScreen } from "@test/e2e/steps";
 import { describeE2E, openNote, test, useApp } from "@test/e2e/support";
+import { TEST_OWNER } from "@test/support";
 import type { Page, Route } from "playwright-core";
 
 const TOKEN = "action-progress-token";
@@ -80,7 +81,7 @@ describeE2E("an action refused for want of a session", () => {
     const note = await app.api.create({ title: "Expired restore", body: "x" });
     await app.call("DELETE", `/api/notes/${note.id}`);
     const page = await app.open(1280, "/trash");
-    await signIn(page, TOKEN);
+    await signIn(page, TEST_OWNER.password);
     await signInScreen(page).waitFor({ state: "detached" });
     const button = page.getByRole("button", { name: 'Restore "Expired restore"' });
     await page.route(RESTORE, (route) =>

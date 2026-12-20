@@ -30,7 +30,7 @@ const Devtools =
       );
 
 function SignIn() {
-  return <SignInScreen onSignIn={useSignIn()} />;
+  return <SignInScreen handlers={useSignIn()} />;
 }
 
 /** The consent screen alone, with the providers and toasts it needs: no workspace around it. */

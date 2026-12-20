@@ -2,7 +2,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 
-import { devRouteOf, isAppAddress, shareTokenOf } from "@/shared/pages";
+import { devRouteOf, inviteTokenOf, isAppAddress, shareTokenOf } from "@/shared/pages";
 import { BootEnd } from "@/web/components/shell/boot-end";
 import { ErrorBoundary } from "@/web/components/shell/error-boundary";
 import { PageLoading } from "@/web/components/shell/loading";
@@ -31,7 +31,11 @@ const dev = process.env.NODE_ENV !== "production" && devRouteOf(location.pathnam
 const SharedPage = lazy(() =>
   import("@/web/components/share/shared-page").then((m) => ({ default: m.SharedPage })),
 );
+const InvitePage = lazy(() =>
+  import("@/web/components/users/invite-page").then((m) => ({ default: m.InvitePage })),
+);
 const shared = dev ? null : shareTokenOf(location.pathname);
+const invite = dev || shared ? null : inviteTokenOf(location.pathname);
 // An address that is none of the app's: said by a page that asks the server nothing, so it shows
 // signed out and offline too (the worker serves the app at any address offline).
 const missing = !dev && !isAppAddress(location.pathname);
@@ -40,7 +44,7 @@ const missing = !dev && !isAppAddress(location.pathname);
 // them. (The apple-touch-icon is a static tag in index.html instead: iOS reads it when the page is
 // added to the home screen, and the bundler can hand it over as an asset.)
 for (const [rel, href] of [
-  ...(shared || dev || missing ? [] : ([["manifest", "/manifest.webmanifest"]] as const)),
+  ...(shared || invite || dev || missing ? [] : ([["manifest", "/manifest.webmanifest"]] as const)),
   ["icon", "/icon.svg"],
 ] as const) {
   const link = document.createElement("link");
@@ -69,6 +73,10 @@ createRoot(document.getElementById("root")!).render(
           <Suspense fallback={<PageLoading />}>
             <SharedPage token={shared} />
           </Suspense>
+        ) : invite ? (
+          <Suspense fallback={<PageLoading />}>
+            <InvitePage token={invite} />
+          </Suspense>
         ) : (
           <App />
         )}
@@ -79,5 +87,5 @@ createRoot(document.getElementById("root")!).render(
   </ErrorBoundary>,
 );
 
-if (!shared && !dev && !missing && "serviceWorker" in navigator)
+if (!shared && !invite && !dev && !missing && "serviceWorker" in navigator)
   navigator.serviceWorker.register("/sw.js").catch(() => {});
