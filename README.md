@@ -103,7 +103,7 @@ API summary for agents: `GET /llms.txt`; full contract: `GET /openapi.json`.
 - [docs/tokens.md](docs/tokens.md) — credentials for clients and apps: the narrowest scopes, `401` vs `403`, where a token may and may not live, revoking one.
 - [docs/remote-mcp.md](docs/remote-mcp.md) — the MCP server over HTTP for hosted clients (Claude's connectors, ChatGPT…): what a client needs, `PAD_OAUTH_REDIRECTS`, and its OAuth.
 - [docs/releases.md](docs/releases.md) — how a release is made, what its version means, installing and updating `pad`, and moving between versions.
-- [.agents/skills/](.agents/skills/) — workflow runbooks for people and agents ([implement-issue](.agents/skills/implement-issue/SKILL.md), [create-issue](.agents/skills/create-issue/SKILL.md), [risky-change](.agents/skills/risky-change/SKILL.md), [screenshots](.agents/skills/screenshots/SKILL.md), [prototype](.agents/skills/prototype/SKILL.md), [design-audit](.agents/skills/design-audit/SKILL.md), [dependencies](.agents/skills/dependencies/SKILL.md)).
+- [.agents/skills/](.agents/skills/) — workflow runbooks for people and agents ([ship-change](.agents/skills/ship-change/SKILL.md), [create-issue](.agents/skills/create-issue/SKILL.md), [risky-change](.agents/skills/risky-change/SKILL.md), [screenshots](.agents/skills/screenshots/SKILL.md), [prototype](.agents/skills/prototype/SKILL.md), [design-audit](.agents/skills/design-audit/SKILL.md), [dependencies](.agents/skills/dependencies/SKILL.md)).
 
 ## Contributing and license
 

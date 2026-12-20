@@ -33,7 +33,7 @@ A pull request that changes what the PWA shows carries screenshots in its descri
 - **Comments explain a decision.** Don't narrate the code.
 - **Docs move with the code.** When a change makes a doc in `docs/` or a skill in `.agents/skills/` wrong, update it in the same pull request. Docs hold rules, contracts and decisions; measurements and the story of a change belong in its pull request.
 
-Issues follow [.agents/skills/create-issue/SKILL.md](.agents/skills/create-issue/SKILL.md); taking one to a merged pull request, [.agents/skills/implement-issue/SKILL.md](.agents/skills/implement-issue/SKILL.md).
+Issues follow [.agents/skills/create-issue/SKILL.md](.agents/skills/create-issue/SKILL.md); taking a change to a merged pull request, [.agents/skills/ship-change/SKILL.md](.agents/skills/ship-change/SKILL.md).
 
 ## Reporting a problem
 

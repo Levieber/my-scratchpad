@@ -1,6 +1,6 @@
 ---
-name: implement-issue
-description: Implement a task or GitHub issue in a worktree and take it to a reviewed pull request. Use when the user asks to build, fix, or implement a change (by issue number, next ready issue, or directly).
+name: ship-change
+description: Plan, build, verify, walk through, and ship a change (from a GitHub issue or directly in a PR). Use when the user asks to build, fix, or implement a change.
 ---
 
 # Implement a change
