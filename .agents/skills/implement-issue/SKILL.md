@@ -21,8 +21,8 @@ description: Implement a task or GitHub issue in a worktree and take it to a rev
    - If the PWA changed: check affected views/sizes (`design-audit` full pass for layout/nav/list/header changes) and attach PR screenshots (`scripts/screenshots.ts`, `bun run pr:assets`, `screenshots:busy` for major views). Batch README gallery (`docs/images/`) rebuilds separately.
    - If risky: run the export + throwaway import rehearsal from `risky-change` and include `## Risk`.
 
-4. **Walkthrough & PR.**
-   - For non-trivial PRs, walk through the diff and key files with the maintainer **before** opening or merging so they own the code.
+4. **Review, walkthrough & PR.**
+   - For non-trivial PRs, run `code-review` (and `simplify` if the diff feels busy), then walk through the diff and key files with the maintainer **before** opening or merging so they own the code.
    - Title: `<type>(<scope>): <lower case, no period>` (Conventional Commits — it becomes the changelog line; never bump `package.json`).
    - Body (from `.github/PULL_REQUEST_TEMPLATE.md`): optional `Closes #<n>`, summary, `## Done when`, `## Walkthrough` (key files), `## Needs a decision` (`none` if empty), plus `## Risk` / `## Screenshots` / `## Release note` only when applicable. Link stacks bottom-first (`gh stack link <lower-pr> <this-pr>`).
 
