@@ -65,8 +65,8 @@ type RawGrant = RawApproval & {
   last_used_at: string;
 };
 
-/** What a refresh did: a new pair (for these scopes), no such token, or a token already used (the grant is gone). */
-export type Rotation = { scopes: Scope[] } | "unknown" | "reused";
+/** What a refresh did: a new pair (for the grant's owner and scopes), no such token, or a token already used (the grant is gone). */
+export type Rotation = { owner_id: string; scopes: Scope[] } | "unknown" | "reused";
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
@@ -268,9 +268,10 @@ export const makeOAuth = (sql: SqlClient.SqlClient) => {
             grant_id: string;
             expires_at: string;
             used_at: string | null;
+            owner_id: string;
             scopes: string;
           }>`
-            SELECT t.grant_id, t.expires_at, t.used_at, g.scopes FROM oauth_tokens t
+            SELECT t.grant_id, t.expires_at, t.used_at, g.owner_id, g.scopes FROM oauth_tokens t
             JOIN oauth_grants g ON g.id = t.grant_id
             WHERE t.token_hash = ${refreshHash} AND t.kind = 'refresh' AND g.client_id = ${clientId}`;
           if (!token || token.expires_at <= iso(now)) return "unknown" as const;
@@ -283,7 +284,7 @@ export const makeOAuth = (sql: SqlClient.SqlClient) => {
           yield* sql`DELETE FROM oauth_tokens WHERE grant_id = ${token.grant_id}
             AND kind = 'refresh' AND expires_at <= ${iso(now)}`;
           yield* insertTokens(token.grant_id, access, newRefreshHash, now);
-          return { scopes: JSON.parse(token.scopes) as Scope[] };
+          return { owner_id: token.owner_id, scopes: JSON.parse(token.scopes) as Scope[] };
         }).pipe(sql.withTransaction),
       ),
 

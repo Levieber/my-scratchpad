@@ -41,9 +41,10 @@ const connectorToken = async (
   scope = MCP_SCOPES.join(" "),
   asHuman = false,
   server = api,
+  sessionCookie?: string,
 ) => {
   const origin = server.url.origin;
-  const cookie = await signIn(server);
+  const cookie = sessionCookie ?? (await signIn(server));
   const registered = await fetch(new URL("/oauth/register", server.url), {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -307,5 +308,50 @@ describe("authors", () => {
 
   test("a person who chose to be the author is the author", async () => {
     expect(await authorOfWrite("Codex", true)).toBe("human");
+  });
+});
+
+describe("multi-user isolation", () => {
+  const joinMember = async (username: string) => {
+    const ownerCookie = await signIn();
+    const invited = await fetch(new URL("/api/invites", api.url), {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: ownerCookie, origin: base },
+      body: JSON.stringify({ role_id: "member" }),
+    });
+    expect(invited.status).toBe(201);
+    const { token } = (await invited.json()) as { token: string };
+    const joined = await fetch(new URL(`/api/invites/${token}/accept`, api.url), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username, password: "correct-horse-battery", name: username }),
+    });
+    expect(joined.status).toBe(201);
+    return joined.headers.getSetCookie()[0]!.split(";")[0]!;
+  };
+
+  test("two users connected over MCP simultaneously cannot see each other's notes", async () => {
+    const aliceCookie = await joinMember("alice_mcp");
+    const bobCookie = await joinMember("bob_mcp");
+    const alice = await connectWith(
+      await connectorToken("Alice MCP", undefined, false, api, aliceCookie),
+    );
+    const bob = await connectWith(
+      await connectorToken("Bob MCP", undefined, false, api, bobCookie),
+    );
+    try {
+      const aliceNote = await createNote(alice, "# Alice MCP note");
+      const bobNote = await createNote(bob, "# Bob MCP note");
+      const readBack = async (client: McpClient, id: string) =>
+        client.callTool({ name: "scratchpad_get", arguments: { id } });
+
+      expect((await readBack(alice, aliceNote.id)).isError).toBeFalsy();
+      expect((await readBack(alice, bobNote.id)).isError).toBe(true);
+      expect((await readBack(bob, bobNote.id)).isError).toBeFalsy();
+      expect((await readBack(bob, aliceNote.id)).isError).toBe(true);
+    } finally {
+      await alice.close();
+      await bob.close();
+    }
   });
 });

@@ -31,6 +31,7 @@ import {
   MCP_PATH,
   readScopes,
 } from "@/shared/oauth";
+import { intersectScopes } from "@/shared/scopes";
 
 import { json, noContent, readJson, refuse, routeId } from "./http";
 import type { resourceWith } from "./resource";
@@ -247,7 +248,8 @@ export const oauthRoutes = (
 
   // What the authorization request asks, checked: the same for the page's look (GET) and the
   // person's answer (POST). Nothing goes back to the app until it and its redirect are known to be
-  // genuine, so every fault is told to the person, on the screen, and none redirects.
+  // genuine, so every fault is told to the person, on the screen, and none redirects. Requested
+  // scopes are capped to the approving user's current role so a member can never mint admin scopes.
   const checkAuthorization = (q: URLSearchParams) =>
     Effect.gen(function* () {
       const client = yield* store.oauthClient(q.get("client_id") ?? "");
@@ -269,6 +271,12 @@ export const oauthRoutes = (
       const scopes = readScopes(q.get("scope"));
       if (scopes.invalid)
         return yield* bad(`The app asked for scopes it can't have: ${scopes.invalid.join(", ")}`);
+      const userStore = yield* UserStore;
+      const role = yield* store.roleOf(userStore.userId);
+      if (Option.isNone(role)) return yield* refuse("unauthorized", 401);
+      const effective = intersectScopes(scopes.scopes, role.value.scopes);
+      if (effective.length === 0)
+        return yield* bad("Your role does not hold any of the requested scopes");
       const { name } = client.value;
       const { author, ...from } = attributionOf({
         name,
@@ -284,7 +292,7 @@ export const oauthRoutes = (
       const shown: AuthorizationRequest = {
         client_name: name,
         redirect_uri: asked,
-        scopes: scopes.scopes,
+        scopes: effective,
         as_human: asHuman,
         author: asHuman ? normalizeAuthor(name) : author,
         ...from,
@@ -343,8 +351,15 @@ export const oauthRoutes = (
             "unauthorized_client",
             "This server no longer sends codes to this app's redirect URI: connect again",
           );
+        const role = yield* store.roleOf(spent.value.owner_id);
+        if (Option.isNone(role))
+          return oauthError(400, "invalid_grant", "The grant's owner has no role");
         yield* store.createGrant(client.id, spent.value, pair, hashed(refresh));
-        return tokenResponse(access, refresh, spent.value.scopes);
+        return tokenResponse(
+          access,
+          refresh,
+          intersectScopes(spent.value.scopes, role.value.scopes),
+        );
       }
       case "refresh_token": {
         const rotated = yield* store.rotateRefresh(
@@ -360,7 +375,10 @@ export const oauthRoutes = (
             );
           return oauthError(400, "invalid_grant", "The refresh token is unknown, expired or used");
         }
-        return tokenResponse(access, refresh, rotated.scopes);
+        const role = yield* store.roleOf(rotated.owner_id);
+        if (Option.isNone(role))
+          return oauthError(400, "invalid_grant", "The grant's owner has no role");
+        return tokenResponse(access, refresh, intersectScopes(rotated.scopes, role.value.scopes));
       }
       case null:
       default:
@@ -466,14 +484,31 @@ export const oauthRoutes = (
         const bearer = /^Bearer\s+(\S+)$/i.exec(req.headers["authorization"] ?? "")?.[1];
         const grant = bearer ? yield* store.useAccessToken(hashed(bearer)) : Option.none();
         if (Option.isNone(grant)) return yield* refuse("unauthorized", 401);
-        return json(grant.value, 200, NO_STORE);
+        const role = yield* store.roleOf(grant.value.owner_id);
+        if (Option.isNone(role)) return yield* refuse("unauthorized", 401);
+        return json(
+          { ...grant.value, scopes: intersectScopes(grant.value.scopes, role.value.scopes) },
+          200,
+          NO_STORE,
+        );
       }),
     }),
 
     resource("/api/oauth/grants", "grants:manage:self", {
-      GET: Effect.flatMap(UserStore, (userStore) =>
-        Effect.map(userStore.grants, (rows) => json(rows, 200, NO_STORE)),
-      ),
+      GET: Effect.gen(function* () {
+        const userStore = yield* UserStore;
+        const role = yield* store.roleOf(userStore.userId);
+        if (Option.isNone(role)) return yield* refuse("unauthorized", 401);
+        const rows = yield* userStore.grants;
+        return json(
+          rows.map((row) => ({
+            ...row,
+            scopes: intersectScopes(row.scopes, role.value.scopes),
+          })),
+          200,
+          NO_STORE,
+        );
+      }),
     }),
 
     resource("/api/oauth/grants/:id", "grants:manage:self", {

@@ -13,7 +13,7 @@ import { type Store, UserStore } from "@/server/storage/store";
 import { DEFAULT_OWNER_ID } from "@/server/storage/users";
 import { normalizeModel, normalizeName, type Origin } from "@/shared/author";
 import { clientOf } from "@/shared/oauth";
-import { PUBLIC_SCOPES, type Scope } from "@/shared/scopes";
+import { intersectScopes, PUBLIC_SCOPES, type Scope } from "@/shared/scopes";
 
 import { authorOf, errorJson, type Failure, refuse } from "./http";
 import { redactPath } from "./observability";
@@ -155,8 +155,8 @@ export const resourceWith = (
       return session.value.touched ? withSessionCookie(response, req, value, publicUrl) : response;
     });
 
-  // An app signed in with OAuth holds the scopes its grant was approved with, and writes as and
-  // from what the person approved. Only a grant shared by two clients asks the request which.
+  // An app signed in with OAuth holds the scopes its grant was approved with intersected with the
+  // owning user's current role scopes, so demoting a role immediately narrows existing grants.
   const approved = (
     handler: Handler,
     req: HttpServerRequest.HttpServerRequest,
@@ -167,10 +167,12 @@ export const resourceWith = (
       const grant = token ? yield* store.useAccessToken(hashSession(bearer, token)) : Option.none();
       if (Option.isNone(grant)) return yield* refuse("unauthorized", 401);
       const { scopes, author, caller, allowed_clients, owner_id } = grant.value;
+      const role = yield* store.roleOf(owner_id);
+      if (Option.isNone(role)) return yield* refuse("unauthorized", 401);
       const client = clientOf(allowed_clients, named(req, "x-pad-client"));
       const writes = { author, client, caller, model: modelOf(req) };
       return yield* runAs(
-        { scopes: new Set(scopes), userId: owner_id, writes },
+        { scopes: new Set(intersectScopes(scopes, role.value.scopes)), userId: owner_id, writes },
         needed,
         handler,
         req,
