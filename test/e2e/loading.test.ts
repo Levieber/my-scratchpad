@@ -366,7 +366,7 @@ describeE2E("loading after signing in", () => {
     await page.goto("/");
     await signedIn(page);
     const release = await hold(context, /\/api\/sessions/);
-    await page.goto("/settings");
+    await page.goto("/account/devices");
     const devices = page.getByRole("region", { name: "Signed-in devices" });
     await loadingIn(page, devices).waitFor();
     await shapes(devices).waitFor();
@@ -385,7 +385,7 @@ describeE2E("loading after signing in", () => {
     await context.route(/\/api\/sessions/, (route) =>
       route.fulfill({ status: 500, json: { error: "internal", message: "no" } }),
     );
-    await page.goto("/settings");
+    await page.goto("/account/devices");
     const devices = page.getByRole("region", { name: "Signed-in devices" });
     await failedNotice(page).waitFor({ timeout: 15_000 });
     expect(await devices.count()).toBe(1);
@@ -397,7 +397,7 @@ describeE2E("loading after signing in", () => {
     await page.goto("/");
     await signedIn(page);
     await context.route("**/api/**", (route) => route.abort());
-    await page.goto("/settings");
+    await page.goto("/account/devices");
     await warnings(page).waitFor();
     const devices = page.getByRole("region", { name: "Signed-in devices" });
     await devices.locator("[data-slot=pad-skeleton]").waitFor();

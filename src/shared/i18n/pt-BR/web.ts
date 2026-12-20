@@ -975,8 +975,24 @@ export const web: typeof en = {
         ? "1 alteração não foi tocada, para você desfazer manualmente."
         : `${count(n, "alteração", "alterações")} não foram tocadas, para você desfazer manualmente.`,
   },
+  accountNav: {
+    title: "Conta e acesso",
+    nav: "Navegação de conta e acesso",
+    personal: "Pessoal",
+    admin: "Administração",
+    account: "Conta",
+    devices: "Dispositivos",
+    apps: "Apps conectados",
+    tokens: "Tokens de acesso",
+    members: "Membros",
+    invites: "Convites",
+    roles: "Papéis",
+    toggleMenu: (open) =>
+      open ? "Recolher menu de Conta e acesso" : "Expandir menu de Conta e acesso",
+    showPermissions: (name) => `Mostrar permissões de ${name}`,
+    hidePermissions: (name) => `Ocultar permissões de ${name}`,
+  },
   users: {
-    title: "Usuários",
     directory: "Membros",
     directoryDescription: "Pessoas com conta nesta instância.",
     noUsers: "Nenhum usuário ainda.",

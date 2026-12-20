@@ -1,5 +1,5 @@
 // Shared permission listing and picker components reused across Access tokens, Connected apps
-// (OAuth), OAuth consent, and the /users Roles & Members views.
+// (OAuth), OAuth consent, and the Account & access Roles & Members views.
 import { SCOPE_GROUPS, type Scope } from "@/shared/scopes";
 import { Badge } from "@/web/components/shell/badge";
 import { Checkbox } from "@/web/components/shell/checkbox";

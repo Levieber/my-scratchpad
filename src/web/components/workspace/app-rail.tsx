@@ -1,19 +1,24 @@
 import {
   BotIcon,
   BracesIcon,
+  ChevronRightIcon,
   DownloadIcon,
   HomeIcon,
   Link2Icon,
   PlusIcon,
   SettingsIcon,
   Trash2Icon,
-  UsersIcon,
+  UserCogIcon,
 } from "lucide-react";
+import { useState } from "react";
 
-import { PAGES } from "@/shared/pages";
+import { isAccountPage, PAGES } from "@/shared/pages";
+import { useAccountNavGroups } from "@/web/components/account/account-nav";
 import { SearchBox } from "@/web/components/notes/search-box";
 import { Button } from "@/web/components/shell/button";
+import { DisclosureButton } from "@/web/components/shell/disclosure-button";
 import { Hint } from "@/web/components/shell/hint";
+import { RailBranch } from "@/web/components/shell/rail-branch";
 import { RailGroup } from "@/web/components/shell/rail-group";
 import { RailButton, RailItem } from "@/web/components/shell/rail-item";
 import { useWorkspace, WorkspaceRail } from "@/web/components/shell/workspace-rail";
@@ -25,13 +30,13 @@ import { useUnreviewedCount } from "@/web/hooks/agents.hook";
 import { useOnline } from "@/web/hooks/online.hook";
 import { go, usePage } from "@/web/hooks/route.hook";
 import { useSearch } from "@/web/hooks/search.hook";
-import { useSessionUser } from "@/web/hooks/session-user.hook";
 import { useShareCount } from "@/web/hooks/shares.hook";
 import { startNote } from "@/web/hooks/show-notes.hook";
 import { useExport, useImportLimits } from "@/web/hooks/transfer.hook";
 import { useTrashCount } from "@/web/hooks/trash.hook";
 import { ariaKeysOf } from "@/web/lib/keys";
 import { t } from "@/web/lib/lang";
+import { cn } from "@/web/lib/utils";
 
 /**
  * The app's workspace rail: New and the search at the top, the views and the pages, the links
@@ -90,7 +95,7 @@ export function AppRail() {
   );
 }
 
-/** Agents, Shared, Trash, Settings, the notes as a file, and the API's description. */
+/** Agents, Shared, Trash, Account & access (with submenu), Settings, Export, and API. */
 function Utilities() {
   const page = usePage();
   const online = useOnline();
@@ -100,7 +105,9 @@ function Utilities() {
   const unreviewed = useUnreviewedCount();
   const shareCount = useShareCount();
   const trashCount = useTrashCount();
-  const { canReadUsers, canManageInvites } = useSessionUser();
+  const accountGroups = useAccountNavGroups();
+  const inAccount = isAccountPage(page);
+  const [accountOpen, setAccountOpen] = useState(false);
   return (
     <>
       <RailItem
@@ -130,15 +137,42 @@ function Utilities() {
       >
         {t.shell.trash}
       </RailItem>
-      {(canReadUsers || canManageInvites) && (
-        <RailItem
-          href={PAGES.users}
-          icon={<UsersIcon />}
-          current={page === "users"}
-          onNavigate={() => go("users")}
-        >
-          {t.users.title}
-        </RailItem>
+      <RailItem
+        href={PAGES.account}
+        icon={<UserCogIcon />}
+        current={inAccount}
+        className="pr-7"
+        after={
+          <DisclosureButton
+            size="icon-xs"
+            className="flex-none text-muted-foreground"
+            aria-expanded={accountOpen}
+            label={t.accountNav.toggleMenu(accountOpen)}
+            onClick={() => setAccountOpen((open) => !open)}
+          >
+            <ChevronRightIcon className={cn("transition-transform", accountOpen && "rotate-90")} />
+          </DisclosureButton>
+        }
+        onNavigate={() => go("account")}
+      >
+        {t.accountNav.title}
+      </RailItem>
+      {accountOpen && (
+        <RailBranch>
+          {accountGroups.flatMap((group) =>
+            group.items.map((item) => (
+              <RailItem
+                key={item.page}
+                href={PAGES[item.page]}
+                icon={item.icon}
+                current={page === item.page}
+                onNavigate={() => go(item.page)}
+              >
+                {item.label}
+              </RailItem>
+            )),
+          )}
+        </RailBranch>
       )}
       <RailItem
         href={PAGES.settings}

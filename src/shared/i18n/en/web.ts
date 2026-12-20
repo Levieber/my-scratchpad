@@ -965,8 +965,24 @@ export const web = {
     leftUntouched: (n: number) =>
       `${count(n, "change was", "changes were")} left untouched, to undo by hand.`,
   },
+  accountNav: {
+    title: "Account & access",
+    nav: "Account & access navigation",
+    personal: "Personal",
+    admin: "Administration",
+    account: "Account",
+    devices: "Devices",
+    apps: "Connected apps",
+    tokens: "Access tokens",
+    members: "Members",
+    invites: "Invites",
+    roles: "Roles",
+    toggleMenu: (open: boolean): string =>
+      open ? "Collapse Account & access menu" : "Expand Account & access menu",
+    showPermissions: (name: string) => `Show permissions for ${name}`,
+    hidePermissions: (name: string) => `Hide permissions for ${name}`,
+  },
   users: {
-    title: "Users",
     directory: "Members",
     directoryDescription: "People with an account on this instance.",
     noUsers: "No users yet.",

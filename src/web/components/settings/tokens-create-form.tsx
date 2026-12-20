@@ -62,28 +62,32 @@ export function TokensCreateForm({
           />
         </FormField>
         <div className="flex flex-wrap items-end gap-3">
-          <Select
-            label={t.settings.tokenExpiry}
-            value={expiresIn}
-            onValueChange={(v) => setExpiresIn(v as TokenExpiry)}
-            options={[
-              { value: "1h", label: t.settings.tokenExpiry1h },
-              { value: "1d", label: t.settings.tokenExpiry1d },
-              { value: "30d", label: t.settings.tokenExpiry30d },
-              { value: "never", label: t.settings.tokenExpiryNever },
-            ]}
-            disabled={disabled || creating}
-          />
-          <Select
-            label={t.settings.tokenAuthor}
-            value={author}
-            onValueChange={(v) => setAuthor(v as TokenAuthorMode)}
-            options={[
-              { value: "token", label: t.settings.tokenAuthorToken },
-              { value: "human", label: t.settings.tokenAuthorHuman },
-            ]}
-            disabled={disabled || creating}
-          />
+          <FormField label={t.settings.tokenExpiry}>
+            <Select
+              label={t.settings.tokenExpiry}
+              value={expiresIn}
+              onValueChange={(v) => setExpiresIn(v as TokenExpiry)}
+              options={[
+                { value: "1h", label: t.settings.tokenExpiry1h },
+                { value: "1d", label: t.settings.tokenExpiry1d },
+                { value: "30d", label: t.settings.tokenExpiry30d },
+                { value: "never", label: t.settings.tokenExpiryNever },
+              ]}
+              disabled={disabled || creating}
+            />
+          </FormField>
+          <FormField label={t.settings.tokenAuthor}>
+            <Select
+              label={t.settings.tokenAuthor}
+              value={author}
+              onValueChange={(v) => setAuthor(v as TokenAuthorMode)}
+              options={[
+                { value: "token", label: t.settings.tokenAuthorToken },
+                { value: "human", label: t.settings.tokenAuthorHuman },
+              ]}
+              disabled={disabled || creating}
+            />
+          </FormField>
         </div>
         <FormField label={t.settings.tokenClient}>
           <Input

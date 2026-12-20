@@ -8,11 +8,32 @@ export const PAGES = {
   agents: "/agents",
   shared: "/shared",
   trash: "/trash",
-  users: "/users",
+  account: "/account",
+  devices: "/account/devices",
+  apps: "/account/apps",
+  tokens: "/account/tokens",
+  members: "/account/members",
+  invites: "/account/invites",
+  roles: "/account/roles",
   settings: "/settings",
 } as const;
 
 export type Page = keyof typeof PAGES;
+
+export const ACCOUNT_PAGES = [
+  "account",
+  "devices",
+  "apps",
+  "tokens",
+  "members",
+  "invites",
+  "roles",
+] as const;
+
+export type AccountPage = (typeof ACCOUNT_PAGES)[number];
+
+export const isAccountPage = (page: Page): page is AccountPage =>
+  (ACCOUNT_PAGES as readonly string[]).includes(page);
 
 /**
  * A note's address, on the notes page: `/notes/<id>`. The notes list's own parameters (search,

@@ -223,8 +223,8 @@ describeE2E("signing in", () => {
     expect(await page.evaluate(() => localStorage.getItem("pad-token"))).toBe(null);
   });
 
-  test("signing this device out from Settings returns to the sign-in screen", async () => {
-    const page = await signedIn("/settings");
+  test("signing this device out from Devices returns to the sign-in screen", async () => {
+    const page = await signedIn("/account/devices");
     const devices = page.getByRole("region", { name: "Signed-in devices" });
     await devices.getByRole("button", { name: /^Sign out this device/ }).click();
     await signInScreen(page).waitFor();
