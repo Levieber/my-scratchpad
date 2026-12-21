@@ -19,7 +19,7 @@ description: Plan, build, verify, walk through, and ship a change (from a GitHub
 3. **Verify.**
    - Run `bun run test:unit && bun run lint`, plus targeted `bun test test/e2e/<file>` for touched browser areas. Never retry flaky tests.
    - If the PWA changed: check affected views/sizes (`design-audit` full pass for layout/nav/list/header changes) and attach PR screenshots (`scripts/screenshots.ts`, `bun run pr:assets`, `screenshots:busy` for major views). Batch README gallery (`docs/images/`) rebuilds separately.
-   - If risky: run the export + throwaway import rehearsal from `risky-change` and include `## Risk`.
+   - If risky: run the all-account backup + multi-account rehearsal from `risky-change` and include `## Risk`.
 
 4. **Review, walkthrough & PR.**
    - For non-trivial PRs, run `code-review` (and `simplify` if the diff feels busy), then walk through the diff and key files with the maintainer **before** opening or merging so they own the code.
