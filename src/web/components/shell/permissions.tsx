@@ -6,7 +6,7 @@ import { Checkbox } from "@/web/components/shell/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/shell/popover";
 import { t } from "@/web/lib/lang";
 
-const groupScopes = (scopes: readonly Scope[]) => {
+export const groupScopes = (scopes: readonly Scope[]) => {
   const held = new Set(scopes);
   return SCOPE_GROUPS.map((group) => ({
     id: group.id,
