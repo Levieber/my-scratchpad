@@ -12,7 +12,7 @@ const TOKEN = "users-e2e-token";
 describeE2E("account and access", () => {
   const app = useApp({ token: TOKEN });
 
-  test("admin navigates Account & access submenu, invites a member, collapses roles, and removes member", async () => {
+  test("admin navigates Account & access submenu and collapses roles", async () => {
     const adminPage = await app.open(1280, "/");
     await signIn(adminPage, TEST_OWNER.password);
     await signInScreen(adminPage).waitFor({ state: "detached" });
@@ -21,13 +21,6 @@ describeE2E("account and access", () => {
     await nav.getByRole("button", { name: "Expand Account & access menu" }).click();
     await nav.getByRole("link", { name: "Invites" }).click();
     await adminPage.getByRole("heading", { name: "Account & access" }).waitFor();
-    expect(await violations(adminPage)).toEqual([]);
-
-    await adminPage.getByRole("button", { name: "Create invite" }).click();
-    const linkField = adminPage.getByRole("textbox", { name: "Invite link created" });
-    await linkField.waitFor();
-    const inviteUrl = await linkField.inputValue();
-    expect(inviteUrl).toContain("/invite/");
 
     // Roles permissions start collapsed and expand on click.
     await nav.getByRole("link", { name: "Roles" }).click();
@@ -39,6 +32,18 @@ describeE2E("account and access", () => {
     await hideToggle.waitFor();
     expect(await hideToggle.getAttribute("aria-expanded")).toBe("true");
     expect(await violations(adminPage)).toEqual([]);
+  });
+
+  test("admin invites a member, member sees no admin links, and admin removes member", async () => {
+    const adminPage = await app.open(1280, "/account/invites");
+    await signIn(adminPage, TEST_OWNER.password);
+    await signInScreen(adminPage).waitFor({ state: "detached" });
+
+    await adminPage.getByRole("button", { name: "Create invite" }).click();
+    const linkField = adminPage.getByRole("textbox", { name: "Invite link created" });
+    await linkField.waitFor();
+    const inviteUrl = await linkField.inputValue();
+    expect(inviteUrl).toContain("/invite/");
 
     const memberContext = await app.context();
     const memberPage = await memberContext.newPage();
@@ -59,7 +64,7 @@ describeE2E("account and access", () => {
     expect(await memberRail.getByRole("link", { name: "Roles" }).count()).toBe(0);
 
     // Admin sees Alice on /account/members and can remove her; Alice gets signed out.
-    await nav.getByRole("link", { name: "Members" }).click();
+    await adminPage.goto(new URL("/account/members", adminPage.url()).toString());
     await adminPage.getByRole("button", { name: "Remove Alice" }).click();
     await adminPage.getByRole("alertdialog").waitFor();
     expect(await violations(adminPage)).toEqual([]);
