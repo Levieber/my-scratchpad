@@ -15,13 +15,13 @@ const CHALLENGE = createHash("sha256").update(VERIFIER).digest("base64url");
 describeE2E("signing an app in", () => {
   const app = useApp({ token: TOKEN });
 
-  const register = async (name = "Raycast") => {
+  const register = async (name = "Raycast", redirect = REDIRECT) => {
     const res = await fetch(new URL("/oauth/register", app.server.url), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         client_name: name,
-        redirect_uris: [REDIRECT],
+        redirect_uris: [redirect],
         token_endpoint_auth_method: "none",
       }),
     });
@@ -252,6 +252,32 @@ describeE2E("signing an app in", () => {
     await apps.getByText("Hammerspoon", { exact: true }).waitFor({ state: "detached" });
     expect((await alive()).status).toBe(401);
   });
+
+  // An app's own scheme is handed to the app, and the browser stays on the page: it says the
+  // tab is done rather than "sending you back" for ever.
+  for (const [decision, title, body] of [
+    ["Allow", "Raycast is allowed", "Raycast takes it from here. You can close this tab."],
+    ["Deny", "Raycast is denied", "Raycast won’t sign in. You can close this tab."],
+  ] as const)
+    test(`answering an app on its own scheme (${decision}) leaves a finished page`, async () => {
+      const scheme = `raycast://oauth?package_name=${decision}`;
+      const clientId = await register("Raycast", scheme);
+      const page = await app.open(1280, "/account/apps");
+      await signIn(page, TEST_OWNER.password);
+      const section = page.getByRole("region", { name: "Trusted redirect URIs" });
+      await section.getByRole("textbox", { name: "Redirect URI" }).fill(scheme);
+      await section.getByRole("button", { name: "Trust URI" }).click();
+      await section.getByText(scheme, { exact: true }).waitFor();
+
+      await page.goto(new URL(addressOf(clientId, { redirect_uri: scheme }), page.url()).href);
+      await page.getByRole("button", { name: decision }).click();
+      const screen = page.locator("[data-slot=pad-consent]");
+      await screen.getByRole("heading", { name: title }).waitFor();
+      await screen.getByText(body).waitFor();
+      expect(await screen.getByRole("button").count()).toBe(0);
+      expect(await page.title()).toBe(`${title} · Scratchpad`);
+      expect(await violations(page)).toEqual([]);
+    });
 
   test("Account & access lets a person add, validate, and remove trusted redirect URIs", async () => {
     const uri = "raycast://oauth?package_name=Test";

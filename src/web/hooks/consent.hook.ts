@@ -7,6 +7,12 @@ import { handle } from "@/web/lib/failures";
 import { keys } from "@/web/lib/queries";
 
 /**
+ * An app's own scheme (`raycast://…`), not a web address: the browser hands the answer to the app
+ * and stays on this page, which then has nothing left to wait for.
+ */
+const isAppScheme = (uri: string) => !["http:", "https:"].includes(new URL(uri).protocol);
+
+/**
  * An app's sign-in request, the page's own query string: what the server made of it, and the
  * person's answer, which sends the browser on (to the app, with a code, or with a refusal).
  */
@@ -21,11 +27,15 @@ export function useConsent() {
   });
   const answer = useMutation({
     mutationFn: (given: ConsentAnswer) => api.answerAuthorization(query, given),
-    onSuccess: ({ redirect_to }) => location.assign(redirect_to),
+    onSuccess: ({ redirect_to }, { decision }) => {
+      location.assign(redirect_to);
+      if (isAppScheme(redirect_to)) setFinished(decision);
+    },
     onError: handle,
   });
   // What the app asked to be recorded as, until the person says otherwise.
   const [chosen, choose] = useState<Partial<Pick<ConsentAnswer, "as" | "author">>>({});
+  const [finished, setFinished] = useState<ConsentAnswer["decision"]>();
   const writer = {
     as: chosen.as ?? (data?.as_human ? "human" : "app"),
     author: chosen.author ?? data?.author ?? "",
@@ -43,5 +53,7 @@ export function useConsent() {
     /** The answer being sent, or the redirect after it, so neither button can be pressed twice. */
     answering: answer.isPending || answer.isSuccess ? answer.variables?.decision : undefined,
     sent: answer.isSuccess,
+    /** The answer, once it went to an app that took it from the browser: this tab is done. */
+    finished,
   };
 }

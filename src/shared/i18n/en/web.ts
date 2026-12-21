@@ -83,6 +83,10 @@ export const web = {
     allowing: "Allowing…",
     denying: "Denying…",
     sendingBack: "Sending you back to the app…",
+    allowedTitle: (app: string) => `${app} is allowed`,
+    deniedTitle: (app: string) => `${app} is denied`,
+    allowedBody: (app: string) => `${app} takes it from here. You can close this tab.`,
+    deniedBody: (app: string) => `${app} won’t sign in. You can close this tab.`,
     scopes: {
       "notes:read:self": "Read your notes, tags, pins and searches",
       "notes:write:self": "Create and edit notes",
