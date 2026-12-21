@@ -20,6 +20,7 @@ import {
   json,
   readFlag,
   readListQuery,
+  readText,
   refuse,
   type Request,
   requireKnownType,
@@ -82,7 +83,7 @@ export const importArchive = (store: UserStoreShape, req: Request, maxBytes: num
   Effect.gen(function* () {
     yield* requireKnownType(req, ["application/json"]);
     if (Number(req.headers["content-length"]) > maxBytes) return yield* tooLarge(maxBytes);
-    const text = yield* Effect.orDie(req.text);
+    const text = yield* readText(req);
     if (new TextEncoder().encode(text).length > maxBytes) return yield* tooLarge(maxBytes);
     const data: unknown = yield* Effect.try({
       try: () => JSON.parse(text),

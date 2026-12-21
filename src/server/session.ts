@@ -2,10 +2,13 @@
 // write with it.
 import { createHash } from "node:crypto";
 
+import * as Effect from "effect/Effect";
 import type * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import { SESSION_DAYS, SIGNED_IN_COOKIE } from "@/shared/sessions";
+
+import { HttpError } from "./http";
 
 type Request = HttpServerRequest.HttpServerRequest;
 
@@ -25,6 +28,59 @@ export const ownOrigin = (req: Request, publicUrl: string | undefined) => {
   const origin = req.headers["origin"];
   if (!origin || !URL.canParse(origin)) return false;
   return origin === publicUrl || new URL(origin).host === req.headers["host"];
+};
+
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+const PUBLIC_AUTH_WRITES = new Set(["/api/session", "/api/auth/setup"]);
+const OAUTH_CLIENT_PATHS = new Set(["/oauth/register", "/oauth/token", "/oauth/revoke"]);
+
+const pathOf = (url: string) => {
+  try {
+    return new URL(url, "http://localhost").pathname;
+  } catch {
+    return "";
+  }
+};
+
+const isInviteAccept = (path: string) => /^\/api\/invites\/[^/]+\/accept$/.test(path);
+
+/**
+ * Whether a state-changing request comes from this server's own pages: Fetch Metadata
+ * (`Sec-Fetch-Site`) takes precedence (`same-origin` or `none` only; `same-site` is refused so
+ * sibling subdomains cannot write). When `Sec-Fetch-Site` is absent, exact `Origin` matching
+ * applies and a missing or `null` `Origin` is refused.
+ */
+export const isOwnRequest = (req: Request, publicUrl: string | undefined) => {
+  const site = req.headers["sec-fetch-site"]?.trim().toLowerCase();
+  if (site !== undefined) return site === "same-origin" || site === "none";
+  return ownOrigin(req, publicUrl);
+};
+
+/**
+ * Guards cookie-authenticated writes (and browser-originated public auth writes) against
+ * cross-site request forgery. Bearer/Basic requests, safe methods, and OAuth client endpoints
+ * skip the check. Called once from `resource.ts` so every refusal still flows through response
+ * headers and logging middleware.
+ */
+export const checkCsrf = (req: Request, publicUrl: string | undefined) => {
+  if (SAFE_METHODS.has(req.method) || req.headers["authorization"] !== undefined)
+    return Effect.void;
+  const path = pathOf(req.originalUrl);
+  if (OAUTH_CLIENT_PATHS.has(path)) return Effect.void;
+  const hasCookie = sessionCookie(req) !== undefined;
+  const isAuthWrite = PUBLIC_AUTH_WRITES.has(path) || isInviteAccept(path);
+  const hasBrowserMeta =
+    req.headers["sec-fetch-site"] !== undefined || req.headers["origin"] !== undefined;
+  if ((hasCookie || (isAuthWrite && hasBrowserMeta)) && !isOwnRequest(req, publicUrl)) {
+    return Effect.fail(
+      new HttpError({
+        code: "forbidden",
+        status: 403,
+        message: "Refused: cross-site request",
+      }),
+    );
+  }
+  return Effect.void;
 };
 
 const LOOPBACK = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;

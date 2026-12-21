@@ -24,13 +24,7 @@ import {
 } from "./auth";
 import { json, noContent, readJson, refuse, routeId } from "./http";
 import type { resourceWith } from "./resource";
-import {
-  mintSession,
-  ownOrigin,
-  sessionCookie,
-  withoutSessionCookie,
-  withSessionCookie,
-} from "./session";
+import { mintSession, sessionCookie, withoutSessionCookie, withSessionCookie } from "./session";
 
 const expiresAt = (lastUsed: string) =>
   new Date(Date.parse(lastUsed) + SESSION_DAYS * 24 * 60 * 60 * 1000).toISOString();
@@ -101,8 +95,6 @@ export const sessionRoutes = (
     resource("/api/auth/setup", "auth:setup:public", {
       POST: Effect.gen(function* () {
         const req = yield* request;
-        if (req.headers["origin"] !== undefined && !ownOrigin(req, publicUrl))
-          return yield* refuse("forbidden", 403);
         const retryAfter = yield* store.rateLimitHit(
           `setup:ip:${clientKey(req, trustCfProxy)}`,
           10,
@@ -179,9 +171,6 @@ export const sessionRoutes = (
         }),
         POST: Effect.gen(function* () {
           const req = yield* request;
-          // Another site's page must not sign this browser in, to a server of its choosing.
-          if (req.headers["origin"] !== undefined && !ownOrigin(req, publicUrl))
-            return yield* refuse("forbidden", 403);
           const body = yield* readJson(req).pipe(
             Effect.provideService(HttpIncomingMessage.MaxBodySize, MAX_AUTH_BODY),
           );
@@ -233,7 +222,6 @@ export const sessionRoutes = (
         DELETE: Effect.gen(function* () {
           const req = yield* request;
           const value = sessionCookie(req);
-          if (value && !ownOrigin(req, publicUrl)) return yield* refuse("forbidden", 403);
           if (auth && value) yield* store.endSession(hashOpaqueToken(value));
           return withoutSessionCookie(noContent, req, publicUrl);
         }),

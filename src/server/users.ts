@@ -15,7 +15,7 @@ import { type CreatedInvite, INVITE_DAYS, type InvitePreview } from "@/shared/us
 import { clientKey, hashOpaqueToken, hashPassword, mintOpaqueToken } from "./auth";
 import { json, noContent, readJson, refuse, routeId } from "./http";
 import type { resourceWith } from "./resource";
-import { mintSession, ownOrigin, withSessionCookie } from "./session";
+import { mintSession, withSessionCookie } from "./session";
 import { readCredentials } from "./sessions";
 
 const NO_STORE = { "cache-control": "no-store" };
@@ -118,8 +118,6 @@ export const userRoutes = (
       {
         POST: Effect.gen(function* () {
           const req = yield* request;
-          if (req.headers["origin"] !== undefined && !ownOrigin(req, publicUrl))
-            return yield* refuse("forbidden", 403);
           const retryAfter = yield* store.rateLimitHit(
             `invite:ip:${clientKey(req, trustCfProxy)}`,
             15,

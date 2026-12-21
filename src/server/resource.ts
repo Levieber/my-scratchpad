@@ -18,7 +18,7 @@ import { intersectScopes, PUBLIC_SCOPES, type Scope } from "@/shared/scopes";
 import { hashOpaqueToken } from "./auth";
 import { authorOf, errorJson, type Failure, refuse } from "./http";
 import { redactPath } from "./observability";
-import { ownOrigin, sessionCookie, withSessionCookie } from "./session";
+import { checkCsrf, sessionCookie, withSessionCookie } from "./session";
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 
@@ -146,8 +146,6 @@ export const resourceWith = (
       if (!auth || !value) return yield* refuse("unauthorized", 401);
       const session = yield* store.useSession(hashOpaqueToken(value));
       if (Option.isNone(session)) return yield* refuse("unauthorized", 401);
-      if (req.method !== "GET" && req.method !== "HEAD" && !ownOrigin(req, publicUrl))
-        return yield* refuse("forbidden", 403);
       const role = yield* store.roleOf(session.value.owner_id);
       if (Option.isNone(role)) return yield* refuse("unauthorized", 401);
       // Whoever is signed in is the person, in the PWA, whatever the request names.
@@ -247,6 +245,7 @@ export const resourceWith = (
   const guard = (handler: Handler, needed: Scope) =>
     Effect.gen(function* () {
       const req = yield* HttpServerRequest.HttpServerRequest;
+      yield* checkCsrf(req, publicUrl);
       // Anyone holds a public scope, so no credential is looked at: a stale cookie or token
       // sent along to a public route changes nothing, as the health checker needs. Public routes
       // that read a user's data look up that user explicitly (e.g. share token -> ownerId).
