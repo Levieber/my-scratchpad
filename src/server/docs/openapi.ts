@@ -3136,7 +3136,7 @@ export const openapi = {
         summary:
           "Your own backups in the server's bucket, newest first, and the rule they are kept by",
         description:
-          "With a bucket configured (`PAD_BACKUP_BUCKET`), the server writes each user's whole export (`GET /api/export`, history included) every `every_hours`, gzipped, and deletes what `keep` no longer keeps. Returns only the signed-in user's own per-user backups (never legacy root backups or other users'). Restore one by importing it into any deployment (docs/backups.md).",
+          "With a bucket configured (`PAD_BACKUP_BUCKET`), the server writes each user's whole export (`GET /api/export`, history included) every `every_hours`, gzipped, and deletes what `keep` no longer keeps. Returns only the signed-in user's own per-user backups (never other users'). Restore one by importing it into any deployment (docs/backups.md).",
         responses: {
           200: {
             description: "Backups",

@@ -54,7 +54,7 @@ const every6h = (from: number, to: number): Backup[] => {
   const out: Backup[] = [];
   for (let t = from; t <= to; t += 6 * HOUR) {
     const taken_at = new Date(t).toISOString();
-    out.push({ name: backupName(taken_at), taken_at, bytes: 1 });
+    out.push({ name: backupName(taken_at, DEFAULT_OWNER_ID), taken_at, bytes: 1 });
   }
   return out.toReversed();
 };
@@ -196,13 +196,13 @@ describe("taking backups", () => {
 });
 
 describe("backups API", () => {
-  test("lists and serves only the signed-in user's own backups, hiding legacy root backups", async () => {
+  test("lists and serves only the signed-in user's own backups, ignoring unrecognized keys", async () => {
     const { bucket, objects } = memoryBucket();
     const { call } = await boot({ bucket, token: "t" });
     const older = backupName("2026-11-30T00:00:00.000Z", DEFAULT_OWNER_ID);
     const newer = backupName("2026-12-01T00:00:00.000Z", DEFAULT_OWNER_ID);
     const otherUser = backupName("2026-12-02T00:00:00.000Z", "other-user");
-    const legacyRoot = backupName("2026-12-03T00:00:00.000Z");
+    const legacyRoot = "pad-2026-12-03T00-00-00-000Z.json.gz";
     objects.set(PREFIX + older, Bun.gzipSync("[]"));
     objects.set(PREFIX + newer, Bun.gzipSync("[1]"));
     objects.set(PREFIX + otherUser, Bun.gzipSync("[2]"));
