@@ -40,7 +40,7 @@ describeE2E("language", () => {
   });
 
   test("words what an import couldn't take in it", async () => {
-    const page = await openPtBr(app, "/settings");
+    const page = await openPtBr(app, "/account/backups");
     await page.locator('input[type="file"]').setInputFiles({
       name: "notes.json",
       mimeType: "application/json",
@@ -50,7 +50,7 @@ describeE2E("language", () => {
   });
 
   test("words a refused file in it, the reason too", async () => {
-    const page = await openPtBr(app, "/settings");
+    const page = await openPtBr(app, "/account/backups");
     await page.locator('input[type="file"]').setInputFiles({
       name: "future.json",
       mimeType: "application/json",
