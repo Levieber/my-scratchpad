@@ -229,6 +229,35 @@ describeE2E("recently deleted", () => {
     await eventually(async () => expect((await trash()).notes).toEqual([]));
   }, 20_000);
 
+  test("Trash's delete-forever confirmation keeps long translated labels inside the button and dialog", async () => {
+    const note = await app.api.create({ title: "Overflow check", body: "x" });
+    await api("DELETE", `/api/notes/${note.id}`);
+
+    for (const width of [320, 1280]) {
+      const page = await app.open(width, "/trash");
+      await page.evaluate(() => localStorage.setItem("pad-lang", "pt-BR"));
+      await page.reload();
+      await page.getByRole("button", { name: 'Excluir "Overflow check" permanentemente' }).click();
+      const dialog = page.getByRole("alertdialog");
+      await dialog.getByRole("button", { name: "Excluir permanentemente", exact: true }).waitFor();
+
+      const fit = await dialog.evaluate((el) => {
+        const dialogRect = el.getBoundingClientRect();
+        return [...el.querySelectorAll("button")].map((btn) => {
+          const rect = btn.getBoundingClientRect();
+          return {
+            text: btn.textContent?.trim(),
+            overflowsButton: btn.scrollWidth > btn.clientWidth + 1,
+            outsideDialog: rect.left < dialogRect.left - 1 || rect.right > dialogRect.right + 1,
+          };
+        });
+      });
+      expect(fit.every((b) => !b.overflowsButton && !b.outsideDialog)).toBe(true);
+      expect(await violations(page)).toEqual([]);
+      await page.context().close();
+    }
+  }, 20_000);
+
   test("a phone shows a view's menu and its dialogs within the screen", async () => {
     await api("POST", "/api/views", { name: "Phone view", query: "#phone" });
     const page = await app.open(320);
