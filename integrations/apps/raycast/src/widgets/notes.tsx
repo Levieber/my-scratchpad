@@ -71,14 +71,14 @@ function emptyState(source: Source, tag: string, error: unknown): Widget.EmptySt
 }
 
 // A note's own actions: the first, opening it in Raycast, runs on clicking it. `onUnpin` only when the widget shows the pins.
-function NoteActions({ note, onUnpin }: { note: Note; onUnpin?: (note: Note) => void }) {
+function NoteActions({ note, onUnpin }: { note: Note; onUnpin?: (note: Note) => Promise<void> }) {
   return (
     <>
       <Action
         title="Open in Raycast"
         icon={Icon.AppWindowSidebarLeft}
         onAction={() =>
-          void launchCommand({
+          launchCommand({
             name: "search-notes",
             type: LaunchType.UserInitiated,
             context: { noteId: note.id },
@@ -100,14 +100,12 @@ function CardActions() {
       <Action
         title="New Note"
         icon={Icon.Plus}
-        onAction={() => void launchCommand({ name: "create-note", type: LaunchType.UserInitiated })}
+        onAction={() => launchCommand({ name: "create-note", type: LaunchType.UserInitiated })}
       />
       <Action
         title="Search Notes"
         icon={Icon.MagnifyingGlass}
-        onAction={() =>
-          void launchCommand({ name: "search-notes", type: LaunchType.UserInitiated })
-        }
+        onAction={() => launchCommand({ name: "search-notes", type: LaunchType.UserInitiated })}
       />
     </ActionPanel.Section>
   );
@@ -137,7 +135,7 @@ export default function Notes() {
       await showToast({ style: Toast.Style.Failure, ...describeError(e) });
     }
   }
-  const onUnpin = source === "pinned" ? (note: Note) => void unpin(note) : undefined;
+  const onUnpin = source === "pinned" ? unpin : undefined;
 
   // Signed out, the card's first action signs in: the widget can't show the consent screen itself.
   const cardActions = (
@@ -146,16 +144,14 @@ export default function Notes() {
         <Action
           title="Sign In"
           icon={Icon.Person}
-          onAction={() =>
-            void launchCommand({ name: "search-notes", type: LaunchType.UserInitiated })
-          }
+          onAction={() => launchCommand({ name: "search-notes", type: LaunchType.UserInitiated })}
         />
       )}
       {needsToken(error) && (
         <Action
           title="Open Extension Preferences"
           icon={Icon.Gear}
-          onAction={() => void openExtensionPreferences()}
+          onAction={openExtensionPreferences}
         />
       )}
       <CardActions />
