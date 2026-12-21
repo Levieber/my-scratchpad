@@ -1,7 +1,7 @@
 import { expect } from "bun:test";
 
 import { law } from "@test/laws";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import { evaluateFormula, historyKey, parseFormula } from "@/shared/formula";
 import { propertyChanges, type TaggedRevision } from "@/shared/property-history";

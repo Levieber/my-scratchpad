@@ -64,16 +64,36 @@ export function law<I, O, S extends string>(name: string, spec: Law<I, O, S>) {
   const ignore = () => {};
 
   const campaign = async (seed: number, path?: string) => {
-    const details = await fc.check(
-      fc.asyncProperty(spec.inputs, (input) => check(input, ignore)),
-      { seed, numRuns: spec.runs ?? 100, ...(path && { path }) },
-    );
-    if (!details.failed) return;
+    let details: fc.RunDetails<[I]> | undefined;
+    let report = "";
+    try {
+      await fc.assert(
+        fc.property(spec.inputs, (input) => check(input, ignore)),
+        {
+          seed,
+          numRuns: spec.runs ?? 100,
+          ...(path && { path }),
+          noDefaultPlugins: true,
+          plugins: [
+            () => ({
+              onAllRunsComplete: (run) => {
+                details = run;
+              },
+            }),
+            fc.defaultReporter(),
+          ],
+        },
+      );
+    } catch (error) {
+      if (!details?.failed) throw error;
+      report = error instanceof Error ? error.message : String(error);
+    }
+    if (!details?.failed) return;
     const hint = `PROPERTY_SEED=${details.seed} PROPERTY_PATH=${details.counterexamplePath} bun test ${file}-t "${testPattern(name)}"`;
     const cause = details.errorInstance;
     throw new Error(
       `Law broken: ${spec.statement}\nAuthority: ${spec.authority}\nReplay: ${hint}\n\n` +
-        `${await fc.asyncDefaultReportMessage(details)}\n\n` +
+        `${report}\n\n` +
         (cause instanceof Error ? cause.message : String(cause)),
       { cause },
     );
