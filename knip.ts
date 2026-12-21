@@ -22,8 +22,6 @@ const knipConfig = {
   // shadcn components are copied whole from its registry (`bunx shadcn add`): the parts this app
   // doesn't use yet stay, so updating one is a re-add rather than a merge.
   ignoreIssues: { "src/web/components/ui/**": ["exports"] },
-  // oxlint detects tsrs at runtime for type-aware rules and the type check; knip's oxlint plugin still looks for oxlint-tsgolint.
-  ignoreDependencies: ["tsrs"],
   // Not npm packages: mise.toml pins them.
   ignoreBinaries: ["actionlint", "hadolint", "shellcheck", "zizmor"],
 } satisfies KnipConfig;

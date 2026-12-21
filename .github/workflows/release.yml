@@ -31,7 +31,7 @@ jobs:
     steps:
       # A token of its own, not GITHUB_TOKEN: a pull request opened with the workflow's token
       # doesn't run CI, and `main` requires it (docs/releases.md, Setting it up).
-      - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         id: rp
         if: github.event_name == 'push'
         with:
