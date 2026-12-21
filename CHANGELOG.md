@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.9.0](https://github.com/Levieber/my-scratchpad/compare/v0.8.2...v0.9.0) (2026-12-21)
+
+
+### ⚠ BREAKING CHANGES
+
+* **backups:** Replaced the instance-wide `backups:read:all` scope with `backups:read:self` (list and download only your own backups) and `backups:write:all` (admin-only trigger returning aggregate stats). Export & import moved from Settings to Account & access › Data & backups (`/account/backups`). Upgrade `pad` and re-issue any personal access token or OAuth grant that relied on `backups:read:all`.
+* Replaces `.railway/` with unified Alchemy IaC (`.infra/`) covering both Railway (`publicDomain: false`, custom domain only) and Cloudflare (proxied DNS, WAF, rate limits, edge cache rules). Adds opt-in `PAD_TRUST_CF_PROXY`, reads the right-most `X-Forwarded-For` hop, masks IPv6 rate-limit keys to `/64`, sends hardened security headers across API/pages/static responses (HSTS without `includeSubDomains` on non-loopback HTTPS, `nosniff`, `no-referrer`, `Permissions-Policy`, `COOP`, `CORP` with `/.well-known/` exempted, `X-Frame-Options: DENY`, API CSP), defaults authenticated `/api/*` responses to `Cache-Control: private, no-store`, and retires the temporary `pad-token` `localStorage` wipe.
+* The `PAD_TOKEN` server environment variable and global super-admin bearer token are removed completely. The server now always requires account authentication (first-run setup logs a one-time setup token on boot, or honors optional `PAD_SETUP_TOKEN`). Sessions, OAuth tokens/codes/secrets, and personal access tokens (`padpat_...`) are hashed with plain SHA-256 instead of HMAC(`PAD_TOKEN`), which invalidates pre-cutover browser sessions and OAuth grants once on upgrade: sign in again with your username/password, reconnect `pad login` / MCP apps, and create scoped personal access tokens with `pad token create` or Account & access › Access tokens for scripts/webhooks. Groups account, devices, connected apps, tokens, and admin user/invite/role management under `/account/*` with collapsible role permissions. Adds migration `0023.personal_tokens`.
+* OAuth 2.1 grants now hold at most the owning user's current role scopes (`grant.scopes ∩ role.scopes`) at consent, on every API request, on `/api/oauth/grant`, in `/api/oauth/grants`, and on token refresh. Demoting a role immediately narrows existing grants. Moving a user from a separate single-user instance requires exporting JSON (`pad export`), importing under their new account (`pad import`), and reconnecting `pad login` / MCP clients.
+* `POST /api/session` no longer accepts `{ "token": "..." }`. Sign in with `{ "username", "password" }` instead. On first boot of an unconfigured instance, the server generates a one-time setup token and logs it once (or accepts `PAD_SETUP_TOKEN` if set); use it on the setup screen (`POST /api/auth/setup`) to claim the initial `admin` account. Adds migration `0021.auth_and_invites`.
+
+### Features
+
+* add account exit and admin removal with immediate backup deletion ([#348](https://github.com/Levieber/my-scratchpad/issues/348)) ([5c60ff4](https://github.com/Levieber/my-scratchpad/commit/5c60ff4a67e0dd52950b723ae771954d0d9ba505))
+* **backups:** isolate user backups, add manual trigger and Data & backups page ([510c5ad](https://github.com/Levieber/my-scratchpad/commit/510c5ad9efcd736ad93d75f604f62be7d00b5e2c))
+* cap and enforce OAuth grants against the owner's current role scopes ([e6d1a87](https://github.com/Levieber/my-scratchpad/commit/e6d1a874f47fba6e9308510394fd3282dde9b40b))
+* replace PAD_TOKEN with personal access tokens and unified Account & access UI ([b8bbc88](https://github.com/Levieber/my-scratchpad/commit/b8bbc889ed8f5c150e69b46db1f6aa4d0548df02))
+* serve behind Cloudflare with unified Alchemy IaC, hardened proxy IP keys, and security headers ([2c06e3d](https://github.com/Levieber/my-scratchpad/commit/2c06e3d3f932a464d9616e946444a72b97268bb8))
+* **server:** add users, rankable roles, store.forUser, and per-user backups ([#333](https://github.com/Levieber/my-scratchpad/issues/333)) ([ea798d9](https://github.com/Levieber/my-scratchpad/commit/ea798d96cce8ad515c91df13363d681c072fea65))
+* **server:** refuse cross-site cookie writes and cap request bodies by default ([#364](https://github.com/Levieber/my-scratchpad/issues/364)) ([c1b1327](https://github.com/Levieber/my-scratchpad/commit/c1b1327b0f0b65166d720c26bda7e9bbced06db3))
+* username/password sign-in, first-run setup, invites, and /users page ([be38c13](https://github.com/Levieber/my-scratchpad/commit/be38c13faa0a59bad7bbe76a1cb477dfd78f08a2))
+
+
+### Bug Fixes
+
+* **auth:** show field rules and translate credential validation errors ([#360](https://github.com/Levieber/my-scratchpad/issues/360)) ([7ac1c3b](https://github.com/Levieber/my-scratchpad/commit/7ac1c3b994ffaca27a84e97b6244d68b73606bad))
+* **infra:** create Railway TXT verification DNS record in Alchemy ([#365](https://github.com/Levieber/my-scratchpad/issues/365)) ([271b888](https://github.com/Levieber/my-scratchpad/commit/271b8888996d52649dc5fe89e4190d64dedc9bd8))
+* **server:** preserve activity write order and batch bulk e2e creates ([#340](https://github.com/Levieber/my-scratchpad/issues/340)) ([171ca0b](https://github.com/Levieber/my-scratchpad/commit/171ca0b1bb1de3592cc194d5166132befc7f8228))
+* **web:** collapse large OAuth consent permission requests with group chips ([#367](https://github.com/Levieber/my-scratchpad/issues/367)) ([74ac67f](https://github.com/Levieber/my-scratchpad/commit/74ac67f6275af03ec34a3d7413a9be1d3eeb37bb))
+* **web:** prevent skipToken query key collisions from triggering Retry notice ([#362](https://github.com/Levieber/my-scratchpad/issues/362)) ([7f737c2](https://github.com/Levieber/my-scratchpad/commit/7f737c2ba28eb40ca405ad160bd0469f77716955))
+
 ## [0.8.2](https://github.com/Levieber/my-scratchpad/compare/v0.8.1...v0.8.2) (2026-12-19)
 
 
