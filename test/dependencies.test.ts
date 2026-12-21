@@ -30,7 +30,7 @@ const declared = (pkg: Manifest) => ({ ...pkg.dependencies, ...pkg.devDependenci
 /** "@scope/name@1.2.3" → "@scope/name". */
 const nameOf = (id: string) => id.slice(0, id.lastIndexOf("@"));
 
-describe.each([".", ".infra"])("%s", (dir) => {
+describe.each([".", ".infra", "integrations/apps/raycast"])("%s", (dir) => {
   test("every dependency is pinned to an exact version", () => {
     const ranged = Object.entries(declared(manifest(dir)))
       .filter(([, version]) => !/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(version))

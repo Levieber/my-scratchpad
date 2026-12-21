@@ -65,7 +65,28 @@ jobs:
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       - run: bun install --frozen-lockfile
+      # The Raycast extension is linted with the rest, and its type-aware rules read its packages.
+      - run: bun install --cwd integrations/apps/raycast --frozen-lockfile
       - run: bun run lint
+
+  # The Raycast extension built as Raycast builds it: its own type check, then `ray build`, which
+  # runs on Node (preinstalled on the runner), the one place this repository uses it.
+  raycast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - run: bun install --frozen-lockfile
+      - run: bun install --cwd integrations/apps/raycast --frozen-lockfile
+      - run: bunx tsc --noEmit
+        working-directory: integrations/apps/raycast
+      - run: bun run build
+        working-directory: integrations/apps/raycast
+      # The build rewrites package.json's manifest blocks and raycast-env.d.ts, both kept in git so
+      # the type check and the lint have them: either changing means it wasn't committed.
+      - run: git diff --exit-code -- integrations/apps/raycast
 
   # What production runs on: the Alchemy IaC stack (Railway + Cloudflare), linted and typed apart
   # from the app since it has its own lockfile, which Dependabot updates apart too; the Dockerfile;

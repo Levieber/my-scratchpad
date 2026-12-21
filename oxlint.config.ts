@@ -66,6 +66,15 @@ export default defineConfig({
       },
     },
     {
+      // Raycast lets a widget open a command or a toast only while one of its actions runs, and an
+      // action runs until the promise its handler returns settles: a handler that drops the
+      // promise (`void`) ends the action first, and Raycast refuses what follows.
+      files: ["integrations/apps/raycast/src/widgets/**"],
+      rules: {
+        "typescript/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
+      },
+    },
+    {
       // Test files keep local helper closures beside the test or describe block that uses them.
       files: ["test/**/*.{ts,tsx}"],
       rules: { "unicorn/consistent-function-scoping": "off" },

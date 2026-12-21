@@ -31,7 +31,7 @@ const CLIENTS = [
   "src/mcp.ts",
   "src/mcp/**/*.ts",
   "src/client/**/*.ts",
-  "integrations/**/*.ts",
+  "integrations/**/*.{ts,tsx}",
 ];
 
 const SHARED_BECAUSE =
@@ -69,6 +69,23 @@ const RULES: Rule[] = [
         specifier: /^@\/web\/lib\/api$/,
         because:
           "components read and write through hooks (src/web/hooks/), which own caching, polling and failures; a component calling the API itself skips all three",
+      },
+    ],
+  },
+  {
+    files: ["integrations/apps/**/*.{ts,tsx}"],
+    mayNotImport: [
+      {
+        specifier: new RegExp(
+          [
+            under("client", { except: ["oauth"] }),
+            ...["config", "cli", "mcp", "web"].map((n) => under(n)),
+          ]
+            .map((r) => r.source)
+            .join("|"),
+        ),
+        because:
+          "an app runs inside another program (Raycast): it takes types, error codes and sign-in from shared/ and client/oauth, which read no file or environment of pad's, and calls the API itself (docs/apps.md)",
       },
     ],
   },
@@ -116,7 +133,7 @@ const RULES: Rule[] = [
     ],
   },
   {
-    files: ["src/**/*.{ts,tsx}", "integrations/**/*.ts"],
+    files: ["src/**/*.{ts,tsx}", "integrations/**/*.{ts,tsx}"],
     mayNotImport: [
       {
         specifier: /^smol-toml(\/|$)/,
@@ -127,7 +144,7 @@ const RULES: Rule[] = [
     ],
   },
   {
-    files: ["src/**/*.{ts,tsx}", "integrations/**/*.ts"],
+    files: ["src/**/*.{ts,tsx}", "integrations/**/*.{ts,tsx}"],
     mayNotImport: [
       {
         specifier: /^@ui-sdk\//,
@@ -137,7 +154,7 @@ const RULES: Rule[] = [
     ],
   },
   {
-    files: ["src/**/*.{ts,tsx}", "integrations/**/*.ts"],
+    files: ["src/**/*.{ts,tsx}", "integrations/**/*.{ts,tsx}"],
     mayNotImport: [
       {
         specifier: /^(effect|effect\/[a-z-]+|@effect\/[a-z-]+)$/,
@@ -185,7 +202,7 @@ const RULES: Rule[] = [
     ],
   },
   {
-    files: ["src/**/*.{ts,tsx}", "integrations/**/*.ts", "test/**/*.ts"],
+    files: ["src/**/*.{ts,tsx}", "integrations/**/*.{ts,tsx}", "test/**/*.ts"],
     withTests: true,
     mayNotImport: [
       {
@@ -230,7 +247,11 @@ function filesFor(globs: string[], withTests = false): string[] {
   const out = new Set<string>();
   for (const pattern of globs)
     for (const file of new Glob(pattern).scanSync({ cwd: ROOT })) out.add(file);
-  return [...out].filter((f) => withTests || !f.endsWith(".test.ts")).toSorted();
+  // An app's installed packages and build are not its code.
+  return [...out]
+    .filter((f) => withTests || !f.endsWith(".test.ts"))
+    .filter((f) => !/(^|\/)(node_modules|dist)\//.test(f))
+    .toSorted();
 }
 
 describe("architecture", () => {
