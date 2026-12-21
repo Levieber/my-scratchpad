@@ -34,7 +34,7 @@ What the agent can't do, you do with your own `pad`: in your own shell, bare `pa
 
 When an agent hits a missing scope the API answers `403 forbidden` and the message names it (`needs notes:delete:self`): the agent should tell you rather than work around it. Deleting, exporting and backups are better done with your own `pad`. There is no shell completion for `--scope`: a scope that doesn't exist is refused with the list of the ones that do, and the table is in [http.md](http.md#scopes).
 
-**Moving from an older install:** an agent set up from a checkout (`bun run setup`) moves to the program with `pad agent add <name>`, keeping its sign-in, so there is nothing to approve (name the same `--scope`s if you had widened it, or it is narrowed with a new approval). Your `~/.config/scratchpad/config.json` login keeps working, and an old entry without `--agent` still uses it, with all your access: the same command moves that agent onto its own narrow sign-in. One made before sign-ins said who and where from is asked for again by the same command, and Claude Code's writes are then by `claude` rather than `claude-code`: what it wrote before keeps its name, and `author:claude` finds both.
+**Switching between `bun run setup` and the installed `pad`:** an agent set up from a checkout (`bun run setup`) moves to the installed binary with `pad agent add <name>`, keeping its sign-in (pass the same `--scope`s to preserve widened scopes; otherwise it narrows back with a new approval). A grant lacking attribution records is re-authorized by the same command, and Claude Code writes as `claude` (`author:claude` matches `claude-code` too).
 
 `--token-file <path>` (the MCP server) or `PAD_TOKEN_FILE` (the MCP server and `pad`) points it at any file shaped like `config.json`, for a client that isn't one of the adapters (`--agent` and `PAD_AGENT` come first). A file named this way is the whole answer: a `PAD_TOKEN` or `PAD_URL` in the agent's shell doesn't override it (it would give the agent your full access).
 
@@ -59,7 +59,7 @@ Each is an entry in `src/cli/agents/adapters.ts`: supporting another agent is an
 | `opencode`    | `mcp.servers.scratchpad` (`type: local`) in `~/.config/opencode/opencode.json`; skill in `~/.config/opencode/skills`; block in `~/.config/opencode/AGENTS.md`.                                                                                                                                 | No setting for its shell's environment: its instructions say to run `pad --agent <name>`, and a bare `pad` there is yours. No allowlist written. Needs OpenCode's V2 config (servers under `mcp.servers`); an `opencode.jsonc` with comments is left for you. It also reads `~/.claude/skills`, so with `claude-code` the skill is found twice. | [MCP](https://opencode.ai/docs/mcp-servers), [skills](https://opencode.ai/docs/skills), [rules](https://opencode.ai/docs/rules), [config](https://opencode.ai/docs/config)                                                                                              |
 | `antigravity` | `mcpServers.scratchpad` in `~/.gemini/config/mcp_config.json`; skill in `~/.gemini/config/skills` (read by its CLI, `agy`, and its app); block in `~/.gemini/GEMINI.md`; the same allowlist, plus asking before `pad trash purge` and `restore`, in `~/.gemini/antigravity-cli/settings.json`. | No setting for its shell's environment: its instructions say to run `pad --agent <name>`, and a bare `pad` there is yours. The allowlist is its CLI's: the app documents no file for its own, so allow the tools in its settings. On Windows its CLI matches whole commands only, so `pad` with arguments still asks there.                     | [MCP](https://antigravity.google/docs/mcp/), [skills](https://antigravity.google/docs/skills/), [rules](https://antigravity.google/docs/rules/), [CLI](https://antigravity.google/docs/cli/reference/), [permissions](https://antigravity.google/docs/cli/permissions/) |
 
-Antigravity CLI replaced Gemini CLI on 2026-06-18, so there is no `gemini-cli` adapter. Cursor has none yet: its documentation couldn't be checked when the adapters were written (its docs addresses redirected off its site). Wire either by hand from the list above.
+There is no `gemini-cli` adapter (use `antigravity`) and no `cursor` adapter; wire either by hand from the list above.
 
 ## When you already set it yourself
 
@@ -67,7 +67,7 @@ Antigravity CLI replaced Gemini CLI on 2026-06-18, so there is no `gemini-cli` a
 
 | Agent         | Key it owns                                                                 | If you had set it yourself                                                                                                                         |
 | ------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `claude-code` | `env.PAD_AGENT` in `settings.json`                                          | Becomes `claude-code`; removed with the agent. Your other `env` entries stay, but for a `PAD_AUTHOR` of `claude-code`, which earlier installs set. |
+| `claude-code` | `env.PAD_AGENT` in `settings.json`                                          | Becomes `claude-code`; removed with the agent. Your other `env` entries stay, except `PAD_AUTHOR=claude-code`, which is removed if present.        |
 | `claude-code` | the user-scope MCP server `scratchpad` (`claude mcp add`)                   | Replaced by `<path of pad> mcp --agent claude-code`; removed with the agent. **No backup**: it goes through `claude mcp`, not a file `pad` copies. |
 | `opencode`    | `mcp.servers.scratchpad` in `opencode.json`                                 | Replaced; removed with the agent (and the file with it, if nothing else is left in it).                                                            |
 | `antigravity` | `mcpServers.scratchpad` in `mcp_config.json`                                | Same as `opencode`.                                                                                                                                |
@@ -142,7 +142,7 @@ bun run setup --uninstall --agent codex   # or pad agent remove codex
 
 It is `pad agent add` through the same code, but the MCP entry runs the source (`<bun> <repo>/src/mcp.ts --agent <name>`, with flags that keep Bun from reading the `.env` and `bunfig.toml` of the folder the agent works in) and the skill is a link to `integrations/agents/skill/`, so both follow what you change once the agent's session restarts. It records the paths of the folder it runs in: run it from a checkout that stays. `pad agent add codex` moves the agent back to the program, keeping its sign-in.
 
-It installs no `pad` and no service. `bun run setup --uninstall` without an agent removes every agent's wiring, and the link at `~/.local/bin/pad` and the systemd service that earlier versions of it made; any other `pad` there stays. For a server that runs on its own, [self-hosting.md](self-hosting.md) says how to write the unit.
+It installs no `pad` and no service. `bun run setup --uninstall` without an agent removes every agent's wiring, plus any `~/.local/bin/pad` symlink or systemd unit managed by `setup`; any other `pad` there stays. For a server that runs on its own, [self-hosting.md](self-hosting.md) says how to write the unit.
 
 ### `pad` is compiled
 
@@ -156,6 +156,4 @@ Claude on the web, desktop and phone, and other hosted clients, reach the scratc
 
 The MCP server and CLI read the same client config, but an agent's sign-in is for the server it was set up with: after `pad login` to another, `pad agent add <name>` moves the agent there too.
 
-Earlier installs set `PAD_AUTHOR` in an agent's shell, or relied on Claude Code's `CLAUDECODE`: `pad agent add <name>` again, or the agent's `pad` goes on with your own sign-in.
-
-Earlier installs added Claude Code hooks; adding or removing `claude-code` takes away any an older install left, leaving your own entries as they are.
+Adding or removing `claude-code` also strips any `PAD_AUTHOR=claude-code` entry or scratchpad Claude Code hooks from `~/.claude/settings.json`, leaving your own entries intact.

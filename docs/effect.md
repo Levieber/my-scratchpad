@@ -12,7 +12,7 @@ Effect gives one mechanism, checked by the compiler, for what would otherwise be
 - **Structured concurrency**: timeouts, and a shutdown that closes the database on SIGINT/SIGTERM.
 - **Config that fails loudly**: a malformed value stops startup with the reason; tokens are `Redacted`.
 
-It also replaced a stack of runtime dependencies (the MCP SDK and zod among them): `effect` has none of its own.
+`effect` carries no runtime dependencies of its own, keeping the dependency tree minimal.
 
 ## Decisions
 
@@ -45,5 +45,5 @@ It also replaced a stack of runtime dependencies (the MCP SDK and zod among them
 ## Where to go next
 
 - `HttpApi` for a generated `/openapi.json` and a typed client, if the contract may move.
-- Decode responses in the client once old servers are gone.
+- Decode responses in the client if client and server versions ever move in lockstep.
 - Spans (`Effect.fn("name")` on the request path, an OpenTelemetry exporter) if the logs stop being enough.

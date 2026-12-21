@@ -81,6 +81,6 @@ pad export backup.json         # every note with its history, saved searches and
 pad import backup.json         # into whichever server `pad login` points at; notes that exist are left as they are
 ```
 
-**Settings › Data** in the app does the same. The file format is identical across deployments, so it is also how you move between instances. [export-format.md](export-format.md) specifies it.
+**Account & access › Data & backups** in the app does the same. The file format is identical across deployments, so it is also how you move between instances. [export-format.md](export-format.md) specifies it.
 
 A server can also back itself up every 6 hours to any S3 bucket (MinIO, R2, Railway's…): set `PAD_BACKUP_BUCKET` and the rest in [backups.md](backups.md), which also has how to restore one.

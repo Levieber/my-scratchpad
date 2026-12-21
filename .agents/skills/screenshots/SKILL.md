@@ -41,7 +41,7 @@ export default {
 ```
 
 - Shot fields: `name`, `path` (string or function when resolved after an earlier `before`), optional `width`/`height` (default `1280×800`), `dark`, `scale` (default `2`; **use `scale: 1` for 1920/2560 px**), `before(api)` (mutate data before shot), `act(page)`.
-- Scenario `token`: the server's `PAD_TOKEN`, for the sign-in screen and Settings › Signed-in devices (make one up, never a real one). `api` sends it; each shot's page starts signed out, so sign in from `act`. Sessions pile up across shots: delete them in `before` (`GET` then `DELETE /api/sessions/:id`).
+- Scenario `token`: an optional test bearer token for shooting the sign-in screen and Account & access › Devices (make one up, never a real one). `api` sends it; each shot's page starts signed out, so sign in from `act`. Sessions pile up across shots: delete them in `before` (`GET` then `DELETE /api/sessions/:id`).
 - **Never wait a fixed time**: wait in `act` for the exact element the shot is about.
 - Use realistic made-up notes (tags, checklists, an agent note via `api(..., "claude-code")`). **Never use real user data.**
 - Lower `height` for small dialogs or short screens instead of cropping manually.
