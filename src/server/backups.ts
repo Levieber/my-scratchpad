@@ -52,33 +52,25 @@ const call = <A>(f: () => Promise<A>) =>
 
 export type { Backup };
 
-// The time is in the name, so the listing alone orders and prunes them, on any S3 server: an
-// object's own date is whenever it was last copied.
-const NAME = /^pad-(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z\.json\.gz$/;
+// The time and owning user id are in the name, so the listing alone orders and prunes them per
+// user on any S3 server: an object's own date is whenever it was last copied.
+const USER_NAME =
+  /^pad-([A-Za-z0-9_-]+)-(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z\.json\.gz$/;
 
-export const backupName = (takenAt: string, userId?: string) => {
-  const ts = takenAt.replace(/[:.]/g, "-");
-  return userId === undefined ? `pad-${ts}.json.gz` : `pad-${userId}-${ts}.json.gz`;
-};
-
-/** When the backup named `name` was taken, or undefined for a name no backup has. */
-const takenAt = (name: string) => {
-  const m = NAME.exec(name);
-  return m ? `${m[1]}T${m[2]}:${m[3]}:${m[4]}.${m[5]}Z` : undefined;
-};
-
-const USER_NAME = /^pad-([A-Za-z0-9_-]+)-(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z)\.json\.gz$/;
+export const backupName = (takenAt: string, userId: string) =>
+  `pad-${userId}-${takenAt.replace(/[:.]/g, "-")}.json.gz`;
 
 const parseBackupKey = (name: string) => {
-  const root = NAME.exec(name);
-  if (root) return { name, group: "", taken_at: takenAt(name)! };
-  const nested = USER_NAME.exec(name);
-  if (!nested) return undefined;
-  const at = takenAt(`pad-${nested[2]!}.json.gz`);
-  return at ? { name, group: nested[1]!, taken_at: at } : undefined;
+  const m = USER_NAME.exec(name);
+  if (!m) return undefined;
+  return {
+    name,
+    group: m[1]!,
+    taken_at: `${m[2]}T${m[3]}:${m[4]}:${m[5]}.${m[6]}Z`,
+  };
 };
 
-/** The backups in the bucket, newest first (both legacy root-level and per-user prefixes). */
+/** Every per-user backup in the bucket, newest first. */
 export const listBackups = (bucket: Bucket) =>
   Effect.map(
     call(() => bucket.list(PREFIX)),
@@ -91,7 +83,7 @@ export const listBackups = (bucket: Bucket) =>
         .toSorted((a, b) => b.taken_at.localeCompare(a.taken_at)),
   );
 
-/** The backups in the bucket for one user, newest first; never exposes legacy root backups. */
+/** The backups in the bucket for one user, newest first. */
 export const listUserBackups = (bucket: Bucket, userId: string) =>
   Effect.map(
     call(() => bucket.list(PREFIX)),
@@ -206,10 +198,11 @@ export const prune = (bucket: Bucket) =>
     const now = yield* Clock.currentTimeMillis;
     const byGroup = new Map<string, Backup[]>();
     for (const b of all) {
-      const group = parseBackupKey(b.name)?.group ?? "";
-      const list = byGroup.get(group);
+      const parsed = parseBackupKey(b.name);
+      if (!parsed) continue;
+      const list = byGroup.get(parsed.group);
       if (list) list.push(b);
-      else byGroup.set(group, [b]);
+      else byGroup.set(parsed.group, [b]);
     }
     const gone: Backup[] = [];
     for (const groupBackups of byGroup.values()) gone.push(...prunable(groupBackups, now));
@@ -219,7 +212,7 @@ export const prune = (bucket: Bucket) =>
 
 /**
  * Deletes every per-user backup belonging to `userId` (`backups/pad-<user_id>-<ts>.json.gz`),
- * never touching legacy root backups or any other user's backups.
+ * never touching any other user's backups.
  */
 export const deleteUserBackups = (bucket: Bucket, userId: string) =>
   Effect.gen(function* () {
