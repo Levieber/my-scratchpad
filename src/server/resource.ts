@@ -301,6 +301,7 @@ export const resourceWith = (
         ShareNotFound: () => Effect.succeed(errorJson("shareNotFound", 404)),
         SessionNotFound: () => Effect.succeed(errorJson("sessionNotFound", 404)),
         GrantNotFound: () => Effect.succeed(errorJson("grantNotFound", 404)),
+        RedirectNotFound: () => Effect.succeed(errorJson("redirectNotFound", 404)),
         TokenNotFound: () => Effect.succeed(errorJson("tokenNotFound", 404)),
         InviteNotFound: () => Effect.succeed(errorJson("inviteNotFound", 404)),
         InviteExpired: () => Effect.succeed(errorJson("inviteExpired", 410)),

@@ -73,6 +73,7 @@ export const keys = {
     [server, "notes", "property-history", host, block] as const,
   sessions: [server, "sessions"] as const,
   grants: [server, "oauth", "grants"] as const,
+  redirects: [server, "oauth", "redirects"] as const,
   authorization: (query: string) => [server, "oauth", "authorization", query] as const,
   note: (id: string | null) => [server, "notes", "one", id] as const,
   /** The notes under a page (`none`: at the top); with `pages`, only those that are pages. */

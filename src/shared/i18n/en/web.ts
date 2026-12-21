@@ -143,6 +143,22 @@ export const web = {
     disconnectNamed: (app: string) => `Disconnect ${app}`,
     disconnecting: (app: string) => `Disconnecting ${app}…`,
     disconnected: (app: string) => `Disconnected ${app}`,
+    redirects: "Trusted redirect URIs",
+    redirectsDescription:
+      "Exact non-loopback addresses that can receive sign-in codes for your account. Removing one stops pending sign-ins to it right away.",
+    redirectsOffline: "Offline: trusted redirect URIs can’t be listed or changed.",
+    redirectsNone: "No personal redirect URIs trusted yet.",
+    redirectsServerTitle: "Allowed by this server",
+    redirectLabel: "Redirect URI",
+    redirectPlaceholder: "raycast://oauth?package_name=…",
+    redirectHint:
+      "Use an exact https: or app-scheme URI with no # fragment. Localhost addresses are always allowed.",
+    redirectEmpty: "Enter a redirect URI.",
+    redirectAdd: "Trust URI",
+    redirectRemove: "Remove",
+    redirectRemoveNamed: (uri: string) => `Remove trusted redirect URI ${uri}`,
+    redirectRemoving: (uri: string) => `Removing ${uri}…`,
+    redirectRemoved: (uri: string) => `Removed ${uri}`,
     devicesOffline: "Offline: devices can't be listed or signed out.",
     noTokenTitle: "Authentication disabled",
     noTokenBody:

@@ -17,6 +17,7 @@ const errors: Dictionary["errors"] = {
   forbidden: "Um navegador conectado só altera dados pelas páginas deste servidor",
   sessionNotFound: "Nenhuma sessão conectada tem este id",
   grantNotFound: "Nenhum app conectado tem este id",
+  redirectNotFound: "Nenhum endereço de redirecionamento confiável tem este id",
   tokenNotFound: "Nenhum token de acesso pessoal tem este id",
   inviteNotFound: "Link de convite não encontrado ou revogado",
   inviteExpired: "Este link de convite expirou ou já foi usado",

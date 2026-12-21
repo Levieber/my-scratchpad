@@ -80,6 +80,10 @@ export class ShareNotFound extends Schema.TaggedError<ShareNotFound>()("ShareNot
 
 export class SessionNotFound extends Schema.TaggedError<SessionNotFound>()("SessionNotFound", {}) {}
 export class GrantNotFound extends Schema.TaggedError<GrantNotFound>()("GrantNotFound", {}) {}
+export class RedirectNotFound extends Schema.TaggedError<RedirectNotFound>()(
+  "RedirectNotFound",
+  {},
+) {}
 export class TokenNotFound extends Schema.TaggedError<TokenNotFound>()("TokenNotFound", {}) {}
 export class InviteNotFound extends Schema.TaggedError<InviteNotFound>()("InviteNotFound", {}) {}
 export class InviteExpired extends Schema.TaggedError<InviteExpired>()("InviteExpired", {}) {}

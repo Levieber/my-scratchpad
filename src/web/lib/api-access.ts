@@ -1,5 +1,10 @@
 import type { BackupList, BackupRunResult } from "@/shared/backups";
-import type { AuthorizationRequest, ConnectedApp } from "@/shared/oauth";
+import type {
+  AuthorizationRequest,
+  ConnectedApp,
+  OAuthRedirects,
+  UserRedirect,
+} from "@/shared/oauth";
 import type { Session } from "@/shared/sessions";
 import type { CreatedToken, CreateTokenInput, TokenSummary } from "@/shared/tokens";
 import type {
@@ -55,6 +60,11 @@ export const accessApi = (req: Send) => ({
     }),
   grants: () => req<ConnectedApp[]>("GET", "/api/oauth/grants"),
   revokeGrant: (id: string) => req<void>("DELETE", `/api/oauth/grants/${id}`),
+  redirects: () => req<OAuthRedirects>("GET", "/api/oauth/redirects"),
+  addRedirect: (redirect_uri: string) =>
+    req<UserRedirect>("POST", "/api/oauth/redirects", { redirect_uri }),
+  removeRedirect: (id: string) =>
+    req<void>("DELETE", `/api/oauth/redirects/${encodeURIComponent(id)}`),
   tokens: () => req<TokenSummary[]>("GET", "/api/tokens"),
   createToken: (input: CreateTokenInput) => req<CreatedToken>("POST", "/api/tokens", input),
   revokeToken: (id: string) => req<void>("DELETE", `/api/tokens/${encodeURIComponent(id)}`),
