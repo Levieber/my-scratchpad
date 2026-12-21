@@ -19,6 +19,8 @@ import { DEV_PAGES, INVITE_PAGE, NOTE_PAGE, PAGES, SHARE_PAGE } from "@/shared/p
 import { AUTH_META, type AuthHint } from "@/shared/sessions";
 import homepage from "@/web/index.html";
 
+import { securityHeaders } from "./security-headers";
+
 const POLICY = {
   "default-src": ["'self'"],
   "script-src": ["'self'"],
@@ -55,8 +57,8 @@ const HASHED = { "cache-control": "public, max-age=31536000, immutable" };
 // it came from, and no search engine lists it, whoever posted the link where.
 const SHARED = { "referrer-policy": "no-referrer", "x-robots-tag": "noindex, nofollow" };
 
-/** Who the pages are served to: whether the server asks for a token. */
-type Auth = { token: boolean };
+/** Who the pages are served to: whether the server asks for a token, and its public origin. */
+type Auth = { token: boolean; publicUrl?: string | undefined };
 
 /**
  * What the server says of a page before any script runs, which the app then keeps right (web/hooks/
@@ -142,6 +144,7 @@ function builtRoutes(dir: string, html: string, csp: string, auth: Auth) {
           "content-type": "text/html;charset=utf-8",
           "content-security-policy": csp,
           "cache-control": "no-cache",
+          ...securityHeaders({ publicUrl: auth.publicUrl }),
           ...extra,
         },
       });
@@ -150,7 +153,13 @@ function builtRoutes(dir: string, html: string, csp: string, auth: Auth) {
       ...Object.fromEntries(
         served.map((name) => [
           `/${name}`,
-          () => new Response(Bun.file(join(dir, name)), { headers: HASHED }),
+          () =>
+            new Response(Bun.file(join(dir, name)), {
+              headers: {
+                ...securityHeaders({ publicUrl: auth.publicUrl, path: `/${name}` }),
+                ...HASHED,
+              },
+            }),
         ]),
       ),
       ...Object.fromEntries(Object.values(PAGES).map((path) => [path, page()])),
@@ -184,6 +193,10 @@ export function pagesOf(development: boolean, prebuilt: string | undefined, auth
       headers.delete("content-length");
       headers.delete("etag");
       headers.set("content-security-policy", csp);
+      headers.delete("server");
+      headers.delete("x-powered-by");
+      for (const [name, value] of Object.entries(securityHeaders({ publicUrl: auth.publicUrl })))
+        headers.set(name, value);
       for (const [name, value] of Object.entries(extra)) headers.set(name, value);
       return new Response(hinted(await res.text(), auth, "", meta), {
         status: res.status,

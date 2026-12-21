@@ -15,7 +15,7 @@ Decisions and invariants that are not obvious from reading the code. Everything 
 ## Security & access
 
 - **Share links.** `GET /api/shared/:token` relies solely on the 256-bit token: `no-store`, redacted in logs, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex`, no service worker. Embedded blocks are replaced by `pad-shared` placeholders so owner queries, formulas, and tags never leak.
-- **Sessions.** The browser holds an `HttpOnly` cookie (`src/server/session.ts`) stored as an HMAC keyed by `PAD_TOKEN` (rotating the token ends all sessions; a DB copy signs nobody in). Cookie writes require matching `Origin`. A non-secret `pad_signed_in` marker lets `session-gate.ts` show the sign-in screen before making any request.
+- **Sessions.** The browser holds an `HttpOnly` cookie (`src/server/session.ts`) stored as a SHA-256 hash. Cookie writes require matching `Origin`. A non-secret `pad_signed_in` marker lets `session-gate.ts` show the sign-in screen before making any request.
 - **Observability.** Every response carries `x-request-id` and logs one JSON line in production (never query strings or `Authorization`). `GET /api/health` is public, runs `Store.ping`, and returns `200` with commit SHA or `503 unavailable`.
 
 ## Storage and migrations
@@ -29,5 +29,5 @@ Decisions and invariants that are not obvious from reading the code. Everything 
 ## Tooling
 
 - `bun run lint` runs `oxlint` (with `tsrs` types — no separate `tsc`), `oxfmt`, and `knip` (`bun run lint:fix` fixes sequentially). Prefer fixing findings over inline disables (`// oxlint-disable-next-line <rule> -- <reason>`).
-- `bun run lint:iac` checks `.railway/`, `Dockerfile`, and `scripts/*.sh`; `bun run lint:actions` checks `.github/workflows/` (`mise.toml` pins those tools).
+- `bun run lint:iac` checks `.infra/`, `Dockerfile`, and `scripts/*.sh`; `bun run lint:actions` checks `.github/workflows/` (`mise.toml` pins those tools).
 - Tests use `test/support.ts` (`testServer`, `testStore`, `spawnEnv`). Stateful modules and pure parsers/merges get `law()` property tests (`test/laws.ts`, example: `test/web/outbox-laws.test.ts`). `repos/` holds vendored reference source and is ignored by tests and linters.

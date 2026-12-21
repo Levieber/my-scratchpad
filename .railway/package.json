@@ -1,7 +1,0 @@
-{
-  "name": "scratchpad-infra",
-  "private": true,
-  "dependencies": {
-    "railway": "3.20.3"
-  }
-}

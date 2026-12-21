@@ -19,6 +19,7 @@ import { logsLayer, requestLogging } from "./observability";
 import { embeddedPwa, pagesOf } from "./pages";
 import { buildPwa } from "./pwa-build";
 import { routes } from "./routes";
+import { securityHeadersMiddleware } from "./security-headers";
 
 type ServerOptions = {
   /** Whether account auth is required (always true in `serve()`; false only in internal tests). */
@@ -40,6 +41,8 @@ type ServerOptions = {
   timeZone?: string | undefined;
   /** Where an app signed in with OAuth may be sent back to, besides loopback (PAD_OAUTH_REDIRECTS). */
   oauthRedirects?: readonly string[] | undefined;
+  /** Trust Cloudflare's CF-Connecting-IP header for rate limiting (`PAD_TRUST_CF_PROXY`). */
+  trustCfProxy?: boolean | undefined;
   /**
    * More routes for the same router, from the composition root: the server itself imports no client,
    * so the remote MCP server (a client of this API) is mounted here by src/services.ts. They are
@@ -63,9 +66,10 @@ export const serverLayer = ({
   bucket,
   timeZone,
   oauthRedirects,
+  trustCfProxy = false,
   extraRoutes = Layer.empty,
 }: ServerOptions) => {
-  const pages = pagesOf(development, prebuilt, { token: auth });
+  const pages = pagesOf(development, prebuilt, { token: auth, publicUrl });
   return HttpRouter.serve(
     Layer.merge(
       routes(
@@ -77,8 +81,9 @@ export const serverLayer = ({
         pages.missing,
         oauthRedirects,
         setupToken,
+        trustCfProxy,
       ),
-      Layer.merge(requestLogging, extraRoutes),
+      Layer.mergeAll(requestLogging, securityHeadersMiddleware(publicUrl), extraRoutes),
     ),
     {
       disableLogger: true,
@@ -241,6 +246,7 @@ export const serve = (extraRoutes?: ServerOptions["extraRoutes"]) =>
           bucket,
           timeZone: config.timeZone,
           oauthRedirects: config.oauthRedirects,
+          trustCfProxy: config.trustCfProxy,
           extraRoutes,
         });
       }),

@@ -139,6 +139,7 @@ export const routes = (
   missingPage?: (origin: string) => Promise<Response>,
   oauthRedirects: readonly string[] = [],
   setupToken?: Redacted.Redacted,
+  trustCfProxy = false,
 ) =>
   HttpRouter.addAll(
     Effect.gen(function* () {
@@ -172,8 +173,8 @@ export const routes = (
           GET: Effect.as(globalStore.ping, json({ ok: true, version: shortCommit(BUILD.commit) })),
         }),
 
-        ...sessionRoutes(resource, globalStore, auth, publicUrl, setupToken),
-        ...userRoutes(resource, globalStore, auth, publicUrl),
+        ...sessionRoutes(resource, globalStore, auth, publicUrl, setupToken, trustCfProxy),
+        ...userRoutes(resource, globalStore, auth, publicUrl, trustCfProxy),
         ...accountRoutes(resource, globalStore, publicUrl, bucket),
         ...tokenRoutes(resource, globalStore),
         ...oauthRoutes(resource, globalStore, auth, publicUrl, oauthRedirects),

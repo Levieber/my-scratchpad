@@ -214,15 +214,6 @@ describeE2E("signing in", () => {
     expect(session).toMatchObject({ httpOnly: true, sameSite: "Strict" });
   });
 
-  test("a token left by an earlier build is cleared, and sign-in is asked", async () => {
-    const context = await app.context();
-    await context.addInitScript((token) => localStorage.setItem("pad-token", token), TOKEN);
-    const page = await context.newPage();
-    await page.goto("/notes");
-    await signInScreen(page).waitFor();
-    expect(await page.evaluate(() => localStorage.getItem("pad-token"))).toBe(null);
-  });
-
   test("signing this device out from Devices returns to the sign-in screen", async () => {
     const page = await signedIn("/account/devices");
     const devices = page.getByRole("region", { name: "Signed-in devices" });

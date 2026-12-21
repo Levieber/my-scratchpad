@@ -62,6 +62,11 @@ export const ServerConfig = Config.all({
   ),
   // The exact redirect URIs an app signed in with OAuth may be sent back to, besides loopback.
   oauthRedirects,
+  // Trust Cloudflare's CF-Connecting-IP header for rate limiting only when explicitly behind it.
+  trustCfProxy: Config.map(optional("PAD_TRUST_CF_PROXY"), (v) => {
+    const raw = Option.getOrUndefined(v)?.trim().toLowerCase();
+    return raw === "1" || raw === "true";
+  }),
   backupBucket,
   production: Config.map(optional("NODE_ENV"), (env) => Option.getOrNull(env) === "production"),
 });
