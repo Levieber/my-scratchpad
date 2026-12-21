@@ -49,7 +49,10 @@ export type Backup = { name: string; taken_at: string; bytes: number };
 // object's own date is whenever it was last copied.
 const NAME = /^pad-(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z\.json\.gz$/;
 
-export const backupName = (takenAt: string) => `pad-${takenAt.replace(/[:.]/g, "-")}.json.gz`;
+export const backupName = (takenAt: string, userId?: string) => {
+  const ts = takenAt.replace(/[:.]/g, "-");
+  return userId === undefined ? `pad-${ts}.json.gz` : `pad-${userId}-${ts}.json.gz`;
+};
 
 /** When the backup named `name` was taken, or undefined for a name no backup has. */
 const takenAt = (name: string) => {
@@ -57,23 +60,33 @@ const takenAt = (name: string) => {
   return m ? `${m[1]}T${m[2]}:${m[3]}:${m[4]}.${m[5]}Z` : undefined;
 };
 
-/** The backups in the bucket, newest first. Objects under the prefix that aren't one are left out. */
+const USER_NAME = /^pad-([A-Za-z0-9_-]+)-(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z)\.json\.gz$/;
+
+const parseBackupKey = (name: string) => {
+  const root = NAME.exec(name);
+  if (root) return { name, group: "", taken_at: takenAt(name)! };
+  const nested = USER_NAME.exec(name);
+  if (!nested) return undefined;
+  const at = takenAt(`pad-${nested[2]!}.json.gz`);
+  return at ? { name, group: nested[1]!, taken_at: at } : undefined;
+};
+
+/** The backups in the bucket, newest first (both legacy root-level and per-user prefixes). */
 export const listBackups = (bucket: Bucket) =>
   Effect.map(
     call(() => bucket.list(PREFIX)),
     (objects) =>
       objects
         .flatMap(({ key, size }): Backup[] => {
-          const name = key.slice(PREFIX.length);
-          const at = takenAt(name);
-          return at ? [{ name, taken_at: at, bytes: size }] : [];
+          const parsed = parseBackupKey(key.slice(PREFIX.length));
+          return parsed ? [{ name: parsed.name, taken_at: parsed.taken_at, bytes: size }] : [];
         })
         .toSorted((a, b) => b.taken_at.localeCompare(a.taken_at)),
   );
 
 /** The backup's gzipped archive, or undefined when there is no backup by that name. */
 export const readBackup = (bucket: Bucket, name: string) =>
-  takenAt(name) ? call(() => bucket.read(PREFIX + name)) : Effect.succeed(undefined);
+  parseBackupKey(name) ? call(() => bucket.read(PREFIX + name)) : Effect.succeed(undefined);
 
 /**
  * The backups to delete at `now` (newest first, as listed): all but every backup of the last 7
@@ -97,23 +110,41 @@ export const prunable = (backups: readonly Backup[], now: number) => {
 };
 
 /**
- * Writes a backup of everything now: every note with its history, the views and the pins, the
- * trash with when each went there (so a restore keeps its 30 days), as the export writes them
- * (`pad export --deleted`), gzipped.
+ * Writes a backup for every user now (`backups/pad-<user_id>-<ts>.json.gz`): notes with history,
+ * views, pins, and trash. Every user's data is protected from day one.
  */
 export const takeBackup = (store: Store["Service"], bucket: Bucket) =>
   Effect.gen(function* () {
-    const archive = yield* buildArchive(store, {}, { history: true, deleted: true });
-    const data = Bun.gzipSync(JSON.stringify(archive));
-    const name = backupName(archive.exported_at);
-    yield* call(() => bucket.write(PREFIX + name, data));
-    return { name, taken_at: archive.exported_at, bytes: data.byteLength } satisfies Backup;
+    const users = yield* store.users;
+    const written: Backup[] = [];
+    for (const user of users) {
+      const archive = yield* buildArchive(
+        store.forUser(user.id),
+        {},
+        { history: true, deleted: true },
+      );
+      const data = Bun.gzipSync(JSON.stringify(archive));
+      const name = backupName(archive.exported_at, user.id);
+      yield* call(() => bucket.write(PREFIX + name, data));
+      written.push({ name, taken_at: archive.exported_at, bytes: data.byteLength });
+    }
+    return written[0]!;
   });
 
-/** Deletes what the rule no longer keeps; succeeds with their names. */
+/** Deletes what the rule no longer keeps, per user group so one user never prunes another's. */
 export const prune = (bucket: Bucket) =>
   Effect.gen(function* () {
-    const gone = prunable(yield* listBackups(bucket), yield* Clock.currentTimeMillis);
+    const all = yield* listBackups(bucket);
+    const now = yield* Clock.currentTimeMillis;
+    const byGroup = new Map<string, Backup[]>();
+    for (const b of all) {
+      const group = parseBackupKey(b.name)?.group ?? "";
+      const list = byGroup.get(group);
+      if (list) list.push(b);
+      else byGroup.set(group, [b]);
+    }
+    const gone: Backup[] = [];
+    for (const groupBackups of byGroup.values()) gone.push(...prunable(groupBackups, now));
     for (const b of gone) yield* call(() => bucket.remove(PREFIX + b.name));
     return gone.map((b) => b.name);
   });

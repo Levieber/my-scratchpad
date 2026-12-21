@@ -229,6 +229,7 @@ describe("migrations", () => {
       "client",
       "caller",
       "model",
+      "owner_id",
     ]);
     expect(count).toBe(0);
   });
@@ -261,6 +262,56 @@ describe("migrations", () => {
       [none],
       [{ as_human: 1, author: null, caller: null, allowed_clients: null }],
     ]);
+  });
+
+  test("0020 seeds admin/member roles, assigns existing data to owner, and scopes view names per user", async () => {
+    const read = await onFreshDb((sql) =>
+      Effect.gen(function* () {
+        yield* before("0020");
+        yield* sql`INSERT INTO notes (id, title, body, created_at, updated_at)
+                   VALUES ('n1', 'Mine', 'body', '2026-01-01', '2026-01-01')`;
+        yield* sql`INSERT INTO views (id, name, query, created_at)
+                   VALUES ('v1', 'Inbox', '#inbox', '2026-01-01')`;
+        yield* sql`INSERT INTO activity (created_at, author, action, target)
+                   VALUES ('2026-01-01', 'human', 'note.create', 'n1')`;
+        yield* sql`INSERT INTO sessions (id, token_hash, user_agent, created_at, last_used_at)
+                   VALUES ('s1', 'h1', 'ua', '2026-01-01', '2026-01-01')`;
+        yield* sql`INSERT INTO oauth_grants (id, client_id, scopes, as_human, created_at, last_used_at)
+                   VALUES ('g1', 'c1', '[]', 1, '2026-01-01', '2026-01-01')`;
+        yield* migrate;
+
+        yield* sql`INSERT INTO users (id, name, role_id, created_at)
+                   VALUES ('u2', 'Friend', 'member', '2026-01-02')`;
+        yield* sql`INSERT INTO views (id, name, query, created_at, owner_id)
+                   VALUES ('v2', 'Inbox', '#friend', '2026-01-02', 'u2')`;
+
+        return {
+          roles: yield* sql`SELECT id, position FROM roles ORDER BY position DESC`,
+          users: yield* sql`SELECT id, role_id FROM users ORDER BY id`,
+          notes: yield* sql`SELECT id, owner_id FROM notes`,
+          views: yield* sql`SELECT id, name, owner_id FROM views ORDER BY id`,
+          activity: yield* sql`SELECT target, owner_id FROM activity`,
+          sessions: yield* sql`SELECT id, owner_id FROM sessions`,
+          grants: yield* sql`SELECT id, owner_id FROM oauth_grants`,
+        };
+      }),
+    );
+    expect(read.roles).toEqual([
+      { id: "admin", position: 100 },
+      { id: "member", position: 10 },
+    ]);
+    expect(read.users).toEqual([
+      { id: "owner", role_id: "admin" },
+      { id: "u2", role_id: "member" },
+    ]);
+    expect(read.notes).toEqual([{ id: "n1", owner_id: "owner" }]);
+    expect(read.views).toEqual([
+      { id: "v1", name: "Inbox", owner_id: "owner" },
+      { id: "v2", name: "Inbox", owner_id: "u2" },
+    ]);
+    expect(read.activity).toEqual([{ target: "n1", owner_id: "owner" }]);
+    expect(read.sessions).toEqual([{ id: "s1", owner_id: "owner" }]);
+    expect(read.grants).toEqual([{ id: "g1", owner_id: "owner" }]);
   });
 
   test("a failing migration rolls back the whole batch", async () => {

@@ -11,7 +11,7 @@ import { purgeAt, TRASH_DAYS } from "@/shared/trash";
 import type { ActivityLog } from "./activity";
 import { nowIso, run } from "./sql";
 
-export const makeTrash = (sql: SqlClient.SqlClient, activity: ActivityLog) => ({
+export const makeTrash = (sql: SqlClient.SqlClient, userId: string, activity: ActivityLog) => ({
   /** The notes in the trash, the latest deleted first. */
   trashedNotes: run(
     Effect.map(
@@ -22,7 +22,7 @@ export const makeTrash = (sql: SqlClient.SqlClient, activity: ActivityLog) => ({
         updated_at: string;
         deleted_at: string;
       }>`SELECT id, title, tags, updated_at, deleted_at FROM notes
-         WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC, rowid DESC`,
+         WHERE owner_id = ${userId} AND deleted_at IS NOT NULL ORDER BY deleted_at DESC, rowid DESC`,
       (rows) =>
         rows.map((r): TrashedNote => ({
           ...r,
@@ -43,10 +43,10 @@ export const makeTrash = (sql: SqlClient.SqlClient, activity: ActivityLog) => ({
       ).toISOString();
       const notes = yield* sql<{
         id: string;
-      }>`DELETE FROM notes WHERE deleted_at <= ${before} RETURNING id`;
+      }>`DELETE FROM notes WHERE owner_id = ${userId} AND deleted_at <= ${before} RETURNING id`;
       const views = yield* sql<{
         id: string;
-      }>`DELETE FROM views WHERE deleted_at <= ${before} RETURNING id`;
+      }>`DELETE FROM views WHERE owner_id = ${userId} AND deleted_at <= ${before} RETURNING id`;
       const now = yield* nowIso;
       for (const n of notes)
         yield* activity.append({

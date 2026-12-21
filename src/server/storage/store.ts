@@ -13,41 +13,86 @@ import { makeRecurring } from "./recurring";
 import { makeRevert } from "./revert";
 import { makeRevisions } from "./revisions";
 import { makeSessions } from "./sessions";
-import { makeShares } from "./shares";
+import { findSharedNote, makeShares } from "./shares";
 import { makeSpaces } from "./spaces";
 import { sqlite } from "./sqlite";
 import { makeTemplates } from "./templates";
 import { makeTransfer } from "./transfer";
 import { makeTrash } from "./trash";
-import { makeVersion } from "./version";
+import { makeUsers } from "./users";
 import { makeViews } from "./views";
 
-const make = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  const activity = makeActivity(sql);
-  const { record, ...history } = makeRevisions(sql);
-  const notes = makeNotes(sql, record, activity);
-  const views = makeViews(sql, activity);
-  const templates = makeTemplates(sql);
-  const pins = makePins(sql, activity);
-  const shares = makeShares(sql, activity);
+const makeForUser = (
+  sql: SqlClient.SqlClient,
+  userId: string,
+  users: ReturnType<typeof makeUsers>,
+  sessions: ReturnType<typeof makeSessions>,
+  oauth: ReturnType<typeof makeOAuth>,
+) => {
+  const touch = () => users.bumpVersion(userId);
+  const activity = makeActivity(sql, userId, touch);
+  const { record, ...history } = makeRevisions(sql, userId);
+  const notes = makeNotes(sql, userId, record, activity);
+  const views = makeViews(sql, userId, activity);
+  const templates = makeTemplates(sql, userId);
+  const pins = makePins(sql, userId, activity);
+  const shares = makeShares(sql, userId, activity);
 
   return {
+    userId,
     ...notes,
     ...history,
     ...views,
     ...pins,
-    ...makeSpaces(sql),
+    ...makeSpaces(sql, userId),
     ...templates,
     ...makeRecurring(sql, notes, templates),
     ...shares,
-    ...makeSessions(sql),
-    ...makeOAuth(sql),
-    ...makeVersion(sql),
-    ...makeTransfer(sql, { ...notes, ...views, ...pins, activity }),
-    ...makeTrash(sql, activity),
+    ...makeTransfer(sql, userId, { ...notes, ...views, ...pins, activity }),
+    ...makeTrash(sql, userId, activity),
     ...activity.reads,
-    ...makeRevert(sql, { activity, notes, history, views, pins, shares }),
+    ...makeRevert(sql, userId, { activity, notes, history, views, pins, shares }),
+    sessions: sessions.sessionsFor(userId),
+    revokeSession: (id: string) => sessions.revokeSessionFor(userId, id),
+    grants: oauth.grantsFor(userId),
+    revokeGrant: (id: string) => oauth.revokeGrantFor(userId, id),
+    version: users.userVersion(userId),
+  };
+};
+
+/** Everything scoped to one user. Obtain via `store.forUser(userId)` (or `UserStore` in handlers). */
+export type UserStoreShape = ReturnType<typeof makeForUser>;
+
+const make = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const users = makeUsers(sql);
+  const sessions = makeSessions(sql);
+  const oauth = makeOAuth(sql);
+  const cache = new Map<string, UserStoreShape>();
+
+  const forUser = (userId: string): UserStoreShape => {
+    const existing = cache.get(userId);
+    if (existing) return existing;
+    const scoped = makeForUser(sql, userId, users, sessions, oauth);
+    cache.set(userId, scoped);
+    return scoped;
+  };
+
+  return {
+    ...users,
+    createSession: sessions.createSession,
+    useSession: sessions.useSession,
+    endSession: sessions.endSession,
+    registerClient: oauth.registerClient,
+    oauthClient: oauth.oauthClient,
+    createCode: oauth.createCode,
+    spendCode: oauth.spendCode,
+    createGrant: oauth.createGrant,
+    rotateRefresh: oauth.rotateRefresh,
+    useAccessToken: oauth.useAccessToken,
+    revokeByToken: oauth.revokeByToken,
+    sharedNote: (token: string) => findSharedNote(sql, token),
+    forUser,
 
     /**
      * Reads a row of the notes table: fails when the file can't be read at all, not just when a
@@ -60,7 +105,7 @@ const make = Effect.gen(function* () {
   };
 });
 
-/** Notes, saved views, pins and share links in SQLite + FTS5. Only the server uses it. */
+/** Global database handle: users, auth lookups, public shares, and `forUser(id)`. */
 export class Store extends Context.Service<Store, Effect.Success<typeof make>>()("pad/Store") {
   /** On whatever SqlClient is provided; the database must already be migrated. */
   static readonly layerNoDeps = Layer.effect(Store, make);
@@ -69,3 +114,6 @@ export class Store extends Context.Service<Store, Effect.Success<typeof make>>()
   static readonly layer = (filename: string) =>
     Store.layerNoDeps.pipe(Layer.provideMerge(sqlite(filename)));
 }
+
+/** A store bound to the authenticated request's user. Impossible to reach without `userId`. */
+export class UserStore extends Context.Service<UserStore, UserStoreShape>()("pad/UserStore") {}

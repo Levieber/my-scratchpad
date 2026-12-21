@@ -26,17 +26,17 @@ const mintToken = () =>
 
 const SHARE_COLUMNS = "s.note_id, n.title, s.token, s.created_at, s.via";
 
-export const makeShares = (sql: SqlClient.SqlClient, activity: ActivityLog) => {
+export const makeShares = (sql: SqlClient.SqlClient, userId: string, activity: ActivityLog) => {
   const shareRow = (id: string) =>
     Effect.map(
       sql<ShareRow>`SELECT ${sql.literal(SHARE_COLUMNS)} FROM shares s JOIN notes n ON n.id = s.note_id
-                    WHERE s.note_id = ${id}`,
+                    WHERE s.note_id = ${id} AND n.owner_id = ${userId}`,
       (rows) => Option.fromNullishOr(rows[0]),
     );
 
   const exists = (id: string) =>
     Effect.map(
-      sql`SELECT 1 FROM notes WHERE id = ${id} AND deleted_at IS NULL`,
+      sql`SELECT 1 FROM notes WHERE id = ${id} AND owner_id = ${userId} AND deleted_at IS NULL`,
       (rows) => rows.length > 0,
     );
 
@@ -53,7 +53,7 @@ export const makeShares = (sql: SqlClient.SqlClient, activity: ActivityLog) => {
     shares: run(
       Effect.map(
         sql<ShareRow>`SELECT ${sql.literal(SHARE_COLUMNS)} FROM shares s JOIN notes n ON n.id = s.note_id
-                      ORDER BY s.created_at, s.rowid`,
+                      WHERE n.owner_id = ${userId} ORDER BY s.created_at, s.rowid`,
         (rows) => [...rows],
       ),
     ),
@@ -116,27 +116,29 @@ export const makeShares = (sql: SqlClient.SqlClient, activity: ActivityLog) => {
         }).pipe(sql.withTransaction),
       ),
 
-    /** The note shared under `token`, as it is now. */
-    sharedNote: (token: string) =>
-      run(
-        Effect.gen(function* () {
-          if (!SHARE_TOKEN.test(token)) return yield* new ShareNotFound();
-          const rows = yield* sql`SELECT ${sql.literal(NOTE_COLUMNS)} FROM shares s
-                                  JOIN notes n ON n.id = s.note_id WHERE s.token = ${token}`;
-          if (!rows[0]) return yield* new ShareNotFound();
-          return yield* decodeNote(rows[0]);
-        }),
-      ),
-
     /** The tokens of those of `notes` that are shared, by note id. */
     tokensOf: (notes: readonly Pick<Note, "id">[]) =>
       run(
         Effect.gen(function* () {
           if (!notes.length) return new Map<string, string>();
           const rows = yield* sql<{ note_id: string; token: string }>`
-            SELECT note_id, token FROM shares WHERE note_id IN ${sql.in(notes.map((n) => n.id))}`;
+            SELECT s.note_id, s.token FROM shares s JOIN notes n ON n.id = s.note_id
+            WHERE n.owner_id = ${userId} AND s.note_id IN ${sql.in(notes.map((n) => n.id))}`;
           return new Map(rows.map((r) => [r.note_id, r.token]));
         }),
       ),
   };
 };
+
+/** Global public lookup by unguessable share token: returns the note and its owner's id. */
+export const findSharedNote = (sql: SqlClient.SqlClient, token: string) =>
+  run(
+    Effect.gen(function* () {
+      if (!SHARE_TOKEN.test(token)) return yield* new ShareNotFound();
+      const rows = yield* sql`SELECT ${sql.literal(NOTE_COLUMNS)}, n.owner_id FROM shares s
+                              JOIN notes n ON n.id = s.note_id WHERE s.token = ${token}`;
+      const row = rows[0] as { owner_id: string } | undefined;
+      if (!row) return yield* new ShareNotFound();
+      return { note: yield* decodeNote(row), ownerId: row.owner_id };
+    }),
+  );

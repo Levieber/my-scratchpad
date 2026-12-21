@@ -2,10 +2,10 @@
 // what each kind of change goes back to.
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import { apiOn, type TestServer, testServer, testStore } from "@test/support";
+import { apiOn, ownerStore, type TestServer, testServer, testStore } from "@test/support";
 import * as Effect from "effect/Effect";
 
-import { Store } from "@/server/storage/store";
+import type { UserStoreShape } from "@/server/storage/store";
 import {
   type ActivityChange,
   type ActivityEntry,
@@ -25,8 +25,8 @@ describe("reverting", () => {
   });
   afterEach(() => fixture.dispose());
 
-  const store = <A, E>(f: (s: Store["Service"]) => Effect.Effect<A, E>) =>
-    fixture.run(Effect.flatMap(Store, f));
+  const store = <A, E>(f: (s: UserStoreShape) => Effect.Effect<A, E>) =>
+    fixture.run(Effect.flatMap(ownerStore, f));
   /** Past the window in which one author's saves are one revision. */
   const later = () => fixture.advance(6 * MINUTE);
   const log = (target?: string) => store((s) => s.activity({ target, limit: 500 }));

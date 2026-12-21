@@ -15,7 +15,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 
-import type { Store } from "@/server/storage/store";
+import { type Store, UserStore } from "@/server/storage/store";
 import { normalizeAuthor, normalizeName } from "@/shared/author";
 import { isObject } from "@/shared/layouts";
 import {
@@ -426,6 +426,7 @@ export const oauthRoutes = (
               NO_STORE,
             );
           }
+          const userStore = yield* UserStore;
           const code = randomToken("padac_");
           const { scopes, caller, allowed_clients } = checked.shown;
           const author = chosenAuthor(fields, checked.shown.author);
@@ -437,6 +438,7 @@ export const oauthRoutes = (
               challenge: checked.challenge,
               scopes,
               as_human: author === "human",
+              owner_id: userStore.userId,
               author,
               caller,
               allowed_clients,
@@ -469,12 +471,15 @@ export const oauthRoutes = (
     }),
 
     resource("/api/oauth/grants", "grants:manage:self", {
-      GET: Effect.map(store.grants, (rows) => json(rows, 200, NO_STORE)),
+      GET: Effect.flatMap(UserStore, (userStore) =>
+        Effect.map(userStore.grants, (rows) => json(rows, 200, NO_STORE)),
+      ),
     }),
 
     resource("/api/oauth/grants/:id", "grants:manage:self", {
       DELETE: Effect.gen(function* () {
-        yield* store.revokeGrant(yield* routeId);
+        const userStore = yield* UserStore;
+        yield* userStore.revokeGrant(yield* routeId);
         return noContent;
       }),
     }),

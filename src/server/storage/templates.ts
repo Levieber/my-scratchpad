@@ -13,14 +13,14 @@ import { run } from "./sql";
 const TemplateRow = Schema.Struct({ ...Template.fields, tags: StoredTags });
 const decode = Schema.decodeUnknownEffect(Schema.Array(TemplateRow));
 
-export const makeTemplates = (sql: SqlClient.SqlClient) => {
+export const makeTemplates = (sql: SqlClient.SqlClient, userId: string) => {
   // Pinned first, then by title as a person reads it (case aside), the id breaking ties.
   const all = run(
     Effect.flatMap(
       sql`SELECT n.id, n.title, n.body, n.tags, n.updated_at
           FROM notes n
           LEFT JOIN pins p ON p.note_id = n.id
-          WHERE ${sql.literal(ALIVE)}
+          WHERE n.owner_id = ${userId} AND ${sql.literal(ALIVE)}
             AND EXISTS (SELECT 1 FROM json_each(n.tags) WHERE value = ${TEMPLATE_TAG})
           ORDER BY (p.note_id IS NOT NULL) DESC, n.title COLLATE NOCASE, n.id`,
       (rows) => Effect.orDie(decode(rows)),

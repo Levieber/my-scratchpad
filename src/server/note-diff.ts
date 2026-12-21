@@ -2,7 +2,7 @@
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import type { Store } from "@/server/storage/store";
+import type { UserStoreShape } from "@/server/storage/store";
 import { unifiedDiff } from "@/shared/diff/unified";
 import {
   type ChangedField,
@@ -50,7 +50,7 @@ export const revisionDiff = (from: FullRevision | null, to: FullRevision): NoteD
  * `to`), or against the note as it was at `since`, to see what changed after a given time.
  */
 export const noteDiff = Effect.fnUntraced(function* (
-  store: Store["Service"],
+  store: UserStoreShape,
   noteId: string,
   p: URLSearchParams,
 ) {

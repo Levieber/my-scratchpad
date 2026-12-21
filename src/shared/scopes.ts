@@ -38,3 +38,16 @@ export type Scope = (typeof SCOPES)[number];
 export const PUBLIC_SCOPES: ReadonlySet<Scope> = new Set(
   SCOPES.filter((s) => s.endsWith(":public")),
 );
+
+/** Default scopes of the seeded `member` role: every personal (`:self`) scope. */
+export const MEMBER_SCOPES: readonly Scope[] = SCOPES.filter((s) => s.endsWith(":self"));
+
+/** Default scopes of the seeded `admin` role: every non-public scope. */
+export const ADMIN_SCOPES: readonly Scope[] = SCOPES.filter((s) => !s.endsWith(":public"));
+
+/**
+ * Discord-style rank check: a role strictly outranks another only when its numeric position is
+ * higher. Equal or lower positions can never manage, revoke, or assign each other.
+ */
+export const outranks = (actorPosition: number, targetPosition: number) =>
+  actorPosition > targetPosition;

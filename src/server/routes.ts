@@ -17,7 +17,7 @@ import {
 } from "@/server/backups";
 import { ActivityNotFound, RevisionNotFound } from "@/server/storage/errors";
 import type { ListQuery } from "@/server/storage/notes";
-import { Store } from "@/server/storage/store";
+import { Store, UserStore, type UserStoreShape } from "@/server/storage/store";
 import { DEFAULT_MAX_IMPORT_BYTES } from "@/shared/archive";
 import { BUILD, shortCommit } from "@/shared/build";
 import { componentsCatalog } from "@/shared/components";
@@ -92,6 +92,41 @@ const asksForPage = (req: HttpServerRequest.HttpServerRequest) =>
   !new URL(req.originalUrl).pathname.startsWith("/api/") &&
   (req.headers["accept"] ?? "").includes("text/html");
 
+// What a search finds, or its formulas come to, may change with the day alone, so then the day is
+// part of the version and a client holding yesterday's answer isn't told it still stands.
+const versionOn = (store: UserStoreShape, day: string | undefined) =>
+  day ? Effect.map(store.version, (v) => `${v}-${day}`) : store.version;
+
+const polledUser = <A, E, R>(read: (store: UserStoreShape) => Effect.Effect<A, E, R>) =>
+  Effect.flatMap(UserStore, (store) => polled(store.version, read(store)));
+
+// `?links=id` on a write: the links in the texts the caller wrote name their notes by id
+// (`[[id|Title]]`), resolved as backlinks read them, in one lookup. Without it, as typed.
+const linkedById = (
+  store: UserStoreShape,
+  req: HttpServerRequest.HttpServerRequest,
+  texts: readonly string[],
+) =>
+  searchParams(req).get("links") === "id" && texts.some((t) => t.includes("[["))
+    ? Effect.map(store.notesNamed([...new Set(texts.flatMap(targetsIn))]), (named) =>
+        texts.map((t) => linksById(t, (target) => named.get(target))),
+      )
+    : Effect.succeed(texts);
+
+const fromTemplate = (
+  store: UserStoreShape,
+  ref: string,
+  given: string | undefined,
+  input: NoteInput,
+) =>
+  Effect.gen(function* () {
+    if (given !== undefined && readClock(given) === undefined)
+      return yield* refuse("invalidBody", 400, "now must be an ISO date and time");
+    const found = yield* store.template(ref);
+    const now = given ?? new Date(yield* Clock.currentTimeMillis).toISOString();
+    return { ...input, ...renderTemplate(found, now, input) };
+  });
+
 export const routes = (
   token: Redacted.Redacted | undefined,
   maxImportBytes = DEFAULT_MAX_IMPORT_BYTES,
@@ -103,46 +138,25 @@ export const routes = (
 ) =>
   HttpRouter.addAll(
     Effect.gen(function* () {
-      const store = yield* Store;
+      const globalStore = yield* Store;
 
       const declared = new Map<string, Needs>();
-      const resource = resourceWith(token, store, publicUrl, declared);
+      const resource = resourceWith(token, globalStore, publicUrl, declared);
 
       const request = HttpServerRequest.HttpServerRequest;
 
       const origin = Effect.map(request, (req) => publicUrl ?? new URL(req.originalUrl).origin);
 
-      // What a search finds, or its formulas come to, may change with the day alone, so then the
-      // day is part of the version and a client holding yesterday's answer isn't told it still
-      // stands.
-      const versionOn = (day: string | undefined) =>
-        day ? Effect.map(store.version, (v) => `${v}-${day}`) : store.version;
-
       // A search, polled.
-      const searched = <E, R>(read: (query: ListQuery) => Effect.Effect<unknown, E, R>) =>
+      const searched = <E, R>(
+        read: (store: UserStoreShape, query: ListQuery) => Effect.Effect<unknown, E, R>,
+      ) =>
         Effect.gen(function* () {
+          const store = yield* UserStore;
           const params = searchParams(yield* request);
           const query = yield* readListQuery(params);
           const day = query.today ?? (yield* formulaDay(params));
-          return yield* polled(versionOn(day), read(query));
-        });
-
-      // `?links=id` on a write: the links in the texts the caller wrote name their notes by id
-      // (`[[id|Title]]`), resolved as backlinks read them, in one lookup. Without it, as typed.
-      const linkedById = (req: HttpServerRequest.HttpServerRequest, texts: readonly string[]) =>
-        searchParams(req).get("links") === "id" && texts.some((t) => t.includes("[["))
-          ? Effect.map(store.notesNamed([...new Set(texts.flatMap(targetsIn))]), (named) =>
-              texts.map((t) => linksById(t, (target) => named.get(target))),
-            )
-          : Effect.succeed(texts);
-
-      const fromTemplate = (ref: string, given: string | undefined, input: NoteInput) =>
-        Effect.gen(function* () {
-          if (given !== undefined && readClock(given) === undefined)
-            return yield* refuse("invalidBody", 400, "now must be an ISO date and time");
-          const found = yield* store.template(ref);
-          const now = given ?? new Date(yield* Clock.currentTimeMillis).toISOString();
-          return { ...input, ...renderTemplate(found, now, input) };
+          return yield* polled(versionOn(store, day), read(store, query));
         });
 
       // Annotated: inferred from a mixed list, the requirements would widen to any.
@@ -151,11 +165,11 @@ export const routes = (
         // database answers, and never why (that goes to the log), and which build answers: the
         // commit is public anyway, in the repository.
         resource("/api/health", "health:read:public", {
-          GET: Effect.as(store.ping, json({ ok: true, version: shortCommit(BUILD.commit) })),
+          GET: Effect.as(globalStore.ping, json({ ok: true, version: shortCommit(BUILD.commit) })),
         }),
 
-        ...sessionRoutes(resource, store, token, publicUrl),
-        ...oauthRoutes(resource, store, token, publicUrl, oauthRedirects),
+        ...sessionRoutes(resource, globalStore, token, publicUrl),
+        ...oauthRoutes(resource, globalStore, token, publicUrl, oauthRedirects),
 
         resource(
           "/api/notes",
@@ -164,22 +178,23 @@ export const routes = (
             GET: Effect.gen(function* () {
               const params = searchParams(yield* request);
               const computing = yield* readComputing(params);
-              return yield* searched((query) =>
+              return yield* searched((store, query) =>
                 computing ? listComputed(store, params, query, computing) : store.list(query),
               );
             }),
             POST: Effect.gen(function* () {
+              const store = yield* UserStore;
               const req = yield* request;
               const input = yield* readInput(req, true);
               const { template: ref, now: given, ...rest } = input;
               // From a template: its title, body and tags, placeholders filled on the caller's clock.
-              const made = ref === undefined ? rest : yield* fromTemplate(ref, given, rest);
+              const made = ref === undefined ? rest : yield* fromTemplate(store, ref, given, rest);
               if (!made.body?.trim() && !made.title?.trim()) return yield* refuse("emptyNote", 400);
               const created = yield* store.create(
                 {
                   ...made,
                   ...(made.body !== undefined && {
-                    body: (yield* linkedById(req, [made.body]))[0]!,
+                    body: (yield* linkedById(store, req, [made.body]))[0]!,
                   }),
                 },
                 authorOf(req),
@@ -196,6 +211,7 @@ export const routes = (
         // title of symbols.
         resource("/api/notes/named", "notes:read:self", {
           GET: Effect.gen(function* () {
+            const store = yield* UserStore;
             const name = searchParams(yield* request).get("name");
             if (!name) return yield* refuse("invalidParam", 400, "name is required");
             return yield* polled(store.version, store.pagesNamed(name));
@@ -204,15 +220,16 @@ export const routes = (
 
         // Every page of what a search finds, counted: the same search as `GET /api/notes`.
         resource("/api/notes/count", "notes:read:self", {
-          GET: searched((query) => Effect.map(store.count(query), (count) => ({ count }))),
+          GET: searched((store, query) => Effect.map(store.count(query), (count) => ({ count }))),
         }),
 
         // The totals of a search (formulas over every match), overall and for each group.
         resource("/api/totals", "notes:read:self", {
           GET: Effect.gen(function* () {
+            const store = yield* UserStore;
             const params = searchParams(yield* request);
             const day = yield* formulaDay(params);
-            return yield* polled(versionOn(day), totalsFor(store, params));
+            return yield* polled(versionOn(store, day), totalsFor(store, params));
           }),
         }),
 
@@ -221,6 +238,7 @@ export const routes = (
           { GET: "notes:read:self", PATCH: "notes:write:self", DELETE: "notes:delete:self" },
           {
             GET: Effect.gen(function* () {
+              const store = yield* UserStore;
               const req = yield* request;
               const note = yield* store.get(yield* routeId);
               if (ifNoneMatches(req, note.updated_at))
@@ -231,12 +249,13 @@ export const routes = (
               return noteJson(note, 200, { "cache-control": "private, no-cache" });
             }),
             PATCH: Effect.gen(function* () {
+              const store = yield* UserStore;
               const req = yield* request;
               const { id: _, ...input } = yield* readInput(req);
               const patch = {
                 ...input,
                 ...(input.body !== undefined && {
-                  body: (yield* linkedById(req, [input.body]))[0]!,
+                  body: (yield* linkedById(store, req, [input.body]))[0]!,
                 }),
               };
               return noteJson(
@@ -245,6 +264,7 @@ export const routes = (
             }),
             // To the trash: `POST …/restore` brings it back, `DELETE /api/trash/notes/:id` ends it.
             DELETE: Effect.gen(function* () {
+              const store = yield* UserStore;
               const req = yield* request;
               yield* store.delete(yield* routeId, authorOf(req), ifMatchOf(req));
               return noContent;
@@ -254,6 +274,7 @@ export const routes = (
 
         resource("/api/notes/:id/restore", "trash:restore:self", {
           POST: Effect.gen(function* () {
+            const store = yield* UserStore;
             const req = yield* request;
             return noteJson(yield* store.restore(yield* routeId, authorOf(req)));
           }),
@@ -261,13 +282,14 @@ export const routes = (
 
         resource("/api/notes/:id/append", "notes:write:self", {
           POST: Effect.gen(function* () {
+            const store = yield* UserStore;
             const req = yield* request;
             const text = yield* readAppendText(req);
             if (!text) return yield* refuse("emptyAppend", 400);
             return noteJson(
               yield* store.append(
                 yield* routeId,
-                (yield* linkedById(req, [text]))[0]!,
+                (yield* linkedById(store, req, [text]))[0]!,
                 authorOf(req),
                 ifMatchOf(req),
               ),
@@ -277,9 +299,11 @@ export const routes = (
 
         resource("/api/notes/:id/replace", "notes:write:self", {
           POST: Effect.gen(function* () {
+            const store = yield* UserStore;
             const req = yield* request;
             const read = yield* readEdits(req);
             const texts = yield* linkedById(
+              store,
               req,
               read.map((e) => e.new),
             );
@@ -291,11 +315,11 @@ export const routes = (
         }),
 
         resource("/api/notes/:id/backlinks", "notes:read:self", {
-          GET: Effect.flatMap(routeId, (id) => polled(store.version, store.backlinks(id))),
+          GET: Effect.flatMap(routeId, (id) => polledUser((store) => store.backlinks(id))),
         }),
 
         resource("/api/notes/:id/links", "notes:read:self", {
-          GET: Effect.flatMap(routeId, (id) => polled(store.version, store.links(id))),
+          GET: Effect.flatMap(routeId, (id) => polledUser((store) => store.links(id))),
         }),
 
         resource(
@@ -303,6 +327,7 @@ export const routes = (
           { GET: "notes:read:self", POST: "notes:write:self" },
           {
             GET: Effect.gen(function* () {
+              const store = yield* UserStore;
               const req = yield* request;
               const id = yield* routeId;
               const from = searchParams(req).get("from")?.trim();
@@ -311,6 +336,7 @@ export const routes = (
               return json(yield* store.previewRenameLinks(id, from));
             }),
             POST: Effect.gen(function* () {
+              const store = yield* UserStore;
               const req = yield* request;
               const id = yield* routeId;
               const from = yield* readRenameFrom(req);
@@ -321,6 +347,7 @@ export const routes = (
 
         resource("/api/notes/:id/revisions", "notes:read:self", {
           GET: Effect.gen(function* () {
+            const store = yield* UserStore;
             const id = yield* routeId;
             yield* store.get(id);
             return json(yield* store.revisions(id, page(searchParams(yield* request))));
@@ -329,6 +356,7 @@ export const routes = (
 
         resource("/api/notes/:id/revisions/:rev", "notes:read:self", {
           GET: Effect.gen(function* () {
+            const store = yield* UserStore;
             const id = yield* routeId;
             const rev = Number((yield* HttpRouter.params)["rev"]);
             yield* store.get(id);
@@ -341,6 +369,7 @@ export const routes = (
         // of the version.
         resource("/api/notes/:id/properties/:name/history", "notes:read:self", {
           GET: Effect.gen(function* () {
+            const store = yield* UserStore;
             const id = yield* routeId;
             const { name = "" } = yield* HttpRouter.params;
             const params = searchParams(yield* request);
@@ -355,6 +384,7 @@ export const routes = (
 
         resource("/api/notes/:id/diff", "notes:read:self", {
           GET: Effect.gen(function* () {
+            const store = yield* UserStore;
             return json(yield* noteDiff(store, yield* routeId, searchParams(yield* request)));
           }),
         }),
@@ -367,10 +397,12 @@ export const routes = (
           { GET: "shares:read:self", POST: "shares:write:self", DELETE: "shares:write:self" },
           {
             GET: Effect.gen(function* () {
+              const store = yield* UserStore;
               const zone = yield* readTimeZone(searchParams(yield* request));
               return json(yield* sharePreview(store, yield* routeId, yield* origin, zone));
             }),
             POST: Effect.gen(function* () {
+              const store = yield* UserStore;
               const req = yield* request;
               const id = yield* routeId;
               const asked = yield* readShareInput(req);
@@ -401,6 +433,7 @@ export const routes = (
               );
             }),
             DELETE: Effect.gen(function* () {
+              const store = yield* UserStore;
               const req = yield* request;
               yield* store.unshare(yield* routeId, authorOf(req));
               return noContent;
@@ -409,8 +442,7 @@ export const routes = (
         ),
 
         resource("/api/shares", "shares:read:self", {
-          GET: polled(
-            store.version,
+          GET: polledUser((store) =>
             Effect.gen(function* () {
               const at = yield* origin;
               return (yield* store.shares).map((row) => shareOf(row, at));
@@ -431,7 +463,7 @@ export const routes = (
               const zone = yield* readTimeZone(searchParams(yield* request)).pipe(
                 Effect.orElseSucceed(() => "UTC"),
               );
-              return HttpServerResponse.jsonUnsafe(yield* sharedNote(store, shared, zone), {
+              return HttpServerResponse.jsonUnsafe(yield* sharedNote(globalStore, shared, zone), {
                 headers: { "cache-control": "no-store" },
               });
             }),
@@ -440,8 +472,7 @@ export const routes = (
         ),
 
         resource("/api/activity", "activity:read:self", {
-          GET: polled(
-            store.version,
+          GET: polledUser((store) =>
             Effect.gen(function* () {
               const req = yield* request;
               return yield* store.activity(yield* readActivityQuery(searchParams(req)));
@@ -451,8 +482,7 @@ export const routes = (
 
         // Every page of what a query of the log finds, counted.
         resource("/api/activity/count", "activity:read:self", {
-          GET: polled(
-            store.version,
+          GET: polledUser((store) =>
             Effect.gen(function* () {
               const query = yield* readActivityQuery(searchParams(yield* request));
               return { count: yield* store.activityCount(query) };
@@ -462,6 +492,7 @@ export const routes = (
 
         resource("/api/activity/reviewed", "activity:review:self", {
           POST: Effect.gen(function* () {
+            const store = yield* UserStore;
             const ids = yield* readActivityIds(yield* request);
             return json({ reviewed: yield* store.reviewActivity(ids) });
           }),
@@ -469,22 +500,24 @@ export const routes = (
 
         resource("/api/activity/revert", "activity:revert:self", {
           POST: Effect.gen(function* () {
+            const store = yield* UserStore;
             return json(yield* revertActivity(store, yield* readActivityIds(yield* request)));
           }),
         }),
 
         resource("/api/activity/:id", "activity:read:self", {
           GET: Effect.gen(function* () {
+            const store = yield* UserStore;
             const id = Number(yield* routeId);
             if (!Number.isSafeInteger(id)) return yield* new ActivityNotFound({ id });
             return json(yield* activityChange(store, yield* store.activityEntry(id)));
           }),
         }),
 
-        resource("/api/tags", "notes:read:self", { GET: polled(store.version, store.tags) }),
+        resource("/api/tags", "notes:read:self", { GET: polledUser((store) => store.tags) }),
 
         resource("/api/properties", "notes:read:self", {
-          GET: polled(store.version, store.properties),
+          GET: polledUser((store) => store.properties),
         }),
 
         // The shared component registry (TOML syntax, fields, canonical examples).
@@ -496,8 +529,9 @@ export const routes = (
           "/api/views",
           { GET: "views:read:self", POST: "views:write:self" },
           {
-            GET: polled(store.version, store.views),
+            GET: polledUser((store) => store.views),
             POST: Effect.gen(function* () {
+              const store = yield* UserStore;
               const req = yield* request;
               const view = yield* readView(req, { create: true });
               const created = yield* store.createView(view, authorOf(req));
@@ -510,11 +544,13 @@ export const routes = (
 
         resource("/api/views/:id", "views:write:self", {
           PATCH: Effect.gen(function* () {
+            const store = yield* UserStore;
             const req = yield* request;
             const patch = yield* readView(req, { create: false });
             return json(yield* store.updateView(yield* routeId, patch, authorOf(req)));
           }),
           DELETE: Effect.gen(function* () {
+            const store = yield* UserStore;
             const req = yield* request;
             yield* store.deleteView(yield* routeId, authorOf(req));
             return noContent;
@@ -523,6 +559,7 @@ export const routes = (
 
         resource("/api/views/:id/copy", "views:write:self", {
           POST: Effect.gen(function* () {
+            const store = yield* UserStore;
             const req = yield* request;
             const { name } = yield* readCopy(req);
             const created = yield* store.copyView(yield* routeId, name, authorOf(req));
@@ -532,6 +569,7 @@ export const routes = (
 
         resource("/api/views/:id/restore", "trash:restore:self", {
           POST: Effect.gen(function* () {
+            const store = yield* UserStore;
             const req = yield* request;
             return json(yield* store.restoreView(yield* routeId, authorOf(req)));
           }),
@@ -539,8 +577,7 @@ export const routes = (
 
         // "Recently deleted": what a delete moved there, and the only way to delete for good.
         resource("/api/trash", "trash:read:self", {
-          GET: polled(
-            store.version,
+          GET: polledUser((store) =>
             Effect.gen(function* () {
               return {
                 days: TRASH_DAYS,
@@ -556,6 +593,7 @@ export const routes = (
 
         resource("/api/trash/notes/:id", "trash:purge:self", {
           DELETE: Effect.gen(function* () {
+            const store = yield* UserStore;
             const req = yield* request;
             yield* store.purge(yield* routeId, authorOf(req));
             return noContent;
@@ -564,27 +602,31 @@ export const routes = (
 
         resource("/api/trash/views/:id", "trash:purge:self", {
           DELETE: Effect.gen(function* () {
+            const store = yield* UserStore;
             const req = yield* request;
             yield* store.purgeView(yield* routeId, authorOf(req));
             return noContent;
           }),
         }),
 
-        resource("/api/pins", "notes:read:self", { GET: polled(store.version, store.pins) }),
+        resource("/api/pins", "notes:read:self", { GET: polledUser((store) => store.pins) }),
 
         resource("/api/templates", "notes:read:self", {
-          GET: polled(store.version, store.templates),
+          GET: polledUser((store) => store.templates),
         }),
         resource("/api/recurring", "notes:read:self", {
-          GET: polled(store.version, store.recurring),
+          GET: polledUser((store) => store.recurring),
         }),
 
         resource("/api/recurring/run", "recurring:run:self", {
-          POST: Effect.map(store.runRecurring(timeZone), (created) => json({ created })),
+          POST: Effect.flatMap(UserStore, (store) =>
+            Effect.map(store.runRecurring(timeZone), (created) => json({ created })),
+          ),
         }),
 
         resource("/api/recurring/:id/run", "recurring:run:self", {
           POST: Effect.gen(function* () {
+            const store = yield* UserStore;
             const req = yield* request;
             const made = yield* store.runRecurringNow(yield* routeId, authorOf(req));
             return json({ created: [made] });
@@ -593,21 +635,24 @@ export const routes = (
 
         resource("/api/recurring/:id/skip", "recurring:run:self", {
           POST: Effect.gen(function* () {
+            const store = yield* UserStore;
             const req = yield* request;
             return noteJson(yield* store.skipRecurring(yield* routeId, authorOf(req)));
           }),
         }),
 
-        resource("/api/spaces", "notes:read:self", { GET: polled(store.version, store.spaces) }),
+        resource("/api/spaces", "notes:read:self", { GET: polledUser((store) => store.spaces) }),
 
         // PUT and DELETE on the note's id: both idempotent, so a client can retry either blindly.
         resource("/api/pins/:id", "notes:write:self", {
           PUT: Effect.gen(function* () {
+            const store = yield* UserStore;
             const req = yield* request;
             yield* store.pin(yield* routeId, authorOf(req));
             return noContent;
           }),
           DELETE: Effect.gen(function* () {
+            const store = yield* UserStore;
             const req = yield* request;
             yield* store.unpin(yield* routeId, authorOf(req));
             return noContent;
@@ -616,13 +661,17 @@ export const routes = (
 
         // A download, so it carries a filename; the notes are all of them, not a page.
         resource("/api/export", "export:read:self", {
-          GET: Effect.flatMap(request, (req) => exportArchive(store, req)),
+          GET: Effect.flatMap(UserStore, (store) =>
+            Effect.flatMap(request, (req) => exportArchive(store, req)),
+          ),
         }),
 
         // GET says what a client may send, and that this server imports at all.
         resource("/api/import", "import:write:self", {
           GET: Effect.succeed(importLimits(maxImportBytes)),
-          POST: Effect.flatMap(request, (req) => importArchive(store, req, maxImportBytes)),
+          POST: Effect.flatMap(UserStore, (store) =>
+            Effect.flatMap(request, (req) => importArchive(store, req, maxImportBytes)),
+          ),
         }),
 
         // Read-only: backups are taken on a schedule and pruned by a rule, never by a request.

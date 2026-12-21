@@ -4,7 +4,7 @@ import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
 import type { ListQuery } from "@/server/storage/notes";
-import type { Store } from "@/server/storage/store";
+import type { UserStoreShape } from "@/server/storage/store";
 import {
   type Context,
   evaluateFormula,
@@ -44,7 +44,7 @@ const readTotals = (lines: readonly string[]): Effect.Effect<Total[], HttpError>
     }),
   );
 
-const scopedRows = (store: Store["Service"], onlyShared: boolean) => (query: ListQuery) =>
+const scopedRows = (store: UserStoreShape, onlyShared: boolean) => (query: ListQuery) =>
   // A figure counts every entry, whatever the lists leave out.
   store.tagRows({ ...query, hideRecords: false, ...(onlyShared && { shared: true }) });
 
@@ -55,7 +55,7 @@ type Rows = { id: string; tags: string[] }[];
  * every match. With `onlyShared`, the primary search and every `total(query, …)` read shared
  * notes alone, so an unshared note never reaches a figure, and no formula names one.
  */
-export const totalsFor = (store: Store["Service"], params: URLSearchParams, onlyShared = false) =>
+export const totalsFor = (store: UserStoreShape, params: URLSearchParams, onlyShared = false) =>
   Effect.gen(function* () {
     const totals = yield* readTotals(params.getAll("total"));
     const computing = yield* readComputing(params);
