@@ -29,5 +29,5 @@ Decisions and invariants that are not obvious from reading the code. Everything 
 ## Tooling
 
 - `bun run lint` runs `oxlint` (with `tsrs` types — no separate `tsc`), `oxfmt`, and `knip` (`bun run lint:fix` fixes sequentially). Prefer fixing findings over inline disables (`// oxlint-disable-next-line <rule> -- <reason>`).
-- `bun run lint:iac` checks `.railway/`, `Dockerfile`, and `scripts/*.sh`; `bun run lint:actions` checks `.github/workflows/` (`mise.toml` pins those tools).
+- `bun run lint:iac` checks `.infra/`, `Dockerfile`, and `scripts/*.sh`; `bun run lint:actions` checks `.github/workflows/` (`mise.toml` pins those tools).
 - Tests use `test/support.ts` (`testServer`, `testStore`, `spawnEnv`). Stateful modules and pure parsers/merges get `law()` property tests (`test/laws.ts`, example: `test/web/outbox-laws.test.ts`). `repos/` holds vendored reference source and is ignored by tests and linters.

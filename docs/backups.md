@@ -1,6 +1,6 @@
 # Backups
 
-The data has to survive a bad deploy, a wrong delete and a lost volume. On Railway the volume is the whole database and its own backups need the Pro plan, so the server backs itself up to a bucket: Railway's storage bucket `storage` (`.railway/railway.ts`), under `backups/`. The rest of that bucket is not the backups' (`images/` is kept for the notes' images).
+The data has to survive a bad deploy, a wrong delete and a lost volume. On Railway the volume is the whole database and its own backups need the Pro plan, so the server backs itself up to a bucket: Railway's storage bucket `storage` (`.infra/alchemy.run.ts`), under `backups/`. The rest of that bucket is not the backups' (`images/` is kept for the notes' images).
 
 Code: `src/server/backups.ts`. Tests: `test/server/backups.test.ts`.
 
@@ -32,7 +32,7 @@ Without `PAD_BACKUP_BUCKET` there are no backups (`enabled: false`). With it, th
 | `PAD_BACKUP_REGION`            | `auto`    |                                                                         |
 | `PAD_BACKUP_URL_STYLE`         | `virtual` | `virtual`: the bucket in the host name (Railway); `path` (MinIO, older) |
 
-On Railway each is a reference to the bucket's own variable (`ref(storage, "BUCKET")` and so on in `.railway/railway.ts`), so no key is ever copied by hand. Self-hosted, any S3 server works.
+On Railway each variable is wired directly from the `storage` bucket's Alchemy resource outputs in `.infra/alchemy.run.ts`, so no key is ever copied by hand. Self-hosted, any S3 server works.
 
 ## Restore
 

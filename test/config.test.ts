@@ -61,6 +61,14 @@ describe("server config", () => {
     expect(Exit.isFailure(exit)).toBe(true);
   });
 
+  test("trustCfProxy is off by default and enabled only by PAD_TRUST_CF_PROXY=1 or true", async () => {
+    expect((await server()).trustCfProxy).toBe(false);
+    expect((await server({ PAD_TRUST_CF_PROXY: "0" })).trustCfProxy).toBe(false);
+    expect((await server({ PAD_TRUST_CF_PROXY: "1" })).trustCfProxy).toBe(true);
+    expect((await server({ PAD_TRUST_CF_PROXY: "true" })).trustCfProxy).toBe(true);
+    expect((await server({ PAD_TRUST_CF_PROXY: "TRUE" })).trustCfProxy).toBe(true);
+  });
+
   test("share links are on PAD_PUBLIC_URL, else Railway's domain, else no origin is set", async () => {
     expect(Option.isNone((await server()).publicUrl)).toBe(true);
     expect((await server({ RAILWAY_PUBLIC_DOMAIN: "pad.up.railway.app" })).publicUrl).toEqual(

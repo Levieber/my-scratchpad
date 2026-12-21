@@ -52,15 +52,15 @@ updates:
           - oxlint
           - tsrs
 
-  # The Railway IaC DSL, a mini-project with its own lockfile.
+  # The unified Alchemy IaC stack (Railway + Cloudflare), with its own lockfile.
   - package-ecosystem: bun
-    directory: /.railway
+    directory: /.infra
     schedule:
       interval: monthly
     cooldown:
       default-days: 7
     groups:
-      railway-minor-and-patch:
+      infra-minor-and-patch:
         patterns:
           - "*"
         update-types:

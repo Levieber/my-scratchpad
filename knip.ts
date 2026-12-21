@@ -9,9 +9,9 @@ const knipConfig = {
   entry: ["src/web/main.tsx", "src/web/index.css", "public/sw.js", "src/services.ts"],
   // A module's own vocabulary is exported for readers; only what nothing at all uses is dead.
   ignoreExportsUsedInFile: true,
-  // .railway is a separate mini-project with its own manifest, read by the Railway CLI.
+  // .infra is a separate mini-project with its own manifest and lockfile for Alchemy IaC.
   // repos/ is vendored upstream source, kept for reference and never imported.
-  ignore: [".railway/**", "repos/**"],
+  ignore: [".infra/**", "repos/**"],
   // shadcn components are copied whole from its registry (`bunx shadcn add`): the parts this app
   // doesn't use yet stay, so updating one is a re-add rather than a merge.
   ignoreIssues: { "src/web/components/ui/**": ["exports"] },

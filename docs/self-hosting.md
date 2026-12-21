@@ -6,11 +6,11 @@ Scratchpad is one process and one SQLite file. Running it yourself means you own
 
 ## Choose where it runs
 
-| Where                      | Good for                            | What you do                                                       |
-| -------------------------- | ----------------------------------- | ----------------------------------------------------------------- |
-| Your machine (loopback)    | one person, one computer            | `bun run start`; no token needed while it listens on `127.0.0.1`  |
-| A server you control (VPS) | reaching it from phone and laptop   | Docker or a clone, behind HTTPS with `PAD_TOKEN` set; see below   |
-| Railway                    | the same, without managing a server | the repo's IaC in `.railway/`; see [deployment.md](deployment.md) |
+| Where                      | Good for                            | What you do                                                             |
+| -------------------------- | ----------------------------------- | ----------------------------------------------------------------------- |
+| Your machine (loopback)    | one person, one computer            | `bun run start`; no token needed while it listens on `127.0.0.1`        |
+| A server you control (VPS) | reaching it from phone and laptop   | Docker or a clone, behind HTTPS with `PAD_TOKEN` set; see below         |
+| Railway                    | the same, without managing a server | the repo's Alchemy IaC in `.infra/`; see [deployment.md](deployment.md) |
 
 ## On your machine
 
@@ -52,7 +52,7 @@ It is one process, and starting builds the server into an executable first ([dep
 
 ## On Railway
 
-The repo declares its Railway service in `.railway/railway.ts`. Before applying it, point `github("…")` at your own fork; it names the repository to deploy from. [deployment.md](deployment.md) has the steps.
+The repo declares its Railway service and Cloudflare edge in `.infra/alchemy.run.ts`. Before applying it, set `SCRATCHPAD_DOMAIN` and `SCRATCHPAD_RAILWAY_REPO` to your own domain and fork. [deployment.md](deployment.md) has the steps.
 
 ## Connect your clients
 

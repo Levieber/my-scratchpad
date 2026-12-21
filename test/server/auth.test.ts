@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { testServer, type TestServer } from "@test/support";
 import * as Effect from "effect/Effect";
 
+import { clientKey, normalizeClientIp } from "@/server/auth";
 import { Store } from "@/server/storage/store";
 import { ADMIN_ROLE_ID, MEMBER_ROLE_ID } from "@/server/storage/users";
 import { INVITE_DAYS, type CreatedInvite } from "@/shared/users";
@@ -323,5 +324,34 @@ describe("invites, rank checks, and role-scoped sessions", () => {
     expect(
       await err(await as(modCookie, `/api/invites/${modInvite.id}`, { method: "DELETE" })),
     ).toEqual([403, "forbidden"]);
+  });
+});
+
+describe("clientKey proxy and IP normalization", () => {
+  const req = (headers: Record<string, string>) =>
+    ({ headers }) as unknown as Parameters<typeof clientKey>[0];
+
+  test("ignores spoofed CF-Connecting-IP when PAD_TRUST_CF_PROXY is off", () => {
+    const headers = { "cf-connecting-ip": "198.51.100.99", "x-forwarded-for": "203.0.113.10" };
+    expect(clientKey(req(headers), false)).toBe("203.0.113.10");
+    expect(clientKey(req(headers), true)).toBe("198.51.100.99");
+  });
+
+  test("reads the right-most X-Forwarded-For hop so spoofed left-most values cannot evade limits", () => {
+    const a = req({ "x-forwarded-for": "1.1.1.1, 203.0.113.42" });
+    const b = req({ "x-forwarded-for": "9.9.9.9, 8.8.8.8, 203.0.113.42" });
+    expect(clientKey(a, false)).toBe("203.0.113.42");
+    expect(clientKey(b, false)).toBe("203.0.113.42");
+  });
+
+  test("masks IPv6 addresses to /64 and unwraps IPv4-mapped IPv6", () => {
+    expect(normalizeClientIp("2001:0db8:0001:0002:abcd:ef01:2345:6789")).toBe("2001:db8:1:2::/64");
+    expect(normalizeClientIp("2001:db8:1:2::1")).toBe("2001:db8:1:2::/64");
+    expect(normalizeClientIp("2001:db8:1:3::1")).toBe("2001:db8:1:3::/64");
+    expect(normalizeClientIp("[2001:db8:1:2::dead:beef]")).toBe("2001:db8:1:2::/64");
+    expect(normalizeClientIp("::ffff:203.0.113.7")).toBe("203.0.113.7");
+    expect(clientKey(req({ "cf-connecting-ip": "2001:db8:1:2::1234" }), true)).toBe(
+      "2001:db8:1:2::/64",
+    );
   });
 });

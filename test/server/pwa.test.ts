@@ -136,7 +136,8 @@ describe("PWA pages", () => {
     expect(res.headers.get("content-security-policy")).toBe(contentSecurityPolicy(false));
     expect(res.headers.get("referrer-policy")).toBe("no-referrer");
     expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow");
-    expect((await get("/")).headers.get("referrer-policy")).toBeNull();
+    expect((await get("/")).headers.get("referrer-policy")).toBe("no-referrer");
+    expect((await get("/")).headers.get("x-robots-tag")).toBeNull();
   });
 
   test("dev workbench addresses serve the app only in development mode", async () => {

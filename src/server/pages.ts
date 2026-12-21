@@ -17,8 +17,9 @@ import type { Server } from "bun";
 
 import { DEV_PAGES, INVITE_PAGE, NOTE_PAGE, PAGES, SHARE_PAGE } from "@/shared/pages";
 import { AUTH_META, type AuthHint } from "@/shared/sessions";
-import { securityHeaders } from "./security-headers";
 import homepage from "@/web/index.html";
+
+import { securityHeaders } from "./security-headers";
 
 const POLICY = {
   "default-src": ["'self'"],
@@ -152,7 +153,13 @@ function builtRoutes(dir: string, html: string, csp: string, auth: Auth) {
       ...Object.fromEntries(
         served.map((name) => [
           `/${name}`,
-          () => new Response(Bun.file(join(dir, name)), { headers: HASHED }),
+          () =>
+            new Response(Bun.file(join(dir, name)), {
+              headers: {
+                ...securityHeaders({ publicUrl: auth.publicUrl, path: `/${name}` }),
+                ...HASHED,
+              },
+            }),
         ]),
       ),
       ...Object.fromEntries(Object.values(PAGES).map((path) => [path, page()])),
@@ -186,6 +193,8 @@ export function pagesOf(development: boolean, prebuilt: string | undefined, auth
       headers.delete("content-length");
       headers.delete("etag");
       headers.set("content-security-policy", csp);
+      headers.delete("server");
+      headers.delete("x-powered-by");
       for (const [name, value] of Object.entries(securityHeaders({ publicUrl: auth.publicUrl })))
         headers.set(name, value);
       for (const [name, value] of Object.entries(extra)) headers.set(name, value);
