@@ -14,7 +14,7 @@ description: Plan, build, verify, walk through, and ship a change (from a GitHub
 
 2. **Worktree & build.**
    - Default to a worktree so the main checkout and `bun run dev` stay untouched: `git worktree add .worktrees/<branch> -b <branch> origin/main && bun install` (or branch from `<lower-branch>` when stacking). Never push `main`.
-   - Write failing tests first (add `law()` tests for stateful/algebraic modules). Keep changes minimal and API-first; update any doc/skill the change invalidates.
+   - Write failing tests first. For stateful/algebraic modules, add `law()` tests stating invariants (every state), transitions (`before → command → after`), reachable `states` (`constructed` + `reach()`, check coverage with `PROPERTY_STATS=1`), and rejection-path tests against the real store/API — never duplicate server logic in an external modeling library (`docs/architecture.md`, Tooling). Keep changes minimal and API-first; update any doc/skill the change invalidates.
 
 3. **Verify.**
    - Run `bun run test:unit && bun run lint`, plus targeted `bun test test/e2e/<file>` for touched browser areas. Never retry flaky tests.

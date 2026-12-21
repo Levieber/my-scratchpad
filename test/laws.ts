@@ -64,11 +64,23 @@ export function law<I, O, S extends string>(name: string, spec: Law<I, O, S>) {
   const ignore = () => {};
 
   const campaign = async (seed: number, path?: string) => {
+    const showStats = process.env["PROPERTY_STATS"] === "1" && Boolean(spec.states?.length);
+    const counts = new Map<string, number>();
+    let numValues = 0;
     let details: fc.RunDetails<[I]> | undefined;
     let report = "";
     try {
       await fc.assert(
-        fc.property(spec.inputs, (input) => check(input, ignore)),
+        fc.property(spec.inputs, async (input) => {
+          if (!showStats) return check(input, ignore);
+          const reached = new Set<S>();
+          try {
+            await check(input, (s) => void reached.add(s));
+          } finally {
+            numValues += 1;
+            for (const s of reached) counts.set(s, (counts.get(s) ?? 0) + 1);
+          }
+        }),
         {
           seed,
           numRuns: spec.runs ?? 100,
@@ -87,6 +99,11 @@ export function law<I, O, S extends string>(name: string, spec: Law<I, O, S>) {
     } catch (error) {
       if (!details?.failed) throw error;
       report = error instanceof Error ? error.message : String(error);
+    }
+    if (showStats && numValues > 0) {
+      const lines: string[] = [];
+      fc.logStatistics({ counts, numValues }, (line) => lines.push(line));
+      console.log(`\n[${name} | seed ${seed}]\n${lines.join("\n")}`);
     }
     if (!details?.failed) return;
     const hint = `PROPERTY_SEED=${details.seed} PROPERTY_PATH=${details.counterexamplePath} bun test ${file}-t "${testPattern(name)}"`;
