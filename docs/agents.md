@@ -15,9 +15,9 @@ Re-running changes nothing. Each file it edits is backed up first (`<file>.bak-s
 
 ## Each agent's own sign-in
 
-Setting an agent up opens your browser once to approve **one sign-in for that agent** (OAuth, like `pad login`, under the name of the agent), which its MCP server and the `pad` it runs both use. The approval screen suggests who its writes are by (`claude` for Claude Code), and you can type another name. It is stored in `~/.config/scratchpad/agents/<name>.json` (mode `0600`), and the agent's configuration only names it: the MCP entry as `<path of pad> mcp --agent <name>`, its shell as `PAD_AGENT=<name>`. No token is in `~/.claude.json`, `~/.codex/config.toml`, `opencode.json`, `mcp_config.json`, or in the process's arguments. It appears in Settings › Connected apps, refreshes itself, and can be revoked there.
+Setting an agent up opens your browser once to approve **one sign-in for that agent** (OAuth, like `pad login`, under the name of the agent), which its MCP server and the `pad` it runs both use. The approval screen suggests who its writes are by (`claude` for Claude Code), and you can type another name. It is stored in `~/.config/scratchpad/agents/<name>.json` (mode `0600`), and the agent's configuration only names it: the MCP entry as `<path of pad> mcp --agent <name>`, its shell as `PAD_AGENT=<name>`. No token is in `~/.claude.json`, `~/.codex/config.toml`, `opencode.json`, `mcp_config.json`, or in the process's arguments. It appears in **Account & access › Connected apps**, refreshes itself, and can be revoked there.
 
-It is **narrower than yours**: `notes:read:self`, `notes:write:self`, `views:read:self`, `views:write:self`, `shares:read:self`, `trash:read:self`, `trash:restore:self` and `activity:read:self`. So an agent can't delete a note, make a public share link, purge the trash, revert activity, run recurring notes, export, import, list backups or manage sessions: the API answers `403 forbidden` naming the scope. To widen it, say so: `pad agent add codex --scope notes:delete:self` (repeatable) replaces its sign-in with one that has the defaults plus what you named; running the command again without `--scope` narrows it back. Both revoke the old sign-in once you approve the new one. `pad agent remove codex` revokes the sign-in and deletes the file. The server it is for is the one `pad login` points at (or `PAD_URL`); one that asks for no token (your local server without `PAD_TOKEN`) needs no approval and the file only names it.
+It is **narrower than yours**: `notes:read:self`, `notes:write:self`, `views:read:self`, `views:write:self`, `shares:read:self`, `trash:read:self`, `trash:restore:self` and `activity:read:self`. So an agent can't delete a note, make a public share link, purge the trash, revert activity, run recurring notes, export, import, list backups or manage sessions: the API answers `403 forbidden` naming the scope. To widen it, say so: `pad agent add codex --scope notes:delete:self` (repeatable) replaces its sign-in with one that has the defaults plus what you named; running the command again without `--scope` narrows it back. Both revoke the old sign-in once you approve the new one. `pad agent remove codex` revokes the sign-in and deletes the file. The server it is for is the one `pad login` points at (or `PAD_URL`).
 
 What the agent can't do, you do with your own `pad`: in your own shell, bare `pad` uses your `pad login`. In the agent's shell `PAD_AGENT` makes it the agent's, and `pad --agent <name>` does the same anywhere. An agent chosen by name is the whole answer: `PAD_TOKEN`, `PAD_URL`, `PAD_TOKEN_FILE` and `PAD_AUTHOR` are not read, and without its file `pad` stops and says to run `pad agent add`, rather than act as you. `pad login` and `pad logout` are for your own sign-in, so they refuse there too. Credentials for scripts and apps: [tokens.md](tokens.md).
 
@@ -29,7 +29,7 @@ What the agent can't do, you do with your own `pad`: in your own shell, bare `pa
 | An agent that may publish share links           | `pad agent add codex --scope shares:write:self`                                                                                                                                                                                                      |
 | An agent that may run recurring notes           | `pad agent add codex --scope recurring:run:self`                                                                                                                                                                                                     |
 | Back to the defaults                            | `pad agent add codex` (no `--scope`: the sign-in is replaced by the default one)                                                                                                                                                                     |
-| See or revoke what an agent holds               | Settings › Connected apps                                                                                                                                                                                                                            |
+| See or revoke what an agent holds               | **Account & access › Connected apps**                                                                                                                                                                                                                |
 | An agent with no adapter                        | `pad login <url>` with `XDG_CONFIG_HOME` set to a folder of its own, then `--token-file <that>/scratchpad/config.json` in its MCP entry (a file only you can read; that sign-in has all of `pad`'s scopes, not the narrow ones, and writes as `pad`) |
 
 When an agent hits a missing scope the API answers `403 forbidden` and the message names it (`needs notes:delete:self`): the agent should tell you rather than work around it. Deleting, exporting and backups are better done with your own `pad`. There is no shell completion for `--scope`: a scope that doesn't exist is refused with the list of the ones that do, and the table is in [http.md](http.md#scopes).
@@ -77,7 +77,7 @@ Everything else is merged, not replaced. The permissions add ours to your `allow
 
 So, for a different author or server than the one it writes:
 
-- **A different author for an agent's writes:** type it on the approval screen. `PAD_AUTHOR` doesn't change it afterwards: disconnect the agent in Settings › Connected apps and run `pad agent add <name>` again to be asked again.
+- **A different author for an agent's writes:** type it on the approval screen. `PAD_AUTHOR` doesn't change it afterwards: disconnect the agent in **Account & access › Connected apps** and run `pad agent add <name>` again to be asked again.
 - **Your own `pad` in an agent's shell:** `env -u PAD_AGENT pad …` for one command. Adding the agent again sets `PAD_AGENT` back.
 - **After removing took your value:** copy it back from `<file>.bak-scratchpad`, or re-add your Claude Code server with `claude mcp add`.
 
@@ -96,16 +96,16 @@ When a note's author isn't what you expected, the first rule that applies decide
 
 Each write also says where it came from, its `client` and `caller` ([http.md](http.md#who-and-where-from)):
 
-| Written by you or an agent           | `author`                 | `client`              | `caller`              |
-| ------------------------------------ | ------------------------ | --------------------- | --------------------- |
-| you, in the PWA                      | `human`                  | `pwa`                 | none                  |
-| you, in a terminal (`pad`)           | `human`                  | `pad`                 | none                  |
-| you, through a connected app         | `human`                  | `raycast`             | none                  |
-| Claude Code, through its MCP server  | `claude`                 | `mcp`                 | `claude-code`         |
-| Claude Code, running `pad`           | `claude`                 | `pad`                 | `claude-code`         |
-| Claude on the web, desktop and phone | `claude`                 | `mcp`                 | `claude-ai`           |
-| Codex, through its MCP server        | `codex`                  | `mcp`                 | `codex-cli`           |
-| a script with `PAD_TOKEN`            | its header, else `human` | its header, else none | its header, else none |
+| Written by you or an agent                          | `author`                            | `client`                         | `caller`                         |
+| --------------------------------------------------- | ----------------------------------- | -------------------------------- | -------------------------------- |
+| you, in the PWA                                     | `human`                             | `pwa`                            | none                             |
+| you, in a terminal (`pad`)                          | `human`                             | `pad`                            | none                             |
+| you, through a connected app                        | `human`                             | `raycast`                        | none                             |
+| Claude Code, through its MCP server                 | `claude`                            | `mcp`                            | `claude-code`                    |
+| Claude Code, running `pad`                          | `claude`                            | `pad`                            | `claude-code`                    |
+| Claude on the web, desktop and phone                | `claude`                            | `mcp`                            | `claude-ai`                      |
+| Codex, through its MCP server                       | `codex`                             | `mcp`                            | `codex-cli`                      |
+| a script with a personal access token (`PAD_TOKEN`) | bound author / header, else `human` | bound client / header, else none | bound caller / header, else none |
 
 `author:agent` in a search finds everything not written as `human`; `client:mcp` and `caller:claude-code` what came from there.
 

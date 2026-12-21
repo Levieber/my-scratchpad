@@ -32,14 +32,13 @@ The HTTP API follows HTTP's standards so generic clients, caches, proxies and ag
 
 ## Authentication
 
-With `PAD_TOKEN` set, every route but the health check, a shared note's and signing in needs one of:
+Every route except `/api/health`, public shared notes, invites, first-run setup, and sign-in requires one of:
 
-- **A bearer token** (`Authorization: Bearer <PAD_TOKEN>`): `pad`, MCP, scripts and apps. A request that sends `Authorization` is judged by it alone.
-- **A session cookie** (`pad_session`): the PWA. `POST /api/session` with `{ "token": … }` answers `204` and sets it: `HttpOnly`, `SameSite=Strict`, `Path=/`, and `Secure` except over plain http on loopback. It does what the token does, its writes are by `human` through the client `pwa`, and it ends after 30 days without use (`GET /api/session` answers when), on `DELETE /api/session`, or when another device revokes it (`DELETE /api/sessions/{id}`). Changing `PAD_TOKEN` ends every session. Beside it goes `pad_signed_in`, with the same attributes except that it is not `HttpOnly`: the PWA reads it to know, without asking, whether to show itself or the sign-in screen. Its value is another for each sign-in (a one-way hash of the session cookie), so the PWA can tell that a `401` answers a request sent before the latest one, from any tab, and send it again. It proves nothing and no request is judged by it. It is set, refreshed and cleared with `pad_session`; a `401` sets or clears neither, so one that arrives after a later sign-in leaves the new session alone: the PWA removes the marker itself.
+- **A personal access token** (`Authorization: Bearer padpat_…`): scripts, webhooks, and headless clients (`pad token create` or **Account & access › Access tokens**). Holds only the approved scopes (capped by the user's current role), bound `(author, client, caller)` where specified, and optional expiry.
+- **An OAuth access token** (`Authorization: Bearer padat_…`): an app or agent approved through OAuth (below). Holds only the approved scopes (capped by the user's current role) and writes as the approved author. Lasts an hour and is replaced through its refresh token.
+- **A session cookie** (`pad_session`): the PWA. `POST /api/session` with `{ "username", "password" }` answers `204` and sets a host-only `HttpOnly`, `SameSite=Strict`, `Path=/` cookie (`Secure` off loopback). It ends after 30 days without use (`GET /api/session` answers when), on `DELETE /api/session`, or when revoked from **Account & access › Devices** (`DELETE /api/sessions/{id}`). Beside it goes `pad_signed_in` (not `HttpOnly`, a short one-way hash of the session value) so the PWA knows without asking whether to show itself or the sign-in screen and whether a late `401` belongs to an older sign-in.
 
-- **An OAuth access token** (`Authorization: Bearer padat_…`): an app the person signed in with OAuth (below). It holds only the scopes the person approved, and writes as the author they approved (the app's name, one they typed, or `human`), whatever the request's headers say ([below](#who-and-where-from)). It lasts an hour and is replaced through its refresh token.
-
-A cookie goes along with any request a browser is made to send, so anything but `GET` and `HEAD` sent with one needs an `Origin` of this server: `PAD_PUBLIC_URL`, or the host the request was sent to (whatever the scheme, as a proxy that ends TLS passes it on as http). The server stores a session as a hash, and no export carries it.
+A request carrying `Authorization` is judged by it alone. Cookie writes require a matching `Origin` (`PAD_PUBLIC_URL`, or the request's `Host` regardless of scheme behind a TLS-terminating proxy). Every session cookie and opaque token is stored as a SHA-256 hash; no export carries credentials.
 
 ### Who and where from
 
@@ -47,21 +46,21 @@ Every note, revision and activity entry says who wrote it (`author`) and where f
 
 The credential decides who, through what and by which program (`src/server/resource.ts`), so nothing signed in can pass for another:
 
-| Credential           | `author`                        | `client`                                                                                       | `caller`                       |
-| -------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------ |
-| Session cookie       | `human`                         | `pwa`                                                                                          | `null`                         |
-| OAuth access token   | the one the person approved     | the grant's only one, or, of several, the one `X-Pad-Client` names (`null` when it names none) | the grant's                    |
-| `PAD_TOKEN`, or none | `X-Pad-Author`, `human` without | `X-Pad-Client`, `null` without                                                                 | `X-Pad-Caller`, `null` without |
+| Credential            | `author`                        | `client`                                                                                       | `caller`                        |
+| --------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------- |
+| Session cookie        | `human`                         | `pwa`                                                                                          | `null`                          |
+| OAuth access token    | the one the person approved     | the grant's only one, or, of several, the one `X-Pad-Client` names (`null` when it names none) | the grant's                     |
+| Personal access token | bound author, or `X-Pad-Author` | bound client, or `X-Pad-Client` (`null` without)                                               | bound caller, or `X-Pad-Caller` |
 
 The headers are normalized as author names are: lowercase, other characters a dash, at most 40.
 
-**`model` is the request's own word**, in `X-Pad-Model`, with an OAuth access token as with `PAD_TOKEN`: an agent changes model between two writes, so no sign-in could vouch for it. It is optional, nothing is decided by it, and a session cookie's is ignored (the person is no model). It is kept lowercase, with the dots, slashes and colons ids have (`openai/gpt-5.5`), at most 80.
+**`model` is the request's own word**, in `X-Pad-Model`, with an OAuth or personal access token: an agent changes model between two writes, so no sign-in could vouch for it. It is optional, nothing is decided by it, and a session cookie's is ignored (the person is no model). It is kept lowercase, with the dots, slashes and colons ids have (`openai/gpt-5.5`), at most 80.
 
 `GET /api/notes`, its count and export, and `GET /api/activity` filter with `client=`, `caller=` and `model=`; a search takes `client:mcp`, `-client:mcp` (which keeps what names no client) and the same with `caller:` and `model:`. Saves fold into one revision, and changes into one session, only when author, client, caller and model all agree. `author:claude` also finds what Claude wrote as `claude-code` and `claude-ai`, its names before it had one for every surface (`authorNames`, `src/shared/author.ts`).
 
 ## Signing apps in with OAuth
 
-An app (`pad`, a desktop or mobile app, an integration) signs a person in through the browser instead of being given `PAD_TOKEN`. The server is an OAuth 2.1 authorization server, on servers that have a `PAD_TOKEN` (one without has no one to ask):
+An app (`pad`, a desktop or mobile app, an integration) signs a person in through the browser as an OAuth 2.1 authorization server:
 
 | Endpoint                                      | What it is                                                                                                                                                         |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -71,7 +70,7 @@ An app (`pad`, a desktop or mobile app, an integration) signs a person in throug
 | `POST /oauth/token`                           | `authorization_code` (with the PKCE verifier) and `refresh_token`; answers `{ error, error_description }` as OAuth clients expect                                  |
 | `POST /oauth/revoke`                          | RFC 7009: ends the grant a token of the client belongs to                                                                                                          |
 | `GET`, `POST /api/oauth/authorization`        | what the consent screen reads and answers with (`oauth:approve:self`); the answer carries the `redirect_to` the browser is sent to                                 |
-| `GET /api/oauth/grant`                        | what the remote MCP server asks: the app a bearer access token belongs to (`id`, `name`, `scopes`, and what it writes as), or `401`; never answers for `PAD_TOKEN` |
+| `GET /api/oauth/grant`                        | what the remote MCP server asks: the app a bearer access token belongs to (`id`, `name`, `scopes`, and what it writes as), or `401` (OAuth access tokens only)     |
 | `GET /api/oauth/grants`, `DELETE …/{id}`      | connected apps, each with its scopes, what it writes as (`author`, `caller`, `allowed_clients`), and its last use; revoking ends it at once (`grants:manage:self`) |
 
 The decisions:
@@ -82,7 +81,7 @@ The decisions:
 - **The author is the person's choice** at consent: the app's name, one they type (so that several programs of one maker write as one author, told apart by `caller`), or `human`.
 - **Where from is the server's to say** (`attributionOf`, `src/shared/oauth.ts`), and the consent screen tells it. An app signing in for `<origin>/mcp` (the `resource` of RFC 8707) is `mcp`, with the host it runs on as `caller` (`claude.ai` → `claude-ai`), or its name when it is on the person's machine. Any other is its own client, by its name. A program on the person's own machine (a loopback redirect) may ask for more in its authorization request, as `bun run setup` does: `pad_author`, `pad_caller`, and `pad_clients` (`mcp pad`, the only two one sign-in may share). An app elsewhere can't, and none may call itself `pwa`, or `mcp` or `pad` without being them: its client is then left unsaid. An app signed in before this was recorded names no client until it signs in again.
 - **Registration is open and bounded.** At most 500 clients exist; past that, the oldest one nobody approved is forgotten, and one never approved is forgotten after a day. An app approved once keeps its client. Browser-based clients are not supported: these endpoints send no CORS headers.
-- **Everything is stored hashed**, keyed by `PAD_TOKEN`, so changing it ends every grant: codes, access and refresh tokens, and client secrets. Refresh tokens are replaced on every use; one used twice ends the whole grant (reuse detection).
+- **Everything is stored hashed** (SHA-256): codes, access and refresh tokens, and client secrets. Refresh tokens are replaced on every use; one used twice ends the whole grant (reuse detection).
 
 ## Scopes
 
