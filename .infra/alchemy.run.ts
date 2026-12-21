@@ -152,6 +152,29 @@ export default Alchemy.Stack(
       comment: `Managed by Alchemy (scratchpad ${hostname})`,
     });
 
+    // Railway requires a TXT verification record alongside the CNAME when DNS is proxied through
+    // Cloudflare so domain ownership and TLS can finish validating.
+    const txtRecord = customDomain.dnsRecords.pipe(
+      Output.map((records) => {
+        const record = records.find((r) => r.type === "TXT");
+        if (!record) {
+          throw new Error(
+            "Railway CustomDomain did not return a TXT verification record yet; re-run plan/deploy after Railway finishes creating the domain.",
+          );
+        }
+        return record;
+      }),
+    );
+
+    const verifyDns = yield* Cloudflare.DNS.Record("verifyDns", {
+      zoneId: zone.zoneId,
+      name: txtRecord.pipe(Output.map((record) => record.name)),
+      type: "TXT",
+      content: txtRecord.pipe(Output.map((record) => record.value)),
+      ttl: "1",
+      comment: `Managed by Alchemy (scratchpad verify ${hostname})`,
+    });
+
     const wafRules = yield* Cloudflare.Ruleset.Ruleset("wafRules", {
       zone,
       phase: "http_request_firewall_custom",
@@ -270,6 +293,7 @@ export default Alchemy.Stack(
       volumeId: data.volumeId,
       bucketId: storage.bucketId,
       dnsRecordId: publicDns.recordId,
+      verifyDnsRecordId: verifyDns.recordId,
       wafRulesetId: wafRules.rulesetId,
       rateLimitRulesetId: rateLimitRules.rulesetId,
       cacheRulesetId: cacheRules.rulesetId,
