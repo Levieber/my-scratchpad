@@ -1,6 +1,7 @@
 import { WifiOffIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
+import { isValidPassword, isValidUsername, normalizeUsername } from "@/shared/users";
 import { Button } from "@/web/components/shell/button";
 import { FormField } from "@/web/components/shell/form-field";
 import { Notice } from "@/web/components/shell/notice";
@@ -29,12 +30,15 @@ export function SignInScreen({ handlers }: { handlers: SignInHandlers }) {
   const heading = useId();
   const failure = useId();
   const firstField = useRef<HTMLInputElement>(null);
+  const passwordField = useRef<HTMLInputElement>(null);
   const setupField = useRef<HTMLInputElement>(null);
   const { needsSetup } = handlers;
   const [setupToken, setSetupToken] = useState("");
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [usernameError, setUsernameError] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
   const [error, setError] = useState<SignInFailure | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -50,12 +54,23 @@ export function SignInScreen({ handlers }: { handlers: SignInHandlers }) {
     : Boolean(username.trim() && password);
 
   const submit = async () => {
+    const normalized = normalizeUsername(username);
+    if (needsSetup) {
+      const nextUsernameError = isValidUsername(normalized) ? null : t.shell.usernameInvalid;
+      const nextPasswordError = isValidPassword(password) ? null : t.shell.passwordInvalid;
+      setUsernameError(nextUsernameError);
+      setPasswordError(nextPasswordError);
+      if (nextUsernameError || nextPasswordError) {
+        (nextUsernameError ? firstField : passwordField).current?.focus();
+        return;
+      }
+    }
     setPending(true);
     setError(null);
     const failed = needsSetup
       ? await handlers.setup({
           setup_token: setupToken.trim(),
-          username: username.trim(),
+          username: normalized,
           password,
           ...(name.trim() && { name: name.trim() }),
         })
@@ -100,12 +115,15 @@ export function SignInScreen({ handlers }: { handlers: SignInHandlers }) {
                   spellCheck={false}
                   value={setupToken}
                   onValueChange={setSetupToken}
-                  aria-invalid={error !== null || undefined}
-                  aria-describedby={error === null ? undefined : failure}
+                  {...(error !== null && { "aria-invalid": true, "aria-describedby": failure })}
                 />
               </FormField>
             )}
-            <FormField label={t.shell.username}>
+            <FormField
+              label={t.shell.username}
+              hint={needsSetup ? t.shell.usernameHint : undefined}
+              error={needsSetup ? (usernameError ?? undefined) : undefined}
+            >
               <Input
                 ref={firstField}
                 type="text"
@@ -114,9 +132,11 @@ export function SignInScreen({ handlers }: { handlers: SignInHandlers }) {
                 autoCapitalize="none"
                 spellCheck={false}
                 value={username}
-                onValueChange={setUsername}
-                aria-invalid={error !== null || undefined}
-                aria-describedby={error === null ? undefined : failure}
+                onValueChange={(value) => {
+                  setUsername(value);
+                  if (usernameError) setUsernameError(null);
+                }}
+                {...(error !== null && { "aria-invalid": true, "aria-describedby": failure })}
               />
             </FormField>
             {needsSetup && (
@@ -130,16 +150,23 @@ export function SignInScreen({ handlers }: { handlers: SignInHandlers }) {
                 />
               </FormField>
             )}
-            <FormField label={t.shell.password}>
+            <FormField
+              label={t.shell.password}
+              hint={needsSetup ? t.shell.passwordHint : undefined}
+              error={needsSetup ? (passwordError ?? undefined) : undefined}
+            >
               <Input
+                ref={passwordField}
                 type="password"
                 name="password"
                 autoComplete={needsSetup ? "new-password" : "current-password"}
                 spellCheck={false}
                 value={password}
-                onValueChange={setPassword}
-                aria-invalid={error !== null || undefined}
-                aria-describedby={error === null ? undefined : failure}
+                onValueChange={(value) => {
+                  setPassword(value);
+                  if (passwordError) setPasswordError(null);
+                }}
+                {...(error !== null && { "aria-invalid": true, "aria-describedby": failure })}
               />
             </FormField>
             {error !== null && (

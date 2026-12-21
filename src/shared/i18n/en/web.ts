@@ -3,6 +3,7 @@
 import { counter } from "@/shared/i18n/count";
 import type { ImportPart } from "@/shared/import-parts";
 import type { Layout } from "@/shared/layouts";
+import { PASSWORD_MAX, PASSWORD_MIN, USERNAME_MAX, USERNAME_MIN } from "@/shared/users";
 
 const count = counter("en");
 
@@ -321,7 +322,11 @@ export const web = {
     viewAll: (n: number | undefined, page: string) =>
       `View all${n === undefined ? "" : ` ${n}`} in ${page}`,
     username: "Username",
+    usernameHint: `${USERNAME_MIN}–${USERNAME_MAX} characters: letters, digits, dots, underscores, or hyphens (lowercased).`,
+    usernameInvalid: `Use ${USERNAME_MIN}–${USERNAME_MAX} letters, digits, dots, underscores, or hyphens.`,
     password: "Password",
+    passwordHint: `${PASSWORD_MIN}–${PASSWORD_MAX} characters.`,
+    passwordInvalid: `Use ${PASSWORD_MIN}–${PASSWORD_MAX} characters.`,
     displayName: "Display name (optional)",
     setupToken: "Setup token",
     setupTitle: "Set up Scratchpad",

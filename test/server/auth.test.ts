@@ -325,6 +325,43 @@ describe("invites, rank checks, and role-scoped sessions", () => {
       await err(await as(modCookie, `/api/invites/${modInvite.id}`, { method: "DELETE" })),
     ).toEqual([403, "forbidden"]);
   });
+
+  test("returns structured rule names for auth validation errors", async () => {
+    const adminLogin = await call("/api/session", {
+      method: "POST",
+      body: { username: OWNER_CREDS.username, password: OWNER_CREDS.password },
+    });
+    const ownerCookie = cookieFrom(adminLogin);
+    const invite = (await (
+      await as(ownerCookie, "/api/invites", { method: "POST", body: { role_id: MEMBER_ROLE_ID } })
+    ).json()) as CreatedInvite;
+
+    const badUser = (await (
+      await call(`/api/invites/${invite.token}/accept`, {
+        method: "POST",
+        body: { username: "a", password: "valid-long-password" },
+      })
+    ).json()) as { error: string; rule?: string };
+    expect([badUser.error, badUser.rule]).toEqual(["invalidBody", "usernameFormat"]);
+
+    const badPass = (await (
+      await call(`/api/invites/${invite.token}/accept`, {
+        method: "POST",
+        body: { username: "charlie", password: "short" },
+      })
+    ).json()) as { error: string; rule?: string };
+    expect([badPass.error, badPass.rule]).toEqual(["invalidBody", "passwordLength"]);
+
+    const missing = (await (
+      await call("/api/session", { method: "POST", body: { username: "   ", password: "" } })
+    ).json()) as { error: string; rule?: string };
+    expect([missing.error, missing.rule]).toEqual(["invalidBody", "credentialsRequired"]);
+
+    const wrongType = (await (
+      await call("/api/session", { method: "POST", body: { username: 123 } })
+    ).json()) as { error: string; rule?: string };
+    expect([wrongType.error, wrongType.rule]).toEqual(["invalidBody", "credentialsType"]);
+  });
 });
 
 describe("clientKey proxy and IP normalization", () => {

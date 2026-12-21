@@ -26,6 +26,7 @@ Screens import **only** `src/web/components/shell/` — never `components/ui/`, 
 - **Props**: `value`/`defaultValue`/`onValueChange`, `open`/`onOpenChange`, `disabled`, `invalid`, `destructive`, `render`, `onAction(value)`.
 - **Slots & state**: emit `pad-*` `data-slot`. Expose state only via `data-open`, `data-checked`, `data-pressed`, `data-disabled`, `data-highlighted`, `data-orientation`, `data-current`, and ARIA — never Base UI attributes outside `ui/`.
 - **Names (`test/e2e/names.test.ts`)**: every control, `PopoverContent` (`aria-label`), and `fieldset` is named; unique per row/region; toggles keep one name (`"Pin"` + `aria-pressed`).
+- **Input rules**: every constrained form input shows its rules via `FormField`'s `hint` prop, derived from shared constants in `src/shared/*`, with matching client-side validation on submit.
 - **Overlays**: animate open, close immediately; pass `focusKey` on `MenuTrigger` when an action moves its row.
 
 ## Adding or changing a component
