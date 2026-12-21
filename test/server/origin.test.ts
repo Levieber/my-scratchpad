@@ -285,9 +285,17 @@ describe("what the consent screen is told", () => {
     expect((await writtenBy(typed)).author).toBe("agent");
   });
 
-  test("a hosted app's aren't listened to, nor a client that is neither mcp nor pad", async () => {
+  test("a non-loopback app may pre-select human, but other hints aren't listened to, nor a client that is neither mcp nor pad", async () => {
     const hints = { pad_author: "human", pad_caller: "claude-code", pad_clients: "mcp pad" };
     expect(await shown({ name: "Raycast", redirect: NATIVE, ask: hints })).toMatchObject({
+      author: "raycast",
+      as_human: true,
+      caller: null,
+      allowed_clients: ["raycast"],
+    });
+    expect(
+      await shown({ name: "Raycast", redirect: NATIVE, ask: { ...hints, pad_author: "claude" } }),
+    ).toMatchObject({
       author: "raycast",
       as_human: false,
       caller: null,

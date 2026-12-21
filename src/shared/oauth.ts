@@ -152,9 +152,9 @@ const ownClient = (name: string, local: boolean) => {
 
 /**
  * What an app asking to sign in would be recorded as, for the person to see and change the author
- * of. Only a program on their own machine may say it for itself (a setup names the agent it is
- * for): anyone can host an app that calls itself anything. `author` is `human` when it asks to
- * write as the person.
+ * of. Only a program on their own machine may claim an agent author, caller, or clients (a setup
+ * names the agent it is for). Any allowed app may pass `pad_author=human` to pre-select "You" on
+ * the consent screen; the person still confirms it before approving.
  */
 export const attributionOf = ({
   name,
@@ -170,7 +170,8 @@ export const attributionOf = ({
 }): Attribution => {
   const local = isLoopbackRedirect(redirectUri);
   const hint = (value: string | null) => normalizeName((local && value) || undefined);
-  const wanted = hint(hints.author);
+  const wantsHuman = normalizeName(hints.author ?? undefined) === "human";
+  const wanted = wantsHuman ? "human" : hint(hints.author);
   const author = wanted === "human" ? wanted : normalizeAuthor(wanted ?? name);
   if (forMcp) {
     // A hosted connector is known by where it runs, which the allowed redirects vouch for; its
