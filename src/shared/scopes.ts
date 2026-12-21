@@ -56,3 +56,9 @@ export const ADMIN_SCOPES: readonly Scope[] = SCOPES.filter((s) => !s.endsWith("
  */
 export const outranks = (actorPosition: number, targetPosition: number) =>
   actorPosition > targetPosition;
+
+/** Intersects requested or granted scopes with the owning user's current role scopes. */
+export const intersectScopes = (scopes: readonly Scope[], allowed: readonly Scope[]): Scope[] => {
+  const held = new Set(allowed);
+  return scopes.filter((scope) => held.has(scope));
+};

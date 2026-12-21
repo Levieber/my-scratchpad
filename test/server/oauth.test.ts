@@ -7,6 +7,8 @@ import { ownerSessionCookies, testServer, type TestServer } from "@test/support"
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { GRANTABLE_SCOPES } from "@/shared/oauth";
+
 const TOKEN = "s3cret-token-for-tests";
 const HOSTED = "https://app.example.com/callback";
 const LOOPBACK = "http://127.0.0.1:43210/callback";
@@ -442,5 +444,189 @@ describe("the grant probe", () => {
 
     await form("/oauth/revoke", { client_id, token: tokens.access_token });
     expect((await withBearer(tokens.access_token, "/api/oauth/grant")).status).toBe(401);
+  });
+});
+
+describe("role-scoped OAuth grants", () => {
+  const inviteAndJoin = async (username: string, roleId = "member") => {
+    const invited = await asPerson("/api/invites", {
+      method: "POST",
+      body: { role_id: roleId },
+    });
+    expect(invited.status).toBe(201);
+    const { token } = (await invited.json()) as { token: string };
+    const joined = await call(`/api/invites/${token}/accept`, {
+      method: "POST",
+      body: { username, password: "correct-horse-battery", name: username },
+    });
+    expect(joined.status).toBe(201);
+    return {
+      cookie: joined.headers.getSetCookie()[0]!.split(";")[0]!,
+      userId: ((await joined.json()) as { id: string }).id,
+    };
+  };
+
+  const asUser = (userCookie: string, path: string, init: Init = {}) =>
+    call(path, {
+      ...init,
+      headers: { cookie: userCookie, origin: server.url.origin, ...init.headers },
+    });
+
+  const signInAs = async (userCookie: string, extra: Record<string, string> = {}) => {
+    const { client_id } = await register();
+    const approval = await asUser(userCookie, "/api/oauth/authorization", {
+      method: "POST",
+      body: { ...authParams(client_id, LOOPBACK, extra), decision: "allow" },
+    });
+    expect(approval.status).toBe(200);
+    const back = new URL(((await approval.json()) as { redirect_to: string }).redirect_to);
+    const res = await exchange(client_id, back.searchParams.get("code")!);
+    expect(res.status).toBe(200);
+    return { client_id, tokens: (await res.json()) as Tokens };
+  };
+
+  test("caps a member's consent to their role's scopes and refuses admin-only requests", async () => {
+    const member = await inviteAndJoin("member_oauth");
+    const { client_id } = await register();
+
+    const preview = await asUser(
+      member.cookie,
+      `/api/oauth/authorization?${new URLSearchParams(
+        authParams(client_id, LOOPBACK, { scope: GRANTABLE_SCOPES.join(" ") }),
+      )}`,
+    );
+    expect(preview.status).toBe(200);
+    const shown = (await preview.json()) as { scopes: string[] };
+    expect(shown.scopes).toContain("notes:read:self");
+    expect(shown.scopes).not.toContain("backups:read:all");
+    expect(shown.scopes).not.toContain("users:read:all");
+    expect(shown.scopes).not.toContain("invites:manage:all");
+
+    const { tokens } = await signInAs(member.cookie, { scope: GRANTABLE_SCOPES.join(" ") });
+    expect((await withBearer(tokens.access_token, "/api/notes")).status).toBe(200);
+    for (const adminPath of ["/api/backups", "/api/users", "/api/invites"])
+      expect((await withBearer(tokens.access_token, adminPath)).status).toBe(403);
+
+    const adminOnlyGet = await asUser(
+      member.cookie,
+      `/api/oauth/authorization?${new URLSearchParams(
+        authParams(client_id, LOOPBACK, { scope: "users:read:all backups:read:all" }),
+      )}`,
+    );
+    expect(adminOnlyGet.status).toBe(400);
+    expect(((await adminOnlyGet.json()) as { error: string }).error).toBe("invalidAuthorization");
+
+    const adminOnlyPost = await asUser(member.cookie, "/api/oauth/authorization", {
+      method: "POST",
+      body: { ...authParams(client_id, LOOPBACK, { scope: "users:read:all" }), decision: "allow" },
+    });
+    expect(adminOnlyPost.status).toBe(400);
+    expect(((await adminOnlyPost.json()) as { error: string }).error).toBe("invalidAuthorization");
+  });
+
+  test("demoting a role immediately narrows existing grants, probe, list, and refresh", async () => {
+    const roleId = "editor_demote_test";
+    const fullScopes = [
+      "notes:read:self",
+      "notes:write:self",
+      "grants:manage:self",
+      "oauth:approve:self",
+    ];
+    await server.run(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`INSERT INTO roles (id, name, position, scopes, created_at)
+          VALUES (${roleId}, 'Editor', 40, ${JSON.stringify(fullScopes)}, ${new Date().toISOString()})`;
+      }),
+    );
+
+    const editor = await inviteAndJoin("editor_user", roleId);
+    const { client_id, tokens } = await signInAs(editor.cookie, {
+      scope: "notes:read:self notes:write:self",
+    });
+    const before = await withBearer(tokens.access_token, "/api/notes", {
+      method: "POST",
+      body: { body: "before demotion" },
+    });
+    expect(before.status).toBe(201);
+
+    const narrowed = ["notes:read:self", "grants:manage:self", "oauth:approve:self"];
+    await server.run(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`UPDATE roles SET scopes = ${JSON.stringify(narrowed)} WHERE id = ${roleId}`;
+      }),
+    );
+
+    const denied = await withBearer(tokens.access_token, "/api/notes", {
+      method: "POST",
+      body: { body: "after demotion" },
+    });
+    expect(denied.status).toBe(403);
+    expect(((await denied.json()) as { message: string }).message).toContain("notes:write:self");
+    expect((await withBearer(tokens.access_token, "/api/notes")).status).toBe(200);
+
+    const probe = await withBearer(tokens.access_token, "/api/oauth/grant");
+    expect(probe.status).toBe(200);
+    expect(((await probe.json()) as { scopes: string[] }).scopes).toEqual(["notes:read:self"]);
+
+    const listed = (await (await asUser(editor.cookie, "/api/oauth/grants")).json()) as {
+      scopes: string[];
+    }[];
+    expect(listed[0]!.scopes).toEqual(["notes:read:self"]);
+
+    const refreshed = await form("/oauth/token", {
+      grant_type: "refresh_token",
+      client_id,
+      refresh_token: tokens.refresh_token,
+    });
+    expect(refreshed.status).toBe(200);
+    expect(((await refreshed.json()) as Tokens).scope).toBe("notes:read:self");
+  });
+
+  test("two users hold OAuth grants simultaneously without crossing notes or revoking each other", async () => {
+    const alice = await inviteAndJoin("alice_oauth");
+    const bob = await inviteAndJoin("bob_oauth");
+
+    const aliceGrant = await signInAs(alice.cookie, { scope: "notes:read:self notes:write:self" });
+    const bobGrant = await signInAs(bob.cookie, { scope: "notes:read:self notes:write:self" });
+
+    const aliceNote = (await (
+      await withBearer(aliceGrant.tokens.access_token, "/api/notes", {
+        method: "POST",
+        body: { body: "Alice private note" },
+      })
+    ).json()) as { id: string };
+    const bobNote = (await (
+      await withBearer(bobGrant.tokens.access_token, "/api/notes", {
+        method: "POST",
+        body: { body: "Bob private note" },
+      })
+    ).json()) as { id: string };
+
+    const aliceList = (await (
+      await withBearer(aliceGrant.tokens.access_token, "/api/notes")
+    ).json()) as { id: string }[];
+    const bobList = (await (
+      await withBearer(bobGrant.tokens.access_token, "/api/notes")
+    ).json()) as { id: string }[];
+    expect(aliceList.map((n) => n.id)).toEqual([aliceNote.id]);
+    expect(bobList.map((n) => n.id)).toEqual([bobNote.id]);
+
+    expect(
+      (await withBearer(aliceGrant.tokens.access_token, `/api/notes/${bobNote.id}`)).status,
+    ).toBe(404);
+    expect(
+      (await withBearer(bobGrant.tokens.access_token, `/api/notes/${aliceNote.id}`)).status,
+    ).toBe(404);
+
+    const bobGrants = (await (await asUser(bob.cookie, "/api/oauth/grants")).json()) as {
+      id: string;
+    }[];
+    const crossRevoke = await asUser(alice.cookie, `/api/oauth/grants/${bobGrants[0]!.id}`, {
+      method: "DELETE",
+    });
+    expect(crossRevoke.status).toBe(404);
+    expect((await withBearer(bobGrant.tokens.access_token, "/api/notes")).status).toBe(200);
   });
 });
