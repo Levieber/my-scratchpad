@@ -10,16 +10,9 @@ import type * as Redacted from "effect/Redacted";
 import type { SessionRow } from "@/server/storage/sessions";
 import { type Store, UserStore } from "@/server/storage/store";
 import { isObject } from "@/shared/layouts";
+import { ruled } from "@/shared/rules";
 import { type Session, SESSION_DAYS } from "@/shared/sessions";
-import {
-  isValidPassword,
-  isValidUsername,
-  normalizeUsername,
-  PASSWORD_MAX,
-  PASSWORD_MIN,
-  USERNAME_MAX,
-  USERNAME_MIN,
-} from "@/shared/users";
+import { isValidPassword, isValidUsername, normalizeUsername } from "@/shared/users";
 
 import {
   clientKey,
@@ -63,18 +56,10 @@ export const readCredentials = (body: unknown) => {
   const rawPassword = isObject(body) ? body["password"] : undefined;
   const rawName = isObject(body) ? body["name"] : undefined;
   if (typeof rawUsername !== "string" || typeof rawPassword !== "string")
-    return { ok: false as const, message: "username and password must be strings" };
+    return { ok: false as const, ...ruled("credentialsType") };
   const username = normalizeUsername(rawUsername);
-  if (!isValidUsername(username))
-    return {
-      ok: false as const,
-      message: `username must be ${USERNAME_MIN}-${USERNAME_MAX} characters using letters, digits, dots, underscores, or hyphens`,
-    };
-  if (!isValidPassword(rawPassword))
-    return {
-      ok: false as const,
-      message: `password must be ${PASSWORD_MIN}-${PASSWORD_MAX} characters`,
-    };
+  if (!isValidUsername(username)) return { ok: false as const, ...ruled("usernameFormat") };
+  if (!isValidPassword(rawPassword)) return { ok: false as const, ...ruled("passwordLength") };
   const name =
     typeof rawName === "string" && rawName.trim().length > 0
       ? rawName.trim().slice(0, 64)
@@ -132,12 +117,14 @@ export const sessionRoutes = (
         );
         if (!(yield* store.needsSetup)) return yield* refuse("setupClosed", 409);
         const givenSetup = isObject(body) ? body["setup_token"] : undefined;
-        if (typeof givenSetup !== "string")
-          return yield* refuse("invalidBody", 400, "setup_token must be a string");
+        if (typeof givenSetup !== "string") {
+          const said = ruled("setupTokenType");
+          return yield* refuse("invalidBody", 400, said.message, undefined, said);
+        }
         if (!setupToken || !matchesSecret(givenSetup, setupToken))
           return yield* refuse("unauthorized", 401);
         const creds = readCredentials(body);
-        if (!creds.ok) return yield* refuse("invalidBody", 400, creds.message);
+        if (!creds.ok) return yield* refuse("invalidBody", 400, creds.message, undefined, creds);
         const passwordHash = yield* Effect.promise(() => hashPassword(creds.password));
         const owner = yield* store.setupOwner({
           username: creds.username,
@@ -200,11 +187,15 @@ export const sessionRoutes = (
           );
           const rawUsername = isObject(body) ? body["username"] : undefined;
           const rawPassword = isObject(body) ? body["password"] : undefined;
-          if (typeof rawUsername !== "string" || typeof rawPassword !== "string")
-            return yield* refuse("invalidBody", 400, "username and password must be strings");
+          if (typeof rawUsername !== "string" || typeof rawPassword !== "string") {
+            const said = ruled("credentialsType");
+            return yield* refuse("invalidBody", 400, said.message, undefined, said);
+          }
           const username = normalizeUsername(rawUsername);
-          if (!username || !rawPassword)
-            return yield* refuse("invalidBody", 400, "username and password are required");
+          if (!username || !rawPassword) {
+            const said = ruled("credentialsRequired");
+            return yield* refuse("invalidBody", 400, said.message, undefined, said);
+          }
           const ipKey = `login:ip:${clientKey(req, trustCfProxy)}`;
           const userKey = `login:user:${username}`;
           const retryAfter =

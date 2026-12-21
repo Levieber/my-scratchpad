@@ -53,6 +53,7 @@ describe("dev workbench", () => {
       "pad-badge",
       "pad-meta-badge",
       "pad-field",
+      "pad-field-description",
       "pad-input",
       "pad-textarea",
       "pad-input-group",

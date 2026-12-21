@@ -1,6 +1,7 @@
 import { MAX_PINS } from "@/shared/pins";
 import { LEGACY_KINDS } from "@/shared/reference";
 import type { RULES } from "@/shared/rules";
+import { PASSWORD_MAX, PASSWORD_MIN, USERNAME_MAX, USERNAME_MIN } from "@/shared/users";
 
 export const rules: typeof RULES = {
   id: () => "id precisa ter de 8 a 64 letras, dígitos, '-' ou '_'",
@@ -46,4 +47,10 @@ export const rules: typeof RULES = {
   newerVersion: (version, newest) =>
     `Este arquivo é da versão ${version}; este servidor lê até a versão ${newest}. Atualize o servidor, ou exporte de novo de um que escreva uma versão que ele leia.`,
   tooLarge: (bytes) => `A importação é maior do que este servidor aceita (${bytes} bytes)`,
+  credentialsType: () => "username e password precisam ser textos",
+  credentialsRequired: () => "Informe usuário e senha",
+  setupTokenType: () => "setup_token precisa ser um texto",
+  usernameFormat: () =>
+    `O usuário precisa ter de ${USERNAME_MIN} a ${USERNAME_MAX} caracteres (letras, números, pontos, sublinhados ou hifens)`,
+  passwordLength: () => `A senha precisa ter de ${PASSWORD_MIN} a ${PASSWORD_MAX} caracteres`,
 };

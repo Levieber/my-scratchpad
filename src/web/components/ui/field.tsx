@@ -8,8 +8,12 @@ function FieldLabel(props: FieldPrimitive.Label.Props) {
   return <FieldPrimitive.Label data-slot="pad-field-label" {...props} />;
 }
 
+function FieldDescription(props: FieldPrimitive.Description.Props) {
+  return <FieldPrimitive.Description data-slot="pad-field-description" {...props} />;
+}
+
 function FieldError(props: FieldPrimitive.Error.Props) {
   return <FieldPrimitive.Error data-slot="pad-field-error" {...props} />;
 }
 
-export { FieldError, FieldLabel, FieldRoot };
+export { FieldDescription, FieldError, FieldLabel, FieldRoot };

@@ -123,6 +123,15 @@ describe("an error worded from its code", () => {
       "An older server's sentence",
     );
   });
+
+  test("translates auth credential rules without English leakage", () => {
+    const userErr = { code: "invalidBody", ...ruled("usernameFormat") };
+    const passErr = { code: "invalidBody", ...ruled("passwordLength") };
+    expect(wordError(ptBR, userErr)).toBe(ptBR.rules.usernameFormat());
+    expect(wordError(ptBR, passErr)).toBe(ptBR.rules.passwordLength());
+    expect(wordError(ptBR, userErr)).not.toContain("username must");
+    expect(wordError(ptBR, passErr)).not.toContain("password must");
+  });
 });
 
 describe("an import's failures", () => {

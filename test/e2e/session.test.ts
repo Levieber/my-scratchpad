@@ -104,6 +104,8 @@ describeE2E("signing in", () => {
     expect(await userField.evaluate((el) => el === document.activeElement)).toBe(true);
     expect(await page.getByRole("main").count()).toBe(1);
     expect(await page.title()).toBe("Sign in · Scratchpad");
+    expect(await page.getByText(/3–32 characters/).count()).toBe(0);
+    expect(await page.getByText(/10–128 characters/).count()).toBe(0);
   });
 
   test("the screen keeps to a phone's rules and stays centred on a large one", async () => {

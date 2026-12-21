@@ -19,7 +19,7 @@ Follow these rules (`test/architecture.test.ts` enforces boundaries; `docs/archi
 
 1. **Domain**: add Schema in `src/shared/domain.ts`; keep shared logic in `src/shared/` or on the server.
 2. **Storage**: add queries under `src/server/storage/` (wired in `store.ts`). Return `Schema.TaggedError` for domain failures; wrap check-then-write in `sql.withTransaction`; filter `deleted_at IS NULL` (`ALIVE`). Append migrations to `MIGRATIONS` (no `IF NOT EXISTS`, never edit shipped ones — load `risky-change`).
-3. **Route**: add in `src/server/routes.ts` via `resource(path, scope, handlers)`. Use the narrowest `<resource>:<action>:<modifier>` scope (`SCOPES` in `src/shared/scopes.ts` + `docs/http.md`). Refuse with codes from `src/shared/errors.ts`; map new storage errors in `resource.ts` and `http.ts`; list secret params in `redactedParams`.
+3. **Route**: add in `src/server/routes.ts` via `resource(path, scope, handlers)`. Use the narrowest `<resource>:<action>:<modifier>` scope (`SCOPES` in `src/shared/scopes.ts` + `docs/http.md`). Refuse with codes from `src/shared/errors.ts` and attach a `rule` from `src/shared/rules.ts` (translated in `src/shared/i18n/`) whenever `message` says more than the code — never rely on raw English `message` text in clients; map new storage errors in `resource.ts` and `http.ts`; list secret params in `redactedParams`.
 4. **Docs & tests**: update `src/server/docs/openapi.ts` (and `llms.ts` if agent-facing), add API tests in `test/server/`.
 5. **Clients**: wire `src/client/client.ts` → `cli/`, `mcp/`, and `web/`. Any intentional omission gets a row in `docs/clients.md` (`test/clients.test.ts`).
 6. **Revert**: any new activity action needs an inverse in `src/server/storage/revert.ts`.

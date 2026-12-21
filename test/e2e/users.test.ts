@@ -102,4 +102,57 @@ describeE2E("account and access", () => {
     await page.getByRole("region", { name: "Access tokens" }).waitFor();
     expect(await violations(page)).toEqual([]);
   });
+
+  test("invite form shows username and password rules and localized errors", async () => {
+    const adminPage = await app.open(1280, "/account/invites");
+    await signIn(adminPage, TEST_OWNER.password);
+    await signInScreen(adminPage).waitFor({ state: "detached" });
+    await adminPage.getByRole("button", { name: "Create invite" }).click();
+    const inviteUrl = await adminPage
+      .getByRole("textbox", { name: "Invite link created" })
+      .inputValue();
+
+    const memberContext = await app.context();
+    const memberPage = await memberContext.newPage();
+    await memberPage.goto(inviteUrl);
+    await memberPage.getByRole("heading", { name: "Accept invite" }).waitFor();
+
+    const userInput = memberPage.getByLabel("Username");
+    const passInput = memberPage.getByLabel("Password");
+    const userHint = memberPage.getByText(/3–32 characters: letters, digits/);
+    const passHint = memberPage.getByText("10–128 characters.");
+    await userHint.waitFor();
+    await passHint.waitFor();
+    expect(await userInput.getAttribute("aria-describedby")).toContain(
+      await userHint.getAttribute("id"),
+    );
+    expect(await passInput.getAttribute("aria-describedby")).toContain(
+      await passHint.getAttribute("id"),
+    );
+
+    await userInput.fill("ab");
+    await passInput.fill("short");
+    await memberPage.getByRole("button", { name: "Create account" }).click();
+    await memberPage
+      .getByText("Use 3–32 letters, digits, dots, underscores, or hyphens.")
+      .waitFor();
+    await memberPage.getByText("Use 10–128 characters.").waitFor();
+    expect(await userInput.getAttribute("aria-invalid")).toBe("true");
+    expect(await passInput.getAttribute("aria-invalid")).toBe("true");
+
+    // Verify Portuguese hints and validation errors render without English fallback.
+    await memberPage.evaluate(() => localStorage.setItem("pad-lang", "pt-BR"));
+    await memberPage.reload();
+    await memberPage.getByRole("heading", { name: "Aceitar convite" }).waitFor();
+    await memberPage.getByText(/3–32 caracteres: letras, números/).waitFor();
+    await memberPage.getByLabel("Usuário").fill("a!");
+    await memberPage.getByLabel("Senha").fill("curta");
+    await memberPage.getByRole("button", { name: "Criar conta" }).click();
+    await memberPage
+      .getByText("Use de 3 a 32 letras, números, pontos, sublinhados ou hifens.")
+      .waitFor();
+    await memberPage.getByText("Use de 10 a 128 caracteres.").waitFor();
+    expect(await violations(memberPage)).toEqual([]);
+    await memberContext.close();
+  });
 });

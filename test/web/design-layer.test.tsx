@@ -123,7 +123,7 @@ describe("design layer", () => {
         <Checkbox value defaultValue onValueChange={() => {}} label="Include history" />
         <Switch value defaultValue onValueChange={() => {}} label="Only unreviewed" />
         <Switch value={false} disabled aria-label="Disabled switch" />
-        <FormField label="Name" error="Taken">
+        <FormField label="Name" hint="3-32 characters." error="Taken">
           <Input value="Draft" onValueChange={() => {}} />
         </FormField>
         <Textarea value="Body" onValueChange={() => {}} aria-label="Body" />
@@ -235,6 +235,8 @@ describe("design layer", () => {
     expect(html).toContain('data-slot="pad-checkbox"');
     expect(html).toContain('data-slot="pad-switch"');
     expect(html).toContain('data-slot="pad-field"');
+    expect(html).toContain('data-slot="pad-field-description"');
+    expect(html).toContain("3-32 characters.");
     expect(html).toContain('data-slot="pad-input"');
     expect(html).toContain('data-slot="pad-textarea"');
     expect(html).toContain('data-slot="pad-tabs"');

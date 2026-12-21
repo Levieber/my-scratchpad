@@ -1,6 +1,7 @@
 import { counter } from "@/shared/i18n/count";
 import type { web as en } from "@/shared/i18n/en/web";
 import type { Layout } from "@/shared/layouts";
+import { PASSWORD_MAX, PASSWORD_MIN, USERNAME_MAX, USERNAME_MIN } from "@/shared/users";
 
 const count = counter("pt-BR");
 
@@ -324,7 +325,11 @@ export const web: typeof en = {
     toSync: (n) => `${count(n, "alteração", "alterações")} a sincronizar`,
     viewAll: (n, page) => (n === undefined ? `Ver todas em ${page}` : `Ver as ${n} em ${page}`),
     username: "Usuário",
+    usernameHint: `${USERNAME_MIN}–${USERNAME_MAX} caracteres: letras, números, pontos, sublinhados ou hifens (convertido para minúsculas).`,
+    usernameInvalid: `Use de ${USERNAME_MIN} a ${USERNAME_MAX} letras, números, pontos, sublinhados ou hifens.`,
     password: "Senha",
+    passwordHint: `${PASSWORD_MIN}–${PASSWORD_MAX} caracteres.`,
+    passwordInvalid: `Use de ${PASSWORD_MIN} a ${PASSWORD_MAX} caracteres.`,
     displayName: "Nome de exibição (opcional)",
     setupToken: "Token de configuração",
     setupTitle: "Configurar o Scratchpad",

@@ -3,6 +3,7 @@
 // can load it.
 import { MAX_PINS } from "./pins";
 import { LEGACY_KINDS } from "./reference";
+import { PASSWORD_MAX, PASSWORD_MIN, USERNAME_MAX, USERNAME_MIN } from "./users";
 
 export const RULES = {
   // One per field of an item, named as the field is.
@@ -49,6 +50,13 @@ export const RULES = {
   newerVersion: (version: string, newest: string) =>
     `This archive is version ${version}; this server reads up to version ${newest}. Update the server, or export again from one that writes a version it reads.`,
   tooLarge: (bytes: string) => `The import is larger than this server accepts (${bytes} bytes)`,
+  // Auth & credentials.
+  credentialsType: () => "username and password must be strings",
+  credentialsRequired: () => "username and password are required",
+  setupTokenType: () => "setup_token must be a string",
+  usernameFormat: () =>
+    `username must be ${USERNAME_MIN}-${USERNAME_MAX} characters using letters, digits, dots, underscores, or hyphens`,
+  passwordLength: () => `password must be ${PASSWORD_MIN}-${PASSWORD_MAX} characters`,
 };
 
 export type RuleName = keyof typeof RULES;

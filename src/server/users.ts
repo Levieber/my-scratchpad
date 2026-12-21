@@ -134,7 +134,7 @@ export const userRoutes = (
             Effect.provideService(HttpIncomingMessage.MaxBodySize, MAX_AUTH_BODY),
           );
           const creds = readCredentials(body);
-          if (!creds.ok) return yield* refuse("invalidBody", 400, creds.message);
+          if (!creds.ok) return yield* refuse("invalidBody", 400, creds.message, undefined, creds);
           const passwordHash = yield* Effect.promise(() => hashPassword(creds.password));
           const created = yield* store.acceptInvite(hashOpaqueToken(rawToken), {
             username: creds.username,
