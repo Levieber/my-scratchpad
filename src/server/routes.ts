@@ -1,6 +1,8 @@
 // The API's endpoints: one `resource` per path, each handler an Effect on the Store.
+import * as ByteSize from "effect/ByteSize";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 import type * as HttpPlatform from "effect/http/HttpPlatform";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
@@ -680,7 +682,14 @@ export const routes = (
         resource("/api/import", "import:write:self", {
           GET: Effect.succeed(importLimits(maxImportBytes)),
           POST: Effect.flatMap(UserStore, (store) =>
-            Effect.flatMap(request, (req) => importArchive(store, req, maxImportBytes)),
+            Effect.flatMap(request, (req) =>
+              importArchive(store, req, maxImportBytes).pipe(
+                Effect.provideService(
+                  HttpIncomingMessage.MaxBodySize,
+                  ByteSize.bytes(maxImportBytes),
+                ),
+              ),
+            ),
           ),
         }),
 

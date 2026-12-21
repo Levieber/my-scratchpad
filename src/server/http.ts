@@ -1,8 +1,10 @@
 // What the routes share: how a request is read and how a response or a refusal is written.
 
+import * as ByteSize from "effect/ByteSize";
 import * as Clock from "effect/Clock";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
+import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
@@ -172,7 +174,37 @@ export const requireKnownType = (req: Request, accepted: readonly string[]) => {
   );
 };
 
-const parseJson = (req: Request) => Effect.mapError(req.json, () => refuse("invalidJson", 400));
+/**
+ * Default request body limit applied to every route unless overridden (e.g. 16 KiB on auth/token
+ * routes, `PAD_MAX_IMPORT_BYTES` on `/api/import`). Comfortably above any note body.
+ */
+export const DEFAULT_MAX_BODY_BYTES = ByteSize.mebibytes(2);
+
+/** Global middleware setting `HttpIncomingMessage.MaxBodySize` to `DEFAULT_MAX_BODY_BYTES`. */
+export const defaultBodyLimitMiddleware = HttpRouter.middleware(
+  (handler) =>
+    Effect.provideService(handler, HttpIncomingMessage.MaxBodySize, DEFAULT_MAX_BODY_BYTES),
+  { global: true },
+);
+
+const isBodyTooLarge = (error: unknown) =>
+  typeof error === "object" &&
+  error !== null &&
+  "reason" in error &&
+  typeof error.reason === "object" &&
+  error.reason !== null &&
+  "reason" in error.reason &&
+  error.reason.reason === "BodyTooLarge";
+
+export const readText = (req: Request) =>
+  Effect.catch(req.text, (error) =>
+    isBodyTooLarge(error) ? Effect.fail(refuse("payloadTooLarge", 413)) : Effect.die(error),
+  );
+
+const parseJson = (req: Request) =>
+  Effect.mapError(req.json, (error) =>
+    isBodyTooLarge(error) ? refuse("payloadTooLarge", 413) : refuse("invalidJson", 400),
+  );
 
 export const readJson = (req: Request, accepted: readonly string[] = ["application/json"]) =>
   Effect.andThen(requireKnownType(req, accepted), parseJson(req));
@@ -194,8 +226,7 @@ export function readInput(req: Request, creating = false) {
   return Effect.gen(function* () {
     yield* requireKnownType(req, NOTE_TYPES);
     // text/plain, curl -d default form encoding, or untyped is treated as the raw body.
-    if (!isJsonType(mediaType(req)))
-      return { body: yield* Effect.orDie(req.text) } satisfies NoteInput;
+    if (!isJsonType(mediaType(req))) return { body: yield* readText(req) } satisfies NoteInput;
     const body = yield* parseJson(req);
     // A template makes a note, so an edit naming one is a mistake, not something to ignore.
     if (!creating && isObject(body) && ("template" in body || "now" in body))
@@ -231,7 +262,7 @@ export const readEdits = (req: Request) =>
 export const readAppendText = (req: Request) =>
   Effect.gen(function* () {
     yield* requireKnownType(req, NOTE_TYPES);
-    if (!isJsonType(mediaType(req))) return yield* Effect.orDie(req.text);
+    if (!isJsonType(mediaType(req))) return yield* readText(req);
     const body = yield* parseJson(req);
     const text = body && typeof body === "object" && "text" in body ? body["text"] : undefined;
     if (text !== undefined && typeof text !== "string")
@@ -265,7 +296,7 @@ export const readRenameFrom = (req: Request) =>
 export const readOptionalObject = (req: Request) =>
   Effect.gen(function* () {
     yield* requireKnownType(req, ["application/json"]);
-    const text = yield* Effect.orDie(req.text);
+    const text = yield* readText(req);
     if (!text.trim()) return {};
     const body: unknown = yield* Effect.try({
       try: () => JSON.parse(text),

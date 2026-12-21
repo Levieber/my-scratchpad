@@ -15,6 +15,7 @@ import { Store } from "@/server/storage/store";
 
 import { mintOpaqueToken } from "./auth";
 import { backupLoop, type Bucket, s3Bucket } from "./backups";
+import { defaultBodyLimitMiddleware } from "./http";
 import { logsLayer, requestLogging } from "./observability";
 import { embeddedPwa, pagesOf } from "./pages";
 import { buildPwa } from "./pwa-build";
@@ -83,7 +84,12 @@ export const serverLayer = ({
         setupToken,
         trustCfProxy,
       ),
-      Layer.mergeAll(requestLogging, securityHeadersMiddleware(publicUrl), extraRoutes),
+      Layer.mergeAll(
+        defaultBodyLimitMiddleware,
+        requestLogging,
+        securityHeadersMiddleware(publicUrl),
+        extraRoutes,
+      ),
     ),
     {
       disableLogger: true,

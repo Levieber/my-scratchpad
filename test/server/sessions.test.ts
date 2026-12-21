@@ -81,7 +81,7 @@ describe("POST /api/session", () => {
   test("reads no more than credentials need from someone not yet known", async () => {
     const body = { ...TEST_OWNER, padding: "x".repeat(20_000) };
     const res = await call("/api/session", { method: "POST", body });
-    expect(await errorOf(res)).toEqual([400, "invalidJson"]);
+    expect(await errorOf(res)).toEqual([413, "payloadTooLarge"]);
   });
 
   test("refuses a wrong password, missing fields, legacy token body, and another site's page", async () => {
@@ -141,6 +141,30 @@ describe("a session", () => {
     expect(out.status).toBe(403);
   });
 
+  test.each([
+    ["cross-site", 403],
+    ["same-site", 403],
+    ["same-origin", 201],
+    ["none", 201],
+  ])("handles Sec-Fetch-Site: %s on cookie writes", async (site, expected) => {
+    const cookie = await signIn();
+    const res = await call("/api/notes", {
+      method: "POST",
+      body: { title: `Fetch metadata ${site}` },
+      headers: { cookie, "sec-fetch-site": site },
+    });
+    expect(res.status).toBe(expected);
+  });
+
+  test("caps regular request bodies by default at 2 MiB", async () => {
+    const res = await call("/api/notes", {
+      method: "POST",
+      body: { title: "Too big", body: "x".repeat(2 * 1024 * 1024 + 1024) },
+      headers: { authorization: `Bearer ${TOKEN}` },
+    });
+    expect(await errorOf(res)).toEqual([413, "payloadTooLarge"]);
+  });
+
   test("takes the app's own host over https, as behind a proxy that ends TLS", async () => {
     const cookie = await signIn();
     const res = await as(cookie, "/api/notes", {
@@ -151,11 +175,15 @@ describe("a session", () => {
     expect(res.status).toBe(201);
   });
 
-  test("leaves a bearer token's writes free of the Origin check", async () => {
+  test("leaves a bearer token's writes free of the Origin and Fetch Metadata check", async () => {
     const res = await call("/api/notes", {
       method: "POST",
       body: { title: "From a script" },
-      headers: { authorization: `Bearer ${TOKEN}`, origin: "https://evil.example" },
+      headers: {
+        authorization: `Bearer ${TOKEN}`,
+        origin: "https://evil.example",
+        "sec-fetch-site": "cross-site",
+      },
     });
     expect(res.status).toBe(201);
   });

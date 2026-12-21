@@ -1271,7 +1271,7 @@ export const openapi = {
         in: "cookie",
         name: "pad_session",
         description:
-          "A signed-in browser's cookie (POST /api/session). It holds every scope, like the token, writes as `human`, and needs this server's own Origin to change data (403 forbidden).",
+          "A signed-in browser's cookie (POST /api/session). It holds the user's role scopes, writes as `human`, and requires a same-origin write check (`Sec-Fetch-Site: same-origin` or `none`, else exact `Origin` match; 403 forbidden).",
       },
     },
     schemas: {
