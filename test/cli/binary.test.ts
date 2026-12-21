@@ -920,6 +920,7 @@ describe("compiled pad", () => {
         ["/icon.svg", 200],
         [script, 200],
       ]);
+      expect((await checkAllChunks(base, page)).broken).toEqual([]);
       // The production build: without it, React's development build and Query's devtools
       // (their `tsqd-` classes) shipped too, half again as much to download and run.
       expect((await (await fetch(new URL(script, base))).text()).includes("tsqd-")).toBe(false);
@@ -1106,6 +1107,31 @@ describe("compiled pad: updates", () => {
   }, 30_000);
 });
 
+// Follows every script, stylesheet, and transitive chunk reference embedded in `page`.
+async function checkAllChunks(base: string, page: string) {
+  const seen = new Set<string>();
+  const queue = [...page.matchAll(/(?:src|href)="(\/[^"?#]+\.(?:js|css))"/g)].map((m) => m[1]!);
+  const broken: string[] = [];
+  while (queue.length) {
+    const path = queue.shift()!;
+    if (seen.has(path)) continue;
+    seen.add(path);
+    const res = await fetch(new URL(path, base));
+    const type = res.headers.get("content-type") ?? "";
+    if (res.status !== 200 || type.includes("application/json")) {
+      broken.push(`${path} -> ${res.status} (${type})`);
+      continue;
+    }
+    if (path.endsWith(".js")) {
+      const body = await res.text();
+      for (const m of body.matchAll(/"(\/chunk-[\w.-]+\.(?:js|css))"/g)) {
+        if (!seen.has(m[1]!)) queue.push(m[1]!);
+      }
+    }
+  }
+  return { count: seen.size, broken };
+}
+
 // What production runs (scripts/start.sh): each server built into an executable of its own.
 describe("the servers as executables", () => {
   test("the API serves the PWA it carries, its lazy chunks prefetched and served", async () => {
@@ -1132,10 +1158,12 @@ describe("the servers as executables", () => {
       const files = [...page.matchAll(/(?:src|href)="(\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]!);
       const lazy = files.filter((f) => page.includes(`rel="prefetch" crossorigin href="${f}"`));
       expect(lazy.length).toBeGreaterThanOrEqual(4);
-      const statuses = await Promise.all(
-        ["/sw.js", ...files].map(async (path) => [path, (await fetch(new URL(path, base))).status]),
-      );
-      expect(statuses).toEqual(["/sw.js", ...files].map((path) => [path, 200]));
+      const sw = await fetch(new URL("/sw.js", base));
+      expect(sw.status).toBe(200);
+      // Follow eager static imports too, not only tags in index.html (catches dropped split chunks).
+      const chunks = await checkAllChunks(base, page);
+      expect(chunks.count).toBeGreaterThan(files.length);
+      expect(chunks.broken).toEqual([]);
     } finally {
       proc.kill("SIGINT");
       await proc.exited;
