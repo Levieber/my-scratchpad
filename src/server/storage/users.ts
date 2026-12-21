@@ -5,7 +5,7 @@ import * as Option from "effect/Option";
 import type * as SqlClient from "effect/sql/SqlClient";
 
 import { newId } from "@/shared/ids";
-import type { Scope } from "@/shared/scopes";
+import { SCOPES, type Scope } from "@/shared/scopes";
 import type { UserSummary } from "@/shared/users";
 
 import { LastAdmin, SetupClosed, UsernameTaken, UserNotFound } from "./errors";
@@ -21,9 +21,11 @@ export type RoleRow = {
 
 type RawRoleRow = Omit<RoleRow, "scopes"> & { scopes: string };
 
+const KNOWN_SCOPES = new Set<string>(SCOPES);
+
 const decodeRole = (row: RawRoleRow): RoleRow => ({
   ...row,
-  scopes: JSON.parse(row.scopes) as Scope[],
+  scopes: (JSON.parse(row.scopes) as string[]).filter((s): s is Scope => KNOWN_SCOPES.has(s)),
 });
 
 export type UserRow = {

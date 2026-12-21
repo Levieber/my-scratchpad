@@ -1,5 +1,4 @@
 import { AboutSection } from "@/web/components/settings/about-section";
-import { DataSection } from "@/web/components/settings/data-section";
 import { DatesSection } from "@/web/components/settings/dates-section";
 import { LanguageSection } from "@/web/components/settings/language-section";
 import { SettingsSection } from "@/web/components/settings/settings-section";
@@ -35,8 +34,6 @@ export function Settings() {
       <DatesSection />
 
       <LanguageSection />
-
-      <DataSection />
 
       <AboutSection />
     </Page>

@@ -12,10 +12,10 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
 import { ClientConfig } from "@/config/client";
-import type { Backup } from "@/server/backups";
 import type { ActivityChange, ActivityEntry, RevertResult } from "@/shared/activity";
 import type { ExportArchive, ImportResult } from "@/shared/archive";
 import { normalizeModel } from "@/shared/author";
+import type { BackupList, BackupRunResult } from "@/shared/backups";
 import type { Health } from "@/shared/build";
 import type { ComponentsCatalog } from "@/shared/components";
 import type {
@@ -442,8 +442,10 @@ const make = Effect.fnUntraced(function* ({
     tokens: () => req<TokenSummary[]>("GET", "/api/tokens"),
     createToken: (input: CreateTokenInput) => req<CreatedToken>("POST", "/api/tokens", input),
     revokeToken: (id: string) => req<void>("DELETE", `/api/tokens/${encodeURIComponent(id)}`),
-    /** The scheduled backups, newest first; `enabled` is false for a server with no bucket. */
-    backups: () => req<{ enabled: boolean; backups: Backup[] }>("GET", "/api/backups"),
+    /** Your own scheduled backups, newest first; `enabled` is false for a server with no bucket. */
+    backups: () => req<BackupList>("GET", "/api/backups"),
+    /** Trigger a snapshot of all users now; returns aggregate stats only. */
+    runBackup: () => req<BackupRunResult>("POST", "/api/backups"),
     /** A note's history, newest first. */
     revisions: (id: string, q: { limit?: number | undefined; offset?: number | undefined } = {}) =>
       req<Revision[]>("GET", `${note(id)}/revisions${query(q)}`),

@@ -110,7 +110,7 @@ describeE2E("scrolling", () => {
       const page = await app.open(width, "/settings");
       // Short enough that Settings scrolls, and the rail's navigation beside it on a wide screen.
       await page.setViewportSize({ width, height: 360 });
-      await page.getByRole("heading", { name: "Data" }).waitFor();
+      await page.getByRole("heading", { name: "About" }).waitFor();
       const expected =
         width >= 721 ? ["nav[Workspace navigation]", "div.pad-page-body"] : ["div.pad-page-body"];
       await eventually(async () =>

@@ -22,7 +22,8 @@ export const SCOPES = [
   "sessions:manage:self",
   "grants:manage:self",
   "oauth:approve:self",
-  "backups:read:all",
+  "backups:read:self",
+  "backups:write:all",
   "users:read:all",
   "invites:manage:all",
   "users:remove:all",
@@ -88,7 +89,7 @@ export const SCOPE_GROUPS: readonly { id: ScopeGroupId; scopes: readonly Scope[]
     id: "activity",
     scopes: ["activity:read:self", "activity:review:self", "activity:revert:self"],
   },
-  { id: "data", scopes: ["export:read:self", "import:write:self"] },
+  { id: "data", scopes: ["export:read:self", "import:write:self", "backups:read:self"] },
   {
     id: "account",
     scopes: [
@@ -100,6 +101,6 @@ export const SCOPE_GROUPS: readonly { id: ScopeGroupId; scopes: readonly Scope[]
   },
   {
     id: "admin",
-    scopes: ["backups:read:all", "users:read:all", "invites:manage:all", "users:remove:all"],
+    scopes: ["backups:write:all", "users:read:all", "invites:manage:all", "users:remove:all"],
   },
 ];

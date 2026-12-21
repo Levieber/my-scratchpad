@@ -100,7 +100,8 @@ export const web = {
       "recurring:run:self": "Run or skip recurring notes",
       "export:read:self": "Export all your notes",
       "import:write:self": "Import notes",
-      "backups:read:all": "Download the server's backups",
+      "backups:read:self": "List and download your own scheduled backups",
+      "backups:write:all": "Trigger a backup snapshot of all users",
       "users:read:all": "View users and their roles",
       "users:remove:all": "Remove lower-ranked users",
       "invites:manage:all": "Create and revoke invite links",
@@ -979,6 +980,7 @@ export const web = {
     devices: "Devices",
     apps: "Connected apps",
     tokens: "Access tokens",
+    backups: "Data & backups",
     members: "Members",
     invites: "Invites",
     roles: "Roles",
@@ -1030,6 +1032,23 @@ export const web = {
     inviteUsed: "This invite link has already been used.",
     inviteExpired: "This invite link has expired.",
     backToApp: "Go to Scratchpad",
+  },
+  backups: {
+    title: "Your backups",
+    description: "Scheduled snapshots of your notes, history, saved views, pins, and trash.",
+    descriptionEnabled: (hours: number) =>
+      `Taken every ${hours} hours with your notes, history, saved views, pins, and trash. Kept for 7 days, then daily for 60 days and monthly for 13 months.`,
+    offline: "Offline: your backups can't be listed or downloaded right now.",
+    disabled: "Scheduled server backups are not configured on this instance.",
+    empty: "No backups of your account yet.",
+    download: "Download",
+    downloadNamed: (name: string) => `Download ${name}`,
+    triggerTitle: "Run server backup now",
+    triggerDescription:
+      "Takes a fresh snapshot for every account on this server. Only aggregate totals are returned.",
+    triggerButton: "Back up now",
+    triggerDone: (accounts: number, bytes: string, pruned: number) =>
+      `Backup taken (${count(accounts, "account", "accounts")}, ${bytes}, ${pruned} pruned).`,
   },
 };
 

@@ -11,9 +11,10 @@ import {
   BACKUP_EVERY,
   type Bucket,
   type BucketError,
+  createBackupTrigger,
   KEEP_RULE,
-  listBackups,
-  readBackup,
+  listUserBackups,
+  readUserBackup,
 } from "@/server/backups";
 import { ActivityNotFound, RevisionNotFound } from "@/server/storage/errors";
 import type { ListQuery } from "@/server/storage/notes";
@@ -164,6 +165,7 @@ export const routes = (
           return yield* polled(versionOn(store, day), read(store, query));
         });
 
+      const triggerBackup = bucket ? createBackupTrigger(globalStore, bucket) : undefined;
       // Annotated: inferred from a mixed list, the requirements would widen to any.
       const all: ReadonlyArray<HttpRouter.Route<never, HttpPlatform.HttpPlatform>> = [
         // Open to anyone, since a platform's checker has no token; it only says whether the
@@ -682,26 +684,55 @@ export const routes = (
           ),
         }),
 
-        // Read-only: backups are taken on a schedule and pruned by a rule, never by a request.
-        resource("/api/backups", "backups:read:all", {
-          GET: Effect.gen(function* () {
-            const backups = bucket
-              ? yield* Effect.catchTag(listBackups(bucket), "BucketError", bucketDown)
-              : [];
-            return json({
-              enabled: bucket !== undefined,
-              every_hours: BACKUP_EVERY / 3_600_000,
-              keep: KEEP_RULE,
-              backups,
-            });
-          }),
-        }),
+        // Each user lists and downloads only their own backups; admins can trigger a full snapshot
+        // and receive only aggregate counts, never other users' filenames or archives.
+        resource(
+          "/api/backups",
+          { GET: "backups:read:self", POST: "backups:write:all" },
+          {
+            GET: Effect.gen(function* () {
+              const userStore = yield* UserStore;
+              const backups = bucket
+                ? yield* Effect.catchTag(
+                    listUserBackups(bucket, userStore.userId),
+                    "BucketError",
+                    bucketDown,
+                  )
+                : [];
+              return json({
+                enabled: bucket !== undefined,
+                every_hours: BACKUP_EVERY / 3_600_000,
+                keep: KEEP_RULE,
+                backups,
+              });
+            }),
+            POST: Effect.gen(function* () {
+              if (!triggerBackup) return yield* refuse("backupsDisabled", 503);
+              const result = yield* triggerBackup().pipe(
+                Effect.catchTag("BackupCooldown", (e) =>
+                  Effect.fail(
+                    refuse("tooManyRequests", 429, undefined, {
+                      "retry-after": String(e.retryAfterSeconds),
+                    }),
+                  ),
+                ),
+                Effect.catchTag("BucketError", bucketDown),
+              );
+              return json(result, 201, { "cache-control": "no-store", location: "/api/backups" });
+            }),
+          },
+        ),
 
-        resource("/api/backups/:name", "backups:read:all", {
+        resource("/api/backups/:name", "backups:read:self", {
           GET: Effect.gen(function* () {
+            const userStore = yield* UserStore;
             const { name = "" } = yield* HttpRouter.params;
             const data = bucket
-              ? yield* Effect.catchTag(readBackup(bucket, name), "BucketError", bucketDown)
+              ? yield* Effect.catchTag(
+                  readUserBackup(bucket, userStore.userId, name),
+                  "BucketError",
+                  bucketDown,
+                )
               : undefined;
             if (!data) return yield* refuse("backupNotFound", 404);
             return HttpServerResponse.uint8Array(data, {

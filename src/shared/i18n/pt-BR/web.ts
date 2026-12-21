@@ -98,7 +98,8 @@ export const web: typeof en = {
       "recurring:run:self": "Executar ou pular notas recorrentes",
       "export:read:self": "Exportar todas as suas notas",
       "import:write:self": "Importar notas",
-      "backups:read:all": "Baixar os backups do servidor",
+      "backups:read:self": "Listar e baixar seus próprios backups agendados",
+      "backups:write:all": "Executar um backup de todos os usuários",
       "users:read:all": "Ver usuários e seus papéis",
       "users:remove:all": "Remover usuários de nível inferior",
       "invites:manage:all": "Criar e revogar links de convite",
@@ -989,6 +990,7 @@ export const web: typeof en = {
     devices: "Dispositivos",
     apps: "Apps conectados",
     tokens: "Tokens de acesso",
+    backups: "Dados e backups",
     members: "Membros",
     invites: "Convites",
     roles: "Papéis",
@@ -1041,6 +1043,23 @@ export const web: typeof en = {
     inviteUsed: "Este link de convite já foi usado.",
     inviteExpired: "Este link de convite expirou.",
     backToApp: "Ir para o Scratchpad",
+  },
+  backups: {
+    title: "Seus backups",
+    description: "Cópias agendadas das suas notas, histórico, visualizações, fixações e lixeira.",
+    descriptionEnabled: (hours) =>
+      `Feitos a cada ${hours} horas com suas notas, histórico, visualizações, fixações e lixeira. Mantidos por 7 dias, depois um por dia por 60 dias e um por mês por 13 meses.`,
+    offline: "Offline: seus backups não podem ser listados ou baixados agora.",
+    disabled: "Os backups agendados do servidor não estão configurados nesta instância.",
+    empty: "Ainda não há backups da sua conta.",
+    download: "Baixar",
+    downloadNamed: (name) => `Baixar ${name}`,
+    triggerTitle: "Executar backup do servidor agora",
+    triggerDescription:
+      "Cria uma cópia nova de cada conta deste servidor. Apenas totais agregados são retornados.",
+    triggerButton: "Fazer backup agora",
+    triggerDone: (accounts, bytes, pruned) =>
+      `Backup concluído (${count(accounts, "conta", "contas")}, ${bytes}, ${pruned} removidos).`,
   },
 };
 

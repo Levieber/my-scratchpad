@@ -398,6 +398,17 @@ export const MIGRATIONS: Migration[] = [
        WHERE id IN ('admin', 'member')`,
     ],
   },
+  {
+    id: "0024.backup_scopes",
+    statements: [
+      `UPDATE roles
+       SET scopes = json_insert(scopes, '$[#]', 'backups:read:self')
+       WHERE id IN ('admin', 'member')`,
+      `UPDATE roles
+       SET scopes = json_insert(scopes, '$[#]', 'backups:write:all')
+       WHERE id = 'admin'`,
+    ],
+  },
 ];
 
 /**

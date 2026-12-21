@@ -3133,9 +3133,10 @@ export const openapi = {
     "/api/backups": {
       get: {
         operationId: "listBackups",
-        summary: "The backups in the server's bucket, newest first, and the rule they are kept by",
+        summary:
+          "Your own backups in the server's bucket, newest first, and the rule they are kept by",
         description:
-          "With a bucket configured (`PAD_BACKUP_BUCKET`), the server writes the whole export (`GET /api/export`, history included) to it every `every_hours`, gzipped, and deletes what `keep` no longer keeps. Read-only: backups are never taken or deleted by a request. Restore one by importing it into any deployment (docs/backups.md).",
+          "With a bucket configured (`PAD_BACKUP_BUCKET`), the server writes each user's whole export (`GET /api/export`, history included) every `every_hours`, gzipped, and deletes what `keep` no longer keeps. Returns only the signed-in user's own per-user backups (never legacy root backups or other users'). Restore one by importing it into any deployment (docs/backups.md).",
         responses: {
           200: {
             description: "Backups",
@@ -3152,7 +3153,10 @@ export const openapi = {
                     type: "object",
                     required: ["name", "taken_at", "bytes"],
                     properties: {
-                      name: { type: "string", example: "pad-2026-12-01T03-00-00-000Z.json.gz" },
+                      name: {
+                        type: "string",
+                        example: "pad-owner-2026-12-01T03-00-00-000Z.json.gz",
+                      },
                       taken_at: { type: "string", format: "date-time" },
                       bytes: { type: "integer", description: "Gzipped" },
                     },
@@ -3164,11 +3168,41 @@ export const openapi = {
           502: error("backupsUnavailable: the bucket didn't answer"),
         },
       },
+      post: {
+        operationId: "runBackup",
+        summary: "Trigger a backup snapshot of all users now",
+        description:
+          "Writes a per-user backup archive for every user and prunes stale backups. Protected by a single-flight lock and a 60-second cooldown. Returns only aggregate counts, never other users' filenames, IDs, or contents.",
+        responses: {
+          201: {
+            description: "Backup taken",
+            headers: {
+              Location: {
+                description: "The backups collection (`/api/backups`)",
+                schema: { type: "string" },
+              },
+            },
+            ...json({
+              type: "object",
+              required: ["taken_at", "count", "bytes", "pruned"],
+              properties: {
+                taken_at: { type: "string", format: "date-time" },
+                count: { type: "integer", description: "Number of user backups written" },
+                bytes: { type: "integer", description: "Total gzipped bytes written" },
+                pruned: { type: "integer", description: "Expired backup objects removed" },
+              },
+            }),
+          },
+          429: error("tooManyRequests: a backup is running or inside the cooldown window"),
+          502: error("backupsUnavailable: the bucket didn't answer"),
+          503: error("backupsDisabled: no backup bucket is configured"),
+        },
+      },
     },
     "/api/backups/{name}": {
       get: {
         operationId: "getBackup",
-        summary: "Download one backup: the export archive, gzipped",
+        summary: "Download one of your own backups: the export archive, gzipped",
         parameters: [{ name: "name", in: "path", required: true, schema: { type: "string" } }],
         responses: {
           200: {

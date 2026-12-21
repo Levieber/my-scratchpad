@@ -69,7 +69,8 @@ describe("an agent's scopes", () => {
       "recurring:run:self",
       "export:read:self",
       "import:write:self",
-      "backups:read:all",
+      "backups:read:self",
+      "backups:write:all",
       "sessions:manage:self",
     ])
       expect(AGENT_SCOPES as readonly string[]).not.toContain(withheld);

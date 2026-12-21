@@ -162,7 +162,7 @@ describeE2E("accessible names", () => {
     expect(await sameNames(page)).toEqual([]);
 
     await page.goto("/settings");
-    await page.getByRole("heading", { name: "Data" }).waitFor();
+    await page.getByRole("heading", { name: "About" }).waitFor();
     expect(await sameNames(page)).toEqual([]);
 
     const visitor = await (await app.context(1280)).newPage();

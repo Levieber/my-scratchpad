@@ -2,6 +2,8 @@ import { type AccountPage, PAGES } from "@/shared/pages";
 import { useAccountNavGroups } from "@/web/components/account/account-nav";
 import { AccountSection } from "@/web/components/settings/account-section";
 import { AppsSection } from "@/web/components/settings/apps-section";
+import { BackupsSection } from "@/web/components/settings/backups-section";
+import { DataSection } from "@/web/components/settings/data-section";
 import { DevicesSection } from "@/web/components/settings/devices-section";
 import { TokensSection } from "@/web/components/settings/tokens-section";
 import { Page, PageHeader } from "@/web/components/shell/page";
@@ -82,6 +84,12 @@ export function AccountPageView({ active }: { active: AccountPage }) {
           {current === "devices" && <DevicesSection />}
           {current === "apps" && <AppsSection />}
           {current === "tokens" && <TokensSection />}
+          {current === "backups" && (
+            <>
+              <DataSection />
+              <BackupsSection />
+            </>
+          )}
           {current === "members" && canReadUsers && <MembersSection />}
           {current === "invites" && canManageInvites && <InvitesSection me={me} />}
           {current === "roles" && canManageInvites && (

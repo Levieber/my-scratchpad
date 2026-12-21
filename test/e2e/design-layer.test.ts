@@ -64,7 +64,7 @@ describeE2E("design layer DOM contract", () => {
   for (const width of [320, 1280])
     test(`at ${width} px Settings is a Page: its header, its sections, one column lined up`, async () => {
       const page = await app.open(width, "/settings");
-      await page.getByRole("heading", { name: "Data" }).waitFor();
+      await page.getByRole("heading", { name: "About" }).waitFor();
       const shape = await page.evaluate(() => {
         const box = (el: Element | null | undefined) => el?.getBoundingClientRect();
         const root = document.querySelector("main[data-slot=pad-page]");
@@ -87,9 +87,9 @@ describeE2E("design layer DOM contract", () => {
         title: "Settings",
         focused: true,
         // Shared and Trash are their own pages, /shared and /trash.
-        // Account, devices, apps, tokens, and user access live under /account.
-        sections: ["Appearance", "Dates", "Language", "Data", "About"],
-        labels: ["uppercase", "uppercase", "uppercase", "uppercase", "uppercase"],
+        // Account, devices, apps, tokens, data & backups, and user access live under /account.
+        sections: ["Appearance", "Dates", "Language", "About"],
+        labels: ["uppercase", "uppercase", "uppercase", "uppercase"],
       });
       expect(shape.documentTitle).toStartWith("Settings · ");
       // Header's leading controls line up with the sections' column edge.

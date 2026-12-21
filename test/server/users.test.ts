@@ -248,9 +248,9 @@ describe("roles and rank", () => {
       expect(outranks(aliceRole.value.position, ownerRole.value.position)).toBe(false);
       expect(outranks(aliceRole.value.position, aliceRole.value.position)).toBe(false);
       expect(ownerRole.value.id).toBe(ADMIN_ROLE_ID);
-      expect(ownerRole.value.scopes).toEqual([...ADMIN_SCOPES]);
+      expect(new Set(ownerRole.value.scopes)).toEqual(new Set(ADMIN_SCOPES));
       expect(aliceRole.value.id).toBe(MEMBER_ROLE_ID);
-      expect(aliceRole.value.scopes).toEqual([...MEMBER_SCOPES]);
+      expect(new Set(aliceRole.value.scopes)).toEqual(new Set(MEMBER_SCOPES));
     }
 
     const custom = await run(

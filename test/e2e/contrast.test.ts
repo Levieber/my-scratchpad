@@ -114,7 +114,7 @@ describeE2E("contrast", () => {
       await check("trash");
 
       await page.goto("/settings");
-      await page.getByRole("heading", { name: "Data" }).waitFor();
+      await page.getByRole("heading", { name: "About" }).waitFor();
       await check("settings");
 
       await page.goto(share.path);
