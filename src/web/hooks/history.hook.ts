@@ -20,14 +20,14 @@ type RevisionRef = Pick<Revision, "id" | "updated_at">;
 /** What a revision changed; nothing to ask until one is chosen. */
 export const useDiff = (id: string, rev: RevisionRef | null) =>
   useQuery({
-    queryKey: keys.diff(id, rev?.id ?? -1, rev?.updated_at ?? ""),
+    queryKey: keys.diff(id, rev?.id ?? null, rev?.updated_at ?? null),
     queryFn: rev === null ? skipToken : () => api.diff(id, rev.id),
     staleTime: "static",
   });
 
 const revision = (id: string, rev: RevisionRef | null) =>
   queryOptions({
-    queryKey: keys.revision(id, rev?.id ?? -1, rev?.updated_at ?? ""),
+    queryKey: keys.revision(id, rev?.id ?? null, rev?.updated_at ?? null),
     queryFn: rev === null ? skipToken : () => api.revision(id, rev.id),
     staleTime: "static",
   });

@@ -45,11 +45,12 @@ export function useViewTotals(grouped: boolean) {
   const group =
     by?.by === "prefix" ? by.prefix : by?.by === "month" ? `month:${by.property}` : null;
   const { data, error } = useQuery({
-    queryKey: keys.totals(query ?? "", scope, lines, group, zone ?? null, computing, sort),
+    queryKey: keys.totals(query ?? null, scope, lines, group, zone ?? null, computing, sort),
     queryFn:
-      totals !== undefined || query === undefined || lines.length === 0
+      query === undefined
         ? skipToken
         : () => api.totals(query, scope, lines, group, zone, computing, sort),
+    enabled: totals === undefined && query !== undefined && lines.length > 0,
     refetchInterval: POLL_MS,
   });
   // A place that was given its totals (a shared page) never asks.

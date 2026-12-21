@@ -41,7 +41,7 @@ function readPath(id: string) {
 export function usePath(note: Note | null) {
   const parent = note?.parent_id;
   const { data } = useQuery({
-    queryKey: keys.path(note?.id ?? "", parent ?? ""),
+    queryKey: keys.path(note?.id ?? null, parent ?? null),
     queryFn: parent
       ? async () => {
           const path: Note[] = [];

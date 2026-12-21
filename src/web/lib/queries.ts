@@ -41,11 +41,11 @@ export const keys = {
       ...(computing.this ? [{ this: computing.this }] : []),
     ] as const,
   /** How many notes a search finds, every page of them. */
-  count: (q: string, space: string | null = null, records = false) =>
+  count: (q: string | null, space: string | null = null, records = false) =>
     [server, "notes", "count", q, space, ...(records ? ["records"] : [])] as const,
   /** The totals of a search: its formulas and grouping. */
   totals: (
-    q: string,
+    q: string | null,
     space: string | null,
     lines: readonly string[],
     group: string | null,
@@ -74,7 +74,7 @@ export const keys = {
   sessions: [server, "sessions"] as const,
   grants: [server, "oauth", "grants"] as const,
   authorization: (query: string) => [server, "oauth", "authorization", query] as const,
-  note: (id: string) => [server, "notes", "one", id] as const,
+  note: (id: string | null) => [server, "notes", "one", id] as const,
   /** The notes under a page (`none`: at the top); with `pages`, only those that are pages. */
   children: (parent: string, pages = false, sort?: string) =>
     [
@@ -86,23 +86,26 @@ export const keys = {
       ...(sort ? [sort] : []),
     ] as const,
   /** The notes linking to a note. */
-  backlinks: (id: string) => [server, "notes", "backlinks", id] as const,
+  backlinks: (id: string | null) => [server, "notes", "backlinks", id] as const,
   /** The links in a note, each with the note it names or null. */
-  links: (id: string) => [server, "notes", "links", id] as const,
+  links: (id: string | null) => [server, "notes", "links", id] as const,
   /** The pages whose words start with `text`, for `in:` in the search box. */
-  pageChoices: (text: string) => [server, "notes", "pages", text] as const,
-  linkChoices: (text: string) => [server, "notes", "link-choices", text] as const,
+  pageChoices: (text: string | null) => [server, "notes", "pages", text] as const,
+  linkChoices: (text: string | null) => [server, "notes", "link-choices", text] as const,
   noteLinkSearch: (q: string, space: string | null) =>
     [server, "notes", "link-search", q, space] as const,
   /** A note's title, or null for an id no note has: what an `in:` chip shows. */
-  title: (id: string) => [server, "notes", "title", id] as const,
+  title: (id: string | null) => [server, "notes", "title", id] as const,
   /** The pages above a note under `parent`, from the top down. */
-  path: (id: string, parent: string) => [server, "notes", "path", id, parent] as const,
+  path: (id: string | null, parent: string | null) =>
+    [server, "notes", "path", id, parent] as const,
   revisions: (id: string) => [server, "revisions", id] as const,
   /** What revision `to` changed, as it was at `at` (its updated_at). */
-  diff: (id: string, to: number, at: string) => [server, "revisions", id, "diff", to, at] as const,
+  diff: (id: string, to: number | null, at: string | null) =>
+    [server, "revisions", id, "diff", to, at] as const,
   /** A revision whole, as it was at `at` (its updated_at). */
-  revision: (id: string, rev: number, at: string) => [server, "revisions", id, rev, at] as const,
+  revision: (id: string, rev: number | null, at: string | null) =>
+    [server, "revisions", id, rev, at] as const,
   tags: [server, "tags"] as const,
   properties: [server, "properties"] as const,
   views: [server, "views"] as const,

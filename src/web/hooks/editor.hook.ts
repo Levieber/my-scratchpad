@@ -85,7 +85,7 @@ export function useLiveOpenNote() {
   const { current } = useEditor();
   const id = useOnServer(current?.id);
   const { data, dataUpdatedAt } = useQuery({
-    queryKey: keys.note(id ?? ""),
+    queryKey: keys.note(id ?? null),
     // Deleted elsewhere: nothing comes in; the editor keeps what it shows.
     queryFn: id ? () => unlessGone(api.get(id), null) : skipToken,
     refetchInterval: POLL_MS,
