@@ -81,6 +81,10 @@ export const web: typeof en = {
     allowing: "Permitindo…",
     denying: "Negando…",
     sendingBack: "Levando você de volta ao app…",
+    allowedTitle: (app: string) => `${app} foi permitido`,
+    deniedTitle: (app: string) => `${app} foi negado`,
+    allowedBody: (app: string) => `${app} continua a partir daqui. Você pode fechar esta aba.`,
+    deniedBody: (app: string) => `${app} não vai entrar. Você pode fechar esta aba.`,
     scopes: {
       "notes:read:self": "Ler suas notas, etiquetas, fixações e buscas",
       "notes:write:self": "Criar e editar notas",

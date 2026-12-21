@@ -87,8 +87,17 @@ function ConsentPermissions({
  * what lets them answer; a request the server won't take is told here and sends nothing to the app.
  */
 export function ConsentScreen() {
-  const { request, refusal, writer, setWriter, answer, answering, sent } = useConsent();
-  useTitle(request ? t.oauth.consentTitle(request.client_name) : t.oauth.invalidTitle);
+  const { request, refusal, writer, setWriter, answer, answering, sent, finished } = useConsent();
+  const name = request?.client_name ?? "";
+  useTitle(
+    !request
+      ? t.oauth.invalidTitle
+      : finished === "allow"
+        ? t.oauth.allowedTitle(name)
+        : finished === "deny"
+          ? t.oauth.deniedTitle(name)
+          : t.oauth.consentTitle(name),
+  );
   return (
     <div
       data-slot="pad-consent"
@@ -100,6 +109,19 @@ export function ConsentScreen() {
             <h1 className="text-xl font-bold text-balance">{t.oauth.invalidTitle}</h1>
             <Notice tone="error">{refusal}</Notice>
             <p className="text-sm text-muted-foreground">{t.oauth.invalidBody}</p>
+          </>
+        ) : request && finished ? (
+          <>
+            <h1 className="text-xl font-bold text-balance wrap-break-word">
+              {finished === "allow"
+                ? t.oauth.allowedTitle(request.client_name)
+                : t.oauth.deniedTitle(request.client_name)}
+            </h1>
+            <Notice tone={finished === "allow" ? "success" : "warning"}>
+              {finished === "allow"
+                ? t.oauth.allowedBody(request.client_name)
+                : t.oauth.deniedBody(request.client_name)}
+            </Notice>
           </>
         ) : !request ? (
           <>
