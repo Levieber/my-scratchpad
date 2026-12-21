@@ -70,4 +70,4 @@ A restore is an import into a fresh deployment. Into the live one it would only 
    PAD_URL=http://127.0.0.1:7790 pad export - | jq '{notes: (.notes | length), views: (.views | length), pins: (.pins | length)}'
    ```
 
-   (`PAD_TOKEN` too, when the server has one.) Notes come back with their ids, history, dates, authors and pages; views and pins with them.
+   (Sign in via `pad login` or pass a scoped personal access token via `PAD_TOKEN`.) Notes come back with their ids, history, dates, authors and pages; views and pins with them.
