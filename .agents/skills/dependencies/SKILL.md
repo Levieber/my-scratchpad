@@ -37,7 +37,7 @@ Dependabot opens monthly PRs per ecosystem: root `bun`, `.infra/` Alchemy IaC (o
 3. **Suggest useful new features** in the PR description (what each could replace or enable, or that none apply). Do **not** adopt them in the upgrade PR — wanted ones get their own issue.
 4. **Run package-specific checks** (and note what was checked in the PR):
    - **`effect` major**: refresh vendored `repos/effect/` to the same release so agent references match the code.
-   - **Bun**: sync `packageManager`, `Dockerfile` tag, `@types/bun`, and the Debian runtime stage; revalidate built-in `bun check` / `bun lint` / `bun fmt` against upstream (`bunx --package typescript@<ver> tsc -p tsconfig.json --noEmit`, `bunx oxlint`, `bunx oxfmt`) whenever a finding looks suspicious or changes. Do **not** add `typescript`, `oxlint`, `oxfmt`, or `tsrs` to `package.json`.
+   - **Bun**: sync `packageManager`, `Dockerfile` tag, `@types/bun`, and the Debian runtime stage; revalidate built-in `bun check` / `bun lint` / `bun fmt` against upstream (`bunx --package typescript@<ver> tsc -p tsconfig.json --noEmit`, `bunx tsrs -p tsconfig.json --noEmit`, `bunx oxlint`, `bunx oxfmt`) whenever a finding looks suspicious or changes. Do **not** add `typescript`, `oxlint`, `oxfmt`, or `tsrs` to `package.json`.
    - **Deferred Bun features (`reactCompiler`, CI cache)**: re-validate and report in the PR if a future Bun release or repo growth makes `reactCompiler` (bundle size vs render gain) or `bun pm cache pack`/`unpack` (install time vs cache overhead) improve the workflow.
    - **`.infra/` Alchemy IaC**: run `bun update --cwd .infra`, `bun run lint:iac`, and `bun --cwd .infra run plan`.
 5. **Handling Dependabot PRs & manual upgrades**:
