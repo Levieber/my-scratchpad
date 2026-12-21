@@ -1,16 +1,85 @@
+import { ChevronRightIcon } from "lucide-react";
+import { useId, useState } from "react";
+
+import type { Scope } from "@/shared/scopes";
 import { ConsentWriter } from "@/web/components/oauth/consent-writer";
+import { Badge } from "@/web/components/shell/badge";
 import { Button } from "@/web/components/shell/button";
 import { Loading } from "@/web/components/shell/loading";
 import { Notice } from "@/web/components/shell/notice";
-import { PermissionsList } from "@/web/components/shell/permissions";
+import { groupScopes, PermissionsList } from "@/web/components/shell/permissions";
 import { useConsent } from "@/web/hooks/consent.hook";
 import { useTitle } from "@/web/hooks/title.hook";
 import { t } from "@/web/lib/lang";
+import { cn } from "@/web/lib/utils";
 
 const hostOf = (uri: string) => {
   const url = new URL(uri);
   return url.host || url.protocol.slice(0, -1);
 };
+
+// Requests larger than this collapse behind a summary card so Allow / Deny stay above the fold.
+const COMPACT_SCOPE_LIMIT = 4;
+
+function ConsentPermissions({
+  clientName,
+  scopes,
+}: {
+  clientName: string;
+  scopes: readonly Scope[];
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const panelId = useId();
+  if (scopes.length <= COMPACT_SCOPE_LIMIT) {
+    return <PermissionsList scopes={scopes} />;
+  }
+  const groups = groupScopes(scopes);
+  return (
+    <div className="overflow-hidden rounded-lg border border-border bg-muted/30">
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls={panelId}
+        aria-label={
+          expanded
+            ? t.accountNav.hidePermissions(clientName)
+            : t.accountNav.showPermissions(clientName)
+        }
+        onClick={() => setExpanded((open) => !open)}
+        className="focus-ring-inset flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/60 max-wide:px-3"
+      >
+        <span className="flex min-w-0 items-center gap-2">
+          <ChevronRightIcon
+            aria-hidden
+            className={cn(
+              "size-4 flex-none text-muted-foreground transition-transform",
+              expanded && "rotate-90",
+            )}
+          />
+          <span className="text-sm font-semibold">{t.permissions.label}</span>
+        </span>
+        <Badge variant="outline" className="flex-none">
+          {t.settings.appScopes(scopes.length)}
+        </Badge>
+      </button>
+      <div className="flex flex-wrap gap-1.5 px-4 pb-3 max-wide:px-3">
+        {groups.map((group) => (
+          <Badge key={group.id} variant={group.id === "admin" ? "destructive" : "outline"}>
+            {t.permissions.groups[group.id]}
+          </Badge>
+        ))}
+      </div>
+      {expanded && (
+        <div
+          id={panelId}
+          className="max-h-72 overflow-y-auto border-t border-border bg-card px-4 py-3.5 max-wide:px-3"
+        >
+          <PermissionsList scopes={scopes} />
+        </div>
+      )}
+    </div>
+  );
+}
 
 /**
  * What an app asks when it signs in: who it is, what it may do and who its changes are recorded
@@ -43,7 +112,7 @@ export function ConsentScreen() {
               {t.oauth.consentTitle(request.client_name)}
             </h1>
             <p className="text-sm text-muted-foreground">{t.oauth.consentIntro}</p>
-            <PermissionsList scopes={request.scopes} />
+            <ConsentPermissions clientName={request.client_name} scopes={request.scopes} />
             <ConsentWriter request={request} writer={writer} onChange={setWriter} />
             <p className="text-xs text-muted-foreground wrap-break-word">
               {t.oauth.sendsBackTo(hostOf(request.redirect_uri))}

@@ -88,6 +88,29 @@ describeE2E("signing an app in", () => {
     await screen.getByText("You will be sent back to 127.0.0.1:43210.").waitFor();
   });
 
+  test("collapses large permission requests with group chips and expands on click", async () => {
+    const { page } = await consentOf("pad", 390, {
+      scope:
+        "notes:read:self notes:write:self notes:delete:self views:read:self views:write:self users:read:all",
+    });
+    const screen = page.locator("[data-slot=pad-consent]");
+    const toggle = screen.getByRole("button", { name: "Show permissions for pad" });
+    await toggle.waitFor();
+    expect(await toggle.getAttribute("aria-expanded")).toBe("false");
+    await screen.getByText("6 permissions").waitFor();
+    await screen.getByText("Notes").waitFor();
+    await screen.getByText("Administration").waitFor();
+    expect(await screen.getByText("Read your notes, tags, pins and searches").count()).toBe(0);
+    expect(await violations(page)).toEqual([]);
+
+    await toggle.click();
+    const hide = screen.getByRole("button", { name: "Hide permissions for pad" });
+    await hide.waitFor();
+    expect(await hide.getAttribute("aria-expanded")).toBe("true");
+    await screen.getByText("Read your notes, tags, pins and searches").waitFor();
+    expect(await violations(page)).toEqual([]);
+  });
+
   test("allowing sends the app back with a code that signs it in, as itself", async () => {
     const { page, clientId } = await consentOf("Raycast");
     await page.getByRole("button", { name: "Allow" }).click();
