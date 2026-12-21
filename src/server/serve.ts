@@ -1,6 +1,5 @@
 import * as BunHttpServer from "@effect/platform-bun/BunHttpServer";
 import * as Cause from "effect/Cause";
-import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as HttpRouter from "effect/http/HttpRouter";
@@ -22,7 +21,8 @@ import { buildPwa } from "./pwa-build";
 import { routes } from "./routes";
 
 type ServerOptions = {
-  token?: Redacted.Redacted | undefined;
+  /** Whether account auth is required (always true in `serve()`; false only in internal tests). */
+  auth?: boolean | undefined;
   /** Token accepted by POST /api/auth/setup while no user has credentials yet. */
   setupToken?: Redacted.Redacted | undefined;
   hostname?: string | undefined;
@@ -52,7 +52,7 @@ type ServerOptions = {
 
 /** The API and PWA served by Bun, on whatever Store is provided. Port 0 picks a free one. */
 export const serverLayer = ({
-  token,
+  auth = true,
   setupToken,
   hostname = "127.0.0.1",
   port = 0,
@@ -65,11 +65,11 @@ export const serverLayer = ({
   oauthRedirects,
   extraRoutes = Layer.empty,
 }: ServerOptions) => {
-  const pages = pagesOf(development, prebuilt, { token: token !== undefined });
+  const pages = pagesOf(development, prebuilt, { token: auth });
   return HttpRouter.serve(
     Layer.merge(
       routes(
-        token,
+        auth,
         maxImportBytes,
         publicUrl,
         bucket,
@@ -100,14 +100,6 @@ export const serverLayer = ({
   );
 };
 
-const LOOPBACK = new Set(["127.0.0.1", "localhost", "::1"]);
-
-class UnsafeListen extends Data.TaggedError("UnsafeListen")<{ host: string }> {
-  override get message() {
-    return `Refusing to listen on ${this.host} without PAD_TOKEN. Set PAD_TOKEN to a long random secret.`;
-  }
-}
-
 /**
  * The exit code of `bun src/server.ts`. A signal (SIGTERM from a redeploy, SIGINT) interrupts the
  * main fiber and `main` never succeeds on its own, so an interrupt-only exit is the requested
@@ -128,9 +120,6 @@ export const teardown: Runtime.Teardown = (exit, onExit) => {
 export const serve = (extraRoutes?: ServerOptions["extraRoutes"]) =>
   Effect.gen(function* () {
     const config = yield* ServerConfig;
-    if (!LOOPBACK.has(config.host) && Option.isNone(config.token))
-      return yield* new UnsafeListen({ host: config.host });
-    const token = Option.getOrUndefined(config.token);
     // In production only: development keeps Bun's dev server and its HMR. An executable carries the
     // PWA built already (scripts/builds.ts).
     const prebuilt = config.production && !embeddedPwa ? yield* buildPwa : undefined;
@@ -241,7 +230,7 @@ export const serve = (extraRoutes?: ServerOptions["extraRoutes"]) =>
           );
         }
         return serverLayer({
-          token,
+          auth: true,
           setupToken,
           hostname: config.host,
           port: config.port,
@@ -265,7 +254,7 @@ export const serve = (extraRoutes?: ServerOptions["extraRoutes"]) =>
       Layer.effectDiscard(
         HttpServer.addressFormattedWith((url) =>
           Effect.log(
-            `scratchpad listening on ${url} (db: ${config.db}${token ? ", token auth on" : ""}${bucket ? ", backups on" : ""})`,
+            `scratchpad listening on ${url} (db: ${config.db}${bucket ? ", backups on" : ""})`,
           ),
         ),
       ).pipe(Layer.provideMerge(live), Layer.provide(logsLayer(config.production))),

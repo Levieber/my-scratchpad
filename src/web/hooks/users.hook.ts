@@ -14,6 +14,10 @@ export function useUsersDirectory(enabled: boolean) {
   return useQuery({ queryKey: USERS_KEY, queryFn: () => api.users(), enabled });
 }
 
+export function useRoles(enabled: boolean) {
+  return useQuery({ queryKey: ROLES_KEY, queryFn: () => api.roles(), enabled });
+}
+
 export function useRemoveUser() {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);

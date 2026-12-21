@@ -77,6 +77,7 @@ export const makeUsers = (sql: SqlClient.SqlClient) => {
       yield* sql`DELETE FROM oauth_tokens WHERE grant_id IN (SELECT id FROM oauth_grants WHERE owner_id = ${userId})`;
       yield* sql`DELETE FROM oauth_grants WHERE owner_id = ${userId}`;
       yield* sql`DELETE FROM oauth_codes WHERE owner_id = ${userId}`;
+      yield* sql`DELETE FROM personal_tokens WHERE owner_id = ${userId}`;
       yield* sql`DELETE FROM invites WHERE created_by = ${userId}`;
       yield* sql`UPDATE invites SET used_by = NULL WHERE used_by = ${userId}`;
       yield* sql`DELETE FROM users WHERE id = ${userId}`;
@@ -219,6 +220,7 @@ export const makeUsers = (sql: SqlClient.SqlClient) => {
           yield* sql`DELETE FROM oauth_tokens WHERE grant_id IN (SELECT id FROM oauth_grants WHERE owner_id = ${targetId})`;
           yield* sql`DELETE FROM oauth_grants WHERE owner_id = ${targetId}`;
           yield* sql`DELETE FROM oauth_codes WHERE owner_id = ${targetId}`;
+          yield* sql`DELETE FROM personal_tokens WHERE owner_id = ${targetId}`;
           yield* sql`DELETE FROM shares WHERE note_id IN (SELECT id FROM notes WHERE owner_id = ${targetId})`;
           yield* sql`INSERT INTO backup_deletions (user_id, requested_at)
             VALUES (${targetId}, ${now})

@@ -1,0 +1,126 @@
+import { useState } from "react";
+
+import type { Scope } from "@/shared/scopes";
+import type { CreateTokenInput, TokenAuthorMode, TokenExpiry } from "@/shared/tokens";
+import { Button } from "@/web/components/shell/button";
+import { FormField } from "@/web/components/shell/form-field";
+import { PermissionsPicker } from "@/web/components/shell/permissions";
+import { Select } from "@/web/components/shell/select";
+import { Input } from "@/web/components/shell/text-input";
+import { t } from "@/web/lib/lang";
+
+export function TokensCreateForm({
+  availableScopes,
+  disabled,
+  creating,
+  onCreate,
+}: {
+  availableScopes: readonly Scope[];
+  disabled: boolean;
+  creating: boolean;
+  onCreate: (input: CreateTokenInput) => Promise<boolean>;
+}) {
+  const [name, setName] = useState("");
+  const [scopes, setScopes] = useState<Scope[]>(["notes:read:self"]);
+  const [expiresIn, setExpiresIn] = useState<TokenExpiry>("30d");
+  const [author, setAuthor] = useState<TokenAuthorMode>("token");
+  const [client, setClient] = useState("");
+  const [caller, setCaller] = useState("");
+
+  const submit = async () => {
+    if (!name.trim() || scopes.length === 0) return;
+    const ok = await onCreate({
+      name: name.trim(),
+      scopes,
+      expires_in: expiresIn,
+      author,
+      ...(client.trim() && { client: client.trim() }),
+      ...(caller.trim() && { caller: caller.trim() }),
+    });
+    if (ok) {
+      setName("");
+      setClient("");
+      setCaller("");
+    }
+  };
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+      className="flex flex-col gap-4 rounded-lg border border-border bg-card p-4 max-wide:p-3"
+    >
+      <div className="grid gap-3 wide:grid-cols-2">
+        <FormField label={t.settings.tokenName}>
+          <Input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={t.settings.tokenNamePlaceholder}
+            disabled={disabled || creating}
+          />
+        </FormField>
+        <div className="flex flex-wrap items-end gap-3">
+          <FormField label={t.settings.tokenExpiry}>
+            <Select
+              label={t.settings.tokenExpiry}
+              value={expiresIn}
+              onValueChange={(v) => setExpiresIn(v as TokenExpiry)}
+              options={[
+                { value: "1h", label: t.settings.tokenExpiry1h },
+                { value: "1d", label: t.settings.tokenExpiry1d },
+                { value: "30d", label: t.settings.tokenExpiry30d },
+                { value: "never", label: t.settings.tokenExpiryNever },
+              ]}
+              disabled={disabled || creating}
+            />
+          </FormField>
+          <FormField label={t.settings.tokenAuthor}>
+            <Select
+              label={t.settings.tokenAuthor}
+              value={author}
+              onValueChange={(v) => setAuthor(v as TokenAuthorMode)}
+              options={[
+                { value: "token", label: t.settings.tokenAuthorToken },
+                { value: "human", label: t.settings.tokenAuthorHuman },
+              ]}
+              disabled={disabled || creating}
+            />
+          </FormField>
+        </div>
+        <FormField label={t.settings.tokenClient}>
+          <Input
+            value={client}
+            onChange={(e) => setClient(e.target.value)}
+            disabled={disabled || creating}
+          />
+        </FormField>
+        <FormField label={t.settings.tokenCaller}>
+          <Input
+            value={caller}
+            onChange={(e) => setCaller(e.target.value)}
+            disabled={disabled || creating}
+          />
+        </FormField>
+      </div>
+
+      <PermissionsPicker
+        available={availableScopes}
+        selected={scopes}
+        onChange={setScopes}
+        disabled={disabled || creating}
+      />
+
+      <div className="flex justify-end">
+        <Button
+          type="submit"
+          pending={creating}
+          disabled={disabled || !name.trim() || scopes.length === 0}
+        >
+          {t.settings.createToken}
+        </Button>
+      </div>
+    </form>
+  );
+}

@@ -13,11 +13,11 @@ export const llmsTxt = (base: string) => `# Scratchpad
 
 Base URL: ${base}
 OpenAPI: ${base}/openapi.json
-Auth: if the server has PAD_TOKEN set, send \`Authorization: Bearer <token>\`.
-Browsers instead sign in for a session cookie (POST /api/session {token}, GET/DELETE /api/session, GET /api/sessions, DELETE /api/sessions/:id); agents and scripts keep the bearer token.
-Apps sign a person in with OAuth 2.1 + PKCE S256 (discovery: GET /.well-known/oauth-authorization-server; register: POST /oauth/register; the person approves on /oauth/authorize; POST /oauth/token); the access token is a bearer token with only the scopes approved. Connected apps: GET /api/oauth/grants, DELETE /api/oauth/grants/:id.
-Every route needs one scope (\`<resource>:<action>:<modifier>\`, see \`x-pad-scope\` in /openapi.json); the token holds them all, a credential without one gets 403 forbidden naming it.
-Attribution: with PAD_TOKEN, send \`X-Pad-Author: <agent-name>\` on writes, and optionally \`X-Pad-Client\` and \`X-Pad-Caller\` (what it was written through, and by which program). A signed-in app or browser writes as who it signed in as, whatever it sends. An agent may add \`X-Pad-Model: <the id of the model it is>\` with any token. Notes, revisions and activity answer \`author\`, \`client\`, \`caller\` and \`model\` (null when unknown).
+Auth: send \`Authorization: Bearer <token>\` using an OAuth access token (\`padat_...\`) or a personal access token (\`padpat_...\`).
+Browsers instead sign in for a session cookie (POST /api/session {username, password}, GET/DELETE /api/session, GET /api/sessions, DELETE /api/sessions/:id); agents and scripts use OAuth or personal access tokens.
+Apps sign a person in with OAuth 2.1 + PKCE S256 (discovery: GET /.well-known/oauth-authorization-server; register: POST /oauth/register; the person approves on /oauth/authorize; POST /oauth/token); the access token is a bearer token with only the scopes approved, capped by the user's role. Connected apps: GET /api/oauth/grants, DELETE /api/oauth/grants/:id. Personal access tokens: GET/POST /api/tokens, DELETE /api/tokens/:id.
+Every route needs one scope (\`<resource>:<action>:<modifier>\`, see \`x-pad-scope\` in /openapi.json); a credential without one gets 403 forbidden naming it.
+Attribution: a signed-in browser, OAuth grant, or personal access token writes with its bound attribution, whatever headers say. An agent may add \`X-Pad-Model: <the id of the model it is>\` with a bearer token. Notes, revisions and activity answer \`author\`, \`client\`, \`caller\` and \`model\` (null when unknown).
 
 ## Endpoints
 - GET    /api/notes?q=&author=&client=&caller=&model=&tag=&parent=&sort=&tz=&limit=&offset=   list / full-text search; parent=<id> (or none) lists the pages under it; records=true includes the notes under a kind:records page, which a plain list leaves out

@@ -16,6 +16,7 @@ import { recurring } from "./recurring";
 import { share, shares, unshare } from "./shares";
 import { spaces } from "./spaces";
 import { templates } from "./templates";
+import { token } from "./tokens";
 import { exportCmd, importCmd } from "./transfer";
 import { trash } from "./trash";
 import { update } from "./update";
@@ -56,6 +57,7 @@ export const commands = [
   status,
   login,
   logout,
+  token,
   agent,
   mcp,
   serve,

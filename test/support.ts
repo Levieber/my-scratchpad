@@ -15,11 +15,12 @@ import * as Redacted from "effect/Redacted";
 import * as TestClock from "effect/testing/TestClock";
 
 import { mcpRoutes } from "@/mcp/http";
-import { hashPassword } from "@/server/auth";
+import { hashOpaqueToken, hashPassword } from "@/server/auth";
 import type { Bucket } from "@/server/backups";
 import { serverLayer } from "@/server/serve";
 import { Store } from "@/server/storage/store";
 import { DEFAULT_OWNER_ID } from "@/server/storage/users";
+import { ADMIN_SCOPES } from "@/shared/scopes";
 
 export const TEST_OWNER = { username: "owner", password: "correct-horse-battery" } as const;
 
@@ -210,7 +211,7 @@ export async function testServer({
   const sink = Logger.map(Logger.formatStructured, (entry) => void logs.push(entry));
   const runtime = ManagedRuntime.make(
     serverLayer({
-      token: token === undefined ? undefined : Redacted.make(token),
+      auth: token !== undefined,
       setupToken: setupToken === undefined ? undefined : Redacted.make(setupToken),
       development,
       prebuilt,
@@ -240,6 +241,27 @@ export async function testServer({
   );
   const run = runner(runtime);
   const url = new URL(await run(address));
+  if (token !== undefined) {
+    const tokenHash = hashOpaqueToken(token);
+    await run(
+      Effect.flatMap(Store, (store) =>
+        Effect.gen(function* () {
+          const existing = yield* store.usePersonalToken(tokenHash);
+          if (existing._tag === "Some") return;
+          yield* store.createToken({
+            ownerId: DEFAULT_OWNER_ID,
+            name: "Test token",
+            tokenHash,
+            scopes: ADMIN_SCOPES,
+            author: null,
+            caller: null,
+            allowedClients: [],
+            expiresAt: null,
+          });
+        }),
+      ),
+    );
+  }
   const owner = { id, stopped: false };
   serversByOrigin.set(url.origin, owner);
   const entry: LedgerEntry = {

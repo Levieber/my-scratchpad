@@ -412,8 +412,7 @@ describe("connected apps", () => {
     expect((await form("/oauth/revoke", { client_id, token: "nope" })).status).toBe(200);
   });
 
-  test("changing PAD_TOKEN ends every grant, since hashes are keyed by it", async () => {
-    // Covered by hashSession's key: a second server with another token never finds these hashes.
+  test("each database holds its own hashed grants", async () => {
     const { tokens } = await signIn();
     const other = await testServer({ token: "another-token" });
     try {

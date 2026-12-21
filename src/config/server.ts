@@ -45,8 +45,6 @@ export const ServerConfig = Config.all({
   db: Config.all([optional("PAD_DB"), xdg("XDG_DATA_HOME", ".local/share")]).pipe(
     Config.map(([db, data]) => Option.getOrElse(db, () => join(data, "scratchpad", "pad.db"))),
   ),
-  // Optional shared secret; required when listening on a non-loopback address.
-  token: Config.map(optional("PAD_TOKEN"), Option.map(Redacted.make)),
   // Optional override for first-run owner setup; generated and logged once on boot when unset.
   setupToken: Config.map(optional("PAD_SETUP_TOKEN"), Option.map(Redacted.make)),
   // The most one import (POST /api/import) may send; clients read it from GET /api/import.

@@ -26,6 +26,7 @@ export const SCOPES = [
   "users:read:all",
   "invites:manage:all",
   "users:remove:all",
+  "tokens:manage:self",
   // What anyone may do with no credential: the anonymous principal holds exactly these.
   "health:read:public",
   "shared:read:public",
@@ -63,3 +64,42 @@ export const intersectScopes = (scopes: readonly Scope[], allowed: readonly Scop
   const held = new Set(allowed);
   return scopes.filter((scope) => held.has(scope));
 };
+
+export type ScopeGroupId =
+  | "notes"
+  | "trash"
+  | "views"
+  | "shares"
+  | "activity"
+  | "data"
+  | "account"
+  | "admin";
+
+/** Non-public scopes grouped by resource for permission pickers and viewers. */
+export const SCOPE_GROUPS: readonly { id: ScopeGroupId; scopes: readonly Scope[] }[] = [
+  {
+    id: "notes",
+    scopes: ["notes:read:self", "notes:write:self", "notes:delete:self", "recurring:run:self"],
+  },
+  { id: "trash", scopes: ["trash:read:self", "trash:restore:self", "trash:purge:self"] },
+  { id: "views", scopes: ["views:read:self", "views:write:self"] },
+  { id: "shares", scopes: ["shares:read:self", "shares:write:self"] },
+  {
+    id: "activity",
+    scopes: ["activity:read:self", "activity:review:self", "activity:revert:self"],
+  },
+  { id: "data", scopes: ["export:read:self", "import:write:self"] },
+  {
+    id: "account",
+    scopes: [
+      "sessions:manage:self",
+      "grants:manage:self",
+      "oauth:approve:self",
+      "tokens:manage:self",
+    ],
+  },
+  {
+    id: "admin",
+    scopes: ["backups:read:all", "users:read:all", "invites:manage:all", "users:remove:all"],
+  },
+];

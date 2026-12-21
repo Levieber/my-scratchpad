@@ -28,7 +28,7 @@ describe("server config", () => {
       7777,
       "/data/scratchpad/pad.db",
     ]);
-    expect(Option.isNone(config.token)).toBe(true);
+    expect(Option.isNone(config.setupToken)).toBe(true);
     expect(config.production).toBe(false);
   });
 
@@ -94,11 +94,11 @@ describe("server config", () => {
     expect(Exit.isFailure(half)).toBe(true);
   });
 
-  test("the token is redacted, and an empty one is no token", async () => {
-    const { token } = await server({ PAD_TOKEN: "s3cret" });
-    expect(Option.map(token, Redacted.value)).toEqual(Option.some("s3cret"));
-    expect(Bun.inspect({ token })).not.toContain("s3cret");
-    expect(Option.isNone((await server({ PAD_TOKEN: "" })).token)).toBe(true);
+  test("the setup token is redacted, and an empty one is no setup token", async () => {
+    const { setupToken } = await server({ PAD_SETUP_TOKEN: "s3cret" });
+    expect(Option.map(setupToken, Redacted.value)).toEqual(Option.some("s3cret"));
+    expect(Bun.inspect({ setupToken })).not.toContain("s3cret");
+    expect(Option.isNone((await server({ PAD_SETUP_TOKEN: "" })).setupToken)).toBe(true);
   });
 });
 

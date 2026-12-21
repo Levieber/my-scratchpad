@@ -11,7 +11,7 @@
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { type Api, apiOn, testServer } from "@test/support";
+import { type Api, apiOn, ensureTestOwner, testServer } from "@test/support";
 import { type BrowserContext, chromium, type Page } from "playwright-core";
 
 import { findChrome } from "./chrome";
@@ -66,6 +66,7 @@ export async function shoot<S>(scenario: Scenario<S>, out: string): Promise<stri
   mkdirSync(out, { recursive: true });
   const { token } = scenario;
   const server = await testServer({ token, development: needsDev(scenario) });
+  if (token) await ensureTestOwner(server);
   const api = apiOn(server.url, "human", token);
   const browser = await chromium.launch({ executablePath: requireChrome() });
   const written: string[] = [];

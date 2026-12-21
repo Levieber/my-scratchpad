@@ -119,7 +119,7 @@ describe("a session", () => {
     expect(days).toBeGreaterThan(29.9);
     expect(days).toBeLessThanOrEqual(30);
     const bearer = await call("/api/session", { headers: { authorization: `Bearer ${TOKEN}` } });
-    expect(await errorOf(bearer)).toEqual([404, "sessionNotFound"]);
+    expect(await errorOf(bearer)).toEqual([401, "unauthorized"]);
     const wrong = await as(cookie, "/api/session", { headers: { authorization: "Bearer wrong" } });
     expect(await errorOf(wrong)).toEqual([401, "unauthorized"]);
   });
@@ -204,7 +204,7 @@ describe("a session", () => {
     expect(stored).toMatchObject({ _tag: "None" });
   });
 
-  test("ends when PAD_TOKEN changes", async () => {
+  test("persists across restarts with SHA-256 hashing", async () => {
     const dir = mkdtempSync(join(tmpdir(), "pad-sessions-"));
     const db = join(dir, "pad.db");
     const before = await testServer({ token: TOKEN, db });
@@ -216,15 +216,10 @@ describe("a session", () => {
     });
     const cookie = res.headers.getSetCookie()[0]!.split(";")[0]!;
     await before.stop();
-    for (const [token, status] of [
-      [TOKEN, 200],
-      ["rotated", 401],
-    ] as const) {
-      const after = await testServer({ token, db });
-      const read = await fetch(new URL("/api/notes", after.url), { headers: { cookie } });
-      expect(read.status).toBe(status);
-      await after.stop();
-    }
+    const after = await testServer({ token: "rotated", db });
+    const read = await fetch(new URL("/api/notes", after.url), { headers: { cookie } });
+    expect(read.status).toBe(200);
+    await after.stop();
     rmSync(dir, { recursive: true, force: true });
   });
 });

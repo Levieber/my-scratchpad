@@ -1264,7 +1264,7 @@ export const openapi = {
         type: "http",
         scheme: "bearer",
         description:
-          "PAD_TOKEN: holds every scope. Each operation's `x-pad-scope` is the `<resource>:<action>:<modifier>` scope it needs; a credential without it gets 403 forbidden naming the scope, and a missing or wrong one 401 unauthorized. Scopes match exactly: `:all` does not grant `:self`.",
+          "A personal access token (`padpat_…`) or OAuth access token (`padat_…`). Each operation's `x-pad-scope` is the `<resource>:<action>:<modifier>` scope it needs; a credential without it gets 403 forbidden naming the scope, and a missing or wrong one 401 unauthorized. Scopes match exactly: `:all` does not grant `:self`.",
       },
       session: {
         type: "apiKey",
@@ -1468,7 +1468,7 @@ export const openapi = {
         responses: {
           204: {
             description:
-              "Signed in: Set-Cookie pad_session (HttpOnly, SameSite=Strict, Secure except over http on loopback), and beside it pad_signed_in, readable by the page, another for each sign-in and proof of nothing. A server without PAD_TOKEN sets none",
+              "Signed in: Set-Cookie pad_session (HttpOnly, SameSite=Strict, Secure except over http on loopback), and beside it pad_signed_in, readable by the page, another for each sign-in and proof of nothing",
           },
           400: error(
             "username or password is missing, or the body is over 16 KiB (invalidBody, invalidJson)",
@@ -1663,7 +1663,7 @@ export const openapi = {
         summary: "The signed-in browsers, the last used first",
         responses: {
           200: {
-            description: "Live sessions (none on a server without PAD_TOKEN)",
+            description: "Live sessions",
             ...json({
               type: "array",
               items: {
@@ -1799,7 +1799,7 @@ export const openapi = {
         summary: "The app a bearer access token belongs to, for servers that pass it on",
         security: [{}],
         description:
-          "Answers for an OAuth access token only: `PAD_TOKEN`, a session and a refresh token get 401.",
+          "Answers for an OAuth access token only: a personal access token, a session and a refresh token get 401.",
         responses: {
           200: {
             description: "A live access token",
@@ -1816,6 +1816,65 @@ export const openapi = {
             }),
           },
           401: error("Not a live access token (unauthorized)"),
+        },
+      },
+    },
+    "/api/tokens": {
+      get: {
+        operationId: "listTokens",
+        summary: "List your personal access tokens",
+        responses: {
+          200: {
+            description: "Tokens belonging to the signed-in user (never includes the secret)",
+            ...json({ type: "array", items: { type: "object" } }),
+          },
+          401: error("Not signed in (unauthorized)"),
+          403: error("Credential lacks tokens:manage:self (forbidden)"),
+        },
+      },
+      post: {
+        operationId: "createToken",
+        summary: "Create a personal access token (secret returned once)",
+        requestBody: {
+          required: true,
+          ...json({
+            type: "object",
+            required: ["name", "scopes"],
+            properties: {
+              name: { type: "string" },
+              scopes: { type: "array", items: { type: "string" } },
+              author: { type: "string", enum: ["human", "token"], default: "token" },
+              client: { type: "string", nullable: true },
+              caller: { type: "string", nullable: true },
+              expires_in: { type: "string", enum: ["1h", "1d", "30d", "never"], default: "30d" },
+            },
+          }),
+        },
+        responses: {
+          201: {
+            description: "Created token with its secret shown once",
+            headers: {
+              Location: { description: "Path of the created token", schema: { type: "string" } },
+            },
+            ...json({ type: "object" }),
+          },
+          400: error("Invalid body or unknown scope (invalidBody)"),
+          401: error("Not signed in (unauthorized)"),
+          403: error("Requested scope or expiry exceeds caller's credential or role (forbidden)"),
+          415: error("Unsupported Content-Type (unsupportedMediaType)"),
+        },
+      },
+    },
+    "/api/tokens/{id}": {
+      delete: {
+        operationId: "revokeToken",
+        summary: "Revoke a personal access token",
+        parameters: [idParam],
+        responses: {
+          204: { description: "Token revoked" },
+          401: error("Not signed in (unauthorized)"),
+          403: error("Credential lacks tokens:manage:self (forbidden)"),
+          404: error("Token not found (tokenNotFound)"),
         },
       },
     },
@@ -1873,7 +1932,7 @@ export const openapi = {
         summary: "RFC 7591 dynamic client registration",
         security: [{}],
         description:
-          "Open to anyone, for apps whose redirect URIs are loopback or listed in `PAD_OAUTH_REDIRECTS`. Errors are OAuth's (`{ error, error_description }`). Not on a server without PAD_TOKEN.",
+          "Open to anyone, for apps whose redirect URIs are loopback or listed in `PAD_OAUTH_REDIRECTS`. Errors are OAuth's (`{ error, error_description }`).",
         responses: {
           201: {
             description:

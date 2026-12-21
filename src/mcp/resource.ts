@@ -93,10 +93,9 @@ export const makeResource = ({
       Effect.orElseSucceed(() => undefined),
       Effect.flatMap((status) =>
         status === 404
-          ? // An API without a PAD_TOKEN has no sign-in at all: say so, since every connector sees 503.
-            Effect.as(
+          ? Effect.as(
               Effect.logError(
-                `${apiUrl} has no OAuth sign-in: the API needs a PAD_TOKEN for hosted MCP clients`,
+                `${apiUrl} has no OAuth sign-in: the API needs account auth enabled for hosted MCP clients`,
               ),
               undefined,
             )

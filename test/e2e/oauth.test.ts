@@ -150,7 +150,7 @@ describeE2E("signing an app in", () => {
       client: "pad",
       caller: "claude-code",
     });
-    await page.goto("/settings");
+    await page.goto("/account/apps");
     const apps = page.getByRole("region", { name: "Connected apps" });
     await apps.getByText("Writes as my-claude via mcp or pad · claude-code").waitFor();
   });
@@ -221,7 +221,7 @@ describeE2E("signing an app in", () => {
       });
     expect((await alive()).status).toBe(200);
 
-    await page.goto("/settings");
+    await page.goto("/account/apps");
     const apps = page.getByRole("region", { name: "Connected apps" });
     await apps.getByText("Hammerspoon", { exact: true }).waitFor();
     await apps.getByText("2 permissions").first().waitFor();

@@ -1,12 +1,12 @@
 // How a path becomes a route: one handler per method, the access check, and the translation of
 // every refusal and store failure into an error response.
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Headers from "effect/http/Headers";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import type * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
-import type * as Redacted from "effect/Redacted";
 
 import { WritingFrom } from "@/server/storage/origin";
 import { type Store, UserStore } from "@/server/storage/store";
@@ -15,9 +15,10 @@ import { normalizeModel, normalizeName, type Origin } from "@/shared/author";
 import { clientOf } from "@/shared/oauth";
 import { intersectScopes, PUBLIC_SCOPES, type Scope } from "@/shared/scopes";
 
+import { hashOpaqueToken } from "./auth";
 import { authorOf, errorJson, type Failure, refuse } from "./http";
 import { redactPath } from "./observability";
-import { hashSession, isBearer, ownOrigin, sessionCookie, withSessionCookie } from "./session";
+import { ownOrigin, sessionCookie, withSessionCookie } from "./session";
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 
@@ -27,24 +28,30 @@ type Method = (typeof METHODS)[number];
 export type Handler = Effect.Effect<
   HttpServerResponse.HttpServerResponse,
   Failure,
-  HttpServerRequest.HttpServerRequest | HttpRouter.RouteContext | UserStore
+  HttpServerRequest.HttpServerRequest | HttpRouter.RouteContext | UserStore | CurrentCredential
 >;
 
 /**
  * Who a request is, once its credentials are checked: what it may do, which user's data it reaches,
- * and who its writes are by and where from. A credential tied to a person or an app says so itself,
- * whatever the request's `X-Pad-*` headers claim, so it can't pass for another; only the server's
- * own token, which is tied to nobody, goes by them. The model is the exception: it names nobody,
- * and no sign-in knows it.
+ * and who its writes are by and where from. A credential tied to a person, app, or bound token says
+ * so itself, whatever the request's `X-Pad-*` headers claim. The model is the exception: it names
+ * nobody, and no sign-in knows it.
  */
 export type Credential = {
-  /** `all` is every scope there is, now and later: the token and a signed-in browser. */
+  /** `all` is every scope there is, now and later (used only in unauthenticated loopback test mode). */
   scopes: ReadonlySet<Scope> | "all";
   /** The user whose data this request reaches. None for anonymous public requests. */
   userId?: string;
   /** None for a request with no credential, which writes nothing. */
   writes?: Origin & { author: string };
+  /** Expiry of the presenting bearer token, if bounded (used to cap tokens minted by a PAT). */
+  expiresAt?: string | null;
 };
+
+/** The authenticated credential for the current request. */
+export class CurrentCredential extends Context.Service<CurrentCredential, Credential>()(
+  "pad/CurrentCredential",
+) {}
 
 /** The scope a credential lacks to do what a route needs, if any. Matched exactly. */
 export const missingScope = (credential: Credential, needed: Scope) =>
@@ -103,10 +110,11 @@ export const runAs = (
   const lacks = missingScope(credential, needed);
   if (lacks)
     return Effect.fail(refuse("forbidden", 403, `This credential lacks the scope ${lacks}`));
-  const scoped =
+  const scoped = (
     store && credential.userId !== undefined
       ? Effect.provideService(handler, UserStore, store.forUser(credential.userId))
-      : handler;
+      : handler
+  ).pipe(Effect.provideService(CurrentCredential, credential));
   if (!credential.writes) return scoped;
   const { author, ...origin } = credential.writes;
   return scoped.pipe(
@@ -124,7 +132,7 @@ export const runAs = (
  * scope the route declares (401 for no credential, 403 naming the scope it lacks).
  */
 export const resourceWith = (
-  token: Redacted.Redacted | undefined,
+  auth: boolean,
   store: Store["Service"],
   publicUrl?: string,
   /** Filled with the scope each route declares, for the API description. */
@@ -135,8 +143,8 @@ export const resourceWith = (
   const signedIn = (handler: Handler, req: HttpServerRequest.HttpServerRequest, needed: Scope) =>
     Effect.gen(function* () {
       const value = sessionCookie(req);
-      if (!token || !value) return yield* refuse("unauthorized", 401);
-      const session = yield* store.useSession(hashSession(value, token));
+      if (!auth || !value) return yield* refuse("unauthorized", 401);
+      const session = yield* store.useSession(hashOpaqueToken(value));
       if (Option.isNone(session)) return yield* refuse("unauthorized", 401);
       if (req.method !== "GET" && req.method !== "HEAD" && !ownOrigin(req, publicUrl))
         return yield* refuse("forbidden", 403);
@@ -155,8 +163,8 @@ export const resourceWith = (
       return session.value.touched ? withSessionCookie(response, req, value, publicUrl) : response;
     });
 
-  // An app signed in with OAuth holds the scopes its grant was approved with intersected with the
-  // owning user's current role scopes, so demoting a role immediately narrows existing grants.
+  // A bearer token is either an OAuth access token or a personal access token. Both are SHA-256
+  // hashed and intersected with the owning user's current role scopes at request time.
   const approved = (
     handler: Handler,
     req: HttpServerRequest.HttpServerRequest,
@@ -164,15 +172,48 @@ export const resourceWith = (
     bearer: string,
   ) =>
     Effect.gen(function* () {
-      const grant = token ? yield* store.useAccessToken(hashSession(bearer, token)) : Option.none();
-      if (Option.isNone(grant)) return yield* refuse("unauthorized", 401);
-      const { scopes, author, caller, allowed_clients, owner_id } = grant.value;
+      if (!auth) return yield* refuse("unauthorized", 401);
+      const hashed = hashOpaqueToken(bearer);
+      const grant = yield* store.useAccessToken(hashed);
+      if (Option.isSome(grant)) {
+        const { scopes, author, caller, allowed_clients, owner_id } = grant.value;
+        const role = yield* store.roleOf(owner_id);
+        if (Option.isNone(role)) return yield* refuse("unauthorized", 401);
+        const client = clientOf(allowed_clients, named(req, "x-pad-client"));
+        const writes = { author, client, caller, model: modelOf(req) };
+        return yield* runAs(
+          {
+            scopes: new Set(intersectScopes(scopes, role.value.scopes)),
+            userId: owner_id,
+            writes,
+          },
+          needed,
+          handler,
+          req,
+          store,
+        );
+      }
+      const pat = yield* store.usePersonalToken(hashed);
+      if (Option.isNone(pat)) return yield* refuse("unauthorized", 401);
+      const { scopes, author, caller, allowed_clients, owner_id, expires_at } = pat.value;
       const role = yield* store.roleOf(owner_id);
       if (Option.isNone(role)) return yield* refuse("unauthorized", 401);
-      const client = clientOf(allowed_clients, named(req, "x-pad-client"));
-      const writes = { author, client, caller, model: modelOf(req) };
+      const writes =
+        author === null
+          ? claimed(req)
+          : {
+              author,
+              client: clientOf(allowed_clients, named(req, "x-pad-client")),
+              caller,
+              model: modelOf(req),
+            };
       return yield* runAs(
-        { scopes: new Set(intersectScopes(scopes, role.value.scopes)), userId: owner_id, writes },
+        {
+          scopes: new Set(intersectScopes(scopes, role.value.scopes)),
+          userId: owner_id,
+          writes,
+          expiresAt: expires_at,
+        },
         needed,
         handler,
         req,
@@ -186,8 +227,7 @@ export const resourceWith = (
     needed: Scope,
   ) => {
     const sent = req.headers["authorization"];
-    // The server's own token (and no-token loopback mode) acts for the initial owner row until #190.
-    if (!token || (sent !== undefined && isBearer(sent, token)))
+    if (!auth)
       return runAs(
         { scopes: "all", userId: DEFAULT_OWNER_ID, writes: claimed(req) },
         needed,
@@ -212,7 +252,10 @@ export const resourceWith = (
       // that read a user's data look up that user explicitly (e.g. share token -> ownerId).
       return yield* (
         missingScope(ANONYMOUS, needed) ? authorized(handler, req, needed) : handler
-      ).pipe(Effect.provideService(UserStore, store.forUser(DEFAULT_OWNER_ID)));
+      ).pipe(
+        Effect.provideService(UserStore, store.forUser(DEFAULT_OWNER_ID)),
+        Effect.provideService(CurrentCredential, ANONYMOUS),
+      );
     }).pipe(
       Effect.catchTags({
         HttpError: (e) =>
@@ -259,6 +302,7 @@ export const resourceWith = (
         ShareNotFound: () => Effect.succeed(errorJson("shareNotFound", 404)),
         SessionNotFound: () => Effect.succeed(errorJson("sessionNotFound", 404)),
         GrantNotFound: () => Effect.succeed(errorJson("grantNotFound", 404)),
+        TokenNotFound: () => Effect.succeed(errorJson("tokenNotFound", 404)),
         InviteNotFound: () => Effect.succeed(errorJson("inviteNotFound", 404)),
         InviteExpired: () => Effect.succeed(errorJson("inviteExpired", 410)),
         UsernameTaken: () => Effect.succeed(errorJson("usernameTaken", 409)),

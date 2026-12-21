@@ -63,6 +63,7 @@ import { pwaRoutes } from "./pwa";
 import { type Needs, resourceWith, withScopes } from "./resource";
 import { sessionRoutes } from "./sessions";
 import { embeddedNotes, linkedNotes, sharedNote, shareOf, sharePreview } from "./shares";
+import { tokenRoutes } from "./tokens";
 import { totalsFor } from "./totals";
 import { exportArchive, importArchive, importLimits } from "./transfer";
 import { userRoutes } from "./users";
@@ -130,7 +131,7 @@ const fromTemplate = (
   });
 
 export const routes = (
-  token: Redacted.Redacted | undefined,
+  auth: boolean,
   maxImportBytes = DEFAULT_MAX_IMPORT_BYTES,
   publicUrl?: string,
   bucket?: Bucket,
@@ -144,7 +145,7 @@ export const routes = (
       const globalStore = yield* Store;
 
       const declared = new Map<string, Needs>();
-      const resource = resourceWith(token, globalStore, publicUrl, declared);
+      const resource = resourceWith(auth, globalStore, publicUrl, declared);
 
       const request = HttpServerRequest.HttpServerRequest;
 
@@ -171,10 +172,11 @@ export const routes = (
           GET: Effect.as(globalStore.ping, json({ ok: true, version: shortCommit(BUILD.commit) })),
         }),
 
-        ...sessionRoutes(resource, globalStore, token, publicUrl, setupToken),
-        ...userRoutes(resource, globalStore, token, publicUrl),
+        ...sessionRoutes(resource, globalStore, auth, publicUrl, setupToken),
+        ...userRoutes(resource, globalStore, auth, publicUrl),
         ...accountRoutes(resource, globalStore, publicUrl, bucket),
-        ...oauthRoutes(resource, globalStore, token, publicUrl, oauthRedirects),
+        ...tokenRoutes(resource, globalStore),
+        ...oauthRoutes(resource, globalStore, auth, publicUrl, oauthRedirects),
 
         resource(
           "/api/notes",

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from "react";
 
+import { isAccountPage } from "@/shared/pages";
 import { Editor } from "@/web/components/editor/editor";
 import { HomePage } from "@/web/components/home/home-page";
 import { NotesPage } from "@/web/components/notes/notes-page";
@@ -28,8 +29,8 @@ const SharesPage = lazy(() =>
 const TrashPage = lazy(() =>
   import("@/web/components/trash/trash-page").then((m) => ({ default: m.TrashPage })),
 );
-const UsersPage = lazy(() =>
-  import("@/web/components/users/users-page").then((m) => ({ default: m.UsersPage })),
+const AccountPageView = lazy(() =>
+  import("@/web/components/account/account-page").then((m) => ({ default: m.AccountPageView })),
 );
 
 /**
@@ -79,9 +80,9 @@ export function Shell() {
           <Suspense fallback={<PageLoading />}>
             <TrashPage />
           </Suspense>
-        ) : page === "users" ? (
+        ) : isAccountPage(page) ? (
           <Suspense fallback={<PageLoading />}>
-            <UsersPage />
+            <AccountPageView active={page} />
           </Suspense>
         ) : page === "settings" ? (
           <Suspense fallback={<PageLoading />}>

@@ -163,11 +163,11 @@ describeE2E("failed reads", () => {
       expect(await page.getByRole("textbox").count()).toBeGreaterThan(0);
     }, 60_000);
 
-  test("a server without a token warns in Settings instead of leaving devices out", async () => {
-    const page = await app.open(1280, "/settings");
+  test("a server without a token warns on Devices instead of leaving devices out", async () => {
+    const page = await app.open(1280, "/account/devices");
     const devices = page.getByRole("region", { name: "Signed-in devices" });
-    await devices.getByText("No access token is set").waitFor();
-    await devices.getByText(/PAD_TOKEN/).waitFor();
+    await devices.getByText("Authentication disabled").waitFor();
+    await devices.getByText(/without authentication enabled/).waitFor();
   });
 });
 
@@ -181,7 +181,7 @@ describeE2E("failed reads with a token", () => {
     await signIn(page, TEST_OWNER.password);
     await signInScreen(page).waitFor({ state: "detached" });
     await failing(context);
-    await page.goto("/settings");
+    await page.goto("/account/devices");
     const devices = page.getByRole("region", { name: "Signed-in devices" });
     await devices.waitFor({ timeout: 15_000 });
     await notice(page).waitFor({ timeout: 15_000 });

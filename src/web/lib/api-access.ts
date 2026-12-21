@@ -1,5 +1,6 @@
 import type { AuthorizationRequest, ConnectedApp } from "@/shared/oauth";
 import type { Session } from "@/shared/sessions";
+import type { CreatedToken, CreateTokenInput, TokenSummary } from "@/shared/tokens";
 import type {
   AuthStatus,
   CreatedInvite,
@@ -53,4 +54,7 @@ export const accessApi = (req: Send) => ({
     }),
   grants: () => req<ConnectedApp[]>("GET", "/api/oauth/grants"),
   revokeGrant: (id: string) => req<void>("DELETE", `/api/oauth/grants/${id}`),
+  tokens: () => req<TokenSummary[]>("GET", "/api/tokens"),
+  createToken: (input: CreateTokenInput) => req<CreatedToken>("POST", "/api/tokens", input),
+  revokeToken: (id: string) => req<void>("DELETE", `/api/tokens/${encodeURIComponent(id)}`),
 });
