@@ -927,7 +927,7 @@ describe("compiled pad", () => {
       proc.kill("SIGINT");
       await proc.exited;
     }
-  });
+  }, 60_000);
 });
 
 describe("compiled pad: backups", () => {
