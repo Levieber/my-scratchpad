@@ -41,7 +41,7 @@ Download the file for your system from the [latest release](https://github.com/L
 | Windows (x64)         | `pad-windows-x64.exe` |
 
 ```sh
-install -m 755 pad-linux-x64 ~/.local/bin/pad   # Linux, macOS: or chmod +x and move it
+cp pad-linux-x64 ~/.local/bin/pad && chmod 755 ~/.local/bin/pad   # Linux, macOS
 pad --version
 ```
 

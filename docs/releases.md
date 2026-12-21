@@ -25,6 +25,7 @@ END_COMMIT_OVERRIDE
 ```
 
 - The first line repeats the title, `!` included, since it replaces it.
+- Keep the markers plain (not inside an HTML comment) and keep the header line and `BREAKING CHANGE:` line unwrapped (a hard line break mid-header prevents release-please from parsing the override).
 - The `BREAKING CHANGE:` text is listed under **BREAKING CHANGES**. A change that breaks nothing needs the block only for a `Release-As` footer ([Changing the version](#changing-the-version)).
 - Write the two marker words nowhere else in a description: release-please takes what is between them, wherever they are.
 - A plain footer would have to end the description, where the screenshots are.
