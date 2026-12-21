@@ -53,22 +53,42 @@ authState.subscribe(() => {
   queryClient.removeQueries();
 });
 
-/** Why a sign-in failed: worded for the person, and whether it is the connection (a warning) or the token. */
+import { ApiError } from "@/web/lib/api-error";
+
+/** Why a sign-in or setup failed: worded for the person, and whether it is the connection (a warning). */
 export type SignInFailure = { message: string; offline: boolean };
 
-/** Signs in with the token the person typed. Answers why it couldn't, or null. */
-export async function signIn(token: string): Promise<SignInFailure | null> {
+const describeAuthError = (e: unknown, wrongMessage: string): SignInFailure => {
+  if (e instanceof Unauthorized) return { message: wrongMessage, offline: false };
+  if (e instanceof Offline) return { message: t.shell.signInOffline, offline: true };
+  if (e instanceof TimedOut) return { message: t.shell.timedOut, offline: true };
+  if (e instanceof ApiError && e.status === 429)
+    return { message: t.shell.tooManyAttempts, offline: false };
+  const message = refusal(e);
+  return message ? { message, offline: false } : { message: t.shell.signInOffline, offline: true };
+};
+
+/** Signs in with username and password. Answers why it couldn't, or null. */
+export async function signIn(username: string, password: string): Promise<SignInFailure | null> {
   try {
-    await api.signIn(token);
+    await api.signIn(username, password);
   } catch (e) {
-    if (e instanceof Unauthorized) return { message: t.shell.wrongToken, offline: false };
-    if (e instanceof Offline) return { message: t.shell.signInOffline, offline: true };
-    if (e instanceof TimedOut) return { message: t.shell.timedOut, offline: true };
-    // Anything else, such as a proxy's error page, still has to be said.
-    const message = refusal(e);
-    return message
-      ? { message, offline: false }
-      : { message: t.shell.signInOffline, offline: true };
+    return describeAuthError(e, t.shell.wrongCredentials);
+  }
+  return null;
+}
+
+/** Completes first-run owner setup and signs the owner in. Answers why it couldn't, or null. */
+export async function setupOwner(input: {
+  setup_token: string;
+  username: string;
+  password: string;
+  name?: string;
+}): Promise<SignInFailure | null> {
+  try {
+    await api.setupOwner(input);
+  } catch (e) {
+    return describeAuthError(e, t.shell.wrongSetupToken);
   }
   return null;
 }

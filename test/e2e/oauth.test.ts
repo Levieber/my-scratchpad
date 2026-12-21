@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 
 import { signIn, signInScreen } from "@test/e2e/steps";
 import { describeE2E, test, useApp, violations } from "@test/e2e/support";
+import { TEST_OWNER } from "@test/support";
 import type { Page } from "playwright-core";
 
 const TOKEN = "correct-horse-battery-staple";
@@ -47,7 +48,7 @@ describeE2E("signing an app in", () => {
     const clientId = await register(name);
     const page = await app.open(width, addressOf(clientId, extra));
     await callback(page);
-    await signIn(page, TOKEN);
+    await signIn(page, TEST_OWNER.password);
     await page.getByRole("heading", { name: `Allow ${name}?` }).waitFor();
     return { page, clientId };
   };
@@ -71,7 +72,7 @@ describeE2E("signing an app in", () => {
     const clientId = await register("Raycast");
     const page = await app.open(1280, addressOf(clientId));
     await signInScreen(page).waitFor();
-    await signIn(page, TOKEN);
+    await signIn(page, TEST_OWNER.password);
     await page.getByRole("heading", { name: "Allow Raycast?" }).waitFor();
     expect(new URL(page.url()).pathname).toBe("/oauth/authorize");
     expect(await page.getByRole("complementary", { name: "Workspace" }).count()).toBe(0);
@@ -182,7 +183,7 @@ describeE2E("signing an app in", () => {
     page.on("request", (r) => {
       if (r.url().startsWith(new URL(REDIRECT).origin)) sent = true;
     });
-    await signIn(page, TOKEN);
+    await signIn(page, TEST_OWNER.password);
     await page.getByRole("heading", { name: "This request can’t be approved" }).waitFor();
     await page
       .locator("[data-slot=pad-consent]")
@@ -198,7 +199,7 @@ describeE2E("signing an app in", () => {
         const clientId = await register(`Long app name ${width}`.repeat(3));
         const page = await app.open(width, addressOf(clientId));
         await page.emulateMedia({ colorScheme: scheme });
-        await signIn(page, TOKEN);
+        await signIn(page, TEST_OWNER.password);
         await page.locator("[data-slot=pad-consent]").waitFor();
         await page.getByRole("button", { name: "Allow" }).waitFor();
         expect([width, scheme, await violations(page)]).toEqual([width, scheme, []]);

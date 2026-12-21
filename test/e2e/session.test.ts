@@ -4,6 +4,7 @@ import { expect } from "bun:test";
 import { contrastProblems } from "@test/e2e/a11y";
 import { signIn, signInScreen } from "@test/e2e/steps";
 import { describeE2E, eventually, settled, test, useApp, violations } from "@test/e2e/support";
+import { TEST_OWNER } from "@test/support";
 import type { BrowserContext, Page } from "playwright-core";
 
 const TOKEN = "correct-horse-battery-staple";
@@ -71,7 +72,7 @@ describeE2E("signing in", () => {
   /** A page signed in, in a context of its own, showing the app at `path`. */
   const signedIn = async (path = "/notes", width?: number) => {
     const page = await app.open(width, path);
-    await signIn(page, TOKEN);
+    await signIn(page, TEST_OWNER.password);
     await signInScreen(page).waitFor({ state: "detached" });
     return page;
   };
@@ -88,18 +89,19 @@ describeE2E("signing in", () => {
     await page.goto("/settings");
     await signInScreen(page).waitFor();
     await page.waitForTimeout(PAST_A_POLL);
-    expect(paths).toEqual([]);
+    expect(paths.filter((p) => p !== "/api/auth/status")).toEqual([]);
     expect(await page.getByRole("navigation").count()).toBe(0);
     expect(new URL(page.url()).pathname).toBe("/settings");
   });
 
-  test("the screen is a form a password manager reads, focused on the token", async () => {
+  test("the screen is a form a password manager reads, focused on the username", async () => {
     const page = await app.open();
-    const field = signInScreen(page).getByLabel("Access token");
-    expect(await field.getAttribute("autocomplete")).toBe("current-password");
-    expect(await field.getAttribute("type")).toBe("password");
-    expect(await signInScreen(page).locator("[autocomplete=username]").count()).toBe(1);
-    expect(await field.evaluate((el) => el === document.activeElement)).toBe(true);
+    const userField = signInScreen(page).getByLabel("Username");
+    const passField = signInScreen(page).getByLabel("Password");
+    expect(await passField.getAttribute("autocomplete")).toBe("current-password");
+    expect(await passField.getAttribute("type")).toBe("password");
+    expect(await userField.getAttribute("autocomplete")).toBe("username");
+    expect(await userField.evaluate((el) => el === document.activeElement)).toBe(true);
     expect(await page.getByRole("main").count()).toBe(1);
     expect(await page.title()).toBe("Sign in · Scratchpad");
   });
@@ -144,7 +146,6 @@ describeE2E("signing in", () => {
     await page.getByRole("navigation", { name: "Notes" }).first().waitFor();
     await eventually(() => expect(paths).toContain("/api/notes"));
     expect(paths).not.toContain("/api/sessions");
-    expect(paths).not.toContain("/api/session");
   });
 
   test("a browser with a session and no marker is asked to sign in, asking nothing", async () => {
@@ -152,7 +153,7 @@ describeE2E("signing in", () => {
     const signed = await fetch(new URL("/api/session", app.server.url), {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ token: TOKEN }),
+      body: JSON.stringify(TEST_OWNER),
     });
     const value = /pad_session=([^;]+)/.exec(signed.headers.getSetCookie().join())![1]!;
     await context.addCookies([{ name: "pad_session", value, url: app.server.url.href }]);
@@ -160,7 +161,7 @@ describeE2E("signing in", () => {
     const paths = asked(page);
     await page.goto("/notes");
     await signInScreen(page).waitFor();
-    expect(paths).toEqual([]);
+    expect(paths.filter((p) => p !== "/api/auth/status")).toEqual([]);
   });
 
   test("a revoked session switches to the screen and stops the polls", async () => {
@@ -169,7 +170,7 @@ describeE2E("signing in", () => {
     await signInScreen(page).waitFor();
     const paths = asked(page);
     await page.waitForTimeout(PAST_A_POLL);
-    expect(paths).toEqual([]);
+    expect(paths.filter((p) => p !== "/api/auth/status")).toEqual([]);
     // The marker is the app's to remove; the dead session's cookie, unreadable, stays.
     expect(await cookieNames(page.context())).toEqual(["pad_session"]);
   });
@@ -181,7 +182,7 @@ describeE2E("signing in", () => {
     const paths = asked(page);
     await page.reload();
     await signInScreen(page).waitFor();
-    expect(paths).toEqual([]);
+    expect(paths.filter((p) => p !== "/api/auth/status")).toEqual([]);
   });
 
   test("a shared page asks for nothing but what was shared", async () => {
@@ -204,7 +205,7 @@ describeE2E("signing in", () => {
     const page = await app.open();
     await signIn(page, "wrong");
     await signInScreen(page).getByRole("alert").waitFor();
-    await signIn(page, TOKEN);
+    await signIn(page, TEST_OWNER.password);
     await signInScreen(page).waitFor({ state: "detached" });
     await page.reload();
     await page.getByRole("navigation", { name: "Notes" }).first().waitFor();
@@ -246,7 +247,7 @@ describeE2E("signing in", () => {
     await signInScreen(page).waitFor();
     expect(page.url()).toBe(address);
     expect((await app.api.get(note.id)).title).toBe("Waiting");
-    await signIn(page, TOKEN);
+    await signIn(page, TEST_OWNER.password);
     await eventually(async () =>
       expect((await app.api.get(note.id)).title).toBe("Written offline"),
     );
@@ -270,7 +271,7 @@ describeE2E("signing in", () => {
     await field.fill("12");
     await revokeAll();
     await signInScreen(page).waitFor();
-    await signIn(page, TOKEN);
+    await signIn(page, TEST_OWNER.password);
     await eventually(async () =>
       expect((await app.api.get(note.id)).body).toContain('value = "12"'),
     );
@@ -337,7 +338,7 @@ describeE2E("signing in", () => {
     await revokeAll();
     await page.evaluate("window.seen.arm()");
     await signInScreen(page).waitFor();
-    await signIn(page, TOKEN);
+    await signIn(page, TEST_OWNER.password);
     await signInScreen(page).waitFor({ state: "detached" });
     await page.evaluate("window.seen.release()");
     await page.waitForTimeout(PAST_A_POLL);
@@ -350,7 +351,7 @@ describeE2E("signing in", () => {
     const stale = await context.newPage();
     await stale.goto("/notes");
     await signInScreen(stale).waitFor();
-    await signIn(stale, TOKEN);
+    await signIn(stale, TEST_OWNER.password);
     await signInScreen(stale).waitFor({ state: "detached" });
     // One list of notes is refused and heard of only when released; nothing else leaves this tab
     // meanwhile, so it doesn't learn the session ended.
@@ -384,7 +385,7 @@ describeE2E("signing in", () => {
     const other = await context.newPage();
     await other.goto("/notes");
     await signInScreen(other).waitFor();
-    await signIn(other, TOKEN);
+    await signIn(other, TEST_OWNER.password);
     await signInScreen(other).waitFor({ state: "detached" });
     await stale.evaluate("window.seen.release()");
     await stale.waitForTimeout(PAST_A_POLL);
@@ -409,7 +410,7 @@ describeE2E("signing in", () => {
         return real(input, init);
       }) as typeof fetch;
     });
-    await signIn(page, TOKEN);
+    await signIn(page, TEST_OWNER.password);
     await signInScreen(page).waitFor({ state: "detached" });
     await page
       .getByRole("navigation", { name: "Notes" })
@@ -430,7 +431,7 @@ describeE2E("signing in", () => {
     await revokeAll();
     await signInScreen(page).waitFor();
     await page.goBack();
-    await signIn(page, TOKEN);
+    await signIn(page, TEST_OWNER.password);
     await page.getByRole("button", { name: "Left behind", exact: true }).waitFor();
     await settled(page);
     expect(new URL(page.url()).pathname).toBe("/notes");
@@ -440,7 +441,7 @@ describeE2E("signing in", () => {
   test("an address opened signed out is the one loaded on signing in", async () => {
     const note = await app.api.create({ title: "Linked to" });
     const page = await app.open(1280, `/notes?note=${note.id}`);
-    await signIn(page, TOKEN);
+    await signIn(page, TEST_OWNER.password);
     const title = page.getByRole("textbox", { name: "Title" });
     await eventually(async () => expect(await title.inputValue()).toBe("Linked to"));
     expect(new URL(page.url()).pathname).toBe(`/notes/${note.id}`);
@@ -455,10 +456,10 @@ describeE2E("signing in", () => {
     const other = await context.newPage();
     await other.goto("/notes");
     await signInScreen(other).waitFor();
-    expect(paths).toEqual([]);
-    await signIn(other, TOKEN);
+    expect(paths.filter((p) => p !== "/api/auth/status")).toEqual([]);
+    await signIn(other, TEST_OWNER.password);
     await waiting.getByRole("heading", { level: 1, name: "Trash" }).waitFor();
-    expect(paths).not.toContain("/api/session");
+    expect(paths).not.toContain("/api/sessions");
     expect(new URL(waiting.url()).pathname).toBe("/trash");
   });
 });

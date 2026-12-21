@@ -15,10 +15,37 @@ import * as Redacted from "effect/Redacted";
 import * as TestClock from "effect/testing/TestClock";
 
 import { mcpRoutes } from "@/mcp/http";
+import { hashPassword } from "@/server/auth";
 import type { Bucket } from "@/server/backups";
 import { serverLayer } from "@/server/serve";
 import { Store } from "@/server/storage/store";
 import { DEFAULT_OWNER_ID } from "@/server/storage/users";
+
+export const TEST_OWNER = { username: "owner", password: "correct-horse-battery" } as const;
+
+let cachedOwnerHash: Promise<string> | undefined;
+export const ensureTestOwner = async (server: TestServer) => {
+  const needs = await server.run(Effect.flatMap(Store, (s) => s.needsSetup));
+  if (!needs) return;
+  cachedOwnerHash ??= hashPassword(TEST_OWNER.password);
+  const passwordHash = await cachedOwnerHash;
+  await server.run(
+    Effect.flatMap(Store, (s) => s.setupOwner({ username: TEST_OWNER.username, passwordHash })),
+  );
+};
+
+export const ownerSessionCookies = async (
+  server: TestServer,
+  headers: Record<string, string> = {},
+) => {
+  await ensureTestOwner(server);
+  const res = await fetch(new URL("/api/session", server.url), {
+    method: "POST",
+    headers: { "content-type": "application/json", ...headers },
+    body: JSON.stringify(TEST_OWNER),
+  });
+  return res;
+};
 
 /** The initial owner's scoped store, for tests exercising storage directly. */
 export const ownerStore = Effect.map(Store, (s) => s.forUser(DEFAULT_OWNER_ID));
@@ -151,6 +178,7 @@ export async function testStore(start = "2026-09-29T10:00:00.000Z") {
  */
 export async function testServer({
   token,
+  setupToken,
   development,
   prebuilt,
   maxImportBytes,
@@ -162,6 +190,7 @@ export async function testServer({
 }: {
   db?: string | undefined;
   token?: string | undefined;
+  setupToken?: string | undefined;
   development?: boolean | undefined;
   prebuilt?: string | undefined;
   maxImportBytes?: number | undefined;
@@ -182,6 +211,7 @@ export async function testServer({
   const runtime = ManagedRuntime.make(
     serverLayer({
       token: token === undefined ? undefined : Redacted.make(token),
+      setupToken: setupToken === undefined ? undefined : Redacted.make(setupToken),
       development,
       prebuilt,
       maxImportBytes,

@@ -4,6 +4,7 @@ import { expect } from "bun:test";
 
 import { failedNotice as notice, signIn, signInScreen } from "@test/e2e/steps";
 import { describeE2E, eventually, failing, test, useApp } from "@test/e2e/support";
+import { TEST_OWNER } from "@test/support";
 import type { Page } from "playwright-core";
 
 const TOKEN = "correct-horse-battery-staple";
@@ -177,7 +178,7 @@ describeE2E("failed reads with a token", () => {
     const context = await app.context();
     const page = await context.newPage();
     await page.goto("/");
-    await signIn(page, TOKEN);
+    await signIn(page, TEST_OWNER.password);
     await signInScreen(page).waitFor({ state: "detached" });
     await failing(context);
     await page.goto("/settings");
@@ -191,7 +192,7 @@ describeE2E("failed reads with a token", () => {
     const context = await app.context();
     const page = await context.newPage();
     await page.goto("/");
-    await signIn(page, TOKEN);
+    await signIn(page, TEST_OWNER.password);
     await signInScreen(page).waitFor({ state: "detached" });
     await context.route("**/api/notes*", (route) =>
       route.fulfill({ status: 401, json: { error: "unauthorized", message: "no" } }),

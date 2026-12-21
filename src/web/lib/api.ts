@@ -124,8 +124,6 @@ async function req<T>(
 export { params };
 
 export const api = {
-  /** Trades the token for a session cookie, which the page can't read. */
-  signIn: (token: string) => req<void>("POST", "/api/session", { token }),
   signOut: async () => {
     await req<void>("DELETE", "/api/session");
     gate.signedOut();

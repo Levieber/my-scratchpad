@@ -8,6 +8,7 @@ export const PAGES = {
   agents: "/agents",
   shared: "/shared",
   trash: "/trash",
+  users: "/users",
   settings: "/settings",
 } as const;
 
@@ -57,7 +58,15 @@ export const isAppAddress = (pathname: string) =>
   isOAuthPage(pathname) ||
   Object.values(PAGES).includes((pathname.replace(/\/+$/, "") || "/") as (typeof PAGES)[Page]) ||
   noteIdOf(pathname) !== null ||
-  shareTokenOf(pathname) !== null;
+  shareTokenOf(pathname) !== null ||
+  inviteTokenOf(pathname) !== null;
+
+/** An invite link's page, opened by someone without an account yet: standalone like a share page. */
+export const INVITE_PAGE = "/invite/:token";
+
+export function inviteTokenOf(pathname: string): string | null {
+  return /^\/invite\/([^/]+)\/?$/.exec(pathname)?.[1] ?? null;
+}
 
 /**
  * A shared note's page, for anyone holding the link: not one of the app's pages, since it shows

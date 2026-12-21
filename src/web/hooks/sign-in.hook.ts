@@ -1,8 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { followAddress } from "@/web/hooks/address.hook";
+import { api } from "@/web/lib/api";
 import { queryClient } from "@/web/lib/queries";
-import { session, signIn, type SignInFailure } from "@/web/lib/session";
+import { session, setupOwner, signIn, type SignInFailure } from "@/web/lib/session";
 import { gate } from "@/web/lib/session-gate";
 import { announceSignIn, onSignInElsewhere } from "@/web/lib/tab-signals";
 
@@ -17,17 +18,49 @@ function resume() {
 }
 
 /**
- * Signing in from the sign-in screen, which also leaves it once another tab signs in. Answers why
- * it couldn't, worded for the person, or null.
+ * Signing in or completing first-run setup from the sign-in screen, which also leaves it once
+ * another tab signs in.
  */
 export function useSignIn() {
+  const [needsSetup, setNeedsSetup] = useState(false);
+
   useEffect(() => onSignInElsewhere(resume), []);
 
-  return async (token: string): Promise<SignInFailure | null> => {
-    const failed = await signIn(token);
-    if (failed !== null) return failed;
-    announceSignIn();
-    resume();
-    return null;
+  useEffect(() => {
+    let active = true;
+    void api
+      .authStatus()
+      .then((status) => {
+        if (active) setNeedsSetup(status.needs_setup);
+      })
+      .catch(() => {
+        // Leave normal sign-in visible when offline or unreachable.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return {
+    needsSetup,
+    signIn: async (username: string, password: string): Promise<SignInFailure | null> => {
+      const failed = await signIn(username, password);
+      if (failed !== null) return failed;
+      announceSignIn();
+      resume();
+      return null;
+    },
+    setup: async (input: {
+      setup_token: string;
+      username: string;
+      password: string;
+      name?: string;
+    }): Promise<SignInFailure | null> => {
+      const failed = await setupOwner(input);
+      if (failed !== null) return failed;
+      announceSignIn();
+      resume();
+      return null;
+    },
   };
 }

@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { testServer, testStore, type TestServer } from "@test/support";
+import { ensureTestOwner, TEST_OWNER, testServer, testStore, type TestServer } from "@test/support";
 import * as Effect from "effect/Effect";
 
 import { Store } from "@/server/storage/store";
@@ -15,6 +15,7 @@ let server: TestServer;
 
 beforeAll(async () => {
   server = await testServer({ token: TOKEN });
+  await ensureTestOwner(server);
 });
 afterAll(() => server.stop());
 
@@ -28,7 +29,7 @@ const call = (path: string, { method = "GET", body, headers = {} }: Init = {}) =
   });
 
 const signIn = async (headers: Record<string, string> = {}) => {
-  const res = await call("/api/session", { method: "POST", body: { token: TOKEN }, headers });
+  const res = await call("/api/session", { method: "POST", body: TEST_OWNER, headers });
   expect(res.status).toBe(204);
   return res.headers.getSetCookie()[0]!.split(";")[0]!;
 };
@@ -44,7 +45,7 @@ const errorOf = async (res: Response) => [res.status, (await res.json()).error];
 
 describe("POST /api/session", () => {
   test("sets an HttpOnly, SameSite=Strict cookie, not Secure on loopback", async () => {
-    const res = await call("/api/session", { method: "POST", body: { token: TOKEN } });
+    const res = await call("/api/session", { method: "POST", body: TEST_OWNER });
     expect(res.status).toBe(204);
     const [cookie] = res.headers.getSetCookie();
     expect(cookie).toStartWith("pad_session=");
@@ -59,7 +60,7 @@ describe("POST /api/session", () => {
   test("is Secure for a page served over https", async () => {
     const res = await call("/api/session", {
       method: "POST",
-      body: { token: TOKEN },
+      body: TEST_OWNER,
       headers: { origin: `https://${server.url.host}` },
     });
     expect(res.headers.getSetCookie()[0]).toContain("Secure");
@@ -67,29 +68,34 @@ describe("POST /api/session", () => {
 
   test("is Secure on a request naming no Origin when the public URL is https", async () => {
     const behind = await testServer({ token: TOKEN, publicUrl: "https://pad.example.com" });
+    await ensureTestOwner(behind);
     const res = await fetch(new URL("/api/session", behind.url), {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ token: TOKEN }),
+      body: JSON.stringify(TEST_OWNER),
     });
     expect(res.headers.getSetCookie()[0]).toContain("Secure");
     await behind.stop();
   });
 
-  test("reads no more than a token needs from someone not yet known", async () => {
-    const body = { token: TOKEN, padding: "x".repeat(20_000) };
+  test("reads no more than credentials need from someone not yet known", async () => {
+    const body = { ...TEST_OWNER, padding: "x".repeat(20_000) };
     const res = await call("/api/session", { method: "POST", body });
     expect(await errorOf(res)).toEqual([400, "invalidJson"]);
   });
 
-  test("refuses a wrong token, a missing one, and another site's page", async () => {
+  test("refuses a wrong password, missing fields, legacy token body, and another site's page", async () => {
     const post = (body: unknown, headers?: Record<string, string>) =>
       call("/api/session", { method: "POST", body, ...(headers && { headers }) });
-    expect(await errorOf(await post({ token: "wrong" }))).toEqual([401, "unauthorized"]);
-    expect(await errorOf(await post({}))).toEqual([400, "invalidBody"]);
-    expect(await errorOf(await post({ token: TOKEN }, { origin: "https://evil.example" }))).toEqual(
-      [403, "forbidden"],
+    expect(await errorOf(await post({ username: TEST_OWNER.username, password: "wrong" }))).toEqual(
+      [401, "unauthorized"],
     );
+    expect(await errorOf(await post({ token: TOKEN }))).toEqual([400, "invalidBody"]);
+    expect(await errorOf(await post({}))).toEqual([400, "invalidBody"]);
+    expect(await errorOf(await post(TEST_OWNER, { origin: "https://evil.example" }))).toEqual([
+      403,
+      "forbidden",
+    ]);
   });
 });
 
@@ -202,9 +208,11 @@ describe("a session", () => {
     const dir = mkdtempSync(join(tmpdir(), "pad-sessions-"));
     const db = join(dir, "pad.db");
     const before = await testServer({ token: TOKEN, db });
+    await ensureTestOwner(before);
     const res = await fetch(new URL("/api/session", before.url), {
       method: "POST",
-      body: JSON.stringify({ token: TOKEN }),
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(TEST_OWNER),
     });
     const cookie = res.headers.getSetCookie()[0]!.split(";")[0]!;
     await before.stop();
@@ -242,7 +250,11 @@ describe("a server without PAD_TOKEN", () => {
   test("has nothing to sign in to", async () => {
     const open = await testServer();
     const at = (path: string, init?: RequestInit) => fetch(new URL(path, open.url), init);
-    const res = await at("/api/session", { method: "POST", body: '{"token":"x"}' });
+    const res = await at("/api/session", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(TEST_OWNER),
+    });
     expect([res.status, res.headers.getSetCookie()]).toEqual([204, []]);
     expect(await (await at("/api/sessions")).json()).toEqual([]);
     await open.stop();

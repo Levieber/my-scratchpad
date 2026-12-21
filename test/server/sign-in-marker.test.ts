@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { testServer, type TestServer } from "@test/support";
+import { ownerSessionCookies, testServer, type TestServer } from "@test/support";
 
 const TOKEN = "s3cret-token-for-tests";
 
@@ -30,11 +30,7 @@ const at = (s: TestServer, path: string, init: RequestInit = {}) =>
   fetch(new URL(path, s.url), init);
 
 const signIn = async () => {
-  const res = await at(server, "/api/session", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ token: TOKEN }),
-  });
+  const res = await ownerSessionCookies(server);
   const cookies = res.headers.getSetCookie();
   return { cookies, session: cookies.find((c) => c.startsWith("pad_session="))!.split(";")[0]! };
 };

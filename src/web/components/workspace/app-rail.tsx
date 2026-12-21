@@ -7,6 +7,7 @@ import {
   PlusIcon,
   SettingsIcon,
   Trash2Icon,
+  UsersIcon,
 } from "lucide-react";
 
 import { PAGES } from "@/shared/pages";
@@ -24,6 +25,7 @@ import { useUnreviewedCount } from "@/web/hooks/agents.hook";
 import { useOnline } from "@/web/hooks/online.hook";
 import { go, usePage } from "@/web/hooks/route.hook";
 import { useSearch } from "@/web/hooks/search.hook";
+import { useSessionUser } from "@/web/hooks/session-user.hook";
 import { useShareCount } from "@/web/hooks/shares.hook";
 import { startNote } from "@/web/hooks/show-notes.hook";
 import { useExport, useImportLimits } from "@/web/hooks/transfer.hook";
@@ -98,6 +100,7 @@ function Utilities() {
   const unreviewed = useUnreviewedCount();
   const shareCount = useShareCount();
   const trashCount = useTrashCount();
+  const { canReadUsers, canManageInvites } = useSessionUser();
   return (
     <>
       <RailItem
@@ -127,6 +130,16 @@ function Utilities() {
       >
         {t.shell.trash}
       </RailItem>
+      {(canReadUsers || canManageInvites) && (
+        <RailItem
+          href={PAGES.users}
+          icon={<UsersIcon />}
+          current={page === "users"}
+          onNavigate={() => go("users")}
+        >
+          {t.users.title}
+        </RailItem>
+      )}
       <RailItem
         href={PAGES.settings}
         icon={<SettingsIcon />}

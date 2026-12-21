@@ -7,7 +7,7 @@ import {
 } from "@modelcontextprotocol/sdk/client/auth.js";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { type TestServer, testServer, unreachable } from "@test/support";
+import { ownerSessionCookies, type TestServer, testServer, unreachable } from "@test/support";
 
 import { MCP_SCOPES } from "@/mcp/resource";
 
@@ -31,11 +31,7 @@ afterAll(() => api.stop());
 
 /** The person's session at a server, as the PWA holds it. */
 const signIn = async (server = api) => {
-  const session = await fetch(new URL("/api/session", server.url), {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ token: TOKEN }),
-  });
+  const session = await ownerSessionCookies(server);
   return session.headers.getSetCookie()[0]!.split(";")[0]!;
 };
 
