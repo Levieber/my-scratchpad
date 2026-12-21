@@ -1,0 +1,9 @@
+{
+  "sortImports": true,
+  "ignorePatterns": [
+    "repos/**",
+    "CHANGELOG.md",
+    ".release-please-manifest.json",
+    "integrations/apps/raycast/raycast-env.d.ts"
+  ]
+}

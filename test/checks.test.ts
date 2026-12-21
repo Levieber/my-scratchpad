@@ -15,6 +15,6 @@ test("lint:fix runs one tool at a time, all of them, the formatter last", async 
 });
 
 test("the linter checks the types too: nothing else would", async () => {
-  const { default: config } = await import(join(ROOT, "oxlint.config.ts"));
-  expect(config.options).toMatchObject({ typeAware: true, typeCheck: true });
+  const config = await Bun.file(join(ROOT, ".oxlintrc.json")).json();
+  expect(config.options).toMatchObject({ typeAware: true, typeCheck: true, maxWarnings: 0 });
 });

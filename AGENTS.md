@@ -14,7 +14,7 @@ bun run test:e2e     # browser e2e tests in parallel with shared PWA build & Chr
                      # files (`bun test test/e2e/<file>`): CI runs the whole suite
 bun run test:changed # only tests affected by git changes (fast check between edits)
 bun test <file>      # single test file directly (self-contained, no wrapper needed)
-bun run lint         # oxlint (rules and types) + oxfmt + knip   (bun run lint:fix to fix)
+bun run lint         # bun lint (rules and types) + bun fmt + knip   (bun run lint:fix to fix)
 bun run lint:iac     # .infra/, the Dockerfile and shell scripts      (tools from mise.toml)
 bun run lint:actions # the GitHub workflows: actionlint + zizmor      (tools from mise.toml)
 bun run pad <args>   # the CLI from source against `bun run dev`, in a home of its own (.dev-home/); --built first: compiled

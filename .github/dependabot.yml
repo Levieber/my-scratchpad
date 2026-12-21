@@ -46,11 +46,6 @@ updates:
         patterns:
           - tailwindcss
           - "@tailwindcss/*"
-      # oxlint's type-aware rules and type check run through tsrs, which it detects at runtime.
-      oxlint:
-        patterns:
-          - oxlint
-          - tsrs
 
   # The unified Alchemy IaC stack (Railway + Cloudflare), with its own lockfile.
   - package-ecosystem: bun
