@@ -34,7 +34,7 @@ declare namespace Preferences {
   /** Tag - The tag to show when Show is Tagged, without the # */
   "tag"?: string,
   /** Notes - How many notes the widget shows */
-  "count": "3" | "6" | "9" | "12"
+  "count": "1" | "3" | "6" | "9" | "12"
 }
   }
 }
