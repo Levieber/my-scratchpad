@@ -69,11 +69,12 @@ export const web = (outdir: string, build = buildInfo()) =>
   }) satisfies BuildConfig;
 
 /**
- * One executable with bytecode, the PWA it serves bundled in. Bundled and minified, the server
- * holds ~10 MB less than it does running from source (docs/deployment.md), and starts in ~40 ms.
- * `split` chunks the PWA, at the cost of the server's own code being chunked too (a larger file,
- * not more memory); `pad` stays one piece, since it starts on every command. `dotenv` has it read
- * a .env in the folder it starts in: for a server, whose folder is its own.
+ * One executable with the PWA it serves bundled in. `trim` drops unused runtime subsystems and
+ * `aot` compiles application code ahead of time (incompatible with `bytecode`), cutting binary size
+ * ~42–52%, startup ~55%, and idle RSS ~25% (docs/deployment.md). `split` chunks the PWA, at the
+ * cost of the server's own code being chunked too (a larger file, not more memory); `pad` stays
+ * one piece, since it starts on every command. `dotenv` has it read a .env in the folder it starts
+ * in: for a server, whose folder is its own.
  */
 export const executable = (
   entry: string,
@@ -84,11 +85,14 @@ export const executable = (
     entrypoints: [entry],
     // The folder it is started in is somebody's project: a bunfig.toml there would have its
     // `preload` run inside this program, and print on the stdout `pad mcp` speaks the protocol on.
-    compile: { outfile, autoloadBunfig: false, autoloadDotenv: dotenv },
+    // `trim` + `aot` require bytecode: false.
+    compile: { outfile, autoloadBunfig: false, autoloadDotenv: dotenv, trim: true, aot: true },
+    // Optional peer deps inside sigstore's transitive tree (debug, proxy-agent-negotiate); left
+    // external so AOT emits no unresolved-module warnings for packages that are never installed.
+    external: ["supports-color", "kerberos"],
     minify: true,
-    bytecode: true,
     format: "esm",
     splitting: split,
     plugins: [tailwind],
-    define: production(build),
+    define: { ...production(build), PAD_COMPILED: "true" },
   }) satisfies BuildConfig;

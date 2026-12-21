@@ -14,11 +14,15 @@ export type Build = {
 export type Health = { ok: boolean; version?: string };
 
 declare const PAD_BUILD: Build | undefined;
+declare const PAD_COMPILED: boolean | undefined;
 
 export const BUILD: Build =
   typeof PAD_BUILD === "undefined"
     ? { commit: "dev", built_at: null, bun: null, repo: null }
     : PAD_BUILD;
+
+/** True in standalone executables (scripts/builds.ts); false when running from source. */
+export const COMPILED: boolean = typeof PAD_COMPILED !== "undefined" && PAD_COMPILED;
 
 const COMMIT = /^[0-9a-f]{7,40}$/;
 

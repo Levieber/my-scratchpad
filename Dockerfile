@@ -1,5 +1,5 @@
 # The servers as an image: compiled when the image is built, so a container starts the executable
-# itself (~40 ms) and holds only it. The build stage has Bun, the dependencies and the source; the
+# itself (~60 ms) and holds only it. The build stage has Bun, the dependencies and the source; the
 # image that runs has two executables, each with Bun's runtime and the PWA inside
 # (scripts/builds.ts), and nothing else: pad-server is the API alone, pad-services the API and the
 # MCP server over HTTP in one process, which pays for one runtime instead of two

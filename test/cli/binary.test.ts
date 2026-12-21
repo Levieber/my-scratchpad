@@ -23,8 +23,8 @@ import { shortCommit } from "@/shared/build";
 import type { Note } from "@/shared/domain";
 import { VERSION } from "@/shared/version";
 
-// `pad` as a release ships it: one executable with bytecode. What only breaks once
-// compiled (files read from disk, lazy imports, bytecode) breaks here.
+// `pad` as a release ships it: one trimmed AOT executable. What only breaks once
+// compiled (files read from disk, lazy imports, AOT) breaks here.
 const dir = mkdtempSync(join(tmpdir(), "pad-binary-"));
 const pad = join(dir, "pad");
 let server: TestServer;

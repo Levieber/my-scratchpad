@@ -3,7 +3,7 @@
 // bunfig's [serve.static] plugins, and without the Tailwind plugin (tailwind.ts) the PWA's CSS doesn't compile.
 // What each one bundles is in builds.ts.
 //
-//   bun scripts/build.ts pad [--outfile=path]      `pad`, one executable with bytecode (dist/pad)
+//   bun scripts/build.ts pad [--outfile=path]      `pad`, one trimmed AOT executable (dist/pad)
 //   bun scripts/build.ts server [--outfile=path]   the server alone, the same way (dist/pad-server)
 //   bun scripts/build.ts services [--outfile=path] the API with the remote MCP server on its origin, one process (dist/pad-services)
 //   bun scripts/build.ts web                       the PWA alone (dist/web), which the server serves in production
