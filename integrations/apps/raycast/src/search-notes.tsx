@@ -58,12 +58,19 @@ export function NotesList({
   } = usePromise(listNotes, [search], {
     failureToastOptions: { title: "Could not list notes" },
   });
-  const reload = () => void revalidate();
-  const { data: focused, isLoading: isLoadingFocused } = usePromise(
-    async (id: string | undefined) => (id ? getNote(id) : undefined),
-    [focusNoteId],
-    { failureToastOptions: { title: "Could not open the note" } },
-  );
+  const {
+    data: focused,
+    isLoading: isLoadingFocused,
+    revalidate: revalidateFocused,
+  } = usePromise(async (id: string | undefined) => (id ? getNote(id) : undefined), [focusNoteId], {
+    failureToastOptions: { title: "Could not open the note" },
+  });
+  // The focused note comes from its own fetch: a note past the list's first page is shown from it,
+  // so it reloads too, or an edit would send a version that is no longer the note's.
+  const reload = () => {
+    void revalidate();
+    if (focusNoteId) void revalidateFocused();
+  };
   // Deleting it drops it from the top too: it comes from its own fetch, which the delete doesn't touch.
   const [focusDismissed, setFocusDismissed] = useState(false);
   // The listed copy is the fresher one after an edit, since the list is what reloads.
@@ -116,8 +123,13 @@ export function NotesList({
         onAction: () =>
           void restoreNote(note.id)
             .then(() => showToast({ style: Toast.Style.Success, title: "Note restored" }))
-            .then(reload, (e: unknown) =>
-              showToast({ style: Toast.Style.Failure, ...describeError(e) }),
+            .then(
+              () => {
+                // Restored, it is the note the widget opened again: back at the top.
+                if (wasFocused) setFocusDismissed(false);
+                reload();
+              },
+              (e: unknown) => showToast({ style: Toast.Style.Failure, ...describeError(e) }),
             ),
       };
     } catch (e) {

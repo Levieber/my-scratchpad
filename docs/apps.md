@@ -21,15 +21,15 @@ An app takes types (`src/shared/domain.ts`), error codes, versions and sign-in f
 
 ## Raycast
 
-Search, write and edit notes from Raycast, on macOS and Windows.
+Search, write and edit notes from Raycast, on macOS and Windows. It is listed in Raycast as **Scratchy**, its widget too.
 
-| Command                       | What it does                                                                                                                                                                                                           |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Search Notes**              | Search as you type, in the server's query syntax, with a preview. Open a note in the browser, edit or rename it (offering to update `[[links]]`), pin it, copy it or its share link, delete it with undo, or sign out. |
-| **Create Note**               | A note with a title, a Markdown body and tags.                                                                                                                                                                         |
-| **Saved Searches**            | The saved views, each opening its search.                                                                                                                                                                              |
-| **Quick Add**                 | A note from one line typed in Raycast's search bar.                                                                                                                                                                    |
-| **Scratchpad Notes** (widget) | The latest, pinned or tagged notes, each with a preview.                                                                                                                                                               |
+| Command               | What it does                                                                                                                                                                                                           |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Search Notes**      | Search as you type, in the server's query syntax, with a preview. Open a note in the browser, edit or rename it (offering to update `[[links]]`), pin it, copy it or its share link, delete it with undo, or sign out. |
+| **Create Note**       | A note with a title, a Markdown body and tags.                                                                                                                                                                         |
+| **Saved Searches**    | The saved views, each opening its search.                                                                                                                                                                              |
+| **Quick Add**         | A note from one line typed in Raycast's search bar.                                                                                                                                                                    |
+| **Scratchy** (widget) | The latest, pinned or tagged notes, each with a preview.                                                                                                                                                               |
 
 It asks for `notes:read:self`, `notes:write:self`, `notes:delete:self`, `trash:restore:self` (a delete's undo), `views:read:self` and `shares:write:self`. It signs in through Raycast's OAuth overlay, which sends the person back to `raycast://oauth?package_name=Extension`; the tokens stay in Raycast's encrypted storage, shared by the commands and the widget. The widget can't show the consent screen, so signed out it offers to sign in from Search Notes.
 

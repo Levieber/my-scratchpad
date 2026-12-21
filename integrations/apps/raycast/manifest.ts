@@ -41,7 +41,7 @@ export const manifest = {
   widgets: [
     {
       name: "notes",
-      title: "Scratchpad Notes",
+      title: "Scratchy",
       description: "Your latest, pinned or tagged notes, each with a preview.",
       interval: "15m",
       preferences: [

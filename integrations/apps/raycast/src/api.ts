@@ -28,9 +28,9 @@ const url = serverUrl(getPreferenceValues<Preferences>().url);
 
 const oauth = new OAuth.PKCEClient({
   redirectMethod: OAuth.RedirectMethod.App,
-  providerName: "Scratchpad",
+  providerName: "Scratchy",
   providerIcon: "extension-icon.png",
-  providerId: "scratchpad",
+  providerId: "scratchy",
   description: `Connect Raycast to ${url}. If the server says the address isn't trusted, add ${REDIRECT_URI} under Account & access › Connected apps › Trusted redirect URIs, then connect again.`,
 });
 

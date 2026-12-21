@@ -216,7 +216,7 @@ describe("with every scope it asks for, every command works", () => {
 
     expect(Array.isArray(await api.listViews())).toBe(true);
     expect((await api.listTags()).map((t) => t.tag)).toContain("raycast");
-    expect(api.noteUrl(renamed.id)).toBe(`${url}/notes?note=${renamed.id}`);
+    expect(api.noteUrl(renamed.id)).toBe(`${url}/notes/${renamed.id}`);
   });
 
   test("a write sends the version it read: one made since is refused, not overwritten", async () => {

@@ -5,6 +5,11 @@ import { createNote, describeError } from "./api";
 // Raycast arguments are a single line: the whole text becomes the title, as a quick capture.
 export default async function Command(props: LaunchProps<{ arguments: Arguments.QuickAdd }>) {
   const text = props.arguments.text.trim();
+  // The server refuses an empty note (emptyNote): say so before asking it.
+  if (!text) {
+    await showToast({ style: Toast.Style.Failure, title: "Enter the note's text" });
+    return;
+  }
   try {
     const note = await createNote({ title: text });
     await showHUD(`Note created: ${note.title}`);

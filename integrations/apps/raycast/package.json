@@ -1,6 +1,6 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
-  "name": "scratchpad",
+  "name": "scratchy",
   "private": true,
   "description": "Search, write and edit your scratchpad's notes from Raycast.",
   "categories": [
@@ -71,11 +71,11 @@
       "default": "http://127.0.0.1:7777"
     }
   ],
-  "title": "Scratchpad",
+  "title": "Scratchy",
   "widgets": [
     {
       "name": "notes",
-      "title": "Scratchpad Notes",
+      "title": "Scratchy",
       "description": "Your latest, pinned or tagged notes, each with a preview.",
       "interval": "15m",
       "preferences": [

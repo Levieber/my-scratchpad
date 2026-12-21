@@ -4,6 +4,7 @@ import { renewHeld, revoke, type SignInStore } from "@/client/oauth";
 import type { ListedNote, Note, NoteInput, Share, ShareResult, Tag, View } from "@/shared/domain";
 import { readError } from "@/shared/errors";
 import type { StoredOAuth } from "@/shared/oauth";
+import { notePath } from "@/shared/pages";
 import type { Scope } from "@/shared/scopes";
 import { ifMatchHeader } from "@/shared/versions";
 
@@ -63,10 +64,16 @@ export function connect(url: string, auth: Auth) {
     }));
 
   // One sign-in at a time: requests made together (a command's first ones) wait on the same one,
-  // since Raycast shows one consent overlay at a time and a second would cancel the first.
+  // since Raycast shows one consent overlay at a time and a second would cancel the first. What is
+  // kept is checked inside it too, so no request clears a sign-in another has just made. `held` is
+  // the refresh token of a sign-in the server ended (signed out elsewhere, revoked, or the app
+  // forgotten); none when there was no sign-in at all.
   let signingIn: Promise<StoredOAuth> | undefined;
-  const signIn = () =>
+  const signIn = (held?: string) =>
     (signingIn ??= (async () => {
+      const kept = await auth.read();
+      if (kept && kept.refresh_token !== held) return kept;
+      if (kept) await auth.clear();
       const fresh = await auth.signIn();
       await auth.write(fresh);
       return fresh;
@@ -74,21 +81,11 @@ export function connect(url: string, auth: Auth) {
       signingIn = undefined;
     }));
 
-  // Ended (signed out elsewhere, revoked, or the server forgot the app): only a new sign-in helps,
-  // unless another request already made one, which `held` then isn't part of.
-  const ended = async (held: string) => {
-    if (signingIn) return signingIn;
-    const kept = await auth.read();
-    if (kept && kept.refresh_token !== held) return kept;
-    await auth.clear();
-    return signIn();
-  };
-
   const tokens = async () => {
     const kept = await auth.read();
     if (!kept) return signIn();
     if (kept.expires_at - EARLY_MS > Date.now()) return kept;
-    return (await renew(kept.refresh_token)) ?? ended(kept.refresh_token);
+    return (await renew(kept.refresh_token)) ?? signIn(kept.refresh_token);
   };
 
   const send = async (path: string, init: RequestInit, held: StoredOAuth) => {
@@ -111,7 +108,7 @@ export function connect(url: string, auth: Auth) {
       res = await send(
         path,
         init,
-        (await renew(held.refresh_token)) ?? (await ended(held.refresh_token)),
+        (await renew(held.refresh_token)) ?? (await signIn(held.refresh_token)),
       );
     if (!res.ok) {
       const { code, message } = readError(await res.json().catch(() => null));
@@ -137,7 +134,7 @@ const at = (id: string) => `/api/notes/${encodeURIComponent(id)}`;
 /** Every call the commands and the widget make. Writes send the version read, in If-Match. */
 export function createApi({ url, request }: Pick<Connection, "url" | "request">) {
   return {
-    noteUrl: (id: string) => `${url}/notes?note=${encodeURIComponent(id)}`,
+    noteUrl: (id: string) => `${url}${notePath(id)}`,
     viewUrl: (view: View) => `${url}/notes?view=${encodeURIComponent(view.name)}`,
 
     listNotes: (q: string, limit = 100) => {
