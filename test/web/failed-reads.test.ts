@@ -60,8 +60,8 @@ function webFiles(dir: string): string[] {
 
 /**
  * Flags `useQuery({ ... })` / `queryOptions({ ... })` blocks that pass `skipToken` alongside a
- * sentinel fallback (`?? ""`, `?? -1`, `?? 0`, etc.) or a bare static `keys.<name>` key, either
- * of which can share a `Query` object with an active observer and throw `Missing queryFn`.
+ * sentinel fallback (`?? ""`, `?? -1`, `?? 0`, etc.), a bare static `keys.<name>` key, or a key
+ * function classified as `null` in `KEY_CASES`.
  */
 function findUnsafeSkipTokens(source: string): string[] {
   const problems: string[] = [];
@@ -97,6 +97,14 @@ function findUnsafeSkipTokens(source: string): string[] {
       problems.push(`sentinel fallback in queryKey with skipToken: ${keyExpr}`);
     } else if (/^keys\.\w+$/.test(keyExpr)) {
       problems.push(`bare static queryKey with skipToken (use enabled instead): ${keyExpr}`);
+    } else {
+      const fnMatch = /^keys\.(\w+)\(/.exec(keyExpr);
+      const name = fnMatch?.[1];
+      if (name && Object.hasOwn(KEY_CASES, name) && KEY_CASES[name as KeyFnName] === null) {
+        problems.push(
+          `keys.${name} is marked null in KEY_CASES but used with skipToken; add a [skipped, active] pair`,
+        );
+      }
     }
   }
   return problems;
@@ -186,7 +194,12 @@ describe("skipToken query key isolation", () => {
     ).toHaveLength(1);
     expect(
       findUnsafeSkipTokens(
-        `useQuery({ queryKey: keys.foo(x), queryFn: x === null ? skipToken : f })`,
+        `useQuery({ queryKey: keys.revisions(id), queryFn: id ? f : skipToken })`,
+      ),
+    ).toHaveLength(1);
+    expect(
+      findUnsafeSkipTokens(
+        `useQuery({ queryKey: keys.count(q), queryFn: q === null ? skipToken : f })`,
       ),
     ).toEqual([]);
     expect(
