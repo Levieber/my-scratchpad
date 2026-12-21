@@ -6,4 +6,5 @@ coverage
 .env*
 .worktrees/
 .claude/worktrees/
+.alchemy/
 !.env.example
