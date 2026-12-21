@@ -12,13 +12,13 @@ import * as Schedule from "effect/Schedule";
 
 import { ServerConfig } from "@/config/server";
 import { Store } from "@/server/storage/store";
+import { COMPILED } from "@/shared/build";
 
 import { mintOpaqueToken } from "./auth";
 import { backupLoop, type Bucket, s3Bucket } from "./backups";
 import { defaultBodyLimitMiddleware } from "./http";
 import { logsLayer, requestLogging } from "./observability";
 import { embeddedPwa, pagesOf } from "./pages";
-import { buildPwa } from "./pwa-build";
 import { routes } from "./routes";
 import { securityHeadersMiddleware } from "./security-headers";
 
@@ -132,8 +132,14 @@ export const serve = (extraRoutes?: ServerOptions["extraRoutes"]) =>
   Effect.gen(function* () {
     const config = yield* ServerConfig;
     // In production only: development keeps Bun's dev server and its HMR. An executable carries the
-    // PWA built already (scripts/builds.ts).
-    const prebuilt = config.production && !embeddedPwa ? yield* buildPwa : undefined;
+    // PWA built already (scripts/builds.ts), so skipping pwa-build.ts lets AOT drop its disk paths.
+    const prebuilt =
+      !COMPILED && config.production && !embeddedPwa
+        ? yield* Effect.flatMap(
+            Effect.promise(() => import("./pwa-build")),
+            (m) => m.buildPwa,
+          )
+        : undefined;
     if (config.production)
       yield* embeddedPwa
         ? Effect.log("PWA built into the executable")

@@ -146,7 +146,7 @@ It installs no `pad` and no service. `bun run setup --uninstall` without an agen
 
 ### `pad` is compiled
 
-`bun run build:pad` compiles `src/cli.ts` with bytecode into `dist/pad` (Bun's runtime included), several times faster to start than running from source ([effect.md](effect.md)). The PWA and the files `pad serve` needs are inside it too, and the MCP server, the skill and the instructions; `test/cli/binary.test.ts` and `test/cli/agent.test.ts` build it and check that.
+`bun run build:pad` compiles `src/cli.ts` ahead of time into `dist/pad` (Bun's runtime included), several times faster to start than running from source ([effect.md](effect.md)). The PWA and the files `pad serve` needs are inside it too, and the MCP server, the skill and the instructions; `test/cli/binary.test.ts` and `test/cli/agent.test.ts` build it and check that.
 
 Nothing puts it on your `PATH`. To use your own build as your `pad`, link it once (`ln -sf "$PWD/dist/pad" ~/.local/bin/pad`) and, since the executable doesn't follow the source, **run `bun run build:pad` after changing or pulling code**.
 
