@@ -1,4 +1,4 @@
-import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import { api } from "@/web/lib/api";
@@ -32,7 +32,8 @@ export function useNoteLinkSearch({
   const q = buildNoteLinkQuery(query, tags);
   const { data, isPending } = useQuery({
     queryKey: keys.noteLinkSearch(q, space),
-    queryFn: enabled ? () => api.list({ q, space, limit: LINK_FETCH_LIMIT }) : skipToken,
+    queryFn: () => api.list({ q, space, limit: LINK_FETCH_LIMIT }),
+    enabled,
     placeholderData: keepPreviousData,
   });
   const notes = useMemo(

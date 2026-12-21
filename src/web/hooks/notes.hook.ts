@@ -80,7 +80,7 @@ export function useNotes(
 /** How many notes a search finds; undefined until the server says, or while `q` is null. */
 export const useCount = (q: string | null, space: string | null = null, records = false) =>
   useQuery({
-    queryKey: keys.count(q ?? "", space, records),
+    queryKey: keys.count(q, space, records),
     queryFn: q === null ? skipToken : () => api.count(q, space, records),
     refetchInterval: POLL_MS,
     select: (answer) => answer.count,

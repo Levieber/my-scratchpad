@@ -62,7 +62,8 @@ export function useSubpages(
   const args = { parent: under, pages, limit: MOST, ...(text && { sort: text }) };
   const { data } = useQuery({
     queryKey: keys.children(under, pages, text),
-    queryFn: enabled ? () => api.list(args) : skipToken,
+    queryFn: () => api.list(args),
+    enabled,
     refetchInterval: POLL_MS,
     select,
   });
@@ -88,7 +89,7 @@ export const CUT_SHORT = t.notes.cutShort(MOST);
  */
 export function usePageChoices(text: string | null) {
   const { data } = useQuery({
-    queryKey: keys.pageChoices(text ?? ""),
+    queryKey: keys.pageChoices(text),
     queryFn: text === null ? skipToken : () => api.list({ q: text, pages: true, limit: 100 }),
     placeholderData: keepPreviousData,
   });
@@ -101,7 +102,7 @@ export function usePageChoices(text: string | null) {
  */
 export function useLinkChoices(text: string | null, self: string | undefined) {
   const { data, isPending } = useQuery({
-    queryKey: keys.linkChoices(text ?? ""),
+    queryKey: keys.linkChoices(text),
     queryFn: text === null ? skipToken : () => api.list({ q: text, limit: LINK_FETCH_LIMIT }),
     placeholderData: keepPreviousData,
   });
@@ -126,7 +127,7 @@ const titleOf = (id: string) =>
 export function usePageTitle(page: string) {
   const id = NOTE_ID.test(page) ? page : null;
   const { data } = useQuery({
-    queryKey: keys.title(id ?? ""),
+    queryKey: keys.title(id),
     queryFn: id ? () => titleOf(id) : skipToken,
     staleTime: POLL_MS,
   });
@@ -221,7 +222,7 @@ export async function openLink(target: string) {
 export function useBacklinks(note: Note) {
   const asked = useOnServer(note.id);
   const { data } = useQuery({
-    queryKey: keys.backlinks(note.id),
+    queryKey: keys.backlinks(asked ?? null),
     queryFn: asked ? () => unlessGone(api.backlinks(asked), EMPTY) : skipToken,
     refetchInterval: POLL_MS,
   });
@@ -253,7 +254,7 @@ const readLinks = (links: ResolvedLink[]) => {
 export function useNoteLinks(id: string | undefined) {
   const asked = useOnServer(id);
   const { data } = useQuery({
-    queryKey: keys.links(id ?? ""),
+    queryKey: keys.links(asked ?? null),
     queryFn: asked ? () => unlessGone(api.links(asked), EMPTY) : skipToken,
     refetchInterval: POLL_MS,
     select: readLinks,

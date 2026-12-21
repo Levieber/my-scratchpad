@@ -1,4 +1,4 @@
-import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { toast } from "sonner";
 
@@ -30,7 +30,8 @@ export function useTrashCount() {
 export function useTrashAuthors(enabled: boolean): ReadonlyMap<string, string> {
   const { data } = useQuery({
     queryKey: keys.activity,
-    queryFn: enabled ? () => api.activity({ limit: 200 }) : skipToken,
+    queryFn: () => api.activity({ limit: 200 }),
+    enabled,
     refetchInterval: POLL_MS,
   });
   return useMemo(() => {
