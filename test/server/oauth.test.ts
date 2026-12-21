@@ -497,19 +497,20 @@ describe("role-scoped OAuth grants", () => {
     expect(preview.status).toBe(200);
     const shown = (await preview.json()) as { scopes: string[] };
     expect(shown.scopes).toContain("notes:read:self");
-    expect(shown.scopes).not.toContain("backups:read:all");
+    expect(shown.scopes).not.toContain("backups:write:all");
     expect(shown.scopes).not.toContain("users:read:all");
     expect(shown.scopes).not.toContain("invites:manage:all");
 
     const { tokens } = await signInAs(member.cookie, { scope: GRANTABLE_SCOPES.join(" ") });
     expect((await withBearer(tokens.access_token, "/api/notes")).status).toBe(200);
-    for (const adminPath of ["/api/backups", "/api/users", "/api/invites"])
+    expect((await withBearer(tokens.access_token, "/api/backups")).status).toBe(200);
+    for (const adminPath of ["/api/users", "/api/invites"])
       expect((await withBearer(tokens.access_token, adminPath)).status).toBe(403);
 
     const adminOnlyGet = await asUser(
       member.cookie,
       `/api/oauth/authorization?${new URLSearchParams(
-        authParams(client_id, LOOPBACK, { scope: "users:read:all backups:read:all" }),
+        authParams(client_id, LOOPBACK, { scope: "users:read:all backups:write:all" }),
       )}`,
     );
     expect(adminOnlyGet.status).toBe(400);

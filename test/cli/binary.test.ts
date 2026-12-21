@@ -932,8 +932,8 @@ describe("compiled pad", () => {
 
 describe("compiled pad: backups", () => {
   const { bucket, objects, state } = memoryBucket();
-  const older = backupName("2026-11-30T00:00:00.000Z");
-  const newer = backupName("2026-12-01T00:00:00.000Z");
+  const older = backupName("2026-11-30T00:00:00.000Z", "owner");
+  const newer = backupName("2026-12-01T00:00:00.000Z", "owner");
   let backed: TestServer;
 
   beforeAll(async () => {
@@ -965,6 +965,14 @@ describe("compiled pad: backups", () => {
     expect((await run(["login", backed.url.origin, "--token-stdin"], "t", env)).code).toBe(0);
     const r = await run(["backups"], "", env);
     expect([r.code, r.out]).toEqual([0, listing.join("\n")]);
+  });
+
+  test("triggers a backup with pad backups run and prints aggregate totals", async () => {
+    const r = await run(["backups", "run"], "", override());
+    expect(r.code).toBe(0);
+    expect(r.out).toMatch(/^backup taken \(1 user, .*, \d+ pruned\)$/);
+    const cooldown = await run(["backups", "run"], "", override());
+    expect(cooldown.code).toBe(1);
   });
 
   test("says when the server has no backup bucket", async () => {

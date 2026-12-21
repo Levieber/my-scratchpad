@@ -1,4 +1,5 @@
 import {
+  DatabaseBackupIcon,
   KeyRoundIcon,
   Link2Icon,
   MonitorSmartphoneIcon,
@@ -39,6 +40,7 @@ export function useAccountNavGroups(): AccountNavGroup[] {
       { page: "devices", label: t.accountNav.devices, icon: <MonitorSmartphoneIcon aria-hidden /> },
       { page: "apps", label: t.accountNav.apps, icon: <Link2Icon aria-hidden /> },
       { page: "tokens", label: t.accountNav.tokens, icon: <KeyRoundIcon aria-hidden /> },
+      { page: "backups", label: t.accountNav.backups, icon: <DatabaseBackupIcon aria-hidden /> },
     ],
   };
 

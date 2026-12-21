@@ -1,10 +1,22 @@
-// The server's scheduled backups, listed only: downloading one stays with the operator
+// Your own scheduled backups, listed, plus triggering a full server snapshot for admins
 // (docs/backups.md).
 import * as Command from "effect/cli/Command";
 import * as Effect from "effect/Effect";
 
 import { out, reported } from "@/cli/root";
 import { Client } from "@/client/client";
+
+const run = Command.make(
+  "run",
+  {},
+  Effect.fn(function* () {
+    const result = yield* (yield* Client).runBackup();
+    yield* out(result, () => {
+      const kb = (result.bytes / 1024).toFixed(1);
+      return `backup taken (${result.count} user${result.count === 1 ? "" : "s"}, ${kb} KB, ${result.pruned} pruned)`;
+    });
+  }, reported),
+).pipe(Command.withDescription("Trigger a backup snapshot of all users now (admin only)"));
 
 export const backups = Command.make(
   "backups",
@@ -17,4 +29,7 @@ export const backups = Command.make(
         : "(no backups: the server has no backup bucket)",
     );
   }, reported),
-).pipe(Command.withDescription("List the server's scheduled backups, newest first"));
+).pipe(
+  Command.withDescription("List your scheduled backups, newest first"),
+  Command.withSubcommands([run]),
+);

@@ -297,8 +297,8 @@ describe("the trash in the export", () => {
     const { call, note, server } = await boot({ bucket });
     const n = await note({ body: "deleted" });
     await call("DELETE", `/api/notes/${n.id}`);
-    const backup = await server.run(Effect.flatMap(Store, (s) => takeBackup(s, bucket)));
-    const data = objects.get(PREFIX + backup.name)!;
+    const [backup] = await server.run(Effect.flatMap(Store, (s) => takeBackup(s, bucket)));
+    const data = objects.get(PREFIX + backup!.name)!;
     const archive = JSON.parse(
       new TextDecoder().decode(Bun.gunzipSync(new Uint8Array(data))),
     ) as ExportArchive;

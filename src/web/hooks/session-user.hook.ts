@@ -20,6 +20,8 @@ export function useSessionUser() {
   const hasScope = (scope: Scope) => user !== null && user.scopes.includes(scope);
   return {
     user,
+    canReadBackups: hasScope("backups:read:self"),
+    canWriteBackups: hasScope("backups:write:all"),
     canReadUsers: hasScope("users:read:all"),
     canRemoveUsers: hasScope("users:remove:all"),
     canManageInvites: hasScope("invites:manage:all"),

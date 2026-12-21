@@ -1,3 +1,4 @@
+import type { BackupList, BackupRunResult } from "@/shared/backups";
 import type { AuthorizationRequest, ConnectedApp } from "@/shared/oauth";
 import type { Session } from "@/shared/sessions";
 import type { CreatedToken, CreateTokenInput, TokenSummary } from "@/shared/tokens";
@@ -57,4 +58,6 @@ export const accessApi = (req: Send) => ({
   tokens: () => req<TokenSummary[]>("GET", "/api/tokens"),
   createToken: (input: CreateTokenInput) => req<CreatedToken>("POST", "/api/tokens", input),
   revokeToken: (id: string) => req<void>("DELETE", `/api/tokens/${encodeURIComponent(id)}`),
+  backups: () => req<BackupList>("GET", "/api/backups"),
+  runBackup: () => req<BackupRunResult>("POST", "/api/backups"),
 });

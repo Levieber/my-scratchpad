@@ -8,7 +8,7 @@ Code: `src/server/backups.ts`. Tests: `test/server/backups.test.ts`.
 
 The export archive, the same file `GET /api/export?deleted=true` and `pad export --deleted` write ([export-format.md](export-format.md)): every note with its whole history, the saved views and the pins, and Recently deleted with when each item was deleted, gzipped. A restore puts those back in the trash with their dates, so they keep the rest of their 30 days. Not the SQLite file, by decision: the archive is the one contract every deployment reads, so a backup restores into any of them with `pad import`, and still restores after the server moves to another database. Like an export it leaves out share links (a link is a secret; share again after a restore).
 
-Each is `backups/pad-<when, UTC>.json.gz`, e.g. `backups/pad-2026-12-01T03-00-00-000Z.json.gz`. The time is in the name, so the listing alone orders and prunes them, on any S3 server.
+Each is `backups/pad-<user_id>-<when, UTC>.json.gz`, e.g. `backups/pad-owner-2026-12-01T03-00-00-000Z.json.gz`. The user id isolates each person's archive and enables early erasure when an account leaves; the time in the name orders and prunes them per user on any S3 server. Legacy root-level files (`backups/pad-<when>.json.gz`) are kept off the HTTP API and remain accessible only from the bucket itself.
 
 ## When, and for how long
 
@@ -17,7 +17,9 @@ Each is `backups/pad-<when, UTC>.json.gz`, e.g. `backups/pad-2026-12-01T03-00-00
 - So anything deleted, even after it has left the 30-day trash, is in a daily backup for two months and a monthly one for a year. Something deleted permanently stays in backups until they expire.
 - A failure (the bucket down, a bad key) is logged as `backup failed` and tried again 15 minutes later; the server goes on serving either way.
 
-`GET /api/backups` lists them, newest first, with the rule (`{ enabled, every_hours, keep, backups: [{ name, taken_at, bytes }] }`); `GET /api/backups/<name>` downloads one. Both need the token. `pad backups` lists them; no `pad` command downloads one. Neither takes nor deletes a backup: only the schedule and the rule do.
+- `GET /api/backups` (`backups:read:self`) lists only the signed-in user's own backups, newest first, with the rule (`{ enabled, every_hours, keep, backups: [{ name, taken_at, bytes }] }`). `GET /api/backups/<name>` (`backups:read:self`) downloads one of your own backups; another user's or a legacy root backup answers `404 backupNotFound`.
+- `POST /api/backups` (`backups:write:all`, admin-only) triggers an immediate snapshot of every account and prunes expired files, returning only aggregate totals (`{ taken_at, count, bytes, pruned }`) — never other users' filenames, ids, or archives. A single-flight lock and 60-second cooldown guard against repeated triggers (`429 tooManyRequests`).
+- `pad backups` lists your backups; `pad backups run` triggers a server backup. In the PWA, **Account & access › Data & backups** (`/account/backups`) combines **Export & import** with your backup list, downloads, and (for admins) **Back up now**. No API endpoint deletes backups; only the retention rule and account removal do.
 
 ## Configuration
 

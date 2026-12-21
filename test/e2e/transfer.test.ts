@@ -24,7 +24,7 @@ describeE2E("export and import", () => {
   };
 
   const settings = async () => {
-    const page = await app.open(1280, "/settings");
+    const page = await app.open(1280, "/account/backups");
     await page.getByRole("heading", { name: "Data" }).waitFor();
     return page;
   };
@@ -121,8 +121,8 @@ describeE2E("export and import", () => {
     const probed = page.waitForResponse(
       (r) => r.url().includes("/api/import") && r.request().method() === "GET",
     );
-    await page.goto("/settings");
-    await page.getByRole("heading", { name: "Appearance" }).waitFor();
+    await page.goto("/account/backups");
+    await page.getByRole("heading", { name: "Account & access" }).waitFor();
     await probed;
     await settled(page);
     expect(await page.getByRole("heading", { name: "Data" }).count()).toBe(0);

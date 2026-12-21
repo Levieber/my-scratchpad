@@ -56,6 +56,7 @@ const errors: Dictionary["errors"] = {
   unsupportedFormat: "O arquivo é de uma versão mais nova que a que este servidor lê",
   payloadTooLarge: "A importação é maior do que este servidor aceita",
   backupNotFound: "Nenhum backup tem este nome",
+  backupsDisabled: "Os backups não estão configurados neste servidor",
   backupsUnavailable: "Não é possível acessar o bucket de backups agora",
   notFound: "Este endpoint não existe",
   methodNotAllowed: "Método não permitido",

@@ -11,6 +11,7 @@ import {
   BACKUP_EVERY,
   backupLoop,
   backupName,
+  createBackupTrigger,
   PREFIX,
   prunable,
   takeBackup,
@@ -113,7 +114,8 @@ describe("taking backups", () => {
     await source.call("POST", "/api/views", { name: "Plans", query: "#plan" });
     await source.call("PUT", `/api/pins/${note.id}`);
 
-    const backup = await source.server.run(Effect.flatMap(Store, (s) => takeBackup(s, bucket)));
+    const written = await source.server.run(Effect.flatMap(Store, (s) => takeBackup(s, bucket)));
+    const backup = written[0]!;
     expect([...objects.keys()]).toEqual([PREFIX + backup.name]);
     const archive = unzip(objects.get(PREFIX + backup.name)!);
     expect(archive.notes[0]?.revisions?.at(-1)?.body).toBe("# Kept\nsecond");
@@ -194,13 +196,17 @@ describe("taking backups", () => {
 });
 
 describe("backups API", () => {
-  test("lists the backups newest first, with the rule, and serves each one", async () => {
+  test("lists and serves only the signed-in user's own backups, hiding legacy root backups", async () => {
     const { bucket, objects } = memoryBucket();
     const { call } = await boot({ bucket, token: "t" });
-    const older = backupName("2026-11-30T00:00:00.000Z");
-    const newer = backupName("2026-12-01T00:00:00.000Z");
+    const older = backupName("2026-11-30T00:00:00.000Z", DEFAULT_OWNER_ID);
+    const newer = backupName("2026-12-01T00:00:00.000Z", DEFAULT_OWNER_ID);
+    const otherUser = backupName("2026-12-02T00:00:00.000Z", "other-user");
+    const legacyRoot = backupName("2026-12-03T00:00:00.000Z");
     objects.set(PREFIX + older, Bun.gzipSync("[]"));
     objects.set(PREFIX + newer, Bun.gzipSync("[1]"));
+    objects.set(PREFIX + otherUser, Bun.gzipSync("[2]"));
+    objects.set(PREFIX + legacyRoot, Bun.gzipSync("[3]"));
     objects.set(`${PREFIX}notes.txt`, new Uint8Array([1]));
     objects.set(`images/${newer}`, new Uint8Array([1]));
 
@@ -216,11 +222,92 @@ describe("backups API", () => {
     expect(Bun.gunzipSync(new Uint8Array(await file.arrayBuffer()))).toEqual(
       new TextEncoder().encode("[1]"),
     );
-    for (const name of ["notes.txt", backupName("2020-01-01T00:00:00.000Z")]) {
+    for (const name of [
+      "notes.txt",
+      otherUser,
+      legacyRoot,
+      backupName("2020-01-01T00:00:00.000Z", DEFAULT_OWNER_ID),
+    ]) {
       const missing = await call("GET", `/api/backups/${name}`);
       expect(missing.status).toBe(404);
       expect((await missing.json()).error).toBe("backupNotFound");
     }
+  });
+
+  test("POST /api/backups triggers a snapshot returning aggregate counts and enforces cooldown", async () => {
+    const { bucket, objects } = memoryBucket();
+    const { call } = await boot({ bucket, token: "t" });
+    const res = await call("POST", "/api/backups");
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body).toMatchObject({ count: 1, pruned: 0 });
+    expect(typeof body["taken_at"]).toBe("string");
+    expect(typeof body["bytes"]).toBe("number");
+    expect(body).not.toHaveProperty("name");
+    expect(body).not.toHaveProperty("backups");
+    expect(objects.size).toBe(1);
+
+    const again = await call("POST", "/api/backups");
+    expect(again.status).toBe(429);
+    expect((await again.json()).error).toBe("tooManyRequests");
+    expect(Number(again.headers.get("retry-after"))).toBeGreaterThan(0);
+  });
+
+  test("createBackupTrigger releases cooldown after the configured window", async () => {
+    store = await testStore("2027-01-01T00:00:00.000Z");
+    const { bucket } = memoryBucket();
+    const trigger = await store.run(
+      Effect.flatMap(Store, (s) => Effect.succeed(createBackupTrigger(s, bucket, 60_000))),
+    );
+    const first = await store.run(trigger());
+    expect(first.count).toBe(1);
+    await store.run(TestClock.adjust(60_000));
+    const second = await store.run(trigger());
+    expect(second.count).toBe(1);
+  });
+
+  test("POST /api/backups returns 503 when no backup bucket is configured", async () => {
+    const { call } = await boot({ token: "t" });
+    const res = await call("POST", "/api/backups");
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toBe("backupsDisabled");
+  });
+
+  test("members can read their own backups but cannot trigger a full backup", async () => {
+    const { bucket, objects } = memoryBucket();
+    const { call, server } = await boot({ bucket, token: "t" });
+    const inviteRes = await call("POST", "/api/invites", { role_id: "member" });
+    const invite = (await inviteRes.json()) as { token: string };
+    const acceptRes = await fetch(new URL(`/api/invites/${invite.token}/accept`, server.url), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: "alice", password: "alice-long-password", name: "Alice" }),
+    });
+    expect(acceptRes.status).toBe(201);
+    const alice = (await acceptRes.json()) as { id: string };
+    const aliceCookie = acceptRes.headers.getSetCookie()[0]!.split(";")[0]!;
+    const adminBackup = backupName("2026-12-01T00:00:00.000Z", DEFAULT_OWNER_ID);
+    const aliceBackup = backupName("2026-12-01T01:00:00.000Z", alice.id);
+    objects.set(PREFIX + adminBackup, Bun.gzipSync("[0]"));
+    objects.set(PREFIX + aliceBackup, Bun.gzipSync("[1]"));
+
+    const listRes = await fetch(new URL("/api/backups", server.url), {
+      headers: { cookie: aliceCookie },
+    });
+    expect(listRes.status).toBe(200);
+    const list = (await listRes.json()) as { backups: Backup[] };
+    expect(list.backups.map((b) => b.name)).toEqual([aliceBackup]);
+
+    const otherRes = await fetch(new URL(`/api/backups/${adminBackup}`, server.url), {
+      headers: { cookie: aliceCookie },
+    });
+    expect(otherRes.status).toBe(404);
+
+    const triggerRes = await fetch(new URL("/api/backups", server.url), {
+      method: "POST",
+      headers: { cookie: aliceCookie, origin: server.url.origin },
+    });
+    expect(triggerRes.status).toBe(403);
   });
 
   test("needs the token, and says so when backups are off", async () => {

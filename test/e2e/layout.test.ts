@@ -108,7 +108,7 @@ describeE2E("layout", () => {
 
       await page.goto("/settings");
       await page.getByRole("heading", { name: "Settings" }).waitFor();
-      await page.getByRole("heading", { name: "Data" }).waitFor();
+      await page.getByRole("heading", { name: "About" }).waitFor();
       screens["settings"] = await violations(page);
 
       expect(screens).toEqual({

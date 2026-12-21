@@ -17,7 +17,7 @@ const TOKEN = "s3cret-token-for-tests";
 describe("every route declares its scope", () => {
   const SCOPE = /^[a-z]+:[a-z]+:(self|others|all|public)$/;
   const files = [...new Glob("src/server/**/*.ts").scanSync(".")].filter(
-    (f) => !f.endsWith("resource.ts"),
+    (f) => !f.endsWith("resource.ts") && !f.endsWith("storage/migrations.ts"),
   );
   const calls = files.flatMap((file) =>
     [...readFileSync(file, "utf8").matchAll(/\bresource\(\s*("[^"]+"),\s*(\S+)/g)].map(
@@ -56,12 +56,12 @@ describe("every route declares its scope", () => {
 
 describe("scopes match exactly", () => {
   test("a listed scope grants itself only; :all grants no :self", () => {
-    const held = { scopes: new Set(["backups:read:all"] as const) };
-    expect(missingScope(held, "backups:read:all")).toBeUndefined();
+    const held = { scopes: new Set(["backups:write:all"] as const) };
+    expect(missingScope(held, "backups:write:all")).toBeUndefined();
     expect(missingScope(held, "notes:read:self")).toBe("notes:read:self");
     expect(
-      missingScope({ scopes: new Set(["notes:read:self"] as const) }, "backups:read:all"),
-    ).toBe("backups:read:all");
+      missingScope({ scopes: new Set(["notes:read:self"] as const) }, "backups:write:all"),
+    ).toBe("backups:write:all");
   });
 
   test("the token and a session hold every scope", () => {
@@ -104,12 +104,12 @@ describe("a credential with an author", () => {
       Effect.flip(
         run(
           { scopes: new Set(), writes: { author: "x", client: null, caller: null, model: null } },
-          "backups:read:all",
+          "backups:write:all",
         ),
       ),
     );
     expect([refused.status, refused.code]).toEqual([403, "forbidden"]);
-    expect(refused.message).toContain("backups:read:all");
+    expect(refused.message).toContain("backups:write:all");
   });
 });
 
@@ -153,7 +153,8 @@ describe("401 and 403 over HTTP", () => {
       for (const [method, op] of Object.entries(ops).filter(([m]) => m !== "parameters")) {
         expect([path, method, typeof op["x-pad-scope"] === "string"]).toEqual([path, method, true]);
       }
-    expect(doc.paths["/api/backups"].get["x-pad-scope"]).toBe("backups:read:all");
+    expect(doc.paths["/api/backups"].get["x-pad-scope"]).toBe("backups:read:self");
+    expect(doc.paths["/api/backups"].post["x-pad-scope"]).toBe("backups:write:all");
   });
 
   test("a signed-in browser is judged the same way", async () => {

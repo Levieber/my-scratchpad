@@ -155,4 +155,37 @@ describeE2E("account and access", () => {
     expect(await violations(memberPage)).toEqual([]);
     await memberContext.close();
   });
+
+  test("Data & backups shows export to everyone and Back up now only to admins", async () => {
+    const adminPage = await app.open(1280, "/account/backups");
+    await signIn(adminPage, TEST_OWNER.password);
+    await signInScreen(adminPage).waitFor({ state: "detached" });
+    await adminPage.getByRole("heading", { name: "Data" }).waitFor();
+    await adminPage.getByRole("main").getByRole("button", { name: "Export all" }).waitFor();
+    await adminPage.getByRole("heading", { name: "Your backups" }).waitFor();
+    await adminPage.getByRole("button", { name: "Back up now" }).waitFor();
+    expect(await violations(adminPage)).toEqual([]);
+
+    await adminPage.goto(new URL("/account/invites", adminPage.url()).toString());
+    await adminPage.getByRole("button", { name: "Create invite" }).click();
+    const inviteUrl = await adminPage
+      .getByRole("textbox", { name: "Invite link created" })
+      .inputValue();
+
+    const memberContext = await app.context();
+    const memberPage = await memberContext.newPage();
+    await memberPage.goto(inviteUrl);
+    await memberPage.getByLabel("Username").fill("dana");
+    await memberPage.getByLabel("Password").fill("dana-long-password");
+    await memberPage.getByRole("button", { name: "Create account" }).click();
+    await memberPage.waitForURL((u) => u.pathname === "/");
+
+    await memberPage.goto(new URL("/account/backups", memberPage.url()).toString());
+    await memberPage.getByRole("heading", { name: "Data" }).waitFor();
+    await memberPage.getByRole("main").getByRole("button", { name: "Export all" }).waitFor();
+    await memberPage.getByRole("heading", { name: "Your backups" }).waitFor();
+    expect(await memberPage.getByRole("button", { name: "Back up now" }).count()).toBe(0);
+    expect(await violations(memberPage)).toEqual([]);
+    await memberContext.close();
+  });
 });

@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 
 import type { Store } from "@/server/storage/store";
+import type { Backup, BackupRunResult } from "@/shared/backups";
 
 import { buildArchive } from "./transfer";
 
@@ -16,6 +17,8 @@ const DAY = 24 * HOUR;
 
 /** How often a backup is taken: often enough that a bad deploy or a wrong delete costs hours. */
 export const BACKUP_EVERY = 6 * HOUR;
+/** Minimum gap between manual triggers so repeated calls cannot hammer the bucket. */
+export const BACKUP_COOLDOWN_MS = 60 * 1000;
 /** After a failed backup, the next try: soon, but not in a loop against a bucket that is down. */
 const RETRY_AFTER = 15 * 60 * 1000;
 
@@ -39,11 +42,15 @@ export interface Bucket {
 /** The bucket didn't answer, or answered with an error. */
 export class BucketError extends Data.TaggedError("BucketError")<{ cause: unknown }> {}
 
+/** A manual backup is already running or was run inside the cooldown window. */
+export class BackupCooldown extends Data.TaggedError("BackupCooldown")<{
+  retryAfterSeconds: number;
+}> {}
+
 const call = <A>(f: () => Promise<A>) =>
   Effect.tryPromise({ try: f, catch: (cause) => new BucketError({ cause }) });
 
-/** A backup as `GET /api/backups` lists it. */
-export type Backup = { name: string; taken_at: string; bytes: number };
+export type { Backup };
 
 // The time is in the name, so the listing alone orders and prunes them, on any S3 server: an
 // object's own date is whenever it was last copied.
@@ -84,9 +91,28 @@ export const listBackups = (bucket: Bucket) =>
         .toSorted((a, b) => b.taken_at.localeCompare(a.taken_at)),
   );
 
-/** The backup's gzipped archive, or undefined when there is no backup by that name. */
-export const readBackup = (bucket: Bucket, name: string) =>
-  parseBackupKey(name) ? call(() => bucket.read(PREFIX + name)) : Effect.succeed(undefined);
+/** The backups in the bucket for one user, newest first; never exposes legacy root backups. */
+export const listUserBackups = (bucket: Bucket, userId: string) =>
+  Effect.map(
+    call(() => bucket.list(PREFIX)),
+    (objects) =>
+      objects
+        .flatMap(({ key, size }): Backup[] => {
+          const parsed = parseBackupKey(key.slice(PREFIX.length));
+          return parsed && parsed.group === userId
+            ? [{ name: parsed.name, taken_at: parsed.taken_at, bytes: size }]
+            : [];
+        })
+        .toSorted((a, b) => b.taken_at.localeCompare(a.taken_at)),
+  );
+
+/** One user's backup archive, or undefined when missing or owned by another user. */
+export const readUserBackup = (bucket: Bucket, userId: string, name: string) => {
+  const parsed = parseBackupKey(name);
+  return parsed && parsed.group === userId
+    ? call(() => bucket.read(PREFIX + name))
+    : Effect.succeed(undefined);
+};
 
 /**
  * The backups to delete at `now` (newest first, as listed): all but every backup of the last 7
@@ -128,8 +154,50 @@ export const takeBackup = (store: Store["Service"], bucket: Bucket) =>
       yield* call(() => bucket.write(PREFIX + name, data));
       written.push({ name, taken_at: archive.exported_at, bytes: data.byteLength });
     }
-    return written[0]!;
+    return written;
   });
+
+/** Runs a full snapshot and prunes stale files, returning only aggregate stats. */
+export const runBackup = (store: Store["Service"], bucket: Bucket) =>
+  Effect.gen(function* () {
+    const written = yield* takeBackup(store, bucket);
+    const pruned = yield* prune(bucket);
+    const now = yield* Clock.currentTimeMillis;
+    const bytes = written.reduce((sum, item) => sum + item.bytes, 0);
+    return {
+      taken_at: written[0]?.taken_at ?? new Date(now).toISOString(),
+      count: written.length,
+      bytes,
+      pruned: pruned.length,
+    } satisfies BackupRunResult;
+  });
+
+/** Guards manual backups with single-flight execution and a short cooldown. */
+export const createBackupTrigger = (
+  store: Store["Service"],
+  bucket: Bucket,
+  cooldownMs = BACKUP_COOLDOWN_MS,
+) => {
+  let inFlight = false;
+  let lastRunAt: number | undefined;
+  return () =>
+    Effect.gen(function* () {
+      if (inFlight)
+        return yield* new BackupCooldown({
+          retryAfterSeconds: Math.max(1, Math.ceil(cooldownMs / 1000)),
+        });
+      const now = yield* Clock.currentTimeMillis;
+      if (lastRunAt !== undefined && now - lastRunAt < cooldownMs)
+        return yield* new BackupCooldown({
+          retryAfterSeconds: Math.max(1, Math.ceil((cooldownMs - (now - lastRunAt)) / 1000)),
+        });
+      inFlight = true;
+      return yield* runBackup(store, bucket).pipe(
+        Effect.tap(() => Effect.sync(() => (lastRunAt = now))),
+        Effect.ensuring(Effect.sync(() => (inFlight = false))),
+      );
+    });
+};
 
 /** Deletes what the rule no longer keeps, per user group so one user never prunes another's. */
 export const prune = (bucket: Bucket) =>
@@ -191,10 +259,9 @@ export const backupLoop = (store: Store["Service"], bucket: Bucket) =>
     const now = yield* Clock.currentTimeMillis;
     const due = newest ? Date.parse(newest.taken_at) + BACKUP_EVERY : now;
     if (due > now) yield* Effect.sleep(due - now);
-    const backup = yield* takeBackup(store, bucket);
-    const pruned = yield* prune(bucket);
+    const result = yield* runBackup(store, bucket);
     yield* Effect.log("backup taken").pipe(
-      Effect.annotateLogs({ backup: backup.name, bytes: backup.bytes, pruned: pruned.length }),
+      Effect.annotateLogs({ count: result.count, bytes: result.bytes, pruned: result.pruned }),
     );
   }).pipe(
     Effect.catchTag("BucketError", (e) =>

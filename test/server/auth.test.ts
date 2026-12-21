@@ -222,9 +222,13 @@ describe("invites, rank checks, and role-scoped sessions", () => {
 
     // Member session resolves role.scopes instead of "all": personal routes work, admin routes 403.
     expect((await as(aliceCookie, "/api/notes")).status).toBe(200);
+    expect((await as(aliceCookie, "/api/backups")).status).toBe(200);
+    expect(await err(await as(aliceCookie, "/api/backups", { method: "POST" }))).toEqual([
+      403,
+      "forbidden",
+    ]);
     expect(await err(await as(aliceCookie, "/api/users"))).toEqual([403, "forbidden"]);
     expect(await err(await as(aliceCookie, "/api/invites"))).toEqual([403, "forbidden"]);
-    expect(await err(await as(aliceCookie, "/api/backups"))).toEqual([403, "forbidden"]);
 
     // Directory lists both users without password hashes.
     const users = await (await as(ownerCookie, "/api/users")).json();
