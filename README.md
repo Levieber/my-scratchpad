@@ -41,7 +41,15 @@ Download the file for your system from the [latest release](https://github.com/L
 | Windows (x64)         | `pad-windows-x64.exe` |
 
 ```sh
-cp pad-linux-x64 ~/.local/bin/pad.new && chmod 755 ~/.local/bin/pad.new && mv ~/.local/bin/pad.new ~/.local/bin/pad   # Linux, macOS: atomic replace even while pad mcp runs
+# Linux (x64) — replaces atomically even while pad mcp runs
+cp pad-linux-x64 ~/.local/bin/pad.new && chmod 755 ~/.local/bin/pad.new && mv ~/.local/bin/pad.new ~/.local/bin/pad
+
+# Linux (arm64)
+cp pad-linux-arm64 ~/.local/bin/pad.new && chmod 755 ~/.local/bin/pad.new && mv ~/.local/bin/pad.new ~/.local/bin/pad
+
+# macOS (Apple silicon)
+install -m 755 pad-macos-arm64 ~/.local/bin/pad
+
 pad --version
 ```
 
