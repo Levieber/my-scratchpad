@@ -102,10 +102,10 @@ Coding agents start `pad mcp`, so they get the new server when their sessions re
 
 **What a `0.x` bump may break.** Any bump may change what a client or the API sends; a breaking one says so under **BREAKING CHANGES** in `CHANGELOG.md`. Read the entries between the version you run and the one you move to.
 
-**Which versions change stored data.** One that adds a migration (`src/server/storage/migrations.ts`) writes the new schema when the server starts, and the old code can't always read it back. Before moving a server to such a version, take a fresh JSON export with the trash (`pad export --deleted <file>`, [`.agents/skills/risky-change/SKILL.md`](../.agents/skills/risky-change/SKILL.md)). To see whether a range adds one:
+**Which versions change stored data.** One that adds a migration (`src/server/storage/migrations.ts`) writes the new schema when the server starts, and the old code can't always read it back. Before moving a server to such a version, back up **all accounts** — run `pad backups run` when a backup bucket is configured, or copy `pad.db` (with its `-wal` file, or stopped) when self-hosted without one (`pad export --deleted <file>` backs up only the signed-in account; see [`.agents/skills/risky-change/SKILL.md`](../.agents/skills/risky-change/SKILL.md)). To see whether a range adds one:
 
 ```sh
 git diff <from-tag> <to-tag> -- src/server/storage/migrations.ts
 ```
 
-**Going back.** `pad`: download the previous release's file and replace the program by hand (`pad update` only goes forward). A server: deploy the previous commit. A migration stays applied, so the older code must run on the newer schema; if a release added one and that fails, restore the export from before ([backups.md](backups.md) says how).
+**Going back.** `pad`: download the previous release's file and replace the program by hand (`pad update` only goes forward). A server: deploy the previous commit. A migration stays applied, so the older code must run on the newer schema; if a release added one and that fails, restore every affected account from backup ([backups.md](backups.md) covers single-account and all-account restore).

@@ -88,7 +88,7 @@ pad activity [--author agent] [--client mcp] [--unreviewed] · pad activity show
 pad trash · pad trash restore <id|view> · pad trash purge <id|view>   # Recently deleted: pad rm and pad views rm keep things there 30 days
 pad share <id> [--preview | --embeds --links] · pad unshare <id> · pad shares   # a read-only link anyone can open without signing in
 pad export [file] [--query q] [--tag x] [--parent id] [--no-history] [--deleted] · pad import [file]   # an archive as JSON: notes with their history, views, pins; import skips ids that already exist
-pad backups   # the server's scheduled backups, newest first
+pad backups [run]   # your scheduled backups, newest first; `run` snapshots all accounts (admin only)
 pad status · pad login <url> [--token-stdin] · pad logout
 pad agent add <name>... [--scope <scope>] · pad agent list · pad agent remove <name>... · pad mcp [--agent <name> | --token-file <path>]   # coding agents, and the MCP server they start
 ```
@@ -104,7 +104,7 @@ API summary for agents: `GET /llms.txt`; full contract: `GET /openapi.json`.
 - [docs/design-components.md](docs/design-components.md) — deep specification of `components/shell/` controls and the dev workbench (selection table and contracts live in [.agents/skills/design-components/SKILL.md](.agents/skills/design-components/SKILL.md)).
 - [docs/deployment.md](docs/deployment.md) — configuration, running, Railway + Cloudflare (Alchemy IaC + the Dockerfile).
 - [docs/export-format.md](docs/export-format.md) — the export archive: its format, versions and what an import does with it.
-- [docs/backups.md](docs/backups.md) — the scheduled backups to a bucket, how long they are kept, and how to restore one.
+- [docs/backups.md](docs/backups.md) — the scheduled per-account backups to a bucket, how long they are kept, and how to restore one or all accounts.
 - [docs/effect.md](docs/effect.md) — why everything but the PWA is written with Effect, and the decisions behind it.
 - [docs/clients.md](docs/clients.md) — what each client (the PWA, `pad`, MCP, a `pad-view` block) can do, and why where one can't.
 - [docs/agents.md](docs/agents.md) — `pad agent add <name>` for Claude Code, Codex, OpenCode or Antigravity, what it writes, the narrow sign-in each agent gets (and how to widen it for tidying up or sharing), what any agent needs, and testing the CLI locally.

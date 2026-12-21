@@ -16,6 +16,6 @@ Deploy, runtime config, and backup changes are risky — **load `risky-change` f
 ## Unified IaC (`.infra/alchemy.run.ts`)
 
 - Keep its isolated `package.json`/`bun.lock`/`bunfig.toml`/`tsconfig.json`; do not add `railway.json` or `railway.toml`.
-- Keep 1 Railway service (`web`, `publicDomain: false`), `RemovalPolicy.protect()` on `Project`, `/data` volume (or `SCRATCHPAD_RAILWAY_VOLUME_ID` read-only lookup), and `storage` bucket; wire `PAD_BACKUP_*` from `storage` outputs; declare `PAD_OAUTH_REDIRECTS` and `PAD_SETUP_TOKEN` only when set in the shell so dashboard values stay untouched.
+- Keep 1 Railway service (`web`, `publicDomain: false`), `RemovalPolicy.protect()` on `Project`, `/data` volume (or `SCRATCHPAD_RAILWAY_VOLUME_ID` read-only lookup), and `storage` bucket; wire `PAD_BACKUP_*` from `storage` outputs (per-user archives covering every active account — see `docs/backups.md`); declare `PAD_OAUTH_REDIRECTS` and `PAD_SETUP_TOKEN` only when set in the shell so dashboard values stay untouched.
 - Verify with `bun install --cwd .infra && bun run lint:iac`.
 - Run `bun --cwd .infra run plan` and get explicit user confirmation before `bun --cwd .infra run deploy` (rehearse `--adopt` on a throwaway project first). Never push `main`.

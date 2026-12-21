@@ -22,7 +22,7 @@ Decisions and invariants that are not obvious from reading the code. Everything 
 
 - SQLite + FTS5 behind `Store` (`src/server/storage/`), with `PRAGMA foreign_keys = ON`.
 - Migrations in `src/server/storage/migrations.ts` are **append-only**, applied in one transaction at startup (never edit, rename, or reorder shipped migrations; only `0001`/`0002` use `IF NOT EXISTS`).
-- **Soft deletes only (`deleted_at`).** Every read of notes/views filters `deleted_at IS NULL` (`ALIVE`). Only purge or the 30-day hourly sweep removes rows.
+- **Soft deletes and account isolation.** Every read of notes/views filters `deleted_at IS NULL` (`ALIVE`), and every query, cache/ETag, export, import, and backup is scoped to `owner_id` — no endpoint (including admin tokens) reads or writes another account's notes or archives. Only purge or the 30-day hourly sweep removes rows.
 - **History & revert.** Content edits write `note_revisions` in the same transaction (folding edits from the same author/origin within 5 min). `revert.ts` undoes entries via normal writes only while current state still matches; any new activity action needs an inverse there.
 - **Optimistic concurrency.** `updated_at` is the `ETag` (`If-Match` → `412 noteChanged`); `POST` accepts client-chosen `id` (`409 noteExists`) for safe retries. Check-then-write runs in `sql.withTransaction`.
 
