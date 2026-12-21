@@ -86,7 +86,7 @@ pad show --body <id> | sed 's/old/new/' | pad set <id> --file -   # raw markdown
 pad views · pad views add <name> <query> [--layout board] [--sort -due] [--options '<json>'] · pad views set <name> [--query q] [--layout l|none] [--sort name|none] [--options '{"groupBy":{"hideNone":true}}'] · pad views copy <name> [new-name]   # saved searches; options merge into the view's
 pad activity [--author agent] [--client mcp] [--unreviewed] · pad activity show <id> · pad activity review <id>... · pad activity revert <id>...   # what agents changed, in sessions, to review or undo
 pad trash · pad trash restore <id|view> · pad trash purge <id|view>   # Recently deleted: pad rm and pad views rm keep things there 30 days
-pad share <id> [--preview | --embeds --links] · pad unshare <id> · pad shares   # a read-only link anyone can open without the token
+pad share <id> [--preview | --embeds --links] · pad unshare <id> · pad shares   # a read-only link anyone can open without signing in
 pad export [file] [--query q] [--tag x] [--parent id] [--no-history] [--deleted] · pad import [file]   # an archive as JSON: notes with their history, views, pins; import skips ids that already exist
 pad backups   # the server's scheduled backups, newest first
 pad status · pad login <url> [--token-stdin] · pad logout
@@ -97,12 +97,12 @@ API summary for agents: `GET /llms.txt`; full contract: `GET /openapi.json`.
 
 ## Docs
 
-- [docs/self-hosting.md](docs/self-hosting.md) — run it on your machine, a server or Railway, and connect clients.
+- [docs/self-hosting.md](docs/self-hosting.md) — run it on your machine, a server or Railway + Cloudflare, and connect clients.
 - [docs/architecture.md](docs/architecture.md) — the API-first rule and how it's enforced, routes, error codes, migrations, tooling.
 - [docs/http.md](docs/http.md) — HTTP standards the API follows and its documented exceptions, kept in step with `/openapi.json`.
 - [docs/design-system.md](docs/design-system.md) — the PWA's workspace frame and busy-workspace patterns (tokens, colors, scales and limits live in [.agents/skills/design/SKILL.md](.agents/skills/design/SKILL.md)).
 - [docs/design-components.md](docs/design-components.md) — deep specification of `components/shell/` controls and the dev workbench (selection table and contracts live in [.agents/skills/design-components/SKILL.md](.agents/skills/design-components/SKILL.md)).
-- [docs/deployment.md](docs/deployment.md) — configuration, running, Railway (IaC + the Dockerfile).
+- [docs/deployment.md](docs/deployment.md) — configuration, running, Railway + Cloudflare (Alchemy IaC + the Dockerfile).
 - [docs/export-format.md](docs/export-format.md) — the export archive: its format, versions and what an import does with it.
 - [docs/backups.md](docs/backups.md) — the scheduled backups to a bucket, how long they are kept, and how to restore one.
 - [docs/effect.md](docs/effect.md) — why everything but the PWA is written with Effect, and the decisions behind it.

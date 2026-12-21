@@ -74,7 +74,7 @@ The service logs a line per request (method, path, status, duration; never a que
 
 ## Limits
 
-- One owner: anyone who can sign in to the PWA can approve a client, as they could already use the API.
+- Multiple accounts with rankable roles: every OAuth grant acts strictly as the user who approved it and is capped to their current role's scopes (`scopes ∩ role.scopes`).
 - Dynamic registration only: client ID metadata documents (an `https` client id) aren't supported.
-- An access token already issued keeps working for the rest of its hour after its client's redirect is removed; disconnect it in Settings to end it at once.
+- An access token already issued keeps working for the rest of its hour after its client's redirect is removed; disconnect it in **Account & access › Connected apps** to end it at once.
 - No CORS: hosted clients call from their servers. A client running in a browser would need it.

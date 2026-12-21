@@ -1,6 +1,6 @@
 # Releases
 
-A release is a version number, a changelog entry and `pad` for four systems, published on [GitHub Releases](https://github.com/Levieber/my-scratchpad/releases). The server and the PWA don't wait for one: every merge to `main` still deploys to Railway ([deployment.md](deployment.md)). A release gives a version and binaries to what is already live.
+A release is a version number, a changelog entry and `pad` for four systems, published on [GitHub Releases](https://github.com/Levieber/my-scratchpad/releases). The server and the PWA don't wait for one: every merge to `main` deploys to Railway ([deployment.md](deployment.md)). A release gives a version and binaries to what is already live.
 
 ## How a release is made
 
@@ -105,7 +105,7 @@ Coding agents start `pad mcp`, so they get the new server when their sessions re
 **Which versions change stored data.** One that adds a migration (`src/server/storage/migrations.ts`) writes the new schema when the server starts, and the old code can't always read it back. Before moving a server to such a version, take a fresh JSON export with the trash (`pad export --deleted <file>`, [`.agents/skills/risky-change/SKILL.md`](../.agents/skills/risky-change/SKILL.md)). To see whether a range adds one:
 
 ```sh
-git diff v0.3.0 v0.4.0 -- src/server/storage/migrations.ts
+git diff <from-tag> <to-tag> -- src/server/storage/migrations.ts
 ```
 
 **Going back.** `pad`: download the previous release's file and replace the program by hand (`pad update` only goes forward). A server: deploy the previous commit. A migration stays applied, so the older code must run on the newer schema; if a release added one and that fails, restore the export from before ([backups.md](backups.md) says how).

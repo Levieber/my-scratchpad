@@ -1,6 +1,6 @@
 ---
 name: risky-change
-description: Backup, rehearsal, revert plan and manual merge for my-scratchpad changes that could lose data or break the deploy. Use BEFORE starting work when a change adds a migration, writes a new shape of stored data, deletes/purges/rewrites user data, touches export/import, token check, share links, OAuth, behavior reading existing data, Dockerfile, .railway/, scripts/start.sh, src/config/, src/services.ts, or backups.
+description: Backup, rehearsal, revert plan and manual merge for my-scratchpad changes that could lose data or break the deploy. Use BEFORE starting work when a change adds a migration, writes a new shape of stored data, deletes/purges/rewrites user data, touches export/import, token check, share links, OAuth, behavior reading existing data, Dockerfile, .infra/, scripts/start.sh, src/config/, src/services.ts, or backups.
 ---
 
 # Risky change
@@ -14,14 +14,14 @@ Changes that could lose notes, lock the owner out, or take the deploy down follo
 - Export/import archive (`src/shared/archive.ts`, [docs/export-format.md](../../../docs/export-format.md)), which is also the backup format.
 - Access control: token check, share links, OAuth sign-in (`src/server/oauth.ts`, `src/server/storage/oauth.ts`) and the remote MCP server's token check (`src/mcp/resource.ts`).
 - **Behavior changes reading existing data**: a tag/name/value gaining or changing meaning (`#space`, `#record`, `status:`), lists hiding notes, or search/sort matching differently with no schema change. (Migration rules don't apply; the Behavior changes section below does.)
-- Deploy & runtime: `Dockerfile`, `.railway/`, `scripts/start.sh`, `src/config/`, `src/services.ts`, `src/server/backups.ts`, or background jobs writing notes.
+- Deploy & runtime: `Dockerfile`, `.infra/`, `scripts/start.sh`, `src/config/`, `src/services.ts`, `src/server/backups.ts`, or background jobs writing notes.
 
 ## Hard rules
 
 - **Migrations only add.** Create tables/indexes, add columns with defaults, copy data to new places (a rename is an added column plus a copy, leaving the old one in place). **Never** drop a table/column, delete rows, rewrite data in place, or edit/rename/reorder a shipped migration. If the change can only be done by removing/rewriting data, **stop and ask the user**.
 - **Deletes go through the trash** (`deleted_at`); permanent delete only when explicitly required by the issue.
 - **Export/import parity.** Any change to stored data updates export and import together, verified by export → import → compare tests.
-- **Production is read-only.** Never edit the live DB, volume, or Railway settings by hand. Run `railway config apply` only after the maintainer has reviewed `railway config plan`.
+- **Production is read-only.** Never edit the live DB, volume, or Railway/Cloudflare settings by hand. Run `bun --cwd .infra run deploy` only after the maintainer has reviewed `bun --cwd .infra run plan`.
 
 ## Extra rules for behavior changes (no schema migration)
 
@@ -38,7 +38,7 @@ Changes that could lose notes, lock the owner out, or take the deploy down follo
    pad export --deleted /tmp/pad-<date>-before-<issue>.json
    ```
 
-   _(This uses the `pad login`: when `pad status` shows production, don't ask for a token. When it doesn't, ask the user for the URL and token and set `PAD_URL` and `PAD_TOKEN` on this and the next commands.)_
+   _(This uses the `pad login`: when `pad status` shows production, don't ask for a token. When it doesn't, ask the user for the URL and a personal access token, and set `PAD_URL` and `PAD_TOKEN` on this and the next commands.)_
    - Verify note count matches production (`jq '[.notes[] | select(.deleted_at == null)] | length'` vs `pad ls --records --count`).
    - Record the newest scheduled backup name: the first line of `pad backups` (never download it).
 
