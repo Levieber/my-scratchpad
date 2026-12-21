@@ -71,15 +71,16 @@ Unified TypeScript IaC lives in `.infra/alchemy.run.ts` (isolated `package.json`
 
 ### Required environment variables
 
-| Var                                | Purpose                                                             |
-| ---------------------------------- | ------------------------------------------------------------------- |
-| `SCRATCHPAD_DOMAIN`                | Public hostname (e.g. `pad.example.com` or apex `example.com`)      |
-| `SCRATCHPAD_CF_ZONE`               | Cloudflare zone name (defaults to `SCRATCHPAD_DOMAIN`)              |
-| `SCRATCHPAD_RAILWAY_REPO`          | GitHub repository (defaults to `Levieber/my-scratchpad`)            |
-| `SCRATCHPAD_RAILWAY_BRANCH`        | Branch to deploy (defaults to `main`)                               |
-| `SCRATCHPAD_RAILWAY_VOLUME_REGION` | Railway volume region (defaults to `us-east4-eqdc4a`)               |
-| `SCRATCHPAD_RAILWAY_BUCKET_REGION` | Railway backup bucket region (defaults to `iad`)                    |
-| `SCRATCHPAD_ORIGIN_CNAME`          | Optional bootstrap fallback if Railway has not returned a CNAME yet |
+| Var                                | Purpose                                                                                           |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `SCRATCHPAD_DOMAIN`                | Public hostname (e.g. `pad.example.com` or apex `example.com`)                                    |
+| `SCRATCHPAD_CF_ZONE`               | Cloudflare zone name (defaults to `SCRATCHPAD_DOMAIN`)                                            |
+| `SCRATCHPAD_RAILWAY_REPO`          | GitHub repository (defaults to `Levieber/my-scratchpad`)                                          |
+| `SCRATCHPAD_RAILWAY_BRANCH`        | Branch to deploy (defaults to `main`)                                                             |
+| `SCRATCHPAD_RAILWAY_VOLUME_ID`     | Existing Railway volume UUID to reference read-only via `Volume.lookup` (never recreates `/data`) |
+| `SCRATCHPAD_RAILWAY_VOLUME_REGION` | Railway volume region for new volumes (defaults to `us-east4-eqdc4a`)                             |
+| `SCRATCHPAD_RAILWAY_BUCKET_REGION` | Railway backup bucket region (defaults to `iad`)                                                  |
+| `SCRATCHPAD_ORIGIN_CNAME`          | Optional bootstrap fallback if Railway has not returned a CNAME yet                               |
 
 ### Commands & safe adoption
 

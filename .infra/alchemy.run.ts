@@ -33,6 +33,7 @@ const hostname = requireEnv("SCRATCHPAD_DOMAIN").toLowerCase();
 const zoneName = (optionalEnv("SCRATCHPAD_CF_ZONE") ?? hostname).toLowerCase();
 const railwayRepo = optionalEnv("SCRATCHPAD_RAILWAY_REPO") ?? "Levieber/my-scratchpad";
 const railwayBranch = optionalEnv("SCRATCHPAD_RAILWAY_BRANCH") ?? "main";
+const volumeId = optionalEnv("SCRATCHPAD_RAILWAY_VOLUME_ID");
 const volumeRegion = optionalEnv("SCRATCHPAD_RAILWAY_VOLUME_REGION") ?? "us-east4-eqdc4a";
 const bucketRegion = optionalEnv("SCRATCHPAD_RAILWAY_BUCKET_REGION") ?? "iad";
 const oauthRedirects = optionalEnv("PAD_OAUTH_REDIRECTS");
@@ -103,13 +104,22 @@ export default Alchemy.Stack(
       });
     }
 
-    const data = yield* Railway.Volume("data", {
-      project,
-      service: web,
-      mountPath: "/data",
-      region: volumeRegion,
-      sizeMB: 1024,
-    }).pipe(Alchemy.RemovalPolicy.protect());
+    // Existing dashboard-created volumes cannot be auto-adopted by name (`Railway.Volume` has no
+    // `name` prop), so pass `SCRATCHPAD_RAILWAY_VOLUME_ID` to reference a live volume read-only
+    // without risking a duplicate volume or data loss.
+    const data = volumeId
+      ? Railway.Volume.lookup({
+          projectId: project.projectId,
+          environmentId: project.environmentId,
+          volumeId,
+        })
+      : yield* Railway.Volume("data", {
+          project,
+          service: web,
+          mountPath: "/data",
+          region: volumeRegion,
+          sizeMB: 1024,
+        }).pipe(Alchemy.RemovalPolicy.protect());
 
     const customDomain = yield* Railway.CustomDomain("customDomain", {
       service: web,
