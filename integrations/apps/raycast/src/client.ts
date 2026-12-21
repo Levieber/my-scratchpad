@@ -62,14 +62,24 @@ export function connect(url: string, auth: Auth) {
       renewing = undefined;
     }));
 
-  const signIn = async () => {
-    const fresh = await auth.signIn();
-    await auth.write(fresh);
-    return fresh;
-  };
+  // One sign-in at a time: requests made together (a command's first ones) wait on the same one,
+  // since Raycast shows one consent overlay at a time and a second would cancel the first.
+  let signingIn: Promise<StoredOAuth> | undefined;
+  const signIn = () =>
+    (signingIn ??= (async () => {
+      const fresh = await auth.signIn();
+      await auth.write(fresh);
+      return fresh;
+    })().finally(() => {
+      signingIn = undefined;
+    }));
 
-  // Ended (signed out elsewhere, revoked, or the server forgot the app): only a new sign-in helps.
-  const ended = async () => {
+  // Ended (signed out elsewhere, revoked, or the server forgot the app): only a new sign-in helps,
+  // unless another request already made one, which `held` then isn't part of.
+  const ended = async (held: string) => {
+    if (signingIn) return signingIn;
+    const kept = await auth.read();
+    if (kept && kept.refresh_token !== held) return kept;
     await auth.clear();
     return signIn();
   };
@@ -78,7 +88,7 @@ export function connect(url: string, auth: Auth) {
     const kept = await auth.read();
     if (!kept) return signIn();
     if (kept.expires_at - EARLY_MS > Date.now()) return kept;
-    return (await renew(kept.refresh_token)) ?? ended();
+    return (await renew(kept.refresh_token)) ?? ended(kept.refresh_token);
   };
 
   const send = async (path: string, init: RequestInit, held: StoredOAuth) => {
@@ -98,7 +108,11 @@ export function connect(url: string, auth: Auth) {
     const held = await tokens();
     let res = await send(path, init, held);
     if (res.status === 401)
-      res = await send(path, init, (await renew(held.refresh_token)) ?? (await ended()));
+      res = await send(
+        path,
+        init,
+        (await renew(held.refresh_token)) ?? (await ended(held.refresh_token)),
+      );
     if (!res.ok) {
       const { code, message } = readError(await res.json().catch(() => null));
       throw new ScratchpadError(code ?? "http", message ?? `HTTP ${res.status}`, res.status);

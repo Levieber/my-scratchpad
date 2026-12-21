@@ -145,6 +145,14 @@ describe("signing in", () => {
     expect(storage.counts.signIns).toBe(1);
   });
 
+  // Search Notes asks for its notes and its pins together on launch: Raycast shows one consent
+  // overlay at a time, so a second sign-in would cancel the first and fail the list.
+  test("requests made together before any sign-in share one sign-in", async () => {
+    const { api, storage } = signedIn();
+    await Promise.all([api.listNotes(""), api.listPins(), api.listTags()]);
+    expect(storage.counts.signIns).toBe(1);
+  });
+
   test("a sign-in asks for no more than the commands use", async () => {
     const endpoints = await discover(url);
     const clientId = await register(endpoints, REDIRECT, CLIENT_NAME);
@@ -274,6 +282,17 @@ describe("keeping the sign-in alive", () => {
     storage.set(ended);
 
     await api.listNotes("");
+    expect(storage.counts.signIns).toBe(2);
+  });
+
+  test("requests made together after the sign-in ended ask for one new sign-in", async () => {
+    const { api, storage, connection } = signedIn();
+    await api.listNotes("");
+    const ended = storage.kept()!;
+    await connection.signOut();
+    storage.set(ended);
+
+    await Promise.all([api.listNotes(""), api.listPins(), api.listTags()]);
     expect(storage.counts.signIns).toBe(2);
   });
 
