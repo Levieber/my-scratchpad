@@ -207,6 +207,12 @@ export type AuthorizationRequest = Attribution & {
   as_human: boolean;
 };
 
+/** A user-trusted exact OAuth redirect URI added from Account & access › Connected apps. */
+export type UserRedirect = { id: string; redirect_uri: string; created_at: string };
+
+/** Effective OAuth redirect allowlist for the signed-in account: env baseline plus user entries. */
+export type OAuthRedirects = { env: string[]; user: UserRedirect[] };
+
 /** What `pad login` keeps of a sign-in: enough to call the API and to replace the tokens. */
 export type StoredOAuth = {
   client_id: string;

@@ -409,6 +409,19 @@ export const MIGRATIONS: Migration[] = [
        WHERE id = 'admin'`,
     ],
   },
+  {
+    id: "0025.user_oauth_redirects",
+    statements: [
+      `CREATE TABLE user_oauth_redirects (
+         id TEXT PRIMARY KEY,
+         owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+         redirect_uri TEXT NOT NULL,
+         created_at TEXT NOT NULL,
+         UNIQUE (owner_id, redirect_uri)
+       )`,
+      "CREATE INDEX user_oauth_redirects_owner ON user_oauth_redirects(owner_id, created_at ASC, id)",
+    ],
+  },
 ];
 
 /**

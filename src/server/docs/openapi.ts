@@ -1926,13 +1926,99 @@ export const openapi = {
         },
       },
     },
+    "/api/oauth/redirects": {
+      get: {
+        operationId: "listOAuthRedirects",
+        summary: "The redirect URIs allowed by the server and trusted by this account",
+        responses: {
+          200: {
+            description: "Server-wide (`env`) and account-specific (`user`) redirect URIs",
+            ...json({
+              type: "object",
+              required: ["env", "user"],
+              properties: {
+                env: { type: "array", items: { type: "string" } },
+                user: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    required: ["id", "redirect_uri", "created_at"],
+                    properties: {
+                      id: { type: "string" },
+                      redirect_uri: { type: "string" },
+                      created_at: { type: "string", format: "date-time" },
+                    },
+                  },
+                },
+              },
+            }),
+          },
+        },
+      },
+      post: {
+        operationId: "addOAuthRedirect",
+        summary: "Trust an exact non-loopback OAuth redirect URI for this account",
+        requestBody: json({
+          type: "object",
+          required: ["redirect_uri"],
+          properties: {
+            redirect_uri: { type: "string", maxLength: 2048 },
+          },
+        }),
+        responses: {
+          201: {
+            description: "Added",
+            headers: {
+              Location: {
+                description: "Path of the created redirect entry",
+                schema: { type: "string" },
+              },
+            },
+            ...json({
+              type: "object",
+              required: ["id", "redirect_uri", "created_at"],
+              properties: {
+                id: { type: "string" },
+                redirect_uri: { type: "string" },
+                created_at: { type: "string", format: "date-time" },
+              },
+            }),
+          },
+          200: {
+            description: "Already trusted by this account",
+            ...json({
+              type: "object",
+              required: ["id", "redirect_uri", "created_at"],
+              properties: {
+                id: { type: "string" },
+                redirect_uri: { type: "string" },
+                created_at: { type: "string", format: "date-time" },
+              },
+            }),
+          },
+          400: error("Invalid redirect URI (invalidBody)"),
+          415: error("Unsupported Content-Type (unsupportedMediaType)"),
+        },
+      },
+    },
+    "/api/oauth/redirects/{id}": {
+      parameters: [idParam],
+      delete: {
+        operationId: "removeOAuthRedirect",
+        summary: "Remove a trusted OAuth redirect URI from this account",
+        responses: {
+          204: { description: "Removed" },
+          404: error("No trusted redirect URI has this id (redirectNotFound)"),
+        },
+      },
+    },
     "/oauth/register": {
       post: {
         operationId: "registerClient",
         summary: "RFC 7591 dynamic client registration",
         security: [{}],
         description:
-          "Open to anyone, for apps whose redirect URIs are loopback or listed in `PAD_OAUTH_REDIRECTS`. Errors are OAuth's (`{ error, error_description }`).",
+          "Open to anyone for apps with valid absolute redirect URIs (no fragments, non-loopback `http:`, or browser-only schemes). Consent and token exchange still require loopback, `PAD_OAUTH_REDIRECTS`, or a redirect URI trusted by the approving account. Errors are OAuth's (`{ error, error_description }`).",
         responses: {
           201: {
             description:

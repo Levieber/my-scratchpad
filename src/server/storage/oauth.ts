@@ -8,10 +8,15 @@ import type * as SqlClient from "effect/sql/SqlClient";
 
 import { normalizeAuthor } from "@/shared/author";
 import { newId } from "@/shared/ids";
-import { type Attribution, type AuthMethod, REFRESH_TTL_S } from "@/shared/oauth";
+import {
+  type Attribution,
+  type AuthMethod,
+  REFRESH_TTL_S,
+  type UserRedirect,
+} from "@/shared/oauth";
 import type { Scope } from "@/shared/scopes";
 
-import { GrantNotFound } from "./errors";
+import { GrantNotFound, RedirectNotFound } from "./errors";
 import { nowIso, run } from "./sql";
 
 // Every write moves the store's version, which every poll's ETag is made of, so a use is written
@@ -344,6 +349,49 @@ export const makeOAuth = (sql: SqlClient.SqlClient) => {
             SELECT t.grant_id FROM oauth_tokens t JOIN oauth_grants g ON g.id = t.grant_id
             WHERE t.token_hash = ${tokenHash} AND g.client_id = ${clientId}`;
           if (row) yield* deleteGrant(row.grant_id);
+        }).pipe(sql.withTransaction),
+      ),
+
+    /** Redirect URIs this user explicitly trusts, oldest first. */
+    redirectsFor: (ownerId: string) =>
+      run(
+        sql<UserRedirect>`SELECT id, redirect_uri, created_at
+          FROM user_oauth_redirects
+          WHERE owner_id = ${ownerId}
+          ORDER BY created_at ASC, id`,
+      ),
+
+    /** Adds a redirect URI to this user's trusted list, returning the existing row if already saved. */
+    addRedirectFor: (ownerId: string, redirectUri: string) =>
+      run(
+        Effect.gen(function* () {
+          const [existing] = yield* sql<UserRedirect>`SELECT id, redirect_uri, created_at
+            FROM user_oauth_redirects
+            WHERE owner_id = ${ownerId} AND redirect_uri = ${redirectUri}`;
+          if (existing) return { created: false, redirect: existing };
+          const redirect: UserRedirect = {
+            id: newId(),
+            redirect_uri: redirectUri,
+            created_at: yield* nowIso,
+          };
+          yield* sql`INSERT INTO user_oauth_redirects ${sql.insert({
+            id: redirect.id,
+            owner_id: ownerId,
+            redirect_uri: redirect.redirect_uri,
+            created_at: redirect.created_at,
+          })}`;
+          return { created: true, redirect };
+        }).pipe(sql.withTransaction),
+      ),
+
+    removeRedirectFor: (ownerId: string, id: string) =>
+      run(
+        Effect.gen(function* () {
+          const removed = yield* sql`DELETE FROM user_oauth_redirects
+            WHERE id = ${id} AND owner_id = ${ownerId}
+            RETURNING id`;
+          if (!removed.length) return yield* new RedirectNotFound();
+          return undefined;
         }).pipe(sql.withTransaction),
       ),
   };

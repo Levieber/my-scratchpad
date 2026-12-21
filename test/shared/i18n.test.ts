@@ -55,6 +55,7 @@ describe("dictionaries", () => {
       "shell.online",
       "shell.offlineState",
       "settings.app",
+      "settings.redirectPlaceholder",
       "home.spaces",
       "notes.space",
       "notes.spaceLabel",

@@ -141,6 +141,22 @@ export const web: typeof en = {
     disconnectNamed: (app: string) => `Desconectar ${app}`,
     disconnecting: (app: string) => `Desconectando ${app}…`,
     disconnected: (app: string) => `${app} desconectado`,
+    redirects: "URIs de redirecionamento confiáveis",
+    redirectsDescription:
+      "Endereços exatos fora de loopback que podem receber códigos de login da sua conta. Remover um interrompe logins pendentes para ele na hora.",
+    redirectsOffline: "Offline: não dá para listar nem alterar URIs de redirecionamento.",
+    redirectsNone: "Nenhuma URI de redirecionamento pessoal confiada ainda.",
+    redirectsServerTitle: "Permitidas por este servidor",
+    redirectLabel: "URI de redirecionamento",
+    redirectPlaceholder: "raycast://oauth?package_name=…",
+    redirectHint:
+      "Use uma URI exata com https: ou esquema de app, sem fragmento #. Endereços localhost são sempre permitidos.",
+    redirectEmpty: "Informe uma URI de redirecionamento.",
+    redirectAdd: "Confiar na URI",
+    redirectRemove: "Remover",
+    redirectRemoveNamed: (uri: string) => `Remover URI de redirecionamento confiável ${uri}`,
+    redirectRemoving: (uri: string) => `Removendo ${uri}…`,
+    redirectRemoved: (uri: string) => `Removida ${uri}`,
     devicesOffline: "Offline: não dá para listar nem desconectar dispositivos.",
     noTokenTitle: "Autenticação desativada",
     noTokenBody:

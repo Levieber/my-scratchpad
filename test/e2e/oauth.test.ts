@@ -252,4 +252,28 @@ describeE2E("signing an app in", () => {
     await apps.getByText("Hammerspoon", { exact: true }).waitFor({ state: "detached" });
     expect((await alive()).status).toBe(401);
   });
+
+  test("Account & access lets a person add, validate, and remove trusted redirect URIs", async () => {
+    const uri = "raycast://oauth?package_name=Test";
+    const page = await app.open(1280, "/account/apps");
+    await signIn(page, TEST_OWNER.password);
+    const section = page.getByRole("region", { name: "Trusted redirect URIs" });
+    const input = section.getByRole("textbox", { name: "Redirect URI" });
+    const add = section.getByRole("button", { name: "Trust URI" });
+
+    await input.fill("http://example.com/cb");
+    await add.click();
+    await section
+      .getByText(/http:\/\/example\.com\/cb is http: to a host other than loopback/)
+      .waitFor();
+
+    await input.fill(uri);
+    await add.click();
+    await section.getByText(uri, { exact: true }).waitFor();
+    expect(await violations(page)).toEqual([]);
+
+    await section.getByRole("button", { name: `Remove trusted redirect URI ${uri}` }).click();
+    await section.getByText(uri, { exact: true }).waitFor({ state: "detached" });
+    expect(await violations(page)).toEqual([]);
+  });
 });

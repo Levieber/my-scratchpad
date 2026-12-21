@@ -28,7 +28,9 @@ import {
   HINTS,
   isAllowedRedirect,
   MCP_PATH,
+  type OAuthRedirects,
   readScopes,
+  redirectProblem,
 } from "@/shared/oauth";
 import { intersectScopes } from "@/shared/scopes";
 
@@ -197,17 +199,13 @@ export const oauthRoutes = (
     const name =
       (typeof body["client_name"] === "string" ? body["client_name"].trim().slice(0, 100) : "") ||
       "Unnamed app";
-    const refused = uris.find((u) => !isAllowedRedirect(u, redirects));
-    // Logged so the owner can read the exact URI an app uses, and allow it if they trust it.
-    if (refused !== undefined) {
+    const problemUri = uris.find((u) => redirectProblem(u) !== undefined);
+    if (problemUri !== undefined) {
+      const problem = redirectProblem(problemUri)!;
       yield* Effect.logWarning("oauth registration refused").pipe(
-        Effect.annotateLogs({ client: printable(name), redirectUri: printable(refused) }),
+        Effect.annotateLogs({ client: printable(name), redirectUri: printable(problemUri) }),
       );
-      return oauthError(
-        400,
-        "invalid_redirect_uri",
-        `${refused} is not allowed: this server sends codes only to the redirect URIs its owner allowed and to loopback addresses`,
-      );
+      return oauthError(400, "invalid_redirect_uri", `${problemUri} ${problem}`);
     }
     // RFC 7591's default is client_secret_basic.
     const method = body["token_endpoint_auth_method"] ?? "client_secret_basic";
@@ -258,9 +256,11 @@ export const oauthRoutes = (
       const asked = q.get("redirect_uri") ?? (registered.length === 1 ? registered[0] : undefined);
       if (!asked || !registered.includes(asked))
         return yield* bad("The app asked to be sent back to an address it didn't register");
-      if (!isAllowedRedirect(asked, redirects))
+      const userStore = yield* UserStore;
+      const userRedirects = (yield* userStore.redirects).map((r) => r.redirect_uri);
+      if (!isAllowedRedirect(asked, [...redirects, ...userRedirects]))
         return yield* bad(
-          "This server no longer sends codes to the address the app registered: its owner can allow it again",
+          `${asked} is not trusted by your account yet: add it under Account & access › Connected apps, or configure PAD_OAUTH_REDIRECTS`,
         );
       if (q.get("response_type") !== "code")
         return yield* bad("Only the authorization code flow is supported");
@@ -270,7 +270,6 @@ export const oauthRoutes = (
       const scopes = readScopes(q.get("scope"));
       if (scopes.invalid)
         return yield* bad(`The app asked for scopes it can't have: ${scopes.invalid.join(", ")}`);
-      const userStore = yield* UserStore;
       const role = yield* store.roleOf(userStore.userId);
       if (Option.isNone(role)) return yield* refuse("unauthorized", 401);
       const effective = intersectScopes(scopes.scopes, role.value.scopes);
@@ -343,8 +342,12 @@ export const oauthRoutes = (
           !sameSecret(s256(verifier), spent.value.challenge)
         )
           return oauthError(400, "invalid_grant", "The code is unknown, expired or not yours");
-        // Checked again here, so removing an entry locks out the apps registered with it.
-        if (!isAllowedRedirect(spent.value.redirect_uri, redirects))
+        // Checked again here against env baseline + the approving user's trusted redirects, so
+        // removing an entry locks out pending codes for it immediately.
+        const ownerRedirects = (yield* store.redirectsFor(spent.value.owner_id)).map(
+          (r) => r.redirect_uri,
+        );
+        if (!isAllowedRedirect(spent.value.redirect_uri, [...redirects, ...ownerRedirects]))
           return oauthError(
             400,
             "unauthorized_client",
@@ -514,6 +517,49 @@ export const oauthRoutes = (
       DELETE: Effect.gen(function* () {
         const userStore = yield* UserStore;
         yield* userStore.revokeGrant(yield* routeId);
+        return noContent;
+      }),
+    }),
+
+    resource(
+      "/api/oauth/redirects",
+      { GET: "grants:manage:self", POST: "grants:manage:self" },
+      {
+        GET: Effect.gen(function* () {
+          const userStore = yield* UserStore;
+          const user = yield* userStore.redirects;
+          return json(
+            { env: [...redirects], user: [...user] } satisfies OAuthRedirects,
+            200,
+            NO_STORE,
+          );
+        }),
+        POST: Effect.gen(function* () {
+          const req = yield* request;
+          const body = yield* readJson(req);
+          const raw = isObject(body) ? body["redirect_uri"] : undefined;
+          if (typeof raw !== "string" || !raw.trim() || raw.trim().length > 2048)
+            return yield* refuse("invalidBody", 400, "redirect_uri must be a non-empty URI");
+          const uri = raw.trim();
+          const problem = redirectProblem(uri);
+          if (problem !== undefined) return yield* refuse("invalidBody", 400, `${uri} ${problem}`);
+          const userStore = yield* UserStore;
+          const { created, redirect } = yield* userStore.addRedirect(uri);
+          return json(
+            redirect,
+            created ? 201 : 200,
+            created
+              ? { ...NO_STORE, location: `/api/oauth/redirects/${encodeURIComponent(redirect.id)}` }
+              : NO_STORE,
+          );
+        }),
+      },
+    ),
+
+    resource("/api/oauth/redirects/:id", "grants:manage:self", {
+      DELETE: Effect.gen(function* () {
+        const userStore = yield* UserStore;
+        yield* userStore.removeRedirect(yield* routeId);
         return noContent;
       }),
     }),

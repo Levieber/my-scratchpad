@@ -134,17 +134,24 @@ describe("discovery", () => {
 });
 
 describe("registration", () => {
-  test("accepts loopback, a registered custom scheme and an allowed https address", async () => {
-    for (const uri of [LOOPBACK, NATIVE, HOSTED, "http://[::1]:5000/cb", "http://localhost/cb"])
+  test("accepts loopback, a registered custom scheme, and any syntactically valid https address", async () => {
+    for (const uri of [
+      LOOPBACK,
+      NATIVE,
+      HOSTED,
+      "https://other.example.com/cb",
+      "http://[::1]:5000/cb",
+      "http://localhost/cb",
+    ])
       expect((await register(uri)).client_id).toStartWith("pad_");
   });
 
-  test("refuses any other address, naming it", async () => {
+  test("refuses syntactically unsafe redirect URIs", async () => {
     for (const uri of [
-      "https://evil.example.com/cb",
       "http://app.example.com/cb",
       "javascript:alert(1)",
-      "https://app.example.com/callback/extra",
+      "https://app.example.com/cb#frag",
+      "not-a-uri",
     ]) {
       const res = await call("/oauth/register", {
         method: "POST",
@@ -628,5 +635,113 @@ describe("role-scoped OAuth grants", () => {
     });
     expect(crossRevoke.status).toBe(404);
     expect((await withBearer(bobGrant.tokens.access_token, "/api/notes")).status).toBe(200);
+  });
+
+  test("trusted redirect URIs are scoped per account and checked again on token exchange", async () => {
+    const alice = await inviteAndJoin("alice_redirects");
+    const bob = await inviteAndJoin("bob_redirects");
+    const custom = "customapp://oauth/callback";
+    const pending = "customapp://oauth/pending";
+
+    // Anon and bearer tokens cannot manage redirects.
+    expect((await call("/api/oauth/redirects")).status).toBe(401);
+    const { tokens: bearer } = await signInAs(alice.cookie, { scope: "notes:read:self" });
+    expect((await withBearer(bearer.access_token, "/api/oauth/redirects")).status).toBe(403);
+
+    // Server env entries are returned read-only alongside empty user list.
+    const initial = await asUser(alice.cookie, "/api/oauth/redirects");
+    expect(initial.status).toBe(200);
+    expect(await initial.json()).toEqual({ env: [HOSTED, NATIVE], user: [] });
+
+    // Invalid redirect URIs are rejected with invalidBody.
+    for (const bad of ["", "http://example.com/cb", "javascript:alert(1)", "https://a.test/#x"]) {
+      const res = await asUser(alice.cookie, "/api/oauth/redirects", {
+        method: "POST",
+        body: { redirect_uri: bad },
+      });
+      expect([res.status, (await res.json()).error]).toEqual([400, "invalidBody"]);
+    }
+
+    // Registration succeeds before trust; Alice cannot authorize until she trusts it.
+    const { client_id } = await register(custom);
+    const untrusted = await asUser(
+      alice.cookie,
+      `/api/oauth/authorization?${new URLSearchParams(authParams(client_id, custom))}`,
+    );
+    expect([untrusted.status, (await untrusted.json()).error]).toEqual([
+      400,
+      "invalidAuthorization",
+    ]);
+
+    // Adding returns 201, repeating returns 200 with the same row.
+    const added = await asUser(alice.cookie, "/api/oauth/redirects", {
+      method: "POST",
+      body: { redirect_uri: custom },
+    });
+    expect(added.status).toBe(201);
+    const row = (await added.json()) as { id: string; redirect_uri: string };
+    expect(row.redirect_uri).toBe(custom);
+    const duplicate = await asUser(alice.cookie, "/api/oauth/redirects", {
+      method: "POST",
+      body: { redirect_uri: custom },
+    });
+    expect(duplicate.status).toBe(200);
+    expect(((await duplicate.json()) as { id: string }).id).toBe(row.id);
+
+    // Alice can approve and exchange; Bob cannot approve or delete Alice's entry.
+    const approveRes = await asUser(alice.cookie, "/api/oauth/authorization", {
+      method: "POST",
+      body: { ...authParams(client_id, custom), decision: "allow" },
+    });
+    expect(approveRes.status).toBe(200);
+    const code = new URL(
+      ((await approveRes.json()) as { redirect_to: string }).redirect_to,
+    ).searchParams.get("code")!;
+    expect((await exchange(client_id, code, custom)).status).toBe(200);
+
+    const bobAttempt = await asUser(
+      bob.cookie,
+      `/api/oauth/authorization?${new URLSearchParams(authParams(client_id, custom))}`,
+    );
+    expect([bobAttempt.status, (await bobAttempt.json()).error]).toEqual([
+      400,
+      "invalidAuthorization",
+    ]);
+    const crossDelete = await asUser(bob.cookie, `/api/oauth/redirects/${row.id}`, {
+      method: "DELETE",
+    });
+    expect([crossDelete.status, (await crossDelete.json()).error]).toEqual([
+      404,
+      "redirectNotFound",
+    ]);
+
+    // Removing a trusted redirect locks out pending codes immediately.
+    const pendingClient = (await register(pending)).client_id;
+    const pendingRow = (await (
+      await asUser(alice.cookie, "/api/oauth/redirects", {
+        method: "POST",
+        body: { redirect_uri: pending },
+      })
+    ).json()) as { id: string };
+    const pendingApprove = await asUser(alice.cookie, "/api/oauth/authorization", {
+      method: "POST",
+      body: { ...authParams(pendingClient, pending), decision: "allow" },
+    });
+    expect(pendingApprove.status).toBe(200);
+    const pendingCode = new URL(
+      ((await pendingApprove.json()) as { redirect_to: string }).redirect_to,
+    ).searchParams.get("code")!;
+    expect(
+      (await asUser(alice.cookie, `/api/oauth/redirects/${pendingRow.id}`, { method: "DELETE" }))
+        .status,
+    ).toBe(204);
+    const locked = await exchange(pendingClient, pendingCode, pending);
+    expect([locked.status, (await locked.json()).error]).toEqual([400, "unauthorized_client"]);
+
+    // Deleting again returns redirectNotFound.
+    const missing = await asUser(alice.cookie, `/api/oauth/redirects/${pendingRow.id}`, {
+      method: "DELETE",
+    });
+    expect([missing.status, (await missing.json()).error]).toEqual([404, "redirectNotFound"]);
   });
 });
