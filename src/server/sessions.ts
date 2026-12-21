@@ -88,6 +88,7 @@ export const sessionRoutes = (
   auth: boolean,
   publicUrl: string | undefined,
   setupToken?: Redacted.Redacted,
+  trustCfProxy = false,
 ) => {
   const request = HttpServerRequest.HttpServerRequest;
 
@@ -118,7 +119,7 @@ export const sessionRoutes = (
         if (req.headers["origin"] !== undefined && !ownOrigin(req, publicUrl))
           return yield* refuse("forbidden", 403);
         const retryAfter = yield* store.rateLimitHit(
-          `setup:ip:${clientKey(req)}`,
+          `setup:ip:${clientKey(req, trustCfProxy)}`,
           10,
           FIFTEEN_MINUTES,
         );
@@ -204,7 +205,7 @@ export const sessionRoutes = (
           const username = normalizeUsername(rawUsername);
           if (!username || !rawPassword)
             return yield* refuse("invalidBody", 400, "username and password are required");
-          const ipKey = `login:ip:${clientKey(req)}`;
+          const ipKey = `login:ip:${clientKey(req, trustCfProxy)}`;
           const userKey = `login:user:${username}`;
           const retryAfter =
             (yield* store.rateLimitCheck(ipKey, 20)) ?? (yield* store.rateLimitCheck(userKey, 10));

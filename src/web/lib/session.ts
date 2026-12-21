@@ -22,12 +22,6 @@ export const session = new EditorSession({
   },
 });
 
-// Earlier builds kept the token where any script on the page could read it. It is not traded for a
-// session: the person signs in once, and may have changed the token since.
-try {
-  localStorage.removeItem("pad-token");
-} catch {}
-
 /**
  * Hands the editor what a field saves only on being left (a `pad-input` block), which unmounting
  * it would not.

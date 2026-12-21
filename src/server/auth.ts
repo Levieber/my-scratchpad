@@ -22,7 +22,7 @@ export const dummyVerify = async (password: string) => {
 export const mintOpaqueToken = () =>
   Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
 
-/** Plain SHA-256 is sufficient for 256-bit CSPRNG tokens and does not depend on PAD_TOKEN. */
+/** Plain SHA-256 is sufficient for 256-bit CSPRNG tokens. */
 export const hashOpaqueToken = (token: string) =>
   createHash("sha256").update(token).digest("base64url");
 
@@ -31,8 +31,15 @@ export const matchesSecret = (given: string, secret: Redacted.Redacted) => {
   return a.length === b.length && timingSafeEqual(a, b);
 };
 
-/** Best-effort client key for rate limiting behind a single proxy. */
-export const clientKey = (req: HttpServerRequest.HttpServerRequest) => {
+/**
+ * Best-effort client key for rate limiting behind a single proxy. Reads `CF-Connecting-IP` only
+ * when `trustCfProxy` is enabled (`PAD_TRUST_CF_PROXY=1`), so direct callers can't spoof it.
+ */
+export const clientKey = (req: HttpServerRequest.HttpServerRequest, trustCfProxy = false) => {
+  if (trustCfProxy) {
+    const cf = req.headers["cf-connecting-ip"]?.trim();
+    if (cf) return cf;
+  }
   const forwarded = req.headers["x-forwarded-for"];
   if (forwarded) return forwarded.split(",")[0]?.trim() || "unknown";
   return req.headers["x-real-ip"]?.trim() || "local";

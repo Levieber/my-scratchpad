@@ -27,6 +27,7 @@ export const userRoutes = (
   store: Store["Service"],
   auth: boolean,
   publicUrl: string | undefined,
+  trustCfProxy = false,
 ) => {
   const request = HttpServerRequest.HttpServerRequest;
 
@@ -120,7 +121,7 @@ export const userRoutes = (
           if (req.headers["origin"] !== undefined && !ownOrigin(req, publicUrl))
             return yield* refuse("forbidden", 403);
           const retryAfter = yield* store.rateLimitHit(
-            `invite:ip:${clientKey(req)}`,
+            `invite:ip:${clientKey(req, trustCfProxy)}`,
             15,
             FIFTEEN_MINUTES,
           );
