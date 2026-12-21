@@ -362,6 +362,20 @@ export const MIGRATIONS: Migration[] = [
        WHERE id = 'admin'`,
     ],
   },
+  {
+    id: "0022.user_removal",
+    statements: [
+      "ALTER TABLE users ADD COLUMN deleted_at TEXT",
+      "CREATE INDEX users_deleted ON users(deleted_at) WHERE deleted_at IS NOT NULL",
+      `CREATE TABLE backup_deletions (
+         user_id TEXT PRIMARY KEY,
+         requested_at TEXT NOT NULL
+       )`,
+      `UPDATE roles
+       SET scopes = json_insert(scopes, '$[#]', 'users:remove:all')
+       WHERE id = 'admin'`,
+    ],
+  },
 ];
 
 /**

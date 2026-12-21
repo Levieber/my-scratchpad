@@ -28,6 +28,7 @@ import { dayIn } from "@/shared/properties";
 import { readClock, renderTemplate } from "@/shared/templates";
 import { purgeAt, type Trash, TRASH_DAYS } from "@/shared/trash";
 
+import { accountRoutes } from "./account";
 import { activityChange, revertActivity } from "./activity";
 import { listComputed, readComputing } from "./computed";
 import { llmsTxt } from "./docs/llms";
@@ -172,6 +173,7 @@ export const routes = (
 
         ...sessionRoutes(resource, globalStore, token, publicUrl, setupToken),
         ...userRoutes(resource, globalStore, token, publicUrl),
+        ...accountRoutes(resource, globalStore, publicUrl, bucket),
         ...oauthRoutes(resource, globalStore, token, publicUrl, oauthRedirects),
 
         resource(

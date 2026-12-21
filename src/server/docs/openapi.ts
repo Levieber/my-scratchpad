@@ -1489,6 +1489,30 @@ export const openapi = {
         },
       },
     },
+    "/api/account": {
+      delete: {
+        operationId: "deleteAccount",
+        summary: "Leave the instance (removes the signed-in user's account)",
+        parameters: [
+          {
+            name: "purge",
+            in: "query",
+            schema: { type: "boolean", default: false },
+            description:
+              "When true, deletes all database rows immediately instead of waiting 30 days",
+          },
+        ],
+        responses: {
+          204: {
+            description:
+              "Account removed; sessions, OAuth grants, shares revoked and backups queued for deletion",
+          },
+          401: error("Not signed in (unauthorized)"),
+          403: error("Credential lacks sessions:manage:self (forbidden)"),
+          409: error("Cannot remove the last active admin (lastAdmin)"),
+        },
+      },
+    },
     "/api/users": {
       get: {
         operationId: "listUsers",
@@ -1498,6 +1522,34 @@ export const openapi = {
             description: "Users (never includes password hashes)",
             ...json({ type: "array", items: { type: "object" } }),
           },
+        },
+      },
+    },
+    "/api/users/{id}": {
+      delete: {
+        operationId: "removeUser",
+        summary: "Remove a lower-ranked user",
+        parameters: [
+          idParam,
+          {
+            name: "purge",
+            in: "query",
+            schema: { type: "boolean", default: false },
+            description:
+              "When true, deletes all database rows immediately instead of waiting 30 days",
+          },
+        ],
+        responses: {
+          204: {
+            description:
+              "User removed; sessions, OAuth grants, shares revoked and backups queued for deletion",
+          },
+          401: error("Not signed in (unauthorized)"),
+          403: error(
+            "Credential lacks users:remove:all or target role is equal/higher (forbidden)",
+          ),
+          404: error("User not found (userNotFound)"),
+          409: error("Cannot remove the last active admin (lastAdmin)"),
         },
       },
     },

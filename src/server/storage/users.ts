@@ -8,7 +8,7 @@ import { newId } from "@/shared/ids";
 import type { Scope } from "@/shared/scopes";
 import type { UserSummary } from "@/shared/users";
 
-import { SetupClosed, UsernameTaken } from "./errors";
+import { LastAdmin, SetupClosed, UsernameTaken, UserNotFound } from "./errors";
 import { nowIso, run } from "./sql";
 
 export type RoleRow = {
@@ -34,6 +34,7 @@ export type UserRow = {
   role_id: string;
   version: number;
   created_at: string;
+  deleted_at: string | null;
 };
 
 export const ADMIN_ROLE_ID = "admin";
@@ -45,7 +46,7 @@ export const MEMBER_ROLE_ID = "member";
  */
 export const DEFAULT_OWNER_ID = "owner";
 
-const USER_COLUMNS = "id, name, username, password_hash, role_id, version, created_at";
+const USER_COLUMNS = "id, name, username, password_hash, role_id, version, created_at, deleted_at";
 const ROLE_COLUMNS = "id, name, position, scopes, created_at";
 const SUMMARY_COLUMNS =
   "u.id, u.name, u.username, u.role_id, r.name AS role_name, r.position AS role_position, u.created_at";
@@ -60,7 +61,26 @@ export const makeUsers = (sql: SqlClient.SqlClient) => {
     sql<UserSummary>`
       SELECT ${sql.literal(SUMMARY_COLUMNS)}
       FROM users u JOIN roles r ON r.id = u.role_id
-      WHERE u.id = ${id}`.pipe(Effect.map((rows) => Option.fromNullishOr(rows[0])));
+      WHERE u.id = ${id} AND u.deleted_at IS NULL`.pipe(
+      Effect.map((rows) => Option.fromNullishOr(rows[0])),
+    );
+
+  const purgeUserRows = (userId: string) =>
+    Effect.gen(function* () {
+      yield* sql`DELETE FROM shares WHERE note_id IN (SELECT id FROM notes WHERE owner_id = ${userId})`;
+      yield* sql`DELETE FROM pins WHERE note_id IN (SELECT id FROM notes WHERE owner_id = ${userId})`;
+      yield* sql`DELETE FROM note_revisions WHERE note_id IN (SELECT id FROM notes WHERE owner_id = ${userId})`;
+      yield* sql`DELETE FROM notes WHERE owner_id = ${userId}`;
+      yield* sql`DELETE FROM views WHERE owner_id = ${userId}`;
+      yield* sql`DELETE FROM activity WHERE owner_id = ${userId}`;
+      yield* sql`DELETE FROM sessions WHERE owner_id = ${userId}`;
+      yield* sql`DELETE FROM oauth_tokens WHERE grant_id IN (SELECT id FROM oauth_grants WHERE owner_id = ${userId})`;
+      yield* sql`DELETE FROM oauth_grants WHERE owner_id = ${userId}`;
+      yield* sql`DELETE FROM oauth_codes WHERE owner_id = ${userId}`;
+      yield* sql`DELETE FROM invites WHERE created_by = ${userId}`;
+      yield* sql`UPDATE invites SET used_by = NULL WHERE used_by = ${userId}`;
+      yield* sql`DELETE FROM users WHERE id = ${userId}`;
+    });
 
   return {
     roles: run(
@@ -107,7 +127,7 @@ export const makeUsers = (sql: SqlClient.SqlClient) => {
           sql<RawRoleRow>`
             SELECT r.id, r.name, r.position, r.scopes, r.created_at
             FROM roles r JOIN users u ON u.role_id = r.id
-            WHERE u.id = ${userId}`,
+            WHERE u.id = ${userId} AND u.deleted_at IS NULL`,
           (rows) => (rows[0] ? Option.some(decodeRole(rows[0])) : Option.none<RoleRow>()),
         ),
       ),
@@ -125,6 +145,7 @@ export const makeUsers = (sql: SqlClient.SqlClient) => {
             role_id: roleId,
             version: 0,
             created_at,
+            deleted_at: null,
           })}`;
           return {
             id,
@@ -134,6 +155,7 @@ export const makeUsers = (sql: SqlClient.SqlClient) => {
             role_id: roleId,
             version: 0,
             created_at,
+            deleted_at: null,
           } satisfies UserRow;
         }),
       ),
@@ -153,14 +175,14 @@ export const makeUsers = (sql: SqlClient.SqlClient) => {
         Effect.map(
           sql<UserRow>`
             SELECT ${sql.literal(USER_COLUMNS)} FROM users
-            WHERE username = ${username} COLLATE NOCASE`,
+            WHERE username = ${username} COLLATE NOCASE AND deleted_at IS NULL`,
           (rows) => Option.fromNullishOr(rows[0]),
         ),
       ),
 
     users: run(
       Effect.map(
-        sql<UserRow>`SELECT ${sql.literal(USER_COLUMNS)} FROM users ORDER BY created_at, id`,
+        sql<UserRow>`SELECT ${sql.literal(USER_COLUMNS)} FROM users WHERE deleted_at IS NULL ORDER BY created_at, id`,
         (rows) => [...rows],
       ),
     ),
@@ -170,10 +192,63 @@ export const makeUsers = (sql: SqlClient.SqlClient) => {
         sql<UserSummary>`
           SELECT ${sql.literal(SUMMARY_COLUMNS)}
           FROM users u JOIN roles r ON r.id = u.role_id
+          WHERE u.deleted_at IS NULL
           ORDER BY r.position DESC, u.created_at, u.id`,
         (rows) => [...rows],
       ),
     ),
+
+    /**
+     * Removes an active user: revokes sessions, OAuth grants/codes, and public shares immediately,
+     * queues deletion of their per-user backups, and either soft-deletes (`deleted_at`, keeping
+     * their username reserved until purge) or purges all rows right away when `purge` is true.
+     */
+    removeUser: (targetId: string, options: { purge?: boolean } = {}) =>
+      run(
+        Effect.gen(function* () {
+          const [target] = yield* sql<{ id: string; role_id: string }>`
+            SELECT id, role_id FROM users WHERE id = ${targetId} AND deleted_at IS NULL`;
+          if (!target) return yield* new UserNotFound();
+          if (target.role_id === ADMIN_ROLE_ID) {
+            const [admins] = yield* sql<{ n: number }>`
+              SELECT COUNT(*) AS n FROM users WHERE role_id = ${ADMIN_ROLE_ID} AND deleted_at IS NULL`;
+            if ((admins?.n ?? 0) <= 1) return yield* new LastAdmin();
+          }
+          const now = yield* nowIso;
+          yield* sql`DELETE FROM sessions WHERE owner_id = ${targetId}`;
+          yield* sql`DELETE FROM oauth_tokens WHERE grant_id IN (SELECT id FROM oauth_grants WHERE owner_id = ${targetId})`;
+          yield* sql`DELETE FROM oauth_grants WHERE owner_id = ${targetId}`;
+          yield* sql`DELETE FROM oauth_codes WHERE owner_id = ${targetId}`;
+          yield* sql`DELETE FROM shares WHERE note_id IN (SELECT id FROM notes WHERE owner_id = ${targetId})`;
+          yield* sql`INSERT INTO backup_deletions (user_id, requested_at)
+            VALUES (${targetId}, ${now})
+            ON CONFLICT(user_id) DO NOTHING`;
+          if (options.purge) yield* purgeUserRows(targetId);
+          else yield* sql`UPDATE users SET deleted_at = ${now} WHERE id = ${targetId}`;
+          return undefined;
+        }).pipe(sql.withTransaction),
+      ),
+
+    pendingBackupDeletions: run(
+      Effect.map(
+        sql<{ user_id: string }>`SELECT user_id FROM backup_deletions ORDER BY requested_at`,
+        (rows) => rows.map((r) => r.user_id),
+      ),
+    ),
+
+    clearBackupDeletion: (userId: string) =>
+      run(Effect.asVoid(sql`DELETE FROM backup_deletions WHERE user_id = ${userId}`)),
+
+    /** Permanently deletes soft-deleted users whose recovery window has elapsed. */
+    purgeExpiredUsers: (cutoffIso: string) =>
+      run(
+        Effect.gen(function* () {
+          const due = yield* sql<{ id: string }>`
+            SELECT id FROM users WHERE deleted_at IS NOT NULL AND deleted_at <= ${cutoffIso}`;
+          for (const row of due) yield* purgeUserRows(row.id);
+          return due.length;
+        }).pipe(sql.withTransaction),
+      ),
 
     /** True while no user has credentials set yet (first-run setup is still open). */
     needsSetup: run(

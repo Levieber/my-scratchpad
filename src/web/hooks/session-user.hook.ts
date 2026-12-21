@@ -21,6 +21,7 @@ export function useSessionUser() {
   return {
     user,
     canReadUsers: hasScope("users:read:all"),
+    canRemoveUsers: hasScope("users:remove:all"),
     canManageInvites: hasScope("invites:manage:all"),
     isLoading: query.isLoading,
   };

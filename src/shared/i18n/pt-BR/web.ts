@@ -126,6 +126,17 @@ export const web: typeof en = {
     unknownDevice: "Dispositivo desconhecido",
     deviceOn: (browser: string, system: string) => `${browser} no ${system}`,
     lastUsed: (when: string) => `Último uso ${when}`,
+    account: "Conta",
+    accountDescription:
+      "Sair desta instância. Suas sessões, apps conectados, links compartilhados e backups agendados são removidos imediatamente.",
+    accountOffline: "Offline: não é possível sair desta instância agora.",
+    leaveInstance: "Sair da instância",
+    leaveTitle: "Sair desta instância?",
+    leaveDescription:
+      "Suas sessões, apps conectados, links compartilhados e backups serão excluídos imediatamente. Os dados da conta ficam recuperáveis no banco por 30 dias, salvo se você escolher exclusão imediata.",
+    leaveExportHint: "Baixe uma cópia das suas notas (com histórico e lixeira) antes.",
+    leavePurgeLabel: "Excluir todos os dados imediatamente (pular janela de 30 dias)",
+    leaveConfirm: "Excluir minha conta",
     signOut: "Sair",
     signOutThis: "Sair neste dispositivo",
     signOutNamed: (device: string) => `Desconectar ${device}`,
@@ -939,6 +950,13 @@ export const web: typeof en = {
     revokeDescription: (role) =>
       `Este link de convite não usado (${role}) deixará de funcionar imediatamente.`,
     revoked: "Convite revogado.",
+    removeUser: "Remover",
+    removeUserNamed: (name) => `Remover ${name}`,
+    removeUserTitle: (name) => `Remover ${name}?`,
+    removeUserDescription:
+      "As sessões, apps conectados, links compartilhados e backups dessa pessoa serão excluídos imediatamente. Somente a própria pessoa pode exportar suas notas. Os dados no banco ficam recuperáveis por 30 dias, salvo se você excluir imediatamente.",
+    removePurgeLabel: "Excluir todos os dados imediatamente (pular janela de 30 dias)",
+    removedUser: (name) => `${name} removido.`,
     inviteTitle: "Aceitar convite",
     inviteSubtitle: (role) => `Crie sua conta para entrar como ${role}`,
     inviteSubmit: "Criar conta",

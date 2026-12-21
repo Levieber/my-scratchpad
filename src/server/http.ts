@@ -31,6 +31,8 @@ import type {
   InviteExpired,
   UsernameTaken,
   SetupClosed,
+  UserNotFound,
+  LastAdmin,
   ViewExists,
   ViewInTrash,
   ViewNotFound,
@@ -83,6 +85,8 @@ export type Failure =
   | InviteExpired
   | UsernameTaken
   | SetupClosed
+  | UserNotFound
+  | LastAdmin
   | AmbiguousTemplate
   | TemplateNotFound
   | RecurringNotFound

@@ -128,6 +128,17 @@ export const web = {
     unknownDevice: "Unknown device",
     deviceOn: (browser: string, system: string) => `${browser} on ${system}`,
     lastUsed: (when: string) => `Last used ${when}`,
+    account: "Account",
+    accountDescription:
+      "Leave this instance. Your sessions, connected apps, shared links, and scheduled backups are removed right away.",
+    accountOffline: "Offline: you can't leave this instance right now.",
+    leaveInstance: "Leave instance",
+    leaveTitle: "Leave this instance?",
+    leaveDescription:
+      "Your sessions, connected apps, shared links, and backups will be deleted immediately. Your account data stays recoverable in the database for 30 days unless you choose immediate deletion.",
+    leaveExportHint: "Download a copy of your notes (including history and trash) first.",
+    leavePurgeLabel: "Delete all data immediately (skip 30-day recovery window)",
+    leaveConfirm: "Delete my account",
     signOut: "Sign out",
     signOutThis: "Sign out this device",
     signOutNamed: (device: string) => `Sign out ${device}`,
@@ -930,6 +941,13 @@ export const web = {
     revokeDescription: (role: string) =>
       `This unused ${role} invite link will stop working right away.`,
     revoked: "Invite revoked.",
+    removeUser: "Remove",
+    removeUserNamed: (name: string) => `Remove ${name}`,
+    removeUserTitle: (name: string) => `Remove ${name}?`,
+    removeUserDescription:
+      "Their sessions, connected apps, shared links, and backups will be deleted immediately. Only the user can export their own notes. Their database rows stay recoverable for 30 days unless you delete them immediately.",
+    removePurgeLabel: "Delete all data immediately (skip 30-day recovery window)",
+    removedUser: (name: string) => `Removed ${name}.`,
     inviteTitle: "Accept invite",
     inviteSubtitle: (role: string) => `Create your account to join as ${role}`,
     inviteSubmit: "Create account",

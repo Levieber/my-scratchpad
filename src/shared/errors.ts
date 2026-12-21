@@ -23,6 +23,8 @@ export const ERROR_MESSAGES = {
   inviteExpired: "This invite link has expired or has already been used",
   usernameTaken: "That username is already taken",
   setupClosed: "Initial setup has already been completed",
+  userNotFound: "User not found",
+  lastAdmin: "Cannot remove the last active admin",
   tooManyRequests: "Too many attempts; try again later",
   invalidAuthorization:
     "The app's sign-in request is not valid (the message says what is wrong with it)",

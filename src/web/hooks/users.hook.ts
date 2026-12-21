@@ -14,6 +14,53 @@ export function useUsersDirectory(enabled: boolean) {
   return useQuery({ queryKey: USERS_KEY, queryFn: () => api.users(), enabled });
 }
 
+export function useRemoveUser() {
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [removedName, setRemovedName] = useState<string | null>(null);
+
+  const remove = async (id: string, name: string, purge: boolean) => {
+    setBusy(true);
+    setError(null);
+    setRemovedName(null);
+    try {
+      await api.removeUser(id, purge);
+      setRemovedName(name);
+      await queryClient.invalidateQueries({ queryKey: USERS_KEY });
+    } catch (e) {
+      setError(refusal(e) ?? t.shell.notDone);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return { remove, busy, error, removedName };
+}
+
+export function useLeaveAccount() {
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const leave = async (purge: boolean) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.leaveAccount(purge);
+      queryClient.clear();
+      return true;
+    } catch (e) {
+      setError(refusal(e) ?? t.shell.notDone);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return { leave, busy, error };
+}
+
 export function useInvites() {
   const queryClient = useQueryClient();
   const [created, setCreated] = useState<CreatedInvite | null>(null);

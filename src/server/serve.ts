@@ -173,7 +173,24 @@ export const serve = (extraRoutes?: ServerOptions["extraRoutes"]) =>
               ),
             { discard: true },
           ),
-        ).pipe(Effect.catchCause((cause) => Effect.logError("emptying the trash failed", cause)));
+        ).pipe(
+          Effect.andThen(
+            Effect.flatMap(
+              Effect.sync(() => new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()),
+              (cutoff) =>
+                store
+                  .purgeExpiredUsers(cutoff)
+                  .pipe(
+                    Effect.tap((purged) =>
+                      purged > 0
+                        ? Effect.log("removed users purged").pipe(Effect.annotateLogs({ purged }))
+                        : Effect.void,
+                    ),
+                  ),
+            ),
+          ),
+          Effect.catchCause((cause) => Effect.logError("emptying the trash failed", cause)),
+        );
         yield* Effect.forkScoped(Effect.repeat(sweep, Schedule.spaced("1 hour")));
       }),
     );

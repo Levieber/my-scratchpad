@@ -25,6 +25,7 @@ export const SCOPES = [
   "backups:read:all",
   "users:read:all",
   "invites:manage:all",
+  "users:remove:all",
   // What anyone may do with no credential: the anonymous principal holds exactly these.
   "health:read:public",
   "shared:read:public",
