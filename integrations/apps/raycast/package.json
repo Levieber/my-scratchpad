@@ -1,0 +1,140 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "scratchpad",
+  "private": true,
+  "description": "Search, write and edit your scratchpad's notes from Raycast.",
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "author": "arthurresendec",
+  "scripts": {
+    "manifest": "bun manifest.ts",
+    "dev": "bun manifest.ts && ray develop",
+    "build": "bun manifest.ts && ray build --exit-on-error --non-interactive --output dist"
+  },
+  "dependencies": {
+    "@raycast/api": "2.16.2",
+    "@raycast/utils": "2.3.3"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "typescript": "6.0.3"
+  },
+  "icon": "extension-icon.png",
+  "commands": [
+    {
+      "name": "search-notes",
+      "title": "Search Notes",
+      "description": "List and search notes; open, edit, rename, pin, share, or delete them.",
+      "mode": "view"
+    },
+    {
+      "name": "create-note",
+      "title": "Create Note",
+      "description": "Create a note with a title, body, and tags.",
+      "mode": "view"
+    },
+    {
+      "name": "saved-searches",
+      "title": "Saved Searches",
+      "description": "Open the scratchpad's saved searches (views).",
+      "mode": "view"
+    },
+    {
+      "name": "quick-add",
+      "title": "Quick Add",
+      "description": "Create a note straight from the Raycast search bar.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "text",
+          "placeholder": "Note text",
+          "type": "text",
+          "required": true
+        }
+      ]
+    }
+  ],
+  "platforms": [
+    "Windows",
+    "macOS"
+  ],
+  "preferences": [
+    {
+      "name": "url",
+      "title": "Scratchpad URL",
+      "description": "Where your scratchpad server responds, such as https://pad.example.com",
+      "type": "textfield",
+      "required": true,
+      "default": "http://127.0.0.1:7777"
+    }
+  ],
+  "title": "Scratchpad",
+  "widgets": [
+    {
+      "name": "notes",
+      "title": "Scratchpad Notes",
+      "description": "Your latest, pinned or tagged notes, each with a preview.",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "source",
+          "title": "Show",
+          "description": "Which notes the widget shows",
+          "type": "dropdown",
+          "required": false,
+          "default": "recent",
+          "data": [
+            {
+              "title": "Most Recent",
+              "value": "recent"
+            },
+            {
+              "title": "Pinned",
+              "value": "pinned"
+            },
+            {
+              "title": "Tagged",
+              "value": "tag"
+            }
+          ]
+        },
+        {
+          "name": "tag",
+          "title": "Tag",
+          "description": "The tag to show when Show is Tagged, without the #",
+          "type": "textfield",
+          "required": false
+        },
+        {
+          "name": "count",
+          "title": "Notes",
+          "description": "How many notes the widget shows",
+          "type": "dropdown",
+          "required": false,
+          "default": "4",
+          "data": [
+            {
+              "title": "1 note",
+              "value": "1"
+            },
+            {
+              "title": "4 notes",
+              "value": "4"
+            },
+            {
+              "title": "8 notes",
+              "value": "8"
+            },
+            {
+              "title": "12 notes",
+              "value": "12"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

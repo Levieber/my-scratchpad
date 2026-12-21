@@ -1,0 +1,226 @@
+// The scratchpad's HTTP API as this extension calls it, kept apart from Raycast so a test drives it
+// against a real server. Raycast's side (preferences, its OAuth overlay, its storage) is api.ts.
+import { renewHeld, revoke, type SignInStore } from "@/client/oauth";
+import type { ListedNote, Note, NoteInput, Share, ShareResult, Tag, View } from "@/shared/domain";
+import { readError } from "@/shared/errors";
+import type { StoredOAuth } from "@/shared/oauth";
+import type { Scope } from "@/shared/scopes";
+import { ifMatchHeader } from "@/shared/versions";
+
+export type { Note, View };
+
+/** Where a scratchpad runs unless the person names another: their own machine's. */
+export const DEFAULT_URL = "http://127.0.0.1:7777";
+
+/** The name it registers with: the server records its writes as through the client `raycast`. */
+export const CLIENT_NAME = "Raycast";
+
+/**
+ * What the commands do, and nothing more, since the person reads each on the consent screen:
+ * deleting needs restoring for its undo, and a share link is made or ended, never listed.
+ */
+export const SCOPES: readonly Scope[] = [
+  "notes:read:self",
+  "notes:write:self",
+  "notes:delete:self",
+  "trash:restore:self",
+  "views:read:self",
+  "shares:write:self",
+];
+
+/** The server's address as typed, without the trailing slashes a path would be joined after. */
+export const serverUrl = (typed: string | undefined) =>
+  (typed?.trim() || DEFAULT_URL).replace(/\/+$/, "");
+
+export class ScratchpadError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+/** The sign-in every command and the widget share, and how to make a new one. */
+export type Auth = SignInStore & {
+  /** A new sign-in, approved by the person; throws where nobody can approve (the widget). */
+  signIn: () => Promise<StoredOAuth>;
+  /** Forgets the sign-in kept here. */
+  clear: () => Promise<void>;
+};
+
+// An access token is renewed this long before it ends, so a request doesn't race its clock.
+const EARLY_MS = 60_000;
+
+/** Requests to the API at `url`, signed in through `auth`. */
+export function connect(url: string, auth: Auth) {
+  // One renewal at a time in this process; renewHeld's lock keeps the other processes out.
+  let renewing: Promise<StoredOAuth | undefined> | undefined;
+  const renew = (held: string) =>
+    (renewing ??= renewHeld(auth, url, held).finally(() => {
+      renewing = undefined;
+    }));
+
+  const signIn = async () => {
+    const fresh = await auth.signIn();
+    await auth.write(fresh);
+    return fresh;
+  };
+
+  // Ended (signed out elsewhere, revoked, or the server forgot the app): only a new sign-in helps.
+  const ended = async () => {
+    await auth.clear();
+    return signIn();
+  };
+
+  const tokens = async () => {
+    const kept = await auth.read();
+    if (!kept) return signIn();
+    if (kept.expires_at - EARLY_MS > Date.now()) return kept;
+    return (await renew(kept.refresh_token)) ?? ended();
+  };
+
+  const send = async (path: string, init: RequestInit, held: StoredOAuth) => {
+    const headers = new Headers(init.headers);
+    headers.set("accept", "application/json");
+    if (init.body) headers.set("content-type", "application/json");
+    headers.set("authorization", `Bearer ${held.access_token}`);
+    try {
+      return await fetch(`${url}${path}`, { ...init, headers });
+    } catch (cause) {
+      throw new ScratchpadError("unreachable", `Could not reach ${url}: ${String(cause)}`, 0);
+    }
+  };
+
+  // A 401 renews the sign-in once and tries again once: a second refusal is the server's answer.
+  async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const held = await tokens();
+    let res = await send(path, init, held);
+    if (res.status === 401)
+      res = await send(path, init, (await renew(held.refresh_token)) ?? (await ended()));
+    if (!res.ok) {
+      const { code, message } = readError(await res.json().catch(() => null));
+      throw new ScratchpadError(code ?? "http", message ?? `HTTP ${res.status}`, res.status);
+    }
+    return (res.status === 204 ? undefined : await res.json()) as T;
+  }
+
+  /** Ends the grant at the server too, so it leaves Account & access › Connected apps. */
+  async function signOut() {
+    const kept = await auth.read();
+    await auth.clear();
+    if (kept) await revoke(url, kept);
+  }
+
+  return { url, request, signOut };
+}
+
+export type Connection = ReturnType<typeof connect>;
+
+const at = (id: string) => `/api/notes/${encodeURIComponent(id)}`;
+
+/** Every call the commands and the widget make. Writes send the version read, in If-Match. */
+export function createApi({ url, request }: Pick<Connection, "url" | "request">) {
+  return {
+    noteUrl: (id: string) => `${url}/notes?note=${encodeURIComponent(id)}`,
+    viewUrl: (view: View) => `${url}/notes?view=${encodeURIComponent(view.name)}`,
+
+    listNotes: (q: string, limit = 100) => {
+      const params = new URLSearchParams({ limit: String(limit) });
+      if (q.trim()) params.set("q", q.trim());
+      return request<ListedNote[]>(`/api/notes?${params}`);
+    },
+    getNote: (id: string) => request<Note>(at(id)),
+    createNote: (input: NoteInput) =>
+      request<Note>("/api/notes", { method: "POST", body: JSON.stringify(input) }),
+    updateNote: (note: Note, patch: NoteInput) =>
+      request<Note>(at(note.id), {
+        method: "PATCH",
+        headers: { "if-match": ifMatchHeader(note.updated_at) },
+        body: JSON.stringify(patch),
+      }),
+    deleteNote: (note: Note) =>
+      request<void>(at(note.id), {
+        method: "DELETE",
+        headers: { "if-match": ifMatchHeader(note.updated_at) },
+      }),
+    restoreNote: (id: string) => request<Note>(`${at(id)}/restore`, { method: "POST" }),
+
+    /** The notes whose [[from]] links a rename would rewrite; empty when another note still has `from`. */
+    previewLinkRename: (id: string, from: string) =>
+      request<Note[]>(`${at(id)}/links/rename?from=${encodeURIComponent(from)}`),
+    /** `note` as it is after the rename: its version guards the rewrite. */
+    renameLinks: (note: Note, from: string) =>
+      request<Note[]>(`${at(note.id)}/links/rename`, {
+        method: "POST",
+        headers: { "if-match": ifMatchHeader(note.updated_at) },
+        body: JSON.stringify({ from }),
+      }),
+
+    /** The pinned notes, in the order they were pinned. */
+    listPins: () => request<Note[]>("/api/pins"),
+    pinNote: (id: string) =>
+      request<void>(`/api/pins/${encodeURIComponent(id)}`, { method: "PUT" }),
+    unpinNote: (id: string) =>
+      request<void>(`/api/pins/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+    listTags: () => request<Tag[]>("/api/tags"),
+    listViews: () => request<View[]>("/api/views"),
+
+    /** One link per note: sharing again answers the same one, so this is safe to retry. */
+    shareNote: (id: string) =>
+      request<ShareResult>(`${at(id)}/share`, { method: "POST" }).then((r): Share => r.share),
+    unshareNote: (id: string) => request<void>(`${at(id)}/share`, { method: "DELETE" }),
+  };
+}
+
+export type Api = ReturnType<typeof createApi>;
+
+/** A failure as a toast or an empty view says it. */
+export function describeError(error: unknown): { title: string; message?: string } {
+  if (!(error instanceof ScratchpadError))
+    return {
+      title: "Something went wrong",
+      message: error instanceof Error ? error.message : String(error),
+    };
+  if (error.status === 401) return { title: "Signed out", message: error.message };
+  // The message names the scope the sign-in lacks: signing in again can ask for it.
+  if (error.status === 403) return { title: "Not allowed", message: error.message };
+  if (error.status === 412)
+    return { title: "The note changed since you opened it", message: "Reload and try again" };
+  if (error.code === "unreachable") return { title: "Server unavailable", message: error.message };
+  return { title: error.message };
+}
+
+// The body as one line of plain text, its lines joined by " · ", for a widget or a subtitle: the API's list has no
+// preview of its own.
+// Drops fenced blocks, tables, rules and a first heading that repeats the title; keeps the words of links.
+export function notePreview(body: string, maxLength = 140, title?: string): string {
+  const words: string[] = [];
+  let fenced = false;
+  for (const raw of body.split(/\r?\n/)) {
+    if (/^\s*(```|~~~)/.test(raw)) {
+      fenced = !fenced;
+      continue;
+    }
+    if (fenced || /^\s*\|/.test(raw) || /^\s*([-*_])(\s*\1){2,}\s*$/.test(raw)) continue;
+    const line = raw
+      .replace(/<!--.*?-->/g, "")
+      .replace(/^\s*#{1,6}\s+/, "")
+      .replace(/^\s*>\s?/, "")
+      .replace(/^\s*(?:[-*+]|\d+[.)])\s+/, "")
+      .replace(/^\[[ xX]\]\s+/, "")
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+      .replace(/\[\[(?:[^\]|]*\|)?([^\]]+)\]\]/g, "$1")
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+      .replace(/(\*\*|__|~~|`)(.+?)\1/g, "$2")
+      .replace(/(^|\W)[*_](\S(?:.*?\S)?)[*_](?=\W|$)/g, "$1$2")
+      .trim();
+    if (!line || (words.length === 0 && title !== undefined && line === title.trim())) continue;
+    words.push(line);
+    if (words.join(" · ").length >= maxLength) break;
+  }
+  const text = words.join(" · ").replace(/\s+/g, " ");
+  return text.length > maxLength ? `${text.slice(0, maxLength - 1).trimEnd()}…` : text;
+}

@@ -183,3 +183,40 @@ export const revoke = async (url: string, current: StoredOAuth) => {
     // Nothing to do: the person is logging out, and the server forgets the grant on its own.
   }
 };
+
+/**
+ * Where a sign-in is kept, for every process that uses it: a refresh token works once, so they
+ * renew one at a time, under `withLock`, and read what another left before spending theirs.
+ */
+export type SignInStore = {
+  withLock: <A>(run: () => Promise<A>) => Promise<A>;
+  read: () => Promise<StoredOAuth | undefined>;
+  write: (next: StoredOAuth) => Promise<void>;
+};
+
+/**
+ * New tokens for the sign-in whose refresh token is `held`: the ones another process already made
+ * if it got there first and they still last, else a refresh, kept in `store`. `undefined` when
+ * there is no sign-in to keep (signed out, or the server ended it): the person has to sign in
+ * again. A refresh that failed for another reason (no network, a server error) throws: the sign-in
+ * may be fine, and saying otherwise would send the person to make a new one.
+ */
+export const renewHeld = (
+  store: SignInStore,
+  url: string,
+  held: string,
+): Promise<StoredOAuth | undefined> =>
+  store.withLock(async () => {
+    const kept = await store.read();
+    if (!kept) return undefined;
+    // Another process may have renewed it hours ago: what it left has then ended as well.
+    if (kept.refresh_token !== held && kept.expires_at > Date.now()) return kept;
+    try {
+      const next = await refreshTokens(url, kept);
+      await store.write(next);
+      return next;
+    } catch (error) {
+      if (isEnded(error)) return undefined;
+      throw error;
+    }
+  });

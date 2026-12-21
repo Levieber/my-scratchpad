@@ -184,3 +184,18 @@ These are about the program on this machine, not the notes, so the API has no en
 | Connect a coding agent        | **No**: it writes files in the person's home, which a browser can't reach                                                                                         | `pad agent add`, `pad agent remove`, `pad agent list` ([agents.md](agents.md))                                                                | **No**: an agent never sets itself up, nor widens its own sign-in                                        |
 | Run the MCP server over stdio | **No**: it is a process an agent starts                                                                                                                           | `pad mcp`                                                                                                                                     | **No**: it is the MCP server                                                                             |
 | Update the program            | **No**: the PWA is the server's, so a deploy reaches it by reload (a toast says when the server runs another build; Settings › About links the version's release) | `pad update`, which reads GitHub Releases instead of the server ([releases.md](releases.md)), and a notice once a day when a newer one is out | **No**: the server over stdio is `pad` itself, updated with it; the one over HTTP is updated by a deploy |
+
+## Apps
+
+An app ([apps.md](apps.md)) offers the part of the scratchpad that suits where it runs, not all of it: a launcher is for finding a note and jotting one down quickly, and anything larger (pages, properties, history, the trash, views' layouts, forms, sharing settings, the agents' sessions) is a click away in the PWA, which every app can open a note in. It asks for only the scopes its features use, so a feature it leaves out is also access it never holds.
+
+| Feature                                  | Raycast                                                                             |
+| ---------------------------------------- | ----------------------------------------------------------------------------------- |
+| List or search notes                     | Search Notes, the widget (latest, pinned or by tag)                                 |
+| Read, create and edit a note             | Search Notes' preview and Edit, Create Note, Quick Add                              |
+| Rename a note and update its `[[links]]` | Search Notes' Rename, with the same "Update links" prompt as the PWA                |
+| Pin and unpin                            | Search Notes, the widget's Unpin                                                    |
+| Delete, and undo it                      | Search Notes (the undo restores it from Recently deleted)                           |
+| Share a note                             | Search Notes' Copy Share Link, and Stop Sharing                                     |
+| Saved views                              | Saved Searches opens each one's search; **No** layouts: a Raycast list has one look |
+| Everything else                          | **No**: Open in Browser opens the note in the PWA                                   |

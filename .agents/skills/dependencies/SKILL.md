@@ -29,7 +29,7 @@ How dependencies, runtimes, and workflow checkers are pinned, added, and upgrade
 
 ## How updates arrive
 
-Dependabot opens monthly PRs per ecosystem: root `bun`, `.railway/` DSL (own lockfile), GitHub Actions, and the `Dockerfile` Bun image. Minor/patch updates are grouped per ecosystem; majors stay separate so each can be reviewed and reverted cleanly.
+Dependabot opens monthly PRs per ecosystem: root `bun`, `.railway/` DSL (own lockfile), the Raycast extension (`integrations/apps/raycast/`, own lockfile, `@raycast/*` moving together; check it with `bun run build` there), GitHub Actions, and the `Dockerfile` Bun image. Minor/patch updates are grouped per ecosystem; majors stay separate so each can be reviewed and reverted cleanly.
 
 ## Checklist: upgrading or reviewing a Dependabot PR
 

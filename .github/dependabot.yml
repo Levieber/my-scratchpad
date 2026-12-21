@@ -67,6 +67,25 @@ updates:
           - minor
           - patch
 
+  # The Raycast extension, with its own lockfile: Raycast's packages move together, so a major
+  # update of @raycast/api brings @raycast/utils along.
+  - package-ecosystem: bun
+    directory: /integrations/apps/raycast
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      raycast:
+        patterns:
+          - "@raycast/*"
+      raycast-minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

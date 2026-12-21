@@ -6,7 +6,14 @@ const knipConfig = {
   // HTTP and the services entry (built by scripts/build.ts and started by scripts/start.sh or the
   // Dockerfile). src/server.ts and the agents' setup are found from `bun run dev` and `bun run
   // setup`.
-  entry: ["src/web/main.tsx", "src/web/index.css", "public/sw.js", "src/services.ts"],
+  workspaces: {
+    ".": {
+      entry: ["src/web/main.tsx", "src/web/index.css", "public/sw.js", "src/services.ts"],
+    },
+    // Raycast runs each command and the widget by its name in the extension's package.json.
+    // A project of its own, with its own lockfile.
+    "integrations/apps/raycast": { entry: ["src/*.{ts,tsx}", "src/widgets/*.tsx"] },
+  },
   // A module's own vocabulary is exported for readers; only what nothing at all uses is dead.
   ignoreExportsUsedInFile: true,
   // .infra is a separate mini-project with its own manifest and lockfile for Alchemy IaC.

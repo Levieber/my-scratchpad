@@ -1,0 +1,304 @@
+// The Raycast extension's requests, against a real server: how it signs in (as Raycast, the
+// person's writes as `human`), what it sends (If-Match on writes), and how it keeps a sign-in
+// alive. Raycast's own overlay is stood in for by the person approving through the API, as the
+// consent screen does; everything after the approval is the extension's code.
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { holdsManifest, manifest } from "@integrations/apps/raycast/manifest";
+import {
+  type Auth,
+  CLIENT_NAME,
+  connect,
+  createApi,
+  DEFAULT_URL,
+  describeError,
+  ScratchpadError,
+  SCOPES,
+  serverUrl,
+} from "@integrations/apps/raycast/src/client";
+import { ownerSessionCookies, ROOT, testServer, type TestServer } from "@test/support";
+
+import { discover, exchangeCode, register } from "@/client/oauth";
+import { HINTS, type StoredOAuth } from "@/shared/oauth";
+
+const REDIRECT = "raycast://oauth?package_name=Extension";
+const VERIFIER = "v".repeat(64);
+const CHALLENGE = new Bun.CryptoHasher("sha256").update(VERIFIER).digest("base64url");
+
+let server: TestServer;
+let url: string;
+let cookie: string;
+
+/** A request as the signed-in person's browser makes it, on the server's own pages. */
+const asPerson = (path: string, init: { method?: string; body?: unknown } = {}) =>
+  fetch(new URL(path, server.url), {
+    method: init.method ?? "GET",
+    headers: { cookie, origin: server.url.origin, "content-type": "application/json" },
+    ...(init.body !== undefined && { body: JSON.stringify(init.body) }),
+  });
+
+beforeAll(async () => {
+  server = await testServer({ token: "raycast-test-token" });
+  url = serverUrl(`${server.url.origin}/`);
+  const res = await ownerSessionCookies(server);
+  cookie = res.headers.getSetCookie()[0]!.split(";")[0]!;
+  // What the person does once, in Account & access › Connected apps.
+  expect(
+    (await asPerson("/api/oauth/redirects", { method: "POST", body: { redirect_uri: REDIRECT } }))
+      .status,
+  ).toBe(201);
+});
+afterAll(() => server.stop());
+
+/** The authorization request as api.ts asks Raycast to send it. */
+const authorization = (clientId: string, scopes: readonly string[]) => ({
+  response_type: "code",
+  client_id: clientId,
+  redirect_uri: REDIRECT,
+  code_challenge: CHALLENGE,
+  code_challenge_method: "S256",
+  state: "raycast",
+  scope: scopes.join(" "),
+  [HINTS.author]: "human",
+});
+
+/** api.ts's sign-in, with the person approving what the consent screen shows them. */
+const signInWith = (scopes: readonly string[]) => async (): Promise<StoredOAuth> => {
+  const endpoints = await discover(url);
+  const clientId = await register(endpoints, REDIRECT, CLIENT_NAME);
+  const asked = authorization(clientId, scopes);
+  const shown = await asPerson(`/api/oauth/authorization?${new URLSearchParams(asked)}`);
+  expect(shown.status).toBe(200);
+  // The consent screen starts from what the app asked: `pad_author=human` chooses You.
+  const { as_human } = (await shown.json()) as { as_human: boolean };
+  expect(as_human).toBe(true);
+  const approved = await asPerson("/api/oauth/authorization", {
+    method: "POST",
+    body: { ...asked, as: "human", decision: "allow" },
+  });
+  const back = new URL(((await approved.json()) as { redirect_to: string }).redirect_to);
+  return exchangeCode(endpoints, {
+    clientId,
+    code: back.searchParams.get("code")!,
+    redirectUri: REDIRECT,
+    verifier: VERIFIER,
+  });
+};
+
+/** Raycast's storage as one process sees it, counting what the extension asks of it. */
+function memoryAuth(signIn: () => Promise<StoredOAuth>) {
+  let kept: StoredOAuth | undefined;
+  let queue = Promise.resolve();
+  const counts = { signIns: 0, writes: 0 };
+  const auth: Auth = {
+    withLock: <A>(run: () => Promise<A>) => {
+      const turn = queue.then(run);
+      queue = turn.then(
+        () => undefined,
+        () => undefined,
+      );
+      return turn;
+    },
+    read: () => Promise.resolve(kept),
+    write: (next) => {
+      counts.writes++;
+      kept = next;
+      return Promise.resolve();
+    },
+    clear: () => {
+      kept = undefined;
+      return Promise.resolve();
+    },
+    signIn: () => {
+      counts.signIns++;
+      return signIn();
+    },
+  };
+  return { auth, counts, kept: () => kept, set: (next: StoredOAuth) => (kept = next) };
+}
+
+const signedIn = (scopes: readonly string[] = SCOPES) => {
+  const storage = memoryAuth(signInWith(scopes));
+  const connection = connect(url, storage.auth);
+  return { storage, connection, api: createApi(connection) };
+};
+
+const refused = async (promise: Promise<unknown>) => {
+  const error = await promise.then(
+    () => undefined,
+    (e: unknown) => e,
+  );
+  expect(error).toBeInstanceOf(ScratchpadError);
+  return error as ScratchpadError;
+};
+
+describe("signing in", () => {
+  test("it signs in on its first request, and what it writes is the person's, through raycast", async () => {
+    const { api, storage } = signedIn();
+    const note = await api.createNote({ title: "From Raycast", body: "hi" });
+    expect([note.author, note.client, note.caller]).toEqual(["human", "raycast", null]);
+    expect(storage.counts.signIns).toBe(1);
+
+    await api.listNotes("");
+    expect(storage.counts.signIns).toBe(1);
+  });
+
+  test("a sign-in asks for no more than the commands use", async () => {
+    const endpoints = await discover(url);
+    const clientId = await register(endpoints, REDIRECT, CLIENT_NAME);
+    const shown = await asPerson(
+      `/api/oauth/authorization?${new URLSearchParams(authorization(clientId, SCOPES))}`,
+    );
+    const { scopes } = (await shown.json()) as { scopes: string[] };
+    expect(scopes.toSorted()).toEqual([...SCOPES].toSorted());
+  });
+
+  test("an address the person hasn't trusted is refused on the consent screen, naming where to trust it", async () => {
+    const endpoints = await discover(url);
+    const other = "raycast://oauth?package_name=Other";
+    const clientId = await register(endpoints, other, CLIENT_NAME);
+    const shown = await asPerson(
+      `/api/oauth/authorization?${new URLSearchParams({ ...authorization(clientId, SCOPES), redirect_uri: other })}`,
+    );
+    expect(shown.status).toBe(400);
+    expect(((await shown.json()) as { message: string }).message).toContain("Connected apps");
+  });
+
+  test("where nobody can approve (the widget), a missing sign-in is the refusal it gives", async () => {
+    const storage = memoryAuth(() =>
+      Promise.reject(new ScratchpadError("unauthorized", "Open Search Notes to sign in", 401)),
+    );
+    const error = await refused(createApi(connect(url, storage.auth)).listNotes(""));
+    expect(describeError(error)).toEqual({
+      title: "Signed out",
+      message: "Open Search Notes to sign in",
+    });
+  });
+});
+
+describe("with every scope it asks for, every command works", () => {
+  test("search, create, edit, rename links, pin, share, delete with undo, views and tags", async () => {
+    const { api } = signedIn();
+    const target = await api.createNote({ title: "Target", tags: ["raycast"] });
+    const linking = await api.createNote({ title: "Linking", body: "see [[Target]]" });
+
+    expect((await api.listNotes("#raycast")).map((n) => n.id)).toEqual([target.id]);
+    expect((await api.getNote(linking.id)).body).toBe("see [[Target]]");
+
+    const renamed = await api.updateNote(target, { title: "Renamed" });
+    expect((await api.previewLinkRename(target.id, "Target")).map((n) => n.id)).toEqual([
+      linking.id,
+    ]);
+    await api.renameLinks(renamed, "Target");
+    expect((await api.getNote(linking.id)).body).toBe("see [[Renamed]]");
+
+    await api.pinNote(renamed.id);
+    expect((await api.listPins()).map((n) => n.id)).toEqual([renamed.id]);
+    await api.unpinNote(renamed.id);
+
+    const share = await api.shareNote(renamed.id);
+    expect(share.url).toContain("/s/");
+    await api.unshareNote(renamed.id);
+
+    await api.deleteNote(await api.getNote(linking.id));
+    await api.restoreNote(linking.id);
+    expect((await api.getNote(linking.id)).title).toBe("Linking");
+
+    expect(Array.isArray(await api.listViews())).toBe(true);
+    expect((await api.listTags()).map((t) => t.tag)).toContain("raycast");
+    expect(api.noteUrl(renamed.id)).toBe(`${url}/notes?note=${renamed.id}`);
+  });
+
+  test("a write sends the version it read: one made since is refused, not overwritten", async () => {
+    const { api } = signedIn();
+    const seen = await api.createNote({ title: "Seen" });
+    await api.updateNote(seen, { body: "changed elsewhere" });
+
+    const error = await refused(api.updateNote(seen, { body: "mine" }));
+    expect([error.status, error.code]).toEqual([412, "noteChanged"]);
+    expect(describeError(error).title).toBe("The note changed since you opened it");
+    expect((await api.getNote(seen.id)).body).toBe("changed elsewhere");
+  });
+});
+
+test("with read-only access, a write is refused naming the scope it lacks, and nothing is retried", async () => {
+  const { api, storage } = signedIn(["notes:read:self", "views:read:self"]);
+  expect(Array.isArray(await api.listNotes(""))).toBe(true);
+
+  const error = await refused(api.createNote({ title: "Not allowed" }));
+  expect([error.status, error.code]).toEqual([403, "forbidden"]);
+  expect(describeError(error)).toMatchObject({ title: "Not allowed" });
+  expect(error.message).toContain("notes:write:self");
+  expect(storage.counts.signIns).toBe(1);
+});
+
+describe("keeping the sign-in alive", () => {
+  test("an access token about to end is renewed before the request", async () => {
+    const { api, storage } = signedIn();
+    await api.listNotes("");
+    const first = storage.kept()!;
+    storage.set({ ...first, expires_at: Date.now() });
+
+    await api.listNotes("");
+    expect(storage.kept()!.refresh_token).not.toBe(first.refresh_token);
+    expect(storage.counts.signIns).toBe(1);
+  });
+
+  test("a refused access token is renewed once and the request tried again once", async () => {
+    const { api, storage } = signedIn();
+    await api.listNotes("");
+    storage.set({ ...storage.kept()!, access_token: "padat_wrong" });
+
+    expect(Array.isArray(await api.listNotes(""))).toBe(true);
+    expect(storage.counts.signIns).toBe(1);
+  });
+
+  test("requests made together spend the refresh token once, so the sign-in survives", async () => {
+    const { api, storage } = signedIn();
+    await api.listNotes("");
+    storage.set({ ...storage.kept()!, expires_at: Date.now() });
+    const writes = storage.counts.writes;
+
+    await Promise.all([api.listNotes(""), api.listPins(), api.listTags()]);
+    expect(storage.counts.writes).toBe(writes + 1);
+    expect(storage.counts.signIns).toBe(1);
+  });
+
+  test("a sign-in the server ended asks the person for a new one", async () => {
+    const { api, storage, connection } = signedIn();
+    await api.listNotes("");
+    const ended = storage.kept()!;
+    await connection.signOut();
+    storage.set(ended);
+
+    await api.listNotes("");
+    expect(storage.counts.signIns).toBe(2);
+  });
+
+  test("signing out ends the grant at the server", async () => {
+    const { api, storage, connection } = signedIn();
+    await api.listNotes("");
+    const { access_token } = storage.kept()!;
+    await connection.signOut();
+
+    expect(storage.kept()).toBeUndefined();
+    const res = await fetch(new URL("/api/notes", server.url), {
+      headers: { authorization: `Bearer ${access_token}` },
+    });
+    expect(res.status).toBe(401);
+  });
+});
+
+test("the server's address defaults to the local server, without trailing slashes", () => {
+  expect(serverUrl(undefined)).toBe(DEFAULT_URL);
+  expect(serverUrl("  ")).toBe("http://127.0.0.1:7777");
+  expect(serverUrl("https://pad.example.com//")).toBe("https://pad.example.com");
+});
+
+test("the extension's package.json holds the manifest (`bun manifest.ts` writes it)", () => {
+  const text = readFileSync(join(ROOT, "integrations/apps/raycast/package.json"), "utf8");
+  expect(holdsManifest(text)).toBe(true);
+  expect(manifest.preferences.find((p) => p.name === "url")?.default).toBe(DEFAULT_URL);
+});

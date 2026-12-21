@@ -9,7 +9,7 @@ import * as Effect from "effect/Effect";
 import { readClientFile, writeClientFile } from "@/config/client";
 import type { StoredOAuth } from "@/shared/oauth";
 
-import { isEnded, refreshTokens } from "./oauth";
+import { renewHeld } from "./oauth";
 
 // A lock older than this was left by a process that died holding it: every request a refresh makes
 // gives up after 10 s (client/oauth.ts), so a live holder is done well before.
@@ -51,30 +51,19 @@ const withLock = async <A>(path: string, run: () => Promise<A>): Promise<A> => {
   }
 };
 
-/**
- * New tokens for the sign-in whose refresh token is `held`: the ones another process already made
- * if it got there first and they still last, else a refresh, written to the file. `undefined` when
- * there is no sign-in to keep (logged out, or the server ended it): the person has to `pad login`
- * again. A refresh that failed for another reason (no network, a server error) throws: the sign-in
- * may be fine, and saying otherwise would send the person to make a new one.
- */
+/** `renewHeld` over the file `pad login` wrote, under a lock file beside it. */
 export const renewSignIn = (
   path: string,
   url: string,
   held: string,
 ): Promise<StoredOAuth | undefined> =>
-  withLock(path, async () => {
-    const file = await Effect.runPromise(readClientFile(path));
-    const onDisk = file.oauth;
-    if (!onDisk) return undefined;
-    // Another process may have renewed it hours ago: what it left has then ended as well.
-    if (onDisk.refresh_token !== held && onDisk.expires_at > Date.now()) return onDisk;
-    try {
-      const next = await refreshTokens(url, onDisk);
-      writeClientFile(path, { ...file, oauth: next });
-      return next;
-    } catch (error) {
-      if (isEnded(error)) return undefined;
-      throw error;
-    }
-  });
+  renewHeld(
+    {
+      withLock: (run) => withLock(path, run),
+      read: async () => (await Effect.runPromise(readClientFile(path))).oauth,
+      write: async (oauth) =>
+        writeClientFile(path, { ...(await Effect.runPromise(readClientFile(path))), oauth }),
+    },
+    url,
+    held,
+  );

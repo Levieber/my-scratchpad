@@ -108,6 +108,7 @@ API summary for agents: `GET /llms.txt`; full contract: `GET /openapi.json`.
 - [docs/effect.md](docs/effect.md) — why everything but the PWA is written with Effect, and the decisions behind it.
 - [docs/clients.md](docs/clients.md) — what each client (the PWA, `pad`, MCP, a `pad-view` block) can do, and why where one can't.
 - [docs/agents.md](docs/agents.md) — `pad agent add <name>` for Claude Code, Codex, OpenCode or Antigravity, what it writes, the narrow sign-in each agent gets (and how to widen it for tidying up or sharing), what any agent needs, and testing the CLI locally.
+- [docs/apps.md](docs/apps.md) — connecting an app (Raycast is the first): OAuth sign-in, the access it asks for, whose writes they are, and installing the Raycast extension.
 - [docs/tokens.md](docs/tokens.md) — credentials for clients and apps: the narrowest scopes, `401` vs `403`, where a token may and may not live, revoking one.
 - [docs/remote-mcp.md](docs/remote-mcp.md) — the MCP server over HTTP for hosted clients (Claude's connectors, ChatGPT…): what a client needs, `PAD_OAUTH_REDIRECTS`, and its OAuth.
 - [docs/releases.md](docs/releases.md) — how a release is made, what its version means, installing and updating `pad`, and moving between versions.
