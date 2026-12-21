@@ -5,7 +5,7 @@ description: Review a branch diff for real bugs, security/access gaps, data-loss
 
 # Code review
 
-Review the diff (`git diff origin/main...HEAD`, or the base branch of a stack) for issues that actually matter — skip style nitpicks that `oxlint`/`oxfmt`/`knip` already catch.
+Review the diff (`git diff origin/main...HEAD`, or the base branch of a stack) for issues that actually matter — skip style nitpicks that `bun lint`/`bun fmt`/`knip` already catch.
 
 1. **Correctness & edge cases:** logic bugs, null/empty/missing-row paths, race conditions, missing `sql.withTransaction` on check-then-write, off-by-one/timezone bugs.
 2. **Data & security:** unscoped queries (e.g. missing `deleted_at IS NULL` or `owner_id` filter), cross-account leaks/writes (including admin tokens, ETags, exports, imports, and backups), missing/too-broad route scopes, leaked secrets/tokens, `If-Match`/`updated_at` handling, destructive deletes or non-additive migrations, and assumptions that only the operator/`owner` account exists (in migrations, backups, or rehearsals).

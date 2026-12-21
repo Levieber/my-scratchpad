@@ -17,7 +17,6 @@ How dependencies, runtimes, and workflow checkers are pinned, added, and upgrade
   - `react`, `react-dom` + `@types/react`, `@types/react-dom`
   - `@tanstack/*`
   - `tailwindcss` + `@tailwindcss/*`
-  - `oxlint` + `tsrs`
   - When adding a package that shares a scope/peer with a family (`bun why <pkg>`), add it to that family's group in `.github/dependabot.yml` (or create a new group).
 - **Lockfile guard**: `bun test` fails if `bun.lock` holds duplicate copies of a direct dependency or peer (`<member>/<pkg> → <pkg>@<ver>`), preventing split state (`effect`/`react`) and cryptic type errors. Align every member of the family and run `bun install`.
 - **One Bun version**: `packageManager` in `package.json` (read by CI `oven-sh/setup-bun`) and `oven/bun:<ver>` in `Dockerfile` must match (`test/dependencies.test.ts`). Also bump `@types/bun`, and check the `oven/bun` image's Debian release (`docker run --rm --entrypoint cat oven/bun:<ver> /etc/os-release`) to move the runtime stage when it moves.
@@ -37,9 +36,9 @@ Dependabot opens monthly PRs per ecosystem: root `bun`, `.infra/` Alchemy IaC (o
 2. **Collect waiting cleanups**: run `rg -i <package>` and include any TODO, workaround, lint disable, or documented limit that the release fixes on the same PR.
 3. **Suggest useful new features** in the PR description (what each could replace or enable, or that none apply). Do **not** adopt them in the upgrade PR — wanted ones get their own issue.
 4. **Run package-specific checks** (and note what was checked in the PR):
-   - **`tsrs`**: run `bunx tsrs --version`, then run `bunx --package typescript@<ver> tsc -p tsconfig.json --noEmit` and `bunx tsrs -p tsconfig.json --noEmit` (without `--fast` / `TSRS_FAST=1`) and confirm identical findings. Do **not** add `typescript` to `package.json`.
    - **`effect` major**: refresh vendored `repos/effect/` to the same release so agent references match the code.
-   - **Bun**: sync `packageManager`, `Dockerfile` tag, `@types/bun`, and the Debian runtime stage.
+   - **Bun**: sync `packageManager`, `Dockerfile` tag, `@types/bun`, and the Debian runtime stage; revalidate built-in `bun check` / `bun lint` / `bun fmt` against upstream (`bunx --package typescript@<ver> tsc -p tsconfig.json --noEmit`, `bunx tsrs -p tsconfig.json --noEmit`, `bunx oxlint`, `bunx oxfmt`) whenever a finding looks suspicious or changes. Do **not** add `typescript`, `oxlint`, `oxfmt`, or `tsrs` to `package.json`.
+   - **Deferred Bun features (`reactCompiler`, CI cache)**: re-validate and report in the PR if a future Bun release or repo growth makes `reactCompiler` (bundle size vs render gain) or `bun pm cache pack`/`unpack` (install time vs cache overhead) improve the workflow.
    - **`.infra/` Alchemy IaC**: run `bun update --cwd .infra`, `bun run lint:iac`, and `bun --cwd .infra run plan`.
 5. **Handling Dependabot PRs & manual upgrades**:
    - Lockfile guard failed → bump remaining family members on the PR's branch (`bun add <member>@<ver>`, `-d` for devDeps), run `bun install`, commit lockfile.

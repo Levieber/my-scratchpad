@@ -1,0 +1,77 @@
+{
+  "ignorePatterns": ["repos/**"],
+  "plugins": ["typescript", "node", "eslint", "unicorn", "oxc", "react", "jsx-a11y"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error"
+  },
+  "rules": {
+    "typescript/no-deprecated": "error",
+    "react/react-in-jsx-scope": "off",
+    "typescript/no-unsafe-type-assertion": "off",
+    "eslint/no-underscore-dangle": ["error", { "allow": ["_tag"] }],
+    "typescript/switch-exhaustiveness-check": "error",
+    "typescript/no-misused-promises": "error",
+    "eslint/eqeqeq": "error",
+    "eslint/no-promise-executor-return": "error",
+    "unicorn/prefer-array-find": "error",
+    "unicorn/prefer-set-has": "error",
+    "react/jsx-no-constructed-context-values": "error"
+  },
+  "overrides": [
+    {
+      "files": ["**/*.{ts,tsx}"],
+      "rules": {
+        "eslint/constructor-super": "off",
+        "eslint/getter-return": "off",
+        "eslint/no-class-assign": "off",
+        "eslint/no-const-assign": "off",
+        "eslint/no-dupe-keys": "off",
+        "eslint/no-func-assign": "off",
+        "eslint/no-import-assign": "off",
+        "eslint/no-new-native-nonconstructor": "off",
+        "eslint/no-obj-calls": "off",
+        "eslint/no-setter-return": "off",
+        "eslint/no-this-before-super": "off",
+        "eslint/no-unsafe-negation": "off"
+      }
+    },
+    {
+      "files": ["src/web/**/*.{ts,tsx}"],
+      "rules": {
+        "eslint/max-lines": ["error", { "max": 200, "skipBlankLines": true, "skipComments": true }],
+        "react/rules-of-hooks": "error"
+      }
+    },
+    {
+      "files": ["src/web/components/ui/**"],
+      "rules": {
+        "eslint/max-lines": "off",
+        "react/jsx-no-constructed-context-values": "off"
+      }
+    },
+    {
+      "files": ["integrations/apps/raycast/src/widgets/**"],
+      "rules": {
+        "typescript/no-misused-promises": ["error", { "checksVoidReturn": { "attributes": false } }]
+      }
+    },
+    {
+      "files": ["test/**/*.{ts,tsx}"],
+      "rules": {
+        "unicorn/consistent-function-scoping": "off"
+      }
+    }
+  ],
+  "options": {
+    "typeAware": true,
+    "typeCheck": true,
+    "maxWarnings": 0
+  },
+  "env": {
+    "builtin": true,
+    "es2024": true,
+    "browser": true,
+    "node": true
+  }
+}

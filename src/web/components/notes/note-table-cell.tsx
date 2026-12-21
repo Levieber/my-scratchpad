@@ -45,6 +45,10 @@ export function Cell({
     case "author":
       // An agent's name is its badge, as on a card; a person's is plain.
       return byAgent(n) ? <AuthorBadge note={n} /> : n.author;
+    default: {
+      const unreachable: never = column;
+      return unreachable;
+    }
   }
 }
 

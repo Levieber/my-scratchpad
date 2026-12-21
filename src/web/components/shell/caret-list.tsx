@@ -1,4 +1,4 @@
-import { type ReactNode, type RefObject, useCallback } from "react";
+import { type ReactNode, type RefObject, useCallback, useMemo } from "react";
 
 import { ListMessage } from "@/web/components/shell/list-message";
 import { Popover, PopoverContent } from "@/web/components/shell/popover";
@@ -58,6 +58,13 @@ export type CaretListProps<Item extends CaretListOption> = {
   className?: string | undefined;
 };
 
+// Keeps ref access out of CaretList's useMemo so React Compiler preserves memoization.
+const caretAnchor =
+  (textarea: RefObject<HTMLTextAreaElement | null>, from: number, scrolled: number) => () => {
+    const el = textarea.current;
+    return el && { contextElement: el, getBoundingClientRect: () => caretRect(el, from, scrolled) };
+  };
+
 /**
  * Suggestions for what is being typed in a textarea: a structured, scrollable list under the line
  * of the character at `from`, or over it when there is no room below. Focus and keys stay the
@@ -77,10 +84,7 @@ export function CaretList<Item extends CaretListOption>({
   className,
 }: CaretListProps<Item>) {
   // A new anchor is what has the list measured again.
-  const anchor = useCallback(() => {
-    const el = textarea.current;
-    return el && { contextElement: el, getBoundingClientRect: () => caretRect(el, from, scrolled) };
-  }, [textarea, from, scrolled]);
+  const anchor = useMemo(() => caretAnchor(textarea, from, scrolled), [textarea, from, scrolled]);
   const lit = useCallback((el: HTMLButtonElement | null) => {
     el?.scrollIntoView?.({ block: "nearest" });
   }, []);
