@@ -56,6 +56,6 @@ It isn't in the Raycast Store: it runs from this repository, in Raycast's develo
 
 ### Changing it
 
-- Commands, the widget and preferences are declared in `manifest.ts`, not by hand in `package.json`: `bun run dev` and `bun run build` write them there, and a test fails while the two differ. The dependencies in `package.json` stay hand-kept.
+- Commands, the widget and preferences are declared in `manifest.ts`, not by hand in `package.json`: `bun run dev` and `bun run build` write them there, and `ray` then writes their types to `raycast-env.d.ts`. Commit both: a test fails while `package.json` differs from the manifest, and CI fails when a build changes either. The dependencies in `package.json` stay hand-kept.
 - `bun run build` builds it to `dist/` as Raycast would; `bunx tsc --noEmit` type-checks it. `bun run lint` at the root lints and formats it with the rest of the repository, once its packages are installed.
 - All its text is US English, with no localization: Raycast has none, and its store guidance asks extensions not to add their own.

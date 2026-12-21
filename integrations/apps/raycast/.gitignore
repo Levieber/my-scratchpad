@@ -1,4 +1,2 @@
 /node_modules
 /dist
-# Written by `ray develop` and `ray build` from package.json.
-raycast-env.d.ts

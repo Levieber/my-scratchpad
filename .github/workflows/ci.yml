@@ -84,6 +84,9 @@ jobs:
         working-directory: integrations/apps/raycast
       - run: bun run build
         working-directory: integrations/apps/raycast
+      # The build rewrites package.json's manifest blocks and raycast-env.d.ts, both kept in git so
+      # the type check and the lint have them: either changing means it wasn't committed.
+      - run: git diff --exit-code -- integrations/apps/raycast
 
   # What production runs on: the Alchemy IaC stack (Railway + Cloudflare), linted and typed apart
   # from the app since it has its own lockfile, which Dependabot updates apart too; the Dockerfile;
