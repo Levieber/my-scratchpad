@@ -61,7 +61,7 @@ railway logs --json | jq -c 'select(.level == "ERROR")'
 
 Unified TypeScript IaC lives in `.infra/alchemy.run.ts` (isolated `package.json`, `bun.lock`, `bunfig.toml`, `tsconfig.json`), declaring both:
 
-- **Railway** (`@alchemy.run/railway`): `scratchpad` project, `web` service (`Dockerfile`, `/app/pad-services`, `/api/health`, `publicDomain: false` after cutover), `/data` volume, `storage` backup bucket, and custom domain. `Project`, `Volume`, and `Bucket` carry `RemovalPolicy.protect()` so Alchemy refuses to plan a deletion or replacement.
+- **Railway** (`@alchemy.run/railway`): `scratchpad` project, `web` service (`Dockerfile`, `/app/pad-services`, `/api/health`, `publicDomain: false`), `/data` volume, `storage` backup bucket, and custom domain. `Project`, `Volume`, and `Bucket` carry `RemovalPolicy.protect()` so Alchemy refuses to plan a deletion or replacement.
 - **Cloudflare** (`@alchemy.run/cloudflare`): proxied CNAME (supports subdomains and apex via CNAME flattening) pointing at Railway's custom-domain target, plus host-scoped (`http.host eq "<domain>"`) WAF, rate-limit, and edge cache rulesets. Note: each Cloudflare Ruleset resource owns its zone phase entrypoint — review existing dashboard rules before deploying.
 
 ### Required tokens (least privilege)
@@ -90,8 +90,8 @@ bun --cwd .infra run deploy --adopt  # adopt existing resources; verify plan fir
 bun --cwd .infra run drift         # detect out-of-band dashboard drift
 ```
 
-1. **Rehearse first:** run `alchemy deploy --adopt` against a throwaway Railway project before production. Verify the plan shows the live project, `/data` volume, and `storage` bucket as **adopted** (never created or replaced).
-2. **Cutover:** verify `/api/health` on the custom domain, confirm `publicDomain: false` removes the legacy `*.up.railway.app` domain so Cloudflare cannot be bypassed, and scan the live domain with MDN HTTP Observatory (target: **A+**).
-3. **Rollback:** re-set `publicDomain: true` (or restore the previous commit) and re-run `alchemy deploy` if the custom domain or edge rules misbehave.
+1. **Rehearse adoption:** run `alchemy deploy --adopt` against a throwaway Railway project before applying to production. Verify the plan shows existing `project`, `/data` volume, and `storage` bucket resources as **adopted** (never created or replaced).
+2. **Verify edge:** check `/api/health` on the custom domain, confirm `publicDomain: false` leaves no Railway-generated `*.up.railway.app` domain exposing the origin, and scan the live domain with MDN HTTP Observatory (target: **A+**).
+3. **Rollback:** set `publicDomain: true` (or restore the desired commit) and run `alchemy deploy` if the custom domain or edge rules need to be bypassed.
 
 Schema migrations run on startup ([architecture.md](architecture.md#storage-and-migrations)). Deploy changes are risky changes ([`.agents/skills/risky-change/SKILL.md`](../.agents/skills/risky-change/SKILL.md)).

@@ -7,9 +7,19 @@ import { t } from "@/web/lib/lang";
 
 /** Whether the page before this one is a page of the app, so Back leads somewhere in it. */
 export function cameFromApp() {
-  if (!document.referrer) return false;
-  const from = new URL(document.referrer);
-  return from.origin === location.origin && isAppAddress(from.pathname);
+  if (document.referrer) {
+    try {
+      const from = new URL(document.referrer);
+      if (from.origin === location.origin && isAppAddress(from.pathname)) return true;
+    } catch {}
+  }
+  // Referrer-Policy: no-referrer withholds `document.referrer` on same-origin navigations too;
+  // main.tsx marks this tab when it loads an app page so Back works without sending referrers.
+  try {
+    return sessionStorage.getItem("pad-in-app") === "1" && history.length > 1;
+  } catch {
+    return false;
+  }
 }
 
 /**

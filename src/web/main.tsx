@@ -58,6 +58,11 @@ startTheme();
 document.documentElement.lang = lang;
 watchUncaught();
 if (!missing) startAuth();
+if (!shared && !invite && !dev && !missing) {
+  try {
+    sessionStorage.setItem("pad-in-app", "1");
+  } catch {}
+}
 
 createRoot(document.getElementById("root")!).render(
   <ErrorBoundary>
