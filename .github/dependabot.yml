@@ -18,6 +18,12 @@ updates:
     cooldown:
       default-days: 7
     groups:
+      # knip depends on oxc-parser (^0.x); keep them in one group so upgrades are reviewed together.
+      # Dependabot does not enforce knip's range cap on oxc-parser.
+      knip:
+        patterns:
+          - knip
+          - oxc-parser
       bun-minor-and-patch:
         patterns:
           - "*"
@@ -63,7 +69,8 @@ updates:
           - patch
 
   # The Raycast extension, with its own lockfile: Raycast's packages move together, so a major
-  # update of @raycast/api brings @raycast/utils along.
+  # update of @raycast/api brings @raycast/utils along. @types/node and @types/react come from
+  # @raycast/api directly so they move with it automatically.
   - package-ecosystem: bun
     directory: /integrations/apps/raycast
     schedule:
