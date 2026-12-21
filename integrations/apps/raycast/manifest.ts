@@ -71,9 +71,10 @@ export const manifest = {
           description: "How many notes the widget shows",
           type: "dropdown",
           required: false,
-          default: "4",
-          data: ["1", "4", "8", "12"].map((n) => ({
-            title: n === "1" ? "1 note" : `${n} notes`,
+          default: "3",
+          // A widget list shows at most twelve notes.
+          data: ["3", "6", "9", "12"].map((n) => ({
+            title: `${n} notes`,
             value: n,
           })) satisfies Dropdown,
         },

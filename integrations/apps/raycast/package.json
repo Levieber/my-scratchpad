@@ -114,19 +114,19 @@
           "description": "How many notes the widget shows",
           "type": "dropdown",
           "required": false,
-          "default": "4",
+          "default": "3",
           "data": [
             {
-              "title": "1 note",
-              "value": "1"
+              "title": "3 notes",
+              "value": "3"
             },
             {
-              "title": "4 notes",
-              "value": "4"
+              "title": "6 notes",
+              "value": "6"
             },
             {
-              "title": "8 notes",
-              "value": "8"
+              "title": "9 notes",
+              "value": "9"
             },
             {
               "title": "12 notes",

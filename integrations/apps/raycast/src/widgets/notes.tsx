@@ -117,7 +117,7 @@ export default function Notes() {
   const prefs = getPreferenceValues<Preferences.Widgets.Notes>();
   const source: Source = prefs.source ?? "recent";
   const tag = cleanTag(prefs.tag);
-  const count = Number(prefs.count) || 4;
+  const count = Number(prefs.count) || 3;
 
   // A widget can't show a toast during a refresh: errors go to the empty state instead.
   const { data, isLoading, error, mutate } = useCachedPromise(loadNotes, [source, tag, count], {
@@ -157,37 +157,6 @@ export default function Notes() {
       <CardActions />
     </ActionPanel>
   );
-
-  // One note: a status card, whose title and text under it use the card's height, where a row would take one line.
-  if (count === 1) {
-    const note = notes[0];
-    if (!note)
-      return (
-        <Widget.Status
-          isLoading={isLoading}
-          actions={cardActions}
-          {...emptyState(source, tag, error)}
-        />
-      );
-    const { done, total } = note.progress ?? { done: 0, total: 0 };
-    const meta = [ago(note.updated_at), ...(total > 0 ? [`${done}/${total} done`] : [])].join(
-      " · ",
-    );
-    const preview = notePreview(note.body, 280, note.title);
-    return (
-      <Widget.Status
-        isLoading={isLoading}
-        title={note.title || "Untitled"}
-        subtitle={preview ? `${meta} · ${preview}` : meta}
-        actions={
-          <ActionPanel>
-            <NoteActions note={note} onUnpin={onUnpin} />
-            <CardActions />
-          </ActionPanel>
-        }
-      />
-    );
-  }
 
   return (
     <Widget.List layout="rows" isLoading={isLoading} actions={cardActions}>
