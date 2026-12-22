@@ -51,6 +51,20 @@ describeE2E("dev workbench in development", () => {
     return page;
   };
 
+  test("a label cut to one line keeps the whole height of its letters", async () => {
+    const page = await open(1280, "/_dev/components");
+    await page.getByRole("heading", { level: 1, name: "Components" }).waitFor();
+    const labels = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("button .truncate")].map((el) => ({
+        slot: el.closest<HTMLElement>("[data-slot]")?.dataset["slot"],
+        text: el.textContent,
+        cut: el.scrollHeight - el.clientHeight,
+      })),
+    );
+    expect(labels.length).toBeGreaterThan(10);
+    expect(labels.filter((label) => label.cut > 0)).toEqual([]);
+  });
+
   test("/_dev redirects to /_dev/components, toggles theme, and navigates to /_dev/prototypes", async () => {
     const page = await open(1280, "/_dev");
     await page.getByRole("heading", { level: 1, name: "Components" }).waitFor();
