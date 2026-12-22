@@ -1,6 +1,6 @@
 # What each client can do
 
-Every client reaches the scratchpad through the HTTP API, and each has the same features through the same logic: the PWA (`src/web/`), `pad` (`src/cli/`), the MCP server (`src/mcp/`), and, for views, a note's `pad-view` block (v1 `src/shared/embeds.ts`, v2 TOML `src/shared/components.ts`). Logic that decides something (a merge, a name, a default, which fields a restored revision writes) lives once, on the server or in `src/shared/`, never once per client.
+Every client reaches the scratchpad through the HTTP API, and each has the same features through the same logic: the PWA (`src/web/`), `pad` (`src/cli/`), the MCP server (`src/mcp/`), connected apps (Raycast in `integrations/apps/raycast/`, scoped subset in [Apps](#apps)), and, for views, a note's `pad-view` block (v1 `src/shared/embeds.ts`, v2 TOML `src/shared/components.ts`). Logic that decides something (a merge, a name, a default, which fields a restored revision writes) lives once, on the server or in `src/shared/`, never once per client.
 
 A client that deliberately can't do something (or has an open issue to add it) says so here, in its cell: **No**, then why. A difference that isn't in these tables is a bug. `test/clients.test.ts` reads them: every endpoint in `openapi.json` has a row, every `pad` command (and any `--flag` it names) and MCP tool named exists, every MCP tool is documented, and every view option has a row whose `pad-view` key sets it.
 

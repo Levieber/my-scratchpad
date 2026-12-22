@@ -30,7 +30,7 @@ Use Bun for everything: `bun`, `bun test`, `bun install`, `bunx`. No Node, npm, 
 
 ## Rules that apply to every change
 
-- The HTTP API is the only way in. A capability lands in the API first (route, `server/docs/openapi.ts`, test), then in every client (the PWA, `pad`, MCP) through the same logic, which lives on the server or in `src/shared/`; a deliberate difference is a row in [docs/clients.md](docs/clients.md), and one that isn't written there is a bug.
+- The HTTP API is the only way in. A capability lands in the API first (route, `server/docs/openapi.ts`, test), then in every client (the PWA, `pad`, MCP, and connected apps like Raycast under `integrations/apps/`) through the same logic, which lives on the server or in `src/shared/`; a deliberate difference is a row in [docs/clients.md](docs/clients.md), and one that isn't written there is a bug.
 - API errors are `{ error: <code from src/shared/errors.ts>, message }`: add a code, never invent a string.
 - Schema changes append a migration to `src/server/storage/migrations.ts`; never edit one that has shipped. Changes that could lose data, leak across accounts, or break the deploy (migrations, deletes, account isolation, the export, access, the deploy itself) are risky changes ([risky-change](.agents/skills/risky-change/SKILL.md)): account for **all accounts**, not only the operator's, and the maintainer merges them.
 - The version in `package.json` is bumped only by the release pull request ([docs/releases.md](docs/releases.md#changing-the-version)); a PR title is also its changelog line.
