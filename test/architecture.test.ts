@@ -85,7 +85,7 @@ const RULES: Rule[] = [
             .join("|"),
         ),
         because:
-          "an app runs inside another program (Raycast): it takes types, error codes and sign-in from shared/ and client/oauth, which read no file or environment of pad's, and calls the API itself (docs/apps.md)",
+          "an app runs inside another program (Raycast): it takes types, error codes and sign-in from shared/ and client/oauth, which read no file or environment of pad's, and calls the API itself (docs/clients.md#apps)",
       },
     ],
   },

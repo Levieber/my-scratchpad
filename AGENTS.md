@@ -20,20 +20,22 @@ bun run lint:actions # the GitHub workflows: actionlint + zizmor      (tools fro
 bun run pad <args>   # the CLI from source against `bun run dev`, in a home of its own (.dev-home/); --built first: compiled
 bun run setup --agent <name>  # wire a real coding agent to this checkout (docs/agents.md)
 bun run build:pad    # compile dist/pad; nothing puts it on the PATH (link it yourself to use it as your `pad`)
+bun run measure [<path>...]  # time API reads on a busy workspace and size the PWA, to compare with `main`
 bun run build:icons  # re-render the PWA icons (public/*.png) from the SVGs; needs Chrome
 bun run build:screenshots  # re-render the README's screenshots (docs/images/); needs Chrome
 bun run screenshots:busy  # a busy workspace's screens, to look at (dist/busy-screenshots/); needs Chrome
-bun run pr:assets <png>... # put a PR's screenshots on the `assets` branch, print their Markdown
+bun run pr:artifact <pr> <file.md|file.html>  # publish a report, diagram or page in the PR's Artifacts tab
+bun run upload:images --issue <n> <png>...  # put an issue's screenshots on the `assets` branch, print their Markdown
 ```
 
 Use Bun for everything: `bun`, `bun test`, `bun install`, `bunx`. No Node, npm, Jest, Vite, dotenv, express or better-sqlite3.
 
 ## Rules that apply to every change
 
-- The HTTP API is the only way in. A capability lands in the API first (route, `server/docs/openapi.ts`, test), then in every client (the PWA, `pad`, MCP) through the same logic, which lives on the server or in `src/shared/`; a deliberate difference is a row in [docs/clients.md](docs/clients.md), and one that isn't written there is a bug.
+- The HTTP API is the only way in. A capability lands in the API first (route, `server/docs/openapi.ts`, test), then in every client (the PWA, `pad`, MCP, and connected apps like Raycast under `integrations/apps/`) through the same logic, which lives on the server or in `src/shared/`; a deliberate difference is a row in [docs/clients.md](docs/clients.md), and one that isn't written there is a bug.
 - API errors are `{ error: <code from src/shared/errors.ts>, message }`: add a code, never invent a string.
 - Schema changes append a migration to `src/server/storage/migrations.ts`; never edit one that has shipped. Changes that could lose data, leak across accounts, or break the deploy (migrations, deletes, account isolation, the export, access, the deploy itself) are risky changes ([risky-change](.agents/skills/risky-change/SKILL.md)): account for **all accounts**, not only the operator's, and the maintainer merges them.
 - The version in `package.json` is bumped only by the release pull request ([docs/releases.md](docs/releases.md#changing-the-version)); a PR title is also its changelog line.
-- Comments and docs are timeless, minimal, and decision-first: write in present tense for the humans and agents working in this repo (no issue/PR numbers, dates, changelogs, or "legacy"/"previous"/"before/after cutover" wording); explain _why_, invariants, and trade-offs instead of restating code. Comments, test names, and docs stand alone.
+- Comments, docs and test names say _why_, in the present tense, and stand alone: no issue or PR numbers, dates, or "legacy"/"previous" wording, and nothing that restates the code. Update what describes a change on the same branch ([writing-docs](.agents/skills/writing-docs/SKILL.md)).
 - Never push `main`: it deploys to Railway. Push a branch or open a PR only when the user asks, or when implementing an issue ([ship-change](.agents/skills/ship-change/SKILL.md)).
-- One home per fact — link instead of copying: workflows, checklists, and area rules live in `.agents/skills/` (`.claude/skills` symlinks there); deeper system reference lives in `docs/`; measurements and the story of a change go in the PR, issue, or scratchpad. Update and prune stale sections on the same branch instead of leaving superseded notes behind.
+- One home per fact, linked from elsewhere: steps and checklists in `.agents/skills/` (`.claude/skills` symlinks there), reference in `docs/`, measurements and the story of a change in the PR, issue, or scratchpad.

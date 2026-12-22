@@ -14,9 +14,11 @@ Decisions and invariants that are not obvious from reading the code. Everything 
 
 ## Security & access
 
-- **Share links.** `GET /api/shared/:token` relies solely on the 256-bit token: `no-store`, redacted in logs, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex`, no service worker. Embedded blocks are replaced by `pad-shared` placeholders so owner queries, formulas, and tags never leak.
-- **Sessions.** The browser holds an `HttpOnly` cookie (`src/server/session.ts`) stored as a SHA-256 hash. Cookie writes require matching `Origin`. A non-secret `pad_signed_in` marker lets `session-gate.ts` show the sign-in screen before making any request.
-- **Observability.** Every response carries `x-request-id` and logs one JSON line in production (never query strings or `Authorization`). `GET /api/health` is public, runs `Store.ping`, and returns `200` with commit SHA or `503 unavailable`.
+What each part must hold, how to attack it, and its test: [`.agents/skills/security/SKILL.md`](../.agents/skills/security/SKILL.md).
+
+- **Share links** rely solely on a 256-bit token, so a link is the whole credential.
+- **Sessions.** The browser's cookie is `HttpOnly` and stored as a SHA-256 hash. A non-secret `pad_signed_in` marker lets `session-gate.ts` show the sign-in screen before making any request.
+- **Observability.** Every response carries `x-request-id` and logs one JSON line in production. `GET /api/health` is public, runs `Store.ping`, and returns `200` with commit SHA or `503 unavailable`.
 
 ## Storage and migrations
 

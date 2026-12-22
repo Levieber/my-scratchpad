@@ -68,4 +68,4 @@ bun run videos record <scenario.ts> <out-dir> --frames --fps 2
 
 - Each clip is transcoded from Playwright's `.webm` to portable H.264 `.mp4` (`yuv420p`, `+faststart`, even dimensions).
 - **Visually inspect extracted frames** before citing or sharing a clip to verify the interaction captured what you intended.
-- `bun run pr:assets` uploads `.png` screenshots only — attach `.mp4` clips directly in GitHub issues/PRs or upload key extracted PNG frames with `screenshots`.
+- **Share a clip in a PR:** show it in a report (`![what it shows](./clip.mp4)`) and publish that with `bun run pr:artifact` ([screenshots](../screenshots/SKILL.md)). `bun run upload:images` takes `.png` only: for an issue, upload key extracted frames, or ask the user to attach the clip.

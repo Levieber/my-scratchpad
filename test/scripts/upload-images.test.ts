@@ -1,4 +1,4 @@
-// `bun run pr:assets` against a local remote that answers for a GitHub address (`insteadOf`): what
+// `bun run upload:images` against a local remote that answers for a GitHub address (`insteadOf`): what
 // it commits, what it keeps, and the links it prints.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 import { ROOT } from "@test/support";
 
-const SCRIPT = join(ROOT, "scripts", "pr-assets.ts");
+const SCRIPT = join(ROOT, "scripts", "upload-images.ts");
 const GITHUB = "https://github.com/someone/scratchpad.git";
 
 let dir: string;
@@ -51,7 +51,7 @@ beforeAll(() => {
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-describe("pr:assets", () => {
+describe("upload:images", () => {
   test("puts the files in the branch's folder and prints links pinned to the commit", () => {
     const { code, out } = upload("a.png", "b.png");
     const commit = git(remote, "rev-parse", "assets");
@@ -74,6 +74,12 @@ describe("pr:assets", () => {
     expect(upload("--folder", "readme draft", "a.png").code).toBe(0);
     expect(files()).toEqual(["feat-one/b.png", "feat-two/a.png", "readme-draft/a.png"]);
     expect(git(remote, "rev-list", "assets").split("\n")).toHaveLength(4);
+  });
+
+  test("gives each issue a folder of its own", () => {
+    expect(upload("--issue", "7", "a.png").code).toBe(0);
+    expect(upload("--issue", "8", "b.png").code).toBe(0);
+    expect(files()).toEqual(expect.arrayContaining(["issue-7/a.png", "issue-8/b.png"]));
   });
 
   test("refuses what isn't a PNG, and a remote that isn't on GitHub, before pushing", () => {
