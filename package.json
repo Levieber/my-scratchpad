@@ -20,6 +20,7 @@
     "pad": "bun scripts/pad.ts",
     "pr:artifact": "bun scripts/pr-artifact.ts",
     "upload:images": "bun scripts/upload-images.ts",
+    "measure": "bun scripts/measure.ts",
     "screenshots:busy": "bun scripts/busy-screenshots.ts",
     "videos": "bun scripts/videos.ts",
     "start:services": "sh scripts/start.sh services",

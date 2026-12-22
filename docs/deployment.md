@@ -53,7 +53,7 @@ railway logs --json | jq -c 'select(.level == "ERROR")'
 ```
 
 - **Prebuilt binaries** (`scripts/builds.ts`): `Dockerfile` and `scripts/start.sh` compile `dist/pad-server` and `dist/pad-services` so Bun's bundler and Tailwind never stay resident in the container.
-- **Single container process** (`src/services.ts`): API + remote MCP (`/mcp`) share one process and `PORT` to minimize Railway memory billing (measure cgroup `memory.current`, not RSS).
+- **Single container process** (`src/services.ts`): API + remote MCP (`/mcp`) share one process and `PORT` to minimize Railway memory billing (measuring it: [`.agents/skills/performance/SKILL.md`](../.agents/skills/performance/SKILL.md)).
 - **Cheap polling & egress**: polled endpoints return weak `ETag`/`304` (SQLite version token); Railway's edge compresses responses; export runs non-streamed in one transaction so pages agree.
 - **Graceful shutdown**: SIGINT/SIGTERM exit `0` so redeploys don't look like crashes.
 

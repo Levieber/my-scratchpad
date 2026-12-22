@@ -20,6 +20,7 @@ bun run lint:actions # the GitHub workflows: actionlint + zizmor      (tools fro
 bun run pad <args>   # the CLI from source against `bun run dev`, in a home of its own (.dev-home/); --built first: compiled
 bun run setup --agent <name>  # wire a real coding agent to this checkout (docs/agents.md)
 bun run build:pad    # compile dist/pad; nothing puts it on the PATH (link it yourself to use it as your `pad`)
+bun run measure [<path>...]  # time API reads on a busy workspace and size the PWA, to compare with `main`
 bun run build:icons  # re-render the PWA icons (public/*.png) from the SVGs; needs Chrome
 bun run build:screenshots  # re-render the README's screenshots (docs/images/); needs Chrome
 bun run screenshots:busy  # a busy workspace's screens, to look at (dist/busy-screenshots/); needs Chrome
