@@ -22,6 +22,7 @@ import {
   SortOption,
 } from "@/shared/domain";
 import { embedOptions, readEmbed } from "@/shared/embeds";
+import { isAppAddress } from "@/shared/pages";
 
 const doc = readFileSync(join(ROOT, "docs/clients.md"), "utf8");
 const raycastApiSource = readFileSync(join(ROOT, "integrations/apps/raycast/src/api.ts"), "utf8");
@@ -29,6 +30,67 @@ const raycastClientSource = readFileSync(
   join(ROOT, "integrations/apps/raycast/src/client.ts"),
   "utf8",
 );
+
+/** Reads every `METHOD /api/...` the PWA actually calls (routes + helpers + download link). */
+function pwaEndpoints(): Set<string> {
+  const found = new Set<string>();
+  const normalize = (pathAndQuery: string) =>
+    pathAndQuery
+      .replace(/\$\{purge[^}]*\}/g, "")
+      .replace(/\$\{query\}/g, "")
+      .replace(/\$\{search\}/g, "")
+      .split("?")[0]!
+      .replace(
+        /^\/api\/notes\/\$\{[^}]+\}\/properties\/\$\{[^}]+\}\/history$/,
+        "/api/notes/{id}/properties/{name}/history",
+      )
+      .replace(
+        /^\/api\/notes\/\$\{[^}]+\}\/revisions\/\$\{[^}]+\}$/,
+        "/api/notes/{id}/revisions/{rev}",
+      )
+      .replace(/^\/api\/backups\/\$\{[^}]+\}$/, "/api/backups/{name}")
+      .replace(/^\/api\/shared\/\$\{[^}]+\}$/, "/api/shared/{token}")
+      .replace(/^\/api\/invites\/preview\/\$\{[^}]+\}$/, "/api/invites/preview/{token}")
+      .replace(/^\/api\/invites\/\$\{[^}]+\}\/accept$/, "/api/invites/{token}/accept")
+      .replace(/\/\$\{[^}]+\}/g, "/{id}");
+
+  for (const rel of ["src/web/lib/api.ts", "src/web/lib/api-access.ts"]) {
+    const src = readFileSync(join(ROOT, rel), "utf8");
+    for (const m of src.matchAll(
+      /req<[^>]*>\(\s*"([A-Z]+)"\s*,\s*(?:[^,\n]*?`(\/api\/[^`]+)`|"(\/api\/[^"]+)")/g,
+    )) {
+      found.add(`${m[1]!} ${normalize(m[2] ?? m[3]!)}`);
+    }
+    for (const [helper, endpoint] of [
+      ["listPath(", "GET /api/notes"],
+      ["totalsPath(", "GET /api/totals"],
+      ["historyPath(", "GET /api/notes/{id}/properties/{name}/history"],
+      ["exportPath(", "GET /api/export"],
+    ] as const) {
+      if (src.includes(helper)) found.add(endpoint);
+    }
+  }
+  const sharedSrc = readFileSync(join(ROOT, "src/web/lib/shared-note.ts"), "utf8");
+  for (const m of sharedSrc.matchAll(/fetch\(\s*`(\/api\/[^`]+)`/g))
+    found.add(`GET ${normalize(m[1]!)}`);
+  const backupsSrc = readFileSync(
+    join(ROOT, "src/web/components/settings/backups-section.tsx"),
+    "utf8",
+  );
+  for (const m of backupsSrc.matchAll(/href=\{`(\/api\/[^`]+)`\}/g))
+    found.add(`GET ${normalize(m[1]!)}`);
+  return found;
+}
+
+const isRouteToken = (token: string) =>
+  token === "/" || /^\/(?:[a-z]+(?:\/[a-z]+)*|s\/<token>|invite\/<token>)$/.test(token);
+
+/** Checks `pad-view` block keys mentioned in `## Views` parse cleanly in v1 and TOML blocks. */
+const VIEW_BLOCK_SAMPLES: Record<string, { v1: string; toml: string }> = {
+  "view:": { v1: "view: Inbox", toml: 'view = "Inbox"' },
+  "query:": { v1: "query: x", toml: 'query = "x"' },
+  "layout:": { v1: "query: x\nlayout: board", toml: 'query = "x"\nlayout = "board"' },
+};
 
 /** Raycast OAuth helpers verified directly against the imports/calls in Raycast's source. */
 const RAYCAST_OAUTH_HELPERS = new Set(["discover", "register", "exchangeCode", "revoke"]);
@@ -230,6 +292,63 @@ describe("docs/clients.md: API parity", () => {
         .filter((name) => !RAYCAST_OAUTH_HELPERS.has(name)),
     );
     expect([...documented].toSorted()).toEqual([...raycast.keys()].toSorted());
+  });
+
+  test("PWA cells match real app routes and API calls in src/web/", () => {
+    const live = pwaEndpoints();
+    expect(live.size).toBeGreaterThan(0);
+    for (const { heading, row } of rows) {
+      const [feature, api, pwa] = row;
+      const endpoints = quoted(api!);
+      if (refusal(pwa!)) {
+        for (const ep of endpoints)
+          expect([heading, feature, "PWA marked No but called", ep, live.has(ep)]).toEqual([
+            heading,
+            feature,
+            "PWA marked No but called",
+            ep,
+            false,
+          ]);
+        continue;
+      }
+      for (const ep of endpoints)
+        expect([heading, feature, "PWA missing call", ep, live.has(ep)]).toEqual([
+          heading,
+          feature,
+          "PWA missing call",
+          ep,
+          true,
+        ]);
+      for (const token of quoted(pwa!)) {
+        if (!isRouteToken(token)) continue;
+        const sample = token.replace("<token>", "tok");
+        expect([heading, feature, token, isAppAddress(sample)]).toEqual([
+          heading,
+          feature,
+          token,
+          true,
+        ]);
+      }
+    }
+  });
+
+  test("Views pad-view block column is documented and every named key parses", () => {
+    const views = table("Views");
+    expect(views.length).toBeGreaterThan(0);
+    for (const [feature, , , , , , block] of views) {
+      expect([feature, block]).toEqual([feature, expect.stringMatching(/^n\/a\b/)]);
+      for (const key of quoted(block!)) {
+        const sample = VIEW_BLOCK_SAMPLES[key];
+        expect([feature, key, Boolean(sample)]).toEqual([feature, key, true]);
+        if (!sample) continue;
+        expect([feature, key, Boolean(readEmbed(sample.v1))]).toEqual([feature, key, true]);
+        expect([
+          feature,
+          key,
+          parseComponentBlock("pad-view", undefined, sample.toml).status,
+        ]).toEqual([feature, key, "ok"]);
+      }
+    }
   });
 
   test("the program's own commands exist, and say why no other client has them", () => {
