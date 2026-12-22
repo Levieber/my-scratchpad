@@ -20,6 +20,7 @@ import type { Bucket } from "@/server/backups";
 import { serverLayer } from "@/server/serve";
 import { Store } from "@/server/storage/store";
 import { DEFAULT_OWNER_ID } from "@/server/storage/users";
+import type { Origin } from "@/shared/author";
 import { ADMIN_SCOPES } from "@/shared/scopes";
 
 export const TEST_OWNER = { username: "owner", password: "correct-horse-battery" } as const;
@@ -315,20 +316,24 @@ export type Api = <T = any>(
   path: string,
   body?: unknown,
   author?: string,
+  origin?: Partial<Origin>,
 ) => Promise<T>;
 
 /**
  * The API of the server at `url`, written as `by` unless a call names its author; with `token`,
- * signed with it.
+ * signed with it. `origin` says what the write came through, as an agent's program does.
  */
 export const apiOn =
   (url: URL, by = "human", token?: string): Api =>
-  async (method, path, body, author = by) => {
+  async (method, path, body, author = by, origin = {}) => {
     const init: RequestInit = {
       method,
       headers: {
         "content-type": "application/json",
         "x-pad-author": author,
+        ...Object.fromEntries(
+          Object.entries(origin).flatMap(([part, name]) => (name ? [[`x-pad-${part}`, name]] : [])),
+        ),
         ...(token !== undefined && { authorization: `Bearer ${token}` }),
       },
     };

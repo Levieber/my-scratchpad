@@ -45,6 +45,8 @@ Hold off when:
 - **The latest deploy isn't verified healthy yet** — never tag a broken `main`.
 - **Only internal changes landed** (`docs`, `test`, `ci`, `chore`, `refactor`), which don't appear in the changelog or change `pad`.
 
+**README images** (`docs/images/`) are refreshed just before a release, in a `docs:` pull request of their own, so they match the version people download and feature pull requests carry no changed PNGs. Do it when a screen the README shows looks different; sooner when an image misleads (a control that is gone) or after a redesign. Skip it for a change nobody would see at the README's size. How: [`.agents/skills/screenshots/SKILL.md`](../.agents/skills/screenshots/SKILL.md).
+
 Only the maintainer merges the release pull request. When opening a pull request, agents note under `## Notes` whether this is a good point to merge the release PR once it lands (or why to hold off), and never merge or auto-merge the release PR themselves.
 
 ## Setting it up (once)
