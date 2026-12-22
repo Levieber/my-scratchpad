@@ -7,6 +7,8 @@ description: Build, inspect, screenshot, share, and clean up dev-only PWA UI pro
 
 Build UI prototypes inside the dev workbench (`/_dev/prototypes/<slug>`) using the real design layer (`src/web/components/shell/`) and Warm Notebook tokens — **never** throwaway static HTML sketches, never real user data, and never touching the real database. Deep workbench/component catalog: [docs/design-components.md](../../../docs/design-components.md#key-mechanics).
 
+If a new screen's structure, hierarchy, or visual feel is still open, run [mockup-first](../mockup-first/SKILL.md) first to pick a layout before building the `/_dev/prototypes/` sketch.
+
 _(Everything under `src/web/components/dev/` is gated behind `NODE_ENV !== "production"`, excluded from `dist/web`, and returns `404` in production.)_
 
 ## Steps
