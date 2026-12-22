@@ -43,6 +43,11 @@ export type Scenario<S = unknown> = {
   shots: Shot[] | ((seeded: S) => Shot[]);
   /** The server's PAD_TOKEN, for screens of signing in and of signed-in devices. */
   token?: string;
+  /**
+   * The time it is, for the server and the pages (shown in UTC): the same scenario then draws the
+   * same pictures on any day, so one that changed is a screen that changed.
+   */
+  now?: string;
   /** Run the server in development mode (auto-enabled when any static shot path starts with `/_dev`). */
   dev?: boolean;
 };
@@ -61,13 +66,34 @@ const needsDev = <S>(scenario: Scenario<S>) =>
       (s) => typeof s.path === "string" && (s.path === "/_dev" || s.path.startsWith("/_dev/")),
     ));
 
+/**
+ * Holds this process's clock, which the server in it reads, at `now`. It moves only by `tick`, once
+ * for each call to the API, so notes keep the order they were written in.
+ */
+function holdClock(now: string) {
+  const real = Date.now;
+  let ms = Date.parse(now);
+  Date.now = () => ms;
+  return {
+    tick: () => (ms += 10),
+    release: () => {
+      Date.now = real;
+    },
+  };
+}
+
 /** Runs `scenario` and saves each shot as `<out>/<name>.png`; answers the files written. */
 export async function shoot<S>(scenario: Scenario<S>, out: string): Promise<string[]> {
   mkdirSync(out, { recursive: true });
-  const { token } = scenario;
+  const { token, now } = scenario;
+  const clock = now === undefined ? undefined : holdClock(now);
   const server = await testServer({ token, development: needsDev(scenario) });
   if (token) await ensureTestOwner(server);
-  const api = apiOn(server.url, "human", token);
+  const call = apiOn(server.url, "human", token);
+  const api: Api = (...args) => {
+    clock?.tick();
+    return call(...args);
+  };
   const browser = await chromium.launch({ executablePath: requireChrome() });
   const written: string[] = [];
   try {
@@ -85,7 +111,9 @@ export async function shoot<S>(scenario: Scenario<S>, out: string): Promise<stri
           colorScheme: shot.dark ? "dark" : "light",
           // Each shot starts from nothing: no cache, no outbox, no stored theme.
           serviceWorkers: "block",
+          ...(clock && { timezoneId: "UTC" }),
         });
+        if (clock) await context.clock.setFixedTime(Date.now());
         const page = await context.newPage();
         await page.goto(typeof shot.path === "function" ? shot.path() : shot.path);
         await shot.act?.(page);
@@ -102,6 +130,7 @@ export async function shoot<S>(scenario: Scenario<S>, out: string): Promise<stri
   } finally {
     await browser.close();
     await server.stop();
+    clock?.release();
   }
   return written;
 }

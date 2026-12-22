@@ -1,25 +1,42 @@
 #!/usr/bin/env bun
-// The README's screenshots (`bun run build:screenshots`), into docs/images/. Committed: run it
-// again when the PWA's look changes, and look at what changed before committing. The notes are
-// made up, and written by a person and two agents, as the scratchpad is used.
-import { join } from "node:path";
+// The README's screenshots (`bun run build:screenshots`), into docs/images/. Committed, and drawn on
+// a day of their own, so a run changes only the pictures of screens that look different: look at
+// those before committing. The notes are made up, and written by a person and two agents, as the
+// scratchpad is used.
+import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 
 import { openPages, openRail, openSession } from "@test/e2e/steps";
 import type { Api } from "@test/support";
 import type { Page } from "playwright-core";
 
+import type { Origin } from "@/shared/author";
+
+import { lookDifferent } from "./pictures";
 import { type Scenario, type Shot, shoot } from "./screenshots";
 
 const OUT = join(import.meta.dir, "..", "docs", "images");
 
 type Note = { id: string; updated_at: string };
 
-// Deadlines are days from today, so the same ones read as overdue and close on any day.
-const due = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+/** Who wrote it, and through what: two agents, each by the program and model it runs. */
+type Writer = readonly [author: string, origin?: Partial<Origin>];
+const PERSON: Writer = ["human", { client: "pwa" }];
+const CLAUDE: Writer = [
+  "claude",
+  { client: "mcp", caller: "claude-code", model: "claude-opus-5-5" },
+];
+const CODEX: Writer = ["codex", { client: "pad", caller: "codex", model: "gpt-5.5" }];
+
+// Three days before the launch the notes plan. Deadlines are days from it.
+const NOW = "2026-12-01T15:00:00Z";
+const due = (days: number) =>
+  new Date(Date.parse(NOW) + days * 86_400_000).toISOString().slice(0, 10);
 
 async function seed(api: Api) {
-  const note = (body: string, tags: string[] = [], extra: object = {}, author = "human") =>
-    api<Note>("POST", "/api/notes", { body, tags, ...extra }, author);
+  const note = (body: string, tags: string[] = [], extra: object = {}, by = PERSON) =>
+    api<Note>("POST", "/api/notes", { body, tags, ...extra }, ...by);
 
   await note(
     "# Reading list\n\n- Designing Data-Intensive Applications\n- The Pragmatic Programmer",
@@ -30,18 +47,18 @@ async function seed(api: Api) {
     "# Effect patterns\n\nPrefer `Effect.fn` for traced functions; keep services small.",
     ["effect", "reference"],
     {},
-    "claude-code",
+    CLAUDE,
   );
 
-  for (const [title, status, days, author] of [
-    ["Write the announcement post", "doing", 2, "claude-code"],
+  for (const [title, status, days, by] of [
+    ["Write the announcement post", "doing", 2, CLAUDE],
     ["Record a two-minute demo", "todo", 12],
     ["Email the beta testers", "todo", 9],
     ["Fix the onboarding bug", "doing", -2],
     ["Update the docs site", "done", -6],
     ["Set up the status page", "done", -4],
   ] as const)
-    await note(`# ${title}`, ["launch", `status:${status}`, `due:${due(days)}`], {}, author);
+    await note(`# ${title}`, ["launch", `status:${status}`, `due:${due(days)}`], {}, by);
 
   const plan = await note(
     '# Launch plan\n\nShip the public beta on **December 4**. Owner: me; agents keep the notes below current.\n\n## Checklist\n\n- [x] Freeze features\n- [ ] Draft the [[Release notes]]\n- [ ] Final pass on pricing\n- [ ] Announce\n\n## In progress\n\n```pad-view\nquery = "#status:doing"\nproperties = ["due"]\n\n[[highlight]]\nwhen = "due<today"\ntone = "danger"\nlabel = "overdue"\n\n[[highlight]]\nwhen = "due<=3d"\ntone = "warning"\nlabel = "due soon"\n```',
@@ -51,13 +68,13 @@ async function seed(api: Api) {
     "# Release notes\n\n## Beta 0.9\n\n- **Share links**: send a read-only link to anyone, no account needed.\n- **Boards**: group a search into columns by tag.\n- Faster search on large scratchpads.\n\nWhat testers asked for is in [[Beta feedback]]; the logos are in [[Press kit]].\n\n_Drafted from the merged pull requests._",
     ["launch"],
     { parent_id: plan.id },
-    "claude-code",
+    CLAUDE,
   );
   await note(
     "# Beta feedback\n\n- 14 testers, 9 replied\n- Most asked for: offline on phones ✅\n- Confusing: where a deleted note goes\n\nTracked in [[Launch plan]].",
     ["launch"],
     { parent_id: plan.id },
-    "claude",
+    CODEX,
   );
   const kit = await note("# Press kit\n\nScreenshots, logos and the one-line pitch.", ["launch"], {
     parent_id: plan.id,
@@ -74,7 +91,7 @@ async function seed(api: Api) {
         "- [x] Draft",
       ),
     },
-    "claude-code",
+    ...CLAUDE,
   );
 
   await api("PUT", `/api/pins/${plan.id}`);
@@ -105,6 +122,7 @@ const reads = (text: string) => (page: Page) =>
   page.getByRole("tabpanel").getByText(text, { exact: true }).first().waitFor();
 
 const scenario: Scenario<Awaited<ReturnType<typeof seed>>> = {
+  now: NOW,
   seed,
   shots: ({ plan, notes, shared }): Shot[] => {
     const openPlan = {
@@ -134,7 +152,7 @@ const scenario: Scenario<Awaited<ReturnType<typeof seed>>> = {
       ...gallery,
       path: "/agents",
       act: async (page: Page) => {
-        await openSession(page, "claude-code");
+        await openSession(page, "claude");
         await page.getByRole("figure").first().waitFor();
         await page.mouse.move(640, 0);
       },
@@ -158,7 +176,7 @@ const scenario: Scenario<Awaited<ReturnType<typeof seed>>> = {
         name: "links",
         ...gallery,
         path: `/notes?note=${notes}`,
-        height: 560,
+        height: 600,
         // Following `[[Beta feedback]]` from the release notes: where a link leads, and what links
         // back.
         act: async (page) => {
@@ -180,7 +198,7 @@ const scenario: Scenario<Awaited<ReturnType<typeof seed>>> = {
           await page.getByRole("button", { name: "History", exact: true }).click();
           await page
             .getByRole("region", { name: "History" })
-            .getByText("claude-code")
+            .getByText("via mcp · claude-code")
             .first()
             .waitFor();
           await page.getByRole("figure", { name: "Changes to the text" }).waitFor();
@@ -190,7 +208,7 @@ const scenario: Scenario<Awaited<ReturnType<typeof seed>>> = {
         name: "board",
         ...gallery,
         path: "/notes?q=%23launch&layout=board",
-        height: 560,
+        height: 600,
         act: (page) => page.getByText("Set up the status page").waitFor(),
       },
       { name: "agents", ...agents, height: 720 },
@@ -208,4 +226,15 @@ const scenario: Scenario<Awaited<ReturnType<typeof seed>>> = {
   },
 };
 
-for (const file of await shoot(scenario, OUT)) console.log(file);
+const fresh = mkdtempSync(join(tmpdir(), "pad-readme-"));
+try {
+  const drawn = await shoot(scenario, fresh);
+  const pairs = drawn.map((file) => [join(OUT, basename(file)), file] as const);
+  const different = await lookDifferent(pairs);
+  const changed = pairs.filter((_, i) => different[i]);
+  for (const [was, is] of changed) copyFileSync(is, was);
+  const names = changed.map(([was]) => basename(was)).join(", ");
+  console.log(names ? `Changed, to look at: ${names}` : "No picture changed");
+} finally {
+  rmSync(fresh, { recursive: true, force: true });
+}
