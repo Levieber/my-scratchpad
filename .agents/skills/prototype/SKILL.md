@@ -29,7 +29,7 @@ Build interactive sketches under `/_dev/prototypes/<slug>` with real `src/web/co
      ],
    };
    ```
-   Use `act` for interactive states, add `2560×1440` (`scale: 1`) when touching width/layout, run `bun scripts/screenshots.ts <scenario.ts> <out-dir>`, and visually inspect every PNG.
+   Use `act` to **exercise every option and interactive branch** (not just the default view), add `2560×1440` (`scale: 1`) when touching width/layout, run `bun scripts/screenshots.ts <scenario.ts> <out-dir>`, and visually inspect every PNG.
 6. **Share:**
    - Issue ([create-issue](../create-issue/SKILL.md)): show draft + PNGs first; after approval run `bun run pr:assets --folder issue-prototypes <png>...` and place under `## Prototype` starting with `"A sketch with sample data, not the final design."` + italic captions. Keep temp files off `main`.
    - Draft PR awaiting sign-off ([ship-change](../ship-change/SKILL.md)): may stay committed on the feature branch with `/_dev/prototypes/<slug>` + uploaded PNGs.
