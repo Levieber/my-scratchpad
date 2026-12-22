@@ -23,10 +23,12 @@ In production, `web` runs `/app/pad-services` (`src/services.ts`, `bun run start
 railway variables --service web --set "PAD_OAUTH_REDIRECTS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api/mcp/auth_callback,<other>"
 ```
 
-Local testing (Inspector or Claude Code):
+Local testing (Inspector or Claude Code; hosted clients need https):
 
 ```sh
 bun src/services.ts   # API + /mcp on http://127.0.0.1:7777
+bunx @modelcontextprotocol/inspector   # transport "Streamable HTTP", URL http://127.0.0.1:7777/mcp
+claude mcp add --transport http scratchpad http://127.0.0.1:7777/mcp
 ```
 
 _(If Claude Code also loads claude.ai connectors, tools appear twice — disable one in `/mcp`.)_

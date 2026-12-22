@@ -99,7 +99,8 @@ bun run pad add "a try"           # CLI from source against local server using i
 bun run pad --built agent list    # compiled dist/pad
 bun run setup --agent codex       # wire real agent to repo source (keeps symlinked skill)
 bun run setup --uninstall         # remove all setup wiring + setup-managed ~/.local/bin/pad & systemd unit
-bun run build:pad                 # compile dist/pad (link to ~/.local/bin/pad; rebuild after code changes)
+bun run build:pad                 # compile dist/pad; rebuild after changing or pulling code
+ln -sf "$PWD/dist/pad" ~/.local/bin/pad   # once: use that build as your `pad`
 ```
 
 - `bun run pad` ignores your home, sign-in, and shell `PAD_TOKEN`/`PAD_URL`/`PAD_AGENT`; reset with `rm -rf .dev-home`.

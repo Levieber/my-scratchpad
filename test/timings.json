@@ -51,7 +51,7 @@
     "test/scripts/run-tests.test.ts": 570,
     "test/web/bundle.test.ts": 552,
     "test/shared/archive-laws.test.ts": 503,
-    "test/scripts/pr-assets.test.ts": 462,
+    "test/scripts/upload-images.test.ts": 462,
     "test/mcp/handlers.test.ts": 418,
     "test/server/migrations.test.ts": 413,
     "test/web/editor-session.test.ts": 409,

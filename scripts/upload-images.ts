@@ -1,14 +1,14 @@
 #!/usr/bin/env bun
-// Puts a pull request's screenshots on the `assets` branch and prints the Markdown that shows them
-// (.agents/skills/screenshots/SKILL.md):
+// Puts screenshots on the `assets` branch and prints the Markdown that shows them: an issue's, or
+// a pull request's when its artifact can't be published (.agents/skills/screenshots/SKILL.md):
 //
-//   bun run pr:assets [--folder <name>] <file.png>...
+//   bun run upload:images [--issue <number> | --folder <name>] <file.png>...
 //
-// `assets` holds images only, one folder per pull request (the current branch's name by default),
-// and shares no history with `main`, so it is never merged and the repository's code never carries
-// them. Written with git's plumbing, so the working tree and the checked-out branch are untouched.
-// Each link names the commit it was written in, so a later upload never changes what an earlier
-// description shows.
+// `assets` holds images only, one folder per issue (`issue-<number>`) or branch (the current one by
+// default), and shares no history with `main`, so it is never merged and the repository's code
+// never carries them. A folder is replaced whole, so two issues never share one. Written with git's
+// plumbing, so the working tree and the checked-out branch are untouched. Each link names the
+// commit it was written in, so a later upload never changes what an earlier description shows.
 import { basename } from "node:path";
 
 const BRANCH = "assets";
@@ -36,6 +36,7 @@ function parse(argv: string[]) {
   let folder: string | undefined;
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--folder") folder = argv[++i];
+    else if (argv[i] === "--issue") folder = `issue-${argv[++i]}`;
     else files.push(argv[i]!);
   }
   return { files, folder: folderOf(folder ?? git(["rev-parse", "--abbrev-ref", "HEAD"])) };
@@ -84,7 +85,9 @@ function upload(files: string[], folder: string) {
 if (import.meta.main) {
   const { files, folder } = parse(process.argv.slice(2));
   if (!files.length || files.some((f) => !f.endsWith(".png"))) {
-    console.error("Usage: bun run pr:assets [--folder <name>] <file.png>...");
+    console.error(
+      "Usage: bun run upload:images [--issue <number> | --folder <name>] <file.png>...",
+    );
     process.exit(2);
   }
   const repo = repository();

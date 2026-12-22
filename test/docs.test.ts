@@ -8,7 +8,7 @@ import { Glob } from "bun";
 
 import { openapi } from "@/server/docs/openapi";
 
-const DOC_GLOBS = ["AGENTS.md", "README.md", "docs/*.md", ".agents/skills/*/SKILL.md"];
+const DOC_GLOBS = ["AGENTS.md", "README.md", "docs/*.md", ".agents/skills/**/*.md"];
 const REPO_PATH_PREFIX =
   /^(?:src|test|scripts|docs|integrations|public|repos|\.agents|\.claude|\.github|\.infra)\//;
 const NON_LITERAL_PATH = /[<>*{}[\]|]|\.\.\.|…|\s|:/;
@@ -32,6 +32,16 @@ describe("documentation links", () => {
 
   test("finds docs to check", () => {
     expect(files.length).toBeGreaterThan(0);
+  });
+
+  test("every skill is named after its folder, so one can't be a copy of another", () => {
+    const skills = [...new Glob(".agents/skills/*/SKILL.md").scanSync({ cwd: ROOT, dot: true })];
+    const named = skills.map((file) => [
+      /^name: (.+)$/m.exec(readFileSync(join(ROOT, file), "utf8"))?.[1],
+      file.split("/").at(-2),
+    ]);
+    expect(named.length).toBeGreaterThan(0);
+    expect(named.filter(([name, folder]) => name !== folder)).toEqual([]);
   });
 
   test("every relative Markdown link resolves to an existing file", () => {
