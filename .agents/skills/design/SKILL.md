@@ -1,26 +1,23 @@
 ---
 name: design
-description: Visual foundations of the my-scratchpad PWA — Warm Notebook tokens, colors, contrast, theme, typography, radius, spacing, focus rings, scrollbars, icons, phone-first rules, and busy-workspace limits. Use when designing or styling a screen, layout, header, toolbar, or theme; or when test/web/styles.test.ts fails.
+description: Warm Notebook visual foundations (tokens, contrast, theme, typography, radius, focus, icons, phone-first rules, busy-workspace limits). Use when designing/styling a screen, layout, header, toolbar, or theme, or when test/web/styles.test.ts fails.
 ---
 
 # Design foundations
 
-Warm Notebook tokens, visual rules, and limits. Frame/busy patterns: `docs/design-system.md`. Controls: `design-components`. Audit: `design-audit`.
+Frame/busy patterns: `docs/design-system.md`. Controls: `design-components`. Audit: `design-audit`.
 
 ## Boundaries (`test/web/styles.test.ts`)
 
-1. `src/web/index.css` — the only stylesheet (palette, radius, type, focus, scrollbar, column utilities).
+1. `src/web/index.css` — sole stylesheet (palette, radius, type, focus, scrollbar, column utilities).
 2. `src/web/components/ui/` — library adapters (only `ui/` imports `@base-ui/react`).
-3. `src/web/components/shell/` — the only component folder feature screens import (`pad-*` slots).
+3. `src/web/components/shell/` — sole component folder screens import (`pad-*` slots).
 
 Never use hex colors, Tailwind palette colors (`bg-gray-100`), `rounded-[…]`, fixed `text-[…]`, custom `focus-visible:outline-*`, `underline`, or library state selectors outside `ui/`.
 
-## Warm Notebook look & tokens
+## Warm Notebook tokens
 
-- Sheets sit on `card` (`border-border`) over `background`; rail sits on `rail`; interactive edges use `border-input`.
-- At most **one primary (`default`) button per screen**; counts are quiet (`text-xs text-muted-foreground tabular-nums`); diffs use 3 px left bars (`success` / `destructive`).
-- States (`Notice`/toast): icon carries color, words stay `foreground` — working `muted-foreground` (`Loader2Icon`), success `success` (`CircleCheckIcon`), warning `warning` (`TriangleAlertIcon`, offline `WifiOffIcon`), error `destructive` (`OctagonXIcon`).
-- **Contrast (WCAG AA, `test/e2e/contrast.test.ts`)**: text ≥ 4.5:1; control edges, chosen states (`foreground` fill / `background` text), diff bars, and focus rings ≥ 3:1 in light and dark.
+Sheets sit on `card` (`border-border`) over `background`; rail on `rail`; interactive edges use `border-input`. Max **one primary (`default`) button per screen**; quiet counts (`text-xs text-muted-foreground tabular-nums`); 3 px left diff bars (`success`/`destructive`). `Notice`/toast: icon carries color, text stays `foreground` — working `muted-foreground` (`Loader2Icon`), success `success` (`CircleCheckIcon`), warning `warning` (`TriangleAlertIcon`, offline `WifiOffIcon`), error `destructive` (`OctagonXIcon`). **WCAG AA (`test/e2e/contrast.test.ts`):** text ≥ 4.5:1; edges, chosen states (`foreground` fill / `background` text), diff bars, focus rings ≥ 3:1 (light & dark).
 
 | Token                        | Light     | Dark      | Used for                                                                      |
 | ---------------------------- | --------- | --------- | ----------------------------------------------------------------------------- |
@@ -43,14 +40,14 @@ Never use hex colors, Tailwind palette colors (`bg-gray-100`), `rounded-[…]`, 
 | `diff-add-bg`, `diff-del-bg` | 6%        | 8%        | raw diff line tint (`success` / `destructive` relative color)                 |
 | `scrollbar`                  | `#cbc5ba` | `#4b4741` | scrollbar thumb (`index.css`, base layer)                                     |
 
-`ThemeSwitcher` writes `data-theme` on `<html>` (absent for System). Re-run `bun run build:icons` if light `background` or `primary` changes.
+`ThemeSwitcher` sets `data-theme` on `<html>` (absent = System). Re-run `bun run build:icons` if light `background`/`primary` change.
 
 ## Radius, type, focus & phone-first
 
-- **Radius**: `rounded-sm` (6 px, inline code/menu item), `rounded-md` (8 px, buttons/fields/toggles), `rounded-lg` (10 px, rows/cards/sheets/columns), `rounded-xl` (14 px, dialogs), `rounded-full` (chips/pills/dots).
-- **Type**: system `font-sans`/`font-mono`, sizes in `rem` (`text-title`, `text-caption`, `text-label` registered in both `index.css` and `src/web/lib/utils.ts`). Fixed-height `h-4` badges use `leading-none`.
-- **Focus & icons**: use `focus-ring`, `focus-ring-inset`, or `focus-ring-cover`. `lucide-react` only (no text glyphs); icon-only buttons need `aria-label` + `Hint`; decorative icons `aria-hidden`.
-- **Phone-first**: design at **320 px**, breakpoint `wide:` (721 px) / `max-wide:`, hover-only behind `desktop-mouse:`. Zero sideways scroll at 320/390/1280 px (`min-w-0`, `minmax(0, 1fr)`). Targets ≥ 24×24 px; inputs ≥ `1rem` (prevents iOS zoom). Workspace screens use `Page width="wide"` up to 2560 px; `/s/:token` uses `reading` (960 px); compact lists use `list` (840 px).
+- **Radius:** `rounded-sm` (6 px, inline code/menu item), `rounded-md` (8 px, buttons/fields/toggles), `rounded-lg` (10 px, rows/cards/sheets/columns), `rounded-xl` (14 px, dialogs), `rounded-full` (chips/pills/dots).
+- **Type:** system `font-sans`/`font-mono`, `rem` sizes (`text-title`, `text-caption`, `text-label` in `index.css` + `src/web/lib/utils.ts`); `h-4` badges use `leading-none`.
+- **Focus & icons:** `focus-ring`/`focus-ring-inset`/`focus-ring-cover`. `lucide-react` only (no text glyphs); icon-only buttons need `aria-label` + `Hint`; decorative icons `aria-hidden`.
+- **Phone-first:** design at **320 px**, breakpoint `wide:` (721 px)/`max-wide:`, hover behind `desktop-mouse:`. Zero sideways scroll at 320/390/1280 (`min-w-0`, `minmax(0, 1fr)`). Targets ≥ 24×24 px; inputs ≥ `1rem` (no iOS zoom). Widths: workspace `Page width="wide"` (≤2560 px), `/s/:token` `reading` (960 px), compact lists `list` (840 px).
 
 ## Limits
 

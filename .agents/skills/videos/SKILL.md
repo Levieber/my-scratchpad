@@ -1,71 +1,40 @@
 ---
-name: videos
-description: Record PWA interaction videos or extract PNG frames from videos (.mov, .mp4, .webm) for visual inspection and bug diagnosis. Use when recording scrolling, animations, or multi-step UI flows, or when inspecting a user-recorded bug video.
+name: screenshots
+description: Capture, visually inspect, and upload PWA screenshots for PRs or rebuild the README gallery via scripts/screenshots.ts. Use when a PR changes PWA visuals, showing a change, or rebuilding README screenshots.
 ---
 
-# Videos
+# Screenshots
 
-Capture PWA interaction clips and inspect existing videos via `scripts/videos.ts` (uses system Chrome via `playwright-core` and `ffmpeg`/`ffprobe` pinned in `mise.toml`; never touches a real scratchpad). For static screenshots, PR asset uploads, and the README gallery, load the `screenshots` skill.
+Uses `scripts/screenshots.ts` (made-up notes on an in-memory server, system Chrome via `playwright-core` at 2× default; set `CHROME` if missing; never touches a real scratchpad). Prototypes: [prototype](../prototype/SKILL.md). Videos/frames: [videos](../videos/SKILL.md). Viewports: [design-audit](../design-audit/SKILL.md).
 
-## Setup
-
-`ffmpeg` and `ffprobe` are pinned in `mise.toml`. If either command is missing, install all repo tools once from the repository root:
-
-```sh
-mise install
-```
-
-## 1. Inspect a recorded video (e.g. a bug report)
-
-Extract evenly spaced PNG frames into a scratch folder or `dist/` (**never commit extracted frames**):
-
-```sh
-bun run videos frames <video> <out-dir> --fps 1 --width 1280
-```
-
-- Options: `--fps N` (default `1`), `--start S` (seconds or `HH:MM:SS`), `--duration S`, `--width W` (scales width keeping aspect ratio and even height).
-- On WSL, convert Windows paths (`C:\Users\...`) to `/mnt/c/Users/...`.
-- The command prints codec, resolution, duration, and FPS to stderr, and each written `frame-*.png` path to stdout.
-- **Inspect frames visually** (`read_file`): start coarse (`--fps 0.5` or `1`), locate the moment of interest, then zoom in with `--start`, `--duration`, and a higher `--fps` (e.g. `4` or `5`).
-
-## 2. Record a PWA flow
-
-Create a temporary `.ts` module whose default export is a `VideoScenario` (`scripts/videos.ts`) — **never commit a temporary scenario**. It needs no imports:
-
-```ts
-export default {
-  // Through the API, as `human` unless an author is given. Returns what the clips need.
-  async seed(api) {
-    const note = await api("POST", "/api/notes", {
-      body: "# Long note\n\n" + Array.from({ length: 40 }, (_, i) => `- Item ${i + 1}`).join("\n"),
-    });
-    return { id: note.id };
-  },
-  clips: ({ id }) => [
-    {
-      name: "editor-scroll",
-      path: `/?note=${id}`,
-      width: 1280,
-      height: 800,
-      async act(page) {
-        await page.getByText("Item 1").waitFor();
-        await page.mouse.wheel(0, 600);
-        await page.waitForTimeout(300);
-      },
-    },
-  ],
-};
-```
-
-- Clip fields: `name`, `path` (string or function resolved after an earlier `before`), optional `width`/`height` (default `1280×800`), `dark`, `before(api)`, `act(page)`.
-- Use realistic made-up notes (**never real user data**).
-
-Run the recording (add `--frames` to also write `<out-dir>/<name>-frames/frame-*.png` for visual verification):
-
-```sh
-bun run videos record <scenario.ts> <out-dir> --frames --fps 2
-```
-
-- Each clip is transcoded from Playwright's `.webm` to portable H.264 `.mp4` (`yuv420p`, `+faststart`, even dimensions).
-- **Visually inspect extracted frames** before citing or sharing a clip to verify the interaction captured what you intended.
-- `bun run pr:assets` uploads `.png` screenshots only — attach `.mp4` clips directly in GitHub issues/PRs or upload key extracted PNG frames with `screenshots`.
+1. **Temporary scenario** (outside repo or in `dist/`; never commit; no imports):
+   ```ts
+   export default {
+     async seed(api) {
+       const note = await api("POST", "/api/notes", { body: "# Trip\nSee [[Packing list]]." });
+       await api("POST", "/api/notes", { body: "# Packing list" }, "claude-code");
+       return {
+         id: note.id,
+         shared: (await api("POST", `/api/notes/${note.id}/share`)).share.path,
+       };
+     },
+     shots: ({ id, shared }) => [
+       { name: "note-1280", path: `/?note=${id}` },
+       { name: "note-1280-dark", path: `/?note=${id}`, dark: true },
+       {
+         name: "shared-phone",
+         path: shared,
+         width: 390,
+         height: 844,
+         act: (p) => p.getByRole("heading", { name: "Trip" }).waitFor(),
+       },
+     ],
+   };
+   ```
+   - Fields: `name`, `path` (string or fn after prior `before`), `width`/`height` (`1280×800`), `dark`, `scale` (`2`; use `scale: 1` for `1920`/`2560`), `before(api)`, `act(page)`.
+   - Optional `token`: made-up bearer token for sign-in / Account & access › Devices (each shot starts signed out; delete piling sessions in `before` via `GET`/`DELETE /api/sessions/:id`).
+   - Wait for the exact element in `act` (never fixed sleeps); lower `height` for short dialogs instead of cropping; never use real user data.
+2. **Capture:** `bun scripts/screenshots.ts <scenario.ts> <out-dir>`. Cover key states (before/after, empty, full, error, owner vs visitor) plus standard `390×844` + `1280×800` (+ dark for color changes; `320×568` & `1920×1080`/`2560×1440` `scale: 1` for layout). For nav, lists, toolbars, layouts, headers, or Home, also run `bun run screenshots:busy` (`scripts/busy-screenshots.ts`, `test/e2e/busy-seed.ts` → git-ignored `dist/busy-screenshots/`; add a shot for new top-level screens).
+3. **Inspect every PNG** before citing/uploading; re-shoot if unsettled, wrong state, clipped, or overlapping.
+4. **Upload (when asked / `ship-change` / `create-issue`):** `bun run pr:assets <png>...` (folder = branch) or `--folder <name>` (e.g. `issue-prototypes`). Pushes to orphan `assets` branch pinned by commit SHA without touching your working tree; replaces only this folder. Put printed `<img>` lines in Markdown tables under `## Screenshots` (last PR section): one row per state, columns per viewport/side, one-line captions (include busy shots when applicable).
+5. **README gallery (`docs/images/`):** `bun run build:screenshots` regenerates `app.png`, `app-dark.png`, and `scale: 1` shots (`pages`, `links`, `history`, `board`, `agents`, `agents-phone`, `phone`, `shared`) from `scripts/readme-screenshots.ts`. Inspect every changed PNG, verify `README.md` `alt` text, and commit on the same branch.
