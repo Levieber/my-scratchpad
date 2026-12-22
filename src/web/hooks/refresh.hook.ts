@@ -2,7 +2,7 @@ import { RefreshCwIcon } from "lucide-react";
 import { useState } from "react";
 import { createElement } from "react";
 
-import type { PageAction } from "@/web/components/shell/page";
+import type { PageAction } from "@/web/components/shell/page-actions";
 import { t } from "@/web/lib/lang";
 import { queryClient } from "@/web/lib/queries";
 
@@ -23,6 +23,7 @@ export function useRefresh(...keys: (readonly unknown[])[]) {
     value: "refresh",
     label: t.common.refresh,
     icon: createElement(RefreshCwIcon),
+    plainIcon: true,
     pending: refreshing,
   };
   return { action, refresh };

@@ -95,7 +95,7 @@ export function AppRail() {
   );
 }
 
-/** Agents, Shared, Trash, Account & access (with submenu), Settings, Export, and API. */
+/** Agents, Shared, Trash, Account & access (with submenu), Settings, a search's Export, and API. */
 function Utilities() {
   const page = usePage();
   const online = useOnline();
@@ -182,14 +182,14 @@ function Utilities() {
       >
         {t.settings.title}
       </RailItem>
-      {canExport && (
-        // What the list shows, as a file: the search in force, or everything without one.
+      {canExport && asked.trim() && (
+        // What the search lists, as a file. Everything, without a search, is in Data & backups.
         <RailButton
           icon={<DownloadIcon />}
           disabled={!online || exporting}
           onClick={() => exportNotes(asked, true)}
         >
-          {asked.trim() ? t.settings.exportThese : t.settings.exportAll}
+          {t.settings.exportThese}
         </RailButton>
       )}
       <RailItem href="/openapi.json" target="_blank" icon={<BracesIcon />}>

@@ -65,6 +65,57 @@ describeE2E("dev workbench in development", () => {
     expect(labels.filter((label) => label.cut > 0)).toEqual([]);
   });
 
+  test("a badge's text sits the same inside a button as outside one", async () => {
+    const page = await open(1280, "/_dev/components");
+    await page.getByRole("heading", { level: 1, name: "Components" }).waitFor();
+    // Drawn from the page's own badge and button; compared as painted, since the shift is a
+    // rounding the boxes don't show.
+    await page.evaluate(() => {
+      const button = document.querySelector("button[data-slot=pad-button]")!;
+      const badge = document.querySelector("[data-slot=pad-meta-badge]")!;
+      for (const [id, holder] of [
+        ["outside", document.createElement("div")],
+        ["inside", document.createElement("button")],
+      ] as const) {
+        const copy = badge.cloneNode() as HTMLElement;
+        copy.innerHTML = '<span class="min-w-0 truncate">gypHxg</span>';
+        copy.id = id;
+        copy.style.cssText = "background: white; color: black; flex: none";
+        if (id === "inside") holder.className = button.className;
+        const top = id === "inside" ? 0 : 40;
+        holder.style.cssText = `all: revert-layer; position: fixed; top: ${top}px; left: 0; width: 120px; height: 32px; padding: 0; border: 0; display: flex; align-items: center; justify-content: center; background: white; z-index: 999`;
+        holder.append(copy);
+        document.body.append(holder);
+      }
+    });
+    /** The first and last rows of the badge its letters are painted on. */
+    const inked = async (id: string) => {
+      const png = (await page.locator(id).screenshot()).toString("base64");
+      return page.evaluate(async (data) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${data}`;
+        await image.decode();
+        const { width, height } = image;
+        const canvas = new OffscreenCanvas(width, height).getContext("2d")!;
+        canvas.drawImage(image, 0, 0);
+        const { data: pixels } = canvas.getImageData(0, 0, width, height);
+        const rows = [...Array(height).keys()].filter((y) =>
+          Array.from({ length: width }, (_, x) => pixels[(y * width + x) * 4]!).some(
+            (v) => v < 140,
+          ),
+        );
+        return [rows[0], rows.at(-1)];
+      }, png);
+    };
+    const outside = await inked("#outside");
+    expect(outside[0]).toBeNumber();
+    expect(await inked("#inside")).toEqual(outside);
+    const cut = await page
+      .locator("#outside .truncate")
+      .evaluate((el) => el.scrollHeight - el.clientHeight);
+    expect(cut).toBe(0);
+  });
+
   test("/_dev redirects to /_dev/components, toggles theme, and navigates to /_dev/prototypes", async () => {
     const page = await open(1280, "/_dev");
     await page.getByRole("heading", { level: 1, name: "Components" }).waitFor();

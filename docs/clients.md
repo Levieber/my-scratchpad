@@ -152,15 +152,15 @@ Views in Recently deleted: see [Views](#views).
 
 ## Data and the server
 
-| Feature                 | API                       | PWA                                     | `pad`                                                             | MCP                                       | Raycast              |
-| ----------------------- | ------------------------- | --------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------- | -------------------- |
-| Export JSON archive     | `GET /api/export`         | Account & access › Data & backups; rail | `pad export`                                                      | **No**: bulk archive is for person/script | **No**: opens in PWA |
-| Check import limit      | `GET /api/import`         | Data & backups (pre-upload check)       | **No**: `POST /api/import` returns `413 payloadTooLarge`          | **No**: bulk archive is for person/script | **No**: opens in PWA |
-| Import JSON archive     | `POST /api/import`        | Account & access › Data & backups       | `pad import`                                                      | **No**: bulk archive is for person/script | **No**: opens in PWA |
-| List backups            | `GET /api/backups`        | Account & access › Data & backups       | `pad backups`                                                     | **No**: agents never access backups       | **No**: opens in PWA |
-| Download backup         | `GET /api/backups/{name}` | Data & backups: Download                | **No**: download via PWA, `curl`, or `aws s3` (`docs/backups.md`) | **No**: agents never download backups     | **No**: opens in PWA |
-| Trigger backup snapshot | `POST /api/backups`       | Data & backups: Back up now (admin)     | `pad backups run`                                                 | **No**: operator/admin action             | **No**: opens in PWA |
-| Health & version        | `GET /api/health`         | Settings › About; rail                  | `pad status`                                                      | **No**: use `pad status` or HTTP          | **No**: opens in PWA |
+| Feature                 | API                       | PWA                                                   | `pad`                                                             | MCP                                       | Raycast              |
+| ----------------------- | ------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------- | -------------------- |
+| Export JSON archive     | `GET /api/export`         | Account & access › Data & backups; rail, for a search | `pad export`                                                      | **No**: bulk archive is for person/script | **No**: opens in PWA |
+| Check import limit      | `GET /api/import`         | Data & backups (pre-upload check)                     | **No**: `POST /api/import` returns `413 payloadTooLarge`          | **No**: bulk archive is for person/script | **No**: opens in PWA |
+| Import JSON archive     | `POST /api/import`        | Account & access › Data & backups                     | `pad import`                                                      | **No**: bulk archive is for person/script | **No**: opens in PWA |
+| List backups            | `GET /api/backups`        | Account & access › Data & backups                     | `pad backups`                                                     | **No**: agents never access backups       | **No**: opens in PWA |
+| Download backup         | `GET /api/backups/{name}` | Data & backups: Download                              | **No**: download via PWA, `curl`, or `aws s3` (`docs/backups.md`) | **No**: agents never download backups     | **No**: opens in PWA |
+| Trigger backup snapshot | `POST /api/backups`       | Data & backups: Back up now (admin)                   | `pad backups run`                                                 | **No**: operator/admin action             | **No**: opens in PWA |
+| Health & version        | `GET /api/health`         | Settings › About; rail                                | `pad status`                                                      | **No**: use `pad status` or HTTP          | **No**: opens in PWA |
 
 - **Timeouts (`src/client/client.ts`):** `pad`/MCP abort after 30 s (10 min export/import); PWA has none (local cache + outbox retries).
 - **Locale:** PWA is `en` or `pt-BR` (incl. errors); `pad` is English (CLI keywords, Effect help, agent usage).

@@ -1,12 +1,9 @@
 import { type ReactNode, useEffect, useId, useRef } from "react";
 
-import { Button } from "@/web/components/shell/button";
-import { Hint } from "@/web/components/shell/hint";
-import { Menu, MenuContent, MenuItem, MoreActionsTrigger } from "@/web/components/shell/menu";
+import { type PageAction, PageActions } from "@/web/components/shell/page-actions";
 import { PageBody } from "@/web/components/shell/page-body";
 import { SectionLabel } from "@/web/components/shell/section-label";
 import { useTitle } from "@/web/hooks/title.hook";
-import { ariaKeysOf } from "@/web/lib/keys";
 import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
@@ -62,28 +59,10 @@ export function Page({
   );
 }
 
-/** An action in a page's header: a button on a wide screen, a menu item on a phone. */
-export type PageAction = {
-  value: string;
-  label: string;
-  /** What a primary one's button shows of `label` (still its name) on a phone, so the title fits. */
-  short?: string;
-  icon?: ReactNode;
-  /** The screen's one main action: a `default` button, kept out of the phone's menu. */
-  primary?: boolean;
-  destructive?: boolean;
-  disabled?: boolean;
-  /** Waiting on the server: its button spins (a phone's menu item is disabled). */
-  pending?: boolean;
-  /** Its shortcut, as `Hint` writes it (`"Ctrl+Alt+N"`), shown on hover and said to a reader. */
-  keys?: string;
-};
-
 /**
  * A page's header: its breadcrumbs, then a row of what leads it (the rail's toggle, or a way back),
  * its title and its actions. The title is the page's `h1`: it names the tab (`document.title`) and takes
- * focus on arrival, so a screen reader says where the person landed. Below `wide`, every action
- * but the primary one folds into one "More actions" menu, which a 320 px row has room for.
+ * focus on arrival, so a screen reader says where the person landed.
  */
 export function PageHeader({
   title,
@@ -110,39 +89,6 @@ export function PageHeader({
     heading.current?.focus();
   }, []);
 
-  const primary = actions.filter((a) => a.primary);
-  const rest = actions.filter((a) => !a.primary);
-  const button = (a: PageAction) => {
-    const whole = (
-      <>
-        {a.icon}
-        {a.label}
-      </>
-    );
-    const b = (
-      <Button
-        key={a.value}
-        variant={a.primary ? "default" : "outline"}
-        destructive={a.destructive}
-        disabled={a.disabled}
-        pending={a.pending}
-        aria-label={a.short && a.label}
-        aria-keyshortcuts={a.keys && ariaKeysOf(a.keys)}
-        onClick={() => onAction?.(a.value)}
-      >
-        {a.short ? <span className="contents max-wide:hidden">{whole}</span> : whole}
-        {a.short && <span className="wide:hidden">{a.short}</span>}
-      </Button>
-    );
-    return a.keys ? (
-      <Hint key={a.value} label={a.label} keys={a.keys}>
-        {b}
-      </Hint>
-    ) : (
-      b
-    );
-  };
-
   return (
     <header
       data-slot="pad-page-header"
@@ -158,30 +104,7 @@ export function PageHeader({
         >
           {title}
         </h1>
-        {rest.length > 0 && (
-          <div className="flex flex-none items-center gap-1 max-wide:hidden">
-            {rest.map(button)}
-          </div>
-        )}
-        {primary.map(button)}
-        {rest.length > 0 && (
-          <Menu onAction={onAction}>
-            <MoreActionsTrigger className="wide:hidden" />
-            <MenuContent align="end" className="w-auto min-w-48">
-              {rest.map(({ value, label, icon, destructive, disabled, pending }) => (
-                <MenuItem
-                  key={value}
-                  value={value}
-                  destructive={destructive}
-                  disabled={disabled || pending}
-                >
-                  {icon}
-                  {label}
-                </MenuItem>
-              ))}
-            </MenuContent>
-          </Menu>
-        )}
+        <PageActions actions={actions} onAction={onAction} />
       </div>
     </header>
   );

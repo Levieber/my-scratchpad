@@ -90,7 +90,12 @@ describeE2E("the workspace", () => {
     // The links under the navigation, then the status and the theme.
     for (const name of ["Agents", "Shared", "Trash", "Settings", "API"])
       await rail(page).getByRole("link", { name }).waitFor();
-    await rail(page).getByRole("button", { name: "Export all" }).waitFor();
+    // Everything is exported from Data & backups; the rail offers it only for a search.
+    expect(
+      await rail(page)
+        .getByRole("button", { name: /^Export/ })
+        .count(),
+    ).toBe(0);
     await rail(page).getByRole("radiogroup", { name: "Theme" }).waitFor();
     expect(await rail(page).getByText("online").count()).toBe(1);
 
