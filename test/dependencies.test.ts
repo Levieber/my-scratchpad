@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { Glob } from "bun";
+
 /**
  * How dependencies are held, checked where a Dependabot pull request or a hand-made upgrade runs
  * into them. Each rule's reason is in .agents/skills/dependencies/SKILL.md.
@@ -53,6 +55,20 @@ describe.each([".", ".infra", "integrations/apps/raycast"])("%s", (dir) => {
       .filter(([, [id]]) => shared.has(nameOf(id)))
       .map(([key, [id]]) => `${key} → ${id}`);
     expect(duplicated).toEqual([]);
+  });
+});
+
+describe("the vendored source of Effect", () => {
+  test("is the release in use: after changing it, run `bun run vendor:effect`", () => {
+    expect(read("repos/effect/VERSION").trim()).toBe(manifest(".").dependencies!["effect"]!);
+  });
+
+  test("holds no manifest or lockfile, which GitHub would take for ours", () => {
+    const names =
+      /(?:^|\/)(?:package\.json|package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?)$/;
+    const files = [...new Glob("repos/**/*").scanSync({ cwd: ROOT, dot: true })];
+    expect(files.length).toBeGreaterThan(100);
+    expect(files.filter((file) => names.test(file))).toEqual([]);
   });
 });
 
