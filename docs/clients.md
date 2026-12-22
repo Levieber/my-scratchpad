@@ -178,7 +178,14 @@ Local machine commands (no API endpoint):
 
 ## Apps
 
-Connected apps ([apps.md](apps.md)) expose the subset that fits their surface and request only matching scopes; everything else opens in the PWA.
+Connected apps live under `integrations/apps/<name>/` (own `package.json` and lockfile). Like the PWA, they act as the person (`author: human`, `pad_author=human`, `client:` normalized app name, no `caller`), expose the subset that fits their surface, and open everything else in the PWA.
+
+- **Integration rules:** import only `src/shared/` and `src/client/oauth.ts` (`test/architecture.test.ts`; tests in `test/integrations/`). Use `discover`/`register`/`exchangeCode`/`renewHeld`/`revoke` (`src/client/oauth.ts`, [http.md](http.md#signing-apps-in-with-oauth)), `ifMatchHeader` (`src/shared/versions.ts`), `readError` (`src/shared/errors.ts`), and only used scopes ([tokens.md](tokens.md#pick-the-narrowest-scopes)).
+- **Errors & renewal:** `401` refreshes once under an app lock via `renewHeld` (re-auth on `invalid_grant`/`invalid_client`); `403` surfaces the missing scope and keeps input; `412` reloads the note. Custom redirect schemes require exact trust in **Account & access › Connected apps › Trusted redirect URIs** or `PAD_OAUTH_REDIRECTS` (loopback always works).
+
+### Raycast (`integrations/apps/raycast/`)
+
+Listed in Raycast as **Scratchy** (macOS/Windows; US English only — Raycast has no localization). Commands, widget, and preferences live in `manifest.ts`; `SCOPES`, `CLIENT_NAME`, and `DEFAULT_URL` live in `src/client.ts`; `REDIRECT_URI` and Raycast OAuth/storage live in `src/api.ts`.
 
 | Feature                     | Raycast                                                      |
 | --------------------------- | ------------------------------------------------------------ |
@@ -190,3 +197,6 @@ Connected apps ([apps.md](apps.md)) expose the subset that fits their surface an
 | Share / stop sharing        | Search Notes Copy Share Link, Stop Sharing                   |
 | Saved views                 | Saved Searches (**No**: layouts — Raycast list has one look) |
 | Everything else             | **No**: Open in Browser opens the note in the PWA            |
+
+- **Dev install:** trust `REDIRECT_URI` (`raycast://oauth?package_name=Extension`) in **Connected apps › Trusted redirect URIs**, run `bun install` at root then `cd integrations/apps/raycast && bun install && bun run dev`, set **Scratchpad URL** in preferences, and approve consent in **Search Notes** as **You**. (`ray` CLI requires Node — the repo's sole exception to Bun-only tooling.)
+- **Changing it:** edit `manifest.ts` (never generated keys in `package.json`); `bun run dev`/`build` sync `package.json` and `raycast-env.d.ts` (commit both). Verify with `bun run build`, `bunx tsc --noEmit`, and root `bun run lint`.

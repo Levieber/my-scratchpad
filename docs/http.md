@@ -76,25 +76,13 @@ Rules:
 
 ## Scopes
 
-Format: `<resource>:<action>:<modifier>` (`src/shared/scopes.ts`; route declares per method via `resource()` in `src/server/routes.ts`; emitted as `x-pad-scope` in `/openapi.json`). `:self` = own data, `:all` = instance-wide (no owner leak; `backups:write:all` returns aggregate totals only), `:public` = anonymous.
+Format: `<resource>:<action>:<modifier>` (`src/shared/scopes.ts` is the source of truth; each route declares its scope per method in `src/server/routes.ts` and emits `x-pad-scope` in `GET /openapi.json`).
 
-| Scope                                                                | Routes                                                                                                                                        |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `notes:read:self`                                                    | read notes, search, count, totals, tags, properties, templates, recurring, pins, spaces, links, revisions, diff, property history, components |
-| `notes:write:self`                                                   | create, edit, append, replace, rename links, pin                                                                                              |
-| `notes:delete:self`                                                  | `DELETE /api/notes/{id}` (to trash)                                                                                                           |
-| `trash:read:self`, `trash:restore:self`, `trash:purge:self`          | trash list, restore note/view, purge                                                                                                          |
-| `views:read:self`, `views:write:self`                                | saved views                                                                                                                                   |
-| `shares:read:self`, `shares:write:self`                              | share links                                                                                                                                   |
-| `activity:read:self`, `activity:review:self`, `activity:revert:self` | activity log, review, revert                                                                                                                  |
-| `recurring:run:self`                                                 | run/skip recurring notes                                                                                                                      |
-| `export:read:self`, `import:write:self`                              | JSON archive                                                                                                                                  |
-| `sessions:manage:self`                                               | sessions                                                                                                                                      |
-| `grants:manage:self`, `oauth:approve:self`                           | connected apps & consent (never grantable to an app)                                                                                          |
-| `backups:read:self`                                                  | list/download own backups                                                                                                                     |
-| `backups:write:all`                                                  | trigger instance backup snapshot (totals only)                                                                                                |
+- `:self` = own data; `:all` = instance-wide (`backups:write:all` returns aggregate totals only; `users:*:all`/`invites:*:all` are admin-only); `:public` = anonymous principal.
+- Scopes match **exactly** (`:all` never grants `:self`). `MEMBER_SCOPES`, `ADMIN_SCOPES`, `PUBLIC_SCOPES` (`src/shared/scopes.ts`), and `GRANTABLE_SCOPES` (`src/shared/oauth.ts`) define role/app boundaries.
+- Session cookies and full PATs hold all non-public scopes; anonymous holds only `PUBLIC_SCOPES`. Missing/bad credential → `401`; missing scope → `403` naming it. Constant-time token comparison.
 
-Scopes match **exactly** (`:all` never grants `:self`). Session cookies and full PATs hold all scopes; anonymous holds only `:public` (`health:read:public`, `shared:read:public`, `session:*:public`, `oauth:use:public`). Missing/bad credential → `401`; missing scope → `403` naming it. Constant-time token comparison.
+OAuth lifetimes (`CODE_TTL_MS`, `ACCESS_TTL_S`, `REFRESH_TTL_S`) and `AGENT_SCOPES` live in `src/shared/oauth.ts`.
 
 ## Conditional requests (RFC 9110 §13)
 
