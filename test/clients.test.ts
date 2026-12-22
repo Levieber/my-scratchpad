@@ -1,10 +1,11 @@
 // docs/clients.md is the contract that every client can do the same across the API: each endpoint
-// in openapi.json reaches the PWA, `pad` and MCP, and each view option a `pad-view` block, or the
-// doc says why not. This test keeps the doc and the code from drifting apart.
+// in openapi.json reaches the PWA, `pad`, MCP and Raycast, and each view option a `pad-view` block,
+// or the doc says why not. This test keeps the doc and the code from drifting apart.
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { createApi } from "@integrations/apps/raycast/src/client";
 import { ROOT } from "@test/support";
 import type * as Command from "effect/cli/Command";
 import type * as HelpDoc from "effect/cli/HelpDoc";
@@ -13,10 +14,78 @@ import { commands } from "@/cli/commands/all";
 import { Notes } from "@/mcp/tools";
 import { openapi } from "@/server/docs/openapi";
 import { parseComponentBlock } from "@/shared/components";
-import { GROUP_BY_SHAPES, GroupRulesOption, KnownViewOptions, SortOption } from "@/shared/domain";
+import {
+  GROUP_BY_SHAPES,
+  GroupRulesOption,
+  KnownViewOptions,
+  type Note,
+  SortOption,
+} from "@/shared/domain";
 import { embedOptions, readEmbed } from "@/shared/embeds";
 
 const doc = readFileSync(join(ROOT, "docs/clients.md"), "utf8");
+const raycastApiSource = readFileSync(join(ROOT, "integrations/apps/raycast/src/api.ts"), "utf8");
+const raycastClientSource = readFileSync(
+  join(ROOT, "integrations/apps/raycast/src/client.ts"),
+  "utf8",
+);
+
+/** Raycast OAuth helpers verified directly against the imports/calls in Raycast's source. */
+const RAYCAST_OAUTH_HELPERS = new Set(["discover", "register", "exchangeCode", "revoke"]);
+const raycastUsesOAuthHelper = (name: string) =>
+  RAYCAST_OAUTH_HELPERS.has(name) &&
+  new RegExp(`\\b${name}\\s*\\(`).test(name === "revoke" ? raycastClientSource : raycastApiSource);
+
+/** Normalizes a concrete request URL/path into an OpenAPI template endpoint key. */
+function normalizeEndpoint(method: string, pathAndQuery: string): string {
+  const path = pathAndQuery
+    .split("?")[0]!
+    .replace(/^\/api\/notes\/[^/]+/, "/api/notes/{id}")
+    .replace(/^\/api\/pins\/[^/]+/, "/api/pins/{id}");
+  return `${method.toUpperCase()} ${path}`;
+}
+
+/** Invokes each Raycast `createApi` method against a spy to capture the real endpoint it calls. */
+async function raycastEndpoints(): Promise<Map<string, string>> {
+  const calls: string[] = [];
+  const api = createApi({
+    url: "http://127.0.0.1:7777",
+    request: async <T>(path: string, init?: RequestInit): Promise<T> => {
+      calls.push(normalizeEndpoint(init?.method ?? "GET", path));
+      return (path.includes("/share") ? { share: {} } : undefined) as T;
+    },
+  });
+  const note = { id: "n1", updated_at: "2026-01-01T00:00:00.000Z" } as Note;
+  const invocations: Record<string, () => unknown> = {
+    listNotes: () => api.listNotes("q"),
+    getNote: () => api.getNote("n1"),
+    createNote: () => api.createNote({ body: "x" }),
+    updateNote: () => api.updateNote(note, { body: "y" }),
+    deleteNote: () => api.deleteNote(note),
+    restoreNote: () => api.restoreNote("n1"),
+    previewLinkRename: () => api.previewLinkRename("n1", "Old"),
+    renameLinks: () => api.renameLinks(note, "Old"),
+    listPins: () => api.listPins(),
+    pinNote: () => api.pinNote("n1"),
+    unpinNote: () => api.unpinNote("n1"),
+    listTags: () => api.listTags(),
+    listViews: () => api.listViews(),
+    shareNote: () => api.shareNote("n1"),
+    unshareNote: () => api.unshareNote("n1"),
+  };
+  // Fail immediately if a new non-URL method is added to `createApi` without updating this map.
+  const apiMethods = Object.keys(api).filter((k) => !k.endsWith("Url"));
+  expect(Object.keys(invocations).toSorted()).toEqual(apiMethods.toSorted());
+
+  const endpoints = new Map<string, string>();
+  for (const [name, invoke] of Object.entries(invocations)) {
+    calls.length = 0;
+    await invoke();
+    expect([name, calls.length]).toEqual([name, 1]);
+    endpoints.set(name, calls[0]!);
+  }
+  return endpoints;
+}
 
 /** The rows of the table under `## heading`, each cell trimmed. */
 function table(heading: string): string[][] {
@@ -112,16 +181,23 @@ describe("docs/clients.md: API parity", () => {
     expect(singleEndpointRows.length).toBe(new Set(singleEndpointRows).size);
   });
 
-  test("each row names a PWA place, a pad command and an MCP tool that exist, or says why not", () => {
+  test("each row names a PWA place, a pad command, an MCP tool and a Raycast method that exist, or says why not", async () => {
     const tools = new Set(Object.keys(Notes.tools));
+    const raycast = await raycastEndpoints();
     for (const { heading, row } of rows) {
-      const [feature, , pwa, pad, mcp] = row;
+      const [feature, api, pwa, pad, mcp, raycastCell] = row;
+      const rowEndpoints = new Set(quoted(api!));
       expect([heading, feature, pwa]).toEqual([heading, feature, expect.stringMatching(/\S/)]);
       if (pwa!.startsWith("**No**"))
         expect([heading, feature, "PWA", refusal(pwa!)]).toEqual([heading, feature, "PWA", true]);
       for (const [client, cell, exists] of [
         ["pad", pad!, isPadCommand],
         ["MCP", mcp!, (name: string) => tools.has(name)],
+        [
+          "Raycast",
+          raycastCell!,
+          (name: string) => raycast.has(name) || raycastUsesOAuthHelper(name),
+        ],
       ] as const) {
         const named = quoted(cell);
         expect([heading, feature, client, named.length > 0 || refusal(cell)]).toEqual([
@@ -131,17 +207,37 @@ describe("docs/clients.md: API parity", () => {
           true,
         ]);
         if (!refusal(cell))
-          for (const name of named)
+          for (const name of named) {
             expect([heading, feature, name, exists(name)]).toEqual([heading, feature, name, true]);
+            if (client === "Raycast" && raycast.has(name))
+              expect([heading, feature, name, rowEndpoints.has(raycast.get(name)!)]).toEqual([
+                heading,
+                feature,
+                name,
+                true,
+              ]);
+          }
       }
     }
+  });
+
+  test("every Raycast API method is documented in the tables", async () => {
+    const raycast = await raycastEndpoints();
+    const documented = new Set(
+      rows
+        .filter(({ row }) => !refusal(row[5]!))
+        .flatMap(({ row }) => quoted(row[5]!))
+        .filter((name) => !RAYCAST_OAUTH_HELPERS.has(name)),
+    );
+    expect([...documented].toSorted()).toEqual([...raycast.keys()].toSorted());
   });
 
   test("the program's own commands exist, and say why no other client has them", () => {
     const own = table("The program itself");
     expect(own.length).toBeGreaterThan(0);
-    for (const [feature, pwa, pad, mcp] of own) {
-      for (const cell of [pwa, mcp]) expect([feature, refusal(cell!)]).toEqual([feature, true]);
+    for (const [feature, pwa, pad, mcp, raycastCell] of own) {
+      for (const cell of [pwa, mcp, raycastCell])
+        expect([feature, refusal(cell!)]).toEqual([feature, true]);
       const named = quoted(pad!);
       expect([feature, named.length > 0]).toEqual([feature, true]);
       for (const name of named)
