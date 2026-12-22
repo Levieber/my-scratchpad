@@ -34,7 +34,7 @@ Monthly grouped minor/patch (separate majors) per ecosystem: root `bun`, `.infra
 2. Run `rg -i <package>` and include unblocked TODOs/workarounds/lint disables/limits on the same PR.
 3. Note useful new features in the PR (do **not** adopt them; file wanted ones separately).
 4. Package-specific checks (record in PR):
-   - **`effect`, any version:** `bun run vendor:effect` refreshes `repos/effect/`, the copy agents read ([repos/README.md](../../../repos/README.md)); commit it with the bump, also on Dependabot's branch. A test fails until it matches.
+   - **`effect` or `@effect/*`, added, removed or upgraded:** `bun run vendor:effect` refreshes `repos/effect/`, the copy agents read ([repos/README.md](../../../repos/README.md)); commit it with the bump, also on Dependabot's branch. A test fails until it matches.
    - **Bun:** sync `packageManager`/`Dockerfile`/`@types/bun`/Debian base; revalidate suspicious `bun check`/`bun lint`/`bun fmt` diffs against `bunx --package typescript@<ver> tsc -p tsconfig.json --noEmit`, `bunx tsrs -p tsconfig.json --noEmit`, `bunx oxlint`, `bunx oxfmt` (never add those to `package.json`).
    - **Deferred Bun features:** report if `reactCompiler` (bundle vs render) or `bun pm cache pack`/`unpack` (install vs cache) become worthwhile.
    - **`.infra/`:** `bun update --cwd .infra && bun run lint:iac && bun --cwd .infra run plan`.

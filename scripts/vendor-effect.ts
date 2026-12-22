@@ -5,26 +5,18 @@
 //
 // Keeps what is read to learn Effect. Left out: manifests and lockfiles, which GitHub would scan as
 // ours and open pull requests for; Effect's instructions to its own contributors' agents, which ours
-// would follow; and the packages this repo doesn't use.
+// would follow; and the packages this repo doesn't use: those kept are the `effect` and `@effect/*`
+// ones in package.json, with the `@effect/*` ones they depend on.
 import { cpSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
+
+import { Glob } from "bun";
 
 import manifest from "../package.json";
 
 const TARGET = join(import.meta.dir, "..", "repos", "effect");
-const KEPT = [
-  "LICENSE",
-  "README.md",
-  "LLMS.md",
-  "MIGRATION.md",
-  "ai-docs",
-  "migration",
-  "packages/effect",
-  "packages/platform/bun",
-  "packages/platform/node-shared",
-  "packages/sql/sqlite-bun",
-];
+const GUIDES = ["LICENSE", "README.md", "LLMS.md", "MIGRATION.md", "ai-docs", "migration"];
 const LEFT_OUT = new Set([
   "node_modules",
   "benchmark",
@@ -40,6 +32,9 @@ const LEFT_OUT = new Set([
 const READABLE = /(?:^LICENSE|\.(?:md|ts|tsx|mts))$/;
 
 const version = manifest.dependencies.effect;
+const used = Object.entries({ ...manifest.dependencies, ...manifest.devDependencies }).filter(
+  ([name]) => name === "effect" || name.startsWith("@effect/"),
+);
 const url = `https://codeload.github.com/Effect-TS/effect/tar.gz/refs/tags/effect@${version}`;
 const dir = mkdtempSync(join(tmpdir(), "pad-effect-"));
 try {
@@ -50,9 +45,25 @@ try {
   });
   if (tar.exitCode !== 0) throw new Error(`tar: ${tar.stderr.toString().trim()}`);
 
+  const folders = new Map<string, { folder: string; needs: string[] }>();
+  for (const file of new Glob("packages/**/package.json").scanSync(dir)) {
+    const pkg = await Bun.file(join(dir, file)).json();
+    const needs = Object.keys(pkg.dependencies ?? {}).filter((name) => name.startsWith("@effect/"));
+    folders.set(pkg.name, { folder: dirname(file), needs });
+  }
+  const packages = new Set<string>();
+  const keep = (name: string) => {
+    const found = folders.get(name);
+    if (!found) throw new Error(`effect@${version} has no package ${name}`);
+    if (packages.has(found.folder)) return;
+    packages.add(found.folder);
+    found.needs.forEach(keep);
+  };
+  for (const [name] of used) keep(name);
+
   // Only now: a download that fails leaves the copy as it was.
   rmSync(TARGET, { recursive: true, force: true });
-  for (const path of KEPT)
+  for (const path of [...GUIDES, ...packages])
     cpSync(join(dir, path), join(TARGET, path), {
       recursive: true,
       filter: (from) => {
@@ -61,8 +72,14 @@ try {
         return READABLE.test(name) || statSync(from).isDirectory();
       },
     });
-  writeFileSync(join(TARGET, "VERSION"), `${version}\n`);
-  console.log(`repos/effect is effect@${version}`);
+  const versions = used
+    .map(
+      ([name, at]) => `${name}@${at}
+`,
+    )
+    .toSorted();
+  writeFileSync(join(TARGET, "VERSION"), versions.join(""));
+  console.log(`repos/effect is effect@${version}: ${[...packages].join(", ")}`);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

@@ -59,8 +59,11 @@ describe.each([".", ".infra", "integrations/apps/raycast"])("%s", (dir) => {
 });
 
 describe("the vendored source of Effect", () => {
-  test("is the release in use: after changing it, run `bun run vendor:effect`", () => {
-    expect(read("repos/effect/VERSION").trim()).toBe(manifest(".").dependencies!["effect"]!);
+  test("is the packages in use, at their versions: else run `bun run vendor:effect`", () => {
+    const used = Object.entries(declared(manifest(".")))
+      .filter(([name]) => name === "effect" || name.startsWith("@effect/"))
+      .map(([name, version]) => `${name}@${version}`);
+    expect(read("repos/effect/VERSION").trim().split("\n")).toEqual(used.toSorted());
   });
 
   test("holds no manifest or lockfile, which GitHub would take for ours", () => {
