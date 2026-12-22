@@ -140,17 +140,21 @@ describe("first-run setup and username/password sign-in", () => {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ setup_token: SETUP_TOKEN, ...OWNER_CREDS }),
       });
-      for (let i = 0; i < 10; i++) {
-        const res = await fetch(new URL("/api/session", before.url), {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            "x-forwarded-for": `198.51.100.${i}`,
-          },
-          body: JSON.stringify({ username: "owner", password: "wrong-password" }),
-        });
-        expect(res.status).toBe(401);
-      }
+      // At once, not in turn: each checks a password, which is slow on purpose, and ten in a row
+      // outlast the test's time limit on a busy machine.
+      const refused = await Promise.all(
+        Array.from({ length: 10 }, (_, i) =>
+          fetch(new URL("/api/session", before.url), {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-forwarded-for": `198.51.100.${i}`,
+            },
+            body: JSON.stringify({ username: "owner", password: "wrong-password" }),
+          }),
+        ),
+      );
+      expect(refused.map((res) => res.status)).toEqual(Array(10).fill(401));
       await before.stop();
 
       const after = await testServer({ token: TOKEN, setupToken: SETUP_TOKEN, db });
