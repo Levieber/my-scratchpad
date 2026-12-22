@@ -22,6 +22,7 @@
     "upload:images": "bun scripts/upload-images.ts",
     "measure": "bun scripts/measure.ts",
     "screenshots:busy": "bun scripts/busy-screenshots.ts",
+    "vendor:effect": "bun scripts/vendor-effect.ts",
     "videos": "bun scripts/videos.ts",
     "start:services": "sh scripts/start.sh services",
     "lint": "bun run --parallel --no-exit-on-error \"lint:check:*\"",
