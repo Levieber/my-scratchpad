@@ -9,10 +9,20 @@ import { Glob } from "bun";
 import { openapi } from "@/server/docs/openapi";
 
 const DOC_GLOBS = ["AGENTS.md", "README.md", "docs/*.md", ".agents/skills/*/SKILL.md"];
+const REPO_PATH_PREFIX =
+  /^(?:src|test|scripts|docs|integrations|public|repos|\.agents|\.claude|\.github|\.infra)\//;
+const NON_LITERAL_PATH = /[<>*{}[\]|]|\.\.\.|…|\s|:/;
+/** Add `<!-- docs-ignore -->` on a line to skip an intentional example or placeholder path. */
+const IGNORE_MARKER = "<!-- docs-ignore -->";
+
+/** Strips fenced code blocks so example snippets aren't checked as links or paths. */
+function withoutFences(markdown: string): string {
+  return markdown.replace(/```[\s\S]*?```/g, (block) => block.replace(/[^\n]/g, ""));
+}
 
 /** Strips fenced code blocks and inline code spans so example markdown isn't checked as links. */
 function withoutCode(markdown: string): string {
-  return markdown.replace(/```[\s\S]*?```/g, "").replace(/`[^`\n]+`/g, "");
+  return withoutFences(markdown).replace(/`[^`\n]+`/g, "");
 }
 
 describe("documentation links", () => {
@@ -35,6 +45,24 @@ describe("documentation links", () => {
         if (!target) continue;
         const resolved = resolve(dirname(join(ROOT, file)), target);
         if (!existsSync(resolved)) broken.push(`${file} -> ${raw}`);
+      }
+    }
+    expect(broken).toEqual([]);
+  });
+
+  test("every backticked repo path resolves to an existing file or directory", () => {
+    const broken: string[] = [];
+    for (const file of files) {
+      const lines = withoutFences(readFileSync(join(ROOT, file), "utf8")).split("\n");
+      for (const [i, line] of lines.entries()) {
+        if (line.includes(IGNORE_MARKER)) continue;
+        for (const match of line.matchAll(/`([^`\n]+)`/g)) {
+          const raw = match[1]!.trim();
+          if (!REPO_PATH_PREFIX.test(raw) || NON_LITERAL_PATH.test(raw)) continue;
+          const target = raw.split("#")[0]!.replace(/\/$/, "");
+          if (!target || existsSync(join(ROOT, target))) continue;
+          broken.push(`${file}:${i + 1} -> ${raw}`);
+        }
       }
     }
     expect(broken).toEqual([]);

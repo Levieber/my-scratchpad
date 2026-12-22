@@ -185,7 +185,7 @@ Connected apps live under `integrations/apps/<name>/` (own `package.json` and lo
 
 ### Raycast (`integrations/apps/raycast/`)
 
-Listed in Raycast as **Scratchy** (macOS/Windows; US English only — Raycast has no localization). Commands, widget, and preferences live in `manifest.ts`; `SCOPES`, `CLIENT_NAME`, and `DEFAULT_URL` live in `src/client.ts`; `REDIRECT_URI` and Raycast OAuth/storage live in `src/api.ts`.
+Listed in Raycast as **Scratchy** (macOS/Windows; US English only — Raycast has no localization). Commands, widget, and preferences live in `integrations/apps/raycast/manifest.ts`; `SCOPES`, `CLIENT_NAME`, and `DEFAULT_URL` live in `integrations/apps/raycast/src/client.ts`; `REDIRECT_URI` and Raycast OAuth/storage live in `integrations/apps/raycast/src/api.ts`.
 
 | Feature                     | Raycast                                                      |
 | --------------------------- | ------------------------------------------------------------ |
