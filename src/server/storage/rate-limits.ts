@@ -16,50 +16,43 @@ export const makeRateLimits = (sql: SqlClient.SqlClient) => {
         row && row.reset_at > now && row.count >= max ? retryAfter(row.reset_at, now) : undefined,
     );
 
-  const increment = (key: string, max: number, windowMs: number, now: number) =>
+  const increment = (key: string, windowMs: number, now: number) =>
     Effect.gen(function* () {
       yield* sql`DELETE FROM rate_limits WHERE reset_at <= ${now}`;
-      const [row] = yield* sql<{ count: number; reset_at: number }>`
-        SELECT count, reset_at FROM rate_limits WHERE key = ${key}`;
-      if (!row || row.reset_at <= now) {
-        const resetAt = now + windowMs;
-        yield* sql`INSERT OR REPLACE INTO rate_limits ${sql.insert({
-          key,
-          count: 1,
-          reset_at: resetAt,
-        })}`;
-        return max <= 1 ? retryAfter(resetAt, now) : undefined;
-      }
-      const next = row.count + 1;
-      yield* sql`UPDATE rate_limits SET count = ${next} WHERE key = ${key}`;
-      return next >= max ? retryAfter(row.reset_at, now) : undefined;
+      yield* sql`
+        INSERT INTO rate_limits ${sql.insert({ key, count: 1, reset_at: now + windowMs })}
+        ON CONFLICT(key) DO UPDATE SET count = count + 1`;
     });
 
   return {
-    rateLimitCheck: (key: string, max: number) =>
-      run(Effect.flatMap(Clock.currentTimeMillis, (now) => readActive(key, max, now))),
-
-    rateLimitFail: (key: string, max: number, windowMs: number) =>
+    /**
+     * Counts one attempt against every limit, or, when one is used up, counts none and answers the
+     * seconds to wait. Checked and counted in one transaction, before the attempt's slow work:
+     * counted after it, attempts sent together would all pass the check.
+     */
+    rateLimitHit: (limits: readonly { key: string; max: number }[], windowMs: number) =>
       run(
         Effect.flatMap(Clock.currentTimeMillis, (now) =>
-          increment(key, max, windowMs, now).pipe(sql.withTransaction),
+          Effect.gen(function* () {
+            for (const { key, max } of limits) {
+              const blocked = yield* readActive(key, max, now);
+              if (blocked !== undefined) return blocked;
+            }
+            for (const { key } of limits) yield* increment(key, windowMs, now);
+            return undefined;
+          }).pipe(sql.withTransaction),
+        ),
+      ),
+
+    /** Gives back one counted attempt: a success doesn't use up an address others share. */
+    rateLimitRefund: (key: string) =>
+      run(
+        Effect.asVoid(
+          sql`UPDATE rate_limits SET count = count - 1 WHERE key = ${key} AND count > 0`,
         ),
       ),
 
     rateLimitReset: (key: string) =>
       run(Effect.asVoid(sql`DELETE FROM rate_limits WHERE key = ${key}`)),
-
-    /** Atomic check + increment for one-shot endpoints (setup, invite acceptance). */
-    rateLimitHit: (key: string, max: number, windowMs: number) =>
-      run(
-        Effect.flatMap(Clock.currentTimeMillis, (now) =>
-          Effect.gen(function* () {
-            const blocked = yield* readActive(key, max, now);
-            if (blocked !== undefined) return blocked;
-            yield* increment(key, max, windowMs, now);
-            return undefined;
-          }).pipe(sql.withTransaction),
-        ),
-      ),
   };
 };

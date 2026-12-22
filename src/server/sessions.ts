@@ -96,8 +96,7 @@ export const sessionRoutes = (
       POST: Effect.gen(function* () {
         const req = yield* request;
         const retryAfter = yield* store.rateLimitHit(
-          `setup:ip:${clientKey(req, trustCfProxy)}`,
-          10,
+          [{ key: `setup:ip:${clientKey(req, trustCfProxy)}`, max: 10 }],
           FIFTEEN_MINUTES,
         );
         if (retryAfter !== undefined)
@@ -185,31 +184,31 @@ export const sessionRoutes = (
             const said = ruled("credentialsRequired");
             return yield* refuse("invalidBody", 400, said.message, undefined, said);
           }
+          if (!auth) return noContent;
           const ipKey = `login:ip:${clientKey(req, trustCfProxy)}`;
           const userKey = `login:user:${username}`;
-          const retryAfter =
-            (yield* store.rateLimitCheck(ipKey, 20)) ?? (yield* store.rateLimitCheck(userKey, 10));
+          const retryAfter = yield* store.rateLimitHit(
+            [
+              { key: ipKey, max: 20 },
+              { key: userKey, max: 10 },
+            ],
+            FIFTEEN_MINUTES,
+          );
           if (retryAfter !== undefined)
             return yield* refuse("tooManyRequests", 429, undefined, {
               "retry-after": String(retryAfter),
             });
-          if (!auth) return noContent;
           const found = yield* store.userByUsername(username);
           const user = Option.getOrUndefined(found);
           if (!user?.password_hash) {
             yield* Effect.promise(() => dummyVerify(rawPassword));
-            yield* store.rateLimitFail(ipKey, 20, FIFTEEN_MINUTES);
-            yield* store.rateLimitFail(userKey, 10, FIFTEEN_MINUTES);
             return yield* refuse("unauthorized", 401);
           }
           const valid = yield* Effect.promise(() =>
             verifyPassword(rawPassword, user.password_hash!),
           );
-          if (!valid) {
-            yield* store.rateLimitFail(ipKey, 20, FIFTEEN_MINUTES);
-            yield* store.rateLimitFail(userKey, 10, FIFTEEN_MINUTES);
-            return yield* refuse("unauthorized", 401);
-          }
+          if (!valid) return yield* refuse("unauthorized", 401);
+          yield* store.rateLimitRefund(ipKey);
           yield* store.rateLimitReset(userKey);
           const value = mintSession();
           yield* store.createSession(

@@ -119,8 +119,7 @@ export const userRoutes = (
         POST: Effect.gen(function* () {
           const req = yield* request;
           const retryAfter = yield* store.rateLimitHit(
-            `invite:ip:${clientKey(req, trustCfProxy)}`,
-            15,
+            [{ key: `invite:ip:${clientKey(req, trustCfProxy)}`, max: 15 }],
             FIFTEEN_MINUTES,
           );
           if (retryAfter !== undefined)
