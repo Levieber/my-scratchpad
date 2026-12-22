@@ -2,7 +2,7 @@
 // checks, and role-scoped session enforcement.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
-import { testServer, type TestServer } from "@test/support";
+import { testServer, testStore, type TestServer } from "@test/support";
 import * as Effect from "effect/Effect";
 
 import { clientKey, normalizeClientIp } from "@/server/auth";
@@ -171,6 +171,112 @@ describe("first-run setup and username/password sign-in", () => {
       await after.stop();
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("the sign-in limit", () => {
+  const FIFTEEN_MINUTES = 15 * 60 * 1000;
+  let own: TestServer;
+  beforeAll(async () => {
+    own = await testServer({ token: TOKEN, setupToken: SETUP_TOKEN });
+  });
+  afterAll(() => own.stop());
+
+  /** How many of `count` wrong sign-ins sent at once got each status. */
+  const guess = async (
+    count: number,
+    username: (i: number) => string,
+    ip: (i: number) => string,
+  ) => {
+    const statuses = await Promise.all(
+      Array.from({ length: count }, async (_, i) => {
+        const res = await fetch(new URL("/api/session", own.url), {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-forwarded-for": ip(i) },
+          body: JSON.stringify({ username: username(i), password: "wrong-password" }),
+        });
+        return res.status;
+      }),
+    );
+    const of = (status: number) => statuses.filter((s) => s === status).length;
+    return { checked: of(401), refused: of(429) };
+  };
+
+  test("holds for one username when the attempts arrive together, from many addresses", async () => {
+    expect(
+      await guess(
+        14,
+        () => "somebody",
+        (i) => `198.51.100.${i}`,
+      ),
+    ).toEqual({ checked: 10, refused: 4 });
+  });
+
+  test("holds for one address when the attempts arrive together, for many usernames", async () => {
+    expect(
+      await guess(
+        24,
+        (i) => `person-${i}`,
+        () => "203.0.113.7",
+      ),
+    ).toEqual({ checked: 20, refused: 4 });
+  });
+
+  test("a refused attempt counts against none of its limits, and the window ends", async () => {
+    const { run, advance, dispose } = await testStore();
+    const hit = (...limits: { key: string; max: number }[]) =>
+      run(Effect.flatMap(Store, (store) => store.rateLimitHit(limits, FIFTEEN_MINUTES)));
+    const address = { key: "address", max: 2 };
+    const username = { key: "username", max: 1 };
+    expect(await hit(address, username)).toBeUndefined();
+    expect(await hit(address, username)).toBe(FIFTEEN_MINUTES / 1000);
+    expect(await hit(address)).toBeUndefined();
+    expect(await hit(address)).toBe(FIFTEEN_MINUTES / 1000);
+    await advance(FIFTEEN_MINUTES);
+    expect(await hit(address, username)).toBeUndefined();
+    await dispose();
+  });
+
+  test("an attempt given back leaves room for the next, and never more than the limit", async () => {
+    const { run, dispose } = await testStore();
+    const hit = run.bind(
+      null,
+      Effect.flatMap(Store, (store) =>
+        store.rateLimitHit([{ key: "address", max: 1 }], FIFTEEN_MINUTES),
+      ),
+    );
+    const refund = run.bind(
+      null,
+      Effect.flatMap(Store, (store) => store.rateLimitRefund("address")),
+    );
+    for (let signIn = 0; signIn < 5; signIn++) {
+      expect(await hit()).toBeUndefined();
+      await refund();
+    }
+    await refund();
+    expect(await hit()).toBeUndefined();
+    expect(await hit()).toBeGreaterThan(0);
+    await dispose();
+  });
+
+  test("signing in doesn't use up the address others share", async () => {
+    const creds = { username: "owner", password: OWNER_CREDS.password };
+    const post = (path: string, body: unknown) =>
+      fetch(new URL(path, own.url), {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": "192.0.2.50" },
+        body: JSON.stringify(body),
+      });
+    expect((await post("/api/auth/setup", { setup_token: SETUP_TOKEN, ...creds })).status).toBe(
+      201,
+    );
+    // Three groups, so no more than the username's ten are ever in flight.
+    for (let group = 0; group < 3; group++) {
+      const signedIn = await Promise.all(
+        Array.from({ length: 8 }, () => post("/api/session", creds)),
+      );
+      expect(signedIn.map((res) => res.status)).toEqual(Array(8).fill(204));
     }
   });
 });
