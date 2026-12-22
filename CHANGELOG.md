@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.10.0](https://github.com/Levieber/my-scratchpad/compare/v0.9.0...v0.10.0) (2026-12-22)
+
+
+### Features
+
+* **apps:** raycast extension that signs in with oauth ([#373](https://github.com/Levieber/my-scratchpad/issues/373)) ([6ce6675](https://github.com/Levieber/my-scratchpad/commit/6ce6675e98dfc8525c5c0b9d9f2d282a0bf680a1))
+* **oauth:** allow non-loopback apps to pre-select human author on consent ([#369](https://github.com/Levieber/my-scratchpad/issues/369)) ([3292714](https://github.com/Levieber/my-scratchpad/commit/3292714339b2d50017e500ca67f02095f698863a))
+* **oauth:** let each account manage trusted redirect URIs ([#371](https://github.com/Levieber/my-scratchpad/issues/371)) ([013396b](https://github.com/Levieber/my-scratchpad/commit/013396b58ef72e6b4d64f8a079302ca5d3a552c8))
+* **web:** consent screen says it's done when an app takes the answer itself ([#375](https://github.com/Levieber/my-scratchpad/issues/375)) ([b96b2ae](https://github.com/Levieber/my-scratchpad/commit/b96b2ae97a8966aca15406dfe723cc921547e52d))
+
+
+### Bug Fixes
+
+* **build:** disable aot on split server executables ([#388](https://github.com/Levieber/my-scratchpad/issues/388)) ([f4b932f](https://github.com/Levieber/my-scratchpad/commit/f4b932fd1b0ca059d1afa923ac7557bbdebc7ac1))
+* **cli:** cache update notice and improve pad update output ([#390](https://github.com/Levieber/my-scratchpad/issues/390)) ([2dd57f5](https://github.com/Levieber/my-scratchpad/commit/2dd57f5be995b36e848b2ec148c9987d6f0f9559))
+* **web:** prevent confirm dialog buttons from overflowing ([#372](https://github.com/Levieber/my-scratchpad/issues/372)) ([9fd7bfc](https://github.com/Levieber/my-scratchpad/commit/9fd7bfc18c514e3da5816dfefbade1ecc89bc3ff))
+
+
+### Performance
+
+* **build:** enable trim and aot compilation with zero warnings ([#382](https://github.com/Levieber/my-scratchpad/issues/382)) ([b11d79b](https://github.com/Levieber/my-scratchpad/commit/b11d79ba46fb97e701d799ae862d73a82c2d77b4))
+
 ## [0.9.0](https://github.com/Levieber/my-scratchpad/compare/v0.8.2...v0.9.0) (2026-12-21)
 
 
