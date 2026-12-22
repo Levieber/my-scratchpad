@@ -23,7 +23,7 @@ bun run build:pad    # compile dist/pad; nothing puts it on the PATH (link it yo
 bun run build:icons  # re-render the PWA icons (public/*.png) from the SVGs; needs Chrome
 bun run build:screenshots  # re-render the README's screenshots (docs/images/); needs Chrome
 bun run screenshots:busy  # a busy workspace's screens, to look at (dist/busy-screenshots/); needs Chrome
-bun run pr:artifact <pr> <report.md>  # publish a report with its screenshots and videos in the PR's Artifacts tab
+bun run pr:artifact <pr> <file.md|file.html>  # publish a report, diagram or page in the PR's Artifacts tab
 bun run upload:images --issue <n> <png>...  # put an issue's screenshots on the `assets` branch, print their Markdown
 ```
 

@@ -12,9 +12,9 @@ const SCRIPT = join(ROOT, "scripts", "pr-artifact.ts");
 let dir: string;
 let calls: string;
 
-const publish = (report: string, env: Record<string, string> = {}) => {
-  writeFileSync(join(dir, "screenshots.md"), report);
-  const run = Bun.spawnSync([process.execPath, SCRIPT, "12", "screenshots.md"], {
+const publish = (report: string, env: Record<string, string> = {}, name = "screenshots.md") => {
+  writeFileSync(join(dir, name), report);
+  const run = Bun.spawnSync([process.execPath, SCRIPT, "12", name], {
     cwd: dir,
     env: {
       ...process.env,
@@ -60,6 +60,21 @@ describe("pr:artifact", () => {
     const { code, err } = publish("![A](shots/a.png) ![gone](shots/gone.png)");
     expect(code).toBe(2);
     expect(err).toContain("gone.png");
+    expect(await published()).toBeNull();
+  });
+
+  test("publishes an HTML page as it is, when it carries everything it shows", async () => {
+    const page =
+      '<style>p{color:red}</style><svg></svg><img src="data:image/png;base64,AA=="><a href="notes.html">x</a><a href="#top">y</a>';
+    expect(publish(page, {}, "flow.html").code).toBe(0);
+    expect(await published()).toBe("pr-artifact publish 12 --name flow --body-file flow.html");
+  });
+
+  test("refuses an HTML page that loads files from beside it, and names them", async () => {
+    const page = '<link rel="stylesheet" href="page.css"><img alt="" src="./shots/a.png">';
+    const { code, err } = publish(page, {}, "flow.html");
+    expect(code).toBe(2);
+    expect(err).toContain("page.css\n./shots/a.png");
     expect(await published()).toBeNull();
   });
 
