@@ -7,6 +7,7 @@ import { join } from "node:path";
 
 import { createApi } from "@integrations/apps/raycast/src/client";
 import { ROOT } from "@test/support";
+import { Glob } from "bun";
 import type * as Command from "effect/cli/Command";
 import type * as HelpDoc from "effect/cli/HelpDoc";
 
@@ -330,6 +331,22 @@ describe("docs/clients.md: API parity", () => {
         ]);
       }
     }
+  });
+
+  test("every PWA api/accessApi method is referenced outside api.ts and api-access.ts", () => {
+    const apiFiles = ["src/web/lib/api.ts", "src/web/lib/api-access.ts"];
+    const methods = apiFiles.flatMap((rel) =>
+      [
+        ...readFileSync(join(ROOT, rel), "utf8").matchAll(/^  ([a-zA-Z]\w*):\s*(?:async\s*)?\(/gm),
+      ].map((m) => m[1]!),
+    );
+    expect(methods.length).toBeGreaterThan(0);
+    const corpus = [...new Glob("src/web/**/*.{ts,tsx}").scanSync({ cwd: ROOT })]
+      .filter((rel) => !apiFiles.includes(rel))
+      .map((rel) => readFileSync(join(ROOT, rel), "utf8"))
+      .join("\n");
+    const unused = methods.filter((name) => !new RegExp(`\\.${name}\\b`).test(corpus));
+    expect(unused).toEqual([]);
   });
 
   test("Views pad-view block column is documented and every named key parses", () => {
