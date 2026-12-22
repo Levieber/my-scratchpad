@@ -1047,16 +1047,16 @@ describe("compiled pad: updates", () => {
     XDG_CONFIG_HOME: config,
   });
 
-  test("says once a day when a newer release is out, never when turned off", async () => {
+  test("prints the update notice from cache between checks, never when turned off", async () => {
     const github = releases("v99.0.0");
     try {
       const env = checking(`http://127.0.0.1:${github.port}`);
+      const notice =
+        "pad v99.0.0 is out: https://github.com/Levieber/my-scratchpad/releases/tag/v99.0.0 (pad update)";
       const first = await run(["spaces"], "", env);
-      expect(first.err).toBe(
-        "pad v99.0.0 is out: https://github.com/Levieber/my-scratchpad/releases/tag/v99.0.0 (pad update)",
-      );
+      expect(first.err).toBe(notice);
       expect(first.code).toBe(0);
-      expect((await run(["spaces"], "", env)).err).toBe("");
+      expect((await run(["spaces"], "", env)).err).toBe(notice);
       const off = await run(["spaces"], "", {
         ...checking(env.PAD_RELEASES_API),
         PAD_NO_UPDATE_CHECK: "1",
@@ -1076,7 +1076,11 @@ describe("compiled pad: updates", () => {
     const github = releases(`v${VERSION}`);
     try {
       const r = await run(["update"], "", checking(`http://127.0.0.1:${github.port}`));
-      expect([r.code, r.out]).toEqual([0, `pad v${VERSION} is the latest.`]);
+      expect([r.code, r.out, r.err]).toEqual([
+        0,
+        `pad v${VERSION} is up to date.`,
+        "Checking for updates...",
+      ]);
     } finally {
       await github.stop(true);
     }

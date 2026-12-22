@@ -1,11 +1,13 @@
 // Keeping `pad` itself current: the program, not the notes.
 import * as Command from "effect/cli/Command";
+import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 
 import { runsFromSource } from "@/cli/program";
-import { out, reported } from "@/cli/root";
+import { out, pad, reported } from "@/cli/root";
 import { installRelease, latestRelease, RELEASES_API } from "@/cli/update";
 import { ApiError } from "@/client/client";
+import { formatReleaseNotes, releaseUrl } from "@/shared/release";
 import { VERSION } from "@/shared/version";
 
 const failed = (e: unknown) =>
@@ -24,8 +26,13 @@ export const update = Command.make(
       yield* Effect.fail(
         new ApiError({ status: 1, message: "pad runs from source here; update it with git pull." }),
       );
+    const { json: asJson } = yield* pad;
+    const progress = (message: string) => {
+      if (!asJson) console.error(message);
+    };
     // PAD_RELEASES_API points the check at another GitHub, for tests; the attestation's signer is pinned in the program either way.
     const api = process.env["PAD_RELEASES_API"] || RELEASES_API;
+    if (!asJson) yield* Console.error("Checking for updates...");
     const result = yield* Effect.tryPromise({
       try: async () =>
         installRelease({
@@ -36,14 +43,23 @@ export const update = Command.make(
           arch: process.arch,
           fetchFn: fetch,
           api,
+          onProgress: progress,
         }),
       catch: failed,
     });
-    yield* out(result, () =>
-      result.status === "current"
-        ? `pad v${result.version} is the latest.`
-        : `Updated pad v${result.from} → v${result.to}.\n\n${result.notes.trim()}`,
-    );
+    yield* out(result, () => {
+      if (result.status === "current") return `pad v${result.version} is up to date.`;
+      if (result.status === "ahead")
+        return `pad v${result.version} is ahead of the latest release (v${result.latest}).`;
+      const notes = formatReleaseNotes(result.notes);
+      return [
+        `Updated pad v${result.from} → v${result.to}`,
+        `Release notes: ${releaseUrl(`v${result.to}`)}`,
+        ...(notes ? ["", notes] : []),
+        "",
+        "Restart any running `pad mcp` or agent sessions to use the new version.",
+      ].join("\n");
+    });
   }, reported),
 ).pipe(
   Command.withDescription(

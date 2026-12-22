@@ -80,7 +80,7 @@ sha256sum --check --ignore-missing SHA256SUMS
 
 ## Updates
 
-`pad` says, at most once a day, when a newer release is out: one line on stderr with its version and its release page. `PAD_NO_UPDATE_CHECK=1` turns it off. It never runs in `pad serve` or `pad mcp`, and never fails a command.
+`pad` checks GitHub every 4 hours (retrying after 15 minutes on failure), caches the latest tag, and prints one line on stderr with its version and release page whenever a newer release is known. `PAD_NO_UPDATE_CHECK=1` turns it off. It never runs in `pad serve` or `pad mcp`, and never fails a command.
 
 `pad update` installs it, and only then; nothing replaces the program otherwise. It:
 

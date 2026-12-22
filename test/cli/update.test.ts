@@ -97,10 +97,24 @@ describe("pad update", () => {
     expect(readFileSync(exe, "utf8")).toBe(FILE);
   });
 
-  test("does nothing when already current", async () => {
+  test("does nothing when already current or ahead of latest", async () => {
     const { exe, run } = install({ current: "0.2.0" });
     expect(await run()).toEqual({ status: "current", version: "0.2.0" });
     expect(readFileSync(exe, "utf8")).toBe("old pad program");
+    const ahead = install({ current: "0.3.0" });
+    expect(await ahead.run()).toEqual({ status: "ahead", version: "0.3.0", latest: "0.2.0" });
+    expect(readFileSync(ahead.exe, "utf8")).toBe("old pad program");
+  });
+
+  test("reports download, verification, and install progress steps", async () => {
+    const steps: string[] = [];
+    const { run } = install({ onProgress: (msg) => void steps.push(msg) });
+    await run();
+    expect(steps).toEqual([
+      "Downloading v0.2.0 (pad-linux-x64)...",
+      "Verifying checksum and attestation...",
+      "Installing pad v0.2.0...",
+    ]);
   });
 
   test("reads an attestation GitHub keeps apart, compressed, behind a bundle_url", async () => {
@@ -197,7 +211,7 @@ describe("the daily check", () => {
     };
   const base = { current: "0.1.0", env: {} };
 
-  test("says a newer release is out, once a day", async () => {
+  test("caches the latest tag between checks and retries failed checks after 15 minutes", async () => {
     const statePath = state();
     const calls: string[] = [];
     const now = Date.UTC(2026, 0, 2);
@@ -210,6 +224,7 @@ describe("the daily check", () => {
     expect(first).toContain(
       "pad v0.2.0 is out: https://github.com/Levieber/my-scratchpad/releases/tag/v0.2.0",
     );
+    // Between network checks, the cached newer tag still prints without hitting GitHub again.
     expect(
       await updateCheck({
         ...base,
@@ -217,17 +232,56 @@ describe("the daily check", () => {
         fetchFn: releases("v0.2.0", calls),
         now: now + 60_000,
       }),
+    ).toContain("v0.2.0");
+    expect(calls).toHaveLength(1);
+    // Once upgraded past the cached tag, the notice goes quiet without hitting GitHub.
+    expect(
+      await updateCheck({
+        ...base,
+        current: "0.2.0",
+        statePath,
+        fetchFn: releases("v0.2.0", calls),
+        now: now + 120_000,
+      }),
     ).toBeNull();
     expect(calls).toHaveLength(1);
+    // After 4 hours, checks GitHub again.
     expect(
       await updateCheck({
         ...base,
         statePath,
-        fetchFn: releases("v0.2.0", calls),
-        now: now + 25 * 3_600_000,
+        fetchFn: releases("v0.3.0", calls),
+        now: now + 4 * 3_600_000,
       }),
-    ).toContain("v0.2.0");
+    ).toContain("v0.3.0");
     expect(calls).toHaveLength(2);
+    // A failed check retries after 15 minutes instead of waiting 4 hours.
+    const failState = state();
+    let hits = 0;
+    const flaky = async (url: string) => {
+      hits += 1;
+      if (hits === 1) throw new Error("offline");
+      return releases("v0.4.0")(url);
+    };
+    expect(await updateCheck({ ...base, statePath: failState, fetchFn: flaky, now })).toBeNull();
+    expect(
+      await updateCheck({
+        ...base,
+        statePath: failState,
+        fetchFn: flaky,
+        now: now + 5 * 60_000,
+      }),
+    ).toBeNull();
+    expect(hits).toBe(1);
+    expect(
+      await updateCheck({
+        ...base,
+        statePath: failState,
+        fetchFn: flaky,
+        now: now + 16 * 60_000,
+      }),
+    ).toContain("v0.4.0");
+    expect(hits).toBe(2);
   });
 
   test("is quiet when current, when turned off, and when anything fails", async () => {
