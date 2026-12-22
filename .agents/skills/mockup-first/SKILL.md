@@ -55,5 +55,5 @@ _(Lives in `.agents/skills/mockup-first/`; `.claude/skills` symlinks there, so b
 7. **Side-by-side check.**
    - Capture the rendered `/_dev/prototypes/<slug>?bare=1` screen (or the real screen) via [screenshots](../screenshots/SKILL.md) at the **same aspect ratio and size** as the final mockup.
    - Visually inspect both PNGs together, fix layout, proportion, spacing, wrapping, and copy differences a careful eye would notice, and repeat until clean.
-   - Before shipping a real screen, also run the full viewport/state pass from [design-audit](../design-audit/SKILL.md) (`320×568`, `390×844`, `1280×800`, light/dark, and `bun run screenshots:busy` when applicable).
+   - Before shipping a real screen, also run the full viewport/state pass from [design-audit](../design-audit/SKILL.md) (`320×568`, `390×844`, `720/721` `wide:` flip, `1280×800`, and `1920×1080` / `2560×1440` with `scale: 1` for width/layout; light/dark; and `bun run screenshots:busy` when applicable).
    - Deliver the final mockup and rendered screenshot **side by side**, with a concise list of what still differs — separating **intentional repo adaptations** (Warm Notebook tokens, system fonts, `lucide-react`) from any **open gaps**.
