@@ -29,23 +29,23 @@ describeE2E("consistency", () => {
 
   test("the rail's Agents, Shared, Trash, Settings, Export and API look alike", async () => {
     await app.api.create({ title: "Footer" });
-    const page = await app.open();
+    const page = await app.open(1280, "/?q=Footer");
     // The utility links sit together in the rail.
     const footer = rail(page);
-    const [agents, shared, trash, settings, exportAll, api] = await Promise.all(
+    const [agents, shared, trash, settings, exportThese, api] = await Promise.all(
       [
         footer.getByRole("link", { name: "Agents" }),
         footer.getByRole("link", { name: "Shared" }),
         footer.getByRole("link", { name: "Trash" }),
         footer.getByRole("link", { name: "Settings" }),
-        footer.getByRole("button", { name: "Export all" }),
+        footer.getByRole("button", { name: "Export these" }),
         footer.getByRole("link", { name: "API" }),
       ].map(look),
     );
     expect(agents).toEqual(settings);
     expect(shared).toEqual(settings);
     expect(trash).toEqual(settings);
-    expect(exportAll).toEqual(settings);
+    expect(exportThese).toEqual(settings);
     expect(api).toEqual(settings);
   });
 

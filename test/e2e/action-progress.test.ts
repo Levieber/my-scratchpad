@@ -261,6 +261,12 @@ describeE2E("what is on screen after the server changed elsewhere", () => {
       .waitFor({ state: "detached" });
   });
 
+  test("on a phone, Refresh alone is a button, not a menu of one", async () => {
+    const page = await app.open(390, "/agents");
+    await page.getByRole("button", { name: "Refresh" }).waitFor();
+    expect(await page.getByRole("button", { name: "More actions" }).count()).toBe(0);
+  });
+
   test("an item already restored elsewhere is refused, and then no longer listed", async () => {
     const note = await app.api.create({ title: "Gone already", body: "x" });
     await app.call("DELETE", `/api/notes/${note.id}`);

@@ -70,6 +70,11 @@ describeE2E("contrast", () => {
       await page.getByRole("button", { name: "Save view" }).waitFor();
       await check("search");
 
+      // A chosen tag's chip is filled, its count with it.
+      await page.goto("/notes?q=%23contrast");
+      await page.locator("[data-slot=pad-chip-toggle][aria-pressed=true]").first().waitFor();
+      await check("a chosen tag");
+
       await page.goto(`/?note=${note.id}`);
       await hiddenPages(page).waitFor();
       await check("note");

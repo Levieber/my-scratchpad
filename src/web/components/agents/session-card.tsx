@@ -66,7 +66,10 @@ export function SessionCard({
             className="-ml-1.5 h-auto min-h-8 max-w-full justify-start gap-1.5 self-start px-1.5 py-1"
             onClick={() => onOpenChange(!open)}
           >
-            <ChevronRightIcon className={cn("text-muted-foreground", open && "rotate-90")} />
+            {/* Beside the name, also when the words after it wrap under it on a phone. */}
+            <ChevronRightIcon
+              className={cn("text-muted-foreground max-wide:self-start", open && "rotate-90")}
+            />
             <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
               <MetaBadge variant="secondary" className="max-w-44 min-w-0">
                 <BotIcon />

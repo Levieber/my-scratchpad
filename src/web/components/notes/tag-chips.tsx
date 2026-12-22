@@ -49,7 +49,9 @@ export function TagChips() {
   const chip = (x: (typeof chips)[number]) => (
     <ChipToggle key={x.tag} value={x.tag}>
       #{x.tag}
-      <span className="text-muted-foreground tabular-nums">{x.count}</span>
+      <span className="text-muted-foreground tabular-nums in-aria-pressed:text-background">
+        {x.count}
+      </span>
     </ChipToggle>
   );
   return (
