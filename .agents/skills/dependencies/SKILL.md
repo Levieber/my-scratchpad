@@ -17,6 +17,15 @@ Settings live in `package.json`, `bunfig.toml` (`.infra/bunfig.toml`), `mise.tom
 - **One Bun version:** keep `packageManager`, `Dockerfile` `oven/bun:<ver>`, and `@types/bun` in sync (`test/dependencies.test.ts`). Check Debian release (`docker run --rm --entrypoint cat oven/bun:<ver> /etc/os-release`) and update the runtime stage when it moves.
 - **Actions & mise tools:** pin Actions to full commit SHAs with version comment (`bun run lint:actions` rejects tags). Pin `actionlint`, `ffmpeg`, `hadolint`, `shellcheck`, `zizmor` in `mise.toml`+`mise.lock`: `mise up --bump && mise lock --platform linux-x64,linux-arm64,macos-arm64`.
 
+## Known vulnerabilities
+
+Dependabot's PRs are monthly, so look with every dependency change and before a release:
+
+1. `bun audit` at the root, in `.infra/` and in `integrations/apps/raycast/` (each has its own lockfile); `bun audit --prod` shows what is not only for development.
+2. `bun audit fix --dry-run`, then `bun audit fix`: it stays within the ranges already allowed. `git diff --stat` shows `bun.lock` alone. `--latest` crosses majors, so it follows the upgrade steps below.
+3. No fix yet: `bun why <pkg>` names what brings it in. Say in the PR whether our code reaches the vulnerable part, and update or replace that parent. `minimumReleaseAge` holds a release back for its first day: wait for it.
+4. Test, then `chore(deps): …` in a PR of its own, listing each package, its versions and where it comes from.
+
 ## Dependabot & upgrades
 
 Monthly grouped minor/patch (separate majors) per ecosystem: root `bun`, `.infra/`, Raycast (`integrations/apps/raycast/`, own lockfile, `@raycast/*` together, verify `bun run build`), Actions, `Dockerfile` Bun.
