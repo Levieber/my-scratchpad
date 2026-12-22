@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.1](https://github.com/Levieber/my-scratchpad/compare/v0.10.0...v0.10.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **server:** count sign-in attempts before checking the password ([#406](https://github.com/Levieber/my-scratchpad/issues/406)) ([e0f15a4](https://github.com/Levieber/my-scratchpad/commit/e0f15a4722558a7edf7d50c13d4ca5b482350f1c))
+* **web:** show the whole letter in cut chip and select labels ([#393](https://github.com/Levieber/my-scratchpad/issues/393)) ([5679a6e](https://github.com/Levieber/my-scratchpad/commit/5679a6ec3943e72ea2baf32cecb3a7d2e1cd8bbe))
+
 ## [0.10.0](https://github.com/Levieber/my-scratchpad/compare/v0.9.0...v0.10.0) (2026-12-22)
 
 
