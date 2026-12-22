@@ -26,7 +26,7 @@ Import keeps ids, authors, dates and history, so re-importing skips notes that e
 Search operators: pad ls '#launch' author:agent seo (author: human, agent, or a name); '#status:*' any value of a prefix, '#a|#b' either tag, '#amount<0' or '#due<=7d' compares a property, '#abs(amount)>=100' its magnitude (quote it: < and > are the shell's), '#date:this-month' a range of dates, in:<page id> or 'in:"Page title"' under a page, and a leading - excludes, after -- so it isn't read as a flag: pad ls -- -#log -author:human
 client:mcp and caller:claude-code find what was written through a client or by a program.
 An agent's own sign-in (made by \`pad agent add <name>\`): --agent <name>, or PAD_AGENT=<name> in its shell. An agent may say which model it is: --model <id> on a change, or PAD_MODEL.
-Env (overrides \`pad login\`): PAD_URL, PAD_TOKEN, PAD_AUTHOR. PAD_NO_UPDATE_CHECK=1 turns off the daily look for a newer release.`,
+Env (overrides \`pad login\`): PAD_URL, PAD_TOKEN, PAD_AUTHOR. PAD_NO_UPDATE_CHECK=1 turns off the update check.`,
   ),
 );
 

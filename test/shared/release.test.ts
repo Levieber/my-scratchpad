@@ -2,11 +2,14 @@ import { describe, expect, test } from "bun:test";
 
 import {
   assetName,
+  CHECK_INTERVAL_MS,
   checkDue,
   compareVersions,
+  formatReleaseNotes,
   isNewer,
   isReleaseSigner,
   parseChecksums,
+  RETRY_INTERVAL_MS,
   updateNotice,
 } from "@/shared/release";
 
@@ -57,12 +60,39 @@ describe("releases", () => {
       expect(isReleaseSigner(bad)).toBe(false);
   });
 
-  test("checks for an update at most once a day", () => {
+  test("checks every 4 hours on success and retries after 15 minutes on failure", () => {
     const now = Date.UTC(2026, 0, 2);
     expect(checkDue(null, now)).toBe(true);
     expect(checkDue(now - 60_000, now)).toBe(false);
-    expect(checkDue(now - 24 * 3_600_000, now)).toBe(true);
+    expect(checkDue(now - CHECK_INTERVAL_MS, now)).toBe(true);
+    expect(checkDue(now - 10 * 60_000, now, RETRY_INTERVAL_MS)).toBe(false);
+    expect(checkDue(now - RETRY_INTERVAL_MS, now, RETRY_INTERVAL_MS)).toBe(true);
     expect(checkDue(now + 1000, now)).toBe(true);
+  });
+
+  test("formats Release Please markdown into compact terminal text", () => {
+    const raw = [
+      "## [0.10.0](https://github.com/Levieber/my-scratchpad/compare/v0.9.0...v0.10.0) (2026-12-21)",
+      "",
+      "",
+      "### Features",
+      "",
+      "* **apps:** raycast extension ([#373](https://github.com/Levieber/my-scratchpad/issues/373)) ([6ce6675](https://github.com/Levieber/my-scratchpad/commit/6ce6675))",
+      "",
+      "### Bug Fixes",
+      "",
+      "* **build:** disable aot on split server executables ([#388](https://github.com/Levieber/my-scratchpad/issues/388)) ([f4b932f](https://github.com/Levieber/my-scratchpad/commit/f4b932f))",
+      "",
+    ].join("\n");
+    expect(formatReleaseNotes(raw)).toBe(
+      [
+        "Features:",
+        "- **apps:** raycast extension (#373)",
+        "",
+        "Bug Fixes:",
+        "- **build:** disable aot on split server executables (#388)",
+      ].join("\n"),
+    );
   });
 
   test("the notice names the version and its page", () => {

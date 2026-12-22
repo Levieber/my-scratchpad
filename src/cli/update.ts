@@ -9,10 +9,13 @@ import { type Bundle, verifyAttestation } from "@/cli/attestation";
 import { snappyDecode } from "@/cli/snappy";
 import {
   assetName,
+  CHECK_INTERVAL_MS,
   checkDue,
+  compareVersions,
   isNewer,
   parseChecksums,
   RELEASE_REPO,
+  RETRY_INTERVAL_MS,
   updateNotice,
 } from "@/shared/release";
 
@@ -47,19 +50,33 @@ export const latestRelease = async (fetchFn: Fetch, api = RELEASES_API, signal?:
 export const checkDisabled = (env: Record<string, string | undefined>) =>
   !["", "0", "false"].includes((env["PAD_NO_UPDATE_CHECK"] ?? "").toLowerCase());
 
-const readChecked = async (path: string) => {
+type UpdateState = { checked_at: number | null; latest?: string; failed?: boolean };
+
+const readState = async (path: string): Promise<UpdateState> => {
   try {
-    const { checked_at } = JSON.parse(await readFile(path, "utf8"));
-    return typeof checked_at === "number" ? checked_at : null;
+    const parsed = JSON.parse(await readFile(path, "utf8")) as {
+      checked_at?: unknown;
+      latest?: unknown;
+      failed?: unknown;
+    };
+    return {
+      checked_at: typeof parsed.checked_at === "number" ? parsed.checked_at : null,
+      ...(typeof parsed.latest === "string" && { latest: parsed.latest }),
+      ...(parsed.failed === true && { failed: true }),
+    };
   } catch {
-    return null;
+    return { checked_at: null };
   }
 };
 
+const writeState = (path: string, state: UpdateState) =>
+  writeFile(path, JSON.stringify(state) + "\n");
+
 /**
- * The line to print when a newer release is out, looking at most once a day (`statePath` holds when
- * it last looked, written before the request so a failing network isn't retried by every command).
- * Null when there is nothing to say, the check is off, or anything went wrong.
+ * The line to print when a newer release is out. Looks at GitHub at most every few hours on
+ * success (and retries after 15 minutes on failure), writing `checked_at` before the request so
+ * an unreachable network doesn't stall every command. Caches `latest` so known updates keep
+ * showing between network checks until `pad` upgrades. Null when up to date, disabled, or failed.
  */
 export const updateCheck = async ({
   statePath,
@@ -79,10 +96,20 @@ export const updateCheck = async ({
   timeoutMs?: number;
 }) => {
   try {
-    if (checkDisabled(env) || !checkDue(await readChecked(statePath), now)) return null;
+    if (checkDisabled(env)) return null;
+    const state = await readState(statePath);
+    const interval = state.failed ? RETRY_INTERVAL_MS : CHECK_INTERVAL_MS;
+    if (!checkDue(state.checked_at, now, interval)) {
+      return state.latest && isNewer(state.latest, current) ? updateNotice(state.latest) : null;
+    }
     await mkdir(dirname(statePath), { recursive: true });
-    await writeFile(statePath, JSON.stringify({ checked_at: now }) + "\n");
+    await writeState(statePath, {
+      checked_at: now,
+      failed: true,
+      ...(state.latest && { latest: state.latest }),
+    });
     const release = await latestRelease(fetchFn, api, AbortSignal.timeout(timeoutMs));
+    await writeState(statePath, { checked_at: now, latest: release.tag });
     return isNewer(release.tag, current) ? updateNotice(release.tag) : null;
   } catch {
     return null;
@@ -121,6 +148,7 @@ const attestationsOf = async (fetchFn: Fetch, api: string, digest: string) => {
 
 export type Updated =
   | { status: "current"; version: string }
+  | { status: "ahead"; version: string; latest: string }
   | { status: "updated"; from: string; to: string; notes: string };
 
 /**
@@ -137,6 +165,7 @@ export const installRelease = async ({
   fetchFn,
   api = RELEASES_API,
   attest = verifyAttestation,
+  onProgress,
 }: {
   release: Release;
   current: string;
@@ -146,15 +175,21 @@ export const installRelease = async ({
   fetchFn: Fetch;
   api?: string;
   attest?: (digest: string, bundles: Bundle[]) => Promise<void>;
+  onProgress?: (message: string) => void;
 }): Promise<Updated> => {
   const name = assetName(platform, arch);
   if (!name) throw new Error(`there is no pad release for ${platform} ${arch}`);
+  const compared = compareVersions(release.tag, current);
+  if (compared !== null && compared < 0)
+    return { status: "ahead", version: current, latest: release.tag.replace(/^v/, "") };
   if (!isNewer(release.tag, current)) return { status: "current", version: current };
   const urls = { file: release.assets.get(name), sums: release.assets.get("SHA256SUMS") };
   if (!urls.file || !urls.sums) throw new Error(`${release.tag} has no ${name} or SHA256SUMS`);
 
+  onProgress?.(`Downloading ${release.tag} (${name})...`);
   const sums = await download(fetchFn, urls.sums);
   const file = await download(fetchFn, urls.file);
+  onProgress?.("Verifying checksum and attestation...");
   for (const [what, bytes] of [
     ["SHA256SUMS", sums],
     [name, file],
@@ -172,6 +207,7 @@ export const installRelease = async ({
   if (parseChecksums(new TextDecoder().decode(sums)).get(name) !== sha256(file))
     throw new Error(`${name} doesn't match SHA256SUMS`);
 
+  onProgress?.(`Installing pad ${release.tag}...`);
   await replaceExecutable(exe, file, platform);
   return {
     status: "updated",

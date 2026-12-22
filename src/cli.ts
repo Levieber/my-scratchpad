@@ -18,9 +18,10 @@ import { ClientConfig } from "@/config/client";
 import { configFile } from "@/config/env";
 import { VERSION } from "@/shared/version";
 
-// Once a day, a line on stderr when a newer release is out. Never for `serve` and `mcp`, which run
-// for days and whose stderr is a log, nor where it would be noise (`update` says it itself, and
-// --version and --help are asked for), and never able to fail the command.
+// Checks GitHub every few hours (15 min retry on failure) and prints a line on stderr when a newer
+// release is cached or found. Never for `serve` and `mcp`, which run for days and whose stderr is
+// a log, nor where it would be noise (`update` says it itself, and --version and --help are asked
+// for), and never able to fail the command.
 const QUIET = new Set(["serve", "mcp", "update", "--version", "--help", "-h"]);
 const notice = Effect.gen(function* () {
   if (process.argv.slice(2).some((a) => QUIET.has(a))) return;
