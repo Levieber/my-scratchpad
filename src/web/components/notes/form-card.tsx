@@ -4,6 +4,7 @@ import type { PadFormData } from "@/shared/components";
 import { defaultAnswers, type FormField as Question, type FormIssue } from "@/shared/forms";
 import { wordRule } from "@/shared/i18n";
 import { currencyCodes } from "@/shared/properties";
+import { Failed } from "@/web/components/notes/card-said";
 import { CARD_SURFACE } from "@/web/components/notes/card-surface";
 import { Button } from "@/web/components/shell/button";
 import { DateField } from "@/web/components/shell/date-field";
@@ -183,11 +184,7 @@ export function FormCard({
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit">{form.button ?? t.components.formAdd}</Button>
-        {failed && (
-          <span role="alert" className="text-caption text-destructive">
-            {wholeId(t.components.formFailed(failed))}
-          </span>
-        )}
+        {failed && <Failed>{wholeId(t.components.formFailed(failed))}</Failed>}
         {added && (
           <output className="text-caption text-muted-foreground">
             {t.components.formAdded}{" "}

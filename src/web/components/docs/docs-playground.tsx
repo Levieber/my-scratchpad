@@ -10,6 +10,7 @@ import { DocsSamples } from "@/web/components/docs/docs-samples";
 import { NoteMarkdown } from "@/web/components/editor/note-markdown";
 import { renderLiveComponent, renderSharedComponent } from "@/web/components/notes/note-components";
 import { NoteInputsContext } from "@/web/components/notes/note-inputs";
+import { AlertCard } from "@/web/components/shell/alert-card";
 import { DateField } from "@/web/components/shell/date-field";
 import { FormField } from "@/web/components/shell/form-field";
 import { IconButton } from "@/web/components/shell/icon-button";
@@ -116,10 +117,16 @@ function Problems({ problems }: { problems: readonly Problem[] }) {
   return (
     <section aria-label={says.problems} className="flex flex-col gap-2">
       {problems.map(({ component, line, message }) => (
-        <Notice key={`${line} ${message}`} tone="error">
-          <strong className="font-semibold">{`${component} (${says.line(line ?? 1)}): `}</strong>
-          <span lang={AUTHORING_LANG}>{message}</span>
-        </Notice>
+        <AlertCard
+          key={`${line} ${message}`}
+          slot="pad-playground-problem"
+          tone="error"
+          title={`${component} (${says.line(line ?? 1)})`}
+        >
+          <span role="alert" lang={AUTHORING_LANG}>
+            {message}
+          </span>
+        </AlertCard>
       ))}
     </section>
   );

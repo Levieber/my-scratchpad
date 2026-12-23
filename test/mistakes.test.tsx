@@ -151,7 +151,7 @@ const inBoth = (mistake: Mistake) => {
   const told = Bun.escapeHTML(mistake.says.message).replaceAll("&#39;", "&#x27;");
   for (const drawn of Object.values(shown))
     expect(drawn.get(mistake)).toMatch(
-      new RegExp(`<(p|span)[^>]* lang="en"[^>]*>(?:(?!</\\1>).)*?${RegExp.escape(told)}<`),
+      new RegExp(`<(p|span|div)[^>]* lang="en"[^>]*>(?:(?!</\\1>).)*?${RegExp.escape(told)}<`),
     );
 };
 

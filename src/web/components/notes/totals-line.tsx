@@ -1,4 +1,5 @@
 import { type FormulaResult, formatResult } from "@/shared/formula";
+import { Refused } from "@/web/components/notes/card-said";
 import { useViewTotals } from "@/web/hooks/totals.hook";
 import { locale, t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
@@ -37,9 +38,9 @@ export function OverallTotals({
   const { overall, failed } = useViewTotals(grouped);
   if (failed)
     return (
-      <p role="alert" className={cn("text-caption text-destructive", className)}>
-        <span lang={failed.lang}>{failed.text}</span>
-      </p>
+      <div className={className}>
+        <Refused failed={failed} />
+      </div>
     );
   if (overall.length === 0) return null;
   return (

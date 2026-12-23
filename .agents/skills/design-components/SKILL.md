@@ -7,17 +7,17 @@ description: Choosing, using, and building src/web/components/shell/ and ui/ con
 
 Screens import **only** `src/web/components/shell/` (never `components/ui/` or `@base-ui/react`). Live catalog: `/_dev/components` under `bun run dev`. Rationale: `docs/design-components.md`.
 
-| Need                                    | `src/web/components/shell/`                                                                                                                          |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Primary / other / icon action           | `Button` (`default`/`outline`/`ghost`/`destructive`), `IconButton` (`Hint` + `aria-label`)                                                           |
-| Row menu / confirm / nav                | `Menu` (`onAction(value)`), `ContextMenu`, `ConfirmDialog` (`role="alertdialog"`), `RailItem`, `QuietLink`                                           |
-| Pick one (few / form / addon / toolbar) | `Segmented` / `SingleChoice`, `Select` (`search`), `InputGroupSelect`, `FilterSelect`                                                                |
-| Pick many (few / form / toolbar)        | `MultiChoice` + `ChipToggle`, `MultiSelect`, `FilterMultiSelect`                                                                                     |
-| Date / suggestions / caret / link       | `DateField`, `Combobox` (`container` inside `Drawer`), `CaretList`, `NoteLinkDialog`                                                                 |
-| Toggle / switch / check / input / tabs  | `Toggle`, `Switch`, `Checkbox`, `FormField` + `Input`/`Textarea`, `Tabs`                                                                             |
-| Disclosure / list / card / labels       | `DisclosureButton`, `RailToggle`, `ShowAll`, `Row`, `ClickableCard` + `CoverButton`, `PageSection`, `SectionLabel`, `ListMessage`                    |
-| Loading / stale / failed / crash        | `Loading` (`shape`), `BusyScope`/`BusyBar`/`BusySeam`/`BusyBadge`/`BusyDim`/`Busy`, `FailedNotice`, `OfflineNotice`, `CrashScreen`, `NotFoundScreen` |
-| Feedback & badges                       | `Button pending` + `ActionStatus`, `done()`/`handle()` toasts, `Notice` (`tone`), `Badge`, `MetaBadge`                                               |
+| Need                                    | `src/web/components/shell/`                                                                                                                                                                                    |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Primary / other / icon action           | `Button` (`default`/`outline`/`ghost`/`destructive`), `IconButton` (`Hint` + `aria-label`)                                                                                                                     |
+| Row menu / confirm / nav                | `Menu` (`onAction(value)`), `ContextMenu`, `ConfirmDialog` (`role="alertdialog"`), `RailItem`, `QuietLink`                                                                                                     |
+| Pick one (few / form / addon / toolbar) | `Segmented` / `SingleChoice`, `Select` (`search`), `InputGroupSelect`, `FilterSelect`                                                                                                                          |
+| Pick many (few / form / toolbar)        | `MultiChoice` + `ChipToggle`, `MultiSelect`, `FilterMultiSelect`                                                                                                                                               |
+| Date / suggestions / caret / link       | `DateField`, `Combobox` (`container` inside `Drawer`), `CaretList`, `NoteLinkDialog`                                                                                                                           |
+| Toggle / switch / check / input / tabs  | `Toggle`, `Switch`, `Checkbox`, `FormField` + `Input`/`Textarea`, `Tabs`                                                                                                                                       |
+| Disclosure / list / card / labels       | `DisclosureButton`, `RailToggle`, `ShowAll`, `Row`, `ClickableCard` + `CoverButton`, `PageSection`, `SectionLabel`, `ListMessage`                                                                              |
+| Loading / stale / failed / crash        | `Loading` (`shape`), `BusyScope`/`BusyBar`/`BusySeam`/`BusyBadge`/`BusyDim`/`Busy`, `FailedNotice`, `OfflineNotice`, `CrashScreen`, `NotFoundScreen`                                                           |
+| Feedback & badges                       | `Button pending` + `ActionStatus`, `done()`/`handle()` toasts, `Notice` (`tone`: how an action went), `AlertCard` (`tone`: what stays wrong until fixed; `WarningCard` reads itself out), `Badge`, `MetaBadge` |
 
 ## Contracts & a11y
 

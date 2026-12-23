@@ -1,6 +1,6 @@
-import { AUTHORING_LANG } from "@/shared/authoring-errors";
 import { queryProblems } from "@/shared/query-problems";
-import { ToneIcon } from "@/web/components/shell/notice";
+import { AuthoringReasons } from "@/web/components/notes/component-error";
+import { AlertCard } from "@/web/components/shell/alert-card";
 import { useSettled } from "@/web/hooks/settled.hook";
 
 /** Long enough to finish a word: what is half typed (`#due<2026-`) isn't wrong yet. */
@@ -13,15 +13,12 @@ export function QueryProblems({ q }: { q: string }) {
   return (
     // Always there, since a screen reader only follows a region it already knows. Empty, it is out
     // of the flow, so it leaves no gap.
-    <output data-slot="pad-query-problems" className="flex flex-col gap-1 text-sm empty:sr-only">
-      {problems.map(({ position, message }) => (
-        <span key={`${position} ${message}`} className="flex items-start gap-1.5">
-          <ToneIcon tone="warning" />
-          <span lang={AUTHORING_LANG} className="min-w-0 wrap-anywhere">
-            {message}
-          </span>
-        </span>
-      ))}
+    <output data-slot="pad-query-problems" className="block empty:sr-only">
+      {problems.length > 0 && (
+        <AlertCard slot="pad-query-problem" tone="warning">
+          <AuthoringReasons reasons={problems.map(({ message }) => message)} />
+        </AlertCard>
+      )}
     </output>
   );
 }

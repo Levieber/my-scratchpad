@@ -1,6 +1,7 @@
 import type { PadTotalData } from "@/shared/components";
 import { type TotalsAnswer } from "@/shared/formula";
 import type { Worded } from "@/shared/i18n";
+import { Refused } from "@/web/components/notes/card-said";
 import { CARD_SURFACE } from "@/web/components/notes/card-surface";
 import { TotalsList } from "@/web/components/notes/totals-line";
 import { Loading } from "@/web/components/shell/loading";
@@ -9,7 +10,6 @@ import type { SharedNote } from "@/web/lib/api";
 import { locale, t } from "@/web/lib/lang";
 import { parseGroupLabel } from "@/web/lib/total-groups";
 import { cn } from "@/web/lib/utils";
-import { wholeId } from "@/web/lib/whole-id";
 
 const CARD = cn(CARD_SURFACE, "flex-col gap-1.5 text-left");
 
@@ -31,9 +31,7 @@ function CardBody({
         {heading}
       </span>
       {failed ? (
-        <span role="alert" className="text-caption text-destructive">
-          <span lang={failed.lang}>{wholeId(failed.text)}</span>
-        </span>
+        <Refused failed={failed} />
       ) : answer === null && query === null ? (
         // A shared page's figures come with the page: none here means none is on its way.
         <span className="text-2xl font-bold text-foreground">—</span>
