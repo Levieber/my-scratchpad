@@ -3,7 +3,10 @@ import { describe, expect, test } from "bun:test";
 import {
   DEV_PAGES,
   devRouteOf,
+  invitePath,
+  inviteTokenOf,
   isAppAddress,
+  LINK_PAGES,
   noteIdOf,
   notePath,
   pageOf,
@@ -36,33 +39,35 @@ describe("pageOf", () => {
   });
 });
 
-describe("shareTokenOf", () => {
+describe("the addresses of share and invite links", () => {
   const token = "Ab_-".repeat(10) + "xyz";
+  const at = (address: string) => new URL(address, "https://pad.example.com");
+  const shared = (inPath: boolean) => sharePath(token, { inPath });
 
-  test("reads the token of a shared note's address, and nothing else", () => {
-    expect(shareTokenOf(sharePath(token))).toBe(token);
-    expect(shareTokenOf(`${sharePath(token)}/`)).toBe(token);
-    for (const path of [
-      "/",
-      "/notes",
-      "/shared",
-      "/agents",
-      "/trash",
-      "/settings",
-      "/s/",
-      `/s/${token}/more`,
-      `/x/${token}`,
-    ])
-      expect([path, shareTokenOf(path)]).toEqual([path, null]);
+  test("a new link keeps its secret after #, out of what a browser sends", () => {
+    for (const path of [shared(false), invitePath(token)]) {
+      expect(at(path).hash).toBe(`#${token}`);
+      expect(at(path).pathname).not.toContain(token);
+    }
+  });
+
+  test("the secret is read from either form, and from nothing else", () => {
+    for (const path of [shared(false), shared(true), `${shared(true)}/`])
+      expect([path, shareTokenOf(at(path)), inviteTokenOf(at(path))]).toEqual([path, token, null]);
+    for (const path of [invitePath(token), `/invite/${token}`])
+      expect([path, inviteTokenOf(at(path)), shareTokenOf(at(path))]).toEqual([path, token, null]);
+    for (const path of ["/", "/notes", "/shared", "/settings", `/s/${token}/more`, `/x#${token}`])
+      expect([path, shareTokenOf(at(path))]).toEqual([path, null]);
   });
 
   test("a link cut short or mistyped is still a share page: the server says it leads nowhere", () => {
-    expect(shareTokenOf("/s/short")).toBe("short");
-    expect(shareTokenOf(sharePath(token.slice(0, -3)))).toBe(token.slice(0, -3));
+    expect(shareTokenOf(at("/s/short"))).toBe("short");
+    expect(shareTokenOf(at("/s#short"))).toBe("short");
+    expect(shareTokenOf(at("/s"))).toBe("");
   });
 
   test("a shared note's address is no page of the app", () => {
-    expect(pageOf(sharePath(token))).toBe("home");
+    expect(pageOf(at(shared(false)).pathname)).toBe("home");
   });
 });
 
@@ -114,13 +119,13 @@ describe("isAppAddress", () => {
       expect(isAppAddress(path)).toBe(true);
       expect(isAppAddress(`${path}/`)).toBe(true);
     }
-    expect(isAppAddress(sharePath("abc"))).toBe(true);
+    for (const path of LINK_PAGES) expect(isAppAddress(path)).toBe(true);
     expect(isAppAddress(notePath("abc"))).toBe(true);
     expect(isAppAddress(`${notePath("abc")}/`)).toBe(true);
   });
 
   test("is false for any other address", () => {
-    for (const path of ["/nope", "/notes/a/b", "/s", "/s/a/b", "/api/notes", "/_dev"])
+    for (const path of ["/nope", "/notes/a/b", "/s/a/b", "/api/notes", "/_dev"])
       expect(isAppAddress(path)).toBe(false);
   });
 });

@@ -162,6 +162,6 @@ function sharedPlaceholder(note: SharedNote, p: SharedPlaceholder): ReactNode {
   );
 }
 
-/** Component renderer for a shared note page (`/s/:token`): its placeholders, matched by `ref`. */
+/** Component renderer for a shared note page (`/s#<token>`): its placeholders, matched by `ref`. */
 export const renderSharedComponent = (note: SharedNote) => (block: RenderedBlock) =>
   block.status === "placeholder" ? sharedPlaceholder(note, block.placeholder) : null;

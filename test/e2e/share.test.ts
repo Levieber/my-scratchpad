@@ -142,10 +142,13 @@ describeE2E("share links", () => {
       title: "Lisbon",
       body: "# Lisbon\nCheck [[Packing list]] and [[Hotel booking|the hotel]].",
     });
-    await share(packing.id);
+    const packed = await share(packing.id);
     const { share: s } = await share(trip.id);
 
     const visitor = await (await app.context(390)).newPage();
+    // What a browser sends of an address stops at its `#`.
+    const asked: string[] = [];
+    visitor.on("request", (r) => asked.push(r.url().split("#")[0]!));
     await visitor.goto(s.path);
     await visitor.getByRole("heading", { name: "Lisbon" }).waitFor();
     expect(await visitor.getByRole("link", { name: "the hotel" }).count()).toBe(0);
@@ -155,6 +158,14 @@ describeE2E("share links", () => {
 
     await visitor.getByRole("link", { name: "Packing list" }).click();
     await visitor.getByText("Socks.").waitFor();
+    // Back is another secret on the same page, which the browser doesn't load by itself.
+    await visitor.goBack();
+    await visitor.getByRole("heading", { name: "Lisbon" }).waitFor();
+    await visitor.goForward();
+    await visitor.getByText("Socks.").waitFor();
+    expect(asked.some((url) => url.includes("/api/shared/note"))).toBe(true);
+    for (const { token } of [s, packed.share])
+      expect(asked.filter((url) => url.includes(token))).toEqual([]);
     // Everything on this page is shared: nothing to ask for.
     expect(await visitor.getByText("Ask whoever sent you this link").count()).toBe(0);
   }, 25_000);
@@ -165,6 +176,14 @@ describeE2E("share links", () => {
     await visitor.goto(s.path.slice(0, -5));
     await visitor.getByRole("heading", { name: "This link doesn't work" }).waitFor();
     expect(await visitor.getByRole("dialog").count()).toBe(0);
+  });
+
+  test("a link with its secret in the path still opens the note", async () => {
+    const note = await app.api.create({ title: "Handed out", body: "# Handed out" });
+    const { share: s } = await share(note.id);
+    const visitor = await (await app.context(390)).newPage();
+    await visitor.goto(`/s/${s.token}`);
+    await visitor.getByRole("heading", { name: "Handed out" }).waitFor();
   });
 
   test("a revoked link says it doesn't work", async () => {
@@ -204,7 +223,7 @@ describeE2E("share links", () => {
     await dialog.getByRole("button", { name: "Create link" }).click();
     const link = await eventually(async () => {
       const value = await dialog.getByRole("textbox", { name: "Link" }).inputValue();
-      expect(value).toMatch(/\/s\/[\w-]{43}$/);
+      expect(value).toMatch(/\/s#[\w-]{43}$/);
       return value;
     });
     await page.keyboard.press("Escape");

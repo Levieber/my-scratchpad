@@ -18,7 +18,7 @@ wide (≥ 721 px)                                phone (320 px)
 └────────────┴───────────────────────────────┘ └──────────────────────┘
 ```
 
-- **Widths (`Page width`)**: `wide` (full canvas beside the rail — Home, notes in every layout, editor, History, Agents, Shared, Trash, Settings), `list` (840 px compact lists), `reading` (960 px centred standalone `/s/:token`).
+- **Widths (`Page width`)**: `wide` (full canvas beside the rail — Home, notes in every layout, editor, History, Agents, Shared, Trash, Settings), `list` (840 px compact lists), `reading` (960 px centred standalone `/s#<token>`).
 - **One scroll column**: the page never scrolls; header and toolbar align with the body's `scrollbar-gutter-stable` scroll area. Only the rail's middle groups (Views, Pages) scroll (except `short:` landscape phones, where the nav scrolls as one).
 - **Consistent navigation**: `Home` is `/` (overview hub), All notes is `/notes`, open notes are `/notes/<id>` (keeping query params). Header `h1` sets the tab title and takes arrival focus. Below `wide`, secondary header actions fold into `⋮` (a lone Refresh stays an icon button).
 

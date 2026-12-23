@@ -308,7 +308,7 @@ describe("invites, rank checks, and role-scoped sessions", () => {
     });
     expect(createdRes.status).toBe(201);
     const created = (await createdRes.json()) as CreatedInvite;
-    expect(created.url).toContain(`/invite/${created.token}`);
+    expect(created.url).toEndWith(`/invite#${created.token}`);
     expect(created.role_id).toBe(MEMBER_ROLE_ID);
 
     const listed = await (await as(ownerCookie, "/api/invites")).json();

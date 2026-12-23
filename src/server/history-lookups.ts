@@ -37,7 +37,7 @@ export const resolveNote = (
     // `this` is the host's id alone: a note titled with that id's text is not it.
     const page = pageFor(name, "", byId, from === "this" ? [] : byTitle);
     if (!page.ok) return onlyShared ? null : { error: noTarget(from, page.reason) };
-    if (onlyShared && !(yield* store.tokensOf([{ id: page.id }])).has(page.id)) return null;
+    if (onlyShared && !(yield* store.linksOf([{ id: page.id }])).has(page.id)) return null;
     return { id: page.id };
   });
 

@@ -81,8 +81,8 @@ export const isAppAddress = (pathname: string) =>
   isOAuthPage(pathname) ||
   Object.values(PAGES).includes((pathname.replace(/\/+$/, "") || "/") as (typeof PAGES)[Page]) ||
   noteIdOf(pathname) !== null ||
-  shareTokenOf(pathname) !== null ||
-  inviteTokenOf(pathname) !== null;
+  shareTokenOf({ pathname, hash: "" }) !== null ||
+  inviteTokenOf({ pathname, hash: "" }) !== null;
 
 /**
  * The header a share or invite link's secret reaches the API in. Not the address, which a host's
@@ -90,29 +90,46 @@ export const isAppAddress = (pathname: string) =>
  */
 export const LINK_HEADER = "x-pad-link";
 
-/** An invite link's page, opened by someone without an account yet: standalone like a share page. */
-export const INVITE_PAGE = "/invite/:token";
+/** Where a page was opened: `location`, or what a test says. */
+type Address = { pathname: string; hash: string };
 
-export function inviteTokenOf(pathname: string): string | null {
-  return /^\/invite\/([^/]+)\/?$/.exec(pathname)?.[1] ?? null;
-}
+/** The secret after `#` on `page`, or in the path under it as older links have it; else null. */
+const secretIn = (page: string, { pathname, hash }: Address) => {
+  const path = pathname.replace(/\/+$/, "");
+  if (path === page) return hash.slice(1);
+  const rest = path.startsWith(`${page}/`) ? path.slice(page.length + 1) : "";
+  return rest && !rest.includes("/") ? rest : null;
+};
+
+/**
+ * An invite link's page, opened by someone without an account yet: standalone like a share page.
+ * The invite's secret follows `#`, which a browser sends to no server.
+ */
+export const INVITE_PAGE = "/invite";
+
+export const invitePath = (token: string) => `${INVITE_PAGE}#${token}`;
+
+export const inviteTokenOf = (address: Address) => secretIn(INVITE_PAGE, address);
 
 /**
  * A shared note's page, for anyone holding the link: not one of the app's pages, since it shows
- * no app (web/main.tsx). As Bun's routes write a parameter.
+ * no app (web/main.tsx). The link's secret follows `#`, which a browser sends to no server.
  */
-export const SHARE_PAGE = "/s/:token";
+export const SHARE_PAGE = "/s";
 
-export const sharePath = (token: string) => SHARE_PAGE.replace(":token", token);
+/** Both pages, and their addresses with the secret in the path, which older links have. */
+export const LINK_PAGES = [SHARE_PAGE, INVITE_PAGE].flatMap((page) => [page, `${page}/:token`]);
+
+/** `inPath`: as older links have it. */
+export const sharePath = (token: string, { inPath = false } = {}) =>
+  `${SHARE_PAGE}${inPath ? "/" : "#"}${token}`;
 
 /**
  * The token a share page's address carries, as written; null for any other address. Not checked
  * here: a link cut short or mistyped is still a share page, which the server answers with "nothing
  * shared here", rather than the app asking a visitor for a token they never had.
  */
-export function shareTokenOf(pathname: string): string | null {
-  return /^\/s\/([^/]+)\/?$/.exec(pathname)?.[1] ?? null;
-}
+export const shareTokenOf = (address: Address) => secretIn(SHARE_PAGE, address);
 
 /**
  * Dev-only workbench addresses (`/_dev/*`), served only outside production builds and never part

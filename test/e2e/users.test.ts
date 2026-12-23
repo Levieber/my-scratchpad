@@ -43,10 +43,13 @@ describeE2E("account and access", () => {
     const linkField = adminPage.getByRole("textbox", { name: "Invite link created" });
     await linkField.waitFor();
     const inviteUrl = await linkField.inputValue();
-    expect(inviteUrl).toContain("/invite/");
+    expect(inviteUrl).toContain("/invite#");
 
     const memberContext = await app.context();
     const memberPage = await memberContext.newPage();
+    const secret = new URL(inviteUrl).hash.slice(1);
+    const asked: string[] = [];
+    memberPage.on("request", (r) => asked.push(r.url().split("#")[0]!));
     await memberPage.goto(inviteUrl);
     await memberPage.getByRole("heading", { name: "Accept invite" }).waitFor();
     expect(await violations(memberPage)).toEqual([]);
@@ -56,6 +59,8 @@ describeE2E("account and access", () => {
     await memberPage.getByLabel("Password").fill("alice-long-password");
     await memberPage.getByRole("button", { name: "Create account" }).click();
     await memberPage.waitForURL((u) => u.pathname === "/");
+    expect(asked.some((url) => url.endsWith("/api/invites/accept"))).toBe(true);
+    expect(asked.filter((url) => url.includes(secret))).toEqual([]);
 
     const memberRail = await openRail(memberPage);
     await memberRail.getByRole("button", { name: "Expand Account & access menu" }).click();

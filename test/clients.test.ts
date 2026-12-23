@@ -94,7 +94,7 @@ function pwaEndpoints(): Set<string> {
 }
 
 const isRouteToken = (token: string) =>
-  token === "/" || /^\/(?:[a-z]+(?:\/[a-z]+)*|s\/<token>|invite\/<token>)$/.test(token);
+  token === "/" || /^\/(?:[a-z]+(?:\/[a-z]+)*|s#<token>|invite#<token>)$/.test(token);
 
 /** Checks `pad-view` block keys mentioned in `## Views` parse cleanly in v1 and TOML blocks. */
 const VIEW_BLOCK_SAMPLES: Record<string, { v1: string; toml: string }> = {
@@ -332,8 +332,8 @@ describe("docs/clients.md: API parity", () => {
         ]);
       for (const token of quoted(pwa!)) {
         if (!isRouteToken(token)) continue;
-        const sample = token.replace("<token>", "tok");
-        expect([heading, feature, token, isAppAddress(sample)]).toEqual([
+        const [sample] = token.replace("<token>", "tok").split("#");
+        expect([heading, feature, token, isAppAddress(sample!)]).toEqual([
           heading,
           feature,
           token,

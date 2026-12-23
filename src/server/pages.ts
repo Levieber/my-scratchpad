@@ -15,7 +15,7 @@ import { dirname, join } from "node:path";
 
 import type { Server } from "bun";
 
-import { DEV_PAGES, INVITE_PAGE, NOTE_PAGE, PAGES, SHARE_PAGE } from "@/shared/pages";
+import { DEV_PAGES, LINK_PAGES, NOTE_PAGE, PAGES } from "@/shared/pages";
 import { AUTH_META, type AuthHint } from "@/shared/sessions";
 import homepage from "@/web/index.html";
 
@@ -53,7 +53,7 @@ export const contentSecurityPolicy = (development: boolean) =>
 
 const HASHED = { "cache-control": "public, max-age=31536000, immutable" };
 
-// A shared note's page carries its token in its address: no link on it tells another site where
+// A shared note's page may carry its token in its address: no link on it tells another site where
 // it came from, and no search engine lists it, whoever posted the link where.
 const SHARED = { "referrer-policy": "no-referrer", "x-robots-tag": "noindex, nofollow" };
 
@@ -164,8 +164,7 @@ function builtRoutes(dir: string, html: string, csp: string, auth: Auth) {
       ),
       ...Object.fromEntries(Object.values(PAGES).map((path) => [path, page()])),
       [NOTE_PAGE]: page(),
-      [SHARE_PAGE]: page(SHARED),
-      [INVITE_PAGE]: page(SHARED),
+      ...Object.fromEntries(LINK_PAGES.map((path) => [path, page(SHARED)])),
     },
     missing: async () => notFound(page({}, missingBody)()),
   };
@@ -214,8 +213,7 @@ export function pagesOf(development: boolean, prebuilt: string | undefined, auth
       ...Object.fromEntries(Object.values(PAGES).map((path) => [path, page()])),
       [NOTE_PAGE]: page(),
       ...devRoutes,
-      [SHARE_PAGE]: page(SHARED),
-      [INVITE_PAGE]: page(SHARED),
+      ...Object.fromEntries(LINK_PAGES.map((path) => [path, page(SHARED)])),
     },
     missing: async (origin: string) =>
       notFound(await page({}, MISSING)(undefined, { url: new URL(origin) })),

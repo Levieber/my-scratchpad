@@ -9,7 +9,7 @@ import * as Effect from "effect/Effect";
 
 import { contentSecurityPolicy, pageRoutes } from "@/server/pages";
 import { buildPwaTo, PREBUILT } from "@/server/pwa-build";
-import { notePath, PAGES, sharePath } from "@/shared/pages";
+import { LINK_PAGES, notePath, PAGES } from "@/shared/pages";
 
 let server: TestServer;
 beforeAll(async () => {
@@ -129,13 +129,15 @@ describe("PWA pages", () => {
     }
   });
 
-  test("a shared note's address serves the app too, telling no other site or search engine of it", async () => {
+  test("a share or invite link's address serves the app too, telling no other site or search engine of it", async () => {
     const home = await (await get("/")).text();
-    const res = await get(sharePath("a".repeat(43)));
-    expect([res.status, await res.text()]).toEqual([200, home]);
-    expect(res.headers.get("content-security-policy")).toBe(contentSecurityPolicy(false));
-    expect(res.headers.get("referrer-policy")).toBe("no-referrer");
-    expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    for (const page of LINK_PAGES) {
+      const res = await get(page.replace(":token", "a".repeat(43)));
+      expect([page, res.status, await res.text()]).toEqual([page, 200, home]);
+      expect(res.headers.get("content-security-policy")).toBe(contentSecurityPolicy(false));
+      expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+      expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    }
     expect((await get("/")).headers.get("referrer-policy")).toBe("no-referrer");
     expect((await get("/")).headers.get("x-robots-tag")).toBeNull();
   });
@@ -282,7 +284,7 @@ describe("a prebuilt PWA", () => {
       // The page names hashed files; the page itself is what changes with a deploy.
       expect(res.headers.get("cache-control")).toBe("no-cache");
     }
-    const shared = await fetchPrebuilt(sharePath("a".repeat(43)));
+    const shared = await fetchPrebuilt("/s");
     expect([shared.status, await shared.text()]).toEqual([200, page]);
     expect(shared.headers.get("content-security-policy")).toBe(contentSecurityPolicy(false));
     expect(shared.headers.get("referrer-policy")).toBe("no-referrer");

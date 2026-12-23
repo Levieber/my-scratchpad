@@ -58,9 +58,13 @@ import { totalsFor } from "./totals";
 
 type Shares = UserStoreShape;
 
+/** A link keeps the form it was handed out in, so what is shown is what people hold. */
+const pathTo = ({ token, options }: Pick<ShareRow, "token" | "options">) =>
+  sharePath(token, { inPath: options.secret !== "hash" });
+
 /** A stored share with its note's address: on `origin`, the server's public one or the request's. */
-export const shareOf = (row: ShareRow, origin: string): Share => {
-  const path = sharePath(row.token);
+export const shareOf = ({ options, ...row }: ShareRow, origin: string): Share => {
+  const path = pathTo({ token: row.token, options });
   return { ...row, path, url: origin + path };
 };
 
@@ -375,8 +379,8 @@ export const linkedNotes = (store: Shares, id: string) =>
   });
 
 const candidates = (store: Shares, notes: readonly Note[]) =>
-  Effect.map(store.tokensOf(notes), (tokens) =>
-    notes.map((n) => ({ id: n.id, title: n.title, shared: tokens.has(n.id) })),
+  Effect.map(store.linksOf(notes), (links) =>
+    notes.map((n) => ({ id: n.id, title: n.title, shared: links.has(n.id) })),
   );
 
 /** `GET /api/notes/:id/share`: its link, if any, and what sharing its embeds and links would add. */
@@ -513,13 +517,13 @@ const sharedIn = (store: Shares, note: Note, timeZone: string) =>
     const resolved = new Map(
       own.flatMap((t) => (resolvedAll.has(t) ? [[t, resolvedAll.get(t)!]] : [])),
     );
-    const tokens = yield* store.tokensOf([
+    const shared = yield* store.linksOf([
       ...distinct(lists),
       ...[...resolvedAll.values()].map((id) => ({ id })),
     ]);
     const pathOf = (id: string) => {
-      const t = tokens.get(id);
-      return t ? sharePath(t) : undefined;
+      const link = shared.get(id);
+      return link && pathTo(link);
     };
     const hideUnshared = (body: string) =>
       withoutIds(body, (id) => resolvedAll.get(id) === id && !pathOf(id));
