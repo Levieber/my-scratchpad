@@ -65,16 +65,46 @@ function TaskBox(props: TaskProps) {
   );
 }
 
+/** Goes to the part of the note `href` (`#its-id`) names, looking in the note the link is in first. */
+function goToPart(from: HTMLElement, href: string) {
+  let part: HTMLElement | null = null;
+  for (let el = from.parentElement; el && !part; el = el.parentElement)
+    part = el.querySelector<HTMLElement>(`[id="${CSS.escape(href.slice(1))}"]`);
+  if (!part) return;
+  part.scrollIntoView({ block: "start" });
+  // The keyboard and a screen reader go on from there, as after following a link.
+  if (!part.matches("a, button")) part.tabIndex = -1;
+  part.focus({ preventScroll: true });
+}
+
+const LINK = "rounded-sm text-primary underline underline-offset-2 focus-ring";
+
+// A link within the note (a heading, a footnote) is a button: as an address it would take the place
+// of a share link's secret, which is after the `#` too.
+function PartLink({ href, children, ...props }: ComponentProps<"a"> & { href: string }) {
+  return (
+    <button
+      {...(props as ComponentProps<"button">)}
+      type="button"
+      // A footnote's number is one digit in a `sup`: a finger's size, without pushing the lines apart.
+      className={`${LINK} min-h-6 min-w-6 cursor-pointer in-[sup]:-my-2 in-[sup]:leading-none`}
+      onClick={(e) => goToPart(e.currentTarget, href)}
+    >
+      {children}
+    </button>
+  );
+}
+
 // Addresses in a note are the note's author's; they open outside the app and learn nothing of it.
 function Link({ href, children, ...props }: ComponentProps<"a">) {
+  if (href?.startsWith("#"))
+    return (
+      <PartLink {...props} href={href}>
+        {children}
+      </PartLink>
+    );
   return (
-    <a
-      {...props}
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="rounded-sm text-primary underline underline-offset-2 focus-ring"
-    >
+    <a {...props} href={href} target="_blank" rel="noopener noreferrer" className={LINK}>
       {children}
     </a>
   );
