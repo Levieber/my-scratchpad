@@ -3,6 +3,9 @@
 // agent wrote: whatever isn't on it is logged as `unknown`. test/clients.test.ts holds it to the
 // commands and tools there are.
 
+/** The id one request's log lines share, on it and on its response. */
+export const REQUEST_ID_HEADER = "x-request-id";
+
 /** The header naming the `pad` command or MCP tool a request is made for, never its arguments. */
 export const OPERATION_HEADER = "x-pad-operation";
 

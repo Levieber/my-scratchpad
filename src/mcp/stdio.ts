@@ -11,6 +11,7 @@ import { Client } from "@/client/client";
 import { ClientConfig, type SignIn } from "@/config/client";
 import { optional } from "@/config/env";
 import { authorMiddleware, modelMiddleware } from "@/mcp/author";
+import { operationMiddleware } from "@/mcp/calls";
 import { Handlers } from "@/mcp/handlers";
 import { Server } from "@/mcp/server";
 import { Notes } from "@/mcp/tools";
@@ -48,7 +49,7 @@ const stdinClosed = Effect.callback<void>((resume) => {
 export const serveStdio = (chosen?: SignIn) => {
   const config = ClientConfig.layerAt(chosen);
   const server = McpServer.toolkit(Notes).pipe(
-    Layer.provide([Handlers, Author, modelMiddleware]),
+    Layer.provide([Handlers, Author, modelMiddleware, operationMiddleware]),
     // Its own author is the fallback: Author sets each call's.
     Layer.provide([Client.layer("mcp", { author: "agent" }, config), Server]),
     Layer.provide([config, BunStdio.layer]),

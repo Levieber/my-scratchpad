@@ -42,6 +42,7 @@ import { readError } from "@/shared/errors";
 import type { NamedPages } from "@/shared/forms";
 import type { TotalsAnswer } from "@/shared/formula";
 import type { AGENT_CLIENTS } from "@/shared/oauth";
+import { OPERATION_HEADER, REQUEST_ID_HEADER } from "@/shared/operations";
 import type { PropertyUse } from "@/shared/properties";
 import type { Edit } from "@/shared/replace";
 import type { CreatedToken, CreateTokenInput, TokenSummary } from "@/shared/tokens";
@@ -137,7 +138,14 @@ export class ApiError extends Schema.TaggedError<ApiError>()("ApiError", {
   message: Schema.String,
   /** The API's stable error code (see shared/errors.ts), when the server sent one. */
   code: Schema.optional(Schema.String),
-}) {}
+  /** The id of the request the server refused, which finds it in the server's log. */
+  requestId: Schema.optional(Schema.String),
+}) {
+  /** The message with that id after it, for a person to pass on. */
+  get told() {
+    return this.requestId ? `${this.message} (request ${this.requestId})` : this.message;
+  }
+}
 
 // How long a request may take before the server counts as not answering: a network that drops
 // packets refuses nothing, and fetch would wait for good. An archive moves a whole scratchpad, and
@@ -176,6 +184,19 @@ export const CallerToken = Context.Reference<Option.Option<Redacted.Redacted>>(
   { defaultValue: () => Option.none() },
 );
 
+/** The command or tool one call is made for (shared/operations.ts), in place of the Client's own. */
+export const Operation = Context.Reference<string | undefined>("pad/Client/Operation", {
+  defaultValue: () => undefined,
+});
+
+/**
+ * The id one call's requests go under, in place of one each: the remote MCP server's tools use that
+ * of the request that called them, so the log ties them together.
+ */
+export const RequestId = Context.Reference<string | undefined>("pad/Client/RequestId", {
+  defaultValue: () => undefined,
+});
+
 function query(q: Record<string, string | number | boolean | readonly string[] | undefined>) {
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(q))
@@ -207,6 +228,7 @@ const make = Effect.fnUntraced(function* ({
   caller: program,
   client,
   model,
+  operation: usual,
   token,
   renew,
   signIn = "pad login <url>",
@@ -219,6 +241,8 @@ const make = Effect.fnUntraced(function* ({
   client?: OwnClient | undefined;
   /** The model its writes are by, unless a call says another. */
   model?: string | undefined;
+  /** What its requests are made for, unless a call says another. */
+  operation?: string | undefined;
   token: Option.Option<Redacted.Redacted>;
   /**
    * For a browser sign-in, whose access token lasts an hour: new tokens when the server refuses
@@ -266,11 +290,18 @@ const make = Effect.fnUntraced(function* ({
         ...(writer.caller && { "x-pad-caller": writer.caller }),
         ...(writtenBy && { "x-pad-model": writtenBy }),
       };
+      const operation = (yield* Operation) ?? usual;
+      const requestId = yield* RequestId;
+      const traced = {
+        ...(operation && { [OPERATION_HEADER]: operation }),
+        ...(requestId && { [REQUEST_ID_HEADER]: requestId }),
+      };
       const caller = yield* CallerToken;
       const send = (with_: Option.Option<Redacted.Redacted>) => {
         let request = HttpClientRequest.make(method)(url + path).pipe(
           HttpClientRequest.setHeaders(headers),
           HttpClientRequest.setHeaders(writes),
+          HttpClientRequest.setHeaders(traced),
         );
         if (Option.isSome(with_))
           request = HttpClientRequest.bearerToken(request, Redacted.value(with_.value));
@@ -301,7 +332,12 @@ const make = Effect.fnUntraced(function* ({
       const data: unknown = yield* res.json.pipe(Effect.orElseSucceed(() => ({})));
       if (res.status >= 400) {
         const { code, message } = readError(data);
-        return yield* new ApiError({ status: res.status, message: message ?? code ?? "", code });
+        return yield* new ApiError({
+          status: res.status,
+          message: message ?? code ?? "",
+          code,
+          requestId: res.headers[REQUEST_ID_HEADER],
+        });
       }
       return data as T;
     }).pipe(
@@ -500,7 +536,11 @@ export class Client extends Context.Service<Client, Effect.Success<ReturnType<ty
    */
   static readonly layer = (
     client: OwnClient,
-    { author, model }: { author: string; model?: string | undefined },
+    {
+      author,
+      model,
+      operation,
+    }: { author: string; model?: string | undefined; operation?: string | undefined },
     config = ClientConfig.layer,
   ) =>
     Layer.effect(
@@ -513,6 +553,7 @@ export class Client extends Context.Service<Client, Effect.Success<ReturnType<ty
           url,
           client,
           model,
+          operation,
           author: profile?.author ?? author,
           caller: profile?.caller,
           signIn: setup,

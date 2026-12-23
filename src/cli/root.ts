@@ -55,7 +55,9 @@ export const reported = <A, E, R>(effect: Effect.Effect<A, E | ApiError, R>) =>
     (e): e is ApiError => e instanceof ApiError,
     (e) =>
       Effect.flatMap(pad, ({ json: asJson }) =>
-        Console.error(asJson ? JSON.stringify({ error: e.message }) : `pad: ${e.message}`),
+        Console.error(
+          asJson ? JSON.stringify({ error: e.message, request_id: e.requestId }) : `pad: ${e.told}`,
+        ),
       ).pipe(Effect.andThen(Effect.sync(() => void (process.exitCode = 1)))),
     Effect.fail,
   );

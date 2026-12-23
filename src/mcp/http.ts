@@ -15,6 +15,7 @@ import { DEFAULT_OAUTH_REDIRECTS } from "@/config/oauth";
 import { MCP_PATH } from "@/shared/oauth";
 
 import { modelMiddleware } from "./author";
+import { callLogging, operationMiddleware } from "./calls";
 import { Handlers } from "./handlers";
 import { bearerOf, makeResource } from "./resource";
 import { serverOptions } from "./server";
@@ -56,7 +57,7 @@ export const mcpRoutes = ({
       : Effect.provideService(effect, CallerToken, Option.some(Redacted.make(token)));
   }).layer;
   const mcp = McpServer.toolkit(Notes).pipe(
-    Layer.provide([Handlers, callerToken, modelMiddleware]),
+    Layer.provide([Handlers, callerToken, modelMiddleware, operationMiddleware, callLogging]),
     // No token of its own: every call names the connector's.
     Layer.provide(Client.layerWith({ url: apiUrl, author: "agent", client: "mcp" })),
     Layer.provide(

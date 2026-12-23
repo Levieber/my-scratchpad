@@ -10,6 +10,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import { ERROR_MESSAGES } from "@/shared/errors";
 import { MCP_PATH } from "@/shared/oauth";
+import { REQUEST_ID_HEADER } from "@/shared/operations";
 import type { Scope } from "@/shared/scopes";
 
 /**
@@ -80,10 +81,14 @@ export const makeResource = ({
     );
 
   /** Whether the API knows the token; undefined when it can't say (unreachable, failing). */
-  const live = (token: string) =>
+  const live = (token: string, requestId = "") =>
     Effect.tryPromise(async () => {
       const res = await fetch(`${apiUrl}/api/oauth/grant`, {
-        headers: { authorization: `Bearer ${token}` },
+        headers: {
+          authorization: `Bearer ${token}`,
+          "x-pad-client": "mcp",
+          [REQUEST_ID_HEADER]: requestId,
+        },
         signal: AbortSignal.timeout(10_000),
       });
       // Nothing here reads the body, and an unread one holds the connection.
@@ -122,7 +127,7 @@ export const makeResource = ({
       const req = yield* HttpServerRequest.HttpServerRequest;
       const token = bearerOf(req.headers["authorization"]);
       if (!token) return unauthorized(false);
-      const known = yield* live(token);
+      const known = yield* live(token, req.headers[REQUEST_ID_HEADER]);
       if (known === undefined)
         return HttpServerResponse.jsonUnsafe(
           { error: "unavailable", message: ERROR_MESSAGES.unavailable },
