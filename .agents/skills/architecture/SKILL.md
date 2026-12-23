@@ -20,7 +20,7 @@ Enforced by `test/architecture.test.ts`; rationale in `docs/architecture.md`; Ef
 1. **Domain:** Schema + shared logic in `src/shared/domain.ts` (or server).
 2. **Storage:** queries under `src/server/storage/` (wired in `store.ts`); `Schema.TaggedError` for domain failures; `sql.withTransaction` for check-then-write; `deleted_at IS NULL` (`ALIVE`) and `owner_id` on every query/cache/ETag/backup. Append migrations to `MIGRATIONS` (no `IF NOT EXISTS`, never edit shipped, safe defaults for all accounts — load [risky-change](../risky-change/SKILL.md)).
 3. **Route:** `resource(path, scope, handlers)` in its area's module (`src/server/note-routes.ts`, …; `src/server/routes.ts` assembles them) with narrowest `<resource>:<action>:<modifier>` (`SCOPES` in `src/shared/scopes.ts`, `docs/http.md`). Errors from `src/shared/errors.ts` + `rule` from `src/shared/rules.ts` (translated in `src/shared/i18n/`) when `message` adds detail; map storage errors in `resource.ts`/`http.ts`; list secret params in `redactedParams`.
-4. **Docs & tests:** `src/server/docs/openapi.ts` (+ `llms.ts` if agent-facing) and `test/server/` tests.
+4. **Docs & tests:** `src/server/docs/openapi.ts` (`objectOf` with the domain schema; search filters in `src/shared/search-filters.ts`; + `llms.ts` if agent-facing) and `test/server/` tests.
 5. **Clients:** `src/client/client.ts` → `cli/`, `mcp/`, `web/`, and connected apps (`integrations/apps/`, e.g. Raycast, calling the API with `src/shared/` + `src/client/oauth.ts` per `docs/clients.md#apps`); deliberate omissions go in `docs/clients.md` (`test/clients.test.ts`).
 6. **Revert:** new activity actions need an inverse in `src/server/storage/revert.ts`.
 

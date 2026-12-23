@@ -7,7 +7,7 @@ import { ROOT } from "@test/support";
 import { Glob } from "bun";
 
 import { openapi } from "@/server/docs/openapi";
-import { GROUP_BY_SHAPES, HighlightRuleOption, KnownViewOptions } from "@/shared/domain";
+import { GROUP_BY_SHAPES } from "@/shared/domain";
 
 const DOC_GLOBS = ["AGENTS.md", "README.md", "docs/*.md", ".agents/skills/**/*.md"];
 const REPO_PATH_PREFIX =
@@ -136,18 +136,6 @@ describe("OpenAPI matches live server /api routes", () => {
 
 describe("OpenAPI matches the view options the server checks", () => {
   const { options } = openapi.components.schemas.View.properties;
-
-  test("every option is described, and nothing else", () => {
-    expect(Object.keys(options.properties).toSorted()).toEqual(
-      Object.keys(KnownViewOptions.fields).toSorted(),
-    );
-  });
-
-  test("every field of a highlight rule is described, and nothing else", () => {
-    expect(Object.keys(options.properties.highlight.items.properties).toSorted()).toEqual(
-      Object.keys(HighlightRuleOption.fields).toSorted(),
-    );
-  });
 
   test("every shape of groupBy is described with its fields", () => {
     const described = options.properties.groupBy.oneOf.map((shape) => [

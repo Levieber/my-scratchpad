@@ -3,15 +3,21 @@
 import * as Tool from "effect/ai/Tool";
 import * as Toolkit from "effect/ai/Toolkit";
 import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
 
 import { ApiError } from "@/client/client";
 import { NoteId } from "@/shared/domain";
 import { LAYOUT_KEYS, TABLE_COLUMNS } from "@/shared/layouts";
 import { MAX_PINS } from "@/shared/pins";
+import { NOTE_FILTERS, WRITER_FILTERS } from "@/shared/search-filters";
 import { TRASH_DAYS } from "@/shared/trash";
 
 const described = <S extends Schema.Top>(schema: S, description: string) =>
   schema.annotate({ description });
+
+/** Shared filters as a tool takes them: each may be left out. */
+const optional = <Filters extends Schema.Struct.Fields>(filters: Filters) =>
+  Schema.Struct(filters).mapFields(Struct.map(Schema.optional)).fields;
 
 const tags = Schema.optional(
   described(
@@ -59,12 +65,9 @@ const change = <const Name extends string, Fields extends Schema.Struct.Fields>(
     ),
   });
 
-const tz = Schema.optional(
-  described(
-    Schema.String,
-    "The IANA time zone relative dates (`today`, `7d`, `this-week`) are read in; UTC without one",
-  ),
-);
+const noteFilters = optional(NOTE_FILTERS);
+const { tz } = noteFilters;
+const writerFilters = optional(WRITER_FILTERS);
 
 // A saved view's `options.formulas`, passed on so the numbers are the view's, and the values they read.
 const formulaParam = described(
@@ -76,40 +79,19 @@ const inputParam = described(
   "Values the formulas read, `name=value` (`usd_brl=5.40`, `limit=usd 10`, `due=2026-12-31`), as a note's `pad-input` blocks hold them",
 );
 
-/** Where a write came from, as a search and the activity log filter by it. */
-const originFilters = {
-  client: Schema.optional(
-    described(
-      Schema.String,
-      "Only what was written through this client: pwa, pad, mcp, or a connected app's name",
-    ),
-  ),
-  caller: Schema.optional(
-    described(Schema.String, "Only what was written by this program, such as claude-code"),
-  ),
-  model: Schema.optional(
-    described(Schema.String, "Only what this model wrote, such as claude-opus-5-5"),
-  ),
-};
-
-/** What narrows a search besides its words: scratchpad_search's and scratchpad_count's. */
+/**
+ * What narrows a search besides its words: scratchpad_search's and scratchpad_count's. `space` and
+ * `records` say what the other tools call things.
+ */
 const searchFilters = {
   tags: Schema.optional(described(Schema.Array(Schema.String), "Notes must carry all of these")),
-  author: Schema.optional(
-    described(Schema.String, "human, agent (anyone who isn't the human), or an author's name"),
-  ),
-  ...originFilters,
-  parent: Schema.optional(
-    described(Schema.String, "Only the notes under this page's id; none for those at the top"),
-  ),
+  ...writerFilters,
+  ...noteFilters,
   space: Schema.optional(
     described(
       Schema.String,
       "Only the notes in this Space (its note's id, as scratchpad_spaces lists them); none for those in no Space",
     ),
-  ),
-  pages: Schema.optional(
-    described(Schema.Boolean, "true: only the pages, notes with a note under them"),
   ),
   records: Schema.optional(
     described(
@@ -117,7 +99,6 @@ const searchFilters = {
       "true: include the entry notes under a kind:records page, which a plain list leaves out (a search with a query, tag or author, or a page's own notes, finds them anyway)",
     ),
   ),
-  tz,
 };
 
 const Search = tool(
@@ -356,10 +337,7 @@ const Activity = tool(
   "scratchpad_activity",
   "List writes to the scratchpad (notes, views, shares, pins), newest first: who changed what, through what (`client`, `caller`, `model`, when known), when, and whether the user has reviewed it. They come as sessions: one author's writes from one client, caller and model with no gap over 30 minutes. `limit` and `offset` count writes, so the last session may go on past them.",
   {
-    author: Schema.optional(
-      described(Schema.String, "human, agent (anyone who isn't the human), or an author's name"),
-    ),
-    ...originFilters,
+    ...writerFilters,
     since: Schema.optional(
       described(Schema.String, "ISO date-time; entries at or after this time"),
     ),

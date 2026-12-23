@@ -45,6 +45,7 @@ import type { AGENT_CLIENTS } from "@/shared/oauth";
 import { OPERATION_HEADER, REQUEST_ID_HEADER, withRequestId } from "@/shared/operations";
 import type { PropertyUse } from "@/shared/properties";
 import type { Edit } from "@/shared/replace";
+import type { FilterValues, NOTE_FILTERS, WRITER_FILTERS } from "@/shared/search-filters";
 import type { CreatedToken, CreateTokenInput, TokenSummary } from "@/shared/tokens";
 import type { Trash } from "@/shared/trash";
 import { ifMatchHeader } from "@/shared/versions";
@@ -52,30 +53,12 @@ import { ifMatchHeader } from "@/shared/versions";
 import { renewSignIn } from "./oauth-file";
 
 /** `GET /api/notes` parameters. `q` may carry `author:x` and `#tag` operators. */
-export type ListParams = {
+export type ListParams = FilterValues<typeof WRITER_FILTERS & typeof NOTE_FILTERS> & {
   q?: string | undefined;
-  /** `human`, `agent` (anyone else), or an author's name. */
-  author?: string | undefined;
-  /** Only the notes created through this client (`pwa`, `pad`, `mcp`, …). */
-  client?: string | undefined;
-  /** Only the notes created by this program (`claude-code`, …). */
-  caller?: string | undefined;
-  /** Only the notes this model created (`claude-opus-5-5`, …). */
-  model?: string | undefined;
   /** Notes must carry every one of these. */
   tag?: readonly string[] | undefined;
-  /** Only the notes under this page; `none` for those at the top. */
-  parent?: string | undefined;
-  /** Only the notes in this Space (by its note's id); `none` for those in none. */
-  space?: string | undefined;
-  /** Only the pages: notes with a note under them. */
-  pages?: boolean | undefined;
-  /** Include the notes under a `kind:records` page in an everyday list, which leaves them out. */
-  records?: boolean | undefined;
   /** By a property (`due`, or `-due` for descending; `abs(amount)` by magnitude); the latest updated first without one. */
   sort?: string | undefined;
-  /** The IANA time zone `q`'s relative dates are read in; UTC without one. */
-  tz?: string | undefined;
   /** Per-note formulas, each `name = expression`; the notes answer with their `computed` values. */
   formula?: readonly string[] | undefined;
   /** The values formulas read, each `name=value`. */
@@ -114,13 +97,7 @@ export type HistoryParams = {
 };
 
 /** `GET /api/activity` parameters. */
-export type ActivityParams = {
-  /** `human`, `agent` (anyone else), or an author's name. */
-  author?: string | undefined;
-  /** Only the writes made through this client, by this program, or by this model. */
-  client?: string | undefined;
-  caller?: string | undefined;
-  model?: string | undefined;
+export type ActivityParams = FilterValues<typeof WRITER_FILTERS> & {
   /** ISO date-time; entries at or after this time. */
   since?: string | undefined;
   /** Only entries for this note or view id. */
