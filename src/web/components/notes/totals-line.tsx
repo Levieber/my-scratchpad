@@ -38,7 +38,7 @@ export function OverallTotals({
   if (failed)
     return (
       <p role="alert" className={cn("text-caption text-destructive", className)}>
-        {t.groups.totalsFailed(failed)}
+        <span lang={failed.lang}>{failed.text}</span>
       </p>
     );
   if (overall.length === 0) return null;

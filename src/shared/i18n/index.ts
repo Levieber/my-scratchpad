@@ -2,7 +2,7 @@
 import type { ImportFailure } from "@/shared/archive";
 import { isErrorCode } from "@/shared/errors";
 import { IMPORT_PARTS } from "@/shared/import-parts";
-import { isRuleName, wordRule } from "@/shared/rules";
+import { isUserRule, type Ruled, sayRule } from "@/shared/rules";
 
 import { type Dictionary, en } from "./en";
 import { ptBR } from "./pt-BR";
@@ -12,9 +12,17 @@ export { type Dictionary, en, ptBR };
 
 export const DICTIONARIES: Record<Lang, Dictionary> = { en, "pt-BR": ptBR };
 
+/** A text and the language it is in, for the element that shows it. */
+export type Worded = { text: string; lang: Lang };
+
+/** A refusal in `t`'s language, when a person can cause it; else its English. */
+export const wordRule = (t: Dictionary, { rule, params, message }: Ruled) =>
+  isUserRule(rule) ? sayRule(t.rules, rule, params) : message;
+
 /**
- * An error of the API in `t`'s language: the rule it names, else its code's words. The server's
- * English is never added to a translation. A code this build doesn't know keeps its message.
+ * An error of the API in one language, never a translation with English after it. In `t`'s: the
+ * rule a person can break, else the words of the code. A formula's stays whole in English, as
+ * anything written by hand (shared/authoring-errors.ts), and so does a code this build doesn't know.
  */
 export const wordError = (
   t: Dictionary,
@@ -23,27 +31,26 @@ export const wordError = (
     message: string;
     rule?: string | undefined;
     params?: readonly string[] | undefined;
-    within?: readonly string[] | undefined;
   },
 ) => {
-  const { code, rule, message, ...named } = e;
-  if (t.lang === "en") return message;
-  if (isRuleName(rule)) return wordRule(t.rules, { ...named, rule });
+  const { code, rule, message, params } = e;
+  if (t.lang === "en" || code === "invalidFormula") return message;
+  if (isUserRule(rule)) return sayRule(t.rules, rule, params);
   return isErrorCode(code) ? t.errors[code] : message;
 };
 
 /**
- * A line of an import's `failed` in `t`'s language: the item from `part` and `position` or `id`,
- * the reason as `wordError` words it. An older server says neither, and a newer one may name a part
- * this build doesn't know: their words stay.
+ * A line of an import's `failed`: in `t`'s language when a person can cause it, the item from
+ * `part` and `position` or `id`. Else the file was written by hand, or by a server this build
+ * doesn't know: the line stays whole in English, which names the field.
  */
 export const wordImportFailure = (
   t: Dictionary,
   f: Pick<ImportFailure, "item" | "message"> & Partial<ImportFailure>,
-) => {
-  const { part, error } = f;
-  if (t.lang === "en" || !part || !IMPORT_PARTS.includes(part) || !error)
-    return `${f.item}: ${f.message}`;
+): Worded => {
+  const { part, rule } = f;
+  if (t.lang === "en" || !part || !IMPORT_PARTS.includes(part) || !isUserRule(rule))
+    return { text: `${f.item}: ${f.message}`, lang: "en" };
   const item = t.web.transfer.failedItem(part, f.id ?? f.position);
-  return `${item}: ${wordError(t, { ...f, code: error })}`;
+  return { text: `${item}: ${sayRule(t.rules, rule, f.params)}`, lang: t.lang };
 };

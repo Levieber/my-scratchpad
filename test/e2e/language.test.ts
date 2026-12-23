@@ -44,9 +44,11 @@ describeE2E("language", () => {
     await page.locator('input[type="file"]').setInputFiles({
       name: "notes.json",
       mimeType: "application/json",
-      buffer: Buffer.from(JSON.stringify([{ id: "x", body: "bad id" }])),
+      buffer: Buffer.from(JSON.stringify([{ body: "" }, { id: "x", body: "bad id" }])),
     });
-    await page.getByText("nota 1: id precisa ter").waitFor();
+    await page.getByText("nota 1: precisa de um corpo ou um título").waitFor();
+    // An id no export of the app has: the file was written by hand, so the line is all in English.
+    await page.locator("li[lang=en]", { hasText: "note 2: id must be" }).waitFor();
   });
 
   test("words a refused file in it, the reason too", async () => {
@@ -59,7 +61,7 @@ describeE2E("language", () => {
     await page.getByRole("alert").filter({ hasText: "Este arquivo é da versão 99" }).waitFor();
   });
 
-  test("words a form's wrong answers and a formula that can't be worked out in it", async () => {
+  test("words a form's wrong answers in it, and what was written by hand whole in English", async () => {
     await app.api.create({ title: "Gasto", body: "x", tags: ["gasto", "valor:brl-10"] });
     const { id } = await app.api.create({
       title: "Formulário",
@@ -79,6 +81,11 @@ describeE2E("language", () => {
         'current = "sum(valor)"',
         'target = "usd 5"',
         "```",
+        "",
+        "```pad-view",
+        'query = "x"',
+        "limit = 0",
+        "```",
       ].join("\n"),
     });
     const page = await openPtBr(app, `/notes/${id}`);
@@ -91,10 +98,15 @@ describeE2E("language", () => {
     await form.getByRole("textbox").fill("10");
     await form.getByRole("button").first().click();
     await form.getByText("Nenhuma nota tem o título “Página que não existe”").waitFor();
-    await page
-      .getByText(/Dividir dinheiro exige a mesma moeda/)
-      .first()
-      .waitFor();
+    // One voice for each: the element says its language, and nothing of the other is in it.
+    const failed = page.locator("[data-slot=pad-progress] [lang=en]");
+    expect(await failed.textContent()).toMatch(
+      /^The totals can't be calculated: .*one and the same/,
+    );
+    const callout = page.locator("[data-slot=pad-component-error] [lang=en]");
+    expect(await callout.textContent()).toBe(
+      'pad-view block couldn\'t be parsed: Invalid "limit": expected a positive integer (1–50).',
+    );
   }, 30_000);
 
   test("words the server's refusal in it", async () => {

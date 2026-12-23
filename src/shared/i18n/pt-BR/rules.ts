@@ -1,107 +1,29 @@
 import { MAX_PINS } from "@/shared/pins";
-import { LEGACY_KINDS, REFERENCE_TAG } from "@/shared/reference";
-import { oneOf, type RULES } from "@/shared/rules";
+import type { USER_RULES } from "@/shared/rules";
 import { PASSWORD_MAX, PASSWORD_MIN, USERNAME_MAX, USERNAME_MIN } from "@/shared/users";
 
-import { formulaRules } from "./formula-rules";
-
-export const rules: typeof RULES = {
-  id: () => "id precisa ter de 8 a 64 letras, dígitos, '-' ou '_'",
-  title: () => "title precisa ser um texto",
-  body: () => "body precisa ser um texto",
-  tags: () => "tags precisa ser uma lista de textos",
-  author: () => "author precisa ser um texto",
-  created_at: () => "created_at precisa ser uma data",
-  updated_at: () => "updated_at precisa ser uma data",
-  revisions: () =>
-    "revisions precisa ser uma lista de {title, body, tags, kind, author, updated_at}",
-  parent_id: () => "parent_id precisa ser o id de uma nota ou null",
-  deleted_at: () => "deleted_at precisa ser uma data ou null",
-  layout: () => "layout precisa ser um texto ou null",
-  options: () => "options precisa ser um objeto",
-  pinned_at: () => "pinned_at precisa ser uma data",
-  action: () => "action precisa ser uma ação de atividade conhecida",
-  target: () => "target precisa ser um texto",
-  detail: () =>
-    "detail precisa ser null ou um objeto {revision_index, previous_parent_id, previous, via}",
-  reviewed_at: () => "reviewed_at precisa ser uma data ou null",
-  notAnObject: () => "era esperado um objeto JSON",
-  notANote: () => "não é um objeto de nota",
-  notAnActivity: () => "não é um objeto de atividade",
-  kind: () => `kind precisa ser um destes: ${LEGACY_KINDS.join(", ")}`,
+export const rules: typeof USER_RULES = {
   noteEmpty: () => "precisa de um corpo ou um título",
-  viewId: () => "id precisa ser um texto",
-  viewNameQuery: () => "name e query precisam ser textos não vazios",
-  pinNoteId: () => "note_id precisa ser um texto",
   noteMissing: () => "nenhuma nota tem este id",
   pinsFull: () => `o limite de ${MAX_PINS} notas fixadas foi atingido`,
   parentSelf: () => "Uma nota não pode ficar dentro dela mesma",
   parentMissing: (id) => `Nenhuma nota tem o id ${id}`,
   parentLoop: () => "Essa página já está dentro desta nota",
-  noteList: () => "notes precisa ser uma lista",
-  viewList: () => "views precisa ser uma lista",
-  pinList: () => "pins precisa ser uma lista",
-  activityList: () => "activity precisa ser uma lista",
   notArchive: () => "Era esperado um arquivo feito por `pad export`: uma exportação ou uma lista.",
   wrongFormat: (format) =>
     `Não é um arquivo ${format}: o campo format está faltando ou está errado.`,
-  badVersion: () => "A versão do arquivo precisa ser um número inteiro.",
   newerVersion: (version, newest) =>
     `Este arquivo é da versão ${version}; este servidor lê até a versão ${newest}. Atualize o servidor, ou exporte de novo de um que escreva uma versão que ele leia.`,
   tooLarge: (bytes) => `A importação é maior do que este servidor aceita (${bytes} bytes)`,
-  credentialsType: () => "username e password precisam ser textos",
   credentialsRequired: () => "Informe usuário e senha",
-  setupTokenType: () => "setup_token precisa ser um texto",
   usernameFormat: () =>
     `O usuário precisa ter de ${USERNAME_MIN} a ${USERNAME_MAX} caracteres (letras, números, pontos, sublinhados ou hifens)`,
   passwordLength: () => `A senha precisa ter de ${PASSWORD_MIN} a ${PASSWORD_MAX} caracteres`,
-  notText: (field) => `${field} precisa ser um texto`,
-  emptyText: (field) => `${field} precisa ser um texto não vazio`,
-  notBoolean: (field) => `${field} precisa ser um booleano`,
-  notObject: (field) => `${field} precisa ser um objeto`,
-  notTrueOrFalse: (field) => `${field} precisa ser true ou false`,
-  notRevisionId: (field) => `${field} precisa ser o id de uma revisão`,
-  notDateTime: (field) => `${field} precisa ser uma data e hora ISO`,
-  contentType: (type, ...accepted) =>
-    `Content-Type "${type}" não suportado; envie ${oneOf(accepted, "ou")}`,
-  objectOrNothing: () => "envie um objeto, ou nada",
-  kindRetired: () =>
-    `kind precisa ser um destes: ${LEGACY_KINDS.join(", ")} (ou nenhum: foi aposentado; use a tag #${REFERENCE_TAG})`,
-  templateOnEdit: () => "template e now só valem ao criar uma nota",
-  templateNow: () => "now precisa ser uma data e hora ISO",
-  noEdits: () => "edits precisa ser uma lista não vazia",
-  editMissing: (index) => `edits[${index}]: o texto antigo não está na nota`,
-  editRepeated: (index, count) => `edits[${index}]: o texto antigo aparece ${count} vezes na nota`,
-  entryIds: () => "ids precisa ser uma lista não vazia de ids de atividade",
   nameRequired: () => "Informe name",
-  timeZone: () => "tz precisa ser o nome IANA de um fuso horário",
-  parentParam: () => "parent precisa ser o id de uma nota, ou none",
-  spaceParam: () => "space precisa ser o id da nota de um Espaço, ou none",
-  sortParam: () => "sort precisa ser o nome de uma propriedade, com - antes para ordem decrescente",
-  groupParam: () => "group precisa ser um prefixo terminado em :, ou month:<propriedade>",
-  inputParam: () => "input precisa ser nome=valor",
-  fromOrSince: () => "Envie from ou since, não os dois",
-  propertyParam: (field) => `${field} precisa ser o nome de uma propriedade, sem ":"`,
-  historyOrder: () => "order precisa ser desc ou asc",
-  historyLimit: () => "limit precisa ser um número inteiro positivo",
-  historyDay: (field) => `${field} precisa ser AAAA-MM-DD ou um período como this-year`,
-  viewObject: () => "Era esperado um objeto",
-  viewLayout: (layouts) =>
-    `layout precisa ser um destes: ${layouts}, ou null para o do dispositivo`,
   templateAmbiguous: (title, ...ids) =>
     `Mais de um modelo tem o título "${title}": use o id do que você quer (${ids.join(", ")})`,
   recurringInto: (into) =>
     `into: "${into}" não nomeia nenhuma página ativa: corrija ou remova, e tente de novo`,
-  crossSite: () => "Recusado: a requisição veio de outro site",
-  scopeLacking: (scope) => `Esta credencial não tem a permissão ${scope}`,
-  noSession: () => "Esta requisição não traz nenhuma sessão",
-  tokenScopes: () => "scopes precisa ser uma lista não vazia de permissões válidas e não públicas",
-  tokenScopeNotHeld: (scope) =>
-    `Não é possível conceder a permissão ${scope}: sua credencial ou função não a tem`,
-  tokenExpiry: () => "expires_in precisa ser 1h, 1d, 30d ou never",
-  tokenOutlives: () => "Um token não pode durar mais do que a credencial que o cria",
-  tokenAuthor: () => "author precisa ser 'human' ou 'token'",
-  roleUnknown: () => "Nenhuma função tem este role_id",
   roleOfRemoved: () => "Não é possível remover alguém com função igual ou acima da sua",
   roleOfInvited: () => "Não é possível convidar alguém para uma função igual ou acima da sua",
   roleOfInvite: () => "Não é possível revogar um convite para uma função igual ou acima da sua",
@@ -109,17 +31,11 @@ export const rules: typeof RULES = {
   appRedirect: () => "O app pediu para voltar a um endereço que não registrou",
   appRedirectUntrusted: (uri) =>
     `${uri} ainda não é confiável na sua conta: adicione em Conta e acesso › Apps conectados, ou configure PAD_OAUTH_REDIRECTS`,
-  appFlow: () => "Só o fluxo de código de autorização é aceito",
-  appPkce: () => "É preciso usar PKCE com code_challenge_method S256",
-  appScopes: (scopes) => `O app pediu permissões que não pode ter: ${scopes}`,
   appRole: () => "Sua função não tem nenhuma das permissões pedidas",
-  redirectEmpty: () => "redirect_uri precisa ser um endereço não vazio",
   redirectNotAbsolute: (uri) => `${uri} não é um endereço absoluto`,
   redirectFragment: (uri) => `${uri} tem um fragmento (#)`,
   redirectPlainHttp: (uri) => `${uri} usa http: fora desta máquina (use https:)`,
   redirectScheme: (uri, scheme) => `${uri} usa ${scheme}, que nenhum app recebe`,
-  viewOptions: (...names) => `Opções da visualização com o formato errado: ${names.join(", ")}`,
-  formUnknownField: () => "O formulário não tem esse campo",
   formRequired: () => "Obrigatório",
   formNumber: () => "Digite um número, como 42.5",
   formCurrency: () => "Escreva a moeda também, como brl-42.50",
@@ -130,5 +46,4 @@ export const rules: typeof RULES = {
   formPageAmbiguous: (title) => `Várias notas têm o título “${title}”: use o id dela em into`,
   noteAmbiguous: (title) => `Várias notas têm o título “${title}”: use o id dela`,
   noteUntitled: (title) => `Nenhuma nota tem o título “${title}”`,
-  ...formulaRules,
 };

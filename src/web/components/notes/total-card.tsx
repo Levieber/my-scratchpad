@@ -1,5 +1,6 @@
 import type { PadTotalData } from "@/shared/components";
 import { type TotalsAnswer } from "@/shared/formula";
+import type { Worded } from "@/shared/i18n";
 import { CARD_SURFACE } from "@/web/components/notes/card-surface";
 import { TotalsList } from "@/web/components/notes/totals-line";
 import { Loading } from "@/web/components/shell/loading";
@@ -21,7 +22,7 @@ function CardBody({
   /** The search it counts over; a visitor isn't shown it. */
   query: string | null;
   answer: TotalsAnswer | null;
-  failed?: string | null;
+  failed?: Worded | null;
 }) {
   return (
     <>
@@ -30,7 +31,7 @@ function CardBody({
       </span>
       {failed ? (
         <span role="alert" className="text-caption text-destructive">
-          {t.groups.totalsFailed(failed)}
+          <span lang={failed.lang}>{failed.text}</span>
         </span>
       ) : answer === null && query === null ? (
         // A shared page's figures come with the page: none here means none is on its way.

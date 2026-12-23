@@ -466,24 +466,6 @@ export const web = {
   },
   components: {
     errorRegion: (name: string) => `${name} parse error`,
-    parseHeader: (name: string, line: number | undefined) =>
-      line
-        ? `${name} block couldn't be parsed (line ${line}):`
-        : `${name} block couldn't be parsed:`,
-    unquotedHash:
-      'In TOML, # starts a comment — quote values containing # (for example, query = "#todo").',
-    syntaxError: (detail: string) => `Syntax error: ${detail}`,
-    missingField: (field: string, item: number | undefined) =>
-      item ? `Item ${item} is missing "${field}".` : `Missing required field "${field}".`,
-    missingOneOf: (a: string, b: string, item: number | undefined) =>
-      item ? `Item ${item} needs "${a}" or "${b}".` : `Needs "${a}" or "${b}".`,
-    invalidField: (field: string, expected: string, item: number | undefined) =>
-      item
-        ? `Item ${item} has an invalid "${field}": expected ${expected}.`
-        : `Invalid "${field}": expected ${expected}.`,
-    emptyItems: "Needs at least one [[items]] entry.",
-    nestedRow: (item: number) => `Item ${item}: pad-row can't nest another pad-row.`,
-    unknownItemType: (item: number, type: string) => `Item ${item}: unknown component "${type}".`,
     statRegion: (label: string) => `Stat: ${label}`,
     totalRegion: (label: string) => `Total: ${label}`,
     progressRegion: (label: string) => `Goal: ${label}`,
@@ -913,8 +895,6 @@ export const web = {
     formulasNoteOnly: (names: string, many: number) =>
       `${names} ${many === 1 ? "is" : "are"} not a property: a note's input gives ${many === 1 ? "it its" : "them their"} value, so it is empty here and in any list outside that note.`,
     inputsRegion: "Values of this note",
-    invalidTotal: (line: number, message: string, at: number) =>
-      `Line ${line}, character ${at}: ${message}`,
     title: "Properties",
     none: "No properties yet.",
     remove: (name: string) => `Remove ${name}`,

@@ -2,8 +2,8 @@ import { useState } from "react";
 
 import type { PadFormData } from "@/shared/components";
 import { defaultAnswers, type FormField as Question, type FormIssue } from "@/shared/forms";
+import { wordRule } from "@/shared/i18n";
 import { currencyCodes } from "@/shared/properties";
-import { wordRule } from "@/shared/rules";
 import { CARD_SURFACE } from "@/web/components/notes/card-surface";
 import { Button } from "@/web/components/shell/button";
 import { DateField } from "@/web/components/shell/date-field";
@@ -135,7 +135,7 @@ export function FormCard({
   const [failed, setFailed] = useState<string | null>(null);
   const issueOf = (name: string) => {
     const issue = issues.find((i) => i.field === name);
-    return issue && wordRule(dictionary.rules, issue);
+    return issue && wordRule(dictionary, issue);
   };
 
   const submit = async () => {

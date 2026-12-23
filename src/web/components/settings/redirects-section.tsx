@@ -1,7 +1,7 @@
 import { useState } from "react";
 
+import { wordRule } from "@/shared/i18n";
 import { redirectProblem } from "@/shared/oauth";
-import { wordRule } from "@/shared/rules";
 import { SettingsSection } from "@/web/components/settings/settings-section";
 import { Button } from "@/web/components/shell/button";
 import { FormField } from "@/web/components/shell/form-field";
@@ -30,7 +30,7 @@ export function RedirectsSection() {
     }
     const problem = redirectProblem(uri);
     if (problem !== undefined) {
-      setError(wordRule(dictionary.rules, problem));
+      setError(wordRule(dictionary, problem));
       return;
     }
     setError("");

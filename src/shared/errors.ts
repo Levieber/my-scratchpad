@@ -87,12 +87,9 @@ export function readError(data: unknown): Said & { code?: string; message?: stri
   const code = "error" in data && typeof data.error === "string" ? data.error : undefined;
   const message = "message" in data && typeof data.message === "string" ? data.message : undefined;
   const rule = "rule" in data && typeof data.rule === "string" ? data.rule : undefined;
-  const list = (key: "params" | "within") => {
-    const value: unknown = Reflect.get(data, key);
-    return Array.isArray(value) && value.length > 0 && { [key]: value.map(String) };
-  };
+  const params = "params" in data && Array.isArray(data.params) ? data.params.map(String) : [];
   return {
-    ...(isRuleName(rule) && { rule, ...list("params"), ...list("within") }),
+    ...(isRuleName(rule) && { rule, ...(params.length > 0 && { params }) }),
     ...(code !== undefined && { code }),
     ...(message !== undefined && { message }),
   };

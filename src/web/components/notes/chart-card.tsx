@@ -6,7 +6,6 @@ import { ChartCard } from "@/web/components/notes/chart-view";
 import { usePropertyHistory } from "@/web/hooks/property-history.hook";
 import { useTotalCard } from "@/web/hooks/totals.hook";
 import type { SharedNote } from "@/web/lib/api";
-import { t } from "@/web/lib/lang";
 import { propertyLabel } from "@/web/lib/view-properties";
 
 type Of<S extends PadChartData["source"]> = Extract<PadChartData, { source: S }>;
@@ -19,7 +18,13 @@ function TotalsChart({ chart, nested }: { chart: Of<"totals">; nested: boolean }
       kind={chart.kind}
       axis="groups"
       data={data ? chartOfTotals(data) : null}
-      said={failed && <Failed>{t.groups.totalsFailed(failed)}</Failed>}
+      said={
+        failed && (
+          <Failed>
+            <span lang={failed.lang}>{failed.text}</span>
+          </Failed>
+        )
+      }
       nested={nested}
     />
   );

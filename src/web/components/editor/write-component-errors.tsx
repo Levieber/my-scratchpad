@@ -1,8 +1,8 @@
 import { AlertTriangleIcon, ChevronDownIcon, CornerDownRightIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { AUTHORING_LANG, blockError } from "@/shared/authoring-errors";
 import { type BodyComponentError, componentErrorsInBody } from "@/shared/components";
-import { describeComponentError } from "@/web/components/notes/component-error";
 import { Button } from "@/web/components/shell/button";
 import { DisclosureButton } from "@/web/components/shell/disclosure-button";
 import { bodyRef } from "@/web/hooks/focus";
@@ -16,6 +16,15 @@ function jumpToLine(entry: BodyComponentError) {
   el.setSelectionRange(entry.start, entry.end);
   const lineHeight = Number.parseFloat(getComputedStyle(el).lineHeight) || 24;
   el.scrollTop = Math.max(0, (entry.line - 1) * lineHeight - el.clientHeight / 3);
+}
+
+function BlockError({ entry: { name, error, line } }: { entry: BodyComponentError }) {
+  const { heading, reason } = blockError(name, error, line);
+  return (
+    <p lang={AUTHORING_LANG} className="min-w-0">
+      <strong className="font-semibold">{heading}</strong> <span>{reason}</span>
+    </p>
+  );
 }
 
 /** Collapsible live component-error tray at the bottom of Write mode with jump-to-line actions. */
@@ -53,12 +62,7 @@ export function WriteComponentErrors({ value }: { value: string }) {
               data-slot="pad-component-error"
               className="flex flex-col gap-1.5 px-5 py-2 text-xs text-destructive max-wide:px-3"
             >
-              <p className="min-w-0">
-                <strong className="font-semibold">
-                  {t.components.parseHeader(entry.name, entry.line)}
-                </strong>{" "}
-                <span>{describeComponentError(entry.error)}</span>
-              </p>
+              <BlockError entry={entry} />
               <div className="flex flex-wrap items-center gap-2">
                 {entry.lineText && (
                   <code className="max-w-full truncate rounded-sm bg-card px-1.5 py-0.5 font-mono text-xs text-foreground">

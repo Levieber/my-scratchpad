@@ -1,5 +1,6 @@
 import { formulaOf, type PadProgressData, PROGRESS_TOTALS } from "@/shared/components";
 import { formatResult, type FormulaResult, type TotalsAnswer } from "@/shared/formula";
+import type { Worded } from "@/shared/i18n";
 import { CARD_SURFACE } from "@/web/components/notes/card-surface";
 import { useProgress } from "@/web/hooks/totals.hook";
 import type { SharedNote } from "@/web/lib/api";
@@ -40,7 +41,7 @@ function GoalCard({
   detail: string | null;
   /** The answer to `progressLines`: the current value, the target and their percentage. */
   answer: TotalsAnswer | null;
-  failed?: string | null;
+  failed?: Worded | null;
   nested: boolean;
 }) {
   const view = answer && readAnswer(answer);
@@ -68,7 +69,7 @@ function GoalCard({
       </div>
       {failed ? (
         <span role="alert" className="text-caption text-destructive">
-          {t.groups.totalsFailed(failed)}
+          <span lang={failed.lang}>{failed.text}</span>
         </span>
       ) : (
         <progress
