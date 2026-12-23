@@ -51,8 +51,10 @@ let askedAt = -AGAIN_MS;
  */
 export function readAnswered(query: Query) {
   forgetRead(query);
-  if (failed.size === 0 || retrying.get() || Date.now() - askedAt < AGAIN_MS) return;
-  askedAt = Date.now();
+  // Not the device's clock: set back, it would stop the retries until it caught up.
+  const now = performance.now();
+  if (failed.size === 0 || retrying.get() || now - askedAt < AGAIN_MS) return;
+  askedAt = now;
   void retryReads();
 }
 

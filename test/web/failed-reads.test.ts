@@ -1,8 +1,9 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { QueryCache, QueryClient, QueryObserver, skipToken } from "@tanstack/react-query";
+import { freshHour } from "@test/web/fresh-hour";
 
 globalThis.location ??= { origin: "http://pad.test" } as Location;
 
@@ -261,6 +262,41 @@ describe("failedReads classification", () => {
     } finally {
       unwatch();
       client.clear();
+    }
+  });
+});
+
+describe("readAnswered", () => {
+  test("asks again for what failed every 15 seconds, though the device's clock was set back", async () => {
+    const start = freshHour();
+    setSystemTime(start);
+    const steady = spyOn(performance, "now").mockReturnValue(start.getTime());
+    const client = new QueryClient();
+    const refetch = spyOn(client, "refetchQueries").mockResolvedValue();
+    const unwatch = watchReads(client);
+    const read = (name: string) =>
+      client.getQueryCache().build<unknown, unknown>(client, { queryKey: [name] });
+    const broken = read("broken");
+    const answered = async () => {
+      readAnswered(read("answered"));
+      // The retry under way ends before the next answer.
+      await Bun.sleep(0);
+    };
+    try {
+      readFailed(broken, new ApiError(500, "internal", "Boom"));
+      await answered();
+      await answered();
+      expect(refetch).toHaveBeenCalledTimes(1);
+
+      setSystemTime(new Date(start.getTime() - 3_600_000));
+      steady.mockReturnValue(start.getTime() + 15_000);
+      await answered();
+      expect(refetch).toHaveBeenCalledTimes(2);
+    } finally {
+      forgetRead(broken);
+      unwatch();
+      steady.mockRestore();
+      setSystemTime();
     }
   });
 });
