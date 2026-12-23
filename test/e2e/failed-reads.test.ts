@@ -5,7 +5,7 @@ import { expect } from "bun:test";
 import { failedNotice as notice, signIn, signInScreen } from "@test/e2e/steps";
 import { describeE2E, eventually, failing, test, useApp } from "@test/e2e/support";
 import { TEST_OWNER } from "@test/support";
-import type { Page } from "playwright-core";
+import type { Page, Route } from "playwright-core";
 
 const TOKEN = "correct-horse-battery-staple";
 
@@ -168,6 +168,35 @@ describeE2E("failed reads", () => {
     const devices = page.getByRole("region", { name: "Signed-in devices" });
     await devices.getByText("Authentication disabled").waitFor();
     await devices.getByText(/without authentication enabled/).waitFor();
+  });
+
+  test("a proxy's page in place of an answer keeps the edit and says the server is unavailable", async () => {
+    const note = await app.api.create({ title: "Behind a proxy", body: "before" });
+    const context = await app.context(1280);
+    const page = await context.newPage();
+    await page.goto(`/notes/${note.id}`);
+    await page.getByRole("tab", { name: "Write" }).click();
+    const body = page.getByRole("textbox", { name: /body/i });
+    const down = (route: Route) =>
+      route.request().method() === "PATCH"
+        ? route.fulfill({
+            status: 502,
+            contentType: "text/html",
+            body: "<html><h1>Bad gateway</h1></html>",
+          })
+        : route.fallback();
+    await context.route("**/api/notes/**", down);
+    await body.fill("written while it was down");
+    await page
+      .getByRole("status")
+      .filter({ hasText: "not saved: The server isn’t available right now." })
+      .waitFor({ timeout: 15_000 });
+    await context.unroute("**/api/notes/**", down);
+    await page.reload();
+    await eventually(
+      async () => expect((await app.api.get(note.id)).body).toBe("written while it was down"),
+      15_000,
+    );
   });
 });
 

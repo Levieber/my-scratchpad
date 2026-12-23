@@ -12,7 +12,7 @@ import { listedNote } from "@/web/hooks/notes.hook";
 import { useOnServer, usePending } from "@/web/hooks/pending.hook";
 import {
   api,
-  ApiError,
+  isRefusal,
   type Note,
   type ResolvedLink,
   Unauthorized,
@@ -118,7 +118,7 @@ const titleOf = (id: string) =>
   api.get(id).then(
     (note) => note.title,
     (e: unknown) => {
-      if (e instanceof ApiError && e.status === 404) return null;
+      if (isRefusal(e) && e.status === 404) return null;
       throw e;
     },
   );
@@ -177,7 +177,7 @@ async function noteWithId(target: string): Promise<string | null> {
     return (await api.get(target)).id;
   } catch (e) {
     if (e instanceof Unauthorized) throw e;
-    if (e instanceof ApiError) return null;
+    if (isRefusal(e)) return null;
     // Offline: a note this device has read.
     return cachedNote(target)?.id ?? null;
   }

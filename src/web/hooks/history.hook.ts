@@ -1,7 +1,7 @@
 import { queryOptions, skipToken, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { api, type FullRevision, Offline, TimedOut, type Revision } from "@/web/lib/api";
+import { api, explain, type FullRevision, Offline, type Revision } from "@/web/lib/api";
 import { t } from "@/web/lib/lang";
 import { keys, queryClient } from "@/web/lib/queries";
 
@@ -64,11 +64,4 @@ export function useRestore(
 }
 
 /** Why history isn't shown, for the person. */
-export const historyError = (e: unknown) =>
-  e instanceof Offline
-    ? t.history.offline
-    : e instanceof TimedOut
-      ? t.shell.timedOut
-      : e instanceof Error
-        ? e.message
-        : String(e);
+export const historyError = (e: unknown) => (e instanceof Offline ? t.history.offline : explain(e));

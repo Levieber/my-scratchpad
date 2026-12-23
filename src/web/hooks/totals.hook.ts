@@ -13,7 +13,7 @@ import { sortOfOption, sortText } from "@/shared/sorting";
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { useNoteInputs } from "@/web/components/notes/note-inputs";
 import { useSearch } from "@/web/hooks/search.hook";
-import { api } from "@/web/lib/api";
+import { api, explain } from "@/web/lib/api";
 import { readGroupBy } from "@/web/lib/board";
 import { computingOf, hostFor } from "@/web/lib/computing";
 import { keys, POLL_MS } from "@/web/lib/queries";
@@ -59,7 +59,7 @@ export function useViewTotals(grouped: boolean) {
     overall: answer?.totals ?? [],
     /** A group's totals, by its key (`""` for the notes in none). */
     of: (key: string) => answer?.groups.find((g) => (g.key ?? "") === key)?.totals ?? [],
-    failed: error instanceof Error ? error.message : null,
+    failed: error ? explain(error) : null,
   };
 }
 
@@ -82,7 +82,7 @@ function useCardTotals(
     queryFn: () => api.totals(query, null, lines, group, zone, computing),
     refetchInterval: POLL_MS,
   });
-  return { data, failed: error instanceof Error ? error.message : null };
+  return { data, failed: error ? explain(error) : null };
 }
 
 /** What a live `pad-total` card shows: its formula over its search, from the server. */

@@ -1,7 +1,8 @@
 // How a request fails, apart from the client that makes it (api.ts re-exports these).
+import { type ErrorCode, readError } from "@/shared/errors";
 import { wordError } from "@/shared/i18n";
-import type { Said } from "@/shared/rules";
-import { dictionary } from "@/web/lib/lang";
+import type { RuleName, Said } from "@/shared/rules";
+import { dictionary, t } from "@/web/lib/lang";
 
 export class Unauthorized extends Error {}
 
@@ -15,7 +16,25 @@ export class Offline extends Error {}
  */
 export class TimedOut extends Error {}
 
+/** What a proxy in front of the server refuses by itself, as the code the API has for it. */
+const PROXY_CODES: Readonly<Record<number, ErrorCode>> = {
+  413: "payloadTooLarge",
+  429: "tooManyRequests",
+};
+
+/**
+ * A refusal without a code isn't the API's: a proxy answered for it, with a page or words of its
+ * own that say nothing to the person, so only the status is read.
+ */
+const wordStatus = (status: number) => {
+  const code = PROXY_CODES[status];
+  if (code) return dictionary.errors[code];
+  return status >= 500 ? t.shell.serverDown : t.shell.notDone;
+};
+
 export class ApiError extends Error {
+  readonly rule: RuleName | undefined;
+
   constructor(
     public status: number,
     /** The API's stable error code (shared/errors.ts). */
@@ -23,11 +42,42 @@ export class ApiError extends Error {
     message: string,
     said: Said = {},
   ) {
-    super(wordError(dictionary, { code, message, ...said })); // the code stays
+    super(
+      code === undefined ? wordStatus(status) : wordError(dictionary, { code, message, ...said }),
+    );
+    this.rule = said.rule;
   }
 }
 
+/** The JSON of `res`, or the `ApiError` it amounts to. */
+export async function answerOf(res: Response): Promise<unknown> {
+  const data: unknown = await res.json().catch(() => undefined);
+  if (res.ok && data !== undefined) return data;
+  // A success that can't be read isn't the server's either (a proxy's or a captive network's
+  // page): a bad gateway, whatever status it came with.
+  if (res.ok) throw new ApiError(502, undefined, "");
+  const { code, message, ...said } = readError(data);
+  throw new ApiError(res.status, code, message ?? code ?? "", said);
+}
+
+/**
+ * Any failure in the person's words. An error of the browser's (a `TypeError`, a
+ * `DOMException`) speaks English and to programmers, so its message is never shown.
+ */
+export const explain = (e: unknown) => {
+  if (e instanceof ApiError) return e.message;
+  if (e instanceof TimedOut) return t.shell.timedOut;
+  return e instanceof Offline ? t.shell.signInOffline : t.shell.notDone;
+};
+
 export const isApiError = (e: unknown, code: string) => e instanceof ApiError && e.code === code;
+
+/**
+ * Whether the server itself turned the request down. A proxy's `403` or `404` carries no code and
+ * says nothing of the note or the page asked for, so nothing may be concluded from it.
+ */
+export const isRefusal = (e: unknown): e is ApiError =>
+  e instanceof ApiError && e.code !== undefined && e.status < 500;
 
 /**
  * A poll's read of a note, answered with `gone` once the note is deleted elsewhere: there is

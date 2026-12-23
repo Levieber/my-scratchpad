@@ -4,7 +4,7 @@ import { toast } from "sonner";
 
 import { listedNote } from "@/web/hooks/notes.hook";
 import { useParentTitles } from "@/web/hooks/pages.hook";
-import { api, ApiError, type Note, Offline, type Share, unlessGone } from "@/web/lib/api";
+import { api, isRefusal, type Note, Offline, type Share, unlessGone } from "@/web/lib/api";
 import { done, handle, thenRead } from "@/web/lib/failures";
 import { t } from "@/web/lib/lang";
 import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
@@ -135,11 +135,11 @@ export function useSharedNote(token: string) {
   const { data, error } = useQuery({
     queryKey: keys.shared(token),
     queryFn: () => sharedNote(token),
-    retry: (failures, e) => !(e instanceof ApiError) && failures < 2,
+    retry: (failures, e) => !isRefusal(e) && failures < 2,
   });
   const problem = !error
     ? null
-    : error instanceof ApiError
+    : isRefusal(error)
       ? "gone"
       : error instanceof Offline
         ? "offline"

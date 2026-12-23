@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import type { PadHistoryData } from "@/shared/components";
 import { namedPage } from "@/web/hooks/form.hook";
-import { api, ApiError, type PropertyChange } from "@/web/lib/api";
+import { api, explain, isRefusal, type PropertyChange } from "@/web/lib/api";
 import { t } from "@/web/lib/lang";
 import { keys, POLL_MS } from "@/web/lib/queries";
 import { timeZone } from "@/web/lib/time-zone";
@@ -29,8 +29,7 @@ async function read(block: PadHistoryData, host: string): Promise<FoundHistory> 
     return { rows };
   } catch (error) {
     // The note holding the block isn't on the server yet: it has no history there.
-    if (block.from === "this" && error instanceof ApiError && error.status === 404)
-      return { rows: [] };
+    if (block.from === "this" && isRefusal(error) && error.status === 404) return { rows: [] };
     throw error;
   }
 }
@@ -47,8 +46,8 @@ export function usePropertyHistory(block: PadHistoryData, host: string) {
     ? unnamed === "ambiguous"
       ? t.components.historyAmbiguous(block.from)
       : t.components.historyNoNote(block.from)
-    : error instanceof Error
-      ? t.components.historyFailed(error.message)
+    : error
+      ? t.components.historyFailed(explain(error))
       : null;
   return { found: data, problem };
 }

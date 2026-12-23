@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 
-import { ApiError, api, type Session } from "@/web/lib/api";
+import { isRefusal, api, type Session } from "@/web/lib/api";
 import { authHint } from "@/web/lib/auth-hint";
 import { nameOf } from "@/web/lib/device";
 import { handle, thenRead } from "@/web/lib/failures";
@@ -40,7 +40,7 @@ export function useSessions() {
     ),
   });
   // A refusal of the request (a 4xx) is toasted, not a failure to tell: nothing is on its way.
-  const refused = error instanceof ApiError && error.status < 500;
+  const refused = isRefusal(error);
   return {
     sessions: data ?? [],
     /** Whether there is a list to wait for: not yet read, offline or failed (the screen says which), but not refused. */

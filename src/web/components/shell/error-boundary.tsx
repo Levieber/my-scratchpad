@@ -1,6 +1,7 @@
 import { Component, type ReactNode } from "react";
 
 import { CrashScreen } from "@/web/components/shell/crash-screen";
+import { logError } from "@/web/lib/error-log";
 import { keepTyped } from "@/web/lib/session";
 
 /**
@@ -17,11 +18,12 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { crashed:
     return { crashed: true };
   }
 
-  override componentDidCatch() {
+  override componentDidCatch(error: unknown) {
+    logError(error, "render", true);
     try {
       keepTyped();
     } catch (e) {
-      console.error(e);
+      logError(e, "keepTyped", false);
     }
   }
 

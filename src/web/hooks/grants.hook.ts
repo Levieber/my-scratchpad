@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import type { ConnectedApp } from "@/shared/oauth";
-import { ApiError, api } from "@/web/lib/api";
+import { isRefusal, api } from "@/web/lib/api";
 import { authHint } from "@/web/lib/auth-hint";
 import { handle, thenRead } from "@/web/lib/failures";
 import { t } from "@/web/lib/lang";
@@ -30,7 +30,7 @@ export function useGrants() {
     ),
   });
   // A refusal of the request (a 4xx) is toasted, not a failure to tell: nothing is on its way.
-  const refused = error instanceof ApiError && error.status < 500;
+  const refused = isRefusal(error);
   return {
     apps: data ?? [],
     loading: data === undefined && !open && !refused,

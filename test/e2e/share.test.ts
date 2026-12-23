@@ -176,6 +176,16 @@ describeE2E("share links", () => {
     await visitor.getByRole("heading", { name: "This link doesn't work" }).waitFor();
   });
 
+  test("a proxy answering for the server doesn't tell a visitor the link is gone", async () => {
+    const visitor = await (await app.context(390)).newPage();
+    await visitor.route("**/api/shared/**", (route) =>
+      route.fulfill({ status: 502, contentType: "text/html", body: "<h1>Bad gateway</h1>" }),
+    );
+    await visitor.goto("/s/any-link");
+    await visitor.getByText("Can't load this note").waitFor();
+    expect(await visitor.getByText("This link doesn't work").count()).toBe(0);
+  });
+
   test("the owner shares from the note's menu, sees the mark, and revokes on /shared", async () => {
     const parent = await app.api.create({ title: "Share space", body: "# Share space" });
     await app.api.create({

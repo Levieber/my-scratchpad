@@ -1,7 +1,9 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 
 import { fakeServer, fields, memoryStorage, serverNote } from "@test/web/fake-server";
 
+import { ApiError } from "@/web/lib/api-error";
+import { t } from "@/web/lib/lang";
 import { baseOf, type Fields, fieldsOf, Outbox } from "@/web/lib/outbox";
 import { mergeFields, type Outcome, Syncer } from "@/web/lib/sync";
 
@@ -413,4 +415,44 @@ describe("mergeFields", () => {
     expect(result.conflict).toBe(true);
     expect(result.fields.body).toContain(">>>>>>> saved elsewhere (maria)");
   });
+});
+
+test("a save the browser itself broke says so in the app's words, and stays to be sent", async () => {
+  const { server, outbox } = setup();
+  const log = spyOn(console, "error").mockImplementation(() => {});
+  const create = () => Promise.reject(new TypeError("Failed to fetch"));
+  outbox.save("n1", fields({ body: "typed" }), null);
+  const result = await new Syncer(outbox, { ...server.remote, create }).run();
+  expect(result).toEqual({ status: "error", message: t.shell.notDone });
+  expect(outbox.get("n1")).toMatchObject({ fields: { body: "typed" } });
+  log.mockRestore();
+});
+
+test("a proxy's 403 or 404 neither moves a new note to the top nor copies a deleted one", async () => {
+  const { server, outbox } = setup();
+  const log = spyOn(console, "error").mockImplementation(() => {});
+  const page = await server.remote.create({ id: "the-page", body: "page" });
+  outbox.save("n1", { ...fields({ body: "typed" }), parent_id: page.id }, null);
+  let asked = 0;
+  const create = () => {
+    asked++;
+    return Promise.reject(new ApiError(403, undefined, ""));
+  };
+  const blocked = await new Syncer(outbox, { ...server.remote, create }).run();
+  expect(blocked.status).toBe("error");
+  expect(asked).toBe(1);
+  expect(outbox.get("n1")).toMatchObject({ fields: { parent_id: page.id } });
+  outbox.delete("n1");
+  await new Syncer(outbox, server.remote).run();
+
+  const note = await server.remote.create({ id: "gone-note", body: "v1" });
+  outbox.save("gone-note", fields({ body: "v2" }), baseOf(note));
+  await server.remote.delete("gone-note");
+  const before = server.notes.size;
+  const restore = () => Promise.reject(new ApiError(404, undefined, ""));
+  const kept = await new Syncer(outbox, { ...server.remote, restore }).run();
+  expect(kept.status).toBe("error");
+  expect(server.notes.size).toBe(before);
+  expect(outbox.get("gone-note")).toMatchObject({ fields: { body: "v2" } });
+  log.mockRestore();
 });

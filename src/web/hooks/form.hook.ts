@@ -2,6 +2,7 @@ import { type FormIssue, formEntry, pageFor, type PadFormData } from "@/shared/f
 import { newId } from "@/shared/ids";
 import { dayIn } from "@/shared/properties";
 import { api } from "@/web/lib/api";
+import { refusal } from "@/web/lib/failures";
 import { session } from "@/web/lib/session";
 import { outbox } from "@/web/lib/storage";
 import { timeZone } from "@/web/lib/time-zone";
@@ -17,13 +18,6 @@ export async function namedPage(name: string, host: string) {
   if (name === "this") return pageFor(name, host, null, []);
   const { byId, byTitle } = await api.pagesNamed(name);
   return pageFor(name, host, byId, byTitle);
-}
-
-/** The page entries go under: the form's note, or the one `into` names. */
-async function pageOf(form: PadFormData, host: string): Promise<string> {
-  const page = await namedPage(form.into, host);
-  if (!page.ok) throw new Error(page.message);
-  return page.id;
 }
 
 export type FormSubmitted =
@@ -43,12 +37,14 @@ export async function submitForm(
   const made = formEntry(form, answers, formToday());
   if (!made.ok) return { ok: false, issues: made.errors };
   try {
-    const parent = await pageOf(form, host);
+    // The page entries go under: the form's note, or the one `into` names.
+    const page = await namedPage(form.into, host);
+    if (!page.ok) return { ok: false, failed: page.message };
     const id = newId();
-    outbox.save(id, { ...made.entry, parent_id: parent }, null);
+    outbox.save(id, { ...made.entry, parent_id: page.id }, null);
     void session.sync();
     return { ok: true, id };
   } catch (e) {
-    return { ok: false, failed: e instanceof Error ? e.message : String(e) };
+    return { ok: false, failed: refusal(e) };
   }
 }

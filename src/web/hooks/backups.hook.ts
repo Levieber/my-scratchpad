@@ -2,9 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import type { BackupRunResult } from "@/shared/backups";
-import { api } from "@/web/lib/api";
+import { api, explain } from "@/web/lib/api";
 import { refusal } from "@/web/lib/failures";
-import { t } from "@/web/lib/lang";
 
 const BACKUPS_KEY = ["backups"] as const;
 
@@ -30,16 +29,13 @@ export function useBackups(enabled: boolean) {
       setLastRun(result);
       void client.invalidateQueries({ queryKey: BACKUPS_KEY });
     },
-    onError: (e) => {
-      const msg = refusal(e);
-      setRunError(msg || t.shell.notDone);
-    },
+    onError: (e) => setRunError(refusal(e)),
   });
 
   return {
     data: query.data,
     loading: query.isLoading,
-    error: query.error ? refusal(query.error) : null,
+    error: query.error ? explain(query.error) : null,
     triggering: trigger.isPending,
     lastRun,
     runError,

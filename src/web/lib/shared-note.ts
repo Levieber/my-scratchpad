@@ -1,10 +1,9 @@
 // A shared note as its page reads and shows it: where each link leads, whether anything is left out, and
 // its embedded views' notes as the layouts take them.
 import type { SharedListedNote, SharedNote } from "@/shared/domain";
-import { readError } from "@/shared/errors";
 import { noteLinks } from "@/shared/links";
 import type { Listed } from "@/web/hooks/listed.hook";
-import { ApiError, Offline, params } from "@/web/lib/api";
+import { answerOf, Offline, params } from "@/web/lib/api";
 import { timeZone } from "@/web/lib/time-zone";
 
 /**
@@ -20,12 +19,7 @@ export async function sharedNote(shareToken: string): Promise<SharedNote> {
   } catch {
     throw new Offline();
   }
-  const data: unknown = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const { code, message } = readError(data);
-    throw new ApiError(res.status, code, message ?? code ?? res.statusText);
-  }
-  return data as SharedNote;
+  return (await answerOf(res)) as SharedNote;
 }
 
 /** The page each `[[target]]` leads to; a target that isn't here leads nowhere. */
