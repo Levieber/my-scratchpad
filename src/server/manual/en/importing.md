@@ -1,5 +1,5 @@
 ---
-title: Guide: bringing in your data
+title: Bringing in your data
 summary: Turn data from any app, file or service into notes, and bring in more later without repeating any.
 ---
 

@@ -118,6 +118,10 @@ describeE2E("contrast", () => {
       await page.getByText(`Deleted ${scheme}`).waitFor();
       await check("trash");
 
+      await page.goto("/docs/pad-stat");
+      await page.getByRole("heading", { name: "Fields" }).waitFor();
+      await check("docs");
+
       await page.goto("/settings");
       await page.getByRole("heading", { name: "About" }).waitFor();
       await check("settings");

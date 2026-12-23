@@ -14,7 +14,7 @@ import { useEditor } from "@/web/hooks/editor.hook";
 import { usePage, useRouterState } from "@/web/hooks/route.hook";
 import { useShortcuts } from "@/web/hooks/shortcuts.hook";
 
-// Most visits never open Settings, Agents, Shared or Trash: chunks of their own, loaded when opened,
+// Most visits never open Settings, Agents, Shared, Trash or Docs: chunks of their own, loaded when opened,
 // wherever the bundler splits (Bun.build with `splitting`). Bun.serve's HTML import doesn't split
 // yet, so the server still sends them in the one chunk (docs/architecture.md, "State in the PWA").
 const Settings = lazy(() =>
@@ -28,6 +28,9 @@ const SharesPage = lazy(() =>
 );
 const TrashPage = lazy(() =>
   import("@/web/components/trash/trash-page").then((m) => ({ default: m.TrashPage })),
+);
+const DocsPage = lazy(() =>
+  import("@/web/components/docs/docs-page").then((m) => ({ default: m.DocsPage })),
 );
 const AccountPageView = lazy(() =>
   import("@/web/components/account/account-page").then((m) => ({ default: m.AccountPageView })),
@@ -52,7 +55,7 @@ function Notes() {
 }
 
 /**
- * The page's frame: the workspace rail beside one page, which is Agents, Shared, Trash, Settings, the open
+ * The page's frame: the workspace rail beside one page, which is Agents, Shared, Trash, Settings, Docs, the open
  * note, or the notes. A note takes the whole canvas, as any page does; the rail is how to move.
  */
 export function Shell() {
@@ -79,6 +82,10 @@ export function Shell() {
         ) : page === "trash" ? (
           <Suspense fallback={<PageLoading />}>
             <TrashPage />
+          </Suspense>
+        ) : page === "docs" ? (
+          <Suspense fallback={<PageLoading />}>
+            <DocsPage />
           </Suspense>
         ) : isAccountPage(page) ? (
           <Suspense fallback={<PageLoading />}>

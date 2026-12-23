@@ -1,7 +1,7 @@
 ---
-title: Um gráfico (`pad-chart`)
+title: Um gráfico (pad-chart)
 summary: <<summary:pad-chart>>
-english: 6c73c1d5270a
+english: a11d56a78095
 ---
 
 <!-- advanced -->

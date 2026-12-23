@@ -1,7 +1,7 @@
 // The documentation pages, in the order they are listed. Each is one markdown file per language,
 // imported as text so a compiled server carries them. test/server/manual.test.ts holds the
 // languages to the same structure and the files to this list.
-import type { DocsEntry, DocsPage } from "@/shared/docs";
+import { DOCS_GROUPS, type DocsEntry, type DocsGroup, type DocsPage } from "@/shared/docs";
 import type { Lang } from "@/shared/i18n";
 
 import componentsEn from "./en/components.md" with { type: "text" };
@@ -56,32 +56,40 @@ import viewsPt from "./pt-BR/views.md" with { type: "text" };
 import workingWithAgentsPt from "./pt-BR/working-with-agents.md" with { type: "text" };
 import { renderPage } from "./render";
 
-const SOURCES: Record<string, Record<Lang, string>> = {
-  notes: { en: notesEn, "pt-BR": notesPt },
-  pages: { en: pagesEn, "pt-BR": pagesPt },
-  properties: { en: propertiesEn, "pt-BR": propertiesPt },
-  search: { en: searchEn, "pt-BR": searchPt },
-  views: { en: viewsEn, "pt-BR": viewsPt },
-  templates: { en: templatesEn, "pt-BR": templatesPt },
-  formulas: { en: formulasEn, "pt-BR": formulasPt },
-  sharing: { en: sharingEn, "pt-BR": sharingPt },
-  tasks: { en: tasksEn, "pt-BR": tasksPt },
-  "reading-list": { en: readingListEn, "pt-BR": readingListPt },
-  finances: { en: financesEn, "pt-BR": financesPt },
-  "working-with-agents": { en: workingWithAgentsEn, "pt-BR": workingWithAgentsPt },
-  importing: { en: importingEn, "pt-BR": importingPt },
-  "connect-an-agent": { en: connectEn, "pt-BR": connectPt },
-  "special-tags": { en: specialTagsEn, "pt-BR": specialTagsPt },
-  components: { en: componentsEn, "pt-BR": componentsPt },
-  "pad-view": { en: padViewEn, "pt-BR": padViewPt },
-  "pad-stat": { en: padStatEn, "pt-BR": padStatPt },
-  "pad-total": { en: padTotalEn, "pt-BR": padTotalPt },
-  "pad-progress": { en: padProgressEn, "pt-BR": padProgressPt },
-  "pad-history": { en: padHistoryEn, "pt-BR": padHistoryPt },
-  "pad-chart": { en: padChartEn, "pt-BR": padChartPt },
-  "pad-form": { en: padFormEn, "pt-BR": padFormPt },
-  "pad-input": { en: padInputEn, "pt-BR": padInputPt },
-  "pad-row": { en: padRowEn, "pt-BR": padRowPt },
+const SOURCES: Record<DocsGroup, Record<string, Record<Lang, string>>> = {
+  features: {
+    notes: { en: notesEn, "pt-BR": notesPt },
+    pages: { en: pagesEn, "pt-BR": pagesPt },
+    properties: { en: propertiesEn, "pt-BR": propertiesPt },
+    search: { en: searchEn, "pt-BR": searchPt },
+    views: { en: viewsEn, "pt-BR": viewsPt },
+    templates: { en: templatesEn, "pt-BR": templatesPt },
+    formulas: { en: formulasEn, "pt-BR": formulasPt },
+    sharing: { en: sharingEn, "pt-BR": sharingPt },
+  },
+  guides: {
+    tasks: { en: tasksEn, "pt-BR": tasksPt },
+    "reading-list": { en: readingListEn, "pt-BR": readingListPt },
+    finances: { en: financesEn, "pt-BR": financesPt },
+    "working-with-agents": { en: workingWithAgentsEn, "pt-BR": workingWithAgentsPt },
+    importing: { en: importingEn, "pt-BR": importingPt },
+    "connect-an-agent": { en: connectEn, "pt-BR": connectPt },
+  },
+  reference: {
+    "special-tags": { en: specialTagsEn, "pt-BR": specialTagsPt },
+    components: { en: componentsEn, "pt-BR": componentsPt },
+  },
+  components: {
+    "pad-view": { en: padViewEn, "pt-BR": padViewPt },
+    "pad-stat": { en: padStatEn, "pt-BR": padStatPt },
+    "pad-total": { en: padTotalEn, "pt-BR": padTotalPt },
+    "pad-progress": { en: padProgressEn, "pt-BR": padProgressPt },
+    "pad-history": { en: padHistoryEn, "pt-BR": padHistoryPt },
+    "pad-chart": { en: padChartEn, "pt-BR": padChartPt },
+    "pad-form": { en: padFormEn, "pt-BR": padFormPt },
+    "pad-input": { en: padInputEn, "pt-BR": padInputPt },
+    "pad-row": { en: padRowEn, "pt-BR": padRowPt },
+  },
 };
 
 const rendered = new Map<Lang, readonly DocsPage[]>();
@@ -90,7 +98,11 @@ const rendered = new Map<Lang, readonly DocsPage[]>();
 export const docsPages = (lang: Lang) => {
   const pages =
     rendered.get(lang) ??
-    Object.entries(SOURCES).map(([name, source]) => renderPage(name, source[lang], lang));
+    DOCS_GROUPS.flatMap((group) =>
+      Object.entries(SOURCES[group]).map(([name, source]) =>
+        renderPage({ name, group, lang }, source[lang]),
+      ),
+    );
   rendered.set(lang, pages);
   return pages;
 };
@@ -115,5 +127,5 @@ export const searchDocs = (q: string, lang: Lang): DocsEntry[] => {
       return depth === null ? [] : [{ page, depth }];
     })
     .toSorted((a, b) => a.depth - b.depth)
-    .map(({ page: { name, title, summary } }) => ({ name, title, summary }));
+    .map(({ page: { name, title, summary, group } }) => ({ name, title, summary, group }));
 };

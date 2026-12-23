@@ -1,7 +1,7 @@
 ---
-title: Guia: planos e registros com agentes
+title: Planos e registros com agentes
 summary: Combine um plano com um agente de IA em uma nota, acompanhe o trabalho dele e confira o que ele mudou.
-english: a669cb781821
+english: ba0a016a4507
 ---
 
 Um agente como o Claude Code lê e escreve as mesmas notas que você.

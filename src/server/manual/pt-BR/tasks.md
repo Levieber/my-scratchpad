@@ -1,7 +1,7 @@
 ---
-title: Guia: tarefas
+title: Tarefas
 summary: Guarde afazeres como listas em uma nota, ou como notas em um quadro com datas.
-english: cc12b577ce48
+english: d6da5fe5925d
 ---
 
 **Alguns passos de uma mesma coisa** cabem em uma nota. Escreva cada um como tarefa e marque-o em <<ui:editor.read>>. As listas mostram o quanto cada nota avançou.

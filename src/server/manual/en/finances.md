@@ -1,5 +1,5 @@
 ---
-title: Guide: finances
+title: Finances
 summary: Record what you spend and earn, set budgets, and check your accounts against the bank's.
 ---
 

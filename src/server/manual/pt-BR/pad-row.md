@@ -1,7 +1,7 @@
 ---
-title: Componentes lado a lado (`pad-row`)
+title: Componentes lado a lado (pad-row)
 summary: <<summary:pad-row>>
-english: 839cd0669d60
+english: da5ea50b3068
 ---
 
 <!-- advanced -->

@@ -1,5 +1,5 @@
 ---
-title: A property's history (`pad-history`)
+title: A property's history (pad-history)
 summary: <<summary:pad-history>>
 ---
 

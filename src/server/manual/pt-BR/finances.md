@@ -1,7 +1,7 @@
 ---
-title: Guia: finanças
+title: Finanças
 summary: Registre o que você gasta e ganha, defina orçamentos e confira suas contas com as do banco.
-english: 5bd248633377
+english: d9b9cbc706b7
 ---
 
 1. Crie uma página chamada Money e escolha <<ui:notes.makeRecords>> no menu dela, para que as entradas fiquem fora das listas do dia a dia.

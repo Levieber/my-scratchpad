@@ -2,7 +2,7 @@
 // injectable history port so unit tests and property laws exercise every push, replace and popstate
 // sequence without a browser.
 import { type Page, PAGES } from "@/shared/pages";
-import { hrefOf, type Route, routeOf } from "@/web/lib/routes";
+import { hrefOf, none, type Route, routeOf } from "@/web/lib/routes";
 
 export type HistoryPort = {
   /** The current `pathname + search`, e.g. `location.pathname + location.search`. */
@@ -38,7 +38,8 @@ const sameRoute = (a: Route, b: Route) =>
   a.note === b.note &&
   a.view === b.view &&
   a.space === b.space &&
-  a.sort === b.sort;
+  a.sort === b.sort &&
+  a.doc === b.doc;
 
 /**
  * Coordinates meaningful navigations (`push`) and incremental address updates (`replace`) against
@@ -92,22 +93,17 @@ export class Router {
       this.pushRoute(to, to.note);
       return to;
     }
-    const to: Route = {
-      page,
-      q: "",
-      layout: null,
-      note: null,
-      view: null,
-      space: null,
-      sort: null,
-    };
+    const to: Route = { page, ...none };
     this.pushRoute(to, null);
     return to;
   };
 
+  /** Opens a documentation page, or their index for null, pushing one entry. */
+  openDoc = (doc: string | null) => this.pushRoute({ page: "docs", ...none, doc }, null);
+
   /** Opens the notes list for a search or a saved view, pushing one history entry. */
   showNotes = (shown: Pick<Route, "q" | "view" | "layout" | "space" | "sort">) => {
-    const to: Route = { ...shown, page: "notes", note: null };
+    const to: Route = { ...none, ...shown, page: "notes", note: null };
     this.settleView();
     this.pushRoute(to, null);
     return to;

@@ -5,7 +5,15 @@ import { hrefOf, type Route, routeOf } from "@/web/lib/routes";
 
 const at = (href: string) => routeOf(new URL(href, "https://pad.test"));
 
-const empty = { q: "", layout: null, note: null, view: null, space: null, sort: null };
+const empty = {
+  q: "",
+  layout: null,
+  note: null,
+  view: null,
+  space: null,
+  sort: null,
+  doc: null,
+};
 
 describe("routes", () => {
   test("bare / opens Home, while /notes opens All notes", () => {
@@ -56,6 +64,13 @@ describe("routes", () => {
   test("another page has no parameters", () => {
     for (const page of ["agents", "shared", "trash", "settings"] as const)
       expect(at(`/${page}?q=x&note=y&view=v&space=s`)).toEqual({ page, ...empty });
+  });
+
+  test("a documentation page is the path, and /docs alone is their index", () => {
+    expect(at("/docs")).toEqual({ page: "docs", ...empty });
+    expect(at("/docs/pad-view")).toEqual({ page: "docs", ...empty, doc: "pad-view" });
+    expect(hrefOf({ page: "docs", ...empty, doc: "pad-view" })).toBe("/docs/pad-view");
+    expect(hrefOf({ page: "docs", ...empty })).toBe(PAGES.docs);
   });
 
   test("leaves out what is empty", () => {

@@ -1,5 +1,5 @@
 ---
-title: Guide: tasks
+title: Tasks
 summary: Keep to-dos as checklists in a note, or as notes on a board with dates.
 ---
 

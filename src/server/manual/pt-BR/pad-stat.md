@@ -1,7 +1,7 @@
 ---
-title: Uma contagem (`pad-stat`)
+title: Uma contagem (pad-stat)
 summary: <<summary:pad-stat>>
-english: adac8aefdf31
+english: 1d5dc36fc2a3
 ---
 
 <!-- advanced -->

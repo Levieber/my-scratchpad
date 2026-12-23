@@ -103,7 +103,16 @@ function parseHref(href: string) {
               ? "settings"
               : "home";
   if (page !== "notes" && page !== "home")
-    return { page, q: "", layout: null, note: null, view: null, space: null, sort: null };
+    return {
+      page,
+      q: "",
+      layout: null,
+      note: null,
+      view: null,
+      space: null,
+      sort: null,
+      doc: null,
+    };
   const q = url.searchParams.get("q") ?? "";
   const layout = url.searchParams.get("layout") || null;
   const note = pathNote ? decodeURIComponent(pathNote) : url.searchParams.get("note") || null;
@@ -119,8 +128,9 @@ function parseHref(href: string) {
       view: null,
       space: null,
       sort: null,
+      doc: null,
     };
-  return { page: "notes" as const, q, layout, note, view, space, sort };
+  return { page: "notes" as const, q, layout, note, view, space, sort, doc: null };
 }
 
 law(
@@ -370,6 +380,7 @@ describe("Router helpers", () => {
       view: null,
       space: null,
       sort: null,
+      doc: null,
     };
     router.replaceRoute(route);
     expect(fake.pushes).toBe(0);

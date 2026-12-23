@@ -669,6 +669,22 @@ export const web = {
     viewNotShared: "This view's notes aren't shared.",
     notShared: "(not shared)",
   },
+  docs: {
+    title: "Docs",
+    search: "Search the documentation",
+    pages: "Pages",
+    noResults: "No page has these words.",
+    app: "In the app",
+    advanced: "By hand",
+    all: "All pages",
+    groups: {
+      features: "Features",
+      guides: "Guides",
+      reference: "Reference",
+      components: "Components",
+    },
+    missing: "There is no documentation page here.",
+  },
   trash: {
     emptyTrash: "Empty trash",
     recentlyDeleted: "Recently deleted",

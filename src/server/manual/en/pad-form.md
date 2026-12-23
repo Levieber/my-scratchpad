@@ -1,5 +1,5 @@
 ---
-title: A form (`pad-form`)
+title: A form (pad-form)
 summary: <<summary:pad-form>>
 ---
 

@@ -670,6 +670,22 @@ export const web: typeof en = {
     viewNotShared: "As notas desta visualização não foram compartilhadas.",
     notShared: "(não compartilhada)",
   },
+  docs: {
+    title: "Documentação",
+    search: "Buscar na documentação",
+    pages: "Páginas",
+    noResults: "Nenhuma página tem essas palavras.",
+    app: "No aplicativo",
+    advanced: "À mão",
+    all: "Todas as páginas",
+    groups: {
+      features: "Recursos",
+      guides: "Guias",
+      reference: "Referência",
+      components: "Componentes",
+    },
+    missing: "Não há uma página de documentação aqui.",
+  },
   trash: {
     emptyTrash: "Esvaziar a lixeira",
     recentlyDeleted: "Excluídas recentemente",

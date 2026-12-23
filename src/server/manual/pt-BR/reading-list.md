@@ -1,7 +1,7 @@
 ---
-title: Guia: uma lista de leitura
+title: Uma lista de leitura
 summary: Acompanhe o que você quer ler, está lendo e já leu, com notas e páginas.
-english: 88dc9b064b25
+english: df0b0347200e
 ---
 
 1. Crie uma página chamada Books. Adicione cada livro sob ela com <<ui:editor.subpage>>.

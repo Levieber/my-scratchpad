@@ -118,6 +118,8 @@ export const keys = {
   shares: [server, "shares"] as const,
   /** Recently deleted. */
   trash: [server, "trash"] as const,
+  docs: (q: string) => [server, "docs", "list", q] as const,
+  docsPage: (name: string) => [server, "docs", "page", name] as const,
   /** Recent activity entries, used to show who deleted an item in Trash. */
   activity: [server, "activity"] as const,
   /** The agents' changes, every page read so far. */

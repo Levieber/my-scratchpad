@@ -1236,7 +1236,11 @@ describe("notes API", () => {
     const all = (await call("GET", "/api/docs")).data as { name: string }[];
     expect(all.map((page) => page.name)).toContain("search");
     const found = await call("GET", "/api/docs?q=formulario&lang=pt-BR");
-    expect(found.data[0]).toMatchObject({ name: "pad-form", title: "Um formulário (`pad-form`)" });
+    expect(found.data[0]).toMatchObject({
+      name: "pad-form",
+      title: "Um formulário (pad-form)",
+      group: "components",
+    });
     for (const { name } of all) {
       const page = await call("GET", `/api/docs/${name}?lang=pt-BR`);
       expect([page.status, page.data.name, page.data.lang]).toEqual([200, name, "pt-BR"]);

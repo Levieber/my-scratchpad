@@ -3,6 +3,7 @@
 import type { ActivityChange, ActivityEntry, RevertResult } from "@/shared/activity";
 import type { ExportArchive, ImportLimits, ImportResult } from "@/shared/archive";
 import type { Health } from "@/shared/build";
+import type { DocsEntry, DocsPage } from "@/shared/docs";
 import type {
   FullRevision,
   Note,
@@ -32,6 +33,7 @@ import { ifMatchHeader } from "@/shared/versions";
 import { accessApi, AS_PERSON } from "@/web/lib/api-access";
 import { answerOf, Offline, TimedOut, Unauthorized } from "@/web/lib/api-error";
 import { historyPath, type ListArgs, listPath, params, totalsPath } from "@/web/lib/api-query";
+import { lang } from "@/web/lib/lang";
 import { gate, throughGate } from "@/web/lib/session-gate";
 import { timeZone } from "@/web/lib/time-zone";
 import { exportPath } from "@/web/lib/transfer";
@@ -175,6 +177,9 @@ export const api = {
   /** Ends a note or view in Recently deleted; it stays in the server's backups until they expire. */
   purge: (id: string) => req<void>("DELETE", `/api/trash/notes/${id}`),
   purgeView: (id: string) => req<void>("DELETE", `/api/trash/views/${id}`),
+  docs: (q: string) => req<DocsEntry[]>("GET", `/api/docs?${params({ q, lang })}`),
+  docsPage: (name: string) =>
+    req<DocsPage>("GET", `/api/docs/${encodeURIComponent(name)}?${params({ lang })}`),
   pins: () => req<Note[]>("GET", "/api/pins"),
   spaces: () => req<Space[]>("GET", "/api/spaces"),
   templates: () => req<Template[]>("GET", "/api/templates"),

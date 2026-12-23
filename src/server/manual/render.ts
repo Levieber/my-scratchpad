@@ -65,15 +65,20 @@ export const readSource = (source: string) => {
   return { fields, body };
 };
 
-export const renderPage = (name: string, source: string, lang: Lang): DocsPage => {
+export const renderPage = (
+  { name, group, lang }: Pick<DocsPage, "name" | "group" | "lang">,
+  source: string,
+): DocsPage => {
   const { fields, body } = readSource(source);
   const [app = "", advanced] = body.split(ADVANCED).map((part) => fill(part, lang).trim());
   return {
     name,
+    group,
     lang,
     title: fill(fields["title"] ?? "", lang),
     summary: fill(fields["summary"] ?? "", lang),
     advanced: advanced || null,
+    controls: app !== "",
     app: app || NO_CONTROL[lang],
   };
 };

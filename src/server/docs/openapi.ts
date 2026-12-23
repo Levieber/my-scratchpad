@@ -2,7 +2,7 @@ import { ACTIVITY_ACTIONS, REVERT_REASONS } from "@/shared/activity";
 import { ARCHIVE_FORMAT, ARCHIVE_VERSION } from "@/shared/archive";
 import { CHART_KINDS } from "@/shared/chart";
 import { COMPONENT_NAMES } from "@/shared/components";
-import { DOCS_LANGS } from "@/shared/docs";
+import { DOCS_GROUPS, DOCS_LANGS } from "@/shared/docs";
 import * as domain from "@/shared/domain";
 import { ERROR_CODES } from "@/shared/errors";
 import { NOTE_ID, SHARE_TOKEN } from "@/shared/ids";
@@ -824,6 +824,7 @@ const docsEntryFields = {
   name: { type: "string" },
   title: { type: "string" },
   summary: { type: "string" },
+  group: { type: "string", enum: DOCS_GROUPS, description: "What the page is for" },
 };
 const docsPageFields = {
   ...docsEntryFields,
@@ -832,7 +833,11 @@ const docsPageFields = {
     type: ["string", "null"],
     description: "How to write it by hand: blocks, formulas and searches",
   },
-  app: { type: "string", description: "How to do it with the app's controls" },
+  controls: { type: "boolean", description: "Whether the app has a control for it" },
+  app: {
+    type: "string",
+    description: "How to do it with the app's controls, or a line saying there is none",
+  },
 };
 const docsPageSchema = {
   type: "object",

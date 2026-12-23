@@ -1,5 +1,5 @@
 ---
-title: A chart (`pad-chart`)
+title: A chart (pad-chart)
 summary: <<summary:pad-chart>>
 ---
 

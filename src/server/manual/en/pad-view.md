@@ -1,5 +1,5 @@
 ---
-title: Notes inside a note (`pad-view`)
+title: Notes inside a note (pad-view)
 summary: <<summary:pad-view>>
 ---
 

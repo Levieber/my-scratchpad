@@ -99,6 +99,7 @@ describeE2E("consistency", () => {
     ["Agents", "/agents"],
     ["Shared", "/shared"],
     ["Trash", "/trash"],
+    ["Docs", "/docs/views"],
     ["Settings", "/settings"],
   ] as const)
     test(`every icon-only button in ${name} explains itself on hover`, async () => {
