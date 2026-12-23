@@ -290,7 +290,7 @@ const viewOptions = {
     },
     groupBy: {
       description:
-        "board and sections: its groups (a board's columns, the sections). `prefix`: a column per value of the tags starting with it (`status:` → todo, doing…), `columns` first and shown even when empty. `tags`: a column per tag. `checklist`: by the checklist's progress. Each adds a column for notes in none, which `hideNone` leaves out for `prefix` and `tags` (the notes still match the search). Without a `groupBy`, or `status:` without `columns`, the app shows todo, doing, later, done. Moving a note changes its tags",
+        "board and sections: its groups (a board's columns, the sections). `prefix`: a column per value of the tags starting with it (`status:` → todo, doing…), `columns` first and shown even when empty. `tags`: a column per tag. `checklist`: by the checklist's progress. `month` (since layouts v5): a group per month of the date `property`, newest first. Each adds a column for notes in none, which `hideNone` leaves out for `prefix`, `tags` and `month` (the notes still match the search). Without a `groupBy`, or `status:` without `columns`, the app shows todo, doing, later, done. Moving a note changes its tags, but for `month` and `checklist`, which are read from the note and not moved by hand",
       oneOf: [
         {
           type: "object",
@@ -312,6 +312,15 @@ const viewOptions = {
           },
         },
         { type: "object", required: ["by"], properties: { by: { const: "checklist" } } },
+        {
+          type: "object",
+          required: ["by", "property"],
+          properties: {
+            by: { const: "month" },
+            property: { type: "string", minLength: 1 },
+            hideNone: { type: "boolean" },
+          },
+        },
       ],
     },
     groups: {
@@ -354,7 +363,13 @@ const viewOptions = {
           when: {
             type: "string",
             description:
-              "a property comparison as search writes it: `due<today`, `due<=3d` (days from today), `amount>1000`, `due:this-week`",
+              "a property comparison as search writes it: `due<today`, `due<=3d` (days from today), `amount>1000`, `due:this-week`; or a formula after `=`: `= amount_brl > alert`, which needs `on`",
+          },
+          on: {
+            type: "string",
+            minLength: 1,
+            description:
+              "with a formula `when`: the property or formula whose value is highlighted; a formula rule without it is skipped",
           },
           tone: { type: "string", enum: HIGHLIGHT_TONES },
           style: {
@@ -374,6 +389,18 @@ const viewOptions = {
           },
         },
       },
+    },
+    totals: {
+      type: "array",
+      items: { type: "string", minLength: 1 },
+      description:
+        "every layout that shows notes (since layouts v5): the totals it shows, in order, each `Name = formula` as `GET /api/totals` takes them. A list replaces the old one",
+    },
+    formulas: {
+      type: "array",
+      items: { type: "string", minLength: 1 },
+      description:
+        "every layout that shows notes (since layouts v7): the values computed for each note, each `name = expression` as `GET /api/notes` takes them in `formula`. A list replaces the old one",
     },
     rowsBy: {
       type: "string",
