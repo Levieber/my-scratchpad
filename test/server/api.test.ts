@@ -1225,6 +1225,16 @@ describe("notes API", () => {
     const openapi = (await call("GET", "/openapi.json")).data;
     expect(openapi.paths["/api/components"]).toBeDefined();
   });
+
+  test("GET /api/components/{name} answers one component in the catalog's shape, or 404", async () => {
+    const all = (await call("GET", "/api/components")).data;
+    for (const component of all.components as { name: string }[]) {
+      const one = await call("GET", `/api/components/${component.name}`);
+      expect([one.status, one.data]).toEqual([200, { ...all, components: [component] }]);
+    }
+    const none = await call("GET", "/api/components/pad-nothing");
+    expect([none.status, none.data.error]).toEqual([404, "componentNotFound"]);
+  });
 });
 
 describe("conditional reads of the polled collections", () => {

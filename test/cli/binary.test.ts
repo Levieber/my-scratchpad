@@ -209,6 +209,11 @@ describe("compiled pad", () => {
     expect(compsText.out).toContain("```pad-view\n");
     expect(compsText.out).toContain("```pad-stat\n");
     expect(compsText.out).toContain("```pad-row\n");
+    const oneComponent = await run(["components", "pad-stat"]);
+    expect(oneComponent.code).toBe(0);
+    expect(oneComponent.out).toContain("### `pad-stat`");
+    expect(oneComponent.out).not.toContain("### `pad-row`");
+    expect((await run(["components", "pad-nothing"])).code).not.toBe(0);
     const compsJson = JSON.parse((await run(["components", "--json"])).out) as {
       format: string;
       components: { name: string }[];

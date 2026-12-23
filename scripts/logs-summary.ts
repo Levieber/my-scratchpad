@@ -105,14 +105,15 @@ export const summarize = (log: string, slow: number) => {
     .map((line) => line.at)
     .filter(Boolean)
     .toSorted();
-  const reads = (route: string) => requests.filter((line) => line.fields["route"] === route).length;
+  const reads = (...routes: string[]) =>
+    requests.filter((line) => routes.some((route) => route === line.fields["route"])).length;
 
   return [
     lines.length
       ? `${lines.length} lines, ${times[0] ?? "?"} to ${times.at(-1) ?? "?"}`
       : "No log lines",
     ...(all.length > lines.length ? [`${all.length - lines.length} lines of plain text`] : []),
-    `Read by agents: /llms.txt ${reads("/llms.txt")}, component schemas ${reads("/api/components")}`,
+    `Read by agents: /llms.txt ${reads("/llms.txt")}, component schemas ${reads("/api/components", "/api/components/:name")}`,
     ...requestTable(
       `Routes (slow: ${slow} ms or more)`,
       requests,

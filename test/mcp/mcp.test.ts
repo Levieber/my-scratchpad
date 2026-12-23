@@ -5,6 +5,8 @@ import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { ROOT, spawnEnv, type TestServer, testServer } from "@test/support";
 
+import { COMPONENT_NAMES } from "@/shared/components";
+
 // The MCP server as Claude Code runs it: a child process on stdio, driven by the reference SDK
 // client, in front of a real API server.
 let server: TestServer;
@@ -125,6 +127,8 @@ describe("MCP server", () => {
     expect(byName["scratchpad_templates"]?.annotations?.readOnlyHint).toBe(true);
     expect(byName["scratchpad_recurring"]?.annotations?.readOnlyHint).toBe(true);
     expect(byName["scratchpad_components"]?.annotations?.readOnlyHint).toBe(true);
+    for (const name of COMPONENT_NAMES)
+      expect(byName["scratchpad_components"]?.description).toContain(name);
     expect(byName["scratchpad_search"]?.inputSchema.properties).toHaveProperty("query");
   });
 

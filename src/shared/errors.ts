@@ -61,6 +61,7 @@ export const ERROR_MESSAGES = {
   backupNotFound: "No backup has this name",
   backupsDisabled: "Backups are not configured on this server",
   backupsUnavailable: "The backup bucket can't be reached right now",
+  componentNotFound: "No component has this name; GET /api/components lists them",
   notFound: "No such endpoint",
   methodNotAllowed: "Method not allowed",
   internal: "Internal error",

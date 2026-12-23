@@ -365,6 +365,9 @@ const make = Effect.fnUntraced(function* ({
     properties: () => req<PropertyUse[]>("GET", "/api/properties"),
     /** Registered note components: TOML rules, fields, canonical examples and sample data. */
     components: () => req<ComponentsCatalog>("GET", "/api/components"),
+    /** The same, of one component. */
+    component: (name: string) =>
+      req<ComponentsCatalog>("GET", `/api/components/${encodeURIComponent(name)}`),
     views: () => req<View[]>("GET", "/api/views"),
     createView: (view: OptionalUndefined<ViewPatch> & { name: string; query: string }) =>
       req<View>("POST", "/api/views", view),

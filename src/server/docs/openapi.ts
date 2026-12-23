@@ -1,6 +1,7 @@
 import { ACTIVITY_ACTIONS, REVERT_REASONS } from "@/shared/activity";
 import { ARCHIVE_FORMAT, ARCHIVE_VERSION } from "@/shared/archive";
 import { CHART_KINDS } from "@/shared/chart";
+import { COMPONENT_NAMES } from "@/shared/components";
 import * as domain from "@/shared/domain";
 import { ERROR_CODES } from "@/shared/errors";
 import { NOTE_ID, SHARE_TOKEN } from "@/shared/ids";
@@ -741,6 +742,78 @@ const polledResponses = (description: string, schema: object) => ({
   },
   304: { description: "Nothing was written since the ETag in If-None-Match" },
 });
+const componentsSchema = {
+  type: "object",
+  required: ["dialect_version", "format", "rules", "components"],
+  properties: {
+    dialect_version: { type: "integer" },
+    format: { type: "string", enum: ["toml"] },
+    rules: { type: "array", items: { type: "string" } },
+    components: {
+      type: "array",
+      items: {
+        type: "object",
+        required: [
+          "name",
+          "version",
+          "versions",
+          "fence",
+          "format",
+          "summary",
+          "nestable",
+          "fields",
+          "examples",
+        ],
+        properties: {
+          name: { type: "string" },
+          version: { type: "integer" },
+          versions: { type: "array", items: { type: "integer" } },
+          fence: { type: "string" },
+          format: { type: "string", enum: ["toml"] },
+          summary: { type: "string" },
+          nestable: { type: "boolean" },
+          fields: {
+            type: "array",
+            items: {
+              type: "object",
+              required: ["name", "type", "required", "description"],
+              properties: {
+                name: { type: "string" },
+                type: { type: "string" },
+                required: { type: "boolean" },
+                description: { type: "string" },
+                values: { type: "array", items: { type: "string" } },
+                default: { type: ["string", "number", "boolean"] },
+              },
+            },
+          },
+          examples: {
+            type: "array",
+            items: {
+              type: "object",
+              required: ["title", "block"],
+              properties: {
+                title: { type: "string" },
+                block: { type: "string" },
+                sample_data: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    required: ["title", "tags"],
+                    properties: {
+                      title: { type: "string" },
+                      tags: { type: "array", items: { type: "string" } },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+};
 const error = (description: string) => ({
   description,
   ...json({ $ref: "#/components/schemas/Error" }),
@@ -2599,81 +2672,28 @@ export const openapi = {
         summary:
           "Available note components: TOML syntax rules, each component's fields, canonical TOML examples and sample data",
         responses: {
-          200: {
-            description: "The shared component registry",
-            ...json({
-              type: "object",
-              required: ["dialect_version", "format", "rules", "components"],
-              properties: {
-                dialect_version: { type: "integer" },
-                format: { type: "string", enum: ["toml"] },
-                rules: { type: "array", items: { type: "string" } },
-                components: {
-                  type: "array",
-                  items: {
-                    type: "object",
-                    required: [
-                      "name",
-                      "version",
-                      "versions",
-                      "fence",
-                      "format",
-                      "summary",
-                      "nestable",
-                      "fields",
-                      "examples",
-                    ],
-                    properties: {
-                      name: { type: "string" },
-                      version: { type: "integer" },
-                      versions: { type: "array", items: { type: "integer" } },
-                      fence: { type: "string" },
-                      format: { type: "string", enum: ["toml"] },
-                      summary: { type: "string" },
-                      nestable: { type: "boolean" },
-                      fields: {
-                        type: "array",
-                        items: {
-                          type: "object",
-                          required: ["name", "type", "required", "description"],
-                          properties: {
-                            name: { type: "string" },
-                            type: { type: "string" },
-                            required: { type: "boolean" },
-                            description: { type: "string" },
-                            values: { type: "array", items: { type: "string" } },
-                            default: { type: ["string", "number", "boolean"] },
-                          },
-                        },
-                      },
-                      examples: {
-                        type: "array",
-                        items: {
-                          type: "object",
-                          required: ["title", "block"],
-                          properties: {
-                            title: { type: "string" },
-                            block: { type: "string" },
-                            sample_data: {
-                              type: "array",
-                              items: {
-                                type: "object",
-                                required: ["title", "tags"],
-                                properties: {
-                                  title: { type: "string" },
-                                  tags: { type: "array", items: { type: "string" } },
-                                },
-                              },
-                            },
-                          },
-                        },
-                      },
-                    },
-                  },
-                },
-              },
-            }),
+          200: { description: "The shared component registry", ...json(componentsSchema) },
+        },
+      },
+    },
+    "/api/components/{name}": {
+      get: {
+        operationId: "getComponent",
+        summary: "One component's rules, fields and examples, in the shape of the whole catalog",
+        parameters: [
+          {
+            name: "name",
+            in: "path",
+            required: true,
+            schema: { type: "string", enum: COMPONENT_NAMES },
           },
+        ],
+        responses: {
+          200: {
+            description: "The catalog with that component alone",
+            ...json(componentsSchema),
+          },
+          404: error("componentNotFound"),
         },
       },
     },
