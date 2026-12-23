@@ -604,7 +604,7 @@ describe("notes API", () => {
       options: { sort: { by: "title", nulls: "last" }, swimlanes: "status:", extra: 1 },
     });
     const listed = (await call("GET", "/api/views")).data as { id: string }[];
-    expect(listed.find((v) => v.id === made.data.id)).toEqual(sorted.data);
+    expect(sorted.data).toEqual({ ...listed.find((v) => v.id === made.data.id), problems: [] });
 
     const cleared = await call("PATCH", path, { layout: null, options: { extra: null } });
     expect(cleared.data.layout).toBeNull();
@@ -684,7 +684,7 @@ describe("notes API", () => {
     const hidden = await call("PATCH", path, { options: { groupBy: { hideNone: true } } });
     expect(hidden.data.options.groupBy).toEqual({ by: "tags", tags: ["a"], hideNone: true });
     const listed = (await call("GET", "/api/views")).data as { id: string }[];
-    expect(listed.find((v) => v.id === made.data.id)).toEqual(hidden.data);
+    expect(hidden.data).toEqual({ ...listed.find((v) => v.id === made.data.id), problems: [] });
   });
 
   test("a Sections or board view keeps each group's limit and latest, and rows by Space", async () => {

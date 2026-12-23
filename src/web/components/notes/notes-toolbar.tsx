@@ -4,6 +4,7 @@ import { GroupsPicker } from "@/web/components/notes/groups-picker";
 import { LayoutPicker } from "@/web/components/notes/layout-picker";
 import { PropertiesPicker } from "@/web/components/notes/properties-picker";
 import { QueryChips } from "@/web/components/notes/query-chips";
+import { QueryProblems } from "@/web/components/notes/query-problems";
 import { RecordsSwitch } from "@/web/components/notes/records-switch";
 import { SearchBox } from "@/web/components/notes/search-box";
 import { SortPicker } from "@/web/components/notes/sort-picker";
@@ -12,6 +13,7 @@ import { TagChips } from "@/web/components/notes/tag-chips";
 import { PageToolbar } from "@/web/components/shell/page";
 import { useWorkspace } from "@/web/components/shell/workspace-rail";
 import { useLayout } from "@/web/hooks/layout.hook";
+import { useSearch } from "@/web/hooks/search.hook";
 import { useListOptions } from "@/web/hooks/view-option.hook";
 import { t } from "@/web/lib/lang";
 
@@ -22,6 +24,7 @@ import { t } from "@/web/lib/lang";
  */
 export function NotesToolbar({ shown }: { shown: Layout }) {
   const { railBeside } = useWorkspace();
+  const { q } = useSearch();
   const options = useListOptions();
   // Chosen, though a phone may show the list in its place: how it shows there is set from there.
   const table = useLayout().layout === "table";
@@ -32,6 +35,7 @@ export function NotesToolbar({ shown }: { shown: Layout }) {
           <SearchBox />
         </div>
       )}
+      <QueryProblems q={q} />
       <div className="flex flex-wrap items-center gap-2 max-wide:gap-1.5">
         <Filters />
         <SpaceTrack />

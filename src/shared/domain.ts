@@ -231,6 +231,9 @@ export const View = Schema.Struct({
 });
 export type View = typeof View.Type;
 
+/** One view as the API answers it when it is saved: with what is wrong with its search. */
+export type AnsweredView = View & { problems: Problem[] };
+
 /** `PATCH /api/views/:id`: omitted fields are unchanged; `options` is a JSON Merge Patch. */
 export type ViewPatch = {
   name?: string;

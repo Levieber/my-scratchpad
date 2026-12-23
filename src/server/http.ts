@@ -45,18 +45,29 @@ import type { ListQuery } from "@/server/storage/note-search";
 import { UserStore } from "@/server/storage/store";
 import { componentProblems } from "@/shared/component-problems";
 import { isDocsLang } from "@/shared/docs";
-import { type AnsweredNote, type Note, NewNote, NoteInput } from "@/shared/domain";
+import {
+  type AnsweredNote,
+  type AnsweredView,
+  type View,
+  type Note,
+  NewNote,
+  NoteInput,
+} from "@/shared/domain";
 import { ERROR_MESSAGES, type ErrorBody, type ErrorCode } from "@/shared/errors";
 import type { FormulaError } from "@/shared/formula";
 import { NOTE_ID } from "@/shared/ids";
 import { isObject } from "@/shared/layouts";
 import { LINK_HEADER } from "@/shared/pages";
+import type { Problem } from "@/shared/problems";
 import { dayIn, isTimeZone, readSort } from "@/shared/properties";
 import { isDayRelative, parseQuery } from "@/shared/query";
+import { queryProblems } from "@/shared/query-problems";
 import { isEverydayList } from "@/shared/records";
 import type { Edit } from "@/shared/replace";
 import { type RuleName, type Ruled, ruled } from "@/shared/rules";
-import { inputRule } from "@/shared/validation";
+import { failedFields, fieldRule, inputRule } from "@/shared/validation";
+
+import { bodyProblems, noteFields } from "./request-problems";
 
 export type Request = HttpServerRequest.HttpServerRequest;
 
@@ -69,6 +80,8 @@ export class HttpError extends Data.TaggedError("HttpError")<{
   headers?: Record<string, string> | undefined;
   /** Where in a formula the fault is, for `invalidFormula`. */
   position?: number | undefined;
+  /** Every field that is wrong, this error being the first one's. */
+  problems?: readonly Problem[] | undefined;
 }> {
   override get message() {
     return this.said?.message ?? ERROR_MESSAGES[this.code];
@@ -119,6 +132,54 @@ export const refuse = (
 export const refuseFormula = ({ said, position }: FormulaError) =>
   new HttpError({ code: "invalidFormula", status: 400, said, position });
 
+/**
+ * What each of `reads` comes to, by the field or parameter it reads; refused, when any of them is,
+ * with all that are, so a request with three mistakes isn't sent three times to find them.
+ */
+export const together = <
+  const R extends Record<string, Effect.Effect<unknown, HttpError, unknown>>,
+>(
+  reads: R,
+) =>
+  Effect.gen(function* () {
+    const refused: { field: string; error: HttpError }[] = [];
+    const read = yield* Effect.all(
+      Object.fromEntries(
+        Object.entries(reads).map(([field, one]) => [
+          field,
+          Effect.catch(one, (error: HttpError) =>
+            Effect.sync(() => void refused.push({ field, error })),
+          ),
+        ]),
+      ),
+    );
+    const [first] = refused;
+    if (first)
+      return yield* new HttpError({
+        ...pickError(first.error),
+        problems: refused
+          .flatMap(
+            ({ field, error }): readonly Problem[] =>
+              error.problems ?? [{ code: "requestInvalid", field, message: error.message }],
+          )
+          // Two of the reads may need the same parameter.
+          .filter(({ message }, i, all) => all.findIndex((p) => p.message === message) === i),
+      });
+    return read as { [K in keyof R]: Effect.Success<R[K]> };
+  }) as Effect.Effect<
+    { [K in keyof R]: Effect.Success<R[K]> },
+    HttpError,
+    Effect.Services<R[keyof R]>
+  >;
+
+const pickError = ({ code, status, said, headers, position }: HttpError) => ({
+  code,
+  status,
+  said,
+  headers,
+  position,
+});
+
 export const json = (data: unknown, status = 200, headers?: Record<string, string>) =>
   HttpServerResponse.jsonUnsafe(data, { status, headers });
 // The note's updated_at is its version: what If-Match compares against.
@@ -135,7 +196,11 @@ const noteJson = (note: AnsweredNote, status: number, headers?: Record<string, s
 export const answerNote = (note: Note, status = 200, headers?: Record<string, string>) =>
   Effect.gen(function* () {
     const store = yield* UserStore;
-    const problems = [...componentProblems(note.body), ...(yield* store.scheduleProblems(note))];
+    const problems = [
+      ...(yield* bodyProblems),
+      ...componentProblems(note.body),
+      ...(yield* store.scheduleProblems(note)),
+    ];
     return noteJson({ ...note, problems }, status, headers);
   });
 export const errorJson = (
@@ -144,6 +209,7 @@ export const errorJson = (
   said?: Ruled,
   headers?: Record<string, string>,
   position?: number,
+  problems?: readonly Problem[],
 ) =>
   HttpServerResponse.jsonUnsafe(
     {
@@ -151,11 +217,28 @@ export const errorJson = (
       message: ERROR_MESSAGES[code],
       ...said,
       ...(position !== undefined && { position }),
+      ...(problems && { problems }),
     } satisfies ErrorBody,
     { status, headers },
   );
 
 export const noContent = HttpServerResponse.empty({ status: 204 });
+
+/** One view just saved, with what is wrong with its search. */
+export const answerView = (view: View, status = 200, headers?: Record<string, string>) =>
+  Effect.map(bodyProblems, (found) =>
+    json(
+      {
+        ...view,
+        problems: [
+          ...found,
+          ...queryProblems(view.query).map((problem) => ({ ...problem, field: "query" })),
+        ],
+      } satisfies AnsweredView,
+      status,
+      headers,
+    ),
+  );
 
 const TEXT_TYPES = new Set(["text/plain", "application/x-www-form-urlencoded"]);
 const NOTE_TYPES = ["application/json", "text/plain"] as const;
@@ -216,13 +299,13 @@ export const readText = (req: Request) =>
 const parseJson = (req: Request) =>
   Effect.mapError(req.json, (error) =>
     isBodyTooLarge(error) ? refuse("payloadTooLarge", 413) : refuse("invalidJson", 400),
-  );
+  ).pipe(Effect.tap(noteFields));
 
 export const readJson = (req: Request, accepted: readonly string[] = ["application/json"]) =>
   Effect.andThen(requireKnownType(req, accepted), parseJson(req));
 
-const decodeInput = Schema.decodeUnknownEffect(NoteInput);
-const decodeNew = Schema.decodeUnknownEffect(NewNote);
+const decodeInput = Schema.decodeUnknownEffect(NoteInput, { errors: "all" });
+const decodeNew = Schema.decodeUnknownEffect(NewNote, { errors: "all" });
 
 export function readInput(req: Request, creating: true): Effect.Effect<NewNote, Failure>;
 export function readInput(req: Request, creating?: false): Effect.Effect<NoteInput, Failure>;
@@ -235,8 +318,19 @@ export function readInput(req: Request, creating = false) {
     // A template makes a note, so an edit naming one is a mistake, not something to ignore.
     if (!creating && isObject(body) && ("template" in body || "now" in body))
       return yield* refuse("invalidBody", 400, ruled("templateOnEdit"));
-    return yield* Effect.mapError(creating ? decodeNew(body) : decodeInput(body), (error) =>
-      refuse("invalidBody", 400, ruled(inputRule(error))),
+    return yield* Effect.mapError(
+      creating ? decodeNew(body) : decodeInput(body),
+      (error) =>
+        new HttpError({
+          code: "invalidBody",
+          status: 400,
+          said: ruled(inputRule(error)),
+          problems: failedFields(error).map((field) => ({
+            code: "requestInvalid",
+            field,
+            message: ruled(fieldRule(field)).message,
+          })),
+        }),
     );
   });
 }
@@ -248,19 +342,35 @@ export const readEdits = (req: Request) =>
     const edits = isObject(body) ? body["edits"] : undefined;
     if (!Array.isArray(edits) || edits.length === 0)
       return yield* refuse("invalidBody", 400, ruled("noEdits"));
-    const read: Edit[] = [];
-    for (const [i, e] of edits.entries()) {
-      const bad = (rule: RuleName, field = "") =>
-        refuse("invalidBody", 400, ruled(rule, `edits[${i}]${field}`));
-      if (!isObject(e)) return yield* bad("notObject");
-      const { old, new: replacement, replace_all } = e;
-      if (typeof old !== "string" || !old) return yield* bad("emptyText", ".old");
-      if (typeof replacement !== "string") return yield* bad("notText", ".new");
-      if (replace_all !== undefined && typeof replace_all !== "boolean")
-        return yield* bad("notBoolean", ".replace_all");
-      read.push({ old, new: replacement, replace_all });
-    }
-    return read;
+    const bad = (rule: RuleName, field: string) =>
+      Effect.fail(refuse("invalidBody", 400, ruled(rule, field)));
+    const read = yield* together(
+      Object.fromEntries(
+        edits.map((e: unknown, i): [string, Effect.Effect<Edit, HttpError>] => {
+          const at = `edits[${i}]`;
+          if (!isObject(e)) return [at, bad("notObject", at)];
+          const { old, new: replacement, replace_all } = e;
+          return [
+            at,
+            together({
+              [`${at}.old`]:
+                typeof old === "string" && old
+                  ? Effect.succeed(old)
+                  : bad("emptyText", `${at}.old`),
+              [`${at}.new`]:
+                typeof replacement === "string"
+                  ? Effect.succeed(replacement)
+                  : bad("notText", `${at}.new`),
+              [`${at}.replace_all`]:
+                replace_all === undefined || typeof replace_all === "boolean"
+                  ? Effect.succeed(replace_all)
+                  : bad("notBoolean", `${at}.replace_all`),
+            }).pipe(Effect.as({ old, new: replacement, replace_all } as Edit)),
+          ];
+        }),
+      ),
+    );
+    return Object.values(read);
   });
 
 export const readAppendText = (req: Request) =>
@@ -306,6 +416,7 @@ export const readOptionalObject = (req: Request) =>
       try: () => JSON.parse(text),
       catch: () => refuse("invalidJson", 400),
     });
+    yield* noteFields(body);
     if (!body || typeof body !== "object" || Array.isArray(body))
       return yield* refuse("invalidBody", 400, ruled("objectOrNothing"));
     return body as Record<string, unknown>;
@@ -318,11 +429,13 @@ export const readOptionalObject = (req: Request) =>
 export const readShareInput = (req: Request) =>
   Effect.gen(function* () {
     const body = yield* readOptionalObject(req);
-    const flag = (name: "embeds" | "links") => (name in body ? body[name] : undefined);
-    for (const name of ["embeds", "links"] as const)
-      if (flag(name) !== undefined && typeof flag(name) !== "boolean")
-        return yield* refuse("invalidBody", 400, ruled("notBoolean", name));
-    return { embeds: flag("embeds") === true, links: flag("links") === true };
+    const flag = (name: "embeds" | "links") => {
+      const value = body[name] ?? false;
+      return typeof value === "boolean" && body[name] !== null
+        ? Effect.succeed(value)
+        : Effect.fail(refuse("invalidBody", 400, ruled("notBoolean", name)));
+    };
+    return yield* together({ embeds: flag("embeds"), links: flag("links") });
   });
 
 // The tags of an If-Match or If-None-Match header, as bare strings: weak ones compare by their
@@ -391,14 +504,29 @@ export const positiveInt = (p: URLSearchParams, name: string) =>
 export const authorOf = (req: Request) =>
   req.headers["x-pad-author"]?.trim().slice(0, 64) || "human";
 
-// A negative limit is no limit to SQLite, which would pass the cap, so it reads as none given.
-export const page = (p: URLSearchParams) => {
-  const limit = Number(p.get("limit") ?? 50);
-  return {
-    limit: limit > 0 ? limit : 50,
-    offset: Math.max(Number(p.get("offset") ?? 0) || 0, 0),
-  };
-};
+const wholeNumber = (
+  p: URLSearchParams,
+  name: string,
+  { least, fallback, rule }: { least: number; fallback: number; rule: RuleName },
+) =>
+  Effect.suspend(() => {
+    const value = p.get(name);
+    if (value === null) return Effect.succeed(fallback);
+    const n = /^\d+$/.test(value) ? Number(value) : -1;
+    return n >= least && Number.isSafeInteger(n)
+      ? Effect.succeed(n)
+      : Effect.fail(refuse("invalidParam", 400, ruled(rule, name)));
+  });
+
+/** How many to answer, `fallback` when the request doesn't say. */
+export const readLimit = (p: URLSearchParams, fallback = 50) =>
+  wholeNumber(p, "limit", { least: 1, fallback, rule: "notCount" });
+
+export const readPage = (p: URLSearchParams) =>
+  together({
+    limit: readLimit(p),
+    offset: wholeNumber(p, "offset", { least: 0, fallback: 0, rule: "notOffset" }),
+  });
 
 /** A true-or-false parameter, `fallback` when absent; anything else is a mistake. */
 export const readFlag = (p: URLSearchParams, name: string, fallback: boolean) =>
@@ -427,23 +555,40 @@ export const readDocsLang = (p: URLSearchParams) =>
       : Effect.fail(refuse("invalidParam", 400, ruled("docsLang")));
   });
 
-type Read = { pages: boolean; records: boolean; timeZone: string; now: number };
+const parameter = <A>(ok: boolean, value: A, rule: RuleName, ...params: string[]) =>
+  ok ? Effect.succeed(value) : Effect.fail(refuse("invalidParam", 400, ruled(rule, ...params)));
+
+/** A note's id, or `none` for the notes in no page or Space. */
+const placeParam = (p: URLSearchParams, name: "parent" | "space") => {
+  const place = p.get(name);
+  return parameter(
+    place === null || place === "none" || NOTE_ID.test(place),
+    place,
+    `${name}Param`,
+  );
+};
+
+const sortParam = (p: URLSearchParams) => {
+  const text = p.get("sort");
+  const sort = text === null ? null : readSort(text);
+  return parameter(text === null || sort !== null, sort, "sortParam");
+};
 
 /** The list's query string as a store query. */
 export const readListQuery = (p: URLSearchParams) =>
-  Effect.suspend((): Effect.Effect<ListQuery, HttpError> => {
-    const parent = p.get("parent");
-    if (parent !== null && parent !== "none" && !NOTE_ID.test(parent))
-      return Effect.fail(refuse("invalidParam", 400, ruled("parentParam")));
-    const space = p.get("space");
-    if (space !== null && space !== "none" && !NOTE_ID.test(space))
-      return Effect.fail(refuse("invalidParam", 400, ruled("spaceParam")));
-    const sortParam = p.get("sort");
-    const sort = sortParam === null ? null : readSort(sortParam);
-    if (sortParam !== null && !sort)
-      return Effect.fail(refuse("invalidParam", 400, ruled("sortParam")));
+  Effect.gen(function* () {
+    const { parent, space, sort, page, pages, records, tz } = yield* together({
+      parent: placeParam(p, "parent"),
+      space: placeParam(p, "space"),
+      sort: sortParam(p),
+      page: readPage(p),
+      pages: readFlag(p, "pages", false),
+      records: readFlag(p, "records", false),
+      tz: readTimeZone(p),
+    });
+    const now = yield* Clock.currentTimeMillis;
     const parsed = parseQuery(p.get("q") ?? "");
-    const listed = ({ pages, timeZone, now }: Read): ListQuery => ({
+    const query: ListQuery = {
       q: parsed.text || undefined,
       author: p.get("author") ?? parsed.author,
       client: p.get("client") ?? parsed.client,
@@ -461,47 +606,39 @@ export const readListQuery = (p: URLSearchParams) =>
       ...(space !== null && { space }),
       ...(pages && { pages }),
       // Only a search that reads the day says it, so the rest don't change at midnight.
-      ...(isDayRelative(parsed) && { today: dayIn(timeZone, now) }),
+      ...(isDayRelative(parsed) && { today: dayIn(tz, now) }),
       ...(sort && { sort }),
-      ...page(p),
-    });
-    // What an everyday list leaves out, unless the caller asks for it (shared/records.ts).
-    const read = (input: Read): ListQuery => {
-      const query = listed(input);
-      return input.records || !isEverydayList(query) ? query : { ...query, hideRecords: true };
+      ...page,
     };
-    return Effect.map(
-      Effect.all({
-        pages: readFlag(p, "pages", false),
-        records: readFlag(p, "records", false),
-        timeZone: readTimeZone(p),
-        now: Clock.currentTimeMillis,
-      }),
-      read,
-    );
+    // What an everyday list leaves out, unless the caller asks for it (shared/records.ts).
+    return records || !isEverydayList(query) ? query : { ...query, hideRecords: true };
   });
 
+const sinceParam = (p: URLSearchParams) => {
+  const text = p.get("since");
+  const time = text === null ? undefined : Date.parse(text);
+  return parameter(!Number.isNaN(time), time, "notDateTime", "since");
+};
+
 export const readActivityQuery = (p: URLSearchParams) =>
-  Effect.suspend((): Effect.Effect<ActivityQuery, HttpError> => {
-    const sinceParam = p.get("since");
-    const sinceTime = sinceParam === null ? undefined : Date.parse(sinceParam);
-    if (sinceTime !== undefined && Number.isNaN(sinceTime))
-      return Effect.fail(refuse("invalidParam", 400, ruled("notDateTime", "since")));
-    const reviewedParam = p.get("reviewed");
-    if (reviewedParam !== null && reviewedParam !== "true" && reviewedParam !== "false")
-      return Effect.fail(refuse("invalidParam", 400, ruled("notTrueOrFalse", "reviewed")));
+  Effect.gen(function* () {
+    const { since, reviewed, page } = yield* together({
+      since: sinceParam(p),
+      reviewed: p.has("reviewed") ? readFlag(p, "reviewed", false) : Effect.undefined,
+      page: readPage(p),
+    });
     const text = (name: "author" | "client" | "caller" | "model" | "target") =>
       p.get(name)?.trim() || undefined;
-    return Effect.succeed({
+    return {
       author: text("author"),
       client: text("client"),
       caller: text("caller"),
       model: text("model"),
       target: text("target"),
-      ...(sinceTime !== undefined && { since: new Date(sinceTime).toISOString() }),
-      ...(reviewedParam !== null && { reviewed: reviewedParam === "true" }),
-      ...page(p),
-    });
+      ...(since !== undefined && { since: new Date(since).toISOString() }),
+      ...(reviewed !== undefined && { reviewed }),
+      ...page,
+    } satisfies ActivityQuery;
   });
 
 export const staticFile = (

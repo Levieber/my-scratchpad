@@ -15,8 +15,19 @@ export function failedField(error: Schema.SchemaError): string | undefined {
   return findField(error.issue);
 }
 
+const allFields = (issue: SchemaIssue.Issue): string[] =>
+  issue._tag === "Pointer"
+    ? [String(issue.path[0])]
+    : issue._tag === "Composite"
+      ? issue.issues.flatMap(allFields)
+      : [];
+
+/** Every top-level field that is wrong, once each, when decoding looked for all of them. */
+export const failedFields = (error: Schema.SchemaError) => [...new Set(allFields(error.issue))];
+
+/** The rule a field of an input breaks when it doesn't decode. */
+export const fieldRule = (field: string | undefined): RuleName =>
+  isRuleName(field) ? field : "notAnObject";
+
 /** The rule a decoding failure of an input breaks: its field's, when the field has one. */
-export const inputRule = (error: Schema.SchemaError): RuleName => {
-  const field = failedField(error);
-  return isRuleName(field) ? field : "notAnObject";
-};
+export const inputRule = (error: Schema.SchemaError) => fieldRule(failedField(error));

@@ -1,4 +1,5 @@
 import { MAX_PINS } from "./pins";
+import type { Problem } from "./problems";
 import { isRuleName, type Said } from "./rules";
 
 /**
@@ -75,7 +76,13 @@ export type ErrorCode = keyof typeof ERROR_MESSAGES;
  * `rule` and `params` name what `message` says beyond the code (shared/rules.ts); `position` is
  * where in a formula the error is (`invalidFormula`), counted in characters.
  */
-export type ErrorBody = Said & { error: ErrorCode; message: string; position?: number };
+export type ErrorBody = Said & {
+  error: ErrorCode;
+  message: string;
+  position?: number;
+  /** Every field or parameter that is wrong, `message` being the first one's. */
+  problems?: readonly Problem[];
+};
 
 export const ERROR_CODES = Object.keys(ERROR_MESSAGES);
 

@@ -21,12 +21,29 @@ function distance(a: string, b: string): number {
   return row[b.length]!;
 }
 
-/** The nearest of `names` to `given`, or undefined when none is within a third of its letters. */
-export function closest(given: string, names: readonly string[]): string | undefined {
+/** The nearest of `names` to `given`, or undefined when none is within `most` letters, a third of its own unless said. */
+export function closest(
+  given: string,
+  names: readonly string[],
+  most?: number,
+): string | undefined {
   // A long word is near nothing, and measuring it would take its length times each name's.
   if (given.length > 40) return undefined;
   const near = names
     .map((name) => ({ name, away: distance(given.toLowerCase(), name.toLowerCase()) }))
-    .filter(({ name, away }) => away <= Math.max(1, Math.floor(name.length / 3)));
+    .filter(({ name, away }) => away <= (most ?? Math.max(1, Math.floor(name.length / 3))));
   return near.toSorted((a, b) => a.away - b.away)[0]?.name;
 }
+
+/** The set a name was to come from, said as the nearest one or, with none near, all of them. */
+export function among(given: string, accepted: readonly string[]) {
+  const suggestion = closest(given, accepted);
+  return {
+    accepted,
+    ...(suggestion && { suggestion }),
+    hint: suggestion ? `Did you mean "${suggestion}"?` : `There are: ${accepted.join(", ")}.`,
+  };
+}
+
+/** What someone wrote, short enough to say back. */
+export const clip = (text: string) => (text.length > 60 ? `${text.slice(0, 59)}…` : text);

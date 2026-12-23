@@ -12,6 +12,7 @@ import { ClientConfig } from "@/config/client";
 import { optional } from "@/config/env";
 import type { AnsweredNote } from "@/shared/domain";
 import { problemText } from "@/shared/problems";
+import { queryProblems } from "@/shared/query-problems";
 
 // Who `pad` writes as when its sign-in isn't an agent's: PAD_AUTHOR, else the human.
 export const Author = Config.String("PAD_AUTHOR").pipe(Config.withDefault("human"));
@@ -71,22 +72,30 @@ export const out = (data: unknown, human: () => string) =>
   );
 
 /**
- * Prints a note read or saved, and on stderr what is wrong in it: it was saved all the same, and
+ * Prints a note or a view, read or saved, and on stderr what is wrong in it: it was saved all the same, and
  * stdout stays the id or the note for whatever reads it. `data` is the JSON, which holds the
- * problems too: the note, unless more is said with it. An older server answers none, and a crash
+ * problems too: what was saved, unless more is said with it. An older server answers none, and a crash
  * after the save would have a script save again.
  */
-export const outNote = (
-  note: Partial<Pick<AnsweredNote, "problems">>,
+export const outSaved = (
+  saved: Partial<Pick<AnsweredNote, "problems">>,
   human: () => string,
-  data: object = note,
+  data: object = saved,
 ) =>
   Effect.gen(function* () {
     yield* out(data, human);
     if (!(yield* pad).json)
-      for (const problem of note.problems ?? [])
+      for (const problem of saved.problems ?? [])
         yield* Console.error(`pad: ${problemText(problem)}`);
   });
+
+/** Says on stderr what is wrong with a search: the notes it finds, or JSON of them, are stdout's. */
+export const tellSearch = (q: string | undefined) =>
+  Effect.forEach(
+    queryProblems(q ?? ""),
+    (problem) => Console.error(`pad: ${problemText(problem)}`),
+    { discard: true },
+  );
 
 /** The file's text, or stdin's without a path; refused, naming it, when it can't be read. */
 export const readText = (path?: string) =>

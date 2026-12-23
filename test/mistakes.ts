@@ -13,8 +13,10 @@ export type Mistake = {
   /** The text of a note that has it, and its tags when they are what is wrong. */
   body: string;
   tags?: readonly string[];
-  /** Told when it is tried in the playground, when a note with it is saved, or both. */
-  told: readonly ("tried" | "saved")[];
+  /** The search that has it, when it isn't a note. */
+  query?: string;
+  /** Told when it is tried in the playground, when a note with it is saved, when it is searched, and when a view of it is saved. */
+  told: readonly ("tried" | "saved" | "searched" | "viewed")[];
   says: Partial<Problem> & Pick<Problem, "code" | "message">;
   /** Every client, by type: a row that forgets one doesn't compile. */
   clients: Record<Client, Answer>;
@@ -29,9 +31,10 @@ const inText: Mistake["clients"] = {
 };
 
 /** What the app is given to draw the mistakes of saved notes. */
-export type Shown = { notes: Note[]; rules: RecurringRule[] };
+export type Shown = { notes: Note[]; rules: RecurringRule[]; queries: string[] };
 
 const both = ["tried", "saved"] as const;
+const search = ["searched", "viewed"] as const;
 
 const block = (fence: string, ...lines: string[]) => ["```" + fence, ...lines, "```"].join("\n");
 
@@ -219,6 +222,97 @@ export const MISTAKES: readonly Mistake[] = [
       code: "scheduleTarget",
       message: '"into:nowhere" names no live page, so no note is made until it does.',
       field: "into",
+    },
+    clients: inText,
+  },
+  {
+    what: "a block's search with a condition that doesn't read",
+    told: both,
+    body: block("pad-stat", 'label = "x"', 'query = "#due<notaday"'),
+    says: {
+      code: "searchCondition",
+      message:
+        '"#due<notaday" finds nothing: "notaday" isn\'t a date, a number or an amount. Write one such as 2026-12-31, today, 7d, 100 or brl100.',
+      field: "query",
+      line: 3,
+    },
+    clients: inText,
+  },
+  {
+    what: "a condition compared with what isn't a value",
+    told: search,
+    body: "",
+    query: "milk #due<notaday",
+    says: {
+      code: "searchCondition",
+      message:
+        '"#due<notaday" finds nothing: "notaday" isn\'t a date, a number or an amount. Write one such as 2026-12-31, today, 7d, 100 or brl100.',
+      position: 6,
+    },
+    clients: inText,
+  },
+  {
+    what: "a function a search doesn't have",
+    told: search,
+    body: "",
+    query: "#round(amount)>3",
+    says: {
+      code: "searchCondition",
+      message: '"#round(amount)>3" calls "round", and abs() is the only function a search has.',
+      position: 1,
+    },
+    clients: inText,
+  },
+  {
+    what: "a range of dates misspelled",
+    told: search,
+    body: "",
+    query: "#date:this-moth",
+    says: {
+      code: "searchCondition",
+      message: '"#date:this-moth" isn\'t a range of dates. Did you mean "#date:this-month"?',
+      position: 1,
+      suggestion: "#date:this-month",
+    },
+    clients: inText,
+  },
+  {
+    what: "an operator misspelled",
+    told: search,
+    body: "",
+    query: "-autor:bob",
+    says: {
+      code: "searchOperator",
+      message:
+        '"-autor:bob" is searched as text: there is no operator "autor:". Did you mean "author:"?',
+      position: 1,
+      suggestion: "-author:bob",
+    },
+    clients: inText,
+  },
+  {
+    what: "a tag written as an operator",
+    told: search,
+    body: "",
+    query: "tag:launch",
+    says: {
+      code: "searchOperator",
+      message: '"tag:launch" is searched as text: a tag is written with #. Did you mean "#launch"?',
+      position: 1,
+      suggestion: "#launch",
+    },
+    clients: inText,
+  },
+  {
+    what: "a kind that isn't written as a tag",
+    told: search,
+    body: "",
+    query: "kind:template",
+    says: {
+      code: "searchOperator",
+      message: '"kind:template" is ignored: a kind is a tag. Did you mean "#kind:template"?',
+      position: 1,
+      suggestion: "#kind:template",
     },
     clients: inText,
   },

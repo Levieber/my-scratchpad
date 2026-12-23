@@ -22,3 +22,5 @@ A search is words and operators, separated by spaces. Every one of them must hol
 <<operators>>
 
 A value with spaces takes quotes, as in `in:"Project X"`. Dates such as `today` are read in the time zone of whoever searches.
+
+A condition that can't be read, as in `#due<soon`, or an operator that doesn't exist still searches, and the app says what is wrong above the list.

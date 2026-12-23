@@ -179,16 +179,6 @@ describe("sort", () => {
     expect(await titles({ sort: "updated" })).toEqual(["b", "a"]);
   });
 
-  test("a negative limit or offset reads as none given, sorted or not", async () => {
-    await seed({ ten: ["n:10"], two: ["n:2"], five: ["n:5"] });
-    for (const sort of [{}, { sort: "n" }]) {
-      const all = await titles(sort);
-      expect(all).toHaveLength(3);
-      expect(await titles({ ...sort, limit: "-1" })).toEqual(all);
-      expect(await titles({ ...sort, offset: "-1" })).toEqual(all);
-    }
-  });
-
   test("a sort that names no property is refused", async () => {
     server = await testServer();
     for (const sort of ["", "-", "--a", "a:b", "abs()", "-abs(a:b)"]) {

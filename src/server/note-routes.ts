@@ -23,17 +23,18 @@ import {
   ifNoneMatches,
   json,
   noContent,
-  page,
   polled,
   readAppendText,
   readEdits,
   readInput,
   readListQuery,
+  readPage,
   readRenameFrom,
   readTimeZone,
   refuse,
   routeId,
   searchParams,
+  together,
 } from "./http";
 import { noteDiff } from "./note-diff";
 import { propertyHistory, readHistory } from "./property-history";
@@ -62,11 +63,14 @@ const linkedById = (
   req: HttpServerRequest.HttpServerRequest,
   texts: readonly string[],
 ) =>
-  searchParams(req).get("links") === "id" && texts.some((t) => t.includes("[["))
-    ? Effect.map(store.notesNamed([...new Set(texts.flatMap(targetsIn))]), (named) =>
-        texts.map((t) => linksById(t, (target) => named.get(target))),
-      )
-    : Effect.succeed(texts);
+  Effect.gen(function* () {
+    const links = searchParams(req).get("links");
+    if (links === null) return texts;
+    if (links !== "id") return yield* refuse("invalidParam", 400, ruled("linksById"));
+    if (!texts.some((t) => t.includes("[["))) return texts;
+    const named = yield* store.notesNamed([...new Set(texts.flatMap(targetsIn))]);
+    return texts.map((t) => linksById(t, (target) => named.get(target)));
+  });
 
 const fromTemplate = (
   store: UserStoreShape,
@@ -101,7 +105,10 @@ export const noteRoutes = (resource: Resource) => [
     {
       GET: Effect.gen(function* () {
         const params = searchParams(yield* request);
-        const computing = yield* readComputing(params);
+        const { formula: computing } = yield* together({
+          query: readListQuery(params),
+          formula: readComputing(params),
+        });
         return yield* searched((store, query) =>
           computing ? listComputed(store, params, query, computing) : store.list(query),
         );
@@ -274,7 +281,7 @@ export const noteRoutes = (resource: Resource) => [
       const store = yield* UserStore;
       const id = yield* routeId;
       yield* store.get(id);
-      return json(yield* store.revisions(id, page(searchParams(yield* request))));
+      return json(yield* store.revisions(id, yield* readPage(searchParams(yield* request))));
     }),
   }),
 

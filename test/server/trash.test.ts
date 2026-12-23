@@ -178,11 +178,18 @@ describe("deleting for good", () => {
   });
 });
 
+/** The view an answer of a save holds, as a list has it: without what is wrong with its search. */
+const viewOf = ({ data }: { data: View & { problems?: unknown } }) => {
+  const { problems: _problems, ...view } = data;
+  return view;
+};
+
 describe("views in the trash", () => {
   test("a deleted view keeps its name until it is gone for good", async () => {
     const { call, trash } = await boot();
-    const v = (await call("POST", "/api/views", { name: "Plans", query: "#plan", layout: "board" }))
-      .data as View;
+    const v = viewOf(
+      await call("POST", "/api/views", { name: "Plans", query: "#plan", layout: "board" }),
+    );
     expect((await call("DELETE", `/api/views/${v.id}`)).status).toBe(204);
     expect((await call("GET", "/api/views")).data).toEqual([]);
     expect((await trash()).views).toEqual([
@@ -199,11 +206,12 @@ describe("views in the trash", () => {
 
   test("restoring puts it back with its id, query and layout", async () => {
     const { call, trash } = await boot();
-    const v = (await call("POST", "/api/views", { name: "Plans", query: "#plan", layout: "table" }))
-      .data as View;
+    const v = viewOf(
+      await call("POST", "/api/views", { name: "Plans", query: "#plan", layout: "table" }),
+    );
     await call("DELETE", `/api/views/${v.id}`);
     const restored = await call("POST", `/api/views/${v.id}/restore`);
-    expect(restored.data).toEqual(v);
+    expect(viewOf(restored)).toEqual(v);
     expect((await call("GET", "/api/views")).data).toEqual([v]);
     expect((await trash()).views).toEqual([]);
     expect((await call("POST", `/api/views/${v.id}/restore`)).status).toBe(404);
@@ -211,13 +219,13 @@ describe("views in the trash", () => {
 
   test("a rename keeps the id; a name in use, or in the trash, is refused, never overwritten", async () => {
     const { call } = await boot();
-    const a = (await call("POST", "/api/views", { name: "A", query: "a" })).data as View;
-    const b = (await call("POST", "/api/views", { name: "B", query: "b" })).data as View;
-    const c = (await call("POST", "/api/views", { name: "C", query: "c" })).data as View;
+    const a = viewOf(await call("POST", "/api/views", { name: "A", query: "a" }));
+    const b = viewOf(await call("POST", "/api/views", { name: "B", query: "b" }));
+    const c = viewOf(await call("POST", "/api/views", { name: "C", query: "c" }));
     await call("DELETE", `/api/views/${c.id}`);
 
     const renamed = await call("PATCH", `/api/views/${a.id}`, { name: "Alpha" });
-    expect(renamed.data).toEqual({ ...a, name: "Alpha" });
+    expect(viewOf(renamed)).toEqual({ ...a, name: "Alpha" });
     const onB = await call("PATCH", `/api/views/${a.id}`, { name: "b" });
     expect([onB.status, onB.data.error]).toEqual([409, "viewExists"]);
     const onC = await call("PATCH", `/api/views/${a.id}`, { name: "C" });
@@ -238,7 +246,7 @@ describe("the trash in the export", () => {
     const child = await note({ body: "# Task\none", parent_id: page.id });
     const kept = await note({ body: "kept" });
     await call("PUT", `/api/pins/${child.id}`);
-    const view = (await call("POST", "/api/views", { name: "Old", query: "old" })).data as View;
+    const view = viewOf(await call("POST", "/api/views", { name: "Old", query: "old" }));
     await call("POST", "/api/views", { name: "Live", query: "live" });
     await call("DELETE", `/api/notes/${page.id}`);
     await call("DELETE", `/api/notes/${child.id}`);

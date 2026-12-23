@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { isLayout } from "@/shared/layouts";
+import { QueryProblems } from "@/web/components/notes/query-problems";
 import { Button } from "@/web/components/shell/button";
 import { ConfirmDialog } from "@/web/components/shell/confirm-dialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/web/components/shell/dialog";
@@ -126,6 +127,7 @@ export function ChangeSearchDialog() {
           <FormField label={t.common.search}>
             <Input value={query} className="font-mono" onValueChange={setQuery} />
           </FormField>
+          <QueryProblems q={query} />
           <Button type="submit" className="self-end" disabled={!query.trim()}>
             {t.common.save}
           </Button>

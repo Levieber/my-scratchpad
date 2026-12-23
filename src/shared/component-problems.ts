@@ -2,7 +2,7 @@
 // what is ignored in one that shows. A field or a name the registry doesn't have is found by the
 // registry's own lists, so it can't be told wrong about a new one.
 import { blockError } from "./authoring-errors";
-import { closest } from "./closest";
+import { among } from "./closest";
 import {
   COMPONENT_DOCS,
   type ComponentDoc,
@@ -14,22 +14,13 @@ import {
 } from "./components";
 import { isObject } from "./layouts";
 import type { Problem, ProblemCode } from "./problems";
+import { queryProblems } from "./query-problems";
 import { SHARED_FENCE } from "./shared-placeholders";
 import { parseToml } from "./toml";
 
 const DOCS = new Map<string, ComponentDoc>(COMPONENT_DOCS.map((doc) => [doc.name, doc]));
 const NAMES = COMPONENT_DOCS.map((doc) => doc.name);
 const NESTABLE = COMPONENT_DOCS.filter((doc) => doc.nestable).map((doc) => doc.name);
-
-/** The set a name was to come from, said as the nearest one or, with none near, all of them. */
-function among(given: string, accepted: readonly string[]) {
-  const suggestion = closest(given, accepted);
-  return {
-    accepted,
-    ...(suggestion && { suggestion }),
-    hint: suggestion ? `Did you mean "${suggestion}"?` : `There are: ${accepted.join(", ")}.`,
-  };
-}
 
 const CODES: Record<ComponentError["kind"], ProblemCode> = {
   toml: "blockSyntax",
@@ -104,6 +95,14 @@ const unused = ({ name, values, most }: ComponentFieldSpec, value: unknown): Pro
     const message = `"${value}" isn't a ${name}. ${hint}`;
     return [{ code: "fieldIgnored", field: name, message, ...names }];
   }
+  // Its place in the search is of no use in a text, which has the line.
+  if (name === "query" && typeof value === "string")
+    return queryProblems(value).map(({ code, message, suggestion }) => ({
+      code,
+      message,
+      field: name,
+      ...(suggestion && { suggestion }),
+    }));
   if (most !== undefined && typeof value === "number" && value > most)
     return [
       { code: "fieldIgnored", field: name, message: `"${name}" is ${most} at most, not ${value}.` },

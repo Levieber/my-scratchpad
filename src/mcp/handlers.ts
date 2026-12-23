@@ -8,6 +8,7 @@ import { type Origin, originOf } from "@/shared/author";
 import { componentsIndex } from "@/shared/components";
 import type { ListedNote } from "@/shared/domain";
 import { sameTitle } from "@/shared/links";
+import { queryProblems } from "@/shared/query-problems";
 import { revisionContent } from "@/shared/revisions";
 import { TRASH_DAYS } from "@/shared/trash";
 
@@ -40,6 +41,12 @@ const knownOrigin = <T extends Partial<Origin>>({ client, caller, model, ...rest
   ...(caller && { caller }),
   ...(model && { model }),
 });
+
+/** What is wrong with a search, when anything is. */
+const told = (query = "") => {
+  const problems = queryProblems(query);
+  return problems.length ? { problems } : {};
+};
 
 /** The view of that name (case and outer spaces aside) in a list, or a 404 naming the tool that lists them. */
 const named = <V extends { name: string }>(views: readonly V[], name: string, where: string) => {
@@ -96,12 +103,18 @@ export const Handlers = Notes.toLayer(
             limit: limit ?? 20,
             offset,
           }),
-          (notes) => notes.map(summary),
+          (notes) => ({ notes: notes.map(summary), ...told(query) }),
         ),
       scratchpad_count: ({ query, tags, ...filters }) =>
-        client.count({ q: query, tag: tags, ...filters }),
+        Effect.map(client.count({ q: query, tag: tags, ...filters }), (counted) => ({
+          ...counted,
+          ...told(query),
+        })),
       scratchpad_totals: ({ query, total, group, tz, formula, input, sort }) =>
-        client.totals({ q: query, total, group, tz, formula, input, sort }),
+        Effect.map(
+          client.totals({ q: query, total, group, tz, formula, input, sort }),
+          (answer) => ({ ...answer, ...told(query) }),
+        ),
       scratchpad_get: ({ id }) => client.get(id),
       scratchpad_links: ({ id }) =>
         Effect.all(

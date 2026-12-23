@@ -124,6 +124,11 @@ describeE2E("recently deleted", () => {
     await page.getByRole("menuitem", { name: "Change search…" }).click();
     const search = page.getByRole("dialog").getByRole("textbox", { name: "Search" });
     expect(await search.inputValue()).toBe("#before");
+    await search.fill("#due<soon");
+    await page
+      .getByRole("dialog")
+      .getByText(/"soon" isn't a date/)
+      .waitFor();
     await search.fill("#after -#done");
     await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
     await eventually(async () =>

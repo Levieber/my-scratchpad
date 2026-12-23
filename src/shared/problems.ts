@@ -13,8 +13,15 @@ export const PROBLEMS = {
   scheduleMissing: "A recurring template has only one of `every:` and `next:`, so no note is made",
   scheduleInvalid: "A property of a recurring template's schedule can't be read",
   scheduleTarget: "A recurring template's `into:` doesn't name one live page, so no note is made",
+  searchCondition: "A condition of a search can't be read, so it finds nothing",
+  searchOperator: "A search has no such operator, so it isn't read as one",
+  requestUnknown: "The request has a field or a parameter the endpoint doesn't, so it is ignored",
+  requestInvalid: "A field or a parameter of a refused request can't be read",
   blockFailed: "The block reads, but its search or formula can't be worked out",
 } as const;
+
+/** Where the API tells what is wrong with a request it answers all the same, as a JSON list. */
+export const PROBLEMS_HEADER = "x-pad-problems";
 
 export type ProblemCode = keyof typeof PROBLEMS;
 
@@ -27,6 +34,8 @@ export type Problem = {
   readonly component?: string;
   /** Where in the text, from 1: the line at fault, or the one its block starts on. */
   readonly line?: number;
+  /** Where in a search, from 1, in characters. */
+  readonly position?: number;
   /** The field, or a schedule's property; as a path when it is inside another: `highlight[0].tone`. */
   readonly field?: string;
   /** The component's place in its `pad-row`, from 1. */

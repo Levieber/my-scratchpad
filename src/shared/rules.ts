@@ -101,6 +101,9 @@ const DETAIL_RULES = {
   notObject: (field: string) => `${field} must be an object`,
   notTrueOrFalse: (field: string) => `${field} must be true or false`,
   notRevisionId: (field: string) => `${field} must be a revision id`,
+  notCount: (field: string) => `${field} must be a whole number, 1 or more`,
+  notOffset: (field: string) => `${field} must be a whole number, 0 or more`,
+  linksById: () => "links must be id",
   notDateTime: (field: string) => `${field} must be an ISO date-time`,
   contentType: (type: string, ...accepted: string[]) =>
     `Unsupported Content-Type "${type}"; send ${oneOf(accepted, "or")}`,
@@ -128,7 +131,6 @@ const DETAIL_RULES = {
   fromOrSince: () => "Pass either from or since, not both",
   propertyParam: (field: string) => `${field} must be a property's name, without ":"`,
   historyOrder: () => "order must be desc or asc",
-  historyLimit: () => "limit must be a positive whole number",
   historyDay: (field: string) => `${field} must be YYYY-MM-DD or a range such as this-year`,
   viewObject: () => "Expected an object",
   viewLayout: (layouts: string) =>

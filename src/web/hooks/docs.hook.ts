@@ -1,5 +1,4 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { type ComponentExample, componentsInBody, leafComponents } from "@/shared/components";
@@ -7,6 +6,7 @@ import { PLAYGROUND } from "@/shared/pages";
 import { overLimit } from "@/shared/playground";
 import { deviceTimeZone } from "@/shared/properties";
 import { openDoc } from "@/web/hooks/route.hook";
+import { useSettled } from "@/web/hooks/settled.hook";
 import { useStore } from "@/web/hooks/store.hook";
 import { api, unlessGone } from "@/web/lib/api";
 import { explain } from "@/web/lib/api-error";
@@ -48,19 +48,9 @@ export const useComponentPreviews = (name: string, enabled: boolean) =>
     staleTime: Infinity,
   }).data;
 
-/** `value` once it has stopped changing for a moment, so a run waits for a pause in the typing. */
-function useSettled<T>(value: T): T {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), 300);
-    return () => clearTimeout(timer);
-  }, [value]);
-  return settled;
-}
-
 /** What the draft shows and finds, with the last answer until the next; undefined before the first. */
 export function usePlayground(draft: PlaygroundDraft) {
-  const settled = useSettled(draft);
+  const settled = useSettled(draft, 300);
   const input = inputOf(settled);
   const zone = useStore(chosenTimeZone) || deviceTimeZone();
   const over = overLimit(input, () => leafComponents(componentsInBody(input.body)).length);
