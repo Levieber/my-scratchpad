@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.11.0](https://github.com/Levieber/my-scratchpad/compare/v0.10.1...v0.11.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* **server:** The API no longer reads `kind` in the body of `POST /api/notes` and `PATCH /api/notes/{id}`, nor `?kind=` on lists, counts and exports. Send the tag `reference` instead of `kind: "reference"`, `?tag=reference` instead of `?kind=reference`, and `?q=-%23reference` instead of `?kind=note`. Searches and saved views with `kind:` and existing archives keep working.
+
+### Features
+
+* **clients:** show the id of a request the server failed ([#427](https://github.com/Levieber/my-scratchpad/issues/427)) ([0707142](https://github.com/Levieber/my-scratchpad/commit/070714203e648d4c89b1957fceb5f34c3e1fd660))
+* keep the secret of new share and invite links after the hash ([#441](https://github.com/Levieber/my-scratchpad/issues/441)) ([a173dea](https://github.com/Levieber/my-scratchpad/commit/a173dea342a4e240fbda1fbb27cbb9c16bc06402))
+* mark older share links and renew one with a new secret ([#442](https://github.com/Levieber/my-scratchpad/issues/442)) ([3c39bfd](https://github.com/Levieber/my-scratchpad/commit/3c39bfd556f8e85d258075372583d7579196701a))
+* name the command or tool behind each request, and show the request id in errors ([#424](https://github.com/Levieber/my-scratchpad/issues/424)) ([9086128](https://github.com/Levieber/my-scratchpad/commit/90861283edf3aa46583f00539d84f4a1d5ef4371))
+* send a share or invite link's secret to the api in a header ([#437](https://github.com/Levieber/my-scratchpad/issues/437)) ([20cf94d](https://github.com/Levieber/my-scratchpad/commit/20cf94dfdd4be2ead7dc7be97d4c8dd5be0fa9da))
+* **server:** ignore the retired kind in api requests ([c00d6ed](https://github.com/Levieber/my-scratchpad/commit/c00d6edef38117b1458c5d60f2ca7f03d9d60475))
+* **server:** log each background job, and summarize the logs of a period ([#426](https://github.com/Levieber/my-scratchpad/issues/426)) ([9268992](https://github.com/Levieber/my-scratchpad/commit/92689926e40e210ab1f1fde7b73d8eb3024486d9))
+* **server:** log the route, error, client and database time of each request ([#423](https://github.com/Levieber/my-scratchpad/issues/423)) ([6dc54e0](https://github.com/Levieber/my-scratchpad/commit/6dc54e062cf0389a780520facba250bf6e5d5c8e))
+* **server:** say which rule a refused request broke, so any client can explain it in its own words ([#416](https://github.com/Levieber/my-scratchpad/issues/416)) ([998362f](https://github.com/Levieber/my-scratchpad/commit/998362f44d4761ef2a78156e46c9a12d390653d2))
+* **web:** show mistakes in a form in the app's language ([#418](https://github.com/Levieber/my-scratchpad/issues/418)) ([b4436aa](https://github.com/Levieber/my-scratchpad/commit/b4436aa1945f9ecfd27b4d841da1bc51549674ab))
+
+
+### Bug Fixes
+
+* **server:** describe every view option in the api description ([#430](https://github.com/Levieber/my-scratchpad/issues/430)) ([8290142](https://github.com/Levieber/my-scratchpad/commit/8290142645535bbc91fdd49c8228e59dead90fed))
+* **server:** name the options of a view that have the wrong shape ([#419](https://github.com/Levieber/my-scratchpad/issues/419)) ([53120f8](https://github.com/Levieber/my-scratchpad/commit/53120f87ad4f81c62750ee4d1b1f310ed1c07882))
+* **web:** center badge text and give the rail more room ([#412](https://github.com/Levieber/my-scratchpad/issues/412)) ([e94e962](https://github.com/Levieber/my-scratchpad/commit/e94e962e0473f5867b25b949de99b6da28023ffd))
+* **web:** say what went wrong when a proxy or the browser fails a request ([#415](https://github.com/Levieber/my-scratchpad/issues/415)) ([f89c8c7](https://github.com/Levieber/my-scratchpad/commit/f89c8c757bae03a0f5a37d811e8981f9bd3bc020))
+* **web:** scroll to a note's headings and footnotes without losing the share link ([#443](https://github.com/Levieber/my-scratchpad/issues/443)) ([f904237](https://github.com/Levieber/my-scratchpad/commit/f9042377ebe8a1f7e31c8348c4d3eff099548fa5))
+* **web:** show a total's or history's error once, in its card ([#422](https://github.com/Levieber/my-scratchpad/issues/422)) ([4cd9cb3](https://github.com/Levieber/my-scratchpad/commit/4cd9cb390c9df5b3f376eb295d150e0d44c5b7fe))
+* **web:** show errors from using the app in its language, and errors in hand-written blocks and formulas in English ([#420](https://github.com/Levieber/my-scratchpad/issues/420)) ([6a8c999](https://github.com/Levieber/my-scratchpad/commit/6a8c999719c1ea059c88c60d7098f23bd1cfd6c7))
+
 ## [0.10.1](https://github.com/Levieber/my-scratchpad/compare/v0.10.0...v0.10.1) (2026-12-22)
 
 
