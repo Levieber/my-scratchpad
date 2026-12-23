@@ -1,19 +1,39 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
+import {
+  type Api,
+  connect,
+  createApi,
+  describeError,
+  describeSaved,
+  describeSearch,
+} from "@integrations/apps/raycast/src/client";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { type Client, type Mistake, MISTAKES, type Shown } from "@test/mistakes";
+import {
+  type Client,
+  type Mistake,
+  MISTAKES,
+  type Refusal,
+  REFUSALS,
+  type Shown,
+} from "@test/mistakes";
 import { ROOT, spawnEnv, type TestServer, testServer } from "@test/support";
 
 import type { AnsweredNote, RecurringRule } from "@/shared/domain";
+import type { ErrorBody } from "@/shared/errors";
 import type { PlaygroundResult } from "@/shared/playground";
+import type { CreatedToken } from "@/shared/tokens";
 
 let server: TestServer;
 let mcp: McpClient;
 let env: Record<string, string>;
 /** What the app shows of each mistake, by language. */
 let shown: Record<string, Map<Mistake, string>>;
+/** What it says of each refusal, by language. */
+let worded: Record<string, Map<Refusal, string>>;
+let raycast: Api;
 
 const post = async <T,>(path: string, data: unknown) =>
   (await (
@@ -30,9 +50,24 @@ const inApp = async (given: Shown, lang: string) => {
     stdout: "pipe",
     stderr: "inherit",
   });
-  const drawn = JSON.parse(await new Response(run.stdout).text()) as string[];
-  return new Map(MISTAKES.map((mistake, i) => [mistake, drawn[i]!]));
+  const { drawn, worded: words } = JSON.parse(await new Response(run.stdout).text()) as {
+    drawn: string[];
+    worded: string[];
+  };
+  return {
+    shown: new Map(MISTAKES.map((mistake, i) => [mistake, drawn[i]!])),
+    worded: new Map(REFUSALS.map((refusal, i) => [refusal, words[i]!])),
+  };
 };
+
+const askApi = ({ clients: { api } }: Refusal) =>
+  fetch(new URL(api.path, server.url), {
+    method: api.method,
+    ...(api.body !== undefined && {
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(api.body),
+    }),
+  });
 
 beforeAll(async () => {
   server = await testServer();
@@ -50,10 +85,32 @@ beforeAll(async () => {
     await fetch(new URL("/api/recurring", server.url))
   ).json()) as RecurringRule[];
   const queries = MISTAKES.map(({ query = "" }) => query);
-  const [en, pt] = await Promise.all(
-    ["en", "pt-BR"].map((lang) => inApp({ notes, rules, queries }, lang)),
+  const refusals = await Promise.all(
+    REFUSALS.map(async (refusal) => {
+      const res = await askApi(refusal);
+      return { status: res.status, body: await res.json() };
+    }),
   );
-  shown = { en: en!, "pt-BR": pt! };
+  const [en, pt] = await Promise.all(
+    ["en", "pt-BR"].map((lang) => inApp({ notes, rules, queries, refusals }, lang)),
+  );
+  shown = { en: en!.shown, "pt-BR": pt!.shown };
+  worded = { en: en!.worded, "pt-BR": pt!.worded };
+  const { token } = await post<CreatedToken>("/api/tokens", {
+    name: "Raycast",
+    scopes: ["notes:read:self", "notes:write:self"],
+  });
+  const held = { client_id: "x", access_token: token, refresh_token: "x", expires_at: Infinity };
+  const never = () => Promise.reject(new Error("it is signed in already"));
+  raycast = createApi(
+    connect(server.url.origin, {
+      read: () => Promise.resolve(held),
+      withLock: never,
+      write: never,
+      clear: never,
+      signIn: never,
+    }),
+  );
 }, 20_000);
 
 afterAll(async () => {
@@ -99,7 +156,10 @@ const inBoth = (mistake: Mistake) => {
 };
 
 /** How each client tells a mistake, when it is tried on sample notes and when it is saved. */
-const ask: Record<Client, Record<Mistake["told"][number], (m: Mistake) => Promise<void> | void>> = {
+const ask: Record<
+  Client,
+  Record<Mistake["told"][number], ((m: Mistake) => Promise<void> | void) | { never: string }>
+> = {
   api: {
     tried: async (m) => holds(await post<PlaygroundResult>("/api/playground", { body: m.body }), m),
     saved: async (m) => {
@@ -164,8 +224,7 @@ const ask: Record<Client, Record<Mistake["told"][number], (m: Mistake) => Promis
     },
   },
   app: {
-    // The note's own Write view and schedule line are where the playground's text shows as well.
-    tried: () => {},
+    tried: { never: "the note's own Write view is where the playground's text shows as well" },
     saved: (mistake) => {
       inBoth(mistake);
       // The rest of the line is in the app's own.
@@ -179,10 +238,15 @@ const ask: Record<Client, Record<Mistake["told"][number], (m: Mistake) => Promis
     viewed: (mistake) => inBoth(mistake),
   },
   raycast: {
-    tried: () => Promise.reject(new Error("no row says Raycast tells anything yet")),
-    saved: () => Promise.reject(new Error("no row says Raycast tells anything yet")),
-    searched: () => Promise.reject(new Error("no row says Raycast tells anything yet")),
-    viewed: () => Promise.reject(new Error("no row says Raycast tells anything yet")),
+    tried: { never: "it has no playground" },
+    saved: async ({ body, tags = [], says }) => {
+      const made = await raycast.createNote({ body, tags: [...tags] });
+      expect(describeSaved("Note created", made).message).toContain(says.message);
+      const edited = await raycast.updateNote(made, { title: "Edited" });
+      expect(describeSaved("Note saved", edited).message).toContain(says.message);
+    },
+    searched: ({ query, says }) => expect(describeSearch(query!)).toContain(says.message),
+    viewed: { never: "it saves no view, and runs a saved one as a search" },
   },
 };
 
@@ -192,8 +256,75 @@ describe.each(MISTAKES.map((mistake) => [mistake.what, mistake] as const))("%s",
     Mistake["clients"][Client],
   ][])
     if (answer === "told")
-      for (const when of mistake.told)
+      for (const when of mistake.told) {
+        const tell = ask[client][when];
+        if (typeof tell !== "function") continue;
         test(`${client} tells it when it is ${when}`, async () => {
-          await ask[client][when](mistake);
+          await tell(mistake);
         });
+      }
 });
+
+describe.each(REFUSALS.map((refusal) => [refusal.what, refusal] as const))(
+  "refused: %s",
+  (_, refusal) => {
+    const { says, portuguese, clients } = refusal;
+    const { error, ...details } = says;
+    const whole = {
+      ...details,
+      ...(says.problems && { problems: says.problems.map((p) => expect.objectContaining(p)) }),
+    };
+
+    test("api", async () => {
+      expect(await (await askApi(refusal)).json()).toEqual({ error, ...whole });
+    });
+
+    if (!("never" in clients.pad))
+      test("pad, in words and as JSON", async () => {
+        const args = clients.pad as readonly string[];
+        const [words, json] = await Promise.all([pad(...args), pad(...args, "--json")]);
+        expect([words.code, json.code]).toEqual([1, 1]);
+        expect(words.err).toContain(`pad: ${says.message}`);
+        if (says.formula)
+          expect(words.err).toContain(`\n  ${says.formula}\n  ${" ".repeat(says.position!)}^`);
+        expect(JSON.parse(json.err)).toEqual({
+          ...whole,
+          message: undefined,
+          error: says.message,
+          code: error,
+          request_id: expect.any(String),
+        });
+      });
+
+    if (!("never" in clients.mcp))
+      test("mcp, in words and as JSON", async () => {
+        const [name, args] = clients.mcp as [string, Record<string, unknown>];
+        const { isError, content } = (await mcp.callTool({ name, arguments: args })) as {
+          isError: boolean;
+          content: { text: string }[];
+        };
+        expect(isError).toBe(true);
+        expect(content[0]!.text).toStartWith(says.message);
+        expect(JSON.parse(content[1]!.text)).toEqual({
+          error,
+          ...whole,
+          request_id: expect.any(String),
+        });
+      });
+
+    test("the app, in each language", () => {
+      expect(worded["en"]!.get(refusal)).toBe(says.message);
+      expect(worded["pt-BR"]!.get(refusal)).toBe(portuguese);
+    });
+
+    const { raycast: call } = clients;
+    if (typeof call === "function")
+      test("raycast, each field that is wrong", async () => {
+        const failure = await call(raycast).catch((e: unknown) => e);
+        const { title, message = "" } = describeError(failure);
+        expect(title).toBe(says.message);
+        const { problems = [] } = (await (await askApi(refusal)).json()) as ErrorBody;
+        for (const problem of problems.slice(1)) expect(message).toContain(problem.message);
+      });
+  },
+);

@@ -15,11 +15,10 @@ import { DEFAULT_OAUTH_REDIRECTS } from "@/config/oauth";
 import { MCP_PATH } from "@/shared/oauth";
 
 import { modelMiddleware } from "./author";
-import { callLogging, operationMiddleware } from "./calls";
+import { callLogging, NoteTools, operationMiddleware } from "./calls";
 import { Handlers } from "./handlers";
 import { bearerOf, makeResource } from "./resource";
 import { serverOptions } from "./server";
-import { Notes } from "./tools";
 
 // A browser sending an Origin is refused unless it is one of these (DNS rebinding). A hosted
 // client calls from its servers, which may name its own origin: the one it receives codes at.
@@ -56,7 +55,7 @@ export const mcpRoutes = ({
       ? effect
       : Effect.provideService(effect, CallerToken, Option.some(Redacted.make(token)));
   }).layer;
-  const mcp = McpServer.toolkit(Notes).pipe(
+  const mcp = NoteTools.pipe(
     Layer.provide([Handlers, callerToken, modelMiddleware, operationMiddleware, callLogging]),
     // No token of its own: every call names the connector's.
     Layer.provide(Client.layerWith({ url: apiUrl, author: "agent", client: "mcp" })),

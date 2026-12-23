@@ -24,7 +24,7 @@ export type LegacyKind = typeof LegacyKind.Type;
 
 export const NoteId = Schema.String.pipe(Schema.check(Schema.isPattern(NOTE_ID)));
 
-export const Progress = Schema.Struct({ done: Schema.Number, total: Schema.Number });
+export const Progress = Schema.Struct({ done: Schema.Finite, total: Schema.Finite });
 export type Progress = typeof Progress.Type;
 
 const Tags = Schema.mutable(Schema.Array(Schema.String));
@@ -51,7 +51,7 @@ export const Note = Schema.Struct({
   /** The page it is under; null at the top. Its place, not its content: not in its history. */
   parent_id: Schema.NullOr(Schema.String),
   /** How many notes are under it, counted on every read. */
-  subpages: Schema.Number,
+  subpages: Schema.Finite,
   /**
    * Its Space: the nearest note tagged `space` from it up through its pages, itself included;
    * null in none. Read on every read, like `subpages`, so moving a page moves what is under it.
@@ -92,7 +92,7 @@ export type NewNote = typeof NewNote.Type;
  * revision, so an autosaving editor records an editing session rather than every pause in typing.
  */
 export const Revision = Schema.Struct({
-  id: Schema.Number,
+  id: Schema.Finite,
   note_id: Schema.String,
   title: Schema.String,
   tags: Tags,
@@ -101,8 +101,8 @@ export const Revision = Schema.Struct({
   ...OriginFields,
   updated_at: Schema.String,
   /** Lines added and removed since the previous revision. */
-  added: Schema.Number,
-  removed: Schema.Number,
+  added: Schema.Finite,
+  removed: Schema.Finite,
 });
 export type Revision = typeof Revision.Type;
 
@@ -254,7 +254,7 @@ export const Space = Schema.Struct({
   description: Schema.String,
   pinned: Schema.Boolean,
   tags: Tags,
-  note_count: Schema.Number,
+  note_count: Schema.Finite,
   last_activity_at: Schema.String,
   checklist: Schema.NullOr(Progress),
 });
@@ -428,7 +428,7 @@ export const ViewSnapshot = Schema.Struct({
 });
 
 export const ActivityDetail = Schema.Struct({
-  revision_id: Schema.optionalKey(Schema.Number),
+  revision_id: Schema.optionalKey(Schema.Finite),
   previous_parent_id: Schema.optionalKey(Schema.NullOr(Schema.String)),
   previous: Schema.optionalKey(ViewSnapshot),
   via: Schema.optionalKey(Schema.String),
@@ -436,7 +436,7 @@ export const ActivityDetail = Schema.Struct({
 });
 
 export const ActivityEntry = Schema.Struct({
-  id: Schema.Number,
+  id: Schema.Finite,
   created_at: Schema.String,
   author: Schema.String,
   ...OriginFields,

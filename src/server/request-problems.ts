@@ -6,10 +6,10 @@ import * as Effect from "effect/Effect";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
-import { among, clip } from "@/shared/closest";
 import { isObject } from "@/shared/layouts";
 import { type Problem, PROBLEMS_HEADER } from "@/shared/problems";
 import { queryProblems } from "@/shared/query-problems";
+import { unknownNames } from "@/shared/unknown-names";
 
 import { openapi, searchParam } from "./docs/openapi";
 
@@ -47,20 +47,6 @@ export const describedBy = (path: string, method: string) => {
   };
 };
 
-const unknown = (given: Iterable<string>, known: readonly string[], what: string): Problem[] =>
-  [...new Set(given)]
-    .filter((name) => !known.includes(name))
-    .map((name) => {
-      const { hint, ...names } = among(name, known);
-      const message = `There is no ${what} "${clip(name)}" here, so it is ignored.`;
-      return {
-        code: "requestUnknown",
-        field: clip(name),
-        message: known.length ? `${message} ${hint}` : message,
-        ...names,
-      };
-    });
-
 /** The body's fields of the request being answered, and what was found wrong with those sent. */
 const Body = Context.Reference<{ fields: readonly string[]; problems: Problem[] } | undefined>(
   "pad/RequestBody",
@@ -71,7 +57,7 @@ const Body = Context.Reference<{ fields: readonly string[]; problems: Problem[] 
 export const noteFields = (sent: unknown) =>
   Effect.map(Body, (body) => {
     if (body?.fields.length && isObject(sent))
-      body.problems.push(...unknown(Object.keys(sent), body.fields, "field"));
+      body.problems.push(...unknownNames(Object.keys(sent), body.fields, "field"));
   });
 
 /** What is wrong with the body of the request being answered, for an answer that says it too. */
@@ -101,7 +87,7 @@ export const telling = <E, R>(
     const body = { fields: described.fields, problems: [] as Problem[] };
     const response = yield* Effect.provideService(handler, Body, body);
     const problems = [
-      ...unknown(params.keys(), described.params, "parameter"),
+      ...unknownNames(params.keys(), described.params, "parameter"),
       ...(described.searches ? queryProblems(params.get("q") ?? "") : []),
       ...body.problems,
     ];

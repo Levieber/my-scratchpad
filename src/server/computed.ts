@@ -33,8 +33,8 @@ export type Computing = {
   formulas: ReadonlyMap<string, Expr>;
   inputs: Readonly<Record<string, InputValue>>;
   names: readonly string[];
-  /** Where each formula starts in its line, which errors point into. */
-  offsets: ReadonlyMap<string, number>;
+  /** Each formula's line, which errors point into, and where in it the formula starts. */
+  lines: ReadonlyMap<string, { text: string; offset: number }>;
   today: string;
   timeZone: string;
   /** The note a `history("this", …)` names (`this=<id>`). */
@@ -68,7 +68,7 @@ export const readComputing = (
       try: () => compileNoteFormulas(formulaLines, Object.keys(inputs)),
       catch: (error) =>
         error instanceof FormulaError
-          ? refuseFormula(error.shifted(0, "formula"))
+          ? refuseFormula(error.shifted(0, "formula"), error.line)
           : refuse("invalidFormula", 400),
     });
     const timeZone = yield* readTimeZone(params);
@@ -77,7 +77,9 @@ export const readComputing = (
       formulas: compiled.map,
       inputs,
       names: compiled.formulas.map((f) => f.name),
-      offsets: new Map(compiled.formulas.map((f) => [f.name, f.offset])),
+      lines: new Map(
+        compiled.formulas.map((f, i) => [f.name, { text: formulaLines[i]!, offset: f.offset }]),
+      ),
       today: dayIn(timeZone, now),
       timeZone,
       host: params.get("this"),
@@ -119,9 +121,8 @@ function computeAll(
     try {
       return evaluateNote(name, ctx, row);
     } catch (error) {
-      throw error instanceof FormulaError
-        ? error.shifted(computing.offsets.get(name)!, name)
-        : error;
+      const { text, offset } = computing.lines.get(name)!;
+      throw error instanceof FormulaError ? error.shifted(offset, name).in(text) : error;
     }
   };
   return rows.map((row) => Object.fromEntries(names.map((name) => [name, value(name, row)])));

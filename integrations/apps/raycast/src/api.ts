@@ -16,7 +16,15 @@ import {
   serverUrl,
 } from "./client";
 
-export { describeError, notePreview, ScratchpadError, type Note, type View } from "./client";
+export {
+  describeError,
+  describeSaved,
+  describeSearch,
+  notePreview,
+  ScratchpadError,
+  type Note,
+  type View,
+} from "./client";
 
 /**
  * Where the server sends the person back after they approve: Raycast's own scheme, the same for

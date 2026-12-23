@@ -1,6 +1,9 @@
 // What people and agents get wrong, and what each client has to say of it: one list for all of them,
 // so a mistake can't be told in one place and accepted in silence in another.
-import type { Note, RecurringRule } from "@/shared/domain";
+import type { Api } from "@integrations/apps/raycast/src/client";
+
+import type { Note, NoteInput, RecurringRule } from "@/shared/domain";
+import type { ErrorBody } from "@/shared/errors";
 import type { Problem } from "@/shared/problems";
 
 export type Client = "api" | "pad" | "mcp" | "app" | "raycast";
@@ -27,11 +30,31 @@ const inText: Mistake["clients"] = {
   pad: "told",
   mcp: "told",
   app: "told",
-  raycast: { never: "it has no playground, and shows a note's text as it is written" },
+  raycast: "told",
 };
 
-/** What the app is given to draw the mistakes of saved notes. */
-export type Shown = { notes: Note[]; rules: RecurringRule[]; queries: string[] };
+/** What the app is given to draw the mistakes of saved notes, and to word refusals. */
+export type Shown = {
+  notes: Note[];
+  rules: RecurringRule[];
+  queries: string[];
+  refusals: { status: number; body: unknown }[];
+};
+
+/** A request the API refuses, and how each client makes it. */
+export type Refusal = {
+  what: string;
+  /** What every client tells, the message whole. */
+  says: Omit<ErrorBody, "problems"> & { problems?: readonly Partial<Problem>[] };
+  /** What the app says in Portuguese: the message itself for what is written by hand. */
+  portuguese: string;
+  clients: {
+    api: { method: string; path: string; body?: unknown };
+    pad: readonly string[] | { never: string };
+    mcp: readonly [tool: string, args: Record<string, unknown>] | { never: string };
+    raycast: ((api: Api) => Promise<unknown>) | { never: string };
+  };
+};
 
 const both = ["tried", "saved"] as const;
 const search = ["searched", "viewed"] as const;
@@ -159,6 +182,7 @@ export const MISTAKES: readonly Mistake[] = [
     clients: {
       ...inText,
       app: { never: "it asks the server for each block, which `api` stands for" },
+      raycast: { never: "it shows a note's text as it is written" },
     },
   },
   {
@@ -315,5 +339,58 @@ export const MISTAKES: readonly Mistake[] = [
       suggestion: "#kind:template",
     },
     clients: inText,
+  },
+];
+
+const TOTAL = "Spent = sun(amount)";
+
+export const REFUSALS: readonly Refusal[] = [
+  {
+    what: "a note that isn't there",
+    says: { error: "noteNotFound", message: "Note not found" },
+    portuguese: "Nota não encontrada",
+    clients: {
+      api: { method: "GET", path: "/api/notes/nobody" },
+      pad: ["show", "nobody"],
+      mcp: ["scratchpad_get", { id: "nobody" }],
+      raycast: (api) => api.getNote("nobody"),
+    },
+  },
+  {
+    what: "a formula that doesn't read",
+    says: {
+      error: "invalidFormula",
+      message: 'There is no function "sun"',
+      rule: "formulaFunction",
+      params: ["sun"],
+      position: 8,
+      formula: TOTAL,
+    },
+    portuguese: 'There is no function "sun"',
+    clients: {
+      api: { method: "GET", path: `/api/totals?${new URLSearchParams({ total: TOTAL })}` },
+      pad: ["totals", "-T", TOTAL],
+      mcp: ["scratchpad_totals", { total: [TOTAL] }],
+      raycast: { never: "no command of it works out a formula" },
+    },
+  },
+  {
+    what: "several fields wrong at once",
+    says: {
+      error: "invalidBody",
+      message: "title must be a string",
+      rule: "title",
+      problems: [
+        { code: "requestInvalid", field: "title" },
+        { code: "requestInvalid", field: "tags" },
+      ],
+    },
+    portuguese: "O corpo da requisição tem o formato errado",
+    clients: {
+      api: { method: "POST", path: "/api/notes", body: { title: 3, tags: 4 } },
+      pad: { never: "its arguments are text, which is what the fields take" },
+      mcp: { never: "a tool refuses arguments that don't fit it before the API reads them" },
+      raycast: (api) => api.createNote({ title: 3, tags: 4 } as unknown as NoteInput),
+    },
   },
 ];

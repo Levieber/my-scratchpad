@@ -1,30 +1,38 @@
 // What the server's log can say of a tool call: its name goes with each request it makes to the API
 // and, on the remote server, how it went is a line of its own. Never its arguments or its answer,
 // which hold what the person wrote.
+import { CallToolResult } from "effect/ai/McpSchema";
 import * as McpServer from "effect/ai/McpServer";
+import type * as Tool from "effect/ai/Tool";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Layer from "effect/Layer";
+import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
+import * as SchemaIssue from "effect/SchemaIssue";
 
 import { ApiError, Operation, RequestId } from "@/client/client";
+import { isObject } from "@/shared/layouts";
 import { REQUEST_ID_HEADER } from "@/shared/operations";
+import type { Problem } from "@/shared/problems";
+import { unknownNames } from "@/shared/unknown-names";
+
+import { Notes } from "./tools";
 
 /** Where a tool's handler leaves why it failed: the middleware around it can't read its answer. */
-const Outcome = Context.Reference<{ code?: string } | undefined>("pad/Mcp/Outcome", {
+type Outcome = { code?: string; error?: ApiError };
+const Outcome = Context.Reference<Outcome | undefined>("pad/Mcp/Outcome", {
   defaultValue: () => undefined,
 });
 
-/** The code of a failure without one of the API's: it never answered, or the tool refused. */
-const codeOf = (cause: Cause.Cause<unknown>) => {
-  const error = Cause.squash(cause);
-  if (!(error instanceof ApiError)) return "internal";
-  return error.code ?? (error.status === 0 ? "unreachable" : "refused");
-};
+/** An error's code or, without one of the API's, whether it never answered or the tool refused. */
+const codeOf = (error: ApiError) => error.code ?? (error.status === 0 ? "unreachable" : "refused");
 
 /**
  * `handlers`, each noting why it failed and telling the agent the request's id: all it shows of a
- * failure is its message.
+ * failure is its message (`telling` adds the rest).
  */
 export const reporting = <H extends object>(handlers: H): H =>
   Object.fromEntries(
@@ -34,7 +42,10 @@ export const reporting = <H extends object>(handlers: H): H =>
         (handle(...args) as Effect.Effect<unknown, ApiError>).pipe(
           Effect.tapCause((cause) =>
             Effect.map(Outcome, (outcome) => {
-              if (outcome) outcome.code = codeOf(cause);
+              if (!outcome) return;
+              const error = Cause.squash(cause);
+              outcome.code = error instanceof ApiError ? codeOf(error) : "internal";
+              if (error instanceof ApiError) outcome.error = error;
             }),
           ),
           Effect.mapError(
@@ -49,6 +60,115 @@ export const reporting = <H extends object>(handlers: H): H =>
     ]),
   ) as H;
 
+const INVALID = "invalidArguments";
+
+const wordIssues = SchemaIssue.makeFormatterStandardSchemaV1();
+
+/** `edits[0].old`, as a problem names a field inside another. */
+const pathOf = (path: readonly PropertyKey[]) =>
+  path
+    .map((key, i) => (typeof key === "number" ? `[${key}]` : `${i ? "." : ""}${String(key)}`))
+    .join("");
+
+/** Every argument that doesn't fit the tool, each in the shape the API tells a field's in. */
+const unfit = (tool: Tool.Any, args: unknown): Problem[] => {
+  const read = Schema.decodeUnknownResult(tool.parametersSchema as Schema.Codec<unknown>, {
+    errors: "all",
+  })(args);
+  if (Result.isSuccess(read)) return [];
+  return wordIssues(read.failure.issue).issues.map(({ path = [], message }) => {
+    const field = pathOf(path.map((p) => (typeof p === "object" ? p.key : p)));
+    return {
+      code: "requestInvalid",
+      ...(field && { field }),
+      message: field ? `Invalid "${field}": ${message}.` : `${message}.`,
+    };
+  });
+};
+
+/** The arguments sent that the tool doesn't take, which would otherwise be dropped in silence. */
+const ignored = (tool: Tool.Any, args: object) => {
+  const schema: Schema.Top & { fields?: object } = tool.parametersSchema;
+  return unknownNames(Object.keys(args), Object.keys(schema.fields ?? {}), "argument");
+};
+
+const text = (value: string) => ({ type: "text" as const, text: value });
+
+const failed = (message: string, failure: object) =>
+  new CallToolResult({ isError: true, content: [text(message), text(JSON.stringify(failure))] });
+
+type Server = McpServer.McpServer["Service"];
+type Handle = Parameters<Server["addTool"]>[0]["handle"];
+
+/**
+ * `answered`, telling an agent all there is to know of a call that went wrong, or right but for
+ * something: a failure is its message, then the API's JSON of it, and arguments that don't fit are
+ * one too, since a protocol error may never reach the model. What was ignored joins the answer's
+ * `problems`. The JSON of a failure is text: `structuredContent` has to fit the tool's answer.
+ */
+const telling = (tool: Tool.Any, sent: unknown, answered: ReturnType<Handle>) => {
+  const args = isObject(sent) ? sent : {};
+  const extra = ignored(tool, args);
+  return Effect.flatMap(Outcome, (held) => {
+    const outcome = held ?? {};
+    return answered.pipe(
+      Effect.map((result) => {
+        if (!(result instanceof CallToolResult)) return result;
+        const { error } = outcome;
+        if (error) {
+          const { problems = [], ...details } = error.details ?? {};
+          const all = [...problems, ...extra];
+          return failed(error.told, {
+            error: codeOf(error),
+            message: error.message,
+            ...details,
+            ...(all.length > 0 && { problems: all }),
+            ...(error.requestId && { request_id: error.requestId }),
+          });
+        }
+        const answer = result.structuredContent;
+        if (result.isError || !extra.length || !isObject(answer)) return result;
+        const told = Array.isArray(answer["problems"]) ? answer["problems"] : [];
+        const structuredContent = { ...answer, problems: [...told, ...extra] };
+        return new CallToolResult({
+          structuredContent,
+          content: [text(JSON.stringify(structuredContent))],
+        });
+      }),
+      Effect.catchTag("InvalidParams", (error) => {
+        outcome.code = INVALID;
+        const problems = [...unfit(tool, args), ...extra];
+        const message = problems[0]?.message ?? error.message;
+        return Effect.succeed(failed(message, { error: INVALID, message, problems }));
+      }),
+      Effect.provideService(Outcome, outcome),
+    );
+  });
+};
+
+/**
+ * The note tools on the server. Effect's middleware can't change an answer, so each tool is
+ * registered with a handler that does.
+ */
+export const NoteTools = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const server = yield* McpServer.McpServer;
+    const addTool: Server["addTool"] = (options) => {
+      const tool = Object.values(Notes.tools).find(({ name }) => name === options.tool.name)!;
+      return server.addTool({
+        ...options,
+        handle: (args) => telling(tool, args, options.handle(args)),
+      });
+    };
+    yield* McpServer.registerToolkit(Notes).pipe(
+      Effect.provideService(
+        McpServer.McpServer,
+        Object.create(server, { addTool: { value: addTool } }) as Server,
+      ),
+    );
+  }),
+);
+
 /** Names the tool on every request its call makes. */
 export const operationMiddleware = McpServer.middleware((effect, { method, target }) =>
   method === "tools/call" ? Effect.provideService(effect, Operation, target) : effect,
@@ -61,12 +181,11 @@ export const operationMiddleware = McpServer.middleware((effect, { method, targe
 export const callLogging = McpServer.middleware((effect, { method, target, headers }) => {
   if (method !== "tools/call") return effect;
   const requestId = headers[REQUEST_ID_HEADER];
-  const outcome: { code?: string } = {};
+  const outcome: Outcome = {};
   const started = performance.now();
   return effect.pipe(
     Effect.onExit((exit) => {
-      // Arguments that don't fit the tool are refused before its handler runs.
-      const code = outcome.code ?? (Exit.isFailure(exit) ? "invalidArguments" : undefined);
+      const code = outcome.code ?? (Exit.isFailure(exit) ? "internal" : undefined);
       return Effect.annotateLogs(Effect.logInfo("tool"), {
         requestId,
         tool: target,

@@ -196,6 +196,7 @@ export const edit = Command.make(
           new ApiError({
             status: e.status,
             code: e.code,
+            details: e.details,
             // The API's messages end without a full stop, and a sentence follows.
             message: `${e.code === "noteChanged" ? "The note changed while you were editing it." : e.message.replace(/\.?$/, ".")} Nothing was saved; your text is in ${file}: pad set ${n.id} --file ${file} puts it in place.`,
           }),

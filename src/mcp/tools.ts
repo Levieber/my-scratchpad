@@ -16,6 +16,8 @@ import { NOTE_FILTERS, WRITER_FILTERS } from "@/shared/search-filters";
 import { asCode, SEARCH_OPERATORS } from "@/shared/search-operators";
 import { TRASH_DAYS } from "@/shared/trash";
 
+import { declared, type ToolName } from "./answers";
+
 const described = <S extends Schema.Top>(schema: S, description: string) =>
   schema.annotate({ description });
 
@@ -40,8 +42,8 @@ const parentId = Schema.optional(
   ),
 );
 
-// Every tool answers with the API's JSON, and fails with its error message.
-const tool = <const Name extends string, Fields extends Schema.Struct.Fields>(
+// Every tool answers with the API's JSON (answers.ts), and fails with its error (calls.ts).
+const tool = <const Name extends ToolName, Fields extends Schema.Struct.Fields>(
   name: Name,
   description: string,
   fields: Fields,
@@ -49,12 +51,20 @@ const tool = <const Name extends string, Fields extends Schema.Struct.Fields>(
   Tool.make(name, {
     description,
     parameters: Schema.Struct(fields),
-    success: Schema.Unknown,
+    success: declared(name),
+    failure: ApiError,
+  });
+
+// Tool.make's default parameters: an empty Struct doesn't encode to the object schema MCP needs.
+const bare = <const Name extends ToolName>(name: Name, description: string) =>
+  Tool.make(name, {
+    description,
+    success: declared(name),
     failure: ApiError,
   });
 
 /** A tool that changes something, which may say the model making the change (author.ts reads it). */
-const change = <const Name extends string, Fields extends Schema.Struct.Fields>(
+const change = <const Name extends ToolName, Fields extends Schema.Struct.Fields>(
   name: Name,
   description: string,
   fields: Fields,
@@ -379,36 +389,31 @@ const Restore = change(
   { id },
 ).annotate(Tool.Title, "Restore note");
 
-const Trash = Tool.make("scratchpad_trash", {
-  description: `Recently deleted: the notes (by id) and views (by name) deleted in the last ${TRASH_DAYS} days, each with when it goes for good.`,
-  success: Schema.Unknown,
-  failure: ApiError,
-})
+const Trash = bare(
+  "scratchpad_trash",
+  `Recently deleted: the notes (by id) and views (by name) deleted in the last ${TRASH_DAYS} days, each with when it goes for good.`,
+)
   .annotate(Tool.Title, "Recently deleted")
   .annotate(Tool.Readonly, true);
 
-const Tags = Tool.make("scratchpad_tags", {
-  description: "List every tag in use across notes, with how many notes carry each.",
-  success: Schema.Unknown,
-  failure: ApiError,
-})
+const Tags = bare(
+  "scratchpad_tags",
+  "List every tag in use across notes, with how many notes carry each.",
+)
   .annotate(Tool.Title, "List tags")
   .annotate(Tool.Readonly, true);
 
-const Properties = Tool.make("scratchpad_properties", {
-  description:
-    "List the properties in use across notes (tags `name:value`, such as `amount:brl-42.50` or `due:2026-12-20`): each name with its types (date, number, money, text), how many notes use it and its most used values. Use it to reuse an existing name and value before making a new one.",
-  success: Schema.Unknown,
-  failure: ApiError,
-})
+const Properties = bare(
+  "scratchpad_properties",
+  "List the properties in use across notes (tags `name:value`, such as `amount:brl-42.50` or `due:2026-12-20`): each name with its types (date, number, money, text), how many notes use it and its most used values. Use it to reuse an existing name and value before making a new one.",
+)
   .annotate(Tool.Title, "List properties")
   .annotate(Tool.Readonly, true);
 
-const Pins = Tool.make("scratchpad_pins", {
-  description: `List the user's pinned notes (at most ${MAX_PINS}), in the order they were pinned. Returns previews; use scratchpad_get for the full body.`,
-  success: Schema.Unknown,
-  failure: ApiError,
-})
+const Pins = bare(
+  "scratchpad_pins",
+  `List the user's pinned notes (at most ${MAX_PINS}), in the order they were pinned. Returns previews; use scratchpad_get for the full body.`,
+)
   .annotate(Tool.Title, "Pinned notes")
   .annotate(Tool.Readonly, true);
 
@@ -474,13 +479,10 @@ const Unshare = change(
   .annotate(Tool.Title, "Unshare note")
   .annotate(Tool.Idempotent, true);
 
-// Tool.make's default parameters: an empty Struct doesn't encode to the object schema MCP needs.
-const Views = Tool.make("scratchpad_views", {
-  description:
-    "The user's saved searches (views): each a name, the query it runs (pass it to scratchpad_search) and the layout the app shows it in.",
-  success: Schema.Unknown,
-  failure: ApiError,
-})
+const Views = bare(
+  "scratchpad_views",
+  "The user's saved searches (views): each a name, the query it runs (pass it to scratchpad_search) and the layout the app shows it in.",
+)
   .annotate(Tool.Title, "Saved views")
   .annotate(Tool.Readonly, true);
 
@@ -643,39 +645,31 @@ const SubmitForm = change(
   },
 ).annotate(Tool.Title, "Submit form");
 
-const Spaces = Tool.make("scratchpad_spaces", {
-  description:
-    "List the user's Spaces (non-deleted notes tagged kind:space), pinned first then most recent activity across each space and its descendants, with description, descendant note_count, last_activity_at and optional checklist progress.",
-  success: Schema.Unknown,
-  failure: ApiError,
-})
+const Spaces = bare(
+  "scratchpad_spaces",
+  "List the user's Spaces (non-deleted notes tagged kind:space), pinned first then most recent activity across each space and its descendants, with description, descendant note_count, last_activity_at and optional checklist progress.",
+)
   .annotate(Tool.Title, "Spaces")
   .annotate(Tool.Readonly, true);
 
-const Templates = Tool.make("scratchpad_templates", {
-  description:
-    "List the user's templates (non-deleted notes tagged kind:template), pinned first then by title, each with id, title, body and tags. Make a note from one with scratchpad_create's `template`.",
-  success: Schema.Unknown,
-  failure: ApiError,
-})
+const Templates = bare(
+  "scratchpad_templates",
+  "List the user's templates (non-deleted notes tagged kind:template), pinned first then by title, each with id, title, body and tags. Make a note from one with scratchpad_create's `template`.",
+)
   .annotate(Tool.Title, "Templates")
   .annotate(Tool.Readonly, true);
 
-const Recurring = Tool.make("scratchpad_recurring", {
-  description:
-    "List the user's recurring notes: templates (kind:template) tagged every:<cycle> and next:YYYY-MM-DD, each with id, title, cycle, next, until, tz, the target page, whether it runs, and its problems when it makes no notes. The server makes each note when its `next` has come and moves `next` on. To create or change a schedule, write those tags on a template with scratchpad_create or scratchpad_update; `pad recurring run` and `pad recurring skip` do the rest.",
-  success: Schema.Unknown,
-  failure: ApiError,
-})
+const Recurring = bare(
+  "scratchpad_recurring",
+  "List the user's recurring notes: templates (kind:template) tagged every:<cycle> and next:YYYY-MM-DD, each with id, title, cycle, next, until, tz, the target page, whether it runs, and its problems when it makes no notes. The server makes each note when its `next` has come and moves `next` on. To create or change a schedule, write those tags on a template with scratchpad_create or scratchpad_update; `pad recurring run` and `pad recurring skip` do the rest.",
+)
   .annotate(Tool.Title, "Recurring notes")
   .annotate(Tool.Readonly, true);
 
-const Shares = Tool.make("scratchpad_shares", {
-  description:
-    "The notes shared by public link: each one's title, `url` and, for a note shared with another's embedded views, `via` (that note's id).",
-  success: Schema.Unknown,
-  failure: ApiError,
-})
+const Shares = bare(
+  "scratchpad_shares",
+  "The notes shared by public link: each one's title, `url` and, for a note shared with another's embedded views, `via` (that note's id).",
+)
   .annotate(Tool.Title, "Shared notes")
   .annotate(Tool.Readonly, true);
 

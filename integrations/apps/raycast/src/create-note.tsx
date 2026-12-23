@@ -10,7 +10,7 @@ import {
 } from "@raycast/api";
 import { useForm, usePromise } from "@raycast/utils";
 
-import { createNote, describeError, listTags, Note, noteUrl } from "./api";
+import { createNote, describeError, describeSaved, listTags, Note, noteUrl } from "./api";
 
 type Values = { title: string; body: string; tags: string[] };
 
@@ -35,8 +35,10 @@ export function CreateNoteForm({ onCreated }: { onCreated?: (note: Note) => void
           body: values.body,
           tags: values.tags,
         });
-        toast.style = Toast.Style.Success;
-        toast.title = "Note created";
+        Object.assign(toast, {
+          style: Toast.Style.Success,
+          ...describeSaved("Note created", note),
+        });
         toast.primaryAction = {
           title: "Open in Browser",
           onAction: () => void open(noteUrl(note.id)),

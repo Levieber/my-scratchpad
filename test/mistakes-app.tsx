@@ -14,7 +14,9 @@ const { NoteSchedule } = await import("@/web/components/editor/note-schedule");
 const { QueryProblems } = await import("@/web/components/notes/query-problems");
 const { keys, queryClient } = await import("@/web/lib/queries");
 
-const { notes, rules, queries } = (await Bun.stdin.json()) as Shown;
+const { answerOf } = await import("@/web/lib/api-error");
+
+const { notes, rules, queries, refusals } = (await Bun.stdin.json()) as Shown;
 queryClient.setQueryData(keys.recurring, rules);
 const drawn = notes.map((note, i) =>
   renderToStaticMarkup(
@@ -25,5 +27,10 @@ const drawn = notes.map((note, i) =>
     </QueryClientProvider>,
   ),
 );
-await Bun.write(Bun.stdout, JSON.stringify(drawn));
+const worded = await Promise.all(
+  refusals.map(({ status, body }) =>
+    answerOf(Response.json(body, { status })).catch((e: Error) => e.message),
+  ),
+);
+await Bun.write(Bun.stdout, JSON.stringify({ drawn, worded }));
 process.exit(0);

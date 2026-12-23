@@ -96,6 +96,7 @@ test("its requests name the command, never its arguments, and a refusal shows th
   expect(refused.err).toBe(`pad: Note not found (request ${String(lines[1]!["requestId"])})`);
   expect(JSON.parse(asJson.err)).toEqual({
     error: "Note not found",
+    code: "noteNotFound",
     request_id: lines[2]!["requestId"],
   });
   expect(JSON.stringify(server.logs.slice(since))).not.toContain("zebra");

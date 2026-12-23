@@ -78,8 +78,9 @@ export class HttpError extends Data.TaggedError("HttpError")<{
   /** What it says beyond its code: a rule, so no sentence goes out in English alone. */
   said?: Ruled | undefined;
   headers?: Record<string, string> | undefined;
-  /** Where in a formula the fault is, for `invalidFormula`. */
+  /** Where in a line of formulas the fault is, for `invalidFormula`, and that line. */
   position?: number | undefined;
+  formula?: string | undefined;
   /** Every field that is wrong, this error being the first one's. */
   problems?: readonly Problem[] | undefined;
 }> {
@@ -129,8 +130,8 @@ export const refuse = (
 ) => new HttpError({ code, status, said, headers });
 
 /** A formula the server can't read or work out, with where in its line the fault is. */
-export const refuseFormula = ({ said, position }: FormulaError) =>
-  new HttpError({ code: "invalidFormula", status: 400, said, position });
+export const refuseFormula = ({ said, position, line }: FormulaError, formula = line) =>
+  new HttpError({ code: "invalidFormula", status: 400, said, position, formula });
 
 /**
  * What each of `reads` comes to, by the field or parameter it reads; refused, when any of them is,
@@ -172,12 +173,13 @@ export const together = <
     Effect.Services<R[keyof R]>
   >;
 
-const pickError = ({ code, status, said, headers, position }: HttpError) => ({
+const pickError = ({ code, status, said, headers, position, formula }: HttpError) => ({
   code,
   status,
   said,
   headers,
   position,
+  formula,
 });
 
 export const json = (data: unknown, status = 200, headers?: Record<string, string>) =>
@@ -208,8 +210,7 @@ export const errorJson = (
   status: number,
   said?: Ruled,
   headers?: Record<string, string>,
-  position?: number,
-  problems?: readonly Problem[],
+  { position, formula, problems }: Pick<HttpError, "position" | "formula" | "problems"> = {},
 ) =>
   HttpServerResponse.jsonUnsafe(
     {
@@ -217,6 +218,7 @@ export const errorJson = (
       message: ERROR_MESSAGES[code],
       ...said,
       ...(position !== undefined && { position }),
+      ...(formula !== undefined && { formula }),
       ...(problems && { problems }),
     } satisfies ErrorBody,
     { status, headers },

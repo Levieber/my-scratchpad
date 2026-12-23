@@ -51,7 +51,19 @@ export const notAnAgents = (command: string) =>
     }),
   );
 
-/** API errors become one line on stderr (or a JSON error with --json) and exit status 1. */
+/** An error's message, then where in the formula it is and every other field that is wrong. */
+const inWords = ({ told, message, details = {} }: ApiError) => {
+  const { formula, position = 0, problems = [] } = details;
+  return [
+    `pad: ${told}`,
+    ...(formula === undefined
+      ? []
+      : [`  ${formula.replace(/\s/g, " ")}`, `  ${" ".repeat(position)}^`]),
+    ...problems.filter((p) => p.message !== message).map((p) => `pad: ${problemText(p)}`),
+  ].join("\n");
+};
+
+/** API errors become words on stderr (or a JSON error with --json) and exit status 1. */
 export const reported = <A, E, R>(effect: Effect.Effect<A, E | ApiError, R>) =>
   Effect.catchIf(
     effect,
@@ -59,7 +71,14 @@ export const reported = <A, E, R>(effect: Effect.Effect<A, E | ApiError, R>) =>
     (e) =>
       Effect.flatMap(pad, ({ json: asJson }) =>
         Console.error(
-          asJson ? JSON.stringify({ error: e.message, request_id: e.requestId }) : `pad: ${e.told}`,
+          asJson
+            ? JSON.stringify({
+                error: e.message,
+                code: e.code,
+                ...e.details,
+                request_id: e.requestId,
+              })
+            : inWords(e),
         ),
       ).pipe(Effect.andThen(Effect.sync(() => void (process.exitCode = 1)))),
     Effect.fail,

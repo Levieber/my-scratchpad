@@ -41,7 +41,7 @@ import type {
   View,
   ViewPatch,
 } from "@/shared/domain";
-import { readError } from "@/shared/errors";
+import { type ErrorDetails, readError } from "@/shared/errors";
 import type { NamedPages } from "@/shared/forms";
 import type { TotalsAnswer } from "@/shared/formula";
 import type { Lang } from "@/shared/i18n";
@@ -122,6 +122,10 @@ export class ApiError extends Schema.TaggedError<ApiError>()("ApiError", {
   code: Schema.optional(Schema.String),
   /** The id of the request the server refused, which finds it in the server's log. */
   requestId: Schema.optional(Schema.String),
+  /** What it says beyond the message: the rule, the place in a formula, every field at fault. */
+  details: Schema.optional(
+    Schema.declare((held): held is ErrorDetails => typeof held === "object"),
+  ),
 }) {
   /** The message with that id after it, for a person to pass on. */
   get told() {
@@ -313,12 +317,13 @@ const make = Effect.fnUntraced(function* ({
       if (res.status === 204) return undefined as T;
       const data: unknown = yield* res.json.pipe(Effect.orElseSucceed(() => ({})));
       if (res.status >= 400) {
-        const { code, message } = readError(data);
+        const { code, message, ...details } = readError(data);
         return yield* new ApiError({
           status: res.status,
           message: message ?? code ?? "",
           code,
           requestId: res.headers[REQUEST_ID_HEADER],
+          details,
         });
       }
       return data as T;

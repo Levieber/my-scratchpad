@@ -1432,7 +1432,12 @@ export const openapi = {
         properties: {
           position: {
             type: "integer",
-            description: "invalidFormula: the character of the formula the fault is at",
+            description:
+              "invalidFormula: the character of `formula` the fault is at, counted from 0",
+          },
+          formula: {
+            type: "string",
+            description: "invalidFormula: the line of formulas with the fault, as it was sent",
           },
           error: { type: "string", enum: ERROR_CODES, description: "Stable code to branch on" },
           message: { type: "string", description: "English explanation for people and agents" },

@@ -3,9 +3,11 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { type TestServer, testServer } from "@test/support";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import { Client, WritingAs } from "@/client/client";
+import { ANSWERS, type ToolName } from "@/mcp/answers";
 import { Handlers } from "@/mcp/handlers";
 import { Notes } from "@/mcp/tools";
 import type { ActivitySession } from "@/shared/activity";
@@ -13,11 +15,11 @@ import { COMPONENT_DOCS, componentsCatalog } from "@/shared/components";
 import type {
   FullRevision,
   Note,
-  PropertyChange,
   Revision,
   SharePreview,
   Space,
   Tag,
+  Template,
 } from "@/shared/domain";
 
 // Runs the MCP tool handlers directly in-process against a real API server (complementing the
@@ -34,7 +36,9 @@ beforeAll(async () => {
 
 afterAll(() => server.stop());
 
-type ToolName = keyof typeof Notes.tools;
+type Revisions = { revisions: Revision[] };
+
+const called = new Set<ToolName>();
 
 const call = (
   name: ToolName,
@@ -50,7 +54,15 @@ const call = (
       const [outcome] = yield* author ? Effect.provideService(run, WritingAs, { author }) : run;
       return outcome?.result;
     }).pipe(Effect.provide(layer)),
-  );
+  ).then((answer) => {
+    called.add(name);
+    // Whole: a field an answer has and its schema doesn't is one no agent knows of.
+    Schema.decodeUnknownSync(ANSWERS[name], {
+      onExcessProperty: "error",
+      errors: "all",
+    })(JSON.parse(JSON.stringify(answer)));
+    return answer;
+  });
 
 describe("MCP handlers (in-process)", () => {
   test("history and activity say where from, and leave out what isn't known", async () => {
@@ -60,7 +72,7 @@ describe("MCP handlers (in-process)", () => {
       body: JSON.stringify({ body: "# By curl" }),
     });
     const { id } = (await made.json()) as Note;
-    const [revision] = (await call("scratchpad_history", { id })) as Revision[];
+    const [revision] = ((await call("scratchpad_history", { id })) as Revisions).revisions;
     expect(Object.keys(revision!)).not.toContain("client");
     const from = { client: "pad", caller: "codex-cli", model: "gpt-5.5" };
     await fetch(new URL(`/api/notes/${id}/append`, server.url), {
@@ -74,13 +86,19 @@ describe("MCP handlers (in-process)", () => {
       },
       body: JSON.stringify({ text: "more" }),
     });
-    expect(((await call("scratchpad_history", { id })) as Revision[])[0]).toMatchObject(from);
-    const sessions = (await call("scratchpad_activity", { target: id })) as ActivitySession[];
+    expect(((await call("scratchpad_history", { id })) as Revisions).revisions[0]).toMatchObject(
+      from,
+    );
+    const { sessions } = (await call("scratchpad_activity", { target: id })) as {
+      sessions: ActivitySession[];
+    };
     expect(sessions[0]).toMatchObject({ author: "codex", ...from, entries: [from] });
     expect(Object.keys(sessions[1]!)).not.toContain("client");
     expect(Object.keys(sessions[1]!.entries[0]!)).not.toContain("caller");
     expect(Object.keys(sessions[1]!.entries[0]!)).not.toContain("model");
-    expect(await call("scratchpad_activity", { target: id, ...from })).toHaveLength(1);
+    expect(await call("scratchpad_activity", { target: id, ...from })).toMatchObject({
+      sessions: [{ author: "codex" }],
+    });
   });
 
   test("tags, pins, share preview, revision read and restore revision", async () => {
@@ -93,15 +111,13 @@ describe("MCP handlers (in-process)", () => {
       parent_id: parent.id,
     })) as Note;
 
-    const tags = (await call("scratchpad_tags")) as Tag[];
+    const { tags } = (await call("scratchpad_tags")) as { tags: Tag[] };
     expect(tags).toContainEqual({ tag: "parity-tag", count: 1 });
 
     expect(await call("scratchpad_pin", { id: note.id })).toEqual({ pinned: note.id });
-    const pinned = (await call("scratchpad_pins")) as {
-      id: string;
-      title: string;
-      body?: string;
-    }[];
+    const { notes: pinned } = (await call("scratchpad_pins")) as {
+      notes: { id: string; title: string; body?: string }[];
+    };
     expect(pinned).toContainEqual(expect.objectContaining({ id: note.id, title: "Original" }));
     expect(pinned[0]?.body).toBeUndefined();
     expect(await call("scratchpad_unpin", { id: note.id })).toEqual({ unpinned: note.id });
@@ -131,7 +147,7 @@ describe("MCP handlers (in-process)", () => {
       { id: note.id, title: "Edited", body: "Second body", tags: ["edited"] },
       "other-agent",
     )) as Note;
-    const revs = (await call("scratchpad_history", { id: note.id })) as Revision[];
+    const { revisions: revs } = (await call("scratchpad_history", { id: note.id })) as Revisions;
     expect(revs).toHaveLength(2);
     const firstRevId = revs[1]?.id;
     const firstRev = (await call("scratchpad_revision", {
@@ -140,11 +156,11 @@ describe("MCP handlers (in-process)", () => {
     })) as FullRevision;
     expect(firstRev).toMatchObject({ title: "Original", tags: ["parity-tag", "reference"] });
 
-    const changes = (await call("scratchpad_property_history", {
+    const past = await call("scratchpad_property_history", {
       id: note.id,
       name: "parity-status",
-    })) as PropertyChange[];
-    expect(changes).toEqual([]);
+    });
+    expect(past).toEqual({ changes: [] });
 
     const restored = (await call("scratchpad_restore_revision", {
       id: note.id,
@@ -182,7 +198,7 @@ describe("MCP handlers (in-process)", () => {
       tags: ["kind:space"],
     })) as Note;
     await call("scratchpad_create", { body: "First draft", parent_id: space.id });
-    const spaces = (await call("scratchpad_spaces")) as Space[];
+    const { spaces } = (await call("scratchpad_spaces")) as { spaces: Space[] };
     expect(spaces).toContainEqual(
       expect.objectContaining({
         id: space.id,
@@ -198,7 +214,8 @@ describe("MCP handlers (in-process)", () => {
       body: "Week of {{date}}",
       tags: ["kind:template", "weekly"],
     })) as Note;
-    expect(await call("scratchpad_templates")).toContainEqual(
+    const { templates } = (await call("scratchpad_templates")) as { templates: Template[] };
+    expect(templates).toContainEqual(
       expect.objectContaining({ id: template.id, title: "Weekly {{date}}" }),
     );
     const made = (await call("scratchpad_create", {
@@ -300,8 +317,10 @@ describe("MCP handlers (in-process)", () => {
   });
 
   test("docs tool finds pages by their words and answers one by name", async () => {
-    const found = (await call("scratchpad_docs", { query: "overdue" })) as { name: string }[];
-    expect(found.map((page) => page.name)).toContain("search");
+    const { pages } = (await call("scratchpad_docs", { query: "overdue" })) as {
+      pages: { name: string }[];
+    };
+    expect(pages.map((page) => page.name)).toContain("search");
     expect(await call("scratchpad_docs", { page: "search", lang: "pt-BR" })).toMatchObject({
       title: "Busca",
       advanced: expect.stringContaining("#due<today"),
@@ -333,5 +352,64 @@ describe("MCP handlers (in-process)", () => {
       ...componentsCatalog(),
       components: COMPONENT_DOCS.filter(({ name }) => name === "pad-stat"),
     });
+  });
+
+  test("every tool answers what its schema declares, and nothing else", async () => {
+    const form =
+      '```pad-form\ntitle = "what"\n[[field]]\nname = "what"\ntype = "text"\nrequired = true\n```';
+    const { id } = (await call("scratchpad_create", {
+      body: `# Whole\n${form}\n[[Nobody]]`,
+      tags: ["whole:1", "amount:brl10"],
+    })) as Note;
+    const child = (await call("scratchpad_create", {
+      body: `- [ ] a [[${id}]]`,
+      tags: ["kind:template", "every:monthly", "next:2999-01-01"],
+      parent_id: id,
+    })) as Note;
+    await call("scratchpad_append", { id, text: "more" });
+    await call("scratchpad_replace", { id, edits: [{ old: "more", new: "less" }] });
+    await call("scratchpad_update", { id, tags: ["whole:2"], title: "Wh", update_links: true });
+    await call("scratchpad_get", { id });
+    await call("scratchpad_links", { id });
+    await call("scratchpad_search", { parent: id, formula: ["x = 1", "y = usd 2"] });
+    await call("scratchpad_count", { query: "autor:bob" });
+    await call("scratchpad_totals", { total: ["N = count()"], group: "whole:" });
+    await call("scratchpad_property_history", { id, name: "whole" });
+    const { revisions } = (await call("scratchpad_history", { id })) as Revisions;
+    await call("scratchpad_revision", { id, rev: revisions[0]!.id });
+    await call("scratchpad_diff", { id, since: "2000-01-01T00:00:00Z" });
+    await call("scratchpad_diff", { id });
+    await call("scratchpad_restore_revision", { id, rev: revisions.at(-1)!.id });
+    await call("scratchpad_pin", { id });
+    await call("scratchpad_pins");
+    await call("scratchpad_unpin", { id });
+    await call("scratchpad_submit_form", { note: id, answers: { what: "Milk" } });
+    await call("scratchpad_submit_form", { note: id, answers: {} });
+    await call("scratchpad_recurring");
+    await call("scratchpad_templates");
+    await call("scratchpad_spaces");
+    await call("scratchpad_tags");
+    await call("scratchpad_properties");
+    await call("scratchpad_components");
+    await call("scratchpad_components", { name: "pad-form" });
+    await call("scratchpad_docs");
+    await call("scratchpad_docs", { page: "search" });
+    await call("scratchpad_try", { body: form, query: "#a" });
+    await call("scratchpad_share_preview", { id });
+    await call("scratchpad_share", { id, links: true });
+    await call("scratchpad_shares");
+    await call("scratchpad_renew_share", { id });
+    await call("scratchpad_unshare", { id });
+    await call("scratchpad_save_view", { name: "Whole", query: "autor:bob", layout: "board" });
+    await call("scratchpad_update_view", { name: "Whole", options: { sort: { by: "title" } } });
+    await call("scratchpad_duplicate_view", { name: "Whole" });
+    await call("scratchpad_views");
+    await call("scratchpad_delete_view", { name: "Whole" });
+    await call("scratchpad_delete", { id: child.id });
+    await call("scratchpad_trash");
+    await call("scratchpad_restore_view", { name: "Whole" });
+    await call("scratchpad_restore", { id: child.id });
+    await call("scratchpad_activity");
+    expect([...called].toSorted()).toEqual((Object.keys(ANSWERS) as ToolName[]).toSorted());
   });
 });

@@ -10,7 +10,15 @@ import {
 } from "@raycast/api";
 import { useForm, usePromise } from "@raycast/utils";
 
-import { describeError, listTags, Note, previewLinkRename, renameLinks, updateNote } from "./api";
+import {
+  describeError,
+  describeSaved,
+  listTags,
+  Note,
+  previewLinkRename,
+  renameLinks,
+  updateNote,
+} from "./api";
 
 // What the PWA asks after a rename: the [[old title]] links elsewhere follow only if the person says so.
 export async function offerLinkUpdate(renamed: Note, from: string) {
@@ -62,8 +70,10 @@ export function EditNoteForm({ note, onSaved }: { note: Note; onSaved: () => voi
           body: values.body,
           tags: values.tags,
         });
-        toast.style = Toast.Style.Success;
-        toast.title = "Note saved";
+        Object.assign(toast, {
+          style: Toast.Style.Success,
+          ...describeSaved("Note saved", saved),
+        });
         await offerLinkUpdate(saved, note.title);
         onSaved();
         pop();

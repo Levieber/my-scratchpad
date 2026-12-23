@@ -48,7 +48,8 @@ type Rows = { id: string; tags: string[] }[];
  */
 export const totalsFor = (store: UserStoreShape, params: URLSearchParams, onlyShared = false) =>
   Effect.gen(function* () {
-    const totals = yield* readTotals(params.getAll("total"));
+    const lines = params.getAll("total");
+    const totals = yield* readTotals(lines);
     const computing = yield* readComputing(params);
     const groupText = params.get("group");
     let group: TotalGroup | null = null;
@@ -105,7 +106,7 @@ export const totalsFor = (store: UserStoreShape, params: URLSearchParams, onlySh
       ...(group && { grouping: group }),
     };
     const evaluate = (context: Context) =>
-      Effect.forEach(totals, (total) =>
+      Effect.forEach(totals, (total, i) =>
         Effect.try({
           try: () => ({
             // A line with no `Name =` is named by its own formula, the owner's: not for a visitor.
@@ -114,7 +115,7 @@ export const totalsFor = (store: UserStoreShape, params: URLSearchParams, onlySh
           }),
           catch: (error) =>
             error instanceof FormulaError
-              ? refuseFormula(error.shifted(total.offset, total.name))
+              ? refuseFormula(error.shifted(total.offset, total.name), lines[i])
               : refuse("internal", 500),
         }),
       );
