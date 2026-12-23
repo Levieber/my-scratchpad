@@ -114,7 +114,7 @@ describeE2E("failed reads", () => {
       ).toBe(true);
     });
 
-  test("the request's id stays on one line at 320 px, and a toast with it whole at 1280 px", async () => {
+  test("the request's id stays on one line at 320 px, in the notice and in a toast that waits to be copied", async () => {
     const ID = "a7jsK2-HSf-QO28ixzqRJA";
     const note = await app.api.create({ title: "Reported", body: "x" });
     const context = await app.context(320);
@@ -128,7 +128,8 @@ describeE2E("failed reads", () => {
         }),
       );
     /** The words of `within`, and whether they take a single line. */
-    const lined = async (within = page.getByText(ID).last()) => {
+    const lined = async () => {
+      const within = page.getByText(ID).last();
       await within.waitFor({ timeout: 15_000 });
       return within.evaluate((el) => {
         const text = document.createRange();
@@ -145,13 +146,15 @@ describeE2E("failed reads", () => {
     await page.getByRole("menuitem", { name: "Pin" }).click();
     expect(await lined()).toEqual([`${ID})`, true]);
 
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.reload();
-    await page.getByRole("button", { name: "Pin", exact: true }).click();
-    const said = page.locator("[data-sonner-toast] [data-title]");
-    expect(await lined(said)).toEqual([`Internal error (request ${ID})`, true]);
+    // Longer than a toast that goes by itself.
+    await page.waitForTimeout(5_000);
+    const failure = page.locator("[data-sonner-toast]").filter({ hasText: "Internal error" });
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await failure.getByRole("button", { name: "Copy" }).click();
+    await page.getByText("Request id copied").waitFor();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(ID);
+    await eventually(async () => expect(await failure.count()).toBe(0));
 
-    await page.setViewportSize({ width: 320, height: 568 });
     await fail("**/api/notes?**");
     await page.goto("/notes");
     await notice(page).waitFor({ timeout: 15_000 });

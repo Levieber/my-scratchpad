@@ -367,6 +367,8 @@ export const web = {
     timedOut:
       "The server didn’t answer in time. What you asked for may still have happened: look before trying again.",
     requestId: (id: string) => `(request ${id})`,
+    requestIdCopied: "Request id copied",
+    requestIdNotCopied: "Couldn't copy: select the id and copy it",
     serverDown: "The server isn’t available right now. Try again in a moment.",
     notDone: "It didn’t go through. You can try again.",
     signInOffline: "Can't reach the server. Try again when you're online.",

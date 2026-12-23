@@ -31,14 +31,13 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",
           "--border-radius": "var(--radius)",
-          // Room for a short failure and its request's id on one line; a phone's is its screen's.
-          "--width": "26rem",
         } as React.CSSProperties
       }
       toastOptions={{
         closeButtonAriaLabel: t.shell.closeToast,
         classNames: {
-          toast: "cn-toast",
+          toast:
+            "cn-toast [&_[data-description]]:text-xs! [&_[data-description]]:text-muted-foreground!",
           // The words stay in the text color; the icon of its own shape carries the kind.
           success: "[&_[data-icon]]:text-success",
           warning: "[&_[data-icon]]:text-warning",
