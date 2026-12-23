@@ -128,14 +128,14 @@ describeE2E("scrolling", () => {
       const page = await app.open(1280);
       await page.setViewportSize({ width: 1280, height });
       const nav = rail(page).getByRole("navigation", { name: "Workspace navigation" });
-      const api = nav.getByRole("link", { name: "API", exact: true });
-      await api.waitFor();
+      const last = nav.getByRole("link", { name: "Docs", exact: true });
+      await last.waitFor();
       await eventually(async () =>
         expect(await nav.evaluate((el) => getComputedStyle(el).overflowY)).toBe("auto"),
       );
       expect((await scrollers(page)).map((s) => s.name)).not.toContain("div.pad-rail-groups");
       await nav.evaluate((el) => el.scrollTo(0, el.scrollHeight));
-      const [end, box] = [(await api.boundingBox())!, (await nav.boundingBox())!];
+      const [end, box] = [(await last.boundingBox())!, (await nav.boundingBox())!];
       expect(end.y + end.height).toBeLessThanOrEqual(box.y + box.height);
       // The header and the footer are outside it.
       expect(await nav.getByRole("combobox").count()).toBe(0);

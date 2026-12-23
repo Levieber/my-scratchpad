@@ -678,6 +678,8 @@ export const web: typeof en = {
     app: "No aplicativo",
     advanced: "À mão",
     all: "Todas as páginas",
+    api: "Referência da API",
+    apiSummary: "Todos os endpoints, para seus próprios scripts e aplicativos (OpenAPI).",
     groups: {
       features: "Recursos",
       guides: "Guias",

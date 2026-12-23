@@ -1,7 +1,6 @@
 import {
   BookOpenIcon,
   BotIcon,
-  BracesIcon,
   ChevronRightIcon,
   DownloadIcon,
   HomeIcon,
@@ -96,7 +95,7 @@ export function AppRail() {
   );
 }
 
-/** Agents, Shared, Trash, Account & access (with submenu), Settings, Docs, a search's Export, and API. */
+/** Agents, Shared, Trash, Account & access (with submenu), Settings, Docs, and a search's Export. */
 function Utilities() {
   const page = usePage();
   const online = useOnline();
@@ -201,9 +200,6 @@ function Utilities() {
           {t.settings.exportThese}
         </RailButton>
       )}
-      <RailItem href="/openapi.json" target="_blank" icon={<BracesIcon />}>
-        API
-      </RailItem>
     </>
   );
 }

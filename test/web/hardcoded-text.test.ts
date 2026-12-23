@@ -29,7 +29,7 @@ const SAME_EVERYWHERE: Record<string, string[]> = {
     "Windows",
     "Linux",
   ],
-  "src/web/components/workspace/app-rail.tsx": ["Scratchpad", "API"],
+  "src/web/components/workspace/app-rail.tsx": ["Scratchpad"],
   // Each language by its own name.
   "src/web/components/settings/language-section.tsx": ["English", "Português (Brasil)"],
   // Query keys and a note's field.

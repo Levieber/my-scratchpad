@@ -677,6 +677,8 @@ export const web = {
     app: "In the app",
     advanced: "By hand",
     all: "All pages",
+    api: "API reference",
+    apiSummary: "Every endpoint, for scripts and apps of your own (OpenAPI).",
     groups: {
       features: "Features",
       guides: "Guides",
