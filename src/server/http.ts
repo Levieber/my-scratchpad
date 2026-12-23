@@ -41,7 +41,7 @@ import type {
   ViewInTrash,
   ViewNotFound,
 } from "@/server/storage/errors";
-import type { ListQuery } from "@/server/storage/notes";
+import type { ListQuery } from "@/server/storage/note-search";
 import { type Note, NewNote, NoteInput } from "@/shared/domain";
 import { ERROR_MESSAGES, type ErrorBody, type ErrorCode } from "@/shared/errors";
 import type { FormulaError } from "@/shared/formula";

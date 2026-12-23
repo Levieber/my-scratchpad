@@ -4,7 +4,7 @@
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
-import type { ListQuery } from "@/server/storage/notes";
+import type { ListQuery } from "@/server/storage/note-search";
 import type { UserStoreShape } from "@/server/storage/store";
 import type { Note } from "@/shared/domain";
 import {

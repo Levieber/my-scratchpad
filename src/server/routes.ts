@@ -19,7 +19,7 @@ import {
   readUserBackup,
 } from "@/server/backups";
 import { ActivityNotFound, RevisionNotFound } from "@/server/storage/errors";
-import type { ListQuery } from "@/server/storage/notes";
+import type { ListQuery } from "@/server/storage/note-search";
 import { Store, UserStore, type UserStoreShape } from "@/server/storage/store";
 import { DEFAULT_MAX_IMPORT_BYTES } from "@/shared/archive";
 import { BUILD, shortCommit } from "@/shared/build";
