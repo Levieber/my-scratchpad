@@ -44,6 +44,7 @@ import {
 import { DIALECT_VERSION } from "./markdown";
 import { currencyCodes, dayRange, isTimeZone, parseWhen, propertyName } from "./properties";
 import { HISTORY_LIMITS, HISTORY_ORDERS, type HistoryOrder } from "./property-history";
+import { placeholderText, SHARED_FENCE } from "./shared-placeholders";
 import { optionOf, readNoteSort } from "./sorting";
 import { normTags } from "./tags";
 import { parseToml } from "./toml";
@@ -1954,6 +1955,23 @@ export const componentsInBody = (body: string): ParsedComponent[] =>
     const parsed = parseComponentBlock(block.lang, block.meta, block.code);
     return parsed.status === "ok" ? [parsed.component] : [];
   });
+
+/**
+ * The text a shared note is read as, with its forms and inputs back in their places: a visitor is
+ * shown neither, and whoever wrote them is. The server hides them in the order they are written,
+ * among the blocks that don't read, which stay hidden.
+ */
+export function withOwnBlocks(shared: string, body: string): string {
+  const hidden = fencedBlocks(body).flatMap(({ lang, meta, code }) => {
+    if (!BY_NAME.has(lang)) return [];
+    const parsed = parseComponentBlock(lang, meta, code);
+    if (parsed.status !== "ok") return [null];
+    if (parsed.component.type !== "pad-form" && parsed.component.type !== "pad-input") return [];
+    return [["```" + lang, code, "```"].join("\n")];
+  });
+  const place = ["```" + SHARED_FENCE, placeholderText({ kind: "hidden" }), "```"].join("\n");
+  return shared.replaceAll(place, (kept) => hidden.shift() ?? kept);
+}
 
 /** The forms a note body holds, in order. */
 export const formsInBody = (body: string): PadFormData[] =>

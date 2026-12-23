@@ -15,11 +15,6 @@ export function DocsEntries({
   onOpen: (name: string) => void;
   children?: ReactNode;
 }) {
-  const follow = (name: string) => (event: MouseEvent) => {
-    if (opensElsewhere(event)) return;
-    event.preventDefault();
-    onOpen(name);
-  };
   return (
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(18rem,100%),1fr))] gap-2">
       {entries.map(({ name, title, summary }) => (
@@ -28,7 +23,7 @@ export function DocsEntries({
           href={docsPath(name)}
           title={title}
           summary={summary}
-          onClick={follow(name)}
+          onOpen={() => onOpen(name)}
         />
       ))}
       {children}
@@ -36,20 +31,23 @@ export function DocsEntries({
   );
 }
 
-/** What a page or a file is about, all of it a link there. */
+/** What a page is about, all of it a link there; without `onOpen`, to a file in a new tab. */
 export function DocsEntryCard({
   href,
   title,
   summary,
-  newTab = false,
-  onClick,
+  onOpen,
 }: {
   href: string;
   title: string;
   summary: string;
-  newTab?: boolean;
-  onClick?: (event: MouseEvent) => void;
+  onOpen?: () => void;
 }) {
+  const follow = (event: MouseEvent) => {
+    if (!onOpen || opensElsewhere(event)) return;
+    event.preventDefault();
+    onOpen();
+  };
   return (
     <ClickableCard render={<li />} className="gap-1 p-3.5 max-wide:p-3">
       <CoverButton
@@ -57,8 +55,8 @@ export function DocsEntryCard({
         render={
           <a
             href={href}
-            onClick={onClick}
-            {...(newTab && { target: "_blank", rel: "noopener noreferrer" })}
+            onClick={follow}
+            {...(!onOpen && { target: "_blank", rel: "noopener noreferrer" })}
           >
             {title}
           </a>

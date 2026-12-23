@@ -683,6 +683,30 @@ export const web: typeof en = {
     copied: "Exemplo copiado",
     copyFailed: "Não foi possível copiar: selecione o exemplo e copie",
     api: "Referência da API",
+    playground: {
+      title: "Área de testes",
+      summary:
+        "Teste componentes, fórmulas e buscas com notas de exemplo. Nada é salvo, e as suas notas não são alteradas.",
+      samples: "Notas de exemplo",
+      samplesHint:
+        "Uma por linha: o título e depois as tags, como #amount:brl120. O mesmo título de novo é uma mudança posterior daquela nota.",
+      body: "Texto",
+      query: "Busca",
+      queryHint: "Como #amount>100. Ela procura só nas notas de exemplo.",
+      today: "Como se hoje fosse",
+      tryIt: "Testar",
+      found: "Notas que a busca encontra",
+      foundNone: "Nenhuma nota de exemplo corresponde.",
+      nothing: "Escreva um componente no texto, ou uma busca, para ver o que aparece.",
+      untitled: (line: number) => `A linha ${line} não tem título.`,
+      line: (line: number) => `linha ${line}`,
+      problems: "Problemas no texto",
+      over: {
+        notes: (most: number) => `No máximo ${most} notas de exemplo.`,
+        components: (most: number) => `No máximo ${most} componentes.`,
+        characters: (most: number) => `No máximo ${most} caracteres no total.`,
+      },
+    },
     apiSummary: "Todos os endpoints, para seus próprios scripts e aplicativos (OpenAPI).",
     groups: {
       features: "Recursos",

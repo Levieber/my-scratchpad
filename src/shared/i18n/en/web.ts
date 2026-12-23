@@ -682,6 +682,30 @@ export const web = {
     copied: "Example copied",
     copyFailed: "Couldn't copy: select the example and copy it",
     api: "API reference",
+    playground: {
+      title: "Playground",
+      summary:
+        "Try components, formulas and searches on sample notes. Nothing is saved, and your notes aren't touched.",
+      samples: "Sample notes",
+      samplesHint:
+        "One on each line: its title, then its tags, such as #amount:brl120. The same title again is a later change of that note.",
+      body: "Text",
+      query: "Search",
+      queryHint: "Such as #amount>100. It looks only in the sample notes.",
+      today: "As if today were",
+      tryIt: "Try it",
+      found: "Notes the search finds",
+      foundNone: "No sample note matches.",
+      nothing: "Write a component in the text, or a search, to see what it shows.",
+      untitled: (line: number) => `Line ${line} has no title.`,
+      line: (line: number) => `line ${line}`,
+      problems: "Problems in the text",
+      over: {
+        notes: (most: number) => `At most ${most} sample notes.`,
+        components: (most: number) => `At most ${most} components.`,
+        characters: (most: number) => `At most ${most} characters in all.`,
+      },
+    },
     apiSummary: "Every endpoint, for scripts and apps of your own (OpenAPI).",
     groups: {
       features: "Features",

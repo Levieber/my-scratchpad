@@ -86,6 +86,72 @@ describeE2E("documentation", () => {
     );
   });
 
+  test("the playground shows what is typed, says what is wrong, and leaves the notes alone", async () => {
+    await app.api.create({ title: "Real rent", tags: ["spent", "amount:brl900"] });
+    const page = await app.open(1280, "/docs");
+    await page.locator("main").getByRole("link", { name: "Playground" }).click();
+    await page.getByRole("heading", { name: "Playground", level: 1 }).waitFor();
+    const shown = page.locator("[data-slot=pad-playground-shown]");
+    // It opens on an example that works.
+    await shown.getByText("R$165.50").waitFor();
+
+    const samples = page.getByRole("textbox", { name: "Sample notes" });
+    await samples.fill("Tea #spent #amount:brl3\nBus #spent #amount:brl4");
+    const text = page.getByRole("textbox", { name: "Text" });
+    const total = (formula: string) =>
+      ["```pad-total", 'query = "#spent"', `total = "Spent = ${formula}"`, "```"].join("\n");
+    await text.fill(total("sum(amount)"));
+    await shown.getByText("R$7.00").waitFor();
+    await page.getByRole("searchbox", { name: "Search" }).fill("#amount>brl3");
+    const found = page.getByRole("region", { name: "Notes the search finds" });
+    await found.getByText("Bus").waitFor();
+    expect(await found.getByRole("listitem").count()).toBe(1);
+
+    await text.fill(total("sun(amount)"));
+    await page.getByRole("region", { name: "Problems in the text" }).getByText("line 1").waitFor();
+    await samples.fill("#spent");
+    await page.getByText("Line 1 has no title.").waitFor();
+
+    await samples.fill("Tea #spent #amount:brl3");
+    await text.fill(
+      ["```pad-form", "[[field]]", 'name = "what"', 'type = "text"', "```"].join("\n"),
+    );
+    await shown.getByRole("textbox", { includeHidden: true }).waitFor();
+    const notes = await page.evaluate(async () => (await fetch("/api/notes")).json());
+    expect(notes).toHaveLength(1);
+  });
+
+  test("an example opens in the playground with its sample notes, on the day they are for", async () => {
+    const page = await app.open(1280, "/docs/pad-chart");
+    await page.getByRole("button", { name: "Try it" }).first().click();
+    await page.getByRole("heading", { name: "Playground", level: 1 }).waitFor();
+    expect(new URL(page.url()).pathname).toBe("/docs/playground");
+    expect(await page.getByRole("textbox", { name: "Sample notes" }).inputValue()).toStartWith(
+      "Groceries #spent",
+    );
+    await page
+      .locator("[data-slot=pad-playground-shown]")
+      .getByRole("rowheader", { name: "transport" })
+      .waitFor();
+    await page.goBack();
+    await page.getByRole("heading", { name: "Fields" }).waitFor();
+  });
+
+  test("a run that doesn't get through says so in place of the result", async () => {
+    const page = await app.open(1280, "/docs");
+    await page.route("**/api/playground*", (route) => route.abort());
+    await page.locator("main").getByRole("link", { name: "Playground" }).click();
+    await page.locator("main").getByRole("alert").waitFor();
+    expect(await page.locator("[data-slot=pad-playground-shown]").count()).toBe(0);
+  });
+
+  for (const width of [320, 1280])
+    test(`at ${width} px the playground fits and passes the accessibility checks`, async () => {
+      const page = await app.open(width, "/docs/playground");
+      await page.locator("[data-slot=pad-playground-shown]").getByText("R$165.50").waitFor();
+      expect(await violations(page)).toEqual([]);
+    });
+
   for (const width of [320, 1280])
     test(`at ${width} px the index and a page fit, and pass the accessibility checks`, async () => {
       const page = await app.open(width, "/docs");

@@ -1,13 +1,13 @@
-import { CopyIcon } from "lucide-react";
+import { CopyIcon, FlaskConicalIcon } from "lucide-react";
 import { useMemo } from "react";
 
-import type { ComponentPreview } from "@/shared/components";
+import { COMPONENT_DOCS, type ComponentPreview } from "@/shared/components";
 import { NoteMarkdown } from "@/web/components/editor/note-markdown";
 import { renderLiveComponent, renderSharedComponent } from "@/web/components/notes/note-components";
 import { NoteInputsContext } from "@/web/components/notes/note-inputs";
 import { Button } from "@/web/components/shell/button";
 import { SectionLabel } from "@/web/components/shell/section-label";
-import { copyExample } from "@/web/hooks/docs.hook";
+import { copyExample, tryExample } from "@/web/hooks/docs.hook";
 import { t } from "@/web/lib/lang";
 
 // A field is drawn as in a note one can edit; `inert` keeps it from being typed in.
@@ -19,15 +19,24 @@ export function DocsExample({ preview: { block, note } }: { preview: ComponentPr
     () => (note ? renderSharedComponent(note) : renderLiveComponent(true, "example")),
     [note],
   );
+  const example = COMPONENT_DOCS.flatMap((doc) => doc.examples).find((e) => e.block === block);
   return (
     <div className="my-3 grid grid-cols-[repeat(auto-fit,minmax(min(20rem,100%),1fr))] gap-4">
       <div className="flex min-w-0 flex-col gap-1">
         <div className="flex min-h-7 items-center justify-between gap-2">
           <SectionLabel>{t.docs.written}</SectionLabel>
-          <Button variant="outline" size="xs" onClick={() => void copyExample(block)}>
-            <CopyIcon />
-            {t.common.copy}
-          </Button>
+          <div className="flex gap-1.5">
+            {example && (
+              <Button variant="outline" size="xs" onClick={() => tryExample(example)}>
+                <FlaskConicalIcon />
+                {t.docs.playground.tryIt}
+              </Button>
+            )}
+            <Button variant="outline" size="xs" onClick={() => void copyExample(block)}>
+              <CopyIcon />
+              {t.common.copy}
+            </Button>
+          </div>
         </div>
         <NoteMarkdown body={`\`\`\`\`markdown\n${block}\n\`\`\`\``} />
       </div>
