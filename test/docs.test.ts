@@ -81,14 +81,7 @@ describe("documentation links", () => {
 });
 
 describe("OpenAPI matches live server /api routes", () => {
-  const routeFiles = [
-    "routes.ts",
-    "sessions.ts",
-    "users.ts",
-    "account.ts",
-    "tokens.ts",
-    "oauth.ts",
-  ];
+  const routeFiles = [...new Glob("*.ts").scanSync({ cwd: join(ROOT, "src/server") })];
 
   /** Normalizes `:param` route syntax to OpenAPI `{param}`. */
   const toOpenApiPath = (path: string) => path.replace(/:(\w+)/g, "{$1}");
