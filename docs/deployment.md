@@ -72,12 +72,19 @@ Every line has `message`, `level`, `timestamp` and `annotations`, from the start
 **A summary of a period:** requests, refusals, errors and slow requests by route, client and command or tool, why they failed, and the jobs.
 
 ```sh
-railway logs --json --since 1d | bun run logs:summary --slow=300
-railway logs --json --since 7d > ~/logs-before.jsonl   # keep a baseline, outside the repository
-bun run logs:summary ~/logs-before.jsonl ~/logs-after.jsonl
+bun run logs:summary --since=7d --slow=300                    # from Railway, every deployment of the period
+bun run logs:summary --since=7d --save=$HOME/logs-before.jsonl   # and keep a baseline, outside the repository
+bun run logs:summary ~/logs-before.jsonl                      # a saved log, or any on stdin
 ```
 
-`railway logs` reads one deployment, the newest unless given an id, so a period with deploys in it takes a file for each (`railway deployment list`). Railway deletes logs after a time that depends on the plan: its [log retention](https://docs.railway.com/observability/logs#log-retention) has the current figures, so save a baseline before then.
+For another question, ask Railway in its query language ([RailQL](https://docs.railway.com/observability/railql)); a field of `annotations` is `@annotations.<name>`:
+
+```sh
+railway observability query 'logs{message="request"} rollup histogram(@annotations.dbMs) by @annotations.route | p95' --since 7d --step 0
+railway observability query 'logs{level=error}' --since 1d
+```
+
+`railway logs` suits following a request or a deploy: it reads one deployment, and only its last 500 lines unless `--lines` asks for more. Railway deletes logs after a time that depends on the plan: its [log retention](https://docs.railway.com/observability/logs#log-retention) has the current figures, so save a baseline before then.
 
 - **Prebuilt binaries** (`scripts/builds.ts`): `Dockerfile` and `scripts/start.sh` compile `dist/pad-server` and `dist/pad-services` so Bun's bundler and Tailwind never stay resident in the container.
 - **Single container process** (`src/services.ts`): API + remote MCP (`/mcp`) share one process and `PORT` to minimize Railway memory billing (measuring it: [`.agents/skills/performance/SKILL.md`](../.agents/skills/performance/SKILL.md)).

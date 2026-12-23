@@ -1,5 +1,7 @@
 // `bun run logs:summary` on lines as the server writes them and as Railway hands them back.
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { summarize } from "@scripts/logs-summary";
@@ -89,17 +91,71 @@ describe("summary", () => {
   });
 });
 
-test("the command reads stdin, and refuses a time that isn't one", async () => {
-  const run = async (args: string[]) => {
+describe("the command", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pad-logs-"));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  // A stand-in for `railway` with two pages of one line, the older behind the first's cursor.
+  const page = (durationMs: number, older: string | null) =>
+    JSON.stringify({
+      rows: {
+        columns: ["timestamp", "level", "message", "attributes"].map((name) => ({ name })),
+        rows: [
+          [
+            "2026-10-01T10:00:00.000Z",
+            "info",
+            "request",
+            {
+              annotations: { method: "GET", route: "/api/notes", status: 200, durationMs, dbMs: 1 },
+            },
+          ],
+        ],
+        olderCursor: older,
+        hasMore: { older: older !== null },
+      },
+    });
+  writeFileSync(
+    join(dir, "railway"),
+    `#!/bin/sh
+echo "$*" >> "${dir}/asked"
+case "$*" in
+  *--since=never*) echo '{"error":"no such range"}'; exit 1 ;;
+  *--before=c1*) echo '${page(700, null)}' ;;
+  *) echo '${page(60, "c1")}' ;;
+esac
+`,
+  );
+  chmodSync(join(dir, "railway"), 0o755);
+
+  const run = async (args: string[], stdin = "") => {
     const proc = Bun.spawn([process.execPath, join(ROOT, "scripts/logs-summary.ts"), ...args], {
-      stdin: new Blob([request({ durationMs: 60 })]),
-      env: spawnEnv(),
+      stdin: new Blob([stdin]),
+      env: { ...spawnEnv(), PATH: `${dir}:${process.env["PATH"]}` },
       stdout: "pipe",
       stderr: "pipe",
     });
     return { out: await new Response(proc.stdout).text(), code: await proc.exited };
   };
-  const [fine, wrong] = await Promise.all([run(["--slow=50"]), run(["--slow=fast"])]);
-  expect([fine.code, row(fine.out, "Routes", "GET /api/notes")]).toEqual([0, [1, 0, 0, 1, 60, 1]]);
-  expect(wrong.code).toBe(2);
+
+  test("reads a log on stdin, and refuses what it can't use", async () => {
+    const { out } = await run(["--slow=50"], request({ durationMs: 60 }));
+    expect(row(out, "Routes", "GET /api/notes")).toEqual([1, 0, 0, 1, 60, 1]);
+    const wrong = [["--slow=fast"], ["--save=x"], ["--since=1d", "saved.jsonl"], ["--nope"]];
+    const codes = await Promise.all(wrong.map(async (args) => (await run(args)).code));
+    expect(codes).toEqual([2, 2, 2, 2]);
+  });
+
+  test("asks Railway for every page of a period, and saves what it can read again", async () => {
+    const save = join(dir, "saved.jsonl");
+    const live = await run(["--since=7d", "--until=1d", `--save=${save}`]);
+    expect(row(live.out, "Routes", "GET /api/notes")).toEqual([2, 0, 0, 1, 700, 1]);
+    const asked = readFileSync(join(dir, "asked"), "utf8").trim().split("\n");
+    expect(asked).toHaveLength(2);
+    for (const command of asked) expect(command).toContain("--since=7d --until=1d");
+    expect((await run([save])).out).toBe(live.out);
+  });
+
+  test("fails when Railway does, rather than summing up part of a period", async () => {
+    expect((await run(["--since=never"])).code).toBe(1);
+  });
 });
