@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 
+import { freshHour } from "@test/web/fresh-hour";
+
 import { ERROR_MESSAGES } from "@/shared/errors";
 import { ApiError, Offline, TimedOut, Unauthorized } from "@/web/lib/api-error";
 import { type LoggedError, logError, onErrorEvent } from "@/web/lib/error-log";
@@ -9,11 +11,10 @@ const SECRET = "my diary, token pad_abc123";
 let heard: LoggedError[] = [];
 let stop = () => {};
 let printed: ReturnType<typeof spyOn>;
-let hour = 0;
 
 beforeEach(() => {
   // Each test starts long after the one before, whose errors would else count as repeats.
-  setSystemTime(new Date(Date.UTC(2030, 0, 1, hour++)));
+  setSystemTime(freshHour());
   heard = [];
   stop = onErrorEvent((event) => heard.push(event));
   printed = spyOn(console, "error").mockImplementation(() => {});
