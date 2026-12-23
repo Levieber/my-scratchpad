@@ -32,7 +32,8 @@ Uses `scripts/screenshots.ts` (made-up notes on an in-memory server, system Chro
    };
    ```
    - Fields: `name`, `path` (string or fn after prior `before`), `width`/`height` (`1280×800`), `dark`, `scale` (`2`; use `scale: 1` for `1920`/`2560`), `before(api)`, `act(page)`.
-   - Optional `token`: made-up bearer token for sign-in / Account & access › Devices (each shot starts signed out; delete piling sessions in `before` via `GET`/`DELETE /api/sessions/:id`).
+   - Optional `signedIn: true`: every shot opens signed in as the server's owner, for what only an account is shown (backups, members, invites).
+   - Optional `token`: made-up bearer token for sign-in / Account & access › Devices (without `signedIn`, each shot starts signed out; delete piling sessions in `before` via `GET`/`DELETE /api/sessions/:id`).
    - Wait for the exact element in `act` (never fixed sleeps); lower `height` for short dialogs instead of cropping; never use real user data.
 2. **Capture:** `bun scripts/screenshots.ts <scenario.ts> <out-dir>`. Cover key states (before/after, empty, full, error, owner vs visitor) plus standard `390×844` + `1280×800` (+ dark for color changes; `320×568` & `1920×1080`/`2560×1440` `scale: 1` for layout). For nav, lists, toolbars, layouts, headers, or Home, also run `bun run screenshots:busy` (`scripts/busy-screenshots.ts`, `test/e2e/busy-seed.ts` → git-ignored `dist/busy-screenshots/`; add a shot for new top-level screens).
 3. **Inspect every PNG** before citing/uploading; re-shoot if unsettled, wrong state, clipped, or overlapping.
