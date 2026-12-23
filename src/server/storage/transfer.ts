@@ -28,7 +28,8 @@ import { deriveTitle } from "@/shared/title";
 
 import type { ActivityLog, NewActivity } from "./activity";
 import type { NoteNotFound, PinLimit } from "./errors";
-import { type ListQuery, makeNotes } from "./notes";
+import type { ListQuery } from "./note-search";
+import type { makeNotes } from "./notes";
 import { WritingFrom } from "./origin";
 import type { makePins } from "./pins";
 import { decodeRevision } from "./rows";
