@@ -7,6 +7,7 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as Option from "effect/Option";
 import type * as Redacted from "effect/Redacted";
 
+import { starterNotes } from "@/server/starter/notes";
 import type { SessionRow } from "@/server/storage/sessions";
 import { type Store, UserStore } from "@/server/storage/store";
 import { isObject } from "@/shared/layouts";
@@ -22,7 +23,7 @@ import {
   matchesSecret,
   verifyPassword,
 } from "./auth";
-import { json, noContent, readJson, refuse, routeId } from "./http";
+import { json, noContent, readDocsLang, readJson, refuse, routeId, searchParams } from "./http";
 import type { resourceWith } from "./resource";
 import { mintSession, sessionCookie, withoutSessionCookie, withSessionCookie } from "./session";
 
@@ -114,12 +115,12 @@ export const sessionRoutes = (
           return yield* refuse("unauthorized", 401);
         const creds = readCredentials(body);
         if (!creds.ok) return yield* refuse("invalidBody", 400, creds);
+        const starter = starterNotes(yield* readDocsLang(searchParams(req)));
         const passwordHash = yield* Effect.promise(() => hashPassword(creds.password));
-        const owner = yield* store.setupOwner({
-          username: creds.username,
-          passwordHash,
-          ...(creds.name && { name: creds.name }),
-        });
+        const owner = yield* store.setupOwner(
+          { username: creds.username, passwordHash, ...(creds.name && { name: creds.name }) },
+          starter,
+        );
         const user = yield* sessionUserOf(owner.id);
         const response = json(user ?? owner, 201, { ...NO_STORE, location: "/api/session" });
         if (!auth) return response;

@@ -612,10 +612,10 @@ describe("role-scoped OAuth grants", () => {
     ).json()) as { id: string };
 
     const aliceList = (await (
-      await withBearer(aliceGrant.tokens.access_token, "/api/notes")
+      await withBearer(aliceGrant.tokens.access_token, "/api/notes?q=private")
     ).json()) as { id: string }[];
     const bobList = (await (
-      await withBearer(bobGrant.tokens.access_token, "/api/notes")
+      await withBearer(bobGrant.tokens.access_token, "/api/notes?q=private")
     ).json()) as { id: string }[];
     expect(aliceList.map((n) => n.id)).toEqual([aliceNote.id]);
     expect(bobList.map((n) => n.id)).toEqual([bobNote.id]);

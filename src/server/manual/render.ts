@@ -45,7 +45,8 @@ const FILLS: Record<string, (arg: string, lang: Lang) => string | undefined> = {
   "trash-days": () => String(TRASH_DAYS),
 };
 
-const fill = (text: string, lang: Lang) =>
+/** `text` with each `<<name:arg>>` replaced by what the code says it is. */
+export const fill = (text: string, lang: Lang) =>
   text.replace(/<<([a-z-]+)(?::([^>]+))?>>/g, (whole, name: string, arg = "") => {
     const value = FILLS[name]?.(arg, lang);
     if (value === undefined) throw new Error(`Nothing in the code is called ${whole}`);

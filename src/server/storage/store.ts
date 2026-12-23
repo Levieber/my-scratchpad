@@ -4,11 +4,15 @@ import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlError from "effect/sql/SqlError";
 
+import type { StarterText } from "@/shared/onboarding";
+import type { UserSummary } from "@/shared/users";
+
 import { makeActivity } from "./activity";
 import { DatabaseUnavailable } from "./errors";
 import { makeInvites } from "./invites";
 import { makeNotes } from "./notes";
 import { makeOAuth } from "./oauth";
+import { makeOnboarding } from "./onboarding";
 import { makePins } from "./pins";
 import { makeRateLimits } from "./rate-limits";
 import { makeRecurring } from "./recurring";
@@ -17,6 +21,7 @@ import { makeRevisions } from "./revisions";
 import { makeSessions } from "./sessions";
 import { findSharedNote, makeShares } from "./shares";
 import { makeSpaces } from "./spaces";
+import { run } from "./sql";
 import { sqlite } from "./sqlite";
 import { makeTemplates } from "./templates";
 import { makeTokens } from "./tokens";
@@ -49,6 +54,7 @@ const makeForUser = (
     ...views,
     ...pins,
     ...makeSpaces(sql, userId),
+    ...makeOnboarding(sql, userId, notes),
     ...templates,
     ...makeRecurring(sql, notes, templates),
     ...shares,
@@ -90,9 +96,30 @@ const make = Effect.gen(function* () {
     return scoped;
   };
 
+  /** The account `made` gives, with the starter notes in it: both are written, or neither. */
+  const welcomed = <E>(
+    made: Effect.Effect<UserSummary, E>,
+    starter: readonly StarterText[],
+  ): Effect.Effect<UserSummary, E> =>
+    run(
+      made.pipe(
+        Effect.tap((user) => forUser(user.id).welcome(starter)),
+        sql.withTransaction,
+      ),
+    );
+
   return {
     ...users,
     ...invites,
+    acceptInvite: (
+      tokenHash: string,
+      input: Parameters<typeof invites.acceptInvite>[1],
+      starter: readonly StarterText[] = [],
+    ) => welcomed(invites.acceptInvite(tokenHash, input), starter),
+    setupOwner: (
+      input: Parameters<typeof users.setupOwner>[0],
+      starter: readonly StarterText[] = [],
+    ) => welcomed(users.setupOwner(input), starter),
     ...rateLimits,
     createSession: sessions.createSession,
     useSession: sessions.useSession,

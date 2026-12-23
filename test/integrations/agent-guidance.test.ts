@@ -74,6 +74,7 @@ describe("what agents are told", () => {
       "scratchpad_restore_view",
       "scratchpad_save_view",
       "scratchpad_share",
+      "scratchpad_starter_notes",
       "scratchpad_submit_form",
       "scratchpad_unpin",
       "scratchpad_unshare",
