@@ -1,11 +1,13 @@
 import { useState } from "react";
 
+import { QueryProblems } from "@/web/components/notes/query-problems";
 import { Button } from "@/web/components/shell/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/web/components/shell/dialog";
 import { FormField } from "@/web/components/shell/form-field";
 import { Input } from "@/web/components/shell/text-input";
 import { refusedName } from "@/web/components/views/view-dialogs";
 import { usePickedFor } from "@/web/hooks/layout.hook";
+import { useSearch } from "@/web/hooks/search.hook";
 import { useStore } from "@/web/hooks/store.hook";
 import { type NameRefusal, namingView, useViewMutations } from "@/web/hooks/views.hook";
 import { t } from "@/web/lib/lang";
@@ -17,6 +19,7 @@ import { t } from "@/web/lib/lang";
 export function NameViewDialog() {
   const open = useStore(namingView);
   const { save } = useViewMutations();
+  const { q } = useSearch();
   const how = usePickedFor();
   const [name, setName] = useState("");
   const [refusal, setRefusal] = useState<NameRefusal | null>(null);
@@ -59,6 +62,7 @@ export function NameViewDialog() {
               }}
             />
           </FormField>
+          <QueryProblems q={q} />
           <Button type="submit" className="self-end">
             {t.common.save}
           </Button>

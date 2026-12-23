@@ -13,7 +13,7 @@ import {
 } from "@/shared/property-history";
 import { type RuleName, ruled } from "@/shared/rules";
 
-import { readTimeZone, refuse } from "./http";
+import { readLimit, readTimeZone, together, refuse } from "./http";
 
 export type HistoryQuery = {
   /** The property that dates a row. */
@@ -37,27 +37,36 @@ const readName = (given: string, param: string) => {
 
 export const readHistory = (name: string, params: URLSearchParams) =>
   Effect.gen(function* () {
-    const property = yield* readName(name, "name");
     const date = params.get("date");
-    const timeZone = yield* readTimeZone(params);
     const given = params.get("order") ?? "desc";
-    const order = HISTORY_ORDERS.find((o) => o === given);
-    if (!order) return yield* invalid("historyOrder");
-    const limit = Number(params.get("limit") ?? HISTORY_LIMITS.default);
-    if (!Number.isInteger(limit) || limit < 1) return yield* invalid("historyLimit");
-    const query: HistoryQuery = {
-      ...(date !== null && { date: yield* readName(date, "date") }),
-      since: params.get("since") ?? undefined,
-      until: params.get("until") ?? undefined,
-      author: params.get("author")?.trim() || undefined,
-      order,
-      limit: Math.min(limit, HISTORY_LIMITS.most),
-      timeZone,
+    const known = HISTORY_ORDERS.find((o) => o === given);
+    const now = yield* Clock.currentTimeMillis;
+    // Which days a range is depends on the zone, but not whether it is one.
+    const day = (key: "since" | "until") => {
+      const text = params.get(key) ?? undefined;
+      return text === undefined || dayRange(text, dayIn("UTC", now))
+        ? Effect.succeed(text)
+        : Effect.fail(invalid("historyDay", key));
     };
-    const today = dayIn(timeZone, yield* Clock.currentTimeMillis);
-    for (const key of ["since", "until"] as const)
-      if (query[key] !== undefined && !dayRange(query[key], today))
-        return yield* invalid("historyDay", key);
+    const { name: property, ...read } = yield* together({
+      name: readName(name, "name"),
+      date: date === null ? Effect.undefined : readName(date, "date"),
+      tz: readTimeZone(params),
+      order: known ? Effect.succeed(known) : Effect.fail(invalid("historyOrder")),
+      limit: readLimit(params, HISTORY_LIMITS.default),
+      since: day("since"),
+      until: day("until"),
+    });
+    const query: HistoryQuery = {
+      ...(read.date !== undefined && { date: read.date }),
+      since: read.since,
+      until: read.until,
+      author: params.get("author")?.trim() || undefined,
+      order: read.order,
+      limit: Math.min(read.limit, HISTORY_LIMITS.most),
+      timeZone: read.tz,
+    };
+    const today = dayIn(read.tz, now);
     return { property, query, today };
   });
 

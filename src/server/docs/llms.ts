@@ -47,7 +47,9 @@ Send \`Authorization: Bearer <token>\`: an OAuth access token (\`padat_…\`, di
 - Say which model you are in \`X-Pad-Model\`, if you know its id.
 - Delete, share or revoke only when the user asks. Never write a password or token in a note.
 
-Errors are \`{ "error": "<code>", "message": "<english>" }\`: branch on the code.
+Errors are \`{ "error": "<code>", "message": "<english>" }\`: branch on the code. A refused request lists every field that is wrong in \`problems\`.
+
+What is accepted all the same is told, not refused: a note or a view answers \`problems\`, and any answer may carry them in the \`X-Pad-Problems\` header (a misspelled parameter, a search that can't be read). Read them: a search with one finds less than you meant.
 
 ## Documentation
 

@@ -216,7 +216,7 @@ describe("MCP handlers (in-process)", () => {
     for (const n of ["10", "2"])
       await call("scratchpad_create", { body: `# Seat ${n}`, tags: [`seat:${n}`] });
     const titles = async (params: Record<string, unknown>) =>
-      ((await call("scratchpad_search", params)) as Note[]).map((n) => n.title);
+      ((await call("scratchpad_search", params)) as { notes: Note[] }).notes.map((n) => n.title);
     expect(await titles({ query: "#seat>0", sort: "seat" })).toEqual(["Seat 2", "Seat 10"]);
     expect(await titles({ query: "#seat>0", sort: "-seat" })).toEqual(["Seat 10", "Seat 2"]);
     expect(await call("scratchpad_count", { query: "#seat<today", tz: "Asia/Tokyo" })).toEqual({
@@ -237,8 +237,8 @@ describe("MCP handlers (in-process)", () => {
           query: "#ledger-page",
           sort: "title",
           ...params,
-        })) as Note[]
-      ).map((n) => n.title);
+        })) as { notes: Note[] }
+      ).notes.map((n) => n.title);
     expect(await titles({ limit: 2 })).toEqual(["Ledger 1", "Ledger 2"]);
     expect(await titles({ limit: 2, offset: 2 })).toEqual(["Ledger 3", "Ledger 4"]);
     expect(await titles({ limit: 2, offset: 4 })).toEqual(["Ledger 5"]);

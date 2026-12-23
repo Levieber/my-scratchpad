@@ -85,6 +85,7 @@ const Problem = {
     message: { type: "string", description: "The whole of it, in English" },
     component: { type: "string", description: "The block's name, as written" },
     line: { type: "integer", description: "In the text, from 1" },
+    position: { type: "integer", description: "In a search, the character it starts at, from 1" },
     field: {
       type: "string",
       description:
@@ -131,6 +132,21 @@ const Note = objectOf(domain.Note, {
     readOnly: true,
   },
 });
+
+const AnsweredView = {
+  description:
+    "One view, just saved, and what is wrong with its search. A mistake never refuses a save",
+  allOf: [{ $ref: "#/components/schemas/View" }],
+  type: "object",
+  required: ["problems"],
+  properties: {
+    problems: {
+      type: "array",
+      items: { $ref: "#/components/schemas/Problem" },
+      readOnly: true,
+    },
+  },
+};
 
 const AnsweredNote = {
   description:
@@ -776,6 +792,13 @@ const ImportResult = {
   },
 };
 
+const problemsHeader = {
+  "X-Pad-Problems": {
+    description:
+      "What is wrong with a request answered all the same, as a JSON list of `Problem`: a parameter or a field the endpoint doesn't have, or a search with a condition or an operator that can't be read. On every endpoint under /api, and absent when nothing is",
+    schema: { type: "string" },
+  },
+};
 const polledResponses = (description: string, schema: object) => ({
   200: {
     description,
@@ -785,6 +808,7 @@ const polledResponses = (description: string, schema: object) => ({
           "Changes whenever anything is written, not only this collection; send it back in If-None-Match",
         schema: { type: "string" },
       },
+      ...problemsHeader,
     },
     ...json(schema),
   },
@@ -946,15 +970,18 @@ const thisParam = {
     'The id of the note a formula\'s `history("this", …)` names: the one holding the block. Without it, `this` is a 400 invalidFormula',
 };
 
+/** A search of notes: an operation that takes it tells what is wrong with it. */
+export const searchParam = {
+  name: "q",
+  in: "query",
+  schema: { type: "string" },
+  description:
+    "Full-text search. `author:<who>`, `client:<name>`, `caller:<name>`, `model:<id>` and `#<tag>` narrow it, e.g. `#checklist #launch seo`, `author:agent` or `client:mcp`. `#status:*` is any value of a tag prefix, `#a|#b` either tag, a property's value compared (`#amount<0`, `#pages>=300`, `#due<2026-12-20`, `#amount<brl-100`: `<`, `<=`, `>`, `>=` with a date, a number or money; a number fits money in any currency, money only its own; a date may be `today`, `7d` or `-7d`) a property's magnitude (`#abs(amount)>=100`, `#abs(amount)=20`, `#abs(amount)>=brl100`: `abs()` is the one function, `=` is allowed only with it; dates and text never match) or a range of dates (`#date:this-week`, `this-month`, `last-month`, `this-year`; weeks start on Monday), `in:<page id or title>` the notes under a page at any depth (a title names the latest updated note with it; quote one with spaces), and a leading `-` excludes: `-#log`, `-author:human`, `-client:mcp` (which keeps the notes that name no client). The retired `kind:reference` still reads as `#reference`, and `kind:note` as `-#reference`",
+};
+
 // What narrows the list; the export takes the same, so "export these notes" is the current search.
 const listFilters = [
-  {
-    name: "q",
-    in: "query",
-    schema: { type: "string" },
-    description:
-      "Full-text search. `author:<who>`, `client:<name>`, `caller:<name>`, `model:<id>` and `#<tag>` narrow it, e.g. `#checklist #launch seo`, `author:agent` or `client:mcp`. `#status:*` is any value of a tag prefix, `#a|#b` either tag, a property's value compared (`#amount<0`, `#pages>=300`, `#due<2026-12-20`, `#amount<brl-100`: `<`, `<=`, `>`, `>=` with a date, a number or money; a number fits money in any currency, money only its own; a date may be `today`, `7d` or `-7d`) a property's magnitude (`#abs(amount)>=100`, `#abs(amount)=20`, `#abs(amount)>=brl100`: `abs()` is the one function, `=` is allowed only with it; dates and text never match) or a range of dates (`#date:this-week`, `this-month`, `last-month`, `this-year`; weeks start on Monday), `in:<page id or title>` the notes under a page at any depth (a title names the latest updated note with it; quote one with spaces), and a leading `-` excludes: `-#log`, `-author:human`, `-client:mcp` (which keeps the notes that name no client). The retired `kind:reference` still reads as `#reference`, and `kind:note` as `-#reference`",
-  },
+  searchParam,
   ...queryParams(WRITER_FILTERS),
   {
     name: "tag",
@@ -1325,6 +1352,7 @@ export const openapi = {
       Space,
       Template,
       AnsweredNote,
+      AnsweredView,
       RecurringRule,
       ExportArchive,
       ImportResult,
@@ -1408,6 +1436,12 @@ export const openapi = {
           },
           error: { type: "string", enum: ERROR_CODES, description: "Stable code to branch on" },
           message: { type: "string", description: "English explanation for people and agents" },
+          problems: {
+            type: "array",
+            items: { $ref: "#/components/schemas/Problem" },
+            description:
+              "Every field or parameter that can't be read, when that is what is wrong; `message` is the first one's",
+          },
           ...SAID,
         },
       },
@@ -2981,7 +3015,7 @@ export const openapi = {
           201: {
             description: "Created",
             headers: locationHeader("Path of the created view (`/api/views/{id}`)"),
-            ...json({ $ref: "#/components/schemas/View" }),
+            ...json({ $ref: "#/components/schemas/AnsweredView" }),
           },
           400: error("Missing name or query, an unknown layout, or options of the wrong shape"),
           409: error(
@@ -3006,7 +3040,7 @@ export const openapi = {
         responses: {
           200: {
             description: "The view as changed",
-            ...json({ $ref: "#/components/schemas/View" }),
+            ...json({ $ref: "#/components/schemas/AnsweredView" }),
           },
           400: error("An empty name or query, an unknown layout, or options of the wrong shape"),
           404: notFound,
@@ -3040,7 +3074,7 @@ export const openapi = {
           201: {
             description: "The new view",
             headers: locationHeader("Path of the copied view (`/api/views/{id}`)"),
-            ...json({ $ref: "#/components/schemas/View" }),
+            ...json({ $ref: "#/components/schemas/AnsweredView" }),
           },
           400: error("An empty name"),
           404: error("viewNotFound: no such view, or it is in the trash"),
@@ -3055,7 +3089,7 @@ export const openapi = {
         operationId: "restoreView",
         summary: "Take a saved search out of the trash, as it was",
         responses: {
-          200: { description: "The view", ...json({ $ref: "#/components/schemas/View" }) },
+          200: { description: "The view", ...json({ $ref: "#/components/schemas/AnsweredView" }) },
           404: error("viewNotFound: not in the trash"),
         },
       },

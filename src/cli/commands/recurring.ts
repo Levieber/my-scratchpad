@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 
 import { id } from "@/cli/flags";
 import { line } from "@/cli/format";
-import { out, outNote, reported } from "@/cli/root";
+import { out, outSaved, reported } from "@/cli/root";
 import { Client } from "@/client/client";
 
 export const recurring = Command.make(
@@ -51,7 +51,7 @@ export const recurring = Command.make(
       { id },
       Effect.fn(function* (a) {
         const template = yield* (yield* Client).skipRecurring(a.id);
-        yield* outNote(template, () => `skipped: ${line(template)}`);
+        yield* outSaved(template, () => `skipped: ${line(template)}`);
       }, reported),
     ).pipe(Command.withDescription("Move a recurring note's next date one cycle on, no note made")),
   ]),

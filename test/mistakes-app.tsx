@@ -11,15 +11,17 @@ Object.assign(globalThis, {
 });
 const { WriteComponentErrors } = await import("@/web/components/editor/write-component-errors");
 const { NoteSchedule } = await import("@/web/components/editor/note-schedule");
+const { QueryProblems } = await import("@/web/components/notes/query-problems");
 const { keys, queryClient } = await import("@/web/lib/queries");
 
-const { notes, rules } = (await Bun.stdin.json()) as Shown;
+const { notes, rules, queries } = (await Bun.stdin.json()) as Shown;
 queryClient.setQueryData(keys.recurring, rules);
-const drawn = notes.map((note) =>
+const drawn = notes.map((note, i) =>
   renderToStaticMarkup(
     <QueryClientProvider client={queryClient}>
       <NoteSchedule id={note.id} tags={note.tags} />
       <WriteComponentErrors value={note.body} />
+      <QueryProblems q={queries[i]!} />
     </QueryClientProvider>,
   ),
 );

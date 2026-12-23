@@ -107,7 +107,7 @@ const searchFilters = {
 
 const Search = tool(
   "scratchpad_search",
-  "List or full-text search the user's scratchpad notes. Most recently updated first, unless `sort` names a column or a property. Returns previews; use scratchpad_get for the full body.",
+  "List or full-text search the user's scratchpad notes. Most recently updated first, unless `sort` names a column or a property. Answers `notes`, as previews, and `problems` when something in the query can't be read as an operator or a condition (it then finds less than was meant); use scratchpad_get for the full body.",
   {
     query: Schema.optional(
       described(
@@ -138,7 +138,7 @@ const Search = tool(
 
 const Count = tool(
   "scratchpad_count",
-  "Count the user's scratchpad notes a search finds, every page of them: the same search as scratchpad_search, answering { count }.",
+  "Count the user's scratchpad notes a search finds, every page of them: the same search as scratchpad_search, answering `count`, and `problems` as it does.",
   {
     query: Schema.optional(
       described(Schema.String, "Search terms and operators, as scratchpad_search takes them"),

@@ -3,7 +3,7 @@ import * as Argument from "effect/cli/Argument";
 import * as Command from "effect/cli/Command";
 import * as Effect from "effect/Effect";
 
-import { out, outNote, reported } from "@/cli/root";
+import { out, outSaved, reported } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
 import { type Trash, TRASH_DAYS } from "@/shared/trash";
 
@@ -54,11 +54,10 @@ export const trash = Command.make(
       Effect.fn(function* (a) {
         const found = yield* inTrash(a.target);
         const client = yield* Client;
-        const problems =
-          found.kind === "note"
-            ? (yield* client.restore(found.id)).problems
-            : yield* Effect.as(client.restoreView(found.id), []);
-        yield* outNote({ problems }, () => `restored ${found.label}`, {
+        const { problems } = yield* found.kind === "note"
+          ? client.restore(found.id)
+          : client.restoreView(found.id);
+        yield* outSaved({ problems }, () => `restored ${found.label}`, {
           restored: found.id,
           kind: found.kind,
           problems,

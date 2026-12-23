@@ -17,7 +17,7 @@ import {
   words,
 } from "@/cli/flags";
 import { line } from "@/cli/format";
-import { pad, out, reported, usage } from "@/cli/root";
+import { pad, out, outSaved, tellSearch, reported, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
 import type { View } from "@/shared/domain";
 import { formatResult, inputParams } from "@/shared/formula";
@@ -113,6 +113,7 @@ export const ls = Command.make(
       records: a.records || undefined,
       tz: Option.getOrUndefined(a.tz) || timeZoneFor(queryWords.join(" "), undefined, formula),
     };
+    yield* tellSearch(search.q);
     const client = yield* Client;
     if (a.count) {
       const counted = yield* client.count(search);
@@ -157,6 +158,7 @@ export const totals = Command.make(
   },
   Effect.fn(function* (a) {
     const q = a.query.join(" ") || undefined;
+    yield* tellSearch(q);
     const answer = yield* (yield* Client).totals({
       q,
       total: a.total,
@@ -291,7 +293,7 @@ export const views = Command.make(
           layout: Option.getOrUndefined(a.layout),
           options: yield* withSort(yield* readOptions(a.options), a.sort),
         });
-        yield* out(v, () => savedLine(v));
+        yield* outSaved(v, () => savedLine(v));
       }, reported),
     ).pipe(Command.withDescription("Save a search")),
     Command.make(
@@ -314,7 +316,7 @@ export const views = Command.make(
           layout: chosen === "none" ? null : chosen,
           options: patch,
         });
-        yield* out(v, () => savedLine(v));
+        yield* outSaved(v, () => savedLine(v));
       }, reported),
     ).pipe(
       Command.withDescription(
@@ -327,7 +329,7 @@ export const views = Command.make(
       Effect.fn(function* (a) {
         const view = yield* findView(a.name);
         const v = yield* (yield* Client).copyView(view.id, Option.getOrUndefined(a.to));
-        yield* out(v, () => savedLine(v));
+        yield* outSaved(v, () => savedLine(v));
       }, reported),
     ).pipe(
       Command.withDescription(
@@ -356,7 +358,7 @@ export const views = Command.make(
       Effect.fn(function* (a) {
         const view = yield* findView(a.name);
         const renamed = yield* (yield* Client).updateView(view.id, { name: a.to });
-        yield* out(renamed, () => `renamed ${view.name} to ${renamed.name}`);
+        yield* outSaved(renamed, () => `renamed ${view.name} to ${renamed.name}`);
       }, reported),
     ).pipe(Command.withDescription("Rename a saved search; a name another view has is refused")),
   ]),

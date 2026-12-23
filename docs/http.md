@@ -30,6 +30,12 @@ The HTTP API follows RFC standards so generic clients, caches, proxies, and agen
 | `422`  | Valid archive from a newer export format (`unsupportedFormat`)                                                | RFC 9110 §15.5.21                |
 | `5xx`  | `500` `internal`, `502` `backupsUnavailable`, `503` `backupsDisabled` / `unavailable`                         | RFC 9110 §15.6                   |
 
+A `400` lists every field or parameter that is wrong in `problems`; `message` is the first one's (`together`, `src/server/http.ts`).
+
+## What is accepted all the same
+
+A misspelled parameter or field, or a search with a condition or an operator that can't be read, is answered as usual with `X-Pad-Problems`: a JSON list of `Problem`, in ASCII, cut to fit a proxy's header limit. A header, since the lists are arrays with no place for it, and since a `304` carries it too. A saved note or view has them in its body as well. The names an endpoint knows are those of its operation in `src/server/docs/openapi.ts` (`src/server/request-problems.ts`), so one missing from there is told as unknown; only the first level of a body is checked.
+
 ## Authentication
 
 All routes except `/api/health`, public shares, invites, first-run setup, and sign-in require one of:

@@ -140,9 +140,12 @@ describe("MCP server", () => {
     await call("scratchpad_append", { id: created.data.id, text: "- [ ] more" });
 
     const found = await call("scratchpad_search", { query: "hello" });
-    expect(found.data).toHaveLength(1);
-    expect(found.data[0]).toMatchObject({ id: created.data.id, progress: { done: 0, total: 1 } });
-    expect(found.data[0].body).toBeUndefined();
+    expect(found.data.notes).toHaveLength(1);
+    expect(found.data.notes[0]).toMatchObject({
+      id: created.data.id,
+      progress: { done: 0, total: 1 },
+    });
+    expect(found.data.notes[0].body).toBeUndefined();
 
     // Every page of what a search finds, counted: the same search, as a number.
     expect((await call("scratchpad_count", { query: "hello" })).data).toEqual({ count: 1 });
@@ -261,7 +264,7 @@ describe("MCP server", () => {
         query: "Codex client:mcp",
         caller: "codex-cli",
       });
-      expect(found.data).toContainEqual(
+      expect(found.data.notes).toContainEqual(
         expect.objectContaining({ id: data.id, client: "mcp", caller: "codex-cli" }),
       );
     } finally {
@@ -280,7 +283,7 @@ describe("MCP server", () => {
     expect(history.data[0].model).toBe("gpt-5.5");
     // On a search it is a filter.
     const found = await call("scratchpad_search", { model });
-    expect(found.data.map((n: { id: string }) => n.id)).toEqual([said.data.id]);
+    expect(found.data.notes.map((n: { id: string }) => n.id)).toEqual([said.data.id]);
   });
 
   test("every tool that changes something takes a model, and none that reads writes one", async () => {
@@ -301,12 +304,12 @@ describe("MCP server", () => {
     const sub = await call("scratchpad_create", { body: "under it", parent_id: page.data.id });
     expect(sub.data.parent_id).toBe(page.data.id);
     const found = await call("scratchpad_search", { parent: page.data.id });
-    expect(found.data.map((n: { id: string }) => n.id)).toEqual([sub.data.id]);
+    expect(found.data.notes.map((n: { id: string }) => n.id)).toEqual([sub.data.id]);
     const top = await call("scratchpad_search", { query: "MCP project", parent: "none" });
-    expect(top.data[0]).toMatchObject({ id: page.data.id, subpages: 1 });
+    expect(top.data.notes[0]).toMatchObject({ id: page.data.id, subpages: 1 });
     // Only the pages, listed and counted: the page, not the note under it.
     const pages = await call("scratchpad_search", { query: "MCP", pages: true });
-    expect(pages.data.map((n: { id: string }) => n.id)).toEqual([page.data.id]);
+    expect(pages.data.notes.map((n: { id: string }) => n.id)).toEqual([page.data.id]);
     expect((await call("scratchpad_count", { query: "MCP", pages: true })).data).toEqual({
       count: 1,
     });

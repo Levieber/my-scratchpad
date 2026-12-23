@@ -42,12 +42,17 @@ beforeAll(async () => {
     new StdioClientTransport({ command: "bun", args: [join(ROOT, "src", "mcp.ts")], env }),
   );
   const notes = await Promise.all(
-    MISTAKES.map(({ body, tags }) => post<AnsweredNote>("/api/notes", { body, tags })),
+    MISTAKES.map(({ body, tags }) =>
+      post<AnsweredNote>("/api/notes", { body: body || "A note", tags }),
+    ),
   );
   const rules = (await (
     await fetch(new URL("/api/recurring", server.url))
   ).json()) as RecurringRule[];
-  const [en, pt] = await Promise.all(["en", "pt-BR"].map((lang) => inApp({ notes, rules }, lang)));
+  const queries = MISTAKES.map(({ query = "" }) => query);
+  const [en, pt] = await Promise.all(
+    ["en", "pt-BR"].map((lang) => inApp({ notes, rules, queries }, lang)),
+  );
   shown = { en: en!, "pt-BR": pt! };
 }, 20_000);
 
@@ -71,11 +76,27 @@ const pad = async (...args: string[]) => {
   return { out, err, code };
 };
 
+let views = 0;
+/** A name no view has yet. */
+const viewName = () => `Mistaken ${(views += 1)}`;
+
+const inTool = async (name: string, args: Record<string, unknown>) =>
+  (await mcp.callTool({ name, arguments: args })).structuredContent;
+
 /** The problems a client answers, holding what the mistake says. */
 const holds = (answer: unknown, { says }: Mistake) =>
   expect((answer as Pick<AnsweredNote, "problems">).problems).toContainEqual(
     expect.objectContaining(says),
   );
+
+/** What is written by hand is told in English in every language of the app, and said to be English. */
+const inBoth = (mistake: Mistake) => {
+  const told = Bun.escapeHTML(mistake.says.message).replaceAll("&#39;", "&#x27;");
+  for (const drawn of Object.values(shown))
+    expect(drawn.get(mistake)).toMatch(
+      new RegExp(`<(p|span)[^>]* lang="en"[^>]*>(?:(?!</\\1>).)*?${RegExp.escape(told)}<`),
+    );
+};
 
 /** How each client tells a mistake, when it is tried on sample notes and when it is saved. */
 const ask: Record<Client, Record<Mistake["told"][number], (m: Mistake) => Promise<void> | void>> = {
@@ -86,22 +107,35 @@ const ask: Record<Client, Record<Mistake["told"][number], (m: Mistake) => Promis
       holds(made, m);
       holds(await (await fetch(new URL(`/api/notes/${made.id}`, server.url))).json(), m);
     },
+    // A list has no place for them.
+    searched: async (m) => {
+      for (const path of ["/api/notes", "/api/notes/count", "/api/totals"]) {
+        const url = new URL(path, server.url);
+        url.searchParams.set("q", m.query!);
+        const res = await fetch(url);
+        expect(res.status).toBe(200);
+        holds({ problems: JSON.parse(res.headers.get("x-pad-problems")!) }, m);
+      }
+    },
+    viewed: async (m) => {
+      const { position: _place, ...says } = m.says;
+      const made = await post("/api/views", { name: viewName(), query: m.query });
+      holds(made, { ...m, says: { ...says, field: "query" } });
+    },
   },
   mcp: {
     tried: async (m) => {
-      const { structuredContent } = await mcp.callTool({
-        name: "scratchpad_try",
-        arguments: { body: m.body },
-      });
-      holds(structuredContent, m);
+      holds(await inTool("scratchpad_try", { body: m.body }), m);
     },
     saved: async (m) => {
-      const { structuredContent } = await mcp.callTool({
-        name: "scratchpad_create",
-        arguments: { body: m.body, tags: m.tags },
-      });
-      holds(structuredContent, m);
+      holds(await inTool("scratchpad_create", { body: m.body, tags: m.tags }), m);
     },
+    searched: async (m) => {
+      holds(await inTool("scratchpad_search", { query: m.query }), m);
+      holds(await inTool("scratchpad_count", { query: m.query }), m);
+    },
+    viewed: async (m) =>
+      holds(await inTool("scratchpad_save_view", { name: viewName(), query: m.query }), m),
   },
   pad: {
     tried: async ({ body, says }) => {
@@ -117,27 +151,38 @@ const ask: Record<Client, Record<Mistake["told"][number], (m: Mistake) => Promis
       expect(err).toContain(says.message);
       expect(code).toBe(0);
     },
+    searched: async ({ query, says }) => {
+      const { out, err, code } = await pad("ls", "--json", "--", query!);
+      expect(JSON.parse(out)).toBeArray();
+      expect(err).toContain(says.message);
+      expect(code).toBe(0);
+    },
+    viewed: async ({ query, says }) => {
+      const { err, code } = await pad("views", "add", viewName(), "--", query!);
+      expect(err).toContain(says.message);
+      expect(code).toBe(0);
+    },
   },
   app: {
     // The note's own Write view and schedule line are where the playground's text shows as well.
     tried: () => {},
     saved: (mistake) => {
-      const told = Bun.escapeHTML(mistake.says.message).replaceAll("&#39;", "&#x27;");
-      // What is written by hand is told in English in every language, and said to be English.
-      for (const drawn of Object.values(shown))
-        expect(drawn.get(mistake)).toMatch(
-          new RegExp(`<(p|span)[^>]* lang="en"[^>]*>(?:(?!</\\1>).)*?${RegExp.escape(told)}<`),
-        );
+      inBoth(mistake);
       // The rest of the line is in the app's own.
       if (mistake.tags) {
         expect(shown["en"]!.get(mistake)).toContain('aria-label="Recurring schedule"');
         expect(shown["pt-BR"]!.get(mistake)).not.toContain("Recurring schedule");
       }
     },
+    // One component, in the notes' toolbar and in the dialogs that save a search.
+    searched: (mistake) => inBoth(mistake),
+    viewed: (mistake) => inBoth(mistake),
   },
   raycast: {
     tried: () => Promise.reject(new Error("no row says Raycast tells anything yet")),
     saved: () => Promise.reject(new Error("no row says Raycast tells anything yet")),
+    searched: () => Promise.reject(new Error("no row says Raycast tells anything yet")),
+    viewed: () => Promise.reject(new Error("no row says Raycast tells anything yet")),
   },
 };
 

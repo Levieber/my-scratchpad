@@ -22,6 +22,7 @@ import type { DocsEntry, DocsPage } from "@/shared/docs";
 import type {
   FullRevision,
   AnsweredNote,
+  AnsweredView,
   ListedNote,
   Note,
   NoteDiff,
@@ -392,16 +393,17 @@ const make = Effect.fnUntraced(function* ({
       req<DocsPage>("GET", `/api/docs/${encodeURIComponent(name)}${query({ lang })}`),
     views: () => req<View[]>("GET", "/api/views"),
     createView: (view: OptionalUndefined<ViewPatch> & { name: string; query: string }) =>
-      req<View>("POST", "/api/views", view),
+      req<AnsweredView>("POST", "/api/views", view),
     /** Send only what changed: options merge into the view's, so others' survive. */
     updateView: (id: string, patch: OptionalUndefined<ViewPatch>) =>
-      req<View>("PATCH", `/api/views/${encodeURIComponent(id)}`, patch),
+      req<AnsweredView>("PATCH", `/api/views/${encodeURIComponent(id)}`, patch),
     /** The view again under `name`, or the first free "<name> copy" when none is given. */
     copyView: (id: string, name?: string) =>
-      req<View>("POST", `/api/views/${encodeURIComponent(id)}/copy`, { name }),
+      req<AnsweredView>("POST", `/api/views/${encodeURIComponent(id)}/copy`, { name }),
     /** To the trash; it keeps its name there. */
     deleteView: (id: string) => req<void>("DELETE", `/api/views/${encodeURIComponent(id)}`),
-    restoreView: (id: string) => req<View>("POST", `/api/views/${encodeURIComponent(id)}/restore`),
+    restoreView: (id: string) =>
+      req<AnsweredView>("POST", `/api/views/${encodeURIComponent(id)}/restore`),
     /** What is in the trash, the latest deleted first. */
     trash: () => req<Trash>("GET", "/api/trash"),
     /** Deletes a note in the trash for good (it stays in backups until they expire). */

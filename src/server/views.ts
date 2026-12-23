@@ -5,12 +5,15 @@ import type { NewView, ViewPatch } from "@/shared/domain";
 import { isLayout, isObject, LAYOUT_KEYS } from "@/shared/layouts";
 import { ruled } from "@/shared/rules";
 
-import { type Request, readJson, readOptionalObject, refuse } from "./http";
+import { type Request, readJson, readOptionalObject, refuse, together } from "./http";
 
 const nonEmpty = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
 
 /** A view's name as kept: trimmed, and cut to the 64 characters a name may have. */
 const viewName = (name: string) => name.trim().slice(0, 64);
+
+const check = (ok: boolean, ...refused: Parameters<typeof refuse>) =>
+  ok ? Effect.void : Effect.fail(refuse(...refused));
 
 /**
  * A view's fields from a request body: all of them to create one (`POST`, name and query
@@ -25,19 +28,34 @@ export const readView = <Create extends boolean>(req: Request, { create }: { cre
     );
     if (!isObject(body)) return yield* refuse("invalidBody", 400, ruled("viewObject"));
     const { name, query, layout, options } = body;
-    if ((create || name !== undefined) && !nonEmpty(name))
-      return yield* refuse("invalidBody", 400, ruled("emptyText", "name"));
-    if ((create || query !== undefined) && !nonEmpty(query))
-      return yield* refuse("invalidBody", 400, ruled("emptyText", "query"));
-    if (layout !== undefined && layout !== null && !isLayout(layout))
-      return yield* refuse("invalidLayout", 400, ruled("viewLayout", LAYOUT_KEYS.join(", ")));
-    if (options !== undefined && !isObject(options))
-      return yield* refuse("invalidViewOptions", 400, ruled("options"));
+    const text = (field: string, value: unknown) =>
+      check(
+        nonEmpty(value) || (!create && value === undefined),
+        "invalidBody",
+        400,
+        ruled("emptyText", field),
+      );
+    yield* together({
+      name: text("name", name),
+      query: text("query", query),
+      layout: check(
+        layout === undefined || layout === null || isLayout(layout),
+        "invalidLayout",
+        400,
+        ruled("viewLayout", LAYOUT_KEYS.join(", ")),
+      ),
+      options: check(
+        options === undefined || isObject(options),
+        "invalidViewOptions",
+        400,
+        ruled("options"),
+      ),
+    });
     const view: ViewPatch = {
       ...(nonEmpty(name) && { name: viewName(name) }),
       ...(nonEmpty(query) && { query: query.trim() }),
-      ...(layout !== undefined && { layout }),
-      ...(options !== undefined && { options }),
+      ...((layout === null || isLayout(layout)) && { layout }),
+      ...(isObject(options) && { options }),
     };
     return view as Create extends true ? NewView : ViewPatch;
   });

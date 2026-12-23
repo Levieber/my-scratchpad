@@ -18,6 +18,7 @@ import { intersectScopes, PUBLIC_SCOPES, type Scope } from "@/shared/scopes";
 
 import { hashOpaqueToken } from "./auth";
 import { authorOf, errorJson, type Failure, polled, refuse } from "./http";
+import { describedBy, telling } from "./request-problems";
 import { checkCsrf, sessionCookie, withSessionCookie } from "./session";
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
@@ -261,7 +262,7 @@ export const resourceWith = (
     }).pipe(
       Effect.catchTags({
         HttpError: (e) =>
-          Effect.succeed(errorJson(e.code, e.status, e.said, e.headers, e.position)),
+          Effect.succeed(errorJson(e.code, e.status, e.said, e.headers, e.position, e.problems)),
         NoteNotFound: () => Effect.succeed(errorJson("noteNotFound", 404)),
         NoteExists: () => Effect.succeed(errorJson("noteExists", 409)),
         NoteChanged: () => Effect.succeed(errorJson("noteChanged", 412)),
@@ -329,6 +330,9 @@ export const resourceWith = (
     declared?.set(path, needs);
     for (const method of Object.keys(handlers) as Method[])
       if (!scopeOf(needs, method)) throw new Error(`${method} ${path} declares no scope`);
+    const described = Object.fromEntries(
+      Object.keys(handlers).map((method) => [method, describedBy(path, method)]),
+    );
     return HttpRouter.route(
       "*",
       path,
@@ -336,7 +340,7 @@ export const resourceWith = (
         const method = req.method as Method;
         const handler = handlers[method];
         return handler
-          ? guard(handler, scopeOf(needs, method)!)
+          ? guard(telling(described[method], handler), scopeOf(needs, method)!)
           : Effect.succeed(errorJson("methodNotAllowed", 405, undefined, { allow }));
       },
       { redactedParams: options?.redactedParams },
