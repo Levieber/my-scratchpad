@@ -114,7 +114,7 @@ describeE2E("failed reads", () => {
       ).toBe(true);
     });
 
-  test("the request's id stays on one line at 320 px, in the notice and in a toast", async () => {
+  test("the request's id stays on one line at 320 px, and a toast with it whole at 1280 px", async () => {
     const ID = "a7jsK2-HSf-QO28ixzqRJA";
     const note = await app.api.create({ title: "Reported", body: "x" });
     const context = await app.context(320);
@@ -127,13 +127,15 @@ describeE2E("failed reads", () => {
           json: { error: "internal", message: "Internal error" },
         }),
       );
-    const lines = async () => {
-      const id = page.getByText(ID).last();
-      await id.waitFor({ timeout: 15_000 });
-      return id.evaluate((el) => {
+    /** The words of `within`, and whether they take a single line. */
+    const lined = async (within = page.getByText(ID).last()) => {
+      await within.waitFor({ timeout: 15_000 });
+      return within.evaluate((el) => {
         const text = document.createRange();
         text.selectNodeContents(el);
-        return [el.textContent, new Set([...text.getClientRects()].map(({ top }) => top)).size];
+        const boxes = [...text.getClientRects()];
+        const height = text.getBoundingClientRect().height;
+        return [el.textContent, height < 1.5 * Math.max(...boxes.map((box) => box.height))];
       });
     };
 
@@ -141,12 +143,19 @@ describeE2E("failed reads", () => {
     await fail("**/api/pins/**");
     await page.getByRole("button", { name: "More actions" }).last().click();
     await page.getByRole("menuitem", { name: "Pin" }).click();
-    expect(await lines()).toEqual([`${ID})`, 1]);
+    expect(await lined()).toEqual([`${ID})`, true]);
 
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.reload();
+    await page.getByRole("button", { name: "Pin", exact: true }).click();
+    const said = page.locator("[data-sonner-toast] [data-title]");
+    expect(await lined(said)).toEqual([`Internal error (request ${ID})`, true]);
+
+    await page.setViewportSize({ width: 320, height: 568 });
     await fail("**/api/notes?**");
     await page.goto("/notes");
     await notice(page).waitFor({ timeout: 15_000 });
-    expect(await lines()).toEqual([`${ID})`, 1]);
+    expect(await lined()).toEqual([`${ID})`, true]);
   }, 40_000);
 
   test("a menu whose read failed says so in words, with no card of its own", async () => {

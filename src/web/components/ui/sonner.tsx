@@ -31,6 +31,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",
           "--border-radius": "var(--radius)",
+          // Room for a short failure and its request's id on one line; a phone's is its screen's.
+          "--width": "26rem",
         } as React.CSSProperties
       }
       toastOptions={{
