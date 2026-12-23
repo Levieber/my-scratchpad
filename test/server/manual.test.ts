@@ -25,7 +25,6 @@ import {
 } from "@/shared/components";
 import { DOCS_LANGS } from "@/shared/docs";
 import { FUNCTION_DOCS } from "@/shared/formula-functions";
-import { MCP_OPERATIONS, PAD_OPERATIONS } from "@/shared/operations";
 import { parseQuery } from "@/shared/query";
 import { SEARCH_OPERATORS } from "@/shared/search-operators";
 import { SPECIAL_TAGS } from "@/shared/special-tags";
@@ -167,22 +166,13 @@ describe("the pages' examples", () => {
   });
 
   test("the file the import guide shows is imported whole", () => {
-    const files = blocks("json").map((text) => parseArchive(JSON.parse(text)));
+    const files = blocks("json")
+      .map((text): unknown => JSON.parse(text))
+      .filter(Array.isArray)
+      .map(parseArchive);
     expect(files.length).toBeGreaterThan(0);
     for (const file of files)
       expect(file).toMatchObject({ ok: true, archive: { notes: [{}], rejected: [] } });
-  });
-
-  test("every tool and command a page names is one there is", () => {
-    const tools = new Set<string>(MCP_OPERATIONS);
-    const commands = new Set<string>(PAD_OPERATIONS);
-    for (const page of docsPages("en")) {
-      const text = `${page.app}\n${page.advanced ?? ""}`;
-      for (const [tool] of text.matchAll(/scratchpad_\w+/g))
-        expect([page.name, tool, tools.has(tool)]).toEqual([page.name, tool, true]);
-      for (const [, command] of text.matchAll(/`pad ([a-z]+)/g))
-        expect([page.name, command, commands.has(command!)]).toEqual([page.name, command, true]);
-    }
   });
 
   test("each placeholder the templates page names is filled in, and no other", () => {

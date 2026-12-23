@@ -61,7 +61,7 @@ export const routes = (
       const resource = resourceWith(auth, globalStore, publicUrl, declared);
 
       // Annotated: inferred from a mixed list, the requirements would widen to any.
-      const all: ReadonlyArray<HttpRouter.Route<never, HttpPlatform.HttpPlatform>> = [
+      const api: ReadonlyArray<HttpRouter.Route<never, HttpPlatform.HttpPlatform>> = [
         // Open to anyone, since a platform's checker has no token; it only says whether the
         // database answers, and never why (that goes to the log), and which build answers: the
         // commit is public anyway, in the repository.
@@ -84,11 +84,17 @@ export const routes = (
         ...trashRoutes(resource),
         ...recurringRoutes(resource, timeZone),
         ...dataRoutes(resource, globalStore, maxImportBytes, bucket),
+      ];
+      // After the routes, which declare their scopes as they are made.
+      const spec = withScopes(openapi, declared);
 
-        HttpRouter.route("GET", "/openapi.json", json(withScopes(openapi, declared))),
+      const all: typeof api = [
+        ...api,
+
+        HttpRouter.route("GET", "/openapi.json", json(spec)),
         HttpRouter.route("GET", "/llms.txt", (req) =>
           Effect.succeed(
-            HttpServerResponse.text(llmsTxt(new URL(req.originalUrl).origin), {
+            HttpServerResponse.text(llmsTxt(new URL(req.originalUrl).origin, spec), {
               contentType: "text/plain; charset=utf-8",
             }),
           ),

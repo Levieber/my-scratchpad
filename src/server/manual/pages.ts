@@ -5,6 +5,7 @@ import type { DocsEntry, DocsPage } from "@/shared/docs";
 import type { Lang } from "@/shared/i18n";
 
 import componentsEn from "./en/components.md" with { type: "text" };
+import connectEn from "./en/connect-an-agent.md" with { type: "text" };
 import financesEn from "./en/finances.md" with { type: "text" };
 import formulasEn from "./en/formulas.md" with { type: "text" };
 import importingEn from "./en/importing.md" with { type: "text" };
@@ -29,6 +30,7 @@ import templatesEn from "./en/templates.md" with { type: "text" };
 import viewsEn from "./en/views.md" with { type: "text" };
 import workingWithAgentsEn from "./en/working-with-agents.md" with { type: "text" };
 import componentsPt from "./pt-BR/components.md" with { type: "text" };
+import connectPt from "./pt-BR/connect-an-agent.md" with { type: "text" };
 import financesPt from "./pt-BR/finances.md" with { type: "text" };
 import formulasPt from "./pt-BR/formulas.md" with { type: "text" };
 import importingPt from "./pt-BR/importing.md" with { type: "text" };
@@ -68,6 +70,7 @@ const SOURCES: Record<string, Record<Lang, string>> = {
   finances: { en: financesEn, "pt-BR": financesPt },
   "working-with-agents": { en: workingWithAgentsEn, "pt-BR": workingWithAgentsPt },
   importing: { en: importingEn, "pt-BR": importingPt },
+  "connect-an-agent": { en: connectEn, "pt-BR": connectPt },
   "special-tags": { en: specialTagsEn, "pt-BR": specialTagsPt },
   components: { en: componentsEn, "pt-BR": componentsPt },
   "pad-view": { en: padViewEn, "pt-BR": padViewPt },

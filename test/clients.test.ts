@@ -11,10 +11,10 @@ import {
   createApi,
   describeError,
 } from "@integrations/apps/raycast/src/client";
+import { isPadCommand, subcommands } from "@test/pad-commands";
 import { ROOT } from "@test/support";
 import { Glob } from "bun";
 import type * as Command from "effect/cli/Command";
-import type * as HelpDoc from "effect/cli/HelpDoc";
 import * as Effect from "effect/Effect";
 
 import { commands } from "@/cli/commands/all";
@@ -180,41 +180,6 @@ const quoted = (cell: string) => [...cell.matchAll(/`([^`]+)`/g)].map((m) => m[1
 
 /** A cell names what does it, or says why the client can't: "**No**: <reason>". */
 const refusal = (cell: string) => /^\*\*No\*\*: \S/.test(cell);
-
-const subcommands = (command: Command.Command.Any) =>
-  command.subcommands.flatMap((group) => group.commands);
-
-const hasHelpDoc = (
-  command: Command.Command.Any,
-): command is Command.Command.Any & {
-  readonly buildHelpDoc: (path: readonly string[]) => HelpDoc.HelpDoc;
-} => "buildHelpDoc" in command && typeof command.buildHelpDoc === "function";
-
-/**
- * Whether `pad <words> [--flag ...]` is a real command: each word before flags is a name or alias
- * under the one before, and every `--flag` exists on that command.
- */
-function isPadCommand(line: string) {
-  const [first, ...rest] = line.split(" ");
-  if (first !== "pad") return false;
-  const firstFlag = rest.findIndex((token) => token.startsWith("--"));
-  const words = firstFlag === -1 ? rest : rest.slice(0, firstFlag);
-  const flagTokens = firstFlag === -1 ? [] : rest.slice(firstFlag);
-  if (words.length === 0 || flagTokens.some((t) => !t.startsWith("--"))) return false;
-  const flags = flagTokens.map((f) => f.slice(2));
-  let level: readonly Command.Command.Any[] = commands;
-  let current: Command.Command.Any | undefined;
-  for (const word of words) {
-    current = level.find((c) => c.name === word || c.alias === word);
-    if (!current) return false;
-    level = subcommands(current);
-  }
-  if (!current) return false;
-  if (flags.length === 0) return true;
-  if (!hasHelpDoc(current)) return false;
-  const knownFlags = new Set(current.buildHelpDoc([]).flags.map((f) => f.name));
-  return flags.every((flag) => knownFlags.has(flag));
-}
 
 const ENDPOINT_TABLES = [
   "Notes",
