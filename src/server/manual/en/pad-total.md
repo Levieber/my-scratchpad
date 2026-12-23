@@ -1,5 +1,5 @@
 ---
-title: A total (`pad-total`)
+title: A total (pad-total)
 summary: <<summary:pad-total>>
 ---
 

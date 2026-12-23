@@ -27,26 +27,26 @@ const iconOnly = (page: Page) =>
 describeE2E("consistency", () => {
   const app = useApp();
 
-  test("the rail's Agents, Shared, Trash, Settings, Export and API look alike", async () => {
+  test("the rail's Agents, Shared, Trash, Settings, Docs and Export look alike", async () => {
     await app.api.create({ title: "Footer" });
     const page = await app.open(1280, "/?q=Footer");
     // The utility links sit together in the rail.
     const footer = rail(page);
-    const [agents, shared, trash, settings, exportThese, api] = await Promise.all(
+    const [agents, shared, trash, settings, docs, exportThese] = await Promise.all(
       [
         footer.getByRole("link", { name: "Agents" }),
         footer.getByRole("link", { name: "Shared" }),
         footer.getByRole("link", { name: "Trash" }),
         footer.getByRole("link", { name: "Settings" }),
+        footer.getByRole("link", { name: "Docs" }),
         footer.getByRole("button", { name: "Export these" }),
-        footer.getByRole("link", { name: "API" }),
       ].map(look),
     );
     expect(agents).toEqual(settings);
     expect(shared).toEqual(settings);
     expect(trash).toEqual(settings);
     expect(exportThese).toEqual(settings);
-    expect(api).toEqual(settings);
+    expect(docs).toEqual(settings);
   });
 
   test("the editor's Pin keeps its name when pressed: the state is aria-pressed's", async () => {
@@ -99,6 +99,7 @@ describeE2E("consistency", () => {
     ["Agents", "/agents"],
     ["Shared", "/shared"],
     ["Trash", "/trash"],
+    ["Docs", "/docs/views"],
     ["Settings", "/settings"],
   ] as const)
     test(`every icon-only button in ${name} explains itself on hover`, async () => {

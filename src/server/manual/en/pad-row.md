@@ -1,5 +1,5 @@
 ---
-title: Components side by side (`pad-row`)
+title: Components side by side (pad-row)
 summary: <<summary:pad-row>>
 ---
 

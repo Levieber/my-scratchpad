@@ -31,6 +31,8 @@ describeE2E("failed reads", () => {
     ["the pages layout", "/notes?layout=pages"],
     ["Home", "/"],
     ["Trash", "/trash"],
+    ["Docs", "/docs"],
+    ["a documentation page", "/docs/views"],
     ["Shared", "/shared"],
     ["Agents", "/agents"],
   ] as const)

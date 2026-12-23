@@ -17,6 +17,7 @@ export const PAGES = {
   invites: "/account/invites",
   roles: "/account/roles",
   settings: "/settings",
+  docs: "/docs",
 } as const;
 
 export type Page = keyof typeof PAGES;
@@ -59,15 +60,26 @@ export function noteIdOf(pathname: string): string | null {
   }
 }
 
+/** A documentation page's address: `/docs/<name>`. As Bun's routes write a parameter. */
+export const DOCS_PAGE = "/docs/:name";
+
+export const docsPath = (name: string) => DOCS_PAGE.replace(":name", encodeURIComponent(name));
+
+/** The documentation page an address names; null for any other. Page names are plain words. */
+export const docsNameOf = (pathname: string) =>
+  /^\/docs\/([a-z-]+)\/?$/.exec(pathname)?.[1] ?? null;
+
 /** Where an app sends a person to approve it: the consent screen, reached by that address alone. */
 export const OAUTH_PAGE = "/oauth/authorize";
 
 export const pageOf = (pathname: string): Page =>
   noteIdOf(pathname) !== null
     ? "notes"
-    : ((Object.keys(PAGES) as Page[]).find(
-        (p) => PAGES[p] === (pathname.replace(/\/+$/, "") || "/"),
-      ) ?? "home");
+    : docsNameOf(pathname) !== null
+      ? "docs"
+      : ((Object.keys(PAGES) as Page[]).find(
+          (p) => PAGES[p] === (pathname.replace(/\/+$/, "") || "/"),
+        ) ?? "home");
 
 /**
  * Whether the address is one the app answers: a page of its own, an open note's, or a shared
@@ -81,6 +93,7 @@ export const isAppAddress = (pathname: string) =>
   isOAuthPage(pathname) ||
   Object.values(PAGES).includes((pathname.replace(/\/+$/, "") || "/") as (typeof PAGES)[Page]) ||
   noteIdOf(pathname) !== null ||
+  docsNameOf(pathname) !== null ||
   shareTokenOf({ pathname, hash: "" }) !== null ||
   inviteTokenOf({ pathname, hash: "" }) !== null;
 

@@ -4,7 +4,7 @@ import { shownLayout } from "@/shared/layouts";
 import type { Page } from "@/shared/pages";
 import { preferredLayout } from "@/web/lib/layout-prefs";
 import { type HistoryPort, Router } from "@/web/lib/router";
-import type { Route } from "@/web/lib/routes";
+import { none, type Route } from "@/web/lib/routes";
 import { session } from "@/web/lib/session";
 
 const browserHistory: HistoryPort = {
@@ -42,6 +42,12 @@ export function go(next: Page) {
 /** Navigates to the notes list for All notes or a saved view, pushing one history entry. */
 export const navigateNotes = router.showNotes;
 
+/** Opens a documentation page, or their index for null; an open note is saved first. */
+export function openDoc(name: string | null) {
+  session.flush();
+  router.openDoc(name);
+}
+
 /** Navigates to a note on `/notes` (keeping what the list shows), pushing one history entry. */
 export function navigateToNote(id: string) {
   return router.openNote(id, fallbackLayout());
@@ -54,15 +60,7 @@ export function navigateCloseNote() {
 
 /** Replaces the current entry with `/notes` (used for PWA share-target URL cleanup). */
 export function replaceToNotes() {
-  router.replaceRoute({
-    page: "notes",
-    q: "",
-    layout: fallbackLayout(),
-    note: null,
-    view: null,
-    space: null,
-    sort: null,
-  });
+  router.replaceRoute({ page: "notes", ...none, layout: fallbackLayout() });
 }
 
 /** Says in the address what the notes show now, in place. Nothing changes while another page is open. */

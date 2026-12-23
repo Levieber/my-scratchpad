@@ -45,6 +45,8 @@ const KEY_CASES: Record<KeyFnName, KeyPair | null> = {
   change: null,
   sharePreview: null,
   shared: null,
+  docs: null,
+  docsPage: null,
 };
 
 const WEB_DIR = join(import.meta.dir, "../../src/web");

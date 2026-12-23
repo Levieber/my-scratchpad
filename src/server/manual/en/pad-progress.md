@@ -1,5 +1,5 @@
 ---
-title: A goal (`pad-progress`)
+title: A goal (pad-progress)
 summary: <<summary:pad-progress>>
 ---
 

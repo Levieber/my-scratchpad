@@ -7,12 +7,23 @@ export const DOCS_LANGS = ["en", "pt-BR"] as const satisfies readonly Lang[];
 export const isDocsLang = (text: string): text is Lang =>
   (DOCS_LANGS as readonly string[]).includes(text);
 
-export type DocsEntry = { readonly name: string; readonly title: string; readonly summary: string };
+/** What a page is for, in the order they are listed. */
+export const DOCS_GROUPS = ["features", "guides", "reference", "components"] as const;
+export type DocsGroup = (typeof DOCS_GROUPS)[number];
+
+export type DocsEntry = {
+  readonly name: string;
+  readonly title: string;
+  readonly summary: string;
+  readonly group: DocsGroup;
+};
 
 export type DocsPage = DocsEntry & {
   readonly lang: Lang;
   /** Markdown: how to write it by hand (blocks, formulas, searches), or null when there is none. */
   readonly advanced: string | null;
+  /** Whether the app has a control for it; without one, `app` only says so. */
+  readonly controls: boolean;
   /** Markdown: how to do it with the app's controls, or a line saying there is no control yet. */
   readonly app: string;
 };

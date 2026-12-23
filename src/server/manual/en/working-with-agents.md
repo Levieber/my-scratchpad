@@ -1,5 +1,5 @@
 ---
-title: Guide: plans and logs with agents
+title: Plans and logs with agents
 summary: Agree on a plan with an AI agent in a note, follow its work, and look over what it changed.
 ---
 

@@ -287,7 +287,7 @@ describeE2E("a busy workspace", () => {
         shown.getByRole("combobox", { name: "Search" }),
         shown.getByRole("link", { name: "Home", exact: true }),
         shown.getByRole("link", { name: "Shared", exact: true }),
-        shown.getByRole("link", { name: "API", exact: true }),
+        shown.getByRole("link", { name: "Docs", exact: true }),
         shown.getByRole("radiogroup", { name: "Theme" }),
       ];
       // Whole pixels: the drawer's slide can end a fraction of one short.

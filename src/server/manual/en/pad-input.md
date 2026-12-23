@@ -1,5 +1,5 @@
 ---
-title: A value to calculate with (`pad-input`)
+title: A value to calculate with (pad-input)
 summary: <<summary:pad-input>>
 ---
 

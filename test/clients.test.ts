@@ -60,6 +60,7 @@ function pwaEndpoints(): Set<string> {
         "/api/notes/{id}/revisions/{rev}",
       )
       .replace(/^\/api\/backups\/\$\{[^}]+\}$/, "/api/backups/{name}")
+      .replace(/^\/api\/docs\/\$\{[^}]+\}$/, "/api/docs/{name}")
       .replace(/^\/api\/shared\/\$\{[^}]+\}$/, "/api/shared/{token}")
       .replace(/^\/api\/invites\/preview\/\$\{[^}]+\}$/, "/api/invites/preview/{token}")
       .replace(/^\/api\/invites\/\$\{[^}]+\}\/accept$/, "/api/invites/{token}/accept")

@@ -88,7 +88,7 @@ describeE2E("the workspace", () => {
     await pages.getByRole("link", { name: "Tomatoes" }).waitFor();
 
     // The links under the navigation, then the status and the theme.
-    for (const name of ["Agents", "Shared", "Trash", "Settings", "API"])
+    for (const name of ["Agents", "Shared", "Trash", "Settings", "Docs"])
       await rail(page).getByRole("link", { name }).waitFor();
     // Everything is exported from Data & backups; the rail offers it only for a search.
     expect(

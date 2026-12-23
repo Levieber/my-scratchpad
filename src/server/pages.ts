@@ -15,7 +15,7 @@ import { dirname, join } from "node:path";
 
 import type { Server } from "bun";
 
-import { DEV_PAGES, LINK_PAGES, NOTE_PAGE, PAGES } from "@/shared/pages";
+import { DEV_PAGES, DOCS_PAGE, LINK_PAGES, NOTE_PAGE, PAGES } from "@/shared/pages";
 import { AUTH_META, type AuthHint } from "@/shared/sessions";
 import homepage from "@/web/index.html";
 
@@ -164,6 +164,7 @@ function builtRoutes(dir: string, html: string, csp: string, auth: Auth) {
       ),
       ...Object.fromEntries(Object.values(PAGES).map((path) => [path, page()])),
       [NOTE_PAGE]: page(),
+      [DOCS_PAGE]: page(),
       ...Object.fromEntries(LINK_PAGES.map((path) => [path, page(SHARED)])),
     },
     missing: async () => notFound(page({}, missingBody)()),
@@ -212,6 +213,7 @@ export function pagesOf(development: boolean, prebuilt: string | undefined, auth
       [bundle]: homepage,
       ...Object.fromEntries(Object.values(PAGES).map((path) => [path, page()])),
       [NOTE_PAGE]: page(),
+      [DOCS_PAGE]: page(),
       ...devRoutes,
       ...Object.fromEntries(LINK_PAGES.map((path) => [path, page(SHARED)])),
     },

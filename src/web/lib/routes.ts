@@ -3,7 +3,7 @@
 // it came from a query). A link or a reload reopens the same view from them, shown the same way
 // and kept to the same Space.
 // Measured against TanStack Router (+28 KB gz, about a fifth of the app): this is all it needed.
-import { type Page, noteIdOf, notePath, pageOf, PAGES } from "@/shared/pages";
+import { docsNameOf, docsPath, type Page, noteIdOf, notePath, pageOf, PAGES } from "@/shared/pages";
 import { readNoteSort } from "@/shared/sorting";
 
 export type Route = {
@@ -20,9 +20,20 @@ export type Route = {
   space: string | null;
   /** How a search with no saved view is ordered (`sort=`, shared/sorting.ts), if the address says. */
   sort: string | null;
+  /** The documentation page's name, on /docs. */
+  doc: string | null;
 };
 
-const none = { q: "", layout: null, note: null, view: null, space: null, sort: null };
+/** What a page with nothing in its address has. */
+export const none = {
+  q: "",
+  layout: null,
+  note: null,
+  view: null,
+  space: null,
+  sort: null,
+  doc: null,
+};
 
 /**
  * What an address says. Notes parameters live on `/notes`, and legacy/direct links on `/`
@@ -33,6 +44,7 @@ const none = { q: "", layout: null, note: null, view: null, space: null, sort: n
  */
 export function routeOf({ pathname, search }: { pathname: string; search: string }): Route {
   const page = pageOf(pathname);
+  if (page === "docs") return { page, ...none, doc: docsNameOf(pathname) };
   if (page !== "notes" && page !== "home") return { page, ...none };
   const p = new URLSearchParams(search);
   const q = p.get("q") ?? "";
@@ -45,11 +57,12 @@ export function routeOf({ pathname, search }: { pathname: string; search: string
   const sort = sortText && readNoteSort(sortText) ? sortText : null;
   if (page === "home" && !q && !layout && !note && !view && !space && !sort)
     return { page: "home", ...none };
-  return { page: "notes", q, layout, note, view, space, sort };
+  return { page: "notes", ...none, q, layout, note, view, space, sort };
 }
 
 /** The address for `route`, leaving out what is empty: the view first, as one reads a link. */
 export function hrefOf(route: Pick<Route, "page"> & Partial<Route>): string {
+  if (route.page === "docs" && route.doc) return docsPath(route.doc);
   if (route.page !== "notes") return PAGES[route.page];
   const p = new URLSearchParams();
   if (route.view) p.set("view", route.view);

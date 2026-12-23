@@ -106,6 +106,6 @@ export const isRefusal = (e: unknown): e is ApiError =>
  */
 export const unlessGone = <T, G>(read: Promise<T>, gone: G) =>
   read.catch((e: unknown): G => {
-    if (isApiError(e, "noteNotFound")) return gone;
+    if (isApiError(e, "noteNotFound") || isApiError(e, "docsPageNotFound")) return gone;
     throw e;
   });

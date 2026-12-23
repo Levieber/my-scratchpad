@@ -1,6 +1,6 @@
 import {
+  BookOpenIcon,
   BotIcon,
-  BracesIcon,
   ChevronRightIcon,
   DownloadIcon,
   HomeIcon,
@@ -28,7 +28,7 @@ import { RailViews } from "@/web/components/workspace/rail-views";
 import { TemplateMenu } from "@/web/components/workspace/template-menu";
 import { useUnreviewedCount } from "@/web/hooks/agents.hook";
 import { useOnline } from "@/web/hooks/online.hook";
-import { go, usePage } from "@/web/hooks/route.hook";
+import { go, openDoc, usePage } from "@/web/hooks/route.hook";
 import { useSearch } from "@/web/hooks/search.hook";
 import { useShareCount } from "@/web/hooks/shares.hook";
 import { startNote } from "@/web/hooks/show-notes.hook";
@@ -95,7 +95,7 @@ export function AppRail() {
   );
 }
 
-/** Agents, Shared, Trash, Account & access (with submenu), Settings, a search's Export, and API. */
+/** Agents, Shared, Trash, Account & access (with submenu), Settings, Docs, and a search's Export. */
 function Utilities() {
   const page = usePage();
   const online = useOnline();
@@ -182,6 +182,14 @@ function Utilities() {
       >
         {t.settings.title}
       </RailItem>
+      <RailItem
+        href={PAGES.docs}
+        icon={<BookOpenIcon />}
+        current={page === "docs"}
+        onNavigate={() => openDoc(null)}
+      >
+        {t.docs.title}
+      </RailItem>
       {canExport && asked.trim() && (
         // What the search lists, as a file. Everything, without a search, is in Data & backups.
         <RailButton
@@ -192,9 +200,6 @@ function Utilities() {
           {t.settings.exportThese}
         </RailButton>
       )}
-      <RailItem href="/openapi.json" target="_blank" icon={<BracesIcon />}>
-        API
-      </RailItem>
     </>
   );
 }

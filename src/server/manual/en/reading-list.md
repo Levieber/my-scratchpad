@@ -1,5 +1,5 @@
 ---
-title: Guide: a reading list
+title: A reading list
 summary: Track what you want to read, are reading and have read, with ratings and pages.
 ---
 

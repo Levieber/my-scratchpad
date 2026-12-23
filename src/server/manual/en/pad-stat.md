@@ -1,5 +1,5 @@
 ---
-title: A count (`pad-stat`)
+title: A count (pad-stat)
 summary: <<summary:pad-stat>>
 ---
 
