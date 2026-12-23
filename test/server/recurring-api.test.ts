@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { type TestServer, testServer } from "@test/support";
 
-import type { Note, RecurringRule } from "@/shared/domain";
+import type { AnsweredNote, Note, RecurringRule } from "@/shared/domain";
 
 let server: TestServer;
 const api = (path: string, init?: RequestInit) => fetch(new URL(path, server.url), init);
@@ -44,7 +44,8 @@ describe("recurring notes API", () => {
         until: "2020-01-02",
         tz: null,
         target: null,
-        problem: null,
+        runs: true,
+        problems: [],
       },
     ]);
 
@@ -87,7 +88,10 @@ describe("recurring notes API", () => {
   test("a rule whose into: names no live page is listed with a problem and warned about, not run", async () => {
     const tpl = await template(["every:daily", "next:2020-01-01", "into:nowhere-at-all"]);
     const listed = (await (await api("/api/recurring")).json()) as RecurringRule[];
-    expect(listed.find((r) => r.id === tpl.id)?.problem).toBe("into");
+    expect(listed.find((r) => r.id === tpl.id)).toMatchObject({
+      runs: false,
+      problems: [{ code: "scheduleTarget", field: "into" }],
+    });
     const { created } = (await (await post("/api/recurring/run")).json()) as { created: Note[] };
     expect(created).toEqual([]);
     expect(
@@ -95,6 +99,50 @@ describe("recurring notes API", () => {
         (l) => l.level === "WARN" && JSON.stringify(l.message).includes("names no live page"),
       ),
     ).toBe(true);
+  });
+
+  test("a rule that can't be read is listed first with why, and makes nothing", async () => {
+    const tpl = await template(["every:fortnight", "next:2020-01-01"]);
+    const listed = (await (await api("/api/recurring")).json()) as RecurringRule[];
+    expect(listed.find((r) => r.id === tpl.id)).toMatchObject({
+      cycle: null,
+      next: "2020-01-01",
+      runs: false,
+      problems: [{ code: "scheduleInvalid", field: "every" }],
+    });
+  });
+
+  test("a template's problems are told once its into: is a page, though it hasn't changed", async () => {
+    const tpl = await template(["every:daily", "next:2999-01-01", "into:later-page"]);
+    const read = () =>
+      api(`/api/notes/${tpl.id}`, { headers: { "if-none-match": `"${tpl.updated_at}"` } });
+    expect(((await (await read()).json()) as AnsweredNote).problems).toHaveLength(1);
+    await post("/api/notes", { title: "later-page", body: "x" });
+    expect(((await (await read()).json()) as AnsweredNote).problems).toEqual([]);
+  });
+
+  test("every way of saving a note answers what is wrong in it", async () => {
+    const body = "```pad-totla\n```";
+    const made = (await (await post("/api/notes", { body })).json()) as AnsweredNote;
+    const at = `/api/notes/${made.id}`;
+    const patched = await api(at, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title: "Named" }),
+    });
+    const answers = [
+      patched,
+      await post(`${at}/append`, { text: "more" }),
+      await post(`${at}/replace`, { edits: [{ old: "more", new: "less" }] }),
+    ];
+    await api(at, { method: "DELETE" });
+    answers.push(await post(`${at}/restore`));
+    for (const answer of answers) {
+      expect(answer.status).toBe(200);
+      expect(((await answer.json()) as AnsweredNote).problems).toMatchObject([
+        { code: "componentUnknown", suggestion: "pad-total" },
+      ]);
+    }
   });
 
   test("answers 304 while nothing was written", async () => {

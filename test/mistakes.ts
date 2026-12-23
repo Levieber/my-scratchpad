@@ -1,5 +1,6 @@
 // What people and agents get wrong, and what each client has to say of it: one list for all of them,
 // so a mistake can't be told in one place and accepted in silence in another.
+import type { Note, RecurringRule } from "@/shared/domain";
 import type { Problem } from "@/shared/problems";
 
 export type Client = "api" | "pad" | "mcp" | "app" | "raycast";
@@ -9,8 +10,11 @@ type Answer = "told" | { never: string };
 
 export type Mistake = {
   what: string;
-  /** The text of a note that has it. */
+  /** The text of a note that has it, and its tags when they are what is wrong. */
   body: string;
+  tags?: readonly string[];
+  /** Told when it is tried in the playground, when a note with it is saved, or both. */
+  told: readonly ("tried" | "saved")[];
   says: Partial<Problem> & Pick<Problem, "code" | "message">;
   /** Every client, by type: a row that forgets one doesn't compile. */
   clients: Record<Client, Answer>;
@@ -24,11 +28,17 @@ const inText: Mistake["clients"] = {
   raycast: { never: "it has no playground, and shows a note's text as it is written" },
 };
 
+/** What the app is given to draw the mistakes of saved notes. */
+export type Shown = { notes: Note[]; rules: RecurringRule[] };
+
+const both = ["tried", "saved"] as const;
+
 const block = (fence: string, ...lines: string[]) => ["```" + fence, ...lines, "```"].join("\n");
 
 export const MISTAKES: readonly Mistake[] = [
   {
     what: "a component's name misspelled",
+    told: both,
     body: block("pad-totla", 'query = "#a"'),
     says: {
       code: "componentUnknown",
@@ -41,6 +51,7 @@ export const MISTAKES: readonly Mistake[] = [
   },
   {
     what: "a version no component has",
+    told: both,
     body: block("pad-stat v9", 'label = "x"'),
     says: {
       code: "componentVersion",
@@ -52,6 +63,7 @@ export const MISTAKES: readonly Mistake[] = [
   },
   {
     what: "a field misspelled",
+    told: both,
     body: block("pad-view", 'query = "#a"', "limt = 3"),
     says: {
       code: "fieldUnknown",
@@ -64,6 +76,7 @@ export const MISTAKES: readonly Mistake[] = [
   },
   {
     what: "a value that isn't one of a field's",
+    told: both,
     body: block("pad-view", 'query = "#a"', 'layout = "bord"'),
     says: {
       code: "fieldIgnored",
@@ -76,6 +89,7 @@ export const MISTAKES: readonly Mistake[] = [
   },
   {
     what: "a field that isn't there",
+    told: both,
     body: block("pad-stat", 'label = "x"'),
     says: {
       code: "fieldMissing",
@@ -87,6 +101,7 @@ export const MISTAKES: readonly Mistake[] = [
   },
   {
     what: "a second mistake, after the first",
+    told: both,
     body: block("pad-stat", "label = 3", "query = 4"),
     says: {
       code: "fieldInvalid",
@@ -98,6 +113,7 @@ export const MISTAKES: readonly Mistake[] = [
   },
   {
     what: "a formula that doesn't read",
+    told: both,
     body: block("pad-total", 'query = "#a"', 'total = "X = sun(amount)"'),
     says: {
       code: "fieldInvalid",
@@ -110,6 +126,7 @@ export const MISTAKES: readonly Mistake[] = [
   },
   {
     what: "a search left out of its quotes",
+    told: both,
     body: block("pad-stat", 'label = "x"', "query = #a"),
     says: {
       code: "blockSyntax",
@@ -121,6 +138,7 @@ export const MISTAKES: readonly Mistake[] = [
   },
   {
     what: "a component a row can't hold",
+    told: both,
     body: block("pad-row", "[[items]]", 'type = "pad-row"'),
     says: {
       code: "componentNested",
@@ -132,11 +150,76 @@ export const MISTAKES: readonly Mistake[] = [
   },
   {
     what: "a note a block names that isn't there",
+    told: ["tried"],
     body: block("pad-history", 'property = "rent"', 'from = "Nobody"'),
     says: { code: "blockFailed", message: 'No note is named "Nobody".', line: 1 },
     clients: {
       ...inText,
       app: { never: "it asks the server for each block, which `api` stands for" },
     },
+  },
+  {
+    what: "a schedule's cycle misspelled",
+    told: ["saved"],
+    body: "Pay",
+    tags: ["kind:template", "every:montly", "next:2999-01-01"],
+    says: {
+      code: "scheduleInvalid",
+      message:
+        '"every:montly" isn\'t how often a note can be made, so none is. Did you mean "monthly"?',
+      field: "every",
+      suggestion: "monthly",
+    },
+    clients: inText,
+  },
+  {
+    what: "a schedule's date that isn't a day",
+    told: ["saved"],
+    body: "Pay",
+    tags: ["kind:template", "every:monthly", "next:2026-02-31"],
+    says: {
+      code: "scheduleInvalid",
+      message: '"next:2026-02-31" isn\'t a date, so no note is made. Write it as next:YYYY-MM-DD.',
+      field: "next",
+    },
+    clients: inText,
+  },
+  {
+    what: "a schedule with no date",
+    told: ["saved"],
+    body: "Pay",
+    tags: ["kind:template", "every:monthly"],
+    says: {
+      code: "scheduleMissing",
+      message:
+        'The schedule has no "next:", so no note is made. Add the day of the next one, as next:YYYY-MM-DD.',
+      field: "next",
+    },
+    clients: inText,
+  },
+  {
+    what: "a schedule's end that isn't a date",
+    told: ["saved"],
+    body: "Pay",
+    tags: ["kind:template", "every:monthly", "next:2999-01-01", "until:summer"],
+    says: {
+      code: "scheduleInvalid",
+      message:
+        "\"until:summer\" isn't a date, so the schedule doesn't end. Write it as until:YYYY-MM-DD.",
+      field: "until",
+    },
+    clients: inText,
+  },
+  {
+    what: "a schedule's page that isn't there",
+    told: ["saved"],
+    body: "Pay",
+    tags: ["kind:template", "every:monthly", "next:2999-01-01", "into:nowhere"],
+    says: {
+      code: "scheduleTarget",
+      message: '"into:nowhere" names no live page, so no note is made until it does.',
+      field: "into",
+    },
+    clients: inText,
   },
 ];

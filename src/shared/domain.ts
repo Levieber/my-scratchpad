@@ -15,6 +15,7 @@ import {
   TABLE_COLUMNS,
   TABLE_NARROW,
 } from "./layouts";
+import type { Problem } from "./problems";
 import { LEGACY_KINDS } from "./reference";
 
 /** Retired: what an older client may still send, read as the `reference` tag. */
@@ -69,6 +70,9 @@ export const NoteInput = Schema.Struct({
   parent_id: Schema.optionalKey(Schema.NullOr(NoteId)),
 });
 export type NoteInput = typeof NoteInput.Type;
+
+/** One note as the API answers it, read or just saved: with what is wrong in it, saved all the same. */
+export type AnsweredNote = Note & { problems: Problem[] };
 
 /** What `POST /api/notes` takes: a note's fields, or a template to make one from. */
 export const NewNote = Schema.Struct({
@@ -270,14 +274,16 @@ export type Template = typeof Template.Type;
 export type RecurringRule = {
   id: string;
   title: string;
-  cycle: string;
-  next: string;
+  /** Null, as `next`, when it can't be read or isn't there. */
+  cycle: string | null;
+  next: string | null;
   until: string | null;
   tz: string | null;
-  /** The page notes are made under; null at the top, or when `into:` names no live page. */
+  /** The page notes are made under; null at the top, or when `into:` doesn't name one live page. */
   target: { id: string; title: string } | null;
-  /** `into`: its `into:` names no live page, so nothing is made until it does. */
-  problem: "into" | null;
+  /** Whether its notes are made; `problems` says why not. */
+  runs: boolean;
+  problems: Problem[];
 };
 
 /** The note a `[[link]]` names. */

@@ -20,6 +20,9 @@ const NAMED: Record<string, Cycle> = {
   yearly: { every: 1, unit: "y" },
 };
 
+/** The cycles that have a name. */
+export const NAMED_CYCLES = Object.keys(NAMED);
+
 /** `daily`, `weekly`, `monthly`, `yearly` or `<n>d|w|m|y` as a cycle; null for anything else. */
 export function parseCycle(text: string): Cycle | null {
   const t = text.trim().toLowerCase();
@@ -37,7 +40,12 @@ export function printCycle({ every, unit }: Cycle): string {
 }
 
 const DAY = 86_400_000;
-const isDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d));
+/** Whether `text` is a day that exists, as YYYY-MM-DD: some engines read February 31 as March 3. */
+export const isDate = (text: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const at = Date.parse(text);
+  return !Number.isNaN(at) && new Date(at).toISOString().startsWith(text);
+};
 const daysIn = (year: number, month: number) => new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
 
 const dayText = (year: number, month: number, day: number) =>

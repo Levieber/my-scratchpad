@@ -87,7 +87,8 @@ const Problem = {
     line: { type: "integer", description: "In the text, from 1" },
     field: {
       type: "string",
-      description: "The field, as a path when it is inside another (`highlight[0].tone`)",
+      description:
+        "The field, or the property of a schedule; as a path when it is inside another (`highlight[0].tone`)",
     },
     item: { type: "integer", description: "The component's place in its `pad-row`, from 1" },
     accepted: {
@@ -130,6 +131,21 @@ const Note = objectOf(domain.Note, {
     readOnly: true,
   },
 });
+
+const AnsweredNote = {
+  description:
+    "One note, read or just saved, and what is wrong in its component blocks and its schedule. A mistake never refuses a save",
+  allOf: [{ $ref: "#/components/schemas/Note" }],
+  type: "object",
+  required: ["problems"],
+  properties: {
+    problems: {
+      type: "array",
+      items: { $ref: "#/components/schemas/Problem" },
+      readOnly: true,
+    },
+  },
+};
 
 const NewNote = {
   allOf: [{ $ref: "#/components/schemas/NoteInput" }],
@@ -411,7 +427,7 @@ const locationHeader = (description: string) => ({
 const noteResponse = (description: string, headers: Record<string, object> = {}) => ({
   description,
   headers: { ...noteEtag, ...headers },
-  ...json({ $ref: "#/components/schemas/Note" }),
+  ...json({ $ref: "#/components/schemas/AnsweredNote" }),
 });
 // Notes and polled collections answer 304 to the ETag the client already holds.
 const ifNoneMatch = {
@@ -964,25 +980,27 @@ const Template = {
 const RecurringRule = {
   type: "object",
   description: `A live ${TEMPLATE_TAG} note carrying \`every:<cycle>\` and \`next:YYYY-MM-DD\` (and optionally \`until:\`, \`tz:\` and \`into:\`; the server adds \`anchor:<day>\` when a month clamps, so Jan 31 goes Feb 28 then Mar 31): when \`next\` has come, a note is made from it and \`next\` moves one cycle on.`,
-  required: ["id", "title", "cycle", "next", "until", "tz", "target", "problem"],
+  required: ["id", "title", "cycle", "next", "until", "tz", "target", "runs", "problems"],
   properties: {
     id: { type: "string", description: "the template note's id" },
     title: { type: "string" },
     cycle: {
-      type: "string",
-      description: "daily, weekly, monthly, yearly, or <n>d, <n>w, <n>m, <n>y",
+      type: ["string", "null"],
+      description:
+        "daily, weekly, monthly, yearly, or <n>d, <n>w, <n>m, <n>y; null when every: can't be read or isn't there",
     },
-    next: { type: "string", format: "date", description: "the day the next note is made" },
+    next: {
+      type: ["string", "null"],
+      format: "date",
+      description: "the day the next note is made; null when next: can't be read or isn't there",
+    },
     until: { oneOf: [{ type: "string", format: "date" }, { type: "null" }] },
     tz: {
       oneOf: [{ type: "string" }, { type: "null" }],
       description: "the IANA zone its days are read in; null: the server's PAD_TZ, else UTC",
     },
-    problem: {
-      oneOf: [{ type: "string", enum: ["into"] }, { type: "null" }],
-      description:
-        "`into`: the into: property names no live page, so nothing is made (the server logs a warning) until it does; null when the rule runs",
-    },
+    runs: { type: "boolean", description: "Whether its notes are made; `problems` says why not" },
+    problems: { type: "array", items: { $ref: "#/components/schemas/Problem" } },
     target: {
       oneOf: [
         {
@@ -1306,6 +1324,7 @@ export const openapi = {
       View,
       Space,
       Template,
+      AnsweredNote,
       RecurringRule,
       ExportArchive,
       ImportResult,
@@ -3130,7 +3149,7 @@ export const openapi = {
       get: {
         operationId: "listRecurring",
         summary:
-          "The recurring notes: live templates with a readable every: cycle and next: date, soonest first. Trashing the template pauses it",
+          "The recurring notes: live templates with every: and next:, soonest first, and those whose schedule makes no note, with why. Trashing the template pauses it",
         parameters: [ifNoneMatch],
         responses: polledResponses("Recurring notes", {
           type: "array",

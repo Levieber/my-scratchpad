@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 
 import { id } from "@/cli/flags";
 import { line } from "@/cli/format";
-import { out, reported } from "@/cli/root";
+import { out, outNote, reported } from "@/cli/root";
 import { Client } from "@/client/client";
 
 export const recurring = Command.make(
@@ -18,9 +18,9 @@ export const recurring = Command.make(
         rules
           .map(
             (r) =>
-              `${r.id}  ${r.next}  ${r.cycle}${r.until ? ` until ${r.until}` : ""}  ${r.title}` +
+              `${r.id}  ${r.next ?? "no date"}  ${r.cycle ?? "no cycle"}${r.until ? ` until ${r.until}` : ""}  ${r.title}` +
               (r.target ? `  → ${r.target.title}` : "") +
-              (r.problem ? "  (into: names no live page, nothing is made)" : ""),
+              r.problems.map(({ message }) => `\n  ! ${message}`).join(""),
           )
           .join("\n") || "(no recurring notes)",
     );
@@ -51,7 +51,7 @@ export const recurring = Command.make(
       { id },
       Effect.fn(function* (a) {
         const template = yield* (yield* Client).skipRecurring(a.id);
-        yield* out(template, () => `skipped: ${line(template)}`);
+        yield* outNote(template, () => `skipped: ${line(template)}`);
       }, reported),
     ).pipe(Command.withDescription("Move a recurring note's next date one cycle on, no note made")),
   ]),

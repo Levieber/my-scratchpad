@@ -10,6 +10,8 @@ import { agent, json, model } from "@/cli/flags";
 import { ApiError } from "@/client/client";
 import { ClientConfig } from "@/config/client";
 import { optional } from "@/config/env";
+import type { AnsweredNote } from "@/shared/domain";
+import { problemText } from "@/shared/problems";
 
 // Who `pad` writes as when its sign-in isn't an agent's: PAD_AUTHOR, else the human.
 export const Author = Config.String("PAD_AUTHOR").pipe(Config.withDefault("human"));
@@ -67,6 +69,24 @@ export const out = (data: unknown, human: () => string) =>
   Effect.flatMap(pad, ({ json: asJson }) =>
     Console.log(asJson ? JSON.stringify(data, null, 2) : human()),
   );
+
+/**
+ * Prints a note read or saved, and on stderr what is wrong in it: it was saved all the same, and
+ * stdout stays the id or the note for whatever reads it. `data` is the JSON, which holds the
+ * problems too: the note, unless more is said with it. An older server answers none, and a crash
+ * after the save would have a script save again.
+ */
+export const outNote = (
+  note: Partial<Pick<AnsweredNote, "problems">>,
+  human: () => string,
+  data: object = note,
+) =>
+  Effect.gen(function* () {
+    yield* out(data, human);
+    if (!(yield* pad).json)
+      for (const problem of note.problems ?? [])
+        yield* Console.error(`pad: ${problemText(problem)}`);
+  });
 
 /** The file's text, or stdin's without a path; refused, naming it, when it can't be read. */
 export const readText = (path?: string) =>

@@ -8,7 +8,7 @@ import * as Option from "effect/Option";
 
 import { id, ifMatch, limit, tz } from "@/cli/flags";
 import { diffLines, writer, line } from "@/cli/format";
-import { out, reported, usage } from "@/cli/root";
+import { out, outNote, reported, usage } from "@/cli/root";
 import { Client } from "@/client/client";
 import { deviceTimeZone } from "@/shared/properties";
 import { HISTORY_ORDERS, isRise } from "@/shared/property-history";
@@ -112,7 +112,7 @@ export const revert = Command.make(
     const updated = yield* client.update(a.id, revisionContent(rev), {
       ifMatch: Option.getOrUndefined(a.ifMatch),
     });
-    yield* out(updated, () => line(updated));
+    yield* outNote(updated, () => line(updated));
   }, reported),
 ).pipe(
   Command.withDescription(

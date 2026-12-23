@@ -21,6 +21,7 @@ import type { ComponentsCatalog } from "@/shared/components";
 import type { DocsEntry, DocsPage } from "@/shared/docs";
 import type {
   FullRevision,
+  AnsweredNote,
   ListedNote,
   Note,
   NoteDiff,
@@ -343,7 +344,7 @@ const make = Effect.fnUntraced(function* ({
       req<{ count: number }>("GET", `/api/notes/count${query(q)}`),
     /** The totals of a search: each `Name = formula` over every match, overall and per group. */
     totals: (q: TotalsParams) => req<TotalsAnswer>("GET", `/api/totals${query(q)}`),
-    get: (id: string) => req<Note>("GET", note(id)),
+    get: (id: string) => req<AnsweredNote>("GET", note(id)),
     /** The notes linking to it with `[[its title]]` or `[[its id]]`. */
     backlinks: (id: string) => req<Note[]>("GET", `${note(id)}/backlinks`),
     /** Its own `[[links]]` in order, each with the note it names or null. */
@@ -352,18 +353,28 @@ const make = Effect.fnUntraced(function* ({
     renameLinks: (id: string, from: string, options?: IfMatch) =>
       req<Note[]>("POST", `${note(id)}/links/rename`, { from }, ifMatching(options)),
     create: (input: OptionalUndefined<NewNote>, options?: LinkIds) =>
-      req<Note>("POST", `/api/notes${linkIds(options)}`, input),
+      req<AnsweredNote>("POST", `/api/notes${linkIds(options)}`, input),
     update: (id: string, patch: OptionalUndefined<NoteInput>, options?: IfMatch & LinkIds) =>
-      req<Note>("PATCH", `${note(id)}${linkIds(options)}`, patch, ifMatching(options)),
+      req<AnsweredNote>("PATCH", `${note(id)}${linkIds(options)}`, patch, ifMatching(options)),
     append: (id: string, text: string, options?: IfMatch & LinkIds) =>
-      req<Note>("POST", `${note(id)}/append${linkIds(options)}`, { text }, ifMatching(options)),
+      req<AnsweredNote>(
+        "POST",
+        `${note(id)}/append${linkIds(options)}`,
+        { text },
+        ifMatching(options),
+      ),
     /** Exact-text edits of its body, in order, all or none (`POST …/replace`). */
     replace: (id: string, edits: readonly Edit[], options?: IfMatch & LinkIds) =>
-      req<Note>("POST", `${note(id)}/replace${linkIds(options)}`, { edits }, ifMatching(options)),
+      req<AnsweredNote>(
+        "POST",
+        `${note(id)}/replace${linkIds(options)}`,
+        { edits },
+        ifMatching(options),
+      ),
     /** To the trash, for TRASH_DAYS; `restore` brings it back. */
     delete: (id: string, options?: IfMatch) =>
       req<void>("DELETE", note(id), undefined, ifMatching(options)),
-    restore: (id: string) => req<Note>("POST", `${note(id)}/restore`),
+    restore: (id: string) => req<AnsweredNote>("POST", `${note(id)}/restore`),
     tags: () => req<Tag[]>("GET", "/api/tags"),
     properties: () => req<PropertyUse[]>("GET", "/api/properties"),
     /** Registered note components: TOML rules, fields, canonical examples and sample data. */
@@ -411,7 +422,7 @@ const make = Effect.fnUntraced(function* ({
       req<{ created: Note[] }>("POST", `/api/recurring/${encodeURIComponent(id)}/run`),
     /** Moves a recurring note's `next:` one cycle on without making a note. */
     skipRecurring: (id: string) =>
-      req<Note>("POST", `/api/recurring/${encodeURIComponent(id)}/skip`),
+      req<AnsweredNote>("POST", `/api/recurring/${encodeURIComponent(id)}/skip`),
     pin: (id: string) => req<void>("PUT", `/api/pins/${encodeURIComponent(id)}`),
     unpin: (id: string) => req<void>("DELETE", `/api/pins/${encodeURIComponent(id)}`),
     /** Every note shared by link, in the order shared. */

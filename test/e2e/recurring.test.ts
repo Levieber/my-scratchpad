@@ -2,7 +2,15 @@
 // Skip next, and nothing on a note that isn't one.
 import { expect } from "bun:test";
 
-import { describeE2E, eventually, openNote, test, useApp, violations } from "@test/e2e/support";
+import {
+  describeE2E,
+  eventually,
+  openNote,
+  poll,
+  test,
+  useApp,
+  violations,
+} from "@test/e2e/support";
 
 describeE2E("recurring notes", () => {
   const app = useApp();
@@ -68,6 +76,26 @@ describeE2E("recurring notes", () => {
     await line.getByText(/Repeated monthly until .*2020: this schedule has ended/).waitFor();
     expect(await line.getByRole("button").count()).toBe(0);
   });
+
+  test("a schedule that can't be read says why, and offers no action until it is fixed", async () => {
+    const tpl = await app.api.create({
+      title: "Rent {{date}}",
+      body: "Pay",
+      tags: ["kind:template", "every:montly", "next:2999-04-01", "into:nowhere"],
+    });
+    const page = await app.open(320, "/notes");
+    await openNote(page, "Rent {{date}}");
+    const line = page.getByRole("region", { name: "Recurring schedule" });
+    await line.getByText("Makes no notes").waitFor();
+    await line.getByText('Did you mean "monthly"?').waitFor();
+    await line.getByText('"into:nowhere" names no live page').waitFor();
+    expect(await line.getByRole("button", { name: "Create now" }).isDisabled()).toBe(true);
+    expect(await line.getByRole("button", { name: "Skip next" }).isDisabled()).toBe(true);
+    expect(await violations(page)).toEqual([]);
+    await app.api.update(tpl.id, { tags: ["kind:template", "every:monthly", "next:2999-04-01"] });
+    await poll(page);
+    await line.getByText(/Repeats monthly, next note/).waitFor();
+  }, 30_000);
 
   test("on a phone the line wraps and the page doesn't scroll sideways", async () => {
     await app.api.create({

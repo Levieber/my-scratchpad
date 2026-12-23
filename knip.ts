@@ -4,11 +4,17 @@ const knipConfig = {
   // Entries knip can't find from package.json scripts: the PWA (reached through an HTML import:
   // its script and its stylesheet), the service worker (registered by URL), the MCP server over
   // HTTP and the services entry (built by scripts/build.ts and started by scripts/start.sh or the
-  // Dockerfile). src/server.ts and the agents' setup are found from `bun run dev` and `bun run
+  // Dockerfile), and what a test runs in a process of its own. src/server.ts and the agents' setup are found from `bun run dev` and `bun run
   // setup`.
   workspaces: {
     ".": {
-      entry: ["src/web/main.tsx", "src/web/index.css", "public/sw.js", "src/services.ts"],
+      entry: [
+        "src/web/main.tsx",
+        "src/web/index.css",
+        "public/sw.js",
+        "src/services.ts",
+        "test/mistakes-app.tsx",
+      ],
     },
     // Raycast runs each command and the widget by its name in the extension's package.json.
     // A project of its own, with its own lockfile.

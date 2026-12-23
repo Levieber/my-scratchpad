@@ -12,7 +12,7 @@ import * as Option from "effect/Option";
 
 import { id, ifMatch, many, parent, tag, title, words } from "@/cli/flags";
 import { full, fullRevision, line } from "@/cli/format";
-import { chomp, out, pad, readText, reported, textArg, usage } from "@/cli/root";
+import { chomp, out, outNote, pad, readText, reported, textArg, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
 import { sameTitle } from "@/shared/links";
 import { defaultEditor } from "@/shared/platform";
@@ -65,7 +65,7 @@ export const add = Command.make(
         onSome: (ref) => ({ template: ref, now: localNow() }),
       }),
     });
-    yield* out(n, () => n.id);
+    yield* outNote(n, () => n.id);
   }, reported),
 ).pipe(Command.withAlias("new"), Command.withDescription("Create a note (text or stdin)"));
 
@@ -94,7 +94,7 @@ export const show = Command.make(
       return;
     }
     const n = yield* client.get(a.id);
-    yield* a.body ? Console.log(n.body) : out(n, () => full(n));
+    yield* a.body ? Console.log(n.body) : outNote(n, () => full(n));
   }, reported),
 ).pipe(
   Command.withAlias("cat"),
@@ -113,7 +113,7 @@ export const append = Command.make(
     const n = yield* (yield* Client).append(a.id, text, {
       ifMatch: Option.getOrUndefined(a.ifMatch),
     });
-    yield* out(n, () => n.id);
+    yield* outNote(n, () => n.id);
   }, reported),
 ).pipe(Command.withDescription("Append a line (text or stdin)"));
 
@@ -139,7 +139,7 @@ export const replace = Command.make(
       [{ old: a.old, new: a.new, replace_all: a.all }],
       { ifMatch: Option.getOrUndefined(a.ifMatch) },
     );
-    yield* out(n, () => n.id);
+    yield* outNote(n, () => n.id);
   }, reported),
 ).pipe(Command.withDescription("Replace exact text in a note's body (all or none)"));
 
@@ -179,7 +179,7 @@ export const edit = Command.make(
     const body = yield* inEditor(file, n.body).pipe(Effect.onError(() => removed));
     if (body === n.body) {
       yield* removed;
-      yield* out(n, () => "unchanged");
+      yield* outNote(n, () => "unchanged");
       return;
     }
     // When the note's title came from its first line, changing that line in $EDITOR renames it.
@@ -206,12 +206,14 @@ export const edit = Command.make(
       const linked = !sameTitle(n.title, u.title)
         ? yield* c.renameLinks(u.id, n.title, { ifMatch: u.updated_at })
         : [];
-      yield* out({ ...u, updated_links: linked }, () =>
-        linked.length ? `${u.id}\n${updatedLinksLine(linked.length)}` : u.id,
+      yield* outNote(
+        u,
+        () => (linked.length ? `${u.id}\n${updatedLinksLine(linked.length)}` : u.id),
+        { ...u, updated_links: linked },
       );
       return;
     }
-    yield* out(u, () => u.id);
+    yield* outNote(u, () => u.id);
   }, reported),
 ).pipe(
   Command.withDescription(
@@ -292,12 +294,14 @@ export const set = Command.make(
         current && !sameTitle(current.title, n.title)
           ? yield* c.renameLinks(n.id, current.title, { ifMatch: n.updated_at })
           : [];
-      yield* out({ ...n, updated_links: linked }, () =>
-        linked.length ? `${line(n)}\n${updatedLinksLine(linked.length)}` : line(n),
+      yield* outNote(
+        n,
+        () => (linked.length ? `${line(n)}\n${updatedLinksLine(linked.length)}` : line(n)),
+        { ...n, updated_links: linked },
       );
       return;
     }
-    yield* out(n, () => line(n));
+    yield* outNote(n, () => line(n));
   }, reported),
 ).pipe(
   Command.withDescription(

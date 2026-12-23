@@ -3,7 +3,7 @@ import * as Argument from "effect/cli/Argument";
 import * as Command from "effect/cli/Command";
 import * as Effect from "effect/Effect";
 
-import { out, reported } from "@/cli/root";
+import { out, outNote, reported } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
 import { type Trash, TRASH_DAYS } from "@/shared/trash";
 
@@ -54,9 +54,15 @@ export const trash = Command.make(
       Effect.fn(function* (a) {
         const found = yield* inTrash(a.target);
         const client = yield* Client;
-        if (found.kind === "note") yield* client.restore(found.id);
-        else yield* client.restoreView(found.id);
-        yield* out({ restored: found.id, kind: found.kind }, () => `restored ${found.label}`);
+        const problems =
+          found.kind === "note"
+            ? (yield* client.restore(found.id)).problems
+            : yield* Effect.as(client.restoreView(found.id), []);
+        yield* outNote({ problems }, () => `restored ${found.label}`, {
+          restored: found.id,
+          kind: found.kind,
+          problems,
+        });
       }, reported),
     ).pipe(Command.withDescription("Bring a note (by id) or a view (by name) back")),
     Command.make(

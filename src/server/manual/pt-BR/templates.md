@@ -1,7 +1,7 @@
 ---
 title: Modelos e notas recorrentes
 summary: Comece novas notas a partir de uma que você preparou, à mão ou em datas marcadas.
-english: e20ea7d7e33d
+english: fb6c1785b81d
 ---
 
 Escreva a nota que você quer reutilizar e escolha <<ui:notes.makeTemplate>> no menu dela. A partir daí, ela aparece em <<ui:shell.newFromTemplate>>.
@@ -21,3 +21,5 @@ Uma recorrência é um modelo com estas tags. O servidor cria a nota quando cheg
 - `until:2027-12-31` a encerra.
 - `into:bills` põe as notas sob uma página, pelo id ou título.
 - `tz:america/sao_paulo` é o fuso horário das datas.
+
+Quando não dá para ler uma delas, a nota diz o motivo abaixo das tags.

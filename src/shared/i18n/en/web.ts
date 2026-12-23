@@ -896,7 +896,7 @@ export const web = {
       `Repeats ${cycle}, next note ${next}${target ? `, under ${target}` : ""}`,
     ended: (cycle: string, until: string) =>
       `Repeated ${cycle} until ${until}: this schedule has ended`,
-    problem: "Its into: names no live page, so no note is made until it does",
+    stopped: "Makes no notes",
     createNow: "Create now",
     skipNext: "Skip next",
     made: (title: string) => `Made "${title}"`,
