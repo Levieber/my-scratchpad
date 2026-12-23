@@ -92,6 +92,8 @@ describeE2E("WAI-ARIA patterns", () => {
     await page.getByRole("menuitem", { name: "Share…" }).click();
     const share = page.getByRole("dialog", { name: /Share/ });
     await share.getByRole("checkbox").waitFor();
+    // It takes focus a frame after it opens, which would take the check's Space from the checkbox.
+    await share.locator(":focus").waitFor();
     expect(await patternProblems(page, `${OPEN_DIALOG} [role=checkbox]`, "checkbox")).toEqual([]);
     expect(await patternProblems(page, OPEN_DIALOG, "dialog")).toEqual([]);
   });

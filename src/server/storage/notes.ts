@@ -87,10 +87,8 @@ export type ListQuery = OriginQuery & {
 const requestedTags = (tags: string[], { kind }: NoteInput) =>
   kind === undefined ? tags : tagsForKind(tags, kind);
 
-const invalidParent = (rule: NonNullable<InvalidParent["rule"]>, ...params: string[]) => {
-  const { message: reason } = ruled(rule, ...params);
-  return new InvalidParent({ reason, rule, ...(params.length > 0 && { params }) });
-};
+const invalidParent = (rule: "parentSelf" | "parentMissing" | "parentLoop", ...params: string[]) =>
+  new InvalidParent({ said: ruled(rule, ...params) });
 
 export const makeNotes = (
   sql: SqlClient.SqlClient,

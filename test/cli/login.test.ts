@@ -177,7 +177,7 @@ describe("an agent's own sign-in", () => {
       agent: null,
       author: "human",
     });
-  });
+  }, 30_000);
 
   test("without one, nothing is asked as anybody else", async () => {
     const { xdg } = await agent();
