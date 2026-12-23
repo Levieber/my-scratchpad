@@ -316,6 +316,21 @@ describe("architecture", () => {
   });
 });
 
+// Whatever reads an error's body reads its id too, or the person has nothing to report it by.
+test("code that reads an API error reads the request's id", () => {
+  // `error_description` is how OAuth's own endpoints say it.
+  const readers = filesFor(["src/**/*.{ts,tsx}", "integrations/apps/**/*.{ts,tsx}"]).filter(
+    (file) =>
+      !/^src\/(server|shared)\//.test(file) &&
+      /\breadError\(|\["error_description"\]/.test(readFileSync(join(ROOT, file), "utf8")),
+  );
+  expect(readers.length).toBeGreaterThanOrEqual(4);
+  const blind = readers.filter(
+    (file) => !readFileSync(join(ROOT, file), "utf8").includes("REQUEST_ID_HEADER"),
+  );
+  expect(blind).toEqual([]);
+});
+
 /** A caught error's own words, as code that shows them would read them. */
 const RAW_MESSAGE = /\b(?:e|err|error|ex|cause|reason|exception)\??\.message\b/;
 

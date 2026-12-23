@@ -4,29 +4,36 @@
 // `isError` alone would make the notice flicker on every poll.
 import type { Query as Q, QueryClient } from "@tanstack/react-query";
 
-import { isRefusal, Offline, Unauthorized } from "@/web/lib/api-error";
+import { isRefusal, Offline, reportableId, Unauthorized } from "@/web/lib/api-error";
 import { Store } from "@/web/lib/store";
 
 type Query = Q<unknown, unknown>;
 
-const failed = new Map<string, Query>();
+/** Each failed read, by its query, with what it first failed with. */
+const failed = new Map<string, unknown>();
 let client: QueryClient | undefined;
 
 /** Whether any read is failed now: what the notice follows. */
 export const failedReads = new Store(false);
 
+/** The failure the notice gives the id of: the first, so its words don't change at every poll. */
+export const firstFailure = new Store<unknown>(undefined);
+
 /** Whether the person has to be told: not offline, not a missing session, not a refusal of the request. */
 const tellsFailure = (e: unknown) =>
   !(e instanceof Offline || e instanceof Unauthorized || isRefusal(e));
 
-const sync = () => failedReads.set(failed.size > 0);
+const sync = () => {
+  failedReads.set(failed.size > 0);
+  firstFailure.set([...failed.values()].find((error) => reportableId(error)));
+};
 
 /** A read gave up: kept until a read of the same thing succeeds or nothing asks for it any more. */
 export function readFailed(query: Query, e: unknown) {
   // A session that is gone ends every read: the sign-in screen is what says so. Otherwise what
   // is on screen stays, and the next poll tries again.
   if (e instanceof Unauthorized) failed.clear();
-  else if (tellsFailure(e)) failed.set(query.queryHash, query);
+  else if (tellsFailure(e) && !failed.has(query.queryHash)) failed.set(query.queryHash, e);
   sync();
 }
 

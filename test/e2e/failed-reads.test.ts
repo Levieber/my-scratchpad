@@ -114,6 +114,53 @@ describeE2E("failed reads", () => {
       ).toBe(true);
     });
 
+  test("the request's id stays on one line at 320 px, in the notice and in a toast that waits to be copied", async () => {
+    const ID = "a7jsK2-HSf-QO28ixzqRJA";
+    const note = await app.api.create({ title: "Reported", body: "x" });
+    const context = await app.context(320);
+    const page = await context.newPage();
+    const fail = (url: string) =>
+      context.route(url, (route) =>
+        route.fulfill({
+          status: 500,
+          headers: { "x-request-id": ID },
+          json: { error: "internal", message: "Internal error" },
+        }),
+      );
+    /** The words of `within`, and whether they take a single line. */
+    const lined = async () => {
+      const within = page.getByText(ID).last();
+      await within.waitFor({ timeout: 15_000 });
+      return within.evaluate((el) => {
+        const text = document.createRange();
+        text.selectNodeContents(el);
+        const boxes = [...text.getClientRects()];
+        const height = text.getBoundingClientRect().height;
+        return [el.textContent, height < 1.5 * Math.max(...boxes.map((box) => box.height))];
+      });
+    };
+
+    await page.goto(`/?note=${note.id}`);
+    await fail("**/api/pins/**");
+    await page.getByRole("button", { name: "More actions" }).last().click();
+    await page.getByRole("menuitem", { name: "Pin" }).click();
+    expect(await lined()).toEqual([`${ID})`, true]);
+
+    // Longer than a toast that goes by itself.
+    await page.waitForTimeout(5_000);
+    const failure = page.locator("[data-sonner-toast]").filter({ hasText: "Internal error" });
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await failure.getByRole("button", { name: "Copy" }).click();
+    await page.getByText("Request id copied").waitFor();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(ID);
+    await eventually(async () => expect(await failure.count()).toBe(0));
+
+    await fail("**/api/notes?**");
+    await page.goto("/notes");
+    await notice(page).waitFor({ timeout: 15_000 });
+    expect(await lined()).toEqual([`${ID})`, true]);
+  }, 40_000);
+
   test("a menu whose read failed says so in words, with no card of its own", async () => {
     const context = await app.context(1280);
     await failing(context, /\/api\/templates/);

@@ -36,7 +36,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
       toastOptions={{
         closeButtonAriaLabel: t.shell.closeToast,
         classNames: {
-          toast: "cn-toast",
+          toast:
+            "cn-toast [&_[data-description]]:text-xs! [&_[data-description]]:text-muted-foreground!",
           // The words stay in the text color; the icon of its own shape carries the kind.
           success: "[&_[data-icon]]:text-success",
           warning: "[&_[data-icon]]:text-warning",

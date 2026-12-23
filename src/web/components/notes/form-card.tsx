@@ -16,6 +16,7 @@ import { formToday, submitForm } from "@/web/hooks/form.hook";
 import { lastCurrency, rememberCurrency } from "@/web/lib/editor-prefs";
 import { dictionary, t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
+import { wholeId } from "@/web/lib/whole-id";
 
 const answerOf = (code: string, typed: string) => (typed.trim() ? `${code}-${typed.trim()}` : "");
 
@@ -184,7 +185,7 @@ export function FormCard({
         <Button type="submit">{form.button ?? t.components.formAdd}</Button>
         {failed && (
           <span role="alert" className="text-caption text-destructive">
-            {t.components.formFailed(failed)}
+            {wholeId(t.components.formFailed(failed))}
           </span>
         )}
         {added && (

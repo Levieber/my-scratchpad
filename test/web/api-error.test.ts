@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
 
+import { ERROR_MESSAGES, type ErrorCode } from "@/shared/errors";
 import { en, ptBR } from "@/shared/i18n";
 import { ruled } from "@/shared/rules";
 import { api } from "@/web/lib/api";
-import { answerOf, ApiError, explain, Offline, TimedOut } from "@/web/lib/api-error";
+import { answerOf, ApiError, explain, Offline, TimedOut, wording } from "@/web/lib/api-error";
 import { dictionary } from "@/web/lib/lang";
 import { sharedNote } from "@/web/lib/shared-note";
 
@@ -47,6 +48,27 @@ describe("an answer that isn't the server's", () => {
       status: 502,
       message: words.serverDown,
     });
+  });
+});
+
+describe("the request's id", () => {
+  const answer = (status: number, error: ErrorCode) =>
+    failure(
+      answerOf(
+        Response.json(
+          { error, message: ERROR_MESSAGES[error] },
+          { status, headers: { "x-request-id": "req-1" } },
+        ),
+      ),
+    );
+
+  test("follows a failure of the server's, in the app's language, and not a refusal", async () => {
+    expect(explain(await answer(500, "internal"))).toEndWith(` ${words.requestId("req-1")}`);
+    expect(explain(await answer(404, "noteNotFound"))).toBe(dictionary.errors.noteNotFound);
+  });
+
+  test("leaves the wording alone, so the same failure replaces its toast", async () => {
+    expect(wording(await answer(500, "internal"))).toBe(dictionary.errors.internal);
   });
 });
 

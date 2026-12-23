@@ -163,6 +163,7 @@ Views in Recently deleted: see [Views](#views).
 | Health & version        | `GET /api/health`         | Settings › About; rail                                | `pad status`                                                      | **No**: use `pad status` or HTTP          | **No**: opens in PWA |
 
 - **Timeouts (`src/client/client.ts`):** `pad`/MCP abort after 30 s (10 min export/import); PWA has none (local cache + outbox retries).
+- **Request id:** a failure of the server's (`5xx`) ends with the id that finds it in the log ([deployment.md](deployment.md#logs--builds)) in every client; `pad` and MCP show it on refusals too. `test/clients.test.ts` has each client in `CLIENTS` (`src/shared/operations.ts`) show it.
 - **Locale:** PWA is `en` or `pt-BR` (incl. errors); `pad` is English (CLI keywords, Effect help, agent usage).
 - **Links by id (`[[id|Title]]`):** PWA picker and MCP (`?links=id`) store ids; `pad` and manual typing store raw body text.
 
@@ -180,7 +181,7 @@ Local machine commands (no API endpoint):
 
 Connected apps live under `integrations/apps/<name>/` (own `package.json` and lockfile). Like the PWA, they act as the person (`author: human`, `pad_author=human`, `client:` normalized app name, no `caller`), expose the subset in the tables above, and open everything else in the PWA.
 
-- **Integration rules:** import only `src/shared/` and `src/client/oauth.ts` (`test/architecture.test.ts`; tests in `test/integrations/`). Use `discover`/`register`/`exchangeCode`/`renewHeld`/`revoke` (`src/client/oauth.ts`, [http.md](http.md#signing-apps-in-with-oauth)), `ifMatchHeader` (`src/shared/versions.ts`), `readError` (`src/shared/errors.ts`), and only used scopes ([tokens.md](tokens.md#pick-the-narrowest-scopes)).
+- **Integration rules:** import only `src/shared/` and `src/client/oauth.ts` (`test/architecture.test.ts`; tests in `test/integrations/`). Use `discover`/`register`/`exchangeCode`/`renewHeld`/`revoke` (`src/client/oauth.ts`, [http.md](http.md#signing-apps-in-with-oauth)), `ifMatchHeader` (`src/shared/versions.ts`), `readError` (`src/shared/errors.ts`) with `withRequestId` (`src/shared/operations.ts`), and only used scopes ([tokens.md](tokens.md#pick-the-narrowest-scopes)).
 - **Errors & renewal:** `401` refreshes once under an app lock via `renewHeld` (re-auth on `invalid_grant`/`invalid_client`); `403` surfaces the missing scope and keeps input; `412` reloads the note. Custom redirect schemes require exact trust in **Account & access › Connected apps › Trusted redirect URIs** or `PAD_OAUTH_REDIRECTS` (loopback always works).
 
 ### Raycast (`integrations/apps/raycast/`)

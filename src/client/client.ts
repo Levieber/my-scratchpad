@@ -42,7 +42,7 @@ import { readError } from "@/shared/errors";
 import type { NamedPages } from "@/shared/forms";
 import type { TotalsAnswer } from "@/shared/formula";
 import type { AGENT_CLIENTS } from "@/shared/oauth";
-import { OPERATION_HEADER, REQUEST_ID_HEADER } from "@/shared/operations";
+import { OPERATION_HEADER, REQUEST_ID_HEADER, withRequestId } from "@/shared/operations";
 import type { PropertyUse } from "@/shared/properties";
 import type { Edit } from "@/shared/replace";
 import type { CreatedToken, CreateTokenInput, TokenSummary } from "@/shared/tokens";
@@ -143,7 +143,7 @@ export class ApiError extends Schema.TaggedError<ApiError>()("ApiError", {
 }) {
   /** The message with that id after it, for a person to pass on. */
   get told() {
-    return this.requestId ? `${this.message} (request ${this.requestId})` : this.message;
+    return withRequestId(this.message, this.requestId);
   }
 }
 

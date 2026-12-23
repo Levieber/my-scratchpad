@@ -11,6 +11,7 @@ import { t } from "@/web/lib/lang";
 import { keys, POLL_MS, queryClient, refetchNotes } from "@/web/lib/queries";
 import { session } from "@/web/lib/session";
 import { Store } from "@/web/lib/store";
+import { wholeId } from "@/web/lib/whole-id";
 
 /** How many changes are read at a time: as many as the API answers. */
 const PAGE = 500;
@@ -83,7 +84,7 @@ async function revertAll(entries: readonly ActivityEntry[]) {
   const sent = await session.sync();
   if (sent.status !== "done") {
     // Being offline, or without a token, is on screen already.
-    if (sent.status === "error") toast.error(t.agents.notReverted(sent.message));
+    if (sent.status === "error") toast.error(wholeId(t.agents.notReverted(sent.message)));
     return;
   }
   const result = await api.revertActivity(idsOf(entries));

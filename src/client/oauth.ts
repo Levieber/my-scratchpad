@@ -5,6 +5,7 @@
 import { createHash, randomBytes } from "node:crypto";
 
 import { type AskedAttribution, GRANTABLE_SCOPES, HINTS, type StoredOAuth } from "@/shared/oauth";
+import { REQUEST_ID_HEADER, withRequestId } from "@/shared/operations";
 
 export type Endpoints = {
   authorization_endpoint: string;
@@ -42,9 +43,13 @@ const json = async (res: Response) => {
   }
 };
 
-const said = (body: Record<string, unknown>, fallback: string) => {
+/** What the server says of a refusal, with its request's id. */
+const said = (res: Response, body: Record<string, unknown>, fallback: string) => {
   const words = body["error_description"] ?? body["error"];
-  return typeof words === "string" ? words : fallback;
+  return withRequestId(
+    typeof words === "string" ? words : fallback,
+    res.headers.get(REQUEST_ID_HEADER),
+  );
 };
 
 export const discover = async (url: string): Promise<Endpoints> => {
@@ -88,7 +93,7 @@ export const register = async (endpoints: Endpoints, redirectUri: string, name =
   });
   const body = await json(res);
   if (!res.ok || typeof body["client_id"] !== "string")
-    throw new OAuthRefused(said(body, "The server refused to register pad"));
+    throw new OAuthRefused(said(res, body, "The server refused to register pad"));
   return body["client_id"];
 };
 
@@ -145,7 +150,7 @@ const tokenRequest = async (endpoints: Endpoints, clientId: string, fields: obje
   const body = await json(res);
   if (!res.ok)
     throw new OAuthRefused(
-      said(body, `The server answered ${res.status}`),
+      said(res, body, `The server answered ${res.status}`),
       typeof body["error"] === "string" ? body["error"] : undefined,
     );
   return stored(clientId, body, Date.now());

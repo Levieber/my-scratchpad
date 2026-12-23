@@ -6,8 +6,8 @@ import { QueryCache, QueryClient, QueryObserver, skipToken } from "@tanstack/rea
 
 globalThis.location ??= { origin: "http://pad.test" } as Location;
 
-const { ApiError, Offline, Unauthorized } = await import("@/web/lib/api-error");
-const { failedReads, forgetRead, readAnswered, readFailed, watchReads } =
+const { ApiError, Offline, reportableId, Unauthorized } = await import("@/web/lib/api-error");
+const { failedReads, firstFailure, forgetRead, readAnswered, readFailed, watchReads } =
   await import("@/web/lib/failed-reads");
 const { keys } = await import("@/web/lib/queries");
 
@@ -209,6 +209,25 @@ describe("skipToken query key isolation", () => {
 });
 
 describe("failedReads classification", () => {
+  test("the notice keeps the id of the first failure while it lasts", () => {
+    const client = new QueryClient();
+    const unwatch = watchReads(client);
+    const query = client.getQueryCache().build<unknown, unknown>(client, {
+      queryKey: ["failed-reads-id"],
+      queryFn: () => Promise.resolve(1),
+    });
+    const failure = (id: string) => new ApiError(500, "internal", "Boom", {}, id);
+    try {
+      readFailed(query, failure("req-1"));
+      readFailed(query, failure("req-2"));
+      expect(reportableId(firstFailure.get())).toBe("req-1");
+      forgetRead(query);
+      expect(firstFailure.get()).toBeUndefined();
+    } finally {
+      unwatch();
+    }
+  });
+
   test("ignores offline, unauthorized, and 4xx errors; reports 5xx and unexpected errors", () => {
     const client = new QueryClient();
     const unwatch = watchReads(client);

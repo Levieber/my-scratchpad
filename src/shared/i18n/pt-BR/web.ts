@@ -369,6 +369,9 @@ export const web: typeof en = {
     tooManyAttempts: "Muitas tentativas. Aguarde alguns minutos e tente novamente.",
     timedOut:
       "O servidor não respondeu a tempo. O que você pediu pode ter acontecido: confira antes de tentar de novo.",
+    requestId: (id: string) => `(requisição ${id})`,
+    requestIdCopied: "Id da requisição copiado",
+    requestIdNotCopied: "Não foi possível copiar: selecione o id e copie",
     serverDown: "O servidor está indisponível agora. Tente de novo em instantes.",
     notDone: "Não foi concluído. Você pode tentar de novo.",
     signInOffline: "Não foi possível falar com o servidor. Tente quando estiver online.",

@@ -64,6 +64,13 @@ describe("logError", () => {
     expect(JSON.stringify(printed.mock.calls)).not.toContain("diary");
   });
 
+  test("names the request, and still records a failure that repeats once", () => {
+    const failure = (id: string) => new ApiError(500, "internal", "x", {}, id);
+    logError(failure("req-1"), "read", true);
+    logError(failure("req-2"), "read", true);
+    expect(heard.map((event) => event.requestId)).toEqual(["req-1"]);
+  });
+
   test("keeps where an unexpected error happened, and its type", () => {
     logError(new TypeError(SECRET), "uncaught", true);
     expect(heard[0]).toMatchObject({ kind: "unexpected", rawMessage: "TypeError" });

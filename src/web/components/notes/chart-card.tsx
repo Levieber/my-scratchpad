@@ -7,6 +7,7 @@ import { usePropertyHistory } from "@/web/hooks/property-history.hook";
 import { useTotalCard } from "@/web/hooks/totals.hook";
 import type { SharedNote } from "@/web/lib/api";
 import { propertyLabel } from "@/web/lib/view-properties";
+import { wholeId } from "@/web/lib/whole-id";
 
 type Of<S extends PadChartData["source"]> = Extract<PadChartData, { source: S }>;
 
@@ -50,7 +51,7 @@ function HistoryChart({
       kind={chart.kind}
       axis="dates"
       data={found?.rows ? chartOfHistory(found.rows) : null}
-      said={problem && <Failed>{problem}</Failed>}
+      said={problem && <Failed>{wholeId(problem)}</Failed>}
       nested={nested}
     />
   );

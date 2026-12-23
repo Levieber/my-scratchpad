@@ -9,6 +9,7 @@ import type { SharedNote } from "@/web/lib/api";
 import { locale, t } from "@/web/lib/lang";
 import { parseGroupLabel } from "@/web/lib/total-groups";
 import { cn } from "@/web/lib/utils";
+import { wholeId } from "@/web/lib/whole-id";
 
 const CARD = cn(CARD_SURFACE, "flex-col gap-1.5 text-left");
 
@@ -31,7 +32,7 @@ function CardBody({
       </span>
       {failed ? (
         <span role="alert" className="text-caption text-destructive">
-          <span lang={failed.lang}>{failed.text}</span>
+          <span lang={failed.lang}>{wholeId(failed.text)}</span>
         </span>
       ) : answer === null && query === null ? (
         // A shared page's figures come with the page: none here means none is on its way.

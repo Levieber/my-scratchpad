@@ -3,7 +3,8 @@ import { TriangleAlertIcon } from "lucide-react";
 import { Button } from "@/web/components/shell/button";
 import { WarningCard } from "@/web/components/shell/warning-card";
 import { useStore } from "@/web/hooks/store.hook";
-import { retrying, retryReads } from "@/web/lib/failed-reads";
+import { withReportableId } from "@/web/lib/api-error";
+import { firstFailure, retrying, retryReads } from "@/web/lib/failed-reads";
 import { t } from "@/web/lib/lang";
 
 /**
@@ -12,12 +13,13 @@ import { t } from "@/web/lib/lang";
  */
 export function FailedNotice() {
   const busy = useStore(retrying);
+  const failure = useStore(firstFailure);
   return (
     <WarningCard
       slot="pad-failed-notice"
       icon={TriangleAlertIcon}
       title={t.shell.failedTitle}
-      body={t.shell.failedBody}
+      body={withReportableId(t.shell.failedBody, failure)}
       action={
         // Not disabled while it works: a disabled button would drop the keyboard's focus.
         <Button
