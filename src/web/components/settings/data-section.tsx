@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import type { ImportResult } from "@/shared/archive";
 import { wordImportFailure } from "@/shared/i18n";
 import { SettingsSection } from "@/web/components/settings/settings-section";
+import { AlertCard } from "@/web/components/shell/alert-card";
 import { Button } from "@/web/components/shell/button";
 import { Checkbox } from "@/web/components/shell/checkbox";
 import { Notice } from "@/web/components/shell/notice";
@@ -117,9 +118,12 @@ function ImportOutcome({ result }: { result: ImportResult }) {
         <span key={line}>{line}</span>
       ))}
       {result.failed.length > 0 && (
-        <>
-          <Notice tone="error">{t.settings.importFailed(result.failed.length)}</Notice>
-          <ul className="list-disc pl-5 text-destructive">
+        <AlertCard
+          slot="pad-import-failed"
+          tone="error"
+          title={t.settings.importFailed(result.failed.length)}
+        >
+          <ul className="flex flex-col gap-1">
             {result.failed
               .map((failure) => wordImportFailure(dictionary, failure))
               .map((f, i) => (
@@ -129,7 +133,7 @@ function ImportOutcome({ result }: { result: ImportResult }) {
                 </li>
               ))}
           </ul>
-        </>
+        </AlertCard>
       )}
     </output>
   );

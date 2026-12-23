@@ -4,7 +4,7 @@ import type { Api } from "@integrations/apps/raycast/src/client";
 
 import type { Note, NoteInput, RecurringRule } from "@/shared/domain";
 import type { ErrorBody } from "@/shared/errors";
-import type { Problem } from "@/shared/problems";
+import type { Problem, ProblemCode } from "@/shared/problems";
 
 export type Client = "api" | "pad" | "mcp" | "app" | "raycast";
 
@@ -62,6 +62,22 @@ const search = ["searched", "viewed"] as const;
 const block = (fence: string, ...lines: string[]) => ["```" + fence, ...lines, "```"].join("\n");
 
 export const MISTAKES: readonly Mistake[] = [
+  {
+    what: "a block with a mistake inside a quote",
+    body: block("pad-stat", 'label = "Open"')
+      .split("\n")
+      .map((line) => `> ${line}`)
+      .join("\n"),
+    told: both,
+    says: {
+      code: "fieldMissing",
+      message: 'Missing required field "query".',
+      component: "pad-stat",
+      line: 1,
+      field: "query",
+    },
+    clients: inText,
+  },
   {
     what: "a component's name misspelled",
     told: both,
@@ -342,6 +358,11 @@ export const MISTAKES: readonly Mistake[] = [
   },
 ];
 
+/** Codes no text or search meets, and the test that holds each. */
+export const ELSEWHERE: Partial<Record<ProblemCode, string>> = {
+  requestUnknown: "test/server/request-problems.test.ts",
+};
+
 const TOTAL = "Spent = sun(amount)";
 
 export const REFUSALS: readonly Refusal[] = [
@@ -391,6 +412,28 @@ export const REFUSALS: readonly Refusal[] = [
       pad: { never: "its arguments are text, which is what the fields take" },
       mcp: { never: "a tool refuses arguments that don't fit it before the API reads them" },
       raycast: (api) => api.createNote({ title: 3, tags: 4 } as unknown as NoteInput),
+    },
+  },
+  {
+    what: "a note's formula that doesn't read, among a total's",
+    says: {
+      error: "invalidFormula",
+      message: 'formula: There is no function "sun"',
+      rule: "formulaFunction",
+      params: ["sun"],
+      within: ["formula"],
+      position: 7,
+      formula: "cost = sun(amount)",
+    },
+    portuguese: 'formula: There is no function "sun"',
+    clients: {
+      api: {
+        method: "GET",
+        path: `/api/totals?${new URLSearchParams({ total: "Spent = sum(cost)", formula: "cost = sun(amount)" })}`,
+      },
+      pad: ["totals", "-T", "Spent = sum(cost)", "--formula", "cost = sun(amount)"],
+      mcp: ["scratchpad_totals", { total: ["Spent = sum(cost)"], formula: ["cost = sun(amount)"] }],
+      raycast: { never: "no command of it works out a formula" },
     },
   },
 ];

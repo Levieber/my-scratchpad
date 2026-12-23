@@ -7,17 +7,26 @@ description: Choosing, using, and building src/web/components/shell/ and ui/ con
 
 Screens import **only** `src/web/components/shell/` (never `components/ui/` or `@base-ui/react`). Live catalog: `/_dev/components` under `bun run dev`. Rationale: `docs/design-components.md`.
 
-| Need                                    | `src/web/components/shell/`                                                                                                                                                                                    |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Primary / other / icon action           | `Button` (`default`/`outline`/`ghost`/`destructive`), `IconButton` (`Hint` + `aria-label`)                                                                                                                     |
-| Row menu / confirm / nav                | `Menu` (`onAction(value)`), `ContextMenu`, `ConfirmDialog` (`role="alertdialog"`), `RailItem`, `QuietLink`                                                                                                     |
-| Pick one (few / form / addon / toolbar) | `Segmented` / `SingleChoice`, `Select` (`search`), `InputGroupSelect`, `FilterSelect`                                                                                                                          |
-| Pick many (few / form / toolbar)        | `MultiChoice` + `ChipToggle`, `MultiSelect`, `FilterMultiSelect`                                                                                                                                               |
-| Date / suggestions / caret / link       | `DateField`, `Combobox` (`container` inside `Drawer`), `CaretList`, `NoteLinkDialog`                                                                                                                           |
-| Toggle / switch / check / input / tabs  | `Toggle`, `Switch`, `Checkbox`, `FormField` + `Input`/`Textarea`, `Tabs`                                                                                                                                       |
-| Disclosure / list / card / labels       | `DisclosureButton`, `RailToggle`, `ShowAll`, `Row`, `ClickableCard` + `CoverButton`, `PageSection`, `SectionLabel`, `ListMessage`                                                                              |
-| Loading / stale / failed / crash        | `Loading` (`shape`), `BusyScope`/`BusyBar`/`BusySeam`/`BusyBadge`/`BusyDim`/`Busy`, `FailedNotice`, `OfflineNotice`, `CrashScreen`, `NotFoundScreen`                                                           |
-| Feedback & badges                       | `Button pending` + `ActionStatus`, `done()`/`handle()` toasts, `Notice` (`tone`: how an action went), `AlertCard` (`tone`: what stays wrong until fixed; `WarningCard` reads itself out), `Badge`, `MetaBadge` |
+| Need                                    | `src/web/components/shell/`                                                                                                                                       |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Primary / other / icon action           | `Button` (`default`/`outline`/`ghost`/`destructive`), `IconButton` (`Hint` + `aria-label`)                                                                        |
+| Row menu / confirm / nav                | `Menu` (`onAction(value)`), `ContextMenu`, `ConfirmDialog` (`role="alertdialog"`), `RailItem`, `QuietLink`                                                        |
+| Pick one (few / form / addon / toolbar) | `Segmented` / `SingleChoice`, `Select` (`search`), `InputGroupSelect`, `FilterSelect`                                                                             |
+| Pick many (few / form / toolbar)        | `MultiChoice` + `ChipToggle`, `MultiSelect`, `FilterMultiSelect`                                                                                                  |
+| Date / suggestions / caret / link       | `DateField`, `Combobox` (`container` inside `Drawer`), `CaretList`, `NoteLinkDialog`                                                                              |
+| Toggle / switch / check / input / tabs  | `Toggle`, `Switch`, `Checkbox`, `FormField` + `Input`/`Textarea`, `Tabs`                                                                                          |
+| Disclosure / list / card / labels       | `DisclosureButton`, `RailToggle`, `ShowAll`, `Row`, `ClickableCard` + `CoverButton`, `PageSection`, `SectionLabel`, `ListMessage`                                 |
+| Loading / stale / failed / crash        | `Loading` (`shape`), `BusyScope`/`BusyBar`/`BusySeam`/`BusyBadge`/`BusyDim`/`Busy`, `FailedNotice`, `OfflineNotice`, `CrashScreen`, `NotFoundScreen`              |
+| Feedback & badges                       | `Button pending` + `ActionStatus`, `done()`/`handle()` toasts, `Notice`, `AlertCard`/`WarningCard` ([which](#telling-something-went-wrong)), `Badge`, `MetaBadge` |
+
+## Telling something went wrong
+
+Take the first that fits. `test/web/styles.test.ts` refuses an error in red text of its own.
+
+1. **A field's value:** `FormField`'s error, under it.
+2. **It stays until someone acts, or content is missing:** `AlertCard`. Also when it needs a title, a list or a button. `error` when the thing doesn't work until it is fixed, `warning` when it still does. One that appears by itself is `WarningCard`, which reads itself out. Inside a card, its small line: `Failed` or `Refused` (`notes/card-said.tsx`).
+3. **How an action went, or why a control can't be used now:** `Notice`, one line beside it.
+4. **An action whose place is gone:** a toast (`done()`/`handle()`).
 
 ## Contracts & a11y
 

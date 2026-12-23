@@ -11,8 +11,9 @@
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { type Api, apiOn, ensureTestOwner, testServer } from "@test/support";
-import { type BrowserContext, chromium, type Page } from "playwright-core";
+import { signIn, signInScreen } from "@test/e2e/steps";
+import { type Api, apiOn, ensureTestOwner, TEST_OWNER, testServer } from "@test/support";
+import { type Browser, type BrowserContext, chromium, type Page } from "playwright-core";
 
 import { findChrome } from "./chrome";
 
@@ -43,6 +44,8 @@ export type Scenario<S = unknown> = {
   shots: Shot[] | ((seeded: S) => Shot[]);
   /** The server's PAD_TOKEN, for screens of signing in and of signed-in devices. */
   token?: string;
+  /** Opens every shot signed in as the server's owner, for what only an account is shown. */
+  signedIn?: boolean;
   /**
    * The time it is, for the server and the pages (shown in UTC): the same scenario then draws the
    * same pictures on any day, so one that changed is a screen that changed.
@@ -82,10 +85,25 @@ function holdClock(now: string) {
   };
 }
 
+/** The owner's session, from the app's own sign-in, for every shot to start with. */
+async function ownerSession(browser: Browser, baseURL: string) {
+  const context = await browser.newContext({ baseURL });
+  try {
+    const page = await context.newPage();
+    await page.goto("/");
+    await signIn(page, TEST_OWNER.password);
+    await signInScreen(page).waitFor({ state: "detached" });
+    return { cookies: await context.cookies(), origins: [] };
+  } finally {
+    await context.close();
+  }
+}
+
 /** Runs `scenario` and saves each shot as `<out>/<name>.png`; answers the files written. */
 export async function shoot<S>(scenario: Scenario<S>, out: string): Promise<string[]> {
   mkdirSync(out, { recursive: true });
-  const { token, now } = scenario;
+  const { now, signedIn } = scenario;
+  const token = scenario.token ?? (signedIn ? "screenshots-token" : undefined);
   const clock = now === undefined ? undefined : holdClock(now);
   const server = await testServer({ token, development: needsDev(scenario) });
   if (token) await ensureTestOwner(server);
@@ -97,6 +115,7 @@ export async function shoot<S>(scenario: Scenario<S>, out: string): Promise<stri
   const browser = await chromium.launch({ executablePath: requireChrome() });
   const written: string[] = [];
   try {
+    const storageState = signedIn ? await ownerSession(browser, server.url.href) : undefined;
     const seeded = (await scenario.seed?.(api)) as S;
     const shots = typeof scenario.shots === "function" ? scenario.shots(seeded) : scenario.shots;
     for (const shot of shots) {
@@ -111,6 +130,7 @@ export async function shoot<S>(scenario: Scenario<S>, out: string): Promise<stri
           colorScheme: shot.dark ? "dark" : "light",
           // Each shot starts from nothing: no cache, no outbox, no stored theme.
           serviceWorkers: "block",
+          ...(storageState && { storageState }),
           ...(clock && { timezoneId: "UTC" }),
         });
         if (clock) await context.clock.setFixedTime(Date.now());
