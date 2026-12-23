@@ -5,7 +5,6 @@ import type { CreatedToken, CreateTokenInput, TokenSummary } from "@/shared/toke
 import { api } from "@/web/lib/api";
 import { authHint } from "@/web/lib/auth-hint";
 import { refusal } from "@/web/lib/failures";
-import { t } from "@/web/lib/lang";
 
 const TOKENS_KEY = ["tokens"] as const;
 
@@ -36,7 +35,7 @@ export function useTokens() {
       await queryClient.invalidateQueries({ queryKey: TOKENS_KEY });
       return true;
     } catch (e) {
-      setError(refusal(e) ?? t.shell.notDone);
+      setError(refusal(e));
       return false;
     } finally {
       setCreating(false);
@@ -53,7 +52,7 @@ export function useTokens() {
       setRevokedName(tok.name);
       await queryClient.invalidateQueries({ queryKey: TOKENS_KEY });
     } catch (e) {
-      setError(refusal(e) ?? t.shell.notDone);
+      setError(refusal(e));
     } finally {
       setRevoking(null);
     }

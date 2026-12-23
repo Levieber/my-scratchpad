@@ -45,9 +45,7 @@ export function useInvite(token: string) {
       location.replace(PAGES.home);
     } catch (e) {
       setPending(false);
-      if (e instanceof Offline) setSubmitError(t.shell.signInOffline);
-      else if (e instanceof TimedOut) setSubmitError(t.shell.timedOut);
-      else setSubmitError(refusal(e) ?? t.shell.notDone);
+      setSubmitError(refusal(e));
     }
   };
 

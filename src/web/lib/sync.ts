@@ -2,14 +2,16 @@
 // edit started. Kept apart from React so it can be tested directly.
 import { newId } from "@/shared/ids";
 import {
-  ApiError,
+  explain,
   isApiError,
+  isRefusal,
   Offline,
   TimedOut,
   Unauthorized,
   type Note,
   type NoteInput,
 } from "@/web/lib/api";
+import { logError } from "@/web/lib/error-log";
 import { t } from "@/web/lib/lang";
 import { mergeFields, type TitleConflict } from "@/web/lib/merge-fields";
 import type { Fields, Outbox, Pending } from "@/web/lib/outbox";
@@ -46,8 +48,7 @@ const moved = ({ parent_id, ...rest }: Fields, base: Fields): NoteInput =>
   parent_id === undefined || same(parent_id, base.parent_id) ? rest : { ...rest, parent_id };
 
 const unrecoverableRestore = (e: unknown) =>
-  isApiError(e, "noteNotFound") ||
-  (e instanceof ApiError && (e.status === 404 || e.status === 403));
+  isApiError(e, "noteNotFound") || (isRefusal(e) && (e.status === 404 || e.status === 403));
 
 /** A create; under a deleted or forbidden page, at the top rather than not at all. */
 async function create(remote: Remote, input: NoteInput) {
@@ -56,7 +57,7 @@ async function create(remote: Remote, input: NoteInput) {
   } catch (e) {
     const inaccessibleParent =
       isApiError(e, "invalidParent") ||
-      (Boolean(input.parent_id) && e instanceof ApiError && e.status === 403);
+      (Boolean(input.parent_id) && isRefusal(e) && e.status === 403);
     if (!inaccessibleParent) throw e;
     const { parent_id: _, ...top } = input;
     return remote.create(top);
@@ -207,7 +208,8 @@ export class Syncer {
         if (e instanceof Offline || e instanceof TimedOut) return { status: "offline" };
         if (e instanceof Unauthorized) return { status: "unauthorized" };
         // Kept for the next run: stopping here keeps later edits behind the one that failed.
-        return { status: "error", message: e instanceof Error ? e.message : String(e) };
+        logError(e, "sync", true);
+        return { status: "error", message: explain(e) };
       }
     }
     return { status: "done" };

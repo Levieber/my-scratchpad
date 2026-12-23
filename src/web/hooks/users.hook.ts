@@ -4,7 +4,6 @@ import { useState } from "react";
 import type { CreatedInvite, InviteSummary } from "@/shared/users";
 import { api } from "@/web/lib/api";
 import { refusal } from "@/web/lib/failures";
-import { t } from "@/web/lib/lang";
 
 const USERS_KEY = ["users"] as const;
 const ROLES_KEY = ["roles"] as const;
@@ -33,7 +32,7 @@ export function useRemoveUser() {
       setRemovedName(name);
       await queryClient.invalidateQueries({ queryKey: USERS_KEY });
     } catch (e) {
-      setError(refusal(e) ?? t.shell.notDone);
+      setError(refusal(e));
     } finally {
       setBusy(false);
     }
@@ -55,7 +54,7 @@ export function useLeaveAccount() {
       queryClient.clear();
       return true;
     } catch (e) {
-      setError(refusal(e) ?? t.shell.notDone);
+      setError(refusal(e));
       return false;
     } finally {
       setBusy(false);
@@ -87,7 +86,7 @@ export function useInvites() {
       setCreated(invite);
       await queryClient.invalidateQueries({ queryKey: INVITES_KEY });
     } catch (e) {
-      setError(refusal(e) ?? t.shell.notDone);
+      setError(refusal(e));
     } finally {
       setCreating(false);
     }
@@ -102,7 +101,7 @@ export function useInvites() {
       setRevokedNotice(true);
       await queryClient.invalidateQueries({ queryKey: INVITES_KEY });
     } catch (e) {
-      setError(refusal(e) ?? t.shell.notDone);
+      setError(refusal(e));
     }
   };
 

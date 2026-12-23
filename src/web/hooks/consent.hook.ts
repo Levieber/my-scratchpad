@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { ApiError, api } from "@/web/lib/api";
+import { isRefusal, api } from "@/web/lib/api";
 import type { ConsentAnswer } from "@/web/lib/api-access";
 import { handle } from "@/web/lib/failures";
 import { keys } from "@/web/lib/queries";
@@ -46,7 +46,7 @@ export function useConsent() {
     writer,
     setWriter: (next: typeof chosen) => choose((before) => ({ ...before, ...next })),
     /** Why the server won't take the request, when it won't. */
-    refusal: error instanceof ApiError && error.status < 500 ? error.message : undefined,
+    refusal: isRefusal(error) ? error.message : undefined,
     answer: (decision: ConsentAnswer["decision"]) => {
       if (!answer.isPending && !answer.isSuccess) answer.mutate({ decision, ...writer });
     },

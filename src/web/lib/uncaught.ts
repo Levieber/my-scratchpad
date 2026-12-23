@@ -2,6 +2,7 @@
 // rendering (a render error is the boundary's, shell/error-boundary.tsx). Told once, however
 // often it repeats: the same failure again says nothing more.
 import { Offline, Unauthorized } from "@/web/lib/api-error";
+import { logError } from "@/web/lib/error-log";
 import { Store } from "@/web/lib/store";
 
 /** Whether something uncaught has happened since the page opened: what the notice follows. */
@@ -17,7 +18,7 @@ const BENIGN = /ResizeObserver loop/;
 export function reportUncaught(e: unknown) {
   if (e instanceof Unauthorized || e instanceof Offline) return;
   if (typeof e === "string" && BENIGN.test(e)) return;
-  console.error(e);
+  logError(e, "uncaught", true);
   uncaught.set(true);
 }
 

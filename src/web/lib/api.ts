@@ -22,7 +22,6 @@ import type {
   View,
   ViewPatch,
 } from "@/shared/domain";
-import { readError } from "@/shared/errors";
 import type { NamedPages } from "@/shared/forms";
 import type { TotalsAnswer } from "@/shared/formula";
 import type { PropertyUse } from "@/shared/properties";
@@ -31,7 +30,7 @@ import type { Session } from "@/shared/sessions";
 import type { Trash } from "@/shared/trash";
 import { ifMatchHeader } from "@/shared/versions";
 import { accessApi, AS_PERSON } from "@/web/lib/api-access";
-import { ApiError, Offline, TimedOut, Unauthorized } from "@/web/lib/api-error";
+import { answerOf, Offline, TimedOut, Unauthorized } from "@/web/lib/api-error";
 import { historyPath, type ListArgs, listPath, params, totalsPath } from "@/web/lib/api-query";
 import { gate, throughGate } from "@/web/lib/session-gate";
 import { timeZone } from "@/web/lib/time-zone";
@@ -113,12 +112,7 @@ async function req<T>(
   if (cached && !res.ok) throw new Offline();
   if (res.status === 401) throw new Unauthorized();
   if (res.status === 204) return undefined as T;
-  const data = await res.json();
-  if (!res.ok) {
-    const { code, message, ...said } = readError(data);
-    throw new ApiError(res.status, code, message ?? code ?? res.statusText, said);
-  }
-  return data as T;
+  return (await answerOf(res)) as T;
 }
 
 export { params };

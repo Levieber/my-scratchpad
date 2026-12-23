@@ -54,12 +54,9 @@ export type SignInFailure = { message: string; offline: boolean };
 
 const describeAuthError = (e: unknown, wrongMessage: string): SignInFailure => {
   if (e instanceof Unauthorized) return { message: wrongMessage, offline: false };
-  if (e instanceof Offline) return { message: t.shell.signInOffline, offline: true };
-  if (e instanceof TimedOut) return { message: t.shell.timedOut, offline: true };
   if (e instanceof ApiError && e.status === 429)
     return { message: t.shell.tooManyAttempts, offline: false };
-  const message = refusal(e);
-  return message ? { message, offline: false } : { message: t.shell.signInOffline, offline: true };
+  return { message: refusal(e), offline: e instanceof Offline || e instanceof TimedOut };
 };
 
 /** Signs in with username and password. Answers why it couldn't, or null. */

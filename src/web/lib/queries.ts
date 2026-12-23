@@ -3,10 +3,11 @@
 // settles into this cache.
 import { QueryCache, QueryClient } from "@tanstack/react-query";
 
-import { ApiError, isApiError, type Note, Offline, Unauthorized } from "@/web/lib/api";
+import { isApiError, type Note, Offline, Unauthorized } from "@/web/lib/api";
 import { type Computing, NO_COMPUTING } from "@/web/lib/computing";
+import { logError } from "@/web/lib/error-log";
 import { readAnswered, readFailed, watchReads } from "@/web/lib/failed-reads";
-import { handle } from "@/web/lib/failures";
+import { handleRead } from "@/web/lib/failures";
 import { withSettled, withSettledUnder } from "@/web/lib/pending";
 import type { Outcome } from "@/web/lib/sync";
 
@@ -145,8 +146,8 @@ export const queryClient = new QueryClient({
     // screen, until dismissed (hooks/editor.hook.ts).
     onError: (e, query) => {
       readFailed(query, e);
-      if (isApiError(e, "noteNotFound")) return;
-      if (!(e instanceof ApiError) || e.status < 500) handle(e);
+      if (isApiError(e, "noteNotFound")) logError(e, "read", true);
+      else handleRead(e);
     },
     onSuccess: (_data, query) => readAnswered(query),
   }),

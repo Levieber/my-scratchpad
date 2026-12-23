@@ -4,7 +4,7 @@
 // `isError` alone would make the notice flicker on every poll.
 import type { Query as Q, QueryClient } from "@tanstack/react-query";
 
-import { ApiError, Offline, Unauthorized } from "@/web/lib/api-error";
+import { isRefusal, Offline, Unauthorized } from "@/web/lib/api-error";
 import { Store } from "@/web/lib/store";
 
 type Query = Q<unknown, unknown>;
@@ -17,8 +17,7 @@ export const failedReads = new Store(false);
 
 /** Whether the person has to be told: not offline, not a missing session, not a refusal of the request. */
 const tellsFailure = (e: unknown) =>
-  !(e instanceof Offline || e instanceof Unauthorized) &&
-  (!(e instanceof ApiError) || e.status >= 500);
+  !(e instanceof Offline || e instanceof Unauthorized || isRefusal(e));
 
 const sync = () => failedReads.set(failed.size > 0);
 

@@ -225,6 +225,11 @@ describe("failedReads classification", () => {
 
       readFailed(dummy, new ApiError(500, "internal", "Boom"));
       expect(failedReads.get()).toBe(true);
+      forgetRead(dummy);
+
+      // A proxy's own page, with no code of the API's: the read wasn't answered.
+      readFailed(dummy, new ApiError(403, undefined, ""));
+      expect(failedReads.get()).toBe(true);
 
       readFailed(dummy, new Unauthorized("gone"));
       expect(failedReads.get()).toBe(false);

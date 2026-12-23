@@ -1,0 +1,96 @@
+import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
+
+import { ERROR_MESSAGES } from "@/shared/errors";
+import { ApiError, Offline, TimedOut, Unauthorized } from "@/web/lib/api-error";
+import { type LoggedError, logError, onErrorEvent } from "@/web/lib/error-log";
+
+const SECRET = "my diary, token pad_abc123";
+
+let heard: LoggedError[] = [];
+let stop = () => {};
+let printed: ReturnType<typeof spyOn>;
+let hour = 0;
+
+beforeEach(() => {
+  // Each test starts long after the one before, whose errors would else count as repeats.
+  setSystemTime(new Date(Date.UTC(2030, 0, 1, hour++)));
+  heard = [];
+  stop = onErrorEvent((event) => heard.push(event));
+  printed = spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => {
+  stop();
+  printed.mockRestore();
+  setSystemTime();
+});
+
+describe("logError", () => {
+  test("tells the console and the listeners what the API answered", () => {
+    logError(
+      new ApiError(400, "invalidBody", "x", { rule: "parentMissing", params: ["n1"] }),
+      "write",
+      true,
+    );
+    expect(heard).toEqual([
+      {
+        kind: "api",
+        code: "invalidBody",
+        rule: "parentMissing",
+        status: 400,
+        action: "write",
+        shown: true,
+        rawMessage: ERROR_MESSAGES.invalidBody,
+        timestamp: new Date().toISOString(),
+      },
+    ]);
+    expect(printed.mock.calls).toEqual([[heard[0]]]);
+  });
+
+  test("never holds the words of an error, which may quote a note or a token", () => {
+    const multiline = new Error(`${SECRET}\n${SECRET} (at line:1:2)`);
+    const named = new SyntaxError(`Unexpected "${SECRET}"`);
+    const errors = [
+      multiline,
+      named,
+      SECRET,
+      { body: SECRET },
+      new ApiError(400, "invalidFormula", SECRET),
+      new ApiError(400, SECRET, SECRET),
+      new ApiError(400, "invalidParent", "x", { rule: "parentMissing", params: [SECRET] }),
+    ];
+    for (const e of errors) logError(e, "write", true);
+    expect(heard).toHaveLength(errors.length);
+    expect(JSON.stringify(heard)).not.toContain("diary");
+    expect(JSON.stringify(printed.mock.calls)).not.toContain("diary");
+  });
+
+  test("keeps where an unexpected error happened, and its type", () => {
+    logError(new TypeError(SECRET), "uncaught", true);
+    expect(heard[0]).toMatchObject({ kind: "unexpected", rawMessage: "TypeError" });
+    expect(heard[0]?.stack).toContain("error-log.test.ts");
+  });
+
+  test("records a poll's failure once a minute, and another failure at once", () => {
+    const failed = () => logError(new ApiError(500, "internal", "x"), "read", true);
+    failed();
+    failed();
+    expect(heard).toHaveLength(1);
+    logError(new TimedOut(), "read", true);
+    expect(heard).toHaveLength(2);
+    setSystemTime(new Date(Date.now() + 60_000));
+    failed();
+    expect(heard).toHaveLength(3);
+  });
+
+  test("leaves out being offline or signed out, which are states and not errors", () => {
+    logError(new Offline(), "read", false);
+    logError(new Unauthorized(), "read", false);
+    expect(heard).toEqual([]);
+  });
+
+  test("tells a listener nothing once it has stopped", () => {
+    stop();
+    logError(new TimedOut(), "write", true);
+    expect(heard).toEqual([]);
+  });
+});
