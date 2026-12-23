@@ -18,7 +18,7 @@ import {
   TABLE_NARROW,
 } from "@/shared/layouts";
 import { DIALECT } from "@/shared/markdown";
-import { STARTER_NAMES } from "@/shared/onboarding";
+import { ONBOARDING_STEPS, REPORTED_STEPS, STARTER_NAMES } from "@/shared/onboarding";
 import { MAX_PINS } from "@/shared/pins";
 import { PLAYGROUND_LIMITS } from "@/shared/playground";
 import { PROBLEMS } from "@/shared/problems";
@@ -897,6 +897,43 @@ const docsLangParam = {
   name: "lang",
   in: "query",
   schema: { type: "string", enum: DOCS_LANGS, default: "en" },
+};
+const onboardingSchema = {
+  type: "object",
+  required: ["steps", "dismissed", "notes"],
+  properties: {
+    steps: {
+      type: "array",
+      description:
+        "Every step, in order. One is done once the person's own writes show it, or their app reports it, and stays done",
+      items: {
+        type: "object",
+        required: ["name", "done"],
+        properties: {
+          name: { type: "string", enum: ONBOARDING_STEPS },
+          done: { type: "boolean" },
+        },
+      },
+    },
+    dismissed: {
+      type: "boolean",
+      description:
+        "Closed by the person or by finishing the last step; true too for an account that never had a checklist",
+    },
+    notes: {
+      type: "array",
+      description: "The starter notes there still are, by what each is for",
+      items: {
+        type: "object",
+        required: ["name", "id", "title"],
+        properties: {
+          name: { type: "string", enum: STARTER_NAMES },
+          id: { type: "string" },
+          title: { type: "string" },
+        },
+      },
+    },
+  },
 };
 const starterLangParam = {
   ...docsLangParam,
@@ -3264,6 +3301,41 @@ export const openapi = {
           type: "array",
           items: { $ref: "#/components/schemas/Space" },
         }),
+      },
+    },
+    "/api/onboarding": {
+      get: {
+        operationId: "getOnboarding",
+        summary: "The checklist of a new account: its steps, and whether it is closed",
+        parameters: [ifNoneMatch],
+        responses: polledResponses("The checklist", onboardingSchema),
+      },
+      patch: {
+        operationId: "updateOnboarding",
+        summary: "Close or reopen the checklist, or report a step no write shows",
+        requestBody: {
+          required: true,
+          ...json({
+            type: "object",
+            minProperties: 1,
+            properties: {
+              dismissed: {
+                type: "boolean",
+                description: "`false` reopens it, its finished steps kept, or starts one",
+              },
+              done: {
+                type: "array",
+                items: { type: "string", enum: REPORTED_STEPS },
+                description: "Steps the person just took in the app: a link followed, a search run",
+              },
+            },
+          }),
+        },
+        responses: {
+          200: { description: "The checklist now", ...json(onboardingSchema) },
+          400: error("invalidBody: neither field, or one with the wrong shape"),
+          415: unsupportedMediaType(["application/json"], true),
+        },
       },
     },
     "/api/onboarding/starter": {

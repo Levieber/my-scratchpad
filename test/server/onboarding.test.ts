@@ -13,7 +13,12 @@ import { componentsInBody, viewsIn } from "@/shared/components";
 import { DOCS_LANGS } from "@/shared/docs";
 import type { Note } from "@/shared/domain";
 import { sameTitle, targetsIn } from "@/shared/links";
-import { STARTER_NAMES, type StarterResult } from "@/shared/onboarding";
+import {
+  type Onboarding,
+  ONBOARDING_STEPS,
+  STARTER_NAMES,
+  type StarterResult,
+} from "@/shared/onboarding";
 import { docsNameOf } from "@/shared/pages";
 import { parseQuery } from "@/shared/query";
 
@@ -71,7 +76,7 @@ const idsOf = ({ notes }: StarterResult) =>
   Object.fromEntries(notes.map((n) => [n.name, n.id])) as Record<string, string>;
 const madeIn = ({ notes }: StarterResult) => notes.filter((n) => n.created).map((n) => n.name);
 
-beforeAll(async () => {
+const start = async () => {
   server = await testServer({ token: "starter-test", setupToken: SETUP });
   const claimed = await call(undefined, "POST", "/api/auth/setup", {
     setup_token: SETUP,
@@ -79,7 +84,8 @@ beforeAll(async () => {
   });
   expect(claimed.status).toBe(201);
   owner = cookieOf(claimed.res);
-});
+};
+beforeAll(start);
 afterAll(() => server.stop());
 
 describe("the starter notes' texts", () => {
@@ -225,5 +231,133 @@ describe("POST /api/onboarding/starter", () => {
       ),
     );
     expect(rows).toEqual([]);
+  });
+});
+
+describe("the checklist", () => {
+  // A server lets only so many sign up in a while, so these have one of their own.
+  beforeAll(async () => {
+    await server.stop();
+    await start();
+  });
+
+  const read = async (cookie: string) =>
+    (await call(cookie, "GET", "/api/onboarding")).data as Onboarding;
+  const doneOf = ({ steps }: Onboarding) => steps.filter((s) => s.done).map((s) => s.name);
+  const patch = (cookie: string, body: unknown) => call(cookie, "PATCH", "/api/onboarding", body);
+  const write = async (cookie: string, body: object) =>
+    (await call(cookie, "POST", "/api/notes", body)).data as Note;
+
+  test("a new account has every step to do, and its starter notes to do them in", async () => {
+    const { cookie } = await join("steps");
+    const { steps, dismissed, notes } = await read(cookie);
+    expect(steps).toEqual(ONBOARDING_STEPS.map((name) => ({ name, done: false })));
+    expect([dismissed, notes.map((n) => n.name)]).toEqual([false, [...STARTER_NAMES]]);
+    await call(cookie, "DELETE", `/api/notes/${notes[0]!.id}`);
+    expect((await read(cookie)).notes.map((n) => n.name)).toEqual(STARTER_NAMES.slice(1));
+  });
+
+  test("the person's writes tick it off, quick edits folded into one revision too", async () => {
+    const { cookie } = await join("writer");
+    const { id } = await write(cookie, { body: "- [ ] a" });
+    expect(doneOf(await read(cookie))).toEqual(["edit"]);
+    await call(cookie, "PATCH", `/api/notes/${id}`, { body: "- [x] a" });
+    expect(doneOf(await read(cookie))).toEqual(["tick", "edit"]);
+    await call(cookie, "PATCH", `/api/notes/${id}`, { tags: ["due:2027-01-01"] });
+    await call(cookie, "POST", `/api/notes/${id}/append`, { text: "[[Elsewhere]]" });
+    expect(doneOf(await read(cookie))).toEqual(["tick", "edit", "tag", "link"]);
+  });
+
+  test("a finished step stays finished when what finished it is gone for good", async () => {
+    const { cookie } = await join("purger");
+    const { id } = await write(cookie, { body: "a", tags: ["b"] });
+    await call(cookie, "DELETE", `/api/notes/${id}`);
+    await call(cookie, "DELETE", `/api/trash/notes/${id}`);
+    expect(doneOf(await read(cookie))).toEqual(["edit", "tag"]);
+  });
+
+  test("an agent's writes, and another account's, finish nothing", async () => {
+    const [mine, theirs] = [await join("watcher"), await join("neighbour")];
+    const all = { body: "- [x] a [[b]]", tags: ["c"] };
+    const { data } = await call(mine.cookie, "POST", "/api/tokens", {
+      name: "claude",
+      author: "token",
+      scopes: ["notes:read:self", "notes:write:self"],
+      expires_in: "1h",
+    });
+    const made = await call(undefined, "POST", "/api/notes", all, {
+      authorization: `Bearer ${data.token}`,
+    });
+    expect([made.status, made.data.author]).toEqual([201, "claude"]);
+    await write(theirs.cookie, all);
+    await patch(theirs.cookie, { done: ["search"], dismissed: true });
+    expect(await read(mine.cookie)).toMatchObject({ dismissed: false });
+    expect(doneOf(await read(mine.cookie))).toEqual([]);
+  });
+
+  test("the last step closes it, and reopened it is still all done", async () => {
+    const { cookie } = await join("finisher");
+    await write(cookie, { body: "- [x] a", tags: ["c"] });
+    expect((await patch(cookie, { done: ["link"] })).data.dismissed).toBe(false);
+    const { data } = await patch(cookie, { done: ["search"] });
+    expect([doneOf(data), data.dismissed]).toEqual([[...ONBOARDING_STEPS], true]);
+    const reopened = (await patch(cookie, { dismissed: false })).data;
+    expect([doneOf(reopened), reopened.dismissed]).toEqual([[...ONBOARDING_STEPS], false]);
+    await write(cookie, { body: "more" });
+    expect((await read(cookie)).dismissed).toBe(false);
+  });
+
+  test("closed, it goes on counting, for when it is reopened", async () => {
+    const { cookie } = await join("closer");
+    await patch(cookie, { dismissed: true });
+    await write(cookie, { body: "a" });
+    const now = await read(cookie);
+    expect([now.dismissed, doneOf(now)]).toEqual([true, ["edit"]]);
+  });
+
+  test("an account from before there was one reads as closed until it asks", async () => {
+    const { cookie, id } = await join("veteran");
+    await server.run(
+      Effect.flatMap(
+        SqlClient.SqlClient,
+        (sql) => sql`DELETE FROM onboarding WHERE owner_id = ${id}`,
+      ),
+    );
+    await write(cookie, { body: "- [x] a" });
+    await patch(cookie, { done: ["search"] });
+    const before = await read(cookie);
+    expect([before.dismissed, doneOf(before), before.notes]).toEqual([true, [], []]);
+    const { data } = await patch(cookie, { dismissed: false });
+    expect([data.dismissed, doneOf(data)]).toEqual([false, []]);
+  });
+
+  test("who polls it hears of every change to it", async () => {
+    const { cookie } = await join("poller");
+    const etag = async () =>
+      (await call(cookie, "GET", "/api/onboarding")).res.headers.get("etag")!;
+    let held = await etag();
+    const same = { "if-none-match": held };
+    expect((await call(cookie, "GET", "/api/onboarding", undefined, same)).status).toBe(304);
+    for (const body of [{ done: ["search"] }, { dismissed: true }, { dismissed: false }]) {
+      await patch(cookie, body);
+      const now = await etag();
+      expect(now).not.toBe(held);
+      held = now;
+    }
+  });
+
+  test.each([
+    [{}],
+    [[]],
+    [{ dismissed: "yes" }],
+    [{ done: "link" }],
+    // Only what no write shows can be reported.
+    [{ done: ["tick"] }],
+    [{ done: ["link"], dismissed: null }],
+  ])("%j is refused, and changes nothing", async (body) => {
+    const before = await read(owner);
+    const { status, data } = await patch(owner, body);
+    expect([status, data.error]).toEqual([400, "invalidBody"]);
+    expect(await read(owner)).toEqual(before);
   });
 });

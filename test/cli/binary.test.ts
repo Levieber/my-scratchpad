@@ -126,6 +126,14 @@ describe("compiled pad", () => {
     expect(spacesJson).toContainEqual(
       expect.objectContaining({ id: spaceCreated.id, title: "Blog", note_count: 0 }),
     );
+    // This account is from no invite, so it has no checklist until it asks for one.
+    expect((await run(["onboarding", "status"])).out).toContain("(closed:");
+    const reopened = await run(["onboarding", "reopen"]);
+    expect(reopened.out.split("\n")).toHaveLength(5);
+    expect(reopened.out).toContain("[ ] Tick a task");
+    expect(JSON.parse((await run(["onboarding", "dismiss", "--json"])).out)).toMatchObject({
+      dismissed: true,
+    });
     expect((await run(["templates"])).out).toBe("(no templates)");
     const template = JSON.parse(
       (

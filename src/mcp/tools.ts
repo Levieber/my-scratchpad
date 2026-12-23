@@ -659,6 +659,13 @@ const Templates = bare(
   .annotate(Tool.Title, "Templates")
   .annotate(Tool.Readonly, true);
 
+const Onboarding = bare(
+  "scratchpad_onboarding",
+  "How far a new user is in learning the scratchpad: the steps of their checklist (tick a task, edit a note, add a tag, follow a link, search), which are `done`, whether they closed it (`dismissed`), and the starter notes to try them in. Only the user's own use finishes a step, never yours.",
+)
+  .annotate(Tool.Title, "First steps")
+  .annotate(Tool.Readonly, true);
+
 const StarterNotes = change(
   "scratchpad_starter_notes",
   "Add the starter notes: a Space of short notes a new user tries the scratchpad in. Those already there stay as they are, and the answer says which were `created`. Only do this when the user asks.",
@@ -708,6 +715,7 @@ export const Notes = Toolkit.make(
   Spaces,
   Templates,
   Recurring,
+  Onboarding,
   StarterNotes,
   Pins,
   Pin,

@@ -22,6 +22,7 @@ import { WritingFrom } from "./origin";
 import { type makeRevisions, sameContent } from "./revisions";
 import { ALIVE, decodeNote, NOTE_COLUMNS } from "./rows";
 import { nowIso, run } from "./sql";
+import type { Steps } from "./steps";
 
 const invalidParent = (rule: "parentSelf" | "parentMissing" | "parentLoop", ...params: string[]) =>
   new InvalidParent({ said: ruled(rule, ...params) });
@@ -31,6 +32,7 @@ export const makeNotes = (
   userId: string,
   record: ReturnType<typeof makeRevisions>["record"],
   activity: ActivityLog,
+  steps: Pick<Steps, "wrote">,
 ) => {
   const mine = sql`owner_id = ${userId}`;
 
@@ -114,6 +116,7 @@ export const makeNotes = (
           target: note.id,
           detail: { revision_id: rev.id },
         });
+        yield* steps.wrote(undefined, note, author);
         // Read back: its Space comes from the pages above it.
         return yield* getNote(note.id);
       }).pipe(sql.withTransaction),
@@ -195,6 +198,7 @@ export const makeNotes = (
             detail: { previous_parent_id: wasUnder },
           });
         }
+        yield* steps.wrote(cur, next, author);
         // Read back: a new page or a `space` tag changes its Space.
         return yield* getNote(id);
       }).pipe(sql.withTransaction),

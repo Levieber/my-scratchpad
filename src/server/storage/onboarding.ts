@@ -1,21 +1,41 @@
-// An account's first steps: which of its notes are the starter ones.
+// An account's first steps: which of its notes are the starter ones, and its checklist.
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
 
 import { SERVER_AUTHOR } from "@/shared/activity";
-import type { StarterName, StarterNote, StarterResult, StarterText } from "@/shared/onboarding";
+import {
+  type Onboarding,
+  ONBOARDING_STEPS,
+  type OnboardingPatch,
+  type OnboardingStep,
+  STARTER_NAMES,
+  type StarterName,
+  type StarterNote,
+  type StarterResult,
+  type StarterText,
+} from "@/shared/onboarding";
 
 import type { makeNotes } from "./notes";
 import { byServer } from "./origin";
 import { nowIso, run } from "./sql";
+import type { Steps } from "./steps";
 
 type StarterIds = Partial<Record<StarterName, string>>;
+type Row = { notes: string; steps: string; dismissed_at: string | null };
 type StoredNote = { id: string; title: string; parent_id: string | null };
 
 export const makeOnboarding = (
   sql: SqlClient.SqlClient,
   userId: string,
-  notes: Pick<ReturnType<typeof makeNotes>, "create" | "update">,
+  {
+    notes,
+    steps,
+    touch,
+  }: {
+    notes: Pick<ReturnType<typeof makeNotes>, "create" | "update">;
+    steps: Pick<Steps, "finish">;
+    touch: () => Effect.Effect<void>;
+  },
 ) => {
   const mine = sql`owner_id = ${userId}`;
 
@@ -51,8 +71,47 @@ export const makeOnboarding = (
       return { notes: answer } satisfies StarterResult;
     }).pipe(sql.withTransaction, byServer, Effect.orDie);
 
+  const read = Effect.gen(function* () {
+    const [row] = yield* sql<Row>`
+      SELECT notes, steps, dismissed_at FROM onboarding WHERE ${mine}`;
+    const done = JSON.parse(row?.steps ?? "[]") as OnboardingStep[];
+    const ids = JSON.parse(row?.notes ?? "{}") as StarterIds;
+    const held = yield* sql<{ id: string; title: string }>`
+      SELECT id, title FROM notes
+      WHERE ${mine} AND id IN ${sql.in(Object.values(ids))} AND deleted_at IS NULL`;
+    return {
+      steps: ONBOARDING_STEPS.map((name) => ({ name, done: done.includes(name) })),
+      dismissed: !row || row.dismissed_at !== null,
+      notes: STARTER_NAMES.flatMap((name) => {
+        const note = held.find((n) => n.id === ids[name]);
+        return note ? [{ name, ...note }] : [];
+      }),
+    } satisfies Onboarding;
+  });
+
   return {
     addStarterNotes,
+
+    onboarding: run(read),
+
+    /** Closes or reopens the checklist, which starts one where there was none; marks steps. */
+    updateOnboarding: ({ dismissed, done = [] }: OnboardingPatch) =>
+      run(
+        Effect.gen(function* () {
+          yield* steps.finish(done);
+          if (dismissed !== undefined) {
+            const now = yield* nowIso;
+            const dismissed_at = dismissed ? now : null;
+            yield* sql`INSERT INTO onboarding ${sql.insert({
+              owner_id: userId,
+              dismissed_at,
+              created_at: now,
+            })} ON CONFLICT(owner_id) DO UPDATE SET dismissed_at = ${dismissed_at}`;
+            yield* touch();
+          }
+          return yield* read;
+        }).pipe(sql.withTransaction),
+      ),
 
     /** For an account just made or claimed: one that holds notes already is left as it is. */
     welcome: (texts: readonly StarterText[]) =>
