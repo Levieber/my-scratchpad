@@ -2,11 +2,13 @@
 // What the server's log says of a period: which routes are slow or refuse, for which clients,
 // commands and tools, and which jobs failed.
 //
-//   railway logs --json --since 1d | bun run logs:summary [--slow=<ms>]
-//   bun run logs:summary [--slow=<ms>] saved.jsonl...
+//   bun run logs:summary --since=7d [--until=1d] [--save=<file>] [--slow=<ms>]   from Railway
+//   bun run logs:summary [--slow=<ms>] [<saved log>...]                          or on stdin
 //
-// It reads the lines the server writes in production (docs/deployment.md#logs--builds), as they are
-// or as Railway hands them back, and prints counts and names only. A request is slow from 500 ms.
+// It reads the lines the server writes in production (docs/deployment.md#logs--builds) and prints
+// counts and names only. A request is slow from 500 ms. Railway's are asked for with its query
+// command, which goes through every deployment of the period: `railway logs` reads one deployment,
+// and only its last lines.
 import { parseArgs } from "node:util";
 
 type Fields = Record<string, unknown>;
@@ -168,23 +170,75 @@ export const summarize = (log: string, slow: number) => {
   ].join("\n");
 };
 
+/** What `railway observability query --json` answers for a page of log lines. */
+type Page = {
+  rows: {
+    columns: { name: string }[];
+    rows: unknown[][];
+    olderCursor: string | null;
+    hasMore: { older: boolean };
+  };
+};
+
+/** Every line Railway has of a period, newest first, as the server wrote them. */
+const fromRailway = async (range: readonly string[]) => {
+  const lines: string[] = [];
+  for (let before: string[] = []; ;) {
+    const query = ["observability", "query", "logs", "--json", "--limit=5000"];
+    const proc = Bun.spawn(
+      ["railway", ...query, "--columns=timestamp,level,message,attributes", ...range, ...before],
+      {
+        stdout: "pipe",
+        stderr: "inherit",
+      },
+    );
+    const out = await new Response(proc.stdout).text();
+    if ((await proc.exited) !== 0) {
+      console.error(out.trim());
+      process.exit(1);
+    }
+    const { rows } = JSON.parse(out) as Page;
+    const names = rows.columns.map((column) => column.name);
+    for (const row of rows.rows) {
+      const { attributes, ...line } = Object.fromEntries(names.map((name, i) => [name, row[i]]));
+      const annotations = isFields(attributes) ? attributes["annotations"] : undefined;
+      lines.push(JSON.stringify({ ...line, annotations }));
+    }
+    if (!rows.hasMore.older || !rows.olderCursor) return lines.join("\n");
+    before = [`--before=${rows.olderCursor}`];
+  }
+};
+
 const usage = () => {
-  console.error("Usage: bun run logs:summary [--slow=<ms>] [<saved log>...]  (or on stdin)");
+  console.error(
+    "Usage: bun run logs:summary [--slow=<ms>] --since=<7d> [--until=<1d>] [--save=<file>]\n" +
+      "       bun run logs:summary [--slow=<ms>] [<saved log>...]  (or on stdin)",
+  );
   process.exit(2);
 };
+
+const string = { type: "string" } as const;
 
 if (import.meta.main) {
   const { values, positionals } = (() => {
     try {
-      return parseArgs({ allowPositionals: true, options: { slow: { type: "string" } } });
+      return parseArgs({
+        allowPositionals: true,
+        options: { slow: string, since: string, until: string, save: string },
+      });
     } catch {
       return usage();
     }
   })();
+  const { since, until, save } = values;
   const slow = Number(values.slow ?? 500);
-  if (!(slow > 0) || (!positionals.length && process.stdin.isTTY)) usage();
-  const texts = positionals.length
-    ? await Promise.all(positionals.map((path) => Bun.file(path).text()))
-    : [await Bun.stdin.text()];
-  console.log(summarize(texts.join("\n"), slow));
+  const saved = positionals.length > 0;
+  if (!(slow > 0) || (since ? saved : until || save || (!saved && process.stdin.isTTY))) usage();
+  const log = since
+    ? await fromRailway([`--since=${since}`, ...(until ? [`--until=${until}`] : [])])
+    : saved
+      ? (await Promise.all(positionals.map((path) => Bun.file(path).text()))).join("\n")
+      : await Bun.stdin.text();
+  if (save) await Bun.write(save, log);
+  console.log(summarize(log, slow));
 }
