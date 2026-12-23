@@ -861,7 +861,7 @@ const unsupportedMediaType = (accepted: readonly string[], patch = false) => ({
 
 const [tzParam] = queryParams({ tz: NOTE_FILTERS.tz });
 
-// A view's formulas and inputs, as `GET /api/notes` and `GET /api/totals` take them (docs/formulas.md).
+// A view's formulas and inputs, as `GET /api/notes` and `GET /api/totals` take them.
 const formulaParam = {
   name: "formula",
   in: "query",
@@ -2194,7 +2194,7 @@ export const openapi = {
         summary:
           "Formulas over every note a search finds (not one page), overall and for each group",
         description:
-          "Each `total` is `Name = formula` (docs/formulas.md): `Spent = abs(sum(amount))`, `Bills = count()`. Money keeps its currency: a sum over several answers one figure for each, and adding two currencies is a 400 invalidFormula, whose `position` is the character of the formula the fault is at. `group` is a prefix ending in `:` (`category:`), or `month:<date property>` for one group per month, newest first, the notes with none last (`key: null`).",
+          "Each `total` is `Name = formula` (the `formulas` page): `Spent = abs(sum(amount))`, `Bills = count()`. Money keeps its currency: a sum over several answers one figure for each, and adding two currencies is a 400 invalidFormula, whose `position` is the character of the formula the fault is at. `group` is a prefix ending in `:` (`category:`), or `month:<date property>` for one group per month, newest first, the notes with none last (`key: null`).",
         parameters: [
           listFilters[0]!,
           tzParam,

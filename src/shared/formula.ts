@@ -4,7 +4,7 @@
  * PWA, `pad` and MCP. It is a safe language, not scripts: no names but properties, the view's
  * inputs, its other formulas and the functions below, nothing that reaches the network or the
  * DOM, and no clock of its own: the day is handed in (`Context.today`), so it may run on a shared
- * page and a test can fix it. docs/formulas.md says what it reads.
+ * page and a test can fix it. What it reads: src/server/manual/en/formulas.md.
  *
  * Money is counted in whole minor units of its currency (BigInt, the exponent of ISO 4217), so a
  * sum never drifts the way floats do, and currencies never convert: adding two is an error.
@@ -274,7 +274,7 @@ const FUNCTIONS = {
   history: [3, 3],
 } as const satisfies Record<string, readonly [number, number]>;
 
-type FunctionName = keyof typeof FUNCTIONS;
+export type FunctionName = keyof typeof FUNCTIONS;
 const AGGREGATES = new Set<string>(["sum", "avg", "min", "max", "count"]);
 /** Reads one note's own past: its first argument is a property's name, never a value. */
 const OWN_HISTORY = new Set<string>([

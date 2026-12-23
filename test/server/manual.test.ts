@@ -15,13 +15,16 @@ import {
   COMPONENT_RULES,
   componentErrorsInBody,
   componentsInBody,
+  parseComponentBlock,
   statQueriesIn,
   viewsIn,
 } from "@/shared/components";
 import { DOCS_LANGS } from "@/shared/docs";
+import { FUNCTION_DOCS } from "@/shared/formula-functions";
 import { parseQuery } from "@/shared/query";
 import { SEARCH_OPERATORS } from "@/shared/search-operators";
 import { SPECIAL_TAGS } from "@/shared/special-tags";
+import { renderTemplate } from "@/shared/templates";
 
 const MANUAL = join(ROOT, "src/server/manual");
 const fileOf = (lang: string, name: string) => join(MANUAL, lang, `${name}.md`);
@@ -97,6 +100,34 @@ describe("the documentation pages", () => {
   });
 });
 
+describe("the pages' examples", () => {
+  const blocks = (language: string) =>
+    docsPages("en")
+      .flatMap((page) => fences(`${page.app}\n${page.advanced ?? ""}`))
+      .filter((block) => block.startsWith(`\`\`\`${language}\n`))
+      .map((block) => block.split("\n").slice(1, -1).join("\n"));
+
+  test("each piece of a block is one a pad-view reads, formulas included", () => {
+    const pieces = blocks("toml");
+    expect(pieces.length).toBeGreaterThan(3);
+    for (const piece of pieces)
+      expect([piece, parseComponentBlock("pad-view", undefined, `query = "#x"\n${piece}`)]).toEqual(
+        [piece, expect.objectContaining({ status: "ok" })],
+      );
+  });
+
+  test("each placeholder the templates page names is filled in, and no other", () => {
+    const text = docsPages("en").find((page) => page.name === "templates")?.advanced ?? "";
+    const named = [...new Set(text.match(/\{\{\w+\}\}/g))];
+    const made = renderTemplate(
+      { title: "T", body: named.join(" "), tags: [] },
+      "2026-01-02T03:04:05Z",
+    );
+    expect(named.length).toBe(4);
+    expect(made.body).not.toContain("{{");
+  });
+});
+
 describe("the registries in Portuguese", () => {
   const ENGLISH: Record<keyof typeof ptBR.REVIEWED, unknown> = {
     ...(Object.fromEntries(
@@ -108,6 +139,7 @@ describe("the registries in Portuguese", () => {
     rules: COMPONENT_RULES,
     operators: SEARCH_OPERATORS.map((o) => o.meaning),
     tags: SPECIAL_TAGS,
+    functions: Object.values(FUNCTION_DOCS).map((f) => f.meaning),
   };
 
   test("each was reviewed against the English there is", () => {
