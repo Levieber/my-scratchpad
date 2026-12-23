@@ -1,10 +1,11 @@
-import { ArrowLeftIcon, BracesIcon, FileTextIcon } from "lucide-react";
+import { ArrowLeftIcon, BracesIcon, FileTextIcon, FlaskConicalIcon } from "lucide-react";
 import { type ReactNode, useDeferredValue, useState } from "react";
 
 import { DOCS_GROUPS } from "@/shared/docs";
-import { docsPath } from "@/shared/pages";
+import { docsPath, PLAYGROUND } from "@/shared/pages";
 import { DocsArticle } from "@/web/components/docs/docs-article";
 import { DocsEntries, DocsEntryCard } from "@/web/components/docs/docs-entries";
+import { DocsPlayground } from "@/web/components/docs/docs-playground";
 import { IconButton } from "@/web/components/shell/icon-button";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { Loading } from "@/web/components/shell/loading";
@@ -44,6 +45,7 @@ export function DocsPage() {
       />
     </PageToolbar>
   );
+  if (doc === PLAYGROUND) return <DocsPlayground />;
   if (doc && !q) return <Reading key={doc} name={doc} toolbar={search} onOpen={open} />;
   return (
     <Page
@@ -64,7 +66,15 @@ export function DocsPage() {
           <PageSection key={group} title={t.docs.groups[group]}>
             <DocsEntries entries={found.filter((page) => page.group === group)} onOpen={open}>
               {group === "reference" && (
-                <DocsEntryCard href={API} title={t.docs.api} summary={t.docs.apiSummary} newTab />
+                <>
+                  <DocsEntryCard
+                    href={docsPath(PLAYGROUND)}
+                    title={t.docs.playground.title}
+                    summary={t.docs.playground.summary}
+                    onOpen={() => open(PLAYGROUND)}
+                  />
+                  <DocsEntryCard href={API} title={t.docs.api} summary={t.docs.apiSummary} />
+                </>
               )}
             </DocsEntries>
           </PageSection>
@@ -126,9 +136,18 @@ function Reading({
                     </RailItem>
                   ))}
                 {group === "reference" && (
-                  <RailItem href={API} target="_blank" icon={<BracesIcon />}>
-                    {t.docs.api}
-                  </RailItem>
+                  <>
+                    <RailItem
+                      href={docsPath(PLAYGROUND)}
+                      icon={<FlaskConicalIcon />}
+                      onNavigate={() => onOpen(PLAYGROUND)}
+                    >
+                      {t.docs.playground.title}
+                    </RailItem>
+                    <RailItem href={API} target="_blank" icon={<BracesIcon />}>
+                      {t.docs.api}
+                    </RailItem>
+                  </>
                 )}
               </div>
             ))}

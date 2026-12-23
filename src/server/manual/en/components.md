@@ -11,7 +11,7 @@ A component shows in a note's <<ui:editor.read>> view. In <<ui:editor.write>> it
 
 <<component-rules>>
 
-To see what a block shows before writing it in a note, run it on sample notes: `pad try` in a terminal, or `scratchpad_try` for an agent. Your own notes are neither read nor changed.
+To see what a block shows before writing it in a note, run it on sample notes: the playground (**<<ui:docs.playground.tryIt>>** beside an example), `pad try` in a terminal, or `scratchpad_try` for an agent. Your own notes are neither read nor changed.
 
 Each component has a page of its own, with its fields and examples:
 

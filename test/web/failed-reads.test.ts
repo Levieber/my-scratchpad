@@ -48,6 +48,7 @@ const KEY_CASES: Record<KeyFnName, KeyPair | null> = {
   docs: null,
   docsPage: null,
   componentPreviews: null,
+  playground: null,
 };
 
 const WEB_DIR = join(import.meta.dir, "../../src/web");

@@ -65,6 +65,9 @@ export const DOCS_PAGE = "/docs/:name";
 
 export const docsPath = (name: string) => DOCS_PAGE.replace(":name", encodeURIComponent(name));
 
+/** The documentation's playground: a page of the app's own among those the server writes. */
+export const PLAYGROUND = "playground";
+
 /** The documentation page an address names; null for any other. Page names are plain words. */
 export const docsNameOf = (pathname: string) =>
   /^\/docs\/([a-z-]+)\/?$/.exec(pathname)?.[1] ?? null;

@@ -26,6 +26,16 @@ export type PlaygroundInput = {
   readonly today?: string | undefined;
 };
 
+/** The limit a run goes over, if any; `components` counts them once the text is known to be small. */
+export const overLimit = (input: PlaygroundInput, components: () => number) => {
+  const counts = [
+    ["characters", () => JSON.stringify(input).length],
+    ["notes", () => input.notes?.length ?? 0],
+    ["components", components],
+  ] as const;
+  return counts.find(([what, count]) => count() > PLAYGROUND_LIMITS[what])?.[0] ?? null;
+};
+
 export type PlaygroundProblem = {
   readonly component: ComponentName;
   /** Where in the text: the line at fault, or the one its block starts on. */

@@ -1,5 +1,7 @@
-import type { ComponentProps } from "react";
+import { type ComponentProps, useContext } from "react";
 
+import { InFormField } from "@/web/components/shell/form-field";
+import { FieldControl } from "@/web/components/ui/field";
 import { Input as BaseInput } from "@/web/components/ui/input";
 import { Textarea as BaseTextarea } from "@/web/components/ui/textarea";
 
@@ -34,7 +36,8 @@ export function Input({ onValueChange, onChange, ...props }: InputProps) {
 
 /** Multi-line text input (at least 1rem at every width, `value`/`onValueChange`). */
 export function Textarea({ onValueChange, onChange, ...props }: TextareaProps) {
-  return (
+  const labelled = useContext(InFormField);
+  const textarea = (
     <BaseTextarea
       data-slot="pad-textarea"
       onChange={
@@ -48,4 +51,5 @@ export function Textarea({ onValueChange, onChange, ...props }: TextareaProps) {
       {...props}
     />
   );
+  return labelled ? <FieldControl render={textarea} /> : textarea;
 }

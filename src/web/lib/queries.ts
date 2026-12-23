@@ -3,6 +3,7 @@
 // settles into this cache.
 import { QueryCache, QueryClient } from "@tanstack/react-query";
 
+import type { PlaygroundInput } from "@/shared/playground";
 import { isApiError, type Note, Offline, Unauthorized } from "@/web/lib/api";
 import { type Computing, NO_COMPUTING } from "@/web/lib/computing";
 import { logError } from "@/web/lib/error-log";
@@ -120,6 +121,8 @@ export const keys = {
   trash: [server, "trash"] as const,
   docs: (q: string) => [server, "docs", "list", q] as const,
   componentPreviews: (name: string) => [server, "components", name, "previews"] as const,
+  playground: (input: PlaygroundInput, zone: string | undefined) =>
+    [server, "docs", "playground", input, zone] as const,
   docsPage: (name: string) => [server, "docs", "page", name] as const,
   /** Recent activity entries, used to show who deleted an item in Trash. */
   activity: [server, "activity"] as const,

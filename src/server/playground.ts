@@ -11,6 +11,7 @@ import { Store } from "@/server/storage/store";
 import { blockError } from "@/shared/authoring-errors";
 import { componentErrorsInBody, leafComponents } from "@/shared/components";
 import {
+  overLimit,
   PLAYGROUND_LIMITS,
   type PlaygroundInput,
   type PlaygroundProblem,
@@ -131,11 +132,6 @@ const Input = Schema.Struct({
   ),
 });
 
-const over = (what: keyof typeof PLAYGROUND_LIMITS, count: number) =>
-  count > PLAYGROUND_LIMITS[what]
-    ? refuse("invalidBody", 400, ruled("playgroundLimit", String(PLAYGROUND_LIMITS[what]), what))
-    : Effect.void;
-
 /** `POST /api/playground`'s body, within the limits. */
 export const readPlayground = (req: Request) =>
   Effect.gen(function* () {
@@ -151,10 +147,13 @@ export const readPlayground = (req: Request) =>
     const day = Date.parse(`${today ?? "2000-01-01"}T00:00:00.000Z`);
     if (today !== undefined && (Number.isNaN(day) || dayIn("UTC", day) !== today))
       return yield* refuse("invalidBody", 400, ruled("playgroundToday"));
-    // The size first: the text is only parsed for its components once it is known to be small.
-    yield* over("characters", JSON.stringify(input).length);
-    yield* over("notes", notes.length);
-    yield* over("components", leafComponents(componentsIn(body ?? "")).length);
+    const over = overLimit(input, () => leafComponents(componentsIn(body ?? "")).length);
+    if (over)
+      return yield* refuse(
+        "invalidBody",
+        400,
+        ruled("playgroundLimit", String(PLAYGROUND_LIMITS[over]), over),
+      );
     const before = new Set<string>();
     for (const { title, parent } of notes) {
       if (parent !== undefined && (parent === title || !before.has(parent)))

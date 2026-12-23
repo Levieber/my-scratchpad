@@ -1,7 +1,10 @@
-import type { ReactNode } from "react";
+import { createContext, type ReactNode } from "react";
 
 import { FieldDescription, FieldError, FieldLabel, FieldRoot } from "@/web/components/ui/field";
 import { cn } from "@/web/lib/utils";
+
+/** Whether a control is in a labelled field, which a plain `<textarea>` can't tell by itself. */
+export const InFormField = createContext(false);
 
 /**
  * A labelled field in the app's one look: ties the label, the control, an optional rule hint,
@@ -39,7 +42,7 @@ export function FormField({
       <FieldLabel className={labelHidden ? "sr-only" : "text-xs font-medium text-muted-foreground"}>
         {label}
       </FieldLabel>
-      {children}
+      <InFormField value>{children}</InFormField>
       {hint && (
         <FieldDescription className="basis-full text-xs text-muted-foreground">
           {hint}
