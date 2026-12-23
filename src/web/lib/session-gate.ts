@@ -69,7 +69,7 @@ export const gate = new SessionGate((open) => {
 export function startAuth() {
   // A shared note's page is a visitor's: the layouts it borrows from the app ask for nothing that
   // takes a session, and the owner's cache is left alone when they read their own link.
-  if (shareTokenOf(location.pathname) !== null || inviteTokenOf(location.pathname) !== null) return;
+  if (shareTokenOf(location) !== null || inviteTokenOf(location) !== null) return;
   // A page that says nothing is taken for one that asks for a token.
   if (authHint() !== "none" && marker() === undefined) {
     gate.signedOut();

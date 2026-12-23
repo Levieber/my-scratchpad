@@ -12,7 +12,7 @@ export const NOTE_ID = /^[A-Za-z0-9_-]{8,64}$/;
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 /**
- * A share link's token (`/s/<token>`): 32 random bytes in base64url, minted by the server. Checked
+ * A share link's token (`/s#<token>`): 32 random bytes in base64url, minted by the server. Checked
  * before any lookup, so an address that can't be one is refused without touching the database.
  */
 export const SHARE_TOKEN = /^[A-Za-z0-9_-]{43}$/;

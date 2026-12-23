@@ -208,7 +208,7 @@ describe("with every scope it asks for, every command works", () => {
     await api.unpinNote(renamed.id);
 
     const share = await api.shareNote(renamed.id);
-    expect(share.url).toContain("/s/");
+    expect(share.url).toContain("/s#");
     await api.unshareNote(renamed.id);
 
     await api.deleteNote(await api.getNote(linking.id));

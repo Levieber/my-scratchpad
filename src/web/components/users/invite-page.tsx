@@ -14,7 +14,7 @@ import { t } from "@/web/lib/lang";
 import { dateTime } from "@/web/lib/listing";
 
 /**
- * Standalone page for accepting a single-use invite link (`/invite/:token`). Runs without the
+ * Standalone page for accepting a single-use invite link (`/invite#<token>`). Runs without the
  * workspace shell so an invited person can create an account before signing in.
  */
 export function InvitePage({ token }: { token: string }) {

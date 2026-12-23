@@ -9,6 +9,7 @@ import * as Option from "effect/Option";
 
 import { type Store, UserStore } from "@/server/storage/store";
 import { isObject } from "@/shared/layouts";
+import { invitePath } from "@/shared/pages";
 import { ruled } from "@/shared/rules";
 import { outranks } from "@/shared/scopes";
 import { type CreatedInvite, INVITE_DAYS, type InvitePreview } from "@/shared/users";
@@ -40,7 +41,7 @@ export const userRoutes = (
   });
 
   const inviteUrl = (req: HttpServerRequest.HttpServerRequest, inviteToken: string) =>
-    new URL(`/invite/${inviteToken}`, publicUrl ?? new URL(req.originalUrl).origin).toString();
+    new URL(invitePath(inviteToken), publicUrl ?? new URL(req.originalUrl).origin).toString();
 
   /** Makes the invited person's account and signs them in. */
   const accept = (rawToken: string) =>

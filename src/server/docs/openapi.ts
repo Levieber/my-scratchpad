@@ -898,7 +898,11 @@ const Share = {
     note_id: { type: "string" },
     title: { type: "string" },
     token: { type: "string", pattern: SHARE_TOKEN.source, description: "The secret in the link" },
-    path: { type: "string", description: "The page anyone holding the link reads: `/s/<token>`" },
+    path: {
+      type: "string",
+      description:
+        "The page anyone holding the link reads: `/s#<token>`, or `/s/<token>` for a link made before that form, whose secret hosts may log",
+    },
     url: {
       type: "string",
       format: "uri",
@@ -3052,7 +3056,7 @@ export const openapi = {
         operationId: "readShared",
         summary: "A shared note, for anyone holding its link: no token needed",
         description:
-          "What the page `/s/<token>` shows. A `tz` the server doesn't know reads as UTC. Answered with `Cache-Control: no-store`, so a revoked link stops working everywhere at once.",
+          "What the page `/s#<token>` shows. A `tz` the server doesn't know reads as UTC. Answered with `Cache-Control: no-store`, so a revoked link stops working everywhere at once.",
         security: [{}],
         parameters: [linkHeader, tzParam],
         responses: {

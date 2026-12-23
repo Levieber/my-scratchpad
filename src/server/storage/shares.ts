@@ -1,6 +1,7 @@
 // Share links: a note readable by anyone holding its token, without the API's.
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import type * as SqlClient from "effect/sql/SqlClient";
 
 import type { Note } from "@/shared/domain";
@@ -11,11 +12,30 @@ import { NoteNotFound, ShareNotFound } from "./errors";
 import { decodeNote, NOTE_COLUMNS } from "./rows";
 import { nowIso, run } from "./sql";
 
+/**
+ * How a link works. What a key leaves out is how links were before it, so a link made then keeps
+ * working as it did, and one made by code that doesn't know the key is read right.
+ */
+const ShareOptions = Schema.Struct({
+  /** `hash`: the link's secret follows `#`, unseen by hosts. Without it, it is in the path. */
+  secret: Schema.optionalKey(Schema.Literal("hash")),
+});
+type ShareOptions = typeof ShareOptions.Type;
+
+const NEW_LINK: ShareOptions = { secret: "hash" };
+
+const readOptions = Schema.decodeUnknownEffect(Schema.fromJsonString(ShareOptions));
+
+/** A row's options read; one that doesn't decode means the database is corrupt. */
+const decodeOptions = <Row extends { options: string }>({ options, ...row }: Row) =>
+  Effect.map(Effect.orDie(readOptions(options)), (read) => ({ ...row, options: read }));
+
 /** A share as stored, with its note's title; the server adds where it is read (server/shares.ts). */
 export type ShareRow = {
   note_id: string;
   title: string;
   token: string;
+  options: ShareOptions;
   created_at: string;
   via: string | null;
 };
@@ -24,14 +44,16 @@ export type ShareRow = {
 const mintToken = () =>
   Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
 
-const SHARE_COLUMNS = "s.note_id, n.title, s.token, s.created_at, s.via";
+const SHARE_COLUMNS = "s.note_id, n.title, s.token, s.options, s.created_at, s.via";
+
+type StoredShare = Omit<ShareRow, "options"> & { options: string };
 
 export const makeShares = (sql: SqlClient.SqlClient, userId: string, activity: ActivityLog) => {
   const shareRow = (id: string) =>
-    Effect.map(
-      sql<ShareRow>`SELECT ${sql.literal(SHARE_COLUMNS)} FROM shares s JOIN notes n ON n.id = s.note_id
+    Effect.flatMap(
+      sql<StoredShare>`SELECT ${sql.literal(SHARE_COLUMNS)} FROM shares s JOIN notes n ON n.id = s.note_id
                     WHERE s.note_id = ${id} AND n.owner_id = ${userId}`,
-      (rows) => Option.fromNullishOr(rows[0]),
+      ([row]) => (row ? Effect.asSome(decodeOptions(row)) : Effect.succeedNone),
     );
 
   const exists = (id: string) =>
@@ -43,7 +65,7 @@ export const makeShares = (sql: SqlClient.SqlClient, userId: string, activity: A
   const insert = (id: string, via: string | null, author: string) =>
     Effect.gen(function* () {
       const now = yield* nowIso;
-      yield* sql`INSERT INTO shares ${sql.insert({ note_id: id, token: mintToken(), created_at: now, via })}`;
+      yield* sql`INSERT INTO shares ${sql.insert({ note_id: id, token: mintToken(), options: JSON.stringify(NEW_LINK), created_at: now, via })}`;
       // Never store the share token in activity: it is a secret.
       yield* activity.append({ created_at: now, author, action: "note.share", target: id });
     });
@@ -51,10 +73,10 @@ export const makeShares = (sql: SqlClient.SqlClient, userId: string, activity: A
   return {
     // The row id breaks a tie between shares made at the same moment, as a set is made.
     shares: run(
-      Effect.map(
-        sql<ShareRow>`SELECT ${sql.literal(SHARE_COLUMNS)} FROM shares s JOIN notes n ON n.id = s.note_id
+      Effect.flatMap(
+        sql<StoredShare>`SELECT ${sql.literal(SHARE_COLUMNS)} FROM shares s JOIN notes n ON n.id = s.note_id
                       WHERE n.owner_id = ${userId} ORDER BY s.created_at, s.rowid`,
-        (rows) => [...rows],
+        (rows) => Effect.forEach(rows, decodeOptions),
       ),
     ),
 
@@ -116,15 +138,16 @@ export const makeShares = (sql: SqlClient.SqlClient, userId: string, activity: A
         }).pipe(sql.withTransaction),
       ),
 
-    /** The tokens of those of `notes` that are shared, by note id. */
-    tokensOf: (notes: readonly Pick<Note, "id">[]) =>
+    /** The links of those of `notes` that are shared, by note id. */
+    linksOf: (notes: readonly Pick<Note, "id">[]) =>
       run(
         Effect.gen(function* () {
-          if (!notes.length) return new Map<string, string>();
-          const rows = yield* sql<{ note_id: string; token: string }>`
-            SELECT s.note_id, s.token FROM shares s JOIN notes n ON n.id = s.note_id
+          if (!notes.length) return new Map<string, Pick<ShareRow, "token" | "options">>();
+          const rows = yield* sql<Pick<StoredShare, "note_id" | "token" | "options">>`
+            SELECT s.note_id, s.token, s.options FROM shares s JOIN notes n ON n.id = s.note_id
             WHERE n.owner_id = ${userId} AND s.note_id IN ${sql.in(notes.map((n) => n.id))}`;
-          return new Map(rows.map((r) => [r.note_id, r.token]));
+          const links = yield* Effect.forEach(rows, decodeOptions);
+          return new Map(links.map((link) => [link.note_id, link]));
         }),
       ),
   };

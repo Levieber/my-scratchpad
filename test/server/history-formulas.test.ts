@@ -166,7 +166,7 @@ describe("history on a shared page", () => {
     });
     await api("POST", `/api/notes/${rent}/share`, {});
     const { share } = await api("POST", `/api/notes/${host.id}/share`, { embeds: false });
-    const res = await fetch(new URL(`/api/shared/${share.path.split("/").at(-1)}`, url));
+    const res = await fetch(new URL(`/api/shared/${share.token}`, url));
     const page = await res.json();
     expect(page.totals.map((t: any) => t.answer.totals[0].value)).toEqual([
       money("2100.00"),

@@ -34,8 +34,10 @@ const SharedPage = lazy(() =>
 const InvitePage = lazy(() =>
   import("@/web/components/users/invite-page").then((m) => ({ default: m.InvitePage })),
 );
-const shared = dev ? null : shareTokenOf(location.pathname);
-const invite = dev || shared ? null : inviteTokenOf(location.pathname);
+const shared = dev ? null : shareTokenOf(location);
+const invite = dev ? null : inviteTokenOf(location);
+// Someone with a link, who sees its page and nothing of the app.
+const visiting = shared !== null || invite !== null;
 // An address that is none of the app's: said by a page that asks the server nothing, so it shows
 // signed out and offline too (the worker serves the app at any address offline).
 const missing = !dev && !isAppAddress(location.pathname);
@@ -44,7 +46,7 @@ const missing = !dev && !isAppAddress(location.pathname);
 // them. (The apple-touch-icon is a static tag in index.html instead: iOS reads it when the page is
 // added to the home screen, and the bundler can hand it over as an asset.)
 for (const [rel, href] of [
-  ...(shared || invite || dev || missing ? [] : ([["manifest", "/manifest.webmanifest"]] as const)),
+  ...(visiting || dev || missing ? [] : ([["manifest", "/manifest.webmanifest"]] as const)),
   ["icon", "/icon.svg"],
 ] as const) {
   const link = document.createElement("link");
@@ -58,7 +60,7 @@ startTheme();
 document.documentElement.lang = lang;
 watchUncaught();
 if (!missing) startAuth();
-if (!shared && !invite && !dev && !missing) {
+if (!visiting && !dev && !missing) {
   try {
     sessionStorage.setItem("pad-in-app", "1");
   } catch {}
@@ -74,11 +76,11 @@ createRoot(document.getElementById("root")!).render(
       <NotFoundScreen />
     ) : (
       <QueryClientProvider client={queryClient}>
-        {shared ? (
+        {shared !== null ? (
           <Suspense fallback={<PageLoading />}>
             <SharedPage token={shared} />
           </Suspense>
-        ) : invite ? (
+        ) : invite !== null ? (
           <Suspense fallback={<PageLoading />}>
             <InvitePage token={invite} />
           </Suspense>
@@ -92,5 +94,8 @@ createRoot(document.getElementById("root")!).render(
   </ErrorBoundary>,
 );
 
-if (!shared && !invite && !dev && !missing && "serviceWorker" in navigator)
+// From one link to another only what follows `#` changes, which loads no page by itself.
+if (visiting) addEventListener("hashchange", () => location.reload());
+
+if (!visiting && !dev && !missing && "serviceWorker" in navigator)
   navigator.serviceWorker.register("/sw.js").catch(() => {});

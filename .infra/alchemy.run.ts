@@ -219,6 +219,7 @@ export default Alchemy.Stack(
             `http.request.uri.path eq "/api/session" or ` +
             `http.request.uri.path eq "/api/auth/setup" or ` +
             `starts_with(http.request.uri.path, "/oauth/") or ` +
+            `http.request.uri.path in {"/s" "/invite"} or ` +
             `starts_with(http.request.uri.path, "/invite/") or ` +
             `starts_with(http.request.uri.path, "/api/invites/") or ` +
             `starts_with(http.request.uri.path, "/s/") or ` +
@@ -257,6 +258,7 @@ export default Alchemy.Stack(
             `starts_with(http.request.uri.path, "/trash") or ` +
             `starts_with(http.request.uri.path, "/account") or ` +
             `starts_with(http.request.uri.path, "/settings") or ` +
+            `http.request.uri.path in {"/s" "/invite"} or ` +
             `starts_with(http.request.uri.path, "/s/") or ` +
             `starts_with(http.request.uri.path, "/invite/") or ` +
             `len(http.request.headers["authorization"]) gt 0 or ` +

@@ -314,6 +314,30 @@ describe("migrations", () => {
     expect(read.grants).toEqual([{ id: "g1", owner_id: "owner" }]);
   });
 
+  test("0026 leaves every link made before it as it was, on any account", async () => {
+    const shares = await onFreshDb((sql) =>
+      Effect.gen(function* () {
+        yield* before("0026");
+        yield* sql`INSERT INTO users (id, username, name, password_hash, role_id, created_at)
+                   SELECT 'other', 'other', 'Other', 'x', id, '2026-01-01' FROM roles LIMIT 1`;
+        for (const [id, owner] of [
+          ["mine", "owner"],
+          ["theirs", "other"],
+        ]) {
+          yield* sql`INSERT INTO notes (id, title, body, created_at, updated_at, owner_id)
+                     VALUES (${id}, 't', 'b', '2026-01-01', '2026-01-01', ${owner})`;
+          yield* sql`INSERT INTO shares (note_id, token, created_at) VALUES (${id}, ${`secret-${id}`}, '2026-01-01')`;
+        }
+        yield* migrate;
+        return yield* sql`SELECT note_id, token, options FROM shares ORDER BY note_id`;
+      }),
+    );
+    expect(shares).toEqual([
+      { note_id: "mine", token: "secret-mine", options: "{}" },
+      { note_id: "theirs", token: "secret-theirs", options: "{}" },
+    ]);
+  });
+
   test("a failing migration rolls back the whole batch", async () => {
     const broken = [
       ...MIGRATIONS,

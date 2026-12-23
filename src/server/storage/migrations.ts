@@ -422,6 +422,11 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX user_oauth_redirects_owner ON user_oauth_redirects(owner_id, created_at ASC, id)",
     ],
   },
+  {
+    // How a link works, as a view keeps its own: a new setting is a key, not a column.
+    id: "0026.share_options",
+    statements: ["ALTER TABLE shares ADD COLUMN options TEXT NOT NULL DEFAULT '{}'"],
+  },
 ];
 
 /**

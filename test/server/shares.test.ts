@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 
 import { type TestServer, testServer } from "@test/support";
+import * as Effect from "effect/Effect";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import type { Note, Share, SharedNote, SharePreview, ShareResult } from "@/shared/domain";
 import { LINK_HEADER } from "@/shared/pages";
@@ -36,7 +38,7 @@ async function call(
 
 /** What anyone with the link gets, without the token. */
 const visit = (path: string) =>
-  call("GET", `/api/shared/${path.replace(/^\/s\//, "")}`, undefined, {});
+  call("GET", `/api/shared/${path.replace(/^\/s[/#]/, "")}`, undefined, {});
 
 const post = async (body: string, tags: string[] = []) =>
   (await call("POST", "/api/notes", { body, tags })).data as Note;
@@ -75,13 +77,36 @@ describe("reading a shared note with the secret in a header", () => {
   });
 });
 
+describe("links made with the secret in the path", () => {
+  test("keep working as they were handed out, beside new ones", async () => {
+    const [old, recent] = [await post("# Old [[Recent]]"), await post("# Recent")];
+    const { share: made } = await share(old.id);
+    await server!.run(
+      Effect.flatMap(
+        SqlClient.SqlClient,
+        (sql) => sql`UPDATE shares SET options = '{}' WHERE note_id = ${old.id}`,
+      ),
+    );
+    const { share: linked } = await share(recent.id);
+    const again = await share(old.id);
+    expect(again.share).toMatchObject({ token: made.token, path: `/s/${made.token}` });
+
+    const listed = (await call("GET", "/api/shares")).data as Share[];
+    expect(listed.map((s) => s.path)).toEqual([`/s/${made.token}`, `/s#${linked.token}`]);
+    // How a link is kept is the server's own business.
+    expect(listed[0]).not.toHaveProperty("options");
+    const { data } = await visit(again.share.path);
+    expect((data as SharedNote).links.map((l) => l.path)).toEqual([linked.path]);
+  });
+});
+
 describe("share links", () => {
   test("one link per note, readable without the token, showing the note as it is now", async () => {
     const note = await post("# Trip plan\nDay 1: museum", ["private"]);
     const first = await share(note.id);
     expect(first.status).toBe(201);
     expect(first.share.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect(first.share.path).toBe(`/s/${first.share.token}`);
+    expect(first.share.path).toBe(`/s#${first.share.token}`);
     expect(first.share.url).toBe(new URL(first.share.path, server!.url).href);
     expect(first.share).toMatchObject({ note_id: note.id, title: "Trip plan", via: null });
 
@@ -373,7 +398,7 @@ describe("share links", () => {
   test("links are on the configured public origin when there is one", async () => {
     server = await testServer({ token: TOKEN, publicUrl: "https://pad.example.com" });
     const { share: s } = await share((await post("# Public")).id);
-    expect(s.url).toBe(`https://pad.example.com/s/${s.token}`);
+    expect(s.url).toBe(`https://pad.example.com/s#${s.token}`);
   });
 
   test("the contract documents every share route and the new error", async () => {
