@@ -11,10 +11,13 @@ const SECRET = "my diary, token pad_abc123";
 let heard: LoggedError[] = [];
 let stop = () => {};
 let printed: ReturnType<typeof spyOn>;
+let steady: ReturnType<typeof spyOn<Performance, "now">>;
 
 beforeEach(() => {
   // Each test starts long after the one before, whose errors would else count as repeats.
-  setSystemTime(freshHour());
+  const start = freshHour();
+  setSystemTime(start);
+  steady = spyOn(performance, "now").mockReturnValue(start.getTime());
   heard = [];
   stop = onErrorEvent((event) => heard.push(event));
   printed = spyOn(console, "error").mockImplementation(() => {});
@@ -22,6 +25,7 @@ beforeEach(() => {
 afterEach(() => {
   stop();
   printed.mockRestore();
+  steady.mockRestore();
   setSystemTime();
 });
 
@@ -85,9 +89,18 @@ describe("logError", () => {
     expect(heard).toHaveLength(1);
     logError(new TimedOut(), "read", true);
     expect(heard).toHaveLength(2);
-    setSystemTime(new Date(Date.now() + 60_000));
+    steady.mockReturnValue(performance.now() + 60_000);
     failed();
     expect(heard).toHaveLength(3);
+  });
+
+  test("records a failure again after a minute, though the device's clock was set back", () => {
+    const failed = () => logError(new ApiError(500, "internal", "x"), "read", true);
+    failed();
+    setSystemTime(new Date(Date.now() - 3_600_000));
+    steady.mockReturnValue(performance.now() + 60_000);
+    failed();
+    expect(heard).toHaveLength(2);
   });
 
   test("leaves out being offline or signed out, which are states and not errors", () => {

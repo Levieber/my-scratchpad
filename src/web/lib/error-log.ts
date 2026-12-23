@@ -68,7 +68,8 @@ export function logError(e: unknown, action: LoggedAction, shown: boolean) {
   if (e instanceof Offline || e instanceof Unauthorized) return;
   const what = { ...describe(e), action, shown };
   const key = JSON.stringify(what);
-  const now = Date.now();
+  // Not the device's clock: set back, it would hide the failure until it caught up.
+  const now = performance.now();
   if (now - (lastAt.get(key) ?? -Infinity) < AGAIN_MS) return;
   lastAt.set(key, now);
   // Apart from `what`: each request has its own, which would make every failure a new one.
@@ -76,7 +77,7 @@ export function logError(e: unknown, action: LoggedAction, shown: boolean) {
   const event: LoggedError = {
     ...what,
     ...(requestId && { requestId }),
-    timestamp: new Date(now).toISOString(),
+    timestamp: new Date().toISOString(),
   };
   console.error(event);
   listeners.forEach((fn) => fn(event));
