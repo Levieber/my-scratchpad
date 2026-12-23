@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { type TestServer, testServer } from "@test/support";
+import * as Effect from "effect/Effect";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { COMPONENT_DOCS, SAMPLES_DAY } from "@/shared/components";
 import { PLAYGROUND_LIMITS, type PlaygroundResult } from "@/shared/playground";
@@ -124,6 +126,23 @@ describe("the playground", () => {
     expect(result.note!.stats[0]!.count).toBe(0);
     expect(result.note!.links).toEqual([]);
     expect(await all()).toEqual(before);
+  });
+
+  test("writes nothing to the server's database: no user, note or share", async () => {
+    const stored = () =>
+      server.run(
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          return yield* sql`SELECT (SELECT COUNT(*) FROM users) AS users,
+                                   (SELECT COUNT(*) FROM notes) AS notes,
+                                   (SELECT COUNT(*) FROM shares) AS shares,
+                                   (SELECT COUNT(*) FROM activity) AS activity`;
+        }),
+      );
+    const before = await stored();
+    await run({ query: "#a", body: "Hello", notes: [{ title: "A", tags: ["a"] }] });
+    await fetch(new URL("/api/components/pad-view/previews", server.url));
+    expect(await stored()).toEqual(before);
   });
 
   test("two runs at once don't see each other's notes", async () => {
