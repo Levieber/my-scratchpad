@@ -8,6 +8,7 @@ import { CHART_KINDS, type ChartKind } from "./chart";
 // Blocks use TOML (`pad-view` v1 keeps its legacy `key: value` format for existing notes).
 import type { SharedNote } from "./domain";
 import { type Embed, EMBED_LIMITS, embedVersion, readEmbed } from "./embeds";
+import { fencesIn } from "./fences";
 import {
   CHOICE_VALUE,
   FIELD_NAME,
@@ -1765,71 +1766,10 @@ export function parseComponentBlock(
   };
 }
 
-const FENCE_OPEN = /^(\s*)(`{3,}|~{3,})(.*)$/;
-
-export type FencedBlock = {
-  lang: string;
-  meta: string | undefined;
-  code: string;
-  startLine: number;
-};
-
-/** Every closed or unclosed fenced code block of a markdown body, with its info string and source. */
-export function fencedBlocks(body: string): FencedBlock[] {
-  const lines = body.split("\n");
-  const blocks: FencedBlock[] = [];
-  let open: {
-    fence: string;
-    indent: number;
-    lang: string;
-    meta: string | undefined;
-    startLine: number;
-    content: string[];
-  } | null = null;
-
-  const flush = () => {
-    if (open)
-      blocks.push({
-        lang: open.lang,
-        meta: open.meta,
-        code: open.content.join("\n"),
-        startLine: open.startLine,
-      });
-    open = null;
-  };
-
-  for (let i = 0; i < lines.length; i++) {
-    const raw = lines[i]!;
-    if (open) {
-      const close = /^\s*(`{3,}|~{3,})\s*$/.exec(raw)?.[1];
-      if (close && close[0] === open.fence[0] && close.length >= open.fence.length) {
-        flush();
-      } else {
-        let trim = 0;
-        while (trim < open.indent && raw[trim] === " ") trim++;
-        open.content.push(raw.slice(trim));
-      }
-      continue;
-    }
-    const m = FENCE_OPEN.exec(raw);
-    if (!m) continue;
-    const [, indent = "", fence = "", info = ""] = m;
-    // CommonMark: backtick fence info strings may not contain backticks.
-    if (fence[0] === "`" && info.includes("`")) continue;
-    const trimmed = info.trim();
-    const space = trimmed.search(/\s/);
-    const lang = space === -1 ? trimmed : trimmed.slice(0, space);
-    const meta = space === -1 ? undefined : trimmed.slice(space).trim() || undefined;
-    open = { fence, indent: indent.length, lang, meta, startLine: i + 1, content: [] };
-  }
-  flush();
-  return blocks;
-}
-
 /** The registered components a note body holds, in order; blocks that fail to parse are left out. */
 export const componentsInBody = (body: string): ParsedComponent[] =>
-  fencedBlocks(body).flatMap((block) => {
-    const parsed = parseComponentBlock(block.lang, block.meta, block.code);
+  fencesIn(body.split("\n")).flatMap(({ lang, meta, code }) => {
+    const parsed = parseComponentBlock(lang, meta, code);
     return parsed.status === "ok" ? [parsed.component] : [];
   });
 
@@ -1839,15 +1779,26 @@ export const componentsInBody = (body: string): ParsedComponent[] =>
  * among the blocks that don't read, which stay hidden.
  */
 export function withOwnBlocks(shared: string, body: string): string {
-  const hidden = fencedBlocks(body).flatMap(({ lang, meta, code }) => {
+  const lines = body.split("\n");
+  const own = fencesIn(lines).flatMap(({ lang, meta, code, from, end }) => {
     if (!BY_NAME.has(lang)) return [];
     const parsed = parseComponentBlock(lang, meta, code);
     if (parsed.status !== "ok") return [null];
     if (parsed.component.type !== "pad-form" && parsed.component.type !== "pad-input") return [];
-    return [["```" + lang, code, "```"].join("\n")];
+    return [lines.slice(from, end)];
   });
-  const place = ["```" + SHARED_FENCE, placeholderText({ kind: "hidden" }), "```"].join("\n");
-  return shared.replaceAll(place, (kept) => hidden.shift() ?? kept);
+  const hidden = placeholderText({ kind: "hidden" });
+  const kept = shared.split("\n");
+  const places = fencesIn(kept).filter(
+    ({ lang, code }) => lang === SHARED_FENCE && code === hidden,
+  );
+  let next = 0;
+  const read = places.flatMap(({ from, end }, i) => {
+    const before = kept.slice(next, from);
+    next = end;
+    return [...before, ...(own[i] ?? kept.slice(from, end))];
+  });
+  return [...read, ...kept.slice(next)].join("\n");
 }
 
 /** The forms a note body holds, in order. */

@@ -5,6 +5,7 @@ import { type TestServer, testServer } from "@test/support";
 import { describedBy } from "@/server/request-problems";
 import type { ErrorBody } from "@/shared/errors";
 import type { Problem } from "@/shared/problems";
+import { unknownInside } from "@/shared/unknown-names";
 
 let server: TestServer;
 beforeAll(async () => {
@@ -85,6 +86,34 @@ test("a field the endpoint doesn't have is told where the saved note or view is 
     { code: "requestUnknown", field: "colour" },
     { code: "searchCondition", field: "query" },
   ]);
+});
+
+test("a field inside another is told by its path, as far as the API knows what goes there", async () => {
+  const { id } = (await (await send("/api/notes", "POST", { body: "a a" })).json()) as {
+    id: string;
+  };
+  const edit = { old: "a", new: "b", replaceAll: true, replace_all: true };
+  expect(told(await send(`/api/notes/${id}/replace`, "POST", { edits: [edit] }))).toMatchObject([
+    { code: "requestUnknown", field: "edits[0].replaceAll", suggestion: "replace_all" },
+  ]);
+  // A view keeps the options it doesn't know, for an app newer than the server.
+  const options = {
+    zoom: 2,
+    groupBy: { by: "tags", tags: ["a"], hideNon: true },
+    groups: { a: { limt: 1 } },
+  };
+  const view = await send("/api/views", "POST", { name: "Inside", query: "a", options });
+  expect(told(view).map(({ field }) => field)).toEqual([
+    "options.groupBy.hideNon",
+    "options.groups.a.limt",
+  ]);
+});
+
+test("a mistake made in every entry of a long list is told a few times", async () => {
+  const edits = Array.from({ length: 500 }, () => ({ old: "a", new: "b", x: 1 }));
+  const body = { edits };
+  const { schema } = describedBy("/api/notes/:id/replace", "POST")!;
+  expect(unknownInside(body, schema!, "field")).toHaveLength(20);
 });
 
 test("what a header holds is short and in ASCII, whatever was searched", async () => {

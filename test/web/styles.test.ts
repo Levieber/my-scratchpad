@@ -413,3 +413,26 @@ describe("design system", () => {
     expect(rewritten).toEqual([]);
   });
 });
+
+/** Where red text isn't an error told, so it needs no card, and why. */
+const RED_TEXT: Record<string, string> = {
+  "components/agents/agent-actions.tsx": "a button that revokes",
+  "components/editor/history-diff.tsx": "what a change removed",
+  "components/editor/history-version.tsx": "what a change removed",
+  "components/editor/history.tsx": "how many lines a change removed",
+  "components/editor/markdown-elements.tsx": "highlighted code",
+  "components/notes/group-parts.tsx": "a group over its limit, beside its count",
+  "components/notes/property-values.tsx": "a value a view's rule highlights",
+  "components/shell/button.tsx": "a button that deletes",
+  "components/shell/form-field.tsx": "what is wrong with a field, under it",
+  "components/shell/notice.tsx": "the icon of an error",
+};
+
+test("an error is told by a card, a notice or its field, not in red text of its own", () => {
+  const red = sources
+    .filter(
+      ({ file, text }) => !/components\/(ui|dev)\//.test(file) && text.includes("text-destructive"),
+    )
+    .map(({ file }) => file);
+  expect(red.toSorted()).toEqual(Object.keys(RED_TEXT).toSorted());
+});

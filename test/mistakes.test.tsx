@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -13,6 +14,7 @@ import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import {
   type Client,
+  ELSEWHERE,
   type Mistake,
   MISTAKES,
   type Refusal,
@@ -22,8 +24,9 @@ import {
 import { ROOT, spawnEnv, type TestServer, testServer } from "@test/support";
 
 import type { AnsweredNote, RecurringRule } from "@/shared/domain";
-import type { ErrorBody } from "@/shared/errors";
+import type { ErrorBody, ErrorDetails } from "@/shared/errors";
 import type { PlaygroundResult } from "@/shared/playground";
+import { PROBLEMS } from "@/shared/problems";
 import type { CreatedToken } from "@/shared/tokens";
 
 let server: TestServer;
@@ -249,6 +252,37 @@ const ask: Record<
     viewed: { never: "it saves no view, and runs a saved one as a search" },
   },
 };
+
+/** Every detail an error can carry, by type: a new one doesn't compile until it is listed here. */
+const DETAILS: Record<keyof ErrorDetails, true> = {
+  rule: true,
+  params: true,
+  within: true,
+  position: true,
+  formula: true,
+  problems: true,
+};
+
+describe("the lists hold every kind of mistake, so a new one is told by every client", () => {
+  test("each problem code", () => {
+    const listed = new Set<string>([
+      ...MISTAKES.map(({ says }) => says.code),
+      ...REFUSALS.flatMap(({ says }) => says.problems?.map(({ code }) => code!) ?? []),
+      ...Object.keys(ELSEWHERE),
+    ]);
+    expect(Object.keys(PROBLEMS).filter((code) => !listed.has(code))).toEqual([]);
+  });
+
+  test("a code held by another test is in that test", () => {
+    for (const [code, file] of Object.entries(ELSEWHERE))
+      expect(readFileSync(join(ROOT, file), "utf8")).toContain(`"${code}"`);
+  });
+
+  test("each detail of an error", () => {
+    const listed = new Set(REFUSALS.flatMap(({ says }) => Object.keys(says)));
+    expect(Object.keys(DETAILS).filter((detail) => !listed.has(detail))).toEqual([]);
+  });
+});
 
 describe.each(MISTAKES.map((mistake) => [mistake.what, mistake] as const))("%s", (_, mistake) => {
   for (const [client, answer] of Object.entries(mistake.clients) as [

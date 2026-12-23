@@ -6,66 +6,10 @@ import type { BlockNode } from "@tanstack/markdown";
 import { parseMarkdown } from "@tanstack/markdown/parser";
 
 import { COMPONENT_NAMES, type ParsedComponent, parseComponentBlock } from "@/shared/components";
+import { continued, fencesIn } from "@/shared/fences";
 import { SHARED_FENCE } from "@/shared/shared-placeholders";
 
 const COMPONENT_LANGS: ReadonlySet<string> = new Set(COMPONENT_NAMES);
-
-// A fence opens after any quote marks and list markers the block is nested in.
-const OPEN =
-  /^((?:[ \t]*>)*[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*)(`{3,}|~{3,})[ \t]*([^\s`]*)(.*)$/;
-
-type Fence = {
-  /** The first and last line (inclusive) of the fence, its markers included. */
-  from: number;
-  to: number;
-  /** What precedes the opening marker: the nesting the replacement keeps. */
-  prefix: string;
-  lang: string;
-  meta: string;
-  value: string;
-};
-
-// The marker's own width, kept for the lines inside: a list marker becomes the spaces under it.
-const continued = (prefix: string) =>
-  prefix.replace(/[-*+]|\d{1,9}[.)]/g, (m) => " ".repeat(m.length));
-
-const unprefixed = (line: string, width: number) => {
-  const lead = line.slice(0, width);
-  return /^[ \t>]*$/.test(lead) ? line.slice(width) : line.trimStart();
-};
-
-/**
- * The fences of a body that name a component, wherever a block can nest another but not inside
- * another code block, found by lines because the parser doesn't say where a block sits. Every
- * fence is followed so a component's name inside a code block stays what it is.
- */
-function componentFences(lines: readonly string[]): Fence[] {
-  const found: Fence[] = [];
-  for (let i = 0; i < lines.length; i++) {
-    const open = OPEN.exec(lines[i]!);
-    if (!open) continue;
-    const [, prefix = "", marker = "", lang = "", meta = ""] = open;
-    const close = new RegExp(`^(?:[ \\t]*>)*[ \\t]*\\${marker[0]}{${marker.length},}[ \\t]*$`);
-    let to = i + 1;
-    while (to < lines.length && !close.test(lines[to]!)) to++;
-    // An unclosed fence runs to the end of the body, as it does for the parser.
-    const last = Math.min(to, lines.length - 1);
-    if (COMPONENT_LANGS.has(lang))
-      found.push({
-        from: i,
-        to: last,
-        prefix,
-        lang,
-        meta: meta.trim(),
-        value: lines
-          .slice(i + 1, to)
-          .map((l) => unprefixed(l, prefix.length))
-          .join("\n"),
-      });
-    i = last;
-  }
-  return found;
-}
 
 /** Whether the parser still reads a component block anywhere in the body. */
 function hasComponent(blocks: readonly BlockNode[]): boolean {
@@ -90,8 +34,8 @@ export function withPlaceholders(
   placeholder: (component: ParsedComponent | null, line: number) => string | null,
 ) {
   const lines = body.split("\n");
-  const fences = componentFences(lines);
-  const parsed = fences.map((f) => parseComponentBlock(f.lang, f.meta, f.value));
+  const fences = fencesIn(lines).filter(({ lang }) => COMPONENT_LANGS.has(lang));
+  const parsed = fences.map((f) => parseComponentBlock(f.lang, f.meta, f.code));
   const replaced: string[] = [];
   let next = 0;
   fences.forEach((fence, i) => {
@@ -102,7 +46,7 @@ export function withPlaceholders(
       const inner = continued(fence.prefix);
       replaced.push(`${fence.prefix}\`\`\`${SHARED_FENCE}`, `${inner}${text}`, `${inner}\`\`\``);
     }
-    next = fence.to + 1;
+    next = fence.end;
   });
   replaced.push(...lines.slice(next));
   const text = replaced.join("\n");

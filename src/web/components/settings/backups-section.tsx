@@ -1,6 +1,7 @@
 import { DownloadIcon } from "lucide-react";
 
 import { SettingsSection } from "@/web/components/settings/settings-section";
+import { AlertCard } from "@/web/components/shell/alert-card";
 import { Button } from "@/web/components/shell/button";
 import { Loading } from "@/web/components/shell/loading";
 import { Notice } from "@/web/components/shell/notice";
@@ -69,7 +70,9 @@ export function BackupsSection() {
           {loading && <Loading shape="rows" />}
           {error && <Notice tone="error">{error}</Notice>}
           {!loading && !error && data && !data.enabled && (
-            <Notice tone="warning">{t.backups.disabled}</Notice>
+            <AlertCard slot="pad-backups-off" tone="warning">
+              {t.backups.disabled}
+            </AlertCard>
           )}
           {!loading && !error && data?.enabled && data.backups.length === 0 && (
             <p className="text-sm text-muted-foreground">{t.backups.empty}</p>

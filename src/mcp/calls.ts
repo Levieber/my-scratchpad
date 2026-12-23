@@ -3,7 +3,7 @@
 // which hold what the person wrote.
 import { CallToolResult } from "effect/ai/McpSchema";
 import * as McpServer from "effect/ai/McpServer";
-import type * as Tool from "effect/ai/Tool";
+import * as Tool from "effect/ai/Tool";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -17,7 +17,7 @@ import { ApiError, Operation, RequestId } from "@/client/client";
 import { isObject } from "@/shared/layouts";
 import { REQUEST_ID_HEADER } from "@/shared/operations";
 import type { Problem } from "@/shared/problems";
-import { unknownNames } from "@/shared/unknown-names";
+import { unknownInside, unknownNames } from "@/shared/unknown-names";
 
 import { Notes } from "./tools";
 
@@ -87,9 +87,12 @@ const unfit = (tool: Tool.Any, args: unknown): Problem[] => {
 };
 
 /** The arguments sent that the tool doesn't take, which would otherwise be dropped in silence. */
-const ignored = (tool: Tool.Any, args: object) => {
+const ignored = (tool: Tool.Any, args: Record<string, unknown>) => {
   const schema: Schema.Top & { fields?: object } = tool.parametersSchema;
-  return unknownNames(Object.keys(args), Object.keys(schema.fields ?? {}), "argument");
+  return [
+    ...unknownNames(Object.keys(args), Object.keys(schema.fields ?? {}), "argument"),
+    ...unknownInside(args, Tool.getJsonSchema(tool), "argument", { closed: true }),
+  ];
 };
 
 const text = (value: string) => ({ type: "text" as const, text: value });

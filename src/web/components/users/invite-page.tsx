@@ -2,6 +2,7 @@ import { useId, useRef, useState } from "react";
 
 import { PAGES } from "@/shared/pages";
 import { isValidPassword, isValidUsername, normalizeUsername } from "@/shared/users";
+import { AlertCard } from "@/web/components/shell/alert-card";
 import { Button } from "@/web/components/shell/button";
 import { FormField } from "@/web/components/shell/form-field";
 import { Loading } from "@/web/components/shell/loading";
@@ -54,15 +55,20 @@ export function InvitePage({ token }: { token: string }) {
             {loading ? (
               <Loading shape="rows" />
             ) : unavailableMessage ? (
-              <div className="flex flex-col gap-3">
-                <Notice tone="warning">{unavailableMessage}</Notice>
-                <Button
-                  variant="outline"
-                  render={<a href={PAGES.home} aria-label={t.users.backToApp} />}
-                >
-                  {t.users.backToApp}
-                </Button>
-              </div>
+              <AlertCard
+                slot="pad-invite-unavailable"
+                tone="warning"
+                action={
+                  <Button
+                    variant="outline"
+                    render={<a href={PAGES.home} aria-label={t.users.backToApp} />}
+                  >
+                    {t.users.backToApp}
+                  </Button>
+                }
+              >
+                <output>{unavailableMessage}</output>
+              </AlertCard>
             ) : (
               <form
                 method="post"

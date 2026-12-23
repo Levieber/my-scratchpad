@@ -704,6 +704,13 @@ describe("MCP server", () => {
       { code: "searchOperator", suggestion: "author:bob" },
       { code: "requestUnknown", field: "tagz", suggestion: "tags" },
     ]);
+    const inside = await call("scratchpad_try", {
+      query: "a",
+      notes: [{ title: "A", tag: ["b"] }],
+    });
+    expect(inside.data.problems).toMatchObject([
+      { code: "requestUnknown", field: "notes[0].tag", suggestion: "tags" },
+    ]);
     const missing = await call("scratchpad_get", { id: "no-such-note", rev: 1 });
     expect(missing.failure).toMatchObject({
       error: "noteNotFound",

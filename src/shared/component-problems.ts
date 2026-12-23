@@ -8,10 +8,9 @@ import {
   type ComponentDoc,
   type ComponentError,
   type ComponentFieldSpec,
-  type FencedBlock,
-  fencedBlocks,
   parseComponentBlock,
 } from "./components";
+import { type Fence, fencesIn } from "./fences";
 import { isObject } from "./layouts";
 import type { Problem, ProblemCode } from "./problems";
 import { queryProblems } from "./query-problems";
@@ -136,7 +135,7 @@ const ignoredInItems = (table: Table) =>
   });
 
 /** Every problem of one block, in the order its lines are read. */
-function problemsOf({ lang, meta, code }: FencedBlock): (Problem & { at: number })[] {
+function problemsOf({ lang, meta, code }: Fence): (Problem & { at: number })[] {
   if (!lang.startsWith("pad-") || lang === SHARED_FENCE) return [];
   const doc = DOCS.get(lang);
   if (!doc) {
@@ -219,10 +218,10 @@ function lineOf({ field = "", item }: Problem, lines: ReadonlyMap<string, number
 
 /** Everything wrong with the component blocks of a note's text, in its order. */
 export const componentProblems = (body: string): Problem[] =>
-  fencedBlocks(body).flatMap((block) =>
+  fencesIn(body.split("\n")).flatMap((block) =>
     problemsOf(block).map(({ at, ...problem }) => ({
       ...problem,
       component: block.lang,
-      line: block.startLine + at,
+      line: block.from + 1 + at,
     })),
   );

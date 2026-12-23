@@ -2,6 +2,7 @@ import { CopyIcon, ExternalLinkIcon, RefreshCwIcon, WifiOffIcon } from "lucide-r
 import { useState } from "react";
 
 import { hasLoggedSecret } from "@/shared/pages";
+import { AlertCard } from "@/web/components/shell/alert-card";
 import { Button, LinkButton } from "@/web/components/shell/button";
 import { ConfirmDialog } from "@/web/components/shell/confirm-dialog";
 import { ListMessage } from "@/web/components/shell/list-message";
@@ -61,7 +62,11 @@ export function SharesPage() {
             {t.share.offline}
           </Notice>
         )}
-        {older && <Notice tone="warning">{t.share.olderExplained}</Notice>}
+        {older && (
+          <AlertCard slot="pad-older-links" tone="warning">
+            {t.share.olderExplained}
+          </AlertCard>
+        )}
         {!loaded ? (
           <Loading shape="rows" />
         ) : shares.length === 0 ? (

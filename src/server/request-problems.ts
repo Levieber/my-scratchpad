@@ -9,22 +9,19 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { isObject } from "@/shared/layouts";
 import { type Problem, PROBLEMS_HEADER } from "@/shared/problems";
 import { queryProblems } from "@/shared/query-problems";
-import { unknownNames } from "@/shared/unknown-names";
+import { type JsonSchema, unknownInside, unknownNames } from "@/shared/unknown-names";
 
 import { openapi, searchParam } from "./docs/openapi";
 
-type Schema = { $ref?: string; properties?: object } & Partial<
-  Record<"allOf" | "oneOf" | "anyOf", Schema[]>
->;
 type Parameter = { name?: string; in?: string };
 type Operation = {
   parameters?: readonly Parameter[];
-  requestBody?: { content: Record<string, { schema: Schema }> };
+  requestBody?: { content: Record<string, { schema: JsonSchema }> };
 };
 
-const schemas = openapi.components.schemas as Record<string, Schema>;
+const schemas = openapi.components.schemas as unknown as Record<string, JsonSchema>;
 
-const propertiesOf = (schema: Schema): string[] => {
+const propertiesOf = (schema: JsonSchema): string[] => {
   if (schema.$ref) return propertiesOf(schemas[schema.$ref.split("/").at(-1)!]!);
   const parts = [...(schema.allOf ?? []), ...(schema.oneOf ?? []), ...(schema.anyOf ?? [])];
   return [...Object.keys(schema.properties ?? {}), ...parts.flatMap(propertiesOf)];
@@ -44,20 +41,23 @@ export const describedBy = (path: string, method: string) => {
     params: parameters.flatMap((p) => (p.in === "query" && p.name ? [p.name] : [])),
     searches: parameters.includes(searchParam),
     fields: body ? propertiesOf(body.schema) : [],
+    schema: body?.schema,
   };
 };
 
 /** The body's fields of the request being answered, and what was found wrong with those sent. */
-const Body = Context.Reference<{ fields: readonly string[]; problems: Problem[] } | undefined>(
-  "pad/RequestBody",
-  { defaultValue: () => undefined },
-);
+const Body = Context.Reference<
+  { fields: readonly string[]; schema: JsonSchema | undefined; problems: Problem[] } | undefined
+>("pad/RequestBody", { defaultValue: () => undefined });
 
 /** Notes the fields of a JSON body the endpoint doesn't have; called where a body is read. */
 export const noteFields = (sent: unknown) =>
   Effect.map(Body, (body) => {
-    if (body?.fields.length && isObject(sent))
-      body.problems.push(...unknownNames(Object.keys(sent), body.fields, "field"));
+    if (body?.schema && body.fields.length && isObject(sent))
+      body.problems.push(
+        ...unknownNames(Object.keys(sent), body.fields, "field"),
+        ...unknownInside(sent, body.schema, "field", { named: schemas }),
+      );
   });
 
 /** What is wrong with the body of the request being answered, for an answer that says it too. */
@@ -84,7 +84,7 @@ export const telling = <E, R>(
     if (!described) return yield* handler;
     const req = yield* HttpServerRequest.HttpServerRequest;
     const params = new URL(req.originalUrl).searchParams;
-    const body = { fields: described.fields, problems: [] as Problem[] };
+    const body = { fields: described.fields, schema: described.schema, problems: [] as Problem[] };
     const response = yield* Effect.provideService(handler, Body, body);
     const problems = [
       ...unknownNames(params.keys(), described.params, "parameter"),
