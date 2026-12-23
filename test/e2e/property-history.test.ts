@@ -52,6 +52,18 @@ describeE2E("pad-history", () => {
     await eventually(async () => expect(await rows.count()).toBe(3));
   }, 30_000);
 
+  test("says a refused read in the card alone, not in a toast too", async () => {
+    await lease("Refused lease");
+    const page = await app.open(1280);
+    await page.route(/\/properties\/rent\/history/, (route) =>
+      route.fulfill({ status: 400, json: { error: "invalidParam", message: "no such day" } }),
+    );
+    await openNote(page, "Refused lease finances");
+    const card = page.getByRole("region", { name: "Property history: Rent" });
+    await card.getByText("Couldn't read the history: no such day").waitFor();
+    expect(await page.locator("[data-sonner-toast]").count()).toBe(0);
+  });
+
   test("reads this note's by default, fits a phone, and says when a title names two notes", async () => {
     await app.api.create({ title: "Twin", body: "a" });
     await app.api.create({ title: "Twin", body: "b" });

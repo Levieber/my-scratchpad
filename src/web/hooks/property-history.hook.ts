@@ -4,7 +4,7 @@ import type { PadHistoryData } from "@/shared/components";
 import { namedPage } from "@/web/hooks/form.hook";
 import { api, explain, isRefusal, type PropertyChange } from "@/web/lib/api";
 import { t } from "@/web/lib/lang";
-import { keys, POLL_MS } from "@/web/lib/queries";
+import { keys, POLL_MS, SAYS_WHY } from "@/web/lib/queries";
 import { timeZone } from "@/web/lib/time-zone";
 
 export type FoundHistory =
@@ -40,6 +40,7 @@ export function usePropertyHistory(block: PadHistoryData, host: string) {
     queryKey: keys.propertyHistory(host, block),
     queryFn: () => read(block, host),
     refetchInterval: POLL_MS,
+    meta: SAYS_WHY,
   });
   const unnamed = data?.unnamed;
   const problem = unnamed

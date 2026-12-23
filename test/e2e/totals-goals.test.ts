@@ -242,6 +242,8 @@ describeE2E("totals and goals", () => {
     await page.getByRole("region", { name: "Goal: No currency" }).getByRole("alert").waitFor();
     const mixed = page.getByRole("region", { name: "Goal: Mixed" });
     await mixed.getByRole("alert").waitFor();
+    // Each card says why itself: a toast would only repeat it, at every poll.
+    expect(await page.locator("[data-sonner-toast]").count()).toBe(0);
     expect(await violations(page)).toEqual([]);
   }, 30_000);
 
