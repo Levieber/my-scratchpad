@@ -39,8 +39,10 @@ beforeAll(async () => {
   await server.run(Effect.flatMap(ownerStore, (s) => s.create({ title: "Binary note" })));
 }, 60_000);
 
+/** A server starting beside the rest of the suite can take many seconds on a busy machine. */
 const upAt = async (url: string) => {
-  for (let i = 0; i < 250; i++) {
+  const deadline = Date.now() + 25_000;
+  while (Date.now() < deadline) {
     if (
       await fetch(url).then(
         (r) => r.ok,
@@ -50,6 +52,7 @@ const upAt = async (url: string) => {
       return;
     await Bun.sleep(20);
   }
+  throw new Error(`Nothing answered at ${url}`);
 };
 
 afterAll(async () => {
