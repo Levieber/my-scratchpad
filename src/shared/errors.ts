@@ -12,7 +12,6 @@ export const ERROR_MESSAGES = {
   unsupportedMediaType: "Unsupported media type",
   emptyNote: "Provide a body or a title",
   emptyAppend: "Provide text to append",
-  invalidKind: "Unknown kind",
   invalidParam: "A query parameter has the wrong shape",
   unauthorized: "Missing or invalid bearer token or session",
   forbidden:

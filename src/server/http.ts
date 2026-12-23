@@ -50,10 +50,9 @@ import { isObject } from "@/shared/layouts";
 import { dayIn, isTimeZone, readSort } from "@/shared/properties";
 import { isDayRelative, parseQuery } from "@/shared/query";
 import { isEverydayList } from "@/shared/records";
-import { isLegacyKind, kindNeedsTag, REFERENCE_TAG } from "@/shared/reference";
 import type { Edit } from "@/shared/replace";
 import { type RuleName, type Ruled, ruled } from "@/shared/rules";
-import { failedField, inputRule } from "@/shared/validation";
+import { inputRule } from "@/shared/validation";
 
 export type Request = HttpServerRequest.HttpServerRequest;
 
@@ -207,9 +206,6 @@ const parseJson = (req: Request) =>
 export const readJson = (req: Request, accepted: readonly string[] = ["application/json"]) =>
   Effect.andThen(requireKnownType(req, accepted), parseJson(req));
 
-// Kinds are retired, but a kind that never was is still refused: the client meant something else.
-const kindError = () => refuse("invalidKind", 400, ruled("kindRetired"));
-
 const decodeInput = Schema.decodeUnknownEffect(NoteInput);
 const decodeNew = Schema.decodeUnknownEffect(NewNote);
 
@@ -224,11 +220,8 @@ export function readInput(req: Request, creating = false) {
     // A template makes a note, so an edit naming one is a mistake, not something to ignore.
     if (!creating && isObject(body) && ("template" in body || "now" in body))
       return yield* refuse("invalidBody", 400, ruled("templateOnEdit"));
-    // An unknown kind has its own code, so a client can tell it from a malformed body.
     return yield* Effect.mapError(creating ? decodeNew(body) : decodeInput(body), (error) =>
-      failedField(error) === "kind"
-        ? kindError()
-        : refuse("invalidBody", 400, ruled(inputRule(error))),
+      refuse("invalidBody", 400, ruled(inputRule(error))),
     );
   });
 }
@@ -412,15 +405,9 @@ export const readTimeZone = (p: URLSearchParams) =>
 
 type Read = { pages: boolean; records: boolean; timeZone: string; now: number };
 
-/**
- * The list's query string as a store query. The retired `kind` parameter is still read, as the
- * `reference` tag (shared/reference.ts), and checked, since a program sent it; a `kind:` typed
- * into `q` is not, so a half-typed search just leaves it out.
- */
+/** The list's query string as a store query. */
 export const readListQuery = (p: URLSearchParams) =>
   Effect.suspend((): Effect.Effect<ListQuery, HttpError> => {
-    const kind = p.get("kind");
-    if (kind !== null && !isLegacyKind(kind)) return Effect.fail(kindError());
     const parent = p.get("parent");
     if (parent !== null && parent !== "none" && !NOTE_ID.test(parent))
       return Effect.fail(refuse("invalidParam", 400, ruled("parentParam")));
@@ -432,16 +419,15 @@ export const readListQuery = (p: URLSearchParams) =>
     if (sortParam !== null && !sort)
       return Effect.fail(refuse("invalidParam", 400, ruled("sortParam")));
     const parsed = parseQuery(p.get("q") ?? "");
-    const needsReference = kind === null ? null : kindNeedsTag(kind, false);
     const listed = ({ pages, timeZone, now }: Read): ListQuery => ({
       q: parsed.text || undefined,
       author: p.get("author") ?? parsed.author,
       client: p.get("client") ?? parsed.client,
       caller: p.get("caller") ?? parsed.caller,
       model: p.get("model") ?? parsed.model,
-      tags: [...p.getAll("tag"), ...parsed.tags, ...(needsReference ? [REFERENCE_TAG] : [])],
+      tags: [...p.getAll("tag"), ...parsed.tags],
       anyTags: parsed.anyTags,
-      notTags: [...(parsed.notTags ?? []), ...(needsReference === false ? [REFERENCE_TAG] : [])],
+      notTags: parsed.notTags ?? [],
       notAuthors: parsed.notAuthors,
       notClients: parsed.notClients,
       notCallers: parsed.notCallers,

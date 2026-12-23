@@ -18,7 +18,7 @@ The HTTP API follows RFC standards so generic clients, caches, proxies, and agen
 | `201`  | Created; always carries `Location`                                                                            | RFC 9110 §10.2.2, §15.3.2        |
 | `204`  | Delete, unshare, pin/unpin; empty body                                                                        | RFC 9110 §15.3.5                 |
 | `304`  | Matching `If-None-Match`; carries `ETag`, empty body                                                          | RFC 9110 §15.4.5                 |
-| `400`  | Bad JSON, invalid body/query/parent/layout/options, or invalid `kind` (`note` or `reference`)                 | RFC 9110 §15.5.1                 |
+| `400`  | Bad JSON, or invalid body/query/parent/layout/options                                                         | RFC 9110 §15.5.1                 |
 | `401`  | Missing/invalid credential (checked before preconditions so unauthenticated callers never see `304`/`412`)    | RFC 9110 §15.5.2                 |
 | `403`  | Failed CSRF check on cookie write, or missing scope (`forbidden`, message names scope)                        | RFC 9110 §15.5.4                 |
 | `404`  | Unknown path or missing/trashed resource                                                                      | RFC 9110 §15.5.5                 |

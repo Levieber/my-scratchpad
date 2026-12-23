@@ -67,7 +67,7 @@ describe("notes API", () => {
     await call(
       "POST",
       "/api/notes",
-      { body: "tax", kind: "reference" },
+      { body: "tax", tags: ["reference"] },
       { "x-pad-author": "claude" },
     );
     const gone = (await call("POST", "/api/notes", { body: "old", tags: ["home"] })).data;
@@ -84,7 +84,6 @@ describe("notes API", () => {
     expect(await count("?q=in%3ANowhere")).toEqual({ count: 0 });
     expect(await count("?parent=none")).toEqual({ count: 2 });
     expect(await count("?q=tomat")).toEqual({ count: 1 });
-    expect((await call("GET", "/api/notes/count?kind=nope")).status).toBe(400);
   });
 
   test("pages=true finds the pages only: notes with a note under them that isn't in the trash", async () => {
@@ -134,24 +133,16 @@ describe("notes API", () => {
     expect((await call("GET", "/api/notes")).data[0].progress).toEqual({ done: 2, total: 3 });
   });
 
-  // Kinds were retired: a reference is a note tagged `reference`. An older client may still
-  // send `kind`, and it means that tag; nothing answers with one.
-  test("no note has a kind; a request's kind adds or removes the reference tag", async () => {
-    const { data: n } = await call("POST", "/api/notes", { body: "a note", tags: ["seo"] });
-    expect("kind" in n).toBe(false);
-    const { data: r } = await call("POST", "/api/notes", {
-      body: "rules",
-      tags: ["seo"],
-      kind: "reference",
-    });
-    expect([r.tags, "kind" in r]).toEqual([["seo", "reference"], false]);
-    const patch = async (body: object) =>
-      (await call("PATCH", `/api/notes/${n.id}`, body)).data.tags;
-    expect(await patch({ kind: "reference" })).toEqual(["seo", "reference"]);
-    expect(await patch({ kind: "note" })).toEqual(["seo"]);
-    expect(await patch({ tags: ["web"], kind: "reference" })).toEqual(["web", "reference"]);
-    expect(await patch({ tags: ["reference", "web"], kind: "note" })).toEqual(["web"]);
-    expect("kind" in (await call("GET", "/api/notes")).data[0]).toBe(false);
+  // A reference is a note tagged `reference`: no request sets a kind, and no answer names one.
+  test("a note has no kind, and one sent is ignored like any field that isn't one", async () => {
+    const sent = { body: "rules", tags: ["seo"], kind: "reference" };
+    const { status, data: n } = await call("POST", "/api/notes", sent);
+    expect([status, n.tags, "kind" in n]).toEqual([201, ["seo"], false]);
+    await call("PATCH", `/api/notes/${n.id}`, { tags: ["reference"] });
+    const patched = await call("PATCH", `/api/notes/${n.id}`, { kind: "note" });
+    expect([patched.status, patched.data.tags]).toEqual([200, ["reference"]]);
+    const listed = await call("GET", "/api/notes?kind=note");
+    expect(listed.data.map((l: Note) => [l.id, "kind" in l])).toEqual([[n.id, false]]);
   });
 
   test("filters by the reference tag, by several tags, and by operators in q", async () => {
@@ -171,8 +162,8 @@ describe("notes API", () => {
       "Tasks: launch the portfolio",
     ]);
     // What was written with `kind` before still finds the same notes, as the tag.
-    expect(await titles("kind=reference")).toEqual(refs);
-    expect(await titles("kind=note")).toEqual(["Tasks: launch the portfolio"]);
+    expect(await titles("q=kind%3Areference")).toEqual(refs);
+    expect(await titles("q=kind%3Anote")).toEqual(["Tasks: launch the portfolio"]);
     expect(await titles(`q=${encodeURIComponent("kind:reference #launch")}`)).toEqual([
       "Launch checklist: domain, analytics",
     ]);
@@ -242,12 +233,12 @@ describe("notes API", () => {
   });
 
   test("search operators: tag prefixes, either tag, and exclusions", async () => {
-    const note = (body: string, tags: string[], kind = "note", author?: string) =>
-      call("POST", "/api/notes", { body, tags, kind }, author ? { "x-pad-author": author } : {});
+    const note = (body: string, tags: string[], author?: string) =>
+      call("POST", "/api/notes", { body, tags }, author ? { "x-pad-author": author } : {});
     await note("Renew insurance", ["status:todo", "home"]);
-    await note("Email testers", ["status:doing", "launch"], "note", "claude-code");
+    await note("Email testers", ["status:doing", "launch"], "claude-code");
     await note("Daily log", ["log", "launch"]);
-    await note("Launch checklist", ["launch", "checklist"], "reference");
+    await note("Launch checklist", ["launch", "checklist", "reference"]);
     await note("Status page", ["statuspage"]);
     const titles = async (q: string) =>
       ((await call("GET", `/api/notes?q=${encodeURIComponent(q)}`)).data as Note[])
@@ -889,8 +880,6 @@ describe("notes API", () => {
       ["POST", "/api/notes", { body: "" }, 400, "emptyNote"],
       ["POST", "/api/notes", { body: 1 }, 400, "invalidBody"],
       ["POST", "/api/notes", { tags: [1] }, 400, "invalidBody"],
-      ["POST", "/api/notes", { body: "x", kind: "checklist" }, 400, "invalidKind"],
-      ["GET", "/api/notes?kind=checklist", undefined, 400, "invalidKind"],
       ["PATCH", "/api/notes/nope", { body: "x" }, 404, "noteNotFound"],
       ["DELETE", "/api/notes/nope", undefined, 404, "noteNotFound"],
       ["POST", "/api/notes/nope/append", "x", 404, "noteNotFound"],
@@ -1398,7 +1387,6 @@ describe("HTTP standards", () => {
     const created = await call("POST", "/api/notes", {
       body: "# Plan\nline one",
       tags: ["Home"],
-      kind: "reference",
       parent_id: page.id,
     });
     const note = created.data as Note;
@@ -1410,7 +1398,7 @@ describe("HTTP standards", () => {
     // title, unnormalized tags normalizing to the same list, and same parent_id.
     const noops = [
       {},
-      { title: "Plan", body: "# Plan\nline one", tags: ["HOME", "home"], kind: "reference" },
+      { title: "Plan", body: "# Plan\nline one", tags: ["HOME", "home"] },
       { title: "   " },
       { parent_id: page.id },
     ];

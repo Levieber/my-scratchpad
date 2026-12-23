@@ -1,8 +1,8 @@
 // Notes once had a kind, `note` or `reference`, since retired. A reference is now a note tagged
 // `reference`, found by `#reference` like any other tag. What still says `kind` is read as that
-// tag here, once for every place it can come from: an older client's request, a `kind:` already
-// written in a saved view, a link or a pad-view block (note bodies are never rewritten), an
-// archive, and the revisions from before.
+// tag here, once for every place it can come from: a `kind:` already written in a saved view, a
+// link or a pad-view block (note bodies are never rewritten), an archive, and the revisions from
+// before. A request has no `kind`.
 import { editTags } from "./tags";
 
 export const REFERENCE_TAG = "reference";
@@ -14,12 +14,6 @@ export type LegacyKind = (typeof LEGACY_KINDS)[number];
 
 export const isLegacyKind = (value: unknown): value is LegacyKind =>
   typeof value === "string" && (LEGACY_KINDS as readonly string[]).includes(value);
-
-/** `tags` as a request's `kind` asks: a reference carries the tag, a note doesn't. */
-export const tagsForKind = (tags: readonly string[], kind: LegacyKind): string[] =>
-  kind === "reference"
-    ? editTags(tags, { add: [REFERENCE_TAG] })
-    : editTags(tags, { remove: [REFERENCE_TAG] });
 
 /**
  * Stored `tags` with the `kind` stored beside them (a revision from before, an archive), which

@@ -76,7 +76,7 @@ One JSON object:
 - **The trash** ("Recently deleted") is left out unless asked for: `GET /api/export?deleted=true`, `pad export --deleted`, or "Include recently deleted" in **Account & access › Data & backups**; backups always include it ([backups.md](backups.md)). Each trashed note and view carries `deleted_at`, and every note carries its stored `parent_id` so items under a trashed page stay grouped. Importers restore trashed items into the trash with their 30-day window counted from `deleted_at` (readers ignoring `deleted_at` import them as live notes). Without `deleted_at` (or null) an item is live and the field is omitted.
 - **Share links** are never in an archive: a link is a secret, and an archive is a backup that may be restored on another server, so a restored scratchpad starts with no note shared. Share again after an import to make new links.
 - **`hook_selections`**, in older archives, is skipped like any unknown field; nothing writes it. `test/fixtures/export-v2.json` keeps one, so this stays tested.
-- `GET /api/export?history=false` leaves `revisions` out. With the list's filters (`q`, `author`, `client`, `caller`, `model`, `tag`, and the `kind` alias mapped to its tag) it holds only the notes they match and the pins on those: views are the user's own setup, not part of a subset, so they are `[]`.
+- `GET /api/export?history=false` leaves `revisions` out. With the list's filters (`q`, `author`, `client`, `caller`, `model` and `tag`) it holds only the notes they match and the pins on those: views are the user's own setup, not part of a subset, so they are `[]`.
 
 ## Version 1
 

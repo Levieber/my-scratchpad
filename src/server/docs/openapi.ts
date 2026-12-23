@@ -27,15 +27,6 @@ import { VERSION } from "@/shared/version";
 
 import { objectOf, queryParams } from "./from-domain";
 
-// Retired: a reference is a note tagged `reference`. Still read where an older client may
-// send it, as that tag; never answered.
-const legacyKind = {
-  type: "string",
-  enum: LEGACY_KINDS,
-  deprecated: true,
-  description: `Retired: a reference is a note tagged \`${REFERENCE_TAG}\`. Still read, as that tag: \`reference\` adds it, \`note\` removes it`,
-};
-
 // An archive still carries it, derived from the tag, so an older reader imports a reference as one.
 const archiveKind = {
   type: "string",
@@ -133,7 +124,6 @@ const NoteInput = objectOf(domain.NoteInput, {
   title: { type: "string", description: "Defaults to the first line of body" },
   body: { type: "string" },
   tags: { type: "array", items: { type: "string" } },
-  kind: legacyKind,
   parent_id: {
     type: ["string", "null"],
     description:
@@ -799,13 +789,6 @@ const listFilters = [
     schema: { type: "string" },
     description:
       "Full-text search. `author:<who>`, `client:<name>`, `caller:<name>`, `model:<id>` and `#<tag>` narrow it, e.g. `#checklist #launch seo`, `author:agent` or `client:mcp`. `#status:*` is any value of a tag prefix, `#a|#b` either tag, a property's value compared (`#amount<0`, `#pages>=300`, `#due<2026-12-20`, `#amount<brl-100`: `<`, `<=`, `>`, `>=` with a date, a number or money; a number fits money in any currency, money only its own; a date may be `today`, `7d` or `-7d`) a property's magnitude (`#abs(amount)>=100`, `#abs(amount)=20`, `#abs(amount)>=brl100`: `abs()` is the one function, `=` is allowed only with it; dates and text never match) or a range of dates (`#date:this-week`, `this-month`, `last-month`, `this-year`; weeks start on Monday), `in:<page id or title>` the notes under a page at any depth (a title names the latest updated note with it; quote one with spaces), and a leading `-` excludes: `-#log`, `-author:human`, `-client:mcp` (which keeps the notes that name no client). The retired `kind:reference` still reads as `#reference`, and `kind:note` as `-#reference`",
-  },
-  {
-    name: "kind",
-    in: "query",
-    deprecated: true,
-    schema: { type: "string", enum: LEGACY_KINDS },
-    description: `Retired: \`reference\` is \`tag=${REFERENCE_TAG}\`, \`note\` is \`q=-#${REFERENCE_TAG}\``,
   },
   ...queryParams(WRITER_FILTERS),
   {
@@ -3049,7 +3032,7 @@ export const openapi = {
             description: "The archive",
             ...json({ $ref: "#/components/schemas/ExportArchive" }),
           },
-          400: error("invalidKind or invalidParam"),
+          400: error("invalidParam"),
         },
       },
     },

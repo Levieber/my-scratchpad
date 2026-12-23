@@ -11,7 +11,6 @@ const errors: Dictionary["errors"] = {
   unsupportedMediaType: "Tipo de conteúdo não suportado",
   emptyNote: "Informe um corpo ou um título",
   emptyAppend: "Informe o texto a acrescentar",
-  invalidKind: "Tipo desconhecido",
   invalidParam: "Um parâmetro da consulta tem o formato errado",
   unauthorized: "Token ou sessão ausente ou inválido",
   forbidden: "Um navegador conectado só altera dados pelas páginas deste servidor",

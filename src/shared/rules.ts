@@ -3,7 +3,7 @@
 // can load it.
 import { FORMULA_RULES } from "./formula-rules";
 import { MAX_PINS } from "./pins";
-import { LEGACY_KINDS, REFERENCE_TAG } from "./reference";
+import { LEGACY_KINDS } from "./reference";
 import { PASSWORD_MAX, PASSWORD_MIN, USERNAME_MAX, USERNAME_MIN } from "./users";
 
 /** `a, b or c`, with the language's own `or`. */
@@ -104,8 +104,6 @@ const DETAIL_RULES = {
   contentType: (type: string, ...accepted: string[]) =>
     `Unsupported Content-Type "${type}"; send ${oneOf(accepted, "or")}`,
   objectOrNothing: () => "send an object, or nothing",
-  kindRetired: () =>
-    `kind must be one of: ${LEGACY_KINDS.join(", ")} (or none: it is retired; use the tag #${REFERENCE_TAG})`,
   templateOnEdit: () => "template and now apply only when creating a note",
   templateNow: () => "now must be an ISO date and time",
   noEdits: () => "edits must be a non-empty array",

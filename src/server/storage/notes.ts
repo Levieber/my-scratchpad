@@ -8,7 +8,7 @@ import { noteProgress } from "@/shared/checklist";
 import type { Note, NoteInput, Tag } from "@/shared/domain";
 import { newId } from "@/shared/ids";
 import { propertiesIn } from "@/shared/properties";
-import { kindOf, tagsForKind } from "@/shared/reference";
+import { kindOf } from "@/shared/reference";
 import { applyEdits, type Edit } from "@/shared/replace";
 import { ruled } from "@/shared/rules";
 import { normTags } from "@/shared/tags";
@@ -22,10 +22,6 @@ import { WritingFrom } from "./origin";
 import { type makeRevisions, sameContent } from "./revisions";
 import { ALIVE, decodeNote, NOTE_COLUMNS } from "./rows";
 import { nowIso, run } from "./sql";
-
-/** `tags` with what an older client's `kind` asks for (shared/reference.ts); as they are without. */
-const requestedTags = (tags: string[], { kind }: NoteInput) =>
-  kind === undefined ? tags : tagsForKind(tags, kind);
 
 const invalidParent = (rule: "parentSelf" | "parentMissing" | "parentLoop", ...params: string[]) =>
   new InvalidParent({ said: ruled(rule, ...params) });
@@ -83,7 +79,7 @@ export const makeNotes = (
       Effect.gen(function* () {
         const now = yield* nowIso;
         const body = input.body ?? "";
-        const tags = requestedTags(normTags(input.tags), input);
+        const tags = normTags(input.tags);
         const note: Note = {
           id: input.id ?? newId(),
           title: input.title?.trim() || deriveTitle(body),
@@ -141,7 +137,7 @@ export const makeNotes = (
         const fields = {
           title: patch.title !== undefined ? patch.title.trim() || deriveTitle(body) : cur.title,
           body,
-          tags: requestedTags(patch.tags !== undefined ? normTags(patch.tags) : cur.tags, patch),
+          tags: patch.tags !== undefined ? normTags(patch.tags) : cur.tags,
         };
         const parent_id = patch.parent_id !== undefined ? patch.parent_id : cur.parent_id;
         const contentChanged = !sameContent(cur, fields);
