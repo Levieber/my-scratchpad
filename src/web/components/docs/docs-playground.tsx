@@ -4,7 +4,8 @@ import { useMemo } from "react";
 import { AUTHORING_LANG } from "@/shared/authoring-errors";
 import { withOwnBlocks } from "@/shared/components";
 import type { SharedNote } from "@/shared/domain";
-import { PLAYGROUND_LIMITS, type PlaygroundProblem } from "@/shared/playground";
+import { PLAYGROUND_LIMITS } from "@/shared/playground";
+import type { Problem } from "@/shared/problems";
 import { DocsSamples } from "@/web/components/docs/docs-samples";
 import { NoteMarkdown } from "@/web/components/editor/note-markdown";
 import { renderLiveComponent, renderSharedComponent } from "@/web/components/notes/note-components";
@@ -110,14 +111,14 @@ function Written({ draft }: { draft: PlaygroundDraft }) {
   );
 }
 
-function Problems({ problems }: { problems: readonly PlaygroundProblem[] }) {
+function Problems({ problems }: { problems: readonly Problem[] }) {
   if (!problems.length) return null;
   return (
     <section aria-label={says.problems} className="flex flex-col gap-2">
-      {problems.map(({ component, line, reason }) => (
-        <Notice key={`${line} ${reason}`} tone="error">
-          <strong className="font-semibold">{`${component} (${says.line(line)}): `}</strong>
-          <span lang={AUTHORING_LANG}>{reason}</span>
+      {problems.map(({ component, line, message }) => (
+        <Notice key={`${line} ${message}`} tone="error">
+          <strong className="font-semibold">{`${component} (${says.line(line ?? 1)}): `}</strong>
+          <span lang={AUTHORING_LANG}>{message}</span>
         </Notice>
       ))}
     </section>

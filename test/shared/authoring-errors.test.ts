@@ -4,10 +4,10 @@ import { blockError, lineError } from "@/shared/authoring-errors";
 import { parseComponentBlock } from "@/shared/components";
 import { FormulaError, parseTotal } from "@/shared/formula";
 
-const problem = (block: string, code: string) => {
+const reasons = (block: string, code: string) => {
   const parsed = parseComponentBlock(block, undefined, code);
   if (parsed.status !== "error") throw new Error("expected a block that doesn't read");
-  return blockError(parsed.name, parsed.error, 4);
+  return parsed.errors.map(blockError);
 };
 
 describe("a block that doesn't read", () => {
@@ -25,10 +25,7 @@ describe("a block that doesn't read", () => {
       'In TOML, # starts a comment — quote values containing # (for example, query = "#todo").',
     ],
   ])("%s says why: %j", (block, code, reason) => {
-    expect(problem(block, code)).toEqual({
-      heading: `${block} block couldn't be parsed (line 4):`,
-      reason,
-    });
+    expect(reasons(block, code)[0]).toBe(reason);
   });
 });
 

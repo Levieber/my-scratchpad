@@ -119,7 +119,7 @@ export const renderLiveComponent = (canEdit: boolean, noteId: string) => {
     if (block.status === "ok") return renderParsed(block.component, context, false);
     // Only editors see why a block failed to parse; the others see the plain code block.
     if (block.status === "error" && canEdit)
-      return <ComponentErrorCallout name={block.name} error={block.error} />;
+      return <ComponentErrorCallout name={block.name} errors={block.errors} />;
     return null;
   };
 };

@@ -106,7 +106,7 @@ describeE2E("note components", () => {
     await err.waitFor();
     const errText = await err.textContent();
     expect(errText).toContain("pad-stat");
-    expect(errText).toContain("line 2");
+    expect(errText).toContain("Line 2");
     expect(errText).toContain("#");
 
     // Unknown component and newer version render as plain code blocks.
@@ -125,6 +125,47 @@ describeE2E("note components", () => {
     expect(await page.getByRole("combobox", { name: "Search" }).inputValue()).toBe(
       "#launch #status:todo",
     );
+  }, 30_000);
+
+  test("a slip in a block's name or a field is told in Write, though the block still shows", async () => {
+    await app.api.create({
+      title: "Slips",
+      body: [
+        "```pad-totla",
+        'query = "#a"',
+        "```",
+        "",
+        "```pad-stat",
+        'label = "Shown"',
+        'query = "#a"',
+        "colour = 3",
+        "```",
+        "",
+        "```pad-view",
+        "limit = 0",
+        'layout = "bord"',
+        "```",
+      ].join("\n"),
+    });
+    const page = await app.open(1280);
+    await openNote(page, "Slips");
+    await page.locator("[data-slot=pad-stat]").getByText("Shown").waitFor();
+    // One block, all that is wrong with it.
+    const callout = page.locator("[data-slot=pad-component-error]");
+    expect(await callout.getByRole("listitem").count()).toBe(2);
+    await page.getByRole("tab", { name: "Write" }).click();
+    await page.getByRole("button", { name: "5 component errors" }).waitFor();
+    const told = page.locator("[data-slot=pad-component-error]");
+    expect(await told.nth(0).textContent()).toContain('Did you mean "pad-total"?');
+    expect(await told.nth(1).textContent()).toContain('pad-stat has no field "colour"');
+    expect(await told.nth(4).textContent()).toContain('Did you mean "board"?');
+    await told.nth(1).getByRole("button", { name: "Go to line 8" }).click();
+    expect(
+      await page
+        .getByRole("textbox", { name: "Body" })
+        .evaluate((el: HTMLTextAreaElement) => el.value.slice(el.selectionStart, el.selectionEnd)),
+    ).toBe("colour = 3");
+    expect(await violations(page)).toEqual([]);
   }, 30_000);
 
   test("shows multiple component parse errors in Write mode across sizes, collapses, jumps to lines and clears when fixed", async () => {

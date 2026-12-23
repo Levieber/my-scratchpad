@@ -220,7 +220,7 @@ describe("rendering is a trust boundary", () => {
         status: "error",
         name: "pad-stat",
         version: 1,
-        error: expect.objectContaining({ kind: "toml", line: 2, unquotedHash: true }),
+        errors: [expect.objectContaining({ kind: "toml", line: 2, unquotedHash: true })],
       }),
     ]);
     // Returning null for an error falls back to the code block (non-editors).

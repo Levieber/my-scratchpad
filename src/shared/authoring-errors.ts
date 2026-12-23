@@ -3,9 +3,17 @@
 // are too, whole: never half a sentence in each language. The app's own controls write them right.
 import type { ComponentError, ComponentName } from "./components";
 import type { FormulaError } from "./formula";
+import type { Problem, ProblemCode } from "./problems";
 
 /** The language of these texts, for the element that shows one (a screen reader's voice). */
 export const AUTHORING_LANG = "en";
+
+const CANT_READ: ReadonlySet<ProblemCode> = new Set([
+  "blockSyntax",
+  "fieldMissing",
+  "fieldInvalid",
+  "componentNested",
+]);
 
 const describe = (error: Exclude<ComponentError, { kind: "toml" }>): string => {
   const item = "item" in error && error.item ? `Item ${error.item}` : null;
@@ -28,16 +36,31 @@ const describe = (error: Exclude<ComponentError, { kind: "toml" }>): string => {
   }
 };
 
-/** Which block couldn't be read, at which line of the note or the block, and why. */
-export const blockError = (name: ComponentName, error: ComponentError, line?: number) => ({
-  heading: `${name} block couldn't be parsed${line ? ` (line ${line})` : ""}:`,
-  reason:
-    error.kind !== "toml"
-      ? describe(error)
-      : error.unquotedHash
-        ? 'In TOML, # starts a comment — quote values containing # (for example, query = "#todo").'
-        : `Syntax error: ${error.detail}`,
+/** Why a block can't be read. */
+export const blockError = (error: ComponentError) =>
+  error.kind !== "toml"
+    ? describe(error)
+    : error.unquotedHash
+      ? 'In TOML, # starts a comment — quote values containing # (for example, query = "#todo").'
+      : `Syntax error: ${error.detail}`;
+
+/** A block shown as what is wrong with it. The lines are the block's own: the note's are in Write. */
+export const unreadBlock = (name: ComponentName, errors: readonly ComponentError[]) => ({
+  heading: `${name} block couldn't be parsed:`,
+  reasons: errors.map((error) =>
+    error.kind === "toml" && error.line
+      ? `Line ${error.line}: ${blockError(error)}`
+      : blockError(error),
+  ),
 });
+
+/** Which block a problem is in, and where: whether it still shows is the first thing to know. */
+export const problemHeading = (problem: Problem) => {
+  const place = problem.line ? ` (line ${problem.line})` : "";
+  return CANT_READ.has(problem.code)
+    ? `${problem.component} block couldn't be parsed${place}:`
+    : `${problem.component}${place}:`;
+};
 
 /** The first of the typed lines that doesn't read; `at` counts from 0. */
 export const lineError = (at: number, { message, position }: FormulaError) =>

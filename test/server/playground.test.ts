@@ -98,16 +98,16 @@ describe("the playground", () => {
     });
     expect(problems.map((p) => [p.line, p.component])).toEqual([
       [1, "pad-stat"],
-      [4, "pad-total"],
+      [6, "pad-total"],
       [8, "pad-view"],
       [11, "pad-history"],
       [15, "pad-chart"],
-      [19, "pad-view"],
+      [21, "pad-view"],
     ]);
-    expect(problems[0]!.reason).toBe('Missing required field "query".');
-    expect(problems[1]!.reason).toContain("nope");
-    expect(problems[2]!.reason).toContain('"Inbox"');
-    expect(problems[3]!.reason).toContain('"Flat"');
+    expect(problems[0]!.message).toBe('Missing required field "query".');
+    expect(problems[1]!.message).toContain("nope");
+    expect(problems[2]!.message).toContain('"Inbox"');
+    expect(problems[3]!.message).toContain('"Flat"');
     expect(note!.stats).toMatchObject([{ label: "Fine", count: 1 }]);
   });
 

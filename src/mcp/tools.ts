@@ -588,7 +588,7 @@ const Docs = tool(
 
 const Try = tool(
   "scratchpad_try",
-  `Try a component block, a formula or a search on sample notes before writing it in a real one: nothing is stored, and the user's notes are neither read nor changed. Answers what the text's blocks show (\`note\`), which samples the search finds (\`found\`), and why a block shows nothing (\`problems\`, each with its line). At most ${PLAYGROUND_LIMITS.notes} notes, ${PLAYGROUND_LIMITS.components} components and ${PLAYGROUND_LIMITS.characters} characters.`,
+  `Try a component block, a formula or a search on sample notes before writing it in a real one: nothing is stored, and the user's notes are neither read nor changed. Answers what the text's blocks show (\`note\`), which samples the search finds (\`found\`), and everything wrong with the blocks (\`problems\`, each with its line, what is accepted and the nearest name). At most ${PLAYGROUND_LIMITS.notes} notes, ${PLAYGROUND_LIMITS.components} components and ${PLAYGROUND_LIMITS.characters} characters.`,
   {
     body: Schema.optional(
       described(Schema.String, "A note's text, with its component blocks in their fences"),

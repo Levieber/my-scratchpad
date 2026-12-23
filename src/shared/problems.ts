@@ -1,0 +1,41 @@
+// What is wrong with something accepted all the same: a note is saved whatever its text holds, so
+// its mistakes are told beside it, in one shape for every client.
+
+export const PROBLEMS = {
+  blockSyntax: "The block isn't valid TOML",
+  fieldMissing: "A field the block needs isn't there",
+  fieldInvalid: "A field has a value that can't be read",
+  fieldUnknown: "The component has no such field, so it is ignored",
+  fieldIgnored: "A field has a value that reads but isn't used as written",
+  componentUnknown: "No component has this name, so the block shows as code",
+  componentVersion: "The component has no such version, so the block shows as code",
+  componentNested: "The component can't be inside this one",
+  blockFailed: "The block reads, but its search or formula can't be worked out",
+} as const;
+
+export type ProblemCode = keyof typeof PROBLEMS;
+
+export type Problem = {
+  /** For a program to branch on. */
+  readonly code: ProblemCode;
+  /** The whole of it, for a person or an agent to read. */
+  readonly message: string;
+  /** The block's name, as written. */
+  readonly component?: string;
+  /** Where in the text, from 1: the line at fault, or the one its block starts on. */
+  readonly line?: number;
+  /** The field, as a path when it is inside another: `highlight[0].tone`. */
+  readonly field?: string;
+  /** The component's place in its `pad-row`, from 1. */
+  readonly item?: number;
+  /** What would be accepted, when it is a known set. */
+  readonly accepted?: readonly string[];
+  /** The accepted one that is nearest to what was written. */
+  readonly suggestion?: string;
+};
+
+/** `line 3, pad-view: …`, as a terminal shows one. */
+export const problemText = ({ line, component, message }: Problem) =>
+  [[line && `line ${line}`, component].filter(Boolean).join(", "), message]
+    .filter(Boolean)
+    .join(": ");
