@@ -92,4 +92,4 @@ const OPEN_TO_ALL = new Set([
 export const throughGate = <T extends { status: number }>(
   path: string,
   request: () => Promise<T>,
-) => (OPEN_TO_ALL.has(path) ? request() : gate.send(request));
+) => (OPEN_TO_ALL.has(path.split("?")[0]!) ? request() : gate.send(request));

@@ -5,6 +5,7 @@ import type {
   OAuthRedirects,
   UserRedirect,
 } from "@/shared/oauth";
+import type { Onboarding, OnboardingPatch, StarterResult } from "@/shared/onboarding";
 import { LINK_HEADER } from "@/shared/pages";
 import type { Session } from "@/shared/sessions";
 import type { CreatedToken, CreateTokenInput, TokenSummary } from "@/shared/tokens";
@@ -17,6 +18,8 @@ import type {
   SessionUser,
   UserSummary,
 } from "@/shared/users";
+import { params } from "@/web/lib/api-query";
+import { lang } from "@/web/lib/lang";
 
 type Send = <T>(
   method: string,
@@ -31,13 +34,14 @@ export const AS_PERSON = { "x-pad-author": "human", "x-pad-client": "pwa" };
 /** The person's answer to an app, and who its changes are recorded as: them, or a name. */
 export type ConsentAnswer = { decision: "allow" | "deny"; as: "human" | "app"; author: string };
 
-/** Who has access: auth/setup, sessions, users, roles, invites, and OAuth grants/consent. */
+/** Who has access: auth/setup, sessions, users, roles, invites, OAuth grants/consent; an account's first steps. */
 export const accessApi = (req: Send) => ({
   signIn: (username: string, password: string) =>
     req<void>("POST", "/api/session", { username, password }),
   authStatus: () => req<AuthStatus>("GET", "/api/auth/status"),
+  // A new account's starter notes are written in the language its person reads the app in.
   setupOwner: (body: { setup_token: string; username: string; password: string; name?: string }) =>
-    req<SessionUser>("POST", "/api/auth/setup", body),
+    req<SessionUser>("POST", `/api/auth/setup?${params({ lang })}`, body),
   sessionInfo: () => req<{ expires_at: string; user: SessionUser }>("GET", "/api/session"),
   sessions: () => req<Session[]>("GET", "/api/sessions"),
   revokeSession: (id: string) => req<void>("DELETE", `/api/sessions/${id}`),
@@ -52,7 +56,12 @@ export const accessApi = (req: Send) => ({
   previewInvite: (token: string) =>
     req<InvitePreview>("GET", "/api/invites/preview", undefined, { [LINK_HEADER]: token }),
   acceptInvite: (token: string, body: { username: string; password: string; name?: string }) =>
-    req<SessionUser>("POST", "/api/invites/accept", body, { [LINK_HEADER]: token }),
+    req<SessionUser>("POST", `/api/invites/accept?${params({ lang })}`, body, {
+      [LINK_HEADER]: token,
+    }),
+  onboarding: () => req<Onboarding>("GET", "/api/onboarding"),
+  updateOnboarding: (patch: OnboardingPatch) => req<Onboarding>("PATCH", "/api/onboarding", patch),
+  addStarterNotes: () => req<StarterResult>("POST", `/api/onboarding/starter?${params({ lang })}`),
   /** What an app's sign-in request (the page's own query string) asks, as the server checked it. */
   authorization: (query: string) =>
     req<AuthorizationRequest>("GET", `/api/oauth/authorization${query}`),

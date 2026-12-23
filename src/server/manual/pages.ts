@@ -8,6 +8,7 @@ import componentsEn from "./en/components.md" with { type: "text" };
 import connectEn from "./en/connect-an-agent.md" with { type: "text" };
 import financesEn from "./en/finances.md" with { type: "text" };
 import formulasEn from "./en/formulas.md" with { type: "text" };
+import gettingStartedEn from "./en/getting-started.md" with { type: "text" };
 import importingEn from "./en/importing.md" with { type: "text" };
 import notesEn from "./en/notes.md" with { type: "text" };
 import padChartEn from "./en/pad-chart.md" with { type: "text" };
@@ -33,6 +34,7 @@ import componentsPt from "./pt-BR/components.md" with { type: "text" };
 import connectPt from "./pt-BR/connect-an-agent.md" with { type: "text" };
 import financesPt from "./pt-BR/finances.md" with { type: "text" };
 import formulasPt from "./pt-BR/formulas.md" with { type: "text" };
+import gettingStartedPt from "./pt-BR/getting-started.md" with { type: "text" };
 import importingPt from "./pt-BR/importing.md" with { type: "text" };
 import notesPt from "./pt-BR/notes.md" with { type: "text" };
 import padChartPt from "./pt-BR/pad-chart.md" with { type: "text" };
@@ -58,6 +60,7 @@ import { renderPage } from "./render";
 
 const SOURCES: Record<DocsGroup, Record<string, Record<Lang, string>>> = {
   features: {
+    "getting-started": { en: gettingStartedEn, "pt-BR": gettingStartedPt },
     notes: { en: notesEn, "pt-BR": notesPt },
     pages: { en: pagesEn, "pt-BR": pagesPt },
     properties: { en: propertiesEn, "pt-BR": propertiesPt },

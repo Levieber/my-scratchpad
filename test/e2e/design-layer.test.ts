@@ -88,8 +88,8 @@ describeE2E("design layer DOM contract", () => {
         focused: true,
         // Shared and Trash are their own pages, /shared and /trash.
         // Account, devices, apps, tokens, data & backups, and user access live under /account.
-        sections: ["Appearance", "Dates", "Language", "About"],
-        labels: ["uppercase", "uppercase", "uppercase", "uppercase"],
+        sections: ["Appearance", "Dates", "Language", "Getting started", "About"],
+        labels: Array(5).fill("uppercase"),
       });
       expect(shape.documentTitle).toStartWith("Settings · ");
       // Header's leading controls line up with the sections' column edge.

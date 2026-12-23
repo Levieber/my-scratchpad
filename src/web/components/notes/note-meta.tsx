@@ -1,5 +1,6 @@
 import { Link2Icon, PinIcon } from "lucide-react";
 
+import { isAgent } from "@/shared/activity";
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { ParentPage } from "@/web/components/notes/parent-page";
 import { usePropertyContext } from "@/web/components/notes/property-context";
@@ -94,8 +95,8 @@ export function NoteMeta({
   );
 }
 
-/** Whether an agent wrote the note, rather than a person. */
-export const byAgent = (n: Note) => Boolean(n.author) && n.author !== "human";
+/** Whether an agent wrote the note, rather than a person or the server (a starter note). */
+export const byAgent = (n: Note) => Boolean(n.author) && isAgent(n.author);
 
 /** The agent who wrote a note, as its badge; nothing for a person's. */
 export function AuthorBadge({

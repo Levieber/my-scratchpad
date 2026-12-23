@@ -59,7 +59,7 @@ describeE2E("account and access", () => {
     await memberPage.getByLabel("Password").fill("alice-long-password");
     await memberPage.getByRole("button", { name: "Create account" }).click();
     await memberPage.waitForURL((u) => u.pathname === "/");
-    expect(asked.some((url) => url.endsWith("/api/invites/accept"))).toBe(true);
+    expect(asked.some((url) => new URL(url).pathname === "/api/invites/accept")).toBe(true);
     expect(asked.filter((url) => url.includes(secret))).toEqual([]);
 
     const memberRail = await openRail(memberPage);

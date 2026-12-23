@@ -402,6 +402,39 @@ export const web: typeof en = {
     pinned: "Fixada",
     noteCount: (n) => count(n, "nota", "notas"),
   },
+  start: {
+    title: "Primeiros passos",
+    done: (done, total) => `${done} de ${total} feitos`,
+    guide: "Ler o guia",
+    dismiss: "Dispensar",
+    stepDone: "Feito:",
+    in: "em",
+    steps: {
+      tick: "Marque uma tarefa",
+      edit: "Crie ou edite uma nota",
+      tag: "Adicione uma tag ou uma propriedade",
+      link: "Siga um link",
+      search: "Busque nas suas notas, ou abra uma visualização",
+    },
+    closed: "Lista fechada. Você pode mostrá-la de novo nas Configurações.",
+    reopened: "A lista está de volta no Início.",
+    added: (n) =>
+      n
+        ? count(n, "nota inicial adicionada", "notas iniciais adicionadas")
+        : "Todas as notas iniciais já estão aí.",
+    settings: "Primeiros passos",
+    settingsDescription: "Notas para experimentar o aplicativo, e os primeiros passos a dar.",
+    offline:
+      "Sem conexão: não dá para adicionar as notas iniciais nem mostrar ou esconder a lista.",
+    notes: "Notas iniciais",
+    notesDescription: "Adiciona as que você não tem. As que você manteve ficam como estão.",
+    addNotes: "Adicionar notas iniciais",
+    checklist: "Lista de passos",
+    checklistOpen: "Aparece no Início até todos os passos estarem feitos.",
+    checklistClosed: "Não aparece no Início.",
+    show: "Mostrar no Início",
+    hide: "Esconder do Início",
+  },
   notes: {
     allNotes: "Todas as notas",
     saveView: "Salvar visualização",
