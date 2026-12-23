@@ -1,0 +1,127 @@
+// What the request log may say of who called: the scratchpad's own clients, and which of their
+// commands or tools a request is part of. A closed list, since the log holds no text a person or an
+// agent wrote: whatever isn't on it is logged as `unknown`. test/clients.test.ts holds it to the
+// commands and tools there are.
+
+/** The header naming the `pad` command or MCP tool a request is made for, never its arguments. */
+export const OPERATION_HEADER = "x-pad-operation";
+
+const CLIENTS: ReadonlySet<string> = new Set(["pwa", "pad", "mcp", "raycast"]);
+
+/** Every `pad` command, a subcommand after its group's name. */
+export const PAD_OPERATIONS = [
+  "add",
+  "ls",
+  "show",
+  "links",
+  "append",
+  "replace",
+  "edit",
+  "set",
+  "rm",
+  "trash",
+  "trash restore",
+  "trash purge",
+  "pin",
+  "unpin",
+  "pins",
+  "share",
+  "unshare",
+  "shares",
+  "history",
+  "diff",
+  "revert",
+  "activity",
+  "activity show",
+  "activity review",
+  "activity revert",
+  "export",
+  "import",
+  "backups",
+  "backups run",
+  "tags",
+  "properties",
+  "totals",
+  "components",
+  "form",
+  "views",
+  "views add",
+  "views set",
+  "views copy",
+  "views rm",
+  "views rename",
+  "spaces",
+  "templates",
+  "recurring",
+  "recurring run",
+  "recurring now",
+  "recurring skip",
+  "status",
+  "login",
+  "logout",
+  "token",
+  "token list",
+  "token create",
+  "token revoke",
+  "agent",
+  "agent add",
+  "agent remove",
+  "agent list",
+  "mcp",
+  "serve",
+  "open",
+  "update",
+] as const;
+
+export const MCP_OPERATIONS = [
+  "scratchpad_search",
+  "scratchpad_count",
+  "scratchpad_totals",
+  "scratchpad_get",
+  "scratchpad_links",
+  "scratchpad_create",
+  "scratchpad_append",
+  "scratchpad_update",
+  "scratchpad_replace",
+  "scratchpad_history",
+  "scratchpad_property_history",
+  "scratchpad_revision",
+  "scratchpad_restore_revision",
+  "scratchpad_diff",
+  "scratchpad_activity",
+  "scratchpad_delete",
+  "scratchpad_restore",
+  "scratchpad_trash",
+  "scratchpad_tags",
+  "scratchpad_properties",
+  "scratchpad_components",
+  "scratchpad_submit_form",
+  "scratchpad_spaces",
+  "scratchpad_templates",
+  "scratchpad_recurring",
+  "scratchpad_pins",
+  "scratchpad_pin",
+  "scratchpad_unpin",
+  "scratchpad_views",
+  "scratchpad_save_view",
+  "scratchpad_update_view",
+  "scratchpad_duplicate_view",
+  "scratchpad_delete_view",
+  "scratchpad_restore_view",
+  "scratchpad_share_preview",
+  "scratchpad_share",
+  "scratchpad_unshare",
+  "scratchpad_shares",
+] as const;
+
+const OPERATIONS: ReadonlySet<string> = new Set([...PAD_OPERATIONS, ...MCP_OPERATIONS]);
+
+const known = (names: ReadonlySet<string>, sent: string | undefined) =>
+  sent !== undefined && names.has(sent) ? sent : "unknown";
+
+/** The client a request says it is from, as the log may name it. */
+export const loggedClient = (sent: string | undefined) => known(CLIENTS, sent);
+
+/** The command or tool a request says it is for, as the log may name it; undefined for none. */
+export const loggedOperation = (sent: string | undefined) =>
+  sent === undefined ? undefined : known(OPERATIONS, sent);

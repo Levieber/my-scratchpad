@@ -1,12 +1,16 @@
 // What the server tells whoever runs it: a request id on every request and response, one log line
 // per request carrying it, and JSON logs in production so the platform can index them.
-import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import type * as Exit from "effect/Exit";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
+import * as Tracer from "effect/Tracer";
+
+import { readError } from "@/shared/errors";
+import { loggedClient, loggedOperation, OPERATION_HEADER } from "@/shared/operations";
 
 export const REQUEST_ID_HEADER = "x-request-id";
 
@@ -21,45 +25,53 @@ const clean = (id: string | undefined) => (id && /^[\w.:/=+-]{1,128}$/.test(id) 
 export const requestIdOf = (headers: Record<string, string | undefined>) =>
   INCOMING_ID_HEADERS.map((name) => clean(headers[name])).find(Boolean) ?? crypto.randomUUID();
 
-const pathOf = (url: string) => {
+/** What handling one request tells its log line. */
+type Observed = { route: string; dbMs: number };
+
+/**
+ * A span that adds up what the log line says and is then dropped: Effect names the matched route on
+ * the request's span, which nothing outside the router can see, and times each SQL statement in one.
+ */
+class ObservingSpan extends Tracer.NativeSpan {
+  constructor(
+    options: ConstructorParameters<typeof Tracer.NativeSpan>[0],
+    private readonly observed: Observed,
+  ) {
+    super(options);
+  }
+
+  override attribute(key: string, value: unknown) {
+    if (key === "http.route") this.observed.route = String(value);
+    super.attribute(key, value);
+  }
+
+  override end(endTime: bigint, exit: Exit.Exit<unknown, unknown>) {
+    // A transaction's own span covers its statements, which count by themselves.
+    if (this.kind === "client" && this.attributes.has("db.system.name"))
+      this.observed.dbMs += Number(endTime - this.startTime) / 1e6;
+    super.end(endTime, exit);
+  }
+}
+
+/**
+ * The code and the rule of a refusal, read from its body: every way of refusing (the API's, OAuth's,
+ * the fallbacks') says them there. Neither is ever text from the request, unlike a rule's params.
+ */
+const refusalOf = ({ status, body }: HttpServerResponse.HttpServerResponse) => {
+  if (status < 400 || body._tag !== "Uint8Array") return {};
   try {
-    return new URL(url, "http://localhost").pathname;
+    const { code, rule } = readError(JSON.parse(new TextDecoder().decode(body.body)));
+    return { ...(code !== undefined && { code }), ...(rule !== undefined && { rule }) };
   } catch {
-    return "?";
+    return {};
   }
 };
 
 /**
- * The path a request line shows when the route that answered declares path params as secrets
- * (`redactedParams`, as Effect's own logger and tracer read it). The middleware below wraps the
- * router rather than a route, so it can't see which route matched: the route fills this in.
- */
-class LoggedPath extends Context.Service<LoggedPath, { path: string | undefined }>()(
-  "pad/LoggedPath",
-) {}
-
-/** Run by a route with secret params: its path, those params' values replaced by `REDACTED`. */
-export const redactPath = Effect.gen(function* () {
-  const { route } = yield* HttpRouter.RouteContext;
-  const logged = yield* Effect.serviceOption(LoggedPath);
-  const secret = route.redactedParams ?? [];
-  if (logged._tag === "None" || secret.length === 0) return;
-  const req = yield* HttpServerRequest.HttpServerRequest;
-  const template = route.path.split("/");
-  const sent = pathOf(req.originalUrl).split("/");
-  const isSecret = (part = "") => part.startsWith(":") && secret.includes(part.slice(1));
-  // A path whose segments don't line up with the template (a wildcard) logs the template itself.
-  logged.value.path =
-    sent.length === template.length
-      ? sent.map((part, i) => (isSecret(template[i]) ? "REDACTED" : part)).join("/")
-      : route.path;
-});
-
-/**
  * Wraps every route (the fallbacks too). Logs written while handling the request carry its id; one
- * line per request says what was asked and how it went. Only the path is logged, without the
- * secrets a route names (redactPath): a query string holds what the user searched for, and the
- * Authorization header never leaves the request.
+ * line per request says what was asked, by which client, and how it went. It names the route's
+ * pattern, never the address: that holds note ids and share tokens, and its query string holds what
+ * the user searched for. The Authorization header never leaves the request.
  */
 export const requestLogging = HttpRouter.middleware(
   (handler) =>
@@ -67,23 +79,29 @@ export const requestLogging = HttpRouter.middleware(
       const req = yield* HttpServerRequest.HttpServerRequest;
       const requestId = requestIdOf(req.headers);
       const started = performance.now();
-      const logged: LoggedPath["Service"] = { path: undefined };
+      const observed: Observed = { route: "*", dbMs: 0 };
       const response = yield* handler.pipe(
         Effect.annotateLogs({ requestId }),
-        Effect.provideService(LoggedPath, logged),
+        Effect.withSpan("request", { kind: "server" }),
+        Effect.withTracer(Tracer.make({ span: (options) => new ObservingSpan(options, observed) })),
       );
       const { status } = response;
-      const path = logged.path ?? pathOf(req.originalUrl);
+      const { route } = observed;
+      const operation = loggedOperation(req.headers[OPERATION_HEADER]);
       // A health check runs every few seconds on some platforms: it would drown the rest.
-      if (path !== "/api/health" || status >= 400)
+      if (route !== "/api/health" || status >= 400)
         yield* Effect.annotateLogs(
           status >= 500 ? Effect.logError("request") : Effect.logInfo("request"),
           {
             requestId,
             method: req.method,
-            path,
+            route,
             status,
+            ...refusalOf(response),
+            client: loggedClient(req.headers["x-pad-client"]),
+            ...(operation !== undefined && { operation }),
             durationMs: Math.round(performance.now() - started),
+            dbMs: Math.round(observed.dbMs * 10) / 10,
           },
         );
       return HttpServerResponse.setHeader(response, REQUEST_ID_HEADER, requestId);

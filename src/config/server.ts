@@ -39,6 +39,12 @@ const TimeZone = Schema.String.pipe(
   ),
 );
 
+/** Whether this runs for real; read alone too, to log a failure to read the rest. */
+export const production = Config.map(
+  optional("NODE_ENV"),
+  (env) => Option.getOrNull(env) === "production",
+);
+
 export const ServerConfig = Config.all({
   host: bindHost,
   port,
@@ -68,5 +74,5 @@ export const ServerConfig = Config.all({
     return raw === "1" || raw === "true";
   }),
   backupBucket,
-  production: Config.map(optional("NODE_ENV"), (env) => Option.getOrNull(env) === "production"),
+  production,
 });

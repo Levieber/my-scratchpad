@@ -14,8 +14,8 @@ describeE2E("polling an idle tab", () => {
   const answers = (since: number) => {
     const out: Record<string, number[]> = {};
     for (const { annotations } of app.server.logs.slice(since)) {
-      const { path, status } = annotations as { path?: string; status?: number };
-      if (path && POLLED.includes(path) && status) (out[path] ??= []).push(status);
+      const { route, status } = annotations as { route?: string; status?: number };
+      if (route && POLLED.includes(route) && status) (out[route] ??= []).push(status);
     }
     return out;
   };

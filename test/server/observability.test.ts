@@ -4,7 +4,10 @@ import { type TestServer, testServer } from "@test/support";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { hashOpaqueToken } from "@/server/auth";
 import { requestIdOf } from "@/server/observability";
+import { DEFAULT_OWNER_ID } from "@/server/storage/users";
+import { isRuleName } from "@/shared/rules";
 
 let server: TestServer | undefined;
 
@@ -43,7 +46,7 @@ describe("request ids", () => {
 });
 
 describe("request logs", () => {
-  test("one line per request, with the id, method, path, status and duration", async () => {
+  test("one line per request, with the id, method, route, status and duration", async () => {
     const res = await get("/api/tags", { authorization: "Bearer s3cret", "x-request-id": "r-7" });
     expect(res.status).toBe(200);
     const [line, ...others] = requestLines();
@@ -52,10 +55,13 @@ describe("request logs", () => {
     expect(line?.annotations).toMatchObject({
       requestId: "r-7",
       method: "GET",
-      path: "/api/tags",
+      route: "/api/tags",
       status: 200,
     });
-    expect(typeof line?.annotations["durationMs"]).toBe("number");
+    const { durationMs, dbMs } = line!.annotations as { durationMs: number; dbMs: number };
+    expect(dbMs).toBeGreaterThan(0);
+    // Both are rounded, the total to the millisecond.
+    expect(dbMs).toBeLessThanOrEqual(durationMs + 1);
   });
 
   test("neither the query string nor the token is logged", async () => {
@@ -66,7 +72,7 @@ describe("request logs", () => {
     expect(text).not.toContain("s3cret");
   });
 
-  test("a share link's token is logged as REDACTED, whatever the answer", async () => {
+  test("a share link's token is never logged, whatever the answer", async () => {
     const owner = { authorization: "Bearer s3cret", "content-type": "application/json" };
     server = await testServer({ token: "s3cret" });
     const created = await fetch(new URL("/api/notes", server.url), {
@@ -90,19 +96,99 @@ describe("request logs", () => {
     ).toBe(405);
 
     const lines = requestLines().slice(-3);
-    expect(lines.map((l) => [l.annotations["path"], l.annotations["status"]])).toEqual([
-      ["/api/shared/REDACTED", 200],
-      ["/api/shared/REDACTED", 404],
-      ["/api/shared/REDACTED", 405],
+    expect(lines.map((l) => [l.annotations["route"], l.annotations["status"]])).toEqual([
+      ["/api/shared/:token", 200],
+      ["/api/shared/:token", 404],
+      ["/api/shared/:token", 405],
     ]);
     const text = JSON.stringify(server.logs.slice(before));
     expect(text).not.toContain(share.token);
     expect(text).not.toContain(unknown);
   });
 
-  test("a refused request is logged with its status", async () => {
+  test("a refused request is logged with its status, error code and rule", async () => {
     await get("/api/notes");
-    expect(requestLines()[0]?.annotations).toMatchObject({ status: 401 });
+    await get("/api/notes?tz=my-private-zone", { authorization: "Bearer s3cret" });
+    await get("/api/nope/my-private-page");
+    const [unsigned, invalid, unknown] = requestLines().map((l) => l.annotations);
+    expect(unsigned).toMatchObject({ status: 401, code: "unauthorized" });
+    expect(unsigned).not.toHaveProperty("rule");
+    expect(invalid).toMatchObject({ status: 400, code: "invalidParam" });
+    expect(isRuleName(invalid?.["rule"] as string)).toBe(true);
+    expect(unknown).toMatchObject({ status: 404, code: "notFound", route: "*" });
+  });
+
+  test("an OAuth refusal is logged with the protocol's own code", async () => {
+    server = await testServer({ token: "s3cret" });
+    await fetch(new URL("/oauth/token", server.url), {
+      method: "POST",
+      body: new URLSearchParams({ grant_type: "my-private-grant" }),
+    });
+    expect(requestLines()[0]?.annotations).toMatchObject({
+      route: "/oauth/token",
+      code: "invalid_client",
+    });
+  });
+
+  test("the client and the operation are logged only when known", async () => {
+    const auth = { authorization: "Bearer s3cret" };
+    await get("/api/tags", { ...auth, "x-pad-client": "pad", "x-pad-operation": "ls" });
+    await get("/api/tags", {
+      ...auth,
+      "x-pad-client": "my private client",
+      "x-pad-operation": "ls my private search",
+    });
+    await get("/api/tags", auth);
+    const [known, made, silent] = requestLines().map((l) => l.annotations);
+    expect(known).toMatchObject({ client: "pad", operation: "ls" });
+    expect(made).toMatchObject({ client: "unknown", operation: "unknown" });
+    expect(silent).toMatchObject({ client: "unknown" });
+    expect(silent).not.toHaveProperty("operation");
+  });
+
+  test("nothing of a note, a search, an account or a token reaches the log", async () => {
+    server = await testServer({ token: "s3cret" });
+    const headers = { authorization: "Bearer s3cret", "content-type": "application/json" };
+    const send = (method: string, path: string, body?: unknown) =>
+      fetch(new URL(path, server!.url), {
+        method,
+        headers,
+        ...(body !== undefined && { body: JSON.stringify(body) }),
+      });
+    const secret = "zebra";
+    const made = await send("POST", "/api/notes", {
+      title: `${secret} title`,
+      body: `${secret} body\n\namount: 3`,
+      tags: [`${secret}-tag`],
+    });
+    const { id } = (await made.json()) as { id: string };
+    await send("GET", `/api/notes?q=${secret}&tag=${secret}-tag`);
+    await send("GET", `/api/notes/${id}/properties/${secret}/history`);
+    await send("GET", `/api/notes/${secret}`);
+    await send("GET", `/api/totals?total=${secret}(`);
+    await send("POST", `/api/notes/${id}/replace`, { edits: [{ old: secret, new: "x" }] });
+    await send("PATCH", `/api/notes/${id}`, { parent_id: secret });
+    await send("DELETE", `/api/notes/${id}`);
+
+    expect(requestLines()).toHaveLength(8);
+    const text = JSON.stringify(server.logs);
+    for (const hidden of [secret, id, DEFAULT_OWNER_ID, "s3cret", hashOpaqueToken("s3cret")])
+      expect([hidden, text.includes(hidden)]).toEqual([hidden, false]);
+    // Only these fields: one added later has to be weighed here first.
+    const logged = new Set(requestLines().flatMap((l) => Object.keys(l.annotations)));
+    expect([...logged].toSorted()).toEqual(
+      [
+        "requestId",
+        "method",
+        "route",
+        "status",
+        "code",
+        "rule",
+        "client",
+        "durationMs",
+        "dbMs",
+      ].toSorted(),
+    );
   });
 
   test("a healthy health check stays out of the log", async () => {
@@ -138,6 +224,10 @@ describe("health check", () => {
     expect(failure?.level).toBe("ERROR");
     expect(failure?.annotations).toMatchObject({ requestId: "h-1" });
     expect(JSON.stringify(failure?.message)).toContain("SQLITE_ERROR");
-    expect(requestLines()[0]?.annotations).toMatchObject({ path: "/api/health", status: 503 });
+    expect(requestLines()[0]?.annotations).toMatchObject({
+      route: "/api/health",
+      status: 503,
+      code: "unavailable",
+    });
   });
 });
