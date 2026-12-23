@@ -100,6 +100,47 @@ describe("links made with the secret in the path", () => {
   });
 });
 
+describe("renewing a link", () => {
+  const renew = (id: string) => call("POST", `/api/notes/${id}/share/renew`);
+
+  test("gives the note a new secret and ends the old one, leaving the others' links alone", async () => {
+    const linked = await post("# Linked");
+    const hub = await post(`# Hub\n[[${linked.id}]]`);
+    const made = await share(hub.id, { links: true });
+    const { status, data } = await renew(hub.id);
+    expect([status, (data as Share).path]).toEqual([200, `/s#${(data as Share).token}`]);
+    expect((data as Share).token).not.toBe(made.share.token);
+    expect((await visit(made.share.path)).status).toBe(404);
+    expect((await visit((data as Share).path)).data.title).toBe("Hub");
+    expect((await visit(made.linked[0]!.path)).status).toBe(200);
+
+    // One that came with another's link still ends with it.
+    expect((await renew(linked.id)).data).toMatchObject({ via: hub.id });
+    await call("DELETE", `/api/notes/${hub.id}/share`);
+    expect((await call("GET", "/api/shares")).data).toEqual([]);
+  });
+
+  test("needs a link to renew, and the right to share", async () => {
+    const { id } = await post("# Private");
+    expect([(await renew(id)).status, (await renew(id)).data.error]).toEqual([
+      404,
+      "shareNotFound",
+    ]);
+    expect((await renew("nope-nope")).data.error).toBe("noteNotFound");
+    expect((await call("POST", `/api/notes/${id}/share/renew`, undefined, {})).status).toBe(401);
+  });
+
+  test("is recorded without the secret", async () => {
+    const { id } = await post("# Logged");
+    const { share: made } = await share(id);
+    const { data } = await renew(id);
+    const log = (await call("GET", "/api/activity")).data;
+    expect(log[0]).toMatchObject({ action: "note.share", target: id, detail: { renewed: true } });
+    for (const token of [made.token, (data as Share).token])
+      expect(JSON.stringify(log)).not.toContain(token);
+  });
+});
+
 describe("share links", () => {
   test("one link per note, readable without the token, showing the note as it is now", async () => {
     const note = await post("# Trip plan\nDay 1: museum", ["private"]);

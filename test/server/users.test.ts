@@ -105,6 +105,9 @@ describe("store.forUser isolation", () => {
     expect(await withStore(bob.id, (u) => Effect.flip(u.deleteView(aliceView.id)))).toMatchObject({
       _tag: "ViewNotFound",
     });
+    expect(await withStore(bob.id, (u) => Effect.flip(u.renewShare(aNote.id)))).toMatchObject({
+      _tag: "NoteNotFound",
+    });
     expect(await withStore(bob.id, (u) => Effect.flip(u.unshare(aNote.id)))).toMatchObject({
       _tag: "NoteNotFound",
     });

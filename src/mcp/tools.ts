@@ -449,6 +449,12 @@ const Share = change(
   .annotate(Tool.Idempotent, true)
   .annotate(Tool.OpenWorld, true);
 
+const RenewShare = change(
+  "scratchpad_renew_share",
+  "Give a note's link a new secret: the old link stops working at once, and whoever had it needs the new one. For a link that leaked, or an older one with its secret in the path (`/s/…` rather than `/s#…`), which hosts log. Only do this when the user asks.",
+  { id },
+).annotate(Tool.Title, "Renew share link");
+
 const Unshare = change(
   "scratchpad_unshare",
   "Revoke a note's link, and the links it brought in with `embeds` or `links`. Only do this when the user asks.",
@@ -653,6 +659,7 @@ export const Notes = Toolkit.make(
   RestoreView,
   SharePreview,
   Share,
+  RenewShare,
   Unshare,
   Shares,
 );

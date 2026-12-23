@@ -189,6 +189,7 @@ export const Handlers = Notes.toLayer(
         ),
       scratchpad_share_preview: ({ id, tz }) => client.sharePreview(id, tz),
       scratchpad_share: ({ id, embeds, links, tz }) => client.share(id, { embeds, links, tz }),
+      scratchpad_renew_share: ({ id }) => client.renewShare(id),
       scratchpad_unshare: ({ id }) => Effect.as(client.unshare(id), { unshared: id }),
       scratchpad_shares: () => client.shares(),
     }),

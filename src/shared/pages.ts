@@ -124,6 +124,9 @@ export const LINK_PAGES = [SHARE_PAGE, INVITE_PAGE].flatMap((page) => [page, `${
 export const sharePath = (token: string, { inPath = false } = {}) =>
   `${SHARE_PAGE}${inPath ? "/" : "#"}${token}`;
 
+/** Whether a link's path or URL has its secret where hosts log it; renewing it moves it. */
+export const hasLoggedSecret = (link: string) => !link.includes("#");
+
 /**
  * The token a share page's address carries, as written; null for any other address. Not checked
  * here: a link cut short or mistyped is still a share page, which the server answers with "nothing

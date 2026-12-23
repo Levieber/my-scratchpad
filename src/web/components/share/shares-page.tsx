@@ -1,10 +1,12 @@
-import { CopyIcon, ExternalLinkIcon, WifiOffIcon } from "lucide-react";
+import { CopyIcon, ExternalLinkIcon, RefreshCwIcon, WifiOffIcon } from "lucide-react";
 import { useState } from "react";
 
+import { hasLoggedSecret } from "@/shared/pages";
 import { Button, LinkButton } from "@/web/components/shell/button";
 import { ConfirmDialog } from "@/web/components/shell/confirm-dialog";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { Loading } from "@/web/components/shell/loading";
+import { MetaBadge } from "@/web/components/shell/meta-badge";
 import { Notice } from "@/web/components/shell/notice";
 import { Page, PageHeader, PageSection } from "@/web/components/shell/page";
 import { QuietLinkButton } from "@/web/components/shell/quiet";
@@ -25,11 +27,14 @@ export function SharesPage() {
   const parents = useShareParents(shares);
   const online = useOnline();
   const reload = useRefresh(keys.shares);
-  const { unshare, busy, revoking: revokingId } = useShareActions();
+  const { unshare, renew, busy, revoking: revokingId, renewing: renewingId } = useShareActions();
+  const [renewing, setRenewing] = useState<Share | null>(null);
   const [revoking, setRevoking] = useState<Share | null>(null);
   const [named, setNamed] = useState<Share | null>(null);
-  if (revoking && revoking !== named) setNamed(revoking);
+  const asked = revoking ?? renewing;
+  if (asked && asked !== named) setNamed(asked);
 
+  const older = shares.some((s) => hasLoggedSecret(s.path));
   const titles = new Map(shares.map((s) => [s.note_id, s.title || t.common.untitled]));
   const namedTitle = named ? named.title || t.common.untitled : "";
   const dependents = named ? shares.filter((s) => s.via === named.note_id).length : 0;
@@ -56,6 +61,7 @@ export function SharesPage() {
             {t.share.offline}
           </Notice>
         )}
+        {older && <Notice tone="warning">{t.share.olderExplained}</Notice>}
         {!loaded ? (
           <Loading shape="rows" />
         ) : shares.length === 0 ? (
@@ -100,6 +106,9 @@ export function SharesPage() {
                       <span>{t.share.sharedAgo(ago(s.created_at))}</span>
                       <span aria-hidden>·</span>
                       <span>{s.via ? t.share.with(titles.get(s.via)) : t.share.publicLink}</span>
+                      {hasLoggedSecret(s.path) && (
+                        <MetaBadge variant="muted">{t.share.older}</MetaBadge>
+                      )}
                     </span>
                   </span>
                   <span className="flex max-w-full flex-wrap items-center gap-1.5">
@@ -123,6 +132,19 @@ export function SharesPage() {
                       <CopyIcon />
                       {t.share.copyLink}
                     </Button>
+                    {hasLoggedSecret(s.path) && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        aria-label={t.share.renewOf(title)}
+                        disabled={!online || (busy && renewingId !== s.note_id)}
+                        pending={renewingId === s.note_id}
+                        onClick={() => setRenewing(s)}
+                      >
+                        <RefreshCwIcon />
+                        {t.share.renew}
+                      </Button>
+                    )}
                     <Button
                       variant="outline"
                       size="sm"
@@ -155,6 +177,16 @@ export function SharesPage() {
         destructive
         onConfirm={() => {
           if (revoking) void unshare(revoking.note_id, namedTitle);
+        }}
+      />
+      <ConfirmDialog
+        open={renewing !== null}
+        onOpenChange={(open) => !open && setRenewing(null)}
+        title={t.share.renewTitle(namedTitle)}
+        description={t.share.renewDescription}
+        confirmLabel={t.share.renew}
+        onConfirm={() => {
+          if (renewing) renew(renewing.note_id, namedTitle);
         }}
       />
     </Page>

@@ -378,6 +378,16 @@ describe("reverting", () => {
     expect(await shared()).toEqual([]);
   });
 
+  test("a renewed link stays: the one before it can't come back", async () => {
+    const [hub, linked] = [await create("hub"), await create("linked")];
+    await store((s) => s.share(hub.id, [linked.id], "human"));
+    const { token } = await store((s) => s.renewShare(hub.id, AGENT));
+    expect((await revert(...(await byAgent()))).needs_hand).toEqual([]);
+    const left = await store((s) => s.shares);
+    expect(left.map((s) => s.note_id).toSorted()).toEqual([hub.id, linked.id].toSorted());
+    expect(left.find((s) => s.note_id === hub.id)?.token).toBe(token);
+  });
+
   test("a share the person made or added to since stays", async () => {
     const [hub, linked] = [await create("hub"), await create("linked")];
     await store((s) => s.share(hub.id, [], AGENT));

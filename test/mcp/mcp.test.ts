@@ -85,6 +85,7 @@ describe("MCP server", () => {
         "scratchpad_pins",
         "scratchpad_properties",
         "scratchpad_property_history",
+        "scratchpad_renew_share",
         "scratchpad_replace",
         "scratchpad_restore",
         "scratchpad_restore_revision",
@@ -392,6 +393,9 @@ describe("MCP server", () => {
     expect(shared.data.share.url).toBe(`${server.url.origin}${shared.data.share.path}`);
     const list = await call("scratchpad_shares", {});
     expect(list.data.map((s: { note_id: string }) => s.note_id)).toContain(note.data.id);
+    const renewed = await call("scratchpad_renew_share", { id: note.data.id });
+    expect(renewed.data.note_id).toBe(note.data.id);
+    expect(renewed.data.token).not.toBe(shared.data.share.token);
     expect((await call("scratchpad_unshare", { id: note.data.id })).data).toEqual({
       unshared: note.data.id,
     });

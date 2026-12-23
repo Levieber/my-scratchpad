@@ -19,6 +19,7 @@ export const activity: typeof en = {
     "view.purge": ["Excluiu a visualização", "permanentemente"],
   },
   moved: "Moveu",
+  renewed: "Renovou o link de",
   untitled: "Sem título",
   aNote: "uma nota",
   nameGone: "(o nome se perdeu)",

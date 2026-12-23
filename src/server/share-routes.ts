@@ -92,6 +92,15 @@ export const shareRoutes = (
       },
     ),
 
+    // A new secret for the link it has. Not safe to retry blindly: each call ends the link before.
+    resource("/api/notes/:id/share/renew", "shares:write:self", {
+      POST: Effect.gen(function* () {
+        const store = yield* UserStore;
+        const row = yield* store.renewShare(yield* routeId, authorOf(yield* request));
+        return json(shareOf(row, yield* origin));
+      }),
+    }),
+
     resource("/api/shares", "shares:read:self", {
       GET: polledUser((store) =>
         Effect.gen(function* () {
