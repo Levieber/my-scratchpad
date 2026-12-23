@@ -50,6 +50,8 @@ Notes, revisions, and activity record `author`, `client` (`pwa`, `pad`, `mcp`, o
 | OAuth access token    | approved author         | grant's single client, or `X-Pad-Client` if several/`null` | grant's caller          |
 | Personal access token | bound or `X-Pad-Author` | bound or `X-Pad-Client` (`null` without)                   | bound or `X-Pad-Caller` |
 
+`X-Pad-Operation` names the `pad` command or MCP tool a request is for, only for the request log ([deployment.md](deployment.md#logs--builds)): it is recorded on no note.
+
 Headers normalize like author names (lowercase, non-alnum → `-`, max 40). **`model`** comes from `X-Pad-Model` on bearer requests (ignored on cookies; lowercase with `.`, `/`, `:`, max 80; never vouched for by sign-in). Filter via `client=`, `caller=`, `model=` (or `client:mcp`, `-client:mcp`). Revisions/sessions fold only when all four match. `author:claude` also matches `claude-code` and `claude-ai` (`authorNames`, `src/shared/author.ts`).
 
 ## Signing apps in with OAuth

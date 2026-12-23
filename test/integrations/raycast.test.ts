@@ -140,6 +140,7 @@ describe("signing in", () => {
     const note = await api.createNote({ title: "From Raycast", body: "hi" });
     expect([note.author, note.client, note.caller]).toEqual(["human", "raycast", null]);
     expect(storage.counts.signIns).toBe(1);
+    expect(server.logs.at(-1)?.annotations).toMatchObject({ client: "raycast" });
 
     await api.listNotes("");
     expect(storage.counts.signIns).toBe(1);

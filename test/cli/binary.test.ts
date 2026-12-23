@@ -82,6 +82,25 @@ const setNote = async (id: string, flags: string[], stdin = "") => {
   return JSON.parse(r.out) as Note;
 };
 
+test("its requests name the command, never its arguments, and a refusal shows the request's id", async () => {
+  const since = server.logs.length;
+  await run(["list", "zebra"]);
+  const refused = await run(["show", "zebra"]);
+  const asJson = await run(["show", "zebra", "--json"]);
+  const lines = server.logs.slice(since).map((l) => l.annotations);
+  expect(lines.map((l) => [l["client"], l["operation"]])).toEqual([
+    ["pad", "ls"],
+    ["pad", "show"],
+    ["pad", "show"],
+  ]);
+  expect(refused.err).toBe(`pad: Note not found (request ${String(lines[1]!["requestId"])})`);
+  expect(JSON.parse(asJson.err)).toEqual({
+    error: "Note not found",
+    request_id: lines[2]!["requestId"],
+  });
+  expect(JSON.stringify(server.logs.slice(since))).not.toContain("zebra");
+});
+
 describe("compiled pad", () => {
   test("runs commands against the API", async () => {
     expect((await run(["--version"])).out).toBe(`pad v${VERSION}`);
@@ -992,7 +1011,9 @@ describe("compiled pad: backups", () => {
     expect([r.code, r.out, r.err]).toEqual([
       1,
       "",
-      "pad: The backup bucket can't be reached right now",
+      expect.stringMatching(
+        /^pad: The backup bucket can't be reached right now \(request [\w-]+\)$/,
+      ),
     ]);
   });
 });

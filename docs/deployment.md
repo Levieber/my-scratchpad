@@ -55,7 +55,7 @@ In production (`NODE_ENV=production`), logs are one JSON line per event sharing 
 | `operation`  | the `pad` command or MCP tool the request is for, when it says (`X-Pad-Operation`)        |
 | `durationMs` | the whole request; `dbMs` is the part spent in the database                               |
 
-Accounts, notes, searches and tokens are never in it (`test/server/observability.test.ts`). Find a request by its id, which its response carries as `x-request-id`:
+Accounts, notes, searches and tokens are never in it (`test/server/observability.test.ts`). Find a request by its id, which its response carries as `x-request-id` and `pad` and MCP show with an error (`Note not found (request <id>)`):
 
 ```sh
 railway logs --json | jq -c 'select(.annotations.requestId == "<id>")'
@@ -64,7 +64,7 @@ railway logs --json | jq -c 'select(.level == "ERROR")'
 
 Every line has `message`, `level`, `timestamp` and `annotations`, from the start (`server failed` when it can't) to `server stopped`:
 
-- **By message:** `request` is the only one with the fields in the table. Background jobs (`backup taken`, `recurring notes made`, `trash emptied`), sign-ins (`oauth …`) and errors (`unhandled`, `database unavailable`) each have their own `annotations`, and lines written while handling a request also have its `requestId`.
+- **By message:** `request` is the only one with the fields in the table. `tool` is one call of a tool on the remote MCP server: `tool`, `ok`, the error's `code` and `durationMs`, under the `requestId` that the requests it made to the API share. A local MCP server logs nothing: its calls show only as those requests. Background jobs (`backup taken`, `recurring notes made`, `trash emptied`), sign-ins (`oauth …`) and errors (`unhandled`, `database unavailable`) each have their own `annotations`, and lines written while handling a request also have its `requestId`.
 - **More than a request's line says:** the trash and recurring jobs name the account's id, a skipped recurring note names its id and its `into:` value, `oauth …` lines name the app and its redirect addresses, and the first start prints the setup token once unless `PAD_SETUP_TOKEN` is set.
 - **Plain text, which the server can't format:** a crash of Bun itself, and what the build in `scripts/start.sh` prints when it fails. In development, every line is.
 

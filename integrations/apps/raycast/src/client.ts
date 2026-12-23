@@ -93,6 +93,7 @@ export function connect(url: string, auth: Auth) {
     headers.set("accept", "application/json");
     if (init.body) headers.set("content-type", "application/json");
     headers.set("authorization", `Bearer ${held.access_token}`);
+    headers.set("x-pad-client", "raycast");
     try {
       return await fetch(`${url}${path}`, { ...init, headers });
     } catch (cause) {

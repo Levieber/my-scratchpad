@@ -10,6 +10,7 @@ import { sameTitle } from "@/shared/links";
 import { revisionContent } from "@/shared/revisions";
 import { TRASH_DAYS } from "@/shared/trash";
 
+import { reporting } from "./calls";
 import { Notes } from "./tools";
 
 // Links an agent writes name their notes by id, so a rename leaves them pointing at them.
@@ -191,5 +192,5 @@ export const Handlers = Notes.toLayer(
       scratchpad_unshare: ({ id }) => Effect.as(client.unshare(id), { unshared: id }),
       scratchpad_shares: () => client.shares(),
     }),
-  ),
+  ).pipe(Effect.map(reporting)),
 );

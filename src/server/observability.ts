@@ -2,6 +2,7 @@
 // per request carrying it, and JSON logs in production so the platform can index them.
 import * as Effect from "effect/Effect";
 import type * as Exit from "effect/Exit";
+import * as Headers from "effect/http/Headers";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
@@ -10,9 +11,12 @@ import * as Logger from "effect/Logger";
 import * as Tracer from "effect/Tracer";
 
 import { readError } from "@/shared/errors";
-import { loggedClient, loggedOperation, OPERATION_HEADER } from "@/shared/operations";
-
-export const REQUEST_ID_HEADER = "x-request-id";
+import {
+  loggedClient,
+  loggedOperation,
+  OPERATION_HEADER,
+  REQUEST_ID_HEADER,
+} from "@/shared/operations";
 
 // The platform's id first, so a line in its access log leads to ours (and to any error logged while
 // handling the request); `x-request-id` lets a caller pick one; a request with neither gets its own.
@@ -81,6 +85,11 @@ export const requestLogging = HttpRouter.middleware(
       const started = performance.now();
       const observed: Observed = { route: "*", dbMs: 0 };
       const response = yield* handler.pipe(
+        // Whoever handles it may ask the API for more, under the same id (the MCP tools do).
+        Effect.provideService(
+          HttpServerRequest.HttpServerRequest,
+          req.modify({ headers: Headers.set(req.headers, REQUEST_ID_HEADER, requestId) }),
+        ),
         Effect.annotateLogs({ requestId }),
         Effect.withSpan("request", { kind: "server" }),
         Effect.withTracer(Tracer.make({ span: (options) => new ObservingSpan(options, observed) })),

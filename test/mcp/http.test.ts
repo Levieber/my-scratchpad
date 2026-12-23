@@ -355,3 +355,42 @@ describe("multi-user isolation", () => {
     }
   });
 });
+
+describe("the log of tool calls", () => {
+  const linesOf = (message: string, since: number) =>
+    api.logs.slice(since).flatMap((l) => (l.message === message ? [l.annotations] : []));
+
+  test("one line per call says how it went, under the id its API requests share", async () => {
+    const mcp = await connectWith(await connectorToken("Logged"));
+    const since = api.logs.length;
+    const call = (name: string, args: Record<string, unknown>) =>
+      mcp.callTool({ name, arguments: args }) as Promise<{ content: { text: string }[] }>;
+    await call("scratchpad_create", { body: "zebra body", tags: ["zebra"] });
+    const missing = await call("scratchpad_get", { id: "zebra" });
+    await call("scratchpad_get", { zebra: "zebra" });
+    await call("scratchpad_delete_view", { name: "zebra" });
+
+    const calls = linesOf("tool", since);
+    expect(calls.map(({ tool, ok, code }) => [tool, ok, code])).toEqual([
+      ["scratchpad_create", true, undefined],
+      ["scratchpad_get", false, "noteNotFound"],
+      ["scratchpad_get", false, "invalidArguments"],
+      ["scratchpad_delete_view", false, "viewNotFound"],
+    ]);
+    const requests = linesOf("request", since);
+    const under = (id: unknown) =>
+      requests
+        .filter((r) => r["requestId"] === id)
+        .map((r) => [r["route"], r["client"], r["operation"]]);
+    expect(under(calls[1]!["requestId"])).toEqual([
+      ["/api/oauth/grant", "mcp", undefined],
+      ["/api/notes/:id", "mcp", "scratchpad_get"],
+      ["/mcp", "unknown", undefined],
+    ]);
+    expect(missing.content[0]!.text).toBe(
+      `Note not found (request ${String(calls[1]!["requestId"])})`,
+    );
+    expect(JSON.stringify(api.logs.slice(since))).not.toContain("zebra");
+    await mcp.close();
+  });
+});

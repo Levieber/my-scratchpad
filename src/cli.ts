@@ -11,6 +11,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
 import { commands } from "@/cli/commands/all";
+import { operationOf } from "@/cli/operation";
 import { Author, Model, pad } from "@/cli/root";
 import { updateCheck, RELEASES_API } from "@/cli/update";
 import { Client } from "@/client/client";
@@ -46,7 +47,8 @@ const signedIn = (given: { agent: Option.Option<string>; model: Option.Option<st
     const author = yield* Author;
     const usual = yield* Model;
     const model = Option.getOrUndefined(Option.orElse(given.model, () => usual));
-    return Client.layer("pad", { author, model }, config);
+    const operation = operationOf(process.argv.slice(2), commands);
+    return Client.layer("pad", { author, model, operation }, config);
   });
   return Layer.merge(Layer.unwrap(client), config);
 };

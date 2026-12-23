@@ -47,6 +47,14 @@ const callWith = async (client: McpClient, name: string, args: Record<string, un
 const call = (name: string, args: Record<string, unknown>) => callWith(mcp, name, args);
 
 describe("MCP server", () => {
+  test("names the tool on its requests, and tells the server nothing else of the call", async () => {
+    const since = server.logs.length;
+    await call("scratchpad_tags", {});
+    expect(server.logs.slice(since).map((l) => [l.message, l.annotations["operation"]])).toEqual([
+      ["request", "scratchpad_tags"],
+    ]);
+  });
+
   test("tells the agent what the scratchpad is for", () => {
     expect(mcp.getInstructions()).toContain(server.url.origin);
     expect(mcp.getInstructions()).toContain("your client's own name");
@@ -597,7 +605,10 @@ describe("MCP server", () => {
     ]);
 
     const missing = await call("scratchpad_links", { id: "no-such-note" });
-    expect([missing.isError, missing.text]).toEqual([true, "Note not found"]);
+    expect([missing.isError, missing.text]).toEqual([
+      true,
+      expect.stringMatching(/^Note not found \(request [\w-]+\)$/),
+    ]);
   });
 
   test("scratchpad_update with update_links rewrites links after a title change", async () => {
@@ -641,7 +652,10 @@ describe("MCP server", () => {
 
   test("an API error comes back as a tool error with its message", async () => {
     const missing = await call("scratchpad_get", { id: "no-such-note" });
-    expect([missing.isError, missing.text]).toEqual([true, "Note not found"]);
+    expect([missing.isError, missing.text]).toEqual([
+      true,
+      expect.stringMatching(/^Note not found \(request [\w-]+\)$/),
+    ]);
   });
 
   test("invalid arguments are refused before reaching the API", async () => {
