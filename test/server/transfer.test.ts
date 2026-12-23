@@ -68,7 +68,7 @@ async function seed(call: Awaited<ReturnType<typeof boot>>["call"]) {
     await call(
       "POST",
       "/api/notes",
-      { id: "seed-note-0002", title: "Rules", body: "Small steps.", kind: "reference" },
+      { id: "seed-note-0002", title: "Rules", body: "Small steps.", tags: ["reference"] },
       { "x-pad-author": "claude-code" },
     )
   ).data as Note;
@@ -140,7 +140,6 @@ describe("GET /api/export", () => {
     expect(data.notes.map((n: Note) => n.id)).toEqual([a.id]);
     expect(data.views).toEqual([]);
     expect(data.pins.map((p: { note_id: string }) => p.note_id)).toEqual([a.id]);
-    expect((await call("GET", "/api/export?kind=diary")).data.error).toBe("invalidKind");
   });
 
   test("reads past one page of notes", async () => {
@@ -694,7 +693,7 @@ describe("the contract", () => {
     expect(Object.keys(spec.paths["/api/export"])).toEqual(["get"]);
     expect(Object.keys(spec.paths["/api/import"]).toSorted()).toEqual(["get", "post"]);
     expect(spec.paths["/api/export"].get.parameters.map((p: { name: string }) => p.name)).toEqual(
-      expect.arrayContaining(["q", "kind", "author", "tag", "history"]),
+      expect.arrayContaining(["q", "author", "tag", "history"]),
     );
     expect(spec.components.schemas.ExportArchive.properties.version.const).toBe(ARCHIVE_VERSION);
     expect(spec.components.schemas.ImportResult).toBeDefined();

@@ -65,8 +65,6 @@ export const NoteInput = Schema.Struct({
   title: Schema.optionalKey(Schema.String),
   body: Schema.optionalKey(Schema.String),
   tags: Schema.optionalKey(Tags),
-  /** Retired: `reference` adds the `reference` tag, `note` removes it (shared/reference.ts). */
-  kind: Schema.optionalKey(LegacyKind),
   /** The page to put it under; null moves it to the top. Not itself, nor a page under it. */
   parent_id: Schema.optionalKey(Schema.NullOr(NoteId)),
 });
