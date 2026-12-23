@@ -677,6 +677,10 @@ export const web = {
     app: "In the app",
     advanced: "By hand",
     all: "All pages",
+    written: "As written",
+    shown: "What it shows",
+    copied: "Example copied",
+    copyFailed: "Couldn't copy: select the example and copy it",
     api: "API reference",
     apiSummary: "Every endpoint, for scripts and apps of your own (OpenAPI).",
     groups: {

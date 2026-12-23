@@ -1,7 +1,34 @@
+import type { ReactNode } from "react";
+
+import type { ComponentPreview } from "@/shared/components";
 import type { DocsPage } from "@/shared/docs";
+import { DocsExample } from "@/web/components/docs/docs-example";
 import { NoteMarkdown } from "@/web/components/editor/note-markdown";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/web/components/shell/tabs";
+import { useComponentPreviews } from "@/web/hooks/docs.hook";
 import { t } from "@/web/lib/lang";
+
+/** A page's text, with each example a component has previews for shown live beside its source. */
+function DocsText({ body, previews }: { body: string; previews: readonly ComponentPreview[] }) {
+  const parts: ReactNode[] = [];
+  let rest = body;
+  for (const preview of previews) {
+    const source = `\`\`\`\`markdown\n${preview.block}\n\`\`\`\``;
+    const at = rest.indexOf(source);
+    if (at === -1) continue;
+    parts.push(
+      <NoteMarkdown key={`text-${parts.length}`} body={rest.slice(0, at)} />,
+      <DocsExample key={preview.block} preview={preview} />,
+    );
+    rest = rest.slice(at + source.length);
+  }
+  return (
+    <>
+      {parts}
+      <NoteMarkdown body={rest} />
+    </>
+  );
+}
 
 const PROSE = "text-base/relaxed wrap-anywhere";
 
@@ -11,12 +38,16 @@ const PROSE = "text-base/relaxed wrap-anywhere";
  */
 export function DocsArticle({ page }: { page: DocsPage }) {
   const { app, advanced, controls, summary } = page;
+  // Its source is there at once; the preview joins it when read.
+  const previews = useComponentPreviews(page.name, page.group === "components") ?? [];
   return (
     <article className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5 max-wide:p-4">
-      <p className="wrap-anywhere text-muted-foreground">{summary}</p>
+      <div className="wrap-anywhere text-muted-foreground">
+        <NoteMarkdown body={summary} />
+      </div>
       {!advanced || !controls ? (
         <div className={PROSE}>
-          <NoteMarkdown body={[app, advanced].filter(Boolean).join("\n\n")} />
+          <DocsText body={[app, advanced].filter(Boolean).join("\n\n")} previews={previews} />
         </div>
       ) : (
         <Tabs defaultValue="app">
@@ -28,7 +59,7 @@ export function DocsArticle({ page }: { page: DocsPage }) {
             <NoteMarkdown body={app} />
           </TabsContent>
           <TabsContent value="advanced" className={PROSE}>
-            <NoteMarkdown body={advanced} />
+            <DocsText body={advanced} previews={previews} />
           </TabsContent>
         </Tabs>
       )}

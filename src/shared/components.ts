@@ -1,3 +1,4 @@
+import { CHART_KINDS, type ChartKind } from "./chart";
 // The shared component registry: every component a note body can embed, its supported versions,
 // TOML schema, canonical examples, and parser. The PWA, shared pages, `GET /api/components`,
 // `GET /llms.txt`, `pad components`, and MCP all read this registry so adding a component is one
@@ -5,7 +6,7 @@
 //
 // Components are pure data the app renders: no scripts, HTML, custom styles or external addresses.
 // Blocks use TOML (`pad-view` v1 keeps its legacy `key: value` format for existing notes).
-import { CHART_KINDS, type ChartKind } from "./chart";
+import type { SharedNote } from "./domain";
 import { type Embed, EMBED_LIMITS, embedVersion, readEmbed } from "./embeds";
 import {
   CHOICE_VALUE,
@@ -180,9 +181,15 @@ export type ComponentExample = {
   readonly title: string;
   /** Complete fenced markdown block ready to paste into a note. */
   readonly block: string;
-  /** Optional sample notes illustrating what the component queries against. */
+  /**
+   * Optional sample notes illustrating what the component queries against. A title that comes again
+   * is the same note, changed later.
+   */
   readonly sample_data?: readonly { readonly title: string; readonly tags: readonly string[] }[];
 };
+
+/** An example with what it shows: its sample notes' page, or null for one that reads no notes. */
+export type ComponentPreview = { readonly block: string; readonly note: SharedNote | null };
 
 export type ComponentDoc = {
   readonly name: ComponentName;
@@ -1252,8 +1259,8 @@ const padProgressEntry: RegistryEntry<"pad-progress"> = {
         "```",
       ].join("\n"),
       sample_data: [
-        { title: "December deposit", tags: ["savings", "amount:brl-1200"] },
-        { title: "January deposit", tags: ["savings", "amount:brl-800"] },
+        { title: "December deposit", tags: ["savings", "amount:brl1200"] },
+        { title: "January deposit", tags: ["savings", "amount:brl800"] },
       ],
     },
   ],
@@ -1358,7 +1365,10 @@ const padHistoryEntry: RegistryEntry<"pad-history"> = {
         'label = "Rent"',
         "```",
       ].join("\n"),
-      sample_data: [{ title: "Flat", tags: ["rent:brl2000", "effective:2026-03-01"] }],
+      sample_data: [
+        { title: "Flat", tags: ["rent:brl1800", "effective:2025-03-01"] },
+        { title: "Flat", tags: ["rent:brl2000", "effective:2026-03-01"] },
+      ],
     },
   ],
   parse: (code) => {
@@ -1453,10 +1463,26 @@ const padChartEntry: RegistryEntry<"pad-chart"> = {
       title: "Spending by category",
       block:
         '```pad-chart\nquery = "#spent #date:this-month"\ntotal = "Spent = sum(amount)"\ngroup = "category:"\nlabel = "This month by category"\n```',
+      sample_data: [
+        {
+          title: "Groceries",
+          tags: ["spent", "category:food", "date:2026-12-03", "amount:brl120"],
+        },
+        {
+          title: "Bus pass",
+          tags: ["spent", "category:transport", "date:2026-12-04", "amount:brl80"],
+        },
+        { title: "Cinema", tags: ["spent", "category:fun", "date:2026-12-05", "amount:brl45"] },
+      ],
     },
     {
       title: "A rent over time",
       block: '```pad-chart\nproperty = "rent"\nfrom = "Flat"\n```',
+      sample_data: [
+        { title: "Flat", tags: ["rent:brl1700"] },
+        { title: "Flat", tags: ["rent:brl1800"] },
+        { title: "Flat", tags: ["rent:brl2000"] },
+      ],
     },
   ],
   parse: (code) => {

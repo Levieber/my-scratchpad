@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import { docsPages } from "@/server/manual/pages";
+import { COMPONENT_DOCS, type ComponentPreview } from "@/shared/components";
 import type { Note } from "@/shared/domain";
 import { DEFAULT_GROUP_BY, LAYOUT_KEYS } from "@/shared/layouts";
 import { DIALECT, DIALECT_VERSION } from "@/shared/markdown";
@@ -1230,6 +1231,35 @@ describe("notes API", () => {
     }
     const none = await call("GET", "/api/components/pad-nothing");
     expect([none.status, none.data.error]).toEqual([404, "componentNotFound"]);
+  });
+
+  test("GET /api/components/{name}/previews shows every example with something in it, and none of the account's notes", async () => {
+    await call("POST", "/api/notes", { title: "Mine", tags: ["launch", "status:todo"] });
+    const previews = async (name: string) =>
+      (await call("GET", `/api/components/${name}/previews`)).data as ComponentPreview[];
+    for (const { name, examples } of COMPONENT_DOCS) {
+      const shown = await previews(name);
+      expect(shown.map((p) => p.block)).toEqual(examples.map((e) => e.block));
+      for (const [i, { note }] of shown.entries()) {
+        // Only a form and an input read no notes.
+        expect([name, note === null]).toEqual([name, !examples[i]!.sample_data]);
+        if (!note) continue;
+        expect(JSON.stringify(note)).not.toContain("Mine");
+        const empty = [
+          ...note.embeds.filter((e) => !e.notes.length),
+          ...note.stats.filter((s) => !s.count),
+          ...[...(note.totals ?? []), ...(note.progress ?? [])].filter(
+            ({ answer }) => !answer?.groups.length && !answer?.totals.some((total) => total.value),
+          ),
+          ...(note.histories ?? []).filter((h) => (h.rows?.length ?? 0) < 2),
+          ...(note.charts ?? []).filter((c) => ((c.rows ?? c.answer?.groups)?.length ?? 0) < 2),
+        ];
+        expect([name, i, empty]).toEqual([name, i, []]);
+      }
+    }
+    expect(JSON.stringify((await previews("pad-progress"))[0]!.note!.progress)).toContain('"2000');
+    expect((await previews("pad-stat"))[0]!.note!.stats[0]!.count).toBe(2);
+    expect((await call("GET", "/api/components/pad-nothing/previews")).status).toBe(404);
   });
 
   test("GET /api/docs lists and searches pages in a language, and /api/docs/{name} reads one", async () => {
