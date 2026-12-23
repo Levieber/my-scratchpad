@@ -110,7 +110,12 @@ const run = ({ body, query, notes: samples = [] }: PlaygroundInput, tz: string) 
       note,
       problems: [...written, ...problems].toSorted((a, b) => (a.line ?? 0) - (b.line ?? 0)),
     } satisfies PlaygroundResult;
-  }).pipe(Effect.provide(Store.layer(":memory:")), Effect.orDie);
+  }).pipe(
+    // `local`: the server has built this layer already, and Effect would answer with that one, whose
+    // database holds everyone's notes.
+    Effect.provide(Store.layer(":memory:"), { local: true }),
+    Effect.orDie,
+  );
 
 const text = Schema.optionalKey(Schema.String);
 const Input = Schema.Struct({

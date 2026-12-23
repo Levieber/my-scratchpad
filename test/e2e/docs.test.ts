@@ -162,6 +162,37 @@ describeE2E("documentation", () => {
     expect(await page.locator("[data-slot=pad-playground-shown]").count()).toBe(0);
   });
 
+  const TABLE = "[data-slot=pad-docs-preview]:has([data-slot=pad-table])";
+  const hiddenIn = (el: Element) => el.scrollWidth - el.clientWidth;
+
+  for (const width of [1280, 1920])
+    test(`at ${width} px an example's table is seen whole`, async () => {
+      const page = await app.open(width, "/docs/pad-view");
+      await page.getByRole("tab", { name: "By hand" }).click();
+      const table = page.locator(TABLE);
+      await table.waitFor();
+      expect(await table.evaluate(hiddenIn)).toBe(0);
+    });
+
+  test("where a table is wider than the page, it scrolls to its last column", async () => {
+    const page = await app.open(760, "/docs/pad-view");
+    // The list of pages leaves its room to the text.
+    expect(await page.getByRole("navigation", { name: "Pages", exact: true }).count()).toBe(0);
+    await page.getByRole("tab", { name: "By hand" }).click();
+    const table = page.locator(TABLE);
+    await table.waitFor();
+    expect(await table.evaluate(hiddenIn)).toBeGreaterThan(0);
+    await table.scrollIntoViewIfNeeded();
+    await table.hover();
+    await page.mouse.wheel(2000, 0);
+    await eventually(async () =>
+      expect(
+        await table.evaluate((el) => el.scrollWidth - el.clientWidth - el.scrollLeft),
+      ).toBeLessThan(2),
+    );
+    expect(await violations(page)).toEqual([]);
+  });
+
   for (const width of [320, 1280])
     test(`at ${width} px the playground fits and passes the accessibility checks`, async () => {
       const page = await app.open(width, "/docs/playground");

@@ -7,9 +7,9 @@ import type { SharedNote } from "@/shared/domain";
 import { PLAYGROUND_LIMITS } from "@/shared/playground";
 import type { Problem } from "@/shared/problems";
 import { DocsSamples } from "@/web/components/docs/docs-samples";
+import { DocsShown } from "@/web/components/docs/docs-shown";
 import { NoteMarkdown } from "@/web/components/editor/note-markdown";
 import { renderLiveComponent, renderSharedComponent } from "@/web/components/notes/note-components";
-import { NoteInputsContext } from "@/web/components/notes/note-inputs";
 import { AlertCard } from "@/web/components/shell/alert-card";
 import { DateField } from "@/web/components/shell/date-field";
 import { FormField } from "@/web/components/shell/form-field";
@@ -28,7 +28,6 @@ import type { RenderedBlock } from "@/web/lib/note-markdown";
 import { type PlaygroundDraft, playgroundDraft } from "@/web/lib/playground-draft";
 
 const says = t.docs.playground;
-const INPUTS = { inputs: [], set: () => false };
 
 /** Components, formulas and searches tried on sample notes, the result beside them. */
 export function DocsPlayground() {
@@ -153,21 +152,15 @@ function Found({ found }: { found: readonly { title: string; tags: readonly stri
   );
 }
 
-/** The text as a note shows it. To look at: its notes have no page to open, and nothing is sent. */
+/** The text as a note shows it. */
 function Shown({ note, body }: { note: SharedNote; body: string }) {
   const render = useMemo(() => {
     const [shared, own] = [renderSharedComponent(note), renderLiveComponent(true, "playground")];
     return (block: RenderedBlock) => (block.status === "placeholder" ? shared(block) : own(block));
   }, [note]);
   return (
-    <div
-      data-slot="pad-playground-shown"
-      inert
-      className="min-w-0 overflow-x-auto rounded-lg border border-border bg-card p-4"
-    >
-      <NoteInputsContext.Provider value={INPUTS}>
-        <NoteMarkdown body={withOwnBlocks(note.body, body)} renderComponent={render} />
-      </NoteInputsContext.Provider>
-    </div>
+    <DocsShown slot="pad-playground-shown" className="rounded-lg border border-border bg-card p-4">
+      <NoteMarkdown body={withOwnBlocks(note.body, body)} renderComponent={render} />
+    </DocsShown>
   );
 }
