@@ -467,26 +467,6 @@ export const web: typeof en = {
   },
   components: {
     errorRegion: (name) => `Erro ao ler ${name}`,
-    parseHeader: (name, line) =>
-      line
-        ? `Não foi possível ler o bloco ${name} (linha ${line}):`
-        : `Não foi possível ler o bloco ${name}:`,
-    unquotedHash:
-      'Em TOML, # inicia um comentário — coloque entre aspas valores com # (por exemplo, query = "#todo").',
-    syntaxError: (detail) => `Erro de sintaxe: ${detail}`,
-    missingField: (field, item) =>
-      item
-        ? `O item ${item} precisa do campo "${field}".`
-        : `Falta o campo obrigatório "${field}".`,
-    missingOneOf: (a, b, item) =>
-      item ? `O item ${item} precisa de "${a}" ou "${b}".` : `Precisa de "${a}" ou "${b}".`,
-    invalidField: (field, expected, item) =>
-      item
-        ? `O item ${item} tem "${field}" inválido: esperado ${expected}.`
-        : `"${field}" inválido: esperado ${expected}.`,
-    emptyItems: "Precisa de ao menos uma entrada [[items]].",
-    nestedRow: (item) => `Item ${item}: pad-row não pode conter outro pad-row.`,
-    unknownItemType: (item, type) => `Item ${item}: componente desconhecido "${type}".`,
     statRegion: (label) => `Indicador: ${label}`,
     totalRegion: (label) => `Totalizador: ${label}`,
     progressRegion: (label) => `Meta: ${label}`,
@@ -917,7 +897,6 @@ export const web: typeof en = {
     formulasNoteOnly: (names, many) =>
       `${names} não ${many === 1 ? "é uma propriedade" : "são propriedades"}: o valor vem de uma entrada da nota, então fica vazio aqui e em qualquer lista fora dessa nota.`,
     inputsRegion: "Valores desta nota",
-    invalidTotal: (line, message, at) => `Linha ${line}, caractere ${at}: ${message}`,
     invalidWhen: "Não é uma comparação de propriedade",
     title: "Propriedades",
     none: "Nenhuma propriedade ainda.",

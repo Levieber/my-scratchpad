@@ -23,7 +23,7 @@ export function FormField({
   /** Rules or helper text shown under the control, always wired via aria-describedby. */
   hint?: ReactNode;
   /** Shown under the control, which is marked invalid while there is one. */
-  error?: string | undefined;
+  error?: ReactNode;
   inline?: boolean;
   className?: string;
   children: ReactNode;

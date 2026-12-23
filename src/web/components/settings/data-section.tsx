@@ -120,10 +120,14 @@ function ImportOutcome({ result }: { result: ImportResult }) {
         <>
           <Notice tone="error">{t.settings.importFailed(result.failed.length)}</Notice>
           <ul className="list-disc pl-5 text-destructive">
-            {result.failed.map((f, i) => (
-              // Two entries of a file can fail alike, and the list never changes under its keys.
-              <li key={`${i}:${f.item}`}>{wordImportFailure(dictionary, f)}</li>
-            ))}
+            {result.failed
+              .map((failure) => wordImportFailure(dictionary, failure))
+              .map((f, i) => (
+                // Two entries of a file can fail alike, and the list never changes under its keys.
+                <li key={`${i}:${f.text}`} lang={f.lang}>
+                  {f.text}
+                </li>
+              ))}
           </ul>
         </>
       )}

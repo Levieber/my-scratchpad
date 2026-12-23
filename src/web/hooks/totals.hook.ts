@@ -8,15 +8,23 @@ import {
   progressLines,
 } from "@/shared/components";
 import { inputParams } from "@/shared/formula";
+import { en, type Worded } from "@/shared/i18n";
 import { readTotalLines } from "@/shared/layouts";
 import { sortOfOption, sortText } from "@/shared/sorting";
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { useNoteInputs } from "@/web/components/notes/note-inputs";
 import { useSearch } from "@/web/hooks/search.hook";
-import { api, explain } from "@/web/lib/api";
+import { api, explain, isApiError } from "@/web/lib/api";
 import { readGroupBy } from "@/web/lib/board";
 import { computingOf, hostFor } from "@/web/lib/computing";
+import { dictionary, t } from "@/web/lib/lang";
 import { keys, POLL_MS } from "@/web/lib/queries";
+
+/** Why totals can't be shown: a formula's fault whole in English, as anything written by hand. */
+const totalsProblem = (error: Error): Worded =>
+  isApiError(error, "invalidFormula")
+    ? { text: en.web.groups.totalsFailed(explain(error)), lang: en.lang }
+    : { text: t.groups.totalsFailed(explain(error)), lang: dictionary.lang };
 
 /**
  * The totals a view chose (`options.totals`) over every note of its search, not the page shown:
@@ -59,7 +67,7 @@ export function useViewTotals(grouped: boolean) {
     overall: answer?.totals ?? [],
     /** A group's totals, by its key (`""` for the notes in none). */
     of: (key: string) => answer?.groups.find((g) => (g.key ?? "") === key)?.totals ?? [],
-    failed: error ? explain(error) : null,
+    failed: error ? totalsProblem(error) : null,
   };
 }
 
@@ -82,7 +90,7 @@ function useCardTotals(
     queryFn: () => api.totals(query, null, lines, group, zone, computing),
     refetchInterval: POLL_MS,
   });
-  return { data, failed: error ? explain(error) : null };
+  return { data, failed: error ? totalsProblem(error) : null };
 }
 
 /** What a live `pad-total` card shows: its formula over its search, from the server. */

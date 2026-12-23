@@ -1,27 +1,22 @@
 import { useState } from "react";
 
+import { AUTHORING_LANG, lineError } from "@/shared/authoring-errors";
 import { FormulaError, parseTotal } from "@/shared/formula";
-import { wordRule } from "@/shared/rules";
 import { Button } from "@/web/components/shell/button";
 import { FormField } from "@/web/components/shell/form-field";
 import { Textarea } from "@/web/components/shell/text-input";
-import { dictionary, t } from "@/web/lib/lang";
+import { t } from "@/web/lib/lang";
 
 /** What a line is checked with: it throws a FormulaError saying what is wrong, and where. */
 export type LineCheck = (line: string, lines: readonly string[]) => void;
 
-/** The first line that doesn't read, with where, in the person's words. */
+/** The first line that doesn't read, with where. */
 function firstProblem(lines: readonly string[], check: LineCheck): string | null {
   for (const [at, line] of lines.entries())
     try {
       check(line, lines);
     } catch (error) {
-      if (error instanceof FormulaError)
-        return t.properties.invalidTotal(
-          at + 1,
-          wordRule(dictionary.rules, error.said),
-          error.position + 1,
-        );
+      if (error instanceof FormulaError) return lineError(at, error);
       throw error;
     }
   return null;
@@ -80,7 +75,10 @@ function Form({ lines, onChange, onDone, check, label, help, example, notice }: 
     >
       <p className="text-xs text-muted-foreground">{help}</p>
       {notice && <p className="text-xs text-muted-foreground">{notice}</p>}
-      <FormField label={label} {...(problem && { error: problem })}>
+      <FormField
+        label={label}
+        {...(problem && { error: <span lang={AUTHORING_LANG}>{problem}</span> })}
+      >
         <Textarea rows={4} value={text} placeholder={example} onValueChange={setText} />
       </FormField>
       <Button type="submit" size="sm" disabled={problem !== null}>

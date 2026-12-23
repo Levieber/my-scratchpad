@@ -10,8 +10,7 @@ import {
   parseInput,
 } from "@/shared/formula";
 import { FORMULA_RULES } from "@/shared/formula-rules";
-import { ptBR } from "@/shared/i18n";
-import { ruled, wordRule } from "@/shared/rules";
+import { ruled } from "@/shared/rules";
 
 const row = { id: "a", tags: ["amount:brl-10", "n:3", "when:2026-12-01", "word:hi"] };
 const money = { id: "b", tags: ["x:brl-10"] };
@@ -250,16 +249,10 @@ describe("a formula's error", () => {
     ]);
   });
 
-  test("names the formula the fault is in, apart from the rule, so both read in one language", () => {
+  test("names the formula the fault is in, apart from the rule", () => {
     const error = failure(() => perNote(["fees = -word", "most = fees + 1"]));
     expect(error.message).toBe("fees: Can't negate text");
     expect(error.said).toMatchObject({ rule: "formulaNegate", params: ["text"], within: ["fees"] });
-    expect(wordRule(ptBR.rules, error.said)).toBe("fees: Não é possível negar um texto");
-  });
-
-  test("says the kinds of value in the reader's language", () => {
-    const { said } = failure(() => run("today() + brl 1"));
-    expect(wordRule(ptBR.rules, said)).toBe("Não é possível usar + com uma data e dinheiro");
   });
 
   test("passes on why a note named by history() wasn't found", () => {

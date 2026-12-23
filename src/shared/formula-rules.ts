@@ -13,11 +13,7 @@ const KINDS: Record<ValueKind, string> = {
   bool: "a condition",
 };
 
-/** A kind in words; one this build doesn't know stays as it came. */
-export const wordKind = (kinds: Record<ValueKind, string>, kind: string) =>
-  Object.hasOwn(kinds, kind) ? kinds[kind as ValueKind] : kind;
-
-const a = (kind: string) => wordKind(KINDS, kind);
+const a = (kind: string) => KINDS[kind as ValueKind];
 
 export const FORMULA_RULES = {
   // Reading the text.

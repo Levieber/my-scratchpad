@@ -86,7 +86,7 @@ async function startServer(signal: "SIGTERM" | "SIGINT") {
 
     if (proc.exitCode === null) proc.kill("SIGKILL");
     await Promise.all([proc.exited, outDone, errDone]);
-    if (output.includes("EADDRINUSE") || output.includes("address already in use")) continue;
+    if (/EADDRINUSE|address already in use|Is port \d+ in use/.test(output)) continue;
     throw new Error(
       `the server exited before listening (code ${proc.exitCode}): ${output.slice(0, 500)}`,
     );

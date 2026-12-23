@@ -1,7 +1,7 @@
 import { type FormIssue, formEntry, pageFor, type PadFormData } from "@/shared/forms";
+import { wordRule } from "@/shared/i18n";
 import { newId } from "@/shared/ids";
 import { dayIn } from "@/shared/properties";
-import { wordRule } from "@/shared/rules";
 import { api } from "@/web/lib/api";
 import { refusal } from "@/web/lib/failures";
 import { dictionary } from "@/web/lib/lang";
@@ -41,7 +41,7 @@ export async function submitForm(
   try {
     // The page entries go under: the form's note, or the one `into` names.
     const page = await namedPage(form.into, host);
-    if (!page.ok) return { ok: false, failed: wordRule(dictionary.rules, page) };
+    if (!page.ok) return { ok: false, failed: wordRule(dictionary, page) };
     const id = newId();
     outbox.save(id, { ...made.entry, parent_id: page.id }, null);
     void session.sync();

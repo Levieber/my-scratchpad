@@ -1,6 +1,5 @@
 import { TotalsList } from "@/web/components/notes/totals-line";
 import { useViewTotals } from "@/web/hooks/totals.hook";
-import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
 /** The table's footer: the view's totals over every note its search finds, not the rows shown. */
@@ -16,7 +15,7 @@ export function TableTotals({ columns, stacked }: { columns: number; stacked: bo
         >
           {failed ? (
             <p role="alert" className="text-caption text-destructive">
-              {t.groups.totalsFailed(failed)}
+              <span lang={failed.lang}>{failed.text}</span>
             </p>
           ) : (
             <TotalsList totals={overall} />
