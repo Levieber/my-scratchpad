@@ -45,12 +45,29 @@ Clients use `pad login <url>` (OAuth + PKCE, stored `0600` in `~/.config/scratch
 
 ## Logs & builds
 
-In production (`NODE_ENV=production`), logs are one JSON line per event sharing `requestId` (`x-request-id` / `x-railway-request-id` / `cf-ray`), with no query strings or tokens:
+In production (`NODE_ENV=production`), logs are one JSON line per event sharing `requestId` (`x-request-id` / `x-railway-request-id` / `cf-ray`). A request's line has its `method` and:
+
+| Field        | What it says                                                                              |
+| ------------ | ----------------------------------------------------------------------------------------- |
+| `route`      | the route's pattern (`/api/notes/:id`), never the address; `*` for one that doesn't exist |
+| `status`     | the HTTP status, with the error's `code` and `rule` when refused                          |
+| `client`     | `pwa`, `pad`, `mcp` or `raycast`; `unknown` for anything else                             |
+| `operation`  | the `pad` command or MCP tool the request is for, when it says (`X-Pad-Operation`)        |
+| `durationMs` | the whole request; `dbMs` is the part spent in the database                               |
+
+Accounts, notes, searches and tokens are never in it (`test/server/observability.test.ts`). Find a request by its id, which its response carries as `x-request-id`:
 
 ```sh
 railway logs --json | jq -c 'select(.annotations.requestId == "<id>")'
 railway logs --json | jq -c 'select(.level == "ERROR")'
 ```
+
+Not every line is JSON or has the same fields:
+
+- **Plain text:** what is written before the server is up (`PWA built ahead of time`, a bad setting, a database that can't be opened or migrated), the last line when it stops (`Program finished successfully.` or `Program ended with an error.`), `scripts/start.sh`'s own messages, and a crash of Bun itself. The `ERROR` query above misses a failed start: read `railway logs` without `jq` for one.
+- **JSON, by message:** `request` is the only one with the fields in the table. Background jobs (`backup taken`, `recurring notes made`, `trash emptied`), sign-ins (`oauth …`) and errors (`unhandled`, `database unavailable`) each have their own `annotations`, and lines written while handling a request also have its `requestId`.
+- **More than a request's line says:** the trash and recurring jobs name the account's id, a skipped recurring note names its id and its `into:` value, `oauth …` lines name the app and its redirect addresses, and the first start prints the setup token once unless `PAD_SETUP_TOKEN` is set.
+- In development, every line is readable text.
 
 - **Prebuilt binaries** (`scripts/builds.ts`): `Dockerfile` and `scripts/start.sh` compile `dist/pad-server` and `dist/pad-services` so Bun's bundler and Tailwind never stay resident in the container.
 - **Single container process** (`src/services.ts`): API + remote MCP (`/mcp`) share one process and `PORT` to minimize Railway memory billing (measuring it: [`.agents/skills/performance/SKILL.md`](../.agents/skills/performance/SKILL.md)).

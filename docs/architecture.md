@@ -20,7 +20,7 @@ What each part must hold, how to attack it, and its test: [`.agents/skills/secur
 
 - **Share links** rely solely on a 256-bit token, so a link is the whole credential.
 - **Sessions.** The browser's cookie is `HttpOnly` and stored as a SHA-256 hash. A non-secret `pad_signed_in` marker lets `session-gate.ts` show the sign-in screen before making any request.
-- **Observability.** Every response carries `x-request-id` and logs one JSON line in production. `GET /api/health` is public, runs `Store.ping`, and returns `200` with commit SHA or `503 unavailable`.
+- **Observability.** Every response carries `x-request-id` and logs one JSON line in production, with the route's pattern, the client and the time spent in the database ([deployment.md](deployment.md#logs--builds)). `GET /api/health` is public, runs `Store.ping`, and returns `200` with commit SHA or `503 unavailable`.
 
 ## Storage and migrations
 

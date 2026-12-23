@@ -18,7 +18,6 @@ import { intersectScopes, PUBLIC_SCOPES, type Scope } from "@/shared/scopes";
 
 import { hashOpaqueToken } from "./auth";
 import { authorOf, errorJson, type Failure, refuse } from "./http";
-import { redactPath } from "./observability";
 import { checkCsrf, sessionCookie, withSessionCookie } from "./session";
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
@@ -318,12 +317,11 @@ export const resourceWith = (
     needs: Needs,
     handlers: Partial<Record<Method, Handler>>,
     options?: {
-      /** Path params that are secrets: the request log shows `REDACTED` in their place. */
+      /** Path params that are secrets: Effect shows `REDACTED` in their place wherever it logs or traces a path. */
       redactedParams?: ReadonlyArray<string>;
     },
   ) => {
     const allow = Object.keys(handlers).join(", ");
-    const redacts = (options?.redactedParams?.length ?? 0) > 0;
     declared?.set(path, needs);
     for (const method of Object.keys(handlers) as Method[])
       if (!scopeOf(needs, method)) throw new Error(`${method} ${path} declares no scope`);
@@ -333,10 +331,9 @@ export const resourceWith = (
       (req) => {
         const method = req.method as Method;
         const handler = handlers[method];
-        const response = handler
+        return handler
           ? guard(handler, scopeOf(needs, method)!)
           : Effect.succeed(errorJson("methodNotAllowed", 405, undefined, { allow }));
-        return redacts ? Effect.andThen(redactPath, response) : response;
       },
       { redactedParams: options?.redactedParams },
     );

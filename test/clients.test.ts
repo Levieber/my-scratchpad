@@ -23,6 +23,7 @@ import {
   SortOption,
 } from "@/shared/domain";
 import { embedOptions, readEmbed } from "@/shared/embeds";
+import { MCP_OPERATIONS, PAD_OPERATIONS } from "@/shared/operations";
 import { isAppAddress } from "@/shared/pages";
 
 const doc = readFileSync(join(ROOT, "docs/clients.md"), "utf8");
@@ -498,4 +499,11 @@ describe("docs/clients.md: view options", () => {
       expect([field, has]).toEqual([field, true]);
     }
   });
+});
+
+test("the request log knows every `pad` command and MCP tool, and no other", () => {
+  const named = (level: readonly Command.Command.Any[], group = ""): string[] =>
+    level.flatMap((c) => [`${group}${c.name}`, ...named(subcommands(c), `${group}${c.name} `)]);
+  expect<string[]>([...PAD_OPERATIONS].toSorted()).toEqual(named(commands).toSorted());
+  expect<string[]>([...MCP_OPERATIONS].toSorted()).toEqual(Object.keys(Notes.tools).toSorted());
 });
