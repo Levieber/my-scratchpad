@@ -129,10 +129,8 @@ describeE2E("stale notes while a new answer loads", () => {
     const page = await app.open();
     await openNote(page, "Stale dashboard");
     const embedded = page.getByRole("region", { name: "Embedded view: #stalembed" });
-    await embedded.locator(REGION).waitFor();
-    await eventually(async () =>
-      expect((await state(page, "[aria-label^='Embedded view']")).busy).toBe("false"),
-    );
+    // Its notes, not only its region: that isn't busy while it first loads, and is taller then.
+    await embedded.getByText("stalembed 5").waitFor();
     const before = await state(page, "[aria-label^='Embedded view']");
     const held = await holdNext(page);
     await embedded.getByRole("button", { name: /^Sort/ }).click();
@@ -266,8 +264,11 @@ describeE2E("stale notes while a new answer loads", () => {
         await held.release();
       });
 
-  /** A browser context with the service worker enabled, and `path` cached in it. */
-  const withWorker = async (url: string, match: string) => {
+  /**
+   * A browser context with the service worker enabled, and the answers to `reads` (how their
+   * addresses start) cached in it: all that the test expects on screen while the server is held.
+   */
+  const withWorker = async (url: string, reads: string[]) => {
     // Service workers allowed, unlike `app.context()` which blocks them.
     const context = await app.browser.newContext({
       baseURL: app.server.url.href,
@@ -279,16 +280,13 @@ describeE2E("stale notes while a new answer loads", () => {
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
     await eventually(async () => {
       await poll(page);
-      const hit = await page.evaluate(async (path) => {
-        const keys = await caches.keys();
-        for (const name of keys) {
-          const cache = await caches.open(name);
-          for (const req of await cache.keys())
-            if (new URL(req.url).pathname.startsWith(path)) return true;
-        }
-        return false;
-      }, match);
-      expect(hit).toBe(true);
+      const cached = await page.evaluate(async () => {
+        const caught = await Promise.all(
+          (await caches.keys()).map(async (name) => (await caches.open(name)).keys()),
+        );
+        return caught.flat().map((request) => request.url.slice(location.origin.length));
+      });
+      expect(reads.filter((read) => !cached.some((at) => at.startsWith(read)))).toEqual([]);
     }, 15_000);
     return { context, page };
   };
@@ -296,7 +294,7 @@ describeE2E("stale notes while a new answer loads", () => {
   test("reopening the same address paints cached notes as stale, then replaces them", async () => {
     await seed("revisit", 3);
     const url = "/notes?q=%23revisit&layout=list";
-    const { context, page } = await withWorker(url, "/api/notes");
+    const { context, page } = await withWorker(url, ["/api/notes?q=%23revisit"]);
     try {
       await page.getByText("revisit 0").first().waitFor();
 
@@ -321,7 +319,7 @@ describeE2E("stale notes while a new answer loads", () => {
         room: 0,
         pushed: 0,
       });
-      expect(await page.locator("[data-slot=pad-skeleton]").count()).toBe(0);
+      expect(await page.locator("main [data-slot=pad-skeleton]").count()).toBe(0);
 
       release();
       await context.unroute(/\/api\/notes\?(?!.*parent=)/);
@@ -339,7 +337,11 @@ describeE2E("stale notes while a new answer loads", () => {
     await app.api.create({ title: "Work space", body: "x", tags: ["kind:space"] });
     await app.api.saveView({ name: "Saved home view", query: "#revisit", layout: "list" });
 
-    const { context, page } = await withWorker("/", "/api/notes");
+    const { context, page } = await withWorker("/", [
+      "/api/notes?limit=",
+      "/api/spaces",
+      "/api/views",
+    ]);
     try {
       await page.getByText("Home cached note").first().waitFor();
       await page.getByText("Work space").first().waitFor();
@@ -383,7 +385,7 @@ describeE2E("stale notes while a new answer loads", () => {
 
   test("reopening an empty list still waits for the server instead of claiming it is empty", async () => {
     const url = "/notes?q=%23emptyrevisit&layout=list";
-    const { context, page } = await withWorker(url, "/api/notes");
+    const { context, page } = await withWorker(url, ["/api/notes?q=%23emptyrevisit"]);
     try {
       await page.getByText("No matches.").waitFor();
 
