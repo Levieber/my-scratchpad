@@ -69,10 +69,8 @@ export const importLimits = (maxBytes: number) =>
     max_bytes: maxBytes,
   } satisfies ImportLimits);
 
-const tooLarge = (maxBytes: number) => {
-  const { message, ...said } = ruled("tooLarge", `${maxBytes}`);
-  return refuse("payloadTooLarge", 413, message, undefined, said);
-};
+const tooLarge = (maxBytes: number) =>
+  refuse("payloadTooLarge", 413, ruled("tooLarge", `${maxBytes}`));
 
 /**
  * Reads the archive sent, whole, and imports it as the request's author. The size is checked
@@ -91,12 +89,6 @@ export const importArchive = (store: UserStoreShape, req: Request, maxBytes: num
     });
     const parsed = parseArchive(data);
     if (!parsed.ok)
-      return yield* refuse(
-        parsed.code,
-        parsed.code === "unsupportedFormat" ? 422 : 400,
-        parsed.message,
-        undefined,
-        parsed,
-      );
+      return yield* refuse(parsed.code, parsed.code === "unsupportedFormat" ? 422 : 400, parsed);
     return json(yield* store.importArchive(parsed.archive, authorOf(req)));
   });

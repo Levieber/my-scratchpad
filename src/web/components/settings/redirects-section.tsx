@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { redirectProblem } from "@/shared/oauth";
+import { sayRule } from "@/shared/rules";
 import { SettingsSection } from "@/web/components/settings/settings-section";
 import { Button } from "@/web/components/shell/button";
 import { FormField } from "@/web/components/shell/form-field";
@@ -10,7 +11,7 @@ import { Input } from "@/web/components/shell/text-input";
 import { useOnline } from "@/web/hooks/online.hook";
 import { useRedirects } from "@/web/hooks/redirects.hook";
 import { refusal } from "@/web/lib/failures";
-import { t } from "@/web/lib/lang";
+import { dictionary, t } from "@/web/lib/lang";
 
 /** Exact non-loopback OAuth redirect URIs trusted by this account (plus server-wide env entries). */
 export function RedirectsSection() {
@@ -29,7 +30,7 @@ export function RedirectsSection() {
     }
     const problem = redirectProblem(uri);
     if (problem !== undefined) {
-      setError(`${uri} ${problem}`);
+      setError(sayRule(dictionary.rules, problem.rule, problem.params));
       return;
     }
     setError("");

@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 
 import type { NewView, ViewPatch } from "@/shared/domain";
 import { isLayout, isObject, LAYOUT_KEYS } from "@/shared/layouts";
+import { ruled } from "@/shared/rules";
 
 import { type Request, readJson, readOptionalObject, refuse } from "./http";
 
@@ -22,20 +23,16 @@ export const readView = <Create extends boolean>(req: Request, { create }: { cre
       req,
       create ? ["application/json"] : ["application/merge-patch+json", "application/json"],
     );
-    if (!isObject(body)) return yield* refuse("invalidBody", 400, "Expected an object");
+    if (!isObject(body)) return yield* refuse("invalidBody", 400, ruled("viewObject"));
     const { name, query, layout, options } = body;
     if ((create || name !== undefined) && !nonEmpty(name))
-      return yield* refuse("invalidBody", 400, "name must be a non-empty string");
+      return yield* refuse("invalidBody", 400, ruled("emptyText", "name"));
     if ((create || query !== undefined) && !nonEmpty(query))
-      return yield* refuse("invalidBody", 400, "query must be a non-empty string");
+      return yield* refuse("invalidBody", 400, ruled("emptyText", "query"));
     if (layout !== undefined && layout !== null && !isLayout(layout))
-      return yield* refuse(
-        "invalidLayout",
-        400,
-        `layout must be one of: ${LAYOUT_KEYS.join(", ")}, or null for the device's own`,
-      );
+      return yield* refuse("invalidLayout", 400, ruled("viewLayout", LAYOUT_KEYS.join(", ")));
     if (options !== undefined && !isObject(options))
-      return yield* refuse("invalidViewOptions", 400, "options must be an object");
+      return yield* refuse("invalidViewOptions", 400, ruled("options"));
     const view: ViewPatch = {
       ...(nonEmpty(name) && { name: viewName(name) }),
       ...(nonEmpty(query) && { query: query.trim() }),
@@ -50,7 +47,6 @@ export const readCopy = (req: Request) =>
   Effect.gen(function* () {
     const { name } = yield* readOptionalObject(req);
     if (name === undefined) return {};
-    if (!nonEmpty(name))
-      return yield* refuse("invalidBody", 400, "name must be a non-empty string");
+    if (!nonEmpty(name)) return yield* refuse("invalidBody", 400, ruled("emptyText", "name"));
     return { name: viewName(name) };
   });

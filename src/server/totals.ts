@@ -20,27 +20,20 @@ import {
   type TotalGroup,
 } from "@/shared/formula";
 import { dayIn } from "@/shared/properties";
+import { ruled } from "@/shared/rules";
 
 import { accumulation, computingSearches, idsOf, readComputing, runningFormula } from "./computed";
 import { historyLoader } from "./history-lookups";
-import { type HttpError, readListQuery, readTimeZone, refuse } from "./http";
+import { type HttpError, readListQuery, readTimeZone, refuse, refuseFormula } from "./http";
 
 const invalid = (error: FormulaError, offset: number, name?: string) =>
-  refuse(
-    "invalidFormula",
-    400,
-    name ? `${name}: ${error.message}` : error.message,
-    undefined,
-    undefined,
-    error.span.start + offset,
-  );
+  refuseFormula(name ? `${name}: ${error.message}` : error.message, error.span.start + offset);
 
 const readTotals = (lines: readonly string[]): Effect.Effect<Total[], HttpError> =>
   Effect.forEach(lines, (line) =>
     Effect.try({
       try: () => parseTotal(line),
-      catch: (error) =>
-        error instanceof FormulaError ? invalid(error, 0) : refuse("invalidFormula", 400),
+      catch: (error) => (error instanceof FormulaError ? invalid(error, 0) : refuseFormula()),
     }),
   );
 
@@ -63,12 +56,7 @@ export const totalsFor = (store: UserStoreShape, params: URLSearchParams, onlySh
     let group: TotalGroup | null = null;
     if (groupText) {
       group = parseGroup(groupText);
-      if (!group)
-        return yield* refuse(
-          "invalidParam",
-          400,
-          "group must be a prefix ending in :, or month:<property>",
-        );
+      if (!group) return yield* refuse("invalidParam", 400, ruled("groupParam"));
     }
     const scoped = scopedRows(store, onlyShared);
     // A cross-search stays in the primary search's Space and time zone, so a budget from another

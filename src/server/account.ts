@@ -7,6 +7,7 @@ import * as Option from "effect/Option";
 
 import { type Bucket, deleteUserBackups } from "@/server/backups";
 import { type Store, UserStore } from "@/server/storage/store";
+import { ruled } from "@/shared/rules";
 import { outranks } from "@/shared/scopes";
 
 import { noContent, readFlag, refuse, routeId, searchParams } from "./http";
@@ -70,11 +71,7 @@ export const accountRoutes = (
           Option.isSome(targetRole) &&
           !outranks(actorRole.value.position, targetRole.value.position)
         )
-          return yield* refuse(
-            "forbidden",
-            403,
-            "Cannot remove a user with a role equal to or above your own",
-          );
+          return yield* refuse("forbidden", 403, ruled("roleOfRemoved"));
         const purge = yield* readFlag(searchParams(req), "purge", false);
         yield* removeWithBackups(store, bucket, targetId, purge);
         return noContent;

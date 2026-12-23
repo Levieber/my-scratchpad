@@ -7,7 +7,7 @@ import * as Schema from "effect/Schema";
 import { ActivityAction, LegacyKind, type Note, NoteId, type View, ViewSnapshot } from "./domain";
 import type { ErrorCode } from "./errors";
 import type { ImportPart } from "./import-parts";
-import { type RuleName, ruled, type Said } from "./rules";
+import { type RuleName, ruled, type Ruled } from "./rules";
 import { failedField, inputRule } from "./validation";
 
 export const ARCHIVE_FORMAT = "pad-export";
@@ -199,10 +199,7 @@ export type Archive = {
   rejected: ImportFailure[];
 };
 
-export type ArchiveRefusal = Said & {
-  code: "invalidImport" | "unsupportedFormat";
-  message: string;
-};
+export type ArchiveRefusal = Ruled & { code: "invalidImport" | "unsupportedFormat" };
 
 export type ParsedArchive = { ok: true; archive: Archive } | ({ ok: false } & ArchiveRefusal);
 

@@ -2,7 +2,7 @@
 import type * as Schema from "effect/Schema";
 import type * as SchemaIssue from "effect/SchemaIssue";
 
-import { isRuleName, type RuleName, RULES, sayRule } from "./rules";
+import { isRuleName, type RuleName } from "./rules";
 
 const findField = (issue: SchemaIssue.Issue): string | undefined => {
   if (issue._tag === "Pointer") return String(issue.path[0]);
@@ -20,6 +20,3 @@ export const inputRule = (error: Schema.SchemaError): RuleName => {
   const field = failedField(error);
   return isRuleName(field) ? field : "notAnObject";
 };
-
-/** A failure to decode a note input, as the sentence the API and `pad import` report. */
-export const inputProblem = (error: Schema.SchemaError) => sayRule(RULES, inputRule(error));

@@ -184,6 +184,16 @@ describe("an import's failures", () => {
     );
   });
 
+  test("every rule says all it is given, in each language", () => {
+    for (const rules of [en.rules, ptBR.rules])
+      for (const [name, say] of Object.entries(RULES)) {
+        const params = Array.from({ length: say.length }, (_, i) => `«${i}»`);
+        const said = sayRule(rules, name as RuleName, params);
+        for (const param of params)
+          expect([name, said]).toEqual([name, expect.stringContaining(param)]);
+      }
+  });
+
   test("every rule is translated", () => {
     const said = (rules: typeof RULES) =>
       Object.keys(RULES).map((name) => sayRule(rules, name as RuleName, ["1", "2"]));

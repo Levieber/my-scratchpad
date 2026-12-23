@@ -1,6 +1,7 @@
 // How apps sign in: which redirect addresses may receive a code, which scopes an app may ask for,
 // and how long what it is given lasts. Pure, so the server, the config and the PWA read one rule.
 import { normalizeAuthor, normalizeName } from "./author";
+import { type Ruled, ruled } from "./rules";
 import { SCOPES, type Scope } from "./scopes";
 
 export const CODE_TTL_MS = 5 * 60 * 1000;
@@ -31,17 +32,17 @@ export const isLoopbackRedirect = (uri: string) => {
 const NOT_AN_APP = new Set(["javascript:", "data:", "file:", "blob:", "about:", "vbscript:"]);
 
 /** Why `entry` can't be an allowed redirect, if it can't. */
-export const redirectProblem = (entry: string) => {
+export const redirectProblem = (entry: string): Ruled | undefined => {
   let url: URL;
   try {
     url = new URL(entry);
   } catch {
-    return "is not an absolute URI";
+    return ruled("redirectNotAbsolute", entry);
   }
-  if (entry.includes("#")) return "has a fragment";
+  if (entry.includes("#")) return ruled("redirectFragment", entry);
   if (url.protocol === "http:" && !LOOPBACK_HOSTS.has(url.hostname))
-    return "is http: to a host other than loopback (use https:)";
-  if (NOT_AN_APP.has(url.protocol)) return `uses ${url.protocol}, which no app receives`;
+    return ruled("redirectPlainHttp", entry);
+  if (NOT_AN_APP.has(url.protocol)) return ruled("redirectScheme", entry, url.protocol);
   return undefined;
 };
 
