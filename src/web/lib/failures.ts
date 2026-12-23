@@ -5,6 +5,7 @@ import { explain, isRefusal, Offline, TimedOut, Unauthorized } from "@/web/lib/a
 import { wording } from "@/web/lib/api-error";
 import { logError } from "@/web/lib/error-log";
 import { t } from "@/web/lib/lang";
+import { wholeId } from "@/web/lib/whole-id";
 
 /**
  * What an action reads again once it has ended, as its `onSettled`: the action keeps working
@@ -46,7 +47,7 @@ function tell(e: unknown) {
   if (e instanceof Unauthorized || e instanceof Offline) return;
   // What the action did is unknown, and its screen reads it again: the toast says to look.
   if (e instanceof TimedOut) toast.warning(t.shell.timedOut, { id: "timed-out" });
-  else toast.error(explain(e), { id: wording(e) });
+  else toast.error(wholeId(explain(e)), { id: wording(e) });
 }
 
 /** A failed action: told in a toast, and logged. */

@@ -114,6 +114,41 @@ describeE2E("failed reads", () => {
       ).toBe(true);
     });
 
+  test("the request's id stays on one line at 320 px, in the notice and in a toast", async () => {
+    const ID = "a7jsK2-HSf-QO28ixzqRJA";
+    const note = await app.api.create({ title: "Reported", body: "x" });
+    const context = await app.context(320);
+    const page = await context.newPage();
+    const fail = (url: string) =>
+      context.route(url, (route) =>
+        route.fulfill({
+          status: 500,
+          headers: { "x-request-id": ID },
+          json: { error: "internal", message: "Internal error" },
+        }),
+      );
+    const lines = async () => {
+      const id = page.getByText(ID).last();
+      await id.waitFor({ timeout: 15_000 });
+      return id.evaluate((el) => {
+        const text = document.createRange();
+        text.selectNodeContents(el);
+        return [el.textContent, new Set([...text.getClientRects()].map(({ top }) => top)).size];
+      });
+    };
+
+    await page.goto(`/?note=${note.id}`);
+    await fail("**/api/pins/**");
+    await page.getByRole("button", { name: "More actions" }).last().click();
+    await page.getByRole("menuitem", { name: "Pin" }).click();
+    expect(await lines()).toEqual([`${ID})`, 1]);
+
+    await fail("**/api/notes?**");
+    await page.goto("/notes");
+    await notice(page).waitFor({ timeout: 15_000 });
+    expect(await lines()).toEqual([`${ID})`, 1]);
+  }, 40_000);
+
   test("a menu whose read failed says so in words, with no card of its own", async () => {
     const context = await app.context(1280);
     await failing(context, /\/api\/templates/);

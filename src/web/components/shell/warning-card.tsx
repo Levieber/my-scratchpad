@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { useSaid } from "@/web/hooks/said.hook";
+import { wholeId } from "@/web/lib/whole-id";
 
 /**
  * A warning on the warning color: an icon, what is wrong and what it means, and optionally one
@@ -33,7 +34,9 @@ export function WarningCard({
         {/* Its room is kept from the start: the words arrive a frame later, to be read out. */}
         <output className="flex min-h-10 min-w-0 flex-1 flex-col gap-0.5">
           <span className="text-sm font-semibold">{said.title}</span>
-          <span className="text-caption text-pretty text-muted-foreground">{said.body}</span>
+          <span className="text-caption text-pretty text-muted-foreground">
+            {wholeId(said.body)}
+          </span>
         </output>
       </div>
       {action}

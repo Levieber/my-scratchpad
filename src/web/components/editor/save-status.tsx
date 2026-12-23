@@ -1,6 +1,7 @@
 import { ToneIcon, type Tone } from "@/web/components/shell/notice";
 import type { SaveState } from "@/web/lib/draft";
 import { cn } from "@/web/lib/utils";
+import { wholeId } from "@/web/lib/whole-id";
 
 /** How each state of a save is told: by its icon as well as its words (the debounce says nothing yet). */
 const TONES: Partial<Record<SaveState, Tone>> = {
@@ -25,7 +26,7 @@ export function SaveStatus({ state, label }: { state: SaveState; label: string }
       className={cn("flex min-h-4.5 min-w-0 items-center gap-1.5", tone && "justify-end")}
     >
       {tone && <ToneIcon tone={tone} compact />}
-      <span className="min-w-0 wrap-anywhere">{label}</span>
+      <span className="min-w-0 wrap-anywhere">{wholeId(label)}</span>
     </output>
   );
 }

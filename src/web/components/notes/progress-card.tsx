@@ -6,6 +6,7 @@ import { useProgress } from "@/web/hooks/totals.hook";
 import type { SharedNote } from "@/web/lib/api";
 import { locale, t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
+import { wholeId } from "@/web/lib/whole-id";
 
 const CARD = cn(CARD_SURFACE, "flex-col gap-2 text-left");
 
@@ -69,7 +70,7 @@ function GoalCard({
       </div>
       {failed ? (
         <span role="alert" className="text-caption text-destructive">
-          <span lang={failed.lang}>{failed.text}</span>
+          <span lang={failed.lang}>{wholeId(failed.text)}</span>
         </span>
       ) : (
         <progress

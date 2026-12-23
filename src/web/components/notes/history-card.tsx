@@ -11,6 +11,7 @@ import type { SharedNote } from "@/web/lib/api";
 import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 import { formatValue, propertyLabel } from "@/web/lib/view-properties";
+import { wholeId } from "@/web/lib/whole-id";
 
 type Row = { value: string | null; delta: string | null; date: string; author?: string };
 
@@ -145,7 +146,7 @@ export function HistoryCard({
   return (
     <Card heading={heading} count={count} nested={nested}>
       {problem ? (
-        <Failed>{problem}</Failed>
+        <Failed>{wholeId(problem)}</Failed>
       ) : found?.rows === undefined ? (
         <Loading shape="figure" />
       ) : found.rows.length === 0 ? (

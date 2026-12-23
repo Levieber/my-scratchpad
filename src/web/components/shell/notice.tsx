@@ -8,6 +8,7 @@ import {
 import type { ReactNode } from "react";
 
 import { cn } from "@/web/lib/utils";
+import { wholeId } from "@/web/lib/whole-id";
 
 export type Tone = "working" | "success" | "warning" | "error";
 
@@ -71,7 +72,9 @@ export function Notice({
       className={cn("flex items-start gap-1.5 text-sm", className)}
     >
       <ToneIcon tone={tone} icon={icon} />
-      <span className="min-w-0 wrap-anywhere">{children}</span>
+      <span className="min-w-0 wrap-anywhere">
+        {typeof children === "string" ? wholeId(children) : children}
+      </span>
     </Root>
   );
 }

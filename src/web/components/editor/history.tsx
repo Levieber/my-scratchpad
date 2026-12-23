@@ -26,6 +26,7 @@ import type { FullRevision, Note, Revision } from "@/web/lib/api";
 import { t } from "@/web/lib/lang";
 import { ago, dateTime } from "@/web/lib/listing";
 import { cn } from "@/web/lib/utils";
+import { wholeId } from "@/web/lib/whole-id";
 
 const meta = "text-xs text-muted-foreground";
 
@@ -122,14 +123,15 @@ export function History({
     </Page>
   );
 
-  if (listError) return page(<p className={cn("flex-1", meta)}>{historyError(listError)}</p>);
+  if (listError)
+    return page(<p className={cn("flex-1", meta)}>{wholeId(historyError(listError))}</p>);
   if (!revisions)
     return page(<Loading shape="lines" label={t.editor.loadingHistory} className="flex-1 p-5" />);
 
   const loadingVersion = <Loading shape="lines" label={t.history.loadingVersion} />;
   // Said where the revision would be, so another one, or the other mode, can still be chosen.
   const problem = (error: unknown) =>
-    error ? <p className={meta}>{historyError(error)}</p> : null;
+    error ? <p className={meta}>{wholeId(historyError(error))}</p> : null;
 
   return page(
     // Revisions on the left, the selected change on the right; stacked where the page is narrow: on
