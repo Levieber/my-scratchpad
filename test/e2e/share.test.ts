@@ -172,6 +172,42 @@ describeE2E("share links", () => {
     expect(await visitor.getByText("Ask whoever sent you this link").count()).toBe(0);
   }, 25_000);
 
+  test("a link to a heading, and a footnote, scroll the page and keep the link's secret", async () => {
+    const filler = "Text.\n\n".repeat(60);
+    const { share: s } = await share(
+      (
+        await app.api.create({
+          title: "Long read",
+          body: `# Long read\n[Déjà vu](#deja-vu)\n\nClaim[^1]\n\n${filler}## Déjà vu\n\n${filler}[^1]: Proof.`,
+        })
+      ).id,
+    );
+    const visitor = await (await app.context(390)).newPage();
+    await visitor.goto(s.path);
+    const address = visitor.url();
+    const heading = visitor.getByRole("heading", { name: "Déjà vu" });
+    const inView = (what: typeof heading) =>
+      what.evaluate((el) => {
+        const { top, bottom } = el.getBoundingClientRect();
+        return top >= 0 && bottom <= innerHeight;
+      });
+    await heading.waitFor();
+    expect(await inView(heading)).toBe(false);
+    await visitor.getByRole("button", { name: "Déjà vu" }).press("Enter");
+    await eventually(async () => expect(await inView(heading)).toBe(true));
+
+    const claim = visitor.getByRole("button", { name: "1", exact: true });
+    await claim.click();
+    await eventually(async () => expect(await inView(visitor.getByText("Proof."))).toBe(true));
+    await visitor.getByRole("button", { name: "Back to reference 1" }).click();
+    await eventually(async () => expect(await inView(claim)).toBe(true));
+    expect(await violations(visitor)).toEqual([]);
+
+    expect([visitor.url(), visitor.context().pages().length]).toEqual([address, 1]);
+    await visitor.reload();
+    await heading.waitFor();
+  }, 25_000);
+
   test("a link cut short says it doesn't work, rather than asking a visitor for a token", async () => {
     const { share: s } = await share((await app.api.create({ title: "Cut short" })).id);
     const visitor = await (await app.context(390)).newPage();

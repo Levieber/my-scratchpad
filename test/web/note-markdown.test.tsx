@@ -137,6 +137,12 @@ describe("rendering is a trust boundary", () => {
     expect(render("See [[Launch plan]].")).not.toContain("<button");
   });
 
+  test("a link within the note is no address, which would take the place of a share link's secret", () => {
+    const html = render("# Top\n[Up](#top) and a claim[^1]\n\n[^1]: Proof.");
+    expect(html).toMatch(/<button[^>]*>Up<\/button>/);
+    expect(html).not.toContain("href");
+  });
+
   test("a link to a note nobody has yet looks missing, and still opens", () => {
     const html = renderToStaticMarkup(
       <NoteMarkdown
