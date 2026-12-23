@@ -391,7 +391,7 @@ export const sharePreview = (store: Shares, id: string, origin: string, timeZone
   });
 
 /**
- * `GET /api/shared/:token`: the note, with each component block of its body replaced by a
+ * `GET /api/shared/note`: the note, with each component block of its body replaced by a
  * placeholder; the notes each embedded view shows that are shared too, shared-only counts and
  * totals, and the links that name a shared note. The rest stay out: a visitor learns nothing of a
  * note nobody shared, not even that it is there.

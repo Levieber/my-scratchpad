@@ -54,7 +54,12 @@ describe("service worker", () => {
 
   test("leaves a shared note to the network: a copy kept would outlive its link", () => {
     expect(takes(`/api/shared/${"a".repeat(43)}`)).toBe(false);
+    expect(takes("/api/shared/note")).toBe(false);
     expect(takes("/api/shares")).toBe(true);
+  });
+
+  test("leaves an invite's preview to the network: its address is the same for every invite", () => {
+    expect(takes("/api/invites/preview")).toBe(false);
   });
 
   test("leaves the health check to the network: a cached build would pass for the server's", () => {

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { type TestServer, testServer } from "@test/support";
 
 import type { Note, Share, SharedNote, SharePreview, ShareResult } from "@/shared/domain";
+import { LINK_HEADER } from "@/shared/pages";
 
 let server: TestServer | undefined;
 
@@ -44,6 +45,35 @@ const share = async (id: string, body?: unknown) => {
   const res = await call("POST", `/api/notes/${id}/share`, body);
   return { status: res.status, ...(res.data as ShareResult) };
 };
+
+describe("reading a shared note with the secret in a header", () => {
+  const read = (secret?: string) =>
+    call(
+      "GET",
+      "/api/shared/note",
+      undefined,
+      secret === undefined ? {} : { [LINK_HEADER]: secret },
+    );
+
+  test("answers as the link's own address does, kept nowhere", async () => {
+    const { id } = await post("# Trip plan");
+    const { share: made } = await share(id);
+    const res = await read(made.token);
+    expect(res.status).toBe(200);
+    expect(res.data).toEqual((await visit(made.path)).data);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+
+  test("is not found without a secret, with a wrong one, or once revoked", async () => {
+    const { id } = await post("# Trip plan");
+    const { share: made } = await share(id);
+    await call("DELETE", `/api/notes/${id}/share`);
+    for (const secret of [undefined, "short", "x".repeat(43), made.token]) {
+      const res = await read(secret);
+      expect([res.status, res.data.error]).toEqual([404, "shareNotFound"]);
+    }
+  });
+});
 
 describe("share links", () => {
   test("one link per note, readable without the token, showing the note as it is now", async () => {

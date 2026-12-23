@@ -43,7 +43,7 @@ const pathOf = (url: string) => {
   }
 };
 
-const isInviteAccept = (path: string) => /^\/api\/invites\/[^/]+\/accept$/.test(path);
+const isInviteAccept = (path: string) => /^\/api\/invites\/(?:[^/]+\/)?accept$/.test(path);
 
 /**
  * Whether a state-changing request comes from this server's own pages: Fetch Metadata

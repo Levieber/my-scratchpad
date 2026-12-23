@@ -2,6 +2,7 @@
 // its embedded views' notes as the layouts take them.
 import type { SharedListedNote, SharedNote } from "@/shared/domain";
 import { noteLinks } from "@/shared/links";
+import { LINK_HEADER } from "@/shared/pages";
 import type { Listed } from "@/web/hooks/listed.hook";
 import { answerOf, Offline, params } from "@/web/lib/api";
 import { timeZone } from "@/web/lib/time-zone";
@@ -15,7 +16,7 @@ export async function sharedNote(shareToken: string): Promise<SharedNote> {
   try {
     // The reader's time zone, for a view that shows what is due today.
     const query = params({ tz: timeZone() });
-    res = await fetch(`/api/shared/${encodeURIComponent(shareToken)}?${query}`);
+    res = await fetch(`/api/shared/note?${query}`, { headers: { [LINK_HEADER]: shareToken } });
   } catch {
     throw new Offline();
   }

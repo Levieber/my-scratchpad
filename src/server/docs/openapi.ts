@@ -349,6 +349,14 @@ const ifMatchHeader = {
   schema: { type: "string" },
   description: "The note's ETag (or bare updated_at) the edit is based on; `*` matches any version",
 };
+const linkHeader = {
+  name: "X-Pad-Link",
+  in: "header",
+  required: true,
+  schema: { type: "string" },
+  description: "The link's secret: a header, since a host may log addresses",
+};
+const linkTokenParam = { name: "token", in: "path", required: true, schema: { type: "string" } };
 const linksParam = {
   name: "links",
   in: "query",
@@ -1478,11 +1486,62 @@ export const openapi = {
         },
       },
     },
-    "/api/invites/preview/{token}": {
+    "/api/invites/preview": {
       get: {
         operationId: "previewInvite",
         summary: "Preview an invite's role, expiry, and status without revealing secrets",
         security: [{}],
+        parameters: [linkHeader],
+        responses: {
+          200: { description: "Invite preview", ...json({ type: "object" }) },
+          404: error("Invite token not found or revoked (inviteNotFound)"),
+        },
+      },
+    },
+    "/api/invites/accept": {
+      post: {
+        operationId: "acceptInvite",
+        summary: "Accept a single-use invite, create the user, and sign in",
+        security: [{}],
+        parameters: [linkHeader],
+        requestBody: {
+          required: true,
+          ...json({
+            type: "object",
+            required: ["username", "password"],
+            properties: {
+              username: { type: "string" },
+              password: { type: "string" },
+              name: { type: "string" },
+            },
+          }),
+        },
+        responses: {
+          201: {
+            description: "Account created and signed in",
+            headers: {
+              Location: { description: "The current session", schema: { type: "string" } },
+            },
+          },
+          400: error("Invalid credentials (invalidBody, invalidJson)"),
+          403: error("Sent by another site's page (forbidden)"),
+          404: error("Invite token not found or revoked (inviteNotFound)"),
+          409: error("Username already taken (usernameTaken)"),
+          410: error("Invite expired or already used (inviteExpired)"),
+          429: error("Too many accept attempts (tooManyRequests)"),
+          415: unsupportedMediaType(["application/json"]),
+        },
+      },
+    },
+    "/api/invites/preview/{token}": {
+      get: {
+        operationId: "previewInviteByAddress",
+        deprecated: true,
+        summary: "Preview an invite's role, expiry, and status without revealing secrets",
+        description:
+          "As `GET /api/invites/preview`, which takes the secret in a header: here it is in the address, which a host may log",
+        security: [{}],
+        parameters: [linkTokenParam],
         responses: {
           200: { description: "Invite preview", ...json({ type: "object" }) },
           404: error("Invite token not found or revoked (inviteNotFound)"),
@@ -1491,9 +1550,13 @@ export const openapi = {
     },
     "/api/invites/{token}/accept": {
       post: {
-        operationId: "acceptInvite",
+        operationId: "acceptInviteByAddress",
+        deprecated: true,
         summary: "Accept a single-use invite, create the user, and sign in",
+        description:
+          "As `POST /api/invites/accept`, which takes the secret in a header: here it is in the address, which a host may log",
         security: [{}],
+        parameters: [linkTokenParam],
         requestBody: {
           required: true,
           ...json({
@@ -2984,17 +3047,32 @@ export const openapi = {
         }),
       },
     },
-    "/api/shared/{token}": {
+    "/api/shared/note": {
       get: {
         operationId: "readShared",
         summary: "A shared note, for anyone holding its link: no token needed",
         description:
           "What the page `/s/<token>` shows. A `tz` the server doesn't know reads as UTC. Answered with `Cache-Control: no-store`, so a revoked link stops working everywhere at once.",
         security: [{}],
-        parameters: [
-          { name: "token", in: "path", required: true, schema: { type: "string" } },
-          tzParam,
-        ],
+        parameters: [linkHeader, tzParam],
+        responses: {
+          200: {
+            description: "The note as it is now",
+            ...json({ $ref: "#/components/schemas/SharedNote" }),
+          },
+          404: error("shareNotFound: revoked, the note deleted, or never a link"),
+        },
+      },
+    },
+    "/api/shared/{token}": {
+      get: {
+        operationId: "readSharedByAddress",
+        deprecated: true,
+        summary: "A shared note, for anyone holding its link: no token needed",
+        description:
+          "As `GET /api/shared/note`, which takes the secret in a header: here it is in the address, which a host may log",
+        security: [{}],
+        parameters: [linkTokenParam, tzParam],
         responses: {
           200: {
             description: "The note as it is now",

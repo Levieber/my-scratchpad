@@ -7,6 +7,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import { hashOpaqueToken } from "@/server/auth";
 import { requestIdOf } from "@/server/observability";
 import { DEFAULT_OWNER_ID } from "@/server/storage/users";
+import { LINK_HEADER } from "@/shared/pages";
 import { isRuleName } from "@/shared/rules";
 
 let server: TestServer | undefined;
@@ -104,6 +105,17 @@ describe("request logs", () => {
     const text = JSON.stringify(server.logs.slice(before));
     expect(text).not.toContain(share.token);
     expect(text).not.toContain(unknown);
+  });
+
+  test("a link's secret sent in its header is never logged, whatever the answer", async () => {
+    server = await testServer({ token: "s3cret" });
+    const secret = "y".repeat(43);
+    const headers = { [LINK_HEADER]: secret };
+    expect((await get("/api/shared/note", headers)).status).toBe(404);
+    expect((await get("/api/invites/preview", headers)).status).toBe(404);
+    const accept = new URL("/api/invites/accept", server.url);
+    expect((await fetch(accept, { method: "POST", headers })).status).toBeGreaterThanOrEqual(400);
+    expect(JSON.stringify(server.logs)).not.toContain(secret);
   });
 
   test("a refused request is logged with its status, error code and rule", async () => {

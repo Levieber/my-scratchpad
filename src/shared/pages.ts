@@ -84,6 +84,12 @@ export const isAppAddress = (pathname: string) =>
   shareTokenOf(pathname) !== null ||
   inviteTokenOf(pathname) !== null;
 
+/**
+ * The header a share or invite link's secret reaches the API in. Not the address, which a host's
+ * request log keeps.
+ */
+export const LINK_HEADER = "x-pad-link";
+
 /** An invite link's page, opened by someone without an account yet: standalone like a share page. */
 export const INVITE_PAGE = "/invite/:token";
 
