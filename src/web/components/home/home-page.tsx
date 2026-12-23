@@ -1,5 +1,6 @@
 import { PlusIcon, SearchIcon } from "lucide-react";
 
+import { GetStarted } from "@/web/components/home/get-started";
 import { RecentSection } from "@/web/components/home/recent-section";
 import { SpacesSection } from "@/web/components/home/spaces-section";
 import { ViewsSection } from "@/web/components/home/views-section";
@@ -57,6 +58,7 @@ export function HomePage() {
           {shortcutText("Mod+K")}
         </Kbd>
       </Button>
+      <GetStarted />
       <SpacesSection />
       <ViewsSection />
       <RecentSection />

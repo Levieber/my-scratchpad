@@ -400,6 +400,38 @@ export const web = {
     pinned: "Pinned",
     noteCount: (n: number) => count(n, "note", "notes"),
   },
+  start: {
+    title: "Get started",
+    done: (done: number, total: number) => `${done} of ${total} done`,
+    guide: "Read the guide",
+    dismiss: "Dismiss",
+    stepDone: "Done:",
+    in: "in",
+    steps: {
+      tick: "Tick a task",
+      edit: "Create or edit a note",
+      tag: "Add a tag or a property",
+      link: "Follow a link",
+      search: "Search your notes, or open a view",
+    },
+    closed: "Checklist closed. Settings can show it again.",
+    reopened: "The checklist is on Home again.",
+    added: (n: number) =>
+      n
+        ? `Added ${count(n, "starter note", "starter notes")}`
+        : "Every starter note is there already.",
+    settings: "Getting started",
+    settingsDescription: "Notes to try the app in, and the first steps to take.",
+    offline: "Offline: starter notes can’t be added, nor the checklist shown or hidden.",
+    notes: "Starter notes",
+    notesDescription: "Adds the ones you don’t have. Those you kept stay as they are.",
+    addNotes: "Add starter notes",
+    checklist: "Checklist",
+    checklistOpen: "Shown on Home until every step is done.",
+    checklistClosed: "Not shown on Home.",
+    show: "Show on Home",
+    hide: "Hide from Home",
+  },
   notes: {
     allNotes: "All notes",
     saveView: "Save view",

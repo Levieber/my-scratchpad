@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 import { currentRoute } from "@/web/hooks/route.hook";
+import { reportStep } from "@/web/lib/onboarding";
 import { SearchStore } from "@/web/lib/search-store";
 
 // The address the app opened at may name a search (lib/routes.ts); hooks/address.hook.ts
@@ -11,6 +12,16 @@ const store = new SearchStore(
   currentRoute().space,
   currentRoute().sort,
 );
+
+// A search typed, a tag chosen or a view opened: all change what is asked. The address the app
+// opened at asks something too, but nobody searched for it here.
+let asked = store.get().asked;
+store.subscribe(() => {
+  const next = store.get().asked;
+  if (next === asked) return;
+  asked = next;
+  if (next) void reportStep("search");
+});
 
 /** What is searched now, for a navigation to write whole into the address. */
 export const currentSearch = store.get;

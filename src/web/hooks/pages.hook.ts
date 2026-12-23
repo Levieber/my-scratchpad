@@ -21,6 +21,7 @@ import {
 import { listPath } from "@/web/lib/api-query";
 import { locale, t } from "@/web/lib/lang";
 import { LINK_CHOICE_LIMIT, LINK_FETCH_LIMIT, rankLinkChoices } from "@/web/lib/link-picker";
+import { reportStep } from "@/web/lib/onboarding";
 import { pendingUnder } from "@/web/lib/pending";
 import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
 
@@ -208,11 +209,16 @@ async function noteTitled(target: string): Promise<string | null> {
 const resolveLink = async (target: string) =>
   (await noteWithId(target)) ?? (await noteTitled(target));
 
+const follow = (id: string) => {
+  void reportStep("link");
+  return openNote(id);
+};
+
 /** Follows a link to a note; one to a title nobody has yet starts that note. */
 export async function openLink(target: string) {
   const id = await resolveLink(target);
   if (id) {
-    await openNote(id);
+    await follow(id);
     return;
   }
   newNote({ title: target });
@@ -241,7 +247,7 @@ const readLinks = (links: ResolvedLink[]) => {
     isMissing: (target: string) => named.get(target) === null,
     follow: (target: string) => {
       const note = named.get(target);
-      void (note ? openNote(note.id) : openLink(target));
+      void (note ? follow(note.id) : openLink(target));
     },
   };
 };
