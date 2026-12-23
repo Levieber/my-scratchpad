@@ -47,6 +47,7 @@ import { ERROR_MESSAGES, type ErrorBody, type ErrorCode } from "@/shared/errors"
 import type { FormulaError } from "@/shared/formula";
 import { NOTE_ID } from "@/shared/ids";
 import { isObject } from "@/shared/layouts";
+import { LINK_HEADER } from "@/shared/pages";
 import { dayIn, isTimeZone, readSort } from "@/shared/properties";
 import { isDayRelative, parseQuery } from "@/shared/query";
 import { isEverydayList } from "@/shared/records";
@@ -485,5 +486,11 @@ export const staticFile = (
   contentType?: string,
   headers: Record<string, string> = {},
 ) => HttpServerResponse.file(path, { contentType, headers }).pipe(Effect.orDie);
+
+/** The secret of the share or invite link a request is for; empty, which opens nothing, without. */
+export const linkSecret = Effect.map(
+  HttpServerRequest.HttpServerRequest,
+  (req) => req.headers[LINK_HEADER] ?? "",
+);
 
 export const routeId = Effect.map(HttpRouter.params, (p) => p["id"] ?? "");

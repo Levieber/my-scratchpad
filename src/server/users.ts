@@ -14,7 +14,7 @@ import { outranks } from "@/shared/scopes";
 import { type CreatedInvite, INVITE_DAYS, type InvitePreview } from "@/shared/users";
 
 import { clientKey, hashOpaqueToken, hashPassword, mintOpaqueToken } from "./auth";
-import { json, noContent, readJson, refuse, routeId } from "./http";
+import { json, linkSecret, noContent, readJson, refuse, routeId } from "./http";
 import type { resourceWith } from "./resource";
 import { mintSession, withSessionCookie } from "./session";
 import { readCredentials } from "./sessions";
@@ -41,6 +41,57 @@ export const userRoutes = (
 
   const inviteUrl = (req: HttpServerRequest.HttpServerRequest, inviteToken: string) =>
     new URL(`/invite/${inviteToken}`, publicUrl ?? new URL(req.originalUrl).origin).toString();
+
+  /** Makes the invited person's account and signs them in. */
+  const accept = (rawToken: string) =>
+    Effect.gen(function* () {
+      const req = yield* request;
+      const retryAfter = yield* store.rateLimitHit(
+        [{ key: `invite:ip:${clientKey(req, trustCfProxy)}`, max: 15 }],
+        FIFTEEN_MINUTES,
+      );
+      if (retryAfter !== undefined)
+        return yield* refuse("tooManyRequests", 429, undefined, {
+          "retry-after": String(retryAfter),
+        });
+      const body = yield* readJson(req).pipe(
+        Effect.provideService(HttpIncomingMessage.MaxBodySize, MAX_AUTH_BODY),
+      );
+      const creds = readCredentials(body);
+      if (!creds.ok) return yield* refuse("invalidBody", 400, creds);
+      const passwordHash = yield* Effect.promise(() => hashPassword(creds.password));
+      const created = yield* store.acceptInvite(hashOpaqueToken(rawToken), {
+        username: creds.username,
+        name: creds.name ?? creds.username,
+        passwordHash,
+      });
+      const role = yield* store.roleOf(created.id);
+      const response = json(
+        { ...created, scopes: Option.isSome(role) ? role.value.scopes : [] },
+        201,
+        { ...NO_STORE, location: "/api/session" },
+      );
+      if (!auth) return response;
+      const sessionValue = mintSession();
+      yield* store.createSession(
+        hashOpaqueToken(sessionValue),
+        (req.headers["user-agent"] ?? "").slice(0, 300),
+        created.id,
+      );
+      return withSessionCookie(response, req, sessionValue, publicUrl);
+    });
+
+  const preview = (rawToken: string) =>
+    Effect.gen(function* () {
+      const found = yield* store.findInviteByHash(hashOpaqueToken(rawToken));
+      if (Option.isNone(found)) return yield* refuse("inviteNotFound", 404);
+      const shown: InvitePreview = {
+        role_name: found.value.role_name,
+        expires_at: found.value.expires_at,
+        status: found.value.status,
+      };
+      return json(shown, 200, NO_STORE);
+    });
 
   return [
     resource("/api/users", "users:read:all", {
@@ -104,68 +155,27 @@ export const userRoutes = (
       }),
     }),
 
-    // Public preview & accept: the invite token is a secret, so never log it.
+    // Public preview & accept, with the invite's secret in a header.
+    resource("/api/invites/accept", "invites:accept:public", {
+      POST: Effect.flatMap(linkSecret, accept),
+    }),
+
+    resource("/api/invites/preview", "invites:read:public", {
+      GET: Effect.flatMap(linkSecret, preview),
+    }),
+
+    // The same with it in the address, for clients that send it there: never logged.
     resource(
       "/api/invites/:token/accept",
       "invites:accept:public",
-      {
-        POST: Effect.gen(function* () {
-          const req = yield* request;
-          const retryAfter = yield* store.rateLimitHit(
-            [{ key: `invite:ip:${clientKey(req, trustCfProxy)}`, max: 15 }],
-            FIFTEEN_MINUTES,
-          );
-          if (retryAfter !== undefined)
-            return yield* refuse("tooManyRequests", 429, undefined, {
-              "retry-after": String(retryAfter),
-            });
-          const { token: rawToken = "" } = yield* HttpRouter.params;
-          const body = yield* readJson(req).pipe(
-            Effect.provideService(HttpIncomingMessage.MaxBodySize, MAX_AUTH_BODY),
-          );
-          const creds = readCredentials(body);
-          if (!creds.ok) return yield* refuse("invalidBody", 400, creds);
-          const passwordHash = yield* Effect.promise(() => hashPassword(creds.password));
-          const created = yield* store.acceptInvite(hashOpaqueToken(rawToken), {
-            username: creds.username,
-            name: creds.name ?? creds.username,
-            passwordHash,
-          });
-          const role = yield* store.roleOf(created.id);
-          const response = json(
-            { ...created, scopes: Option.isSome(role) ? role.value.scopes : [] },
-            201,
-            { ...NO_STORE, location: "/api/session" },
-          );
-          if (!auth) return response;
-          const sessionValue = mintSession();
-          yield* store.createSession(
-            hashOpaqueToken(sessionValue),
-            (req.headers["user-agent"] ?? "").slice(0, 300),
-            created.id,
-          );
-          return withSessionCookie(response, req, sessionValue, publicUrl);
-        }),
-      },
+      { POST: Effect.flatMap(HttpRouter.params, ({ token = "" }) => accept(token)) },
       { redactedParams: ["token"] },
     ),
 
     resource(
       "/api/invites/preview/:token",
       "invites:read:public",
-      {
-        GET: Effect.gen(function* () {
-          const { token: rawToken = "" } = yield* HttpRouter.params;
-          const found = yield* store.findInviteByHash(hashOpaqueToken(rawToken));
-          if (Option.isNone(found)) return yield* refuse("inviteNotFound", 404);
-          const preview: InvitePreview = {
-            role_name: found.value.role_name,
-            expires_at: found.value.expires_at,
-            status: found.value.status,
-          };
-          return json(preview, 200, NO_STORE);
-        }),
-      },
+      { GET: Effect.flatMap(HttpRouter.params, ({ token = "" }) => preview(token)) },
       { redactedParams: ["token"] },
     ),
   ] satisfies ReadonlyArray<HttpRouter.Route>;

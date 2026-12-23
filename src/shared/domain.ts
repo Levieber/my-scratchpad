@@ -360,7 +360,7 @@ export type PropertyChange = {
 };
 
 /**
- * `GET /api/shared/:token`, what a visitor sees: the note as it is now, without its tags, author or
+ * `GET /api/shared/note`, what a visitor sees: the note as it is now, without its tags, author or
  * history. Each component block of its body is replaced by a placeholder (shared/shared-placeholders.ts)
  * naming what the server resolved for it by `ref`, so no search, formula or tag name of the owner's
  * is sent. An embedded view carries its layout and its options (its view's under the block's) and

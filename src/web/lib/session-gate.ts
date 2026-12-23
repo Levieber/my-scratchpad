@@ -80,11 +80,16 @@ export function startAuth() {
 }
 
 // What anyone may ask: these go whether or not this browser is signed in.
-const OPEN_TO_ALL = new Set(["/api/session", "/api/health", "/api/auth/status", "/api/auth/setup"]);
-const isOpenInvite = (path: string) =>
-  path.startsWith("/api/invites/preview/") || /^\/api\/invites\/[^/]+\/accept$/.test(path);
+const OPEN_TO_ALL = new Set([
+  "/api/session",
+  "/api/health",
+  "/api/auth/status",
+  "/api/auth/setup",
+  "/api/invites/preview",
+  "/api/invites/accept",
+]);
 
 export const throughGate = <T extends { status: number }>(
   path: string,
   request: () => Promise<T>,
-) => (OPEN_TO_ALL.has(path) || isOpenInvite(path) ? request() : gate.send(request));
+) => (OPEN_TO_ALL.has(path) ? request() : gate.send(request));

@@ -91,8 +91,9 @@ OAuth lifetimes (`CODE_TTL_MS`, `ACCESS_TTL_S`, `REFRESH_TTL_S`) and `AGENT_SCOP
 - **Note ETags:** strong `ETag: "<updated_at>"` (+≥1 ms per change; unchanged on no-op).
 - **`If-Match`:** checked inside the write transaction on `PATCH`/`DELETE /api/notes/{id}` and `POST …/append`, `…/replace`, `…/links/rename` (`*` matches any; stale → `412 noteChanged`).
 - **`If-None-Match`:** weak comparison (quoted, `W/"…"`, lists, `*`) on `GET /api/notes/{id}` and polled collections (`notes`, `notes/named`, `backlinks`, `links`, `properties/{name}/history`, `activity`, `activity/count`, `tags`, `views`, `trash`, `pins`, `spaces`, `templates`, `recurring`, `shares`) → `304` + `ETag` + `Cache-Control: private, no-cache`.
-- **`Cache-Control: no-store`:** `GET /api/shared/{token}`, `GET /api/export`, `GET /api/backups/{name}`.
-- **Shared redaction:** `GET /api/shared/{token}` replaces blocks with `pad-shared` refs and returns only shared notes (filtered before limit) and displayed tags — owner queries, formulas (unnamed totals), unshared history, and authors/revisions never leave the server.
+- **`Cache-Control: no-store`:** `GET /api/shared/note`, `GET /api/export`, `GET /api/backups/{name}`.
+- **Link secrets:** a share or invite link's secret reaches the API in `X-Pad-Link` (`LINK_HEADER`, `src/shared/pages.ts`), because a host's request log keeps addresses. `GET /api/shared/{token}`, `GET /api/invites/preview/{token}` and `POST /api/invites/{token}/accept` take it in the address, for clients that send it there.
+- **Shared redaction:** `GET /api/shared/note` replaces blocks with `pad-shared` refs and returns only shared notes (filtered before limit) and displayed tags — owner queries, formulas (unnamed totals), unshared history, and authors/revisions never leave the server.
 
 ## Media types & PATCH (RFC 9110 §8.3, RFC 6839, RFC 5789, RFC 7396)
 

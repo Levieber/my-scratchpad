@@ -10,6 +10,7 @@ import type { ShareResult } from "@/shared/domain";
 import {
   authorOf,
   json,
+  linkSecret,
   noContent,
   readShareInput,
   readTimeZone,
@@ -27,6 +28,18 @@ export const shareRoutes = (
   const request = HttpServerRequest.HttpServerRequest;
 
   const origin = Effect.map(request, (req) => publicUrl ?? new URL(req.originalUrl).origin);
+
+  /** What a visitor holding `secret` reads. */
+  const visited = (secret: string) =>
+    Effect.gen(function* () {
+      // A visitor can't correct the zone their browser names, so one unknown here is UTC.
+      const zone = yield* readTimeZone(searchParams(yield* request)).pipe(
+        Effect.orElseSucceed(() => "UTC"),
+      );
+      return HttpServerResponse.jsonUnsafe(yield* sharedNote(globalStore, secret, zone), {
+        headers: { "cache-control": "no-store" },
+      });
+    });
 
   return [
     // One link per note: POST again answers the same one (and shares the embedded and linked
@@ -89,22 +102,18 @@ export const shareRoutes = (
     }),
 
     // Open to anyone holding a link: what a visitor reads, never kept anywhere on the way,
-    // so revoking a link ends it everywhere at once. The token is the link's only secret, so
-    // it stays out of the request log.
+    // so revoking a link ends it everywhere at once.
+    resource("/api/shared/note", "shared:read:public", {
+      GET: Effect.flatMap(linkSecret, visited),
+    }),
+
+    // The same with the secret in the address, for clients that send it there. It is the link's
+    // only secret, so it stays out of the request log.
     resource(
       "/api/shared/:token",
       "shared:read:public",
       {
-        GET: Effect.gen(function* () {
-          const { token: shared = "" } = yield* HttpRouter.params;
-          // A visitor can't correct the zone their browser names, so one unknown here is UTC.
-          const zone = yield* readTimeZone(searchParams(yield* request)).pipe(
-            Effect.orElseSucceed(() => "UTC"),
-          );
-          return HttpServerResponse.jsonUnsafe(yield* sharedNote(globalStore, shared, zone), {
-            headers: { "cache-control": "no-store" },
-          });
-        }),
+        GET: Effect.flatMap(HttpRouter.params, ({ token = "" }) => visited(token)),
       },
       { redactedParams: ["token"] },
     ),

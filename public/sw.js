@@ -40,6 +40,8 @@ self.addEventListener("fetch", (e) => {
   if (url.pathname === "/api/export") return;
   // A shared note is read as it is now or not at all: a copy kept here would outlive its link.
   if (url.pathname.startsWith("/api/shared/")) return;
+  // Every invite is previewed at one address, so a copy would answer for another.
+  if (url.pathname === "/api/invites/preview") return;
   // Which build the server is says nothing offline: a cached answer would name a server that may
   // since have been redeployed, and Settings would offer a reload into it (web/hooks/version.hook.ts).
   if (url.pathname === "/api/health") return;

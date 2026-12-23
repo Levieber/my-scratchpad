@@ -5,6 +5,7 @@ import type {
   OAuthRedirects,
   UserRedirect,
 } from "@/shared/oauth";
+import { LINK_HEADER } from "@/shared/pages";
 import type { Session } from "@/shared/sessions";
 import type { CreatedToken, CreateTokenInput, TokenSummary } from "@/shared/tokens";
 import type {
@@ -17,7 +18,12 @@ import type {
   UserSummary,
 } from "@/shared/users";
 
-type Send = <T>(method: string, path: string, body?: unknown) => Promise<T>;
+type Send = <T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  headers?: Record<string, string>,
+) => Promise<T>;
 
 /** Who every request writes as: the person, in the PWA. A signed-in browser is that anyway. */
 export const AS_PERSON = { "x-pad-author": "human", "x-pad-client": "pwa" };
@@ -44,9 +50,9 @@ export const accessApi = (req: Send) => ({
   createInvite: (role_id: string) => req<CreatedInvite>("POST", "/api/invites", { role_id }),
   revokeInvite: (id: string) => req<void>("DELETE", `/api/invites/${id}`),
   previewInvite: (token: string) =>
-    req<InvitePreview>("GET", `/api/invites/preview/${encodeURIComponent(token)}`),
+    req<InvitePreview>("GET", "/api/invites/preview", undefined, { [LINK_HEADER]: token }),
   acceptInvite: (token: string, body: { username: string; password: string; name?: string }) =>
-    req<SessionUser>("POST", `/api/invites/${encodeURIComponent(token)}/accept`, body),
+    req<SessionUser>("POST", "/api/invites/accept", body, { [LINK_HEADER]: token }),
   /** What an app's sign-in request (the page's own query string) asks, as the server checked it. */
   authorization: (query: string) =>
     req<AuthorizationRequest>("GET", `/api/oauth/authorization${query}`),

@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect";
 import { clientKey, normalizeClientIp } from "@/server/auth";
 import { Store } from "@/server/storage/store";
 import { ADMIN_ROLE_ID, MEMBER_ROLE_ID } from "@/server/storage/users";
+import { LINK_HEADER } from "@/shared/pages";
 import { INVITE_DAYS, type CreatedInvite } from "@/shared/users";
 
 const TOKEN = "server-secret-for-auth-tests";
@@ -345,6 +346,37 @@ describe("invites, rank checks, and role-scoped sessions", () => {
     expect(users.length).toBeGreaterThanOrEqual(2);
     expect(JSON.stringify(users)).not.toContain("password_hash");
     expect(JSON.stringify(users)).not.toContain(ALICE_CREDS.password);
+  });
+
+  test("an invite is previewed and accepted with its secret in a header", async () => {
+    const ownerCookie = await loginOwner();
+    const invited = await as(ownerCookie, "/api/invites", {
+      method: "POST",
+      body: { role_id: MEMBER_ROLE_ID },
+    });
+    const { token } = (await invited.json()) as CreatedInvite;
+    const headers = { [LINK_HEADER]: token };
+    expect(await (await call("/api/invites/preview", { headers })).json()).toMatchObject({
+      role_name: "Member",
+      status: "valid",
+    });
+    expect(await err(await call("/api/invites/preview"))).toEqual([404, "inviteNotFound"]);
+
+    const accept = (more: Record<string, string>) =>
+      call("/api/invites/accept", {
+        method: "POST",
+        body: { username: "dora", password: "dora-long-password" },
+        headers: more,
+      });
+    expect(await err(await accept({}))).toEqual([404, "inviteNotFound"]);
+    expect(await err(await accept({ ...headers, "sec-fetch-site": "cross-site" }))).toEqual([
+      403,
+      "forbidden",
+    ]);
+    const joined = await accept(headers);
+    expect(joined.status).toBe(201);
+    expect((await as(cookieFrom(joined), "/api/notes")).status).toBe(200);
+    expect(await err(await accept(headers))).toEqual([410, "inviteExpired"]);
   });
 
   test("revoked and expired invites cannot be accepted", async () => {
