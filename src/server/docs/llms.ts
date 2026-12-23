@@ -41,6 +41,7 @@ Attribution: a signed-in browser, OAuth grant, or personal access token writes w
 - GET    /api/properties
 - GET    /api/totals?q=&total=Name%3Dformula&group=&tz=   formulas over every note a search finds, overall and per group (\`group=category:\` or \`month:date\`); money keeps its currency; \`total\` repeats; see Formulas below
 - GET    /api/components   available note components (TOML syntax, fields, canonical examples and sample data); /api/components/{name} answers one alone
+- GET    /api/docs?q=&lang=, GET /api/docs/{name}?lang=   how to use the scratchpad, in pages (\`lang\`: en or pt-BR): list or search them, then read one
 - GET    /api/views, POST /api/views {name, query, layout?}, PATCH /api/views/{id} {name?, query?, layout?, options?}, POST /api/views/{id}/copy {name?}, DELETE /api/views/{id}, POST /api/views/{id}/restore   saved searches and how the app shows them; a name another view has (one deleted too) is refused, never overwritten. \`options\` merge (RFC 7396), but a \`groupBy\` naming its \`by\` replaces the old one
 - GET    /api/trash   Recently deleted notes and views; DELETE /api/trash/notes/{id} or /api/trash/views/{id} ends one for good (only when the user asks)
 - GET    /api/export?q=&author=&client=&caller=&model=&tag=&history=   the user's notes with their history, views and pins, as one JSON archive (a backup; how to move between deployments)

@@ -1,13 +1,14 @@
-// The endpoints that say what a scratchpad holds: its tags, properties, components, templates,
-// Spaces and pins.
+// The endpoints that say what a scratchpad holds (its tags, properties, templates, Spaces and pins)
+// and how to use it (its components and documentation).
 import * as Effect from "effect/Effect";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 
+import { docsPage, searchDocs } from "@/server/manual/pages";
 import { UserStore } from "@/server/storage/store";
 import { componentCatalog, componentsCatalog } from "@/shared/components";
 
-import { authorOf, json, noContent, refuse, routeId } from "./http";
+import { authorOf, json, noContent, readDocsLang, refuse, routeId, searchParams } from "./http";
 import { polledUser, type Resource } from "./resource";
 
 const request = HttpServerRequest.HttpServerRequest;
@@ -30,6 +31,22 @@ export const catalogRoutes = (resource: Resource) => [
       const catalog = componentCatalog(name);
       if (!catalog) return yield* refuse("componentNotFound", 404);
       return json(catalog);
+    }),
+  }),
+
+  resource("/api/docs", "notes:read:self", {
+    GET: Effect.gen(function* () {
+      const params = searchParams(yield* request);
+      return json(searchDocs(params.get("q") ?? "", yield* readDocsLang(params)));
+    }),
+  }),
+
+  resource("/api/docs/:name", "notes:read:self", {
+    GET: Effect.gen(function* () {
+      const { name = "" } = yield* HttpRouter.params;
+      const page = docsPage(name, yield* readDocsLang(searchParams(yield* request)));
+      if (!page) return yield* refuse("docsPageNotFound", 404);
+      return json(page);
     }),
   }),
 

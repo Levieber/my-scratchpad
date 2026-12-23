@@ -8,6 +8,9 @@
 
 import { rawValue } from "./properties";
 
+/** The properties of a schedule: none of them is copied onto the notes it makes. */
+export const SCHEDULE_PROPERTIES = ["every", "next", "until", "tz", "into", "anchor"] as const;
+
 export type Cycle = { every: number; unit: "d" | "w" | "m" | "y" };
 
 const NAMED: Record<string, Cycle> = {

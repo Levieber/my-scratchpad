@@ -1,0 +1,80 @@
+// The documentation pages, in the order they are listed. Each is one markdown file per language,
+// imported as text so a compiled server carries them. test/server/manual.test.ts holds the
+// languages to the same structure and the files to this list.
+import type { DocsEntry, DocsPage } from "@/shared/docs";
+import type { Lang } from "@/shared/i18n";
+
+import componentsEn from "./en/components.md" with { type: "text" };
+import padChartEn from "./en/pad-chart.md" with { type: "text" };
+import padFormEn from "./en/pad-form.md" with { type: "text" };
+import padHistoryEn from "./en/pad-history.md" with { type: "text" };
+import padInputEn from "./en/pad-input.md" with { type: "text" };
+import padProgressEn from "./en/pad-progress.md" with { type: "text" };
+import padRowEn from "./en/pad-row.md" with { type: "text" };
+import padStatEn from "./en/pad-stat.md" with { type: "text" };
+import padTotalEn from "./en/pad-total.md" with { type: "text" };
+import padViewEn from "./en/pad-view.md" with { type: "text" };
+import searchEn from "./en/search.md" with { type: "text" };
+import specialTagsEn from "./en/special-tags.md" with { type: "text" };
+import componentsPt from "./pt-BR/components.md" with { type: "text" };
+import padChartPt from "./pt-BR/pad-chart.md" with { type: "text" };
+import padFormPt from "./pt-BR/pad-form.md" with { type: "text" };
+import padHistoryPt from "./pt-BR/pad-history.md" with { type: "text" };
+import padInputPt from "./pt-BR/pad-input.md" with { type: "text" };
+import padProgressPt from "./pt-BR/pad-progress.md" with { type: "text" };
+import padRowPt from "./pt-BR/pad-row.md" with { type: "text" };
+import padStatPt from "./pt-BR/pad-stat.md" with { type: "text" };
+import padTotalPt from "./pt-BR/pad-total.md" with { type: "text" };
+import padViewPt from "./pt-BR/pad-view.md" with { type: "text" };
+import searchPt from "./pt-BR/search.md" with { type: "text" };
+import specialTagsPt from "./pt-BR/special-tags.md" with { type: "text" };
+import { renderPage } from "./render";
+
+const SOURCES: Record<string, Record<Lang, string>> = {
+  search: { en: searchEn, "pt-BR": searchPt },
+  "special-tags": { en: specialTagsEn, "pt-BR": specialTagsPt },
+  components: { en: componentsEn, "pt-BR": componentsPt },
+  "pad-view": { en: padViewEn, "pt-BR": padViewPt },
+  "pad-stat": { en: padStatEn, "pt-BR": padStatPt },
+  "pad-total": { en: padTotalEn, "pt-BR": padTotalPt },
+  "pad-progress": { en: padProgressEn, "pt-BR": padProgressPt },
+  "pad-history": { en: padHistoryEn, "pt-BR": padHistoryPt },
+  "pad-chart": { en: padChartEn, "pt-BR": padChartPt },
+  "pad-form": { en: padFormEn, "pt-BR": padFormPt },
+  "pad-input": { en: padInputEn, "pt-BR": padInputPt },
+  "pad-row": { en: padRowEn, "pt-BR": padRowPt },
+};
+
+const rendered = new Map<Lang, readonly DocsPage[]>();
+
+/** Every page in `lang`. The texts are the build's, so each language is rendered once. */
+export const docsPages = (lang: Lang) => {
+  const pages =
+    rendered.get(lang) ??
+    Object.entries(SOURCES).map(([name, source]) => renderPage(name, source[lang], lang));
+  rendered.set(lang, pages);
+  return pages;
+};
+
+export const docsPage = (name: string, lang: Lang) =>
+  docsPages(lang).find((page) => page.name === name);
+
+/** Without case or accents, so "formulario" finds "Formulário". */
+const folded = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** The pages holding every word of `q`, those with them nearer the top (title, summary, text) first. */
+export const searchDocs = (q: string, lang: Lang): DocsEntry[] => {
+  const words = folded(q).split(/\s+/).filter(Boolean);
+  const depthOf = ({ name, title, summary, app, advanced }: DocsPage) => {
+    const parts = [`${name} ${title}`, summary, `${app} ${advanced ?? ""}`].map(folded);
+    const depths = words.map((word) => parts.findIndex((part) => part.includes(word)));
+    return depths.includes(-1) ? null : Math.max(0, ...depths);
+  };
+  return docsPages(lang)
+    .flatMap((page) => {
+      const depth = depthOf(page);
+      return depth === null ? [] : [{ page, depth }];
+    })
+    .toSorted((a, b) => a.depth - b.depth)
+    .map(({ page: { name, title, summary } }) => ({ name, title, summary }));
+};

@@ -2,6 +2,7 @@ import { ACTIVITY_ACTIONS, REVERT_REASONS } from "@/shared/activity";
 import { ARCHIVE_FORMAT, ARCHIVE_VERSION } from "@/shared/archive";
 import { CHART_KINDS } from "@/shared/chart";
 import { COMPONENT_NAMES } from "@/shared/components";
+import { DOCS_LANGS } from "@/shared/docs";
 import * as domain from "@/shared/domain";
 import { ERROR_CODES } from "@/shared/errors";
 import { NOTE_ID, SHARE_TOKEN } from "@/shared/ids";
@@ -813,6 +814,30 @@ const componentsSchema = {
       },
     },
   },
+};
+const docsLangParam = {
+  name: "lang",
+  in: "query",
+  schema: { type: "string", enum: DOCS_LANGS, default: "en" },
+};
+const docsEntryFields = {
+  name: { type: "string" },
+  title: { type: "string" },
+  summary: { type: "string" },
+};
+const docsPageFields = {
+  ...docsEntryFields,
+  lang: { type: "string", enum: DOCS_LANGS },
+  advanced: {
+    type: ["string", "null"],
+    description: "How to write it by hand: blocks, formulas and searches",
+  },
+  app: { type: "string", description: "How to do it with the app's controls" },
+};
+const docsPageSchema = {
+  type: "object",
+  required: Object.keys(docsPageFields),
+  properties: docsPageFields,
 };
 const error = (description: string) => ({
   description,
@@ -2694,6 +2719,51 @@ export const openapi = {
             ...json(componentsSchema),
           },
           404: error("componentNotFound"),
+        },
+      },
+    },
+    "/api/docs": {
+      get: {
+        operationId: "listDocs",
+        summary:
+          "The documentation pages: how to use the scratchpad, its components, special tags and search operators",
+        parameters: [
+          {
+            name: "q",
+            in: "query",
+            schema: { type: "string" },
+            description: "Only the pages holding every one of these words",
+          },
+          docsLangParam,
+        ],
+        responses: {
+          200: {
+            description: "The pages, the best match first",
+            ...json({
+              type: "array",
+              items: {
+                type: "object",
+                required: Object.keys(docsEntryFields),
+                properties: docsEntryFields,
+              },
+            }),
+          },
+          400: error("invalidParam: `lang` is not a language there is"),
+        },
+      },
+    },
+    "/api/docs/{name}": {
+      get: {
+        operationId: "getDocsPage",
+        summary: "One documentation page, in markdown",
+        parameters: [
+          { name: "name", in: "path", required: true, schema: { type: "string" } },
+          docsLangParam,
+        ],
+        responses: {
+          200: { description: "The page", ...json(docsPageSchema) },
+          400: error("invalidParam: `lang` is not a language there is"),
+          404: error("docsPageNotFound"),
         },
       },
     },

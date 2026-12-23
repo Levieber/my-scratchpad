@@ -76,6 +76,7 @@ describe("MCP server", () => {
         "scratchpad_activity",
         "scratchpad_append",
         "scratchpad_components",
+        "scratchpad_docs",
         "scratchpad_create",
         "scratchpad_delete",
         "scratchpad_delete_view",
