@@ -1,8 +1,8 @@
 // The texts of each language, for what a person reads in their own.
 import type { ImportFailure } from "@/shared/archive";
-import { ERROR_MESSAGES, isErrorCode } from "@/shared/errors";
+import { isErrorCode } from "@/shared/errors";
 import { IMPORT_PARTS } from "@/shared/import-parts";
-import { isRuleName, sayRule } from "@/shared/rules";
+import { isRuleName, wordRule } from "@/shared/rules";
 
 import { type Dictionary, en } from "./en";
 import { ptBR } from "./pt-BR";
@@ -13,9 +13,8 @@ export { type Dictionary, en, ptBR };
 export const DICTIONARIES: Record<Lang, Dictionary> = { en, "pt-BR": ptBR };
 
 /**
- * An error of the API in `t`'s language: the rule it names, else its code's words, a message
- * saying more than the code's own following in English. A code this build doesn't know keeps the
- * server's message.
+ * An error of the API in `t`'s language: the rule it names, else its code's words. The server's
+ * English is never added to a translation. A code this build doesn't know keeps its message.
  */
 export const wordError = (
   t: Dictionary,
@@ -24,14 +23,13 @@ export const wordError = (
     message: string;
     rule?: string | undefined;
     params?: readonly string[] | undefined;
+    within?: readonly string[] | undefined;
   },
 ) => {
-  const { code, rule } = e;
-  if (t.lang === "en") return e.message;
-  if (isRuleName(rule)) return sayRule(t.rules, rule, e.params);
-  if (!isErrorCode(code)) return e.message;
-  const said = t.errors[code];
-  return !e.message || e.message === ERROR_MESSAGES[code] ? said : `${said}: ${e.message}`;
+  const { code, rule, message, ...named } = e;
+  if (t.lang === "en") return message;
+  if (isRuleName(rule)) return wordRule(t.rules, { ...named, rule });
+  return isErrorCode(code) ? t.errors[code] : message;
 };
 
 /**

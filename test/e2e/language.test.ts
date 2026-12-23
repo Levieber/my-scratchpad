@@ -59,6 +59,44 @@ describeE2E("language", () => {
     await page.getByRole("alert").filter({ hasText: "Este arquivo é da versão 99" }).waitFor();
   });
 
+  test("words a form's wrong answers and a formula that can't be worked out in it", async () => {
+    await app.api.create({ title: "Gasto", body: "x", tags: ["gasto", "valor:brl-10"] });
+    const { id } = await app.api.create({
+      title: "Formulário",
+      body: [
+        "```pad-form",
+        'into = "Página que não existe"',
+        "[[field]]",
+        'name = "valor"',
+        'label = "Valor"',
+        'type = "number"',
+        "required = true",
+        "```",
+        "",
+        "```pad-progress",
+        'label = "Meta"',
+        'query = "#gasto"',
+        'current = "sum(valor)"',
+        'target = "usd 5"',
+        "```",
+      ].join("\n"),
+    });
+    const page = await openPtBr(app, `/notes/${id}`);
+    const form = page.locator("[data-slot=pad-form]");
+    await form.getByRole("button").first().click();
+    await form.getByText("Obrigatório", { exact: true }).waitFor();
+    await form.getByRole("textbox").fill("dez");
+    await form.getByRole("button").first().click();
+    await form.getByText("Digite um número, como 42.5").waitFor();
+    await form.getByRole("textbox").fill("10");
+    await form.getByRole("button").first().click();
+    await form.getByText("Nenhuma nota tem o título “Página que não existe”").waitFor();
+    await page
+      .getByText(/Dividir dinheiro exige a mesma moeda/)
+      .first()
+      .waitFor();
+  }, 30_000);
+
   test("words the server's refusal in it", async () => {
     const view = { name: "Taken", query: "bread" };
     await app.api.saveView(view);

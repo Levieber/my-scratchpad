@@ -4,7 +4,17 @@
 import { expect } from "bun:test";
 
 import { contrastProblems } from "@test/e2e/a11y";
-import { describeE2E, eventually, holdNext, openNote, poll, test, useApp } from "@test/e2e/support";
+import { failedNotice } from "@test/e2e/steps";
+import {
+  describeE2E,
+  eventually,
+  failing,
+  holdNext,
+  openNote,
+  poll,
+  test,
+  useApp,
+} from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
 const REGION = "[data-slot=pad-notes-region]";
@@ -184,6 +194,27 @@ describeE2E("stale notes while a new answer loads", () => {
     );
     await context.setOffline(false);
   }, 40_000);
+
+  test("a new sort the server fails ends its wait, and the notice is what is left", async () => {
+    await seed("stalefail");
+    const context = await app.context(1280);
+    const page = await context.newPage();
+    await page.goto("/?q=%23stalefail&layout=list&sort=due");
+    await page.getByText("stalefail 0").first().waitFor();
+    const heal = await failing(context);
+    await page.getByRole("button", { name: /^Sort/ }).click();
+    await page
+      .getByRole("dialog", { name: "Sort order" })
+      .getByRole("radio", { name: "Descending" })
+      .click();
+    await failedNotice(page).waitFor({ timeout: 20_000 });
+    await eventually(async () =>
+      expect(await state(page)).toMatchObject({ busy: "false", dimmed: false, bar: false }),
+    );
+    await heal();
+    await eventually(async () => expect(await failedNotice(page).count()).toBe(0), 15_000);
+    await page.getByText("stalefail 0").first().waitFor();
+  }, 45_000);
 
   test("the next page, and the poll, never dim what is shown", async () => {
     await seed("stalepage", 60);

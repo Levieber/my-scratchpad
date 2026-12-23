@@ -11,6 +11,7 @@ import {
   type HistoryTarget,
 } from "@/shared/formula";
 import { propertyChanges } from "@/shared/property-history";
+import { ruled } from "@/shared/rules";
 
 export type HistoryOptions = {
   /** The note `this` names in a `history()`: the one holding the block, when a request says. */
@@ -21,11 +22,8 @@ export type HistoryOptions = {
 };
 
 const noTarget = (from: string, reason: "ambiguous" | "none") => {
-  if (from === "this")
-    return 'history("this") needs the note the formula is in: name it by id or title';
-  return reason === "ambiguous"
-    ? `Several notes are titled “${from}”: use its id`
-    : `No note is titled “${from}”`;
+  if (from === "this") return ruled("formulaHistoryThis");
+  return ruled(reason === "ambiguous" ? "noteAmbiguous" : "noteUntitled", from);
 };
 
 export const resolveNote = (

@@ -44,6 +44,7 @@ import type {
 import type { ListQuery } from "@/server/storage/notes";
 import { type Note, NewNote, NoteInput } from "@/shared/domain";
 import { ERROR_MESSAGES, type ErrorBody, type ErrorCode } from "@/shared/errors";
+import type { FormulaError } from "@/shared/formula";
 import { NOTE_ID } from "@/shared/ids";
 import { isObject } from "@/shared/layouts";
 import { dayIn, isTimeZone, readSort } from "@/shared/properties";
@@ -108,14 +109,9 @@ export const refuse = (
   headers?: Record<string, string>,
 ) => new HttpError({ code, status, message: said?.message ?? ERROR_MESSAGES[code], headers, said });
 
-/** A formula the server can't read or work out: `message` says why, `position` where. */
-export const refuseFormula = (message?: string, position?: number) =>
-  new HttpError({
-    code: "invalidFormula",
-    status: 400,
-    message: message ?? ERROR_MESSAGES.invalidFormula,
-    position,
-  });
+/** A formula the server can't read or work out, with where in its line the fault is. */
+export const refuseFormula = ({ said, position }: FormulaError) =>
+  new HttpError({ code: "invalidFormula", status: 400, message: said.message, said, position });
 
 export const json = (data: unknown, status = 200, headers?: Record<string, string>) =>
   HttpServerResponse.jsonUnsafe(data, { status, headers });
@@ -130,7 +126,7 @@ export const errorJson = (
   status: number,
   message: string = ERROR_MESSAGES[code],
   headers?: Record<string, string>,
-  { rule, params }: Said = {},
+  { rule, params, within }: Said = {},
   position?: number,
 ) =>
   HttpServerResponse.jsonUnsafe(
@@ -139,6 +135,7 @@ export const errorJson = (
       message,
       ...(rule && { rule }),
       ...(params && { params: [...params] }),
+      ...(within && { within: [...within] }),
       ...(position !== undefined && { position }),
     } satisfies ErrorBody,
     { status, headers },

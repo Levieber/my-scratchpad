@@ -15,6 +15,7 @@ import {
   type Row,
   runningNames,
 } from "@/shared/formula";
+import { ruled } from "@/shared/rules";
 
 /** Entries as the server builds them: a date per change, `null` where the property was cleared. */
 const entries = (...changes: [date: string, value: string | null, delta?: string][]) =>
@@ -43,7 +44,7 @@ const history = {
     ["Rent", { id: "rent" }],
     ["this", { id: "rent" }],
     ["Mixed", { id: "mixed" }],
-    ["Gone", { error: "No note is titled “Gone”" }],
+    ["Gone", { error: ruled("noteUntitled", "Gone") }],
     ["Private", null],
   ]),
 };

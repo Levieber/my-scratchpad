@@ -4,6 +4,7 @@
 // tags (`amount:brl-42.50`), free text goes into the body, since a tag can't hold it.
 import { sameTitle } from "./links";
 import { readValue } from "./properties";
+import { type Ruled, type RuleName, ruled } from "./rules";
 import { normTags } from "./tags";
 import { deriveTitle } from "./title";
 
@@ -44,7 +45,8 @@ export type PadFormData = {
   fields: FormField[];
 };
 
-export type FormIssue = { field: string; message: string };
+/** What is wrong with an answer, for each client to say in its language. */
+export type FormIssue = Ruled & { field: string };
 
 export type FormEntry = { title: string; tags: string[]; body: string };
 
@@ -68,37 +70,38 @@ export const defaultAnswer = (field: FormField, today: string): string =>
 export const defaultAnswers = (form: PadFormData, today: string): Record<string, string> =>
   Object.fromEntries(form.fields.map((f) => [f.name, defaultAnswer(f, today)]));
 
-const fail = (message: string) => ({ ok: false as const, message });
+const fail = (rule: RuleName, ...params: string[]) => ({
+  ok: false as const,
+  said: ruled(rule, ...params),
+});
 
 /** The tag value of an answer, or why it can't be one. */
 function tagValue(
   field: FormField,
   answer: string,
-): { ok: true; value: string } | { ok: false; message: string } {
+): { ok: true; value: string } | { ok: false; said: Ruled } {
   const text = answer.trim();
   if (field.type === "number")
-    return NUMBER.test(text) ? { ok: true, value: text } : fail("Enter a number, like 42.5");
+    return NUMBER.test(text) ? { ok: true, value: text } : fail("formNumber");
   if (field.type === "money") {
     const lower = text.toLowerCase();
     if (MONEY.test(lower) && readValue(lower).type === "money") return { ok: true, value: lower };
     if (NUMBER.test(text) && field.currency)
       return { ok: true, value: `${field.currency}-${text}` };
-    if (NUMBER.test(text)) return fail("Write the currency too, like brl-42.50");
-    return fail("Enter an amount, like 42.50 or brl-42.50");
+    if (NUMBER.test(text)) return fail("formCurrency");
+    return fail("formAmount");
   }
   if (field.type === "date")
-    return readValue(text).type === "date"
-      ? { ok: true, value: text }
-      : fail("Enter a date as YYYY-MM-DD");
+    return readValue(text).type === "date" ? { ok: true, value: text } : fail("formDate");
   if (field.type === "choice") {
     const found = field.choices?.find((c) => c.toLowerCase() === text.toLowerCase());
     return found
       ? { ok: true, value: found.toLowerCase() }
-      : fail(`Choose one of ${(field.choices ?? []).join(", ")}`);
+      : fail("formChoice", ...(field.choices ?? []));
   }
   return field.type === "email" && EMAIL.test(text)
     ? { ok: true, value: text.toLowerCase() }
-    : fail("Enter an email address");
+    : fail("formEmail");
 }
 
 /**
@@ -113,7 +116,7 @@ export function formEntry(
   const errors: FormIssue[] = [];
   const known = new Set(form.fields.map((f) => f.name));
   for (const name of Object.keys(answers))
-    if (!known.has(name)) errors.push({ field: name, message: "The form has no such field" });
+    if (!known.has(name)) errors.push({ field: name, ...ruled("formUnknownField") });
 
   const tags = [...form.tags];
   const lines: string[] = [];
@@ -122,7 +125,7 @@ export function formEntry(
     const given = (answers[field.name] ?? "").trim();
     const answer = given || defaultAnswer(field, today).trim();
     if (!answer) {
-      if (field.required) errors.push({ field: field.name, message: "Required" });
+      if (field.required) errors.push({ field: field.name, ...ruled("formRequired") });
       continue;
     }
     if (field.type === "text" || field.type === "long") {
@@ -134,7 +137,7 @@ export function formEntry(
       continue;
     }
     const value = tagValue(field, answer);
-    if (!value.ok) errors.push({ field: field.name, message: value.message });
+    if (!value.ok) errors.push({ field: field.name, ...value.said });
     else tags.push(`${field.name}:${value.value}`);
   }
   if (errors.length) return { ok: false, errors };
@@ -159,7 +162,7 @@ export function pageFor(
   host: string,
   byId: Page | null,
   byTitle: readonly Page[],
-): { ok: true; id: string } | { ok: false; reason: "ambiguous" | "none"; message: string } {
+): { ok: true; id: string } | (Ruled & { ok: false; reason: "ambiguous" | "none" }) {
   if (into === "this") return { ok: true, id: host };
   if (byId) return { ok: true, id: byId.id };
   const named = byTitle.filter((p) => sameTitle(p.title, into));
@@ -167,9 +170,7 @@ export function pageFor(
   return {
     ok: false,
     reason: named.length ? "ambiguous" : "none",
-    message: named.length
-      ? `Several notes are titled “${into}”: use its id as into`
-      : `No note is titled “${into}”`,
+    ...ruled(named.length ? "formPageAmbiguous" : "noteUntitled", into),
   };
 }
 

@@ -752,6 +752,12 @@ const SAID = {
     items: { type: "string" },
     description: "What the rule's sentence names, in order",
   },
+  within: {
+    type: "array",
+    items: { type: "string" },
+    description:
+      "The total or formulas that lead to the fault, outermost first; `message` starts with them",
+  },
 };
 
 const ImportResult = {

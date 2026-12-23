@@ -1,10 +1,11 @@
 import { useState } from "react";
 
 import { FormulaError, parseTotal } from "@/shared/formula";
+import { wordRule } from "@/shared/rules";
 import { Button } from "@/web/components/shell/button";
 import { FormField } from "@/web/components/shell/form-field";
 import { Textarea } from "@/web/components/shell/text-input";
-import { t } from "@/web/lib/lang";
+import { dictionary, t } from "@/web/lib/lang";
 
 /** What a line is checked with: it throws a FormulaError saying what is wrong, and where. */
 export type LineCheck = (line: string, lines: readonly string[]) => void;
@@ -16,7 +17,11 @@ function firstProblem(lines: readonly string[], check: LineCheck): string | null
       check(line, lines);
     } catch (error) {
       if (error instanceof FormulaError)
-        return t.properties.invalidTotal(at + 1, error.message, error.position + 1);
+        return t.properties.invalidTotal(
+          at + 1,
+          wordRule(dictionary.rules, error.said),
+          error.position + 1,
+        );
       throw error;
     }
   return null;

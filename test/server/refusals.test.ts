@@ -136,3 +136,55 @@ test("a title two templates have names both, as params", async () => {
     `More than one template is titled "Twin": use the id of the one you mean (${answer.params.slice(1).join(", ")})`,
   );
 });
+
+/** A read whose formulas can't be worked out, what it breaks, and the names that lead there. */
+const FORMULAS: [query: string, rule: RuleName, within: string[] | undefined, message: string][] = [
+  [
+    "/api/totals?total=1 %2B",
+    "formulaNoValueAtEnd",
+    undefined,
+    "Expected a value but found the end",
+  ],
+  [
+    "/api/totals?total=Most = max(fees)&formula=fees = -title&input=title=hi",
+    "formulaNegate",
+    ["Most", "fees"],
+    "Most: fees: Can't negate text",
+  ],
+  [
+    "/api/notes?formula=a = a",
+    "formulaLoop",
+    ["formula"],
+    "formula: Formulas read each other in a loop: a → a",
+  ],
+  [
+    "/api/notes?formula=b = running_sum(n)",
+    "formulaNeedsSort",
+    ["b"],
+    "b: running_sum needs a sort. Sort this view by a property, such as date.",
+  ],
+  [
+    "/api/notes?formula=b = running_sum(n)&sort=b",
+    "formulaSortRunning",
+    ["b"],
+    "b: a view can't be sorted by a running sum, which depends on the order",
+  ],
+  [
+    '/api/totals?total=T = history("this", "n", count())',
+    "formulaHistoryThis",
+    ["T"],
+    'T: history("this") needs the note the formula is in: name it by id or title',
+  ],
+  [
+    '/api/totals?total=T = history("Twin", "n", count())',
+    "noteAmbiguous",
+    ["T"],
+    "T: Several notes are titled “Twin”: use its id",
+  ],
+];
+
+test.each(FORMULAS)("%s names its rule and the way to it", async (path, rule, within, message) => {
+  const said = await ask("GET", path);
+  expect(said).toMatchObject({ error: "invalidFormula", rule, message });
+  expect(said.within).toEqual(within);
+});

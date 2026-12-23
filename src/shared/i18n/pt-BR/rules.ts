@@ -3,6 +3,8 @@ import { LEGACY_KINDS, REFERENCE_TAG } from "@/shared/reference";
 import { oneOf, type RULES } from "@/shared/rules";
 import { PASSWORD_MAX, PASSWORD_MIN, USERNAME_MAX, USERNAME_MIN } from "@/shared/users";
 
+import { formulaRules } from "./formula-rules";
+
 export const rules: typeof RULES = {
   id: () => "id precisa ter de 8 a 64 letras, dígitos, '-' ou '_'",
   title: () => "title precisa ser um texto",
@@ -116,4 +118,16 @@ export const rules: typeof RULES = {
   redirectFragment: (uri) => `${uri} tem um fragmento (#)`,
   redirectPlainHttp: (uri) => `${uri} usa http: fora desta máquina (use https:)`,
   redirectScheme: (uri, scheme) => `${uri} usa ${scheme}, que nenhum app recebe`,
+  formUnknownField: () => "O formulário não tem esse campo",
+  formRequired: () => "Obrigatório",
+  formNumber: () => "Digite um número, como 42.5",
+  formCurrency: () => "Escreva a moeda também, como brl-42.50",
+  formAmount: () => "Digite um valor, como 42.50 ou brl-42.50",
+  formDate: () => "Digite uma data como AAAA-MM-DD",
+  formChoice: (...choices) => `Escolha uma destas opções: ${choices.join(", ")}`,
+  formEmail: () => "Digite um endereço de e-mail",
+  formPageAmbiguous: (title) => `Várias notas têm o título “${title}”: use o id dela em into`,
+  noteAmbiguous: (title) => `Várias notas têm o título “${title}”: use o id dela`,
+  noteUntitled: (title) => `Nenhuma nota tem o título “${title}”`,
+  ...formulaRules,
 };

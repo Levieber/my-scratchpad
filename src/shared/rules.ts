@@ -1,6 +1,7 @@
 // What a refusal says beyond its code, by name: the server writes `message` from these, and a
 // client in another language words the same rule from its own table. Without Effect, so the PWA
 // can load it.
+import { FORMULA_RULES } from "./formula-rules";
 import { MAX_PINS } from "./pins";
 import { LEGACY_KINDS, REFERENCE_TAG } from "./reference";
 import { PASSWORD_MAX, PASSWORD_MIN, USERNAME_MAX, USERNAME_MIN } from "./users";
@@ -128,12 +129,30 @@ export const RULES = {
   redirectFragment: (uri: string) => `${uri} has a fragment`,
   redirectPlainHttp: (uri: string) => `${uri} is http: to a host other than loopback (use https:)`,
   redirectScheme: (uri: string, scheme: string) => `${uri} uses ${scheme}, which no app receives`,
+  // A form's answers, and the note a block names.
+  formUnknownField: () => "The form has no such field",
+  formRequired: () => "Required",
+  formNumber: () => "Enter a number, like 42.5",
+  formCurrency: () => "Write the currency too, like brl-42.50",
+  formAmount: () => "Enter an amount, like 42.50 or brl-42.50",
+  formDate: () => "Enter a date as YYYY-MM-DD",
+  formChoice: (...choices: string[]) => `Choose one of ${choices.join(", ")}`,
+  formEmail: () => "Enter an email address",
+  formPageAmbiguous: (title: string) => `Several notes are titled “${title}”: use its id as into`,
+  noteAmbiguous: (title: string) => `Several notes are titled “${title}”: use its id`,
+  noteUntitled: (title: string) => `No note is titled “${title}”`,
+  ...FORMULA_RULES,
 };
 
 export type RuleName = keyof typeof RULES;
 
 /** A rule and what its sentence names, as an error or a failed item carries them. */
-export type Said = { rule?: RuleName; params?: readonly string[] };
+export type Said = {
+  rule?: RuleName;
+  params?: readonly string[];
+  /** The names that lead to the fault, outermost first: a total, then each formula it reads. */
+  within?: readonly string[];
+};
 
 export const isRuleName = (name: string | undefined): name is RuleName =>
   name !== undefined && Object.hasOwn(RULES, name);
@@ -152,4 +171,21 @@ export const ruled = (rule: RuleName, ...params: string[]) => ({
   message: sayRule(RULES, rule, params),
   rule,
   ...(params.length > 0 && { params }),
+});
+
+/** A refusal in `rules`' language, after the names it is within. */
+export const wordRule = (
+  rules: typeof RULES,
+  said: {
+    rule: RuleName;
+    params?: readonly string[] | undefined;
+    within?: readonly string[] | undefined;
+  },
+) => [...(said.within ?? []), sayRule(rules, said.rule, said.params)].join(": ");
+
+/** `said` one name further in: `name: message`. */
+export const prefixed = (name: string, said: Ruled): Ruled => ({
+  ...said,
+  message: `${name}: ${said.message}`,
+  within: [name, ...(said.within ?? [])],
 });
