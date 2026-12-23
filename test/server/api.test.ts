@@ -1235,6 +1235,24 @@ describe("notes API", () => {
     const none = await call("GET", "/api/components/pad-nothing");
     expect([none.status, none.data.error]).toEqual([404, "componentNotFound"]);
   });
+
+  test("GET /api/docs lists and searches pages in a language, and /api/docs/{name} reads one", async () => {
+    const all = (await call("GET", "/api/docs")).data as { name: string }[];
+    expect(all.map((page) => page.name)).toContain("search");
+    const found = await call("GET", "/api/docs?q=formulario&lang=pt-BR");
+    expect(found.data[0]).toMatchObject({ name: "pad-form", title: "Um formulário (`pad-form`)" });
+    for (const { name } of all) {
+      const page = await call("GET", `/api/docs/${name}?lang=pt-BR`);
+      expect([page.status, page.data.name, page.data.lang]).toEqual([200, name, "pt-BR"]);
+    }
+    expect((await call("GET", "/api/docs/search")).data.lang).toBe("en");
+    const none = await call("GET", "/api/docs/nothing");
+    expect([none.status, none.data.error]).toEqual([404, "docsPageNotFound"]);
+    for (const path of ["/api/docs?lang=fr", "/api/docs/search?lang=fr"]) {
+      const other = await call("GET", path);
+      expect([other.status, other.data.error]).toEqual([400, "invalidParam"]);
+    }
+  });
 });
 
 describe("conditional reads of the polled collections", () => {

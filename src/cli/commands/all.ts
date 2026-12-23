@@ -5,6 +5,7 @@ import { agent } from "./agent";
 import { backups } from "./backups";
 import { components } from "./components";
 import { login, logout, open, serve, status } from "./connection";
+import { docs } from "./docs";
 import { ls, properties, tags, totals, views } from "./find";
 import { form } from "./form";
 import { diff, history, revert } from "./history";
@@ -49,6 +50,7 @@ export const commands = [
   properties,
   totals,
   components,
+  docs,
   form,
   views,
   spaces,

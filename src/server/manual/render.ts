@@ -1,0 +1,72 @@
+// A documentation page from its markdown file: what the code knows (`<<component:pad-view>>`, a
+// button's name as `<<ui:notes.pin>>`) is filled in from the code, so a page can't disagree with it.
+import type { DocsPage } from "@/shared/docs";
+import { DICTIONARIES, type Lang } from "@/shared/i18n";
+
+import {
+  componentList,
+  componentReference,
+  componentRules,
+  componentSummary,
+  operatorList,
+  tagList,
+} from "./registries";
+
+/** Between a page's part for the app and its part for writing by hand. */
+const ADVANCED = "<!-- advanced -->";
+
+const NO_CONTROL: Record<Lang, string> = {
+  en: "There is no control for this in the app yet: it is written by hand.",
+  "pt-BR": "Ainda não há um controle para isto no aplicativo: é escrito à mão.",
+};
+
+/** A text of the app by its place in the PWA's dictionary: a control under its own name. */
+const uiText = (path: string, lang: Lang) => {
+  let at: unknown = DICTIONARIES[lang].web;
+  for (const key of path.split("."))
+    at = typeof at === "object" && at !== null ? (at as Record<string, unknown>)[key] : undefined;
+  return typeof at === "string" ? `**${at}**` : undefined;
+};
+
+const FILLS: Record<string, (arg: string, lang: Lang) => string | undefined> = {
+  ui: uiText,
+  summary: componentSummary,
+  component: componentReference,
+  components: (_, lang) => componentList(lang),
+  "component-rules": (_, lang) => componentRules(lang),
+  operators: (_, lang) => operatorList(lang),
+  "special-tags": (_, lang) => tagList(lang),
+};
+
+const fill = (text: string, lang: Lang) =>
+  text.replace(/<<([a-z-]+)(?::([^>]+))?>>/g, (whole, name: string, arg = "") => {
+    const value = FILLS[name]?.(arg, lang);
+    if (value === undefined) throw new Error(`Nothing in the code is called ${whole}`);
+    return value;
+  });
+
+/** A file's `key: value` lines between `---`, and the rest of it. */
+export const readSource = (source: string) => {
+  const text = source.replaceAll("\r\n", "\n");
+  const [, head = "", body = ""] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text) ?? [];
+  const fields = Object.fromEntries(
+    head.split("\n").map((line) => {
+      const at = line.indexOf(":");
+      return [line.slice(0, at), line.slice(at + 1).trim()];
+    }),
+  ) as Record<string, string | undefined>;
+  return { fields, body };
+};
+
+export const renderPage = (name: string, source: string, lang: Lang): DocsPage => {
+  const { fields, body } = readSource(source);
+  const [app = "", advanced] = body.split(ADVANCED).map((part) => fill(part, lang).trim());
+  return {
+    name,
+    lang,
+    title: fill(fields["title"] ?? "", lang),
+    summary: fill(fields["summary"] ?? "", lang),
+    advanced: advanced || null,
+    app: app || NO_CONTROL[lang],
+  };
+};

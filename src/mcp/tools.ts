@@ -7,6 +7,7 @@ import * as Struct from "effect/Struct";
 
 import { ApiError } from "@/client/client";
 import { COMPONENT_NAMES } from "@/shared/components";
+import { DOCS_LANGS } from "@/shared/docs";
 import { NoteId } from "@/shared/domain";
 import { LAYOUT_KEYS, TABLE_COLUMNS } from "@/shared/layouts";
 import { MAX_PINS } from "@/shared/pins";
@@ -571,6 +572,18 @@ const Components = tool(
   .annotate(Tool.Title, "Components")
   .annotate(Tool.Readonly, true);
 
+const Docs = tool(
+  "scratchpad_docs",
+  "How to use the scratchpad: its features, search operators, special tags, components and guides. Without `page`, lists the documentation pages (those holding every word of `query`); with it, answers that page, how to write it by hand first.",
+  {
+    query: Schema.optional(described(Schema.String, "Words to find pages by")),
+    page: Schema.optional(described(Schema.String, "The name of the page to read, as listed")),
+    lang: Schema.optional(described(Schema.Literals(DOCS_LANGS), "Default en")),
+  },
+)
+  .annotate(Tool.Title, "Documentation")
+  .annotate(Tool.Readonly, true);
+
 const SubmitForm = change(
   "scratchpad_submit_form",
   "Fill in a note's `pad-form` block: each submission becomes a new note under the form's page, its number, money, date, choice and email answers as property tags and its text and long answers in the body (see scratchpad_components for pad-form). Answers is a map of field name to text; a wrong answer is answered as { ok: false, errors: [{ field, message }] } and nothing is created, otherwise { ok: true, note }.",
@@ -646,6 +659,7 @@ export const Notes = Toolkit.make(
   Tags,
   Properties,
   Components,
+  Docs,
   SubmitForm,
   Spaces,
   Templates,

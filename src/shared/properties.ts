@@ -69,7 +69,7 @@ export function propertyOf(tag: string): { name: string; value: string } | null 
 }
 
 type Op = "<" | "<=" | ">" | ">=" | "=";
-const RANGES = ["this-week", "this-month", "last-month", "this-year"] as const;
+export const RANGES = ["this-week", "this-month", "last-month", "this-year"] as const;
 type Range = (typeof RANGES)[number];
 
 /**

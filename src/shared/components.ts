@@ -866,6 +866,15 @@ const padViewEntry: RegistryEntry<"pad-view"> = {
       description: `Table columns besides the properties, in their usual order; the title always shows. Without it every column does (${TABLE_COLUMNS.join(", ")}). Replaces the saved view's.`,
     },
     {
+      name: "table_narrow",
+      type: "string",
+      required: false,
+      values: TABLE_NARROW,
+      default: "list",
+      description:
+        "How a table shows where it doesn't fit, as on a phone: as a list, scrolling sideways, or each row stacked. Replaces the saved view's.",
+    },
+    {
       name: "highlight",
       type: "table[]",
       required: false,
@@ -1443,7 +1452,7 @@ const padChartEntry: RegistryEntry<"pad-chart"> = {
     {
       title: "Spending by category",
       block:
-        '```pad-chart\nquery = "#spent date:this-month"\ntotal = "Spent = sum(amount)"\ngroup = "category:"\nlabel = "This month by category"\n```',
+        '```pad-chart\nquery = "#spent #date:this-month"\ntotal = "Spent = sum(amount)"\ngroup = "category:"\nlabel = "This month by category"\n```',
     },
     {
       title: "A rent over time",

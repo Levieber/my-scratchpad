@@ -1,0 +1,148 @@
+// The documentation pages against the code they describe and against each other's language.
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { basename, join } from "node:path";
+
+import { ROOT } from "@test/support";
+import { Glob } from "bun";
+
+import { docsPages, searchDocs } from "@/server/manual/pages";
+import * as ptBR from "@/server/manual/pt-BR/registries";
+import { readSource } from "@/server/manual/render";
+import {
+  COMPONENT_DOCS,
+  COMPONENT_NAMES,
+  COMPONENT_RULES,
+  componentErrorsInBody,
+  componentsInBody,
+  statQueriesIn,
+  viewsIn,
+} from "@/shared/components";
+import { DOCS_LANGS } from "@/shared/docs";
+import { parseQuery } from "@/shared/query";
+import { SEARCH_OPERATORS } from "@/shared/search-operators";
+import { SPECIAL_TAGS } from "@/shared/special-tags";
+
+const MANUAL = join(ROOT, "src/server/manual");
+const fileOf = (lang: string, name: string) => join(MANUAL, lang, `${name}.md`);
+const read = (lang: string, name: string) =>
+  readFileSync(fileOf(lang, name), "utf8").replaceAll("\r\n", "\n");
+const NAMES = docsPages("en").map((page) => page.name);
+
+const hash = (text: string) =>
+  new Bun.CryptoHasher("sha256").update(text).digest("hex").slice(0, 12);
+
+const fences = (text: string) => text.match(/^(`{3,}).*\n[\s\S]*?^\1$/gm) ?? [];
+const outside = (text: string) =>
+  fences(text).reduce((rest, block) => rest.replace(block, ""), text);
+
+/** What a page and its translation share: headings by level, examples, and what the code fills in. */
+const shapeOf = (source: string) => ({
+  parts: source.split("<!-- advanced -->").map((part) => ({
+    headings: (outside(part).match(/^#+(?= )/gm) ?? []).join(" "),
+    fences: fences(part),
+    fills: (part.match(/<<[^>]+>>/g) ?? []).toSorted(),
+  })),
+});
+
+describe("the documentation pages", () => {
+  test.each([...DOCS_LANGS])("every file in %s is a page, and every page has one", (lang) => {
+    const files = [...new Glob("*.md").scanSync({ cwd: join(MANUAL, lang) })];
+    expect(files.map((file) => basename(file, ".md")).toSorted()).toEqual(NAMES.toSorted());
+  });
+
+  test.each(NAMES)("%s has the same headings, examples and names in both languages", (name) => {
+    expect(shapeOf(read("pt-BR", name))).toEqual(shapeOf(read("en", name)));
+  });
+
+  test.each(NAMES)("%s: its Portuguese was reviewed against the English there is", (name) => {
+    const reviewed = readSource(read("pt-BR", name)).fields["english"];
+    // Read src/server/manual/pt-BR/<name>.md against the English, then set `english:` to this.
+    expect(reviewed).toBe(hash(read("en", name)));
+  });
+
+  test.each([...DOCS_LANGS])("every page in %s has its title, summary and both parts", (lang) => {
+    for (const page of docsPages(lang)) {
+      for (const text of [page.title, page.summary, page.app]) expect(text).toMatch(/\S/);
+      expect([page.name, `${page.app}${page.advanced}`]).not.toEqual([
+        page.name,
+        expect.stringContaining("undefined"),
+      ]);
+    }
+  });
+
+  test("every component has a page with its fields and examples", () => {
+    for (const name of COMPONENT_NAMES)
+      expect([name, read("en", name).includes(`<<component:${name}>>`)]).toEqual([name, true]);
+  });
+
+  test("every example block is one the app shows, and searches with operators it reads", () => {
+    const examples = docsPages("en")
+      .flatMap((page) => fences(`${page.app}\n${page.advanced ?? ""}`))
+      .filter((block) => block.startsWith("````markdown"))
+      .map((block) => block.split("\n").slice(1, -1).join("\n"));
+    expect(examples.length).toBeGreaterThan(COMPONENT_NAMES.length);
+    for (const example of examples) {
+      expect([example, componentErrorsInBody(example)]).toEqual([example, []]);
+      const components = componentsInBody(example);
+      expect([example, components.length > 0]).toEqual([example, true]);
+      const queries = [
+        ...viewsIn(components).flatMap((view) => view.query ?? []),
+        ...statQueriesIn(components),
+        ...components.flatMap((c) => ("query" in c.data && c.data.query ? [c.data.query] : [])),
+      ];
+      // An operator written wrong is searched as words: `date:this-month` without its `#`.
+      for (const query of queries) expect([query, parseQuery(query).text]).toEqual([query, ""]);
+    }
+  });
+});
+
+describe("the registries in Portuguese", () => {
+  const ENGLISH: Record<keyof typeof ptBR.REVIEWED, unknown> = {
+    ...(Object.fromEntries(
+      COMPONENT_DOCS.map((doc) => [
+        doc.name,
+        [doc.summary, doc.fields.map((f) => f.description), doc.examples.map((e) => e.title)],
+      ]),
+    ) as Record<(typeof COMPONENT_NAMES)[number], unknown>),
+    rules: COMPONENT_RULES,
+    operators: SEARCH_OPERATORS.map((o) => o.meaning),
+    tags: SPECIAL_TAGS,
+  };
+
+  test("each was reviewed against the English there is", () => {
+    // Read the group in src/server/manual/pt-BR/registries.ts, then set its hash in `REVIEWED`.
+    expect(ptBR.REVIEWED).toEqual(
+      Object.fromEntries(
+        Object.entries(ENGLISH).map(([name, text]) => [name, hash(JSON.stringify(text))]),
+      ) as typeof ptBR.REVIEWED,
+    );
+  });
+
+  test("each component has every field and example", () => {
+    for (const doc of COMPONENT_DOCS) {
+      const { fields, examples } = ptBR.COMPONENTS[doc.name];
+      expect([doc.name, Object.keys(fields)]).toEqual([doc.name, doc.fields.map((f) => f.name)]);
+      expect([doc.name, examples.length]).toEqual([doc.name, doc.examples.length]);
+    }
+    expect(ptBR.RULES.length).toBe(COMPONENT_RULES.length);
+  });
+});
+
+describe("searching the pages", () => {
+  const names = (q: string, lang: (typeof DOCS_LANGS)[number] = "en") =>
+    searchDocs(q, lang).map((page) => page.name);
+
+  test("no words list every page, in order", () => {
+    expect(names("")).toEqual(NAMES);
+  });
+
+  test("a page needs every word, and one with them in its title comes first", () => {
+    expect(names("chart")[0]).toBe("pad-chart");
+    expect(names("chart nowherewritten")).toEqual([]);
+  });
+
+  test("case and accents don't matter", () => {
+    expect(names("FORMULARIO", "pt-BR")[0]).toBe("pad-form");
+  });
+});

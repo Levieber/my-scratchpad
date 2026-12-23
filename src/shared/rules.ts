@@ -1,6 +1,7 @@
 // What a refusal says beyond its code, by name: the server writes `message` from these, and a
 // client in another language words the same rule from its own table. Without Effect, so the PWA
 // can load it.
+import { DOCS_LANGS } from "./docs";
 import { FORMULA_RULES } from "./formula-rules";
 import { MAX_PINS } from "./pins";
 import { LEGACY_KINDS } from "./reference";
@@ -112,6 +113,7 @@ const DETAIL_RULES = {
     `edits[${index}]: its old text is in the note ${count} times`,
   entryIds: () => "ids must be a non-empty array of entry ids",
   timeZone: () => "tz must be an IANA time zone name",
+  docsLang: () => `lang must be ${oneOf(DOCS_LANGS, "or")}`,
   parentParam: () => "parent must be a note id, or none",
   spaceParam: () => "space must be a Space's note id, or none",
   sortParam: () => "sort must be a property name, or - and one for descending",

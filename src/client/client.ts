@@ -18,6 +18,7 @@ import { normalizeModel } from "@/shared/author";
 import type { BackupList, BackupRunResult } from "@/shared/backups";
 import type { Health } from "@/shared/build";
 import type { ComponentsCatalog } from "@/shared/components";
+import type { DocsEntry, DocsPage } from "@/shared/docs";
 import type {
   FullRevision,
   ListedNote,
@@ -41,6 +42,7 @@ import type {
 import { readError } from "@/shared/errors";
 import type { NamedPages } from "@/shared/forms";
 import type { TotalsAnswer } from "@/shared/formula";
+import type { Lang } from "@/shared/i18n";
 import type { AGENT_CLIENTS } from "@/shared/oauth";
 import { OPERATION_HEADER, REQUEST_ID_HEADER, withRequestId } from "@/shared/operations";
 import type { PropertyUse } from "@/shared/properties";
@@ -368,6 +370,11 @@ const make = Effect.fnUntraced(function* ({
     /** The same, of one component. */
     component: (name: string) =>
       req<ComponentsCatalog>("GET", `/api/components/${encodeURIComponent(name)}`),
+    /** The documentation pages holding every word of `q`, or all of them. */
+    docs: (q: { q?: string | undefined; lang?: Lang | undefined } = {}) =>
+      req<DocsEntry[]>("GET", `/api/docs${query(q)}`),
+    docsPage: (name: string, lang?: Lang) =>
+      req<DocsPage>("GET", `/api/docs/${encodeURIComponent(name)}${query({ lang })}`),
     views: () => req<View[]>("GET", "/api/views"),
     createView: (view: OptionalUndefined<ViewPatch> & { name: string; query: string }) =>
       req<View>("POST", "/api/views", view),

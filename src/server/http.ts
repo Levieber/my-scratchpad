@@ -42,6 +42,7 @@ import type {
   ViewNotFound,
 } from "@/server/storage/errors";
 import type { ListQuery } from "@/server/storage/note-search";
+import { isDocsLang } from "@/shared/docs";
 import { type Note, NewNote, NoteInput } from "@/shared/domain";
 import { ERROR_MESSAGES, type ErrorBody, type ErrorCode } from "@/shared/errors";
 import type { FormulaError } from "@/shared/formula";
@@ -402,6 +403,15 @@ export const readTimeZone = (p: URLSearchParams) =>
     return isTimeZone(timeZone)
       ? Effect.succeed(timeZone)
       : Effect.fail(refuse("invalidParam", 400, ruled("timeZone")));
+  });
+
+/** The language documentation is asked in, English when it names none. */
+export const readDocsLang = (p: URLSearchParams) =>
+  Effect.suspend(() => {
+    const lang = p.get("lang") ?? "en";
+    return isDocsLang(lang)
+      ? Effect.succeed(lang)
+      : Effect.fail(refuse("invalidParam", 400, ruled("docsLang")));
   });
 
 type Read = { pages: boolean; records: boolean; timeZone: string; now: number };

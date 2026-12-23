@@ -8,7 +8,13 @@ import type * as SqlClient from "effect/sql/SqlClient";
 
 import type { Note, RecurringRule } from "@/shared/domain";
 import { dayIn, isTimeZone, propertyOf, rawValue } from "@/shared/properties";
-import { type Cycle, nextOccurrence, parseCycle, printCycle } from "@/shared/recurrence";
+import {
+  type Cycle,
+  nextOccurrence,
+  parseCycle,
+  printCycle,
+  SCHEDULE_PROPERTIES,
+} from "@/shared/recurrence";
 import { renderTemplate } from "@/shared/templates";
 
 import { RecurringNotFound, RecurringTargetMissing } from "./errors";
@@ -22,9 +28,6 @@ export const MAX_CATCH_UP = 31;
 
 /** The schedule's own author, on the notes it makes and the template's advances. */
 export const SCHEDULE_AUTHOR = "schedule";
-
-/** The properties of a rule: none of them is copied onto the notes it makes. */
-const RULE_PROPERTIES = ["every", "next", "until", "tz", "into", "anchor"] as const;
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const date = (text: string | null) => (text !== null && DATE.test(text) ? text : null);
@@ -127,7 +130,7 @@ export const makeRecurring = (
         ...rendered.tags.filter((t) => {
           const name = propertyOf(t)?.name;
           return (
-            !(RULE_PROPERTIES as readonly (string | undefined)[]).includes(name) &&
+            !(SCHEDULE_PROPERTIES as readonly (string | undefined)[]).includes(name) &&
             !(stampsDate && name === "date")
           );
         }),

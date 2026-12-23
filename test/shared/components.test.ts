@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { ROOT } from "@test/support";
 
 import {
+  COMPONENT_DOCS,
   COMPONENT_NAMES,
   componentErrorsInBody,
   componentsCatalog,
@@ -740,4 +745,13 @@ describe("pad-chart", () => {
       parseComponentBlock("pad-row", undefined, '[[items]]\ntype = "pad-chart"\nproperty = "a"'),
     ).toMatchObject({ component: { data: { items: [{ type: "pad-chart" }] } } });
   });
+});
+
+test("every key a component's block is read by is a field its documentation has", () => {
+  const source = readFileSync(join(ROOT, "src/shared/components.ts"), "utf8");
+  const read = new Set([...source.matchAll(/\btable\["(\w+)"\]/g)].map((m) => m[1]!));
+  // What a field's own description covers: a row item's `type`, and the parts of a `[[field]]`.
+  const documented = new Set(COMPONENT_DOCS.flatMap((doc) => doc.fields.map((f) => f.name)));
+  expect(read.size).toBeGreaterThan(20);
+  expect([...read].filter((key) => !documented.has(key))).toEqual([]);
 });

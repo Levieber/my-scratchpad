@@ -299,6 +299,15 @@ describe("MCP handlers (in-process)", () => {
     });
   });
 
+  test("docs tool finds pages by their words and answers one by name", async () => {
+    const found = (await call("scratchpad_docs", { query: "overdue" })) as { name: string }[];
+    expect(found.map((page) => page.name)).toContain("search");
+    expect(await call("scratchpad_docs", { page: "search", lang: "pt-BR" })).toMatchObject({
+      title: "Busca",
+      advanced: expect.stringContaining("#due<today"),
+    });
+  });
+
   test("components tool lists what each component is for, and answers one's rules, fields and examples by name", async () => {
     const index = (await call("scratchpad_components")) as { components: unknown[] };
     expect(index.components).toEqual(
