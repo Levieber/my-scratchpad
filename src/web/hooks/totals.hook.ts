@@ -18,7 +18,7 @@ import { api, explain, isApiError } from "@/web/lib/api";
 import { readGroupBy } from "@/web/lib/board";
 import { computingOf, hostFor } from "@/web/lib/computing";
 import { dictionary, t } from "@/web/lib/lang";
-import { keys, POLL_MS } from "@/web/lib/queries";
+import { keys, POLL_MS, SAYS_WHY } from "@/web/lib/queries";
 
 /** Why totals can't be shown: a formula's fault whole in English, as anything written by hand. */
 const totalsProblem = (error: Error): Worded =>
@@ -60,6 +60,7 @@ export function useViewTotals(grouped: boolean) {
         : () => api.totals(query, scope, lines, group, zone, computing, sort),
     enabled: totals === undefined && query !== undefined && lines.length > 0,
     refetchInterval: POLL_MS,
+    meta: SAYS_WHY,
   });
   // A place that was given its totals (a shared page) never asks.
   const answer = totals === undefined ? data : totals;
@@ -89,6 +90,7 @@ function useCardTotals(
     queryKey: keys.totals(query, null, lines, group, zone ?? null, computing),
     queryFn: () => api.totals(query, null, lines, group, zone, computing),
     refetchInterval: POLL_MS,
+    meta: SAYS_WHY,
   });
   return { data, failed: error ? totalsProblem(error) : null };
 }

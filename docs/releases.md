@@ -26,7 +26,7 @@ END_COMMIT_OVERRIDE
 
 - The first line repeats the title, `!` included, since it replaces it.
 - Keep the markers plain (not inside an HTML comment) and keep the header line and `BREAKING CHANGE:` line unwrapped (a hard line break mid-header prevents release-please from parsing the override).
-- The `BREAKING CHANGE:` text is listed under **BREAKING CHANGES**. A change that breaks nothing needs the block only for a `Release-As` footer ([Changing the version](#changing-the-version)).
+- The `BREAKING CHANGE:` text is listed under **BREAKING CHANGES**. A change that breaks nothing needs the block only for a `Release-As` footer ([Changing the version](#changing-the-version)), or to correct a line that a later pull request made wrong before the release: edit the merged pull request's description, ending the line with its `(#<number>)` to keep the link. The next run of the release workflow on `main` picks it up.
 - Write the two marker words nowhere else in a description: release-please takes what is between them, wherever they are.
 - A plain footer would have to end the description, where the screenshots are.
 

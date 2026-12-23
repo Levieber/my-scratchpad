@@ -138,15 +138,18 @@ export const keys = {
 /** How often what others write (agents, the CLI) shows up while the page is visible. */
 export const POLL_MS = 5000;
 
+/** The `meta` of a read whose own component says why it failed, so no toast repeats it. */
+export const SAYS_WHY = { saysWhy: true };
+
 export const queryClient = new QueryClient({
   queryCache: new QueryCache({
     // A server failure is told once, by the notice that stands where its content would be
     // (failed-reads.ts), not also by a toast at every poll; a refusal of the request is still the
-    // person's to read. A note that doesn't exist is the one exception: opening it says so on the
-    // screen, until dismissed (hooks/editor.hook.ts).
+    // person's to read. Two exceptions say so on the screen themselves: a note that doesn't exist,
+    // until dismissed (hooks/editor.hook.ts), and a read marked `SAYS_WHY`.
     onError: (e, query) => {
       readFailed(query, e);
-      if (isApiError(e, "noteNotFound")) logError(e, "read", true);
+      if (isApiError(e, "noteNotFound") || query.meta?.["saysWhy"]) logError(e, "read", true);
       else handleRead(e);
     },
     onSuccess: (_data, query) => readAnswered(query),
