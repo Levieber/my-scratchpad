@@ -1,8 +1,8 @@
-// Trying out a note's text and a search on sample notes, as `POST /api/playground` takes and
-// answers them to every client. Nothing of it is stored, and no account's notes are read.
-import type { ComponentName } from "./components";
 import type { SharedNote } from "./domain";
 import { formatResult, type TotalsAnswer } from "./formula";
+// Trying out a note's text and a search on sample notes, as `POST /api/playground` takes and
+// answers them to every client. Nothing of it is stored, and no account's notes are read.
+import { type Problem, problemText } from "./problems";
 
 /** What keeps one run small: each builds a database of its own. */
 export const PLAYGROUND_LIMITS = { notes: 50, components: 20, characters: 50_000 } as const;
@@ -36,19 +36,12 @@ export const overLimit = (input: PlaygroundInput, components: () => number) => {
   return counts.find(([what, count]) => count() > PLAYGROUND_LIMITS[what])?.[0] ?? null;
 };
 
-export type PlaygroundProblem = {
-  readonly component: ComponentName;
-  /** Where in the text: the line at fault, or the one its block starts on. */
-  readonly line: number;
-  readonly reason: string;
-};
-
 export type PlaygroundResult = {
   /** The sample notes the search finds, in a list's order; null without a search. */
   readonly found: readonly { readonly title: string; readonly tags: readonly string[] }[] | null;
   /** The note as a shared one is read; null without a text. */
   readonly note: SharedNote | null;
-  readonly problems: readonly PlaygroundProblem[];
+  readonly problems: readonly Problem[];
 };
 
 /** `Groceries #spent #amount:brl120`: a title and its tags, as a terminal takes a sample note. */
@@ -112,5 +105,5 @@ export const formatPlayground = ({ found, note, problems }: PlaygroundResult) =>
   [
     ...(found ? [`found ${found.length}:\n${titles(found)}`] : []),
     ...(note ? blocksText(note) : []),
-    ...problems.map((p) => `line ${p.line}, ${p.component}: ${p.reason}`),
+    ...problems.map((p) => problemText(p)),
   ].join("\n\n") || "(no component in the text)";

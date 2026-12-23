@@ -20,6 +20,7 @@ import {
 import { DIALECT } from "@/shared/markdown";
 import { MAX_PINS } from "@/shared/pins";
 import { PLAYGROUND_LIMITS } from "@/shared/playground";
+import { PROBLEMS } from "@/shared/problems";
 import { LEGACY_KINDS, REFERENCE_TAG } from "@/shared/reference";
 import { RULES } from "@/shared/rules";
 import { NOTE_FILTERS, WRITER_FILTERS } from "@/shared/search-filters";
@@ -66,6 +67,35 @@ const attribution = {
     items: { type: "string" },
     description:
       "The clients its writes may come through: one is what they all say; of several, each request names one in `X-Pad-Client`",
+  },
+};
+
+const Problem = {
+  type: "object",
+  description: "Something wrong in what was accepted all the same",
+  required: ["code", "message"],
+  properties: {
+    code: {
+      type: "string",
+      enum: Object.keys(PROBLEMS),
+      description: Object.entries(PROBLEMS)
+        .map(([code, meaning]) => `\`${code}\`: ${meaning}`)
+        .join(". "),
+    },
+    message: { type: "string", description: "The whole of it, in English" },
+    component: { type: "string", description: "The block's name, as written" },
+    line: { type: "integer", description: "In the text, from 1" },
+    field: {
+      type: "string",
+      description: "The field, as a path when it is inside another (`highlight[0].tone`)",
+    },
+    item: { type: "integer", description: "The component's place in its `pad-row`, from 1" },
+    accepted: {
+      type: "array",
+      items: { type: "string" },
+      description: "What would be accepted, when it is a known set",
+    },
+    suggestion: { type: "string", description: "The accepted one nearest to what was written" },
   },
 };
 
@@ -786,6 +816,12 @@ const componentsSchema = {
                 description: { type: "string" },
                 values: { type: "array", items: { type: "string" } },
                 default: { type: ["string", "number", "boolean"] },
+                most: { type: "integer", description: "A greater number reads as this one" },
+                keys: {
+                  type: "array",
+                  items: { type: "string" },
+                  description: "For a table, or an array of them: the fields each entry holds",
+                },
               },
             },
           },
@@ -1258,6 +1294,7 @@ export const openapi = {
       },
     },
     schemas: {
+      Problem,
       Note,
       NoteInput,
       NewNote,
@@ -2831,16 +2868,9 @@ export const openapi = {
                 },
                 problems: {
                   type: "array",
-                  description: "Each block that can't be read or worked out. The others still show",
-                  items: {
-                    type: "object",
-                    required: ["component", "line", "reason"],
-                    properties: {
-                      component: { type: "string", enum: COMPONENT_NAMES },
-                      line: { type: "integer", description: "In the text, from 1" },
-                      reason: { type: "string" },
-                    },
-                  },
+                  description:
+                    "Everything wrong with the text's blocks, in its order. The other blocks still show",
+                  items: { $ref: "#/components/schemas/Problem" },
                 },
               },
             }),

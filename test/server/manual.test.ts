@@ -10,11 +10,11 @@ import { docsPages, searchDocs } from "@/server/manual/pages";
 import * as ptBR from "@/server/manual/pt-BR/registries";
 import { readSource } from "@/server/manual/render";
 import { parseArchive } from "@/shared/archive";
+import { componentProblems } from "@/shared/component-problems";
 import {
   COMPONENT_DOCS,
   COMPONENT_NAMES,
   COMPONENT_RULES,
-  componentErrorsInBody,
   componentsInBody,
   inputsIn,
   leafComponents,
@@ -90,7 +90,7 @@ describe("the documentation pages", () => {
       .map((block) => block.split("\n").slice(1, -1).join("\n"));
     expect(examples.length).toBeGreaterThan(COMPONENT_NAMES.length);
     for (const example of examples) {
-      expect([example, componentErrorsInBody(example)]).toEqual([example, []]);
+      expect([example, componentProblems(example)]).toEqual([example, []]);
       const components = componentsInBody(example);
       expect([example, components.length > 0]).toEqual([example, true]);
       const queries = [

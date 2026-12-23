@@ -7,7 +7,6 @@ import { ROOT } from "@test/support";
 import {
   COMPONENT_DOCS,
   COMPONENT_NAMES,
-  componentErrorsInBody,
   componentsCatalog,
   parseComponentBlock,
   progressLines,
@@ -236,7 +235,7 @@ describe("component registry", () => {
       status: "error",
       name: "pad-stat",
       version: 1,
-      error: { kind: "toml", line: 2, unquotedHash: true },
+      errors: [{ kind: "toml", line: 2, unquotedHash: true }],
     });
 
     const viewHashErr = parseComponentBlock("pad-view", undefined, "query = #todo");
@@ -244,7 +243,7 @@ describe("component registry", () => {
       status: "error",
       name: "pad-view",
       version: 2,
-      error: { kind: "toml", line: 1, unquotedHash: true },
+      errors: [{ kind: "toml", line: 1, unquotedHash: true }],
     });
 
     const missingLabel = parseComponentBlock("pad-stat", undefined, 'query = "#todo"');
@@ -252,7 +251,7 @@ describe("component registry", () => {
       status: "error",
       name: "pad-stat",
       version: 1,
-      error: { kind: "missingField", field: "label" },
+      errors: [{ kind: "missingField", field: "label" }],
     });
 
     const missingQuery = parseComponentBlock("pad-view", "v2", 'layout = "list"');
@@ -260,7 +259,7 @@ describe("component registry", () => {
       status: "error",
       name: "pad-view",
       version: 2,
-      error: { kind: "missingOneOf", fields: ["query", "view"] },
+      errors: [{ kind: "missingOneOf", fields: ["query", "view"] }],
     });
 
     const badLimit = parseComponentBlock("pad-view", "v2", 'query = "x"\nlimit = "ten"');
@@ -268,7 +267,7 @@ describe("component registry", () => {
       status: "error",
       name: "pad-view",
       version: 2,
-      error: { kind: "invalidField", field: "limit" },
+      errors: [{ kind: "invalidField", field: "limit" }],
     });
 
     const nestedRow = parseComponentBlock("pad-row", undefined, '[[items]]\ntype = "pad-row"');
@@ -276,7 +275,7 @@ describe("component registry", () => {
       status: "error",
       name: "pad-row",
       version: 1,
-      error: { kind: "nestedRow", item: 1 },
+      errors: [{ kind: "nestedRow", item: 1 }],
     });
 
     const unknownItem = parseComponentBlock("pad-row", undefined, '[[items]]\ntype = "pad-pie"');
@@ -284,7 +283,7 @@ describe("component registry", () => {
       status: "error",
       name: "pad-row",
       version: 1,
-      error: { kind: "unknownItemType", item: 1, itemType: "pad-pie" },
+      errors: [{ kind: "unknownItemType", item: 1, itemType: "pad-pie" }],
     });
 
     const emptyRow = parseComponentBlock("pad-row", undefined, "items = []");
@@ -292,57 +291,8 @@ describe("component registry", () => {
       status: "error",
       name: "pad-row",
       version: 1,
-      error: { kind: "emptyItems" },
+      errors: [{ kind: "emptyItems" }],
     });
-  });
-
-  test("componentErrorsInBody finds parse errors with 1-based note line numbers and skips outer fences and unknown blocks", () => {
-    const body = [
-      "# Launch hub",
-      "",
-      "````md",
-      "```pad-stat",
-      "query = #ignored-inside-outer-fence",
-      "```",
-      "````",
-      "",
-      "```pad-future",
-      "query = #unknown-component",
-      "```",
-      "",
-      "```pad-stat",
-      'label = "Broken"',
-      "query = #launch #blocked",
-      "```",
-      "",
-      "```pad-view v2",
-      'layout = "list"',
-      "```",
-    ].join("\n");
-
-    const found = componentErrorsInBody(body);
-    expect(found).toEqual([
-      {
-        name: "pad-stat",
-        version: 1,
-        line: 15,
-        lineText: "query = #launch #blocked",
-        start: body.indexOf("query = #launch #blocked"),
-        end: body.indexOf("query = #launch #blocked") + "query = #launch #blocked".length,
-        error: expect.objectContaining({ kind: "toml", line: 2, unquotedHash: true }),
-      },
-      {
-        name: "pad-view",
-        version: 2,
-        line: 18,
-        lineText: "```pad-view v2",
-        start: body.indexOf("```pad-view v2"),
-        end: body.indexOf("```pad-view v2") + "```pad-view v2".length,
-        error: { kind: "missingOneOf", fields: ["query", "view"] },
-      },
-    ]);
-    for (const entry of found)
-      expect(body.slice(entry.start, entry.end).trim()).toBe(entry.lineText);
   });
 });
 
@@ -456,7 +406,7 @@ describe("totals in components", () => {
 
   test("a formula that doesn't read, or a zone that doesn't exist, says so", () => {
     const bad = parse("pad-view", 'query = "#a"\ntotals = ["Spent = sum("]');
-    expect(bad).toMatchObject({ status: "error", error: { kind: "invalidField" } });
+    expect(bad).toMatchObject({ status: "error", errors: [{ kind: "invalidField" }] });
     expect(JSON.stringify(bad)).toContain("totals[0]");
     expect(parse("pad-view", 'query = "#a"\ntz = "Mars/Olympus"')).toMatchObject({
       status: "error",
@@ -509,7 +459,7 @@ describe("totals in components", () => {
       },
     });
     expect(parse("pad-history", "")).toMatchObject({
-      error: { kind: "missingField", field: "property" },
+      errors: [{ kind: "missingField", field: "property" }],
     });
     for (const line of [
       'from = ""',
@@ -604,13 +554,12 @@ describe("pad-form", () => {
   test("says what is wrong", () => {
     const invalid = (code: string) => {
       const parsed = parseComponentBlock("pad-form", undefined, code);
-      return parsed.status === "error" && parsed.error.kind === "invalidField"
-        ? parsed.error.field
-        : parsed;
+      const [first] = parsed.status === "error" ? parsed.errors : [];
+      return first?.kind === "invalidField" ? first.field : parsed;
     };
     expect(parseComponentBlock("pad-form", undefined, 'into = "this"')).toMatchObject({
       status: "error",
-      error: { kind: "missingField", field: "field" },
+      errors: [{ kind: "missingField", field: "field" }],
     });
     expect(invalid('[[field]]\nname = "Bad Name"\ntype = "text"')).toBe("field[0].name");
     expect(invalid('[[field]]\nname = "a"\ntype = "color"')).toBe("field[0].type");
@@ -721,22 +670,22 @@ describe("pad-chart", () => {
     for (const key of ['query = "#a"', 'total = "count()"', 'group = "category:"'])
       expect(chart('property = "rent"', key)).toMatchObject({
         status: "error",
-        error: { kind: "invalidField", field: "property" },
+        errors: [{ kind: "invalidField", field: "property" }],
       });
     for (const key of ['from = "Flat"', 'date = "due"', 'since = "today"', 'until = "today"'])
       expect(chart(...totals, key)).toMatchObject({
         status: "error",
-        error: { kind: "invalidField" },
+        errors: [{ kind: "invalidField" }],
       });
     expect(chart()).toMatchObject({
-      error: { kind: "missingOneOf", fields: ["query", "property"] },
+      errors: [{ kind: "missingOneOf", fields: ["query", "property"] }],
     });
     expect(chart(totals[0]!, totals[1]!)).toMatchObject({
-      error: { kind: "missingField", field: "group" },
+      errors: [{ kind: "missingField", field: "group" }],
     });
-    expect(chart(...totals, 'kind = "pie"')).toMatchObject({ error: { field: "kind" } });
+    expect(chart(...totals, 'kind = "pie"')).toMatchObject({ errors: [{ field: "kind" }] });
     expect(chart(totals[0]!, totals[1]!, 'group = "nope"')).toMatchObject({
-      error: { field: "group" },
+      errors: [{ field: "group" }],
     });
   });
 

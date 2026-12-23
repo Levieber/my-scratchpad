@@ -113,7 +113,7 @@ describeE2E("documentation", () => {
     expect(await found.getByRole("listitem").count()).toBe(1);
 
     await text.fill(total("sun(amount)"));
-    await page.getByRole("region", { name: "Problems in the text" }).getByText("line 1").waitFor();
+    await page.getByRole("region", { name: "Problems in the text" }).getByText("line 3").waitFor();
     await title(1).fill("");
     await sample(1).getByText("A note with tags needs a title.").waitFor();
     await title(1).fill("Tea");

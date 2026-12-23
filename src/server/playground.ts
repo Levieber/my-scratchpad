@@ -8,15 +8,15 @@ import * as Semaphore from "effect/Semaphore";
 
 import { componentsIn, sharedNote, Trial } from "@/server/shares";
 import { Store } from "@/server/storage/store";
-import { blockError } from "@/shared/authoring-errors";
-import { componentErrorsInBody, leafComponents } from "@/shared/components";
+import { componentProblems } from "@/shared/component-problems";
+import { leafComponents } from "@/shared/components";
 import {
   overLimit,
   PLAYGROUND_LIMITS,
   type PlaygroundInput,
-  type PlaygroundProblem,
   type PlaygroundResult,
 } from "@/shared/playground";
+import type { Problem } from "@/shared/problems";
 import { dayIn } from "@/shared/properties";
 import { ruled } from "@/shared/rules";
 
@@ -46,19 +46,20 @@ const momentOf = (day: string, tz: string) => {
   return dayIn(tz, noon) === day ? noon : Date.parse(`${day}T00:00:00.000Z`);
 };
 
+type Place = { component: string; line: number };
+
 /** Collects what the text's blocks can't read or work out, each said once. */
 const listening = () => {
-  const places = new Map<object, Pick<PlaygroundProblem, "component" | "line">>();
-  const problems: PlaygroundProblem[] = [];
+  const places = new Map<object, Place>();
+  const problems: (Problem & Place)[] = [];
   return {
     problems,
     trial: {
-      placed: (block: object, place: Pick<PlaygroundProblem, "component" | "line">) =>
-        void places.set(block, place),
-      refused: (block: object, reason: string) => {
+      placed: (block: object, place: Place) => void places.set(block, place),
+      refused: (block: object, message: string) => {
         const place = places.get(block);
-        if (!place || problems.some((p) => p.line === place.line && p.reason === reason)) return;
-        problems.push({ ...place, reason });
+        if (!place || problems.some((p) => p.line === place.line && p.message === message)) return;
+        problems.push({ code: "blockFailed", message, ...place });
       },
     },
   };
@@ -103,15 +104,11 @@ const run = ({ body, query, notes: samples = [] }: PlaygroundInput, tz: string) 
       const { share } = yield* notes.share(host.id, [...ids.values()]);
       note = yield* Effect.provideService(sharedNote(store, share.token, tz), Trial, trial);
     }
-    const unread = componentErrorsInBody(body ?? "").map(({ name, line, error }) => ({
-      component: name,
-      line,
-      reason: blockError(name, error).reason,
-    }));
+    const written = componentProblems(body ?? "");
     return {
       found: found && found.map(({ title, tags }) => ({ title, tags })),
       note,
-      problems: [...unread, ...problems].toSorted((a, b) => a.line - b.line),
+      problems: [...written, ...problems].toSorted((a, b) => (a.line ?? 0) - (b.line ?? 0)),
     } satisfies PlaygroundResult;
   }).pipe(Effect.provide(Store.layer(":memory:")), Effect.orDie);
 

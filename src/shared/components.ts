@@ -165,7 +165,13 @@ export type ComponentError =
 
 export type ComponentBlock =
   | { status: "ok"; component: ParsedComponent }
-  | { status: "error"; name: ComponentName; version: number; error: ComponentError };
+  | {
+      status: "error";
+      name: ComponentName;
+      version: number;
+      /** Everything wrong with it, in the order its fields are read. */
+      errors: readonly ComponentError[];
+    };
 
 export type ComponentBlockResult = { status: "unknown" } | ComponentBlock;
 
@@ -176,6 +182,10 @@ export type ComponentFieldSpec = {
   readonly description: string;
   readonly values?: readonly string[];
   readonly default?: string | number | boolean;
+  /** The most a number counts for: a greater one reads as this. */
+  readonly most?: number;
+  /** For a table, or an array of them: the fields each entry holds. */
+  readonly keys?: readonly string[];
 };
 
 export type ComponentExample = {
@@ -227,7 +237,7 @@ export const COMPONENT_RULES: readonly string[] = [
   "An unknown component name or a newer explicit fence version (`vN`) renders as a plain code block.",
 ];
 
-type ParseOutcome<T> = { ok: true; data: T } | { ok: false; error: ComponentError };
+type ParseOutcome<T> = { ok: true; data: T } | { ok: false; errors: readonly ComponentError[] };
 
 const nonEmptyString = (value: unknown): string | null =>
   typeof value === "string" && value.trim() ? value.trim() : null;
@@ -235,135 +245,184 @@ const nonEmptyString = (value: unknown): string | null =>
 const positiveInt = (value: unknown): number | null =>
   typeof value === "number" && Number.isInteger(value) && value >= 1 ? value : null;
 
-const invalid = (field: string, expected: string, item?: number): ParseOutcome<never> => ({
-  ok: false,
-  error: { kind: "invalidField", field, expected, ...(item !== undefined && { item }) },
-});
+/** What a table gets wrong, gathered while it is read, so a block tells it all at once. */
+class Faults {
+  private readonly errors: ComponentError[] = [];
+
+  /** `item` is the table's place in a `pad-row`, from 1. */
+  constructor(readonly item?: number) {}
+
+  add(...errors: readonly ComponentError[]): undefined {
+    this.errors.push(...errors);
+  }
+
+  invalid(field: string, expected: string) {
+    return this.add({ kind: "invalidField", field, expected, ...this.at });
+  }
+
+  missing(field: string) {
+    return this.add({ kind: "missingField", field, ...this.at });
+  }
+
+  missingOneOf(...fields: readonly [string, string]) {
+    return this.add({ kind: "missingOneOf", fields, ...this.at });
+  }
+
+  /** A field that has to be there, as text. */
+  text(table: Record<string, unknown>, field: string, expected = "a non-empty string") {
+    if (table[field] === undefined) return this.missing(field);
+    return this.optional(table, field, expected);
+  }
+
+  /** The text of a field that may be left out. */
+  optional(
+    table: Record<string, unknown>,
+    field: string,
+    expected = "a non-empty string",
+    path = field,
+  ) {
+    if (table[field] === undefined) return undefined;
+    return nonEmptyString(table[field]) ?? this.invalid(path, expected);
+  }
+
+  /** What was read; `data` is only asked for when nothing is wrong, so all it needs is there. */
+  outcome<T>(data: () => T): ParseOutcome<T> {
+    return this.errors.length ? { ok: false, errors: this.errors } : { ok: true, data: data() };
+  }
+
+  /** What `read` holds, or its errors kept with these. */
+  take<T>(read: ParseOutcome<T>): T | undefined {
+    return read.ok ? read.data : this.add(...read.errors);
+  }
+
+  private get at() {
+    return this.item === undefined ? undefined : { item: this.item };
+  }
+}
 
 function parseTomlOutcome(code: string): ParseOutcome<Record<string, unknown>> {
   const parsed = parseToml(code);
   if (parsed.ok) return { ok: true, data: parsed.value };
+  const { message, line, column, unquotedHash } = parsed.error;
   return {
     ok: false,
-    error: {
-      kind: "toml",
-      detail: parsed.error.message,
-      ...(parsed.error.line !== undefined && { line: parsed.error.line }),
-      ...(parsed.error.column !== undefined && { column: parsed.error.column }),
-      ...(parsed.error.unquotedHash && { unquotedHash: true }),
-    },
+    errors: [
+      {
+        kind: "toml",
+        detail: message,
+        ...(line !== undefined && { line }),
+        ...(column !== undefined && { column }),
+        ...(unquotedHash && { unquotedHash: true }),
+      },
+    ],
   };
 }
 
-function parseSortValue(raw: unknown, item?: number): ParseOutcome<Embed["sort"]> {
-  if (raw === undefined) return { ok: true, data: undefined };
-  const expected = `"<column or property>" or "<column or property> desc": a table column (${TABLE_COLUMNS.join(", ")}), a property such as due, or abs(<property>)`;
-  if (typeof raw !== "string") return invalid("sort", expected, item);
-  const [by, order, extra] = raw.trim().toLowerCase().split(/\s+/).filter(Boolean);
+/** A component's `parse` for a block that is one TOML table, in the only version there is. */
+const fromToml =
+  <T>(read: (table: Record<string, unknown>) => ParseOutcome<T>) =>
+  (code: string) => {
+    const table = parseTomlOutcome(code);
+    return { ...(table.ok ? read(table.data) : table), version: 1 };
+  };
+
+function readSortValue(raw: unknown, faults: Faults): Embed["sort"] {
+  if (raw === undefined) return undefined;
+  const [by, order, extra] =
+    typeof raw === "string" ? raw.trim().toLowerCase().split(/\s+/).filter(Boolean) : [];
   const read = by === undefined || by.startsWith("-") ? null : readNoteSort(by);
   if (!read || extra !== undefined || (order !== undefined && order !== "asc" && order !== "desc"))
-    return invalid("sort", expected, item);
-  return { ok: true, data: { by: optionOf(read).by, desc: order === "desc" } };
+    return faults.invalid(
+      "sort",
+      `"<column or property>" or "<column or property> desc": a table column (${TABLE_COLUMNS.join(", ")}), a property such as due, or abs(<property>)`,
+    );
+  return { by: optionOf(read).by, desc: order === "desc" };
 }
 
-function parseGroupsValue(raw: unknown, item?: number): ParseOutcome<Embed["groups"]> {
-  if (raw === undefined) return { ok: true, data: undefined };
-  if (!isObject(raw)) return invalid("groups", "a table of group rules", item);
+const GROUP_KEYS = ["limit", "latest"] as const satisfies readonly (keyof GroupRules)[];
+
+function readGroupsValue(raw: unknown, faults: Faults): Embed["groups"] {
+  if (raw === undefined) return undefined;
+  if (!isObject(raw)) return faults.invalid("groups", "a table of group rules");
   const out: Record<string, GroupRules> = {};
   for (const [key, entry] of Object.entries(raw)) {
     const group = key.replace(/^#/, "").trim().toLowerCase();
     if (!group) continue;
-    if (!isObject(entry))
-      return invalid(`groups.${key}`, "a table with optional limit and latest integers", item);
-    const rules: GroupRules = {};
-    if (entry["limit"] !== undefined) {
-      const n = positiveInt(entry["limit"]);
-      if (n === null) return invalid(`groups.${key}.limit`, "a positive integer", item);
-      rules.limit = n;
+    if (!isObject(entry)) {
+      faults.invalid(`groups.${key}`, "a table with optional limit and latest integers");
+      continue;
     }
-    if (entry["latest"] !== undefined) {
-      const n = positiveInt(entry["latest"]);
-      if (n === null) return invalid(`groups.${key}.latest`, "a positive integer", item);
-      rules.latest = n;
+    const rules: GroupRules = {};
+    for (const rule of GROUP_KEYS) {
+      if (entry[rule] === undefined) continue;
+      const n = positiveInt(entry[rule]);
+      if (n === null) faults.invalid(`groups.${key}.${rule}`, "a positive integer");
+      else rules[rule] = n;
     }
     if (rules.limit !== undefined || rules.latest !== undefined) out[group] = rules;
   }
-  return { ok: true, data: Object.keys(out).length ? out : undefined };
+  return Object.keys(out).length ? out : undefined;
 }
 
 const isStringArray = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((v) => typeof v === "string");
 
-/** Validates `[[highlight]]` rules: a property comparison, a tone, the word shown, a look. */
-function parseHighlightValue(
-  value: unknown,
-  item?: number,
-): { ok: true; data: HighlightRule[] | undefined } | { ok: false; error: ComponentError } {
-  if (value === undefined) return { ok: true, data: undefined };
+const quoted = (values: readonly string[], or = ", ") => values.map((v) => `"${v}"`).join(or);
+
+/** Reads `[[highlight]]` rules: a property comparison, a tone, the word shown, a look. */
+function readHighlightValue(value: unknown, faults: Faults): HighlightRule[] | undefined {
+  if (value === undefined) return undefined;
   if (!Array.isArray(value))
-    return invalid("highlight", "an array of tables, each with `when`, `tone` and `label`", item);
-  const rules: HighlightRule[] = [];
-  for (const [at, entry] of value.entries()) {
+    return faults.invalid("highlight", "an array of tables, each with `when`, `tone` and `label`");
+  return value.flatMap((entry, at): HighlightRule[] => {
     const rule: Record<string, unknown> = isObject(entry) ? entry : {};
     const field = (name: string) => `highlight[${at}].${name}`;
     const when = typeof rule["when"] === "string" ? rule["when"].trim() : "";
     const on = typeof rule["on"] === "string" ? rule["on"].trim().toLowerCase() : "";
     if (isFormulaRule(when)) {
       // A condition written as a formula, judging the value of the property or formula `on`.
-      const problem = checkTotal(formulaOfRule(when), field("when"), item);
-      if (problem) return { ok: false, error: problem };
+      checkTotal(formulaOfRule(when), field("when"), faults);
       if (!/^[a-z_][a-z0-9_]*$/.test(on))
-        return invalid(
-          field("on"),
-          "the name of the property or formula whose value is coloured",
-          item,
-        );
+        faults.invalid(field("on"), "the name of the property or formula whose value is coloured");
     } else if (!parseWhen(when))
-      return invalid(
+      faults.invalid(
         field("when"),
         'a property comparison such as "due<today", or "= formula" with `on`',
-        item,
       );
-    const label = nonEmptyString(rule["label"]);
-    if (!label) return invalid(field("label"), "a non-empty string", item);
-    const choice = <T extends string>(name: string, values: readonly T[], required: boolean) => {
-      const given = rule[name];
-      const found = values.find((v) => v === given);
-      return found ?? (given === undefined && !required ? undefined : null);
-    };
-    const tone = choice("tone", HIGHLIGHT_TONES, true);
-    if (!tone) return invalid(field("tone"), HIGHLIGHT_TONES.map((v) => `"${v}"`).join(", "), item);
-    const style = choice("style", HIGHLIGHT_STYLES, false);
-    if (style === null)
-      return invalid(field("style"), HIGHLIGHT_STYLES.map((v) => `"${v}"`).join(" or "), item);
-    const icon = choice("icon", HIGHLIGHT_ICONS, false);
-    if (icon === null)
-      return invalid(field("icon"), HIGHLIGHT_ICONS.map((v) => `"${v}"`).join(", "), item);
-    rules.push({
-      when,
-      ...(isFormulaRule(when) && { on }),
-      tone,
-      label,
-      ...(style && { style }),
-      ...(icon && { icon }),
-    });
-  }
-  return { ok: true, data: rules };
+    const label =
+      nonEmptyString(rule["label"]) ?? faults.invalid(field("label"), "a non-empty string");
+    const tone =
+      HIGHLIGHT_TONES.find((v) => v === rule["tone"]) ??
+      faults.invalid(field("tone"), quoted(HIGHLIGHT_TONES));
+    const style = HIGHLIGHT_STYLES.find((v) => v === rule["style"]);
+    if (!style && rule["style"] !== undefined)
+      faults.invalid(field("style"), quoted(HIGHLIGHT_STYLES, " or "));
+    const icon = HIGHLIGHT_ICONS.find((v) => v === rule["icon"]);
+    if (!icon && rule["icon"] !== undefined) faults.invalid(field("icon"), quoted(HIGHLIGHT_ICONS));
+    if (!tone || !label) return [];
+    return [
+      {
+        when,
+        ...(isFormulaRule(when) && { on }),
+        tone,
+        label,
+        ...(style && { style }),
+        ...(icon && { icon }),
+      },
+    ];
+  });
 }
 
-/** A formula line that reads, or what is wrong with it and where (characters into the line). */
-function checkTotal(line: string, field: string, item?: number): ComponentError | null {
+/** Tells a formula line that doesn't read, and where (characters into the line). */
+function checkTotal(line: string, field: string, faults: Faults) {
   try {
     parseTotal(line);
-    return null;
   } catch (error) {
     if (!(error instanceof FormulaError)) throw error;
-    return {
-      kind: "invalidField",
+    faults.invalid(
       field,
-      expected: `a formula that reads (${error.message}, at character ${error.position + 1})`,
-      ...(item !== undefined && { item }),
-    };
+      `a formula that reads (${error.message}, at character ${error.position + 1})`,
+    );
   }
 }
 
@@ -372,107 +431,97 @@ function checkTotal(line: string, field: string, item?: number): ComponentError 
  * The inputs they read are the note's `pad-input` blocks, unknown here, so a name that is no
  * formula reads as a property or an input when the note is read.
  */
-function parseComputed(formulas: unknown, item?: number): ParseOutcome<{ formulas?: string[] }> {
-  if (formulas === undefined) return { ok: true, data: {} };
+function readComputed(formulas: unknown, faults: Faults): string[] | undefined {
+  if (formulas === undefined) return undefined;
   if (!isStringArray(formulas) || formulas.some((l) => !l.trim()))
-    return invalid("formulas", 'an array of "name = expression" lines', item);
+    return faults.invalid("formulas", 'an array of "name = expression" lines');
   try {
     compileNoteFormulas(formulas, []);
   } catch (error) {
     if (!(error instanceof FormulaError)) throw error;
-    return {
-      ok: false,
-      error: {
-        kind: "invalidField",
-        field: "formulas",
-        expected: `a line that reads (${error.message}, at character ${error.position + 1})`,
-        ...(item !== undefined && { item }),
-      },
-    };
+    return faults.invalid(
+      "formulas",
+      `a line that reads (${error.message}, at character ${error.position + 1})`,
+    );
   }
-  return { ok: true, data: { formulas: formulas.map((l) => l.trim()) } };
+  return formulas.map((l) => l.trim());
 }
 
-function parseZone(value: unknown, item?: number): ParseOutcome<string | undefined> {
-  if (value === undefined) return { ok: true, data: undefined };
+function readZone(value: unknown, faults: Faults): string | undefined {
+  if (value === undefined) return undefined;
   if (typeof value !== "string" || !isTimeZone(value.trim()))
-    return invalid("tz", 'an IANA time zone such as "America/Sao_Paulo"', item);
-  return { ok: true, data: value.trim() };
+    return faults.invalid("tz", 'an IANA time zone such as "America/Sao_Paulo"');
+  return value.trim();
+}
+
+/** A count from 1, or `most` for a greater one. */
+function readLimit(
+  value: unknown,
+  { default: usual, most }: typeof EMBED_LIMITS | typeof HISTORY_LIMITS,
+  faults: Faults,
+) {
+  if (value === undefined) return usual;
+  const n = positiveInt(value);
+  if (n === null) faults.invalid("limit", `a positive integer (1–${most})`);
+  return Math.min(n ?? usual, most);
+}
+
+/** One of `values`, ignoring case. */
+function readChoice<T extends string>(
+  table: Record<string, unknown>,
+  field: string,
+  values: readonly T[],
+  expected: string,
+  faults: Faults,
+): T | undefined {
+  const given = table[field];
+  if (given === undefined) return undefined;
+  const text = typeof given === "string" ? given.trim().toLowerCase() : "";
+  return values.find((v) => v === text) ?? faults.invalid(field, expected);
 }
 
 /** Validates a TOML table for `pad-view v2` (also used for `type = "pad-view"` inside `pad-row`). */
 function parseViewTable(table: Record<string, unknown>, item?: number): ParseOutcome<PadViewData> {
-  if (table["query"] !== undefined && typeof table["query"] !== "string")
-    return invalid("query", "a quoted string", item);
-  if (table["view"] !== undefined && typeof table["view"] !== "string")
-    return invalid("view", "a quoted string", item);
+  const faults = new Faults(item);
+  for (const field of ["query", "view"])
+    if (table[field] !== undefined && typeof table[field] !== "string")
+      faults.invalid(field, "a quoted string");
   const query = nonEmptyString(table["query"]) ?? undefined;
   const view = nonEmptyString(table["view"]) ?? undefined;
-  if (!query && !view)
-    return {
-      ok: false,
-      error: {
-        kind: "missingOneOf",
-        fields: ["query", "view"],
-        ...(item !== undefined && { item }),
-      },
-    };
+  const written = [table["query"], table["view"]];
+  if (written.every((v) => v === undefined || (typeof v === "string" && !v.trim())))
+    faults.missingOneOf("query", "view");
 
-  let limit: number = EMBED_LIMITS.default;
-  if (table["limit"] !== undefined) {
-    const n = positiveInt(table["limit"]);
-    if (n === null) return invalid("limit", `a positive integer (1–${EMBED_LIMITS.most})`, item);
-    limit = Math.min(n, EMBED_LIMITS.most);
-  }
-
-  let layout: string | undefined;
-  if (table["layout"] !== undefined) {
-    if (typeof table["layout"] !== "string" || !table["layout"].trim())
-      return invalid("layout", `a layout name (${LAYOUT_KEYS.join(", ")})`, item);
-    layout = table["layout"].trim();
-  }
-
-  let group: string | undefined;
-  if (table["group"] !== undefined) {
-    if (typeof table["group"] !== "string" || !table["group"].trim())
-      return invalid("group", 'a tag prefix, "tags", or "checklist"', item);
-    group = table["group"].trim().toLowerCase();
-  }
+  const limit = readLimit(table["limit"], EMBED_LIMITS, faults);
+  // A name that is no layout still shows, as a list (`shownLayout`), so it isn't refused here.
+  const layout = faults
+    .optional(table, "layout", `a layout name (${LAYOUT_KEYS.join(", ")})`)
+    ?.toLowerCase();
+  const group = faults
+    .optional(table, "group", 'a tag prefix, "tags", or "checklist"')
+    ?.toLowerCase();
 
   let columns: string[] | undefined;
   if (table["columns"] !== undefined) {
-    if (!isStringArray(table["columns"])) return invalid("columns", "an array of strings", item);
-    const cleaned = table["columns"]
-      .map((c) => c.trim().replace(/^#/, "").toLowerCase())
-      .filter(Boolean);
-    if (cleaned.length) columns = cleaned;
+    if (!isStringArray(table["columns"])) faults.invalid("columns", "an array of strings");
+    else {
+      const cleaned = table["columns"]
+        .map((c) => c.trim().replace(/^#/, "").toLowerCase())
+        .filter(Boolean);
+      if (cleaned.length) columns = cleaned;
+    }
   }
 
-  let none: "hide" | "show" | undefined;
-  if (table["none"] !== undefined) {
-    const v = typeof table["none"] === "string" ? table["none"].trim().toLowerCase() : "";
-    if (v !== "hide" && v !== "show") return invalid("none", '"hide" or "show"', item);
-    none = v;
-  }
-
-  const sort = parseSortValue(table["sort"], item);
-  if (!sort.ok) return sort;
-
-  let rows: "space" | "none" | undefined;
-  if (table["rows"] !== undefined) {
-    const v = typeof table["rows"] === "string" ? table["rows"].trim().toLowerCase() : "";
-    if (v !== "space" && v !== "none") return invalid("rows", '"space" or "none"', item);
-    rows = v;
-  }
-
-  const groups = parseGroupsValue(table["groups"], item);
-  if (!groups.ok) return groups;
+  const none = readChoice(table, "none", ["hide", "show"], '"hide" or "show"', faults);
+  const sort = readSortValue(table["sort"], faults);
+  const rows = readChoice(table, "rows", ["space", "none"], '"space" or "none"', faults);
+  const groups = readGroupsValue(table["groups"], faults);
 
   let properties: string[] | undefined;
   if (table["properties"] !== undefined) {
     if (!isStringArray(table["properties"]))
-      return invalid("properties", "an array of property names", item);
-    properties = readPropertyNames(table["properties"]);
+      faults.invalid("properties", "an array of property names");
+    else properties = readPropertyNames(table["properties"]);
   }
 
   let tableColumns: TableColumn[] | undefined;
@@ -480,59 +529,51 @@ function parseViewTable(table: Record<string, unknown>, item?: number): ParseOut
     const list = table["table_columns"];
     const named = isStringArray(list) ? list.map((c) => c.trim().toLowerCase()) : null;
     if (!named?.every(isTableColumn))
-      return invalid("table_columns", `an array of ${TABLE_COLUMNS.join(", ")}`, item);
-    tableColumns = readTableColumns(named) ?? undefined;
+      faults.invalid("table_columns", `an array of ${TABLE_COLUMNS.join(", ")}`);
+    else tableColumns = readTableColumns(named) ?? undefined;
   }
 
-  let tableNarrow: TableNarrow | undefined;
-  if (table["table_narrow"] !== undefined) {
-    tableNarrow = TABLE_NARROW.find((v) => v === table["table_narrow"]);
-    if (!tableNarrow) return invalid("table_narrow", '"list", "scroll" or "stacked"', item);
-  }
+  const tableNarrow: TableNarrow | undefined = TABLE_NARROW.find(
+    (v) => v === table["table_narrow"],
+  );
+  if (!tableNarrow && table["table_narrow"] !== undefined)
+    faults.invalid("table_narrow", '"list", "scroll" or "stacked"');
 
-  const highlight = parseHighlightValue(table["highlight"], item);
-  if (!highlight.ok) return highlight;
+  const highlight = readHighlightValue(table["highlight"], faults);
 
   let totals: string[] | undefined;
   if (table["totals"] !== undefined) {
     const list = table["totals"];
     if (!isStringArray(list) || list.some((l) => !l.trim()))
-      return invalid("totals", 'an array of "Name = formula" lines', item);
-    for (const [at, line] of list.entries()) {
-      const error = checkTotal(line, `totals[${at}]`, item);
-      if (error) return { ok: false, error };
+      faults.invalid("totals", 'an array of "Name = formula" lines');
+    else {
+      for (const [at, line] of list.entries()) checkTotal(line, `totals[${at}]`, faults);
+      totals = list.map((l) => l.trim());
     }
-    totals = list.map((l) => l.trim());
   }
 
-  const computed = parseComputed(table["formulas"], item);
-  if (!computed.ok) return computed;
+  const formulas = readComputed(table["formulas"], faults);
+  const tz = readZone(table["tz"], faults);
 
-  const zone = parseZone(table["tz"], item);
-  if (!zone.ok) return zone;
-
-  return {
-    ok: true,
-    data: {
-      ...(query && { query }),
-      ...(view && { view }),
-      ...(layout && { layout }),
-      limit,
-      ...(group && { group }),
-      ...(columns && { columns }),
-      ...(none && { none }),
-      ...(sort.data && { sort: sort.data }),
-      ...(rows && { rows }),
-      ...(groups.data && { groups: groups.data }),
-      ...(properties && { properties }),
-      ...(tableColumns && { tableColumns }),
-      ...(tableNarrow && { tableNarrow }),
-      ...(highlight.data && { highlight: highlight.data }),
-      ...(totals && { totals }),
-      ...computed.data,
-      ...(zone.data && { tz: zone.data }),
-    },
-  };
+  return faults.outcome(() => ({
+    ...(query && { query }),
+    ...(view && { view }),
+    ...(layout && { layout }),
+    limit,
+    ...(group && { group }),
+    ...(columns && { columns }),
+    ...(none && { none }),
+    ...(sort && { sort }),
+    ...(rows && { rows }),
+    ...(groups && { groups }),
+    ...(properties && { properties }),
+    ...(tableColumns && { tableColumns }),
+    ...(tableNarrow && { tableNarrow }),
+    ...(highlight && { highlight }),
+    ...(totals && { totals }),
+    ...(formulas && { formulas }),
+    ...(tz && { tz }),
+  }));
 }
 
 /** Validates a TOML table for `pad-total`. */
@@ -540,23 +581,11 @@ function parseTotalTable(
   table: Record<string, unknown>,
   item?: number,
 ): ParseOutcome<PadTotalData> {
-  const missing = (field: string) => ({
-    ok: false as const,
-    error: { kind: "missingField" as const, field, ...(item !== undefined && { item }) },
-  });
-  if (table["query"] === undefined) return missing("query");
-  if (table["total"] === undefined) return missing("total");
-  const query = nonEmptyString(table["query"]);
-  if (!query) return invalid("query", "a non-empty string", item);
-  const total = nonEmptyString(table["total"]);
-  if (!total) return invalid("total", 'a "Name = formula" line', item);
-  const error = checkTotal(total, "total", item);
-  if (error) return { ok: false, error };
-  let label: string | undefined;
-  if (table["label"] !== undefined) {
-    label = nonEmptyString(table["label"]) ?? undefined;
-    if (!label) return invalid("label", "a non-empty string", item);
-  }
+  const faults = new Faults(item);
+  const query = faults.text(table, "query");
+  const total = faults.text(table, "total", 'a "Name = formula" line');
+  if (total) checkTotal(total, "total", faults);
+  const label = faults.optional(table, "label");
   let group: string | undefined;
   if (table["group"] !== undefined) {
     const text = typeof table["group"] === "string" ? table["group"].trim().toLowerCase() : "";
@@ -564,20 +593,16 @@ function parseTotalTable(
     // `month(date)` as pad-view writes it; the API's own `month:date` and `category:` read too.
     group = month ? `month:${month[1]}` : text;
     if (!text || !parseGroup(group))
-      return invalid("group", 'a tag prefix ending in ":", or "month(<date property>)"', item);
+      faults.invalid("group", 'a tag prefix ending in ":", or "month(<date property>)"');
   }
-  const zone = parseZone(table["tz"], item);
-  if (!zone.ok) return zone;
-  return {
-    ok: true,
-    data: {
-      ...(label && { label }),
-      query,
-      total,
-      ...(group && { group }),
-      ...(zone.data && { tz: zone.data }),
-    },
-  };
+  const tz = readZone(table["tz"], faults);
+  return faults.outcome(() => ({
+    ...(label && { label }),
+    query: query!,
+    total: total!,
+    ...(group && { group }),
+    ...(tz && { tz }),
+  }));
 }
 
 /** Validates a TOML table for `pad-progress`. */
@@ -585,28 +610,21 @@ function parseProgressTable(
   table: Record<string, unknown>,
   item?: number,
 ): ParseOutcome<PadProgressData> {
-  for (const field of ["label", "query", "current", "target"])
-    if (table[field] === undefined)
-      return {
-        ok: false,
-        error: { kind: "missingField", field, ...(item !== undefined && { item }) },
-      };
-  const label = nonEmptyString(table["label"]);
-  if (!label) return invalid("label", "a non-empty string", item);
-  const query = nonEmptyString(table["query"]);
-  if (!query) return invalid("query", "a non-empty string", item);
-  const current = nonEmptyString(table["current"]);
-  if (!current) return invalid("current", 'a "Name = formula" line', item);
-  const target = nonEmptyString(table["target"]);
-  if (!target) return invalid("target", "a value (`5000`, `brl 5000`) or a formula", item);
-  const error = checkTotal(current, "current", item) ?? checkTotal(target, "target", item);
-  if (error) return { ok: false, error };
-  const zone = parseZone(table["tz"], item);
-  if (!zone.ok) return zone;
-  return {
-    ok: true,
-    data: { label, query, current, target, ...(zone.data && { tz: zone.data }) },
-  };
+  const faults = new Faults(item);
+  const label = faults.text(table, "label");
+  const query = faults.text(table, "query");
+  const current = faults.text(table, "current", 'a "Name = formula" line');
+  const target = faults.text(table, "target", "a value (`5000`, `brl 5000`) or a formula");
+  if (current) checkTotal(current, "current", faults);
+  if (target) checkTotal(target, "target", faults);
+  const tz = readZone(table["tz"], faults);
+  return faults.outcome(() => ({
+    label: label!,
+    query: query!,
+    current: current!,
+    target: target!,
+    ...(tz && { tz }),
+  }));
 }
 
 /** The formula of a `Name = formula` line, or of a bare formula such as a target of `brl 5000`. */
@@ -637,50 +655,36 @@ function parseHistoryTable(
   table: Record<string, unknown>,
   item?: number,
 ): ParseOutcome<PadHistoryData> {
-  if (table["property"] === undefined)
-    return {
-      ok: false,
-      error: { kind: "missingField", field: "property", ...(item !== undefined && { item }) },
-    };
-  const property = propertyName(nonEmptyString(table["property"]) ?? "");
-  if (!property) return invalid("property", 'a property\'s name, without ":"', item);
-  const date =
-    table["date"] === undefined ? undefined : propertyName(nonEmptyString(table["date"]) ?? "");
-  if (date === null) return invalid("date", 'a property\'s name, without ":"', item);
+  const faults = new Faults(item);
+  const named = (field: string) =>
+    propertyName(nonEmptyString(table[field]) ?? "") ??
+    faults.invalid(field, 'a property\'s name, without ":"');
+  const property = table["property"] === undefined ? faults.missing("property") : named("property");
+  const date = table["date"] === undefined ? undefined : named("date");
   const texts: Partial<Record<"from" | "author" | "label" | "since" | "until", string>> = {};
   for (const key of ["from", "author", "label", "since", "until"] as const) {
-    if (table[key] === undefined) continue;
-    const text = nonEmptyString(table[key]);
-    if (!text) return invalid(key, "a non-empty string", item);
-    texts[key] = text;
+    const text = faults.optional(table, key);
+    if (text) texts[key] = text;
   }
   for (const key of ["since", "until"] as const)
     // Any day does to tell whether it names one or a range.
     if (texts[key] !== undefined && !dayRange(texts[key], "2000-01-01"))
-      return invalid(key, '"YYYY-MM-DD", or a range such as "this-year"', item);
-  const limit = table["limit"] === undefined ? HISTORY_LIMITS.default : positiveInt(table["limit"]);
-  if (limit === null)
-    return invalid("limit", `a positive integer (1–${HISTORY_LIMITS.most})`, item);
+      faults.invalid(key, '"YYYY-MM-DD", or a range such as "this-year"');
+  const limit = readLimit(table["limit"], HISTORY_LIMITS, faults);
   const given = table["order"] ?? "desc";
-  const order = HISTORY_ORDERS.find((o) => o === given);
-  if (!order) return invalid("order", '"desc" or "asc"', item);
-  const zone = parseZone(table["tz"], item);
-  if (!zone.ok) return zone;
-  return {
-    ok: true,
-    data: {
-      property,
-      ...texts,
-      from: texts.from ?? "this",
-      ...(date && { date }),
-      order,
-      limit: Math.min(limit, HISTORY_LIMITS.most),
-      ...(zone.data && { tz: zone.data }),
-    },
-  };
+  const order =
+    HISTORY_ORDERS.find((o) => o === given) ?? faults.invalid("order", '"desc" or "asc"');
+  const tz = readZone(table["tz"], faults);
+  return faults.outcome(() => ({
+    property: property!,
+    ...texts,
+    from: texts.from ?? "this",
+    ...(date && { date }),
+    order: order!,
+    limit,
+    ...(tz && { tz }),
+  }));
 }
-
-const fail = (error: ComponentError) => ({ ok: false as const, error });
 
 const HISTORY_SOURCE = ["property", "from", "date", "since", "until"] as const;
 const TOTALS_SOURCE = ["query", "total", "group"] as const;
@@ -690,79 +694,50 @@ function parseChartTable(
   table: Record<string, unknown>,
   item?: number,
 ): ParseOutcome<PadChartData> {
-  const at = item !== undefined && { item };
+  const faults = new Faults(item);
   const history = HISTORY_SOURCE.some((k) => table[k] !== undefined);
   const totals = TOTALS_SOURCE.some((k) => table[k] !== undefined);
   if (history && totals)
-    return invalid("property", "a history (`property`) or a total (`query`), not both", item);
-  if (!history && !totals)
-    return fail({ kind: "missingOneOf", fields: ["query", "property"], ...at });
+    faults.invalid("property", "a history (`property`) or a total (`query`), not both");
+  if (!history && !totals) faults.missingOneOf("query", "property");
   const given = table["kind"] ?? (history ? "line" : "bar");
-  const kind = CHART_KINDS.find((k) => k === given);
-  if (!kind) return invalid("kind", '"bar" or "line"', item);
-  const label = table["label"] === undefined ? undefined : nonEmptyString(table["label"]);
-  if (label === null) return invalid("label", "a non-empty string", item);
-  if (history) {
+  const kind = CHART_KINDS.find((k) => k === given) ?? faults.invalid("kind", '"bar" or "line"');
+  const label = faults.optional(table, "label");
+  const look = () => ({ kind: kind!, ...(label && { label }) });
+  if (history && !totals) {
     // Only its own fields: what else `pad-history` reads is unknown here, so ignored.
     const source = Object.fromEntries([...HISTORY_SOURCE, "tz"].map((key) => [key, table[key]]));
-    const read = parseHistoryTable(source, item);
-    if (!read.ok) return read;
-    const { property, from, date, since, until, tz } = read.data;
-    return {
-      ok: true,
-      data: {
+    const read = faults.take(parseHistoryTable(source, item));
+    return faults.outcome(() => {
+      const { property, from, date, since, until, tz } = read!;
+      return {
         source: "history",
-        kind,
+        ...look(),
         property,
         from,
         ...(date && { date }),
         ...(since && { since }),
         ...(until && { until }),
         ...(tz && { tz }),
-        ...(label && { label }),
-      },
-    };
+      };
+    });
   }
-  const missing = TOTALS_SOURCE.find((k) => table[k] === undefined);
-  if (missing) return fail({ kind: "missingField", field: missing, ...at });
-  const read = parseTotalTable(table, item);
-  if (!read.ok) return read;
-  const { query, total, group, tz } = read.data;
-  // `parseTotalTable` has refused an unreadable group, and `group` is here.
-  if (!group) return invalid("group", '"<prefix>:" or "month:<property>"', item);
-  return {
-    ok: true,
-    data: {
-      source: "totals",
-      kind,
-      query,
-      total,
-      group,
-      ...(tz && { tz }),
-      ...(label && { label }),
-    },
-  };
+  if (history || !totals) return faults.outcome(() => undefined as never);
+  if (table["group"] === undefined) faults.missing("group");
+  const { label: _label, ...source } = table;
+  const read = faults.take(parseTotalTable(source, item));
+  return faults.outcome(() => {
+    const { query, total, group, tz } = read!;
+    return { source: "totals", ...look(), query, total, group: group!, ...(tz && { tz }) };
+  });
 }
 
 /** Validates a TOML table for `pad-stat`. */
 function parseStatTable(table: Record<string, unknown>, item?: number): ParseOutcome<PadStatData> {
-  if (table["label"] === undefined)
-    return {
-      ok: false,
-      error: { kind: "missingField", field: "label", ...(item !== undefined && { item }) },
-    };
-  const label = nonEmptyString(table["label"]);
-  if (!label) return invalid("label", "a non-empty string", item);
-
-  if (table["query"] === undefined)
-    return {
-      ok: false,
-      error: { kind: "missingField", field: "query", ...(item !== undefined && { item }) },
-    };
-  const query = nonEmptyString(table["query"]);
-  if (!query) return invalid("query", "a non-empty string", item);
-
-  return { ok: true, data: { label, query } };
+  const faults = new Faults(item);
+  const label = faults.text(table, "label");
+  const query = faults.text(table, "query");
+  return faults.outcome(() => ({ label: label!, query: query! }));
 }
 
 type RegistryEntry<N extends ComponentName = ComponentName> = ComponentDoc & {
@@ -776,7 +751,7 @@ type RegistryEntry<N extends ComponentName = ComponentName> = ComponentDoc & {
     explicitVersion: number | undefined,
   ) =>
     | { ok: true; version: number; data: Extract<ParsedComponent, { type: N }>["data"] }
-    | { ok: false; version: number; error: ComponentError };
+    | { ok: false; version: number; errors: readonly ComponentError[] };
   /** Parses an already-decoded TOML table when nested inside `pad-row`'s `[[items]]`. */
   readonly parseNested?: (
     table: Record<string, unknown>,
@@ -819,6 +794,7 @@ const padViewEntry: RegistryEntry<"pad-view"> = {
       type: "integer",
       required: false,
       default: EMBED_LIMITS.default,
+      most: EMBED_LIMITS.most,
       description: `Maximum notes shown (1–${EMBED_LIMITS.most}).`,
     },
     {
@@ -859,6 +835,7 @@ const padViewEntry: RegistryEntry<"pad-view"> = {
       name: "groups",
       type: "table",
       required: false,
+      keys: GROUP_KEYS,
       description:
         "Per-group rules keyed by group name (`[groups.doing]`), each with optional positive integers `limit` (WIP cap) and `latest` (show N most recent).",
     },
@@ -889,6 +866,7 @@ const padViewEntry: RegistryEntry<"pad-view"> = {
       name: "highlight",
       type: "table[]",
       required: false,
+      keys: ["when", "on", "tone", "label", "style", "icon"],
       description:
         'Rules highlighting a property value (`[[highlight]]`), each with `when` (a property comparison as in search: `"due<today"`, `"due<=3d"`, `"amount>1000"`; its property is the value highlighted and is shown even when `properties` does not list it), `tone` (`"danger"`, `"warning"` or `"success"`), `label` (the word shown beside the value) and, optionally, `style` (`"chip"`, the default, or `"text"`) and `icon` (`"calendar"`, `"clock"`, `"alert"`, `"check"` or `"flag"`; dates get a calendar by default). The first rule a value meets wins; notes in a "done" group are never highlighted. Replaces the saved view\'s.',
     },
@@ -983,21 +961,20 @@ const padViewEntry: RegistryEntry<"pad-view"> = {
       const embed = readEmbed(code, "v1");
       return embed
         ? { ok: true, version: 1, data: embed }
-        : { ok: false, version: 1, error: { kind: "missingOneOf", fields: ["query", "view"] } };
+        : {
+            ok: false,
+            version: 1,
+            errors: [{ kind: "missingOneOf", fields: ["query", "view"] }],
+          };
     }
     const parsed = parseTomlOutcome(code);
-    if (parsed.ok) {
-      const validated = parseViewTable(parsed.data);
-      return validated.ok
-        ? { ok: true, version: 2, data: validated.data }
-        : { ok: false, version: 2, error: validated.error };
-    }
+    if (parsed.ok) return { ...parseViewTable(parsed.data), version: 2 };
     // Unversioned fence: keep legacy v1 `key: value` blocks working (disjoint from TOML `=`).
     if (explicitVersion === undefined) {
       const legacy = readEmbed(code, "v1");
       if (legacy) return { ok: true, version: 1, data: legacy };
     }
-    return { ok: false, version: 2, error: parsed.error };
+    return { ...parsed, version: 2 };
   },
   parseNested: (table, item) => parseViewTable(table, item),
 };
@@ -1037,14 +1014,7 @@ const padStatEntry: RegistryEntry<"pad-stat"> = {
       ],
     },
   ],
-  parse: (code) => {
-    const parsed = parseTomlOutcome(code);
-    if (!parsed.ok) return { ok: false, version: 1, error: parsed.error };
-    const validated = parseStatTable(parsed.data);
-    return validated.ok
-      ? { ok: true, version: 1, data: validated.data }
-      : { ok: false, version: 1, error: validated.error };
-  },
+  parse: fromToml((table) => parseStatTable(table)),
   parseNested: (table, item) => parseStatTable(table, item),
 };
 
@@ -1113,35 +1083,34 @@ const padTotalEntry: RegistryEntry<"pad-total"> = {
       ],
     },
   ],
-  parse: (code) => {
-    const parsed = parseTomlOutcome(code);
-    if (!parsed.ok) return { ok: false, version: 1, error: parsed.error };
-    const validated = parseTotalTable(parsed.data);
-    return validated.ok
-      ? { ok: true, version: 1, data: validated.data }
-      : { ok: false, version: 1, error: validated.error };
-  },
+  parse: fromToml((table) => parseTotalTable(table)),
   parseNested: (table, item) => parseTotalTable(table, item),
 };
 
 const textOf = (v: unknown) => (typeof v === "number" ? String(v) : typeof v === "string" ? v : "");
 
 /** Validates a TOML table for `pad-input`. */
-function parseInputTable(table: Record<string, unknown>): ParseOutcome<PadInputData> {
-  for (const field of ["name", "kind"])
-    if (table[field] === undefined) return { ok: false, error: { kind: "missingField", field } };
+function parseInputTable(
+  table: Record<string, unknown>,
+  item?: number,
+): ParseOutcome<PadInputData> {
+  const faults = new Faults(item);
+  const absent = ["name", "kind"].filter((field) => table[field] === undefined);
+  for (const field of absent) faults.missing(field);
   const line = [
     textOf(table["name"]),
     textOf(table["label"]) || textOf(table["name"]),
     textOf(table["kind"]),
     textOf(table["value"]),
   ].join(" | ");
+  let input: PadInputData | undefined;
   try {
-    return { ok: true, data: parseInput(line) };
+    if (!absent.length) input = parseInput(line);
   } catch (error) {
     if (!(error instanceof FormulaError)) throw error;
-    return invalid("name, kind or value", error.message);
+    faults.invalid("name, kind or value", error.message);
   }
+  return faults.outcome(() => input!);
 }
 
 const padInputEntry: RegistryEntry<"pad-input"> = {
@@ -1195,15 +1164,8 @@ const padInputEntry: RegistryEntry<"pad-input"> = {
       ].join("\n"),
     },
   ],
-  parse: (code) => {
-    const parsed = parseTomlOutcome(code);
-    if (!parsed.ok) return { ok: false, version: 1, error: parsed.error };
-    const validated = parseInputTable(parsed.data);
-    return validated.ok
-      ? { ok: true, version: 1, data: validated.data }
-      : { ok: false, version: 1, error: validated.error };
-  },
-  parseNested: (table) => parseInputTable(table),
+  parse: fromToml((table) => parseInputTable(table)),
+  parseNested: (table, item) => parseInputTable(table, item),
 };
 
 const padProgressEntry: RegistryEntry<"pad-progress"> = {
@@ -1268,14 +1230,7 @@ const padProgressEntry: RegistryEntry<"pad-progress"> = {
       ],
     },
   ],
-  parse: (code) => {
-    const parsed = parseTomlOutcome(code);
-    if (!parsed.ok) return { ok: false, version: 1, error: parsed.error };
-    const validated = parseProgressTable(parsed.data);
-    return validated.ok
-      ? { ok: true, version: 1, data: validated.data }
-      : { ok: false, version: 1, error: validated.error };
-  },
+  parse: fromToml((table) => parseProgressTable(table)),
   parseNested: (table, item) => parseProgressTable(table, item),
 };
 
@@ -1342,6 +1297,7 @@ const padHistoryEntry: RegistryEntry<"pad-history"> = {
       type: "integer",
       required: false,
       default: HISTORY_LIMITS.default,
+      most: HISTORY_LIMITS.most,
       description: `Most rows shown (1–${HISTORY_LIMITS.most}).`,
     },
     {
@@ -1375,14 +1331,7 @@ const padHistoryEntry: RegistryEntry<"pad-history"> = {
       ],
     },
   ],
-  parse: (code) => {
-    const parsed = parseTomlOutcome(code);
-    if (!parsed.ok) return { ok: false, version: 1, error: parsed.error };
-    const validated = parseHistoryTable(parsed.data);
-    return validated.ok
-      ? { ok: true, version: 1, data: validated.data }
-      : { ok: false, version: 1, error: validated.error };
-  },
+  parse: fromToml((table) => parseHistoryTable(table)),
   parseNested: (table, item) => parseHistoryTable(table, item),
 };
 
@@ -1489,14 +1438,7 @@ const padChartEntry: RegistryEntry<"pad-chart"> = {
       ],
     },
   ],
-  parse: (code) => {
-    const parsed = parseTomlOutcome(code);
-    if (!parsed.ok) return { ok: false, version: 1, error: parsed.error };
-    const validated = parseChartTable(parsed.data);
-    return validated.ok
-      ? { ok: true, version: 1, data: validated.data }
-      : { ok: false, version: 1, error: validated.error };
-  },
+  parse: fromToml((table) => parseChartTable(table)),
   parseNested: (table, item) => parseChartTable(table, item),
 };
 
@@ -1514,34 +1456,30 @@ const NESTABLE_BY_NAME: Record<
 };
 
 function parseRowItems(raw: unknown): ParseOutcome<PadRowData> {
-  if (raw === undefined) return { ok: false, error: { kind: "emptyItems" } };
-  if (!Array.isArray(raw))
-    return {
-      ok: false,
-      error: { kind: "invalidField", field: "items", expected: "an array of [[items]] tables" },
+  const row = new Faults();
+  if (raw !== undefined && !Array.isArray(raw))
+    row.invalid("items", "an array of [[items]] tables");
+  else if (!raw?.length) row.add({ kind: "emptyItems" });
+  const items = (Array.isArray(raw) ? raw : []).flatMap((entry, i): NestableComponent[] => {
+    const item = i + 1;
+    const faults = new Faults(item);
+    const read = (): NestableComponent | undefined => {
+      if (!isObject(entry)) return faults.invalid("items", "a table");
+      const itemType = nonEmptyString(entry["type"]);
+      if (!itemType) return faults.missing("type");
+      if (itemType === "pad-row") return faults.add({ kind: "nestedRow", item });
+      const spec = Object.hasOwn(NESTABLE_BY_NAME, itemType)
+        ? NESTABLE_BY_NAME[itemType as NestableComponent["type"]]
+        : undefined;
+      if (!spec?.parseNested) return faults.add({ kind: "unknownItemType", itemType, item });
+      const data = faults.take(spec.parseNested(entry, item));
+      return data && ({ type: spec.name, version: spec.version, data } as NestableComponent);
     };
-  if (raw.length === 0) return { ok: false, error: { kind: "emptyItems" } };
-  const items: NestableComponent[] = [];
-  for (let i = 0; i < raw.length; i++) {
-    const index = i + 1;
-    const entry = raw[i];
-    if (!isObject(entry))
-      return {
-        ok: false,
-        error: { kind: "invalidField", field: "items", expected: "a table", item: index },
-      };
-    const itemType = nonEmptyString(entry["type"]);
-    if (!itemType)
-      return { ok: false, error: { kind: "missingField", field: "type", item: index } };
-    if (itemType === "pad-row") return { ok: false, error: { kind: "nestedRow", item: index } };
-    const spec = NESTABLE_BY_NAME[itemType as NestableComponent["type"]];
-    if (!spec?.parseNested)
-      return { ok: false, error: { kind: "unknownItemType", itemType, item: index } };
-    const parsed = spec.parseNested(entry, index);
-    if (!parsed.ok) return parsed;
-    items.push({ type: spec.name, version: spec.version, data: parsed.data } as NestableComponent);
-  }
-  return { ok: true, data: { items } };
+    const component = read();
+    row.take(faults.outcome(() => undefined));
+    return component ? [component] : [];
+  });
+  return row.outcome(() => ({ items }));
 }
 
 const padRowEntry: RegistryEntry<"pad-row"> = {
@@ -1590,107 +1528,95 @@ const padRowEntry: RegistryEntry<"pad-row"> = {
       ],
     },
   ],
-  parse: (code) => {
-    const parsed = parseTomlOutcome(code);
-    if (!parsed.ok) return { ok: false, version: 1, error: parsed.error };
-    const validated = parseRowItems(parsed.data["items"]);
-    return validated.ok
-      ? { ok: true, version: 1, data: validated.data }
-      : { ok: false, version: 1, error: validated.error };
-  },
+  parse: fromToml((table) => parseRowItems(table["items"])),
 };
 
-const FORM_ISSUE = (field: string, expected: string) => invalid(field, expected);
-
 /** One `[[field]]` of a form: its name becomes a property or a labelled line. */
-function parseFormField(raw: unknown, at: number): ParseOutcome<FormField> {
-  const name = (key: string) => `field[${at}].${key}`;
-  if (!isObject(raw)) return FORM_ISSUE(`field[${at}]`, "a table");
-  const fieldName = typeof raw["name"] === "string" ? raw["name"].trim() : "";
-  if (!FIELD_NAME.test(fieldName))
-    return FORM_ISSUE(name("name"), "lower case letters, digits, - and _, starting with a letter");
-  const type = FORM_FIELD_TYPES.find((v) => v === raw["type"]);
-  if (!type) return FORM_ISSUE(name("type"), FORM_FIELD_TYPES.map((v) => `"${v}"`).join(", "));
-  let label = fieldName;
-  if (raw["label"] !== undefined) {
-    const given = nonEmptyString(raw["label"]);
-    if (!given) return FORM_ISSUE(name("label"), "a non-empty string");
-    label = given;
-  }
+function readFormField(raw: unknown, at: number, faults: Faults): FormField | undefined {
+  const path = (key: string) => `field[${at}].${key}`;
+  if (!isObject(raw)) return faults.invalid(`field[${at}]`, "a table");
+  const given = typeof raw["name"] === "string" ? raw["name"].trim() : "";
+  const name = FIELD_NAME.test(given)
+    ? given
+    : faults.invalid(path("name"), "lower case letters, digits, - and _, starting with a letter");
+  const type =
+    FORM_FIELD_TYPES.find((v) => v === raw["type"]) ??
+    faults.invalid(path("type"), quoted(FORM_FIELD_TYPES));
+  const label = faults.optional(raw, "label", undefined, path("label"));
   if (raw["required"] !== undefined && typeof raw["required"] !== "boolean")
-    return FORM_ISSUE(name("required"), "true or false");
-  const field: FormField = {
-    name: fieldName,
-    label,
-    type: type,
+    faults.invalid(path("required"), "true or false");
+  const start = faults.optional(raw, "default", undefined, path("default"));
+  let choices: string[] | undefined;
+  let currency: string | undefined;
+  // What depends on the type is only judged against one that reads.
+  if (type) {
+    if (start === "today" && type !== "date")
+      faults.invalid(path("default"), '"today" only for a date');
+    const list = raw["choices"];
+    if (type === "choice") {
+      if (isStringArray(list) && list.length > 0 && list.every((c) => CHOICE_VALUE.test(c)))
+        choices = list;
+      else faults.invalid(path("choices"), "an array of words without spaces or commas");
+    } else if (list !== undefined) faults.invalid(path("choices"), 'only for type = "choice"');
+    if (raw["currency"] !== undefined) {
+      const code = typeof raw["currency"] === "string" ? raw["currency"].trim().toLowerCase() : "";
+      if (type === "money" && currencyCodes.includes(code)) currency = code;
+      else faults.invalid(path("currency"), 'a currency code such as "brl", for type = "money"');
+    }
+  }
+  if (!name || !type) return undefined;
+  return {
+    name,
+    label: label ?? name,
+    type,
     required: raw["required"] === true,
+    ...(start && { default: start }),
+    ...(choices && { choices }),
+    ...(currency && { currency }),
   };
-  if (raw["default"] !== undefined) {
-    const given = nonEmptyString(raw["default"]);
-    if (!given) return FORM_ISSUE(name("default"), "a non-empty string");
-    if (given === "today" && type !== "date")
-      return FORM_ISSUE(name("default"), '"today" only for a date');
-    field.default = given;
-  }
-  if (type === "choice") {
-    const choices = raw["choices"];
-    if (
-      !isStringArray(choices) ||
-      choices.length === 0 ||
-      !choices.every((c) => CHOICE_VALUE.test(c))
-    )
-      return FORM_ISSUE(name("choices"), "an array of words without spaces or commas");
-    field.choices = choices;
-  } else if (raw["choices"] !== undefined)
-    return FORM_ISSUE(name("choices"), 'only for type = "choice"');
-  if (raw["currency"] !== undefined) {
-    const code = typeof raw["currency"] === "string" ? raw["currency"].trim().toLowerCase() : "";
-    if (type !== "money" || !currencyCodes.includes(code))
-      return FORM_ISSUE(name("currency"), 'a currency code such as "brl", for type = "money"');
-    field.currency = code;
-  }
-  return { ok: true, data: field };
 }
 
 /** Validates the TOML table of a `pad-form`. */
 function parseFormTable(table: Record<string, unknown>): ParseOutcome<PadFormData> {
-  let into = "this";
-  if (table["into"] !== undefined) {
-    const given = nonEmptyString(table["into"]);
-    if (!given) return invalid("into", '"this", or a page\'s id or title');
-    into = given;
-  }
+  const faults = new Faults();
+  const into = faults.optional(table, "into", '"this", or a page\'s id or title') ?? "this";
   let tags: string[] = [];
   if (table["tags"] !== undefined) {
-    if (!isStringArray(table["tags"])) return invalid("tags", "an array of strings");
-    tags = normTags(table["tags"].map((tag) => tag.replace(/^#/, "")));
+    if (isStringArray(table["tags"]))
+      tags = normTags(table["tags"].map((tag) => tag.replace(/^#/, "")));
+    else faults.invalid("tags", "an array of strings");
   }
   const raw = table["field"];
-  if (raw === undefined) return { ok: false, error: { kind: "missingField", field: "field" } };
-  if (!Array.isArray(raw) || raw.length === 0)
-    return invalid("field", "an array of [[field]] tables");
   const fields: FormField[] = [];
-  for (const [at, entry] of raw.entries()) {
-    const parsed = parseFormField(entry, at);
-    if (!parsed.ok) return parsed;
-    if (fields.some((f) => f.name === parsed.data.name))
-      return invalid(`field[${at}].name`, "a name no other field has");
-    fields.push(parsed.data);
-  }
-  const data: PadFormData = { into, tags, fields };
+  let unread = false;
+  if (raw === undefined) faults.missing("field");
+  else if (!Array.isArray(raw) || raw.length === 0)
+    faults.invalid("field", "an array of [[field]] tables");
+  else
+    for (const [at, entry] of raw.entries()) {
+      const field = readFormField(entry, at, faults);
+      if (!field) unread = true;
+      else if (fields.some((f) => f.name === field.name))
+        faults.invalid(`field[${at}].name`, "a name no other field has");
+      else fields.push(field);
+    }
+  let title: string | undefined;
   if (table["title"] !== undefined) {
     const named = typeof table["title"] === "string" ? table["title"].trim() : "";
     const found = fields.find((f) => f.name === named);
-    if (found?.type !== "text" && found?.type !== "long")
-      return invalid("title", "the name of a text or long field");
-    data.title = named;
+    if (found?.type === "text" || found?.type === "long") title = named;
+    // It may name a field that doesn't read, which is told already.
+    else if (found || !(unread || fields.length === 0))
+      faults.invalid("title", "the name of a text or long field");
   }
-  if (table["button"] !== undefined) {
-    const button = nonEmptyString(table["button"]);
-    if (!button) return invalid("button", "a non-empty string");
-    data.button = button;
-  }
-  return { ok: true, data };
+  const button = faults.optional(table, "button");
+  return faults.outcome(() => ({
+    into,
+    tags,
+    fields,
+    ...(title && { title }),
+    ...(button && { button }),
+  }));
 }
 
 const padFormEntry: RegistryEntry<"pad-form"> = {
@@ -1707,6 +1633,7 @@ const padFormEntry: RegistryEntry<"pad-form"> = {
       name: "field",
       type: "table[]",
       required: true,
+      keys: ["name", "label", "type", "required", "default", "choices", "currency"],
       description:
         'The questions, one `[[field]]` each: `name` (the property\'s name), `label`, `type` (`"text"`, `"long"`, `"number"`, `"money"`, `"date"`, `"choice"` or `"email"`), `required`, `default` (`"today"` for a date), `choices` (for a choice) and `currency` (a money answer without one is in it).',
     },
@@ -1769,14 +1696,7 @@ const padFormEntry: RegistryEntry<"pad-form"> = {
       ].join("\n"),
     },
   ],
-  parse: (code) => {
-    const parsed = parseTomlOutcome(code);
-    if (!parsed.ok) return { ok: false, version: 1, error: parsed.error };
-    const validated = parseFormTable(parsed.data);
-    return validated.ok
-      ? { ok: true, version: 1, data: validated.data }
-      : { ok: false, version: 1, error: validated.error };
-  },
+  parse: fromToml((table) => parseFormTable(table)),
 };
 
 const REGISTRY: readonly RegistryEntry[] = [
@@ -1838,33 +1758,24 @@ export function parseComponentBlock(
     return { status: "unknown" };
   const parsed = entry.parse(code, explicitVersion);
   if (!parsed.ok)
-    return { status: "error", name: entry.name, version: parsed.version, error: parsed.error };
+    return { status: "error", name: entry.name, version: parsed.version, errors: parsed.errors };
   return {
     status: "ok",
     component: { type: entry.name, version: parsed.version, data: parsed.data } as ParsedComponent,
   };
 }
 
-export type BodyComponentError = {
-  name: ComponentName;
-  version: number;
-  /** 1-based line number in the note body (failing TOML line, or opening fence line). */
-  line: number;
-  /** Trimmed text of the failing line, so editors can spot it without counting lines. */
-  lineText: string;
-  /** 0-based start offset of the failing line in the body (for selecting/jumping in Write mode). */
-  start: number;
-  /** 0-based end offset of the failing line in the body. */
-  end: number;
-  error: ComponentError;
-};
-
 const FENCE_OPEN = /^(\s*)(`{3,}|~{3,})(.*)$/;
 
-type FencedBlock = { lang: string; meta: string | undefined; code: string; startLine: number };
+export type FencedBlock = {
+  lang: string;
+  meta: string | undefined;
+  code: string;
+  startLine: number;
+};
 
 /** Every closed or unclosed fenced code block of a markdown body, with its info string and source. */
-function fencedBlocks(body: string): FencedBlock[] {
+export function fencedBlocks(body: string): FencedBlock[] {
   const lines = body.split("\n");
   const blocks: FencedBlock[] = [];
   let open: {
@@ -1913,40 +1824,6 @@ function fencedBlocks(body: string): FencedBlock[] {
   }
   flush();
   return blocks;
-}
-
-/**
- * Scans a raw markdown note body for registered component blocks that fail to parse, reporting
- * each with its 1-based note line number, offending line text, and character offsets. Pure (no
- * markdown parser needed), so Write mode can surface errors live and jump straight to the line.
- */
-export function componentErrorsInBody(body: string): BodyComponentError[] {
-  const errors: BodyComponentError[] = [];
-  const lines = body.split("\n");
-  const lineStarts: number[] = [];
-  let cursor = 0;
-  for (const raw of lines) {
-    lineStarts.push(cursor);
-    cursor += raw.length + 1;
-  }
-  for (const block of fencedBlocks(body)) {
-    const parsed = parseComponentBlock(block.lang, block.meta, block.code);
-    if (parsed.status !== "error") continue;
-    const offset = parsed.error.kind === "toml" ? (parsed.error.line ?? 0) : 0;
-    const line = Math.min(block.startLine + offset, lines.length);
-    const rawLine = lines[line - 1] ?? "";
-    const start = lineStarts[line - 1] ?? 0;
-    errors.push({
-      name: parsed.name,
-      version: parsed.version,
-      line,
-      lineText: rawLine.trim(),
-      start,
-      end: start + rawLine.length,
-      error: parsed.error,
-    });
-  }
-  return errors;
 }
 
 /** The registered components a note body holds, in order; blocks that fail to parse are left out. */

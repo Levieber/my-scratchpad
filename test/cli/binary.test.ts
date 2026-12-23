@@ -225,7 +225,7 @@ describe("compiled pad", () => {
     expect(tried.out).toContain("R$7.00");
     const wrong = await run(["try", block.replace("sum(", "sun("), ...samples]);
     expect(wrong.code).toBe(1);
-    expect(wrong.out).toContain("line 1, pad-total: ");
+    expect(wrong.out).toContain("line 3, pad-total: ");
     const compsJson = JSON.parse((await run(["components", "--json"])).out) as {
       format: string;
       components: { name: string }[];
