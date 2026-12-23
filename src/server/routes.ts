@@ -20,6 +20,7 @@ import { openapi } from "./docs/openapi";
 import { errorJson, json } from "./http";
 import { noteRoutes } from "./note-routes";
 import { oauthRoutes } from "./oauth";
+import { onboardingRoutes } from "./onboarding-routes";
 import { pwaRoutes } from "./pwa";
 import { recurringRoutes } from "./recurring-routes";
 import { type Needs, resourceWith, withScopes } from "./resource";
@@ -80,6 +81,7 @@ export const routes = (
 
         ...activityRoutes(resource),
         ...catalogRoutes(resource),
+        ...onboardingRoutes(resource),
         ...viewRoutes(resource),
         ...trashRoutes(resource),
         ...recurringRoutes(resource, timeZone),

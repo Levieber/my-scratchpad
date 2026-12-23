@@ -427,6 +427,19 @@ export const MIGRATIONS: Migration[] = [
     id: "0026.share_options",
     statements: ["ALTER TABLE shares ADD COLUMN options TEXT NOT NULL DEFAULT '{}'"],
   },
+  {
+    // An account without a row was made before there were first steps to show, and is shown none.
+    id: "0027.onboarding",
+    statements: [
+      `CREATE TABLE onboarding (
+         owner_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+         notes TEXT NOT NULL DEFAULT '{}',
+         steps TEXT NOT NULL DEFAULT '[]',
+         dismissed_at TEXT,
+         created_at TEXT NOT NULL
+       )`,
+    ],
+  },
 ];
 
 /**

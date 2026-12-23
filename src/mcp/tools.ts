@@ -659,6 +659,12 @@ const Templates = bare(
   .annotate(Tool.Title, "Templates")
   .annotate(Tool.Readonly, true);
 
+const StarterNotes = change(
+  "scratchpad_starter_notes",
+  "Add the starter notes: a Space of short notes a new user tries the scratchpad in. Those already there stay as they are, and the answer says which were `created`. Only do this when the user asks.",
+  { lang: Schema.optional(described(Schema.Literals(DOCS_LANGS), "Default en")) },
+).annotate(Tool.Title, "Starter notes");
+
 const Recurring = bare(
   "scratchpad_recurring",
   "List the user's recurring notes: templates (kind:template) tagged every:<cycle> and next:YYYY-MM-DD, each with id, title, cycle, next, until, tz, the target page, whether it runs, and its problems when it makes no notes. The server makes each note when its `next` has come and moves `next` on. To create or change a schedule, write those tags on a template with scratchpad_create or scratchpad_update; `pad recurring run` and `pad recurring skip` do the rest.",
@@ -702,6 +708,7 @@ export const Notes = Toolkit.make(
   Spaces,
   Templates,
   Recurring,
+  StarterNotes,
   Pins,
   Pin,
   Unpin,

@@ -338,6 +338,29 @@ describe("migrations", () => {
     ]);
   });
 
+  test("0027 leaves every account there is without first steps, and its notes alone", async () => {
+    const [onboarding, notes] = await onFreshDb((sql) =>
+      Effect.gen(function* () {
+        yield* before("0027");
+        yield* sql`INSERT INTO users (id, username, name, password_hash, role_id, created_at)
+                   SELECT 'other', 'other', 'Other', 'x', id, '2026-01-01' FROM roles LIMIT 1`;
+        for (const owner of ["owner", "other"])
+          yield* sql`INSERT INTO notes (id, title, body, created_at, updated_at, owner_id)
+                     VALUES (${owner}, 't', 'b', '2026-01-01', '2026-01-01', ${owner})`;
+        yield* migrate;
+        return [
+          yield* sql`SELECT * FROM onboarding`,
+          yield* sql`SELECT id, owner_id FROM notes ORDER BY id`,
+        ] as const;
+      }),
+    );
+    expect(onboarding).toEqual([]);
+    expect(notes).toEqual([
+      { id: "other", owner_id: "other" },
+      { id: "owner", owner_id: "owner" },
+    ]);
+  });
+
   test("a failing migration rolls back the whole batch", async () => {
     const broken = [
       ...MIGRATIONS,

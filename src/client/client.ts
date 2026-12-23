@@ -46,6 +46,7 @@ import type { NamedPages } from "@/shared/forms";
 import type { TotalsAnswer } from "@/shared/formula";
 import type { Lang } from "@/shared/i18n";
 import type { AGENT_CLIENTS } from "@/shared/oauth";
+import type { StarterResult } from "@/shared/onboarding";
 import { OPERATION_HEADER, REQUEST_ID_HEADER, withRequestId } from "@/shared/operations";
 import type { PlaygroundInput, PlaygroundResult } from "@/shared/playground";
 import type { PropertyUse } from "@/shared/properties";
@@ -418,6 +419,9 @@ const make = Effect.fnUntraced(function* ({
     pins: () => req<Note[]>("GET", "/api/pins"),
     /** Top-level `kind:space` areas, pinned first then latest descendant activity. */
     spaces: () => req<Space[]>("GET", "/api/spaces"),
+    /** Adds the starter notes that aren't there; the others stay as they are. */
+    addStarterNotes: (lang?: Lang) =>
+      req<StarterResult>("POST", `/api/onboarding/starter${query({ lang })}`),
     /** The notes tagged `kind:template`, pinned first then by title. */
     templates: () => req<Template[]>("GET", "/api/templates"),
     /** The recurring notes (templates with `every:` and `next:`), soonest first. */

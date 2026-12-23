@@ -18,6 +18,7 @@ import {
   TABLE_NARROW,
 } from "@/shared/layouts";
 import { DIALECT } from "@/shared/markdown";
+import { STARTER_NAMES } from "@/shared/onboarding";
 import { MAX_PINS } from "@/shared/pins";
 import { PLAYGROUND_LIMITS } from "@/shared/playground";
 import { PROBLEMS } from "@/shared/problems";
@@ -897,6 +898,10 @@ const docsLangParam = {
   in: "query",
   schema: { type: "string", enum: DOCS_LANGS, default: "en" },
 };
+const starterLangParam = {
+  ...docsLangParam,
+  description: "The language the starter notes are written in",
+};
 const docsEntryFields = {
   name: { type: "string" },
   title: { type: "string" },
@@ -1476,6 +1481,7 @@ export const openapi = {
         operationId: "setupOwner",
         summary: "Claim the initial owner account once with the setup token and credentials",
         security: [{}],
+        parameters: [starterLangParam],
         requestBody: {
           required: true,
           ...json({
@@ -1707,7 +1713,7 @@ export const openapi = {
         operationId: "acceptInvite",
         summary: "Accept a single-use invite, create the user, and sign in",
         security: [{}],
-        parameters: [linkHeader],
+        parameters: [linkHeader, starterLangParam],
         requestBody: {
           required: true,
           ...json({
@@ -1760,7 +1766,7 @@ export const openapi = {
         description:
           "As `POST /api/invites/accept`, which takes the secret in a header: here it is in the address, which a host may log",
         security: [{}],
-        parameters: [linkTokenParam],
+        parameters: [linkTokenParam, starterLangParam],
         requestBody: {
           required: true,
           ...json({
@@ -3258,6 +3264,39 @@ export const openapi = {
           type: "array",
           items: { $ref: "#/components/schemas/Space" },
         }),
+      },
+    },
+    "/api/onboarding/starter": {
+      post: {
+        operationId: "addStarterNotes",
+        summary:
+          "Add the starter notes, a Space of short notes to try the app in. One that is there already stays as it is, so a repeated request changes nothing",
+        parameters: [starterLangParam],
+        responses: {
+          200: {
+            description: "Every starter note, `created` on those made now",
+            ...json({
+              type: "object",
+              required: ["notes"],
+              properties: {
+                notes: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    required: ["name", "id", "title", "created"],
+                    properties: {
+                      name: { type: "string", enum: STARTER_NAMES },
+                      id: { type: "string" },
+                      title: { type: "string" },
+                      created: { type: "boolean" },
+                    },
+                  },
+                },
+              },
+            }),
+          },
+          400: error("invalidParam: `lang` is not a language there is"),
+        },
       },
     },
     "/api/pins/{id}": {

@@ -4,6 +4,8 @@ The archive is how a user takes their notes out of one deployment and into anoth
 
 `GET /api/export` writes it, `POST /api/import` reads it, and the server's scheduled backups are copies of it ([backups.md](backups.md)). `pad export` / `pad import` and **Account & access › Data & backups** use those two. Code: `src/shared/archive.ts` (the shape and `parseArchive`, pure), `src/server/storage/transfer.ts` (both ends on SQLite), `src/server/transfer.ts` (HTTP).
 
+An account's first steps (which notes are its starter ones) stay out: they belong to the account, not to its notes. The starter notes themselves are notes like any other, so they are in it.
+
 ## Version 2 (current)
 
 One JSON object:

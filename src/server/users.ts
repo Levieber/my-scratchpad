@@ -7,6 +7,7 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as Option from "effect/Option";
 
+import { starterNotes } from "@/server/starter/notes";
 import { type Store, UserStore } from "@/server/storage/store";
 import { isObject } from "@/shared/layouts";
 import { invitePath } from "@/shared/pages";
@@ -15,7 +16,16 @@ import { outranks } from "@/shared/scopes";
 import { type CreatedInvite, INVITE_DAYS, type InvitePreview } from "@/shared/users";
 
 import { clientKey, hashOpaqueToken, hashPassword, mintOpaqueToken } from "./auth";
-import { json, linkSecret, noContent, readJson, refuse, routeId } from "./http";
+import {
+  json,
+  linkSecret,
+  noContent,
+  readDocsLang,
+  readJson,
+  refuse,
+  routeId,
+  searchParams,
+} from "./http";
 import type { resourceWith } from "./resource";
 import { mintSession, withSessionCookie } from "./session";
 import { readCredentials } from "./sessions";
@@ -60,12 +70,13 @@ export const userRoutes = (
       );
       const creds = readCredentials(body);
       if (!creds.ok) return yield* refuse("invalidBody", 400, creds);
+      const starter = starterNotes(yield* readDocsLang(searchParams(req)));
       const passwordHash = yield* Effect.promise(() => hashPassword(creds.password));
-      const created = yield* store.acceptInvite(hashOpaqueToken(rawToken), {
-        username: creds.username,
-        name: creds.name ?? creds.username,
-        passwordHash,
-      });
+      const created = yield* store.acceptInvite(
+        hashOpaqueToken(rawToken),
+        { username: creds.username, name: creds.name ?? creds.username, passwordHash },
+        starter,
+      );
       const role = yield* store.roleOf(created.id);
       const response = json(
         { ...created, scopes: Option.isSome(role) ? role.value.scopes : [] },

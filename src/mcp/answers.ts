@@ -13,6 +13,7 @@ import {
   View,
   ViewSnapshot,
 } from "@/shared/domain";
+import { STARTER_NAMES } from "@/shared/onboarding";
 
 const { String: Text, Boolean: Flag, Finite: Count } = Schema;
 const Texts = Schema.Array(Text);
@@ -254,6 +255,16 @@ export const ANSWERS = {
     }),
   ]),
   scratchpad_spaces: answer({ spaces: listOf(Space) }),
+  scratchpad_starter_notes: answer({
+    notes: listOf(
+      Schema.Struct({
+        name: Schema.Literals(STARTER_NAMES),
+        id: Text,
+        title: Text,
+        created: Flag,
+      }),
+    ),
+  }),
   scratchpad_templates: answer({ templates: listOf(Template) }),
   scratchpad_recurring: answer({
     recurring: listOf(

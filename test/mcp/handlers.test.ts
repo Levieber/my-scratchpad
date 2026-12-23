@@ -386,6 +386,7 @@ describe("MCP handlers (in-process)", () => {
     await call("scratchpad_submit_form", { note: id, answers: { what: "Milk" } });
     await call("scratchpad_submit_form", { note: id, answers: {} });
     await call("scratchpad_recurring");
+    await call("scratchpad_starter_notes", { lang: "pt-BR" });
     await call("scratchpad_templates");
     await call("scratchpad_spaces");
     await call("scratchpad_tags");

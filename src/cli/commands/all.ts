@@ -12,6 +12,7 @@ import { diff, history, revert } from "./history";
 import { links } from "./links";
 import { mcp } from "./mcp";
 import { add, append, edit, replace, rm, set, show } from "./notes";
+import { onboarding } from "./onboarding";
 import { pin, pins, unpin } from "./pins";
 import { recurring } from "./recurring";
 import { share, shares, unshare } from "./shares";
@@ -58,6 +59,7 @@ export const commands = [
   spaces,
   templates,
   recurring,
+  onboarding,
   status,
   login,
   logout,
