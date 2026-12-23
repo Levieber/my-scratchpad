@@ -45,6 +45,7 @@ import type { TotalsAnswer } from "@/shared/formula";
 import type { Lang } from "@/shared/i18n";
 import type { AGENT_CLIENTS } from "@/shared/oauth";
 import { OPERATION_HEADER, REQUEST_ID_HEADER, withRequestId } from "@/shared/operations";
+import type { PlaygroundInput, PlaygroundResult } from "@/shared/playground";
 import type { PropertyUse } from "@/shared/properties";
 import type { Edit } from "@/shared/replace";
 import type { FilterValues, NOTE_FILTERS, WRITER_FILTERS } from "@/shared/search-filters";
@@ -370,6 +371,9 @@ const make = Effect.fnUntraced(function* ({
     /** The same, of one component. */
     component: (name: string) =>
       req<ComponentsCatalog>("GET", `/api/components/${encodeURIComponent(name)}`),
+    /** A note's text and a search over sample notes; nothing is stored. */
+    playground: (input: PlaygroundInput, tz?: string) =>
+      req<PlaygroundResult>("POST", `/api/playground${query({ tz })}`, input),
     /** The documentation pages holding every word of `q`, or all of them. */
     docs: (q: { q?: string | undefined; lang?: Lang | undefined } = {}) =>
       req<DocsEntry[]>("GET", `/api/docs${query(q)}`),

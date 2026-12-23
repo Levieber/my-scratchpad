@@ -4,6 +4,7 @@
 import type { BlockNode } from "@tanstack/markdown";
 import { parseMarkdown } from "@tanstack/markdown/parser";
 import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 
 import type { ShareRow } from "@/server/storage/shares";
@@ -57,6 +58,26 @@ import { withoutComponents, withPlaceholders } from "./shared-body";
 import { totalsFor } from "./totals";
 
 type Shares = UserStoreShape;
+
+/**
+ * Told where each block of the note is and why one shows nothing, by its data. Nobody listens for a
+ * visitor, who isn't told what the owner's searches and formulas got wrong.
+ */
+export const Trial = Context.Reference<{
+  placed: (block: object, place: { component: ShowingComponent["type"]; line: number }) => void;
+  refused: (block: object, reason: string) => void;
+}>("pad/shares/Trial", {
+  defaultValue: () => ({ placed: () => undefined, refused: () => undefined }),
+});
+
+const refused = (block: object, reason: string) =>
+  Effect.map(Trial, (trial) => trial.refused(block, reason));
+
+/** What a block shows when its search or formula is refused. */
+const orShow =
+  <B>(block: object, fallback: () => B) =>
+  <A, E extends { message: string }, R>(effect: Effect.Effect<A, E, R>) =>
+    Effect.catch(effect, (error) => Effect.as(refused(block, error.message), fallback()));
 
 /** A link keeps the form it was handed out in, so what is shown is what people hold. */
 const pathTo = ({ token, options }: Pick<ShareRow, "token" | "options">) =>
@@ -121,8 +142,10 @@ const embedded = (
         const query = embed.query ?? view?.query;
         const options = mergeViewOptions(layoutOptions(view), embedOptions(embed));
         const shown = { layout: embed.layout ?? view?.layout ?? null, options };
-        if (query === undefined)
+        if (query === undefined) {
+          yield* refused(embed, `No saved view is named "${embed.view}".`);
           return { ...shown, totals: null as TotalsAnswer | null, notes: [] as NoteWithComputed[] };
+        }
         const zone = embed.tz ?? timeZone;
         // One more than it shows: the host, which a view of its own page matches, is left out after.
         const search = new URLSearchParams({
@@ -136,20 +159,16 @@ const embedded = (
         // A search the server can't read shows nothing here, as a failed embed does in the app.
         const formulas = formulaLinesOf(options);
         const computing = formulas.length
-          ? yield* Effect.orElseSucceed(
-              readComputing(withComputing(search, options, noteInputs, note.id)),
-              () => null,
+          ? yield* readComputing(withComputing(search, options, noteInputs, note.id)).pipe(
+              orShow(embed, () => null),
             )
           : null;
-        const listed: NoteWithComputed[] = yield* Effect.orElseSucceed(
-          Effect.flatMap(readListQuery(search), (q) => {
-            const scoped = onlyShared ? { ...q, shared: true } : q;
-            return computing
-              ? listComputed(store, search, scoped, computing, onlyShared)
-              : store.list(scoped);
-          }),
-          () => [] as NoteWithComputed[],
-        );
+        const listed: NoteWithComputed[] = yield* Effect.flatMap(readListQuery(search), (q) => {
+          const scoped = onlyShared ? { ...q, shared: true } : q;
+          return computing
+            ? listComputed(store, search, scoped, computing, onlyShared)
+            : store.list(scoped);
+        }).pipe(orShow(embed, () => []));
         const totals = onlyShared
           ? yield* sharedTotals(store, note, query, zone, embed, view, noteInputs)
           : null;
@@ -218,7 +237,7 @@ const sharedTotals = (
   if (sort) search.set("sort", sortText(sort));
   const group = totalsGroup(options);
   if (group) search.set("group", group);
-  return Effect.orElseSucceed(totalsFor(store, search, true), () => null);
+  return totalsFor(store, search, true).pipe(orShow(embed, () => null));
 };
 
 /** The lines of a card of a shared note over the shared notes its search finds, grouped if it says. */
@@ -239,17 +258,26 @@ const sharedCardTotals = (
   );
   for (const line of lines) search.append("total", line);
   if (group) search.set("group", group);
-  return Effect.orElseSucceed(totalsFor(store, search, true), () => null);
+  return totalsFor(store, search, true).pipe(orShow(card, () => null));
 };
 
 /**
  * The rows of a `pad-history` of a shared note: only when the note it names is shared itself, with
  * no author or revision. A delta counts from the change before, so it is sent only with that one.
  */
-const sharedHistory = (store: Shares, host: Note, data: PadHistoryData, timeZone: string) =>
+const sharedHistory = (
+  store: Shares,
+  host: Note,
+  data: PadHistoryData,
+  timeZone: string,
+  block: object = data,
+) =>
   Effect.gen(function* () {
     const target = yield* resolveNote(store, data.from, { host: host.id, onlyShared: true });
-    if (!target || "error" in target) return null;
+    if (!target || "error" in target) {
+      yield* refused(block, `No note is named "${data.from}".`);
+      return null;
+    }
     const { id } = target;
     const zone = data.tz ?? timeZone;
     const today = dayIn(zone, yield* Clock.currentTimeMillis);
@@ -301,7 +329,7 @@ const sharedChart = (
       };
     }
     const history: PadHistoryData = { ...data, order: "desc", limit: HISTORY_LIMITS.most };
-    const rows = yield* sharedHistory(store, host, history, timeZone);
+    const rows = yield* sharedHistory(store, host, history, timeZone, data);
     return {
       kind,
       label: data.label ?? (rows ? propertyHeading(data.property) : null),
@@ -311,12 +339,9 @@ const sharedChart = (
 
 /** How many shared notes match a `pad-stat` of a shared note. */
 const sharedStat = (store: Shares, stat: PadStatData, timeZone: string) =>
-  Effect.orElseSucceed(
-    Effect.flatMap(readListQuery(new URLSearchParams({ q: stat.query, tz: timeZone })), (q) =>
-      store.count({ ...q, shared: true }),
-    ),
-    () => 0,
-  );
+  Effect.flatMap(readListQuery(new URLSearchParams({ q: stat.query, tz: timeZone })), (q) =>
+    store.count({ ...q, shared: true }),
+  ).pipe(orShow(stat, () => 0));
 
 /**
  * Which tags of a note an embedded view displays, so a visitor gets those and no other: the
@@ -409,11 +434,13 @@ const sharedIn = (store: Shares, note: Note, timeZone: string) =>
   Effect.gen(function* () {
     // Each leaf component gets a ref in document order; a row is a placeholder of its items' refs.
     const leaves: { ref: number; component: ShowingComponent }[] = [];
-    const leaf = (component: ShowingComponent): number => {
+    const trial = yield* Trial;
+    const leaf = (component: ShowingComponent, line: number): number => {
+      trial.placed(component.data, { component: component.type, line });
       leaves.push({ ref: leaves.length, component });
       return leaves.length - 1;
     };
-    const stripped = withPlaceholders(note.body, (component) => {
+    const stripped = withPlaceholders(note.body, (component, line) => {
       const kinds = {
         "pad-view": "view",
         "pad-stat": "stat",
@@ -427,10 +454,12 @@ const sharedIn = (store: Shares, note: Note, timeZone: string) =>
         placeholder = {
           kind: "row",
           // An input holds a value for the note's views; a visitor is shown what it computes.
-          refs: component.data.items.flatMap((i) => (i.type === "pad-input" ? [] : [leaf(i)])),
+          refs: component.data.items.flatMap((i) =>
+            i.type === "pad-input" ? [] : [leaf(i, line)],
+          ),
         };
       else if (component && component.type !== "pad-form" && component.type !== "pad-input")
-        placeholder = { kind: kinds[component.type], ref: leaf(component) };
+        placeholder = { kind: kinds[component.type], ref: leaf(component, line) };
       return placeholderText(placeholder);
     });
     const views = leaves.flatMap((l) =>

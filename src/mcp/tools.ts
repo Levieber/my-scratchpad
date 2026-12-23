@@ -11,6 +11,7 @@ import { DOCS_LANGS } from "@/shared/docs";
 import { NoteId } from "@/shared/domain";
 import { LAYOUT_KEYS, TABLE_COLUMNS } from "@/shared/layouts";
 import { MAX_PINS } from "@/shared/pins";
+import { PLAYGROUND_LIMITS } from "@/shared/playground";
 import { NOTE_FILTERS, WRITER_FILTERS } from "@/shared/search-filters";
 import { asCode, SEARCH_OPERATORS } from "@/shared/search-operators";
 import { TRASH_DAYS } from "@/shared/trash";
@@ -585,6 +586,37 @@ const Docs = tool(
   .annotate(Tool.Title, "Documentation")
   .annotate(Tool.Readonly, true);
 
+const Try = tool(
+  "scratchpad_try",
+  `Try a component block, a formula or a search on sample notes before writing it in a real one: nothing is stored, and the user's notes are neither read nor changed. Answers what the text's blocks show (\`note\`), which samples the search finds (\`found\`), and why a block shows nothing (\`problems\`, each with its line). At most ${PLAYGROUND_LIMITS.notes} notes, ${PLAYGROUND_LIMITS.components} components and ${PLAYGROUND_LIMITS.characters} characters.`,
+  {
+    body: Schema.optional(
+      described(Schema.String, "A note's text, with its component blocks in their fences"),
+    ),
+    query: Schema.optional(described(Schema.String, "A search to run on its own")),
+    notes: Schema.optional(
+      described(
+        Schema.Array(
+          Schema.Struct({
+            title: Schema.String,
+            tags: Schema.optional(Schema.Array(Schema.String)),
+            body: Schema.optional(Schema.String),
+            parent: Schema.optional(
+              described(Schema.String, "The title of a note before it, to put it under"),
+            ),
+          }),
+        ),
+        "The sample notes. A title that comes again is the same note, changed a month later",
+      ),
+    ),
+    tz: Schema.optional(
+      described(Schema.String, "The IANA time zone relative dates are read in; UTC without one"),
+    ),
+  },
+)
+  .annotate(Tool.Title, "Try on sample notes")
+  .annotate(Tool.Readonly, true);
+
 const SubmitForm = change(
   "scratchpad_submit_form",
   "Fill in a note's `pad-form` block: each submission becomes a new note under the form's page, its number, money, date, choice and email answers as property tags and its text and long answers in the body (see scratchpad_components for pad-form). Answers is a map of field name to text; a wrong answer is answered as { ok: false, errors: [{ field, message }] } and nothing is created, otherwise { ok: true, note }.",
@@ -661,6 +693,7 @@ export const Notes = Toolkit.make(
   Properties,
   Components,
   Docs,
+  Try,
   SubmitForm,
   Spaces,
   Templates,

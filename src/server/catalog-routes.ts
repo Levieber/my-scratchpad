@@ -6,10 +6,20 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 
 import { docsPage, searchDocs } from "@/server/manual/pages";
 import { componentPreviews } from "@/server/manual/previews";
+import { oneOfFew, readPlayground, runPlayground } from "@/server/playground";
 import { UserStore } from "@/server/storage/store";
 import { componentCatalog, componentsCatalog } from "@/shared/components";
 
-import { authorOf, json, noContent, readDocsLang, refuse, routeId, searchParams } from "./http";
+import {
+  authorOf,
+  json,
+  noContent,
+  readDocsLang,
+  readTimeZone,
+  refuse,
+  routeId,
+  searchParams,
+} from "./http";
 import { polledUser, type Resource } from "./resource";
 
 const request = HttpServerRequest.HttpServerRequest;
@@ -41,6 +51,15 @@ export const catalogRoutes = (resource: Resource) => [
       const previews = yield* componentPreviews(name);
       if (!previews) return yield* refuse("componentNotFound", 404);
       return json(previews);
+    }),
+  }),
+
+  // It takes a body and stores nothing, so whoever may read notes may run it.
+  resource("/api/playground", "notes:read:self", {
+    POST: Effect.gen(function* () {
+      const req = yield* request;
+      const tz = yield* readTimeZone(searchParams(req));
+      return json(yield* oneOfFew(runPlayground(yield* readPlayground(req), tz)));
     }),
   }),
 

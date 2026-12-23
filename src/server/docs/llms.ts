@@ -29,9 +29,10 @@ This is an index. Look up only what you need:
 
 - ${base}/api/docs/{name}: one documentation page, how to write things by hand first. \`?q=\` on ${base}/api/docs searches them.
 - ${base}/api/components/{name}: one component's rules, fields and examples. Read them before writing its block.
+- POST ${base}/api/playground: a block, formula or search run on sample notes you send, with what is wrong. Nothing is stored.
 - ${base}/openapi.json: every parameter, body, answer and error code.
 
-With MCP these are \`scratchpad_docs\` and \`scratchpad_components\`; with the CLI, \`pad docs show\` and \`pad components\`.
+With MCP the first three are \`scratchpad_docs\`, \`scratchpad_components\` and \`scratchpad_try\`; with the CLI, \`pad docs show\`, \`pad components\` and \`pad try\`.
 
 ## Signing in
 
