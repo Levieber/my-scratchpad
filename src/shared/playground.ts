@@ -22,6 +22,8 @@ export type PlaygroundInput = {
   readonly query?: string | undefined;
   /** The notes both read. A title that comes again is the same note, changed a month later. */
   readonly notes?: readonly SampleNote[] | undefined;
+  /** The day it runs as if it were (`YYYY-MM-DD`), for searches such as `#due<today`. */
+  readonly today?: string | undefined;
 };
 
 export type PlaygroundProblem = {

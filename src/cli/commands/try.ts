@@ -35,6 +35,10 @@ export const tryOut = Command.make(
       ),
       Flag.optional,
     ),
+    today: Flag.String("today").pipe(
+      Flag.withDescription("Run as if it were this day: 2026-12-31"),
+      Flag.optional,
+    ),
     tz,
   },
   Effect.fn(function* (a) {
@@ -50,6 +54,7 @@ export const tryOut = Command.make(
       {
         ...(body && { body }),
         ...(query !== undefined && { query }),
+        ...(Option.isSome(a.today) && { today: a.today.value }),
         notes: [...listed, ...a.note.map(readSample)],
       },
       Option.getOrUndefined(a.tz) ?? deviceTimeZone(),

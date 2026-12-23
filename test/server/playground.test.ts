@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { type TestServer, testServer } from "@test/support";
 
-import { COMPONENT_DOCS } from "@/shared/components";
+import { COMPONENT_DOCS, SAMPLES_DAY } from "@/shared/components";
 import { PLAYGROUND_LIMITS, type PlaygroundResult } from "@/shared/playground";
 
 let server: TestServer;
@@ -45,9 +45,8 @@ describe("the playground", () => {
   test("runs every documented example without a problem", async () => {
     for (const { name, examples } of COMPONENT_DOCS)
       for (const { title, block: body, sample_data: notes = [] } of examples) {
-        const history = body.includes('from = "Flat"') && !notes.length;
-        const { problems } = await run({ body, notes });
-        expect([name, title, history ? [] : problems]).toEqual([name, title, []]);
+        const { problems } = await run({ body, notes, today: SAMPLES_DAY });
+        expect([name, title, problems]).toEqual([name, title, []]);
       }
   });
 
@@ -70,6 +69,18 @@ describe("the playground", () => {
       notes: [{ title: "Trip" }, { title: "Hotel", parent: "Trip" }, { title: "Tea" }],
     });
     expect(found!.map((n) => n.title)).toEqual(["Hotel"]);
+  });
+
+  test("runs as if it were the day it is given, in the zone it is given", async () => {
+    const notes = [{ title: "Bill", tags: ["due:2030-02-14"] }];
+    for (const tz of ["UTC", "Pacific/Kiritimati", "Etc/GMT%2B12", "America/Sao_Paulo"])
+      for (const [today, count] of [
+        ["2030-02-14", 0],
+        ["2030-02-15", 1],
+      ] as const) {
+        const { found } = await run({ query: "#due<today", notes, today }, tz);
+        expect([tz, today, found!.length]).toEqual([tz, today, count]);
+      }
   });
 
   test("says which block fails, where and why, and still shows the others", async () => {
@@ -129,6 +140,8 @@ describe("the playground", () => {
       [{}, "playgroundShape"],
       [[], "playgroundShape"],
       [{ body: 3 }, "playgroundShape"],
+      [{ query: "a", today: "2026-02-30" }, "playgroundToday"],
+      [{ query: "a", today: "soon" }, "playgroundToday"],
       [{ query: "a", notes: [{ title: " " }] }, "playgroundShape"],
       [{ query: "a", notes: [{ title: "A", parent: "B" }, { title: "B" }] }, "playgroundParent"],
       [{ query: "a", notes: [{ title: "A" }, { title: "A", parent: "A" }] }, "playgroundParent"],

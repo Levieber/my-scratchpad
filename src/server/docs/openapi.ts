@@ -2777,6 +2777,11 @@ export const openapi = {
                 properties: {
                   body: { type: "string", description: "A note's text, with its component blocks" },
                   query: { type: "string", description: "A search to run on its own" },
+                  today: {
+                    type: "string",
+                    format: "date",
+                    description: "The day it runs as if it were; the current one without it",
+                  },
                   notes: {
                     type: "array",
                     maxItems: PLAYGROUND_LIMITS.notes,
@@ -2841,7 +2846,7 @@ export const openapi = {
             }),
           },
           400: error(
-            "invalidBody: neither a text nor a search, a note without a title or under one that isn't before it, or over a limit; invalidParam: an unknown time zone",
+            "invalidBody: neither a text nor a search, a note without a title or under one that isn't before it, a day that isn't one, or over a limit; invalidParam: an unknown time zone",
           ),
           413: error("payloadTooLarge"),
           415: unsupportedMediaType(["application/json"]),

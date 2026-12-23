@@ -188,6 +188,9 @@ export type ComponentExample = {
   readonly sample_data?: readonly { readonly title: string; readonly tags: readonly string[] }[];
 };
 
+/** The day the samples are written for: their dates are fixed, and `this-month` has to find them. */
+export const SAMPLES_DAY = "2026-12-10";
+
 /** An example with what it shows: its sample notes' page, or null for one that reads no notes. */
 export type ComponentPreview = { readonly block: string; readonly note: SharedNote | null };
 

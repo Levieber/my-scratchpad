@@ -609,6 +609,9 @@ const Try = tool(
         "The sample notes. A title that comes again is the same note, changed a month later",
       ),
     ),
+    today: Schema.optional(
+      described(Schema.String, "Run as if it were this day (`2026-12-31`), to try `#due<today`"),
+    ),
     tz: Schema.optional(
       described(Schema.String, "The IANA time zone relative dates are read in; UTC without one"),
     ),
