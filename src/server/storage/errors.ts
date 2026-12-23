@@ -1,6 +1,9 @@
 // What the store can fail with besides a defect: outcomes a caller handles (the server maps each to
 // an error response in routes.ts). SQL failures stay defects.
+import * as Data from "effect/Data";
 import * as Schema from "effect/Schema";
+
+import type { Ruled } from "@/shared/rules";
 
 export class NoteNotFound extends Schema.TaggedError<NoteNotFound>()("NoteNotFound", {
   id: Schema.String,
@@ -60,17 +63,9 @@ export class ViewInTrash extends Schema.TaggedError<ViewInTrash>()("ViewInTrash"
   name: Schema.String,
 }) {}
 /** A parent that doesn't exist, or would put a note under itself. */
-export class InvalidParent extends Schema.TaggedError<InvalidParent>()("InvalidParent", {
-  reason: Schema.String,
-  /** Which rule `reason` says, and what it names (shared/rules.ts). */
-  rule: Schema.optionalKey(Schema.Literals(["parentSelf", "parentMissing", "parentLoop"])),
-  params: Schema.optionalKey(Schema.Array(Schema.String)),
-}) {}
+export class InvalidParent extends Data.TaggedError("InvalidParent")<{ said: Ruled }> {}
 /** A view's options, as written or as an edit would leave them, that its layouts can't read. */
-export class InvalidViewOptions extends Schema.TaggedError<InvalidViewOptions>()(
-  "InvalidViewOptions",
-  { reason: Schema.String },
-) {}
+export class InvalidViewOptions extends Data.TaggedError("InvalidViewOptions")<{ said: Ruled }> {}
 /** Pinning one more note would go past MAX_PINS. */
 export class PinLimit extends Schema.TaggedError<PinLimit>()("PinLimit", {
   max: Schema.Number,

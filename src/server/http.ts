@@ -53,7 +53,6 @@ import { isEverydayList } from "@/shared/records";
 import { isLegacyKind, kindNeedsTag, REFERENCE_TAG } from "@/shared/reference";
 import type { Edit } from "@/shared/replace";
 import { type RuleName, type Ruled, ruled } from "@/shared/rules";
-import type { Said } from "@/shared/rules";
 import { failedField, inputRule } from "@/shared/validation";
 
 export type Request = HttpServerRequest.HttpServerRequest;
@@ -62,12 +61,16 @@ export type Request = HttpServerRequest.HttpServerRequest;
 export class HttpError extends Data.TaggedError("HttpError")<{
   code: ErrorCode;
   status: number;
-  message: string;
+  /** What it says beyond its code: a rule, so no sentence goes out in English alone. */
+  said?: Ruled | undefined;
   headers?: Record<string, string> | undefined;
-  said?: Said | undefined;
   /** Where in a formula the fault is, for `invalidFormula`. */
   position?: number | undefined;
-}> {}
+}> {
+  override get message() {
+    return this.said?.message ?? ERROR_MESSAGES[this.code];
+  }
+}
 
 /** Everything a handler may fail with; each becomes an error response in `guard`. */
 export type Failure =
@@ -107,11 +110,11 @@ export const refuse = (
   status: number,
   said?: Ruled,
   headers?: Record<string, string>,
-) => new HttpError({ code, status, message: said?.message ?? ERROR_MESSAGES[code], headers, said });
+) => new HttpError({ code, status, said, headers });
 
 /** A formula the server can't read or work out, with where in its line the fault is. */
 export const refuseFormula = ({ said, position }: FormulaError) =>
-  new HttpError({ code: "invalidFormula", status: 400, message: said.message, said, position });
+  new HttpError({ code: "invalidFormula", status: 400, said, position });
 
 export const json = (data: unknown, status = 200, headers?: Record<string, string>) =>
   HttpServerResponse.jsonUnsafe(data, { status, headers });
@@ -124,18 +127,15 @@ export const noteJson = (note: Note, status = 200, headers?: Record<string, stri
 export const errorJson = (
   code: ErrorCode,
   status: number,
-  message: string = ERROR_MESSAGES[code],
+  said?: Ruled,
   headers?: Record<string, string>,
-  { rule, params, within }: Said = {},
   position?: number,
 ) =>
   HttpServerResponse.jsonUnsafe(
     {
       error: code,
-      message,
-      ...(rule && { rule }),
-      ...(params && { params: [...params] }),
-      ...(within && { within: [...within] }),
+      message: ERROR_MESSAGES[code],
+      ...said,
       ...(position !== undefined && { position }),
     } satisfies ErrorBody,
     { status, headers },

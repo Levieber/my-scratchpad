@@ -40,8 +40,13 @@
       "files": ["src/web/**/*.{ts,tsx}"],
       "rules": {
         "eslint/max-lines": ["error", { "max": 200, "skipBlankLines": true, "skipComments": true }],
-        "react/rules-of-hooks": "error"
+        "react/rules-of-hooks": "error",
+        "eslint/no-console": "error"
       }
+    },
+    {
+      "files": ["src/web/lib/error-log.ts"],
+      "rules": { "eslint/no-console": "off" }
     },
     {
       "files": ["src/web/components/ui/**"],

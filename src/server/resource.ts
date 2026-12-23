@@ -12,9 +12,8 @@ import { WritingFrom } from "@/server/storage/origin";
 import { type Store, UserStore } from "@/server/storage/store";
 import { DEFAULT_OWNER_ID } from "@/server/storage/users";
 import { normalizeModel, normalizeName, type Origin } from "@/shared/author";
-import { type ErrorCode } from "@/shared/errors";
 import { clientOf } from "@/shared/oauth";
-import { type Ruled, ruled } from "@/shared/rules";
+import { ruled } from "@/shared/rules";
 import { intersectScopes, PUBLIC_SCOPES, type Scope } from "@/shared/scopes";
 
 import { hashOpaqueToken } from "./auth";
@@ -99,9 +98,6 @@ const claimed = (req: HttpServerRequest.HttpServerRequest) => ({
   caller: named(req, "x-pad-caller"),
   model: modelOf(req),
 });
-
-const says = (code: ErrorCode, status: number, said: Ruled) =>
-  Effect.succeed(errorJson(code, status, said.message, undefined, said));
 
 // Runs the handler for a credential that holds the scope, bound to its user's store, its writes by
 // and from whom it says.
@@ -262,33 +258,35 @@ export const resourceWith = (
     }).pipe(
       Effect.catchTags({
         HttpError: (e) =>
-          Effect.succeed(errorJson(e.code, e.status, e.message, e.headers, e.said, e.position)),
+          Effect.succeed(errorJson(e.code, e.status, e.said, e.headers, e.position)),
         NoteNotFound: () => Effect.succeed(errorJson("noteNotFound", 404)),
         NoteExists: () => Effect.succeed(errorJson("noteExists", 409)),
         NoteChanged: () => Effect.succeed(errorJson("noteChanged", 412)),
         EditRefused: (e) =>
-          says(
-            e.code,
-            409,
-            e.count
-              ? ruled("editRepeated", `${e.index}`, `${e.count}`)
-              : ruled("editMissing", `${e.index}`),
+          Effect.succeed(
+            errorJson(
+              e.code,
+              409,
+              e.count
+                ? ruled("editRepeated", `${e.index}`, `${e.count}`)
+                : ruled("editMissing", `${e.index}`),
+            ),
           ),
         ActivityNotFound: () => Effect.succeed(errorJson("activityNotFound", 404)),
         RevisionNotFound: () => Effect.succeed(errorJson("revisionNotFound", 404)),
         AmbiguousTemplate: (e) =>
-          says("ambiguousTemplate", 409, ruled("templateAmbiguous", e.ref, ...e.ids)),
+          Effect.succeed(
+            errorJson("ambiguousTemplate", 409, ruled("templateAmbiguous", e.ref, ...e.ids)),
+          ),
         RecurringTargetMissing: (e) =>
-          says("recurringTargetMissing", 409, ruled("recurringInto", e.into)),
+          Effect.succeed(errorJson("recurringTargetMissing", 409, ruled("recurringInto", e.into))),
         RecurringNotFound: () => Effect.succeed(errorJson("recurringNotFound", 404)),
         TemplateNotFound: () => Effect.succeed(errorJson("templateNotFound", 404)),
         ViewNotFound: () => Effect.succeed(errorJson("viewNotFound", 404)),
         ViewExists: () => Effect.succeed(errorJson("viewExists", 409)),
         ViewInTrash: () => Effect.succeed(errorJson("viewNameInTrash", 409)),
-        InvalidParent: (e) =>
-          Effect.succeed(errorJson("invalidParent", 400, e.reason, undefined, e)),
-        InvalidViewOptions: (e) =>
-          Effect.succeed(errorJson("invalidViewOptions", 400, `options: ${e.reason}`)),
+        InvalidParent: (e) => Effect.succeed(errorJson("invalidParent", 400, e.said)),
+        InvalidViewOptions: (e) => Effect.succeed(errorJson("invalidViewOptions", 400, e.said)),
         PinLimit: () => Effect.succeed(errorJson("pinLimit", 409)),
         ShareNotFound: () => Effect.succeed(errorJson("shareNotFound", 404)),
         SessionNotFound: () => Effect.succeed(errorJson("sessionNotFound", 404)),

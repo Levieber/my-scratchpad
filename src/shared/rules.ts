@@ -129,6 +129,7 @@ export const RULES = {
   redirectFragment: (uri: string) => `${uri} has a fragment`,
   redirectPlainHttp: (uri: string) => `${uri} is http: to a host other than loopback (use https:)`,
   redirectScheme: (uri: string, scheme: string) => `${uri} uses ${scheme}, which no app receives`,
+  viewOptions: (...names: string[]) => `options with the wrong shape: ${names.join(", ")}`,
   // A form's answers, and the note a block names.
   formUnknownField: () => "The form has no such field",
   formRequired: () => "Required",

@@ -118,6 +118,7 @@ export const rules: typeof RULES = {
   redirectFragment: (uri) => `${uri} tem um fragmento (#)`,
   redirectPlainHttp: (uri) => `${uri} usa http: fora desta máquina (use https:)`,
   redirectScheme: (uri, scheme) => `${uri} usa ${scheme}, que nenhum app recebe`,
+  viewOptions: (...names) => `Opções da visualização com o formato errado: ${names.join(", ")}`,
   formUnknownField: () => "O formulário não tem esse campo",
   formRequired: () => "Obrigatório",
   formNumber: () => "Digite um número, como 42.5",

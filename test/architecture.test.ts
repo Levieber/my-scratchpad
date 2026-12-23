@@ -316,6 +316,23 @@ describe("architecture", () => {
   });
 });
 
+/** A caught error's own words, as code that shows them would read them. */
+const RAW_MESSAGE = /\b(?:e|err|error|ex|cause|reason|exception)\??\.message\b/;
+
+// A browser's exception speaks English and to programmers, and quoting one can leak a note. The
+// sign-in screen's `error` is no exception but a sentence already worded.
+test("the PWA words a failure with `explain`, never with an exception's own message", () => {
+  expect(RAW_MESSAGE.test("setFailed(error.message)")).toBe(true);
+  expect(RAW_MESSAGE.test("setFailed(explain(error))")).toBe(false);
+  const quoting = filesFor(["src/web/**/*.{ts,tsx}"]).filter((file) =>
+    RAW_MESSAGE.test(readFileSync(join(ROOT, file), "utf8")),
+  );
+  expect(quoting).toEqual([
+    "src/web/components/shell/sign-in-screen.tsx",
+    "src/web/lib/api-error.ts",
+  ]);
+});
+
 // bun's own `test` leaves nothing behind when a browser test fails.
 test("browser tests take `test` from test/e2e/support", () => {
   const own = [...new Glob("test/e2e/*.test.ts").scanSync({ cwd: ROOT })].filter((file) =>

@@ -188,3 +188,14 @@ test.each(FORMULAS)("%s names its rule and the way to it", async (path, rule, wi
   expect(said).toMatchObject({ error: "invalidFormula", rule, message });
   expect(said.within).toEqual(within);
 });
+
+test("names the view options that don't read, and keeps the schema's account of them", async () => {
+  const options = { sort: "title", rowsBy: "author", totals: ["count()"] };
+  const said = await ask("POST", "/api/views", { name: "Wrong", query: "x", options });
+  expect(said).toMatchObject({
+    error: "invalidViewOptions",
+    rule: "viewOptions",
+    params: ["sort", "rowsBy"],
+  });
+  expect(said.message).toStartWith("options: ");
+});

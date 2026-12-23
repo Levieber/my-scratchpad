@@ -357,9 +357,7 @@ export const makeTransfer = (sql: SqlClient.SqlClient, userId: string, parts: Pa
                 () =>
                   void result.failed.push({
                     item: `parent of ${id}`,
-                    message: e.reason,
-                    ...(e.rule && { rule: e.rule }),
-                    ...(e.params && { params: [...e.params] }),
+                    ...e.said,
                     error: "invalidParent",
                     part: "parent",
                     id,

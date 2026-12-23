@@ -8,6 +8,7 @@ import type { ArchiveView } from "@/shared/archive";
 import { KnownViewOptions, type NewView, View, type ViewPatch } from "@/shared/domain";
 import { newId } from "@/shared/ids";
 import { mergeViewOptions } from "@/shared/layouts";
+import { ruled } from "@/shared/rules";
 
 import type { ActivityLog } from "./activity";
 import { InvalidViewOptions, ViewExists, ViewInTrash, ViewNotFound } from "./errors";
@@ -37,9 +38,14 @@ const mergeOptions = (options: Record<string, unknown>, patch: Record<string, un
       Object.keys(patch).flatMap((key) => (key in merged ? [[key, merged[key]]] : [])),
     );
     // Checked, but stored as merged: the decoded copy would drop the options this version lacks.
-    yield* Effect.mapError(
-      checkKnown(touched),
-      (error) => new InvalidViewOptions({ reason: error.message }),
+    yield* Effect.catch(checkKnown(touched), (error) =>
+      Effect.gen(function* () {
+        const right = yield* readableOptions(touched);
+        const wrong = Object.keys(touched).filter((key) => !(key in right));
+        // The schema's own account of the shape stays for whoever writes the request.
+        const said = { ...ruled("viewOptions", ...wrong), message: `options: ${error.message}` };
+        return yield* new InvalidViewOptions({ said });
+      }),
     );
     return merged;
   });
