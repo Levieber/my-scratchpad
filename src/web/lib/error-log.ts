@@ -19,6 +19,8 @@ export type LoggedError = {
   code?: string;
   rule?: RuleName;
   status?: number;
+  /** Finds the request in the server's log. */
+  requestId?: string;
   /** Where in the app's scripts an unexpected error happened. */
   stack?: string;
 };
@@ -69,7 +71,13 @@ export function logError(e: unknown, action: LoggedAction, shown: boolean) {
   const now = Date.now();
   if (now - (lastAt.get(key) ?? -Infinity) < AGAIN_MS) return;
   lastAt.set(key, now);
-  const event: LoggedError = { ...what, timestamp: new Date(now).toISOString() };
+  // Apart from `what`: each request has its own, which would make every failure a new one.
+  const requestId = e instanceof ApiError ? e.requestId : undefined;
+  const event: LoggedError = {
+    ...what,
+    ...(requestId && { requestId }),
+    timestamp: new Date(now).toISOString(),
+  };
   console.error(event);
   listeners.forEach((fn) => fn(event));
 }

@@ -9,7 +9,14 @@ export const REQUEST_ID_HEADER = "x-request-id";
 /** The header naming the `pad` command or MCP tool a request is made for, never its arguments. */
 export const OPERATION_HEADER = "x-pad-operation";
 
-const CLIENTS: ReadonlySet<string> = new Set(["pwa", "pad", "mcp", "raycast"]);
+/** `message` with the id of the request it is about, for a person to pass on. */
+export const withRequestId = (message: string, id: string | null | undefined) =>
+  id ? `${message} (request ${id})` : message;
+
+/** The scratchpad's own clients. test/clients.test.ts has each show the id of a request that failed. */
+export const CLIENTS = ["pwa", "pad", "mcp", "raycast"] as const;
+
+const KNOWN_CLIENTS: ReadonlySet<string> = new Set(CLIENTS);
 
 /** Every `pad` command, a subcommand after its group's name. */
 export const PAD_OPERATIONS = [
@@ -123,7 +130,7 @@ const known = (names: ReadonlySet<string>, sent: string | undefined) =>
   sent !== undefined && names.has(sent) ? sent : "unknown";
 
 /** The client a request says it is from, as the log may name it. */
-export const loggedClient = (sent: string | undefined) => known(CLIENTS, sent);
+export const loggedClient = (sent: string | undefined) => known(KNOWN_CLIENTS, sent);
 
 /** The command or tool a request says it is for, as the log may name it; undefined for none. */
 export const loggedOperation = (sent: string | undefined) =>

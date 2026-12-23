@@ -1,17 +1,25 @@
 // docs/clients.md is the contract that every client can do the same across the API: each endpoint
 // in openapi.json reaches the PWA, `pad`, MCP and Raycast, and each view option a `pad-view` block,
 // or the doc says why not. This test keeps the doc and the code from drifting apart.
-import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { afterAll, describe, expect, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { createApi } from "@integrations/apps/raycast/src/client";
+import {
+  type Auth,
+  connect,
+  createApi,
+  describeError,
+} from "@integrations/apps/raycast/src/client";
 import { ROOT } from "@test/support";
 import { Glob } from "bun";
 import type * as Command from "effect/cli/Command";
 import type * as HelpDoc from "effect/cli/HelpDoc";
+import * as Effect from "effect/Effect";
 
 import { commands } from "@/cli/commands/all";
+import { Client } from "@/client/client";
+import { reporting } from "@/mcp/calls";
 import { Notes } from "@/mcp/tools";
 import { openapi } from "@/server/docs/openapi";
 import { parseComponentBlock } from "@/shared/components";
@@ -23,8 +31,9 @@ import {
   SortOption,
 } from "@/shared/domain";
 import { embedOptions, readEmbed } from "@/shared/embeds";
-import { MCP_OPERATIONS, PAD_OPERATIONS } from "@/shared/operations";
+import { CLIENTS, MCP_OPERATIONS, PAD_OPERATIONS, REQUEST_ID_HEADER } from "@/shared/operations";
 import { isAppAddress } from "@/shared/pages";
+import { answerOf, explain } from "@/web/lib/api-error";
 
 const doc = readFileSync(join(ROOT, "docs/clients.md"), "utf8");
 const raycastApiSource = readFileSync(join(ROOT, "integrations/apps/raycast/src/api.ts"), "utf8");
@@ -506,4 +515,57 @@ test("the request log knows every `pad` command and MCP tool, and no other", () 
     level.flatMap((c) => [`${group}${c.name}`, ...named(subcommands(c), `${group}${c.name} `)]);
   expect<string[]>([...PAD_OPERATIONS].toSorted()).toEqual(named(commands).toSorted());
   expect<string[]>([...MCP_OPERATIONS].toSorted()).toEqual(Object.keys(Notes.tools).toSorted());
+});
+
+// A person reports a failure by the id on their screen, so no client may drop it. `Record` makes a
+// client added to CLIENTS fail to compile until it is here.
+describe("a failure of the server's shows its request's id", () => {
+  const ID = "req-from-the-server";
+  const failing = Bun.serve({
+    port: 0,
+    fetch: () =>
+      Response.json(
+        { error: "internal", message: "Internal error" },
+        { status: 500, headers: { [REQUEST_ID_HEADER]: ID } },
+      ),
+  });
+  afterAll(() => failing.stop(true));
+
+  const failureOf = <E>(call: Effect.Effect<unknown, E, Client>) =>
+    Effect.runPromise(
+      Effect.flip(call).pipe(
+        Effect.provide(Client.layerWith({ url: failing.url.origin, author: "agent" })),
+      ),
+    );
+  const shown: Record<(typeof CLIENTS)[number], () => Promise<string>> = {
+    pwa: async () => explain(await answerOf(await fetch(failing.url)).catch((e: unknown) => e)),
+    pad: async () => (await failureOf(Effect.flatMap(Client, (c) => c.tags()))).told,
+    mcp: async () => {
+      const call = Effect.flatMap(Client, (c) => reporting({ tags: () => c.tags() }).tags());
+      return (await failureOf(call)).message;
+    },
+    raycast: async () => {
+      const held = { access_token: "a", refresh_token: "r", client_id: "c", expires_at: Infinity };
+      const auth = {
+        read: async () => held,
+        write: async () => {},
+        clear: async () => {},
+        signIn: async () => held,
+      } as unknown as Auth;
+      const error: unknown = await connect(failing.url.origin, auth)
+        .request("/api/tags")
+        .catch((e: unknown) => e);
+      const { title, message } = describeError(error);
+      return `${title} ${message ?? ""}`;
+    },
+  };
+
+  test.each([...CLIENTS])("%s", async (client) => {
+    expect(await shown[client]()).toContain(ID);
+  });
+
+  test("every connected app is one of the clients", () => {
+    const apps = readdirSync(join(ROOT, "integrations/apps"));
+    expect(apps.filter((app) => !(CLIENTS as readonly string[]).includes(app))).toEqual([]);
+  });
 });

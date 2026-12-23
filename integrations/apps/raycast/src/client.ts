@@ -4,6 +4,7 @@ import { renewHeld, revoke, type SignInStore } from "@/client/oauth";
 import type { ListedNote, Note, NoteInput, Share, ShareResult, Tag, View } from "@/shared/domain";
 import { readError } from "@/shared/errors";
 import type { StoredOAuth } from "@/shared/oauth";
+import { REQUEST_ID_HEADER, withRequestId } from "@/shared/operations";
 import { notePath } from "@/shared/pages";
 import type { Scope } from "@/shared/scopes";
 import { ifMatchHeader } from "@/shared/versions";
@@ -113,7 +114,13 @@ export function connect(url: string, auth: Auth) {
       );
     if (!res.ok) {
       const { code, message } = readError(await res.json().catch(() => null));
-      throw new ScratchpadError(code ?? "http", message ?? `HTTP ${res.status}`, res.status);
+      // A refusal says what to change; for a failure of the server's, its id is what helps.
+      const id = res.status >= 500 ? res.headers.get(REQUEST_ID_HEADER) : null;
+      throw new ScratchpadError(
+        code ?? "http",
+        withRequestId(message ?? `HTTP ${res.status}`, id),
+        res.status,
+      );
     }
     return (res.status === 204 ? undefined : await res.json()) as T;
   }

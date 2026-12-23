@@ -1,6 +1,7 @@
 // How a request fails, apart from the client that makes it (api.ts re-exports these).
 import { type ErrorCode, readError } from "@/shared/errors";
 import { wordError } from "@/shared/i18n";
+import { REQUEST_ID_HEADER } from "@/shared/operations";
 import type { RuleName, Said } from "@/shared/rules";
 import { dictionary, t } from "@/web/lib/lang";
 
@@ -41,6 +42,8 @@ export class ApiError extends Error {
     public code: string | undefined,
     message: string,
     said: Said = {},
+    /** The id of the request, if the server gave one: what finds it in the server's log. */
+    public requestId?: string,
   ) {
     super(
       code === undefined ? wordStatus(status) : wordError(dictionary, { code, message, ...said }),
@@ -51,24 +54,42 @@ export class ApiError extends Error {
 
 /** The JSON of `res`, or the `ApiError` it amounts to. */
 export async function answerOf(res: Response): Promise<unknown> {
+  const requestId = res.headers.get(REQUEST_ID_HEADER) ?? undefined;
   const data: unknown = await res.json().catch(() => undefined);
   if (res.ok && data !== undefined) return data;
   // A success that can't be read isn't the server's either (a proxy's or a captive network's
   // page): a bad gateway, whatever status it came with.
-  if (res.ok) throw new ApiError(502, undefined, "");
+  if (res.ok) throw new ApiError(502, undefined, "", {}, requestId);
   const { code, message, ...said } = readError(data);
-  throw new ApiError(res.status, code, message ?? code ?? "", said);
+  throw new ApiError(res.status, code, message ?? code ?? "", said, requestId);
 }
 
 /**
- * Any failure in the person's words. An error of the browser's (a `TypeError`, a
- * `DOMException`) speaks English and to programmers, so its message is never shown.
+ * The id of the request behind a failure of the server's, for the person to report. A refusal
+ * (`Note not found`) already says what there is to know, so an id there would only be noise.
  */
-export const explain = (e: unknown) => {
+export const reportableId = (e: unknown) =>
+  e instanceof ApiError && e.status >= 500 ? e.requestId : undefined;
+
+/** `words` about `e`, with that id after them. */
+export const withReportableId = (words: string, e: unknown) => {
+  const id = reportableId(e);
+  return id ? `${words} ${t.shell.requestId(id)}` : words;
+};
+
+/**
+ * Any failure in the person's words, the same for the same failure. An error of the browser's
+ * (a `TypeError`, a `DOMException`) speaks English and to programmers, so its message is never
+ * shown.
+ */
+export const wording = (e: unknown) => {
   if (e instanceof ApiError) return e.message;
   if (e instanceof TimedOut) return t.shell.timedOut;
   return e instanceof Offline ? t.shell.signInOffline : t.shell.notDone;
 };
+
+/** What to show for a failure: its wording, and the request's id when it is worth reporting. */
+export const explain = (e: unknown) => withReportableId(wording(e), e);
 
 export const isApiError = (e: unknown, code: string) => e instanceof ApiError && e.code === code;
 
