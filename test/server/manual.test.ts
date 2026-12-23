@@ -3,24 +3,29 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
-import { ROOT } from "@test/support";
+import { ROOT, testServer } from "@test/support";
 import { Glob } from "bun";
 
 import { docsPages, searchDocs } from "@/server/manual/pages";
 import * as ptBR from "@/server/manual/pt-BR/registries";
 import { readSource } from "@/server/manual/render";
+import { parseArchive } from "@/shared/archive";
 import {
   COMPONENT_DOCS,
   COMPONENT_NAMES,
   COMPONENT_RULES,
   componentErrorsInBody,
   componentsInBody,
+  inputsIn,
+  leafComponents,
   parseComponentBlock,
+  progressLines,
   statQueriesIn,
   viewsIn,
 } from "@/shared/components";
 import { DOCS_LANGS } from "@/shared/docs";
 import { FUNCTION_DOCS } from "@/shared/formula-functions";
+import { MCP_OPERATIONS, PAD_OPERATIONS } from "@/shared/operations";
 import { parseQuery } from "@/shared/query";
 import { SEARCH_OPERATORS } from "@/shared/search-operators";
 import { SPECIAL_TAGS } from "@/shared/special-tags";
@@ -101,10 +106,11 @@ describe("the documentation pages", () => {
 });
 
 describe("the pages' examples", () => {
-  const blocks = (language: string) =>
+  const ENTRY_TAGS = ["entry", "date:2026-12-05", "finished:2026-12-05", "amount:brl-42.50"];
+  const blocks = (language: string, ticks = 3) =>
     docsPages("en")
       .flatMap((page) => fences(`${page.app}\n${page.advanced ?? ""}`))
-      .filter((block) => block.startsWith(`\`\`\`${language}\n`))
+      .filter((block) => block.startsWith(`${"`".repeat(ticks)}${language}\n`))
       .map((block) => block.split("\n").slice(1, -1).join("\n"));
 
   test("each piece of a block is one a pad-view reads, formulas included", () => {
@@ -114,6 +120,69 @@ describe("the pages' examples", () => {
       expect([piece, parseComponentBlock("pad-view", undefined, `query = "#x"\n${piece}`)]).toEqual(
         [piece, expect.objectContaining({ status: "ok" })],
       );
+  });
+
+  test("the server works out every total and formula an example has", async () => {
+    const server = await testServer();
+    try {
+      const body = { title: "Entry", tags: ENTRY_TAGS };
+      await fetch(new URL("/api/notes", server.url), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      let asked = 0;
+      for (const example of blocks("markdown", 4)) {
+        const components = componentsInBody(example);
+        const inputs = inputsIn(components).map(({ name, value }) => `${name}=${value}`);
+        for (const { data } of leafComponents(components)) {
+          const lines = [
+            ...("total" in data && data.total ? [data.total] : []),
+            ...("current" in data ? progressLines(data) : []),
+            ...("totals" in data ? (data.totals ?? []) : []),
+          ];
+          const formulas = "formulas" in data ? (data.formulas ?? []) : [];
+          if (!lines.length && !formulas.length) continue;
+          const query = new URLSearchParams({ q: "#entry" });
+          for (const line of lines.length ? lines : ["Notes = count()"])
+            query.append("total", line);
+          for (const line of formulas) query.append("formula", line);
+          for (const input of inputs) query.append("input", input);
+          if ("group" in data && data.group && "total" in data) query.set("group", data.group);
+          if (formulas.length) query.set("sort", "date");
+          const answer = await fetch(new URL(`/api/totals?${query}`, server.url));
+          expect([lines, formulas, answer.status, await answer.json()]).toEqual([
+            lines,
+            formulas,
+            200,
+            expect.anything(),
+          ]);
+          asked++;
+        }
+      }
+      expect(asked).toBeGreaterThan(5);
+    } finally {
+      await server.stop();
+    }
+  });
+
+  test("the file the import guide shows is imported whole", () => {
+    const files = blocks("json").map((text) => parseArchive(JSON.parse(text)));
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files)
+      expect(file).toMatchObject({ ok: true, archive: { notes: [{}], rejected: [] } });
+  });
+
+  test("every tool and command a page names is one there is", () => {
+    const tools = new Set<string>(MCP_OPERATIONS);
+    const commands = new Set<string>(PAD_OPERATIONS);
+    for (const page of docsPages("en")) {
+      const text = `${page.app}\n${page.advanced ?? ""}`;
+      for (const [tool] of text.matchAll(/scratchpad_\w+/g))
+        expect([page.name, tool, tools.has(tool)]).toEqual([page.name, tool, true]);
+      for (const [, command] of text.matchAll(/`pad ([a-z]+)/g))
+        expect([page.name, command, commands.has(command!)]).toEqual([page.name, command, true]);
+    }
   });
 
   test("each placeholder the templates page names is filled in, and no other", () => {
