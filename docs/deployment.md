@@ -59,14 +59,25 @@ Accounts, notes, searches and tokens are never in it (`test/server/observability
 
 ```sh
 railway logs --json | jq -c 'select(.annotations.requestId == "<id>")'
-railway logs --json | jq -c 'select(.level == "ERROR")'
+railway logs --json | jq -c 'select(.level == "error")'
 ```
 
 Every line has `message`, `level`, `timestamp` and `annotations`, from the start (`server failed` when it can't) to `server stopped`:
 
-- **By message:** `request` is the only one with the fields in the table. `tool` is one call of a tool on the remote MCP server: `tool`, `ok`, the error's `code` and `durationMs`, under the `requestId` that the requests it made to the API share. A local MCP server logs nothing: its calls show only as those requests. Background jobs (`backup taken`, `recurring notes made`, `trash emptied`), sign-ins (`oauth …`) and errors (`unhandled`, `database unavailable`) each have their own `annotations`, and lines written while handling a request also have its `requestId`.
+- **Levels:** `INFO`, `WARN` and `ERROR` as the server writes them, in lower case as Railway hands them back.
+- **By message:** `request` is the only one with the fields in the table. `tool` is one call of a tool on the remote MCP server: `tool`, `ok`, the error's `code` and `durationMs`, under the `requestId` that the requests it made to the API share. A local MCP server logs nothing: its calls show only as those requests. `job` is one run of a background job (`migrations`, at each start; `backup`, `recurring`, `trash`) with `ok` and `durationMs`. What jobs did (`backup taken`, `recurring notes made`, `trash emptied`), sign-ins (`oauth …`) and errors (`unhandled`, `database unavailable`) each have their own `annotations`, and lines written while handling a request also have its `requestId`.
 - **More than a request's line says:** the trash and recurring jobs name the account's id, a skipped recurring note names its id and its `into:` value, `oauth …` lines name the app and its redirect addresses, and the first start prints the setup token once unless `PAD_SETUP_TOKEN` is set.
 - **Plain text, which the server can't format:** a crash of Bun itself, and what the build in `scripts/start.sh` prints when it fails. In development, every line is.
+
+**A summary of a period:** requests, refusals, errors and slow requests by route, client and command or tool, why they failed, and the jobs.
+
+```sh
+railway logs --json --since 1d | bun run logs:summary --slow=300
+railway logs --json --since 7d > ~/logs-before.jsonl   # keep a baseline, outside the repository
+bun run logs:summary ~/logs-before.jsonl ~/logs-after.jsonl
+```
+
+`railway logs` reads one deployment, the newest unless given an id, so a period with deploys in it takes a file for each (`railway deployment list`). Railway deletes logs after a time that depends on the plan: its [log retention](https://docs.railway.com/observability/logs#log-retention) has the current figures, so save a baseline before then.
 
 - **Prebuilt binaries** (`scripts/builds.ts`): `Dockerfile` and `scripts/start.sh` compile `dist/pad-server` and `dist/pad-services` so Bun's bundler and Tailwind never stay resident in the container.
 - **Single container process** (`src/services.ts`): API + remote MCP (`/mcp`) share one process and `PORT` to minimize Railway memory billing (measuring it: [`.agents/skills/performance/SKILL.md`](../.agents/skills/performance/SKILL.md)).

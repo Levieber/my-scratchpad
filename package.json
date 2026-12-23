@@ -21,6 +21,7 @@
     "pr:artifact": "bun scripts/pr-artifact.ts",
     "upload:images": "bun scripts/upload-images.ts",
     "measure": "bun scripts/measure.ts",
+    "logs:summary": "bun scripts/logs-summary.ts",
     "screenshots:busy": "bun scripts/busy-screenshots.ts",
     "vendor:effect": "bun scripts/vendor-effect.ts",
     "videos": "bun scripts/videos.ts",

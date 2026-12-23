@@ -47,7 +47,7 @@ _(If Claude Code also loads claude.ai connectors, tools appear twice — disable
 
 ## Logs & limits
 
-- Logs each request as the API does ([deployment.md](deployment.md#logs--builds)); API logs OAuth register/refuse/grant/deny (`railway logs --service web`).
+- Logs each request as the API does ([deployment.md](deployment.md#logs--builds)); the API logs OAuth register/refuse/grant/deny (`railway logs --service web`).
 - Grants are per-user and capped by role (`scopes ∩ role.scopes`).
 - Dynamic registration only (no HTTPS client ID metadata documents); no CORS.
 - Removing a redirect leaves active 1 h access tokens valid until revoked in **Connected apps**.

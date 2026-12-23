@@ -32,6 +32,14 @@ const logLines = (output: string) =>
       return { message, level };
     });
 
+const jobsIn = (output: string) =>
+  output
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as { message: string; annotations: Record<string, unknown> })
+    .filter(({ message }) => message === "job")
+    .map(({ annotations: { job, ok } }) => ({ job, ok }));
+
 const pickFreePort = async () => {
   const probe = Bun.serve({ port: 0, fetch: () => new Response() });
   const port = probe.port;
@@ -148,6 +156,8 @@ describe("exit code", () => {
       proc.kill(signal);
       expect(await proc.exited).toBe(0);
       const lines = logLines(await written());
+      for (const job of ["migrations", "recurring", "trash"])
+        expect(jobsIn(await written())).toContainEqual({ job, ok: true });
       expect(lines[0]).toEqual({ message: "PWA built ahead of time", level: "INFO" });
       expect(lines.at(-1)).toEqual({ message: "server stopped", level: "INFO" });
     },

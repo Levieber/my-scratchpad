@@ -18,6 +18,7 @@ import { COMPILED } from "@/shared/build";
 import { mintOpaqueToken } from "./auth";
 import { backupLoop, type Bucket, s3Bucket } from "./backups";
 import { defaultBodyLimitMiddleware } from "./http";
+import { job } from "./jobs";
 import { logsLayer, requestLogging } from "./observability";
 import { embeddedPwa, pagesOf } from "./pages";
 import { routes } from "./routes";
@@ -112,6 +113,9 @@ export const serverLayer = ({
   );
 };
 
+/** For how many accounts a job failed, from whether it went well for each. */
+const failed = (went: readonly boolean[]) => went.filter((ok) => !ok).length;
+
 const configuredLogs = Layer.unwrap(Effect.map(production, logsLayer));
 
 /**
@@ -175,27 +179,26 @@ export const serve = (extraRoutes?: ServerOptions["extraRoutes"]) =>
       Effect.gen(function* () {
         const store = yield* Store;
         const sweep = Effect.flatMap(store.users, (users) =>
-          Effect.forEach(
-            users,
-            (user) =>
-              store.forUser(user.id).purgeExpired.pipe(
-                Effect.tap(({ notes, views }) =>
-                  notes || views
-                    ? Effect.log("trash emptied").pipe(
-                        Effect.annotateLogs({ user: user.id, notes, views }),
-                      )
-                    : Effect.void,
-                ),
-                Effect.catchCause((cause) =>
-                  Effect.logError("emptying the trash failed", cause).pipe(
-                    Effect.annotateLogs({ user: user.id }),
-                  ),
+          Effect.forEach(users, (user) =>
+            store.forUser(user.id).purgeExpired.pipe(
+              Effect.tap(({ notes, views }) =>
+                notes || views
+                  ? Effect.log("trash emptied").pipe(
+                      Effect.annotateLogs({ user: user.id, notes, views }),
+                    )
+                  : Effect.void,
+              ),
+              Effect.as(true),
+              Effect.catchCause((cause) =>
+                Effect.logError("emptying the trash failed", cause).pipe(
+                  Effect.annotateLogs({ user: user.id }),
+                  Effect.as(false),
                 ),
               ),
-            { discard: true },
+            ),
           ),
         ).pipe(
-          Effect.andThen(
+          Effect.tap(
             Effect.flatMap(
               Effect.sync(() => new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()),
               (cutoff) =>
@@ -210,6 +213,7 @@ export const serve = (extraRoutes?: ServerOptions["extraRoutes"]) =>
                   ),
             ),
           ),
+          (sweeping) => job("trash", sweeping, { failed }),
           Effect.catchCause((cause) => Effect.logError("emptying the trash failed", cause)),
         );
         yield* Effect.forkScoped(Effect.repeat(sweep, Schedule.spaced("1 hour")));
@@ -220,36 +224,37 @@ export const serve = (extraRoutes?: ServerOptions["extraRoutes"]) =>
       Effect.gen(function* () {
         const store = yield* Store;
         const due = Effect.flatMap(store.users, (users) =>
-          Effect.forEach(
-            users,
-            (user) =>
-              store
-                .forUser(user.id)
-                .runRecurring(config.timeZone)
-                .pipe(
-                  Effect.tap((made) =>
-                    made.length
-                      ? Effect.log("recurring notes made").pipe(
-                          Effect.annotateLogs({ user: user.id, notes: made.length }),
-                        )
-                      : Effect.void,
-                  ),
-                  Effect.catchCause((cause) =>
-                    Effect.logError("making recurring notes failed", cause).pipe(
-                      Effect.annotateLogs({ user: user.id }),
-                    ),
+          Effect.forEach(users, (user) =>
+            store
+              .forUser(user.id)
+              .runRecurring(config.timeZone)
+              .pipe(
+                Effect.tap((made) =>
+                  made.length
+                    ? Effect.log("recurring notes made").pipe(
+                        Effect.annotateLogs({ user: user.id, notes: made.length }),
+                      )
+                    : Effect.void,
+                ),
+                Effect.as(true),
+                Effect.catchCause((cause) =>
+                  Effect.logError("making recurring notes failed", cause).pipe(
+                    Effect.annotateLogs({ user: user.id }),
+                    Effect.as(false),
                   ),
                 ),
-            { discard: true },
+              ),
           ),
         ).pipe(
+          (making) => job("recurring", making, { failed }),
           Effect.catchCause((cause) => Effect.logError("making recurring notes failed", cause)),
         );
         yield* Effect.forkScoped(Effect.repeat(due, Schedule.spaced("1 hour")));
       }),
     );
     const configuredSetup = Option.getOrUndefined(config.setupToken);
-    const storeLayer = Store.layer(config.db);
+    // Opening the database runs the migrations it hasn't had.
+    const storeLayer = Layer.effectContext(job("migrations", Layer.build(Store.layer(config.db))));
     const live = Layer.unwrap(
       Effect.gen(function* () {
         const store = yield* Store;

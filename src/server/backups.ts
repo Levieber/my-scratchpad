@@ -10,6 +10,7 @@ import * as Redacted from "effect/Redacted";
 import type { Store } from "@/server/storage/store";
 import type { Backup, BackupRunResult } from "@/shared/backups";
 
+import { job } from "./jobs";
 import { buildArchive } from "./transfer";
 
 const HOUR = 60 * 60 * 1000;
@@ -243,16 +244,23 @@ export const drainBackupDeletions = (store: Store["Service"], bucket: Bucket) =>
  */
 export const backupLoop = (store: Store["Service"], bucket: Bucket) =>
   Effect.gen(function* () {
-    const deleted = yield* drainBackupDeletions(store, bucket);
-    if (deleted > 0)
-      yield* Effect.log("departed user backups deleted").pipe(
-        Effect.annotateLogs({ objects: deleted }),
-      );
-    const [newest] = yield* listBackups(bucket);
+    // A bucket that can't be read is a backup that isn't taken; one that can is no run yet.
+    const [newest] = yield* job(
+      "backup",
+      Effect.gen(function* () {
+        const deleted = yield* drainBackupDeletions(store, bucket);
+        if (deleted > 0)
+          yield* Effect.log("departed user backups deleted").pipe(
+            Effect.annotateLogs({ objects: deleted }),
+          );
+        return yield* listBackups(bucket);
+      }),
+      { quiet: true },
+    );
     const now = yield* Clock.currentTimeMillis;
     const due = newest ? Date.parse(newest.taken_at) + BACKUP_EVERY : now;
     if (due > now) yield* Effect.sleep(due - now);
-    const result = yield* runBackup(store, bucket);
+    const result = yield* job("backup", runBackup(store, bucket));
     yield* Effect.log("backup taken").pipe(
       Effect.annotateLogs({ count: result.count, bytes: result.bytes, pruned: result.pruned }),
     );
