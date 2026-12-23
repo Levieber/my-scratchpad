@@ -261,8 +261,7 @@ export const resourceWith = (
       );
     }).pipe(
       Effect.catchTags({
-        HttpError: (e) =>
-          Effect.succeed(errorJson(e.code, e.status, e.said, e.headers, e.position, e.problems)),
+        HttpError: (e) => Effect.succeed(errorJson(e.code, e.status, e.said, e.headers, e)),
         NoteNotFound: () => Effect.succeed(errorJson("noteNotFound", 404)),
         NoteExists: () => Effect.succeed(errorJson("noteExists", 409)),
         NoteChanged: () => Effect.succeed(errorJson("noteChanged", 412)),

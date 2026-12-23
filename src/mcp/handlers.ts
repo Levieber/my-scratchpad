@@ -144,9 +144,13 @@ export const Handlers = Notes.toLayer(
       scratchpad_replace: ({ id, edits, if_match }) =>
         client.replace(id, edits, { ifMatch: if_match, ...byId }),
       scratchpad_history: ({ id, limit }) =>
-        Effect.map(client.revisions(id, { limit: limit ?? 20 }), (revs) => revs.map(knownOrigin)),
+        Effect.map(client.revisions(id, { limit: limit ?? 20 }), (revisions) => ({
+          revisions: revisions.map(knownOrigin),
+        })),
       scratchpad_property_history: ({ id, name, limit, ...q }) =>
-        client.propertyHistory(id, name, { ...q, limit: limit ?? 20 }),
+        Effect.map(client.propertyHistory(id, name, { ...q, limit: limit ?? 20 }), (changes) => ({
+          changes,
+        })),
       scratchpad_revision: ({ id, rev }) => client.revision(id, rev),
       scratchpad_restore_revision: ({ id, rev, if_match }) =>
         Effect.flatMap(client.revision(id, rev), (r) =>
@@ -154,12 +158,12 @@ export const Handlers = Notes.toLayer(
         ),
       scratchpad_diff: ({ id, ...q }) => client.diff(id, q),
       scratchpad_activity: ({ limit, ...filters }) =>
-        Effect.map(client.activity({ ...filters, limit: limit ?? 20 }), (entries) =>
-          sessionsOf(entries).map((session) => ({
+        Effect.map(client.activity({ ...filters, limit: limit ?? 20 }), (entries) => ({
+          sessions: sessionsOf(entries).map((session) => ({
             ...knownOrigin(session),
             entries: session.entries.map(knownOrigin),
           })),
-        ),
+        })),
       scratchpad_delete: ({ id, if_match }) =>
         Effect.as(client.delete(id, { ifMatch: if_match }), {
           deleted: id,
@@ -167,24 +171,27 @@ export const Handlers = Notes.toLayer(
         }),
       scratchpad_restore: ({ id }) => client.restore(id),
       scratchpad_trash: () => client.trash(),
-      scratchpad_tags: () => client.tags(),
-      scratchpad_properties: () => client.properties(),
+      scratchpad_tags: () => Effect.map(client.tags(), (tags) => ({ tags })),
+      scratchpad_properties: () =>
+        Effect.map(client.properties(), (properties) => ({ properties })),
       scratchpad_components: ({ name }) =>
         name === undefined
           ? Effect.map(client.components(), componentsIndex)
           : client.component(name),
-      scratchpad_docs: ({ query, page, lang }): Effect.Effect<unknown, ApiError> =>
-        page === undefined ? client.docs({ q: query, lang }) : client.docsPage(page, lang),
+      scratchpad_docs: ({ query, page, lang }) =>
+        page === undefined
+          ? Effect.map(client.docs({ q: query, lang }), (pages) => ({ pages }))
+          : client.docsPage(page, lang),
       scratchpad_try: ({ tz, ...input }) => client.playground(input, tz),
       scratchpad_submit_form: ({ note, answers, form, tz }) =>
         submitForm(client, note, answers, { form, tz }),
-      scratchpad_spaces: () => client.spaces(),
-      scratchpad_templates: () => client.templates(),
-      scratchpad_recurring: () => client.recurring(),
-      scratchpad_pins: () => Effect.map(client.pins(), (notes) => notes.map(summary)),
+      scratchpad_spaces: () => Effect.map(client.spaces(), (spaces) => ({ spaces })),
+      scratchpad_templates: () => Effect.map(client.templates(), (templates) => ({ templates })),
+      scratchpad_recurring: () => Effect.map(client.recurring(), (recurring) => ({ recurring })),
+      scratchpad_pins: () => Effect.map(client.pins(), (notes) => ({ notes: notes.map(summary) })),
       scratchpad_pin: ({ id }) => Effect.as(client.pin(id), { pinned: id }),
       scratchpad_unpin: ({ id }) => Effect.as(client.unpin(id), { unpinned: id }),
-      scratchpad_views: () => client.views(),
+      scratchpad_views: () => Effect.map(client.views(), (views) => ({ views })),
       scratchpad_save_view: (view) => client.createView(view),
       scratchpad_update_view: ({ name, new_name, ...patch }) =>
         Effect.flatMap(
@@ -211,7 +218,7 @@ export const Handlers = Notes.toLayer(
       scratchpad_share: ({ id, embeds, links, tz }) => client.share(id, { embeds, links, tz }),
       scratchpad_renew_share: ({ id }) => client.renewShare(id),
       scratchpad_unshare: ({ id }) => Effect.as(client.unshare(id), { unshared: id }),
-      scratchpad_shares: () => client.shares(),
+      scratchpad_shares: () => Effect.map(client.shares(), (shares) => ({ shares })),
     }),
   ).pipe(Effect.map(reporting)),
 );

@@ -16,7 +16,7 @@ The language is written once (`src/shared/formula.ts`) and the server evaluates 
 `GET /api/totals` takes `total=<name>=<formula>`, `formula=<name>=<expression>` and `input=<name>=<value>`, each repeated, and `group=<prefix>:` or `group=month:<property>`. Its answer is in `/openapi.json`.
 
 - A group's `key` is the tag's value, or the month as `YYYY-MM`; `null` holds the notes with none.
-- A formula that doesn't read, or can't be evaluated, is `400 invalidFormula`. `position` is the character at fault in the line `message` names first. When a formula fails because of one it reads, `message` names each in turn, the same names are in `within`, and `position` is where the first one reads the next.
+- A formula that doesn't read, or can't be evaluated, is `400 invalidFormula`. `formula` is the line at fault as it was sent, the one `message` names first, and `position` the character in it, from 0. When a formula fails because of one it reads, `message` names each in turn, the same names are in `within`, and `position` is where the first one reads the next.
 - `GET /api/notes` takes the same `formula` and `input`, answers each note with `computed`, and orders every match by `sort=<formula name>` before the page is cut.
 - `history("this", …)` needs the note holding the block, which the app and a shared page send as `this=<id>`. A saved view, `pad` and MCP have no such note, so there the note is named.
 - `pad-progress` asks for `current`, `target` and `percent(current, target)` (`progressLines` in `src/shared/components.ts`), so every client shows the same figures.

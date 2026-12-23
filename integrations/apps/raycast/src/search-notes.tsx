@@ -20,6 +20,8 @@ import { useState } from "react";
 import {
   deleteNote,
   describeError,
+  describeSaved,
+  describeSearch,
   getNote,
   listNotes,
   listPins,
@@ -138,6 +140,7 @@ export function NotesList({
     }
   }
 
+  const mistakes = describeSearch(search);
   const unauthorized = error instanceof ScratchpadError && error.status === 401;
 
   return (
@@ -175,6 +178,7 @@ export function NotesList({
       ) : (
         <List.EmptyView
           title={search ? "No results" : "No notes yet"}
+          description={mistakes}
           actions={
             <ActionPanel>
               <Action.Push
@@ -186,113 +190,115 @@ export function NotesList({
           }
         />
       )}
-      {data?.map((note) => (
-        <List.Item
-          key={note.id}
-          title={note.title || "Untitled"}
-          icon={note.subpages > 0 ? Icon.Folder : Icon.Document}
-          accessories={pinned.has(note.id) ? [{ icon: Icon.Pin, tooltip: "Pinned" }] : undefined}
-          detail={
-            <List.Item.Detail
-              markdown={note.body || "_(empty)_"}
-              metadata={
-                <List.Item.Detail.Metadata>
-                  {note.tags.length > 0 && (
-                    <List.Item.Detail.Metadata.TagList title="Tags">
-                      {note.tags.map((tag: string) => (
-                        <List.Item.Detail.Metadata.TagList.Item key={tag} text={tag} />
-                      ))}
-                    </List.Item.Detail.Metadata.TagList>
-                  )}
-                  <List.Item.Detail.Metadata.Label title="Author" text={note.author} />
-                  <List.Item.Detail.Metadata.Label
-                    title="Updated"
-                    text={new Date(note.updated_at).toLocaleString()}
+      <List.Section title="Notes" subtitle={mistakes}>
+        {data?.map((note) => (
+          <List.Item
+            key={note.id}
+            title={note.title || "Untitled"}
+            icon={note.subpages > 0 ? Icon.Folder : Icon.Document}
+            accessories={pinned.has(note.id) ? [{ icon: Icon.Pin, tooltip: "Pinned" }] : undefined}
+            detail={
+              <List.Item.Detail
+                markdown={note.body || "_(empty)_"}
+                metadata={
+                  <List.Item.Detail.Metadata>
+                    {note.tags.length > 0 && (
+                      <List.Item.Detail.Metadata.TagList title="Tags">
+                        {note.tags.map((tag: string) => (
+                          <List.Item.Detail.Metadata.TagList.Item key={tag} text={tag} />
+                        ))}
+                      </List.Item.Detail.Metadata.TagList>
+                    )}
+                    <List.Item.Detail.Metadata.Label title="Author" text={note.author} />
+                    <List.Item.Detail.Metadata.Label
+                      title="Updated"
+                      text={new Date(note.updated_at).toLocaleString()}
+                    />
+                  </List.Item.Detail.Metadata>
+                }
+              />
+            }
+            actions={
+              <ActionPanel>
+                <ActionPanel.Section>
+                  <Action.OpenInBrowser title="Open in Browser" url={noteUrl(note.id)} />
+                  <Action.Push
+                    title="Edit"
+                    icon={Icon.Pencil}
+                    shortcut={Keyboard.Shortcut.Common.Edit}
+                    target={<EditNoteForm note={note} onSaved={reload} />}
                   />
-                </List.Item.Detail.Metadata>
-              }
-            />
-          }
-          actions={
-            <ActionPanel>
-              <ActionPanel.Section>
-                <Action.OpenInBrowser title="Open in Browser" url={noteUrl(note.id)} />
-                <Action.Push
-                  title="Edit"
-                  icon={Icon.Pencil}
-                  shortcut={Keyboard.Shortcut.Common.Edit}
-                  target={<EditNoteForm note={note} onSaved={reload} />}
-                />
-                <Action.CopyToClipboard title="Copy Body" content={note.body} />
-                <Action.CopyToClipboard
-                  title="Copy Link"
-                  content={noteUrl(note.id)}
-                  shortcut={Keyboard.Shortcut.Common.Copy}
-                />
-                <Action
-                  title="Copy Share Link"
-                  icon={Icon.Globe}
-                  shortcut={{
-                    macOS: { modifiers: ["cmd", "shift"], key: "l" },
-                    Windows: { modifiers: ["ctrl", "shift"], key: "l" },
-                  }}
-                  onAction={() => void share(note)}
-                />
-                <ActionPanel.Submenu
-                  title="Copy ID or Title"
-                  icon={Icon.Clipboard}
-                  shortcut={{
-                    macOS: { modifiers: ["cmd", "shift"], key: "i" },
-                    Windows: { modifiers: ["ctrl", "shift"], key: "i" },
-                  }}
-                >
-                  <Action.CopyToClipboard title="Copy ID" content={note.id} />
-                  <Action.CopyToClipboard title="Copy Title" content={note.title || "Untitled"} />
-                </ActionPanel.Submenu>
-              </ActionPanel.Section>
-              <ActionPanel.Section>
-                <Action
-                  title={pinned.has(note.id) ? "Unpin" : "Pin"}
-                  icon={pinned.has(note.id) ? Icon.PinDisabled : Icon.Pin}
-                  shortcut={Keyboard.Shortcut.Common.Pin}
-                  onAction={() => void togglePin(note)}
-                />
-                <Action.Push
-                  title="Rename"
-                  icon={Icon.Text}
-                  shortcut={{
-                    macOS: { modifiers: ["cmd", "shift"], key: "e" },
-                    Windows: { modifiers: ["ctrl", "shift"], key: "e" },
-                  }}
-                  target={<RenameForm note={note} onRenamed={reload} />}
-                />
-                <Action.Push
-                  title="New Note"
-                  icon={Icon.Plus}
-                  shortcut={Keyboard.Shortcut.Common.New}
-                  target={<CreateNoteForm onCreated={reload} />}
-                />
-                <Action
-                  title="Delete"
-                  icon={Icon.Trash}
-                  style={Action.Style.Destructive}
-                  shortcut={Keyboard.Shortcut.Common.Remove}
-                  onAction={() => void remove(note)}
-                />
-              </ActionPanel.Section>
-              <ActionPanel.Section>
-                <Action
-                  title="Reload"
-                  icon={Icon.ArrowClockwise}
-                  shortcut={Keyboard.Shortcut.Common.Refresh}
-                  onAction={reload}
-                />
-                <Action title="Sign Out" icon={Icon.Logout} onAction={() => void leave(reload)} />
-              </ActionPanel.Section>
-            </ActionPanel>
-          }
-        />
-      ))}
+                  <Action.CopyToClipboard title="Copy Body" content={note.body} />
+                  <Action.CopyToClipboard
+                    title="Copy Link"
+                    content={noteUrl(note.id)}
+                    shortcut={Keyboard.Shortcut.Common.Copy}
+                  />
+                  <Action
+                    title="Copy Share Link"
+                    icon={Icon.Globe}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "l" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "l" },
+                    }}
+                    onAction={() => void share(note)}
+                  />
+                  <ActionPanel.Submenu
+                    title="Copy ID or Title"
+                    icon={Icon.Clipboard}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "i" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "i" },
+                    }}
+                  >
+                    <Action.CopyToClipboard title="Copy ID" content={note.id} />
+                    <Action.CopyToClipboard title="Copy Title" content={note.title || "Untitled"} />
+                  </ActionPanel.Submenu>
+                </ActionPanel.Section>
+                <ActionPanel.Section>
+                  <Action
+                    title={pinned.has(note.id) ? "Unpin" : "Pin"}
+                    icon={pinned.has(note.id) ? Icon.PinDisabled : Icon.Pin}
+                    shortcut={Keyboard.Shortcut.Common.Pin}
+                    onAction={() => void togglePin(note)}
+                  />
+                  <Action.Push
+                    title="Rename"
+                    icon={Icon.Text}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "e" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "e" },
+                    }}
+                    target={<RenameForm note={note} onRenamed={reload} />}
+                  />
+                  <Action.Push
+                    title="New Note"
+                    icon={Icon.Plus}
+                    shortcut={Keyboard.Shortcut.Common.New}
+                    target={<CreateNoteForm onCreated={reload} />}
+                  />
+                  <Action
+                    title="Delete"
+                    icon={Icon.Trash}
+                    style={Action.Style.Destructive}
+                    shortcut={Keyboard.Shortcut.Common.Remove}
+                    onAction={() => void remove(note)}
+                  />
+                </ActionPanel.Section>
+                <ActionPanel.Section>
+                  <Action
+                    title="Reload"
+                    icon={Icon.ArrowClockwise}
+                    shortcut={Keyboard.Shortcut.Common.Refresh}
+                    onAction={reload}
+                  />
+                  <Action title="Sign Out" icon={Icon.Logout} onAction={() => void leave(reload)} />
+                </ActionPanel.Section>
+              </ActionPanel>
+            }
+          />
+        ))}
+      </List.Section>
     </List>
   );
 }
@@ -344,8 +350,10 @@ function RenameForm({ note, onRenamed }: { note: Note; onRenamed: () => void }) 
     const toast = await showToast({ style: Toast.Style.Animated, title: "Renaming…" });
     try {
       const renamed = await updateNote(note, { title: title.trim() });
-      toast.style = Toast.Style.Success;
-      toast.title = "Note renamed";
+      Object.assign(toast, {
+        style: Toast.Style.Success,
+        ...describeSaved("Note renamed", renamed),
+      });
       await offerLinkUpdate(renamed, note.title);
       onRenamed();
       pop();

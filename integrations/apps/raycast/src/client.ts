@@ -1,11 +1,22 @@
 // The scratchpad's HTTP API as this extension calls it, kept apart from Raycast so a test drives it
 // against a real server. Raycast's side (preferences, its OAuth overlay, its storage) is api.ts.
 import { renewHeld, revoke, type SignInStore } from "@/client/oauth";
-import type { ListedNote, Note, NoteInput, Share, ShareResult, Tag, View } from "@/shared/domain";
+import type {
+  AnsweredNote,
+  ListedNote,
+  Note,
+  NoteInput,
+  Share,
+  ShareResult,
+  Tag,
+  View,
+} from "@/shared/domain";
 import { readError } from "@/shared/errors";
 import type { StoredOAuth } from "@/shared/oauth";
 import { REQUEST_ID_HEADER, withRequestId } from "@/shared/operations";
 import { notePath } from "@/shared/pages";
+import { type Problem, problemText } from "@/shared/problems";
+import { queryProblems } from "@/shared/query-problems";
 import type { Scope } from "@/shared/scopes";
 import { ifMatchHeader } from "@/shared/versions";
 
@@ -39,6 +50,8 @@ export class ScratchpadError extends Error {
     readonly code: string,
     message: string,
     readonly status: number,
+    /** Every field that is wrong, when that is why; `message` is the first one's. */
+    readonly problems: readonly Problem[] = [],
   ) {
     super(message);
   }
@@ -113,13 +126,14 @@ export function connect(url: string, auth: Auth) {
         (await renew(held.refresh_token)) ?? (await signIn(held.refresh_token)),
       );
     if (!res.ok) {
-      const { code, message } = readError(await res.json().catch(() => null));
+      const { code, message, problems } = readError(await res.json().catch(() => null));
       // A refusal says what to change; for a failure of the server's, its id is what helps.
       const id = res.status >= 500 ? res.headers.get(REQUEST_ID_HEADER) : null;
       throw new ScratchpadError(
         code ?? "http",
         withRequestId(message ?? `HTTP ${res.status}`, id),
         res.status,
+        problems,
       );
     }
     return (res.status === 204 ? undefined : await res.json()) as T;
@@ -152,9 +166,9 @@ export function createApi({ url, request }: Pick<Connection, "url" | "request">)
     },
     getNote: (id: string) => request<Note>(at(id)),
     createNote: (input: NoteInput) =>
-      request<Note>("/api/notes", { method: "POST", body: JSON.stringify(input) }),
+      request<AnsweredNote>("/api/notes", { method: "POST", body: JSON.stringify(input) }),
     updateNote: (note: Note, patch: NoteInput) =>
-      request<Note>(at(note.id), {
+      request<AnsweredNote>(at(note.id), {
         method: "PATCH",
         headers: { "if-match": ifMatchHeader(note.updated_at) },
         body: JSON.stringify(patch),
@@ -209,8 +223,25 @@ export function describeError(error: unknown): { title: string; message?: string
   if (error.status === 412)
     return { title: "The note changed since you opened it", message: "Reload and try again" };
   if (error.code === "unreachable") return { title: "Server unavailable", message: error.message };
-  return { title: error.message };
+  const others = error.problems.filter((p) => p.message !== error.message);
+  return { title: error.message, ...(others.length > 0 && { message: inLines(others) }) };
 }
+
+const inLines = (problems: readonly Problem[]) => problems.map(problemText).join("\n");
+
+/** A note saved, as a toast says it: with what is wrong in it, which never refuses the save. */
+export function describeSaved(
+  title: string,
+  // An older server tells none.
+  { problems = [] }: Partial<Pick<AnsweredNote, "problems">>,
+): { title: string; message?: string } {
+  if (problems.length === 0) return { title };
+  const mistakes = problems.length === 1 ? "a mistake" : `${problems.length} mistakes`;
+  return { title: `${title}, with ${mistakes} in it`, message: inLines(problems) };
+}
+
+/** What is wrong with a search, or undefined: the notes it finds are shown all the same. */
+export const describeSearch = (query: string) => inLines(queryProblems(query)) || undefined;
 
 // The body as one line of plain text, its lines joined by " · ", for a widget or a subtitle: the API's list has no
 // preview of its own.

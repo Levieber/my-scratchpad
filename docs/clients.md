@@ -173,6 +173,7 @@ Views in Recently deleted: see [Views](#views).
 
 - **Timeouts (`src/client/client.ts`):** `pad`/MCP abort after 30 s (10 min export/import); PWA has none (local cache + outbox retries).
 - **Request id:** a failure of the server's (`5xx`) ends with the id that finds it in the log ([deployment.md](deployment.md#logs--builds)) in every client; `pad` and MCP show it on refusals too. `test/clients.test.ts` has each client in `CLIENTS` (`src/shared/operations.ts`) show it.
+- **What an error says beyond its message** (`ErrorDetails`, `src/shared/errors.ts`): `pad` prints every field that is wrong and points at the place in a formula, and with `--json` answers them beside `code` (`error` is the message there); MCP answers the message, then the API's JSON of the error as a second text; Raycast's toast has every field; the PWA words the first. `test/mistakes.ts` holds what each client tells of the same mistakes, or why it can't meet one.
 - **Locale:** PWA is `en` or `pt-BR` (incl. errors); `pad` is English (CLI keywords, Effect help, agent usage).
 - **Links by id (`[[id|Title]]`):** PWA picker and MCP (`?links=id`) store ids; `pad` and manual typing store raw body text.
 

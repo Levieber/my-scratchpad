@@ -29,6 +29,8 @@ export type Span = { start: number; end: number };
 
 export class FormulaError extends Error {
   readonly span: Span;
+  /** The line it was read in, when it is known. */
+  line?: string;
   constructor(
     /** The rule it breaks, for a client to word in its own language. */
     readonly said: Ruled,
@@ -44,6 +46,11 @@ export class FormulaError extends Error {
       start: this.span.start + offset,
       end: this.span.end + offset,
     });
+  }
+  /** The same, found in `line`. */
+  in(line: string) {
+    this.line = line;
+    return this;
   }
   /** Where the error is, for an editor to point at, and what it says. */
   get position() {
@@ -499,7 +506,7 @@ export function parseTotal(line: string): Total {
   try {
     return { name, source, offset, expr: parseFormula(source) };
   } catch (error) {
-    throw error instanceof FormulaError ? error.shifted(offset) : error;
+    throw error instanceof FormulaError ? error.shifted(offset).in(line) : error;
   }
 }
 
@@ -961,7 +968,7 @@ const referencesOf = (expr: Expr): { name: string; span: Span }[] => {
  * The lines of a view's `formulas` (`Name = formula`, the name one word) as trees, checked
  * together: a name used twice, or as an input, is an error, and so is a formula that reads
  * itself, directly or through others (the error names the loop). A FormulaError points into
- * the line it is in: `line` says which.
+ * the `line` it holds.
  */
 export function compileNoteFormulas(
   lines: readonly string[],
@@ -971,18 +978,23 @@ export function compileNoteFormulas(
   lines.forEach((text, line) => {
     const total = parseTotal(text);
     if (!NAME.test(total.name.toLowerCase()) || total.offset === 0)
-      throw broken({ start: 0, end: text.length }, "formulaName");
+      throw broken({ start: 0, end: text.length }, "formulaName").in(text);
     formulas.push({ ...total, name: total.name.toLowerCase(), line });
-    checkNoteFormula(total.expr);
+    try {
+      checkNoteFormula(total.expr);
+    } catch (error) {
+      throw error instanceof FormulaError ? error.shifted(total.offset).in(text) : error;
+    }
   });
   const seen = new Set<string>(inputNames);
   for (const f of formulas) {
-    if (seen.has(f.name)) throw broken({ start: 0, end: f.offset }, "formulaNameTaken", f.name);
+    if (seen.has(f.name))
+      throw broken({ start: 0, end: f.offset }, "formulaNameTaken", f.name).in(lines[f.line]!);
     seen.add(f.name);
   }
   const byName = new Map(formulas.map((f) => [f.name, f]));
   const state = new Map<string, "open" | "done">();
-  const walk = (f: NoteFormula, path: string[]): void => {
+  const walk = (f: (typeof formulas)[number], path: string[]): void => {
     state.set(f.name, "open");
     for (const ref of referencesOf(f.expr)) {
       const target = byName.get(ref.name);
@@ -992,7 +1004,7 @@ export function compileNoteFormulas(
           { start: ref.span.start + f.offset, end: ref.span.end + f.offset },
           "formulaLoop",
           [...path.slice(path.indexOf(target.name)), target.name].join(" → "),
-        );
+        ).in(lines[f.line]!);
       if (!state.has(target.name)) walk(target, [...path, target.name]);
     }
     state.set(f.name, "done");

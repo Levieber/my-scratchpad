@@ -80,24 +80,47 @@ export type ErrorBody = Said & {
   error: ErrorCode;
   message: string;
   position?: number;
+  /** The line of formulas `position` counts in, as it was sent. */
+  formula?: string;
   /** Every field or parameter that is wrong, `message` being the first one's. */
   problems?: readonly Problem[];
 };
+
+/** What an error says beyond its code and message: what a client keeps, to show or pass on. */
+export type ErrorDetails = Omit<ErrorBody, "error" | "message">;
 
 export const ERROR_CODES = Object.keys(ERROR_MESSAGES);
 
 export const isErrorCode = (code: string | undefined): code is ErrorCode =>
   code !== undefined && Object.hasOwn(ERROR_MESSAGES, code);
 
+const isProblem = (value: unknown): value is Problem =>
+  !!value &&
+  typeof value === "object" &&
+  "code" in value &&
+  typeof value.code === "string" &&
+  "message" in value &&
+  typeof value.message === "string";
+
 /** Reads an error response of unknown shape (older servers sent only `{ error: <sentence> }`). */
-export function readError(data: unknown): Said & { code?: string; message?: string } {
+export function readError(data: unknown): ErrorDetails & { code?: string; message?: string } {
   if (!data || typeof data !== "object") return {};
   const code = "error" in data && typeof data.error === "string" ? data.error : undefined;
   const message = "message" in data && typeof data.message === "string" ? data.message : undefined;
   const rule = "rule" in data && typeof data.rule === "string" ? data.rule : undefined;
   const params = "params" in data && Array.isArray(data.params) ? data.params.map(String) : [];
+  const within = "within" in data && Array.isArray(data.within) ? data.within.map(String) : [];
+  const position =
+    "position" in data && typeof data.position === "number" ? data.position : undefined;
+  const formula = "formula" in data && typeof data.formula === "string" ? data.formula : undefined;
+  const problems =
+    "problems" in data && Array.isArray(data.problems) ? data.problems.filter(isProblem) : [];
   return {
     ...(isRuleName(rule) && { rule, ...(params.length > 0 && { params }) }),
+    ...(within.length > 0 && { within }),
+    ...(position !== undefined && { position }),
+    ...(formula !== undefined && { formula }),
+    ...(problems.length > 0 && { problems }),
     ...(code !== undefined && { code }),
     ...(message !== undefined && { message }),
   };

@@ -1,7 +1,6 @@
 // The MCP server over stdio, as a coding agent starts it (`pad mcp`, or src/mcp.ts from a
 // checkout): the tools as an adapter over the HTTP API, for one client, until it goes.
 import * as BunStdio from "@effect/platform-bun/BunStdio";
-import * as McpServer from "effect/ai/McpServer";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
@@ -11,10 +10,9 @@ import { Client } from "@/client/client";
 import { ClientConfig, type SignIn } from "@/config/client";
 import { optional } from "@/config/env";
 import { authorMiddleware, modelMiddleware } from "@/mcp/author";
-import { operationMiddleware } from "@/mcp/calls";
+import { NoteTools, operationMiddleware } from "@/mcp/calls";
 import { Handlers } from "@/mcp/handlers";
 import { Server } from "@/mcp/server";
-import { Notes } from "@/mcp/tools";
 
 // The client names itself in its handshake (clientInfo.name).
 const Author = Layer.unwrap(
@@ -48,7 +46,7 @@ const stdinClosed = Effect.callback<void>((resume) => {
 /** Serves until the client goes, with the sign-in `chosen`, else the environment's. */
 export const serveStdio = (chosen?: SignIn) => {
   const config = ClientConfig.layerAt(chosen);
-  const server = McpServer.toolkit(Notes).pipe(
+  const server = NoteTools.pipe(
     Layer.provide([Handlers, Author, modelMiddleware, operationMiddleware]),
     // Its own author is the fallback: Author sets each call's.
     Layer.provide([Client.layer("mcp", { author: "agent" }, config), Server]),
