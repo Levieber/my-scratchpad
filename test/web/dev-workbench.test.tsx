@@ -32,6 +32,7 @@ describe("dev workbench", () => {
       "pad-button",
       "pad-spinner",
       "pad-notice",
+      "pad-demo-alert",
       "pad-disclosure-button",
       "pad-show-all",
       "pad-quiet-link",

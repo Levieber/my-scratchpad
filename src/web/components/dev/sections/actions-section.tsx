@@ -11,6 +11,7 @@ import {
 import { useState } from "react";
 
 import { ShowcaseCard, StateRow } from "@/web/components/dev/workbench-frame";
+import { AlertCard } from "@/web/components/shell/alert-card";
 import { Button, LinkButton } from "@/web/components/shell/button";
 import { DisclosureButton } from "@/web/components/shell/disclosure-button";
 import { Hint, Kbd } from "@/web/components/shell/hint";
@@ -73,6 +74,14 @@ export function ActionsSection() {
               Restoring needs the server.
             </Notice>
             <Notice tone="error">That token didn’t work.</Notice>
+          </StateRow>
+          <StateRow label="Alert cards (what stays wrong until it is fixed)">
+            <AlertCard slot="pad-demo-alert" tone="warning">
+              “autor:bob” is searched as text.
+            </AlertCard>
+            <AlertCard slot="pad-demo-alert" tone="error" title="pad-stat">
+              Missing required field “query”.
+            </AlertCard>
           </StateRow>
           <StateRow label="Sizes & disabled">
             <Button variant="outline" size="xs">

@@ -3,8 +3,9 @@
 // is ordinary properties (every:, next:, until:, tz:, into:), edited in the Properties drawer.
 import { RepeatIcon } from "lucide-react";
 
-import { AUTHORING_LANG } from "@/shared/authoring-errors";
 import { type Cycle, endedSchedule, parseCycle } from "@/shared/recurrence";
+import { AuthoringReasons } from "@/web/components/notes/component-error";
+import { AlertCard } from "@/web/components/shell/alert-card";
 import { Button } from "@/web/components/shell/button";
 import { useUnsyncedIds } from "@/web/hooks/pending.hook";
 import { useScheduleActions, useScheduleOf } from "@/web/hooks/recurring.hook";
@@ -68,12 +69,6 @@ export function NoteSchedule({ id, tags }: { id: string; tags: readonly string[]
         {cycle && rule.next
           ? t.recurring.line(cycleText(cycle), day(rule.next), rule.target?.title ?? null)
           : t.recurring.stopped}
-        {rule.problems.map(({ message }) => (
-          // The schedule's own words, written by hand, are told as blocks are.
-          <span key={message} lang={AUTHORING_LANG} className="block text-xs text-destructive">
-            {message}
-          </span>
-        ))}
       </span>
       <span className="flex gap-2 max-wide:w-full">
         <Button
@@ -96,6 +91,16 @@ export function NoteSchedule({ id, tags }: { id: string; tags: readonly string[]
           {t.recurring.skipNext}
         </Button>
       </span>
+      {rule.problems.length > 0 && (
+        // The schedule's own words, written by hand, are told as blocks are.
+        <AlertCard
+          slot="pad-schedule-problems"
+          tone={rule.runs ? "warning" : "error"}
+          className="w-full"
+        >
+          <AuthoringReasons reasons={rule.problems.map(({ message }) => message)} />
+        </AlertCard>
+      )}
     </section>
   );
 }

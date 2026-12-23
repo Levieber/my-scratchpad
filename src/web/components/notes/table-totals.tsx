@@ -1,3 +1,4 @@
+import { Refused } from "@/web/components/notes/card-said";
 import { TotalsList } from "@/web/components/notes/totals-line";
 import { useViewTotals } from "@/web/hooks/totals.hook";
 import { cn } from "@/web/lib/utils";
@@ -13,13 +14,7 @@ export function TableTotals({ columns, stacked }: { columns: number; stacked: bo
           colSpan={columns}
           className={cn("border-t border-border px-3 py-2", stacked && "max-wide:block")}
         >
-          {failed ? (
-            <p role="alert" className="text-caption text-destructive">
-              <span lang={failed.lang}>{failed.text}</span>
-            </p>
-          ) : (
-            <TotalsList totals={overall} />
-          )}
+          {failed ? <Refused failed={failed} /> : <TotalsList totals={overall} />}
         </td>
       </tr>
     </tfoot>
