@@ -5,6 +5,7 @@ import { ApiError, Client } from "@/client/client";
 import { submitForm } from "@/client/forms";
 import { sessionsOf } from "@/shared/activity";
 import { type Origin, originOf } from "@/shared/author";
+import { componentsIndex } from "@/shared/components";
 import type { ListedNote } from "@/shared/domain";
 import { sameTitle } from "@/shared/links";
 import { revisionContent } from "@/shared/revisions";
@@ -155,7 +156,10 @@ export const Handlers = Notes.toLayer(
       scratchpad_trash: () => client.trash(),
       scratchpad_tags: () => client.tags(),
       scratchpad_properties: () => client.properties(),
-      scratchpad_components: () => client.components(),
+      scratchpad_components: ({ name }) =>
+        name === undefined
+          ? Effect.map(client.components(), componentsIndex)
+          : client.component(name),
       scratchpad_submit_form: ({ note, answers, form, tz }) =>
         submitForm(client, note, answers, { form, tz }),
       scratchpad_spaces: () => client.spaces(),

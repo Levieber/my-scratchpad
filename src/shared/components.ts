@@ -1767,6 +1767,17 @@ export const componentsCatalog = (): ComponentsCatalog => ({
   components: COMPONENT_DOCS,
 });
 
+/** The catalog with one component alone, which every reader of the whole one can read. */
+export const componentCatalog = (name: string): ComponentsCatalog | undefined => {
+  const components = COMPONENT_DOCS.filter((doc) => doc.name === name);
+  return components.length ? { ...componentsCatalog(), components } : undefined;
+};
+
+/** What each component is for, to choose one before reading its rules and fields. */
+export const componentsIndex = ({ components }: ComponentsCatalog) => ({
+  components: components.map(({ name, summary }) => ({ name, summary })),
+});
+
 /**
  * Parses a fenced code block if `lang` names a registered component at a supported fence version.
  * An unversioned fence uses the component's latest default format; an explicit newer/malformed

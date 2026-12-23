@@ -58,6 +58,7 @@ const errors: Dictionary["errors"] = {
   backupNotFound: "Nenhum backup tem este nome",
   backupsDisabled: "Os backups não estão configurados neste servidor",
   backupsUnavailable: "Não é possível acessar o bucket de backups agora",
+  componentNotFound: "Nenhum componente tem este nome",
   notFound: "Este endpoint não existe",
   methodNotAllowed: "Método não permitido",
   internal: "Erro interno",

@@ -9,6 +9,7 @@ import { Client, WritingAs } from "@/client/client";
 import { Handlers } from "@/mcp/handlers";
 import { Notes } from "@/mcp/tools";
 import type { ActivitySession } from "@/shared/activity";
+import { COMPONENT_DOCS, componentsCatalog } from "@/shared/components";
 import type {
   FullRevision,
   Note,
@@ -298,25 +299,14 @@ describe("MCP handlers (in-process)", () => {
     });
   });
 
-  test("components tool returns the registered components with fields and canonical TOML examples", async () => {
-    const catalog = (await call("scratchpad_components")) as {
-      format: string;
-      components: { name: string; fields: unknown[]; examples: unknown[] }[];
-    };
-    expect(catalog.format).toBe("toml");
-    expect(catalog.components.map((c) => c.name)).toEqual([
-      "pad-view",
-      "pad-stat",
-      "pad-total",
-      "pad-progress",
-      "pad-history",
-      "pad-chart",
-      "pad-form",
-      "pad-input",
-      "pad-row",
-    ]);
-    expect(catalog.components.every((c) => c.fields.length > 0 && c.examples.length > 0)).toBe(
-      true,
+  test("components tool lists what each component is for, and answers one's rules, fields and examples by name", async () => {
+    const index = (await call("scratchpad_components")) as { components: unknown[] };
+    expect(index.components).toEqual(
+      COMPONENT_DOCS.map(({ name, summary }) => ({ name, summary })),
     );
+    expect(await call("scratchpad_components", { name: "pad-stat" })).toEqual({
+      ...componentsCatalog(),
+      components: COMPONENT_DOCS.filter(({ name }) => name === "pad-stat"),
+    });
   });
 });

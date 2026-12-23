@@ -75,6 +75,8 @@ describe("summary", () => {
         line(["unhandled", { secret: "x" }], {}, "error"),
         line("server failed", {}, "ERROR"),
         request({ route: "/llms.txt" }),
+        request({ route: "/api/components" }),
+        request({ route: "/api/components/:name" }),
         "Bun has crashed",
       ].join("\n"),
       500,
@@ -82,7 +84,7 @@ describe("summary", () => {
     expect(row(report, "Jobs", "backup")).toEqual([2, 1, 90]);
     expect(row(report, "Other errors", "unhandled")).toEqual([1]);
     expect(row(report, "Other errors", "server failed")).toEqual([1]);
-    expect(report).toContain("/llms.txt 1");
+    expect(report).toContain("/llms.txt 1, component schemas 2");
     expect(report).toContain("1 lines of plain text");
   });
 

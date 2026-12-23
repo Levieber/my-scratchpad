@@ -6,6 +6,7 @@ import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
 
 import { ApiError } from "@/client/client";
+import { COMPONENT_NAMES } from "@/shared/components";
 import { NoteId } from "@/shared/domain";
 import { LAYOUT_KEYS, TABLE_COLUMNS } from "@/shared/layouts";
 import { MAX_PINS } from "@/shared/pins";
@@ -560,12 +561,13 @@ const RestoreView = change(
   { name: described(Schema.String, "The view's name, as scratchpad_trash lists it") },
 ).annotate(Tool.Title, "Restore view");
 
-const Components = Tool.make("scratchpad_components", {
-  description:
-    "List the components a note body can embed (pad-view, pad-stat, pad-total, pad-progress, pad-history, pad-chart, pad-form, pad-row), with their TOML rules, fields, canonical examples and sample data.",
-  success: Schema.Unknown,
-  failure: ApiError,
-})
+const Components = tool(
+  "scratchpad_components",
+  `The components a note body can embed: ${COMPONENT_NAMES.join(", ")}. Without \`name\`, what each is for; with it, that one's TOML rules, fields and examples. Read a component's before writing its block.`,
+  {
+    name: Schema.optional(described(Schema.String, "The component to read, such as `pad-view`")),
+  },
+)
   .annotate(Tool.Title, "Components")
   .annotate(Tool.Readonly, true);
 
