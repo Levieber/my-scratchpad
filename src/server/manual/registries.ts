@@ -1,6 +1,8 @@
-// What the pages show straight from the code, in each language: components, search operators and
-// special tags. A page names one with `<<component:pad-view>>` (render.ts).
+// What the pages show straight from the code, in each language: components, search operators,
+// special tags and formula functions. A page names one with `<<component:pad-view>>` (render.ts).
 import { COMPONENT_DOCS, COMPONENT_RULES, type ComponentDoc } from "@/shared/components";
+import type { FunctionName } from "@/shared/formula";
+import { FUNCTION_DOCS } from "@/shared/formula-functions";
 import type { Lang } from "@/shared/i18n";
 import { SEARCH_OPERATORS } from "@/shared/search-operators";
 import { SPECIAL_TAGS, type SpecialTag } from "@/shared/special-tags";
@@ -15,6 +17,7 @@ const LABELS = {
     optional: "optional",
     default: "default",
     sample: "Sample notes",
+    example: "Example",
     inRow: "It can also be an item of a `pad-row`.",
   },
   "pt-BR": {
@@ -24,6 +27,7 @@ const LABELS = {
     optional: "opcional",
     default: "padrão",
     sample: "Notas de exemplo",
+    example: "Exemplo",
     inRow: "Também pode ser um item de um `pad-row`.",
   },
 } satisfies Record<Lang, unknown>;
@@ -97,3 +101,13 @@ export const tagList = (lang: Lang) => {
     (Object.keys(SPECIAL_TAGS) as SpecialTag[]).map((tag) => `\`${tag}\`: ${words[tag]}`),
   );
 };
+
+export const functionList = (lang: Lang) =>
+  bullets(
+    (Object.keys(FUNCTION_DOCS) as FunctionName[]).map((name) => {
+      const { forms, meaning, example } = FUNCTION_DOCS[name];
+      const shown = forms.map((form) => `\`${form}\``).join(", ");
+      const words = lang === "en" ? meaning : ptBR.FUNCTIONS[name];
+      return `${shown}: ${words}. ${LABELS[lang].example}: \`${example}\``;
+    }),
+  );

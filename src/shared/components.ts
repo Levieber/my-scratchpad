@@ -886,14 +886,14 @@ const padViewEntry: RegistryEntry<"pad-view"> = {
       type: "string[]",
       required: false,
       description:
-        'Totals over every note the search finds, not the page shown: lines of `Name = formula` (`["Spent = abs(sum(amount))", "Bills = count()"]`, docs/formulas.md). A table shows them in its footer, a board and sections for each group and overall. Money keeps its currency. Replaces the saved view\'s.',
+        'Totals over every note the search finds, not the page shown: lines of `Name = formula` (`["Spent = abs(sum(amount))", "Bills = count()"]`, the `formulas` page). A table shows them in its footer, a board and sections for each group and overall. Money keeps its currency. Replaces the saved view\'s.',
     },
     {
       name: "formulas",
       type: "string[]",
       required: false,
       description:
-        'Values computed for each note, lines of `name = expression` (`["days_left = days(today(), due)"]`, docs/formulas.md): they read properties, the `pad-input` values of their note and earlier formulas, show as columns and card values when `properties` lists their names, can be sorted on, and totals can aggregate them (`sum(days_left)`). Replaces the saved view\'s.',
+        'Values computed for each note, lines of `name = expression` (`["days_left = days(today(), due)"]`, the `formulas` page): they read properties, the `pad-input` values of their note and earlier formulas, show as columns and card values when `properties` lists their names, can be sorted on, and totals can aggregate them (`sum(days_left)`). Replaces the saved view\'s.',
     },
     {
       name: "tz",
@@ -1044,7 +1044,7 @@ const padTotalEntry: RegistryEntry<"pad-total"> = {
   fence: "pad-total",
   format: "toml",
   summary:
-    "A card with one total (a formula, docs/formulas.md) over every note a search finds; with `group`, a figure for each group. On a shared page only shared notes count.",
+    "A card with one total (a formula, the `formulas` page) over every note a search finds; with `group`, a figure for each group. On a shared page only shared notes count.",
   nestable: true,
   fields: [
     {

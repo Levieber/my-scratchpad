@@ -38,7 +38,7 @@ const figures = (values: readonly (string | null)[]) => {
 };
 
 const inputs = fc.array(value, { minLength: 1 });
-const authority = "docs/formulas.md";
+const authority = "src/server/manual/en/formulas.md";
 
 law("history_count is the rows history() aggregates", {
   statement: "`history_count(p)` on a note equals `history(note, p, count())`.",

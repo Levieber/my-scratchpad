@@ -2,12 +2,15 @@
 // button's name as `<<ui:notes.pin>>`) is filled in from the code, so a page can't disagree with it.
 import type { DocsPage } from "@/shared/docs";
 import { DICTIONARIES, type Lang } from "@/shared/i18n";
+import { LAYOUT_KEYS } from "@/shared/layouts";
+import { TRASH_DAYS } from "@/shared/trash";
 
 import {
   componentList,
   componentReference,
   componentRules,
   componentSummary,
+  functionList,
   operatorList,
   tagList,
 } from "./registries";
@@ -36,6 +39,10 @@ const FILLS: Record<string, (arg: string, lang: Lang) => string | undefined> = {
   "component-rules": (_, lang) => componentRules(lang),
   operators: (_, lang) => operatorList(lang),
   "special-tags": (_, lang) => tagList(lang),
+  functions: (_, lang) => functionList(lang),
+  layouts: (_, lang) =>
+    LAYOUT_KEYS.map((key) => `**${DICTIONARIES[lang].web.views.layouts[key]}**`).join(", "),
+  "trash-days": () => String(TRASH_DAYS),
 };
 
 const fill = (text: string, lang: Lang) =>

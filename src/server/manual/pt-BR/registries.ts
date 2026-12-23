@@ -1,7 +1,9 @@
-// The registries' English texts in Portuguese: components, search operators and special tags. Names,
+// The registries' English texts in Portuguese: components, search operators, special tags and
+// formula functions. Names,
 // values and examples aren't translated. `REVIEWED` holds the hash of the English each group was
 // last compared with, so a changed text fails test/server/manual.test.ts until it is read again.
 import type { ComponentName } from "@/shared/components";
+import type { FunctionName } from "@/shared/formula";
 import { RANGES } from "@/shared/properties";
 import { asCode, type OperatorExample } from "@/shared/search-operators";
 import type { SpecialTag } from "@/shared/special-tags";
@@ -43,9 +45,9 @@ export const COMPONENTS: Record<ComponentName, ComponentText> = {
       highlight:
         'Regras que destacam o valor de uma propriedade (`[[highlight]]`), cada uma com `when` (uma comparação como na busca: `"due<today"`, `"due<=3d"`, `"amount>1000"`; a propriedade dela é o valor destacado e aparece mesmo fora de `properties`), `tone` (`"danger"`, `"warning"` ou `"success"`), `label` (a palavra ao lado do valor) e, se quiser, `style` (`"chip"`, o padrão, ou `"text"`) e `icon` (`"calendar"`, `"clock"`, `"alert"`, `"check"` ou `"flag"`; datas ganham um calendário por padrão). Vale a primeira regra que o valor cumpre; notas em um grupo "done" nunca são destacadas. Substitui as da visualização salva.',
       totals:
-        'Totais sobre todas as notas que a busca encontra, não só as mostradas: linhas `Nome = fórmula` (`["Spent = abs(sum(amount))", "Bills = count()"]`, docs/formulas.md). A tabela os mostra no rodapé; o quadro e as seções, em cada grupo e no geral. O dinheiro mantém a moeda. Substitui os da visualização salva.',
+        'Totais sobre todas as notas que a busca encontra, não só as mostradas: linhas `Nome = fórmula` (`["Spent = abs(sum(amount))", "Bills = count()"]`, a página `formulas`). A tabela os mostra no rodapé; o quadro e as seções, em cada grupo e no geral. O dinheiro mantém a moeda. Substitui os da visualização salva.',
       formulas:
-        'Valores calculados para cada nota, linhas `nome = expressão` (`["days_left = days(today(), due)"]`, docs/formulas.md): leem propriedades, os valores de `pad-input` da nota e as fórmulas anteriores, aparecem como colunas e valores nos cartões quando `properties` lista seus nomes, podem ordenar as notas e ser somados por totais (`sum(days_left)`). Substitui as da visualização salva.',
+        'Valores calculados para cada nota, linhas `nome = expressão` (`["days_left = days(today(), due)"]`, a página `formulas`): leem propriedades, os valores de `pad-input` da nota e as fórmulas anteriores, aparecem como colunas e valores nos cartões quando `properties` lista seus nomes, podem ordenar as notas e ser somados por totais (`sum(days_left)`). Substitui as da visualização salva.',
       tz: 'Fuso horário IANA (`"America/Sao_Paulo"`) em que as datas relativas do bloco (`today`, `this-month`) são lidas, para que quem é dono e quem visita uma página compartilhada vejam o mesmo período. Sem ele, vale o fuso de cada leitor (UTC quando não há um).',
     },
     examples: [
@@ -65,7 +67,7 @@ export const COMPONENTS: Record<ComponentName, ComponentText> = {
   },
   "pad-total": {
     summary:
-      "Um cartão com um total (uma fórmula, docs/formulas.md) sobre todas as notas que uma busca encontra; com `group`, um valor por grupo. Em uma página compartilhada, só as notas compartilhadas contam.",
+      "Um cartão com um total (uma fórmula, a página `formulas`) sobre todas as notas que uma busca encontra; com `group`, um valor por grupo. Em uma página compartilhada, só as notas compartilhadas contam.",
     fields: {
       query: "Busca cujas notas são somadas. Ponha entre aspas valores que tenham `#`.",
       total:
@@ -213,10 +215,50 @@ export const TAGS: Record<SpecialTag, string> = {
     "o dia do mês em que a recorrência começou, escrito pelo servidor quando um mês mais curto a adiantou; deixe como está",
 };
 
-export const REVIEWED: Record<ComponentName | "rules" | "operators" | "tags", string> = {
-  "pad-view": "a359a79f13a2",
+export const FUNCTIONS: Record<FunctionName, string> = {
+  sum: "a soma de `x` nas notas (0 quando não há nenhuma), uma para cada moeda",
+  avg: "a média; nada quando não há notas",
+  min: "o menor número, data, ou valor em dinheiro de uma moeda",
+  max: "o maior número, data, ou valor em dinheiro de uma moeda",
+  count: "quantas notas existem, ou quantas cumprem a condição `c`",
+  round: "`x` com `n` casas decimais",
+  abs: "`x` sem o sinal",
+  percent: "`a` como porcentagem de `b`; com dinheiro, os dois precisam de moeda",
+  if: "`a` quando `c` vale, senão `b`, ou nada sem `b`",
+  whole: "`x` em todas as notas da busca, seja qual for o grupo",
+  total:
+    "`x` em outra busca `q`; com `match`, só nas notas cuja propriedade `p` é igual à do grupo (ou, na fórmula de uma nota, à da nota)",
+  currency: "o código da moeda de um valor em dinheiro, como texto",
+  number: "um valor em dinheiro como número; um número fica como está",
+  money: "o número `n` como dinheiro daquela moeda",
+  today: "o dia de hoje",
+  date: "um dia escrito como texto",
+  days: "os dias de `a` até `b`, negativo quando `b` vem antes",
+  months: "os meses completos de `a` até `b`",
+  sqrt: "a raiz quadrada; nada para um número negativo",
+  pow: "`x` elevado a `n`",
+  iferror: "`x`, ou `other` quando `x` não pode ser calculado",
+  periods: "quantos períodos crescendo a `rate` (`0.05` é 5%) levam `start` até `goal`",
+  contains: "se o texto `a` contém `b`, sem diferenciar maiúsculas",
+  same: "se dois textos são iguais, sem diferenciar maiúsculas",
+  next: "a primeira data, de hoje em diante, de uma série que começa em `date`: `daily`, `weekly`, `monthly`, `yearly`, ou um número e uma unidade (`3d`, `2w`, `6m`, `2y`)",
+  running_sum: "a soma de `x` até aqui, em ordem, a partir de `start`: um saldo",
+  history_first: "o primeiro valor que a propriedade `p` recebeu",
+  history_prev: "o último valor de `p` diferente do atual",
+  history_at: 'o valor de `p` no fim de um dia: uma data, ou dias a partir de hoje (`"-365d"`)',
+  history_count: "quantas vezes `p` recebeu um valor",
+  history_distinct: "quantos valores diferentes `p` já teve",
+  history:
+    "`x` sobre as mudanças de uma propriedade de uma nota, cada uma com `value`, `delta` e `date`; a nota é um id, um título, ou `this`",
+};
+
+export const REVIEWED: Record<
+  ComponentName | "rules" | "operators" | "tags" | "functions",
+  string
+> = {
+  "pad-view": "7dbf2a32598d",
   "pad-stat": "a2ac4587a79c",
-  "pad-total": "9ed379b71e75",
+  "pad-total": "2d4326e93b18",
   "pad-progress": "13b0ddbe2c67",
   "pad-history": "6a3fde521ef2",
   "pad-chart": "17fc65f77c05",
@@ -226,4 +268,5 @@ export const REVIEWED: Record<ComponentName | "rules" | "operators" | "tags", st
   rules: "6f4f2c1964b5",
   operators: "22efbb96b168",
   tags: "14fa4d26011e",
+  functions: "a4a86ca8fc98",
 };
