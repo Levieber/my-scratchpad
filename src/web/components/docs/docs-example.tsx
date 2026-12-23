@@ -2,18 +2,18 @@ import { CopyIcon, FlaskConicalIcon } from "lucide-react";
 import { useMemo } from "react";
 
 import { COMPONENT_DOCS, type ComponentPreview } from "@/shared/components";
+import { DocsShown } from "@/web/components/docs/docs-shown";
 import { NoteMarkdown } from "@/web/components/editor/note-markdown";
 import { renderLiveComponent, renderSharedComponent } from "@/web/components/notes/note-components";
-import { NoteInputsContext } from "@/web/components/notes/note-inputs";
 import { Button } from "@/web/components/shell/button";
 import { SectionLabel } from "@/web/components/shell/section-label";
 import { copyExample, tryExample } from "@/web/hooks/docs.hook";
 import { t } from "@/web/lib/lang";
 
-// A field is drawn as in a note one can edit; `inert` keeps it from being typed in.
-const INPUTS = { inputs: [], set: () => false };
-
-/** An example as it is written, to copy, beside what it shows with its sample notes. */
+/**
+ * An example as it is written, to copy, with what it shows from its sample notes: beside it where
+ * each half has the room a table with a few properties takes, else below.
+ */
 export function DocsExample({ preview: { block, note } }: { preview: ComponentPreview }) {
   const render = useMemo(
     () => (note ? renderSharedComponent(note) : renderLiveComponent(true, "example")),
@@ -21,7 +21,7 @@ export function DocsExample({ preview: { block, note } }: { preview: ComponentPr
   );
   const example = COMPONENT_DOCS.flatMap((doc) => doc.examples).find((e) => e.block === block);
   return (
-    <div className="my-3 grid grid-cols-[repeat(auto-fit,minmax(min(20rem,100%),1fr))] gap-4">
+    <div className="my-3 grid grid-cols-[repeat(auto-fit,minmax(min(38rem,100%),1fr))] gap-4">
       <div className="flex min-w-0 flex-col gap-1">
         <div className="flex min-h-7 items-center justify-between gap-2">
           <SectionLabel>{t.docs.written}</SectionLabel>
@@ -44,13 +44,9 @@ export function DocsExample({ preview: { block, note } }: { preview: ComponentPr
         <div className="flex min-h-7 items-center">
           <SectionLabel>{t.docs.shown}</SectionLabel>
         </div>
-        {/* To look at: its notes are samples with no page of their own, and a form has no note to
-            write to. The text beside it says the same to a screen reader. */}
-        <div data-slot="pad-docs-preview" inert className="min-w-0 overflow-x-auto">
-          <NoteInputsContext.Provider value={INPUTS}>
-            <NoteMarkdown body={note?.body ?? block} renderComponent={render} />
-          </NoteInputsContext.Provider>
-        </div>
+        <DocsShown slot="pad-docs-preview">
+          <NoteMarkdown body={note?.body ?? block} renderComponent={render} />
+        </DocsShown>
       </div>
     </div>
   );
