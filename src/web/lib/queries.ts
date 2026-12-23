@@ -119,6 +119,7 @@ export const keys = {
   /** Recently deleted. */
   trash: [server, "trash"] as const,
   docs: (q: string) => [server, "docs", "list", q] as const,
+  componentPreviews: (name: string) => [server, "components", name, "previews"] as const,
   docsPage: (name: string) => [server, "docs", "page", name] as const,
   /** Recent activity entries, used to show who deleted an item in Trash. */
   activity: [server, "activity"] as const,

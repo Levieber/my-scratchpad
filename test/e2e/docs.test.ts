@@ -2,7 +2,9 @@
 // hand one tab away, and an address for each page.
 import { expect } from "bun:test";
 
-import { describeE2E, rail, test, useApp, violations } from "@test/e2e/support";
+import { describeE2E, eventually, rail, test, useApp, violations } from "@test/e2e/support";
+
+import { COMPONENT_DOCS } from "@/shared/components";
 
 describeE2E("documentation", () => {
   const app = useApp();
@@ -51,6 +53,31 @@ describeE2E("documentation", () => {
     await page.goto("/docs/finances");
     await page.getByRole("heading", { name: "Finanças", level: 1 }).waitFor();
     await page.getByRole("tab", { name: "À mão" }).waitFor();
+  });
+
+  test("a component's example is copied as written, and drawn beside it from its sample notes", async () => {
+    const context = await app.context();
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const page = await context.newPage();
+    for (const { name, examples } of COMPONENT_DOCS) {
+      await page.goto(`/docs/${name}`);
+      await page.getByRole("tab").or(page.getByText("There is no control")).first().waitFor();
+      const hand = page.getByRole("tab", { name: "By hand" });
+      if (await hand.count()) await hand.click();
+      const previews = page.locator("[data-slot=pad-docs-preview]");
+      await eventually(async () => expect(await previews.count()).toBe(examples.length));
+      for (const preview of await previews.all()) {
+        await eventually(async () => expect((await preview.innerText()).trim()).not.toBe(""));
+        // A block that failed to draw is left as its source.
+        expect([name, await preview.locator("pre").count()]).toEqual([name, 0]);
+      }
+    }
+    await page.goto("/docs/pad-stat");
+    await page.getByRole("button", { name: "Copy", exact: true }).click();
+    await page.getByText("Example copied").waitFor();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      COMPONENT_DOCS.find((d) => d.name === "pad-stat")!.examples[0]!.block,
+    );
   });
 
   for (const width of [320, 1280])

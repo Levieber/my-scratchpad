@@ -60,13 +60,14 @@ function pwaEndpoints(): Set<string> {
         "/api/notes/{id}/revisions/{rev}",
       )
       .replace(/^\/api\/backups\/\$\{[^}]+\}$/, "/api/backups/{name}")
+      .replace(/^\/api\/components\/\$\{[^}]+\}\/previews$/, "/api/components/{name}/previews")
       .replace(/^\/api\/docs\/\$\{[^}]+\}$/, "/api/docs/{name}")
       .replace(/^\/api\/shared\/\$\{[^}]+\}$/, "/api/shared/{token}")
       .replace(/^\/api\/invites\/preview\/\$\{[^}]+\}$/, "/api/invites/preview/{token}")
       .replace(/^\/api\/invites\/\$\{[^}]+\}\/accept$/, "/api/invites/{token}/accept")
       .replace(/\/\$\{[^}]+\}/g, "/{id}");
 
-  for (const rel of ["src/web/lib/api.ts", "src/web/lib/api-access.ts"]) {
+  for (const rel of ["api.ts", "api-access.ts", "api-docs.ts"].map((f) => `src/web/lib/${f}`)) {
     const src = readFileSync(join(ROOT, rel), "utf8");
     for (const m of src.matchAll(
       /req<[^>]*>\(\s*"([A-Z]+)"\s*,\s*(?:[^,\n]*?`(\/api\/[^`]+)`|"(\/api\/[^"]+)")/g,

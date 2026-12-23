@@ -355,8 +355,8 @@ export const violations = (page: Page) =>
     for (const el of document.querySelectorAll<HTMLElement>(targets)) {
       if (!el.checkVisibility({ visibilityProperty: true })) continue;
       // Base UI's checkbox mirrors its state into a hidden native input (1 px, aria-hidden, out
-      // of the tab order) for forms; nobody aims at it.
-      if (el.closest("[aria-hidden=true]")) continue;
+      // of the tab order) for forms; nobody aims at it, nor at what is inert.
+      if (el.closest("[aria-hidden=true], [inert]")) continue;
       const box = el.getBoundingClientRect();
       const name = `${el.tagName.toLowerCase()} "${el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 30) ?? ""}"`;
       if (box.width < 24 || box.height < 24)

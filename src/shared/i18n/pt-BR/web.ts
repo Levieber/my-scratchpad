@@ -678,6 +678,10 @@ export const web: typeof en = {
     app: "No aplicativo",
     advanced: "À mão",
     all: "Todas as páginas",
+    written: "Como se escreve",
+    shown: "O que mostra",
+    copied: "Exemplo copiado",
+    copyFailed: "Não foi possível copiar: selecione o exemplo e copie",
     groups: {
       features: "Recursos",
       guides: "Guias",

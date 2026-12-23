@@ -5,6 +5,7 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 
 import { docsPage, searchDocs } from "@/server/manual/pages";
+import { componentPreviews } from "@/server/manual/previews";
 import { UserStore } from "@/server/storage/store";
 import { componentCatalog, componentsCatalog } from "@/shared/components";
 
@@ -31,6 +32,15 @@ export const catalogRoutes = (resource: Resource) => [
       const catalog = componentCatalog(name);
       if (!catalog) return yield* refuse("componentNotFound", 404);
       return json(catalog);
+    }),
+  }),
+
+  resource("/api/components/:name/previews", "notes:read:self", {
+    GET: Effect.gen(function* () {
+      const { name = "" } = yield* HttpRouter.params;
+      const previews = yield* componentPreviews(name);
+      if (!previews) return yield* refuse("componentNotFound", 404);
+      return json(previews);
     }),
   }),
 

@@ -92,7 +92,9 @@ function Entries({
               </a>
             }
           />
-          <p className="line-clamp-3 text-caption wrap-anywhere text-muted-foreground">{summary}</p>
+          <p className="line-clamp-3 text-caption wrap-anywhere text-muted-foreground">
+            {summary.replaceAll("`", "")}
+          </p>
         </ClickableCard>
       ))}
     </ul>

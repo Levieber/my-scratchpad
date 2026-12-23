@@ -2727,6 +2727,39 @@ export const openapi = {
         },
       },
     },
+    "/api/components/{name}/previews": {
+      get: {
+        operationId: "getComponentPreviews",
+        summary: "What each example of a component shows with its sample notes",
+        description:
+          "Made from the samples alone, never from an account's notes, as a shared note's page is. `note` is null for an example that reads no notes, such as a form.",
+        parameters: [
+          {
+            name: "name",
+            in: "path",
+            required: true,
+            schema: { type: "string", enum: COMPONENT_NAMES },
+          },
+        ],
+        responses: {
+          200: {
+            description: "The examples, in the registry's order",
+            ...json({
+              type: "array",
+              items: {
+                type: "object",
+                required: ["block", "note"],
+                properties: {
+                  block: { type: "string", description: "The example as it is written" },
+                  note: { anyOf: [{ $ref: "#/components/schemas/SharedNote" }, { type: "null" }] },
+                },
+              },
+            }),
+          },
+          404: error("componentNotFound"),
+        },
+      },
+    },
     "/api/docs": {
       get: {
         operationId: "listDocs",
