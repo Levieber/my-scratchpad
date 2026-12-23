@@ -188,6 +188,7 @@ export const Handlers = Notes.toLayer(
       scratchpad_spaces: () => Effect.map(client.spaces(), (spaces) => ({ spaces })),
       scratchpad_templates: () => Effect.map(client.templates(), (templates) => ({ templates })),
       scratchpad_recurring: () => Effect.map(client.recurring(), (recurring) => ({ recurring })),
+      scratchpad_onboarding: () => client.onboarding(),
       scratchpad_starter_notes: ({ lang }) => client.addStarterNotes(lang),
       scratchpad_pins: () => Effect.map(client.pins(), (notes) => ({ notes: notes.map(summary) })),
       scratchpad_pin: ({ id }) => Effect.as(client.pin(id), { pinned: id }),

@@ -107,6 +107,7 @@ describe("MCP server", () => {
         "scratchpad_share_preview",
         "scratchpad_shares",
         "scratchpad_spaces",
+        "scratchpad_onboarding",
         "scratchpad_starter_notes",
         "scratchpad_recurring",
         "scratchpad_templates",

@@ -3,6 +3,7 @@
 // can load it.
 import { DOCS_LANGS } from "./docs";
 import { FORMULA_RULES } from "./formula-rules";
+import { REPORTED_STEPS } from "./onboarding";
 import { MAX_PINS } from "./pins";
 import { LEGACY_KINDS } from "./reference";
 import { PASSWORD_MAX, PASSWORD_MIN, USERNAME_MAX, USERNAME_MIN } from "./users";
@@ -117,6 +118,8 @@ const DETAIL_RULES = {
   entryIds: () => "ids must be a non-empty array of entry ids",
   timeZone: () => "tz must be an IANA time zone name",
   docsLang: () => `lang must be ${oneOf(DOCS_LANGS, "or")}`,
+  onboardingEmpty: () => "send dismissed, done or both",
+  onboardingDone: () => `done must be an array of ${oneOf(REPORTED_STEPS, "or")}`,
   playgroundShape: () =>
     "send body (a note's text), query (a search) or both, and notes, each with a title and optionally tags, body and parent",
   playgroundToday: () => "today must be a date as YYYY-MM-DD",

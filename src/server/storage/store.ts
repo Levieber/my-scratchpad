@@ -23,6 +23,7 @@ import { findSharedNote, makeShares } from "./shares";
 import { makeSpaces } from "./spaces";
 import { run } from "./sql";
 import { sqlite } from "./sqlite";
+import { makeSteps } from "./steps";
 import { makeTemplates } from "./templates";
 import { makeTokens } from "./tokens";
 import { makeTransfer } from "./transfer";
@@ -41,7 +42,8 @@ const makeForUser = (
   const touch = () => users.bumpVersion(userId);
   const activity = makeActivity(sql, userId, touch);
   const { record, ...history } = makeRevisions(sql, userId);
-  const notes = makeNotes(sql, userId, record, activity);
+  const steps = makeSteps(sql, userId, touch);
+  const notes = makeNotes(sql, userId, record, activity, steps);
   const views = makeViews(sql, userId, activity);
   const templates = makeTemplates(sql, userId);
   const pins = makePins(sql, userId, activity);
@@ -54,7 +56,7 @@ const makeForUser = (
     ...views,
     ...pins,
     ...makeSpaces(sql, userId),
-    ...makeOnboarding(sql, userId, notes),
+    ...makeOnboarding(sql, userId, { notes, steps, touch }),
     ...templates,
     ...makeRecurring(sql, notes, templates),
     ...shares,
