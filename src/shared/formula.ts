@@ -14,8 +14,10 @@
  */
 
 import type { PropertyChange } from "./domain";
+import type { ValueKind } from "./formula-rules";
 import { addDays, currencyCodes, propertyName, rawValue, relativeDays } from "./properties";
 import { nextOnOrAfter, parseCycle } from "./recurrence";
+import { type Ruled, type RuleName, ruled, prefixed } from "./rules";
 
 export const FORMULAS_VERSION = 4;
 
@@ -27,16 +29,30 @@ export type Span = { start: number; end: number };
 
 export class FormulaError extends Error {
   readonly span: Span;
-  constructor(message: string, span: Span) {
-    super(message);
+  constructor(
+    /** The rule it breaks, for a client to word in its own language. */
+    readonly said: Ruled,
+    span: Span,
+  ) {
+    super(said.message);
     this.span = { start: span.start, end: span.end };
     this.name = "FormulaError";
+  }
+  /** This fault in the line its formula starts at `offset` of, called `name` when it has one. */
+  shifted(offset: number, name?: string) {
+    return new FormulaError(name ? prefixed(name, this.said) : this.said, {
+      start: this.span.start + offset,
+      end: this.span.end + offset,
+    });
   }
   /** Where the error is, for an editor to point at, and what it says. */
   get position() {
     return this.span.start;
   }
 }
+
+const broken = (span: Span, rule: RuleName, ...params: string[]) =>
+  new FormulaError(ruled(rule, ...params), span);
 
 export type Expr = Span &
   (
@@ -99,15 +115,15 @@ export function decimalOf(minor: bigint, currency: string): string {
 const SCALE = 1_000_000_000n;
 /** Money times a number, exactly to the minor unit (the number to nine decimals). */
 const scaled = (minor: bigint, factor: number, span: Span) => {
-  if (!Number.isFinite(factor)) throw new FormulaError("The number is too large", span);
+  if (!Number.isFinite(factor)) throw broken(span, "formulaTooLarge");
   return roundDiv(minor * BigInt(Math.round(factor * 1e9)), SCALE);
 };
 
 /** Money divided by a number, exactly to the minor unit: never through `1 / divisor`, which drifts. */
 const divided = (minor: bigint, divisor: number, span: Span) => {
-  if (!Number.isFinite(divisor)) throw new FormulaError("The number is too large", span);
+  if (!Number.isFinite(divisor)) throw broken(span, "formulaTooLarge");
   const scaledDivisor = BigInt(Math.round(divisor * 1e9));
-  if (scaledDivisor === 0n) throw new FormulaError("The number is too small to divide by", span);
+  if (scaledDivisor === 0n) throw broken(span, "formulaDivisor");
   return roundDiv(minor * SCALE, scaledDivisor);
 };
 
@@ -210,10 +226,9 @@ function tokenize(source: string): Token[] {
     else if (named)
       tokens.push({ kind: "id", text: named[1]!.toLowerCase(), ...span(named[0].length) });
     else if (op) tokens.push({ kind: "op", text: op, ...span(op.length) });
-    else if (rest.startsWith('"')) throw new FormulaError("The text is never closed", span(1));
-    else if (rest.startsWith("="))
-      throw new FormulaError("Use == to compare, or name a total with `Name = formula`", span(1));
-    else throw new FormulaError(`Unexpected "${rest[0]}"`, span(1));
+    else if (rest.startsWith('"')) throw broken(span(1), "formulaTextOpen");
+    else if (rest.startsWith("=")) throw broken(span(1), "formulaEquals");
+    else throw broken(span(1), "formulaUnexpected", rest[0]!);
     at = tokens.at(-1)!.end;
   }
   tokens.push({ kind: "eof", text: "", start: source.length, end: source.length });
@@ -288,16 +303,17 @@ class Reader {
   }
   private expect(text: string) {
     if (!this.is(text)) {
-      const found = this.here.kind === "eof" ? "the end" : `"${this.here.text}"`;
-      throw new FormulaError(`Expected "${text}" but found ${found}`, this.here);
+      const { kind, text: found } = this.here;
+      throw kind === "eof"
+        ? broken(this.here, "formulaExpectedAtEnd", text)
+        : broken(this.here, "formulaExpected", text, found);
     }
     return this.take();
   }
 
   formula(): Expr {
     const expr = this.compare();
-    if (this.here.kind !== "eof")
-      throw new FormulaError(`Unexpected "${this.here.text}"`, this.here);
+    if (this.here.kind !== "eof") throw broken(this.here, "formulaUnexpected", this.here.text);
     return expr;
   }
 
@@ -351,10 +367,8 @@ class Reader {
       this.expect(")");
       return inner;
     }
-    if (token.kind !== "id") {
-      const found = token.kind === "eof" ? "the end" : `"${token.text}"`;
-      throw new FormulaError(`Expected a value but found ${found}`, token);
-    }
+    if (token.kind === "eof") throw broken(token, "formulaNoValueAtEnd");
+    if (token.kind !== "id") throw broken(token, "formulaNoValue", token.text);
     if (this.is("(")) return this.call(token);
     const next = this.here;
     if (next.kind === "num" && CURRENCIES.has(token.text))
@@ -377,37 +391,35 @@ class Reader {
       const label = this.here;
       if (label.kind === "id" && this.tokens[this.at + 1]?.text === ":") {
         if (name.text !== "total" || label.text !== "match")
-          throw new FormulaError(`${name.text}() has no "${label.text}:" option`, label);
+          throw broken(label, "formulaOption", name.text, label.text);
         this.take();
         this.take();
         const value = this.take();
-        if (value.kind !== "str" && value.kind !== "id")
-          throw new FormulaError("match: names a property, as text", value);
+        if (value.kind !== "str" && value.kind !== "id") throw broken(value, "formulaMatch");
         match = value.text.toLowerCase();
       } else args.push(this.compare());
     }
     const close = this.expect(")");
     const span = { start: name.start, end: close.end };
-    if (!isFunction(name.text)) throw new FormulaError(`There is no function "${name.text}"`, name);
+    if (!isFunction(name.text)) throw broken(name, "formulaFunction", name.text);
     const [least, most] = FUNCTIONS[name.text];
     if (args.length < least || args.length > most)
-      throw new FormulaError(
-        `${name.text}() takes ${least === most ? least : `${least} to ${most}`} argument${most === 1 ? "" : "s"}, not ${args.length}`,
+      throw broken(
         span,
+        "formulaArguments",
+        name.text,
+        String(least),
+        String(most),
+        String(args.length),
       );
-    if (name.text === "total" && args[0]!.t !== "str")
-      throw new FormulaError("total() starts with the search, written as text", args[0]!);
+    if (name.text === "total" && args[0]!.t !== "str") throw broken(args[0]!, "formulaTotalSearch");
     if (OWN_HISTORY.has(name.text) && args[0]!.t !== "prop")
-      throw new FormulaError(`${name.text}() takes a property's name`, args[0]!);
+      throw broken(args[0]!, "formulaTakesProperty", name.text);
     if (name.text === "history") {
       const [from, property] = args;
-      if (from!.t !== "str")
-        throw new FormulaError("history() starts with the note, written as text", from!);
+      if (from!.t !== "str") throw broken(from!, "formulaHistoryNote");
       if (property!.t !== "str" || propertyName(property!.value) === null)
-        throw new FormulaError(
-          'history() names the property second, as text without ":"',
-          property!,
-        );
+        throw broken(property!, "formulaHistoryProperty");
     }
     return { t: "call", name: name.text, args, ...(match !== undefined && { match }), ...span };
   }
@@ -417,20 +429,19 @@ class Reader {
 type Inside = { row?: boolean; total?: boolean; whole?: boolean; history?: boolean };
 
 /** Why a call named `name` can't be where `inside` says, or null. */
-function misplaced(name: string, inside: Inside): string | null {
+function misplaced(name: string, inside: Inside): Ruled | null {
   if (name === "history") {
-    if (inside.total || inside.history)
-      return "history() can't be inside total() or another history()";
-    return inside.row ? "history() can't be inside an aggregate" : null;
+    if (inside.total || inside.history) return ruled("formulaHistoryNested");
+    return inside.row ? ruled("formulaInAggregate", name) : null;
   }
   if (inside.history && (name === "total" || name === "whole" || OWN_HISTORY.has(name)))
-    return `${name}() can't be inside history()`;
-  if (AGGREGATES.has(name) && inside.row) return `${name}() can't be inside another aggregate`;
+    return ruled("formulaInHistory", name);
+  if (AGGREGATES.has(name) && inside.row) return ruled("formulaAggregates", name);
   if ((name === "total" || name === "whole") && inside.row)
-    return `${name}() can't be inside an aggregate`;
-  if (name === "total" && inside.total) return "total() can't be inside another total()";
+    return ruled("formulaInAggregate", name);
+  if (name === "total" && inside.total) return ruled("formulaTotals");
   if (name === "running_sum" && (inside.row || inside.total || inside.whole || inside.history))
-    return "running_sum() can't be inside an aggregate, whole(), total() or another running_sum()";
+    return ruled("formulaRunningNested");
   return null;
 }
 
@@ -468,7 +479,7 @@ export function parseFormula(source: string): Expr {
   } catch (error) {
     // Thousands of nested parentheses overflow the stack: a formula that doesn't read, not a crash.
     if (error instanceof RangeError)
-      throw new FormulaError("The formula is nested too deeply", { start: 0, end: source.length });
+      throw broken({ start: 0, end: source.length }, "formulaTooDeep");
     throw error;
   }
 }
@@ -488,12 +499,7 @@ export function parseTotal(line: string): Total {
   try {
     return { name, source, offset, expr: parseFormula(source) };
   } catch (error) {
-    if (error instanceof FormulaError)
-      throw new FormulaError(error.message, {
-        start: error.span.start + offset,
-        end: error.span.end + offset,
-      });
-    throw error;
+    throw error instanceof FormulaError ? error.shifted(offset) : error;
   }
 }
 
@@ -570,7 +576,7 @@ export function historyRequestsOf(expr: Expr): HistoryRequest[] {
 export type HistoryEntry = Pick<PropertyChange, "value" | "delta" | "date">;
 
 /** The note a `history()` names, why none is, or null where the reader gets nothing. */
-export type HistoryTarget = { id: string } | { error: string } | null;
+export type HistoryTarget = { id: string } | { error: Ruled } | null;
 
 /** What the server fetched for a formula's history requests. */
 export type HistoryData = {
@@ -667,18 +673,7 @@ export type Context = {
   cache?: WeakMap<Row, Map<string, V>>;
 };
 
-const typeName = (v: V) =>
-  v === null
-    ? "nothing"
-    : v.k === "num"
-      ? "a number"
-      : v.k === "money"
-        ? "money"
-        : v.k === "date"
-          ? "a date"
-          : v.k === "text"
-            ? "text"
-            : "a condition";
+const kindOf = (v: V): ValueKind => v?.k ?? "nothing";
 
 function readProperty(row: Row, name: string): V {
   const text = rawValue(row.tags, name);
@@ -698,10 +693,7 @@ const dayName = (n: number) => new Date(n * 86_400_000).toISOString().slice(0, 1
 function combine(a: Money, b: Money, sign: 1n | -1n, span: Span): Money {
   const same = a.size === b.size && [...a.keys()].every((c) => b.has(c));
   if (!same && a.size && b.size)
-    throw new FormulaError(
-      `Can't add ${[...a.keys()].join("/")} to ${[...b.keys()].join("/")}: currencies never convert`,
-      span,
-    );
+    throw broken(span, "formulaCurrencies", [...a.keys()].join("/"), [...b.keys()].join("/"));
   const out = new Map(a);
   for (const [currency, minor] of b) out.set(currency, (out.get(currency) ?? 0n) + sign * minor);
   return out;
@@ -714,8 +706,7 @@ function arithmetic(op: BinOp, a: V, b: V, span: Span): V {
   if ((op === "+" || op === "-") && a.k === "num" && a.n === 0 && b.k === "money")
     return op === "+" ? b : money([...b.m].map(([c, m]) => [c, -m]));
   if ((op === "+" || op === "-") && b.k === "num" && b.n === 0 && a.k === "money") return a;
-  const bad = () =>
-    new FormulaError(`Can't use ${op} with ${typeName(a)} and ${typeName(b)}`, span);
+  const bad = () => broken(span, "formulaOperands", op, kindOf(a), kindOf(b));
   if (a.k === "num" && b.k === "num") {
     if (op === "+") return { k: "num", n: a.n + b.n };
     if (op === "-") return { k: "num", n: a.n - b.n };
@@ -729,10 +720,7 @@ function arithmetic(op: BinOp, a: V, b: V, span: Span): V {
       const [[ca, ma] = [], ...extraA] = a.m;
       const [[cb, mb] = [], ...extraB] = b.m;
       if (!ca || !cb || extraA.length || extraB.length || ca !== cb)
-        throw new FormulaError(
-          "Dividing money needs one and the same currency on both sides",
-          span,
-        );
+        throw broken(span, "formulaDivideMoney");
       return mb === 0n ? null : { k: "num", n: Number(ma) / Number(mb) };
     }
     throw bad();
@@ -769,7 +757,7 @@ function comparison(op: BinOp, a: V, b: V, span: Span): V {
   else if (a.k === "text" && b.k === "text") sign = a.s < b.s ? -1 : a.s > b.s ? 1 : 0;
   else if (a.k === "money" && b.k === "money") {
     if ([...a.m.keys()].join() !== [...b.m.keys()].join() || a.m.size !== 1)
-      throw new FormulaError("Money is compared only within one currency", span);
+      throw broken(span, "formulaCompareMoney");
     const [x] = a.m.values();
     const [y] = b.m.values();
     sign = x! < y! ? -1 : x! > y! ? 1 : 0;
@@ -778,7 +766,7 @@ function comparison(op: BinOp, a: V, b: V, span: Span): V {
   else if (a.k === "bool" && b.k === "bool" && (op === "==" || op === "!="))
     sign = a.b === b.b ? 0 : 1;
   else if (op === "==" || op === "!=") sign = a.k === b.k ? 0 : 1;
-  else throw new FormulaError(`Can't compare ${typeName(a)} with ${typeName(b)}`, span);
+  else throw broken(span, "formulaCompare", kindOf(a), kindOf(b));
   const result =
     op === "<"
       ? sign < 0
@@ -797,7 +785,7 @@ function comparison(op: BinOp, a: V, b: V, span: Span): V {
 const truthy = (v: V) => v !== null && (v.k === "bool" ? v.b : true);
 
 function numberArg(v: V, span: Span): number {
-  if (v?.k !== "num") throw new FormulaError("This needs a number", span);
+  if (v?.k !== "num") throw broken(span, "formulaNumber");
   return v.n;
 }
 
@@ -814,9 +802,8 @@ function aggregate(name: string, values: V[], span: Span): V {
     return present.length ? present.reduce(pick) : null;
   }
   const kinds = new Set(present.map((v) => v.k));
-  if (kinds.size > 1)
-    throw new FormulaError(`${name}() can't mix ${[...kinds].join(" and ")}`, span);
-  if (kinds.has("date")) throw new FormulaError(`${name}() doesn't add dates`, span);
+  if (kinds.size > 1) throw broken(span, "formulaMixed", name, ...kinds);
+  if (kinds.has("date")) throw broken(span, "formulaDates", name);
   if (kinds.has("money")) {
     const total = new Map<string, bigint>();
     const counts = new Map<string, bigint>();
@@ -846,7 +833,7 @@ function roundTo(value: V, digits: number, span: Span): V {
         return [c, roundDiv(minor, step) * step];
       }),
     );
-  throw new FormulaError("round() takes a number or money", span);
+  throw broken(span, "formulaNumberOrMoney", "round");
 }
 
 // ---------------------------------------------------------------- inputs and per-note formulas
@@ -911,20 +898,12 @@ export function parseInput(line: string): InputDef {
   }
   const [name = "", label = "", type = ""] = parts;
   const span = { start: 0, end: line.length };
-  if (parts.length < 3) throw new FormulaError("An input is `name | label | type | value`", span);
-  if (!NAME.test(name.toLowerCase()))
-    throw new FormulaError(
-      "An input's name is letters, digits and _, not starting with a digit",
-      span,
-    );
+  if (parts.length < 3) throw broken(span, "inputLine");
+  if (!NAME.test(name.toLowerCase())) throw broken(span, "inputName");
   if (!(INPUT_TYPES as readonly string[]).includes(type))
-    throw new FormulaError(`An input's type is ${INPUT_TYPES.join(", ")}`, span);
+    throw broken(span, "inputType", ...INPUT_TYPES);
   const value = rest.trim();
-  if (!isInputValue(type as InputType, value))
-    throw new FormulaError(
-      `"${value}" is not ${type === "money" ? "money (usd 10)" : `a ${type}`}`,
-      span,
-    );
+  if (!isInputValue(type as InputType, value)) throw broken(span, "inputValue", value, type);
   return { name: name.toLowerCase(), label: label || name, type: type as InputType, value };
 }
 
@@ -958,11 +937,7 @@ function checkNoteFormula(expr: Expr, inTotal = false): void {
   if (expr.t === "bin") [expr.left, expr.right].forEach((e) => checkNoteFormula(e, inTotal));
   else if (expr.t === "neg") checkNoteFormula(expr.arg, inTotal);
   else if (expr.t === "call") {
-    if (aggregating.has(expr.name) && !inTotal)
-      throw new FormulaError(
-        `${expr.name}() reads many notes: a formula for each note can use it only inside total()`,
-        expr,
-      );
+    if (aggregating.has(expr.name) && !inTotal) throw broken(expr, "formulaManyNotes", expr.name);
     // Like total(), history() has rows of its own to aggregate.
     const own = expr.name === "total" || expr.name === "history";
     for (const arg of valueArgs(expr)) checkNoteFormula(arg, inTotal || own);
@@ -996,20 +971,13 @@ export function compileNoteFormulas(
   lines.forEach((text, line) => {
     const total = parseTotal(text);
     if (!NAME.test(total.name.toLowerCase()) || total.offset === 0)
-      throw new FormulaError("Name a formula with one word: `days_left = days(today(), due)`", {
-        start: 0,
-        end: text.length,
-      });
+      throw broken({ start: 0, end: text.length }, "formulaName");
     formulas.push({ ...total, name: total.name.toLowerCase(), line });
     checkNoteFormula(total.expr);
   });
   const seen = new Set<string>(inputNames);
   for (const f of formulas) {
-    if (seen.has(f.name))
-      throw new FormulaError(`"${f.name}" is already the name of an input or a formula`, {
-        start: 0,
-        end: f.offset,
-      });
+    if (seen.has(f.name)) throw broken({ start: 0, end: f.offset }, "formulaNameTaken", f.name);
     seen.add(f.name);
   }
   const byName = new Map(formulas.map((f) => [f.name, f]));
@@ -1020,9 +988,10 @@ export function compileNoteFormulas(
       const target = byName.get(ref.name);
       if (!target) continue;
       if (state.get(target.name) === "open")
-        throw new FormulaError(
-          `Formulas read each other in a loop: ${[...path.slice(path.indexOf(target.name)), target.name].join(" → ")}`,
+        throw broken(
           { start: ref.span.start + f.offset, end: ref.span.end + f.offset },
+          "formulaLoop",
+          [...path.slice(path.indexOf(target.name)), target.name].join(" → "),
         );
       if (!state.has(target.name)) walk(target, [...path, target.name]);
     }
@@ -1049,7 +1018,7 @@ function noteValue(name: string, expr: Expr, ctx: Context, row: Row): V {
 /** What a formula for each note comes to for `row`; throws a FormulaError. */
 export function evaluateNote(name: string, context: Context, row: Row): FormulaResult {
   const expr = context.formulas?.get(name);
-  if (!expr) throw new FormulaError(`There is no formula "${name}"`, { start: 0, end: 0 });
+  if (!expr) throw broken({ start: 0, end: 0 }, "formulaUnknown", name);
   const ctx = {
     ...context,
     cache: context.cache ?? new WeakMap(),
@@ -1060,8 +1029,6 @@ export function evaluateNote(name: string, context: Context, row: Row): FormulaR
 
 type Scope = { ctx: Context; rows: readonly Row[]; row?: Row };
 
-export const NEEDS_SORT = "running_sum needs a sort. Sort this view by a property, such as date.";
-
 /** A sum built a value at a time, each currency on its own, so a start may name just one. */
 class Running {
   private number = 0;
@@ -1069,12 +1036,11 @@ class Running {
   constructor(private readonly span: Span) {}
 
   add(value: V) {
-    if (value?.k === "date") throw new FormulaError("running_sum() doesn't add dates", this.span);
+    if (value?.k === "date") throw broken(this.span, "formulaDates", "running_sum");
     if (value?.k === "num") this.number += value.n;
     if (value?.k === "money")
       for (const [c, m] of value.m) this.money.set(c, (this.money.get(c) ?? 0n) + m);
-    if (this.money.size && tidy(this.number) !== 0)
-      throw new FormulaError("running_sum() can't mix numbers and money", this.span);
+    if (this.money.size && tidy(this.number) !== 0) throw broken(this.span, "formulaRunningMixed");
   }
 
   /** The sum so far; after `value`, only the currencies that value is in. */
@@ -1098,7 +1064,7 @@ function runningByNote(expr: Expr & { t: "call" }, ctx: Context): Map<unknown, V
   let known = cache.get(expr);
   if (known instanceof FormulaError) throw known;
   if (known) return known;
-  if (!ctx.ordered) throw new FormulaError(NEEDS_SORT, expr);
+  if (!ctx.ordered) throw broken(expr, "formulaNeedsSort");
   known = new Map();
   try {
     const sum = runningStart(expr, ctx);
@@ -1123,11 +1089,7 @@ function runningSum(expr: Expr & { t: "call" }, scope: Scope): V {
   const { ctx, row } = scope;
   if (row) return runningByNote(expr, ctx).get(row.id) ?? null;
   const { grouping, group } = ctx;
-  if (grouping?.by === "prefix")
-    throw new FormulaError(
-      "running_sum needs time order: group by a month (month:<property>), not a prefix",
-      expr,
-    );
+  if (grouping?.by === "prefix") throw broken(expr, "formulaRunningGroup");
   if (group && group.key === null) return null;
   let rows = scope.rows;
   if (grouping?.by === "month")
@@ -1176,16 +1138,12 @@ function evaluate(expr: Expr, scope: Scope): V {
       } catch (error) {
         // The fault is in that formula's line: in this one, point at where it is read.
         if (error instanceof FormulaError)
-          throw new FormulaError(`${expr.name}: ${error.message}`, expr);
+          throw new FormulaError(prefixed(expr.name, error.said), expr);
         throw error;
       }
     const input = scope.ctx.inputs?.[expr.name];
     if (input) return inputValue(input);
-    if (!scope.row)
-      throw new FormulaError(
-        `"${expr.name}" is read note by note: use it inside sum(), avg(), min(), max() or count()`,
-        expr,
-      );
+    if (!scope.row) throw broken(expr, "formulaPerNote", expr.name);
     return readProperty(scope.row, expr.name);
   }
   if (expr.t === "neg") {
@@ -1193,7 +1151,7 @@ function evaluate(expr: Expr, scope: Scope): V {
     if (v === null) return null;
     if (v.k === "num") return { k: "num", n: -v.n };
     if (v.k === "money") return money([...v.m].map(([c, m]) => [c, -m]));
-    throw new FormulaError(`Can't negate ${typeName(v)}`, expr);
+    throw broken(expr, "formulaNegate", kindOf(v));
   }
   if (expr.t === "bin") {
     const a = evaluate(expr.left, scope);
@@ -1209,11 +1167,7 @@ function evaluate(expr: Expr, scope: Scope): V {
 function ownHistory(expr: Expr & { t: "call" }, scope: Scope) {
   const { name } = expr.args[0] as Expr & { t: "prop" };
   const { row, ctx } = scope;
-  if (!row)
-    throw new FormulaError(
-      `${expr.name}() is read note by note: use it inside sum(), avg(), min(), max() or count()`,
-      expr,
-    );
+  if (!row) throw broken(expr, "formulaPerNoteCall", expr.name);
   const changes = ctx.history?.changes.get(historyKey(row.id ?? "", name)) ?? [];
   return { changes, values: changes.flatMap((c) => (c.value === null ? [] : [c.value])) };
 }
@@ -1229,14 +1183,11 @@ function dayAsked(value: V, ctx: Context, span: Span): string | null {
     if (isDateText(value.s)) return value.s;
     const offset = relativeDays(value.s);
     if (offset !== null) {
-      if (!ctx.today) throw new FormulaError("history_at() needs to know the day", span);
+      if (!ctx.today) throw broken(span, "formulaNeedsDay", "history_at");
       return addDays(ctx.today, offset);
     }
   }
-  throw new FormulaError(
-    'history_at() takes a date, "2026-12-31" or days from today "-365d"',
-    span,
-  );
+  throw broken(span, "formulaHistoryDay");
 }
 
 /** `history("note", "prop", expr)`: `expr` over the note's entries, each a row of its own. */
@@ -1288,7 +1239,7 @@ function call(expr: Expr & { t: "call" }, scope: Scope): V {
       if (v === null) return null;
       if (v.k === "num") return { k: "num", n: Math.abs(v.n) };
       if (v.k === "money") return money([...v.m].map(([c, m]) => [c, m < 0n ? -m : m]));
-      throw new FormulaError("abs() takes a number or money", expr);
+      throw broken(expr, "formulaNumberOrMoney", "abs");
     }
     case "round":
       return roundTo(here(), numberArg(evaluate(second!, scope), second!), expr);
@@ -1300,11 +1251,7 @@ function call(expr: Expr & { t: "call" }, scope: Scope): V {
       if (part?.k === "num" && part.n === 0 && whole?.k === "money") return { k: "num", n: 0 };
       const ratio = arithmetic("/", part, whole, expr);
       // Money by a plain number is money, not a share: say so rather than answer nothing useful.
-      if (ratio?.k === "money")
-        throw new FormulaError(
-          "percent() takes two numbers or two amounts of one currency: write the second with its currency (brl 5000)",
-          expr,
-        );
+      if (ratio?.k === "money") throw broken(expr, "formulaPercent");
       return ratio?.k === "num" ? { k: "num", n: ratio.n * 100 } : ratio;
     }
     case "if":
@@ -1312,7 +1259,7 @@ function call(expr: Expr & { t: "call" }, scope: Scope): V {
     case "currency": {
       const v = here();
       if (v === null) return null;
-      if (v.k !== "money") throw new FormulaError("currency() takes money", expr);
+      if (v.k !== "money") throw broken(expr, "formulaCurrencyOf");
       const [only] = v.m.keys();
       return v.m.size === 1 && only ? { k: "text", s: only } : null;
     }
@@ -1322,34 +1269,31 @@ function call(expr: Expr & { t: "call" }, scope: Scope): V {
       if (v.k === "num") return v;
       if (v.k === "money") {
         const [[c, minor] = []] = v.m;
-        if (v.m.size !== 1 || !c)
-          throw new FormulaError("number() takes money of one currency", expr);
+        if (v.m.size !== 1 || !c) throw broken(expr, "formulaOneCurrency");
         return { k: "num", n: Number(decimalOf(minor!, c)) };
       }
-      throw new FormulaError("number() takes a number or money", expr);
+      throw broken(expr, "formulaNumberOrMoney", "number");
     }
     case "money": {
       const code = here();
       const amount = evaluate(second!, scope);
       if (code === null || amount === null) return null;
       if (code.k !== "text" || !CURRENCIES.has(code.s.toLowerCase()))
-        throw new FormulaError("money() starts with a currency code, as text", first!);
+        throw broken(first!, "formulaMoneyCode");
       const currency = code.s.toLowerCase();
-      if (amount.k !== "num")
-        throw new FormulaError("money() takes a number for the amount", second!);
+      if (amount.k !== "num") throw broken(second!, "formulaMoneyAmount");
       return money([[currency, scaled(10n ** BigInt(exponentOf(currency)), amount.n, expr)]]);
     }
     case "date": {
       const v = here();
       if (v === null) return null;
       if (v.k === "date") return v;
-      if (v.k !== "text" || !isDateText(v.s))
-        throw new FormulaError('date() takes a day as text: date("2026-12-31")', expr);
+      if (v.k !== "text" || !isDateText(v.s)) throw broken(expr, "formulaDate");
       return { k: "date", d: v.s };
     }
     case "today": {
       const day = scope.ctx.today;
-      if (!day) throw new FormulaError("today() needs to know the day", expr);
+      if (!day) throw broken(expr, "formulaNeedsDay", "today");
       return { k: "date", d: day };
     }
     case "days":
@@ -1357,8 +1301,7 @@ function call(expr: Expr & { t: "call" }, scope: Scope): V {
       const a = here();
       const b = evaluate(second!, scope);
       if (a === null || b === null) return null;
-      if (a.k !== "date" || b.k !== "date")
-        throw new FormulaError(`${expr.name}() takes two dates`, expr);
+      if (a.k !== "date" || b.k !== "date") throw broken(expr, "formulaTwoDates", expr.name);
       if (expr.name === "days") return { k: "num", n: dayNumber(b.d) - dayNumber(a.d) };
       const [from, to, sign] = a.d <= b.d ? [a.d, b.d, 1] : [b.d, a.d, -1];
       const whole =
@@ -1395,8 +1338,7 @@ function call(expr: Expr & { t: "call" }, scope: Scope): V {
       const a = here();
       const b = evaluate(second!, scope);
       if (a === null || b === null) return { k: "bool", b: false };
-      if (a.k !== "text" || b.k !== "text")
-        throw new FormulaError(`${expr.name}() takes two texts`, expr);
+      if (a.k !== "text" || b.k !== "text") throw broken(expr, "formulaTwoTexts", expr.name);
       const [x, y] = [a.s.toLowerCase(), b.s.toLowerCase()];
       return { k: "bool", b: expr.name === "same" ? x === y : x.includes(y) };
     }
@@ -1404,13 +1346,11 @@ function call(expr: Expr & { t: "call" }, scope: Scope): V {
       const date = here();
       const cycle = evaluate(second!, scope);
       if (date === null || cycle === null) return null;
-      if (date.k !== "date" || cycle.k !== "text")
-        throw new FormulaError("next() takes a date and a cycle as text (`monthly`, `2w`)", expr);
+      if (date.k !== "date" || cycle.k !== "text") throw broken(expr, "formulaNext");
       const parsed = parseCycle(cycle.s);
-      if (!parsed)
-        throw new FormulaError(`"${cycle.s}" is not a cycle (daily, weekly, 3m…)`, second!);
+      if (!parsed) throw broken(second!, "formulaCycle", cycle.s);
       const day = scope.ctx.today;
-      if (!day) throw new FormulaError("next() needs to know the day", expr);
+      if (!day) throw broken(expr, "formulaNeedsDay", "next");
       const found = nextOnOrAfter(date.d, parsed, day);
       return found ? { k: "date", d: found } : null;
     }
@@ -1440,8 +1380,7 @@ function call(expr: Expr & { t: "call" }, scope: Scope): V {
     case "total": {
       const { searches, group } = scope.ctx;
       // Its order is the view's own search's: another search's notes have no place in it.
-      if (usesRunningSum(second!, scope.ctx.formulas))
-        throw new FormulaError("total() can't read a formula that uses running_sum()", second!);
+      if (usesRunningSum(second!, scope.ctx.formulas)) throw broken(second!, "formulaTotalRunning");
       let rows = searches?.get((first as Expr & { t: "str" }).value) ?? [];
       if (expr.match !== undefined && scope.row) {
         // Per note (a formula's value): the other search's notes whose property equals this one's.
@@ -1462,7 +1401,7 @@ function call(expr: Expr & { t: "call" }, scope: Scope): V {
       return evaluate(second!, { ctx: { ...scope.ctx, rows, all: rows }, rows });
     }
   }
-  throw new FormulaError(`There is no function "${expr.name}"`, expr);
+  throw broken(expr, "formulaFunction", expr.name);
 }
 
 /** What a formula comes to over `context`'s notes; throws a FormulaError. */

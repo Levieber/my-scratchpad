@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { parseComponentBlock } from "@/shared/components";
 import { defaultAnswers, formEntry, formTemplate, type PadFormData } from "@/shared/forms";
+import { ruled } from "@/shared/rules";
 
 const form: PadFormData = {
   into: "this",
@@ -70,11 +71,11 @@ describe("formEntry", () => {
     expect(result).toEqual({
       ok: false,
       errors: [
-        { field: "extra", message: "The form has no such field" },
-        { field: "description", message: "Required" },
-        { field: "amount", message: "Write the currency too, like brl-42.50" },
-        { field: "category", message: "Choose one of food, rent" },
-        { field: "when", message: "Enter a date as YYYY-MM-DD" },
+        { field: "extra", ...ruled("formUnknownField") },
+        { field: "description", ...ruled("formRequired") },
+        { field: "amount", ...ruled("formCurrency") },
+        { field: "category", ...ruled("formChoice", "food", "rent") },
+        { field: "when", ...ruled("formDate") },
       ],
     });
   });

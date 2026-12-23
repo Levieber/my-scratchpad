@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { PadFormData } from "@/shared/components";
 import { defaultAnswers, type FormField as Question, type FormIssue } from "@/shared/forms";
 import { currencyCodes } from "@/shared/properties";
+import { wordRule } from "@/shared/rules";
 import { CARD_SURFACE } from "@/web/components/notes/card-surface";
 import { Button } from "@/web/components/shell/button";
 import { DateField } from "@/web/components/shell/date-field";
@@ -13,7 +14,7 @@ import { Input, Textarea } from "@/web/components/shell/text-input";
 import { openNote } from "@/web/hooks/editor.hook";
 import { formToday, submitForm } from "@/web/hooks/form.hook";
 import { lastCurrency, rememberCurrency } from "@/web/lib/editor-prefs";
-import { t } from "@/web/lib/lang";
+import { dictionary, t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
 const answerOf = (code: string, typed: string) => (typed.trim() ? `${code}-${typed.trim()}` : "");
@@ -132,7 +133,10 @@ export function FormCard({
   const [issues, setIssues] = useState<FormIssue[]>([]);
   const [added, setAdded] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  const issueOf = (name: string) => issues.find((i) => i.field === name)?.message;
+  const issueOf = (name: string) => {
+    const issue = issues.find((i) => i.field === name);
+    return issue && wordRule(dictionary.rules, issue);
+  };
 
   const submit = async () => {
     setFailed(null);

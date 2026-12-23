@@ -26,14 +26,12 @@ import { accumulation, computingSearches, idsOf, readComputing, runningFormula }
 import { historyLoader } from "./history-lookups";
 import { type HttpError, readListQuery, readTimeZone, refuse, refuseFormula } from "./http";
 
-const invalid = (error: FormulaError, offset: number, name?: string) =>
-  refuseFormula(name ? `${name}: ${error.message}` : error.message, error.span.start + offset);
-
 const readTotals = (lines: readonly string[]): Effect.Effect<Total[], HttpError> =>
   Effect.forEach(lines, (line) =>
     Effect.try({
       try: () => parseTotal(line),
-      catch: (error) => (error instanceof FormulaError ? invalid(error, 0) : refuseFormula()),
+      catch: (error) =>
+        error instanceof FormulaError ? refuseFormula(error) : refuse("invalidFormula", 400),
     }),
   );
 
@@ -116,7 +114,7 @@ export const totalsFor = (store: UserStoreShape, params: URLSearchParams, onlySh
           }),
           catch: (error) =>
             error instanceof FormulaError
-              ? invalid(error, total.offset, total.name)
+              ? refuseFormula(error.shifted(total.offset, total.name))
               : refuse("internal", 500),
         }),
       );

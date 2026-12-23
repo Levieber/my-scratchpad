@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { ERROR_CODES, ERROR_MESSAGES } from "@/shared/errors";
 import { DICTIONARIES, en, ptBR, wordError, wordImportFailure } from "@/shared/i18n";
 import { MAX_PINS } from "@/shared/pins";
-import { ruled, type RuleName, RULES, sayRule } from "@/shared/rules";
+import { ruled, type RuleName, RULES, sayRule, prefixed } from "@/shared/rules";
 
 /** Each text's path and what it is. */
 const shape = (value: unknown, path = ""): string[] =>
@@ -108,10 +108,22 @@ describe("an error worded from its code", () => {
     expect(wordError(ptBR, e)).toBe(ptBR.errors.noteNotFound);
   });
 
-  test("is followed by the server's English when that says more", () => {
-    expect(wordError(ptBR, { code: "invalidParam", message: "limit must be a number" })).toBe(
-      `${ptBR.errors.invalidParam}: limit must be a number`,
+  test("never has the server's English in it, whatever the code or the rule", () => {
+    const message = "English that says more";
+    for (const code of ERROR_CODES)
+      expect(wordError(ptBR, { code, message })).toBe(
+        (ptBR.errors as Record<string, string>)[code]!,
+      );
+    for (const rule of Object.keys(RULES))
+      expect(wordError(ptBR, { code: "invalidParam", message, rule })).not.toContain(message);
+  });
+
+  test("starts with the names that lead to the fault", () => {
+    const said = prefixed("most", prefixed("fees", ruled("formulaNumber")));
+    expect(wordError(ptBR, { code: "invalidFormula", ...said })).toBe(
+      "most: fees: Aqui é preciso um número",
     );
+    expect(said.message).toBe("most: fees: This needs a number");
   });
 
   test("is the server's message in English, and for a code this build doesn't know", () => {
@@ -165,11 +177,9 @@ describe("an import's failures", () => {
     );
   });
 
-  test("of a rule this build doesn't know are worded from the code, its message after", () => {
+  test("of a rule this build doesn't know are worded from the code", () => {
     const failure = { ...full, rule: "new" as "noteEmpty", message: "Something new" };
-    expect(wordImportFailure(ptBR, failure)).toBe(
-      `fixação abc: ${ptBR.errors.pinLimit}: Something new`,
-    );
+    expect(wordImportFailure(ptBR, failure)).toBe(`fixação abc: ${ptBR.errors.pinLimit}`);
   });
 
   test("of a part this build doesn't know stay as they came", () => {
