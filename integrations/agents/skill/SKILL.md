@@ -1,38 +1,50 @@
 ---
 name: scratchpad
-description: The user's personal scratchpad (notes shared between the user and AI agents). Use when the user says "remember", "note this", "jot down", "save to my scratchpad/pad/notes", asks what they wrote about something, refers to a note, TODO or idea they saved earlier, or when a long task deserves a progress log. Also use to look up context before asking the user to repeat themselves.
+description: The user's personal scratchpad (notes shared between the user and AI agents). Use when the user says "remember", "note this", "jot down", "save to my scratchpad/pad/notes", asks what they wrote about something, refers to a note, TODO or idea they saved earlier, or when a plan or a long task deserves a note the user can follow. Also use to look up context before asking the user to repeat themselves.
 ---
 
 # Scratchpad
 
-An API-first scratchpad the user reads and writes from a PWA and the `pad` CLI; you use the same API.
+Markdown notes with tags that the user reads and writes from a web app and the `pad` CLI. You use the same notes.
 
-## How to access it (in order of preference)
+## Reaching it
 
-1. **MCP tools** `scratchpad_search`, `scratchpad_count` (how many notes a search finds, every page: `pad ls --count`), `scratchpad_submit_form` (fills in a note's `pad-form` block: `{ note, answers }` makes one new note under the form's page, number, money, date, choice and email answers as property tags and text answers in the body; a wrong answer is `{ ok: false, errors: [{ field, message }] }`; `pad form <id> --field name=value`), `scratchpad_totals` (formulas over every match, per currency and per group: `pad totals`; reference: the `formulas` page of `scratchpad_docs`), `scratchpad_get`, `scratchpad_links` (backlinks and outgoing `[[links]]`), `scratchpad_create`, `scratchpad_append`, `scratchpad_update`, `scratchpad_replace`, `scratchpad_history`, `scratchpad_revision` (read one past revision whole), `scratchpad_property_history` (how a property such as a price changed over a note's revisions: `pad history <id> --property rent`), `scratchpad_restore_revision` (restore an earlier revision, only when asked), `scratchpad_diff`, `scratchpad_activity` (read-only log of all writes, in sessions), `scratchpad_tags`, `scratchpad_spaces` (notes tagged `kind:space` with descendant counts and latest activity; `pad spaces`), `scratchpad_templates` (notes tagged `kind:template`; `pad templates`: make a note from one with `scratchpad_create`'s `template`, or `pad add --template <id or title>`, which fills `{{date}}`, `{{time}}`, `{{datetime}}` and `{{title}}`), `scratchpad_recurring` (the recurring notes: templates tagged `every:<cycle>` and `next:<date>`, from which the server makes a note when due; write those tags with `scratchpad_create`/`scratchpad_update`, `pad recurring [run|now|skip]` does the rest), `scratchpad_pins`, `scratchpad_pin`/`scratchpad_unpin` (only when asked), `scratchpad_delete` (to Recently deleted for 30 days: `scratchpad_trash` lists it, `scratchpad_restore` brings it back); `scratchpad_views` lists the user's saved searches (pass a view's `query` to `scratchpad_search`) and `scratchpad_save_view` saves one (a name in use is refused, never overwritten), `scratchpad_update_view` renames one or changes its query, layout (null: each device's choice) or `options` (a merge patch: a board's `groupBy` columns and `hideNone`, a view's `sort` (`{ by: "due", desc: true }`, in any layout); a `groupBy` naming its `by` replaces the old one), `scratchpad_duplicate_view` copies one, `scratchpad_delete_view` and `scratchpad_restore_view` by name, all only when the user asks. `scratchpad_shares` lists the notes shared by public link; `scratchpad_share_preview` checks a note's link and what `embeds`/`links` would expose without sharing anything; `scratchpad_share` makes a read-only link anyone can open without the token (`embeds`/`links` also share the notes its views show or it links to), `scratchpad_renew_share` gives its link a new secret and ends the old one, and `scratchpad_unshare` revokes one: all only when the user asks, since a shared note is public to whoever holds its link.
-2. **CLI** via Bash when MCP is unavailable: `pad ls [query] --json`, `pad show <id> [--rev <n>] --json`, `pad links <id> [--json]`, `pad history <id> --property <name> [--since this-year] [--date effective]`, `pad revert <id> <rev> [--if-match <updated_at>]`, `pad add "text" --tag x`, `echo "text" | pad append <id>`, `pad replace <id> [--all] [--if-match <updated_at>] -- "old text" "new text"` (flags before `--`), `pad set <id> --add-tag x --remove-tag y` (from its current tags, refused if it changed meanwhile), `pad set <id> --file body.md` (or `--body "…"`, or `--file -` for stdin, which `pad set` reads only then: a whole new body, with any metadata flags, in one revision; `--if-match <updated_at>` guards it), `pad show --body <id>` (the raw markdown), `pad share <id> --preview` (preview without sharing). `pad` uses your own sign-in, and writes as you, when `PAD_AGENT` is set in your shell (`pad agent add` sets it where it can) or you pass `--agent <you>`; if `pad status` says `as human`, pass it.
-3. **HTTP** as a last resort: see `pad status` for the base URL, `GET <url>/llms.txt` for the API summary.
+1. **The `scratchpad_*` MCP tools**, when you have them. Each says what it does and takes.
+2. **The `pad` CLI** otherwise: `pad --help`, then `pad <command> --help`. Add `--json` to read an answer as data. When `pad status` says `as human`, pass `--agent <you>`, so your writes are yours.
+3. **HTTP** last: `pad status` shows the address, and `<address>/llms.txt` is an index of the API.
 
-Your writes are recorded under the author your sign-in was approved with (`claude`, `codex`), with the client they came through (`mcp`, `pad`) and the program you are (`claude-code`). Say which model you are too when you know its id: `model` on the MCP tools that change something (`claude-opus-5-5`), `pad --model <id>` in a shell; leave it out rather than guess. `author:agent` finds every agent's notes, `author:<name>` one agent's, and `client:mcp`, `caller:claude-code` or `model:<id>` what came from there.
+If the server doesn't answer, tell the user and suggest `pad status`.
 
-## Conventions
+## Looking things up
 
-- **Search before creating.** If a relevant note exists, `append` or `update` it instead of making a duplicate.
-- **Titles:** short and specific. The first line of the body becomes the title if you omit one.
-- **Tags:** lowercase, kebab-case. Use the project/repo name as a tag for project notes (e.g. `my-scratchpad`), plus a type when useful: `todo`, `idea`, `decision`, `log`, `snippet`.
-- **Search** takes operators: `#checklist #launch`, `author:human` / `author:agent` (who created it), `client:pwa` / `caller:claude-code` / `model:<id>` (where from), `-` before one to leave it out; `scratchpad_search` also takes `author`, `client`, `caller` and `model`.
-- **Properties:** a prefixed tag holds a value: `due:2026-12-20`, `pages:320`, `amount:brl-42.50` (money: ISO 4217 code, then the amount with a decimal point, never a comma). Search compares them: `#amount<0`, `#pages>=300`, `#due<2026-12-20`, `#amount<brl-100` (a plain number fits any currency, money only its own), `#due<today` (overdue), `#due<=7d` (within a week), `#date:this-week` / `this-month` / `last-month` / `this-year`, `#abs(amount)>=100` / `#abs(amount)=20` (magnitude, sign aside). `sort` (`pad ls --sort=-due`) orders by one, notes without it last; `sort=-abs(amount)` orders by magnitude; `title`, `tags`, `author`, `progress` and `updated` are the table's columns, reserved names; `pad ls @view` follows the view's own order (`pad views set <view> --sort=-due`). Pass `tz` (an IANA name) to `scratchpad_search` when you know the user's, or relative dates are read in UTC (`pad` reads the device's; `--tz` names another). In a shell quote comparisons (`pad ls '#due<today'`).
-- **Links:** write `[[Note title]]` (or `[[id]]`) in a body to link another note; the user follows it in the PWA, and `scratchpad_links` / `pad links <id>` show which notes link to one (backlinks) and which notes it links to. Check `scratchpad_links` before deleting a note; when renaming a note, pass `update_links: true` to `scratchpad_update` (or `--update-links` to `pad set` / `pad edit`) to update links to the old title.
-- **Components:** before writing a component's block (`pad-view`, `pad-total`, `pad-form`…), read its rules, fields and examples: `scratchpad_components` with its `name` (`pad components <name>`, `GET /api/components/<name>`). Without a name it says what each is for.
-- **Embedded views:** a fenced block ` ```pad-view ` with `query: #todo` (or `view: <saved view's name>`), and optionally `layout:` (list, grid, table, board, pages) and `limit: 10`, shows that search's notes live inside a note in the PWA, in the app's own layout; a board takes `group: status:` (a tag prefix, `tags` or `checklist`) and `columns: todo, doing, later, done` (a `status:` board without `columns` gets those); `none: hide` leaves out its column for notes in none, and `sort: title desc` orders a table (`pad-view v2` TOML components take a property too: `sort = "abs(amount) desc"`). Elsewhere it reads as code. Useful for a dashboard page the user asks for.
-- **Pages:** notes nest. A note's `parent_id` is the page it is under (`subpages` counts what is under it). When the user keeps a page for a project or topic, file related notes under it (`parent_id` on `scratchpad_create`, `pad add … --parent <id>`) rather than leaving them loose; `scratchpad_search` with `parent` lists a page's notes (`pad ls --parent <id>`), and with `pages: true` only the pages, notes with notes under them (`pad ls --pages`).
-- **Changing part of a note:** to change a few lines of a long note (tick a checklist item, fix a line of a log), use `scratchpad_replace` with the exact old text, made unique with a line around it, rather than sending the whole body to `scratchpad_update`: all its edits apply or none do, and the error names the one that failed. Pass `if_match` (the `updated_at` you read) to either, so a change the user made meanwhile is refused (412) rather than overwritten: read the note again and redo the edit.
-- **Logs:** for multi-step work, create one note tagged `log` and `append` timestamped lines (`2026-09-23 14:02 — migrated schema`) rather than creating many notes.
-- **History:** every change is kept. Before reworking a note you touched earlier, `scratchpad_diff` with `since` = the `updated_at` you last saw shows what the user changed meanwhile (`pad diff <id> --since …`); `scratchpad_history` lists who changed it when.
-- **Your sign-in is narrow on purpose** (reading and non-destructive writing). A `403 forbidden` naming a scope (deleting a note, sharing, purging, exporting) isn't a fault to work around: tell the user, who can run it with their own `pad` or widen you with `pad agent add <you> --scope <scope>`. Never look for, copy or write down a token.
-- **Never delete** unless the user explicitly asks. Never store secrets (API keys, passwords, tokens) in notes.
-- Mention the note id/title when you save something so the user can find it.
+The app documents itself. Read the page you need, not all of them:
 
-## If the server is unreachable
+- `scratchpad_docs` with `query` finds pages and with `page` reads one (`pad docs search <words>`, `pad docs show <page>`).
+- Useful pages: `search` for the operators, `properties` for dates and money in tags, `formulas` for totals, `templates` for recurring notes, and `working-with-agents` for keeping a plan and a log.
+- Before writing a component's block, read its rules, fields and examples: `scratchpad_components` with its `name`, or `pad components <name>`.
 
-Tell the user and suggest `pad status`; a local server is started by whoever runs it (`pad serve`, or a service of theirs), and a deployed instance is selected with `pad login <url>`.
+## Finding and saving
+
+- **Search first.** When a note on the subject exists, add to it instead of making a second one.
+- **Title** short and specific. **Tags** in lower case with hyphens: the project's name, and a kind such as `todo`, `idea`, `decision`, `plan` or `log`.
+- **File it** under the project's page when there is one (`parent_id`, `pad add --parent <id>`).
+- **Link** related notes with `[[Title]]`.
+- **Say the note's title** when you save something, so the user can find it.
+- **Name your model** when you know its id: `model` on the tools that change something, `pad --model <id>`. Leave it out rather than guess.
+
+## Changing a note the user may be editing
+
+- Change only the lines you mean to, with `scratchpad_replace` (`pad replace`). To add at the end, use `scratchpad_append` (`pad append`). Don't send a whole body to change a part.
+- Pass `if_match`, the `updated_at` you read. If it is refused, the user changed the note: read it again and redo the edit.
+- `scratchpad_diff` with `since` shows what changed since you last read it.
+
+## Plans and logs
+
+- **A plan** is one note tagged `plan`, with a task (`- [ ] step`) for each step. Tick each as you finish it, and write decisions in it with their reason. Read it again before going on: the user may have changed it.
+- **A log** is one note tagged `log` that only grows. Append a line with the time for each thing done, instead of making a note for each.
+
+## Never
+
+- Never delete a note, share it, revoke a link or restore an old version unless the user asks. A shared note is public to whoever holds its link.
+- Never write a password, token or key in a note, and never look for one.
+- Never work around a `403 forbidden`. Your sign-in is narrow on purpose: tell the user which scope it names. They can widen it with `pad agent add <you> --scope <scope>`.

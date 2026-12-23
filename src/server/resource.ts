@@ -66,17 +66,21 @@ export const ANONYMOUS: Credential = { scopes: PUBLIC_SCOPES };
 const scopeOf = (needs: Needs, method: Method): Scope | undefined =>
   typeof needs === "string" ? needs : needs[method];
 
+/** What is read of an operation in the API's description; `x-pad-scope` is the scope it needs. */
+type Operation = { summary?: string; "x-pad-scope"?: Scope };
+export type ScopedPaths = Record<string, Record<string, Operation>>;
+
 /** The API description with each operation's scope as `x-pad-scope`, from what the routes declared. */
 export const withScopes = (description: object, declared: ReadonlyMap<string, Needs>) => {
-  const paths: Record<string, Record<string, unknown>> = {};
-  for (const [path, operations] of Object.entries(
-    (description as { paths: Record<string, Record<string, unknown>> }).paths,
-  )) {
+  const paths: ScopedPaths = {};
+  for (const [path, operations] of Object.entries((description as { paths: ScopedPaths }).paths)) {
     const needs = declared.get(path.replace(/\{(\w+)\}/g, ":$1"));
     paths[path] = Object.fromEntries(
       Object.entries(operations).map(([method, operation]) => {
-        const scope = needs && scopeOf(needs, method.toUpperCase() as Method);
-        return [method, scope ? { ...(operation as object), "x-pad-scope": scope } : operation];
+        // A path's `parameters` sit beside its methods, and are a list rather than an operation.
+        const scope =
+          needs && method !== "parameters" && scopeOf(needs, method.toUpperCase() as Method);
+        return [method, scope ? { ...operation, "x-pad-scope": scope } : operation];
       }),
     );
   }

@@ -12,6 +12,7 @@ import { NoteId } from "@/shared/domain";
 import { LAYOUT_KEYS, TABLE_COLUMNS } from "@/shared/layouts";
 import { MAX_PINS } from "@/shared/pins";
 import { NOTE_FILTERS, WRITER_FILTERS } from "@/shared/search-filters";
+import { asCode, SEARCH_OPERATORS } from "@/shared/search-operators";
 import { TRASH_DAYS } from "@/shared/trash";
 
 const described = <S extends Schema.Top>(schema: S, description: string) =>
@@ -110,7 +111,7 @@ const Search = tool(
     query: Schema.optional(
       described(
         Schema.String,
-        "Full-text search terms; omit to list recent notes. Also takes `author:agent`, `client:mcp`, `caller:claude-code`, `model:claude-opus-5-5` and `#tag` operators, `#status:*` (any value of a tag prefix), `#a|#b` (either tag), property comparisons `#amount<0`, `#pages>=300`, `#due<2026-12-20`, `#amount<brl-100`, `#due<today`, `#due<=7d` (within a week), magnitude `#abs(amount)>=100` / `#abs(amount)=20` and ranges `#date:this-week` / `this-month` / `last-month` / `this-year`, `in:<page id or title>` (under a page, at any depth) and a leading `-` to exclude (`-#log`, `-author:human`)",
+        `Full-text search terms; omit to list recent notes. Also takes operators: ${asCode(SEARCH_OPERATORS.map((o) => o.example))}. The \`search\` page of scratchpad_docs says what each finds`,
       ),
     ),
     ...searchFilters,

@@ -36,9 +36,10 @@ Browser consent approves one OAuth grant per agent (`~/.config/scratchpad/agents
 
 - **MCP server (stdio):** named `scratchpad`, full path to `pad mcp --agent <name>`, no secrets in env/args. Tools: see [clients.md](clients.md) (every non-`No` MCP row).
 - **Skill:** copy `integrations/agents/skill/SKILL.md` to `<skills>/scratchpad/SKILL.md` (marker line protects user-owned skills).
+- **What the skill holds:** how to reach the scratchpad, conventions and safety. What a feature does is a documentation page the agent looks up (`src/server/manual/`).
 - **Instructions:** `integrations/agents/instructions.md` between `<!-- scratchpad:start/end -->` markers.
 - **Shell env:** `PAD_AGENT=<name>` (or instructions saying `pad --agent <name>`).
-- **Permissions:** allow reads without prompting; prompt on deletes, saving views, and sharing (public links).
+- **Permissions:** allow what `src/cli/agents/allowed.ts` does (tools marked read-only, and those that save a note); prompt on the rest.
 
 ## The adapters
 

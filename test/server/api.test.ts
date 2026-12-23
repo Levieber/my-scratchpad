@@ -4,6 +4,7 @@ import { type TestServer, testServer } from "@test/support";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { docsPages } from "@/server/manual/pages";
 import type { Note } from "@/shared/domain";
 import { DEFAULT_GROUP_BY, LAYOUT_KEYS } from "@/shared/layouts";
 import { DIALECT, DIALECT_VERSION } from "@/shared/markdown";
@@ -1166,9 +1167,15 @@ describe("notes API", () => {
   });
 
   test("discovery endpoints and PWA files", async () => {
-    expect((await call("GET", "/openapi.json")).data.paths["/api/notes"]).toBeDefined();
+    const { paths } = (await call("GET", "/openapi.json")).data;
+    expect(paths["/api/notes"]).toBeDefined();
+    // Generators read a path's shared parameters as a list.
+    expect(paths["/api/notes/{id}/append"].parameters).toBeArray();
     const llms = await call("GET", "/llms.txt");
     expect(llms.data).toContain(`${server!.url.origin}/api/notes`);
+    // An agent reads it whole, so it stays an index: detail is a page or a schema it asks for.
+    expect(llms.data.length).toBeLessThan(16_000);
+    for (const page of docsPages("en")) expect(llms.data).toContain(`- ${page.name}: `);
     const sw = await call("GET", "/sw.js");
     expect([sw.status, sw.headers.get("cache-control")]).toEqual([200, "no-cache"]);
     expect((await call("GET", "/manifest.webmanifest")).headers.get("content-type")).toBe(
@@ -1176,14 +1183,13 @@ describe("notes API", () => {
     );
   });
 
-  test("the markdown dialect of a note body is written down for agents and in the contract", async () => {
+  test("the markdown dialect of a note body is written down in the contract", async () => {
     const openapi = (await call("GET", "/openapi.json")).data;
     expect(openapi.components.schemas.Note.properties.body.description).toBe(DIALECT);
-    expect((await call("GET", "/llms.txt")).data).toContain(DIALECT);
     expect(DIALECT).toContain(`dialect v${DIALECT_VERSION}`);
   });
 
-  test("GET /api/components and /llms.txt describe every registered component with canonical TOML examples", async () => {
+  test("GET /api/components describes every registered component with canonical TOML examples", async () => {
     const res = await call("GET", "/api/components");
     expect(res.status).toBe(200);
     expect(res.data).toMatchObject({
@@ -1210,16 +1216,6 @@ describe("notes API", () => {
     }[]) {
       expect(comp.fields.length).toBeGreaterThan(0);
       expect(comp.examples.length).toBeGreaterThan(0);
-    }
-
-    const llms = (await call("GET", "/llms.txt")).data as string;
-    expect(llms).toContain("/api/components");
-    for (const comp of res.data.components as {
-      fence: string;
-      examples: { block: string }[];
-    }[]) {
-      expect(llms).toContain(comp.fence);
-      expect(llms).toContain(comp.examples[0]!.block);
     }
 
     const openapi = (await call("GET", "/openapi.json")).data;

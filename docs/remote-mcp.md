@@ -12,7 +12,7 @@ MCP client ──OAuth──▶ API (consent, OAuth server) ──▶ SQLite
 - **Endpoint:** `https://<domain>/mcp` (same origin as API; MCP protocol `2024-11-05` to `2026-07-28`).
 - **OAuth:** leave client id/secret blank — dynamic registration (RFC 7591) discovers from the initial `401`. Approve in the browser; manage/revoke in **Account & access › Connected apps**.
 - **Redirects:** exact match against loopback `http://`, `PAD_OAUTH_REDIRECTS` (defaults to `https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback` when unset; overriding replaces them), or account-trusted `user_oauth_redirects` ([http.md](http.md#signing-apps-in-with-oauth)). Refused registrations log `oauth registration refused` with the URI.
-- **Keep on prompt:** `scratchpad_delete`, `scratchpad_restore_revision`, `scratchpad_pin`/`unpin`, `scratchpad_delete_view`, `scratchpad_save_view`, `scratchpad_update_view`, `scratchpad_duplicate_view`, `scratchpad_share`/`renew_share`/`unshare`.
+- **Keep on prompt:** every tool that isn't marked read-only, except those that save a note (`src/cli/agents/allowed.ts`).
 - **Client docs:** [Claude](https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp), [ChatGPT](https://developers.openai.com/api/docs/guides/developer-mode), [Claude Code HTTP MCP](https://code.claude.com/docs/en/mcp).
 
 ## Railway & local run

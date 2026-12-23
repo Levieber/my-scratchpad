@@ -1,0 +1,55 @@
+// Which `pad` commands and flags exist, for the tests that hold what is written about them to it.
+import type * as Command from "effect/cli/Command";
+import type * as HelpDoc from "effect/cli/HelpDoc";
+
+import { commands } from "@/cli/commands/all";
+
+export const subcommands = (command: Command.Command.Any) =>
+  command.subcommands.flatMap((group) => group.commands);
+
+const hasHelpDoc = (
+  command: Command.Command.Any,
+): command is Command.Command.Any & {
+  readonly buildHelpDoc: (path: readonly string[]) => HelpDoc.HelpDoc;
+} => "buildHelpDoc" in command && typeof command.buildHelpDoc === "function";
+
+/**
+ * Whether `pad <words> [--flag ...]` is a real command: each word before flags is a name or alias
+ * under the one before, and every `--flag` exists on that command.
+ */
+export function isPadCommand(line: string) {
+  const [first, ...rest] = line.split(" ");
+  if (first !== "pad") return false;
+  const firstFlag = rest.findIndex((token) => token.startsWith("--"));
+  const words = firstFlag === -1 ? rest : rest.slice(0, firstFlag);
+  const flagTokens = firstFlag === -1 ? [] : rest.slice(firstFlag);
+  if (words.length === 0 || flagTokens.some((t) => !t.startsWith("--"))) return false;
+  const flags = flagTokens.map((f) => f.slice(2));
+  let level: readonly Command.Command.Any[] = commands;
+  let current: Command.Command.Any | undefined;
+  for (const word of words) {
+    current = level.find((c) => c.name === word || c.alias === word);
+    if (!current) return false;
+    level = subcommands(current);
+  }
+  if (!current) return false;
+  if (flags.length === 0) return true;
+  if (!hasHelpDoc(current)) return false;
+  const knownFlags = new Set(current.buildHelpDoc([]).flags.map((f) => f.name));
+  return flags.every((flag) => knownFlags.has(flag));
+}
+
+/**
+ * The commands a text names in backticks, as `isPadCommand` takes them: without arguments, which
+ * are `<placeholders>` or come after the command, or the flags every command has.
+ */
+export const padCommandsIn = (text: string) =>
+  [...text.matchAll(/`(pad [^`]+)`/g)].flatMap(([, line]) => {
+    const tokens = line!.split(/\s+/);
+    const end = tokens.findIndex((token) => !/^[a-z]+$/.test(token));
+    const words = end === -1 ? tokens : tokens.slice(0, end);
+    const flags = tokens.filter((token) => /^--[a-z-]+$/.test(token) && !EVERYWHERE.has(token));
+    return words.length > 1 ? [[...words, ...flags].join(" ")] : [];
+  });
+
+const EVERYWHERE = new Set(["--help", "--agent", "--model"]);
