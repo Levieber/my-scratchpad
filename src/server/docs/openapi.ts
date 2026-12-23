@@ -1,6 +1,7 @@
 import { ACTIVITY_ACTIONS, REVERT_REASONS } from "@/shared/activity";
 import { ARCHIVE_FORMAT, ARCHIVE_VERSION } from "@/shared/archive";
 import { CHART_KINDS } from "@/shared/chart";
+import * as domain from "@/shared/domain";
 import { ERROR_CODES } from "@/shared/errors";
 import { NOTE_ID, SHARE_TOKEN } from "@/shared/ids";
 import { IMPORT_PARTS } from "@/shared/import-parts";
@@ -18,10 +19,13 @@ import { DIALECT } from "@/shared/markdown";
 import { MAX_PINS } from "@/shared/pins";
 import { LEGACY_KINDS, REFERENCE_TAG } from "@/shared/reference";
 import { RULES } from "@/shared/rules";
+import { NOTE_FILTERS, WRITER_FILTERS } from "@/shared/search-filters";
 import { SPACE_TAG } from "@/shared/spaces";
 import { TEMPLATE_TAG } from "@/shared/templates";
 import { TRASH_DAYS } from "@/shared/trash";
 import { VERSION } from "@/shared/version";
+
+import { objectOf, queryParams } from "./from-domain";
 
 // Retired: a reference is a note tagged `reference`. Still read where an older client may
 // send it, as that tag; never answered.
@@ -59,26 +63,6 @@ const origin = {
       "The AI model that wrote, such as `claude-opus-5-5`, as the request said in `X-Pad-Model`: a claim no credential vouches for; null when not said, and for a signed-in browser",
   },
 };
-const originFilters = [
-  {
-    name: "client",
-    in: "query",
-    schema: { type: "string" },
-    description: "Only what was written through this client: `pwa`, `pad`, `mcp` or an app's name",
-  },
-  {
-    name: "caller",
-    in: "query",
-    schema: { type: "string" },
-    description: "Only what was written by this program, such as `claude-code`",
-  },
-  {
-    name: "model",
-    in: "query",
-    schema: { type: "string" },
-    description: "Only what this AI model wrote, such as `claude-opus-5-5`",
-  },
-];
 /** What an app's writes are recorded as, bound to its sign-in. */
 const attribution = {
   author: { type: "string", description: "Who its writes are by" },
@@ -91,56 +75,37 @@ const attribution = {
   },
 };
 
-const Note = {
-  type: "object",
-  required: [
-    "id",
-    "title",
-    "body",
-    "tags",
-    "author",
-    "client",
-    "caller",
-    "model",
-    "created_at",
-    "updated_at",
-    "progress",
-    "parent_id",
-    "subpages",
-    "space_id",
-  ],
-  properties: {
-    id: { type: "string" },
-    title: { type: "string" },
-    body: { type: "string", description: DIALECT },
-    tags: { type: "array", items: { type: "string" } },
-    author: {
-      type: "string",
-      description: `Who created it: 'human', 'claude', … ${WHO_SAYS}`,
-    },
-    ...origin,
-    created_at: { type: "string", format: "date-time" },
-    updated_at: { type: "string", format: "date-time" },
-    progress: {
-      type: "object",
-      description: "Markdown checkboxes (`- [ ]`, `- [x]`) in the body, outside code fences",
-      required: ["done", "total"],
-      properties: { done: { type: "integer" }, total: { type: "integer" } },
-      readOnly: true,
-    },
-    parent_id: {
-      type: ["string", "null"],
-      description:
-        "The page it is under; null at the top. Its place, not its content: moving it changes updated_at but adds no revision",
-    },
-    subpages: { type: "integer", description: "How many notes are under it", readOnly: true },
-    space_id: {
-      type: ["string", "null"],
-      description: `Its Space: the nearest note tagged \`${SPACE_TAG}\` from it up through its pages, itself included; null in none`,
-      readOnly: true,
-    },
+const Note = objectOf(domain.Note, {
+  id: { type: "string" },
+  title: { type: "string" },
+  body: { type: "string", description: DIALECT },
+  tags: { type: "array", items: { type: "string" } },
+  author: {
+    type: "string",
+    description: `Who created it: 'human', 'claude', … ${WHO_SAYS}`,
   },
-};
+  ...origin,
+  created_at: { type: "string", format: "date-time" },
+  updated_at: { type: "string", format: "date-time" },
+  progress: {
+    type: "object",
+    description: "Markdown checkboxes (`- [ ]`, `- [x]`) in the body, outside code fences",
+    required: ["done", "total"],
+    properties: { done: { type: "integer" }, total: { type: "integer" } },
+    readOnly: true,
+  },
+  parent_id: {
+    type: ["string", "null"],
+    description:
+      "The page it is under; null at the top. Its place, not its content: moving it changes updated_at but adds no revision",
+  },
+  subpages: { type: "integer", description: "How many notes are under it", readOnly: true },
+  space_id: {
+    type: ["string", "null"],
+    description: `Its Space: the nearest note tagged \`${SPACE_TAG}\` from it up through its pages, itself included; null in none`,
+    readOnly: true,
+  },
+});
 
 const NewNote = {
   allOf: [{ $ref: "#/components/schemas/NoteInput" }],
@@ -158,45 +123,26 @@ const NewNote = {
   },
 };
 
-const NoteInput = {
-  type: "object",
-  properties: {
-    id: {
-      type: "string",
-      pattern: NOTE_ID.source,
-      description:
-        "Create only: choose the id yourself (e.g. a note written offline), which makes the create safe to retry: a second POST answers 409 noteExists",
-    },
-    title: { type: "string", description: "Defaults to the first line of body" },
-    body: { type: "string" },
-    tags: { type: "array", items: { type: "string" } },
-    kind: legacyKind,
-    parent_id: {
-      type: ["string", "null"],
-      description:
-        "The page to put it under; null moves it to the top. 400 invalidParent if that note doesn't exist, or is this one or a page under it",
-    },
+const NoteInput = objectOf(domain.NoteInput, {
+  id: {
+    type: "string",
+    pattern: NOTE_ID.source,
+    description:
+      "Create only: choose the id yourself (e.g. a note written offline), which makes the create safe to retry: a second POST answers 409 noteExists",
   },
-};
+  title: { type: "string", description: "Defaults to the first line of body" },
+  body: { type: "string" },
+  tags: { type: "array", items: { type: "string" } },
+  kind: legacyKind,
+  parent_id: {
+    type: ["string", "null"],
+    description:
+      "The page to put it under; null moves it to the top. 400 invalidParent if that note doesn't exist, or is this one or a page under it",
+  },
+});
 
 const Revision = {
-  type: "object",
-  description:
-    "A note's content as of updated_at. Saves by one author from one client, caller and model within 5 minutes are one revision.",
-  required: [
-    "id",
-    "note_id",
-    "title",
-    "tags",
-    "author",
-    "client",
-    "caller",
-    "model",
-    "updated_at",
-    "added",
-    "removed",
-  ],
-  properties: {
+  ...objectOf(domain.Revision, {
     id: { type: "integer" },
     note_id: { type: "string" },
     title: { type: "string" },
@@ -210,7 +156,9 @@ const Revision = {
     updated_at: { type: "string", format: "date-time" },
     added: { type: "integer", description: "Lines added since the previous revision" },
     removed: { type: "integer", description: "Lines removed since the previous revision" },
-  },
+  }),
+  description:
+    "A note's content as of updated_at. Saves by one author from one client, caller and model within 5 minutes are one revision.",
 };
 
 const FullRevision = {
@@ -272,10 +220,7 @@ const layout = {
 };
 
 const viewOptions = {
-  type: "object",
-  description:
-    "Each layout's options, in one object so a view keeps them while it shows another layout. Options this server doesn't know are kept as sent; known ones are checked. Changed as a JSON Merge Patch (RFC 7396), with one exception, as Kubernetes' retainKeys: a `groupBy` that names its `by` keeps only the keys it sends, so a new grouping never mixes with the old",
-  properties: {
+  ...objectOf(domain.KnownViewOptions, {
     sort: {
       type: "object",
       description:
@@ -292,35 +237,23 @@ const viewOptions = {
       description:
         "board and sections: its groups (a board's columns, the sections). `prefix`: a column per value of the tags starting with it (`status:` → todo, doing…), `columns` first and shown even when empty. `tags`: a column per tag. `checklist`: by the checklist's progress. `month` (since layouts v5): a group per month of the date `property`, newest first. Each adds a column for notes in none, which `hideNone` leaves out for `prefix`, `tags` and `month` (the notes still match the search). Without a `groupBy`, or `status:` without `columns`, the app shows todo, doing, later, done. Moving a note changes its tags, but for `month` and `checklist`, which are read from the note and not moved by hand",
       oneOf: [
-        {
-          type: "object",
-          required: ["by", "prefix"],
-          properties: {
-            by: { const: "prefix" },
-            prefix: { type: "string", minLength: 1 },
-            columns: { type: "array", items: { type: "string" } },
-            hideNone: { type: "boolean" },
-          },
-        },
-        {
-          type: "object",
-          required: ["by", "tags"],
-          properties: {
-            by: { const: "tags" },
-            tags: { type: "array", items: { type: "string" } },
-            hideNone: { type: "boolean" },
-          },
-        },
-        { type: "object", required: ["by"], properties: { by: { const: "checklist" } } },
-        {
-          type: "object",
-          required: ["by", "property"],
-          properties: {
-            by: { const: "month" },
-            property: { type: "string", minLength: 1 },
-            hideNone: { type: "boolean" },
-          },
-        },
+        objectOf(domain.GROUP_BY_SHAPES[0], {
+          by: { const: "prefix" },
+          prefix: { type: "string", minLength: 1 },
+          columns: { type: "array", items: { type: "string" } },
+          hideNone: { type: "boolean" },
+        }),
+        objectOf(domain.GROUP_BY_SHAPES[1], {
+          by: { const: "tags" },
+          tags: { type: "array", items: { type: "string" } },
+          hideNone: { type: "boolean" },
+        }),
+        objectOf(domain.GROUP_BY_SHAPES[2], { by: { const: "checklist" } }),
+        objectOf(domain.GROUP_BY_SHAPES[3], {
+          by: { const: "month" },
+          property: { type: "string", minLength: 1 },
+          hideNone: { type: "boolean" },
+        }),
       ],
     },
     groups: {
@@ -356,39 +289,35 @@ const viewOptions = {
       type: "array",
       description:
         "every layout that shows notes (since layouts v4): rules highlighting a property value, tried in order, the first met wins; notes in the view's \"done\" group (`<prefix>done` of its grouping, a `done` tag, or a finished checklist; the status board's without a grouping) are skipped. The property a rule's `when` names is shown even when `properties` doesn't list it. A list replaces the old one",
-      items: {
-        type: "object",
-        required: ["when", "tone", "label"],
-        properties: {
-          when: {
-            type: "string",
-            description:
-              "a property comparison as search writes it: `due<today`, `due<=3d` (days from today), `amount>1000`, `due:this-week`; or a formula after `=`: `= amount_brl > alert`, which needs `on`",
-          },
-          on: {
-            type: "string",
-            minLength: 1,
-            description:
-              "with a formula `when`: the property or formula whose value is highlighted; a formula rule without it is skipped",
-          },
-          tone: { type: "string", enum: HIGHLIGHT_TONES },
-          style: {
-            type: "string",
-            enum: HIGHLIGHT_STYLES,
-            description:
-              "`chip` (the default): a pill with the icon, value and label; `text`: coloured text",
-          },
-          icon: {
-            type: "string",
-            enum: HIGHLIGHT_ICONS,
-            description: "drawn before the value; a date shows a calendar when this is left out",
-          },
-          label: {
-            type: "string",
-            description: "said beside the value, so the state isn't colour alone",
-          },
+      items: objectOf(domain.HighlightRuleOption, {
+        when: {
+          type: "string",
+          description:
+            "a property comparison as search writes it: `due<today`, `due<=3d` (days from today), `amount>1000`, `due:this-week`; or a formula after `=`: `= amount_brl > alert`, which needs `on`",
         },
-      },
+        on: {
+          type: "string",
+          minLength: 1,
+          description:
+            "with a formula `when`: the property or formula whose value is highlighted; a formula rule without it is skipped",
+        },
+        tone: { type: "string", enum: HIGHLIGHT_TONES },
+        style: {
+          type: "string",
+          enum: HIGHLIGHT_STYLES,
+          description:
+            "`chip` (the default): a pill with the icon, value and label; `text`: coloured text",
+        },
+        icon: {
+          type: "string",
+          enum: HIGHLIGHT_ICONS,
+          description: "drawn before the value; a date shows a calendar when this is left out",
+        },
+        label: {
+          type: "string",
+          description: "said beside the value, so the state isn't colour alone",
+        },
+      }),
     },
     totals: {
       type: "array",
@@ -408,22 +337,20 @@ const viewOptions = {
       description:
         "board: one row of its columns per Space (on a wide screen, showing every Space)",
     },
-  },
+  }),
+  description:
+    "Each layout's options, in one object so a view keeps them while it shows another layout. Options this server doesn't know are kept as sent; known ones are checked. Changed as a JSON Merge Patch (RFC 7396), with one exception, as Kubernetes' retainKeys: a `groupBy` that names its `by` keeps only the keys it sends, so a new grouping never mixes with the old",
   additionalProperties: true,
 };
 
-const View = {
-  type: "object",
-  required: ["id", "name", "query", "layout", "options", "created_at"],
-  properties: {
-    id: { type: "string" },
-    name: { type: "string", description: "Unique, ignoring case" },
-    query: { type: "string", description: "What goes in the search box, operators included" },
-    layout,
-    options: viewOptions,
-    created_at: { type: "string", format: "date-time" },
-  },
-};
+const View = objectOf(domain.View, {
+  id: { type: "string" },
+  name: { type: "string", description: "Unique, ignoring case" },
+  query: { type: "string", description: "What goes in the search box, operators included" },
+  layout,
+  options: viewOptions,
+  created_at: { type: "string", format: "date-time" },
+});
 
 const idParam = { name: "id", in: "path", required: true, schema: { type: "string" } };
 const ifMatchHeader = {
@@ -469,35 +396,15 @@ const ActivityAction = {
   description: "What kind of write was recorded",
 };
 
-const ViewSnapshot = {
-  type: "object",
-  required: ["name", "query", "layout", "options"],
-  properties: {
-    name: { type: "string" },
-    query: { type: "string" },
-    layout,
-    options: viewOptions,
-  },
-};
+const ViewSnapshot = objectOf(domain.ViewSnapshot, {
+  name: { type: "string" },
+  query: { type: "string" },
+  layout,
+  options: viewOptions,
+});
 
 const ActivityEntry = {
-  type: "object",
-  description:
-    "One write to the scratchpad, recorded in the same transaction as the write. Edits folded into one revision are one entry.",
-  required: [
-    "id",
-    "created_at",
-    "author",
-    "client",
-    "caller",
-    "model",
-    "action",
-    "target",
-    "title",
-    "detail",
-    "reviewed_at",
-  ],
-  properties: {
+  ...objectOf(domain.ActivityEntry, {
     id: { type: "integer" },
     created_at: { type: "string", format: "date-time" },
     author: { type: "string", description: `Who made the write ${WHO_SAYS}` },
@@ -530,7 +437,9 @@ const ActivityEntry = {
       format: "date-time",
       description: "When the change was marked reviewed; null until then",
     },
-  },
+  }),
+  description:
+    "One write to the scratchpad, recorded in the same transaction as the write. Edits folded into one revision are one entry.",
 };
 
 const activityIds = {
@@ -549,14 +458,7 @@ const activityIds = {
   }),
 };
 const activityFilters = [
-  {
-    name: "author",
-    in: "query",
-    schema: { type: "string" },
-    description:
-      "`human`, `agent` (anyone who isn't the human) or an author's name such as `codex`; `claude` also finds what it wrote as `claude-code` or `claude-ai`",
-  },
-  ...originFilters,
+  ...queryParams(WRITER_FILTERS),
   {
     name: "since",
     in: "query",
@@ -706,7 +608,7 @@ const exportedProperties = Object.fromEntries(
 );
 const ExportedNote = {
   type: "object",
-  required: [...Note.required.filter((name) => !NOT_REQUIRED.has(name)), "kind"],
+  required: [...Object.keys(Note.properties).filter((name) => !NOT_REQUIRED.has(name)), "kind"],
   properties: {
     ...exportedProperties,
     kind: archiveKind,
@@ -860,13 +762,7 @@ const unsupportedMediaType = (accepted: readonly string[], patch = false) => ({
   ...json({ $ref: "#/components/schemas/Error" }),
 });
 
-const tzParam = {
-  name: "tz",
-  in: "query",
-  schema: { type: "string" },
-  description:
-    "The IANA time zone relative dates in a search (`today`, `7d`, `this-week`) are read in; UTC without one",
-};
+const [tzParam] = queryParams({ tz: NOTE_FILTERS.tz });
 
 // A view's formulas and inputs, as `GET /api/notes` and `GET /api/totals` take them (docs/formulas.md).
 const formulaParam = {
@@ -911,14 +807,7 @@ const listFilters = [
     schema: { type: "string", enum: LEGACY_KINDS },
     description: `Retired: \`reference\` is \`tag=${REFERENCE_TAG}\`, \`note\` is \`q=-#${REFERENCE_TAG}\``,
   },
-  {
-    name: "author",
-    in: "query",
-    schema: { type: "string" },
-    description:
-      "`human`, `agent` (anyone who isn't the human) or an author's name such as `codex`; `claude` also finds what it wrote as `claude-code` or `claude-ai`",
-  },
-  ...originFilters,
+  ...queryParams(WRITER_FILTERS),
   {
     name: "tag",
     in: "query",
@@ -926,46 +815,18 @@ const listFilters = [
     explode: true,
     description: "Repeat to require several tags",
   },
-  {
-    name: "parent",
-    in: "query",
-    schema: { type: "string" },
-    description: "Only the notes directly under this page; `none` for those at the top",
-  },
-  {
-    name: "space",
-    in: "query",
-    schema: { type: "string" },
-    description: "Only the notes in this Space (their `space_id`); `none` for those in none",
-  },
-  {
-    name: "pages",
-    in: "query",
-    schema: { type: "boolean", default: false },
-    description:
-      "`true`: only the pages, notes with a note under them (`subpages` above 0); with `parent=none`, the pages at the top",
-  },
-  {
-    name: "records",
-    in: "query",
-    schema: { type: "boolean", default: false },
-    description:
-      "`true`: include the notes under a page tagged `kind:records`. Without it, an everyday list (no `q`, tag, author, `in:` or `parent` other than `none`) leaves them out, as does a count; a search, a page's own notes (`parent=<id>`) and a saved view's search find them anyway",
-  },
-  tzParam,
+  ...queryParams(NOTE_FILTERS),
 ];
 
 const Template = {
-  type: "object",
-  description: `A live note tagged \`${TEMPLATE_TAG}\`, to make new notes from (POST /api/notes with template).`,
-  required: ["id", "title", "body", "tags", "updated_at"],
-  properties: {
+  ...objectOf(domain.Template, {
     id: { type: "string" },
     title: { type: "string" },
     body: { type: "string" },
     tags: { type: "array", items: { type: "string" } },
     updated_at: { type: "string", format: "date-time" },
-  },
+  }),
+  description: `A live note tagged \`${TEMPLATE_TAG}\`, to make new notes from (POST /api/notes with template).`,
 };
 
 const RecurringRule = {
@@ -1006,19 +867,7 @@ const RecurringRule = {
 };
 
 const Space = {
-  type: "object",
-  description: `A top-level area (any non-deleted note tagged \`${SPACE_TAG}\`), ordered pinned first then most recent activity across the space and its descendants.`,
-  required: [
-    "id",
-    "title",
-    "description",
-    "pinned",
-    "tags",
-    "note_count",
-    "last_activity_at",
-    "checklist",
-  ],
-  properties: {
+  ...objectOf(domain.Space, {
     id: { type: "string" },
     title: { type: "string" },
     description: {
@@ -1047,7 +896,8 @@ const Space = {
       ],
       description: "Present only when the Space note itself contains markdown checkboxes",
     },
-  },
+  }),
+  description: `A top-level area (any non-deleted note tagged \`${SPACE_TAG}\`), ordered pinned first then most recent activity across the space and its descendants.`,
 };
 
 const Share = {
