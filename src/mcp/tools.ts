@@ -177,7 +177,14 @@ const Totals = tool(
   .annotate(Tool.Title, "Totals of a search")
   .annotate(Tool.Readonly, true);
 
-const Get = tool("scratchpad_get", "Get one scratchpad note with its full markdown body.", { id })
+const TELLS =
+  "Mistakes in the text don't refuse it: read `problems` in the answer, and fix what it names.";
+
+const Get = tool(
+  "scratchpad_get",
+  "Get one scratchpad note with its full markdown body, and `problems`: what is wrong in its component blocks and its schedule.",
+  { id },
+)
   .annotate(Tool.Title, "Read note")
   .annotate(Tool.Readonly, true);
 
@@ -191,7 +198,7 @@ const Links = tool(
 
 const Create = change(
   "scratchpad_create",
-  "Create a scratchpad note (markdown). Title defaults to the body's first line. A [[Title]] link in the body is stored as [[id|Title]], so it keeps pointing at that note after a rename. With `template` (a note tagged kind:template, as scratchpad_templates lists them) the note is made from it: its title, body and tags, with {{date}}, {{time}}, {{datetime}} and {{title}} filled in; a body or title given here replaces the template's, tags join them.",
+  `Create a scratchpad note (markdown). Title defaults to the body's first line. A [[Title]] link in the body is stored as [[id|Title]], so it keeps pointing at that note after a rename. With \`template\` (a note tagged kind:template, as scratchpad_templates lists them) the note is made from it: its title, body and tags, with {{date}}, {{time}}, {{datetime}} and {{title}} filled in; a body or title given here replaces the template's, tags join them. ${TELLS}`,
   {
     id: Schema.optional(
       described(
@@ -224,13 +231,13 @@ const ifMatch = Schema.optional(
 
 const Append = change(
   "scratchpad_append",
-  "Append text to an existing note on a new line. Prefer this for logs, journals and running lists. [[Title]] links in the text are stored as [[id|Title]].",
+  `Append text to an existing note on a new line. Prefer this for logs, journals and running lists. [[Title]] links in the text are stored as [[id|Title]]. ${TELLS}`,
   { id, text: Schema.String, if_match: ifMatch },
 ).annotate(Tool.Title, "Append to note");
 
 const Update = change(
   "scratchpad_update",
-  "Replace a note's title, body or tags, or move it under another page. Omitted fields are unchanged. To change a few lines of a long body, prefer scratchpad_replace.",
+  `Replace a note's title, body or tags, or move it under another page. Omitted fields are unchanged. To change a few lines of a long body, prefer scratchpad_replace. ${TELLS}`,
   {
     id,
     title: Schema.optional(Schema.String),
@@ -251,7 +258,7 @@ const Update = change(
 
 const Replace = change(
   "scratchpad_replace",
-  "Change text inside a note's body without sending it whole: each edit replaces its exact old text (not a pattern) by new, in order, each on what the ones before left. All or none: if an old text isn't there, or is there more than once without replace_all, nothing changes and the error names the edit (edits[i]); add surrounding lines to old to make it unique.",
+  `Change text inside a note's body without sending it whole: each edit replaces its exact old text (not a pattern) by new, in order, each on what the ones before left. All or none: if an old text isn't there, or is there more than once without replace_all, nothing changes and the error names the edit (edits[i]); add surrounding lines to old to make it unique. ${TELLS}`,
   {
     id,
     edits: Schema.Array(
@@ -656,7 +663,7 @@ const Templates = Tool.make("scratchpad_templates", {
 
 const Recurring = Tool.make("scratchpad_recurring", {
   description:
-    "List the user's recurring notes: templates (kind:template) tagged every:<cycle> and next:YYYY-MM-DD, each with id, title, cycle, next, until, tz and the target page. The server makes each note when its `next` has come and moves `next` on. To create or change a schedule, write those tags on a template with scratchpad_create or scratchpad_update; `pad recurring run` and `pad recurring skip` do the rest.",
+    "List the user's recurring notes: templates (kind:template) tagged every:<cycle> and next:YYYY-MM-DD, each with id, title, cycle, next, until, tz, the target page, whether it runs, and its problems when it makes no notes. The server makes each note when its `next` has come and moves `next` on. To create or change a schedule, write those tags on a template with scratchpad_create or scratchpad_update; `pad recurring run` and `pad recurring skip` do the rest.",
   success: Schema.Unknown,
   failure: ApiError,
 })

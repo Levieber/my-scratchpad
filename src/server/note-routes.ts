@@ -11,18 +11,18 @@ import { UserStore, type UserStoreShape } from "@/server/storage/store";
 import type { NoteInput } from "@/shared/domain";
 import { readsDay } from "@/shared/formula";
 import { linksById, targetsIn } from "@/shared/links";
-import { dayIn } from "@/shared/properties";
+import { dayIn, rawValue } from "@/shared/properties";
 import { ruled } from "@/shared/rules";
 import { readClock, renderTemplate } from "@/shared/templates";
 
 import { listComputed, readComputing } from "./computed";
 import {
+  answerNote,
   authorOf,
   ifMatchOf,
   ifNoneMatches,
   json,
   noContent,
-  noteJson,
   page,
   polled,
   readAppendText,
@@ -123,7 +123,7 @@ export const noteRoutes = (resource: Resource) => [
           },
           authorOf(req),
         );
-        return noteJson(created, 201, {
+        return yield* answerNote(created, 201, {
           location: `/api/notes/${encodeURIComponent(created.id)}`,
         });
       }),
@@ -165,12 +165,13 @@ export const noteRoutes = (resource: Resource) => [
         const store = yield* UserStore;
         const req = yield* request;
         const note = yield* store.get(yield* routeId);
-        if (ifNoneMatches(req, note.updated_at))
+        // What an `into:` names changes without the note, so its problems aren't those of its version.
+        if (ifNoneMatches(req, note.updated_at) && rawValue(note.tags, "into") === null)
           return HttpServerResponse.empty({
             status: 304,
             headers: { etag: `"${note.updated_at}"`, "cache-control": "private, no-cache" },
           });
-        return noteJson(note, 200, { "cache-control": "private, no-cache" });
+        return yield* answerNote(note, 200, { "cache-control": "private, no-cache" });
       }),
       PATCH: Effect.gen(function* () {
         const store = yield* UserStore;
@@ -182,7 +183,9 @@ export const noteRoutes = (resource: Resource) => [
             body: (yield* linkedById(store, req, [input.body]))[0]!,
           }),
         };
-        return noteJson(yield* store.update(yield* routeId, patch, authorOf(req), ifMatchOf(req)));
+        return yield* answerNote(
+          yield* store.update(yield* routeId, patch, authorOf(req), ifMatchOf(req)),
+        );
       }),
       // To the trash: `POST …/restore` brings it back, `DELETE /api/trash/notes/:id` ends it.
       DELETE: Effect.gen(function* () {
@@ -198,7 +201,7 @@ export const noteRoutes = (resource: Resource) => [
     POST: Effect.gen(function* () {
       const store = yield* UserStore;
       const req = yield* request;
-      return noteJson(yield* store.restore(yield* routeId, authorOf(req)));
+      return yield* answerNote(yield* store.restore(yield* routeId, authorOf(req)));
     }),
   }),
 
@@ -208,7 +211,7 @@ export const noteRoutes = (resource: Resource) => [
       const req = yield* request;
       const text = yield* readAppendText(req);
       if (!text) return yield* refuse("emptyAppend", 400);
-      return noteJson(
+      return yield* answerNote(
         yield* store.append(
           yield* routeId,
           (yield* linkedById(store, req, [text]))[0]!,
@@ -230,7 +233,9 @@ export const noteRoutes = (resource: Resource) => [
         read.map((e) => e.new),
       );
       const edits = read.map((e, i) => ({ ...e, new: texts[i]! }));
-      return noteJson(yield* store.replace(yield* routeId, edits, authorOf(req), ifMatchOf(req)));
+      return yield* answerNote(
+        yield* store.replace(yield* routeId, edits, authorOf(req), ifMatchOf(req)),
+      );
     }),
   }),
 

@@ -1,0 +1,27 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+// What the app shows of each mistake, in the language given, as JSON: the app chooses its language
+// once as it loads, so each language needs a process of its own.
+import type { Shown } from "@test/mistakes";
+import { renderToStaticMarkup } from "react-dom/server";
+
+const [lang = "en"] = Bun.argv.slice(2);
+Object.assign(globalThis, {
+  location: { origin: "http://pad.test" },
+  localStorage: { getItem: (key: string) => (key === "pad-lang" ? lang : null), setItem() {} },
+});
+const { WriteComponentErrors } = await import("@/web/components/editor/write-component-errors");
+const { NoteSchedule } = await import("@/web/components/editor/note-schedule");
+const { keys, queryClient } = await import("@/web/lib/queries");
+
+const { notes, rules } = (await Bun.stdin.json()) as Shown;
+queryClient.setQueryData(keys.recurring, rules);
+const drawn = notes.map((note) =>
+  renderToStaticMarkup(
+    <QueryClientProvider client={queryClient}>
+      <NoteSchedule id={note.id} tags={note.tags} />
+      <WriteComponentErrors value={note.body} />
+    </QueryClientProvider>,
+  ),
+);
+await Bun.write(Bun.stdout, JSON.stringify(drawn));
+process.exit(0);

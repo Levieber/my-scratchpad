@@ -4,7 +4,7 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 
 import { UserStore } from "@/server/storage/store";
 
-import { authorOf, json, noteJson, routeId } from "./http";
+import { answerNote, authorOf, json, routeId } from "./http";
 import { polledUser, type Resource } from "./resource";
 
 const request = HttpServerRequest.HttpServerRequest;
@@ -33,7 +33,7 @@ export const recurringRoutes = (resource: Resource, timeZone: string) => [
     POST: Effect.gen(function* () {
       const store = yield* UserStore;
       const req = yield* request;
-      return noteJson(yield* store.skipRecurring(yield* routeId, authorOf(req)));
+      return yield* answerNote(yield* store.skipRecurring(yield* routeId, authorOf(req)));
     }),
   }),
 ];

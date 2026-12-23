@@ -6,7 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import { id, many, tz } from "@/cli/flags";
-import { out, reported, usage } from "@/cli/root";
+import { out, outNote, reported, usage } from "@/cli/root";
 import { Client } from "@/client/client";
 import { submitForm } from "@/client/forms";
 import { deviceTimeZone } from "@/shared/properties";
@@ -44,7 +44,7 @@ export const form = Command.make(
       tz: Option.getOrUndefined(a.tz) ?? deviceTimeZone(),
     });
     if (result.ok) {
-      yield* out(result.note, () => result.note.id);
+      yield* outNote(result.note, () => result.note.id);
       return;
     }
     yield* out({ errors: result.errors }, () =>

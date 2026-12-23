@@ -3,6 +3,7 @@
 // is ordinary properties (every:, next:, until:, tz:, into:), edited in the Properties drawer.
 import { RepeatIcon } from "lucide-react";
 
+import { AUTHORING_LANG } from "@/shared/authoring-errors";
 import { type Cycle, endedSchedule, parseCycle } from "@/shared/recurrence";
 import { Button } from "@/web/components/shell/button";
 import { useUnsyncedIds } from "@/web/hooks/pending.hook";
@@ -55,7 +56,7 @@ export function NoteSchedule({ id, tags }: { id: string; tags: readonly string[]
       </section>
     ) : null;
   }
-  const cycle = parseCycle(rule.cycle);
+  const cycle = parseCycle(rule.cycle ?? "");
   return (
     <section
       data-slot="pad-note-schedule"
@@ -64,20 +65,21 @@ export function NoteSchedule({ id, tags }: { id: string; tags: readonly string[]
     >
       <RepeatIcon aria-hidden="true" className="size-3.5 flex-none text-muted-foreground" />
       <span className="min-w-0 flex-[1_1_12rem] wrap-anywhere">
-        {t.recurring.line(
-          cycle ? cycleText(cycle) : rule.cycle,
-          day(rule.next),
-          rule.target?.title ?? null,
-        )}
-        {rule.problem && (
-          <span className="block text-xs text-destructive">{t.recurring.problem}</span>
-        )}
+        {cycle && rule.next
+          ? t.recurring.line(cycleText(cycle), day(rule.next), rule.target?.title ?? null)
+          : t.recurring.stopped}
+        {rule.problems.map(({ message }) => (
+          // The schedule's own words, written by hand, are told as blocks are.
+          <span key={message} lang={AUTHORING_LANG} className="block text-xs text-destructive">
+            {message}
+          </span>
+        ))}
       </span>
       <span className="flex gap-2 max-wide:w-full">
         <Button
           size="sm"
           className="max-wide:flex-1"
-          disabled={(pending && !creating) || unsynced || rule.problem !== null}
+          disabled={(pending && !creating) || unsynced || !rule.runs}
           pending={creating}
           onClick={createNow}
         >
@@ -87,7 +89,7 @@ export function NoteSchedule({ id, tags }: { id: string; tags: readonly string[]
           size="sm"
           variant="outline"
           className="max-wide:flex-1"
-          disabled={(pending && !skipping) || unsynced}
+          disabled={(pending && !skipping) || unsynced || !cycle || !rule.next}
           pending={skipping}
           onClick={skipNext}
         >

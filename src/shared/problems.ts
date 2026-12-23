@@ -10,6 +10,9 @@ export const PROBLEMS = {
   componentUnknown: "No component has this name, so the block shows as code",
   componentVersion: "The component has no such version, so the block shows as code",
   componentNested: "The component can't be inside this one",
+  scheduleMissing: "A recurring template has only one of `every:` and `next:`, so no note is made",
+  scheduleInvalid: "A property of a recurring template's schedule can't be read",
+  scheduleTarget: "A recurring template's `into:` doesn't name one live page, so no note is made",
   blockFailed: "The block reads, but its search or formula can't be worked out",
 } as const;
 
@@ -24,7 +27,7 @@ export type Problem = {
   readonly component?: string;
   /** Where in the text, from 1: the line at fault, or the one its block starts on. */
   readonly line?: number;
-  /** The field, as a path when it is inside another: `highlight[0].tone`. */
+  /** The field, or a schedule's property; as a path when it is inside another: `highlight[0].tone`. */
   readonly field?: string;
   /** The component's place in its `pad-row`, from 1. */
   readonly item?: number;
@@ -35,7 +38,12 @@ export type Problem = {
 };
 
 /** `line 3, pad-view: …`, as a terminal shows one. */
-export const problemText = ({ line, component, message }: Problem) =>
-  [[line && `line ${line}`, component].filter(Boolean).join(", "), message]
+export const problemText = ({ line, component, message, code, field }: Problem) =>
+  [
+    [line && `line ${line}`, component ?? (code.startsWith("schedule") && field)]
+      .filter(Boolean)
+      .join(", "),
+    message,
+  ]
     .filter(Boolean)
     .join(": ");

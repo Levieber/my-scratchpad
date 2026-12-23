@@ -20,3 +20,5 @@ A schedule is a template with these tags. The server makes the note once `next:`
 - `until:2027-12-31` ends it.
 - `into:bills` puts the notes under a page, by its id or title.
 - `tz:america/sao_paulo` is the time zone of its dates.
+
+When one of them can't be read, the note says why under its tags.

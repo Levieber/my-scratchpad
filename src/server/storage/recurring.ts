@@ -7,14 +7,9 @@ import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
 
 import type { Note, RecurringRule } from "@/shared/domain";
-import { dayIn, isTimeZone, propertyOf, rawValue } from "@/shared/properties";
-import {
-  type Cycle,
-  nextOccurrence,
-  parseCycle,
-  printCycle,
-  SCHEDULE_PROPERTIES,
-} from "@/shared/recurrence";
+import { dayIn, propertyOf, rawValue } from "@/shared/properties";
+import { type Cycle, nextOccurrence, printCycle, SCHEDULE_PROPERTIES } from "@/shared/recurrence";
+import { intoProblem, readSchedule, type Schedule } from "@/shared/schedule";
 import { renderTemplate } from "@/shared/templates";
 
 import { RecurringNotFound, RecurringTargetMissing } from "./errors";
@@ -29,25 +24,13 @@ export const MAX_CATCH_UP = 31;
 /** The schedule's own author, on the notes it makes and the template's advances. */
 export const SCHEDULE_AUTHOR = "schedule";
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const date = (text: string | null) => (text !== null && DATE.test(text) ? text : null);
-
 type Parsed = { note: Note; cycle: Cycle; next: string; until: string | null; tz: string | null };
 
-/** The rule a note's tags make, or null when it isn't one. */
+/** The rule a note's tags make, or null when it isn't one that runs. */
 const parse = (note: Note): Parsed | null => {
-  if (!note.tags.includes("kind:template")) return null;
-  const cycle = parseCycle(rawValue(note.tags, "every") ?? "");
-  const next = date(rawValue(note.tags, "next"));
-  if (!cycle || !next) return null;
-  const zone = rawValue(note.tags, "tz");
-  return {
-    note,
-    cycle,
-    next,
-    until: date(rawValue(note.tags, "until")),
-    tz: zone && isTimeZone(zone) ? zone : null,
-  };
+  const read = readSchedule(note.tags);
+  if (!read?.cycle || !read.next) return null;
+  return { note, cycle: read.cycle, next: read.next, until: read.until, tz: read.tz };
 };
 
 const todayFor = (rule: Parsed, defaultZone: string) =>
@@ -81,40 +64,55 @@ export const makeRecurring = (
   notes: Pick<ReturnType<typeof makeNotes>, "get" | "create" | "update" | "pagesNamed">,
   { templates }: Pick<ReturnType<typeof makeTemplates>, "templates">,
 ) => {
-  const parsed = Effect.flatMap(templates, (found) =>
-    Effect.forEach(found, (t) => notes.get(t.id)).pipe(
-      Effect.map((all) => all.flatMap((n) => parse(n) ?? [])),
-    ),
+  const templateNotes = Effect.flatMap(templates, (found) =>
+    Effect.forEach(found, (t) => notes.get(t.id)),
   );
+  const parsed = Effect.map(templateNotes, (all) => all.flatMap((n) => parse(n) ?? []));
 
   // `into:` names a live page as `pad-form`'s `into` does: by id, else by the one title so.
   const resolveInto = (name: string) =>
-    Effect.map(
-      notes.pagesNamed(name),
-      ({ byId, byTitle }) => byId ?? (byTitle.length === 1 ? byTitle[0]! : null),
-    );
+    Effect.map(notes.pagesNamed(name), ({ byId, byTitle }) => ({
+      page: byId ?? (byTitle.length === 1 ? byTitle[0]! : null),
+      found: byTitle.length,
+    }));
 
-  const targetOf = (rule: Parsed) =>
+  /** Where a template's notes go, and what is wrong with its `into:`. */
+  const placeOf = (template: Note) =>
     Effect.gen(function* () {
-      const into = rawValue(rule.note.tags, "into");
-      if (into === null) {
-        const parent = rule.note.parent_id;
-        return parent ? yield* resolveInto(parent) : null;
-      }
-      return yield* resolveInto(into);
+      const into = rawValue(template.tags, "into");
+      const name = into ?? template.parent_id;
+      if (name === null) return { target: null, problems: [] };
+      const { page, found } = yield* resolveInto(name);
+      return {
+        target: page,
+        problems: into !== null && !page ? [intoProblem(into, found)] : [],
+      };
     });
 
-  const describe = (rule: Parsed) =>
-    Effect.map(targetOf(rule), (target): RecurringRule => ({
-      id: rule.note.id,
-      title: rule.note.title,
-      cycle: printCycle(rule.cycle),
-      next: rule.next,
-      until: rule.until,
-      tz: rule.tz,
-      target,
-      problem: target === null && rawValue(rule.note.tags, "into") !== null ? "into" : null,
+  const targetOf = (rule: Parsed) => Effect.map(placeOf(rule.note), ({ target }) => target);
+
+  const describe = (note: Note, schedule: Schedule) =>
+    Effect.map(placeOf(note), ({ target, problems }): RecurringRule => ({
+      id: note.id,
+      title: note.title,
+      cycle: schedule.cycle && printCycle(schedule.cycle),
+      next: schedule.next,
+      until: schedule.until,
+      tz: schedule.tz,
+      target: target && { id: target.id, title: target.title },
+      runs: schedule.cycle !== null && schedule.next !== null && problems.length === 0,
+      problems: [...schedule.problems, ...problems],
     }));
+
+  const recurring = Effect.flatMap(templateNotes, (all) =>
+    Effect.forEach(
+      all.flatMap((note) => {
+        const schedule = readSchedule(note.tags);
+        return schedule ? [{ note, schedule }] : [];
+      }),
+      ({ note, schedule }) => describe(note, schedule),
+    ),
+  );
 
   /**
    * The note `rule`'s `next` is for, under `target`, and `next` moved on: the note is the
@@ -173,11 +171,20 @@ export const makeRecurring = (
     );
 
   return {
-    /** Every live recurring template, soonest first. */
-    recurring: Effect.map(
-      Effect.flatMap(parsed, (rules) => Effect.forEach(rules, describe)),
-      (all) => all.toSorted((a, b) => a.next.localeCompare(b.next) || a.id.localeCompare(b.id)),
+    /** Every live recurring template, soonest first; those with no readable `next:` before them. */
+    recurring: Effect.map(recurring, (all) =>
+      all.toSorted(
+        (a, b) => (a.next ?? "").localeCompare(b.next ?? "") || a.id.localeCompare(b.id),
+      ),
     ).pipe(run),
+
+    /** What is wrong with a note's schedule; nothing for a note without one. */
+    scheduleProblems: (note: Note) => {
+      const schedule = readSchedule(note.tags);
+      return schedule
+        ? run(Effect.map(describe(note, schedule), ({ problems }) => problems))
+        : Effect.succeed([]);
+    },
 
     /** Makes what is due now, up to MAX_CATCH_UP per rule; answers the notes made. */
     runRecurring: (defaultZone: string) =>

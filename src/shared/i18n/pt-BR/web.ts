@@ -893,7 +893,7 @@ export const web: typeof en = {
     line: (cycle, next, target) =>
       `Repete ${cycle}, próxima nota em ${next}${target ? `, em ${target}` : ""}`,
     ended: (cycle, until) => `Repetiu ${cycle} até ${until}: esta recorrência terminou`,
-    problem: "O into: não nomeia nenhuma página ativa, então nenhuma nota é criada até que nomeie",
+    stopped: "Não cria notas",
     createNow: "Criar agora",
     skipNext: "Pular a próxima",
     made: (title) => `Criada "${title}"`,

@@ -125,12 +125,22 @@ describe("generating due notes", () => {
     expect(await store((s) => s.runRecurring("UTC"))).toHaveLength(1);
   });
 
-  test("a rule without a readable cycle or next is not a rule", async () => {
+  test("a rule without a readable cycle or next makes nothing, and is listed with why", async () => {
     const { store } = await clocked();
     await store((s) => s.create(rule(["every:fortnightly", "next:2026-03-01"])));
     await store((s) => s.create(rule(["every:daily", "next:soon"])));
     await store((s) => s.create(rule(["every:daily"])));
-    expect(await store((s) => s.recurring)).toEqual([]);
+    const listed = await store((s) => s.recurring);
+    const why = listed.flatMap(({ runs, problems }) =>
+      problems.map(({ code, field }) => `${runs} ${code} ${field}`),
+    );
+    expect(new Set(why)).toEqual(
+      new Set([
+        "false scheduleInvalid every",
+        "false scheduleInvalid next",
+        "false scheduleMissing next",
+      ]),
+    );
     expect(await store((s) => s.runRecurring("UTC"))).toEqual([]);
   });
 
@@ -197,7 +207,10 @@ describe("where it goes", () => {
     expect(await store((s) => s.runRecurring("UTC"))).toEqual([]);
     const listed = await store((s) => s.recurring);
     expect(listed.map((r) => r.target)).toEqual([null, null]);
-    expect(listed.map((r) => r.problem)).toEqual(["into", "into"]);
+    expect(listed.map((r) => r.problems.map(({ code }) => code))).toEqual([
+      ["scheduleTarget"],
+      ["scheduleTarget"],
+    ]);
   });
 });
 
@@ -221,7 +234,8 @@ describe("listing and skipping", () => {
         until: "2027-01-01",
         tz: "utc", // tags are lower case; a zone name reads either way
         target: { id: page.id, title: "Finances" },
-        problem: null,
+        runs: true,
+        problems: [],
       },
     ]);
   });

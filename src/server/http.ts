@@ -42,8 +42,10 @@ import type {
   ViewNotFound,
 } from "@/server/storage/errors";
 import type { ListQuery } from "@/server/storage/note-search";
+import { UserStore } from "@/server/storage/store";
+import { componentProblems } from "@/shared/component-problems";
 import { isDocsLang } from "@/shared/docs";
-import { type Note, NewNote, NoteInput } from "@/shared/domain";
+import { type AnsweredNote, type Note, NewNote, NoteInput } from "@/shared/domain";
 import { ERROR_MESSAGES, type ErrorBody, type ErrorCode } from "@/shared/errors";
 import type { FormulaError } from "@/shared/formula";
 import { NOTE_ID } from "@/shared/ids";
@@ -120,10 +122,21 @@ export const refuseFormula = ({ said, position }: FormulaError) =>
 export const json = (data: unknown, status = 200, headers?: Record<string, string>) =>
   HttpServerResponse.jsonUnsafe(data, { status, headers });
 // The note's updated_at is its version: what If-Match compares against.
-export const noteJson = (note: Note, status = 200, headers?: Record<string, string>) =>
+const noteJson = (note: AnsweredNote, status: number, headers?: Record<string, string>) =>
   HttpServerResponse.jsonUnsafe(note, {
     status,
     headers: { etag: `"${note.updated_at}"`, ...headers },
+  });
+
+/**
+ * One note, read or just saved, with what is wrong in it. Every answer of one note is made here, so
+ * no way to save a mistake is a silent one.
+ */
+export const answerNote = (note: Note, status = 200, headers?: Record<string, string>) =>
+  Effect.gen(function* () {
+    const store = yield* UserStore;
+    const problems = [...componentProblems(note.body), ...(yield* store.scheduleProblems(note))];
+    return noteJson({ ...note, problems }, status, headers);
   });
 export const errorJson = (
   code: ErrorCode,
