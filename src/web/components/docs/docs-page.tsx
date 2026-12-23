@@ -17,7 +17,6 @@ import { RailToggle } from "@/web/components/shell/workspace-rail";
 import { PageNav } from "@/web/components/workspace/page-nav";
 import { useDocs, useDocsPage } from "@/web/hooks/docs.hook";
 import { openDoc, useRouterState } from "@/web/hooks/route.hook";
-import { useWide } from "@/web/hooks/wide.hook";
 import { t } from "@/web/lib/lang";
 
 // Written by the server from its routes: a file to read or generate a client from, not a page.
@@ -96,7 +95,6 @@ function Reading({
 }) {
   const page = useDocsPage(name);
   const all = useDocs("");
-  const wide = useWide();
   return (
     <Page
       width="wide"
@@ -115,10 +113,11 @@ function Reading({
       }
       toolbar={toolbar}
       keepPlace={`docs:${name}`}
+      className="@container"
     >
       <div className="flex items-start gap-6">
-        {wide && all && (
-          <nav aria-label={t.docs.pages} className="flex w-56 flex-none flex-col gap-4">
+        {all && (
+          <nav aria-label={t.docs.pages} className="hidden w-56 flex-none flex-col gap-4 @4xl:flex">
             {DOCS_GROUPS.map((group) => (
               <div key={group} className="flex flex-col gap-0.5">
                 <SectionLabel className="px-2 pb-1">{t.docs.groups[group]}</SectionLabel>
@@ -153,7 +152,7 @@ function Reading({
             ))}
           </nav>
         )}
-        <div className="min-w-0 max-w-240 flex-1">
+        <div className="min-w-0 max-w-7xl flex-1">
           {page === undefined ? (
             <Loading shape="rows" />
           ) : page === null ? (
