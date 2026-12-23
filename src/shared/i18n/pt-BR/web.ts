@@ -682,6 +682,8 @@ export const web: typeof en = {
     shown: "O que mostra",
     copied: "Exemplo copiado",
     copyFailed: "Não foi possível copiar: selecione o exemplo e copie",
+    api: "Referência da API",
+    apiSummary: "Todos os endpoints, para seus próprios scripts e aplicativos (OpenAPI).",
     groups: {
       features: "Recursos",
       guides: "Guias",

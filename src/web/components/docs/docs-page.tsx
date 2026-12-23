@@ -1,10 +1,10 @@
-import { ArrowLeftIcon, FileTextIcon } from "lucide-react";
-import { type MouseEvent, useDeferredValue, useState } from "react";
+import { ArrowLeftIcon, BracesIcon, FileTextIcon } from "lucide-react";
+import { type ReactNode, useDeferredValue, useState } from "react";
 
-import { DOCS_GROUPS, type DocsEntry } from "@/shared/docs";
+import { DOCS_GROUPS } from "@/shared/docs";
 import { docsPath } from "@/shared/pages";
 import { DocsArticle } from "@/web/components/docs/docs-article";
-import { ClickableCard, CoverButton } from "@/web/components/shell/clickable-card";
+import { DocsEntries, DocsEntryCard } from "@/web/components/docs/docs-entries";
 import { IconButton } from "@/web/components/shell/icon-button";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { Loading } from "@/web/components/shell/loading";
@@ -18,7 +18,9 @@ import { useDocs, useDocsPage } from "@/web/hooks/docs.hook";
 import { openDoc, useRouterState } from "@/web/hooks/route.hook";
 import { useWide } from "@/web/hooks/wide.hook";
 import { t } from "@/web/lib/lang";
-import { opensElsewhere } from "@/web/lib/routes";
+
+// Written by the server from its routes: a file to read or generate a client from, not a page.
+const API = "/openapi.json";
 
 /** The documentation: every page by what it is for, one page read, or what a search finds. */
 export function DocsPage() {
@@ -56,48 +58,19 @@ export function DocsPage() {
         <ListMessage>{t.docs.noResults}</ListMessage>
       ) : q ? (
         // The best match first, whatever it is for.
-        <Entries entries={found} onOpen={open} />
+        <DocsEntries entries={found} onOpen={open} />
       ) : (
         DOCS_GROUPS.map((group) => (
           <PageSection key={group} title={t.docs.groups[group]}>
-            <Entries entries={found.filter((page) => page.group === group)} onOpen={open} />
+            <DocsEntries entries={found.filter((page) => page.group === group)} onOpen={open}>
+              {group === "reference" && (
+                <DocsEntryCard href={API} title={t.docs.api} summary={t.docs.apiSummary} newTab />
+              )}
+            </DocsEntries>
           </PageSection>
         ))
       )}
     </Page>
-  );
-}
-
-function Entries({
-  entries,
-  onOpen,
-}: {
-  entries: readonly DocsEntry[];
-  onOpen: (name: string) => void;
-}) {
-  const follow = (name: string) => (event: MouseEvent) => {
-    if (opensElsewhere(event)) return;
-    event.preventDefault();
-    onOpen(name);
-  };
-  return (
-    <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(18rem,100%),1fr))] gap-2">
-      {entries.map(({ name, title, summary }) => (
-        <ClickableCard key={name} render={<li />} className="gap-1 p-3.5 max-wide:p-3">
-          <CoverButton
-            className="flex-none text-sm"
-            render={
-              <a href={docsPath(name)} onClick={follow(name)}>
-                {title}
-              </a>
-            }
-          />
-          <p className="line-clamp-3 text-caption wrap-anywhere text-muted-foreground">
-            {summary.replaceAll("`", "")}
-          </p>
-        </ClickableCard>
-      ))}
-    </ul>
   );
 }
 
@@ -108,7 +81,7 @@ function Reading({
   onOpen,
 }: {
   name: string;
-  toolbar: React.ReactNode;
+  toolbar: ReactNode;
   onOpen: (name: string) => void;
 }) {
   const page = useDocsPage(name);
@@ -152,6 +125,11 @@ function Reading({
                       {entry.title}
                     </RailItem>
                   ))}
+                {group === "reference" && (
+                  <RailItem href={API} target="_blank" icon={<BracesIcon />}>
+                    {t.docs.api}
+                  </RailItem>
+                )}
               </div>
             ))}
           </nav>

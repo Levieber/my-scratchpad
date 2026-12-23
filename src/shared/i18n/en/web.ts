@@ -681,6 +681,8 @@ export const web = {
     shown: "What it shows",
     copied: "Example copied",
     copyFailed: "Couldn't copy: select the example and copy it",
+    api: "API reference",
+    apiSummary: "Every endpoint, for scripts and apps of your own (OpenAPI).",
     groups: {
       features: "Features",
       guides: "Guides",

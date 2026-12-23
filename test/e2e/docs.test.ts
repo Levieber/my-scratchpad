@@ -15,6 +15,12 @@ describeE2E("documentation", () => {
     await page.getByRole("heading", { name: "Docs", level: 1 }).waitFor();
     expect(new URL(page.url()).pathname).toBe("/docs");
     await page.getByRole("heading", { name: "Guides" }).waitFor();
+    // The API's description is a file: it opens beside the app, which has no frame for it.
+    const api = page.locator("main").getByRole("link", { name: "API reference" });
+    expect([await api.getAttribute("href"), await api.getAttribute("target")]).toEqual([
+      "/openapi.json",
+      "_blank",
+    ]);
 
     await page.getByRole("searchbox", { name: "Search the documentation" }).fill("ledger zebra");
     await page.getByText("No page has these words.").waitFor();
