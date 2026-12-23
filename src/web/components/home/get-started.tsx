@@ -1,9 +1,10 @@
-import { SparklesIcon, SquareCheckIcon, SquareIcon } from "lucide-react";
+import { SparklesIcon } from "lucide-react";
 
 import type { Onboarding, OnboardingStep, StarterName } from "@/shared/onboarding";
 import { docsPath } from "@/shared/pages";
 import { Badge } from "@/web/components/shell/badge";
 import { Button } from "@/web/components/shell/button";
+import { Checkbox } from "@/web/components/shell/checkbox";
 import { QuietLink } from "@/web/components/shell/quiet";
 import { openNote } from "@/web/hooks/editor.hook";
 import { useDismissOnboarding, useOnboarding } from "@/web/hooks/onboarding.hook";
@@ -80,7 +81,7 @@ export function GetStarted() {
         max={steps.length}
         className="h-1.5 w-full appearance-none overflow-hidden rounded-full bg-muted [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-primary"
       />
-      <ul className="grid gap-x-6 gap-y-1 wide:grid-cols-2">
+      <ul className="grid gap-x-6 gap-y-2 wide:grid-cols-2">
         {steps.map((step) => (
           <Step
             key={step.name}
@@ -100,13 +101,12 @@ function Step({
   step: Onboarding["steps"][number];
   note: Onboarding["notes"][number] | undefined;
 }) {
-  const Mark = done ? SquareCheckIcon : SquareIcon;
   return (
     <li className="flex items-start gap-2 text-sm leading-6">
-      <Mark
-        aria-hidden="true"
-        className={cn("mt-1 size-4 flex-none", done ? "text-success" : "text-muted-foreground")}
-      />
+      {/* The app's box, only to look at: the text beside it says "Done" to a screen reader. */}
+      <span inert className="flex-none">
+        <Checkbox className="size-6" value={done} />
+      </span>
       <span className={cn("min-w-0 wrap-anywhere", done && "text-muted-foreground line-through")}>
         {done && <span className="sr-only">{t.start.stepDone} </span>}
         {t.start.steps[name]}

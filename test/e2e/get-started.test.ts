@@ -47,6 +47,17 @@ describeE2E("a new account's first steps", () => {
   test("each step ticks itself off as it is taken, and the last one takes the card away", async () => {
     const page = await join("walker");
     await card(page).getByText("0 of 5 done").waitFor();
+    // The boxes tick themselves, so none can be pressed or tabbed to.
+    expect(
+      await card(page)
+        .locator("[data-slot=pad-checkbox]")
+        .evaluateAll((boxes) =>
+          boxes.map((box) => {
+            (box as HTMLElement).focus();
+            return document.activeElement === box;
+          }),
+        ),
+    ).toEqual(Array(5).fill(false));
     expect(await violations(page)).toEqual([]);
 
     // The box is on the note the step names.
