@@ -49,6 +49,6 @@ Agent sign-ins (`~/.config/scratchpad/agents/<name>.json`, [docs/agents.md](../.
 ## After merge
 
 1. `GET /api/health` → `200` matching merged commit `version`.
-2. `railway logs --json | jq -c 'select(.level == "ERROR")'` → no new errors.
+2. `railway logs --json | jq -c 'select(.level == "error")'` → no new errors.
 3. Own note/view/pin counts match pre-merge export + `pad backups run` (`count` matches active accounts).
 4. On any failure: open revert PR immediately, then restore affected/all accounts from backup if data was lost.

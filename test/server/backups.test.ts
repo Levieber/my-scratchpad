@@ -179,7 +179,12 @@ describe("taking backups", () => {
     store = await testStore("2027-01-01T00:00:00.000Z");
     const { bucket, objects, state } = memoryBucket();
     state.down = true;
-    const quiet = Logger.layer([]);
+    const jobs: unknown[] = [];
+    const quiet = Logger.layer([
+      Logger.map(Logger.formatStructured, ({ message, annotations }) => {
+        if (message === "job") jobs.push([annotations["job"], annotations["ok"]]);
+      }),
+    ]);
     const fiber = await store.run(
       Effect.flatMap(Store, (s) =>
         Effect.forkDetach(backupLoop(s, bucket).pipe(Effect.provide(quiet))),
@@ -191,6 +196,11 @@ describe("taking backups", () => {
     await until(() =>
       objects.has(PREFIX + backupName("2027-01-01T00:15:00.000Z", DEFAULT_OWNER_ID)),
     );
+    await until(() => jobs.length === 2);
+    expect(jobs).toEqual([
+      ["backup", false],
+      ["backup", true],
+    ]);
     await store.run(Fiber.interrupt(fiber));
   });
 });
