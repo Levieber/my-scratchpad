@@ -95,8 +95,13 @@ describeE2E("documentation", () => {
     // It opens on an example that works.
     await shown.getByText("R$165.50").waitFor();
 
-    const samples = page.getByRole("textbox", { name: "Sample notes" });
-    await samples.fill("Tea #spent #amount:brl3\nBus #spent #amount:brl4");
+    const sample = (n: number) => page.getByRole("group", { name: `Note ${n}`, exact: true });
+    const title = (n: number) => sample(n).getByRole("textbox", { name: "Title" });
+    const tags = (n: number) => sample(n).getByRole("textbox", { name: "Tags" });
+    await title(1).fill("Tea");
+    await tags(1).fill("#spent #amount:brl3");
+    await title(2).fill("Bus");
+    await tags(2).fill("#spent #amount:brl4");
     const text = page.getByRole("textbox", { name: "Text" });
     const total = (formula: string) =>
       ["```pad-total", 'query = "#spent"', `total = "Spent = ${formula}"`, "```"].join("\n");
@@ -109,10 +114,22 @@ describeE2E("documentation", () => {
 
     await text.fill(total("sun(amount)"));
     await page.getByRole("region", { name: "Problems in the text" }).getByText("line 1").waitFor();
-    await samples.fill("#spent");
-    await page.getByText("Line 1 has no title.").waitFor();
+    await title(1).fill("");
+    await sample(1).getByText("A note with tags needs a title.").waitFor();
+    await title(1).fill("Tea");
 
-    await samples.fill("Tea #spent #amount:brl3");
+    // Adding goes on to the new note's title, and removing leaves the keyboard a place to be.
+    await text.fill(total("sum(amount)"));
+    const add = page.getByRole("button", { name: "Add a note" });
+    await add.press("Enter");
+    await page.keyboard.type("Lunch");
+    await tags(3).fill("spent amount:brl10");
+    await shown.getByText("R$17.00").waitFor();
+    await page.getByRole("button", { name: "Remove note 1" }).press("Enter");
+    await shown.getByText("R$14.00").waitFor();
+    expect(await title(1).inputValue()).toBe("Bus");
+    expect(await add.evaluate((el) => el === document.activeElement)).toBe(true);
+
     await text.fill(
       ["```pad-form", "[[field]]", 'name = "what"', 'type = "text"', "```"].join("\n"),
     );
@@ -126,9 +143,9 @@ describeE2E("documentation", () => {
     await page.getByRole("button", { name: "Try it" }).first().click();
     await page.getByRole("heading", { name: "Playground", level: 1 }).waitFor();
     expect(new URL(page.url()).pathname).toBe("/docs/playground");
-    expect(await page.getByRole("textbox", { name: "Sample notes" }).inputValue()).toStartWith(
-      "Groceries #spent",
-    );
+    const first = page.getByRole("group", { name: "Note 1", exact: true });
+    expect(await first.getByRole("textbox", { name: "Title" }).inputValue()).toBe("Groceries");
+    expect(await first.getByRole("textbox", { name: "Tags" }).inputValue()).toStartWith("#spent");
     await page
       .locator("[data-slot=pad-playground-shown]")
       .getByRole("rowheader", { name: "transport" })

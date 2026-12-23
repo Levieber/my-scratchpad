@@ -3,10 +3,10 @@ import { describe, expect, test } from "bun:test";
 import { docsPages } from "@/server/manual/pages";
 import { COMPONENT_DOCS } from "@/shared/components";
 import { PLAYGROUND } from "@/shared/pages";
-import { draftOf, inputOf, untitledLine } from "@/web/lib/playground-draft";
+import { draftOf, inputOf, isUntitled } from "@/web/lib/playground-draft";
 
 describe("the playground's draft", () => {
-  test("a documented example keeps its sample notes through the lines they are edited as", () => {
+  test("a documented example keeps its sample notes through the inputs they are edited in", () => {
     for (const { examples } of COMPONENT_DOCS)
       for (const example of examples) {
         const { notes, body } = inputOf(draftOf(example));
@@ -17,17 +17,21 @@ describe("the playground's draft", () => {
       }
   });
 
-  test("blank lines are no notes, and a line of tags alone is told by its place", () => {
-    const draft = { samples: "Tea #a\n\n  \nBus", body: "", query: " ", today: "" };
-    expect(inputOf(draft)).toEqual({
+  test("a note not written yet is left out, and one with tags alone lacks its title", () => {
+    const samples = [
+      { id: 1, title: " Tea ", tags: "#a  b:1\n#" },
+      { id: 2, title: "", tags: " " },
+      { id: 3, title: "Bus", tags: "" },
+      { id: 4, title: " ", tags: "#a" },
+    ];
+    expect(inputOf({ samples, body: "", query: " ", today: "" })).toEqual({
       body: "",
       notes: [
-        { title: "Tea", tags: ["a"] },
+        { title: "Tea", tags: ["a", "b:1"] },
         { title: "Bus", tags: [] },
       ],
     });
-    expect(untitledLine(draft.samples)).toBe(0);
-    expect(untitledLine("Tea\n\n#a #b")).toBe(3);
+    expect(samples.filter(isUntitled).map(({ id }) => id)).toEqual([4]);
   });
 
   test("no documentation page takes its address", () => {

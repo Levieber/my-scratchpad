@@ -5,6 +5,7 @@ import { AUTHORING_LANG } from "@/shared/authoring-errors";
 import { withOwnBlocks } from "@/shared/components";
 import type { SharedNote } from "@/shared/domain";
 import { PLAYGROUND_LIMITS, type PlaygroundProblem } from "@/shared/playground";
+import { DocsSamples } from "@/web/components/docs/docs-samples";
 import { NoteMarkdown } from "@/web/components/editor/note-markdown";
 import { renderLiveComponent, renderSharedComponent } from "@/web/components/notes/note-components";
 import { NoteInputsContext } from "@/web/components/notes/note-inputs";
@@ -51,7 +52,7 @@ export function DocsPlayground() {
     >
       <p className="text-sm text-muted-foreground">{says.summary}</p>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(22rem,100%),1fr))] items-start gap-6">
-        <Written draft={draft} untitled={untitled} />
+        <Written draft={draft} />
         <div className="flex min-w-0 flex-col gap-5">
           {over && <Notice tone="warning">{says.over[over](PLAYGROUND_LIMITS[over])}</Notice>}
           {failure && <Notice tone="error">{failure}</Notice>}
@@ -76,22 +77,11 @@ export function DocsPlayground() {
   );
 }
 
-function Written({ draft, untitled }: { draft: PlaygroundDraft; untitled: number }) {
+function Written({ draft }: { draft: PlaygroundDraft }) {
   const change = (patch: Partial<PlaygroundDraft>) => playgroundDraft.set({ ...draft, ...patch });
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <FormField
-        label={says.samples}
-        hint={says.samplesHint}
-        error={untitled ? says.untitled(untitled) : undefined}
-      >
-        <Textarea
-          rows={4}
-          spellCheck={false}
-          value={draft.samples}
-          onValueChange={(samples) => change({ samples })}
-        />
-      </FormField>
+      <DocsSamples samples={draft.samples} onChange={(samples) => change({ samples })} />
       <FormField label={says.body}>
         <Textarea
           rows={8}

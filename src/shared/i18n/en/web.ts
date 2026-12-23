@@ -688,7 +688,11 @@ export const web = {
         "Try components, formulas and searches on sample notes. Nothing is saved, and your notes aren't touched.",
       samples: "Sample notes",
       samplesHint:
-        "One on each line: its title, then its tags, such as #amount:brl120. The same title again is a later change of that note.",
+        "Tags such as #spent and #amount:brl120. The same title again is a later change of that note.",
+      sample: (n: number) => `Note ${n}`,
+      sampleTitle: "Title",
+      addSample: "Add a note",
+      removeSample: (n: number) => `Remove note ${n}`,
       body: "Text",
       query: "Search",
       queryHint: "Such as #amount>100. It looks only in the sample notes.",
@@ -697,7 +701,7 @@ export const web = {
       found: "Notes the search finds",
       foundNone: "No sample note matches.",
       nothing: "Write a component in the text, or a search, to see what it shows.",
-      untitled: (line: number) => `Line ${line} has no title.`,
+      untitled: "A note with tags needs a title.",
       line: (line: number) => `line ${line}`,
       problems: "Problems in the text",
       over: {

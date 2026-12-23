@@ -689,7 +689,11 @@ export const web: typeof en = {
         "Teste componentes, fórmulas e buscas com notas de exemplo. Nada é salvo, e as suas notas não são alteradas.",
       samples: "Notas de exemplo",
       samplesHint:
-        "Uma por linha: o título e depois as tags, como #amount:brl120. O mesmo título de novo é uma mudança posterior daquela nota.",
+        "Tags como #spent e #amount:brl120. O mesmo título de novo é uma mudança posterior daquela nota.",
+      sample: (n: number) => `Nota ${n}`,
+      sampleTitle: "Título",
+      addSample: "Adicionar nota",
+      removeSample: (n: number) => `Remover a nota ${n}`,
       body: "Texto",
       query: "Busca",
       queryHint: "Como #amount>100. Ela procura só nas notas de exemplo.",
@@ -698,7 +702,7 @@ export const web: typeof en = {
       found: "Notas que a busca encontra",
       foundNone: "Nenhuma nota de exemplo corresponde.",
       nothing: "Escreva um componente no texto, ou uma busca, para ver o que aparece.",
-      untitled: (line: number) => `A linha ${line} não tem título.`,
+      untitled: "Uma nota com tags precisa de um título.",
       line: (line: number) => `linha ${line}`,
       problems: "Problemas no texto",
       over: {

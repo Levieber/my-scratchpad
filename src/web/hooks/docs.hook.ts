@@ -14,9 +14,9 @@ import { t } from "@/web/lib/lang";
 import {
   draftOf,
   inputOf,
+  isUntitled,
   type PlaygroundDraft,
   playgroundDraft,
-  untitledLine,
 } from "@/web/lib/playground-draft";
 import { keys } from "@/web/lib/queries";
 import { chosenTimeZone } from "@/web/lib/time-zone";
@@ -64,7 +64,7 @@ export function usePlayground(draft: PlaygroundDraft) {
   const input = inputOf(settled);
   const zone = useStore(chosenTimeZone) || deviceTimeZone();
   const over = overLimit(input, () => leafComponents(componentsInBody(input.body)).length);
-  const untitled = untitledLine(settled.samples);
+  const untitled = settled.samples.some(isUntitled);
   const { data, error } = useQuery({
     queryKey: keys.playground(input, zone),
     queryFn: async () => ({ body: settled.body, ...(await api.playground(input, zone)) }),
