@@ -114,6 +114,12 @@ const DETAIL_RULES = {
   entryIds: () => "ids must be a non-empty array of entry ids",
   timeZone: () => "tz must be an IANA time zone name",
   docsLang: () => `lang must be ${oneOf(DOCS_LANGS, "or")}`,
+  playgroundShape: () =>
+    "send body (a note's text), query (a search) or both, and notes, each with a title and optionally tags, body and parent",
+  playgroundToday: () => "today must be a date as YYYY-MM-DD",
+  playgroundLimit: (most: string, what: string) => `the playground takes at most ${most} ${what}`,
+  playgroundParent: (title: string) =>
+    `parent must be the title of a note earlier in the list, and "${title}" isn't one`,
   parentParam: () => "parent must be a note id, or none",
   spaceParam: () => "space must be a Space's note id, or none",
   sortParam: () => "sort must be a property name, or - and one for descending",

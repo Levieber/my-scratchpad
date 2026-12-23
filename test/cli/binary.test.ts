@@ -217,6 +217,15 @@ describe("compiled pad", () => {
     const docsPage = (await run(["docs", "show", "search"])).out;
     expect(docsPage.indexOf("by hand")).toBeLessThan(docsPage.indexOf("In the app"));
     expect((await run(["docs", "search", "chart"])).out).toStartWith("pad-chart  ");
+    const block = '```pad-total\nquery = "#spent"\ntotal = "Spent = sum(amount)"\n```';
+    const samples = ["--note", "Tea #spent #amount:brl3", "--note", "Bus #spent #amount:brl4"];
+    const tried = await run(["try", block, "--query", "tea", ...samples]);
+    expect(tried).toMatchObject({ code: 0 });
+    expect(tried.out).toContain("found 1:\n  Tea");
+    expect(tried.out).toContain("R$7.00");
+    const wrong = await run(["try", block.replace("sum(", "sun("), ...samples]);
+    expect(wrong.code).toBe(1);
+    expect(wrong.out).toContain("line 1, pad-total: ");
     const compsJson = JSON.parse((await run(["components", "--json"])).out) as {
       format: string;
       components: { name: string }[];

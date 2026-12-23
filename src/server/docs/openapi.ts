@@ -19,6 +19,7 @@ import {
 } from "@/shared/layouts";
 import { DIALECT } from "@/shared/markdown";
 import { MAX_PINS } from "@/shared/pins";
+import { PLAYGROUND_LIMITS } from "@/shared/playground";
 import { LEGACY_KINDS, REFERENCE_TAG } from "@/shared/reference";
 import { RULES } from "@/shared/rules";
 import { NOTE_FILTERS, WRITER_FILTERS } from "@/shared/search-filters";
@@ -2757,6 +2758,98 @@ export const openapi = {
             }),
           },
           404: error("componentNotFound"),
+        },
+      },
+    },
+    "/api/playground": {
+      post: {
+        operationId: "tryOut",
+        summary: "Try a note's text and a search on sample notes; nothing is stored",
+        description: `Runs in a database of its own, through the code that makes a shared note's page: no account's notes are read or changed. At most ${PLAYGROUND_LIMITS.notes} notes, ${PLAYGROUND_LIMITS.components} components and ${PLAYGROUND_LIMITS.characters} characters of JSON.`,
+        parameters: [tzParam],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                anyOf: [{ required: ["body"] }, { required: ["query"] }],
+                properties: {
+                  body: { type: "string", description: "A note's text, with its component blocks" },
+                  query: { type: "string", description: "A search to run on its own" },
+                  today: {
+                    type: "string",
+                    format: "date",
+                    description: "The day it runs as if it were; the current one without it",
+                  },
+                  notes: {
+                    type: "array",
+                    maxItems: PLAYGROUND_LIMITS.notes,
+                    description:
+                      "The sample notes both read, the oldest first. A title that comes again is the same note, changed a month later",
+                    items: {
+                      type: "object",
+                      required: ["title"],
+                      properties: {
+                        title: { type: "string" },
+                        tags: { type: "array", items: { type: "string" } },
+                        body: { type: "string" },
+                        parent: {
+                          type: "string",
+                          description: "The title of a note before it, to put it under",
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: "What the text shows and the search finds",
+            ...json({
+              type: "object",
+              required: ["found", "note", "problems"],
+              properties: {
+                found: {
+                  type: ["array", "null"],
+                  description: "The sample notes the search finds; null without one",
+                  items: {
+                    type: "object",
+                    required: ["title", "tags"],
+                    properties: {
+                      title: { type: "string" },
+                      tags: { type: "array", items: { type: "string" } },
+                    },
+                  },
+                },
+                note: {
+                  description: "The text as a shared note is read; null without one",
+                  anyOf: [{ $ref: "#/components/schemas/SharedNote" }, { type: "null" }],
+                },
+                problems: {
+                  type: "array",
+                  description: "Each block that can't be read or worked out. The others still show",
+                  items: {
+                    type: "object",
+                    required: ["component", "line", "reason"],
+                    properties: {
+                      component: { type: "string", enum: COMPONENT_NAMES },
+                      line: { type: "integer", description: "In the text, from 1" },
+                      reason: { type: "string" },
+                    },
+                  },
+                },
+              },
+            }),
+          },
+          400: error(
+            "invalidBody: neither a text nor a search, a note without a title or under one that isn't before it, a day that isn't one, or over a limit; invalidParam: an unknown time zone",
+          ),
+          413: error("payloadTooLarge"),
+          415: unsupportedMediaType(["application/json"]),
         },
       },
     },

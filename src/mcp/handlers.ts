@@ -162,6 +162,7 @@ export const Handlers = Notes.toLayer(
           : client.component(name),
       scratchpad_docs: ({ query, page, lang }): Effect.Effect<unknown, ApiError> =>
         page === undefined ? client.docs({ q: query, lang }) : client.docsPage(page, lang),
+      scratchpad_try: ({ tz, ...input }) => client.playground(input, tz),
       scratchpad_submit_form: ({ note, answers, form, tz }) =>
         submitForm(client, note, answers, { form, tz }),
       scratchpad_spaces: () => client.spaces(),

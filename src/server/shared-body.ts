@@ -86,7 +86,8 @@ function hasComponent(blocks: readonly BlockNode[]): boolean {
  */
 export function withPlaceholders(
   body: string,
-  placeholder: (component: ParsedComponent | null, index: number) => string | null,
+  /** `line` is where the fence opens, from 1. */
+  placeholder: (component: ParsedComponent | null, line: number) => string | null,
 ) {
   const lines = body.split("\n");
   const fences = componentFences(lines);
@@ -96,7 +97,7 @@ export function withPlaceholders(
   fences.forEach((fence, i) => {
     replaced.push(...lines.slice(next, fence.from));
     const result = parsed[i]!;
-    const text = placeholder(result.status === "ok" ? result.component : null, i);
+    const text = placeholder(result.status === "ok" ? result.component : null, fence.from + 1);
     if (text !== null) {
       const inner = continued(fence.prefix);
       replaced.push(`${fence.prefix}\`\`\`${SHARED_FENCE}`, `${inner}${text}`, `${inner}\`\`\``);

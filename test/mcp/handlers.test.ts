@@ -308,6 +308,22 @@ describe("MCP handlers (in-process)", () => {
     });
   });
 
+  test("try tool runs a block and a search on the samples it is given", async () => {
+    const run = await call("scratchpad_try", {
+      body: '```pad-stat\nlabel = "Open"\nquery = "#todo"\n```',
+      query: "#done",
+      notes: [
+        { title: "Call Ana", tags: ["todo"] },
+        { title: "Buy milk", tags: ["done"] },
+      ],
+    });
+    expect(run).toMatchObject({
+      found: [{ title: "Buy milk", tags: ["done"] }],
+      note: { stats: [{ label: "Open", count: 1 }] },
+      problems: [],
+    });
+  });
+
   test("components tool lists what each component is for, and answers one's rules, fields and examples by name", async () => {
     const index = (await call("scratchpad_components")) as { components: unknown[] };
     expect(index.components).toEqual(

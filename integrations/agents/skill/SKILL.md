@@ -22,6 +22,7 @@ The app documents itself. Read the page you need, not all of them:
 - `scratchpad_docs` with `query` finds pages and with `page` reads one (`pad docs search <words>`, `pad docs show <page>`).
 - Useful pages: `search` for the operators, `properties` for dates and money in tags, `formulas` for totals, `templates` for recurring notes, and `working-with-agents` for keeping a plan and a log.
 - Before writing a component's block, read its rules, fields and examples: `scratchpad_components` with its `name`, or `pad components <name>`.
+- Not sure a block, formula or search does what you mean? Run it on sample notes first with `scratchpad_try` (`pad try --help`). It touches none of the user's notes and says what is wrong.
 
 ## Finding and saving
 

@@ -19,7 +19,17 @@ export const TOOLS = Object.values(Notes.tools)
   .map((tool) => tool.name);
 
 /** The `pad` commands that only read: those that take arguments, and those that take none. */
-export const READS = ["ls", "show", "links", "history", "diff", "totals", "components", "docs"];
+export const READS = [
+  "ls",
+  "show",
+  "links",
+  "history",
+  "diff",
+  "totals",
+  "components",
+  "docs",
+  "try",
+];
 export const LISTS = [
   "tags",
   "properties",

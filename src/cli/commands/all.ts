@@ -20,6 +20,7 @@ import { templates } from "./templates";
 import { token } from "./tokens";
 import { exportCmd, importCmd } from "./transfer";
 import { trash } from "./trash";
+import { tryOut } from "./try";
 import { update } from "./update";
 
 export const commands = [
@@ -51,6 +52,7 @@ export const commands = [
   totals,
   components,
   docs,
+  tryOut,
   form,
   views,
   spaces,
