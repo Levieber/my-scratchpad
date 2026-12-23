@@ -195,6 +195,7 @@ export const api = {
       `/api/notes/${id}/share?${params({ tz: timeZone() })}`,
       with_.embeds || with_.links ? with_ : undefined,
     ),
+  renewShare: (id: string) => req<Share>("POST", `/api/notes/${id}/share/renew`),
   unshare: (id: string) => req<void>("DELETE", `/api/notes/${id}/share`),
   propertyHistory: (...args: Parameters<typeof historyPath>) =>
     req<PropertyChange[]>("GET", historyPath(...args)),

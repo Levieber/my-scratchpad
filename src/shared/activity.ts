@@ -47,6 +47,8 @@ export type ActivityDetail = {
   previous?: ViewSnapshot;
   /** For `note.unshare`: the note whose link had brought this one's in, which revokes it too. */
   via?: string;
+  /** For `note.share`: the note was shared already, and its link got a new secret. */
+  renewed?: boolean;
 };
 
 /** One entry of the activity log (`GET /api/activity`). */
@@ -183,8 +185,9 @@ export function changeWords(
     entry.action === "note.edit" &&
     entry.detail?.revision_id === undefined &&
     entry.detail?.previous_parent_id !== undefined;
+  const renewed = entry.action === "note.share" && entry.detail?.renewed === true;
   const named = entry.title === null ? null : entry.title || t.untitled;
-  return { verb: moved ? t.moved : verb, named, how };
+  return { verb: moved ? t.moved : renewed ? t.renewed : verb, named, how };
 }
 
 /** A change in words: `Edited "Plan"`. */

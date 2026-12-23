@@ -419,12 +419,13 @@ const ActivityEntry = {
         {
           type: "object",
           description:
-            "What undoing this change needs: revision_id for a note edit or creation, previous_parent_id when a note moved pages, previous (name, query, layout, options) for a view update, or via (the id of the note whose link had brought this one's in) when a link is revoked. Never holds a share token.",
+            "What undoing this change needs: revision_id for a note edit or creation, previous_parent_id when a note moved pages, previous (name, query, layout, options) for a view update, or via (the id of the note whose link had brought this one's in) when a link is revoked, or renewed (true) when a link already there got a new secret. Never holds a share token.",
           properties: {
             revision_id: { type: "integer" },
             previous_parent_id: { type: ["string", "null"] },
             previous: ViewSnapshot,
             via: { type: "string" },
+            renewed: { type: "boolean" },
           },
         },
         { type: "null" },
@@ -3038,6 +3039,19 @@ export const openapi = {
         summary:
           "Revoke the note's link, and those it brought in (`via`). Re-sharing makes a new link",
         responses: { 204: { description: "Revoked (or wasn't shared)" }, 404: notFound },
+      },
+    },
+    "/api/notes/{id}/share/renew": {
+      parameters: [idParam],
+      post: {
+        operationId: "renewShare",
+        summary: "Give the note's link a new secret: the old link stops working at once",
+        description:
+          "Use it for a link that leaked, or one made with its secret in the path (`/s/<token>`). The links of the notes it brought in don't change. Each call makes another link, so a retry ends the one before.",
+        responses: {
+          200: { description: "The new link", ...json({ $ref: "#/components/schemas/Share" }) },
+          404: error("noteNotFound, or shareNotFound: the note has no link to renew"),
+        },
       },
     },
     "/api/shares": {

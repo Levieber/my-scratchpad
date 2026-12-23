@@ -426,6 +426,8 @@ const make = Effect.fnUntraced(function* ({
         `${note(id)}/share${query({ tz })}`,
         embeds || links ? { embeds, links } : undefined,
       ),
+    /** Gives its link a new secret; the old link stops working. */
+    renewShare: (id: string) => req<Share>("POST", `${note(id)}/share/renew`),
     /** Revokes its link, and those it brought in. */
     unshare: (id: string) => req<void>("DELETE", `${note(id)}/share`),
     /**

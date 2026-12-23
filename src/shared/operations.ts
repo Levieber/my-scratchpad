@@ -120,6 +120,7 @@ export const MCP_OPERATIONS = [
   "scratchpad_restore_view",
   "scratchpad_share_preview",
   "scratchpad_share",
+  "scratchpad_renew_share",
   "scratchpad_unshare",
   "scratchpad_shares",
 ] as const;

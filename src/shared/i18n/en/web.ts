@@ -637,6 +637,15 @@ export const web = {
     previewOf: (title: string) => `Preview "${title}"`,
     copyLink: "Copy link",
     copyLinkOf: (title: string) => `Copy link for "${title}"`,
+    older: "Older link",
+    olderExplained:
+      "Older links work, but web hosts can record them in their logs. Renew one to replace it with a safer link.",
+    renew: "Renew",
+    renewOf: (title: string) => `Renew the link of "${title}"`,
+    renewTitle: (title: string) => `Renew the link of "${title}"?`,
+    renewDescription:
+      "It gets a new link and the current one stops working at once. Send the new link to anyone who still needs it.",
+    renewed: (title: string) => `"${title}" has a new link`,
     revoke: "Revoke",
     revokeOf: (title: string) => `Revoke "${title}"`,
     revokeTitle: (title: string) => `Revoke link for "${title}"?`,

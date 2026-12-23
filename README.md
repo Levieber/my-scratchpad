@@ -86,7 +86,7 @@ pad show --body <id> | sed 's/old/new/' | pad set <id> --file -   # raw markdown
 pad views · pad views add <name> <query> [--layout board] [--sort -due] [--options '<json>'] · pad views set <name> [--query q] [--layout l|none] [--sort name|none] [--options '{"groupBy":{"hideNone":true}}'] · pad views copy <name> [new-name]   # saved searches; options merge into the view's
 pad activity [--author agent] [--client mcp] [--unreviewed] · pad activity show <id> · pad activity review <id>... · pad activity revert <id>...   # what agents changed, in sessions, to review or undo
 pad trash · pad trash restore <id|view> · pad trash purge <id|view>   # Recently deleted: pad rm and pad views rm keep things there 30 days
-pad share <id> [--preview | --embeds --links] · pad unshare <id> · pad shares   # a read-only link anyone can open without signing in
+pad share <id> [--preview | --renew | --embeds --links] · pad unshare <id> · pad shares   # a read-only link anyone can open without signing in
 pad export [file] [--query q] [--tag x] [--parent id] [--no-history] [--deleted] · pad import [file]   # an archive as JSON: notes with their history, views, pins; import skips ids that already exist
 pad backups [run]   # your scheduled backups, newest first; `run` snapshots all accounts (admin only)
 pad status · pad login <url> [--token-stdin] · pad logout

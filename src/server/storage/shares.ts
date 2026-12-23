@@ -111,6 +111,31 @@ export const makeShares = (sql: SqlClient.SqlClient, userId: string, activity: A
         }).pipe(sql.withTransaction),
       ),
 
+    /**
+     * Gives the note's link a new secret, ending the old one, in the form new links have. The notes
+     * it brought in keep theirs, and it stays brought in by another's if it was.
+     */
+    renewShare: (id: string, author = "human") =>
+      run(
+        Effect.gen(function* () {
+          if (!(yield* exists(id))) return yield* new NoteNotFound({ id });
+          const before = yield* shareRow(id);
+          if (Option.isNone(before)) return yield* new ShareNotFound();
+          const now = yield* nowIso;
+          const options = JSON.stringify({ ...before.value.options, ...NEW_LINK });
+          yield* sql`UPDATE shares SET ${sql.update({ token: mintToken(), options, created_at: now })}
+                     WHERE note_id = ${id}`;
+          yield* activity.append({
+            created_at: now,
+            author,
+            action: "note.share",
+            target: id,
+            detail: { renewed: true },
+          });
+          return Option.getOrThrow(yield* shareRow(id));
+        }).pipe(sql.withTransaction),
+      ),
+
     /** Revokes the note's link, and those it brought in. Succeeds when it had none. */
     unshare: (id: string, author = "human") =>
       run(

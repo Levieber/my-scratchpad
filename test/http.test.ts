@@ -115,7 +115,7 @@ describe("docs/http.md and openapi.json", () => {
       (op) =>
         op.method !== "GET" &&
         (op.path === "/api/notes/{id}" ||
-          (op.path.startsWith("/api/notes/{id}/") && op.path !== "/api/notes/{id}/share")),
+          (op.path.startsWith("/api/notes/{id}/") && !op.path.startsWith("/api/notes/{id}/share"))),
     );
     expect(noteWrites.length).toBeGreaterThan(0);
     for (const op of noteWrites) {

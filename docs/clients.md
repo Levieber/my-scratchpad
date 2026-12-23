@@ -101,14 +101,15 @@ Views in Recently deleted: see [Views](#views).
 
 ## Shares
 
-| Feature                 | API                            | PWA                                   | `pad`                 | MCP                                        | Raycast              |
-| ----------------------- | ------------------------------ | ------------------------------------- | --------------------- | ------------------------------------------ | -------------------- |
-| List shared notes       | `GET /api/shares`              | Shared (`/shared`)                    | `pad shares`          | `scratchpad_shares`                        | **No**: opens in PWA |
-| Preview share exposure  | `GET /api/notes/{id}/share`    | Share dialog                          | `pad share --preview` | `scratchpad_share_preview`                 | **No**: opens in PWA |
-| Share by read-only link | `POST /api/notes/{id}/share`   | Share dialog: Create link / Share too | `pad share`           | `scratchpad_share`                         | `shareNote`          |
-| Revoke share link       | `DELETE /api/notes/{id}/share` | Share dialog / Shared: Revoke         | `pad unshare`         | `scratchpad_unshare`                       | `unshareNote`        |
-| Read as visitor         | `GET /api/shared/note`         | public `/s#<token>`                   | **No**: visitor link  | **No**: visitor link; use `scratchpad_get` | **No**: visitor link |
-| Read by address         | `GET /api/shared/{token}`      | **No**: sends the secret in a header  | **No**: visitor link  | **No**: visitor link                       | **No**: visitor link |
+| Feature                 | API                                | PWA                                   | `pad`                 | MCP                                        | Raycast              |
+| ----------------------- | ---------------------------------- | ------------------------------------- | --------------------- | ------------------------------------------ | -------------------- |
+| List shared notes       | `GET /api/shares`                  | Shared (`/shared`)                    | `pad shares`          | `scratchpad_shares`                        | **No**: opens in PWA |
+| Preview share exposure  | `GET /api/notes/{id}/share`        | Share dialog                          | `pad share --preview` | `scratchpad_share_preview`                 | **No**: opens in PWA |
+| Share by read-only link | `POST /api/notes/{id}/share`       | Share dialog: Create link / Share too | `pad share`           | `scratchpad_share`                         | `shareNote`          |
+| Renew share link        | `POST /api/notes/{id}/share/renew` | Shared: Renew, on older links         | `pad share --renew`   | `scratchpad_renew_share`                   | **No**: opens in PWA |
+| Revoke share link       | `DELETE /api/notes/{id}/share`     | Share dialog / Shared: Revoke         | `pad unshare`         | `scratchpad_unshare`                       | `unshareNote`        |
+| Read as visitor         | `GET /api/shared/note`             | public `/s#<token>`                   | **No**: visitor link  | **No**: visitor link; use `scratchpad_get` | **No**: visitor link |
+| Read by address         | `GET /api/shared/{token}`          | **No**: sends the secret in a header  | **No**: visitor link  | **No**: visitor link                       | **No**: visitor link |
 
 ## Views
 

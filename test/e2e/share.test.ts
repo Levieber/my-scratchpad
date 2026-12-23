@@ -3,6 +3,8 @@
 import { expect } from "bun:test";
 
 import { describeE2E, eventually, openNote, test, useApp, violations } from "@test/e2e/support";
+import * as Effect from "effect/Effect";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import type { ShareResult } from "@/shared/domain";
 
@@ -263,6 +265,33 @@ describeE2E("share links", () => {
       .waitFor({ state: "detached" });
     await visitor.reload();
     await visitor.getByRole("heading", { name: "This link doesn't work" }).waitFor();
+  }, 25_000);
+
+  test("the owner finds an older link on /shared and renews it, ending the old one", async () => {
+    const note = await app.api.create({ title: "Long shared", body: "# Long shared" });
+    const { share: s } = await share(note.id);
+    await app.server.run(
+      Effect.flatMap(
+        SqlClient.SqlClient,
+        (sql) => sql`UPDATE shares SET options = '{}' WHERE note_id = ${note.id}`,
+      ),
+    );
+    const page = await app.open(320, "/shared");
+    const row = page.getByRole("listitem").filter({ hasText: "Long shared" });
+    await row.getByText("Older link", { exact: true }).waitFor();
+    expect(await violations(page)).toEqual([]);
+    await row.getByRole("button", { name: 'Renew the link of "Long shared"' }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Renew" }).click();
+    await page.getByText('"Long shared" has a new link').waitFor();
+    await row.getByText("Older link", { exact: true }).waitFor({ state: "detached" });
+    const link = await row.getByRole("link").getAttribute("href");
+    expect(link).toMatch(/^\/s#/);
+
+    const visitor = await (await app.context()).newPage();
+    await visitor.goto(`/s/${s.token}`);
+    await visitor.getByRole("heading", { name: "This link doesn't work" }).waitFor();
+    await visitor.goto(link!);
+    await visitor.getByRole("heading", { name: "Long shared" }).waitFor();
   }, 25_000);
 
   test("the public shared page renders a Warm Notebook card sheet without the workspace rail across sizes", async () => {

@@ -291,6 +291,8 @@ export const makeRevert = (
           return;
         }
         case "note.share":
+          // It was shared before too, by a link whose secret is gone for good.
+          if (entry.detail?.renewed) return;
           yield* undoShare(entry, until);
           return;
         case "note.unshare":

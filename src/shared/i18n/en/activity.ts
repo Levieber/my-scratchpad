@@ -22,6 +22,7 @@ const verbs: Record<ActivityAction, [verb: string, how?: string]> = {
 export const activity = {
   verbs,
   moved: "Moved",
+  renewed: "Renewed the link of",
   untitled: "Untitled",
   aNote: "a note",
   nameGone: "(its name is gone)",

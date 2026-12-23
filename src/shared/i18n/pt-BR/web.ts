@@ -637,6 +637,15 @@ export const web: typeof en = {
     previewOf: (title) => `Pré-visualizar "${title}"`,
     copyLink: "Copiar link",
     copyLinkOf: (title) => `Copiar o link de "${title}"`,
+    older: "Link antigo",
+    olderExplained:
+      "Links antigos funcionam, mas servidores de hospedagem podem registrá-los em seus logs. Renove um deles para trocá-lo por um link mais seguro.",
+    renew: "Renovar",
+    renewOf: (title) => `Renovar o link de "${title}"`,
+    renewTitle: (title) => `Renovar o link de "${title}"?`,
+    renewDescription:
+      "Ela recebe um link novo e o atual para de funcionar na hora. Envie o novo a quem ainda precisar dele.",
+    renewed: (title) => `"${title}" tem um link novo`,
     revoke: "Revogar",
     revokeOf: (title) => `Revogar "${title}"`,
     revokeTitle: (title) => `Revogar o link de "${title}"?`,

@@ -97,7 +97,15 @@ export function useShareActions() {
       return shared.some((s) => s.note_id === id) ? false : t.share.stopped(title);
     }),
   });
+  const renew = useMutation({
+    mutationFn: ({ id }: { id: string; title: string }) => api.renewShare(id),
+    onSuccess: (_, { title }) => done(t.share.renewed(title)),
+    onError: handle,
+    onSettled: thenRead(settled),
+  });
   return {
+    /** Ends the note's link for a new one, with the secret where no host logs it. */
+    renew: (id: string, title: string) => renew.mutate({ id, title }),
     /** `with_`: also share what its embedded views show, and the notes it links to. */
     share: (id: string, with_ = { embeds: false, links: false }) =>
       share.mutateAsync({ id, with_ }).catch(() => null),
@@ -109,9 +117,10 @@ export function useShareActions() {
             () => true,
             () => false,
           ),
-    busy: share.isPending || unshare.isPending,
+    busy: share.isPending || unshare.isPending || renew.isPending,
     /** The note whose link is being made or revoked, so its own button can say so. */
     making: share.isPending ? share.variables.id : undefined,
+    renewing: renew.isPending ? renew.variables.id : undefined,
     revoking: unshare.isPending ? unshare.variables.id : undefined,
   };
 }
