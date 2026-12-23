@@ -19,5 +19,7 @@ case "${1:-}" in
 esac
 
 if bun scripts/build.ts "$1"; then exec "dist/pad-$1"; fi
-echo "Could not build dist/pad-$1; running $entry from source instead." >&2
+# As the server logs, so whatever reads its lines reads this one.
+printf '{"message":"could not build dist/pad-%s: running %s from source","level":"WARN","timestamp":"%s","annotations":{}}\n' \
+  "$1" "$entry" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 exec bun "$entry"

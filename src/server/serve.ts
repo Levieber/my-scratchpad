@@ -1,4 +1,5 @@
 import * as BunHttpServer from "@effect/platform-bun/BunHttpServer";
+import * as BunRuntime from "@effect/platform-bun/BunRuntime";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -10,7 +11,7 @@ import * as Redacted from "effect/Redacted";
 import type * as Runtime from "effect/Runtime";
 import * as Schedule from "effect/Schedule";
 
-import { ServerConfig } from "@/config/server";
+import { production, ServerConfig } from "@/config/server";
 import { Store } from "@/server/storage/store";
 import { COMPILED } from "@/shared/build";
 
@@ -111,6 +112,8 @@ export const serverLayer = ({
   );
 };
 
+const configuredLogs = Layer.unwrap(Effect.map(production, logsLayer));
+
 /**
  * The exit code of `bun src/server.ts`. A signal (SIGTERM from a redeploy, SIGINT) interrupts the
  * main fiber and `main` never succeeds on its own, so an interrupt-only exit is the requested
@@ -118,14 +121,26 @@ export const serverLayer = ({
  * report as a crash.
  */
 export const teardown: Runtime.Teardown = (exit, onExit) => {
-  if (Exit.isSuccess(exit) || Cause.hasInterruptsOnly(exit.cause)) {
-    console.log("Program finished successfully.");
-    onExit(0);
-  } else {
-    console.error("Program ended with an error.");
-    onExit(1);
-  }
+  onExit(Exit.isSuccess(exit) || Cause.hasInterruptsOnly(exit.cause) ? 0 : 1);
 };
+
+/**
+ * Runs a server as the whole process, its start and its end logged like everything between them:
+ * a setting it can't read or a database it can't open is a line the platform indexes too. Effect's
+ * own report of a failure comes after the logger is gone, so it is off.
+ */
+export const runServer = <A, E>(server: Effect.Effect<A, E>) =>
+  BunRuntime.runMain(
+    server.pipe(
+      Effect.onExit((exit) =>
+        Exit.isSuccess(exit) || Cause.hasInterruptsOnly(exit.cause)
+          ? Effect.log("server stopped")
+          : Effect.logError("server failed", exit.cause),
+      ),
+      Effect.provide(configuredLogs),
+    ),
+    { teardown, disableErrorReporting: true },
+  );
 
 /** `pad serve` and `bun src/server.ts`: the server on the configured address and database. */
 export const serve = (extraRoutes?: ServerOptions["extraRoutes"]) =>
@@ -275,9 +290,9 @@ export const serve = (extraRoutes?: ServerOptions["extraRoutes"]) =>
             `scratchpad listening on ${url} (db: ${config.db}${bucket ? ", backups on" : ""})`,
           ),
         ),
-      ).pipe(Layer.provideMerge(live), Layer.provide(logsLayer(config.production))),
+      ).pipe(Layer.provideMerge(live)),
     );
-  });
+  }).pipe(Effect.provide(configuredLogs));
 
 /** `bun src/server.ts`: the API and the PWA alone. */
 export const main = serve();

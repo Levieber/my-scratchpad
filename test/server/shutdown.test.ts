@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, spyOn, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,16 +14,23 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 const exitCodeOf = (exit: Exit.Exit<unknown, unknown>) => {
   const codes: number[] = [];
-  const quiet = [spyOn(console, "log"), spyOn(console, "error")].map((spy) =>
-    spy.mockImplementation(() => {}),
-  );
-  try {
-    teardown(exit, (code) => void codes.push(code));
-  } finally {
-    for (const spy of quiet) spy.mockRestore();
-  }
+  teardown(exit, (code) => void codes.push(code));
   return codes;
 };
+
+/** Every line a server wrote, which must all be JSON of the one shape. */
+const logLines = (output: string) =>
+  output
+    .split("\n")
+    .filter((line) => line !== "")
+    .map((line) => {
+      const { message, level, timestamp, annotations } = JSON.parse(line) as Record<
+        string,
+        unknown
+      >;
+      expect([line, typeof timestamp, typeof annotations]).toEqual([line, "string", "object"]);
+      return { message, level };
+    });
 
 const pickFreePort = async () => {
   const probe = Bun.serve({ port: 0, fetch: () => new Response() });
@@ -82,7 +89,13 @@ async function startServer(signal: "SIGTERM" | "SIGINT") {
     });
     await Promise.race([ready, proc.exited, timer]);
     clearTimeout(timeoutId);
-    if (isReady) return { proc, port, setupToken };
+    if (isReady) {
+      const written = async () => {
+        await Promise.all([outDone, errDone]);
+        return output;
+      };
+      return { proc, port, setupToken, written };
+    }
 
     if (proc.exitCode === null) proc.kill("SIGKILL");
     await Promise.all([proc.exited, outDone, errDone]);
@@ -113,7 +126,7 @@ describe("exit code", () => {
   test.each(["SIGTERM", "SIGINT"] as const)(
     "the real server exits 0 on %s",
     async (signal) => {
-      const { proc, port, setupToken } = await startServer(signal);
+      const { proc, port, setupToken, written } = await startServer(signal);
       const base = `http://127.0.0.1:${port}`;
       const status = (headers: Record<string, string>) =>
         fetch(`${base}/api/notes?limit=1`, { headers }).then(
@@ -134,7 +147,39 @@ describe("exit code", () => {
       expect(await status({ cookie })).toBe(200);
       proc.kill(signal);
       expect(await proc.exited).toBe(0);
+      const lines = logLines(await written());
+      expect(lines[0]).toEqual({ message: "PWA built ahead of time", level: "INFO" });
+      expect(lines.at(-1)).toEqual({ message: "server stopped", level: "INFO" });
     },
     15_000,
   );
+});
+
+// Whoever looks for errors in the platform's logs finds a start that failed among them.
+describe("a start that fails", () => {
+  test.concurrent.each([
+    ["a setting it can't read", "src/server.ts", { PAD_MAX_IMPORT_BYTES: "many" }],
+    ["a setting the MCP side can't read", "src/services.ts", { PORT: "many" }],
+    ["a database it can't open", "src/server.ts", { PAD_DB: "/dev/null/pad.db" }],
+  ])("is logged as JSON: %s", async (_, entry, env) => {
+    const proc = Bun.spawn(["bun", entry], {
+      cwd: ROOT,
+      env: spawnEnv({
+        NODE_ENV: "production",
+        PAD_PORT: "0",
+        PAD_DB: join(dir, "failed.db"),
+        ...env,
+        ...("PORT" in env && { PAD_PORT: "" }),
+      }),
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [out, err, code] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+      proc.exited,
+    ]);
+    expect(code).toBe(1);
+    expect(logLines(out + err).at(-1)).toEqual({ message: "server failed", level: "ERROR" });
+  });
 });

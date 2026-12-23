@@ -62,12 +62,11 @@ railway logs --json | jq -c 'select(.annotations.requestId == "<id>")'
 railway logs --json | jq -c 'select(.level == "ERROR")'
 ```
 
-Not every line is JSON or has the same fields:
+Every line has `message`, `level`, `timestamp` and `annotations`, from the start (`server failed` when it can't) to `server stopped`:
 
-- **Plain text:** what is written before the server is up (`PWA built ahead of time`, a bad setting, a database that can't be opened or migrated), the last line when it stops (`Program finished successfully.` or `Program ended with an error.`), `scripts/start.sh`'s own messages, and a crash of Bun itself. The `ERROR` query above misses a failed start: read `railway logs` without `jq` for one.
-- **JSON, by message:** `request` is the only one with the fields in the table. Background jobs (`backup taken`, `recurring notes made`, `trash emptied`), sign-ins (`oauth …`) and errors (`unhandled`, `database unavailable`) each have their own `annotations`, and lines written while handling a request also have its `requestId`.
+- **By message:** `request` is the only one with the fields in the table. Background jobs (`backup taken`, `recurring notes made`, `trash emptied`), sign-ins (`oauth …`) and errors (`unhandled`, `database unavailable`) each have their own `annotations`, and lines written while handling a request also have its `requestId`.
 - **More than a request's line says:** the trash and recurring jobs name the account's id, a skipped recurring note names its id and its `into:` value, `oauth …` lines name the app and its redirect addresses, and the first start prints the setup token once unless `PAD_SETUP_TOKEN` is set.
-- In development, every line is readable text.
+- **Plain text, which the server can't format:** a crash of Bun itself, and what the build in `scripts/start.sh` prints when it fails. In development, every line is.
 
 - **Prebuilt binaries** (`scripts/builds.ts`): `Dockerfile` and `scripts/start.sh` compile `dist/pad-server` and `dist/pad-services` so Bun's bundler and Tailwind never stay resident in the container.
 - **Single container process** (`src/services.ts`): API + remote MCP (`/mcp`) share one process and `PORT` to minimize Railway memory billing (measuring it: [`.agents/skills/performance/SKILL.md`](../.agents/skills/performance/SKILL.md)).

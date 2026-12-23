@@ -4,7 +4,6 @@
 // apart in code: the MCP tools are a client of the API and call it over HTTP, on loopback, with
 // the connector's own token. This is the composition root, the one place that may import both
 // sides (test/architecture.test.ts).
-import * as BunRuntime from "@effect/platform-bun/BunRuntime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -12,7 +11,7 @@ import * as Option from "effect/Option";
 import { port, publicOrigin } from "@/config/env";
 import { oauthRedirects } from "@/config/oauth";
 import { mcpRoutes } from "@/mcp/http";
-import { serve, teardown } from "@/server/serve";
+import { runServer, serve } from "@/server/serve";
 
 const both = Effect.gen(function* () {
   const apiPort = yield* port;
@@ -33,4 +32,4 @@ const both = Effect.gen(function* () {
   return yield* serve(extraRoutes);
 });
 
-BunRuntime.runMain(both, { teardown });
+runServer(both);
