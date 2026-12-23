@@ -9,6 +9,7 @@ import * as Option from "effect/Option";
 
 import { type Store, UserStore } from "@/server/storage/store";
 import { isObject } from "@/shared/layouts";
+import { ruled } from "@/shared/rules";
 import { outranks } from "@/shared/scopes";
 import { type CreatedInvite, INVITE_DAYS, type InvitePreview } from "@/shared/users";
 
@@ -66,15 +67,11 @@ export const userRoutes = (
         );
         const roleId = isObject(body) ? body["role_id"] : undefined;
         if (typeof roleId !== "string" || !roleId)
-          return yield* refuse("invalidBody", 400, "role_id must be a string");
+          return yield* refuse("invalidBody", 400, ruled("notText", "role_id"));
         const target = yield* store.getRole(roleId);
-        if (Option.isNone(target)) return yield* refuse("invalidBody", 400, "Unknown role_id");
+        if (Option.isNone(target)) return yield* refuse("invalidBody", 400, ruled("roleUnknown"));
         if (!outranks(inviterRole.position, target.value.position))
-          return yield* refuse(
-            "forbidden",
-            403,
-            "Cannot invite a user to a role equal to or above your own",
-          );
+          return yield* refuse("forbidden", 403, ruled("roleOfInvited"));
         const rawToken = mintOpaqueToken();
         const expiresAt = new Date(
           (yield* Clock.currentTimeMillis) + INVITE_DAYS * 24 * 60 * 60 * 1000,
@@ -101,11 +98,7 @@ export const userRoutes = (
         const found = yield* store.getInvite(id);
         if (Option.isNone(found)) return yield* refuse("inviteNotFound", 404);
         if (!outranks(inviterRole.position, found.value.role_position))
-          return yield* refuse(
-            "forbidden",
-            403,
-            "Cannot revoke an invite for a role equal to or above your own",
-          );
+          return yield* refuse("forbidden", 403, ruled("roleOfInvite"));
         yield* store.revokeInvite(id);
         return noContent;
       }),
@@ -131,7 +124,7 @@ export const userRoutes = (
             Effect.provideService(HttpIncomingMessage.MaxBodySize, MAX_AUTH_BODY),
           );
           const creds = readCredentials(body);
-          if (!creds.ok) return yield* refuse("invalidBody", 400, creds.message, undefined, creds);
+          if (!creds.ok) return yield* refuse("invalidBody", 400, creds);
           const passwordHash = yield* Effect.promise(() => hashPassword(creds.password));
           const created = yield* store.acceptInvite(hashOpaqueToken(rawToken), {
             username: creds.username,

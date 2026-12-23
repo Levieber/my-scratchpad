@@ -108,14 +108,12 @@ export const sessionRoutes = (
         );
         if (!(yield* store.needsSetup)) return yield* refuse("setupClosed", 409);
         const givenSetup = isObject(body) ? body["setup_token"] : undefined;
-        if (typeof givenSetup !== "string") {
-          const said = ruled("setupTokenType");
-          return yield* refuse("invalidBody", 400, said.message, undefined, said);
-        }
+        if (typeof givenSetup !== "string")
+          return yield* refuse("invalidBody", 400, ruled("setupTokenType"));
         if (!setupToken || !matchesSecret(givenSetup, setupToken))
           return yield* refuse("unauthorized", 401);
         const creds = readCredentials(body);
-        if (!creds.ok) return yield* refuse("invalidBody", 400, creds.message, undefined, creds);
+        if (!creds.ok) return yield* refuse("invalidBody", 400, creds);
         const passwordHash = yield* Effect.promise(() => hashPassword(creds.password));
         const owner = yield* store.setupOwner({
           username: creds.username,
@@ -151,7 +149,7 @@ export const sessionRoutes = (
           // Asked with a bearer token, or of a server without auth: signed in to no session.
           if (!auth || sent !== undefined)
             return yield* !auth
-              ? refuse("sessionNotFound", 404, "This request carries no session")
+              ? refuse("sessionNotFound", 404, ruled("noSession"))
               : refuse("unauthorized", 401);
           const value = sessionCookie(req);
           const session = yield* current;
@@ -175,15 +173,11 @@ export const sessionRoutes = (
           );
           const rawUsername = isObject(body) ? body["username"] : undefined;
           const rawPassword = isObject(body) ? body["password"] : undefined;
-          if (typeof rawUsername !== "string" || typeof rawPassword !== "string") {
-            const said = ruled("credentialsType");
-            return yield* refuse("invalidBody", 400, said.message, undefined, said);
-          }
+          if (typeof rawUsername !== "string" || typeof rawPassword !== "string")
+            return yield* refuse("invalidBody", 400, ruled("credentialsType"));
           const username = normalizeUsername(rawUsername);
-          if (!username || !rawPassword) {
-            const said = ruled("credentialsRequired");
-            return yield* refuse("invalidBody", 400, said.message, undefined, said);
-          }
+          if (!username || !rawPassword)
+            return yield* refuse("invalidBody", 400, ruled("credentialsRequired"));
           if (!auth) return noContent;
           const ipKey = `login:ip:${clientKey(req, trustCfProxy)}`;
           const userKey = `login:user:${username}`;

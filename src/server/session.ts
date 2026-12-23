@@ -6,9 +6,10 @@ import * as Effect from "effect/Effect";
 import type * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
+import { ruled } from "@/shared/rules";
 import { SESSION_DAYS, SIGNED_IN_COOKIE } from "@/shared/sessions";
 
-import { HttpError } from "./http";
+import { refuse } from "./http";
 
 type Request = HttpServerRequest.HttpServerRequest;
 
@@ -72,13 +73,7 @@ export const checkCsrf = (req: Request, publicUrl: string | undefined) => {
   const hasBrowserMeta =
     req.headers["sec-fetch-site"] !== undefined || req.headers["origin"] !== undefined;
   if ((hasCookie || (isAuthWrite && hasBrowserMeta)) && !isOwnRequest(req, publicUrl)) {
-    return Effect.fail(
-      new HttpError({
-        code: "forbidden",
-        status: 403,
-        message: "Refused: cross-site request",
-      }),
-    );
+    return Effect.fail(refuse("forbidden", 403, ruled("crossSite")));
   }
   return Effect.void;
 };

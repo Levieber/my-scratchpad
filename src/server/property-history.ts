@@ -11,6 +11,7 @@ import {
   propertyChanges,
   selectChanges,
 } from "@/shared/property-history";
+import { type RuleName, ruled } from "@/shared/rules";
 
 import { readTimeZone, refuse } from "./http";
 
@@ -26,13 +27,12 @@ export type HistoryQuery = {
   timeZone: string;
 };
 
-const invalid = (detail: string) => refuse("invalidParam", 400, detail);
+const invalid = (rule: RuleName, ...params: string[]) =>
+  refuse("invalidParam", 400, ruled(rule, ...params));
 
 const readName = (given: string, param: string) => {
   const name = propertyName(given);
-  return name
-    ? Effect.succeed(name)
-    : Effect.fail(invalid(`${param} must be a property's name, without ":"`));
+  return name ? Effect.succeed(name) : Effect.fail(invalid("propertyParam", param));
 };
 
 export const readHistory = (name: string, params: URLSearchParams) =>
@@ -42,10 +42,9 @@ export const readHistory = (name: string, params: URLSearchParams) =>
     const timeZone = yield* readTimeZone(params);
     const given = params.get("order") ?? "desc";
     const order = HISTORY_ORDERS.find((o) => o === given);
-    if (!order) return yield* invalid("order must be desc or asc");
+    if (!order) return yield* invalid("historyOrder");
     const limit = Number(params.get("limit") ?? HISTORY_LIMITS.default);
-    if (!Number.isInteger(limit) || limit < 1)
-      return yield* invalid("limit must be a positive whole number");
+    if (!Number.isInteger(limit) || limit < 1) return yield* invalid("historyLimit");
     const query: HistoryQuery = {
       ...(date !== null && { date: yield* readName(date, "date") }),
       since: params.get("since") ?? undefined,
@@ -58,7 +57,7 @@ export const readHistory = (name: string, params: URLSearchParams) =>
     const today = dayIn(timeZone, yield* Clock.currentTimeMillis);
     for (const key of ["since", "until"] as const)
       if (query[key] !== undefined && !dayRange(query[key], today))
-        return yield* invalid(`${key} must be YYYY-MM-DD or a range such as this-year`);
+        return yield* invalid("historyDay", key);
     return { property, query, today };
   });
 

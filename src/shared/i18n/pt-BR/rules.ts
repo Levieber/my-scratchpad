@@ -1,6 +1,6 @@
 import { MAX_PINS } from "@/shared/pins";
-import { LEGACY_KINDS } from "@/shared/reference";
-import type { RULES } from "@/shared/rules";
+import { LEGACY_KINDS, REFERENCE_TAG } from "@/shared/reference";
+import { oneOf, type RULES } from "@/shared/rules";
 import { PASSWORD_MAX, PASSWORD_MIN, USERNAME_MAX, USERNAME_MIN } from "@/shared/users";
 
 export const rules: typeof RULES = {
@@ -53,4 +53,67 @@ export const rules: typeof RULES = {
   usernameFormat: () =>
     `O usuário precisa ter de ${USERNAME_MIN} a ${USERNAME_MAX} caracteres (letras, números, pontos, sublinhados ou hifens)`,
   passwordLength: () => `A senha precisa ter de ${PASSWORD_MIN} a ${PASSWORD_MAX} caracteres`,
+  notText: (field) => `${field} precisa ser um texto`,
+  emptyText: (field) => `${field} precisa ser um texto não vazio`,
+  notBoolean: (field) => `${field} precisa ser um booleano`,
+  notObject: (field) => `${field} precisa ser um objeto`,
+  notTrueOrFalse: (field) => `${field} precisa ser true ou false`,
+  notRevisionId: (field) => `${field} precisa ser o id de uma revisão`,
+  notDateTime: (field) => `${field} precisa ser uma data e hora ISO`,
+  contentType: (type, ...accepted) =>
+    `Content-Type "${type}" não suportado; envie ${oneOf(accepted, "ou")}`,
+  objectOrNothing: () => "envie um objeto, ou nada",
+  kindRetired: () =>
+    `kind precisa ser um destes: ${LEGACY_KINDS.join(", ")} (ou nenhum: foi aposentado; use a tag #${REFERENCE_TAG})`,
+  templateOnEdit: () => "template e now só valem ao criar uma nota",
+  templateNow: () => "now precisa ser uma data e hora ISO",
+  noEdits: () => "edits precisa ser uma lista não vazia",
+  editMissing: (index) => `edits[${index}]: o texto antigo não está na nota`,
+  editRepeated: (index, count) => `edits[${index}]: o texto antigo aparece ${count} vezes na nota`,
+  entryIds: () => "ids precisa ser uma lista não vazia de ids de atividade",
+  nameRequired: () => "Informe name",
+  timeZone: () => "tz precisa ser o nome IANA de um fuso horário",
+  parentParam: () => "parent precisa ser o id de uma nota, ou none",
+  spaceParam: () => "space precisa ser o id da nota de um Espaço, ou none",
+  sortParam: () => "sort precisa ser o nome de uma propriedade, com - antes para ordem decrescente",
+  groupParam: () => "group precisa ser um prefixo terminado em :, ou month:<propriedade>",
+  inputParam: () => "input precisa ser nome=valor",
+  fromOrSince: () => "Envie from ou since, não os dois",
+  propertyParam: (field) => `${field} precisa ser o nome de uma propriedade, sem ":"`,
+  historyOrder: () => "order precisa ser desc ou asc",
+  historyLimit: () => "limit precisa ser um número inteiro positivo",
+  historyDay: (field) => `${field} precisa ser AAAA-MM-DD ou um período como this-year`,
+  viewObject: () => "Era esperado um objeto",
+  viewLayout: (layouts) =>
+    `layout precisa ser um destes: ${layouts}, ou null para o do dispositivo`,
+  templateAmbiguous: (title, ...ids) =>
+    `Mais de um modelo tem o título "${title}": use o id do que você quer (${ids.join(", ")})`,
+  recurringInto: (into) =>
+    `into: "${into}" não nomeia nenhuma página ativa: corrija ou remova, e tente de novo`,
+  crossSite: () => "Recusado: a requisição veio de outro site",
+  scopeLacking: (scope) => `Esta credencial não tem a permissão ${scope}`,
+  noSession: () => "Esta requisição não traz nenhuma sessão",
+  tokenScopes: () => "scopes precisa ser uma lista não vazia de permissões válidas e não públicas",
+  tokenScopeNotHeld: (scope) =>
+    `Não é possível conceder a permissão ${scope}: sua credencial ou função não a tem`,
+  tokenExpiry: () => "expires_in precisa ser 1h, 1d, 30d ou never",
+  tokenOutlives: () => "Um token não pode durar mais do que a credencial que o cria",
+  tokenAuthor: () => "author precisa ser 'human' ou 'token'",
+  roleUnknown: () => "Nenhuma função tem este role_id",
+  roleOfRemoved: () => "Não é possível remover alguém com função igual ou acima da sua",
+  roleOfInvited: () => "Não é possível convidar alguém para uma função igual ou acima da sua",
+  roleOfInvite: () => "Não é possível revogar um convite para uma função igual ou acima da sua",
+  appUnknown: () => "O app que pede acesso não está registrado neste servidor: conecte-o de novo",
+  appRedirect: () => "O app pediu para voltar a um endereço que não registrou",
+  appRedirectUntrusted: (uri) =>
+    `${uri} ainda não é confiável na sua conta: adicione em Conta e acesso › Apps conectados, ou configure PAD_OAUTH_REDIRECTS`,
+  appFlow: () => "Só o fluxo de código de autorização é aceito",
+  appPkce: () => "É preciso usar PKCE com code_challenge_method S256",
+  appScopes: (scopes) => `O app pediu permissões que não pode ter: ${scopes}`,
+  appRole: () => "Sua função não tem nenhuma das permissões pedidas",
+  redirectEmpty: () => "redirect_uri precisa ser um endereço não vazio",
+  redirectNotAbsolute: (uri) => `${uri} não é um endereço absoluto`,
+  redirectFragment: (uri) => `${uri} tem um fragmento (#)`,
+  redirectPlainHttp: (uri) => `${uri} usa http: fora desta máquina (use https:)`,
+  redirectScheme: (uri, scheme) => `${uri} usa ${scheme}, que nenhum app recebe`,
 };

@@ -28,6 +28,7 @@ import type { NoteInput, ShareResult } from "@/shared/domain";
 import { readsDay } from "@/shared/formula";
 import { linksById, targetsIn } from "@/shared/links";
 import { dayIn } from "@/shared/properties";
+import { ruled } from "@/shared/rules";
 import { readClock, renderTemplate } from "@/shared/templates";
 import { purgeAt, type Trash, TRASH_DAYS } from "@/shared/trash";
 
@@ -127,7 +128,7 @@ const fromTemplate = (
 ) =>
   Effect.gen(function* () {
     if (given !== undefined && readClock(given) === undefined)
-      return yield* refuse("invalidBody", 400, "now must be an ISO date and time");
+      return yield* refuse("invalidBody", 400, ruled("templateNow"));
     const found = yield* store.template(ref);
     const now = given ?? new Date(yield* Clock.currentTimeMillis).toISOString();
     return { ...input, ...renderTemplate(found, now, input) };
@@ -225,7 +226,7 @@ export const routes = (
           GET: Effect.gen(function* () {
             const store = yield* UserStore;
             const name = searchParams(yield* request).get("name");
-            if (!name) return yield* refuse("invalidParam", 400, "name is required");
+            if (!name) return yield* refuse("invalidParam", 400, ruled("nameRequired"));
             return yield* polled(store.version, store.pagesNamed(name));
           }),
         }),
@@ -343,8 +344,7 @@ export const routes = (
               const req = yield* request;
               const id = yield* routeId;
               const from = searchParams(req).get("from")?.trim();
-              if (!from)
-                return yield* refuse("invalidParam", 400, "from must be a non-empty string");
+              if (!from) return yield* refuse("invalidParam", 400, ruled("emptyText", "from"));
               return json(yield* store.previewRenameLinks(id, from));
             }),
             POST: Effect.gen(function* () {

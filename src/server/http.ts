@@ -49,10 +49,11 @@ import { isObject } from "@/shared/layouts";
 import { dayIn, isTimeZone, readSort } from "@/shared/properties";
 import { isDayRelative, parseQuery } from "@/shared/query";
 import { isEverydayList } from "@/shared/records";
-import { isLegacyKind, kindNeedsTag, LEGACY_KINDS, REFERENCE_TAG } from "@/shared/reference";
+import { isLegacyKind, kindNeedsTag, REFERENCE_TAG } from "@/shared/reference";
 import type { Edit } from "@/shared/replace";
+import { type RuleName, type Ruled, ruled } from "@/shared/rules";
 import type { Said } from "@/shared/rules";
-import { failedField, inputProblem } from "@/shared/validation";
+import { failedField, inputRule } from "@/shared/validation";
 
 export type Request = HttpServerRequest.HttpServerRequest;
 
@@ -99,15 +100,22 @@ export type Failure =
   | RecurringTargetMissing
   | DatabaseUnavailable;
 
+/** A refusal: what it says beyond its code is a rule, so every client can word it. */
 export const refuse = (
   code: ErrorCode,
   status: number,
-  detail?: string,
+  said?: Ruled,
   headers?: Record<string, string>,
-  said?: Said,
-  position?: number,
-) =>
-  new HttpError({ code, status, message: detail ?? ERROR_MESSAGES[code], headers, said, position });
+) => new HttpError({ code, status, message: said?.message ?? ERROR_MESSAGES[code], headers, said });
+
+/** A formula the server can't read or work out: `message` says why, `position` where. */
+export const refuseFormula = (message?: string, position?: number) =>
+  new HttpError({
+    code: "invalidFormula",
+    status: 400,
+    message: message ?? ERROR_MESSAGES.invalidFormula,
+    position,
+  });
 
 export const json = (data: unknown, status = 200, headers?: Record<string, string>) =>
   HttpServerResponse.jsonUnsafe(data, { status, headers });
@@ -161,18 +169,9 @@ const isJsonType = (type: string | undefined) =>
 export const requireKnownType = (req: Request, accepted: readonly string[]) => {
   const type = mediaType(req);
   if (type === undefined || isJsonType(type) || TEXT_TYPES.has(type)) return Effect.void;
-  const list =
-    accepted.length <= 1
-      ? (accepted[0] ?? "application/json")
-      : `${accepted.slice(0, -1).join(", ")} or ${accepted.at(-1)}`;
   const headers = req.method === "PATCH" ? { "accept-patch": accepted.join(", ") } : undefined;
   return Effect.fail(
-    refuse(
-      "unsupportedMediaType",
-      415,
-      `Unsupported Content-Type "${type}"; send ${list}`,
-      headers,
-    ),
+    refuse("unsupportedMediaType", 415, ruled("contentType", type, ...accepted), headers),
   );
 };
 
@@ -212,12 +211,7 @@ export const readJson = (req: Request, accepted: readonly string[] = ["applicati
   Effect.andThen(requireKnownType(req, accepted), parseJson(req));
 
 // Kinds are retired, but a kind that never was is still refused: the client meant something else.
-const kindError = () =>
-  refuse(
-    "invalidKind",
-    400,
-    `kind must be one of: ${LEGACY_KINDS.join(", ")} (or none: it is retired; use the tag #${REFERENCE_TAG})`,
-  );
+const kindError = () => refuse("invalidKind", 400, ruled("kindRetired"));
 
 const decodeInput = Schema.decodeUnknownEffect(NoteInput);
 const decodeNew = Schema.decodeUnknownEffect(NewNote);
@@ -232,10 +226,12 @@ export function readInput(req: Request, creating = false) {
     const body = yield* parseJson(req);
     // A template makes a note, so an edit naming one is a mistake, not something to ignore.
     if (!creating && isObject(body) && ("template" in body || "now" in body))
-      return yield* refuse("invalidBody", 400, "template and now apply only when creating a note");
+      return yield* refuse("invalidBody", 400, ruled("templateOnEdit"));
     // An unknown kind has its own code, so a client can tell it from a malformed body.
     return yield* Effect.mapError(creating ? decodeNew(body) : decodeInput(body), (error) =>
-      failedField(error) === "kind" ? kindError() : refuse("invalidBody", 400, inputProblem(error)),
+      failedField(error) === "kind"
+        ? kindError()
+        : refuse("invalidBody", 400, ruled(inputRule(error))),
     );
   });
 }
@@ -246,16 +242,17 @@ export const readEdits = (req: Request) =>
     const body = yield* readJson(req);
     const edits = isObject(body) ? body["edits"] : undefined;
     if (!Array.isArray(edits) || edits.length === 0)
-      return yield* refuse("invalidBody", 400, "edits must be a non-empty array");
+      return yield* refuse("invalidBody", 400, ruled("noEdits"));
     const read: Edit[] = [];
     for (const [i, e] of edits.entries()) {
-      const bad = (problem: string) => refuse("invalidBody", 400, `edits[${i}]${problem}`);
-      if (!isObject(e)) return yield* bad(" must be an object");
+      const bad = (rule: RuleName, field = "") =>
+        refuse("invalidBody", 400, ruled(rule, `edits[${i}]${field}`));
+      if (!isObject(e)) return yield* bad("notObject");
       const { old, new: replacement, replace_all } = e;
-      if (typeof old !== "string" || !old) return yield* bad(".old must be a non-empty string");
-      if (typeof replacement !== "string") return yield* bad(".new must be a string");
+      if (typeof old !== "string" || !old) return yield* bad("emptyText", ".old");
+      if (typeof replacement !== "string") return yield* bad("notText", ".new");
       if (replace_all !== undefined && typeof replace_all !== "boolean")
-        return yield* bad(".replace_all must be a boolean");
+        return yield* bad("notBoolean", ".replace_all");
       read.push({ old, new: replacement, replace_all });
     }
     return read;
@@ -268,7 +265,7 @@ export const readAppendText = (req: Request) =>
     const body = yield* parseJson(req);
     const text = body && typeof body === "object" && "text" in body ? body["text"] : undefined;
     if (text !== undefined && typeof text !== "string")
-      return yield* refuse("invalidBody", 400, "text must be a string");
+      return yield* refuse("invalidBody", 400, ruled("notText", "text"));
     return text ?? "";
   });
 
@@ -280,7 +277,7 @@ export const readActivityIds = (req: Request) =>
     const body = yield* readJson(req);
     const ids: unknown = isObject(body) ? body["ids"] : undefined;
     if (!Array.isArray(ids) || ids.length === 0 || !ids.every(isId))
-      return yield* refuse("invalidBody", 400, "ids must be a non-empty array of entry ids");
+      return yield* refuse("invalidBody", 400, ruled("entryIds"));
     return ids;
   });
 
@@ -290,7 +287,7 @@ export const readRenameFrom = (req: Request) =>
     const body = yield* readJson(req);
     const from = isObject(body) ? body["from"] : undefined;
     if (typeof from !== "string" || !from.trim())
-      return yield* refuse("invalidBody", 400, "from must be a non-empty string");
+      return yield* refuse("invalidBody", 400, ruled("emptyText", "from"));
     return from.trim();
   });
 
@@ -305,7 +302,7 @@ export const readOptionalObject = (req: Request) =>
       catch: () => refuse("invalidJson", 400),
     });
     if (!body || typeof body !== "object" || Array.isArray(body))
-      return yield* refuse("invalidBody", 400, "send an object, or nothing");
+      return yield* refuse("invalidBody", 400, ruled("objectOrNothing"));
     return body as Record<string, unknown>;
   });
 
@@ -319,7 +316,7 @@ export const readShareInput = (req: Request) =>
     const flag = (name: "embeds" | "links") => (name in body ? body[name] : undefined);
     for (const name of ["embeds", "links"] as const)
       if (flag(name) !== undefined && typeof flag(name) !== "boolean")
-        return yield* refuse("invalidBody", 400, `${name} must be a boolean`);
+        return yield* refuse("invalidBody", 400, ruled("notBoolean", name));
     return { embeds: flag("embeds") === true, links: flag("links") === true };
   });
 
@@ -382,7 +379,7 @@ export const positiveInt = (p: URLSearchParams, name: string) =>
     if (value === null) return Effect.succeed(undefined);
     const n = Number(value);
     if (!Number.isInteger(n) || n <= 0)
-      return Effect.fail(refuse("invalidParam", 400, `${name} must be a revision id`));
+      return Effect.fail(refuse("invalidParam", 400, ruled("notRevisionId", name)));
     return Effect.succeed(n);
   });
 
@@ -404,7 +401,7 @@ export const readFlag = (p: URLSearchParams, name: string, fallback: boolean) =>
     const value = p.get(name);
     if (value === null) return Effect.succeed(fallback);
     if (value === "true" || value === "false") return Effect.succeed(value === "true");
-    return Effect.fail(refuse("invalidParam", 400, `${name} must be true or false`));
+    return Effect.fail(refuse("invalidParam", 400, ruled("notTrueOrFalse", name)));
   });
 
 /** The `tz` a request reads its days in, UTC when it names none. */
@@ -413,7 +410,7 @@ export const readTimeZone = (p: URLSearchParams) =>
     const timeZone = p.get("tz") ?? "UTC";
     return isTimeZone(timeZone)
       ? Effect.succeed(timeZone)
-      : Effect.fail(refuse("invalidParam", 400, "tz must be an IANA time zone name"));
+      : Effect.fail(refuse("invalidParam", 400, ruled("timeZone")));
   });
 
 type Read = { pages: boolean; records: boolean; timeZone: string; now: number };
@@ -429,16 +426,14 @@ export const readListQuery = (p: URLSearchParams) =>
     if (kind !== null && !isLegacyKind(kind)) return Effect.fail(kindError());
     const parent = p.get("parent");
     if (parent !== null && parent !== "none" && !NOTE_ID.test(parent))
-      return Effect.fail(refuse("invalidParam", 400, "parent must be a note id, or none"));
+      return Effect.fail(refuse("invalidParam", 400, ruled("parentParam")));
     const space = p.get("space");
     if (space !== null && space !== "none" && !NOTE_ID.test(space))
-      return Effect.fail(refuse("invalidParam", 400, "space must be a Space's note id, or none"));
+      return Effect.fail(refuse("invalidParam", 400, ruled("spaceParam")));
     const sortParam = p.get("sort");
     const sort = sortParam === null ? null : readSort(sortParam);
     if (sortParam !== null && !sort)
-      return Effect.fail(
-        refuse("invalidParam", 400, "sort must be a property name, or - and one for descending"),
-      );
+      return Effect.fail(refuse("invalidParam", 400, ruled("sortParam")));
     const parsed = parseQuery(p.get("q") ?? "");
     const needsReference = kind === null ? null : kindNeedsTag(kind, false);
     const listed = ({ pages, timeZone, now }: Read): ListQuery => ({
@@ -484,10 +479,10 @@ export const readActivityQuery = (p: URLSearchParams) =>
     const sinceParam = p.get("since");
     const sinceTime = sinceParam === null ? undefined : Date.parse(sinceParam);
     if (sinceTime !== undefined && Number.isNaN(sinceTime))
-      return Effect.fail(refuse("invalidParam", 400, "since must be an ISO date-time"));
+      return Effect.fail(refuse("invalidParam", 400, ruled("notDateTime", "since")));
     const reviewedParam = p.get("reviewed");
     if (reviewedParam !== null && reviewedParam !== "true" && reviewedParam !== "false")
-      return Effect.fail(refuse("invalidParam", 400, "reviewed must be true or false"));
+      return Effect.fail(refuse("invalidParam", 400, ruled("notTrueOrFalse", "reviewed")));
     const text = (name: "author" | "client" | "caller" | "model" | "target") =>
       p.get(name)?.trim() || undefined;
     return Effect.succeed({

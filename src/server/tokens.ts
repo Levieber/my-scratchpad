@@ -12,6 +12,7 @@ import { type Store, UserStore } from "@/server/storage/store";
 import type { PersonalTokenRow } from "@/server/storage/tokens";
 import { normalizeAuthor, normalizeName } from "@/shared/author";
 import { isObject } from "@/shared/layouts";
+import { ruled } from "@/shared/rules";
 import { intersectScopes, SCOPES, type Scope } from "@/shared/scopes";
 import { type CreatedToken, expiryIso, isTokenExpiry, type TokenSummary } from "@/shared/tokens";
 
@@ -62,10 +63,10 @@ export const tokenRoutes = (resource: ReturnType<typeof resourceWith>, store: St
         const body = yield* readJson(req).pipe(
           Effect.provideService(HttpIncomingMessage.MaxBodySize, MAX_TOKEN_BODY),
         );
-        if (!isObject(body)) return yield* refuse("invalidBody", 400, "body must be an object");
+        if (!isObject(body)) return yield* refuse("invalidBody", 400, ruled("notObject", "body"));
 
         const rawName = typeof body["name"] === "string" ? body["name"].trim().slice(0, 80) : "";
-        if (!rawName) return yield* refuse("invalidBody", 400, "name must be a non-empty string");
+        if (!rawName) return yield* refuse("invalidBody", 400, ruled("emptyText", "name"));
 
         const rawScopes = body["scopes"];
         if (
@@ -73,11 +74,7 @@ export const tokenRoutes = (resource: ReturnType<typeof resourceWith>, store: St
           rawScopes.length === 0 ||
           !rawScopes.every((s): s is Scope => typeof s === "string" && VALID_SCOPES.has(s))
         )
-          return yield* refuse(
-            "invalidBody",
-            400,
-            "scopes must be a non-empty array of valid non-public scopes",
-          );
+          return yield* refuse("invalidBody", 400, ruled("tokenScopes"));
         const askedScopes = [...new Set(rawScopes)];
 
         const allowedScopes =
@@ -86,30 +83,20 @@ export const tokenRoutes = (resource: ReturnType<typeof resourceWith>, store: St
             : intersectScopes([...credential.scopes], role.value.scopes);
         const allowedSet = new Set(allowedScopes);
         const missing = askedScopes.find((s) => !allowedSet.has(s));
-        if (missing)
-          return yield* refuse(
-            "forbidden",
-            403,
-            `Cannot grant scope ${missing}: your credential or role does not hold it`,
-          );
+        if (missing) return yield* refuse("forbidden", 403, ruled("tokenScopeNotHeld", missing));
 
         const expiry = body["expires_in"] ?? "30d";
-        if (!isTokenExpiry(expiry))
-          return yield* refuse("invalidBody", 400, "expires_in must be 1h, 1d, 30d, or never");
+        if (!isTokenExpiry(expiry)) return yield* refuse("invalidBody", 400, ruled("tokenExpiry"));
         const now = yield* Clock.currentTimeMillis;
         const expiresAt = expiryIso(expiry, now);
         if (credential.expiresAt !== undefined && credential.expiresAt !== null) {
           if (expiresAt === null || expiresAt > credential.expiresAt)
-            return yield* refuse(
-              "forbidden",
-              403,
-              "Cannot create a token that outlives the credential creating it",
-            );
+            return yield* refuse("forbidden", 403, ruled("tokenOutlives"));
         }
 
         const authorMode = body["author"] ?? "token";
         if (authorMode !== "human" && authorMode !== "token")
-          return yield* refuse("invalidBody", 400, "author must be 'human' or 'token'");
+          return yield* refuse("invalidBody", 400, ruled("tokenAuthor"));
         const author = authorMode === "human" ? "human" : normalizeAuthor(rawName);
 
         const rawClient = body["client"];

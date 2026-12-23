@@ -2,8 +2,12 @@
 // client in another language words the same rule from its own table. Without Effect, so the PWA
 // can load it.
 import { MAX_PINS } from "./pins";
-import { LEGACY_KINDS } from "./reference";
+import { LEGACY_KINDS, REFERENCE_TAG } from "./reference";
 import { PASSWORD_MAX, PASSWORD_MIN, USERNAME_MAX, USERNAME_MIN } from "./users";
+
+/** `a, b or c`, with the language's own `or`. */
+export const oneOf = (names: readonly string[], or: string) =>
+  names.length > 1 ? `${names.slice(0, -1).join(", ")} ${or} ${names.at(-1)}` : (names[0] ?? "");
 
 export const RULES = {
   // One per field of an item, named as the field is.
@@ -57,6 +61,73 @@ export const RULES = {
   usernameFormat: () =>
     `username must be ${USERNAME_MIN}-${USERNAME_MAX} characters using letters, digits, dots, underscores, or hyphens`,
   passwordLength: () => `password must be ${PASSWORD_MIN}-${PASSWORD_MAX} characters`,
+  // What a request sends: `field` as the body or the query names it.
+  notText: (field: string) => `${field} must be a string`,
+  emptyText: (field: string) => `${field} must be a non-empty string`,
+  notBoolean: (field: string) => `${field} must be a boolean`,
+  notObject: (field: string) => `${field} must be an object`,
+  notTrueOrFalse: (field: string) => `${field} must be true or false`,
+  notRevisionId: (field: string) => `${field} must be a revision id`,
+  notDateTime: (field: string) => `${field} must be an ISO date-time`,
+  contentType: (type: string, ...accepted: string[]) =>
+    `Unsupported Content-Type "${type}"; send ${oneOf(accepted, "or")}`,
+  objectOrNothing: () => "send an object, or nothing",
+  kindRetired: () =>
+    `kind must be one of: ${LEGACY_KINDS.join(", ")} (or none: it is retired; use the tag #${REFERENCE_TAG})`,
+  templateOnEdit: () => "template and now apply only when creating a note",
+  templateNow: () => "now must be an ISO date and time",
+  noEdits: () => "edits must be a non-empty array",
+  editMissing: (index: string) => `edits[${index}]: its old text isn't in the note`,
+  editRepeated: (index: string, count: string) =>
+    `edits[${index}]: its old text is in the note ${count} times`,
+  entryIds: () => "ids must be a non-empty array of entry ids",
+  nameRequired: () => "name is required",
+  timeZone: () => "tz must be an IANA time zone name",
+  parentParam: () => "parent must be a note id, or none",
+  spaceParam: () => "space must be a Space's note id, or none",
+  sortParam: () => "sort must be a property name, or - and one for descending",
+  groupParam: () => "group must be a prefix ending in :, or month:<property>",
+  inputParam: () => "input must be name=value",
+  fromOrSince: () => "Pass either from or since, not both",
+  propertyParam: (field: string) => `${field} must be a property's name, without ":"`,
+  historyOrder: () => "order must be desc or asc",
+  historyLimit: () => "limit must be a positive whole number",
+  historyDay: (field: string) => `${field} must be YYYY-MM-DD or a range such as this-year`,
+  viewObject: () => "Expected an object",
+  viewLayout: (layouts: string) =>
+    `layout must be one of: ${layouts}, or null for the device's own`,
+  templateAmbiguous: (title: string, ...ids: string[]) =>
+    `More than one template is titled "${title}": use the id of the one you mean (${ids.join(", ")})`,
+  recurringInto: (into: string) =>
+    `into: "${into}" names no live page: fix or remove it, then try again`,
+  // Who may do what.
+  crossSite: () => "Refused: cross-site request",
+  scopeLacking: (scope: string) => `This credential lacks the scope ${scope}`,
+  noSession: () => "This request carries no session",
+  tokenScopes: () => "scopes must be a non-empty array of valid non-public scopes",
+  tokenScopeNotHeld: (scope: string) =>
+    `Cannot grant scope ${scope}: your credential or role does not hold it`,
+  tokenExpiry: () => "expires_in must be 1h, 1d, 30d, or never",
+  tokenOutlives: () => "Cannot create a token that outlives the credential creating it",
+  tokenAuthor: () => "author must be 'human' or 'token'",
+  roleUnknown: () => "Unknown role_id",
+  roleOfRemoved: () => "Cannot remove a user with a role equal to or above your own",
+  roleOfInvited: () => "Cannot invite a user to a role equal to or above your own",
+  roleOfInvite: () => "Cannot revoke an invite for a role equal to or above your own",
+  // An app's request to sign in, and where it may send the person back.
+  appUnknown: () => "The app asking isn't registered with this server: connect it again",
+  appRedirect: () => "The app asked to be sent back to an address it didn't register",
+  appRedirectUntrusted: (uri: string) =>
+    `${uri} is not trusted by your account yet: add it under Account & access › Connected apps, or configure PAD_OAUTH_REDIRECTS`,
+  appFlow: () => "Only the authorization code flow is supported",
+  appPkce: () => "PKCE with code_challenge_method S256 is required",
+  appScopes: (scopes: string) => `The app asked for scopes it can't have: ${scopes}`,
+  appRole: () => "Your role does not hold any of the requested scopes",
+  redirectEmpty: () => "redirect_uri must be a non-empty URI",
+  redirectNotAbsolute: (uri: string) => `${uri} is not an absolute URI`,
+  redirectFragment: (uri: string) => `${uri} has a fragment`,
+  redirectPlainHttp: (uri: string) => `${uri} is http: to a host other than loopback (use https:)`,
+  redirectScheme: (uri: string, scheme: string) => `${uri} uses ${scheme}, which no app receives`,
 };
 
 export type RuleName = keyof typeof RULES;
@@ -72,6 +143,9 @@ export const sayRule = (rules: typeof RULES, name: RuleName, params: readonly st
   const say: (...all: string[]) => string = rules[name];
   return say(...params);
 };
+
+/** What a refusal says beyond its code: the English sentence, and the rule and params it is made of. */
+export type Ruled = Said & { rule: RuleName; message: string };
 
 /** A refusal's `message` in English, with what names it. */
 export const ruled = (rule: RuleName, ...params: string[]) => ({

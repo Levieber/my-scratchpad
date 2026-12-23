@@ -11,6 +11,7 @@ import {
   type NoteDiff,
   withoutBody,
 } from "@/shared/domain";
+import { ruled } from "@/shared/rules";
 
 import { positiveInt, refuse } from "./http";
 
@@ -59,10 +60,10 @@ export const noteDiff = Effect.fnUntraced(function* (
   const toId = yield* positiveInt(p, "to");
   const sinceParam = p.get("since");
   if (sinceParam !== null && fromId !== undefined)
-    return yield* refuse("invalidParam", 400, "Pass either from or since, not both");
+    return yield* refuse("invalidParam", 400, ruled("fromOrSince"));
   const sinceTime = sinceParam === null ? undefined : Date.parse(sinceParam);
   if (sinceTime !== undefined && Number.isNaN(sinceTime))
-    return yield* refuse("invalidParam", 400, "since must be an ISO date-time");
+    return yield* refuse("invalidParam", 400, ruled("notDateTime", "since"));
 
   const to =
     toId === undefined

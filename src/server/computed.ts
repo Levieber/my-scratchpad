@@ -24,9 +24,10 @@ import {
   usesRunningSum,
 } from "@/shared/formula";
 import { dayIn } from "@/shared/properties";
+import { ruled } from "@/shared/rules";
 
 import { type HistoryLoader, historyLoader } from "./history-lookups";
-import { type HttpError, readListQuery, readTimeZone, refuse } from "./http";
+import { type HttpError, readListQuery, readTimeZone, refuse, refuseFormula } from "./http";
 
 /** What a request's `formula=` and `input=` come to: ready to put in a formula's Context. */
 export type Computing = {
@@ -45,14 +46,7 @@ export type Computing = {
 export type NoteWithComputed = Note & { computed?: Record<string, FormulaResult> };
 
 const invalid = (error: FormulaError, label: string) =>
-  refuse(
-    "invalidFormula",
-    400,
-    `${label}: ${error.message}`,
-    undefined,
-    undefined,
-    error.span.start,
-  );
+  refuseFormula(`${label}: ${error.message}`, error.span.start);
 
 const splitAt = (text: string) => {
   const at = text.indexOf("=");
@@ -71,13 +65,13 @@ export const readComputing = (
     for (const text of inputParams) {
       const pair = splitAt(text);
       if (!pair || !/^[a-z_][a-z0-9_]*$/.test(pair[0]))
-        return yield* refuse("invalidParam", 400, "input must be name=value");
+        return yield* refuse("invalidParam", 400, ruled("inputParam"));
       inputs[pair[0]] = inferInput(pair[1]);
     }
     const compiled = yield* Effect.try({
       try: () => compileNoteFormulas(formulaLines, Object.keys(inputs)),
       catch: (error) =>
-        error instanceof FormulaError ? invalid(error, "formula") : refuse("invalidFormula", 400),
+        error instanceof FormulaError ? invalid(error, "formula") : refuseFormula(),
     });
     const timeZone = yield* readTimeZone(params);
     const now = yield* Clock.currentTimeMillis;
@@ -140,7 +134,7 @@ function computeAll(
 
 const failed = (error: unknown) =>
   error instanceof FormulaError
-    ? refuse("invalidFormula", 400, error.message, undefined, undefined, error.span.start)
+    ? refuseFormula(error.message, error.span.start)
     : refuse("internal", 500);
 
 /** The ids whose past a formula for each of `rows` may read, other searches' notes included. */
@@ -176,9 +170,7 @@ export const accumulation = (
       return { ordered: rows.filter((r) => r.placed), unplaced: rows.filter((r) => !r.placed) };
     }
     if (usesRunningSum(computing.formulas.get(sort.by)!, computing.formulas))
-      return yield* refuse(
-        "invalidFormula",
-        400,
+      return yield* refuseFormula(
         `${sort.by}: a view can't be sorted by a running sum, which depends on the order`,
       );
     const rows = yield* store.orderedRows(rest);
@@ -243,7 +235,7 @@ export const listComputed = (
 
     const running = runningFormula(computing);
     if (running !== undefined) {
-      if (!sort) return yield* refuse("invalidFormula", 400, `${running}: ${NEEDS_SORT}`);
+      if (!sort) return yield* refuseFormula(`${running}: ${NEEDS_SORT}`);
       // A figure counts every entry: what the list leaves out still adds, and is left off the page.
       const found = yield* accumulation(
         store,

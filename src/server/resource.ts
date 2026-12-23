@@ -12,7 +12,9 @@ import { WritingFrom } from "@/server/storage/origin";
 import { type Store, UserStore } from "@/server/storage/store";
 import { DEFAULT_OWNER_ID } from "@/server/storage/users";
 import { normalizeModel, normalizeName, type Origin } from "@/shared/author";
+import { type ErrorCode } from "@/shared/errors";
 import { clientOf } from "@/shared/oauth";
+import { type Ruled, ruled } from "@/shared/rules";
 import { intersectScopes, PUBLIC_SCOPES, type Scope } from "@/shared/scopes";
 
 import { hashOpaqueToken } from "./auth";
@@ -98,6 +100,9 @@ const claimed = (req: HttpServerRequest.HttpServerRequest) => ({
   model: modelOf(req),
 });
 
+const says = (code: ErrorCode, status: number, said: Ruled) =>
+  Effect.succeed(errorJson(code, status, said.message, undefined, said));
+
 // Runs the handler for a credential that holds the scope, bound to its user's store, its writes by
 // and from whom it says.
 export const runAs = (
@@ -108,8 +113,7 @@ export const runAs = (
   store?: Store["Service"],
 ) => {
   const lacks = missingScope(credential, needed);
-  if (lacks)
-    return Effect.fail(refuse("forbidden", 403, `This credential lacks the scope ${lacks}`));
+  if (lacks) return Effect.fail(refuse("forbidden", 403, ruled("scopeLacking", lacks)));
   const scoped = (
     store && credential.userId !== undefined
       ? Effect.provideService(handler, UserStore, store.forUser(credential.userId))
@@ -263,31 +267,19 @@ export const resourceWith = (
         NoteExists: () => Effect.succeed(errorJson("noteExists", 409)),
         NoteChanged: () => Effect.succeed(errorJson("noteChanged", 412)),
         EditRefused: (e) =>
-          Effect.succeed(
-            errorJson(
-              e.code,
-              409,
-              `edits[${e.index}]: its old text ${e.count ? `is in the note ${e.count} times` : "isn't in the note"}`,
-            ),
+          says(
+            e.code,
+            409,
+            e.count
+              ? ruled("editRepeated", `${e.index}`, `${e.count}`)
+              : ruled("editMissing", `${e.index}`),
           ),
         ActivityNotFound: () => Effect.succeed(errorJson("activityNotFound", 404)),
         RevisionNotFound: () => Effect.succeed(errorJson("revisionNotFound", 404)),
         AmbiguousTemplate: (e) =>
-          Effect.succeed(
-            errorJson(
-              "ambiguousTemplate",
-              409,
-              `More than one template is titled "${e.ref}": use the id of the one you mean (${e.ids.join(", ")})`,
-            ),
-          ),
+          says("ambiguousTemplate", 409, ruled("templateAmbiguous", e.ref, ...e.ids)),
         RecurringTargetMissing: (e) =>
-          Effect.succeed(
-            errorJson(
-              "recurringTargetMissing",
-              409,
-              `into: "${e.into}" names no live page: fix or remove it, then try again`,
-            ),
-          ),
+          says("recurringTargetMissing", 409, ruled("recurringInto", e.into)),
         RecurringNotFound: () => Effect.succeed(errorJson("recurringNotFound", 404)),
         TemplateNotFound: () => Effect.succeed(errorJson("templateNotFound", 404)),
         ViewNotFound: () => Effect.succeed(errorJson("viewNotFound", 404)),

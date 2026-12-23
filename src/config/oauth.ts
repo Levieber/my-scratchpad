@@ -26,7 +26,7 @@ const RedirectList = Schema.String.pipe(
       if (list.length === 0) return "names no redirect URI";
       for (const entry of list) {
         const problem = redirectProblem(entry);
-        if (problem) return `${entry} ${problem}`;
+        if (problem) return problem.message;
       }
       return true;
     }),

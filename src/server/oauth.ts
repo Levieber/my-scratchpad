@@ -32,6 +32,7 @@ import {
   readScopes,
   redirectProblem,
 } from "@/shared/oauth";
+import { type RuleName, ruled } from "@/shared/rules";
 import { intersectScopes } from "@/shared/scopes";
 
 import { hashOpaqueToken } from "./auth";
@@ -101,7 +102,8 @@ const guarded = <E, R>(
     ),
   );
 
-const bad = (message: string) => refuse("invalidAuthorization", 400, message);
+const bad = (rule: RuleName, ...params: string[]) =>
+  refuse("invalidAuthorization", 400, ruled(rule, ...params));
 
 const readFields = (body: unknown) => {
   const q = new URLSearchParams();
@@ -201,11 +203,11 @@ export const oauthRoutes = (
       "Unnamed app";
     const problemUri = uris.find((u) => redirectProblem(u) !== undefined);
     if (problemUri !== undefined) {
-      const problem = redirectProblem(problemUri)!;
+      const { message } = redirectProblem(problemUri)!;
       yield* Effect.logWarning("oauth registration refused").pipe(
         Effect.annotateLogs({ client: printable(name), redirectUri: printable(problemUri) }),
       );
-      return oauthError(400, "invalid_redirect_uri", `${problemUri} ${problem}`);
+      return oauthError(400, "invalid_redirect_uri", message);
     }
     // RFC 7591's default is client_secret_basic.
     const method = body["token_endpoint_auth_method"] ?? "client_secret_basic";
@@ -250,31 +252,24 @@ export const oauthRoutes = (
   const checkAuthorization = (q: URLSearchParams) =>
     Effect.gen(function* () {
       const client = yield* store.oauthClient(q.get("client_id") ?? "");
-      if (Option.isNone(client))
-        return yield* bad("The app asking isn't registered with this server: connect it again");
+      if (Option.isNone(client)) return yield* bad("appUnknown");
       const registered = client.value.redirect_uris;
       const asked = q.get("redirect_uri") ?? (registered.length === 1 ? registered[0] : undefined);
-      if (!asked || !registered.includes(asked))
-        return yield* bad("The app asked to be sent back to an address it didn't register");
+      if (!asked || !registered.includes(asked)) return yield* bad("appRedirect");
       const userStore = yield* UserStore;
       const userRedirects = (yield* userStore.redirects).map((r) => r.redirect_uri);
       if (!isAllowedRedirect(asked, [...redirects, ...userRedirects]))
-        return yield* bad(
-          `${asked} is not trusted by your account yet: add it under Account & access › Connected apps, or configure PAD_OAUTH_REDIRECTS`,
-        );
-      if (q.get("response_type") !== "code")
-        return yield* bad("Only the authorization code flow is supported");
+        return yield* bad("appRedirectUntrusted", asked);
+      if (q.get("response_type") !== "code") return yield* bad("appFlow");
       const challenge = q.get("code_challenge") ?? "";
       if (q.get("code_challenge_method") !== "S256" || !PKCE.test(challenge))
-        return yield* bad("PKCE with code_challenge_method S256 is required");
+        return yield* bad("appPkce");
       const scopes = readScopes(q.get("scope"));
-      if (scopes.invalid)
-        return yield* bad(`The app asked for scopes it can't have: ${scopes.invalid.join(", ")}`);
+      if (scopes.invalid) return yield* bad("appScopes", scopes.invalid.join(", "));
       const role = yield* store.roleOf(userStore.userId);
       if (Option.isNone(role)) return yield* refuse("unauthorized", 401);
       const effective = intersectScopes(scopes.scopes, role.value.scopes);
-      if (effective.length === 0)
-        return yield* bad("Your role does not hold any of the requested scopes");
+      if (effective.length === 0) return yield* bad("appRole");
       const { name } = client.value;
       const { author, ...from } = attributionOf({
         name,
@@ -539,10 +534,10 @@ export const oauthRoutes = (
           const body = yield* readJson(req);
           const raw = isObject(body) ? body["redirect_uri"] : undefined;
           if (typeof raw !== "string" || !raw.trim() || raw.trim().length > 2048)
-            return yield* refuse("invalidBody", 400, "redirect_uri must be a non-empty URI");
+            return yield* refuse("invalidBody", 400, ruled("redirectEmpty"));
           const uri = raw.trim();
           const problem = redirectProblem(uri);
-          if (problem !== undefined) return yield* refuse("invalidBody", 400, `${uri} ${problem}`);
+          if (problem !== undefined) return yield* refuse("invalidBody", 400, problem);
           const userStore = yield* UserStore;
           const { created, redirect } = yield* userStore.addRedirect(uri);
           return json(
