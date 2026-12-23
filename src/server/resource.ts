@@ -9,7 +9,7 @@ import type * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
 
 import { WritingFrom } from "@/server/storage/origin";
-import { type Store, UserStore } from "@/server/storage/store";
+import { type Store, UserStore, type UserStoreShape } from "@/server/storage/store";
 import { DEFAULT_OWNER_ID } from "@/server/storage/users";
 import { normalizeModel, normalizeName, type Origin } from "@/shared/author";
 import { clientOf } from "@/shared/oauth";
@@ -17,7 +17,7 @@ import { ruled } from "@/shared/rules";
 import { intersectScopes, PUBLIC_SCOPES, type Scope } from "@/shared/scopes";
 
 import { hashOpaqueToken } from "./auth";
-import { authorOf, errorJson, type Failure, refuse } from "./http";
+import { authorOf, errorJson, type Failure, polled, refuse } from "./http";
 import { checkCsrf, sessionCookie, withSessionCookie } from "./session";
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
@@ -339,3 +339,9 @@ export const resourceWith = (
     );
   };
 };
+
+export type Resource = ReturnType<typeof resourceWith>;
+
+/** A read of the user's own data that a client polls: 304 while nothing of theirs changed. */
+export const polledUser = <A, E, R>(read: (store: UserStoreShape) => Effect.Effect<A, E, R>) =>
+  Effect.flatMap(UserStore, (store) => polled(store.version, read(store)));

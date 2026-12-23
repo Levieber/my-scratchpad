@@ -78,7 +78,7 @@ Rules:
 
 ## Scopes
 
-Format: `<resource>:<action>:<modifier>` (`src/shared/scopes.ts` is the source of truth; each route declares its scope per method in `src/server/routes.ts` and emits `x-pad-scope` in `GET /openapi.json`).
+Format: `<resource>:<action>:<modifier>` (`src/shared/scopes.ts` is the source of truth; each route declares its scope per method, in `src/server/routes.ts` or a module it assembles, and emits `x-pad-scope` in `GET /openapi.json`).
 
 - `:self` = own data; `:all` = instance-wide (`backups:write:all` returns aggregate totals only; `users:*:all`/`invites:*:all` are admin-only); `:public` = anonymous principal.
 - Scopes match **exactly** (`:all` never grants `:self`). `MEMBER_SCOPES`, `ADMIN_SCOPES`, `PUBLIC_SCOPES` (`src/shared/scopes.ts`), and `GRANTABLE_SCOPES` (`src/shared/oauth.ts`) define role/app boundaries.

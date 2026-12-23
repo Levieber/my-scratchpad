@@ -1,0 +1,112 @@
+// The endpoints of share links: making and revoking them, and what a visitor holding one reads.
+import * as Effect from "effect/Effect";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
+
+import { type Store, UserStore } from "@/server/storage/store";
+import type { ShareResult } from "@/shared/domain";
+
+import {
+  authorOf,
+  json,
+  noContent,
+  readShareInput,
+  readTimeZone,
+  routeId,
+  searchParams,
+} from "./http";
+import { polledUser, type Resource } from "./resource";
+import { embeddedNotes, linkedNotes, sharedNote, shareOf, sharePreview } from "./shares";
+
+export const shareRoutes = (
+  resource: Resource,
+  globalStore: Store["Service"],
+  publicUrl?: string,
+) => {
+  const request = HttpServerRequest.HttpServerRequest;
+
+  const origin = Effect.map(request, (req) => publicUrl ?? new URL(req.originalUrl).origin);
+
+  return [
+    // One link per note: POST again answers the same one (and shares the embedded and linked
+    // notes it didn't before), DELETE succeeds when there is none. Both on the note, so a client
+    // retries either blindly.
+    resource(
+      "/api/notes/:id/share",
+      { GET: "shares:read:self", POST: "shares:write:self", DELETE: "shares:write:self" },
+      {
+        GET: Effect.gen(function* () {
+          const store = yield* UserStore;
+          const zone = yield* readTimeZone(searchParams(yield* request));
+          return json(yield* sharePreview(store, yield* routeId, yield* origin, zone));
+        }),
+        POST: Effect.gen(function* () {
+          const store = yield* UserStore;
+          const req = yield* request;
+          const id = yield* routeId;
+          const asked = yield* readShareInput(req);
+          const zone = yield* readTimeZone(searchParams(req));
+          const embedded = asked.embeds ? yield* embeddedNotes(store, id, zone) : [];
+          const linked = asked.links ? yield* linkedNotes(store, id) : [];
+          const result = yield* store.share(
+            id,
+            [...embedded, ...linked].map((n) => n.id),
+            authorOf(req),
+          );
+          const at = yield* origin;
+          const membersOf = (notes: readonly { id: string }[]) =>
+            notes.flatMap((n) => {
+              const row = result.members.get(n.id);
+              return row ? [shareOf(row, at)] : [];
+            });
+          return json(
+            {
+              share: shareOf(result.share, at),
+              embedded: membersOf(embedded),
+              linked: membersOf(linked),
+            } satisfies ShareResult,
+            result.created ? 201 : 200,
+            result.created ? { location: `/api/notes/${encodeURIComponent(id)}/share` } : undefined,
+          );
+        }),
+        DELETE: Effect.gen(function* () {
+          const store = yield* UserStore;
+          const req = yield* request;
+          yield* store.unshare(yield* routeId, authorOf(req));
+          return noContent;
+        }),
+      },
+    ),
+
+    resource("/api/shares", "shares:read:self", {
+      GET: polledUser((store) =>
+        Effect.gen(function* () {
+          const at = yield* origin;
+          return (yield* store.shares).map((row) => shareOf(row, at));
+        }),
+      ),
+    }),
+
+    // Open to anyone holding a link: what a visitor reads, never kept anywhere on the way,
+    // so revoking a link ends it everywhere at once. The token is the link's only secret, so
+    // it stays out of the request log.
+    resource(
+      "/api/shared/:token",
+      "shared:read:public",
+      {
+        GET: Effect.gen(function* () {
+          const { token: shared = "" } = yield* HttpRouter.params;
+          // A visitor can't correct the zone their browser names, so one unknown here is UTC.
+          const zone = yield* readTimeZone(searchParams(yield* request)).pipe(
+            Effect.orElseSucceed(() => "UTC"),
+          );
+          return HttpServerResponse.jsonUnsafe(yield* sharedNote(globalStore, shared, zone), {
+            headers: { "cache-control": "no-store" },
+          });
+        }),
+      },
+      { redactedParams: ["token"] },
+    ),
+  ];
+};
