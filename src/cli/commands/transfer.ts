@@ -2,18 +2,15 @@
 import * as Argument from "effect/cli/Argument";
 import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
-import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import { author, caller, client, parent, space, tag, tz } from "@/cli/flags";
 import { pad, out, readText, reported, usage } from "@/cli/root";
-import { exportNotes, importFile } from "@/client/transfer";
+import { Client } from "@/client/client";
+import { importFile } from "@/client/transfer";
 import type { ImportResult, ImportTally } from "@/shared/archive";
 import { timeZoneFor } from "@/shared/query";
-
-const OLDER_SERVER =
-  "this server is older and has no archive: only the notes are moved, without history, views or pins";
 
 export const exportCmd = Command.make(
   "export",
@@ -41,7 +38,8 @@ export const exportCmd = Command.make(
     ),
   },
   Effect.fn(function* (a) {
-    const exported = yield* exportNotes(
+    const history = !a.noHistory;
+    const archive = yield* (yield* Client).exportArchive(
       {
         q: Option.getOrUndefined(a.query),
         tag: a.tag,
@@ -53,11 +51,10 @@ export const exportCmd = Command.make(
         space: Option.getOrUndefined(a.space),
         tz: Option.getOrUndefined(a.tz) || timeZoneFor(Option.getOrElse(a.query, () => "")),
       },
-      { history: !a.noHistory, deleted: a.deleted },
+      history,
+      a.deleted,
     );
-    // On stderr, so what goes to a pipe or a file is still only the JSON.
-    if (exported.fallback) yield* Console.error(`pad: ${OLDER_SERVER}.`);
-    const text = JSON.stringify(exported.data, null, 2) + "\n";
+    const text = JSON.stringify(archive, null, 2) + "\n";
     const file = Option.filter(a.file, (f) => f !== "-");
     if (Option.isNone(file)) {
       yield* Effect.sync(() => {
@@ -67,10 +64,10 @@ export const exportCmd = Command.make(
     }
     yield* Effect.promise(() => Bun.write(file.value, text));
     yield* out(
-      { exported: exported.notes, file: file.value, history: exported.history },
+      { exported: archive.notes.length, file: file.value, history },
       () =>
-        `exported ${exported.notes} notes to ${file.value}` +
-        (exported.history ? " with their history" : ""),
+        `exported ${archive.notes.length} notes to ${file.value}` +
+        (history ? " with their history" : ""),
     );
   }, reported),
 ).pipe(
@@ -100,8 +97,7 @@ export const importCmd = Command.make(
       return;
     }
     const text = yield* readText(Option.getOrUndefined(file));
-    const { result, fallback } = yield* importFile(text);
-    if (fallback) yield* Console.error(`pad: ${OLDER_SERVER}.`);
+    const result = yield* importFile(text);
     yield* out(result, () => describe(result));
     if (result.failed.length) process.exitCode = 1;
   }, reported),
