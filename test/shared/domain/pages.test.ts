@@ -51,11 +51,16 @@ describe("the addresses of share and invite links", () => {
     }
   });
 
-  test("the secret is read from either form, and from nothing else", () => {
+  test("the secret is read from either share form or an invite fragment, and from nothing else", () => {
     for (const path of [shared(false), shared(true), `${shared(true)}/`])
       expect([path, shareTokenOf(at(path)), inviteTokenOf(at(path))]).toEqual([path, token, null]);
-    for (const path of [invitePath(token), `/invite/${token}`])
-      expect([path, inviteTokenOf(at(path)), shareTokenOf(at(path))]).toEqual([path, token, null]);
+    expect([
+      invitePath(token),
+      inviteTokenOf(at(invitePath(token))),
+      shareTokenOf(at(invitePath(token))),
+    ]).toEqual([invitePath(token), token, null]);
+    for (const path of [`/invite/${token}`, `/invite/${token}/`])
+      expect([path, inviteTokenOf(at(path)), shareTokenOf(at(path))]).toEqual([path, null, null]);
     for (const path of ["/", "/notes", "/shared", "/settings", `/s/${token}/more`, `/x#${token}`])
       expect([path, shareTokenOf(at(path))]).toEqual([path, null]);
   });
@@ -125,7 +130,7 @@ describe("isAppAddress", () => {
   });
 
   test("is false for any other address", () => {
-    for (const path of ["/nope", "/notes/a/b", "/s/a/b", "/api/notes", "/_dev"])
+    for (const path of ["/nope", "/notes/a/b", "/s/a/b", "/invite/a", "/api/notes", "/_dev"])
       expect(isAppAddress(path)).toBe(false);
   });
 });

@@ -10,6 +10,7 @@ import type { ExportArchive } from "@/modules/data/domain/archive";
 import { PREFIX, takeBackup } from "@/modules/data/server/backups";
 import type { Trash } from "@/modules/notes/domain/trash";
 import type { Note, View } from "@/shared/domain/domain";
+import { LINK_HEADER } from "@/shared/domain/pages";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -25,10 +26,18 @@ afterEach(async () => {
 async function boot(options: Parameters<typeof testServer>[0] = {}) {
   const server = await testServer(options);
   servers.push(server);
-  const call = async (method: string, path: string, body?: unknown) => {
+  const call = async (
+    method: string,
+    path: string,
+    body?: unknown,
+    headers: Record<string, string> = {},
+  ) => {
     const res = await fetch(new URL(path, server.url), {
       method,
-      headers: body === undefined ? {} : { "content-type": "application/json" },
+      headers: {
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...headers,
+      },
       ...(body !== undefined && { body: JSON.stringify(body) }),
     });
     const text = await res.text();
@@ -120,10 +129,14 @@ describe("deleting a note", () => {
     const shared = await note({ body: "public" });
     const { token } = (await call("POST", `/api/notes/${shared.id}/share`)).data.share;
     await call("DELETE", `/api/notes/${shared.id}`);
-    expect((await call("GET", `/api/shared/${token}`)).status).toBe(404);
+    expect(
+      (await call("GET", "/api/shared/note", undefined, { [LINK_HEADER]: token })).status,
+    ).toBe(404);
     expect((await call("POST", `/api/notes/${shared.id}/share`)).status).toBe(404);
     await call("POST", `/api/notes/${shared.id}/restore`);
-    expect((await call("GET", `/api/shared/${token}`)).status).toBe(404);
+    expect(
+      (await call("GET", "/api/shared/note", undefined, { [LINK_HEADER]: token })).status,
+    ).toBe(404);
   });
 
   test("its id stays taken while it is in the trash", async () => {

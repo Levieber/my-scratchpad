@@ -12,12 +12,7 @@ import {
   TokenSummary,
 } from "@/modules/access/domain/schemas";
 import { described, operation } from "@/modules/docs/server/api/operation";
-import {
-  idParam,
-  linkHeader,
-  linkTokenParam,
-  starterLangParam,
-} from "@/modules/docs/server/api/parts";
+import { idParam, linkHeader, starterLangParam } from "@/modules/docs/server/api/parts";
 import { ruled } from "@/shared/domain/rules";
 
 const NOT_SIGNED_IN = "Not signed in (unauthorized)";
@@ -127,9 +122,6 @@ export const acceptInvite = operation({
   },
 });
 
-const IN_ADDRESS =
-  "which takes the secret in a header: here it is in the address, which a host may log";
-
 export const tokenPaths = {
   "/api/tokens": described({ get: listTokens, post: createToken }),
   "/api/tokens/{id}": described({ delete: revokeToken }),
@@ -140,22 +132,4 @@ export const invitePaths = {
   "/api/invites/{id}": described({ delete: revokeInvite }),
   "/api/invites/preview": described({ get: previewInvite }),
   "/api/invites/accept": described({ post: acceptInvite }),
-  "/api/invites/preview/{token}": described({
-    get: {
-      ...previewInvite,
-      id: "previewInviteByAddress",
-      deprecated: true,
-      description: `As \`GET /api/invites/preview\`, ${IN_ADDRESS}`,
-      parameters: [linkTokenParam],
-    },
-  }),
-  "/api/invites/{token}/accept": described({
-    post: {
-      ...acceptInvite,
-      id: "acceptInviteByAddress",
-      deprecated: true,
-      description: `As \`POST /api/invites/accept\`, ${IN_ADDRESS}`,
-      parameters: [linkTokenParam, starterLangParam],
-    },
-  }),
 };

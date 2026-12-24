@@ -1,6 +1,5 @@
 // The endpoints of share links: making and revoking them, and what a visitor holding one reads.
 import * as Effect from "effect/Effect";
-import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
@@ -115,16 +114,5 @@ export const shareRoutes = (
     resource("/api/shared/note", "shared:read:public", {
       GET: Effect.flatMap(linkSecret, visited),
     }),
-
-    // The same with the secret in the address, for clients that send it there. It is the link's
-    // only secret, so it stays out of the request log.
-    resource(
-      "/api/shared/:token",
-      "shared:read:public",
-      {
-        GET: Effect.flatMap(HttpRouter.params, ({ token = "" }) => visited(token)),
-      },
-      { redactedParams: ["token"] },
-    ),
   ];
 };

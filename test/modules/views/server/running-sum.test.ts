@@ -2,20 +2,28 @@ import { afterEach, describe, expect, test } from "bun:test";
 
 import { type TestServer, testServer } from "@test/support";
 
+import { LINK_HEADER } from "@/shared/domain/pages";
+
 let server: TestServer | undefined;
 afterEach(async () => {
   await server?.stop();
   server = undefined;
 });
 
-async function call(method: string, path: string, body?: unknown) {
+async function call(
+  method: string,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {},
+) {
   server ??= await testServer({});
   const res = await fetch(new URL(path, server.url), {
     method,
-    ...(body !== undefined && {
-      body: JSON.stringify(body),
-      headers: { "content-type": "application/json" },
-    }),
+    headers: {
+      ...(body !== undefined && { "content-type": "application/json" }),
+      ...headers,
+    },
+    ...(body !== undefined && { body: JSON.stringify(body) }),
   });
   const text = await res.text();
   return { status: res.status, data: text ? JSON.parse(text) : null };
@@ -195,7 +203,7 @@ describe("running_sum on a shared page", () => {
       ].join("\n"),
     });
     const token = await share(page.data.id);
-    const { data } = await call("GET", `/api/shared/${token}`);
+    const { data } = await call("GET", "/api/shared/note", undefined, { [LINK_HEADER]: token });
     const amounts = (v: any) => v.amounts[0].amount;
     expect(data.embeds[0].notes.map((n: any) => [n.title, amounts(n.computed.balance)])).toEqual([
       ["rent", "80.00"],

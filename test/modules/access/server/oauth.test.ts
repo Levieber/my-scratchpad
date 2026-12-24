@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import { GRANTABLE_SCOPES } from "@/modules/access/domain/oauth";
+import { LINK_HEADER } from "@/shared/domain/pages";
 
 const TOKEN = "s3cret-token-for-tests";
 const HOSTED = "https://app.example.com/callback";
@@ -461,8 +462,9 @@ describe("role-scoped OAuth grants", () => {
     });
     expect(invited.status).toBe(201);
     const { token } = (await invited.json()) as { token: string };
-    const joined = await call(`/api/invites/${token}/accept`, {
+    const joined = await call("/api/invites/accept", {
       method: "POST",
+      headers: { [LINK_HEADER]: token },
       body: { username, password: "correct-horse-battery", name: username },
     });
     expect(joined.status).toBe(201);

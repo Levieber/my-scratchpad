@@ -1,7 +1,7 @@
 // User directory, roles, and single-use expiring invite links with rank checks.
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
-import * as HttpRouter from "effect/http/HttpRouter";
+import type * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as Option from "effect/Option";
 
@@ -168,20 +168,5 @@ export const userRoutes = (
     resource("/api/invites/preview", "invites:read:public", {
       GET: Effect.flatMap(linkSecret, preview),
     }),
-
-    // The same with it in the address, for clients that send it there: never logged.
-    resource(
-      "/api/invites/:token/accept",
-      "invites:accept:public",
-      { POST: Effect.flatMap(HttpRouter.params, ({ token = "" }) => accept(token)) },
-      { redactedParams: ["token"] },
-    ),
-
-    resource(
-      "/api/invites/preview/:token",
-      "invites:read:public",
-      { GET: Effect.flatMap(HttpRouter.params, ({ token = "" }) => preview(token)) },
-      { redactedParams: ["token"] },
-    ),
   ] satisfies ReadonlyArray<HttpRouter.Route>;
 };

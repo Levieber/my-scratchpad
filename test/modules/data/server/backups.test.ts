@@ -19,6 +19,7 @@ import {
   prunable,
   takeBackup,
 } from "@/modules/data/server/backups";
+import { LINK_HEADER } from "@/shared/domain/pages";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -334,9 +335,9 @@ describe("backups API", () => {
     const { call, server } = await boot({ bucket, token: "t" });
     const inviteRes = await call("POST", "/api/invites", { role_id: "member" });
     const invite = (await inviteRes.json()) as { token: string };
-    const acceptRes = await fetch(new URL(`/api/invites/${invite.token}/accept`, server.url), {
+    const acceptRes = await fetch(new URL("/api/invites/accept", server.url), {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", [LINK_HEADER]: invite.token },
       body: JSON.stringify({ username: "alice", password: "alice-long-password", name: "Alice" }),
     });
     expect(acceptRes.status).toBe(201);

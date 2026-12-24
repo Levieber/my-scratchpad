@@ -31,13 +31,6 @@ export const linkHeader = {
   description: "The link's secret: a header, since a host may log addresses",
 };
 
-export const linkTokenParam = {
-  name: "token",
-  in: "path",
-  required: true,
-  schema: { type: "string" },
-};
-
 export const docsLangParam = {
   name: "lang",
   in: "query",

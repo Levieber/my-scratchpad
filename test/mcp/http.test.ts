@@ -10,6 +10,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { ownerSessionCookies, type TestServer, testServer, unreachable } from "@test/support";
 
 import { MCP_SCOPES } from "@/mcp/resource";
+import { LINK_HEADER } from "@/shared/domain/pages";
 
 // The remote MCP server as a hosted client reaches it: mounted on a real API, which is also the
 // authorization server and the resource's origin. A person approves on the API; the MCP routes
@@ -321,9 +322,9 @@ describe("multi-user isolation", () => {
     });
     expect(invited.status).toBe(201);
     const { token } = (await invited.json()) as { token: string };
-    const joined = await fetch(new URL(`/api/invites/${token}/accept`, api.url), {
+    const joined = await fetch(new URL("/api/invites/accept", api.url), {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", [LINK_HEADER]: token },
       body: JSON.stringify({ username, password: "correct-horse-battery", name: username }),
     });
     expect(joined.status).toBe(201);
