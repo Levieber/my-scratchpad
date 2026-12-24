@@ -1,5 +1,5 @@
 // Creating, reading, changing and deleting one note.
-import { unlink } from "node:fs/promises";
+import { mkdtemp, rm as removeFiles } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -174,8 +174,11 @@ export const edit = Command.make(
   Effect.fn(function* (a) {
     const c = yield* Client;
     const n = yield* c.get(a.id);
-    const file = join(tmpdir(), `pad-${n.id}.md`);
-    const removed = Effect.promise(() => unlink(file).catch(() => undefined));
+    // A folder of its own, only this user's to read: a second edit of the note would write over the
+    // text a refused one left there.
+    const folder = yield* Effect.promise(() => mkdtemp(join(tmpdir(), "pad-edit-")));
+    const file = join(folder, `${n.id}.md`);
+    const removed = Effect.promise(() => removeFiles(folder, { recursive: true, force: true }));
     const body = yield* inEditor(file, n.body).pipe(Effect.onError(() => removed));
     if (body === n.body) {
       yield* removed;
