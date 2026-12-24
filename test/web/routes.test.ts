@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
+import { hrefOf, type Route, routeOf } from "@/app/ui/helpers/routes";
 import { PAGES } from "@/shared/domain/pages";
-import { hrefOf, type Route, routeOf } from "@/web/lib/routes";
 
 const at = (href: string) => routeOf(new URL(href, "https://pad.test"));
 

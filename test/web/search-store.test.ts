@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { SearchStore } from "@/web/lib/search-store";
+import { SearchStore } from "@/modules/search/ui/helpers/search-store";
 
 describe("SearchStore", () => {
   test("filter updates q immediately and debounces asked", async () => {

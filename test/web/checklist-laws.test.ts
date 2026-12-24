@@ -1,10 +1,10 @@
 // Checklists as laws: which lines of a body are tasks (src/modules/notes/domain/checklist.ts) and what ticking
-// one does (src/web/lib/checklist-edit.ts), on bodies built from lines whose role is known.
+// one does (src/modules/editor/ui/helpers/checklist-edit.ts), on bodies built from lines whose role is known.
 import { law } from "@test/laws";
 import * as fc from "fast-check";
 
+import { toggleTask } from "@/modules/editor/ui/helpers/checklist-edit";
 import { progress, tasks } from "@/modules/notes/domain/checklist";
-import { toggleTask } from "@/web/lib/checklist-edit";
 
 /** A line of a body, and what it is outside a code fence. */
 type Row =
@@ -95,7 +95,8 @@ function expectedTasks(rows: Row[], reach: (state: State) => void = () => {}) {
 law("checklists: the tasks are the checkboxes outside code, and a tick changes only its own", {
   statement:
     "tasks() lists every checkbox item with text outside code fences, in order; progress counts them; toggleTask(body, n) flips the nth task's box and changes no other byte, changing `done` by one; toggling twice gives the body back, except that a box ticked as [X] comes back as [x]; any other n changes nothing (null).",
-  authority: "src/modules/notes/domain/checklist.ts, src/web/lib/checklist-edit.ts",
+  authority:
+    "src/modules/notes/domain/checklist.ts, src/modules/editor/ui/helpers/checklist-edit.ts",
   limits:
     "Bodies of up to 14 lines from a fixed set whose role is known; fences start at the line's first column.",
   inputs: fc.array(anyRow, { maxLength: 14 }),

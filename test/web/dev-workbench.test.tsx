@@ -2,12 +2,12 @@ import { describe, expect, test } from "bun:test";
 
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { ComponentsView } from "@/web/components/dev/components-view";
-import { PrototypesView } from "@/web/components/dev/prototypes-view";
-import { PROTOTYPES, prototypeBySlug } from "@/web/components/dev/prototypes/registry";
-import { StarterPrototype } from "@/web/components/dev/prototypes/starter";
-import { TooltipProvider } from "@/web/components/shell/hint";
-import { Workspace } from "@/web/components/shell/workspace-rail";
+import { ComponentsView } from "@/app/ui/components/dev/components-view";
+import { PrototypesView } from "@/app/ui/components/dev/prototypes-view";
+import { PROTOTYPES, prototypeBySlug } from "@/app/ui/components/dev/prototypes/registry";
+import { StarterPrototype } from "@/app/ui/components/dev/prototypes/starter";
+import { Workspace } from "@/shared/ui/components/frame/workspace-rail";
+import { TooltipProvider } from "@/shared/ui/components/overlays/hint";
 
 const slotsOf = (html: string) =>
   [...html.matchAll(/data-slot="([^"]+)"/g)].map(([, slot = ""]) => slot);

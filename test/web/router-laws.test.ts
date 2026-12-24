@@ -6,8 +6,8 @@ import { describe, expect, test } from "bun:test";
 import { law } from "@test/laws";
 import * as fc from "fast-check";
 
+import { type HistoryPort, Router } from "@/app/ui/helpers/router";
 import type { Page } from "@/shared/domain/pages";
-import { type HistoryPort, Router } from "@/web/lib/router";
 
 const PAGES = ["home", "notes", "agents", "shared", "trash", "settings"] as const;
 const QUERIES = ["", "#task", "#work", "alpha"] as const;
@@ -85,7 +85,7 @@ class FakeHistory implements HistoryPort {
   };
 }
 
-/** Independent route parser for the law's oracle (does not import `src/web/lib/routes.ts`). */
+/** Independent route parser for the law's oracle (does not import `src/app/ui/helpers/routes.ts`). */
 function parseHref(href: string) {
   const url = new URL(href, "https://pad.test");
   // An open note is the path (`/notes/<id>`); the query form is what older links wrote.
@@ -138,7 +138,7 @@ law(
   {
     statement:
       "Every push navigation to a new URL appends one history entry (truncating forward entries); navigating to the current URL never pushes a duplicate; in-place query/layout/Space replacements never change stack length and are ignored off /notes; opening and closing a note keeps the search, view and Space it was opened from; a view is pending only when an address named it (opened at, or popped to), never because an in-app navigation did; every popstate restores the exact route of location without emitting push or replace, and walking Back to the start and Forward to the end visits every entry cleanly.",
-    authority: "src/web/lib/router.ts",
+    authority: "src/app/ui/helpers/router.ts",
     limits:
       "Single tab, pure Router state machine against FakeHistory (browser DOM/React wiring is in test/e2e/navigation.test.ts).",
     inputs: fc.record({

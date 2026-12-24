@@ -9,10 +9,10 @@ import { join } from "node:path";
 
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { readNote } from "@/modules/blocks/ui/helpers/note-markdown";
 import { parseArchive } from "@/modules/data/domain/archive";
+import { NoteMarkdown } from "@/modules/editor/ui/components/note-markdown";
 import { progress } from "@/modules/notes/domain/checklist";
-import { NoteMarkdown } from "@/web/components/editor/note-markdown";
-import { readNote } from "@/web/lib/note-markdown";
 
 const dir = join(import.meta.dir, "corpus");
 

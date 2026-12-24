@@ -79,7 +79,7 @@ describeE2E("focus and keys", () => {
     // Let go, it is a click, with the menu already open.
     await page.mouse.up();
     await page.keyboard.press("ArrowDown");
-    // Well under the second after which keys held for nothing are let go (lib/held-keys.ts).
+    // Well under the second after which keys held for nothing are let go (shared/ui/helpers/held-keys.ts).
     await page.locator("[role=menuitem][data-highlighted]").waitFor({ timeout: 500 });
   });
 

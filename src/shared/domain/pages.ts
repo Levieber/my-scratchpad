@@ -87,7 +87,7 @@ export const pageOf = (pathname: string): Page =>
 /**
  * Whether the address is one the app answers: a page of its own, an open note's, or a shared
  * note's. Anything else is a place that doesn't exist, which the app says in a page of its own
- * (web/main.tsx) without asking the server anything.
+ * (app/ui/main.tsx) without asking the server anything.
  */
 export const isOAuthPage = (pathname: string) =>
   (pathname.replace(/\/+$/, "") || "/") === OAUTH_PAGE;
@@ -129,7 +129,7 @@ export const inviteTokenOf = (address: Address) => secretIn(INVITE_PAGE, address
 
 /**
  * A shared note's page, for anyone holding the link: not one of the app's pages, since it shows
- * no app (web/main.tsx). The link's secret follows `#`, which a browser sends to no server.
+ * no app (app/ui/main.tsx). The link's secret follows `#`, which a browser sends to no server.
  */
 export const SHARE_PAGE = "/s";
 

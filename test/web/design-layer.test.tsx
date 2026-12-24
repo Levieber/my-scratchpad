@@ -3,15 +3,15 @@ import { describe, expect, test } from "bun:test";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { Badge } from "@/web/components/shell/badge";
-import { Button } from "@/web/components/shell/button";
+import { Badge } from "@/shared/ui/components/content/badge";
+import { Button } from "@/shared/ui/components/controls/button";
 import {
   caretActiveId,
   caretFooterId,
   CaretList,
   caretOptionId,
-} from "@/web/components/shell/caret-list";
-import { Checkbox } from "@/web/components/shell/checkbox";
+} from "@/shared/ui/components/controls/caret-list";
+import { Checkbox } from "@/shared/ui/components/controls/checkbox";
 import {
   MultiChoice,
   MultiChoiceItem,
@@ -19,15 +19,31 @@ import {
   SegmentedItem,
   SingleChoice,
   SingleChoiceItem,
-} from "@/web/components/shell/choice";
+} from "@/shared/ui/components/controls/choice";
 import {
   Combobox,
   ComboboxContent,
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
-} from "@/web/components/shell/combobox";
-import { ConfirmDialog } from "@/web/components/shell/confirm-dialog";
+} from "@/shared/ui/components/controls/combobox";
+import { DateField } from "@/shared/ui/components/controls/date-field";
+import { FormField } from "@/shared/ui/components/controls/form-field";
+import { IconButton } from "@/shared/ui/components/controls/icon-button";
+import { InputGroup } from "@/shared/ui/components/controls/input-group";
+import { FilterMultiSelect, MultiSelect } from "@/shared/ui/components/controls/multi-select";
+import { FilterSelect, InputGroupSelect, Select } from "@/shared/ui/components/controls/select";
+import { Switch } from "@/shared/ui/components/controls/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/components/controls/tabs";
+import { Input, Textarea } from "@/shared/ui/components/controls/text-input";
+import { Toggle } from "@/shared/ui/components/controls/toggle";
+import { Page, PageHeader, PageSection, PageToolbar } from "@/shared/ui/components/frame/page";
+import { RailBranch, RailMore } from "@/shared/ui/components/frame/rail-branch";
+import { RailGroup } from "@/shared/ui/components/frame/rail-group";
+import { RailButton, RailItem } from "@/shared/ui/components/frame/rail-item";
+import { RailToggle, Workspace, WorkspaceRail } from "@/shared/ui/components/frame/workspace-rail";
+import { Toaster } from "@/shared/ui/components/messages/toaster";
+import { ConfirmDialog } from "@/shared/ui/components/overlays/confirm-dialog";
 import {
   ContextMenu,
   ContextMenuCheckboxItem,
@@ -40,8 +56,7 @@ import {
   ContextMenuSubContent,
   ContextMenuSubTrigger,
   ContextMenuTrigger,
-} from "@/web/components/shell/context-menu";
-import { DateField } from "@/web/components/shell/date-field";
+} from "@/shared/ui/components/overlays/context-menu";
 import {
   Dialog,
   DialogContent,
@@ -49,11 +64,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/web/components/shell/dialog";
-import { FormField } from "@/web/components/shell/form-field";
-import { Hint, TooltipProvider } from "@/web/components/shell/hint";
-import { IconButton } from "@/web/components/shell/icon-button";
-import { InputGroup } from "@/web/components/shell/input-group";
+} from "@/shared/ui/components/overlays/dialog";
+import { Hint, TooltipProvider } from "@/shared/ui/components/overlays/hint";
 import {
   Menu,
   MenuCheckboxItem,
@@ -66,20 +78,8 @@ import {
   MenuSubContent,
   MenuSubTrigger,
   MenuTrigger,
-} from "@/web/components/shell/menu";
-import { FilterMultiSelect, MultiSelect } from "@/web/components/shell/multi-select";
-import { Page, PageHeader, PageSection, PageToolbar } from "@/web/components/shell/page";
-import { Popover, PopoverContent, PopoverTrigger } from "@/web/components/shell/popover";
-import { RailBranch, RailMore } from "@/web/components/shell/rail-branch";
-import { RailGroup } from "@/web/components/shell/rail-group";
-import { RailButton, RailItem } from "@/web/components/shell/rail-item";
-import { FilterSelect, InputGroupSelect, Select } from "@/web/components/shell/select";
-import { Switch } from "@/web/components/shell/switch";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/web/components/shell/tabs";
-import { Input, Textarea } from "@/web/components/shell/text-input";
-import { Toaster } from "@/web/components/shell/toaster";
-import { Toggle } from "@/web/components/shell/toggle";
-import { RailToggle, Workspace, WorkspaceRail } from "@/web/components/shell/workspace-rail";
+} from "@/shared/ui/components/overlays/menu";
+import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/components/overlays/popover";
 
 const slotsOf = (html: string) =>
   [...html.matchAll(/data-slot="([^"]+)"/g)].map(([, slot = ""]) => slot);

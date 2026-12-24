@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import type { Note } from "@/web/lib/api";
-import { RAIL_CHILDREN, railChildren } from "@/web/lib/rail-tree";
+import type { Note } from "@/app/ui/helpers/api";
+import { RAIL_CHILDREN, railChildren } from "@/modules/notes/ui/helpers/rail-tree";
 
 const note = (title: string, subpages = 0) => ({ id: title, title, subpages }) as Note;
 const titles = (notes: Note[]) => notes.map((n) => n.title);

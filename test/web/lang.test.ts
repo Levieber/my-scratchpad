@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { resolveLanguage } from "@/web/lib/lang";
+import { resolveLanguage } from "@/shared/ui/helpers/lang";
 
 describe("the PWA's language", () => {
   test("is the browser's first that there is a dictionary for, dates its way", () => {

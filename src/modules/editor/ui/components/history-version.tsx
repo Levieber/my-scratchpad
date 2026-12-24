@@ -1,0 +1,118 @@
+import { lazy, type ReactElement, type ReactNode, Suspense } from "react";
+
+import type { FullRevision, NoteDiff } from "@/app/ui/helpers/api";
+import type { Mark } from "@/modules/editor/ui/helpers/changes";
+import { Badge } from "@/shared/ui/components/content/badge";
+import { Loading } from "@/shared/ui/components/messages/loading";
+import { t } from "@/shared/ui/helpers/lang";
+import { cn } from "@/shared/ui/helpers/utils";
+
+// The renderer is the Read view's own chunk: loaded with the first revision read, if ever. Given
+// only a body: a revision is a snapshot, so nothing in it acts. No ticking, no following a link out
+// of History, and an embedded view shown as written rather than run, which would put today's notes
+// in the past.
+export const SnapshotMarkdown = lazy(() =>
+  import("@/modules/editor/ui/components/note-markdown").then((m) => ({
+    default: ({ body }: { body: string }) => <m.NoteMarkdown body={body} />,
+  })),
+);
+
+/** Where snapshots render, saying so while the renderer loads. */
+export function SnapshotSuspense({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<Loading shape="lines" code />}>{children}</Suspense>;
+}
+
+/** How each mark looks on badges in a revision's header. */
+const MARK_TINT: Record<Mark, string> = {
+  kept: "",
+  removed: "bg-destructive/14 line-through decoration-destructive",
+  added: "bg-success/14 no-underline",
+};
+
+const MARKED_BADGE: Record<Mark, { render?: ReactElement; className: string }> = {
+  kept: { className: "bg-muted text-muted-foreground" },
+  removed: { render: <del />, className: cn(MARK_TINT.removed, "text-destructive") },
+  added: { render: <ins />, className: cn(MARK_TINT.added, "text-success") },
+};
+
+/**
+ * A revision's own title and tags (the toolbar shows today's), with what it changed of them
+ * marked: the old title struck before the new one, removed tags struck, added ones green.
+ */
+function RevisionHeader({
+  revision,
+  changes = {},
+}: {
+  revision: FullRevision;
+  changes?: NoteDiff["changes"] | undefined;
+}) {
+  const title = revision.title || t.common.untitled;
+  const before = changes.tags ? (changes.tags.from ?? []) : revision.tags;
+  const tags: [string, Mark][] = [
+    ...revision.tags.map((x): [string, Mark] => [x, before.includes(x) ? "kept" : "added"]),
+    ...before.filter((x) => !revision.tags.includes(x)).map((x): [string, Mark] => [x, "removed"]),
+  ];
+  return (
+    <header className="mb-2.5 flex flex-col gap-1.5 border-b border-border pb-2.5">
+      <h2 className="text-title font-bold">
+        {changes.title ? (
+          <>
+            {/* The first revision had no title before it, not an empty one. */}
+            {changes.title.from !== null && (
+              <del className="mr-2 font-normal text-muted-foreground decoration-destructive">
+                {changes.title.from || t.common.untitled}
+              </del>
+            )}
+            <ins className="rounded-sm text-success no-underline">{title}</ins>
+          </>
+        ) : (
+          title
+        )}
+      </h2>
+      {tags.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {tags.map(([x, mark]) => (
+            <Badge key={x} variant="secondary" {...MARKED_BADGE[mark]}>
+              #{x}
+            </Badge>
+          ))}
+        </div>
+      )}
+    </header>
+  );
+}
+
+/** A revision in History, under its own header: as it was (Read) or what it changed (Changes). */
+export function RevisionArticle({
+  label,
+  revision,
+  changes,
+  children,
+}: {
+  label: string;
+  revision: FullRevision;
+  changes?: NoteDiff["changes"];
+  children: ReactNode;
+}) {
+  return (
+    <article aria-label={label} className="text-base/[1.6] wrap-break-word">
+      <RevisionHeader revision={revision} changes={changes} />
+      {children}
+    </article>
+  );
+}
+
+/** A revision as it was, in History's Read. */
+export function HistoryVersion({ revision }: { revision: FullRevision }) {
+  return (
+    <RevisionArticle label={t.history.thisVersion} revision={revision}>
+      {revision.body.trim() ? (
+        <SnapshotSuspense>
+          <SnapshotMarkdown body={revision.body} />
+        </SnapshotSuspense>
+      ) : (
+        <p className="text-muted-foreground">{t.history.noText}</p>
+      )}
+    </RevisionArticle>
+  );
+}

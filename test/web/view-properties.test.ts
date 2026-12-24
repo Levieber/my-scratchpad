@@ -8,7 +8,7 @@ import {
   shownProperties,
   shownProperty,
   withoutShown,
-} from "@/web/lib/view-properties";
+} from "@/modules/views/ui/helpers/view-properties";
 
 const note = (tags: string[], done = 0, total = 0) => ({ tags, progress: { done, total } });
 const overdue = { when: "due<today", tone: "danger", label: "overdue" } as const;

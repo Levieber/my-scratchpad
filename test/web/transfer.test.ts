@@ -7,7 +7,7 @@ import {
   importSummary,
   readImportFile,
   tooLarge,
-} from "@/web/lib/transfer";
+} from "@/modules/data/ui/helpers/transfer";
 
 const result = (over: Partial<ImportResult> = {}): ImportResult => ({
   created: 0,

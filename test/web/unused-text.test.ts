@@ -8,7 +8,7 @@ import { Glob } from "bun";
 import { en } from "@/shared/i18n";
 
 const sample = { a: { used: "x", spare: "x" }, b: { one: "x", two: "x" }, c: { toString: "x" } };
-const IMPORT = 'import { dictionary, t } from "@/web/lib/lang";\n';
+const IMPORT = 'import { dictionary, t } from "@/shared/ui/helpers/lang";\n';
 const of = (source: string) =>
   unread({ web: sample }, reads("sample.tsx", IMPORT + source)).map((path) => path.slice(4));
 
@@ -46,7 +46,7 @@ describe("the PWA's unused texts", () => {
   });
 
   test("the dictionary has none", () => {
-    const files = [...new Glob("src/{web,app,modules,shared,cli,mcp}/**/*.{ts,tsx}").scanSync(".")];
+    const files = [...new Glob("src/{app,modules,shared,cli,mcp}/**/*.{ts,tsx}").scanSync(".")];
     // The files that take the dictionary, or a part of it, as a parameter.
     const params: Record<string, Record<string, string[]>> = {
       "src/modules/activity/domain/activity.ts": { t: ["activity"], words: ["activity"] },

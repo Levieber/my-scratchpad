@@ -193,7 +193,7 @@ export const readTableNarrow = (stored: unknown): TableNarrow =>
   oneOf(TABLE_NARROW, stored) ?? "list";
 
 /**
- * How a board makes its columns (`options.groupBy`); see web/lib/board.ts. `hideNone` (since v2)
+ * How a board makes its columns (`options.groupBy`); see views/ui/helpers/board.ts. `hideNone` (since v2)
  * leaves out the column for notes in none of the others: they still match the view's search.
  */
 export type GroupBy =

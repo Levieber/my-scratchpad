@@ -2,10 +2,10 @@ import { describe, expect, test } from "bun:test";
 
 import { fields } from "@test/web/fake-server";
 
+import { baseOf, Outbox } from "@/modules/offline/ui/helpers/outbox";
+import { withPending, withSettled } from "@/modules/offline/ui/helpers/pending";
+import type { Outcome } from "@/modules/offline/ui/helpers/sync";
 import type { Note } from "@/shared/domain/domain";
-import { baseOf, Outbox } from "@/web/lib/outbox";
-import { withPending, withSettled } from "@/web/lib/pending";
-import type { Outcome } from "@/web/lib/sync";
 
 describe("withPending", () => {
   const listed: Note = {

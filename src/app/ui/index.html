@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Scratchpad</title>
+    <meta name="description" content="API-first scratchpad shared with your AI agents" />
+    <meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Scratchpad" />
+    <link rel="apple-touch-icon" href="../../../public/apple-touch-icon.png" />
+    <link rel="stylesheet" href="../../shared/ui/styles/index.css" />
+  </head>
+  <body>
+    <!-- Until the app's code has run: the logo, fading in and out. The first render's end (shared/ui/components/frame/boot-end.tsx) fades it out. -->
+    <div id="boot" aria-hidden="true">
+      <svg class="boot-logo" viewBox="0 0 512 512">
+        <rect width="512" height="512" rx="96" fill="#b83d14" />
+        <rect x="136" y="112" width="240" height="288" rx="24" fill="#fff7ed" />
+        <path
+          d="M176 184h160M176 240h160M176 296h104"
+          stroke="#b83d14"
+          stroke-width="24"
+          stroke-linecap="round"
+        />
+      </svg>
+    </div>
+    <div id="root"></div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

@@ -9,8 +9,8 @@ const knipConfig = {
   workspaces: {
     ".": {
       entry: [
-        "src/web/main.tsx",
-        "src/web/index.css",
+        "src/app/ui/main.tsx",
+        "src/shared/ui/styles/index.css",
         "public/sw.js",
         "src/services.ts",
         "test/mistakes-app.tsx",
@@ -31,7 +31,7 @@ const knipConfig = {
   ignore: [".infra/**", "repos/**"],
   // shadcn components are copied whole from its registry (`bunx shadcn add`): the parts this app
   // doesn't use yet stay, so updating one is a re-add rather than a merge.
-  ignoreIssues: { "src/web/components/ui/**": ["exports"] },
+  ignoreIssues: { "src/shared/ui/primitives/**": ["exports"] },
   // Not npm packages: mise.toml pins them.
   ignoreBinaries: ["actionlint", "hadolint", "shellcheck", "zizmor"],
 } satisfies KnipConfig;

@@ -2,11 +2,11 @@ import { describe, expect, test } from "bun:test";
 
 import { fakeServer, fields, memoryStorage } from "@test/web/fake-server";
 
+import { EditorSession } from "@/modules/editor/ui/helpers/editor-session";
+import { retag } from "@/modules/notes/ui/helpers/retag";
+import { baseOf, fieldsOf, Outbox } from "@/modules/offline/ui/helpers/outbox";
+import { type SyncResult, Syncer } from "@/modules/offline/ui/helpers/sync";
 import type { FullRevision, Note } from "@/shared/domain/domain";
-import { EditorSession } from "@/web/lib/editor-session";
-import { baseOf, fieldsOf, Outbox } from "@/web/lib/outbox";
-import { retag } from "@/web/lib/retag";
-import { type SyncResult, Syncer } from "@/web/lib/sync";
 
 function setup(initialMode: "read" | "write" = "read") {
   const server = fakeServer();

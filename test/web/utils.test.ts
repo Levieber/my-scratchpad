@@ -4,11 +4,13 @@ import { join } from "node:path";
 
 import { ROOT } from "@test/support";
 
-import { cn } from "@/web/lib/utils";
+import { cn } from "@/shared/ui/helpers/utils";
 
 // Every text size the design system adds to Tailwind's scale (index.css).
 const sizes = [
-  ...readFileSync(join(ROOT, "src/web/index.css"), "utf8").matchAll(/--text-([a-z0-9]+):/g),
+  ...readFileSync(join(ROOT, "src/shared/ui/styles/index.css"), "utf8").matchAll(
+    /--text-([a-z0-9]+):/g,
+  ),
 ].map(([, name]) => name!);
 
 describe("cn", () => {

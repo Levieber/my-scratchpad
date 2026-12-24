@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { t } from "@/web/lib/lang";
-import { wholeId } from "@/web/lib/whole-id";
+import { t } from "@/shared/ui/helpers/lang";
+import { wholeId } from "@/shared/ui/helpers/whole-id";
 
 const shown = (words: string) => renderToStaticMarkup(wholeId(words));
 

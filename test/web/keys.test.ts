@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { ariaKeysOf, keysOf, shortcutText } from "@/web/lib/keys";
+import { ariaKeysOf, keysOf, shortcutText } from "@/shared/ui/helpers/keys";
 
 describe("a shortcut as this device names its keys", () => {
   test("Mod is Ctrl off a Mac, and the other keys stay as written", () => {

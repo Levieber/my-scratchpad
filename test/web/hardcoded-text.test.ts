@@ -1,25 +1,25 @@
 // What a person reads in the PWA comes from the dictionaries (src/shared/i18n/): a text written
-// out in src/web/ would stay in one language.
+// out in a ui/ folder would stay in one language.
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
+import { pwaFiles } from "@test/pwa-files";
 import { literals } from "@test/web/literals";
-import { Glob } from "bun";
 
 /** What the scan takes for text and isn't, or reads the same in every language. */
 const SAME_EVERYWHERE: Record<string, string[]> = {
   // An author's name, as `author:human` searches it.
-  "src/web/components/editor/history.tsx": ["human"],
+  "src/modules/editor/ui/components/history.tsx": ["human"],
   // Attributes of the rendered markdown.
-  "src/web/components/editor/markdown-elements.tsx": ["data-source", "aria-label"],
+  "src/modules/editor/ui/components/markdown-elements.tsx": ["data-source", "aria-label"],
   // Keys, spelled the same on every keyboard.
-  "src/web/components/home/home-page.tsx": ["Mod+K"],
-  "src/web/components/notes/search-box.tsx": ["Mod+K"],
-  "src/web/lib/keys.ts": ["Ctrl", "Control", "Mod", "Meta"],
+  "src/app/ui/components/home/home-page.tsx": ["Mod+K"],
+  "src/modules/search/ui/components/search-box.tsx": ["Mod+K"],
+  "src/shared/ui/helpers/keys.ts": ["Ctrl", "Control", "Mod", "Meta"],
   // Names of things.
-  "src/web/components/settings/about-section.tsx": ["Bun", "llms.txt"],
-  "src/web/lib/app-name.ts": ["Scratchpad"],
-  "src/web/lib/device.ts": [
+  "src/app/ui/components/settings/about-section.tsx": ["Bun", "llms.txt"],
+  "src/shared/ui/helpers/app-name.ts": ["Scratchpad"],
+  "src/shared/ui/helpers/device.ts": [
     "Edge",
     "Opera",
     "Firefox",
@@ -29,13 +29,13 @@ const SAME_EVERYWHERE: Record<string, string[]> = {
     "Windows",
     "Linux",
   ],
-  "src/web/components/workspace/app-rail.tsx": ["Scratchpad"],
+  "src/app/ui/components/rail/app-rail.tsx": ["Scratchpad"],
   // Each language by its own name.
-  "src/web/components/settings/language-section.tsx": ["English", "Português (Brasil)"],
+  "src/app/ui/components/settings/language-section.tsx": ["English", "Português (Brasil)"],
   // Query keys and a note's field.
-  "src/web/lib/queries.ts": ["notes", "title"],
+  "src/app/ui/helpers/queries.ts": ["notes", "title"],
   // Cities, as time zones name them.
-  "src/web/lib/time-zone.ts": [
+  "src/app/ui/helpers/time-zone.ts": [
     "Asmara",
     "Atikokan",
     "Nuuk",
@@ -78,7 +78,7 @@ describe("the PWA's texts", () => {
   });
 
   test("none is written out in the code", () => {
-    const written = [...new Glob("src/web/**/*.{ts,tsx}").scanSync(".")]
+    const written = pwaFiles()
       // The dev-only workbench, which no build ships.
       .filter((path) => !path.includes("/dev/"))
       .toSorted()

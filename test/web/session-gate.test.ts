@@ -3,8 +3,8 @@ import { describe, expect, test } from "bun:test";
 import { law } from "@test/laws";
 import * as fc from "fast-check";
 
-import { Unauthorized } from "@/web/lib/api-error";
-import { SessionGate } from "@/web/lib/session-gate";
+import { SessionGate } from "@/modules/access/ui/helpers/session-gate";
+import { Unauthorized } from "@/shared/ui/helpers/api-error";
 
 const answer = (status: number) => () => Promise.resolve({ status });
 const refused = async (sent: Promise<unknown>) =>
@@ -69,7 +69,7 @@ type Op = "sign in" | "sign out" | "200" | "401";
 law("the gate between sign-ins", {
   statement:
     "nothing is sent from a refusal or a sign-out until the next sign-in, and what is told last is whether it is open",
-  authority: "the contract of SessionGate (web/lib/session-gate.ts)",
+  authority: "the contract of SessionGate (access/ui/helpers/session-gate.ts)",
   limits: "one request at a time; a sign-in while a request is out is the example above",
   inputs: fc.tuple(
     fc.boolean(),

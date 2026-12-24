@@ -360,7 +360,7 @@ describeE2E("layouts", () => {
     const todo = page.getByRole("region", { name: "todo" });
     await todo.getByRole("button", { name: "Board keys", exact: true }).waitFor();
 
-    // As a fast keyboard presses them, with no wait for a menu to open (lib/held-keys.ts): Enter
+    // As a fast keyboard presses them, with no wait for a menu to open (shared/ui/helpers/held-keys.ts): Enter
     // opens on Pin, two down is Move to, right opens it on its checked Todo, one down is Doing.
     await todo.getByRole("button", { name: 'Options for "Board keys"' }).focus();
     for (const key of ["Enter", "ArrowDown", "ArrowDown", "ArrowRight", "ArrowDown", "Enter"])
@@ -370,7 +370,7 @@ describeE2E("layouts", () => {
       .getByRole("region", { name: "doing" })
       .getByRole("button", { name: "Board keys", exact: true })
       .waitFor();
-    // Focus was in the submenu as the card moved: it follows the card's Options (lib/focus-follows.ts).
+    // Focus was in the submenu as the card moved: it follows the card's Options (shared/ui/helpers/focus-follows.ts).
     await eventually(async () =>
       expect(await focused(page)).toEqual({ name: 'Options for "Board keys"', section: "Doing" }),
     );

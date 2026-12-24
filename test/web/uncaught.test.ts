@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 
-import { Offline, Unauthorized } from "@/web/lib/api-error";
-import { reportUncaught, uncaught } from "@/web/lib/uncaught";
+import { Offline, Unauthorized } from "@/shared/ui/helpers/api-error";
+import { reportUncaught, uncaught } from "@/shared/ui/helpers/uncaught";
 
 describe("reportUncaught", () => {
   afterEach(() => uncaught.set(false));

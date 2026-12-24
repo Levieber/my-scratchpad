@@ -9,12 +9,13 @@ Object.assign(globalThis, {
   location: { origin: "http://pad.test" },
   localStorage: { getItem: (key: string) => (key === "pad-lang" ? lang : null), setItem() {} },
 });
-const { WriteComponentErrors } = await import("@/web/components/editor/write-component-errors");
-const { NoteSchedule } = await import("@/web/components/editor/note-schedule");
-const { QueryProblems } = await import("@/web/components/notes/query-problems");
-const { keys, queryClient } = await import("@/web/lib/queries");
+const { WriteComponentErrors } =
+  await import("@/modules/editor/ui/components/write-component-errors");
+const { NoteSchedule } = await import("@/modules/editor/ui/components/note-schedule");
+const { QueryProblems } = await import("@/modules/search/ui/components/query-problems");
+const { keys, queryClient } = await import("@/app/ui/helpers/queries");
 
-const { answerOf } = await import("@/web/lib/api-error");
+const { answerOf } = await import("@/shared/ui/helpers/api-error");
 
 const { notes, rules, queries, refusals } = (await Bun.stdin.json()) as Shown;
 queryClient.setQueryData(keys.recurring, rules);

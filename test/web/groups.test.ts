@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
+import type { Note } from "@/app/ui/helpers/api";
 import { type GroupBy, type GroupRules, mergeViewOptions } from "@/modules/views/domain/layouts";
-import type { Note } from "@/web/lib/api";
-import { columnsOf } from "@/web/lib/board";
+import { columnsOf } from "@/modules/views/ui/helpers/board";
 import {
   draftOf,
   groupOf,
@@ -18,7 +18,7 @@ import {
   rulesFromDraft,
   rulesPatch,
   spaceChoices,
-} from "@/web/lib/groups";
+} from "@/modules/views/ui/helpers/groups";
 
 const note = (id: string, tags: string[], over: Partial<Note> = {}): Note => ({
   id,

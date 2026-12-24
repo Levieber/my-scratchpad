@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { readCollapsed } from "@/web/lib/rail-groups";
+import { readCollapsed } from "@/shared/ui/helpers/rail-groups";
 
 test("the rail's collapsed groups read back, and anything else is every group open", () => {
   expect([...readCollapsed('["views","pages"]')]).toEqual(["views", "pages"]);

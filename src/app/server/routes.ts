@@ -105,7 +105,7 @@ export const routes = (
         ...pwaRoutes,
 
         // Everything else, under /api or not. A browser asking for a page that isn't one is told so
-        // by the app itself, which needs nothing from the server (web/main.tsx).
+        // by the app itself, which needs nothing from the server (app/ui/main.tsx).
         HttpRouter.route("*", "*", (req) =>
           missingPage && asksForPage(req)
             ? Effect.promise(() => missingPage(new URL(req.originalUrl).origin)).pipe(

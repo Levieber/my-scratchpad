@@ -1,8 +1,8 @@
+import { ApiError, Offline } from "@/app/ui/helpers/api";
+import type { Fields } from "@/modules/offline/ui/helpers/outbox";
 // What the PWA's sync logic talks to in tests: an in-memory server with the API's write rules, and
 // a localStorage stand-in.
 import type { Note, NoteInput } from "@/shared/domain/domain";
-import { ApiError, Offline } from "@/web/lib/api";
-import type { Fields } from "@/web/lib/outbox";
 
 export const fields = (patch: Partial<Fields> = {}): Fields => ({
   title: "",

@@ -18,7 +18,7 @@ import {
   type WeekStart,
   weekdayNames,
   yearRange,
-} from "@/web/lib/calendar";
+} from "@/shared/ui/helpers/calendar";
 
 const weekStartArb = fc.constantFrom<WeekStart>(0, 1, 2, 3, 4, 5, 6);
 const yearArb = fc.integer({ min: 1970, max: 2100 });
@@ -35,7 +35,7 @@ const utcDayOf = (iso: string) => new Date(`${iso}T00:00:00Z`).getUTCDay();
 law("calendar: monthGrid covers every day of the month once in complete 7-column weeks", {
   statement:
     "For any year, month, and weekStart (0..6), monthGrid produces rows of 7 cells whose non-null ISO dates are the exact sequence 1..daysInMonth, aligned to the requested first day of the week.",
-  authority: "src/web/lib/calendar.ts",
+  authority: "src/shared/ui/helpers/calendar.ts",
   limits: "Gregorian calendar years 1970..2100 in UTC.",
   inputs: fc.record({
     year: yearArb,
@@ -93,7 +93,7 @@ law("calendar: monthGrid covers every day of the month once in complete 7-column
 law("calendar: day, week, month, and year navigation preserve calendar invariants", {
   statement:
     "addDays is invertible, startOfWeek/endOfWeek bracket any date within a 6-day span aligned to weekStart, and addMonths/addYears clamp to the target month's last valid day.",
-  authority: "src/web/lib/calendar.ts",
+  authority: "src/shared/ui/helpers/calendar.ts",
   limits: "Gregorian calendar years 1970..2100 in UTC.",
   inputs: fc.record({
     iso: isoDateArb,
