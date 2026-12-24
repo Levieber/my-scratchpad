@@ -990,7 +990,7 @@ describe("notes API", () => {
 
   test("If-Match: a write based on an old version is refused", async () => {
     const { data: n, headers } = await call("POST", "/api/notes", { body: "v1" });
-    expect(headers.get("etag")).toBe(`"${n.updated_at}"`);
+    expect(headers.get("etag")).toStartWith(`"${n.updated_at}~`);
 
     const ok = await call(
       "PATCH",
@@ -1038,7 +1038,7 @@ describe("notes API", () => {
       "- [ ] ship\n- [x] test\nnotes: $& kept as written",
     ]);
     expect(done.data.progress).toEqual({ done: 1, total: 2 });
-    expect(done.headers.get("etag")).toBe(`"${done.data.updated_at}"`);
+    expect(done.headers.get("etag")).toStartWith(`"${done.data.updated_at}~`);
     const after = await revisions();
     expect([after.length, after[0]?.author]).toEqual([before + 1, "agent"]);
 
@@ -1439,6 +1439,31 @@ describe("HTTP standards", () => {
     }
     return { status: res.status, headers: res.headers, data };
   };
+
+  test("a note's ETag follows the pages around it, while its version stays", async () => {
+    const page = (await call("POST", "/api/notes", { body: "page" })).data as Note;
+    const under = { body: "under it", parent_id: page.id };
+    const note = (await call("POST", "/api/notes", under)).data as Note;
+    const held = async (id: string) => (await call("GET", `/api/notes/${id}`)).headers.get("etag")!;
+    const again = (id: string, etag: string) =>
+      call("GET", `/api/notes/${id}`, undefined, { "if-none-match": etag });
+    const [pageTag, noteTag] = [await held(page.id), await held(note.id)];
+    expect((await again(page.id, pageTag)).status).toBe(304);
+
+    await call("POST", "/api/notes", under);
+    expect((await again(page.id, pageTag)).data).toMatchObject({ subpages: 2 });
+    await call("DELETE", `/api/notes/${page.id}`);
+    expect((await again(note.id, noteTag)).data).toMatchObject({ parent_id: null });
+
+    // Neither is a change of the note, so an edit based on the old answer still goes through.
+    const edit = await call(
+      "PATCH",
+      `/api/notes/${note.id}`,
+      { body: "mine" },
+      { "if-match": noteTag },
+    );
+    expect(edit.status).toBe(200);
+  });
 
   test("no-op PATCH keeps updated_at, ETag, polled version and history; stale If-Match still refuses", async () => {
     const page = (await call("POST", "/api/notes", { body: "# Project" })).data as Note;
