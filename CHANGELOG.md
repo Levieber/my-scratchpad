@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.13.0](https://github.com/Levieber/my-scratchpad/compare/v0.12.0...v0.13.0) (2026-12-24)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** Removed the deprecated `GET /api/shared/{token}`, `GET /api/invites/preview/{token}`, and `POST /api/invites/{token}/accept` routes plus the legacy `/invite/<token>` browser route so secrets are never passed in API URL paths or invite URLs. External callers must use `GET /api/shared/note`, `GET /api/invites/preview`, and `POST /api/invites/accept` with the secret in the `X-Pad-Link` header; invite links use `/invite#<token>`. Existing `/s/<token>` browser pages continue to work.
+
+### Features
+
+* **api:** remove path-secret share and invite endpoints ([662071f](https://github.com/Levieber/my-scratchpad/commit/662071fd15b904533d0878942c026ac62bf82a7c))
+* choose a private or standard address for each share link ([#526](https://github.com/Levieber/my-scratchpad/issues/526)) ([cc1682e](https://github.com/Levieber/my-scratchpad/commit/cc1682e842d202ddd96d91610fd022f13a91dd49))
+* **web:** make a shared note's page scroll, print and read like a page of its own ([#523](https://github.com/Levieber/my-scratchpad/issues/523)) ([0e1404e](https://github.com/Levieber/my-scratchpad/commit/0e1404efcb5f6226258e54aa9dc9413d5dc5d47b))
+* **web:** outline, heading links and code copy on shared notes ([#524](https://github.com/Levieber/my-scratchpad/issues/524)) ([ed6fc77](https://github.com/Levieber/my-scratchpad/commit/ed6fc7793b9469c5a7173e44ae50bbfa2e1cd2f5))
+
+
+### Bug Fixes
+
+* **activity:** keep the real date of new activity after importing a future one ([#517](https://github.com/Levieber/my-scratchpad/issues/517)) ([2696f0e](https://github.com/Levieber/my-scratchpad/commit/2696f0ee36095f9e57303fab5ca47443b29a7ddc))
+
 ## [0.12.0](https://github.com/Levieber/my-scratchpad/compare/v0.11.0...v0.12.0) (2026-12-24)
 
 
