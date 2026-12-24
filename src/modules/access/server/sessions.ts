@@ -59,10 +59,10 @@ export const readCredentials = (body: unknown) => {
   const rawPassword = isObject(body) ? body["password"] : undefined;
   const rawName = isObject(body) ? body["name"] : undefined;
   if (typeof rawUsername !== "string" || typeof rawPassword !== "string")
-    return { ok: false as const, ...ruled("credentialsType") };
+    return { ok: false as const, said: ruled("credentialsType") };
   const username = normalizeUsername(rawUsername);
-  if (!isValidUsername(username)) return { ok: false as const, ...ruled("usernameFormat") };
-  if (!isValidPassword(rawPassword)) return { ok: false as const, ...ruled("passwordLength") };
+  if (!isValidUsername(username)) return { ok: false as const, said: ruled("usernameFormat") };
+  if (!isValidPassword(rawPassword)) return { ok: false as const, said: ruled("passwordLength") };
   const name =
     typeof rawName === "string" && rawName.trim().length > 0
       ? rawName.trim().slice(0, 64)
@@ -150,7 +150,7 @@ export const sessionRoutes = (
         if (!setupToken || !matchesSecret(givenSetup, setupToken))
           return yield* refuse("unauthorized", 401);
         const creds = readCredentials(body);
-        if (!creds.ok) return yield* refuse("invalidBody", 400, creds);
+        if (!creds.ok) return yield* refuse("invalidBody", 400, creds.said);
         const starter = starterNotes(yield* readDocsLang(searchParams(req)));
         const passwordHash = yield* Effect.promise(() => hashPassword(creds.password));
         const owner = yield* store.setupOwner(

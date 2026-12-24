@@ -1,4 +1,5 @@
 import { PASSWORD_MAX, PASSWORD_MIN } from "@/modules/access/domain/users";
+import { invitePaths, tokenPaths } from "@/modules/access/server/operations";
 import { ACTIVITY_ACTIONS, REVERT_REASONS } from "@/modules/activity/domain/activity";
 import { CHART_KINDS } from "@/modules/blocks/domain/chart";
 import { COMPONENT_NAMES } from "@/modules/blocks/domain/components";
@@ -32,6 +33,16 @@ import { RULES } from "@/shared/domain/rules";
 import { VERSION } from "@/shared/domain/version";
 
 import { objectOf, queryParams } from "./from-domain";
+import {
+  docsLangParam,
+  error,
+  idParam,
+  json,
+  linkTokenParam,
+  linkHeader,
+  starterLangParam,
+  unsupportedMediaType,
+} from "./parts";
 
 // An archive still carries it, derived from the tag, so an older reader imports a reference as one.
 const archiveKind = {
@@ -409,21 +420,12 @@ const View = objectOf(domain.View, {
   created_at: { type: "string", format: "date-time" },
 });
 
-const idParam = { name: "id", in: "path", required: true, schema: { type: "string" } };
 const ifMatchHeader = {
   name: "If-Match",
   in: "header",
   schema: { type: "string" },
   description: "The note's ETag (or bare updated_at) the edit is based on; `*` matches any version",
 };
-const linkHeader = {
-  name: "X-Pad-Link",
-  in: "header",
-  required: true,
-  schema: { type: "string" },
-  description: "The link's secret: a header, since a host may log addresses",
-};
-const linkTokenParam = { name: "token", in: "path", required: true, schema: { type: "string" } };
 const linksParam = {
   name: "links",
   in: "query",
@@ -431,7 +433,6 @@ const linksParam = {
   description:
     "`id`: the `[[Title]]` / `[[Title|text]]` links in the text sent become `[[id|Title]]` / `[[id|text]]` where a note is named, so they keep pointing at it after a rename; links naming no note, and any text sent without this, are stored as written. On `replace`, each edit's `new` text is converted as it is sent, so a later edit's `old` must quote the stored `[[id|Title]]` form",
 };
-const json = (schema: object) => ({ content: { "application/json": { schema } } });
 const notFound = { description: "Not found", ...json({ $ref: "#/components/schemas/Error" }) };
 const noteEtag = {
   ETag: {
@@ -895,11 +896,6 @@ const componentsSchema = {
     },
   },
 };
-const docsLangParam = {
-  name: "lang",
-  in: "query",
-  schema: { type: "string", enum: DOCS_LANGS, default: "en" },
-};
 const onboardingSchema = {
   type: "object",
   required: ["steps", "dismissed", "notes"],
@@ -937,10 +933,6 @@ const onboardingSchema = {
     },
   },
 };
-const starterLangParam = {
-  ...docsLangParam,
-  description: "The language the starter notes are written in",
-};
 const docsEntryFields = {
   name: { type: "string" },
   title: { type: "string" },
@@ -965,25 +957,9 @@ const docsPageSchema = {
   required: Object.keys(docsPageFields),
   properties: docsPageFields,
 };
-const error = (description: string) => ({
-  description,
-  ...json({ $ref: "#/components/schemas/Error" }),
-});
 const preconditionFailed = error(
   "The note changed since If-Match (noteChanged): fetch it, merge, retry",
 );
-const unsupportedMediaType = (accepted: readonly string[], patch = false) => ({
-  description: `Unsupported Content-Type (unsupportedMediaType); send ${accepted.join(", ")}`,
-  ...(patch && {
-    headers: {
-      "Accept-Patch": {
-        description: "Media types accepted by PATCH on this resource (RFC 5789)",
-        schema: { type: "string", example: accepted.join(", ") },
-      },
-    },
-  }),
-  ...json({ $ref: "#/components/schemas/Error" }),
-});
 
 const [tzParam] = queryParams({ tz: NOTE_FILTERS.tz });
 
@@ -1735,153 +1711,7 @@ export const openapi = {
         },
       },
     },
-    "/api/invites": {
-      get: {
-        operationId: "listInvites",
-        summary: "List invite links without their secret tokens",
-        responses: {
-          200: {
-            description: "Invites, newest first",
-            ...json({ type: "array", items: { type: "object" } }),
-          },
-        },
-      },
-      post: {
-        operationId: "createInvite",
-        summary: "Create a single-use expiring invite link for a strictly lower-ranked role",
-        requestBody: {
-          required: true,
-          ...json({
-            type: "object",
-            required: ["role_id"],
-            properties: { role_id: { type: "string" } },
-          }),
-        },
-        responses: {
-          201: {
-            description: "Created invite with its secret token and URL, returned once",
-            headers: {
-              Location: { description: "The created invite", schema: { type: "string" } },
-            },
-          },
-          400: error("Unknown or missing role_id (invalidBody)"),
-          403: error("Role is equal to or above the caller's rank (forbidden)"),
-          415: unsupportedMediaType(["application/json"]),
-        },
-      },
-    },
-    "/api/invites/{id}": {
-      parameters: [idParam],
-      delete: {
-        operationId: "revokeInvite",
-        summary: "Revoke an unused invite link for a strictly lower-ranked role",
-        responses: {
-          204: { description: "Invite revoked" },
-          403: error("Role is equal to or above the caller's rank (forbidden)"),
-          404: error("No unused invite has this id (inviteNotFound)"),
-        },
-      },
-    },
-    "/api/invites/preview": {
-      get: {
-        operationId: "previewInvite",
-        summary: "Preview an invite's role, expiry, and status without revealing secrets",
-        security: [{}],
-        parameters: [linkHeader],
-        responses: {
-          200: { description: "Invite preview", ...json({ type: "object" }) },
-          404: error("Invite token not found or revoked (inviteNotFound)"),
-        },
-      },
-    },
-    "/api/invites/accept": {
-      post: {
-        operationId: "acceptInvite",
-        summary: "Accept a single-use invite, create the user, and sign in",
-        security: [{}],
-        parameters: [linkHeader, starterLangParam],
-        requestBody: {
-          required: true,
-          ...json({
-            type: "object",
-            required: ["username", "password"],
-            properties: {
-              username: { type: "string" },
-              password: { type: "string" },
-              name: { type: "string" },
-            },
-          }),
-        },
-        responses: {
-          201: {
-            description: "Account created and signed in",
-            headers: {
-              Location: { description: "The current session", schema: { type: "string" } },
-            },
-          },
-          400: error("Invalid credentials (invalidBody, invalidJson)"),
-          403: error("Sent by another site's page (forbidden)"),
-          404: error("Invite token not found or revoked (inviteNotFound)"),
-          409: error("Username already taken (usernameTaken)"),
-          410: error("Invite expired or already used (inviteExpired)"),
-          429: error("Too many accept attempts (tooManyRequests)"),
-          415: unsupportedMediaType(["application/json"]),
-        },
-      },
-    },
-    "/api/invites/preview/{token}": {
-      get: {
-        operationId: "previewInviteByAddress",
-        deprecated: true,
-        summary: "Preview an invite's role, expiry, and status without revealing secrets",
-        description:
-          "As `GET /api/invites/preview`, which takes the secret in a header: here it is in the address, which a host may log",
-        security: [{}],
-        parameters: [linkTokenParam],
-        responses: {
-          200: { description: "Invite preview", ...json({ type: "object" }) },
-          404: error("Invite token not found or revoked (inviteNotFound)"),
-        },
-      },
-    },
-    "/api/invites/{token}/accept": {
-      post: {
-        operationId: "acceptInviteByAddress",
-        deprecated: true,
-        summary: "Accept a single-use invite, create the user, and sign in",
-        description:
-          "As `POST /api/invites/accept`, which takes the secret in a header: here it is in the address, which a host may log",
-        security: [{}],
-        parameters: [linkTokenParam, starterLangParam],
-        requestBody: {
-          required: true,
-          ...json({
-            type: "object",
-            required: ["username", "password"],
-            properties: {
-              username: { type: "string" },
-              password: { type: "string" },
-              name: { type: "string" },
-            },
-          }),
-        },
-        responses: {
-          201: {
-            description: "Account created and signed in",
-            headers: {
-              Location: { description: "The current session", schema: { type: "string" } },
-            },
-          },
-          400: error("Invalid credentials (invalidBody, invalidJson)"),
-          403: error("Sent by another site's page (forbidden)"),
-          404: error("Invite token not found or revoked (inviteNotFound)"),
-          409: error("Username already taken (usernameTaken)"),
-          410: error("Invite expired or already used (inviteExpired)"),
-          429: error("Too many accept attempts (tooManyRequests)"),
-          415: unsupportedMediaType(["application/json"]),
-        },
-      },
-    },
+    ...invitePaths,
     "/api/sessions": {
       get: {
         operationId: "listSessions",
@@ -2044,65 +1874,7 @@ export const openapi = {
         },
       },
     },
-    "/api/tokens": {
-      get: {
-        operationId: "listTokens",
-        summary: "List your personal access tokens",
-        responses: {
-          200: {
-            description: "Tokens belonging to the signed-in user (never includes the secret)",
-            ...json({ type: "array", items: { type: "object" } }),
-          },
-          401: error("Not signed in (unauthorized)"),
-          403: error("Credential lacks tokens:manage:self (forbidden)"),
-        },
-      },
-      post: {
-        operationId: "createToken",
-        summary: "Create a personal access token (secret returned once)",
-        requestBody: {
-          required: true,
-          ...json({
-            type: "object",
-            required: ["name", "scopes"],
-            properties: {
-              name: { type: "string" },
-              scopes: { type: "array", items: { type: "string" } },
-              author: { type: "string", enum: ["human", "token"], default: "token" },
-              client: { type: "string", nullable: true },
-              caller: { type: "string", nullable: true },
-              expires_in: { type: "string", enum: ["1h", "1d", "30d", "never"], default: "30d" },
-            },
-          }),
-        },
-        responses: {
-          201: {
-            description: "Created token with its secret shown once",
-            headers: {
-              Location: { description: "Path of the created token", schema: { type: "string" } },
-            },
-            ...json({ type: "object" }),
-          },
-          400: error("Invalid body or unknown scope (invalidBody)"),
-          401: error("Not signed in (unauthorized)"),
-          403: error("Requested scope or expiry exceeds caller's credential or role (forbidden)"),
-          415: error("Unsupported Content-Type (unsupportedMediaType)"),
-        },
-      },
-    },
-    "/api/tokens/{id}": {
-      delete: {
-        operationId: "revokeToken",
-        summary: "Revoke a personal access token",
-        parameters: [idParam],
-        responses: {
-          204: { description: "Token revoked" },
-          401: error("Not signed in (unauthorized)"),
-          403: error("Credential lacks tokens:manage:self (forbidden)"),
-          404: error("Token not found (tokenNotFound)"),
-        },
-      },
-    },
+    ...tokenPaths,
     "/api/oauth/grants": {
       get: {
         operationId: "listGrants",

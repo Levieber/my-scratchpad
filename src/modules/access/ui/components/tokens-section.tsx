@@ -2,7 +2,7 @@ import { CopyIcon } from "lucide-react";
 import { useState } from "react";
 
 import { SettingsSection } from "@/app/ui/components/settings/settings-section";
-import type { TokenSummary } from "@/modules/access/domain/tokens";
+import type { TokenSummary } from "@/modules/access/domain/schemas";
 import { PermissionsButton } from "@/modules/access/ui/components/permissions";
 import { TokensCreateForm } from "@/modules/access/ui/components/tokens-create-form";
 import { useSessionUser } from "@/modules/access/ui/hooks/session-user.hook";

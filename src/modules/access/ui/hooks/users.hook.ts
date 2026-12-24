@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { api } from "@/app/ui/helpers/api";
 import { refusal } from "@/app/ui/helpers/failures";
 import { keys } from "@/app/ui/helpers/queries";
-import type { CreatedInvite, InviteSummary } from "@/modules/access/domain/users";
+import type { CreatedInvite, InviteSummary } from "@/modules/access/domain/schemas";
 import { t } from "@/shared/ui/helpers/lang";
 
 const USERS_KEY = ["users"] as const;

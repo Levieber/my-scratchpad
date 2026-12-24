@@ -2,7 +2,14 @@
 // formats and patterns are written by hand in openapi.ts: the schemas don't hold them.
 import * as Schema from "effect/Schema";
 
-const jsonSchema = (schema: Schema.Top) => Schema.toJsonSchemaDocument(schema).schema;
+/**
+ * The JSON a schema takes, or answers, as the description has it. A field it doesn't have is told
+ * apart (app/server/request-problems.ts), so an object isn't described as taking any.
+ */
+export const jsonSchema = (schema: Schema.Constraint): Record<string, unknown> =>
+  JSON.parse(JSON.stringify(Schema.toJsonSchemaDocument(schema).schema), (key, value) =>
+    key === "additionalProperties" && value === true ? undefined : value,
+  );
 
 /**
  * An object's description: `required` comes from the schema, and a field it has and `properties`

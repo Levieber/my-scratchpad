@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type * as SqlClient from "effect/sql/SqlClient";
 
+import { TokenId, type TokenSummary } from "@/modules/access/domain/schemas";
 import type { Scope } from "@/modules/access/domain/scopes";
 import { newId } from "@/shared/domain/ids";
 import { TokenNotFound } from "@/shared/storage/errors";
@@ -13,17 +14,10 @@ import { run } from "@/shared/storage/sql";
 const TOUCH_AFTER = 60 * 60 * 1000;
 const iso = (ms: number) => new Date(ms).toISOString();
 
-export type PersonalTokenRow = {
-  id: string;
+/** A token as it is stored: `client` is a list there, as a connected app's is. */
+export type PersonalTokenRow = Omit<TokenSummary, "client"> & {
   owner_id: string;
-  name: string;
-  scopes: Scope[];
-  author: string | null;
-  caller: string | null;
   allowed_clients: string[];
-  expires_at: string | null;
-  created_at: string;
-  last_used_at: string | null;
 };
 
 type RawPersonalToken = Omit<PersonalTokenRow, "scopes" | "allowed_clients"> & {
@@ -41,47 +35,29 @@ const decode = (row: RawPersonalToken): PersonalTokenRow => ({
 });
 
 export const makeTokens = (sql: SqlClient.SqlClient) => ({
-  createToken: (input: {
-    ownerId: string;
-    name: string;
-    tokenHash: string;
+  createToken: ({
+    token_hash,
+    ...input
+  }: Omit<PersonalTokenRow, "id" | "scopes" | "created_at" | "last_used_at"> & {
+    token_hash: string;
     scopes: readonly Scope[];
-    author: string | null;
-    caller: string | null;
-    allowedClients: readonly string[];
-    expiresAt: string | null;
   }) =>
     run(
       Effect.gen(function* () {
-        const id = newId();
-        const created_at = iso(yield* Clock.currentTimeMillis);
-        const scopes = [...new Set(input.scopes)];
-        const allowed_clients = [...new Set(input.allowedClients)];
+        const row: PersonalTokenRow = {
+          ...input,
+          id: TokenId.make(newId()),
+          scopes: [...new Set(input.scopes)],
+          created_at: iso(yield* Clock.currentTimeMillis),
+          last_used_at: null,
+        };
         yield* sql`INSERT INTO personal_tokens ${sql.insert({
-          id,
-          owner_id: input.ownerId,
-          name: input.name,
-          token_hash: input.tokenHash,
-          scopes: JSON.stringify(scopes),
-          author: input.author,
-          caller: input.caller,
-          allowed_clients: JSON.stringify(allowed_clients),
-          expires_at: input.expiresAt,
-          created_at,
-          last_used_at: null,
+          ...row,
+          token_hash,
+          scopes: JSON.stringify(row.scopes),
+          allowed_clients: JSON.stringify(row.allowed_clients),
         })}`;
-        return {
-          id,
-          owner_id: input.ownerId,
-          name: input.name,
-          scopes,
-          author: input.author,
-          caller: input.caller,
-          allowed_clients,
-          expires_at: input.expiresAt,
-          created_at,
-          last_used_at: null,
-        } satisfies PersonalTokenRow;
+        return row;
       }),
     ),
 
@@ -112,7 +88,7 @@ export const makeTokens = (sql: SqlClient.SqlClient) => ({
       ),
     ),
 
-  revokeTokenFor: (ownerId: string, id: string) =>
+  revokeTokenFor: (ownerId: string, id: TokenId) =>
     run(
       Effect.gen(function* () {
         const removed =

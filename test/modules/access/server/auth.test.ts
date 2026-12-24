@@ -6,7 +6,8 @@ import { testServer, testStore, type TestServer } from "@test/support";
 import * as Effect from "effect/Effect";
 
 import { Store } from "@/app/storage/store";
-import { INVITE_DAYS, type CreatedInvite } from "@/modules/access/domain/users";
+import type { CreatedInvite } from "@/modules/access/domain/schemas";
+import { INVITE_DAYS } from "@/modules/access/domain/users";
 import { clientKey, normalizeClientIp } from "@/modules/access/server/auth";
 import { ADMIN_ROLE_ID, MEMBER_ROLE_ID } from "@/modules/access/storage/users";
 import { LINK_HEADER } from "@/shared/domain/pages";
@@ -402,10 +403,10 @@ describe("invites, rank checks, and role-scoped sessions", () => {
     await server.run(
       Effect.flatMap(Store, (s) =>
         s.createInvite({
-          tokenHash: hashOpaqueToken(raw),
-          roleId: MEMBER_ROLE_ID,
-          createdBy: "owner",
-          expiresAt: expiredAt,
+          token_hash: hashOpaqueToken(raw),
+          role_id: MEMBER_ROLE_ID,
+          created_by: "owner",
+          expires_at: expiredAt,
         }),
       ),
     );

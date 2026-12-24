@@ -5,13 +5,17 @@ import type {
   OAuthRedirects,
   UserRedirect,
 } from "@/modules/access/domain/oauth";
-import type { Session } from "@/modules/access/domain/sessions";
-import type { CreatedToken, CreateTokenInput, TokenSummary } from "@/modules/access/domain/tokens";
 import type {
-  AuthStatus,
+  CreateTokenInput,
   CreatedInvite,
+  CreatedToken,
   InvitePreview,
   InviteSummary,
+  TokenSummary,
+} from "@/modules/access/domain/schemas";
+import type { Session } from "@/modules/access/domain/sessions";
+import type {
+  AuthStatus,
   RoleSummary,
   SessionUser,
   UserSummary,

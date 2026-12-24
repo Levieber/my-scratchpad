@@ -44,28 +44,8 @@ export type SessionUser = UserSummary & {
   scopes: Scope[];
 };
 
-export type InviteStatus = "valid" | "used" | "expired";
-
-export type InviteSummary = {
-  id: string;
-  role_id: string;
-  role_name: string;
-  role_position: number;
-  created_by: string;
-  created_by_name: string;
-  created_at: string;
-  expires_at: string;
-  used_at: string | null;
-  status: InviteStatus;
-};
-
-export type CreatedInvite = InviteSummary & {
-  token: string;
-  url: string;
-};
-
-export type InvitePreview = {
-  role_name: string;
-  expires_at: string;
-  status: InviteStatus;
-};
+/** Whether an invite can still be accepted. */
+export const inviteStatus = (
+  { used_at, expires_at }: { used_at: string | null; expires_at: string },
+  now: string,
+) => (used_at !== null ? "used" : expires_at <= now ? "expired" : "valid");

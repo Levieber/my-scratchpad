@@ -28,13 +28,14 @@ const bundled = () => outputs.flatMap((o) => o.inputs);
 const chunkOf = (source: string) => outputs.find((o) => o.inputs.some((i) => i.endsWith(source)));
 
 test("no Effect reaches the browser, however indirectly", () => {
-  // domain.ts, archive.ts and validation.ts are Schemas: the PWA takes their types only. A
+  // domain.ts, archive.ts, schemas.ts and validation.ts are Schemas: the PWA takes their types only. A
   // value it needs from them (an id's pattern, say) belongs in a shared module without Effect.
   expect(bundled().filter((i) => /node_modules\/(effect|@effect\/)/.test(i))).toEqual([]);
   const schemas = [
     "src/shared/domain/domain.ts",
     "src/shared/domain/validation.ts",
     "src/modules/data/domain/archive.ts",
+    "src/modules/access/domain/schemas.ts",
   ];
   for (const file of schemas) expect([file, existsSync(join(ROOT, file))]).toEqual([file, true]);
   expect(bundled().filter((i) => schemas.some((file) => i.endsWith(file)))).toEqual([]);

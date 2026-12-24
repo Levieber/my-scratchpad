@@ -11,6 +11,7 @@ import * as Option from "effect/Option";
 import * as fc from "fast-check";
 
 import { Store } from "@/app/storage/store";
+import { InviteId } from "@/modules/access/domain/schemas";
 import {
   ADMIN_SCOPES,
   intersectScopes,
@@ -288,10 +289,10 @@ law<Op[], void, AccessState>("access: invite lifecycle, rank, last-admin, and sc
           const expiresAtMs = nowMs + op.ttlMs;
           const created = await runStore((s) =>
             s.createInvite({
-              tokenHash,
-              roleId: roleIds[op.target],
-              createdBy: actorId,
-              expiresAt: new Date(expiresAtMs).toISOString(),
+              token_hash: tokenHash,
+              role_id: roleIds[op.target],
+              created_by: actorId,
+              expires_at: new Date(expiresAtMs).toISOString(),
             }),
           );
           expect(outranks(actorRole.value.position, created.role_position)).toBe(true);
@@ -368,7 +369,9 @@ law<Op[], void, AccessState>("access: invite lifecycle, rank, last-admin, and sc
             reach("rejected-rank");
             continue;
           }
-          const outcome = await runStore((s) => Effect.result(s.revokeInvite(slot.id)));
+          const outcome = await runStore((s) =>
+            Effect.result(s.revokeInvite(InviteId.make(slot.id))),
+          );
           if (slot.status === "issued") {
             expect(outcome._tag).toBe("Success");
             slots[op.slot] = {
@@ -411,14 +414,14 @@ law<Op[], void, AccessState>("access: invite lifecycle, rank, last-admin, and sc
           if (Option.isNone(role)) continue;
           await runStore((s) =>
             s.createToken({
-              ownerId,
+              owner_id: ownerId,
               name: `tok-${++tokenSeq}`,
-              tokenHash: `tok-hash-${tokenSeq}`,
+              token_hash: `tok-hash-${tokenSeq}`,
               scopes: [...ADMIN_SCOPES],
               author: null,
               caller: null,
-              allowedClients: [],
-              expiresAt: null,
+              allowed_clients: [],
+              expires_at: null,
             }),
           );
           const effective = intersectScopes(ADMIN_SCOPES, role.value.scopes);

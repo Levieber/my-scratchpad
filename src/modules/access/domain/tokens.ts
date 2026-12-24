@@ -1,5 +1,7 @@
 // Personal access tokens: static credentials for scripts, webhooks, and curl callers that cannot
-// speak OAuth 2.1. Pure types and expiry helpers shared by the API, CLI, and PWA.
+// speak OAuth 2.1. Their expiry and what one may be given, without Effect, so the PWA can use it.
+import { type Ruled, ruled } from "@/shared/domain/rules";
+
 import type { Scope } from "./scopes";
 
 export const TOKEN_EXPIRIES = ["1h", "1d", "30d", "never"] as const;
@@ -17,29 +19,13 @@ export const expiryIso = (expiry: TokenExpiry, nowMs: number): string | null =>
 export const isTokenExpiry = (value: unknown): value is TokenExpiry =>
   typeof value === "string" && (TOKEN_EXPIRIES as readonly string[]).includes(value);
 
-export type TokenAuthorMode = "human" | "token";
+type Reach = { scopes: readonly Scope[]; expiresAt: string | null };
 
-export type CreateTokenInput = {
-  name: string;
-  scopes: Scope[];
-  author: TokenAuthorMode;
-  client?: string | null | undefined;
-  caller?: string | null | undefined;
-  expires_in: TokenExpiry;
+/** Why a token can't be made: it may do no more than what makes it, for no longer. */
+export const tokenRefusal = (asked: Reach, maker: Reach): Ruled | undefined => {
+  const missing = asked.scopes.find((scope) => !maker.scopes.includes(scope));
+  if (missing) return ruled("tokenScopeNotHeld", missing);
+  const outlives =
+    maker.expiresAt !== null && (asked.expiresAt === null || asked.expiresAt > maker.expiresAt);
+  return outlives ? ruled("tokenOutlives") : undefined;
 };
-
-/** A personal access token as `GET /api/tokens` lists it (never carries the secret). */
-export type TokenSummary = {
-  id: string;
-  name: string;
-  scopes: Scope[];
-  author: string | null;
-  client: string | null;
-  caller: string | null;
-  expires_at: string | null;
-  created_at: string;
-  last_used_at: string | null;
-};
-
-/** Returned once by `POST /api/tokens`. */
-export type CreatedToken = TokenSummary & { token: string };

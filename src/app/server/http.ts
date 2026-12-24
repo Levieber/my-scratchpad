@@ -16,6 +16,7 @@ import { UserStore } from "@/app/storage/store";
 import type { ActivityQuery } from "@/modules/activity/storage/activity";
 import { componentProblems } from "@/modules/blocks/domain/component-problems";
 import { isDocsLang } from "@/modules/docs/domain/docs";
+import type { Operation } from "@/modules/docs/server/api/operation";
 import type { FormulaError } from "@/modules/formulas/domain/formula";
 import { isEverydayList } from "@/modules/notes/domain/records";
 import type { Edit } from "@/modules/notes/domain/replace";
@@ -37,7 +38,7 @@ import { NOTE_ID } from "@/shared/domain/ids";
 import { LINK_HEADER } from "@/shared/domain/pages";
 import type { Problem } from "@/shared/domain/problems";
 import { type RuleName, type Ruled, ruled } from "@/shared/domain/rules";
-import { failedFields, fieldRule, inputRule } from "@/shared/domain/validation";
+import { failedField, failedFields, fieldRule, inputRule } from "@/shared/domain/validation";
 import type {
   ActivityNotFound,
   DatabaseUnavailable,
@@ -320,6 +321,32 @@ const parseJson = (req: Request) =>
 
 export const readJson = (req: Request, accepted: readonly string[] = ["application/json"]) =>
   Effect.andThen(requireKnownType(req, accepted), parseJson(req));
+
+/** The most a body with no text of a note in it may be. */
+const SMALL_BODY = ByteSize.kibibytes(16);
+
+/**
+ * What a request sends an operation, as its schema reads it; the first field wrong names its rule.
+ * Called once for a route, not for each request: it prepares the check.
+ */
+export const asked = <In>({ takes, rules }: Pick<Operation<In>, "takes" | "rules">) => {
+  const decode = Schema.decodeUnknownEffect(takes!);
+  return Effect.gen(function* () {
+    const body = yield* readJson(yield* HttpServerRequest.HttpServerRequest).pipe(
+      Effect.provideService(HttpIncomingMessage.MaxBodySize, SMALL_BODY),
+    );
+    return yield* Effect.mapError(decode(body), (error) =>
+      refuse("invalidBody", 400, rules?.[failedField(error) as keyof In] ?? rules?.body),
+    );
+  });
+};
+
+/** An operation's answer, which only what its schema has compiles as; never kept by a cache. */
+export const answered = <Out>(
+  { gives }: Pick<Operation<unknown, Out>, "gives">,
+  answer: NoInfer<Out>,
+  headers?: Record<string, string>,
+) => json(answer, gives.status, { "cache-control": "no-store", ...headers });
 
 const decodeInput = Schema.decodeUnknownEffect(NoteInput, { errors: "all" });
 const decodeNew = Schema.decodeUnknownEffect(NewNote, { errors: "all" });

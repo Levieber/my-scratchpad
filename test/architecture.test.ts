@@ -197,6 +197,7 @@ const RULES: Rule[] = [
         because: SHARED_BECAUSE,
       },
       { specifier: /^@integrations\//, because: SHARED_BECAUSE },
+      { specifier: /^effect\/(sql|http)/, because: SHARED_BECAUSE },
       { specifier: /^(bun|bun:.*|node:.*)$/, because: SHARED_BECAUSE },
     ],
   },
@@ -459,4 +460,11 @@ test("a test sits where the code it covers does, so neither is moved without the
   );
   expect(folders.size).toBeGreaterThan(20);
   expect([...folders].filter((folder) => !existsSync(join(ROOT, folder)))).toEqual([]);
+});
+
+test("a new operation states what it takes and answers as schemas, not in a description of its own", () => {
+  const openapi = readFileSync(join(ROOT, "src/modules/docs/server/api/openapi.ts"), "utf8");
+  const byHand = openapi.match(/operationId:/g)?.length;
+  // Lower it as operations move to `operation()` (src/modules/docs/server/api/operation.ts).
+  expect(byHand).toBe(91);
 });
