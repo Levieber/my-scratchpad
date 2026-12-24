@@ -25,9 +25,7 @@ export {
   pageOf,
   ScratchpadError,
   type Note,
-  type Revision,
   type Template,
-  type View,
 } from "./client";
 
 /**
