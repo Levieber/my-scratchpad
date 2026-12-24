@@ -133,7 +133,13 @@ describe("PWA pages", () => {
     const home = await (await get("/")).text();
     for (const page of LINK_PAGES) {
       const res = await get(page.replace(":token", "a".repeat(43)));
-      expect([page, res.status, await res.text()]).toEqual([page, 200, home]);
+      const html = await res.text();
+      expect([page, res.status]).toEqual([page, 200]);
+      // The same document, but a shared note's never shows the app's logo while it loads.
+      if (page.startsWith("/s")) {
+        expect(html).not.toContain('id="boot"');
+        expect(html).toContain('<div id="root"></div>');
+      } else expect(html).toBe(home);
       expect(res.headers.get("content-security-policy")).toBe(contentSecurityPolicy(false));
       expect(res.headers.get("referrer-policy")).toBe("no-referrer");
       expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow");

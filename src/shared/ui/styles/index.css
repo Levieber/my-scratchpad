@@ -129,12 +129,15 @@
 }
 
 /* Tailwind's `dark:` (shadcn's components use it) and the dark palette follow the theme chosen
-   on this device, and the device's own setting while that is System (no data-theme). */
+   on this device, and the device's own setting while that is System (no data-theme). Only on a
+   screen: paper is white, and the dark palette's pale text would not show on it. */
 @custom-variant dark {
-  &:where([data-theme="dark"], [data-theme="dark"] *) {
-    @slot;
+  @media screen {
+    &:where([data-theme="dark"], [data-theme="dark"] *) {
+      @slot;
+    }
   }
-  @media (prefers-color-scheme: dark) {
+  @media screen and (prefers-color-scheme: dark) {
     &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
       @slot;
     }
@@ -222,6 +225,11 @@
     /* iOS enlarges text on its own when the phone turns to landscape; the layout sets the sizes. */
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+  }
+  /* A shared note's page scrolls as a whole, under a bar that stays: what is scrolled to, or gets
+     the focus, stops below it. */
+  html:has([data-slot="pad-shared"]) {
+    scroll-padding-top: calc(4rem + env(safe-area-inset-top));
   }
   body {
     background: var(--color-background);

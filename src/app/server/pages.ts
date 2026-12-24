@@ -17,7 +17,14 @@ import type { Server } from "bun";
 
 import homepage from "@/app/ui/index.html";
 import { AUTH_META, type AuthHint } from "@/modules/access/domain/sessions";
-import { DEV_PAGES, DOCS_PAGE, LINK_PAGES, NOTE_PAGE, PAGES } from "@/shared/domain/pages";
+import {
+  DEV_PAGES,
+  DOCS_PAGE,
+  LINK_PAGES,
+  NOTE_PAGE,
+  PAGES,
+  SHARE_PAGE,
+} from "@/shared/domain/pages";
 
 import { securityHeaders } from "./security-headers";
 
@@ -83,6 +90,15 @@ const hinted = (html: string, { token }: Auth, more = "", { title, robots }: Met
   );
 };
 
+/**
+ * A share link's page, without what stands for the app until its code has run (#boot, index.html):
+ * a visitor opens a note, whose own first render is the sheet it will be on.
+ */
+const bootless = (html: string) =>
+  new HTMLRewriter().on("#boot", { element: (el) => void el.remove() }).transform(html);
+
+const isSharePage = (path: string) => path === SHARE_PAGE || path.startsWith(`${SHARE_PAGE}/`);
+
 /** The page of an address that is none: not to be listed, and named for what it says. */
 const MISSING: Metadata = { title: "Page not found · Scratchpad", robots: "noindex" };
 
@@ -135,6 +151,7 @@ function builtRoutes(dir: string, html: string, csp: string, auth: Auth) {
   const { served, lazy } = builtFiles(dir, html);
   const prefetch = lazy.map((name) => `<link rel="prefetch" crossorigin href="/${name}">`).join("");
   const body = hinted(html, auth, prefetch);
+  const shareBody = bootless(body);
   const missingBody = hinted(html, auth, prefetch, MISSING);
   const page =
     (extra: Record<string, string> = {}, text = body) =>
@@ -165,7 +182,9 @@ function builtRoutes(dir: string, html: string, csp: string, auth: Auth) {
       ...Object.fromEntries(Object.values(PAGES).map((path) => [path, page()])),
       [NOTE_PAGE]: page(),
       [DOCS_PAGE]: page(),
-      ...Object.fromEntries(LINK_PAGES.map((path) => [path, page(SHARED)])),
+      ...Object.fromEntries(
+        LINK_PAGES.map((path) => [path, page(SHARED, isSharePage(path) ? shareBody : body)]),
+      ),
     },
     missing: async () => notFound(page({}, missingBody)()),
   };
@@ -185,7 +204,7 @@ export function pagesOf(development: boolean, prebuilt: string | undefined, auth
   const bundle = `/_app/${crypto.randomUUID()}`;
   // Only the server's address is read, so any Bun server will do.
   const page =
-    (extra: Record<string, string> = {}, meta?: Metadata) =>
+    (extra: Record<string, string> = {}, meta?: Metadata, boot = true) =>
     async (_req: unknown, server: Pick<Server<unknown>, "url">) => {
       const res = await fetch(new URL(bundle, server.url));
       const headers = new Headers(res.headers);
@@ -198,7 +217,8 @@ export function pagesOf(development: boolean, prebuilt: string | undefined, auth
       for (const [name, value] of Object.entries(securityHeaders({ publicUrl: auth.publicUrl })))
         headers.set(name, value);
       for (const [name, value] of Object.entries(extra)) headers.set(name, value);
-      return new Response(hinted(await res.text(), auth, "", meta), {
+      const html = hinted(await res.text(), auth, "", meta);
+      return new Response(boot ? html : bootless(html), {
         status: res.status,
         headers,
       });
@@ -215,7 +235,9 @@ export function pagesOf(development: boolean, prebuilt: string | undefined, auth
       [NOTE_PAGE]: page(),
       [DOCS_PAGE]: page(),
       ...devRoutes,
-      ...Object.fromEntries(LINK_PAGES.map((path) => [path, page(SHARED)])),
+      ...Object.fromEntries(
+        LINK_PAGES.map((path) => [path, page(SHARED, undefined, !isSharePage(path))]),
+      ),
     },
     missing: async (origin: string) =>
       notFound(await page({}, MISSING)(undefined, { url: new URL(origin) })),

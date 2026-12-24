@@ -2,7 +2,15 @@
 // token reads the note on its own page, embedded views listing only what is shared too.
 import { expect } from "bun:test";
 
-import { describeE2E, eventually, openNote, test, useApp, violations } from "@test/e2e/support";
+import {
+  describeE2E,
+  eventually,
+  openNote,
+  scrollers,
+  test,
+  useApp,
+  violations,
+} from "@test/e2e/support";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -22,26 +30,175 @@ describeE2E("share links", () => {
     return (await res.json()) as ShareResult;
   };
 
-  // A standalone shared page has no workspace rail: it stays in the centred `reading` column
-  // (960 px) at a laptop's width and on a large monitor.
+  const visit = async (path: string, width: number, height: number) => {
+    const visitor = await (await app.context(width)).newPage();
+    await visitor.setViewportSize({ width, height });
+    await visitor.goto(path);
+    return visitor;
+  };
+
+  const paragraphs = "A line of the note.\n\n".repeat(80);
+
+  // A standalone shared page has no workspace rail: its sheet stays centred at a laptop's width and
+  // on a large monitor, as wide as what the note shows needs.
   for (const [width, height] of [
     [1280, 800],
     [2560, 1440],
   ] as const)
-    test(`at ${width} px the shared page reads in the centred reading column`, async () => {
-      const note = await app.api.create({ title: "Same measure", body: "# Same measure\n\nText." });
-      const { share: s } = await share(note.id);
-      const visitor = await (await app.context(width)).newPage();
-      await visitor.setViewportSize({ width, height });
-      await visitor.goto(s.path);
-      await visitor.getByRole("heading", { name: "Same measure" }).waitFor();
-      const box = (await visitor.locator("[data-slot=pad-shared]").boundingBox())!;
-      const centre = box.x + box.width / 2 - width / 2;
-
-      expect(box.width).toBeGreaterThan(800);
-      expect(box.width).toBeLessThanOrEqual(960);
-      expect(Math.abs(centre)).toBeLessThanOrEqual(2);
+    test(`at ${width} px prose reads in a 760 px sheet, and a table gets a 960 px one, both centred`, async () => {
+      const long = "Words that fill a line of the sheet from one side to the other. ".repeat(6);
+      const table = "| a | b |\n| --- | --- |\n| 1 | 2 |";
+      for (const [body, sheet] of [
+        [`# Measured\n\n${long}`, 760],
+        [`# Measured\n\n${long}\n\n${table}`, 960],
+      ] as const) {
+        const { share: s } = await share((await app.api.create({ title: "Measured", body })).id);
+        const visitor = await visit(s.path, width, height);
+        await visitor.getByRole("heading", { name: "Measured" }).waitFor();
+        const box = (await visitor.locator("[data-slot=pad-shared-sheet]").boundingBox())!;
+        expect(Math.round(box.width)).toBe(sheet);
+        // The window's own scrollbar takes a little of one side.
+        expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThanOrEqual(8);
+        // Prose stops at a comfortable length in either.
+        const line = (await visitor.getByText("Words that fill").boundingBox())!;
+        expect(line.width).toBeLessThanOrEqual(720);
+        await visitor.close();
+      }
     });
+
+  for (const [width, height] of [
+    [1280, 800],
+    [1920, 1080],
+  ] as const)
+    test(`at ${width} px the wheel scrolls the note from the margin beside its sheet`, async () => {
+      const { share: s } = await share(
+        (await app.api.create({ title: "Wheel", body: `# Wheel\n\n${paragraphs}` })).id,
+      );
+      const visitor = await visit(s.path, width, height);
+      await visitor.getByText("A line of the note.").first().waitFor();
+      await visitor.mouse.move(20, height / 2);
+      await visitor.mouse.wheel(0, 600);
+      await eventually(async () =>
+        expect(await visitor.evaluate(() => scrollY)).toBeGreaterThan(300),
+      );
+      expect((await scrollers(visitor)).map((el) => el.name)).toEqual(["html"]);
+    });
+
+  test("once the title is out of sight the bar says it, and leads back to it", async () => {
+    const { share: s } = await share(
+      (await app.api.create({ title: "Far down", body: `# Far down\n\n${paragraphs}` })).id,
+    );
+    for (const width of [320, 1280]) {
+      const visitor = await visit(s.path, width, 700);
+      const title = visitor.getByRole("button", { name: "Far down" });
+      await visitor.getByText("A line of the note.").first().waitFor();
+      expect(await title.count()).toBe(0);
+      await visitor.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      await title.waitFor();
+      expect(await violations(visitor)).toEqual([]);
+      await title.click();
+      await eventually(async () => expect(await visitor.evaluate(() => scrollY)).toBe(0));
+      await title.waitFor({ state: "detached" });
+
+      await visitor.getByRole("button", { name: "Back to top" }).click();
+      expect(await visitor.evaluate(() => document.activeElement?.getAttribute("data-slot"))).toBe(
+        "pad-shared",
+      );
+      await visitor.close();
+    }
+  }, 25_000);
+
+  test("a note with no heading of its own gets its title, and one with it isn't titled twice", async () => {
+    for (const body of ["Just the text.", "# Door code\n\nJust the text."]) {
+      const { share: s } = await share((await app.api.create({ title: "Door code", body })).id);
+      const visitor = await visit(s.path, 1280, 800);
+      await visitor.getByText("Just the text.").waitFor();
+      expect(await visitor.getByRole("heading", { level: 1 }).allTextContents()).toEqual([
+        "Door code",
+      ]);
+      // Short: the footer is at the window's end, with nowhere to go back to.
+      const footer = (await visitor.locator("[data-slot=pad-shared] > footer").boundingBox())!;
+      expect(Math.round(footer.y + footer.height)).toBe(800);
+      expect(await visitor.getByRole("button", { name: "Back to top" }).count()).toBe(0);
+      await visitor.close();
+    }
+  });
+
+  test("above the note: how long it takes to read and how far its tasks are", async () => {
+    const { share: s } = await share(
+      (await app.api.create({ title: "Counted", body: "# Counted\n\n- [x] One\n- [ ] Two" })).id,
+    );
+    const visitor = await visit(s.path, 390, 844);
+    const meta = visitor.locator("[data-slot=pad-shared-meta]");
+    await meta.getByText("Updated just now").waitFor();
+    await meta.getByText("1 min read").waitFor();
+    await meta.getByText("1 / 2 tasks").waitFor();
+  });
+
+  test("a visitor copies the link and picks a theme: from the bar, and from its menu on a phone", async () => {
+    const { share: s } = await share((await app.api.create({ title: "Bar", body: "# Bar" })).id);
+    for (const width of [1280, 320]) {
+      const context = await app.context(width);
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      const visitor = await context.newPage();
+      await visitor.goto(s.path);
+      await visitor.getByRole("heading", { name: "Bar" }).waitFor();
+      const more = visitor.getByRole("button", { name: "More actions" });
+      const dark = () => visitor.evaluate(() => document.documentElement.dataset["theme"]);
+      if (width === 1280) {
+        expect(await more.isVisible()).toBe(false);
+        await visitor.getByRole("button", { name: "Copy link" }).click();
+        await visitor.getByRole("radio", { name: "Dark" }).click();
+      } else {
+        await more.click();
+        await visitor.getByRole("menuitem", { name: "Copy link" }).click();
+        await more.click();
+        await visitor.getByRole("menuitemradio", { name: "Dark" }).click();
+      }
+      await visitor.getByText("Link copied").first().waitFor();
+      expect(await visitor.evaluate(() => navigator.clipboard.readText())).toBe(visitor.url());
+      expect(await dark()).toBe("dark");
+    }
+  }, 25_000);
+
+  test("printing starts once a phone's menu has let go of the page", async () => {
+    const { share: s } = await share(
+      (await app.api.create({ title: "Paper", body: `# Paper\n\n${paragraphs}` })).id,
+    );
+    const visitor = await (await app.context(390)).newPage();
+    await visitor.addInitScript(() => {
+      window.print = () => {
+        const held = [document.documentElement, document.body].some(
+          (el) => getComputedStyle(el).overflowY === "hidden",
+        );
+        document.title = `printed ${held ? "held" : "whole"} ${document.querySelectorAll("[role=menu]").length}`;
+      };
+    });
+    await visitor.goto(s.path);
+    await visitor.getByText("A line of the note.").first().waitFor();
+    await visitor.getByRole("button", { name: "More actions" }).click();
+    await visitor.getByRole("menuitem", { name: "Print" }).click();
+    await eventually(async () => expect(await visitor.title()).toBe("printed whole 0"));
+  });
+
+  test("on paper a long note takes every page it needs, in dark ink, without the page's controls", async () => {
+    const { share: s } = await share(
+      (await app.api.create({ title: "Paper", body: `# Paper\n\n${paragraphs}The end.` })).id,
+    );
+    const visitor = await visit(s.path, 1280, 800);
+    await visitor.getByText("The end.").waitFor();
+    await visitor.getByRole("radio", { name: "Dark" }).click();
+    await visitor.emulateMedia({ media: "print" });
+    expect(await visitor.locator("[data-slot=pad-shared-bar]").isVisible()).toBe(false);
+    expect(await visitor.getByRole("button", { name: "Back to top" }).isVisible()).toBe(false);
+    const sheet = await visitor.locator("[data-slot=pad-shared-sheet]").evaluate((el) => {
+      const { borderTopWidth, color } = getComputedStyle(el);
+      return { borderTopWidth, color };
+    });
+    expect(sheet).toEqual({ borderTopWidth: "0px", color: "rgb(28, 25, 23)" });
+    const pdf = (await visitor.pdf({ format: "A4" })).toString("latin1");
+    expect(pdf.match(/\/Type\s*\/Page\b/g)!.length).toBeGreaterThan(1);
+  });
 
   test("a visitor reads the note, with its shared embeds as links, and nothing of the app", async () => {
     const recipe = await app.api.create({
@@ -189,7 +346,9 @@ describeE2E("share links", () => {
     const inView = (what: typeof heading) =>
       what.evaluate((el) => {
         const { top, bottom } = el.getBoundingClientRect();
-        return top >= 0 && bottom <= innerHeight;
+        // Below the bar that stays at the top, not behind it.
+        const bar = document.querySelector("[data-slot=pad-shared-bar]")!.getBoundingClientRect();
+        return top >= bar.bottom && bottom <= innerHeight;
       });
     await heading.waitFor();
     expect(await inView(heading)).toBe(false);
@@ -231,6 +390,8 @@ describeE2E("share links", () => {
     const visitor = await (await app.context()).newPage();
     await visitor.goto(s.path);
     await visitor.getByRole("heading", { name: "This link doesn't work" }).waitFor();
+    // Said by the page itself, and not again by a toast over it.
+    expect(await visitor.locator("[data-sonner-toast]").count()).toBe(0);
   });
 
   test("a proxy answering for the server doesn't tell a visitor the link is gone", async () => {
@@ -241,6 +402,40 @@ describeE2E("share links", () => {
     await visitor.goto("/s/any-link");
     await visitor.getByText("Can't load this note").waitFor();
     expect(await visitor.getByText("This link doesn't work").count()).toBe(0);
+    expect(await visitor.getByRole("button", { name: "Copy link" }).count()).toBe(0);
+  });
+
+  test("a visitor who lost the connection asks again, and reads the note", async () => {
+    const { share: s } = await share((await app.api.create({ title: "Back", body: "# Back" })).id);
+    const visitor = await (await app.context(390)).newPage();
+    await visitor.route("**/api/shared/**", (route) => route.abort());
+    await visitor.goto(s.path);
+    await visitor.getByRole("heading", { name: "You seem to be offline" }).waitFor();
+    expect(await violations(visitor)).toEqual([]);
+    // Asked in vain, it says why all along.
+    const retry = visitor.getByRole("button", { name: "Try again" });
+    await retry.click();
+    await visitor.locator("[aria-busy=true]").waitFor();
+    await visitor.getByRole("heading", { name: "You seem to be offline" }).waitFor();
+    await visitor.locator("[aria-busy=true]").waitFor({ state: "detached" });
+    await visitor.unroute("**/api/shared/**");
+    await retry.click();
+    await visitor.getByRole("heading", { name: "Back" }).waitFor();
+  }, 25_000);
+
+  test("while the note is on its way its sheet is there, and never the app's logo", async () => {
+    const { share: s } = await share((await app.api.create({ title: "Slow", body: "# Slow" })).id);
+    const visitor = await (await app.context(1280)).newPage();
+    const release = Promise.withResolvers<void>();
+    await visitor.route("**/api/shared/**", async (route) => {
+      await release.promise;
+      await route.continue();
+    });
+    await visitor.goto(s.path);
+    await visitor.locator("[data-slot=pad-shared-sheet] [data-slot=pad-skeleton]").waitFor();
+    expect(await visitor.locator("#boot").count()).toBe(0);
+    release.resolve();
+    await visitor.getByRole("heading", { name: "Slow" }).waitFor();
   });
 
   test("the owner shares from the note's menu, sees the mark, and revokes on /shared", async () => {

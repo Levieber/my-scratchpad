@@ -707,8 +707,14 @@ export const web = {
     goneTitle: "This link doesn't work",
     failedTitle: "Can't load this note",
     gone: "It was revoked, or the note was deleted. Ask whoever sent it for a new one.",
-    offline: "You seem to be offline. Try again once you're connected.",
-    failed: "Something went wrong. Try reloading the page.",
+    offlineTitle: "You seem to be offline",
+    offline: "This note couldn't be loaded. Check your connection and try again.",
+    failed: "Something went wrong. Try again in a moment.",
+    tryAgain: "Try again",
+    print: "Print",
+    backToTop: "Back to top",
+    minutesToRead: (n: number) => `${n} min read`,
+    tasks: (done: number, total: number) => `${done} / ${total} ${total === 1 ? "task" : "tasks"}`,
     leftOut:
       "Some notes this one links to or shows aren't shared. Ask whoever sent you this link to share them too.",
     /** The name of an embedded view on a shared page, which is not told its search. */

@@ -1,10 +1,10 @@
 import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { api, isRefusal, type Note, Offline, type Share, unlessGone } from "@/app/ui/helpers/api";
 import { done, handle, thenRead } from "@/app/ui/helpers/failures";
-import { keys, POLL_MS, queryClient } from "@/app/ui/helpers/queries";
+import { keys, POLL_MS, queryClient, SAYS_WHY } from "@/app/ui/helpers/queries";
 import { listedNote } from "@/modules/notes/ui/hooks/notes.hook";
 import { useParentTitles } from "@/modules/notes/ui/hooks/pages.hook";
 import { sharedNote } from "@/modules/sharing/ui/helpers/shared-note";
@@ -135,23 +135,31 @@ export async function copyLink(url: string) {
   }
 }
 
+export type SharedProblem = "gone" | "offline" | "failed";
+
 /**
  * A shared note, for its visitor, and why it can't be shown: `gone` when the server says there is
  * nothing at the link (revoked, deleted), which asking again won't change. Looking again on focus
- * shows the note as it is now.
+ * shows the note as it is now. `retry` asks again, the problem staying until there is an answer.
  */
 export function useSharedNote(token: string) {
-  const { data, error } = useQuery({
+  const [asked, setAsked] = useState<SharedProblem | null>(null);
+  const { data, error, refetch } = useQuery({
     queryKey: keys.shared(token),
     queryFn: () => sharedNote(token),
+    meta: SAYS_WHY,
     retry: (failures, e) => !isRefusal(e) && failures < 2,
   });
-  const problem = !error
+  const found: SharedProblem | null = !error
     ? null
     : isRefusal(error)
       ? "gone"
       : error instanceof Offline
         ? "offline"
         : "failed";
-  return { note: data, problem } as const;
+  const retry = () => {
+    setAsked(found);
+    void refetch().finally(() => setAsked(null));
+  };
+  return { note: data, problem: asked ?? found, retry, retrying: asked !== null } as const;
 }
