@@ -6,6 +6,8 @@ import { ownerSessionCookies, testServer, type TestServer } from "@test/support"
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { LINK_HEADER } from "@/shared/domain/pages";
+
 const TOKEN = "bootstrap-test-token";
 let server: TestServer;
 let ownerCookie: string;
@@ -49,8 +51,9 @@ const inviteAndJoin = async (username: string, roleId = "member") => {
     body: { role_id: roleId },
   });
   const { token } = (await invited.json()) as { token: string };
-  const joined = await call(`/api/invites/${token}/accept`, {
+  const joined = await call("/api/invites/accept", {
     method: "POST",
+    headers: { [LINK_HEADER]: token },
     body: { username, password: "correct-horse-battery", name: username },
   });
   return {

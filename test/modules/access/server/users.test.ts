@@ -10,6 +10,7 @@ import { ADMIN_SCOPES, MEMBER_SCOPES, outranks } from "@/modules/access/domain/s
 import { ADMIN_ROLE_ID, DEFAULT_OWNER_ID, MEMBER_ROLE_ID } from "@/modules/access/storage/users";
 import { parseArchive } from "@/modules/data/domain/archive";
 import { listBackups, prune, takeBackup } from "@/modules/data/server/backups";
+import { LINK_HEADER } from "@/shared/domain/pages";
 
 let server: TestServer | undefined;
 let storeFixture: Awaited<ReturnType<typeof testStore>> | undefined;
@@ -268,7 +269,9 @@ describe("share links across users", () => {
       }),
     );
 
-    const res = await fetch(new URL(`/api/shared/${noteToken}`, server.url));
+    const res = await fetch(new URL("/api/shared/note", server.url), {
+      headers: { [LINK_HEADER]: noteToken },
+    });
     expect(res.status).toBe(200);
     const body = (await res.json()) as { title: string; views?: { notes: { title: string }[] }[] };
     expect(body.title).toBe("Alice public");

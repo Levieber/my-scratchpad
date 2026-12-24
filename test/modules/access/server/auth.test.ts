@@ -316,14 +316,21 @@ describe("invites, rank checks, and role-scoped sessions", () => {
     const listed = await (await as(ownerCookie, "/api/invites")).json();
     expect(JSON.stringify(listed)).not.toContain(created.token);
 
-    const preview = await (await call(`/api/invites/preview/${created.token}`)).json();
+    const preview = await (
+      await call("/api/invites/preview", { headers: { [LINK_HEADER]: created.token } })
+    ).json();
     expect(preview).toMatchObject({ role_name: "Member", status: "valid" });
 
     // Concurrent accepts: exactly one wins, the other gets 410 inviteExpired.
     const [first, second] = await Promise.all([
-      call(`/api/invites/${created.token}/accept`, { method: "POST", body: ALICE_CREDS }),
-      call(`/api/invites/${created.token}/accept`, {
+      call("/api/invites/accept", {
         method: "POST",
+        headers: { [LINK_HEADER]: created.token },
+        body: ALICE_CREDS,
+      }),
+      call("/api/invites/accept", {
+        method: "POST",
+        headers: { [LINK_HEADER]: created.token },
         body: { username: "bob", password: "bob-long-password" },
       }),
     ]);
@@ -392,10 +399,9 @@ describe("invites, rank checks, and role-scoped sessions", () => {
     expect((await as(ownerCookie, `/api/invites/${one.id}`, { method: "DELETE" })).status).toBe(
       204,
     );
-    expect(await err(await call(`/api/invites/preview/${one.token}`))).toEqual([
-      404,
-      "inviteNotFound",
-    ]);
+    expect(
+      await err(await call("/api/invites/preview", { headers: { [LINK_HEADER]: one.token } })),
+    ).toEqual([404, "inviteNotFound"]);
 
     const expiredAt = new Date(Date.now() - (INVITE_DAYS + 1) * 86_400_000).toISOString();
     const raw = "expired-raw-token";
@@ -410,12 +416,15 @@ describe("invites, rank checks, and role-scoped sessions", () => {
         }),
       ),
     );
-    const preview = await (await call(`/api/invites/preview/${raw}`)).json();
+    const preview = await (
+      await call("/api/invites/preview", { headers: { [LINK_HEADER]: raw } })
+    ).json();
     expect(preview.status).toBe("expired");
     expect(
       await err(
-        await call(`/api/invites/${raw}/accept`, {
+        await call("/api/invites/accept", {
           method: "POST",
+          headers: { [LINK_HEADER]: raw },
           body: { username: "charlie", password: "charlie-long-password" },
         }),
       ),
@@ -485,16 +494,18 @@ describe("invites, rank checks, and role-scoped sessions", () => {
     ).json()) as CreatedInvite;
 
     const badUser = (await (
-      await call(`/api/invites/${invite.token}/accept`, {
+      await call("/api/invites/accept", {
         method: "POST",
+        headers: { [LINK_HEADER]: invite.token },
         body: { username: "a", password: "valid-long-password" },
       })
     ).json()) as { error: string; rule?: string };
     expect([badUser.error, badUser.rule]).toEqual(["invalidBody", "usernameFormat"]);
 
     const badPass = (await (
-      await call(`/api/invites/${invite.token}/accept`, {
+      await call("/api/invites/accept", {
         method: "POST",
+        headers: { [LINK_HEADER]: invite.token },
         body: { username: "charlie", password: "short" },
       })
     ).json()) as { error: string; rule?: string };

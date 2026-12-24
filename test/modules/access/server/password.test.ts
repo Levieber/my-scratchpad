@@ -6,6 +6,7 @@ import { ownerSessionCookies, testServer, type TestServer, testStore } from "@te
 import * as Effect from "effect/Effect";
 
 import { Store } from "@/app/storage/store";
+import { LINK_HEADER } from "@/shared/domain/pages";
 
 const TOKEN = "password-test-token";
 const FIRST = "correct-horse-battery";
@@ -46,10 +47,16 @@ const join = async () => {
   const username = `person${++people}`;
   const invited = await call("/api/invites", owner, "POST", { role_id: "member" });
   const { token } = (await invited.json()) as { token: string };
-  const joined = await call(`/api/invites/${token}/accept`, "", "POST", {
-    username,
-    password: FIRST,
-  });
+  const joined = await call(
+    "/api/invites/accept",
+    "",
+    "POST",
+    {
+      username,
+      password: FIRST,
+    },
+    { [LINK_HEADER]: token },
+  );
   expect(joined.status).toBe(201);
   return { username, cookie: cookieOf(joined) };
 };

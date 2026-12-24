@@ -2,6 +2,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 
 import { apiOn, type TestServer, testServer } from "@test/support";
 
+import { LINK_HEADER } from "@/shared/domain/pages";
+
 let server: TestServer | undefined;
 afterEach(async () => {
   await server?.stop();
@@ -166,7 +168,9 @@ describe("history on a shared page", () => {
     });
     await api("POST", `/api/notes/${rent}/share`, {});
     const { share } = await api("POST", `/api/notes/${host.id}/share`, { embeds: false });
-    const res = await fetch(new URL(`/api/shared/${share.token}`, url));
+    const res = await fetch(new URL("/api/shared/note", url), {
+      headers: { [LINK_HEADER]: share.token },
+    });
     const page = await res.json();
     expect(page.totals.map((t: any) => t.answer.totals[0].value)).toEqual([
       money("2100.00"),

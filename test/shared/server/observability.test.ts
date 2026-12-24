@@ -73,7 +73,7 @@ describe("request logs", () => {
     expect(text).not.toContain("s3cret");
   });
 
-  test("a share link's token is never logged, whatever the answer", async () => {
+  test("path-secret share and invite endpoints are gone and never log the token", async () => {
     const owner = { authorization: "Bearer s3cret", "content-type": "application/json" };
     server = await testServer({ token: "s3cret" });
     const created = await fetch(new URL("/api/notes", server.url), {
@@ -90,17 +90,22 @@ describe("request logs", () => {
 
     const before = server.logs.length;
     const unknown = "x".repeat(43);
-    expect((await get(`/api/shared/${share.token}`)).status).toBe(200);
-    expect((await get(`/api/shared/${unknown}`)).status).toBe(404);
+    expect((await get("/api/shared/note", { [LINK_HEADER]: share.token })).status).toBe(200);
+    expect((await get("/api/shared/note", { [LINK_HEADER]: unknown })).status).toBe(404);
+    expect((await get(`/api/shared/${share.token}`)).status).toBe(404);
+    expect((await get(`/api/invites/preview/${unknown}`)).status).toBe(404);
     expect(
-      (await fetch(new URL(`/api/shared/${share.token}`, server.url), { method: "PUT" })).status,
-    ).toBe(405);
+      (await fetch(new URL(`/api/invites/${unknown}/accept`, server.url), { method: "POST" }))
+        .status,
+    ).toBe(404);
 
-    const lines = requestLines().slice(-3);
+    const lines = requestLines().slice(-5);
     expect(lines.map((l) => [l.annotations["route"], l.annotations["status"]])).toEqual([
-      ["/api/shared/:token", 200],
-      ["/api/shared/:token", 404],
-      ["/api/shared/:token", 405],
+      ["/api/shared/note", 200],
+      ["/api/shared/note", 404],
+      ["*", 404],
+      ["*", 404],
+      ["*", 404],
     ]);
     const text = JSON.stringify(server.logs.slice(before));
     expect(text).not.toContain(share.token);

@@ -466,5 +466,5 @@ test("a new operation states what it takes and answers as schemas, not in a desc
   const openapi = readFileSync(join(ROOT, "src/modules/docs/server/api/openapi.ts"), "utf8");
   const byHand = openapi.match(/operationId:/g)?.length;
   // Lower it as operations move to `operation()` (src/modules/docs/server/api/operation.ts).
-  expect(byHand).toBe(91);
+  expect(byHand).toBe(90);
 });

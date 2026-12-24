@@ -37,8 +37,12 @@ async function call(
 }
 
 /** What anyone with the link gets, without the token. */
-const visit = (path: string) =>
-  call("GET", `/api/shared/${path.replace(/^\/s[/#]/, "")}`, undefined, {});
+const visit = (path: string) => {
+  const [token, query] = path.replace(/^\/s[/#]/, "").split("?");
+  return call("GET", query ? `/api/shared/note?${query}` : "/api/shared/note", undefined, {
+    [LINK_HEADER]: token!,
+  });
+};
 
 const post = async (body: string, tags: string[] = []) =>
   (await call("POST", "/api/notes", { body, tags })).data as Note;
@@ -444,9 +448,10 @@ describe("share links", () => {
 
   test("the contract documents every share route and the new error", async () => {
     const doc = (await call("GET", "/openapi.json")).data;
-    for (const path of ["/api/shares", "/api/notes/{id}/share", "/api/shared/{token}"])
+    for (const path of ["/api/shares", "/api/notes/{id}/share", "/api/shared/note"])
       expect(Object.keys(doc.paths)).toContain(path);
-    expect(doc.paths["/api/shared/{token}"].get.security).toEqual([{}]);
+    expect(Object.keys(doc.paths)).not.toContain("/api/shared/{token}");
+    expect(doc.paths["/api/shared/note"].get.security).toEqual([{}]);
     expect(doc.components.schemas.Error.properties.error.enum).toContain("shareNotFound");
     expect(doc.components.schemas.SharedNote.required).toContain("links");
     const body = doc.paths["/api/notes/{id}/share"].post.requestBody.content["application/json"];

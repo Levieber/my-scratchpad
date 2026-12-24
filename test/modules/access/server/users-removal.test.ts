@@ -16,6 +16,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 import { Store } from "@/app/storage/store";
 import { drainBackupDeletions, takeBackup } from "@/modules/data/server/backups";
+import { LINK_HEADER } from "@/shared/domain/pages";
 
 const TOKEN = "removal-test-token";
 const LOOPBACK = "http://127.0.0.1:43210/callback";
@@ -64,8 +65,9 @@ const inviteAndJoin = async (username: string, roleId = "member") => {
   });
   expect(invited.status).toBe(201);
   const { token } = (await invited.json()) as { token: string };
-  const joined = await call(`/api/invites/${token}/accept`, {
+  const joined = await call("/api/invites/accept", {
     method: "POST",
+    headers: { [LINK_HEADER]: token },
     body: { username, password: "correct-horse-battery", name: username },
   });
   expect(joined.status).toBe(201);
@@ -148,7 +150,9 @@ describe("user exit and admin removal", () => {
     const {
       share: { token: shareToken },
     } = (await shareRes.json()) as { share: { token: string } };
-    expect((await call(`/api/shared/${shareToken}`)).status).toBe(200);
+    expect(
+      (await call("/api/shared/note", { headers: { [LINK_HEADER]: shareToken } })).status,
+    ).toBe(200);
 
     await backupUsers();
     const keysBefore = [...mem.objects.keys()];
@@ -173,7 +177,9 @@ describe("user exit and admin removal", () => {
     expect(
       (await call("/api/notes", { headers: { authorization: `Bearer ${aliceAccess}` } })).status,
     ).toBe(401);
-    expect((await call(`/api/shared/${shareToken}`)).status).toBe(404);
+    expect(
+      (await call("/api/shared/note", { headers: { [LINK_HEADER]: shareToken } })).status,
+    ).toBe(404);
     expect(
       (
         await call("/api/session", {
@@ -194,8 +200,9 @@ describe("user exit and admin removal", () => {
       body: { role_id: "member" },
     });
     const { token: dupToken } = (await dupInvite.json()) as { token: string };
-    const collision = await call(`/api/invites/${dupToken}/accept`, {
+    const collision = await call("/api/invites/accept", {
       method: "POST",
+      headers: { [LINK_HEADER]: dupToken },
       body: { username: "alice_exit", password: "another-long-password" },
     });
     expect(collision.status).toBe(409);
@@ -249,8 +256,9 @@ describe("user exit and admin removal", () => {
       body: { role_id: "member" },
     });
     const { token } = (await freshInvite.json()) as { token: string };
-    const reused = await call(`/api/invites/${token}/accept`, {
+    const reused = await call("/api/invites/accept", {
       method: "POST",
+      headers: { [LINK_HEADER]: token },
       body: { username: "carol_purge", password: "new-long-password-123" },
     });
     expect(reused.status).toBe(201);

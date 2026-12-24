@@ -38,7 +38,6 @@ import {
   error,
   idParam,
   json,
-  linkTokenParam,
   linkHeader,
   starterLangParam,
   unsupportedMediaType,
@@ -3315,24 +3314,6 @@ export const openapi = {
           "What the page `/s#<token>` shows. A `tz` the server doesn't know reads as UTC. Answered with `Cache-Control: no-store`, so a revoked link stops working everywhere at once.",
         security: [{}],
         parameters: [linkHeader, tzParam],
-        responses: {
-          200: {
-            description: "The note as it is now",
-            ...json({ $ref: "#/components/schemas/SharedNote" }),
-          },
-          404: error("shareNotFound: revoked, the note deleted, or never a link"),
-        },
-      },
-    },
-    "/api/shared/{token}": {
-      get: {
-        operationId: "readSharedByAddress",
-        deprecated: true,
-        summary: "A shared note, for anyone holding its link: no token needed",
-        description:
-          "As `GET /api/shared/note`, which takes the secret in a header: here it is in the address, which a host may log",
-        security: [{}],
-        parameters: [linkTokenParam, tzParam],
         responses: {
           200: {
             description: "The note as it is now",
