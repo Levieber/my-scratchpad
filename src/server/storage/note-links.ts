@@ -87,7 +87,10 @@ export const makeNoteLinks = (
       }),
     );
 
-  /** The live note whose id `name` is, and those that could be named by it as a title. */
+  /**
+   * The live note whose id `name` is, and those that could be named by it as a title. An id in a tag
+   * (`into:`) has lost its capitals, so one that differs only in those is the note's too.
+   */
   const pagesNamed = (name: string) =>
     run(
       Effect.map(
@@ -96,7 +99,10 @@ export const makeNoteLinks = (
           title: string;
         }>`SELECT id, title FROM notes WHERE ${mine} AND deleted_at IS NULL`,
         (notes) => ({
-          byId: notes.find((n) => n.id === name) ?? null,
+          byId:
+            notes.find((n) => n.id === name) ??
+            notes.find((n) => n.id.toLowerCase() === name.toLowerCase()) ??
+            null,
           byTitle: notes.filter((n) => sameTitle(n.title, name)),
         }),
       ),

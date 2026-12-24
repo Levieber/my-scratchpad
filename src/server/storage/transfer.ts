@@ -18,6 +18,7 @@ import type {
   ImportTally,
 } from "@/shared/archive";
 import { ORIGIN_FILTERS, ORIGIN_PARTS, originOf } from "@/shared/author";
+import { inFences } from "@/shared/checklist";
 import { diffStats } from "@/shared/diff/lines";
 import { newId } from "@/shared/ids";
 import { rewriteLinks } from "@/shared/links";
@@ -97,11 +98,39 @@ const remappedId = (userId: string, original: string, attempt: number) =>
     .digest("base64url")
     .slice(0, 16);
 
-const rewriteRemappedIds = (body: string, renamed: ReadonlyMap<string, string>) => {
-  if (!renamed.size || !body.includes("[[")) return body;
-  let next = body;
-  for (const [oldId, nextId] of renamed) next = rewriteLinks(next, oldId, nextId);
-  return next;
+const ID = "[A-Za-z0-9_-]{8,64}(?![A-Za-z0-9_-])";
+/** A page named by its id in a search. */
+const IN_SEARCH = new RegExp(`(\\bin:"?)(${ID})`, "g");
+/** A page named by its id in a component's field, alone on its line. */
+const IN_FIELD = new RegExp(`^(\\s*(?:into|from)\\s*[=:]\\s*["']?)(${ID})(?=["']?\\s*$)`);
+
+/** What names notes by id, in every place one can be written, with the ids they are imported under. */
+const renaming = (renamed: ReadonlyMap<string, string>) => {
+  const swap = (_: string, before: string, id: string) => before + (renamed.get(id) ?? id);
+  const query = (text: string) => (renamed.size ? text.replace(IN_SEARCH, swap) : text);
+  // Tags are stored lowercase, so an id in one is compared that way.
+  const byTag = new Map([...renamed].map(([from, to]) => [`into:${from.toLowerCase()}`, to]));
+  return {
+    query,
+    body: (text: string) => {
+      if (!renamed.size) return text;
+      let next = text;
+      if (text.includes("[["))
+        for (const [oldId, nextId] of renamed) next = rewriteLinks(next, oldId, nextId);
+      const lines = next.split("\n");
+      const fenced = inFences(lines);
+      return lines
+        .map((line, i) => (fenced[i] ? query(line.replace(IN_FIELD, swap)) : line))
+        .join("\n");
+    },
+    tags: (tags: readonly string[]) =>
+      normTags(
+        normTags(tags).map((tag) => {
+          const id = byTag.get(tag);
+          return id === undefined ? tag : `into:${id}`;
+        }),
+      ),
+  };
 };
 
 export const makeTransfer = (sql: SqlClient.SqlClient, userId: string, parts: Parts) => {
@@ -236,7 +265,7 @@ export const makeTransfer = (sql: SqlClient.SqlClient, userId: string, parts: Pa
   const importNote = (
     note: ArchiveNote,
     id: string,
-    renamed: ReadonlyMap<string, string>,
+    named: ReturnType<typeof renaming>,
     importer: string,
     recordActivity: boolean,
   ) =>
@@ -244,13 +273,13 @@ export const makeTransfer = (sql: SqlClient.SqlClient, userId: string, parts: Pa
       if ((yield* sql`SELECT 1 FROM notes WHERE ${mine} AND id = ${id}`).length)
         return { id, created: false, revisionIds: [] as number[] };
       const now = yield* nowIso;
-      const body = rewriteRemappedIds(note.body ?? "", renamed);
+      const body = named.body(note.body ?? "");
       const row = {
         id,
         owner_id: userId,
         title: note.title?.trim() || deriveTitle(body),
         body,
-        tags: withStoredKind(normTags(note.tags), note.kind),
+        tags: withStoredKind(named.tags(note.tags ?? []), note.kind),
         author: note.author ?? importer,
         // A note that names its author says where from too, or that nobody recorded it; one that
         // names none is the importer's, written from where they import.
@@ -267,8 +296,8 @@ export const makeTransfer = (sql: SqlClient.SqlClient, userId: string, parts: Pa
       })}`;
       const history = (note.revisions ?? []).map((r) => ({
         ...r,
-        body: rewriteRemappedIds(r.body, renamed),
-        tags: withStoredKind(normTags(r.tags), r.kind),
+        body: named.body(r.body),
+        tags: withStoredKind(named.tags(r.tags), r.kind),
       }));
       // A history ends at the note as it is, or the next edit would leave no trace of that. A file
       // may hold none, or one that stops before a change made to the note by hand.
@@ -341,6 +370,7 @@ export const makeTransfer = (sql: SqlClient.SqlClient, userId: string, parts: Pa
           }
         }
         const idOf = (id: string) => renamed.get(id) ?? id;
+        const named = renaming(renamed);
         const recordWrites = !archive.hasActivity;
 
         for (let i = 0; i < archive.notes.length; i++) {
@@ -348,7 +378,7 @@ export const makeTransfer = (sql: SqlClient.SqlClient, userId: string, parts: Pa
           const { id, created, revisionIds } = yield* importNote(
             note,
             plannedIds[i]!,
-            renamed,
+            named,
             importer,
             recordWrites,
           );
@@ -384,7 +414,7 @@ export const makeTransfer = (sql: SqlClient.SqlClient, userId: string, parts: Pa
         }
         for (const view of archive.views) {
           const { outcome, id } = yield* parts.importView(
-            view,
+            { ...view, query: named.query(view.query) },
             recordWrites ? { author: importer } : {},
           );
           if (view.id !== undefined && id !== undefined && id !== view.id) renamed.set(view.id, id);
