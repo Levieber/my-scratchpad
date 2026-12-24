@@ -164,7 +164,7 @@ export const makeRevert = (
 
   /**
    * Fails when the person shares the note by a link of theirs, or added a note to what its link
-   * brought in: revoking it, as the trash does too, would revoke those for good.
+   * brought in, directly or through another it brought in: revoking it, as the trash does too, would revoke those for good.
    */
   const unlessSharedSince = (entry: ActivityEntry, until: number) =>
     Effect.gen(function* () {
@@ -172,8 +172,13 @@ export const makeRevert = (
       if (!(yield* isThere("shares", id))) return;
       yield* unlessChosenSince(entry, until, SHARING);
       const brought = yield* sql<Write>`
-        SELECT a.author, a.created_at FROM shares s JOIN activity a ON a.target = s.note_id
-        WHERE a.owner_id = ${userId} AND s.via = ${id} AND a.action = 'note.share' AND a.author = ${BY}
+        WITH RECURSIVE brought(note_id) AS (
+          SELECT note_id FROM shares WHERE via = ${id}
+          UNION SELECT s.note_id FROM shares s JOIN brought b ON s.via = b.note_id
+        )
+        SELECT a.author, a.created_at
+        FROM brought b JOIN shares s ON s.note_id = b.note_id JOIN activity a ON a.target = s.note_id
+        WHERE a.owner_id = ${userId} AND a.action = 'note.share' AND a.author = ${BY}
           AND a.created_at = s.created_at LIMIT 1`;
       if (brought[0]) yield* changedBy(brought[0]);
     });

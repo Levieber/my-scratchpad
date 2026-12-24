@@ -1,0 +1,213 @@
+// Share links stated as a law over the real store: who can read what through a link, after any
+// history of sharing, revoking, renewing and trips to the trash.
+import { expect } from "bun:test";
+
+import { law } from "@test/laws";
+import { ownerStore, testStore } from "@test/support";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as fc from "fast-check";
+
+import { Store, type UserStoreShape } from "@/server/storage/store";
+
+type Slot = 0 | 1 | 2 | 3;
+type Op =
+  | { do: "share"; on: Slot; with: Slot[] }
+  | { do: "unshare" | "renew" | "trash" | "restore"; on: Slot };
+
+type State =
+  | "shared"
+  | "brought-in"
+  | "revoked"
+  | "revoked-with-host"
+  | "renewed"
+  | "revoked-by-trash"
+  | "restored-unshared";
+
+const slot = fc.constantFrom<Slot>(0, 1, 2, 3);
+const op: fc.Arbitrary<Op> = fc.oneof(
+  {
+    weight: 4,
+    arbitrary: fc.record({
+      do: fc.constant("share" as const),
+      on: slot,
+      with: fc.uniqueArray(slot, { maxLength: 2 }),
+    }),
+  },
+  {
+    weight: 4,
+    arbitrary: fc.record({
+      do: fc.constantFrom(
+        "unshare" as const,
+        "renew" as const,
+        "trash" as const,
+        "restore" as const,
+      ),
+      on: slot,
+    }),
+  },
+);
+
+/** A note's link: the secret that opens it, and the note whose link brought it in. */
+type Link = { token: string; via: Slot | null };
+
+law<Op[], void, State>("shares: which links open which notes", {
+  statement:
+    "A link opens its own note, and only while that note is shared and out of the trash. Revoking a link, or putting its note in the trash, ends every link it brought in, theirs included; renewing one ends its old secret alone. A secret that ended never opens anything again, and every link revoked by hand is in the activity log.",
+  authority: "src/server/storage/shares.ts; docs/architecture.md, Security & access",
+  limits:
+    "What the public page shows of a note, and links made with the secret in the path, are test/server/shares.test.ts.",
+  inputs: fc.array(op, { minLength: 2, maxLength: 12 }),
+  runs: 10,
+  states: [
+    "shared",
+    "brought-in",
+    "revoked",
+    "revoked-with-host",
+    "renewed",
+    "revoked-by-trash",
+    "restored-unshared",
+  ],
+  constructed: [
+    {
+      name: "revoking a link ends the ones it brought in, and leaves another's",
+      enters: ["shared", "brought-in", "revoked", "revoked-with-host"],
+      input: [
+        { do: "share", on: 0, with: [1] },
+        { do: "share", on: 2, with: [] },
+        { do: "unshare", on: 0 },
+      ],
+    },
+    {
+      name: "revoking a link ends what was brought in by a note it brought in",
+      enters: ["brought-in", "revoked-with-host"],
+      input: [
+        { do: "share", on: 0, with: [1] },
+        { do: "share", on: 1, with: [2] },
+        { do: "unshare", on: 0 },
+      ],
+    },
+    {
+      name: "a renewed link opens with its new secret alone, and what it brought in stays",
+      enters: ["renewed", "brought-in"],
+      input: [
+        { do: "share", on: 0, with: [1] },
+        { do: "renew", on: 0 },
+      ],
+    },
+    {
+      name: "a note back from the trash is no longer shared",
+      enters: ["revoked-by-trash", "restored-unshared"],
+      input: [
+        { do: "share", on: 0, with: [1] },
+        { do: "trash", on: 0 },
+        { do: "restore", on: 0 },
+      ],
+    },
+  ],
+  check: async (ops, reach) => {
+    const fixture = await testStore();
+    try {
+      const store = <A, E>(f: (s: UserStoreShape) => Effect.Effect<A, E>) =>
+        fixture.run(Effect.flatMap(ownerStore, f));
+      const ids: string[] = [];
+      for (const title of ["a", "b", "c", "d"])
+        ids.push((await store((s) => s.create({ title }))).id);
+      const idOf = (on: Slot) => ids[on]!;
+      const slotOf = (id: string) => ids.indexOf(id) as Slot;
+
+      const links = new Map<Slot, Link>();
+      const trashed = new Set<Slot>();
+      const ended = new Set<string>();
+      /** Ends the note's link and, through each it brought in, theirs. Which ones it ended. */
+      const end = (on: Slot): Slot[] => {
+        const link = links.get(on);
+        if (!link) return [];
+        links.delete(on);
+        ended.add(link.token);
+        return [on, ...[...links].filter(([, l]) => l.via === on).flatMap(([held]) => end(held))];
+      };
+      const latest = async () => (await store((s) => s.activity({ limit: 1 })))[0]?.id ?? 0;
+
+      for (const step of ops) {
+        const id = idOf(step.on);
+        const before = await latest();
+        const outcome = await store((s): Effect.Effect<Option.Option<unknown>> => {
+          switch (step.do) {
+            case "share":
+              return Effect.option(s.share(id, step.with.map(idOf)));
+            case "unshare":
+              return Effect.option(s.unshare(id));
+            case "renew":
+              return Effect.option(s.renewShare(id));
+            case "trash":
+              return Effect.option(s.delete(id));
+            case "restore":
+              return Effect.option(s.restore(id));
+            default:
+              return step satisfies never;
+          }
+        });
+        const inTrash = trashed.has(step.on);
+        const allowed = {
+          share: !inTrash,
+          unshare: !inTrash,
+          renew: links.has(step.on),
+          trash: !inTrash,
+          restore: inTrash,
+        }[step.do];
+        expect([step.do, Option.isSome(outcome)]).toEqual([step.do, allowed]);
+        if (!allowed) continue;
+
+        const rows = new Map((await store((s) => s.shares)).map((r) => [slotOf(r.note_id), r]));
+        if (step.do === "share") {
+          for (const on of [step.on, ...step.with]) {
+            if (links.has(on) || trashed.has(on)) continue;
+            const via = on === step.on ? null : step.on;
+            links.set(on, { token: rows.get(on)?.token ?? "none", via });
+            reach(via === null ? "shared" : "brought-in");
+          }
+        } else if (step.do === "renew") {
+          const old = links.get(step.on)!;
+          ended.add(old.token);
+          links.set(step.on, { ...old, token: rows.get(step.on)?.token ?? "none" });
+          reach("renewed");
+        } else if (step.do === "restore") {
+          trashed.delete(step.on);
+          reach("restored-unshared");
+        } else {
+          const gone = end(step.on);
+          if (step.do === "trash") {
+            trashed.add(step.on);
+            if (gone.length > 0) reach("revoked-by-trash");
+          } else {
+            const logged = (await store((s) => s.activity({ limit: 100 })))
+              .filter((e) => e.id > before && e.action === "note.unshare")
+              .map((e) => slotOf(e.target));
+            expect(new Set(logged)).toEqual(new Set(gone));
+            expect(logged).toHaveLength(gone.length);
+            if (gone.length > 0) reach("revoked");
+            if (gone.length > 1) reach("revoked-with-host");
+          }
+        }
+
+        expect(
+          new Map(
+            [...rows].map(([on, r]): [Slot, Link] => [
+              on,
+              { token: r.token, via: r.via === null ? null : slotOf(r.via) },
+            ]),
+          ),
+        ).toEqual(links);
+        const open = (token: string) =>
+          fixture.run(Effect.flatMap(Store, (s) => Effect.option(s.sharedNote(token))));
+        for (const [on, { token }] of links)
+          expect(Option.map(await open(token), (r) => r.note.id)).toEqual(Option.some(idOf(on)));
+        for (const token of ended)
+          expect([token, Option.isNone(await open(token))]).toEqual([token, true]);
+      }
+    } finally {
+      await fixture.dispose();
+    }
+  },
+});

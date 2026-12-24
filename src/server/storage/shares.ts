@@ -142,11 +142,16 @@ export const makeShares = (sql: SqlClient.SqlClient, userId: string, activity: A
         Effect.gen(function* () {
           if (!(yield* exists(id))) yield* new NoteNotFound({ id });
           else {
-            // The note's own is logged last: undone newest first, it is there again before those
-            // it brings in (storage/revert.ts).
+            // Each is logged after those it brought in: undone newest first, a link is there again
+            // before the ones that need it (storage/revert.ts).
             const revoked = yield* sql<{ note_id: string; via: string | null }>`
-              SELECT note_id, via FROM shares WHERE note_id = ${id} OR via = ${id}
-              ORDER BY CASE WHEN note_id = ${id} THEN 1 ELSE 0 END, created_at, rowid`;
+              WITH RECURSIVE ended(note_id, depth) AS (
+                SELECT note_id, 0 FROM shares WHERE note_id = ${id}
+                UNION ALL
+                SELECT s.note_id, e.depth + 1 FROM shares s JOIN ended e ON s.via = e.note_id
+              )
+              SELECT s.note_id, s.via FROM ended e JOIN shares s ON s.note_id = e.note_id
+              ORDER BY e.depth DESC, s.created_at, s.rowid`;
             if (revoked.length) {
               yield* sql`DELETE FROM shares WHERE note_id = ${id}`;
               const now = yield* nowIso;

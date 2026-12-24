@@ -400,6 +400,39 @@ describe("reverting", () => {
     expect(await store((s) => s.shares)).toHaveLength(1);
   });
 
+  test("a link that a brought-in note brought in comes back too", async () => {
+    const [a, b, c] = [await create("a"), await create("b"), await create("c")];
+    await store((s) => s.share(a.id, [b.id]));
+    await store((s) => s.share(b.id, [c.id]));
+    await later();
+    await store((s) => s.unshare(a.id, AGENT));
+    expect(await store((s) => s.shares)).toEqual([]);
+
+    expect((await revert(...(await byAgent()))).needs_hand).toEqual([]);
+    const via = (await store((s) => s.shares)).map((r) => [r.note_id, r.via]);
+    expect(new Map(via as [string, string | null][])).toEqual(
+      new Map([
+        [a.id, null],
+        [b.id, a.id],
+        [c.id, b.id],
+      ]),
+    );
+  });
+
+  test("a share stays when a note it brought in brought in one of the person's", async () => {
+    const [a, b, c] = [await create("a"), await create("b"), await create("c")];
+    await store((s) => s.share(a.id, [b.id], AGENT));
+    await later();
+    await store((s) => s.share(b.id, [c.id]));
+
+    expect(reasons(await revert(await entryOf("note.share", a.id)))).toEqual([
+      ["note.share", "changedSince"],
+    ]);
+    expect((await store((s) => s.shares)).map((r) => r.note_id).toSorted()).toEqual(
+      [a.id, b.id, c.id].toSorted(),
+    );
+  });
+
   test("a pin is undone either way, and with every pin taken needs a hand", async () => {
     const [a, b] = [await create("a"), await create("b")];
     await store((s) => s.pin(a.id, AGENT));
