@@ -6,8 +6,8 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 import { COMPONENT_DOCS, type ComponentPreview } from "@/modules/blocks/domain/components";
 import { DIALECT, DIALECT_VERSION } from "@/modules/blocks/domain/markdown";
+import { docsPages } from "@/modules/docs/server/manual/pages";
 import { DEFAULT_GROUP_BY, LAYOUT_KEYS } from "@/modules/views/domain/layouts";
-import { docsPages } from "@/server/manual/pages";
 import type { Note } from "@/shared/domain/domain";
 
 let server: TestServer | undefined;

@@ -7,8 +7,8 @@ import { ownerSessionCookies, ownerStore, testServer, type TestServer } from "@t
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import type { UserStoreShape } from "@/app/storage/store";
 import type { ActivityEntry } from "@/modules/activity/domain/activity";
-import type { UserStoreShape } from "@/server/storage/store";
 import type { Note, Revision } from "@/shared/domain/domain";
 
 const TOKEN = "origin-token-for-tests";

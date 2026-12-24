@@ -2,7 +2,7 @@
 
 The data has to survive a bad deploy, a wrong delete and a lost volume. On Railway the volume is the whole database and its own backups need the Pro plan, so the server backs itself up to a bucket: Railway's storage bucket `storage` (`.infra/alchemy.run.ts`), under `backups/`. The rest of that bucket is not the backups' (`images/` is kept for the notes' images).
 
-Code: `src/server/backups.ts`. Tests: `test/server/backups.test.ts`.
+Code: `src/modules/data/server/backups.ts`. Tests: `test/server/backups.test.ts`.
 
 ## What a backup is
 
@@ -104,7 +104,7 @@ Never import other users' archives into the admin account: every archive must be
 4. **Import each archive into its own account.**
    - Import the initial admin's archive while signed in as that admin (`pad import` or **Account & access › Data & backups**).
    - Hand each other user only their own archive to import while signed in as themselves (or import via an authorized credential belonging strictly to that account).
-   - On a fresh database, if two accounts happen to share a note id, the importer deterministically remaps the later account's colliding id and rewrites its internal `[[id]]` links (`src/server/storage/transfer.ts`), so counts survive without overwriting either user's note.
+   - On a fresh database, if two accounts happen to share a note id, the importer deterministically remaps the later account's colliding id and rewrites its internal `[[id]]` links (`src/modules/data/storage/transfer.ts`), so counts survive without overwriting either user's note.
 
 5. **Verify per account and clean up.**
    - For each account, compare the backup's `notes`, `deleted` (`deleted_at != null`), `views`, `pins`, and `activity` counts against that account's post-restore `pad export --deleted -` (using the `jq` check above), and delete `/tmp/pad-restore` once verified.

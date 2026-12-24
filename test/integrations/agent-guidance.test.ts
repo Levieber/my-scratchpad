@@ -12,7 +12,7 @@ import { AGENT_NAMES } from "@/cli/agents/names";
 import { Notes } from "@/mcp/tools";
 import { GRANTABLE_SCOPES } from "@/modules/access/domain/oauth";
 import { DOCS_LANGS } from "@/modules/docs/domain/docs";
-import { docsPage, docsPages } from "@/server/manual/pages";
+import { docsPage, docsPages } from "@/modules/docs/server/manual/pages";
 
 const read = (file: string) => readFileSync(join(ROOT, "integrations/agents", file), "utf8");
 const skill = read("skill/SKILL.md");

@@ -8,10 +8,10 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as fc from "fast-check";
 
+import { Store } from "@/app/storage/store";
 import { ACCESS_TTL_S, REFRESH_TTL_S } from "@/modules/access/domain/oauth";
 import type { Scope } from "@/modules/access/domain/scopes";
-import { Store } from "@/server/storage/store";
-import { DEFAULT_OWNER_ID, MEMBER_ROLE_ID } from "@/server/storage/users";
+import { DEFAULT_OWNER_ID, MEMBER_ROLE_ID } from "@/modules/access/storage/users";
 
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
@@ -104,7 +104,7 @@ type Grant = {
 law<Op[], void, State>("oauth: refresh rotation and replay", {
   statement:
     "A grant's latest access token is the only one that works, and only until it expires or the grant ends; each refresh token is traded once, and using it again ends that grant and no other; an app or a user ends only grants of their own.",
-  authority: "src/server/storage/oauth.ts; OAuth 2.1, 4.3.1 (refresh token rotation)",
+  authority: "src/modules/access/storage/oauth.ts; OAuth 2.1, 4.3.1 (refresh token rotation)",
   limits:
     "Drives the store with hashes, one request at a time: PKCE, client secrets and scopes narrowed by a role are the API's (test/server/oauth.test.ts).",
   // Two grants to begin with, or most histories would refresh and revoke nothing.

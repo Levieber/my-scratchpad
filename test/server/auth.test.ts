@@ -5,10 +5,10 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { testServer, testStore, type TestServer } from "@test/support";
 import * as Effect from "effect/Effect";
 
+import { Store } from "@/app/storage/store";
 import { INVITE_DAYS, type CreatedInvite } from "@/modules/access/domain/users";
-import { clientKey, normalizeClientIp } from "@/server/auth";
-import { Store } from "@/server/storage/store";
-import { ADMIN_ROLE_ID, MEMBER_ROLE_ID } from "@/server/storage/users";
+import { clientKey, normalizeClientIp } from "@/modules/access/server/auth";
+import { ADMIN_ROLE_ID, MEMBER_ROLE_ID } from "@/modules/access/storage/users";
 import { LINK_HEADER } from "@/shared/domain/pages";
 
 const TOKEN = "server-secret-for-auth-tests";
@@ -398,7 +398,7 @@ describe("invites, rank checks, and role-scoped sessions", () => {
 
     const expiredAt = new Date(Date.now() - (INVITE_DAYS + 1) * 86_400_000).toISOString();
     const raw = "expired-raw-token";
-    const { hashOpaqueToken } = await import("@/server/auth");
+    const { hashOpaqueToken } = await import("@/modules/access/server/auth");
     await server.run(
       Effect.flatMap(Store, (s) =>
         s.createInvite({
@@ -423,7 +423,7 @@ describe("invites, rank checks, and role-scoped sessions", () => {
 
   test("non-admin role with invites:manage:all still cannot create or revoke higher-ranked invites", async () => {
     const ownerCookie = await loginOwner();
-    const { hashPassword } = await import("@/server/auth");
+    const { hashPassword } = await import("@/modules/access/server/auth");
     const { SqlClient } = await import("effect/sql/SqlClient");
     const modHash = await hashPassword("mod-long-password");
     const modRole = await server.run(

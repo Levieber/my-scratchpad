@@ -1,6 +1,6 @@
 # Formulas
 
-What a formula can say, and every function, is the user's documentation: `src/server/manual/en/formulas.md`, served as `GET /api/docs/formulas`. This page has what a contributor needs besides.
+What a formula can say, and every function, is the user's documentation: `src/modules/docs/server/manual/en/formulas.md`, served as `GET /api/docs/formulas`. This page has what a contributor needs besides.
 
 The language is written once (`src/modules/formulas/domain/formula.ts`) and the server evaluates it: the PWA, `pad` and MCP show what `GET /api/totals` answers. It reaches neither the network nor the DOM and has no clock of its own (`today()` is the day the caller hands in), so it is safe on a shared page. It is versioned additively like the markdown dialect (`FORMULAS_VERSION`): a new function or operator gets the next version, and what exists never changes meaning.
 

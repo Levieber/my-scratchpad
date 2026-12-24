@@ -7,8 +7,8 @@ import { inflateSync } from "node:zlib";
 import { ROOT, type TestServer, testServer } from "@test/support";
 import * as Effect from "effect/Effect";
 
-import { contentSecurityPolicy, pageRoutes } from "@/server/pages";
-import { buildPwaTo, PREBUILT } from "@/server/pwa-build";
+import { contentSecurityPolicy, pageRoutes } from "@/app/server/pages";
+import { buildPwaTo, PREBUILT } from "@/app/server/pwa-build";
 import { LINK_PAGES, notePath, PAGES } from "@/shared/domain/pages";
 
 let server: TestServer;

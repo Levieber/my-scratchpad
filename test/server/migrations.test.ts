@@ -5,8 +5,8 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import { MIGRATIONS, migrate, migrateWith } from "@/server/storage/migrations";
-import { sqlite } from "@/server/storage/sqlite";
+import { MIGRATIONS, migrate, migrateWith } from "@/app/storage/migrations";
+import { sqlite } from "@/app/storage/sqlite";
 
 const ids = MIGRATIONS.map((m) => m.id);
 

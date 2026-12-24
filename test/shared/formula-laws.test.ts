@@ -50,7 +50,7 @@ const figures = (result: ReturnType<typeof evaluateFormula>) =>
 law("sum(x) adds money exactly, per currency, whatever the order", {
   statement:
     "The sum of money is the exact integer sum of each currency's minor units, one figure per currency, the same in any order of the notes.",
-  authority: "src/server/manual/en/formulas.md",
+  authority: "src/modules/docs/server/manual/en/formulas.md",
   limits: "Four currencies of different exponents, up to 12 notes of up to ±2 billion minor units.",
   inputs: fc.array(amount, { maxLength: 12 }),
   runs: 500,
@@ -66,7 +66,7 @@ law("sum(x) adds money exactly, per currency, whatever the order", {
 
 law("adding two different currencies is always an error", {
   statement: "`+` and `-` on money of two currencies fail with a FormulaError, never converting.",
-  authority: "src/server/manual/en/formulas.md",
+  authority: "src/modules/docs/server/manual/en/formulas.md",
   limits: "Literal amounts of the four generated currencies.",
   inputs: fc.record({ a: amount, b: amount }).filter(({ a, b }) => a.currency !== b.currency),
   check: ({ a, b }) => {
@@ -80,7 +80,7 @@ law("adding two different currencies is always an error", {
 law("grouping partitions the notes it groups", {
   statement:
     "Grouping by month puts every note in exactly one group (notes without a date in the group of none), months newest first and none last.",
-  authority: "src/server/manual/en/formulas.md",
+  authority: "src/modules/docs/server/manual/en/formulas.md",
   limits: "Days of 2025 and 2026; prefix grouping is an example test (a note may be in several).",
   inputs: fc.array(
     fc.option(

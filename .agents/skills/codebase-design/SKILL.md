@@ -9,7 +9,7 @@ Aim for **deep modules**: much behaviour behind a small interface, tested throug
 
 - **Interface:** everything a caller must know: the types, and also the order of calls, the errors, what is written in the same transaction, and what is slow.
 - **Shallow:** the interface is nearly as hard to learn as what it hides.
-- **Seam:** a place where behaviour can be swapped without editing there, such as `Bucket` in `src/server/backups.ts`, which is S3 in production and memory in tests.
+- **Seam:** a place where behaviour can be swapped without editing there, such as `Bucket` in `src/modules/data/server/backups.ts`, which is S3 in production and memory in tests.
 
 ## Look for friction
 

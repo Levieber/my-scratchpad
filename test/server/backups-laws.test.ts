@@ -7,7 +7,7 @@ import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";
 import * as fc from "fast-check";
 
-import { backupName, deleteUserBackups, PREFIX, prune } from "@/server/backups";
+import { backupName, deleteUserBackups, PREFIX, prune } from "@/modules/data/server/backups";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -49,7 +49,7 @@ const keptAs = (b: Taken, all: readonly Taken[]): Exclude<State, "pruned"> | und
 law<Taken[], void, State>("backups: pruning several users' backups in one bucket", {
   statement:
     "Pruning keeps, for each user on their own, every backup of 7 days, the newest of each day for 60 days and of each month for 13 months, and always the newest; it never touches anything else in the bucket, and doing it again removes nothing. Deleting one user's backups leaves everyone else's.",
-  authority: "KEEP_RULE in src/server/backups.ts; docs/backups.md",
+  authority: "KEEP_RULE in src/modules/data/server/backups.ts; docs/backups.md",
   limits: "A bucket in memory that never fails; taking the backups is test/server/backups.test.ts.",
   // Each time with the backups six hours around it: far apart, hardly any would share a day.
   inputs: fc

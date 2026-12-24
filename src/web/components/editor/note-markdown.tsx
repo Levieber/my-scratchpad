@@ -1,7 +1,7 @@
 // The one place a note body is rendered: the renderer (TanStack Markdown, pinned) stays behind this
 // component, in a chunk of its own loaded with the Read view, so it can be swapped. Raw HTML in a
 // body is shown as text and `javascript:` links are dropped by the renderer; the PWA's CSP
-// (server/pages.ts) is the second line.
+// (app/server/pages.ts) is the second line.
 import { Markdown } from "@tanstack/markdown/react";
 import { Fragment, type ReactNode, useMemo } from "react";
 

@@ -6,7 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { ROOT } from "@test/support";
 import { Glob } from "bun";
 
-import { openapi } from "@/server/docs/openapi";
+import { openapi } from "@/modules/docs/server/api/openapi";
 import { GROUP_BY_SHAPES } from "@/shared/domain/domain";
 
 const DOC_GLOBS = ["AGENTS.md", "README.md", "docs/*.md", ".agents/skills/**/*.md"];
@@ -81,17 +81,19 @@ describe("documentation links", () => {
 });
 
 describe("OpenAPI matches live server /api routes", () => {
-  const routeFiles = [...new Glob("*.ts").scanSync({ cwd: join(ROOT, "src/server") })];
+  const routeFiles = ["src/modules/*/server/*.ts", "src/app/server/*.ts"].flatMap((glob) => [
+    ...new Glob(glob).scanSync({ cwd: ROOT }),
+  ]);
 
   /** Normalizes `:param` route syntax to OpenAPI `{param}`. */
   const toOpenApiPath = (path: string) => path.replace(/:(\w+)/g, "{$1}");
 
-  /** Reads every `resource("/api/...", <needs>, { METHOD: ... })` declaration in `src/server/`. */
+  /** Reads every `resource("/api/...", <needs>, { METHOD: ... })` declaration in a `server/` folder. */
   function liveRoutes(): Map<string, Set<string>> {
     const found = new Map<string, Set<string>>();
     const resourceCall = /resource\(\s*(?:\/\*[\s\S]*?\*\/\s*)?"(\/api\/[^"]+)"/g;
     for (const file of routeFiles) {
-      const source = readFileSync(join(ROOT, "src/server", file), "utf8");
+      const source = readFileSync(join(ROOT, file), "utf8");
       const matches = [...source.matchAll(resourceCall)];
       for (const [i, match] of matches.entries()) {
         const path = toOpenApiPath(match[1]!);

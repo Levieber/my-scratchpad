@@ -3,10 +3,10 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { ownerStore, type TestServer, testServer, testStore } from "@test/support";
 import * as Effect from "effect/Effect";
 
+import type { UserStoreShape } from "@/app/storage/store";
 import type { ActivityEntry } from "@/modules/activity/domain/activity";
 import { TRASH_DAYS } from "@/modules/notes/domain/trash";
-import { REVISION_WINDOW_MS } from "@/server/storage/revisions";
-import type { UserStoreShape } from "@/server/storage/store";
+import { REVISION_WINDOW_MS } from "@/modules/notes/storage/revisions";
 import type { Note, Revision, ShareResult, View } from "@/shared/domain/domain";
 
 const servers: TestServer[] = [];

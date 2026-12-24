@@ -5,8 +5,8 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import { REVISION_WINDOW_MS } from "@/server/storage/revisions";
-import type { UserStoreShape } from "@/server/storage/store";
+import type { UserStoreShape } from "@/app/storage/store";
+import { REVISION_WINDOW_MS } from "@/modules/notes/storage/revisions";
 
 let fixture: Awaited<ReturnType<typeof testStore>> | undefined;
 

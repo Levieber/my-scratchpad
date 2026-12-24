@@ -14,14 +14,14 @@ import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Redacted from "effect/Redacted";
 import * as TestClock from "effect/testing/TestClock";
 
+import { serverLayer } from "@/app/server/serve";
+import { Store } from "@/app/storage/store";
 import { mcpRoutes } from "@/mcp/http";
 import type { Origin } from "@/modules/access/domain/author";
 import { ADMIN_SCOPES } from "@/modules/access/domain/scopes";
-import { hashOpaqueToken, hashPassword } from "@/server/auth";
-import type { Bucket } from "@/server/backups";
-import { serverLayer } from "@/server/serve";
-import { Store } from "@/server/storage/store";
-import { DEFAULT_OWNER_ID } from "@/server/storage/users";
+import { hashOpaqueToken, hashPassword } from "@/modules/access/server/auth";
+import { DEFAULT_OWNER_ID } from "@/modules/access/storage/users";
+import type { Bucket } from "@/modules/data/server/backups";
 
 export const TEST_OWNER = { username: "owner", password: "correct-horse-battery" } as const;
 

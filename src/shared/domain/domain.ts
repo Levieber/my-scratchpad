@@ -273,7 +273,7 @@ export type Template = typeof Template.Type;
 
 /**
  * A recurring note, as `GET /api/recurring` lists it: a template whose `every:` cycle and `next:`
- * day make a note when due (server/storage/recurring.ts).
+ * day make a note when due (notes/storage/recurring.ts).
  */
 export type RecurringRule = {
   id: string;

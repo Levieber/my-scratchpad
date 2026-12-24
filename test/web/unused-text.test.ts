@@ -46,9 +46,7 @@ describe("the PWA's unused texts", () => {
   });
 
   test("the dictionary has none", () => {
-    const files = [
-      ...new Glob("src/{web,server,modules,shared,cli,mcp}/**/*.{ts,tsx}").scanSync("."),
-    ];
+    const files = [...new Glob("src/{web,app,modules,shared,cli,mcp}/**/*.{ts,tsx}").scanSync(".")];
     // The files that take the dictionary, or a part of it, as a parameter.
     const params: Record<string, Record<string, string[]>> = {
       "src/modules/activity/domain/activity.ts": { t: ["activity"], words: ["activity"] },

@@ -9,13 +9,13 @@ Applies on top of [ship-change](../ship-change/SKILL.md) **before** coding and o
 
 ## Scope
 
-- SQLite migrations (`src/server/storage/migrations.ts`) or new stored-data shapes.
+- SQLite migrations (`src/app/storage/migrations.ts`) or new stored-data shapes.
 - Deletes, purges, imports, or merges of user data.
 - Account isolation/lifecycle: `owner_id`, roles, invites, user removal, `backup_deletions`, per-user ETags/caches/backups.
 - Export/import archive (`src/modules/data/domain/archive.ts`, [docs/export-format.md](../../../docs/export-format.md)) — also the backup format.
-- Access: token check, share links, OAuth (`src/server/oauth.ts`, `src/server/storage/oauth.ts`), remote MCP (`src/mcp/resource.ts`).
+- Access: token check, share links, OAuth (`src/modules/access/server/oauth.ts`, `src/modules/access/storage/oauth.ts`), remote MCP (`src/mcp/resource.ts`).
 - **Behavior changes reading existing data** (`#space`, `#record`, `status:`, list hiding, search/sort — no schema change).
-- Deploy/runtime: `Dockerfile`, `.infra/`, `scripts/start.sh`, `src/config/`, `src/services.ts`, `src/server/backups.ts`, background jobs writing notes.
+- Deploy/runtime: `Dockerfile`, `.infra/`, `scripts/start.sh`, `src/config/`, `src/services.ts`, `src/modules/data/server/backups.ts`, background jobs writing notes.
 
 ## Hard rules
 

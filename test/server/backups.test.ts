@@ -6,6 +6,8 @@ import * as Fiber from "effect/Fiber";
 import * as Logger from "effect/Logger";
 import * as TestClock from "effect/testing/TestClock";
 
+import { Store } from "@/app/storage/store";
+import { DEFAULT_OWNER_ID, MEMBER_ROLE_ID } from "@/modules/access/storage/users";
 import type { ExportArchive } from "@/modules/data/domain/archive";
 import {
   type Backup,
@@ -16,9 +18,7 @@ import {
   PREFIX,
   prunable,
   takeBackup,
-} from "@/server/backups";
-import { Store } from "@/server/storage/store";
-import { DEFAULT_OWNER_ID, MEMBER_ROLE_ID } from "@/server/storage/users";
+} from "@/modules/data/server/backups";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;

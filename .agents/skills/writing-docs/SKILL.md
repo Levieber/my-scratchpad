@@ -11,17 +11,17 @@ The reader is a person or an agent who has the code open and doesn't know why it
 
 First match wins, and it goes there only. Everywhere else links to it.
 
-| The fact                                                       | Its home                                                                   |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Can be checked by a machine                                    | A test, a type or a lint rule; its message says what to do                 |
-| Explains one line, function or file                            | A comment there                                                            |
-| Is a rule for every change                                     | One line in `AGENTS.md`, which every session loads                         |
-| Tells a user how to do something                               | A page in `src/server/manual/`, in both languages (`docs/architecture.md`) |
-| Is a step someone carries out                                  | A skill in `.agents/skills/`                                               |
-| Is a contract, a format, or a decision across files            | `docs/`                                                                    |
-| Is a deliberate difference between clients                     | A row in `docs/clients.md`                                                 |
-| Is a measurement, an option not taken, the story of the change | The PR, its artifact, or the issue                                         |
-| Is a person's own preference or a secret's location            | Not this repository                                                        |
+| The fact                                                       | Its home                                                                                |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Can be checked by a machine                                    | A test, a type or a lint rule; its message says what to do                              |
+| Explains one line, function or file                            | A comment there                                                                         |
+| Is a rule for every change                                     | One line in `AGENTS.md`, which every session loads                                      |
+| Tells a user how to do something                               | A page in `src/modules/docs/server/manual/`, in both languages (`docs/architecture.md`) |
+| Is a step someone carries out                                  | A skill in `.agents/skills/`                                                            |
+| Is a contract, a format, or a decision across files            | `docs/`                                                                                 |
+| Is a deliberate difference between clients                     | A row in `docs/clients.md`                                                              |
+| Is a measurement, an option not taken, the story of the change | The PR, its artifact, or the issue                                                      |
+| Is a person's own preference or a secret's location            | Not this repository                                                                     |
 
 ## Comments
 

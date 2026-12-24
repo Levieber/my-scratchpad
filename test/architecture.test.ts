@@ -34,6 +34,15 @@ const only = (...files: string[]) => {
   return new RegExp(`^@\\/(${paths.join("|")})$`);
 };
 
+/** A folder kind (`server`, `storage`) wherever it is: in a module, in app/ or in shared/. */
+const kind = (...names: string[]) =>
+  new RegExp(`^@\\/(modules\\/[^/]+|app|shared)\\/(${names.join("|")})(\\/|$)`);
+// One glob each: Bun's doesn't take a `/` inside braces, and finds nothing.
+const filesOfKind = (name: string) => [
+  `src/modules/*/${name}/**/*.ts`,
+  `src/{app,shared}/${name}/**/*.ts`,
+];
+
 const CLIENTS = [
   "src/web/**/*.{ts,tsx}",
   "src/cli.ts",
@@ -68,7 +77,7 @@ const RULES: Rule[] = [
     files: CLIENTS,
     mayNotImport: [
       {
-        specifier: under("server"),
+        specifier: kind("server", "storage"),
         because:
           "clients go through the HTTP API: they never import the server, its routes or its database (API-first)",
         // `pad serve` starts the server process; it never calls it in-process as a client.
@@ -116,10 +125,10 @@ const RULES: Rule[] = [
     ],
   },
   {
-    files: ["src/server/storage/**/*.ts"],
+    files: filesOfKind("storage"),
     mayNotImport: [
       {
-        specifier: under("server", { except: ["storage"] }),
+        specifier: kind("server"),
         because: "storage knows nothing about HTTP: routes depend on it, not the other way round",
       },
       {
@@ -133,7 +142,7 @@ const RULES: Rule[] = [
     ],
   },
   {
-    files: ["src/server/**/*.ts", "src/server.ts"],
+    files: [...filesOfKind("server"), "src/server.ts"],
     mayNotImport: [
       {
         specifier: new RegExp(
@@ -147,19 +156,20 @@ const RULES: Rule[] = [
     files: ["src/shared/**/*.ts"],
     mayNotImport: [
       {
-        specifier: under("modules"),
+        specifier: new RegExp(`${under("modules").source}|${under("app").source}`),
         because:
-          "modules build on shared/, not the other way round: what one module alone uses lives in that module",
+          "modules and app/ build on shared/, not the other way round: what one module alone uses lives in that module",
         except: NAMES_MODULES,
       },
     ],
   },
   {
-    files: ["src/shared/**/*.ts", "src/modules/*/domain/**/*.ts"],
+    files: ["src/shared/{domain,diff,i18n}/**/*.ts", "src/modules/*/domain/**/*.ts"],
     mayNotImport: [
+      { specifier: kind("server", "storage"), because: SHARED_BECAUSE },
       {
         specifier: new RegExp(
-          ["server", "client", "cli", "mcp", "config", "web"]
+          ["app", "client", "cli", "mcp", "config", "web"]
             .map((name) => under(name).source)
             .join("|"),
         ),
@@ -314,17 +324,23 @@ describe("architecture", () => {
   }
 
   test("a boundary covers its whole folder, and only that folder", () => {
-    const server = under("server");
-    for (const specifier of ["@/server", "@/server/serve", "@/server/storage/store"])
-      expect([specifier, server.test(specifier)]).toEqual([specifier, true]);
-    for (const specifier of ["@/serverless", "@/web/server", "@/shared/server", "./server"])
-      expect([specifier, server.test(specifier)]).toEqual([specifier, false]);
+    const client = under("client");
+    for (const specifier of ["@/client", "@/client/oauth"])
+      expect([specifier, client.test(specifier)]).toEqual([specifier, true]);
+    for (const specifier of ["@/clients", "@/web/client", "@/shared/client", "./client"])
+      expect([specifier, client.test(specifier)]).toEqual([specifier, false]);
 
-    const outsideStorage = under("server", { except: ["storage"] });
-    for (const specifier of ["@/server/serve", "@/server/routes", "@/server/docs/openapi"])
-      expect([specifier, outsideStorage.test(specifier)]).toEqual([specifier, true]);
-    for (const specifier of ["@/server/storage/store", "@/server/storage", "@/serverless"])
-      expect([specifier, outsideStorage.test(specifier)]).toEqual([specifier, false]);
+    const exceptOAuth = under("client", { except: ["oauth"] });
+    for (const specifier of ["@/client/client", "@/client/forms"])
+      expect([specifier, exceptOAuth.test(specifier)]).toEqual([specifier, true]);
+    for (const specifier of ["@/client/oauth", "@/clients"])
+      expect([specifier, exceptOAuth.test(specifier)]).toEqual([specifier, false]);
+
+    const server = kind("server");
+    for (const place of ["modules/notes", "app", "shared"])
+      expect([place, server.test(`@/${place}/server/x`)]).toEqual([place, true]);
+    for (const specifier of ["@/modules/notes/domain/server", "@/app/storage/store", "./server"])
+      expect([specifier, server.test(specifier)]).toEqual([specifier, false]);
   });
 
   test("a shared file allowed to name modules does", () => {
@@ -337,13 +353,14 @@ describe("architecture", () => {
     expect(needless).toEqual([]);
   });
 
-  test("shared/ and modules/ hold folders, so a file is placed by what it is about", () => {
-    const loose = filesFor(["src/shared/*", "src/modules/*", "src/modules/*/*"], true);
+  test("shared/, app/ and modules/ hold folders, so a file is placed by what it is about", () => {
+    const loose = filesFor(["src/{shared,modules,app}/*", "src/modules/*/*"], true);
     expect(loose).toEqual([]);
   });
 
-  test("every rule matches at least one file (a typo would silently disable it)", () => {
-    for (const rule of RULES) expect(filesFor(rule.files).length).toBeGreaterThan(0);
+  test("every glob of a rule matches at least one file (a typo would silently disable it)", () => {
+    for (const glob of RULES.flatMap((rule) => rule.files))
+      expect([glob, filesFor([glob]).length > 0]).toEqual([glob, true]);
   });
 
   test("the import parser sees what the rules rely on", () => {
@@ -375,7 +392,7 @@ test("code that reads an API error reads the request's id", () => {
   // `error_description` is how OAuth's own endpoints say it.
   const readers = filesFor(["src/**/*.{ts,tsx}", "integrations/apps/**/*.{ts,tsx}"]).filter(
     (file) =>
-      !/^src\/(server|shared)\//.test(file) &&
+      !/^src\/(shared|app|modules\/[^/]+)\/(server|storage|domain)\//.test(file) &&
       /\breadError\(|\["error_description"\]/.test(readFileSync(join(ROOT, file), "utf8")),
   );
   expect(readers.length).toBeGreaterThanOrEqual(4);

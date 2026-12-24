@@ -6,6 +6,7 @@ import { TEST_OWNER, type TestServer, testServer } from "@test/support";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { Store } from "@/app/storage/store";
 import { componentProblems } from "@/modules/blocks/domain/component-problems";
 import { componentsInBody, viewsIn } from "@/modules/blocks/domain/components";
 import { DOCS_LANGS } from "@/modules/docs/domain/docs";
@@ -15,10 +16,9 @@ import {
   STARTER_NAMES,
   type StarterResult,
 } from "@/modules/docs/domain/onboarding";
+import { starterNotes } from "@/modules/docs/server/starter/notes";
 import { sameTitle, targetsIn } from "@/modules/notes/domain/links";
 import { parseQuery } from "@/modules/search/domain/query";
-import { starterNotes } from "@/server/starter/notes";
-import { Store } from "@/server/storage/store";
 import type { Note } from "@/shared/domain/domain";
 import { docsNameOf } from "@/shared/domain/pages";
 

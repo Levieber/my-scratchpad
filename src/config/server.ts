@@ -8,13 +8,13 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
 import { DEFAULT_MAX_IMPORT_BYTES } from "@/modules/data/domain/archive";
+import type { BucketConfig } from "@/modules/data/server/backups";
 import { isTimeZone } from "@/modules/properties/domain/properties";
-import type { BucketConfig } from "@/server/backups";
 
 import { bindHost, optional, port, publicOrigin, xdg } from "./env";
 import { oauthRedirects } from "./oauth";
 
-// The bucket backups go to (server/backups.ts): none without PAD_BACKUP_BUCKET, and with it the
+// The bucket backups go to (data/server/backups.ts): none without PAD_BACKUP_BUCKET, and with it the
 // rest is required, so a half-set one stops startup instead of failing every six hours.
 const backupBucket = Config.flatMap(optional("PAD_BACKUP_BUCKET"), (bucket) =>
   Option.isNone(bucket)

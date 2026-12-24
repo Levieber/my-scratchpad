@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 
 import * as Effect from "effect/Effect";
 
-import { historyLoader } from "@/server/history-lookups";
-import type { UserStoreShape } from "@/server/storage/store";
+import type { UserStoreShape } from "@/app/storage/store";
+import { historyLoader } from "@/modules/views/server/history-lookups";
 
 /** A store that only says what it was asked. */
 const recording = () => {

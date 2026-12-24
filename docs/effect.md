@@ -6,7 +6,7 @@ Everything outside the PWA is written with [Effect](https://effect.website) 4 (`
 
 Effect gives one mechanism, checked by the compiler, for what would otherwise be written by hand each time:
 
-- **Failures in the type** (`Effect<A, E, R>`): a handler that forgets a store outcome doesn't compile, since `guard` (`server/resource.ts`) lists every failure it maps to a response.
+- **Failures in the type** (`Effect<A, E, R>`): a handler that forgets a store outcome doesn't compile, since `guard` (`app/server/resource.ts`) lists every failure it maps to a response.
 - **Dependencies as services provided by layers**: tests provide an in-memory store, a `TestClock` or a `ConfigProvider` instead of mutating `process.env`.
 - **Schema at every boundary**: one schema validates the API body, the import file and the MCP tool's input, and the TypeScript type derives from it.
 - **Structured concurrency**: timeouts, and a shutdown that closes the database on SIGINT/SIGTERM.
@@ -22,7 +22,7 @@ Effect gives one mechanism, checked by the compiler, for what would otherwise be
 
 **Our migrator, not `effect/sql`'s.** `Migrator` keeps numeric ids in its own table; this database records string ids (`0001.notes`) in `schema_migrations`.
 
-**SQL failures are defects.** A `SqlError` means the database is broken and no caller can do better than `internal`. The store turns them into defects (`run` in `server/storage/sql.ts`), so its signatures list only domain outcomes; the server logs a defect and answers `500 internal`.
+**SQL failures are defects.** A `SqlError` means the database is broken and no caller can do better than `internal`. The store turns them into defects (`run` in `shared/storage/sql.ts`), so its signatures list only domain outcomes; the server logs a defect and answers `500 internal`.
 
 **Check-then-write in a transaction.** Requests run as concurrent fibers, so If-Match, append and create-with-id check and write in one `sql.withTransaction`, which holds the single connection. `test/server/api.test.ts` races parallel appends and If-Match writes to hold it.
 
