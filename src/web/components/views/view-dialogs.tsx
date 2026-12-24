@@ -137,7 +137,7 @@ export function ChangeSearchDialog() {
   );
 }
 
-/** Asks before a view goes to Recently deleted, saying what it held: its search and layout. */
+/** Asks before a view goes to the trash, saying what it held: its search and layout. */
 export function DeleteViewDialog() {
   const { view, shown } = useShown(deletingView);
   const { remove } = useViewMutations();

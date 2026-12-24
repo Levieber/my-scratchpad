@@ -377,7 +377,7 @@ const Activity = tool(
 
 const Delete = change(
   "scratchpad_delete",
-  `Delete a scratchpad note: it goes to Recently deleted, with its history, for ${TRASH_DAYS} days, where scratchpad_restore brings it back. Check scratchpad_links first, since deleting a note leaves any links to it missing. Only do this when the user asks.`,
+  `Delete a scratchpad note: it goes to the trash, with its history, for ${TRASH_DAYS} days, where scratchpad_restore brings it back. Check scratchpad_links first, since deleting a note leaves any links to it missing. Only do this when the user asks.`,
   { id, if_match: ifMatch },
 )
   .annotate(Tool.Title, "Delete note")
@@ -385,15 +385,15 @@ const Delete = change(
 
 const Restore = change(
   "scratchpad_restore",
-  "Bring a deleted note back from Recently deleted (scratchpad_trash lists it), as it was: history, pin and page.",
+  "Bring a deleted note back from the trash (scratchpad_trash lists it), as it was: history, pin and page.",
   { id },
 ).annotate(Tool.Title, "Restore note");
 
 const Trash = bare(
   "scratchpad_trash",
-  `Recently deleted: the notes (by id) and views (by name) deleted in the last ${TRASH_DAYS} days, each with when it goes for good.`,
+  `Trash: the notes (by id) and views (by name) deleted in the last ${TRASH_DAYS} days, each with when it goes for good.`,
 )
-  .annotate(Tool.Title, "Recently deleted")
+  .annotate(Tool.Title, "Trash")
   .annotate(Tool.Readonly, true);
 
 const Tags = bare(
@@ -481,7 +481,7 @@ const Unshare = change(
 
 const Views = bare(
   "scratchpad_views",
-  "The user's saved searches (views): each a name, the query it runs (pass it to scratchpad_search) and the layout the app shows it in.",
+  "The user's views: each a name, the query it runs (pass it to scratchpad_search) and the layout the app shows it in.",
 )
   .annotate(Tool.Title, "Saved views")
   .annotate(Tool.Readonly, true);
@@ -511,7 +511,7 @@ const viewOptions = (how: string) =>
 
 const SaveView = change(
   "scratchpad_save_view",
-  "Save a search as a named view in the user's app. Only do this when the user asks. A name another view has (one in Recently deleted too) is refused, never overwritten.",
+  "Save a search as a named view in the user's app. Only do this when the user asks. A name another view has (one in the trash too) is refused, never overwritten.",
   {
     name: described(Schema.String, "Unique, ignoring case"),
     query: viewQuery,
@@ -561,7 +561,7 @@ const DuplicateView = change(
 
 const DeleteView = change(
   "scratchpad_delete_view",
-  `Delete a saved view: it goes to Recently deleted for ${TRASH_DAYS} days and keeps its name there; the notes it shows stay. Only do this when the user asks.`,
+  `Delete a saved view: it goes to the trash for ${TRASH_DAYS} days and keeps its name there; the notes it shows stay. Only do this when the user asks.`,
   { name: viewName },
 )
   .annotate(Tool.Title, "Delete view")
@@ -569,7 +569,7 @@ const DeleteView = change(
 
 const RestoreView = change(
   "scratchpad_restore_view",
-  "Bring a deleted view back from Recently deleted, by its name, as it was.",
+  "Bring a deleted view back from the trash, by its name, as it was.",
   { name: described(Schema.String, "The view's name, as scratchpad_trash lists it") },
 ).annotate(Tool.Title, "Restore view");
 

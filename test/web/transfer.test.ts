@@ -67,7 +67,7 @@ describe("what is imported", () => {
       ),
     ).toEqual([
       "1 note imported.",
-      "2 saved searches imported.",
+      "2 views imported.",
       "1 pin imported, 1 already here.",
       "3 activity entries imported, 1 already here.",
     ]);

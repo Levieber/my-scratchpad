@@ -158,7 +158,7 @@ export const api = {
       patch,
       ifMatch ? { "if-match": ifMatchHeader(ifMatch) } : {},
     ),
-  /** To Recently deleted, for TRASH_DAYS; `restore` brings it back. */
+  /** To the trash, for TRASH_DAYS; `restore` brings it back. */
   delete: (id: string) => req<void>("DELETE", `/api/notes/${id}`),
   restore: (id: string) => req<Note>("POST", `/api/notes/${id}/restore`),
   tags: () => req<Tag[]>("GET", "/api/tags"),
@@ -174,7 +174,7 @@ export const api = {
   /** The view again under `name`, or the first free "<name> copy" the server picks. */
   copyView: (id: string, name?: string) => req<View>("POST", `/api/views/${id}/copy`, { name }),
   trash: () => req<Trash>("GET", "/api/trash"),
-  /** Ends a note or view in Recently deleted; it stays in the server's backups until they expire. */
+  /** Ends a note or view in the trash; it stays in the server's backups until they expire. */
   purge: (id: string) => req<void>("DELETE", `/api/trash/notes/${id}`),
   purgeView: (id: string) => req<void>("DELETE", `/api/trash/views/${id}`),
   pins: () => req<Note[]>("GET", "/api/pins"),

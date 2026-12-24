@@ -1,4 +1,4 @@
-// Recently deleted: what `pad rm` and `pad views rm` moved there, to bring back or end for good.
+// Trash: what `pad rm` and `pad views rm` moved there, to bring back or end for good.
 import * as Argument from "effect/cli/Argument";
 import * as Command from "effect/cli/Command";
 import * as Effect from "effect/Effect";
@@ -18,7 +18,7 @@ const trashLines = (t: Trash) =>
       (v) =>
         `@${v.name}  ${v.query}  (view, deleted ${day(v.deleted_at)}, gone ${day(v.purge_at)})`,
     ),
-  ].join("\n") || "(Recently deleted is empty)";
+  ].join("\n") || "(The trash is empty)";
 
 /** The note (by id) or the view (by id or name) in the trash that `target` names. */
 const inTrash = Effect.fn(function* (target: string) {
@@ -30,7 +30,7 @@ const inTrash = Effect.fn(function* (target: string) {
   if (view) return { kind: "view" as const, id: view.id, label: view.name };
   return yield* new ApiError({
     status: 404,
-    message: `Nothing named "${target}" in Recently deleted (pad trash lists it).`,
+    message: `Nothing named "${target}" in the trash (pad trash lists it).`,
   });
 });
 
@@ -44,9 +44,7 @@ export const trash = Command.make(
     yield* out(t, () => trashLines(t));
   }, reported),
 ).pipe(
-  Command.withDescription(
-    `Recently deleted: notes and views deleted in the last ${TRASH_DAYS} days`,
-  ),
+  Command.withDescription(`Trash: notes and views deleted in the last ${TRASH_DAYS} days`),
   Command.withSubcommands([
     Command.make(
       "restore",
@@ -79,7 +77,7 @@ export const trash = Command.make(
       }, reported),
     ).pipe(
       Command.withDescription(
-        "Delete a note or view in Recently deleted permanently; it stays in backups until they expire",
+        "Delete a note or view in the trash permanently; it stays in backups until they expire",
       ),
     ),
   ]),

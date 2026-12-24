@@ -44,7 +44,7 @@ const errors: Dictionary["errors"] = {
   viewNotFound: "Visualização não encontrada",
   viewExists: "Já existe uma visualização com este nome",
   viewNameInTrash:
-    "Uma visualização em Excluídas recentemente tem este nome: restaure-a, ou exclua-a permanentemente para usar o nome",
+    "Uma visualização na lixeira tem este nome: restaure-a, ou exclua-a permanentemente para usar o nome",
   invalidParent:
     "A página precisa ser uma nota que existe, e não a própria nota nem uma página dentro dela",
   invalidLayout: "Layout desconhecido",

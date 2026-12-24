@@ -172,7 +172,7 @@ export function createApi({ url, request }: Pick<Connection, "url" | "request">)
     noteUrl: (id: string) => `${url}${notePath(id)}`,
     viewUrl: (view: View) => `${url}/notes?view=${encodeURIComponent(view.name)}`,
 
-    /** Recently deleted, in the app: what is there is restored or purged from it. */
+    /** The trash, in the app: what is there is restored or purged from it. */
     trashUrl: () => `${url}${PAGES.trash}`,
 
     listNotes: (q: string, limit = PAGE_SIZE, offset = 0) => {

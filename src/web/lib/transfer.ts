@@ -9,7 +9,7 @@ const MIB = 1024 * 1024;
 
 /**
  * The address of an export: everything, or what a search lists; without history, or with
- * Recently deleted, on request.
+ * the trash, on request.
  */
 export function exportPath(q: string, history: boolean, deleted = false) {
   const params = new URLSearchParams();

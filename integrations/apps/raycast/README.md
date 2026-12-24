@@ -14,7 +14,7 @@ There is no token to copy. To disconnect, use the **Sign out** action in **Searc
 
 ## Search
 
-**Search Notes** takes the same searches as the app, such as `#ideas`, `author:agent` or `in:page`. A search you save in the app appears in **Saved Searches**.
+**Search Notes** takes the same searches as the app, such as `#ideas`, `author:agent` or `in:page`. A search you save in the app appears in **Views**.
 
 ## Save from anywhere
 

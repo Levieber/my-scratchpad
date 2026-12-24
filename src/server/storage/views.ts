@@ -1,4 +1,4 @@
-// Saved searches, each with the layout it is shown in.
+// Views, each with the layout it is shown in.
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type * as SqlClient from "effect/sql/SqlClient";
@@ -112,7 +112,7 @@ export const makeViews = (sql: SqlClient.SqlClient, userId: string, activity: Ac
       return yield* decodeView(row);
     });
 
-  /** Every view's name, lowercase, Recently deleted's too. */
+  /** Every view's name, lowercase, the trash's too. */
   const takenNames = Effect.map(
     sql<{ name: string }>`SELECT name FROM views WHERE ${mine}`,
     (rows) => new Set(rows.map((r) => r.name.toLowerCase())),
@@ -209,7 +209,7 @@ export const makeViews = (sql: SqlClient.SqlClient, userId: string, activity: Ac
 
     /**
      * The view again, as a new one: its search, layout and options under `name`, or else the first
-     * name no view has ("Plans copy", "Plans copy 2", …), ignoring case, Recently deleted's
+     * name no view has ("Plans copy", "Plans copy 2", …), ignoring case, the trash's
      * included. A name given that another view has is refused, as on create.
      */
     copyView: (id: string, name?: string, author = "human") =>

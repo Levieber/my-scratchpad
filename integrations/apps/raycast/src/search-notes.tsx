@@ -119,7 +119,7 @@ export function NotesList({
   async function remove(note: Note) {
     const confirmed = await confirmAlert({
       title: `Delete "${note.title || "Untitled"}"?`,
-      message: "It stays in Recently deleted for 30 days.",
+      message: "It stays in the trash for 30 days.",
       primaryAction: { title: "Delete", style: Alert.ActionStyle.Destructive },
     });
     if (!confirmed) return;
@@ -323,11 +323,7 @@ export function NotesList({
                     shortcut={Keyboard.Shortcut.Common.Refresh}
                     onAction={reload}
                   />
-                  <Action.OpenInBrowser
-                    title="Open Recently Deleted"
-                    icon={Icon.Trash}
-                    url={trashUrl()}
-                  />
+                  <Action.OpenInBrowser title="Open Trash" icon={Icon.Trash} url={trashUrl()} />
                   {/* Signing out keeps the address, so Raycast doesn't ask for it again. */}
                   <Action
                     title="Change Server…"

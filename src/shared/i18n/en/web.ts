@@ -10,7 +10,7 @@ const count = counter("en");
 // What an import's parts are called, one and many.
 const nouns = {
   note: ["note", "notes"],
-  view: ["saved search", "saved searches"],
+  view: ["view", "views"],
   pin: ["pin", "pins"],
   activity: ["activity entry", "activity entries"],
 } as const;
@@ -90,12 +90,12 @@ export const web = {
     scopes: {
       "notes:read:self": "Read your notes, tags, pins and searches",
       "notes:write:self": "Create and edit notes",
-      "notes:delete:self": "Move notes to Recently deleted",
-      "trash:read:self": "See what is in Recently deleted",
-      "trash:restore:self": "Restore deleted notes and saved searches",
+      "notes:delete:self": "Move notes to the trash",
+      "trash:read:self": "See what is in the trash",
+      "trash:restore:self": "Restore deleted notes and views",
       "trash:purge:self": "Delete notes for good",
-      "views:read:self": "Read saved searches",
-      "views:write:self": "Create and change saved searches",
+      "views:read:self": "Read views",
+      "views:write:self": "Create and change views",
       "shares:read:self": "See shared links",
       "shares:write:self": "Share notes and stop sharing them",
       "activity:read:self": "Read the activity log",
@@ -122,7 +122,7 @@ export const web = {
       `View ${n} ${n === 1 ? "permission" : "permissions"} for ${name}`,
     groups: {
       notes: "Notes",
-      trash: "Recently deleted",
+      trash: "Trash",
       views: "Saved views",
       shares: "Shared links",
       activity: "Activity",
@@ -246,7 +246,7 @@ export const web = {
     noTimeZone: "No time zone is called",
     data: "Data",
     dataDescription:
-      "Your notes are yours. Export them all, with their history, saved searches and pins, to keep a backup or to move to another server; importing a file adds what it has and never changes a note that is already here.",
+      "Your notes are yours. Export them all, with their history, views and pins, to keep a backup or to move to another server; importing a file adds what it has and never changes a note that is already here.",
     dataOffline: "Export and import need the server.",
     exportAll: "Export all",
     exported: "Export saved",
@@ -254,7 +254,7 @@ export const web = {
     signingOut: (device: string) => `Signing out ${device}…`,
     exportThese: "Export these",
     includeHistory: "Include history",
-    includeDeleted: "Include recently deleted",
+    includeDeleted: "Include the trash",
     import: "Import…",
     importFile: "Import file",
     importHint: (mb: number) => `A file made by Export (or \`pad export\`), up to ${mb} MB.`,
@@ -624,7 +624,7 @@ export const web = {
     ofTheView: (layout: string) => `${layout} (the view's)`,
     theViews: (layout: string) => `The view's: ${layout}`,
     nameInTrash:
-      "A view in Recently deleted has this name: restore it, or delete it permanently in Settings",
+      "A view in the trash has this name: restore it, or delete it permanently in Settings",
     saveSearch: "Save this search",
     viewName: "View name",
     namePlaceholder: "Name this view",
@@ -763,8 +763,8 @@ export const web = {
   },
   trash: {
     emptyTrash: "Empty trash",
-    recentlyDeleted: "Recently deleted",
-    recentlyDeletedCount: (n: number) => `Recently deleted · ${n}`,
+    items: "Notes and views",
+    itemsCount: (n: number) => `Notes and views · ${n}`,
     description: (days: number) =>
       `Notes and views deleted in the last ${days} days. Restore one as it was, with its history; after ${days} days it is deleted for good.`,
     offline: "Restoring needs the server.",
@@ -792,9 +792,9 @@ export const web = {
   editor: {
     deleteTitle: (title: string | undefined) => `Delete "${title ?? ""}"?`,
     deleteDescription:
-      "It goes to Recently deleted with its history, where you can restore it for 30 days.",
+      "It goes to the trash with its history, where you can restore it for 30 days.",
     deleteRecords: (n: number) =>
-      `It holds ${n} ${n === 1 ? "record" : "records"}, which will show up in your lists again (and leave views of this page) until you restore it. It goes to Recently deleted with its history, where you can restore it for 30 days.`,
+      `It holds ${n} ${n === 1 ? "record" : "records"}, which will show up in your lists again (and leave views of this page) until you restore it. It goes to the trash with its history, where you can restore it for 30 days.`,
     history: "History",
     backToList: "Back to list",
     linkOnceSynced: "A link can be made once the note has synced",

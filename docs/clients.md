@@ -18,7 +18,7 @@ Deliberate omissions say `**No**: <reason>`. Any undocumented difference is a bu
 | Update title, body, tags, or page          | `PATCH /api/notes/{id}`               | editor saves, checkboxes, Move under page                                                                                           | `pad set`, `pad edit`                                                       | `scratchpad_update`                                                 | `updateNote`                                |
 | Append text                                | `POST /api/notes/{id}/append`         | **No**: person edits body directly                                                                                                  | `pad append`                                                                | `scratchpad_append`                                                 | `appendNote`                                |
 | Replace exact text                         | `POST /api/notes/{id}/replace`        | **No**: person edits directly; editor merge (`src/shared/diff/merge.ts`) keeps other edits                                          | `pad replace`                                                               | `scratchpad_replace`                                                | **No**: edits body directly                 |
-| Delete to Recently deleted                 | `DELETE /api/notes/{id}`              | editor menu: Delete                                                                                                                 | `pad rm`                                                                    | `scratchpad_delete`                                                 | `deleteNote`                                |
+| Delete to the trash                        | `DELETE /api/notes/{id}`              | editor menu: Delete                                                                                                                 | `pad rm`                                                                    | `scratchpad_delete`                                                 | `deleteNote`                                |
 | Backlinks                                  | `GET /api/notes/{id}/backlinks`       | "Linked from" below note                                                                                                            | `pad links`                                                                 | `scratchpad_links`                                                  | **No**: opens in PWA                        |
 | Outgoing `[[links]]`                       | `GET /api/notes/{id}/links`           | missing links in Read view                                                                                                          | `pad links`                                                                 | `scratchpad_links`                                                  | **No**: opens in PWA                        |
 | Preview rename link updates                | `GET /api/notes/{id}/links/rename`    | "Update links" prompt after rename                                                                                                  | **No**: `--update-links` rewrites on save; `pad links`                      | **No**: `update_links` rewrites on save; `scratchpad_links`         | `previewLinkRename`                         |
@@ -99,15 +99,15 @@ PWA uses a session cookie; `pad`, MCP, scripts, and apps send bearer tokens (OAu
 | Create personal token       | `POST /api/tokens`                                                                                               | Account & access › Access tokens (`/account/tokens`)   | `pad token create`                     | **No**: agents never create credentials          | **No**: opens in PWA                             |
 | Revoke personal token       | `DELETE /api/tokens/{id}`                                                                                        | Account & access › Access tokens (`/account/tokens`)   | `pad token revoke`                     | **No**: agents never manage credentials          | **No**: opens in PWA                             |
 
-## Recently deleted
+## Trash
 
-| Feature               | API                            | PWA                    | `pad`               | MCP                                     | Raycast              |
-| --------------------- | ------------------------------ | ---------------------- | ------------------- | --------------------------------------- | -------------------- |
-| List Recently deleted | `GET /api/trash`               | Trash (`/trash`)       | `pad trash`         | `scratchpad_trash`                      | **No**: opens in PWA |
-| Restore deleted note  | `POST /api/notes/{id}/restore` | Undo; Trash (`/trash`) | `pad trash restore` | `scratchpad_restore`                    | `restoreNote`        |
-| Purge deleted note    | `DELETE /api/trash/notes/{id}` | Trash (`/trash`)       | `pad trash purge`   | **No**: permanent delete is person-only | **No**: opens in PWA |
+| Feature              | API                            | PWA                    | `pad`               | MCP                                     | Raycast              |
+| -------------------- | ------------------------------ | ---------------------- | ------------------- | --------------------------------------- | -------------------- |
+| List the trash       | `GET /api/trash`               | Trash (`/trash`)       | `pad trash`         | `scratchpad_trash`                      | **No**: opens in PWA |
+| Restore deleted note | `POST /api/notes/{id}/restore` | Undo; Trash (`/trash`) | `pad trash restore` | `scratchpad_restore`                    | `restoreNote`        |
+| Purge deleted note   | `DELETE /api/trash/notes/{id}` | Trash (`/trash`)       | `pad trash purge`   | **No**: permanent delete is person-only | **No**: opens in PWA |
 
-Views in Recently deleted: see [Views](#views).
+Views in the trash: see [Views](#views).
 
 ## Shares
 
@@ -129,7 +129,7 @@ Views in Recently deleted: see [Views](#views).
 | Save search as view            | `POST /api/views`              | Save this search                  | `pad views add`                     | `scratchpad_save_view`                  | **No**: opens in PWA | n/a: `query:` is local                   |
 | Rename / edit search or layout | `PATCH /api/views/{id}`        | view menu, Columns & Sort pickers | `pad views rename`, `pad views set` | `scratchpad_update_view`                | **No**: opens in PWA | n/a: `layout:`/options affect block only |
 | Duplicate view                 | `POST /api/views/{id}/copy`    | view menu: Duplicate              | `pad views copy`                    | `scratchpad_duplicate_view`             | **No**: opens in PWA | n/a                                      |
-| Delete to Recently deleted     | `DELETE /api/views/{id}`       | view menu: Delete view…           | `pad views rm`                      | `scratchpad_delete_view`                | **No**: opens in PWA | n/a                                      |
+| Delete to the trash            | `DELETE /api/views/{id}`       | view menu: Delete view…           | `pad views rm`                      | `scratchpad_delete_view`                | **No**: opens in PWA | n/a                                      |
 | Restore view                   | `POST /api/views/{id}/restore` | Undo; Trash (`/trash`)            | `pad trash restore`                 | `scratchpad_restore_view`               | **No**: opens in PWA | n/a                                      |
 | Purge view                     | `DELETE /api/trash/views/{id}` | Trash (`/trash`)                  | `pad trash purge`                   | **No**: permanent delete is person-only | **No**: opens in PWA | n/a                                      |
 
@@ -200,7 +200,7 @@ Connected apps live under `integrations/apps/<name>/` (own `package.json` and lo
 
 ### Raycast (`integrations/apps/raycast/`)
 
-Listed as **Scratchy** (macOS/Windows; US English only — Raycast has no localization). Restoring an older version and Recently deleted open in the PWA. Commands, widget, and preferences: `integrations/apps/raycast/manifest.ts`; `SCOPES`, `CLIENT_NAME`, and `DEFAULT_URL`: `integrations/apps/raycast/src/client.ts`; `REDIRECT_URI` and Raycast OAuth/storage: `integrations/apps/raycast/src/api.ts`.
+Listed as **Scratchy** (macOS/Windows; US English only — Raycast has no localization). Restoring an older version and the trash open in the PWA. Commands, widget, and preferences: `integrations/apps/raycast/manifest.ts`; `SCOPES`, `CLIENT_NAME`, and `DEFAULT_URL`: `integrations/apps/raycast/src/client.ts`; `REDIRECT_URI` and Raycast OAuth/storage: `integrations/apps/raycast/src/api.ts`.
 
 - **Dev install:** trust `REDIRECT_URI` (`raycast://oauth?package_name=Extension`) in **Connected apps › Trusted redirect URIs**, run `bun install` at root then `cd integrations/apps/raycast && bun install && bun run dev`, set **Scratchpad URL** in preferences, and approve consent in **Search Notes** as **You**. (`ray` CLI requires Node — the repo's sole exception to Bun-only tooling.)
 - **Changing it:** edit `integrations/apps/raycast/manifest.ts` (never generated keys in `package.json`); `bun run dev`/`build` sync `package.json` and `raycast-env.d.ts` (commit both). Verify with `bun run build`, `bunx tsc --noEmit`, and root `bun run lint`, which holds Raycast's own rules too (`integrations/apps/raycast/.oxlintrc.json`).

@@ -1,4 +1,4 @@
-// The trash ("Recently deleted"): where a deleted note or view waits before it goes for good.
+// The trash: where a deleted note or view waits before it goes for good.
 import type { Note, View } from "./domain";
 
 /** How long something stays in the trash before it is deleted for good. */

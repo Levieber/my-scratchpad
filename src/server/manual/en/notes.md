@@ -9,7 +9,7 @@ summary: Write, format and link notes, tick off tasks, and go back to an earlier
 - **Link** to another note with <<ui:write.linkToNote>>. The other note shows it under <<ui:editor.linkedFrom>>.
 - **Tick off tasks** in <<ui:editor.read>>: click a task's checkbox.
 - **Go back** with <<ui:editor.history>>: pick a version and choose <<ui:history.restoreThis>>.
-- **Delete** with <<ui:common.delete>>. The note stays in <<ui:trash.recentlyDeleted>> for <<trash-days>> days, where you can restore it.
+- **Delete** with <<ui:common.delete>>. The note stays in the <<ui:shell.trash>> for <<trash-days>> days, where you can restore it.
 
 <!-- advanced -->
 

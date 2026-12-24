@@ -36,7 +36,7 @@ export const activity = {
     changedSince: "It was changed again since: undo this one by hand",
     deletedForGood:
       "It was deleted for good, which can't be reverted: only a backup still has it (docs/backups.md)",
-    inTrash: "It is in Recently deleted: restore it first",
+    inTrash: "It is in the trash: restore it first",
     noEarlierVersion: "The scratchpad has no version from before this change",
     linkGone: "The link that brought it in is gone: share this one by hand",
     pageGone: "The page it was under is gone, or is under it now",

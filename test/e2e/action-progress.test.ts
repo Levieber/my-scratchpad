@@ -1,5 +1,5 @@
 // An action that needs the server says it is working until the answer comes, can't be sent twice,
-// and says it worked or why it didn't: here Restore in Recently deleted, a slowed, a successful
+// and says it worked or why it didn't: here Restore in the trash, a slowed, a successful
 // and a failed answer, and one refused for want of a session.
 import { expect } from "bun:test";
 

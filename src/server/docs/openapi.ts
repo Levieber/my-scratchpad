@@ -765,7 +765,7 @@ const ImportResult = {
       type: "integer",
       description: "Notes whose id exists here; left exactly as they were",
     },
-    views: tally("Saved searches; one whose name exists is skipped"),
+    views: tally("Views; one whose name exists is skipped"),
     pins: tally("Pins, only for notes this import created; others are skipped"),
     activity: tally("Activity log entries restored from the archive; duplicates are skipped"),
     failed: {
@@ -2459,7 +2459,7 @@ export const openapi = {
       },
       delete: {
         operationId: "deleteNote",
-        summary: `Move a note to the trash ("Recently deleted") for ${TRASH_DAYS} days`,
+        summary: `Move a note to the trash for ${TRASH_DAYS} days`,
         description:
           "Its history, pin and place are kept for a restore; its share link is revoked. Then it is gone from every list, search and read (404) until restored (`POST …/restore`) or deleted for good (`DELETE /api/trash/notes/{id}`, or the days running out). Send If-Match with the updated_at you read to refuse deleting a note that changed meanwhile.",
         parameters: [ifMatchHeader],
@@ -2821,7 +2821,7 @@ export const openapi = {
         operationId: "revertActivity",
         summary: "Undo entries of the activity log",
         description:
-          "Each by its inverse, newest first, as a write by `human`, and marks those reviewed. An edit goes back to the revision before it; a created note or view goes to Recently deleted and a deleted one comes back; a share, a pin and a view's settings are put back. One whose undoing would overwrite a later change, or that can't be undone, is left as it is and listed in `needs_hand`; the rest still go. Undoing one twice is safe.",
+          "Each by its inverse, newest first, as a write by `human`, and marks those reviewed. An edit goes back to the revision before it; a created note or view goes to the trash and a deleted one comes back; a share, a pin and a view's settings are put back. One whose undoing would overwrite a later change, or that can't be undone, is left as it is and listed in `needs_hand`; the rest still go. Undoing one twice is safe.",
         requestBody: activityIds,
         responses: {
           200: {
@@ -3082,7 +3082,7 @@ export const openapi = {
     "/api/views": {
       get: {
         operationId: "listViews",
-        summary: "Saved searches, by name",
+        summary: "Views, by name",
         parameters: [ifNoneMatch],
         responses: polledResponses("Views", {
           type: "array",
@@ -3148,7 +3148,7 @@ export const openapi = {
       },
       delete: {
         operationId: "deleteView",
-        summary: `Move a saved search to the trash for ${TRASH_DAYS} days; it keeps its name there`,
+        summary: `Move a view to the trash for ${TRASH_DAYS} days; it keeps its name there`,
         parameters: [idParam],
         responses: { 204: { description: "In the trash" }, 404: notFound },
       },
@@ -3185,7 +3185,7 @@ export const openapi = {
       parameters: [idParam],
       post: {
         operationId: "restoreView",
-        summary: "Take a saved search out of the trash, as it was",
+        summary: "Take a view out of the trash, as it was",
         responses: {
           200: { description: "The view", ...json({ $ref: "#/components/schemas/AnsweredView" }) },
           404: error("viewNotFound: not in the trash"),
@@ -3195,7 +3195,7 @@ export const openapi = {
     "/api/trash": {
       get: {
         operationId: "listTrash",
-        summary: "Recently deleted: the notes and views in the trash, the latest deleted first",
+        summary: "The notes and views in the trash, the latest deleted first",
         description: `Each goes for good at \`purge_at\`, ${TRASH_DAYS} days after it was deleted.`,
         parameters: [ifNoneMatch],
         responses: polledResponses("The trash", {

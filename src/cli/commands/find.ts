@@ -1,4 +1,4 @@
-// Finding notes: search, tags and saved searches.
+// Finding notes: search, tags and views.
 import * as Argument from "effect/cli/Argument";
 import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
@@ -68,7 +68,7 @@ export const ls = Command.make(
     tz,
     sort: Flag.String("sort").pipe(
       Flag.withDescription(
-        "By a column (title, tags, author, progress, updated) or a property: due, or -due for descending (--sort=-due); abs(amount) by magnitude; notes without a property come last. Default: a saved search's own order, else the latest updated",
+        "By a column (title, tags, author, progress, updated) or a property: due, or -due for descending (--sort=-due); abs(amount) by magnitude; notes without a property come last. Default: a view's own order, else the latest updated",
       ),
       Flag.optional,
     ),
@@ -80,7 +80,7 @@ export const ls = Command.make(
     ),
   },
   Effect.fn(function* (a) {
-    // `@name` stands for a saved search's query, so it can be combined with more words.
+    // `@name` stands for a view's query, so it can be combined with more words.
     const expanded = yield* Effect.forEach(
       a.query,
       (word): Effect.Effect<{ text: string; view?: View }, ApiError, Client> =>
@@ -89,7 +89,7 @@ export const ls = Command.make(
           : Effect.succeed({ text: word }),
     );
     const queryWords = expanded.map((w) => w.text);
-    // A saved search's formulas come with it; `--formula` adds to them and `--input` gives the
+    // A view's formulas come with it; `--formula` adds to them and `--input` gives the
     // values they read, so every client shows the same numbers.
     const views = expanded.flatMap((w) => (w.view ? [w.view] : []));
     const formula = [
@@ -97,7 +97,7 @@ export const ls = Command.make(
       ...a.formula,
     ];
     const input = inputParams([], a.input);
-    // The first saved search that has an order gives it; `--sort` is the person's own, and wins.
+    // The first view that has an order gives it; `--sort` is the person's own, and wins.
     const viewSort = expanded.flatMap((w) => sortOfOption(w.view?.options["sort"]) ?? [])[0];
     const search = {
       q: queryWords.join(" ") || undefined,
@@ -128,10 +128,7 @@ export const ls = Command.make(
       yield* out(notes, () => notes.map(line).join("\n") || "(no notes)");
     }
   }, reported),
-).pipe(
-  Command.withAlias("list"),
-  Command.withDescription("List / search; `@<view>` runs a saved search"),
-);
+).pipe(Command.withAlias("list"), Command.withDescription("List / search; `@<view>` runs a view"));
 
 export const totals = Command.make(
   "totals",
@@ -275,7 +272,7 @@ export const views = Command.make(
     yield* out(all, () => all.map(viewLine).join("\n") || "(no views)");
   }, reported),
 ).pipe(
-  Command.withDescription("List, save, rename or delete saved searches"),
+  Command.withDescription("List, save, rename or delete views"),
   Command.withSubcommands([
     Command.make(
       "add",
@@ -320,7 +317,7 @@ export const views = Command.make(
       }, reported),
     ).pipe(
       Command.withDescription(
-        "Change a saved search's query, layout, order or layout options; only what is given changes",
+        "Change a view's query, layout, order or layout options; only what is given changes",
       ),
     ),
     Command.make(
@@ -345,12 +342,12 @@ export const views = Command.make(
         yield* out(
           { deleted: view.name, trash: true },
           () =>
-            `moved ${view.name} to Recently deleted for ${TRASH_DAYS} days (pad trash restore "${view.name}" brings it back)`,
+            `moved ${view.name} to the trash for ${TRASH_DAYS} days (pad trash restore "${view.name}" brings it back)`,
         );
       }, reported),
     ).pipe(
       Command.withAlias("delete"),
-      Command.withDescription(`Delete a saved search: to Recently deleted for ${TRASH_DAYS} days`),
+      Command.withDescription(`Delete a view: to the trash for ${TRASH_DAYS} days`),
     ),
     Command.make(
       "rename",
@@ -360,6 +357,6 @@ export const views = Command.make(
         const renamed = yield* (yield* Client).updateView(view.id, { name: a.to });
         yield* outSaved(renamed, () => `renamed ${view.name} to ${renamed.name}`);
       }, reported),
-    ).pipe(Command.withDescription("Rename a saved search; a name another view has is refused")),
+    ).pipe(Command.withDescription("Rename a view; a name another view has is refused")),
   ]),
 );

@@ -77,7 +77,7 @@ Sign in with your username and password. The server exchanges them for a host-on
 ## Back up, or move to another server
 
 ```sh
-pad export backup.json         # every note with its history, saved searches and pins
+pad export backup.json         # every note with its history, views and pins
 pad import backup.json         # into whichever server `pad login` points at; notes that exist are left as they are
 ```
 

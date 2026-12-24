@@ -11,7 +11,7 @@ import { t } from "@/web/lib/lang";
 /**
  * The settings page: this device's theme, dates, and language, the first steps again, and
  * which version this is. Auth, devices, apps, tokens, and user management live in Account & access
- * (`/account`); Shared links and Recently deleted have their own pages (`/shared`, `/trash`).
+ * (`/account`); Shared links and the trash have their own pages (`/shared`, `/trash`).
  */
 export function Settings() {
   return (

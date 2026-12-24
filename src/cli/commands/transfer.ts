@@ -33,7 +33,7 @@ export const exportCmd = Command.make(
       Flag.withDefault(false),
     ),
     deleted: Flag.Boolean("deleted").pipe(
-      Flag.withDescription("Include the notes and views in Recently deleted (`pad trash`)"),
+      Flag.withDescription("Include the notes and views in the trash (`pad trash`)"),
       Flag.withDefault(false),
     ),
   },

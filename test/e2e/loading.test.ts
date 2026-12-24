@@ -177,7 +177,7 @@ describeE2E("loading", () => {
   });
 
   for (const [name, path, region] of [
-    ["Trash", "/trash", "Recently deleted"],
+    ["Trash", "/trash", "Notes and views"],
     ["Shared", "/shared", "Active links"],
     ["Agents", "/agents", null],
   ] as const)

@@ -192,7 +192,7 @@ const ENDPOINT_TABLES = [
   "Notes",
   "History",
   "Signing in",
-  "Recently deleted",
+  "Trash",
   "Shares",
   "Views",
   "Data and the server",
