@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 
 import { queryClient } from "@/app/ui/helpers/queries";
 import { startAuth } from "@/modules/access/ui/helpers/session-gate";
+import { SharedFrame, SharedLoading } from "@/modules/sharing/ui/components/shared-frame";
 import { devRouteOf, inviteTokenOf, isAppAddress, shareTokenOf } from "@/shared/domain/pages";
 import { BootEnd } from "@/shared/ui/components/frame/boot-end";
 import { ErrorBoundary } from "@/shared/ui/components/messages/error-boundary";
@@ -77,7 +78,13 @@ createRoot(document.getElementById("root")!).render(
     ) : (
       <QueryClientProvider client={queryClient}>
         {shared !== null ? (
-          <Suspense fallback={<PageLoading />}>
+          <Suspense
+            fallback={
+              <SharedFrame>
+                <SharedLoading code />
+              </SharedFrame>
+            }
+          >
             <SharedPage token={shared} />
           </Suspense>
         ) : invite !== null ? (

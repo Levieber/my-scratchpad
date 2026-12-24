@@ -47,7 +47,7 @@ export function SharedEmbed({
       ) : (
         <>
           {shown.notes.length > 1 && (
-            <div className="mb-2 flex justify-end">
+            <div className="mb-2 flex justify-end print:hidden">
               <NotesSortPicker options={options} notes={shown.notes} columns={COLUMNS} />
             </div>
           )}

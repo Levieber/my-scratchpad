@@ -7,10 +7,11 @@ import { t } from "@/shared/ui/helpers/lang";
 import { cn } from "@/shared/ui/helpers/utils";
 import { useTitle } from "@/shared/ui/hooks/title.hook";
 
-// How wide a page's column grows: a reading sheet (standalone shared page, 960 px), a compact
-// list, or the full canvas beside the rail (notes in every layout, the note editor, History,
+// How wide a page's column grows: a shared note's sheet (760 px for prose, 960 px with tables and
+// views in it), a compact list, or the full canvas beside the rail (notes in every layout, the note editor, History,
 // Shared, Trash, Settings) so grids, tables, lists and writing stretch naturally on large monitors.
 export const WIDTH = {
+  prose: "[--column:760px]",
   reading: "[--column:960px]",
   list: "[--column:840px]",
   wide: "[--column:none]",

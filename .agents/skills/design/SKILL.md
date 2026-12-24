@@ -47,7 +47,7 @@ Sheets sit on `card` (`border-border`) over `background`; rail on `rail`; intera
 - **Radius:** `rounded-sm` (6 px, inline code/menu item), `rounded-md` (8 px, buttons/fields/toggles), `rounded-lg` (10 px, rows/cards/sheets/columns), `rounded-xl` (14 px, dialogs), `rounded-full` (chips/pills/dots).
 - **Type:** system `font-sans`/`font-mono`, `rem` sizes (`text-title`, `text-caption`, `text-label` in `index.css` + `src/shared/ui/helpers/utils.ts`); `h-4` badges use `leading-none`.
 - **Focus & icons:** `focus-ring`/`focus-ring-inset`/`focus-ring-cover`. `lucide-react` only (no text glyphs); icon-only buttons need `aria-label` + `Hint`; decorative icons `aria-hidden`.
-- **Phone-first:** design at **320 px**, breakpoint `wide:` (721 px)/`max-wide:`, hover behind `desktop-mouse:`. Zero sideways scroll at 320/390/1280 (`min-w-0`, `minmax(0, 1fr)`). Targets ≥ 24×24 px; inputs ≥ `1rem` (no iOS zoom). Widths: workspace `Page width="wide"` (≤2560 px), `/s/:token` `reading` (960 px), compact lists `list` (840 px).
+- **Phone-first:** design at **320 px**, breakpoint `wide:` (721 px)/`max-wide:`, hover behind `desktop-mouse:`. Zero sideways scroll at 320/390/1280 (`min-w-0`, `minmax(0, 1fr)`). Targets ≥ 24×24 px; inputs ≥ `1rem` (no iOS zoom). Widths: workspace `Page width="wide"` (≤2560 px), a shared note's sheet `prose` (760 px) or `reading` (960 px, with views or tables), compact lists `list` (840 px).
 
 ## Limits
 
