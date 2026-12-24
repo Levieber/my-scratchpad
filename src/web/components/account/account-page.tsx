@@ -5,6 +5,7 @@ import { AppsSection } from "@/web/components/settings/apps-section";
 import { BackupsSection } from "@/web/components/settings/backups-section";
 import { DataSection } from "@/web/components/settings/data-section";
 import { DevicesSection } from "@/web/components/settings/devices-section";
+import { PasswordSection } from "@/web/components/settings/password-section";
 import { RedirectsSection } from "@/web/components/settings/redirects-section";
 import { TokensSection } from "@/web/components/settings/tokens-section";
 import { Page, PageHeader } from "@/web/components/shell/page";
@@ -81,7 +82,12 @@ export function AccountPageView({ active }: { active: AccountPage }) {
         </nav>
 
         <div className="flex min-w-0 max-w-3xl flex-1 flex-col gap-6">
-          {current === "account" && <AccountSection />}
+          {current === "account" && (
+            <>
+              <PasswordSection />
+              <AccountSection />
+            </>
+          )}
           {current === "devices" && <DevicesSection />}
           {current === "apps" && (
             <>

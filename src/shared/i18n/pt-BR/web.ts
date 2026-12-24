@@ -200,6 +200,16 @@ export const web: typeof en = {
     unknownDevice: "Dispositivo desconhecido",
     deviceOn: (browser: string, system: string) => `${browser} no ${system}`,
     lastUsed: (when: string) => `Último uso ${when}`,
+    password: "Senha",
+    passwordDescription:
+      "Trocar a senha desconecta seus outros navegadores. Apps conectados e tokens de acesso continuam funcionando: revogue os que você não reconhece nas páginas deles.",
+    passwordOffline: "Offline: não é possível trocar a senha agora.",
+    currentPassword: "Senha atual",
+    newPassword: "Nova senha",
+    newPasswordAgain: "Nova senha outra vez",
+    passwordsDiffer: "As duas senhas novas são diferentes.",
+    changePassword: "Trocar senha",
+    passwordChanged: "Senha trocada. Seus outros navegadores foram desconectados.",
     account: "Conta",
     accountDescription:
       "Sair desta instância. Suas sessões, apps conectados, links compartilhados e backups agendados são removidos imediatamente.",

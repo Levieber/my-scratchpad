@@ -72,7 +72,7 @@ Hosted MCP clients (Claude on the web, desktop and phone, ChatGPT…) connect to
 
 ## Signing in from a browser
 
-Sign in with your username and password. The server exchanges them for a host-only `HttpOnly` session cookie (`SameSite=Strict`, `Secure` off loopback) that no script on the page can read. A browser stays signed in until it goes 30 days without use; **Account & access › Devices** lists active sessions and signs any out.
+Sign in with your username and password. The server exchanges them for a host-only `HttpOnly` session cookie (`SameSite=Strict`, `Secure` off loopback) that no script on the page can read. A browser stays signed in until it goes 30 days without use; **Account & access › Devices** lists active sessions and signs any out. **Account & access › Account** changes your password, which signs out your other browsers and leaves connected apps and access tokens working.
 
 ## Back up, or move to another server
 

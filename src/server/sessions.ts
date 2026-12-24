@@ -222,6 +222,39 @@ export const sessionRoutes = (
       },
     ),
 
+    // Asks for the current password, so a browser left open or a leaked token isn't enough.
+    resource("/api/account/password", "sessions:manage:self", {
+      PUT: Effect.gen(function* () {
+        const { userId } = yield* UserStore;
+        const body = yield* readJson(yield* request).pipe(
+          Effect.provideService(HttpIncomingMessage.MaxBodySize, MAX_AUTH_BODY),
+        );
+        const given = isObject(body) ? body["current_password"] : undefined;
+        const next = isObject(body) ? body["new_password"] : undefined;
+        if (typeof given !== "string" || typeof next !== "string")
+          return yield* refuse("invalidBody", 400, ruled("passwordsType"));
+        if (!isValidPassword(next))
+          return yield* refuse("invalidBody", 400, ruled("passwordLength"));
+        const attempts = `password:user:${userId}`;
+        const retryAfter = yield* store.rateLimitHit([{ key: attempts, max: 10 }], FIFTEEN_MINUTES);
+        if (retryAfter !== undefined)
+          return yield* refuse("tooManyRequests", 429, undefined, {
+            "retry-after": String(retryAfter),
+          });
+        const from = Option.getOrUndefined(yield* store.getUser(userId))?.password_hash;
+        // Not a 401, which tells a client that its own sign-in ended.
+        const wrong = refuse("forbidden", 403, ruled("wrongPassword"));
+        if (!from || !(yield* Effect.promise(() => verifyPassword(given, from))))
+          return yield* wrong;
+        const to = yield* Effect.promise(() => hashPassword(next));
+        const keep = (yield* current)?.id;
+        const changed = yield* store.changePassword({ userId, from, to, ...(keep && { keep }) });
+        if (!changed) return yield* wrong;
+        yield* store.rateLimitReset(attempts);
+        return noContent;
+      }),
+    }),
+
     resource("/api/sessions", "sessions:manage:self", {
       GET: Effect.gen(function* () {
         const userStore = yield* UserStore;
