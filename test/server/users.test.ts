@@ -126,7 +126,7 @@ describe("store.forUser isolation", () => {
   });
 
   test("colliding note IDs on import remap deterministically, rewrite [[id]] links, and stay idempotent", async () => {
-    const { alice, bob, withStore } = await twoUsers();
+    const { run, alice, bob, withStore } = await twoUsers();
     const targetId = "sharednote1";
     const childId = "sharedchild1";
     await withStore(alice.id, (u) => u.create({ id: targetId, title: "Alice original" }));
@@ -183,6 +183,11 @@ describe("store.forUser isolation", () => {
 
     // Alice's notes stay untouched.
     expect((await withStore(alice.id, (u) => u.get(targetId))).title).toBe("Alice original");
+
+    // Nor once her account is gone, which frees the ids the archive asks for.
+    await run(Effect.flatMap(Store, (s) => s.removeUser(alice.id, { purge: true })));
+    const third = await withStore(bob.id, (u) => u.importArchive(parsed.archive, "human"));
+    expect([third.created, third.skipped]).toEqual([0, 2]);
   });
 });
 

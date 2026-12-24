@@ -451,6 +451,32 @@ describe("POST /api/import", () => {
     expect((await history(call, "archive-note-0001")).length).toBe(3);
   });
 
+  test("a client that was polling sees a note whose archive lists no activity", async () => {
+    const { call } = await boot();
+    const etag = (await call("GET", "/api/notes")).headers.get("etag") ?? "";
+    const archive = { format: "pad-export", version: ARCHIVE_VERSION, activity: [] };
+    await call("POST", "/api/import", {
+      ...archive,
+      notes: [{ id: "quiet-note-0001", body: "here" }],
+    });
+    const polled = await call("GET", "/api/notes", undefined, { "if-none-match": etag });
+    expect(polled.status).toBe(200);
+  });
+
+  test("a note in the trash listed as pinned twice is pinned once", async () => {
+    const { call } = await boot();
+    const pin = { note_id: "trash-note-0001", pinned_at: "2026-01-01T00:00:00.000Z" };
+    const imported = await call("POST", "/api/import", {
+      format: "pad-export",
+      version: ARCHIVE_VERSION,
+      notes: [{ id: pin.note_id, body: "gone", deleted_at: new Date().toISOString() }],
+      pins: [pin, pin],
+    });
+    expect(imported.data).toMatchObject({ created: 1, pins: { created: 1, skipped: 1 } });
+    await call("POST", `/api/notes/${pin.note_id}/restore`);
+    expect((await call("GET", "/api/pins")).data.map((n: Note) => n.id)).toEqual([pin.note_id]);
+  });
+
   test("a note that exists is left as it is, and nothing is pinned for it", async () => {
     const { call } = await boot();
     await call("POST", "/api/notes", { id: "archive-note-0002", body: "mine, edited here" });

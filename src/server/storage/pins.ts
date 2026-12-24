@@ -24,10 +24,10 @@ export const makePins = (sql: SqlClient.SqlClient, userId: string, activity: Act
       const note =
         yield* sql`SELECT 1 FROM notes WHERE id = ${id} AND owner_id = ${userId} ${alive}`;
       if (!note.length) return yield* new NoteNotFound({ id });
-      const pinned = yield* sql<{ note_id: string }>`
-        SELECT note_id FROM pins JOIN notes n ON n.id = pins.note_id
+      if ((yield* sql`SELECT 1 FROM pins WHERE note_id = ${id}`).length) return "skipped";
+      const pinned = yield* sql`
+        SELECT 1 FROM pins JOIN notes n ON n.id = pins.note_id
         WHERE n.owner_id = ${userId} AND ${sql.literal(ALIVE)}`;
-      if (pinned.some((p) => p.note_id === id)) return "skipped";
       if (pinned.length >= MAX_PINS) return yield* new PinLimit({ max: MAX_PINS });
       const now = yield* nowIso;
       yield* sql`INSERT INTO pins ${sql.insert({ note_id: id, pinned_at: pinnedAt ?? now })}`;
