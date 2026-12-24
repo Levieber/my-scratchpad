@@ -455,6 +455,56 @@ test("codex: what it or the person keeps in our server's table isn't a differenc
   expect(wiringOf(codex, moved).mcp).toBe("differs");
 });
 
+test("codex: what Codex or the person adds between our markers is theirs", () => {
+  const codex = adapterNamed("codex")!;
+  const { path } = codex.mcp(context());
+  mkdirSync(dirname(path), { recursive: true });
+  // As `codex mcp add other` leaves the file, with a tool always allowed and a variable by hand.
+  const others = {
+    other: '[mcp_servers.other]\ncommand = "echo"\nargs = ["hi"]',
+    allowed: '[mcp_servers.scratchpad.tools.scratchpad_search]\napproval_mode = "approve"',
+  };
+  writeFileSync(
+    path,
+    `model = "x"
+
+# scratchpad:start
+[mcp_servers.scratchpad]
+command = "/old/pad"
+args = ["mcp"]
+
+${others.allowed}
+
+# Mine
+${others.other}
+
+[shell_environment_policy.set]
+PAD_AGENT = "codex"
+PAD_AUTHOR = "codex"
+EDITOR = "vim"
+# scratchpad:end
+`,
+  );
+  const parsed = () => Bun.TOML.parse(read(path));
+  const theirs = { command: "echo", args: ["hi"] };
+  const approved = { tools: { scratchpad_search: { approval_mode: "approve" } } };
+  for (const _ of ["once", "again"]) {
+    installAgent(codex, context());
+    expect(parsed()).toEqual({
+      model: "x",
+      mcp_servers: { scratchpad: { ...SERVER, ...approved }, other: theirs },
+      shell_environment_policy: { set: { EDITOR: "vim", PAD_AGENT: "codex" } },
+    });
+  }
+  expect(read(path)).toContain(`# Mine\n${others.other}`);
+  uninstallAgent(codex, context());
+  expect(parsed()).toEqual({
+    model: "x",
+    mcp_servers: { other: theirs },
+    shell_environment_policy: { set: { EDITOR: "vim" } },
+  });
+});
+
 test("an agent's own command isn't run again for an entry that is already as it should be", () => {
   const claude = adapterNamed("claude-code")!;
   writeFileSync(

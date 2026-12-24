@@ -151,6 +151,9 @@ export const json: Format<JsonOp> = {
 
 // ── TOML ─────────────────────────────────────────────────────────────────────────────────────────
 
+/** The table of the variables Codex gives its shell, which the person may add theirs to. */
+export const VARIABLES = ["shell_environment_policy", "set"] as const;
+
 /** Keys we own in one table, e.g. `[mcp_servers.scratchpad]`. */
 export type TomlOp = { table: readonly string[]; values: Record<string, string | string[]> };
 
@@ -183,13 +186,45 @@ const holds = (doc: unknown, { table, values }: TomlOp) =>
     Bun.deepEquals(lookup(doc, [...table, key]), value),
   );
 
-const stripToml = (text: string) => BLOCK.strip(text).replace(MARKED, "");
+// A table with the comments above it.
+const SECTIONS = /^(?<!^#.*\n)(?=(?:#.*\n)*[ \t]*\[)/m;
+const HEADER = /^[ \t]*\[+\s*(.+?)\s*\]+[ \t]*(?:#.*)?$/m;
+
+/**
+ * What isn't ours in our block. Codex writes its file whole and puts a table it adds beside its
+ * like, so another MCP server lands between our markers; and a variable the person adds to a table
+ * of ours has nowhere else to go, since TOML can't open one twice. `under` is what is in a table
+ * below one of ours, such as the tools always allowed: it goes when ours does.
+ */
+const othersIn = (text: string, ops: readonly TomlOp[]) => {
+  const block = BLOCK.find(text)?.split("\n").slice(1, -1).join("\n") ?? "";
+  const others: string[] = [];
+  const under: string[] = [];
+  for (const section of block.split(SECTIONS)) {
+    const table = HEADER.exec(section)?.[1] ?? "";
+    const names = ops.map((op) => op.table.join("."));
+    if (names.some((name) => table.startsWith(`${name}.`))) under.push(section.trim());
+    else if (!names.includes(table)) others.push(section.trim());
+    else if (table === VARIABLES.join(".")) {
+      const theirs = section.split("\n").filter((line) => /^\s*(?!PAD_)[^\s#[]/.test(line));
+      if (theirs.length) others.push([`[${table}]`, ...theirs].join("\n"));
+    }
+  }
+  return { others: others.filter(Boolean), under };
+};
+
+/** The text without what is ours: what others put in our block goes after the rest. */
+const stripToml = (text: string, ops: readonly TomlOp[]) => {
+  const { others } = othersIn(text, ops);
+  const rest = BLOCK.strip(text).replace(MARKED, "");
+  return others.length ? [tidy(rest), ...others.map(tidy)].filter(Boolean).join("\n") : rest;
+};
 
 export const toml: Format<TomlOp> = {
   name: "toml",
   has: (text) => BLOCK.has(text) || text.split("\n").some((line) => line.endsWith(MARK)),
   add: (text, ops) => {
-    const lines = tidy(stripToml(text ?? "")).split("\n");
+    const lines = tidy(stripToml(text ?? "", ops)).split("\n");
     const tables: string[] = [];
     for (const op of ops) {
       const entries = Object.entries(op.values).map(([k, v]) => `${k} = ${tomlValue(v)}`);
@@ -198,6 +233,7 @@ export const toml: Format<TomlOp> = {
       else tables.push([header(op.table), ...entries].join("\n"));
     }
     const rest = tidy(lines.join("\n"));
+    tables.push(...othersIn(text ?? "", ops).under);
     const block = tables.length ? BLOCK.wrap(tables.join("\n\n")) : "";
     const next = rest && block ? `${rest}\n${block}` : rest + block;
     // A table of the person's that TOML reads differently (an inline `set = {…}`) shows up here.
@@ -207,7 +243,7 @@ export const toml: Format<TomlOp> = {
         throw new Refused(`already sets ${header(op.table)} in a way we can't add to`);
     return next;
   },
-  remove: (text) => tidy(stripToml(text)),
+  remove: (text, ops) => tidy(stripToml(text, ops)),
 };
 
 // ── Markdown ─────────────────────────────────────────────────────────────────────────────────────
