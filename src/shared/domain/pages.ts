@@ -149,7 +149,37 @@ export const hasLoggedSecret = (link: string) => !link.includes("#");
  * here: a link cut short or mistyped is still a share page, which the server answers with "nothing
  * shared here", rather than the app asking a visitor for a token they never had.
  */
-export const shareTokenOf = (address: Address) => secretIn(SHARE_PAGE, address);
+export const shareTokenOf = (address: Address) =>
+  secretIn(SHARE_PAGE, address)?.split(HEADING_MARK)[0] ?? null;
+
+/**
+ * What parts a link's secret from the heading it opens at, both after the one `#` an address has:
+ * a secret never has one (SHARE_TOKEN), and every chat app takes it as part of the link.
+ */
+const HEADING_MARK = "~";
+
+const inItsPath = ({ pathname }: Address) => pathname.replace(/\/+$/, "") !== SHARE_PAGE;
+
+/** The heading a share link opens at (`/s#<secret>~<heading>`), or null. */
+export function shareHeadingOf(address: Address): string | null {
+  if (shareTokenOf(address) === null) return null;
+  const after = address.hash.slice(1);
+  // With the secret in the path, all that follows `#` is the heading.
+  const heading = inItsPath(address)
+    ? after
+    : after.split(HEADING_MARK).slice(1).join(HEADING_MARK);
+  try {
+    return decodeURIComponent(heading) || null;
+  } catch {
+    return heading;
+  }
+}
+
+/** What follows the address of the share page open at `address` to open it at `heading`. */
+export const shareHeadingHash = (address: Address, heading: string) => {
+  const secret = inItsPath(address) ? "" : `${shareTokenOf(address)}${HEADING_MARK}`;
+  return `#${secret}${encodeURIComponent(heading)}`;
+};
 
 /**
  * Dev-only workbench addresses (`/_dev/*`), served only outside production builds and never part

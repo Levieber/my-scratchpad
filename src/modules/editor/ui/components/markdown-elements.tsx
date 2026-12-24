@@ -14,6 +14,7 @@ import {
   type RenderedBlock,
   TASK_TAG,
 } from "@/modules/blocks/ui/helpers/note-markdown";
+import { codeBlock, sectionHeading } from "@/modules/editor/ui/components/reading-tools";
 import { NOTE_LINK_TAG } from "@/modules/notes/ui/helpers/note-links";
 import { Checkbox } from "@/shared/ui/components/controls/checkbox";
 import { Hint } from "@/shared/ui/components/overlays/hint";
@@ -185,8 +186,8 @@ function Table(props: ComponentProps<"table">) {
 /** Each element the renderer emits, styled with the app's tokens; keys are tag names. */
 export const elements: MarkdownComponents = {
   h1: styled("h1", "mt-5 mb-2 text-2xl font-bold first:mt-0"),
-  h2: styled("h2", "mt-5 mb-2 text-xl font-bold first:mt-0"),
-  h3: styled("h3", "mt-4 mb-1.5 text-lg font-semibold first:mt-0"),
+  h2: sectionHeading("h2", "mt-5 mb-2 text-xl font-bold first:mt-0"),
+  h3: sectionHeading("h3", "mt-4 mb-1.5 text-lg font-semibold first:mt-0"),
   h4: styled("h4", "mt-4 mb-1.5 font-semibold first:mt-0"),
   h5: styled("h5", "mt-3 mb-1 font-semibold first:mt-0"),
   h6: styled("h6", "mt-3 mb-1 font-semibold text-muted-foreground first:mt-0"),
@@ -203,7 +204,7 @@ export const elements: MarkdownComponents = {
     "my-2 border-l-3 border-primary pl-3.5 text-muted-foreground italic",
   ),
   // Highlighted tokens (blocks/ui/helpers/highlight.ts) in the palette, so they follow light and dark.
-  pre: styled("pre", PRE),
+  pre: codeBlock(PRE),
   code: styled("code", "rounded-sm bg-muted px-1 py-0.5 font-mono text-[0.9em]"),
   table: Table,
   th: styled("th", "border border-border bg-muted px-2 py-1 text-left font-semibold"),

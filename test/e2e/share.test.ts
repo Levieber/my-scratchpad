@@ -13,6 +13,7 @@ import {
 } from "@test/e2e/support";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
+import type { Locator } from "playwright-core";
 
 import type { ShareResult } from "@/shared/domain/domain";
 
@@ -377,6 +378,130 @@ describeE2E("share links", () => {
     await visitor.reload();
     await heading.waitFor();
   }, 25_000);
+
+  const sections = ["Budget", "Déjà vu", "Trains"]
+    .map((h) => `## ${h}\n\n${"A line of the note.\n\n".repeat(20)}`)
+    .join("");
+  const y = (what: Locator) => what.evaluate((el) => el.getBoundingClientRect().top);
+  const atTop = (what: Locator) =>
+    eventually(async () => {
+      const top = await y(what);
+      expect(top).toBeGreaterThanOrEqual(48);
+      expect(top).toBeLessThan(100);
+    });
+
+  test("a link to a heading opens there, again on reload, and tells no server either part", async () => {
+    const { share: s } = await share(
+      (await app.api.create({ title: "Long", body: `# Long\n\n${sections}` })).id,
+    );
+    const visitor = await (await app.context(1280)).newPage();
+    const asked: string[] = [];
+    visitor.on("request", (r) => asked.push(r.url().split("#")[0]!));
+    await visitor.goto(s.path);
+    const heading = visitor.getByRole("heading", { name: "Déjà vu", exact: true });
+    await heading.hover();
+    await heading.getByRole("link", { name: "Link to Déjà vu" }).click();
+    await atTop(heading);
+    const address = visitor.url();
+    expect(address).toEndWith(`${s.path}~deja-vu`);
+
+    const other = await (await app.context(390)).newPage();
+    await other.goto(address);
+    const there = other.getByRole("heading", { name: "Déjà vu", exact: true });
+    await atTop(there);
+    expect(await there.evaluate((el) => el === document.activeElement)).toBe(true);
+    expect(await violations(other)).toEqual([]);
+    await other.reload();
+    await atTop(there);
+    // Another heading of the same note, typed in the address, loads nothing.
+    await other.evaluate(() => Object.assign(window, { stayed: true }));
+    await other.evaluate((hash) => location.assign(hash), `${s.path.slice(2)}~budget`);
+    await atTop(other.getByRole("heading", { name: "Budget", exact: true }));
+    expect(await other.evaluate(() => "stayed" in window)).toBe(true);
+    expect(asked.filter((url) => url.includes(s.token) || url.includes("deja"))).toEqual([]);
+  }, 25_000);
+
+  test("a long note's outline: in the margin with room, behind Contents without, and never moving the sheet", async () => {
+    const { share: s } = await share(
+      (await app.api.create({ title: "Long", body: `# Long\n\n${sections}` })).id,
+    );
+    for (const width of [320, 1280, 1439, 1440, 1920]) {
+      const visitor = await visit(s.path, width, 800);
+      const trains = visitor.getByRole("heading", { name: "Trains", exact: true });
+      await trains.waitFor();
+      const outline = visitor.getByRole("navigation", { name: "On this page" });
+      const contents = visitor.getByRole("button", { name: "Contents" });
+      if (width >= 1440) {
+        await outline.getByRole("link", { name: "Trains" }).click();
+        expect(await contents.isVisible()).toBe(false);
+        await outline.locator("[aria-current=location]", { hasText: "Trains" }).waitFor();
+        const sheet = (await visitor.locator("[data-slot=pad-shared-sheet]").boundingBox())!;
+        expect(Math.abs(sheet.x + sheet.width / 2 - width / 2)).toBeLessThanOrEqual(8);
+        expect((await outline.boundingBox())!.x).toBeGreaterThan(sheet.x + sheet.width);
+      } else {
+        expect(await outline.isVisible()).toBe(false);
+        await visitor.evaluate(() => scrollTo(0, 600));
+        // By its place, as a person would: Playwright's own click scrolls the page to the bar first.
+        const button = (await contents.boundingBox())!;
+        await visitor.mouse.click(button.x + button.width / 2, button.y + button.height / 2);
+        const list = visitor.getByRole("dialog", { name: "On this page" });
+        await list.getByRole("link", { name: "Trains" }).waitFor();
+        await eventually(async () =>
+          expect(await list.evaluate((el) => el.contains(document.activeElement))).toBe(true),
+        );
+        // Opening the list, and going through it, leaves the reader where they were.
+        await visitor.keyboard.press("Tab");
+        await visitor.keyboard.press("Tab");
+        expect(await list.locator("a:focus").count()).toBe(1);
+        expect(await visitor.evaluate(() => scrollY)).toBe(600);
+        expect(await violations(visitor)).toEqual([]);
+        await list.getByRole("link", { name: "Trains" }).click();
+        await list.waitFor({ state: "detached" });
+      }
+      await atTop(trains);
+      await eventually(async () =>
+        expect(await trains.evaluate((el) => el === document.activeElement)).toBe(true),
+      );
+      expect(await violations(visitor)).toEqual([]);
+      await visitor.close();
+    }
+  }, 30_000);
+
+  test("two headings need no outline, and an embedded note's are not the page's", async () => {
+    const { share: inner } = await share(
+      (
+        await app.api.create({
+          title: "Inner",
+          body: "# Inner\n\n## One\n\n## Two",
+          tags: ["inner"],
+        })
+      ).id,
+    );
+    expect(inner.path).toStartWith("/s#");
+    const body = `# Few\n\n## One\n\n## Two\n\n${block("query: #inner\nlayout: grid")}`;
+    const { share: s } = await share((await app.api.create({ title: "Few", body })).id);
+    const visitor = await visit(s.path, 1920, 1080);
+    await visitor.getByRole("link", { name: "Inner" }).waitFor();
+    expect(await visitor.getByRole("navigation", { name: "On this page" }).count()).toBe(0);
+    expect(await visitor.getByRole("link", { name: /^Link to/ }).count()).toBe(2);
+  });
+
+  test("a visitor copies a code block as it is written", async () => {
+    const code = "const a = 1;\n\nif (a) {\n  go();\n}";
+    const { share: s } = await share(
+      (await app.api.create({ title: "Code", body: `# Code\n\n\`\`\`js\n${code}\n\`\`\`` })).id,
+    );
+    for (const width of [390, 1280]) {
+      const context = await app.context(width);
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      const visitor = await context.newPage();
+      await visitor.goto(s.path);
+      await visitor.getByRole("button", { name: "Copy code" }).click();
+      await visitor.getByText("Code copied").first().waitFor();
+      expect((await visitor.evaluate(() => navigator.clipboard.readText())).trimEnd()).toBe(code);
+      expect(await violations(visitor)).toEqual([]);
+    }
+  });
 
   test("a link cut short says it doesn't work, rather than asking a visitor for a token", async () => {
     const { share: s } = await share((await app.api.create({ title: "Cut short" })).id);

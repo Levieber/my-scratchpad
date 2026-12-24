@@ -11,6 +11,8 @@ import {
   notePath,
   pageOf,
   PAGES,
+  shareHeadingHash,
+  shareHeadingOf,
   sharePath,
   shareTokenOf,
 } from "@/shared/domain/pages";
@@ -63,6 +65,20 @@ describe("the addresses of share and invite links", () => {
       expect([path, inviteTokenOf(at(path)), shareTokenOf(at(path))]).toEqual([path, null, null]);
     for (const path of ["/", "/notes", "/shared", "/settings", `/s/${token}/more`, `/x#${token}`])
       expect([path, shareTokenOf(at(path))]).toEqual([path, null]);
+  });
+
+  test("a heading rides along with either form, and leaves the secret as it was", () => {
+    for (const path of [shared(false), shared(true)])
+      for (const heading of ["budget", "déjà-vu", "a~b", "50%", "a#b"]) {
+        const open = at(path + shareHeadingHash(at(path), heading).replace(`#${token}`, ""));
+        expect([path, shareHeadingOf(open), shareTokenOf(open)]).toEqual([path, heading, token]);
+        // From one heading to the next, the last takes the place of the first.
+        expect(shareHeadingHash(open, "next")).toBe(shareHeadingHash(at(path), "next"));
+        expect(open.pathname).not.toContain(heading);
+      }
+    for (const path of [shared(false), shared(true), `${shared(false)}~`, "/notes#budget"])
+      expect([path, shareHeadingOf(at(path))]).toEqual([path, null]);
+    expect(shareHeadingOf(at(`${shared(false)}~%E0%A4%A`))).toBe("%E0%A4%A");
   });
 
   test("a link cut short or mistyped is still a share page: the server says it leads nowhere", () => {

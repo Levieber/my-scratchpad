@@ -1,17 +1,27 @@
 import { ArrowUpIcon } from "lucide-react";
-import { lazy, Suspense, useMemo } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 
 import { renderSharedComponent } from "@/modules/blocks/ui/components/note-components";
 import { LeftOut } from "@/modules/sharing/ui/components/left-out";
 import { SharedBar } from "@/modules/sharing/ui/components/shared-bar";
 import { SharedFrame, SharedLoading, SHEET } from "@/modules/sharing/ui/components/shared-frame";
 import { SharedMeta } from "@/modules/sharing/ui/components/shared-meta";
+import { SharedOutline } from "@/modules/sharing/ui/components/shared-outline";
 import { SharedProblem } from "@/modules/sharing/ui/components/shared-problem";
+import {
+  goToHeading,
+  type Heading,
+  headingHref,
+  headingsShown,
+  OUTLINE_FROM,
+  scrollToHeading,
+} from "@/modules/sharing/ui/helpers/shared-headings";
 import { leavesOut, linkPaths } from "@/modules/sharing/ui/helpers/shared-note";
 import { needsRoom, needsTitle } from "@/modules/sharing/ui/helpers/shared-reading";
 import { overflows, toTop, usePageScroll } from "@/modules/sharing/ui/hooks/page-scroll.hook";
 import { useSharedNote } from "@/modules/sharing/ui/hooks/shares.hook";
 import type { SharedNote } from "@/shared/domain/domain";
+import { shareHeadingOf } from "@/shared/domain/pages";
 import { QuietButton } from "@/shared/ui/components/content/quiet";
 import { Loading } from "@/shared/ui/components/messages/loading";
 import { Toaster } from "@/shared/ui/components/messages/toaster";
@@ -30,7 +40,38 @@ const NoteMarkdown = lazy(() =>
 /** In the wide sheet, lines of prose stop where they are still easy to follow; the rest fills it. */
 const MEASURE = "[&>:is(p,ul,ol,blockquote,h1,h2,h3,h4,h5,h6)]:max-w-[68ch]";
 
-function Sheet({ note, room }: { note: SharedNote; room: boolean }) {
+const READING = { hrefOf: headingHref, goTo: goToHeading };
+
+const goToAddressed = () => {
+  const heading = shareHeadingOf(location);
+  if (heading) scrollToHeading(heading);
+};
+
+/** Tells the note's headings once its text is on the page; mounted again for another text. */
+function Outlined({ onShown }: { onShown: (headings: Heading[]) => void }) {
+  useEffect(() => onShown(headingsShown()), [onShown]);
+  return null;
+}
+
+/** Goes to the heading the link names, once there is one, and to any the address names later. */
+function Addressed() {
+  useEffect(() => {
+    goToAddressed();
+    addEventListener("hashchange", goToAddressed);
+    return () => removeEventListener("hashchange", goToAddressed);
+  }, []);
+  return null;
+}
+
+function Sheet({
+  note,
+  room,
+  onShown,
+}: {
+  note: SharedNote;
+  room: boolean;
+  onShown: (headings: Heading[]) => void;
+}) {
   const paths = useMemo(() => linkPaths(note), [note]);
   const renderComponent = useMemo(() => renderSharedComponent(note), [note]);
   return (
@@ -43,7 +84,10 @@ function Sheet({ note, room }: { note: SharedNote; room: boolean }) {
             body={note.body}
             linkTo={(target) => paths.get(target) ?? null}
             renderComponent={renderComponent}
+            reading={READING}
           />
+          <Outlined key={note.body} onShown={onShown} />
+          <Addressed />
         </Suspense>
       </div>
       {leavesOut(note) && <LeftOut />}
@@ -70,6 +114,8 @@ function BackToTop() {
 export function SharedPage({ token }: { token: string }) {
   const { note, problem, retry, retrying } = useSharedNote(token);
   const chosen = useStore(theme);
+  const [headings, setHeadings] = useState<Heading[]>([]);
+  const outline = note && headings.length >= OUTLINE_FROM ? headings : [];
   const room = useMemo(() => note !== undefined && needsRoom(note), [note]);
   useTitle(note ? note.title || t.visitor.sharedNote : undefined, { bare: true });
 
@@ -77,11 +123,18 @@ export function SharedPage({ token }: { token: string }) {
     <TooltipProvider delay={400}>
       <SharedFrame
         room={room}
-        bar={<SharedBar title={note?.title} actions={note !== undefined || !problem} />}
+        bar={
+          <SharedBar
+            title={note?.title}
+            headings={outline}
+            actions={note !== undefined || !problem}
+          />
+        }
+        aside={outline.length > 0 && <SharedOutline headings={outline} />}
         footer={<BackToTop />}
       >
         {note ? (
-          <Sheet note={note} room={room} />
+          <Sheet note={note} room={room} onShown={setHeadings} />
         ) : problem ? (
           <SharedProblem problem={problem} retry={retry} retrying={retrying} />
         ) : (

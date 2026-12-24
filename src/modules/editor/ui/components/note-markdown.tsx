@@ -16,6 +16,7 @@ import {
   MissingLinks,
   TaskActions,
 } from "@/modules/editor/ui/components/markdown-elements";
+import { Reading, type ReadingTools } from "@/modules/editor/ui/components/reading-tools";
 import { type ConflictChoice, splitConflicts } from "@/shared/diff/conflicts";
 
 function MarkdownSegment({ body }: { body: string }) {
@@ -38,6 +39,7 @@ export function NoteMarkdown({
   rawConflicts,
   onToggleRawConflict,
   onResolveConflict,
+  reading,
 }: {
   body: string;
   /** Ticks or unticks the `n`th task; absent, the boxes are read-only. */
@@ -56,6 +58,8 @@ export function NoteMarkdown({
   onToggleRawConflict?: ((index: number, open: boolean) => void) | undefined;
   /** Resolves conflict `index` with `choice`; absent, conflict blocks render read-only. */
   onResolveConflict?: ((index: number, choice: ConflictChoice) => void) | undefined;
+  /** Links on its headings and copy buttons on its code; absent, it has neither. */
+  reading?: ReadingTools | undefined;
 }) {
   const segments = useMemo(() => splitConflicts(body), [body]);
   const conflictCount = segments.filter((s) => s.type === "conflict").length;
@@ -70,33 +74,35 @@ export function NoteMarkdown({
         <LinkTargets.Provider value={linkTo ?? null}>
           <MissingLinks.Provider value={isMissing ?? null}>
             <ComponentRenderer.Provider value={renderComponent ?? null}>
-              {plain ? (
-                <Markdown components={elements} highlighter={highlight}>
-                  {plain.document}
-                </Markdown>
-              ) : (
-                segments.map((seg, i) => (
-                  <Fragment key={seg.type === "conflict" ? `c-${seg.conflict.index}` : `t-${i}`}>
-                    {seg.type === "conflict" ? (
-                      <ConflictBlock
-                        conflict={seg.conflict}
-                        total={conflictCount}
-                        mode="read"
-                        active={conflictCount > 1 && activeConflict === seg.conflict.index}
-                        raw={rawConflicts?.has(seg.conflict.index)}
-                        onRawChange={
-                          onToggleRawConflict
-                            ? (open) => onToggleRawConflict(seg.conflict.index, open)
-                            : undefined
-                        }
-                        onResolve={onResolveConflict}
-                      />
-                    ) : seg.text.trim() ? (
-                      <MarkdownSegment body={seg.text} />
-                    ) : null}
-                  </Fragment>
-                ))
-              )}
+              <Reading.Provider value={reading ?? null}>
+                {plain ? (
+                  <Markdown components={elements} highlighter={highlight}>
+                    {plain.document}
+                  </Markdown>
+                ) : (
+                  segments.map((seg, i) => (
+                    <Fragment key={seg.type === "conflict" ? `c-${seg.conflict.index}` : `t-${i}`}>
+                      {seg.type === "conflict" ? (
+                        <ConflictBlock
+                          conflict={seg.conflict}
+                          total={conflictCount}
+                          mode="read"
+                          active={conflictCount > 1 && activeConflict === seg.conflict.index}
+                          raw={rawConflicts?.has(seg.conflict.index)}
+                          onRawChange={
+                            onToggleRawConflict
+                              ? (open) => onToggleRawConflict(seg.conflict.index, open)
+                              : undefined
+                          }
+                          onResolve={onResolveConflict}
+                        />
+                      ) : seg.text.trim() ? (
+                        <MarkdownSegment body={seg.text} />
+                      ) : null}
+                    </Fragment>
+                  ))
+                )}
+              </Reading.Provider>
             </ComponentRenderer.Provider>
           </MissingLinks.Provider>
         </LinkTargets.Provider>
