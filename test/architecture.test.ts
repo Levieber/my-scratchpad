@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { Glob } from "bun";
+
+const ROOT = join(import.meta.dir, "..");
 
 /**
  * The API-first rule, written down where it can fail a build: every client goes through the HTTP
@@ -23,6 +25,14 @@ type Rule = {
  */
 const under = (path: string, { except }: { except?: string[] } = {}) =>
   new RegExp(`^@\\/${path}(\\/${except ? `(?!(${except.join("|")})(\\/|$))` : ""}.*)?$`);
+
+/** These files of src/, however imported. One that isn't there would leave its rule holding nothing. */
+const only = (...files: string[]) => {
+  for (const file of files)
+    if (!existsSync(join(ROOT, "src", file))) throw new Error(`no src/${file}: update this rule`);
+  const paths = files.map((file) => file.replace(/\.tsx?$/, ""));
+  return new RegExp(`^@\\/(${paths.join("|")})$`);
+};
 
 const CLIENTS = [
   "src/web/**/*.{ts,tsx}",
@@ -82,7 +92,7 @@ const RULES: Rule[] = [
     files: ["src/web/components/**/*.tsx"],
     mayNotImport: [
       {
-        specifier: /^@\/web\/lib\/api$/,
+        specifier: only("web/lib/api.ts"),
         because:
           "components read and write through hooks (src/web/hooks/), which own caching, polling and failures; a component calling the API itself skips all three",
       },
@@ -118,7 +128,7 @@ const RULES: Rule[] = [
         ),
         because: "storage belongs to the server alone",
       },
-      { specifier: /^@\/shared\/errors$/, because: "the error codes are the HTTP API's" },
+      { specifier: only("shared/domain/errors.ts"), because: "the error codes are the HTTP API's" },
       { specifier: /^effect\/http(\/|$)/, because: "storage knows nothing about HTTP" },
     ],
   },
@@ -204,7 +214,11 @@ const RULES: Rule[] = [
     files: ["src/web/**/*.{ts,tsx}"],
     mayNotImport: [
       {
-        specifier: /^@\/web\/components\/notes\/(note-list|note-board|note-table|page-tree)$/,
+        specifier: only(
+          ...["note-list", "note-board", "note-table", "page-tree"].map(
+            (name) => `web/components/notes/${name}.tsx`,
+          ),
+        ),
         because:
           "a layout is one component in every place (the main list, an embed, a shared note): show it through NoteLayout with the place's LayoutSettings, never a copy or a switch of your own",
         except: ["src/web/components/notes/note-layout.tsx"],
@@ -267,8 +281,6 @@ function importsOf(source: string): Import[] {
   }
   return found;
 }
-
-const ROOT = join(import.meta.dir, "..");
 
 function filesFor(globs: string[], withTests = false): string[] {
   const out = new Set<string>();
