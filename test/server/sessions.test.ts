@@ -258,7 +258,8 @@ describe("expiry", () => {
     const make = <A>(f: (s: Store["Service"]) => Effect.Effect<A>) =>
       store.run(Effect.flatMap(Store, f));
     const day = 86_400_000;
-    await make((s) => s.createSession("hash", "agent", DEFAULT_OWNER_ID));
+    await make((s) => Effect.orDie(s.setupOwner({ username: "someone", passwordHash: "checked" })));
+    await make((s) => s.createSession("hash", "agent", DEFAULT_OWNER_ID, "checked"));
     await store.advance(29 * day);
     expect(await make((s) => s.useSession("hash"))).toMatchObject({ _tag: "Some" });
     await store.advance(29 * day);

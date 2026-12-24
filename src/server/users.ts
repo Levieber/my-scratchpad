@@ -89,6 +89,7 @@ export const userRoutes = (
         hashOpaqueToken(sessionValue),
         (req.headers["user-agent"] ?? "").slice(0, 300),
         created.id,
+        passwordHash,
       );
       return withSessionCookie(response, req, sessionValue, publicUrl);
     });

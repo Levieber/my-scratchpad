@@ -2,7 +2,10 @@
 // other accounts and connected programs alone, and can't be guessed through a session left open.
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 
-import { ownerSessionCookies, testServer, type TestServer } from "@test/support";
+import { ownerSessionCookies, testServer, type TestServer, testStore } from "@test/support";
+import * as Effect from "effect/Effect";
+
+import { Store } from "@/server/storage/store";
 
 const TOKEN = "password-test-token";
 const FIRST = "correct-horse-battery";
@@ -156,6 +159,19 @@ test("of two changes at once from the same password, one wins", async () => {
   const [kept, lost] = a.status === 204 ? ["a", "b"] : ["b", "a"];
   expect((await signIn(person.username, `${NEXT}-${kept}`)).status).toBe(204);
   expect((await signIn(person.username, `${NEXT}-${lost}`)).status).toBe(401);
+});
+
+test("a sign-in whose password changes while it is checked opens no session", async () => {
+  const store = await testStore();
+  const make = <A>(f: (s: Store["Service"]) => Effect.Effect<A, unknown>) =>
+    store.run(Effect.flatMap(Store, (s) => Effect.orDie(f(s))));
+  const account = await make((s) => s.setupOwner({ username: "someone", passwordHash: "before" }));
+  await make((s) => s.changePassword({ userId: account.id, from: "before", to: "after" }));
+  const open = (checked: string) =>
+    make((s) => s.createSession(`token-${checked}`, "agent", account.id, checked));
+  expect([await open("before"), await open("after")]).toEqual([false, true]);
+  expect((await make((s) => s.forUser(account.id).sessions)).length).toBe(1);
+  await store.dispose();
 });
 
 test("refused when signed out, and from another site's page", async () => {
