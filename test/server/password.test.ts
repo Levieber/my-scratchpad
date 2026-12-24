@@ -174,6 +174,35 @@ test("a sign-in whose password changes while it is checked opens no session", as
   await store.dispose();
 });
 
+test("deleting the account asks for the password too, of a browser and of an access token", async () => {
+  const made = await call("/api/tokens", person.cookie, "POST", {
+    name: "script",
+    scopes: ["sessions:manage:self"],
+  });
+  const { token } = (await made.json()) as { token: string };
+  const leave = (cookie: string, body: unknown, headers = {}) =>
+    call("/api/account?purge=true", cookie, "DELETE", body, headers);
+  const wrong = { current_password: "not-the-password" };
+  for (const res of [
+    await leave(person.cookie, wrong),
+    await leave("", wrong, { authorization: `Bearer ${token}` }),
+  ])
+    expect(await answer(res)).toEqual([403, "forbidden", "wrongPassword"]);
+  expect(await answer(await leave(person.cookie, {}))).toEqual([400, "invalidBody", "notText"]);
+  expect((await signIn(person.username, FIRST)).status).toBe(204);
+  expect((await leave(person.cookie, { current_password: FIRST })).status).toBe(204);
+  expect((await signIn(person.username, FIRST)).status).toBe(401);
+});
+
+test("wrong guesses count together, whichever step asks for the password", async () => {
+  for (let i = 0; i < 5; i++) {
+    await change(person.cookie, "not-the-password", NEXT);
+    await call("/api/account", person.cookie, "DELETE", { current_password: "nor-this-one" });
+  }
+  const last = await call("/api/account", person.cookie, "DELETE", { current_password: FIRST });
+  expect(last.status).toBe(429);
+}, 30_000);
+
 test("refused when signed out, and from another site's page", async () => {
   expect((await change("", FIRST, NEXT)).status).toBe(401);
   const foreign = await change(person.cookie, FIRST, NEXT, { origin: "https://evil.example" });

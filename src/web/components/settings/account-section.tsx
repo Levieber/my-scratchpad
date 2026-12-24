@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { type SubmitEvent, useId, useState } from "react";
 
 import { SettingsSection } from "@/web/components/settings/settings-section";
 import { Button } from "@/web/components/shell/button";
 import { Checkbox } from "@/web/components/shell/checkbox";
 import { ConfirmDialog } from "@/web/components/shell/confirm-dialog";
+import { FormField } from "@/web/components/shell/form-field";
 import { Notice } from "@/web/components/shell/notice";
+import { Input } from "@/web/components/shell/text-input";
 import { useOnline } from "@/web/hooks/online.hook";
 import { useSessionUser } from "@/web/hooks/session-user.hook";
 import { useExport } from "@/web/hooks/transfer.hook";
@@ -19,15 +21,18 @@ export function AccountSection() {
   const { user } = useSessionUser();
   const online = useOnline();
   const { exporting, exportNotes } = useExport();
-  const { leave, busy, error } = useLeaveAccount();
+  const { leave, busy, error, clear } = useLeaveAccount();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [purge, setPurge] = useState(false);
+  const [password, setPassword] = useState("");
+  const form = useId();
 
   if (!user) return null;
 
-  const confirmLeave = async () => {
-    const ok = await leave(purge);
-    if (ok) window.location.assign("/");
+  const confirmLeave = async (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (busy) return;
+    if (await leave(password, purge)) window.location.assign("/");
   };
 
   return (
@@ -37,7 +42,6 @@ export function AccountSection() {
       description={t.settings.accountDescription}
       unavailable={!online && t.settings.accountOffline}
     >
-      {error && <Notice tone="error">{error}</Notice>}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-4 max-wide:p-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="text-sm font-semibold">{user.name}</span>
@@ -49,9 +53,10 @@ export function AccountSection() {
         <Button
           variant="outline"
           disabled={!online || busy}
-          pending={busy}
           onClick={() => {
             setPurge(false);
+            setPassword("");
+            clear();
             setConfirmOpen(true);
           }}
         >
@@ -66,9 +71,14 @@ export function AccountSection() {
         description={t.settings.leaveDescription}
         confirmLabel={t.settings.leaveConfirm}
         destructive
-        onConfirm={() => void confirmLeave()}
+        pending={busy}
+        form={form}
       >
-        <div className="flex flex-col gap-3">
+        <form
+          id={form}
+          onSubmit={(event) => void confirmLeave(event)}
+          className="flex flex-col gap-3"
+        >
           <div className="flex flex-col gap-1.5">
             <p className="text-caption text-muted-foreground">{t.settings.leaveExportHint}</p>
             <Button
@@ -87,7 +97,26 @@ export function AccountSection() {
             onValueChange={setPurge}
             label={t.settings.leavePurgeLabel}
           />
-        </div>
+          {/* Tells a password manager whose password this is. */}
+          <input
+            type="text"
+            name="username"
+            autoComplete="username"
+            value={user.username ?? ""}
+            readOnly
+            hidden
+          />
+          <FormField label={t.settings.currentPassword}>
+            <Input
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onValueChange={setPassword}
+            />
+          </FormField>
+          {error && <Notice tone="error">{error}</Notice>}
+        </form>
       </ConfirmDialog>
     </SettingsSection>
   );

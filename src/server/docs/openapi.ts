@@ -1615,7 +1615,8 @@ export const openapi = {
     "/api/account": {
       delete: {
         operationId: "deleteAccount",
-        summary: "Leave the instance (removes the signed-in user's account)",
+        summary:
+          "Leave the instance (removes the signed-in user's account), confirmed by their password",
         parameters: [
           {
             name: "purge",
@@ -1625,14 +1626,29 @@ export const openapi = {
               "When true, deletes all database rows immediately instead of waiting 30 days",
           },
         ],
+        requestBody: {
+          required: true,
+          ...json({
+            type: "object",
+            required: ["current_password"],
+            properties: { current_password: { type: "string" } },
+          }),
+        },
         responses: {
           204: {
             description:
               "Account removed; sessions, OAuth grants, shares revoked and backups queued for deletion",
           },
+          400: error(
+            "The password is missing, or the body is over 16 KiB (invalidBody, invalidJson)",
+          ),
           401: error("Not signed in (unauthorized)"),
-          403: error("Credential lacks sessions:manage:self (forbidden)"),
+          403: error(
+            "The current password is wrong (`rule`: wrongPassword), the credential lacks sessions:manage:self, or another site's page sent it (forbidden)",
+          ),
           409: error("Cannot remove the last active admin (lastAdmin)"),
+          415: unsupportedMediaType(["application/json"]),
+          429: error("Too many attempts (tooManyRequests)"),
         },
       },
     },
