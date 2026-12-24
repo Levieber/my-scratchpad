@@ -1,4 +1,5 @@
 // The activity log: every write recorded in SQLite, newest first on read and oldest first on export.
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type * as SqlClient from "effect/sql/SqlClient";
@@ -59,6 +60,12 @@ const ActivityRow = Schema.Struct({
 const decodeActivity = (row: unknown): Effect.Effect<ActivityEntry> =>
   Schema.decodeUnknownEffect(ActivityRow)(row).pipe(Effect.orDie);
 
+/**
+ * How far ahead of the clock an entry's date still counts as the clock's own: a run of quick edits,
+ * or a clock set back a little. Further than that it came from an import, or from a clock that was wrong.
+ */
+export const CLOCK_SLACK_MS = 60_000;
+
 /** A change of a note's page, whichever page it was under before (`null` in JSON: the top). */
 export const IS_MOVE = `json_type(detail, '$.previous_parent_id') IS NOT NULL`;
 
@@ -101,19 +108,30 @@ export const makeActivity = (
       })}`.pipe(Effect.andThen(touch())),
     );
 
+  /** The latest an entry written now may be dated. */
+  const latestDate = Effect.map(Clock.currentTimeMillis, (now) =>
+    new Date(now + CLOCK_SLACK_MS).toISOString(),
+  );
+
+  /** When a write dated `at` was made: then, or now for one of a note whose version is far ahead. */
+  const madeAt = (at: string) =>
+    Effect.flatMap(latestDate, (limit) => (at > limit ? nowIso : Effect.succeed(at)));
+
   /**
    * Logs a write being made now, for callers already inside its transaction. Never before this
    * user's latest entry: an edit is logged at its note's version, which a quick run of edits moves
    * a millisecond past the clock each time, and a write after it on the clock's time would then
-   * list as made before it. At the same time, the order they were written (`id`) decides.
+   * list as made before it. At the same time, the order they were written (`id`) decides. An entry
+   * further ahead than the clock's slack is left out of that, or one imported from the future
+   * would date every write after it.
    */
   const append = (entry: NewActivity) =>
     Effect.gen(function* () {
-      const [latest] = yield* sql<{
-        at: string | null;
-      }>`SELECT MAX(created_at) AS at FROM activity WHERE ${mine}`;
-      const at = latest?.at && latest.at > entry.created_at ? latest.at : entry.created_at;
-      yield* insert(entry, at);
+      const made = yield* madeAt(entry.created_at);
+      const [latest] = yield* sql<{ at: string | null }>`
+        SELECT MAX(created_at) AS at FROM activity
+        WHERE ${mine} AND created_at <= ${yield* latestDate}`;
+      yield* insert(entry, latest?.at && latest.at > made ? latest.at : made);
     });
 
   const findByRevision = (target: string, revisionId: number) =>
@@ -158,7 +176,7 @@ export const makeActivity = (
     };
     // What it was reviewed as is no longer what it changed.
     yield* sql`UPDATE activity SET ${sql.update({
-      created_at: updatedAt,
+      created_at: yield* madeAt(updatedAt),
       detail: serializeDetail(detail),
       reviewed_at: null,
     })} WHERE id = ${existing.id} AND ${mine}`;

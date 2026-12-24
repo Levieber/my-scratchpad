@@ -5,6 +5,8 @@ import * as Effect from "effect/Effect";
 
 import type { UserStoreShape } from "@/app/storage/store";
 import type { ActivityEntry } from "@/modules/activity/domain/activity";
+import { CLOCK_SLACK_MS } from "@/modules/activity/storage/activity";
+import { parseArchive } from "@/modules/data/domain/archive";
 import { TRASH_DAYS } from "@/modules/notes/domain/trash";
 import { REVISION_WINDOW_MS } from "@/modules/notes/storage/revisions";
 import type { Note, Revision, ShareResult, View } from "@/shared/domain/domain";
@@ -380,6 +382,84 @@ describe("activity log: folding and expiry", () => {
         ["view.purge", v.id],
       ]),
     );
+  });
+});
+
+describe("activity log: dates ahead of the clock", () => {
+  const START = "2026-09-29T10:00:00.000Z";
+  const FUTURE = "2031-01-01T00:00:00.000Z";
+  const archive = {
+    format: "pad-export",
+    version: 2,
+    notes: [{ id: "from-future-01", body: "later", created_at: FUTURE, updated_at: FUTURE }],
+    activity: [
+      {
+        created_at: FUTURE,
+        author: "human",
+        action: "note.create",
+        target: "from-future-01",
+        detail: { revision_index: 0 },
+        reviewed_at: null,
+      },
+    ],
+  };
+  const importing = (s: UserStoreShape) => {
+    const parsed = parseArchive(archive);
+    if (!parsed.ok) throw new Error("the archive doesn't parse");
+    return s.importArchive(parsed.archive, "human");
+  };
+
+  test("an imported future entry keeps its date, and new ones get the current one", async () => {
+    const { store, advance } = await clockedStore();
+    await store(importing);
+    const n = await store((s) => s.create({ body: "today" }));
+    await advance(1000);
+    await store((s) => s.delete(n.id));
+
+    const all = await store((s) => s.activity());
+    expect(all.map((e) => [e.action, e.target, e.created_at])).toEqual([
+      ["note.create", "from-future-01", FUTURE],
+      ["note.delete", n.id, "2026-09-29T10:00:01.000Z"],
+      ["note.create", n.id, START],
+    ]);
+    // Its date is part of what tells an entry already there, so it can't be moved on the way in.
+    expect((await store(importing)).activity).toEqual({ created: 0, skipped: 1 });
+  });
+
+  test("an edit or a move of a note dated in the future is logged when it was made", async () => {
+    const { store } = await clockedStore();
+    await store(importing);
+    const page = await store((s) => s.create({ title: "Page" }));
+    const id = "from-future-01";
+    const edited = await store((s) => s.update(id, { body: "new" }, "claude-code"));
+    // Folds into the edit before it, which dates that entry again.
+    await store((s) => s.update(id, { body: "newer" }, "claude-code"));
+    await store((s) => s.update(id, { parent_id: page.id }, "gemini"));
+
+    // The version still moves on from the note's own, or If-Match would take an old one.
+    expect(edited.updated_at > FUTURE).toBe(true);
+    const mine = await store((s) => s.activity({ target: id }));
+    expect(mine.map((e) => [e.author, e.action, e.created_at])).toEqual([
+      ["human", "note.create", FUTURE],
+      ["gemini", "note.edit", START],
+      ["claude-code", "note.edit", START],
+    ]);
+  });
+
+  test("a clock set back a little keeps the order; set back further, the date is right", async () => {
+    const { store, advance } = await clockedStore();
+    const first = await store((s) => s.create({ body: "first" }));
+    await advance(-CLOCK_SLACK_MS);
+    const second = await store((s) => s.create({ body: "second" }));
+    await advance(-1);
+    const third = await store((s) => s.create({ body: "third" }));
+
+    const all = await store((s) => s.activity());
+    expect(all.map((e) => [e.target, e.created_at])).toEqual([
+      [second.id, START],
+      [first.id, START],
+      [third.id, new Date(Date.parse(START) - CLOCK_SLACK_MS - 1).toISOString()],
+    ]);
   });
 });
 
