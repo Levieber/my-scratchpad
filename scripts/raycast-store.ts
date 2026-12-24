@@ -4,16 +4,17 @@
 //
 //   bun run build:raycast [<folder>]    # dist/raycast-store/ unless named; replaced whole
 //
-// The extension here imports what it shares with the other clients from src/. A submission has only
-// its own folder, so the files it reaches are copied under src/scratchpad/, where `@/` then points:
-// no import is rewritten. npm runs here only for its lockfile, which Raycast's CI installs from, and
+// The extension here imports what it shares with the other clients from src/. A submission has only its
+// own folder, so what it reaches of them (scripts/reach.ts) is copied under src/scratchpad/, where
+// `@/` then points. npm runs here only for its lockfile, which Raycast's CI installs from, and
 // Node because `ray` needs it. ESLint and Prettier stay out, so `ray lint` skips them: `bun run lint`
 // holds Raycast's rules and the format.
-import { existsSync } from "node:fs";
-import { cp, mkdir, rm } from "node:fs/promises";
+import { existsSync, readFileSync } from "node:fs";
+import { cp, rm } from "node:fs/promises";
 import { dirname, join, normalize, relative, resolve } from "node:path";
 
 import rootPackage from "@package";
+import { reach } from "@scripts/reach";
 
 const ROOT = join(import.meta.dir, "..");
 const APP = "integrations/apps/raycast";
@@ -29,10 +30,6 @@ const SCRIPTS = {
 
 /** Copied as they are; metadata/ holds the Store's screenshots, once someone takes them. */
 const FILES = ["assets", "metadata", "README.md", "CHANGELOG.md"];
-
-/** What a module imports, types included: the copy is type-checked too. */
-export const importsOf = (source: string) =>
-  [...source.matchAll(/^(?:import|export)\s(?:[^;"=]*\sfrom\s)?"([^"]+)";/gm)].map((m) => m[1]!);
 
 /** The repository file a module's import names, or undefined for a package's. */
 function fileOf(specifier: string, from: string) {
@@ -51,23 +48,18 @@ function fileOf(specifier: string, from: string) {
   return found;
 }
 
-/** Every file the extension reaches from its commands and widget, and every package they import. */
+/** The extension's files, what they reach of the shared ones, and the packages both import. */
 export async function reached() {
-  const files = new Set<string>();
-  const packages = new Set<string>();
-  const visit = async (file: string): Promise<void> => {
-    if (files.has(file)) return;
-    files.add(file);
-    for (const specifier of importsOf(await Bun.file(join(ROOT, file)).text())) {
-      const next = fileOf(specifier, file);
-      if (next) await visit(next);
-      else if (!specifier.startsWith("node:"))
-        packages.add(/^(?:@[^/]+\/)?[^/]+/.exec(specifier)![0]);
-    }
-  };
-  for await (const file of new Bun.Glob("src/**/*.{ts,tsx}").scan(join(ROOT, APP)))
-    await visit(join(APP, file));
-  return { files: [...files].toSorted(), packages: [...packages].toSorted() };
+  const entries = await Array.fromAsync(new Bun.Glob("src/**/*.{ts,tsx}").scan(join(ROOT, APP)));
+  const { modules, packages } = reach(
+    entries.map((file) => join(APP, file)).toSorted(),
+    (file) => readFileSync(join(ROOT, file), "utf8"),
+    fileOf,
+  );
+  const names = [...packages]
+    .filter((specifier) => !specifier.startsWith("node:"))
+    .map((specifier) => /^(?:@[^/]+\/)?[^/]+/.exec(specifier)![0]);
+  return { modules, packages: [...new Set(names)].toSorted() };
 }
 
 /** Where a repository file goes in the copy. */
@@ -100,12 +92,8 @@ async function write(folder: string) {
   const json = (name: string, value: unknown) =>
     Bun.write(join(folder, name), `${JSON.stringify(value, null, 2)}\n`);
 
-  const { files, packages } = await reached();
-  for (const file of files) {
-    const to = join(folder, placeOf(file));
-    await mkdir(dirname(to), { recursive: true });
-    await cp(join(ROOT, file), to);
-  }
+  const { modules, packages } = await reached();
+  for (const [file, source] of modules) await Bun.write(join(folder, placeOf(file)), source);
   for (const name of FILES)
     if (existsSync(join(ROOT, APP, name)))
       await cp(join(ROOT, APP, name), join(folder, name), { recursive: true });
@@ -133,7 +121,7 @@ async function write(folder: string) {
     },
   });
   await Bun.write(join(folder, ".gitignore"), "/node_modules\n/dist\nraycast-env.d.ts\n");
-  return files.length;
+  return modules.size;
 }
 
 /** Marks a folder as this script's, so it never replaces one it didn't write. */

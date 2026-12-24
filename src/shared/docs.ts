@@ -1,6 +1,6 @@
 // The documentation the app serves about itself, as `GET /api/docs` answers it to every client.
 // The pages are in src/server/manual/.
-import type { Lang } from "./i18n";
+import type { Lang } from "./i18n/lang";
 
 export const DOCS_LANGS = ["en", "pt-BR"] as const satisfies readonly Lang[];
 
