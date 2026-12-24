@@ -1,5 +1,13 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -479,7 +487,8 @@ describe("compiled pad", () => {
   test("edit removes its temporary file, and keeps it when it refuses to overwrite a change made meanwhile", async () => {
     const tmp = mkdtempSync(join(dir, "edit-"));
     const id = (await run(["add", "Before editing"])).out;
-    const file = join(tmp, `pad-${id}.md`);
+    // What the edits left behind: each has a folder of its own.
+    const left = () => readdirSync(tmp).filter((name) => name.startsWith("pad-edit-"));
     const editor = (script: string) => {
       const path = join(tmp, "editor.sh");
       writeFileSync(path, `#!/bin/sh\n${script}\n`, { mode: 0o755 });
@@ -487,25 +496,30 @@ describe("compiled pad", () => {
     };
 
     const unchanged = await run(["edit", id], "", editor("true"));
-    expect([unchanged.code, unchanged.out, existsSync(file)]).toEqual([0, "unchanged", false]);
+    expect([unchanged.code, unchanged.out, left()]).toEqual([0, "unchanged", []]);
 
     const failed = await run(["edit", id], "", editor("exit 3"));
-    expect([failed.code, existsSync(file)]).toEqual([1, false]);
+    expect([failed.code, left()]).toEqual([1, []]);
 
     const edited = await run(["edit", id], "", editor(`printf 'After editing' > "$1"`));
-    expect([edited.code, edited.out, existsSync(file)]).toEqual([0, id, false]);
+    expect([edited.code, edited.out, left()]).toEqual([0, id, []]);
     expect((await noteOf(id)).body).toBe("After editing");
 
     // Someone else writes while the editor is open: the edit is refused, theirs stays, and the
     // temporary file stays with the text written meanwhile.
     const racing = editor(`"${pad}" append ${id} meanwhile >/dev/null; printf 'Mine' > "$1"`);
     const conflict = await run(["edit", id], "", racing);
+    const [folder] = left();
+    const file = join(tmp, folder!, `${id}.md`);
     expect([conflict.code, conflict.err]).toEqual([
       1,
       `pad: The note changed while you were editing it. Nothing was saved; your text is in ${file}: pad set ${id} --file ${file} puts it in place.`,
     ]);
-    expect(readFileSync(file, "utf8")).toBe("Mine");
     expect((await noteOf(id)).body).toBe("After editing\nmeanwhile");
+    // Editing it again leaves the text that wasn't saved where it was said to be.
+    await run(["edit", id], "", editor("true"));
+    expect(readFileSync(file, "utf8")).toBe("Mine");
+    if (process.platform !== "win32") expect(statSync(join(tmp, folder!)).mode & 0o777).toBe(0o700);
   });
 
   test("shares a note by link, lists it, and revokes it", async () => {
