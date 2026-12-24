@@ -710,6 +710,7 @@ test("a goal on a shared page counts shared notes only, current value and formul
       'query = "#savings"',
       'current = "Saved = sum(amount)"',
       'target = "brl 600"',
+      'unit = "saved"',
       "```",
     ].join("\n"),
   );
@@ -720,6 +721,8 @@ test("a goal on a shared page counts shared notes only, current value and formul
   const seen = visited.data as SharedNote;
   const [fund, literal] = seen.progress ?? [];
   expect(fund?.label).toBe("Fund");
+  expect(fund).not.toHaveProperty("unit");
+  expect(literal?.unit).toBe("saved");
   expect(fund?.answer?.totals.map((t) => t.value)).toEqual([
     { type: "money", amounts: [{ currency: "brl", amount: "300.00" }] },
     { type: "money", amounts: [{ currency: "brl", amount: "1200.00" }] },

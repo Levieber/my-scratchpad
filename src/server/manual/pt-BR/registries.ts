@@ -89,9 +89,10 @@ export const COMPONENTS: Record<ComponentName, ComponentText> = {
         'Uma linha `Nome = fórmula` que diz quanto já foi alcançado (`"Saved = sum(amount)"`), como em `pad-total`.',
       target:
         'O alvo: um valor (`"5000"`, `"brl 5000"`) ou uma fórmula sobre outra busca (`\'total("#budget", sum(limit))\'`), na mesma moeda de `current`.',
+      unit: "O que os números contam (`books`), exibido depois do alvo.",
       tz: TZ,
     },
-    examples: ["Economias diante de uma meta"],
+    examples: ["Economias diante de uma meta", "Livros lidos diante da meta do ano"],
   },
   "pad-history": {
     summary:
@@ -259,7 +260,7 @@ export const REVIEWED: Record<
   "pad-view": "7dbf2a32598d",
   "pad-stat": "a2ac4587a79c",
   "pad-total": "2d4326e93b18",
-  "pad-progress": "13b0ddbe2c67",
+  "pad-progress": "86097cb0cfff",
   "pad-history": "6a3fde521ef2",
   "pad-chart": "17fc65f77c05",
   "pad-form": "a4219409b2f5",

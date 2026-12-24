@@ -1,7 +1,7 @@
 ---
 title: Uma lista de leitura
 summary: Acompanhe o que você quer ler, está lendo e já leu, com notas e páginas.
-english: df0b0347200e
+english: 060e48141255
 ---
 
 1. Crie uma página chamada Books. Adicione cada livro sob ela com <<ui:editor.subpage>>.
@@ -28,6 +28,7 @@ label = "Books this year"
 query = "#book #finished:this-year"
 current = "Read = count()"
 target = "24"
+unit = "books"
 ```
 
 ```pad-chart
