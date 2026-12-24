@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { chosenLayout, readViewLayouts } from "@/web/lib/layout-prefs";
+import { chosenLayout, readViewLayouts } from "@/modules/views/ui/helpers/layout-prefs";
 
 describe("a view's layout on this device", () => {
   const board = { layout: "board" };

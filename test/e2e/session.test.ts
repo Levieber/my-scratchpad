@@ -60,7 +60,7 @@ const cookieNames = async (context: BrowserContext) =>
 
 const BOTH = ["pad_session", "pad_signed_in"];
 
-/** Past a poll (lib/queries.ts POLL_MS). */
+/** Past a poll (app/ui/helpers/queries.ts POLL_MS). */
 const PAST_A_POLL = 6_000;
 
 describeE2E("signing in", () => {

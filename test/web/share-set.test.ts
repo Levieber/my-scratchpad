@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
+import { shareSet } from "@/modules/sharing/ui/helpers/share-set";
+import { leavesOut, linkPaths } from "@/modules/sharing/ui/helpers/shared-note";
 import type { SharedNote, SharePreview } from "@/shared/domain/domain";
-import { shareSet } from "@/web/lib/share-set";
-import { leavesOut, linkPaths } from "@/web/lib/shared-note";
 
 const preview = (over: Partial<SharePreview>): SharePreview => ({
   share: null,

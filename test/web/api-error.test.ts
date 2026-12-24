@@ -1,12 +1,19 @@
 import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
 
+import { api } from "@/app/ui/helpers/api";
+import { sharedNote } from "@/modules/sharing/ui/helpers/shared-note";
 import { ERROR_MESSAGES, type ErrorCode } from "@/shared/domain/errors";
 import { ruled } from "@/shared/domain/rules";
 import { en, ptBR } from "@/shared/i18n";
-import { api } from "@/web/lib/api";
-import { answerOf, ApiError, explain, Offline, TimedOut, wording } from "@/web/lib/api-error";
-import { dictionary } from "@/web/lib/lang";
-import { sharedNote } from "@/web/lib/shared-note";
+import {
+  answerOf,
+  ApiError,
+  explain,
+  Offline,
+  TimedOut,
+  wording,
+} from "@/shared/ui/helpers/api-error";
+import { dictionary } from "@/shared/ui/helpers/lang";
 
 const failure = (sent: Promise<unknown>) =>
   sent.then(

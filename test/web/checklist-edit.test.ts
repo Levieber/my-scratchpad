@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
+import { toggleTask } from "@/modules/editor/ui/helpers/checklist-edit";
 import { progress } from "@/modules/notes/domain/checklist";
 import { diffStats } from "@/shared/diff/lines";
-import { toggleTask } from "@/web/lib/checklist-edit";
 
 describe("toggleTask", () => {
   test("ticks and unticks the nth task, changing nothing else", () => {

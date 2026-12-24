@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { insertNoteLink, linkQuery, pickLink } from "@/web/lib/link-edit";
+import { insertNoteLink, linkQuery, pickLink } from "@/modules/editor/ui/helpers/link-edit";
 import {
   continueList,
   indent,
@@ -10,7 +10,7 @@ import {
   type TextSel,
   unindent,
   wrap,
-} from "@/web/lib/text-edit";
+} from "@/modules/editor/ui/helpers/text-edit";
 
 /** A selection written inline: `[` and `]` mark it, `|` a cursor. */
 const sel = (marked: string): TextSel => {

@@ -103,7 +103,7 @@ export const shareOf = ({ options, ...row }: ShareRow, origin: string): Share =>
 
 /**
  * The registered component blocks of a body this server can parse, as the PWA finds them
- * (web/lib/note-markdown.ts): wherever a block can hold another, but not inside code.
+ * (blocks/ui/helpers/note-markdown.ts): wherever a block can hold another, but not inside code.
  */
 export function componentsIn(body: string): ParsedComponent[] {
   const found: ParsedComponent[] = [];

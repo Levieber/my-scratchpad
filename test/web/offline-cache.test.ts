@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { forgetCached, readCached } from "@/web/lib/offline-cache";
+import { forgetCached, readCached } from "@/modules/offline/ui/helpers/offline-cache";
 
 const original = globalThis.caches;
 

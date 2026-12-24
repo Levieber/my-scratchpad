@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
+import { chosenTimeZone, storedZone, timeZone, zoneChoices } from "@/app/ui/helpers/time-zone";
+import { matching } from "@/modules/notes/ui/helpers/listing";
 import { deviceTimeZone } from "@/modules/properties/domain/properties";
-import { matching } from "@/web/lib/listing";
-import { chosenTimeZone, storedZone, timeZone, zoneChoices } from "@/web/lib/time-zone";
 
 const before = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
 const holding = (value: string | null) =>

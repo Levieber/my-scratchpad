@@ -1,13 +1,13 @@
-// History's Changes (src/web/lib/changes.ts) as laws: runs of kept, removed and added lines
+// History's Changes (src/modules/editor/ui/helpers/changes.ts) as laws: runs of kept, removed and added lines
 // that give back both bodies, never split a code fence, and mark what diffLines marks elsewhere.
 import { expect } from "bun:test";
 
 import { law } from "@test/laws";
 import * as fc from "fast-check";
 
+import { markChanges, type MarkedRun, wholeBlocks } from "@/modules/editor/ui/helpers/changes";
 import { inFences } from "@/modules/notes/domain/checklist";
 import { diffStats, lines } from "@/shared/diff/lines";
-import { markChanges, type MarkedRun, wholeBlocks } from "@/web/lib/changes";
 
 // Fence lines of both characters and lengths among plain and task lines, so blocks open, close,
 // nest as text and stay unclosed; and lines that render only with the one above them: table rows,
@@ -48,7 +48,7 @@ const side = (runs: MarkedRun[], other: "removed" | "added") =>
 law("markChanges: the kept and removed lines are the previous body, kept and added this one", {
   statement:
     "Joining the kept and removed runs in order gives the previous body, the kept and added runs this body; no run is empty, and no two runs in a row have the same mark.",
-  authority: "src/web/lib/changes.ts",
+  authority: "src/modules/editor/ui/helpers/changes.ts",
   limits: "Bodies of up to 14 lines from a small alphabet with fences.",
   inputs: pairOf(line),
   runs: 300,
@@ -83,7 +83,7 @@ law("markChanges: the kept and removed lines are the previous body, kept and add
 law("markChanges: a block that renders only whole is never split across runs", {
   statement:
     "On either side, every line of one fenced block (as the renderer reads the whole body) falls in one run, and so does every block wholeBlocks finds (a table, a line with what is indented under it, a setext heading), so each run rendered alone shows them as the whole body would.",
-  authority: "src/web/lib/changes.ts: a fence is never split across marks",
+  authority: "src/modules/editor/ui/helpers/changes.ts: a fence is never split across marks",
   limits:
     "Bodies of up to 14 lines; fences by notes/domain/checklist.ts's reading of CommonMark's rules; which other lines go together is wholeBlocks' word, checked by example in changes.test.ts.",
   inputs: pairOf(line),
@@ -135,7 +135,7 @@ law("markChanges: a block that renders only whole is never split across runs", {
 law("markChanges: without blocks that render only whole it marks what diffLines does", {
   statement:
     "When neither body has a code fence, a table, an indented line or a setext underline, the removed and added lines are as many as diffStats counts, so Changes agrees with Diff and with the +N −M in the list.",
-  authority: "src/web/lib/changes.ts: the same logic as Diff",
+  authority: "src/modules/editor/ui/helpers/changes.ts: the same logic as Diff",
   limits: "Bodies of plain and task lines only, up to 14 lines.",
   inputs: pairOf(plain),
   runs: 200,

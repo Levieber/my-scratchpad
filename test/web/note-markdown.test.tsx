@@ -2,10 +2,10 @@ import { describe, expect, test } from "bun:test";
 
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { readNote } from "@/modules/blocks/ui/helpers/note-markdown";
+import { NoteMarkdown } from "@/modules/editor/ui/components/note-markdown";
+import { toggleTask } from "@/modules/editor/ui/helpers/checklist-edit";
 import { tasks } from "@/modules/notes/domain/checklist";
-import { NoteMarkdown } from "@/web/components/editor/note-markdown";
-import { toggleTask } from "@/web/lib/checklist-edit";
-import { readNote } from "@/web/lib/note-markdown";
 
 const render = (body: string, editable = true) =>
   renderToStaticMarkup(

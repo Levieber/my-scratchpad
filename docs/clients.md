@@ -1,6 +1,6 @@
 # What each client can do
 
-Every client uses the HTTP API and shares the logic in the server, `src/modules/*/domain/` and `src/shared/`: PWA (`src/web/`), `pad` (`src/cli/`), MCP (`src/mcp/`), connected apps (Raycast in `integrations/apps/raycast/`, see [Apps](#apps)), and `pad-view` blocks (`src/modules/blocks/domain/embeds.ts` v1, `src/modules/blocks/domain/components.ts` v2 TOML).
+Every client uses the HTTP API and shares the logic in the server, `src/modules/*/domain/` and `src/shared/`: PWA (`src/app/ui/` and each `ui/` folder), `pad` (`src/cli/`), MCP (`src/mcp/`), connected apps (Raycast in `integrations/apps/raycast/`, see [Apps](#apps)), and `pad-view` blocks (`src/modules/blocks/domain/embeds.ts` v1, `src/modules/blocks/domain/components.ts` v2 TOML).
 
 Deliberate omissions say `**No**: <reason>`. Any undocumented difference is a bug. `test/clients.test.ts` checks every `openapi.json` endpoint, `pad` command/flag, MCP tool, Raycast API method (invoked against a spy to confirm its real `METHOD /path`), and `pad-view` option against these tables.
 

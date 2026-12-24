@@ -1,6 +1,6 @@
 // The PWA's pages, with the Content-Security-Policy they are served under. Note bodies are written
 // by agents and may one day be written by other people; the renderer escapes their HTML and drops
-// executable links (web/components/editor/note-markdown.tsx), and this policy is the second line:
+// executable links (editor/ui/components/note-markdown.tsx), and this policy is the second line:
 // only this site's own scripts run, and the page talks to nothing else.
 //
 // Bun bundles the app from the HTML import and serves it itself, ahead of the Effect router, with
@@ -15,9 +15,9 @@ import { dirname, join } from "node:path";
 
 import type { Server } from "bun";
 
+import homepage from "@/app/ui/index.html";
 import { AUTH_META, type AuthHint } from "@/modules/access/domain/sessions";
 import { DEV_PAGES, DOCS_PAGE, LINK_PAGES, NOTE_PAGE, PAGES } from "@/shared/domain/pages";
-import homepage from "@/web/index.html";
 
 import { securityHeaders } from "./security-headers";
 
@@ -61,7 +61,7 @@ const SHARED = { "referrer-policy": "no-referrer", "x-robots-tag": "noindex, nof
 type Auth = { token: boolean; publicUrl?: string | undefined };
 
 /**
- * What the server says of a page before any script runs, which the app then keeps right (web/hooks/
+ * What the server says of a page before any script runs, which the app then keeps right (the app's
  * title.hook.ts): its title in the tab and whether a search engine may list it. Only English, the
  * one language the server writes in; the app words the tab again in the person's.
  */
@@ -173,7 +173,7 @@ function builtRoutes(dir: string, html: string, csp: string, auth: Auth) {
 
 /**
  * The pages: Bun's `routes`, and `missing`, the same document answering an address that is no page
- * of the app (a browser asking for one is told so by the app itself, web/main.tsx). With `prebuilt` (the folder of a build), its files; in an executable, the files
+ * of the app (a browser asking for one is told so by the app itself, app/ui/main.tsx). With `prebuilt` (the folder of a build), its files; in an executable, the files
  * it carries; otherwise the bundle at its own address, and each page's address serving it with
  * the policy. A shared note's page (shared/domain/pages.ts) is the same document, which shows only it.
  */

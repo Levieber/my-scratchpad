@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { nextPendingRename, type PendingRename } from "@/web/lib/rename-links";
+import { nextPendingRename, type PendingRename } from "@/modules/notes/ui/helpers/rename-links";
 
 describe("nextPendingRename", () => {
   test("starts tracking the old title when a saved note's title changes", () => {

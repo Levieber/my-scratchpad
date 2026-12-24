@@ -11,7 +11,9 @@ root = "test"
 # their format.ts) by test/cli/binary.test.ts, which runs them compiled, out of this process:
 # test/clients.test.ts loads them only to read their names.
 coveragePathIgnorePatterns = [
-  "src/web/**",
+  "src/modules/*/ui/**",
+  "src/app/ui/**",
+  "src/shared/ui/**",
   "src/cli/commands/**",
   "src/cli/format.ts",
   "test/**",
@@ -19,5 +21,5 @@ coveragePathIgnorePatterns = [
 ]
 
 [serve.static]
-# Compiles Tailwind (scripts/tailwind.ts) in the CSS of the PWA's HTML import (src/web/index.css), in dev and at startup.
+# Compiles Tailwind (scripts/tailwind.ts) in the CSS of the PWA's HTML import (src/shared/ui/styles/index.css), in dev and at startup.
 plugins = ["./scripts/tailwind.ts"]

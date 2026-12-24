@@ -51,7 +51,8 @@ try {
     if (!file.endsWith(".js")) continue;
     const size = gzipSync(await Bun.file(join(dir, file)).bytes()).byteLength;
     total += size;
-    if (Object.keys(out.inputs).some((input) => input.endsWith("src/web/main.tsx"))) first = size;
+    if (Object.keys(out.inputs).some((input) => input.endsWith("src/app/ui/main.tsx")))
+      first = size;
   }
   console.log(`PWA JavaScript, gzipped: ${kb(first)} at first, ${kb(total)} in all`);
 } finally {

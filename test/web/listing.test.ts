@@ -13,7 +13,7 @@ import {
   visibleFirst,
   chipTags,
   fitCount,
-} from "@/web/lib/listing";
+} from "@/modules/notes/ui/helpers/listing";
 
 describe("preview", () => {
   test("leaves out what component blocks say to show", () => {

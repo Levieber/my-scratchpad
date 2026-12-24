@@ -239,7 +239,7 @@ export const contrastProblems = (page: Page, kind: Contrast) =>
         };
       };
       // What draws the state may be the element or the part around it: a row that is the one open
-      // (shell/row.tsx), a saved view's chip around its button.
+      // (shared/ui/components/content/row.tsx), a saved view's chip around its button.
       const shows = (on: Element, off: Element | undefined) => {
         const around = behind(on.parentElement);
         const now = marks(on);

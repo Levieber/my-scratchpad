@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { operatorChips } from "@/web/lib/query-chips";
+import { operatorChips } from "@/modules/search/ui/helpers/query-chips";
 
 describe("operatorChips", () => {
   test("one chip per operator the filter and tag chips can't show", () => {

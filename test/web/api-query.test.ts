@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 
 // The paths are built in a browser, which has an origin to key the cache by.
 globalThis.location ??= { origin: "http://pad.test" } as Location;
-const { listPath, totalsPath } = await import("@/web/lib/api-query");
-const { keys } = await import("@/web/lib/queries");
+const { listPath, totalsPath } = await import("@/app/ui/helpers/api-query");
+const { keys } = await import("@/app/ui/helpers/queries");
 
 const computing = { formula: [], input: [] };
 const line = 'Peak = history("this", "rent", max(value))';

@@ -41,17 +41,17 @@ test("no Effect reaches the browser, however indirectly", () => {
 });
 
 test("what opens later is a chunk of its own, not part of what loads at once", () => {
-  const entry = chunkOf("src/web/main.tsx");
+  const entry = chunkOf("src/app/ui/main.tsx");
   expect(entry).toBeDefined();
   for (const lazy of [
-    "src/web/components/settings/settings.tsx",
-    "src/web/components/agents/agents-page.tsx",
-    "src/web/components/share/shares-page.tsx",
-    "src/web/components/trash/trash-page.tsx",
-    "src/web/components/docs/docs-page.tsx",
-    "src/web/components/editor/history.tsx",
-    "src/web/components/notes/note-table.tsx",
-    "src/web/components/editor/note-markdown.tsx",
+    "src/app/ui/components/settings/settings.tsx",
+    "src/modules/activity/ui/components/agents-page.tsx",
+    "src/modules/sharing/ui/components/shares-page.tsx",
+    "src/modules/notes/ui/components/trash-page.tsx",
+    "src/modules/docs/ui/components/docs-page.tsx",
+    "src/modules/editor/ui/components/history.tsx",
+    "src/modules/views/ui/components/note-table.tsx",
+    "src/modules/editor/ui/components/note-markdown.tsx",
   ]) {
     const chunk = chunkOf(lazy);
     expect([lazy, chunk && chunk !== entry]).toEqual([lazy, true]);
@@ -63,7 +63,7 @@ test("Query's devtools stay out of the production build", () => {
 });
 
 test("the dev workbench and prototypes stay out of the production build", () => {
-  expect(bundled().filter((i) => i.includes("src/web/components/dev/"))).toEqual([]);
+  expect(bundled().filter((i) => i.includes("src/app/ui/components/dev/"))).toEqual([]);
   const jsFiles = outputs.filter((o) => o.file.endsWith(".js")).map((o) => o.file);
   expect(jsFiles.length).toBeGreaterThan(0);
   for (const file of jsFiles) {

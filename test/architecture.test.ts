@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { PWA_GLOBS } from "@test/pwa-files";
 import { Glob } from "bun";
 
 const ROOT = join(import.meta.dir, "..");
@@ -44,7 +45,7 @@ const filesOfKind = (name: string) => [
 ];
 
 const CLIENTS = [
-  "src/web/**/*.{ts,tsx}",
+  ...PWA_GLOBS,
   "src/cli.ts",
   "src/cli/**/*.ts",
   "src/mcp.ts",
@@ -72,6 +73,16 @@ const NAMES_MODULES = [
   "src/shared/i18n/pt-BR/web.ts",
 ];
 
+/** Controls of the design layer that reach into a module or app/ for one thing each; as above. */
+const REACHING_CONTROLS = [
+  "src/shared/ui/components/controls/multi-select-popover.tsx",
+  "src/shared/ui/components/controls/select-popover.tsx",
+  "src/shared/ui/components/frame/rail-item.tsx",
+  "src/shared/ui/components/messages/error-boundary.tsx",
+  "src/shared/ui/components/messages/loading.tsx",
+  "src/shared/ui/components/messages/offline-notice.tsx",
+];
+
 const RULES: Rule[] = [
   {
     files: CLIENTS,
@@ -87,23 +98,23 @@ const RULES: Rule[] = [
     ],
   },
   {
-    files: ["src/web/**/*.{ts,tsx}"],
+    files: PWA_GLOBS,
     mayNotImport: [
       { specifier: /^(bun|bun:.*|node:.*)$/, because: "the PWA runs in a browser" },
       {
         specifier: new RegExp(`${under("config").source}|${under("client").source}`),
         because:
-          "they read process.env and ~/.config, which a browser doesn't have; use web/api.ts",
+          "they read process.env and ~/.config, which a browser doesn't have; use app/ui/helpers/api.ts",
       },
     ],
   },
   {
-    files: ["src/web/components/**/*.tsx"],
+    files: ["src/modules/*/ui/components/**/*.tsx", "src/{app,shared}/ui/components/**/*.tsx"],
     mayNotImport: [
       {
-        specifier: only("web/lib/api.ts"),
+        specifier: only("app/ui/helpers/api.ts"),
         because:
-          "components read and write through hooks (src/web/hooks/), which own caching, polling and failures; a component calling the API itself skips all three",
+          "components read and write through hooks (a module's ui/hooks/), which own caching, polling and failures; a component calling the API itself skips all three",
       },
     ],
   },
@@ -114,7 +125,8 @@ const RULES: Rule[] = [
         specifier: new RegExp(
           [
             under("client", { except: ["oauth"] }),
-            ...["config", "cli", "mcp", "web"].map((n) => under(n)),
+            ...["config", "cli", "mcp", "app"].map((n) => under(n)),
+            kind("ui", "server", "storage"),
           ]
             .map((r) => r.source)
             .join("|"),
@@ -153,25 +165,23 @@ const RULES: Rule[] = [
     ],
   },
   {
-    files: ["src/shared/**/*.ts"],
+    files: ["src/shared/**/*.{ts,tsx}"],
     mayNotImport: [
       {
         specifier: new RegExp(`${under("modules").source}|${under("app").source}`),
         because:
           "modules and app/ build on shared/, not the other way round: what one module alone uses lives in that module",
-        except: NAMES_MODULES,
+        except: [...NAMES_MODULES, ...REACHING_CONTROLS],
       },
     ],
   },
   {
     files: ["src/shared/{domain,diff,i18n}/**/*.ts", "src/modules/*/domain/**/*.ts"],
     mayNotImport: [
-      { specifier: kind("server", "storage"), because: SHARED_BECAUSE },
+      { specifier: kind("server", "storage", "ui"), because: SHARED_BECAUSE },
       {
         specifier: new RegExp(
-          ["app", "client", "cli", "mcp", "config", "web"]
-            .map((name) => under(name).source)
-            .join("|"),
+          ["app", "client", "cli", "mcp", "config"].map((name) => under(name).source).join("|"),
         ),
         because: SHARED_BECAUSE,
       },
@@ -211,7 +221,7 @@ const RULES: Rule[] = [
     ],
   },
   {
-    files: ["src/web/**/*.{ts,tsx}"],
+    files: PWA_GLOBS,
     mayNotImport: [
       {
         specifier: /^(effect|@effect\/.*)(\/|$)/,
@@ -221,34 +231,35 @@ const RULES: Rule[] = [
     ],
   },
   {
-    files: ["src/web/**/*.{ts,tsx}"],
+    files: PWA_GLOBS,
     mayNotImport: [
       {
         specifier: only(
-          ...["note-list", "note-board", "note-table", "page-tree"].map(
-            (name) => `web/components/notes/${name}.tsx`,
-          ),
+          "modules/notes/ui/components/note-list.tsx",
+          "modules/notes/ui/components/page-tree.tsx",
+          "modules/views/ui/components/note-board.tsx",
+          "modules/views/ui/components/note-table.tsx",
         ),
         because:
           "a layout is one component in every place (the main list, an embed, a shared note): show it through NoteLayout with the place's LayoutSettings, never a copy or a switch of your own",
-        except: ["src/web/components/notes/note-layout.tsx"],
+        except: ["src/modules/views/ui/components/note-layout.tsx"],
       },
     ],
   },
   {
-    files: ["src/web/**/*.{ts,tsx}"],
+    files: PWA_GLOBS,
     mayNotImport: [
       {
         specifier: /^@base-ui\/react(\/|$)/,
         because:
-          "only components/ui/ wraps @base-ui/react; screens and the design layer never import the primitive library directly",
-        except: [/^src\/web\/components\/ui\//],
+          "only shared/ui/primitives/ wraps @base-ui/react; screens and the design layer never import the primitive library directly",
+        except: [/^src\/shared\/ui\/primitives\//],
       },
       {
-        specifier: under("web/components/ui"),
+        specifier: under("shared/ui/primitives"),
         because:
-          "only the design layer (components/shell/) wraps components/ui/; screens import from components/shell/ so swapping the library changes one folder",
-        except: [/^src\/web\/components\/(shell|ui)\//],
+          "only the design layer (shared/ui/components/) wraps shared/ui/primitives/; screens import from the design layer, so swapping the library changes one folder",
+        except: [/^src\/shared\/ui\/(components|primitives)\//],
       },
     ],
   },
@@ -327,7 +338,7 @@ describe("architecture", () => {
     const client = under("client");
     for (const specifier of ["@/client", "@/client/oauth"])
       expect([specifier, client.test(specifier)]).toEqual([specifier, true]);
-    for (const specifier of ["@/clients", "@/web/client", "@/shared/client", "./client"])
+    for (const specifier of ["@/clients", "@/app/client", "@/shared/client", "./client"])
       expect([specifier, client.test(specifier)]).toEqual([specifier, false]);
 
     const exceptOAuth = under("client", { except: ["oauth"] });
@@ -343,11 +354,11 @@ describe("architecture", () => {
       expect([specifier, server.test(specifier)]).toEqual([specifier, false]);
   });
 
-  test("a shared file allowed to name modules does", () => {
-    const needless = NAMES_MODULES.filter(
+  test("a shared file allowed to import a module or app/ does", () => {
+    const needless = [...NAMES_MODULES, ...REACHING_CONTROLS].filter(
       (file) =>
         !importsOf(readFileSync(join(ROOT, file), "utf8")).some(
-          (i) => !i.typeOnly && under("modules").test(i.specifier),
+          (i) => !i.typeOnly && /^@\/(modules|app)\//.test(i.specifier),
         ),
     );
     expect(needless).toEqual([]);
@@ -410,12 +421,12 @@ const RAW_MESSAGE = /\b(?:e|err|error|ex|cause|reason|exception)\??\.message\b/;
 test("the PWA words a failure with `explain`, never with an exception's own message", () => {
   expect(RAW_MESSAGE.test("setFailed(error.message)")).toBe(true);
   expect(RAW_MESSAGE.test("setFailed(explain(error))")).toBe(false);
-  const quoting = filesFor(["src/web/**/*.{ts,tsx}"]).filter((file) =>
+  const quoting = filesFor(PWA_GLOBS).filter((file) =>
     RAW_MESSAGE.test(readFileSync(join(ROOT, file), "utf8")),
   );
   expect(quoting).toEqual([
-    "src/web/components/shell/sign-in-screen.tsx",
-    "src/web/lib/api-error.ts",
+    "src/modules/access/ui/components/sign-in-screen.tsx",
+    "src/shared/ui/helpers/api-error.ts",
   ]);
 });
 

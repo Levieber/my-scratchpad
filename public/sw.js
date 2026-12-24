@@ -1,7 +1,7 @@
 // Runtime caching (bundle filenames are content-hashed, so there is no fixed shell list):
 // - pages & API GETs: network-first, cached fallback -> notes stay readable offline
 // - other assets: cache-first (hashed names never change)
-// Writes are never intercepted: offline, they fail, and the PWA's outbox keeps them (src/web/lib/outbox.ts).
+// Writes are never intercepted: offline, they fail, and the PWA's outbox keeps them (src/modules/offline/ui/helpers/outbox.ts).
 const CACHE = "scratchpad-v4";
 
 self.addEventListener("install", () => self.skipWaiting());
@@ -24,7 +24,7 @@ const put = (req, res) => {
 };
 
 // Answers from the cache carry this header, so the page knows it is offline even though the
-// request succeeded (src/web/api.ts).
+// request succeeded (src/app/ui/helpers/api.ts).
 const fromCache = (res) => {
   const headers = new Headers(res.headers);
   headers.set("x-pad-offline", "1");
@@ -43,7 +43,7 @@ self.addEventListener("fetch", (e) => {
   // Every invite is previewed at one address, so a copy would answer for another.
   if (url.pathname === "/api/invites/preview") return;
   // Which build the server is says nothing offline: a cached answer would name a server that may
-  // since have been redeployed, and Settings would offer a reload into it (web/hooks/version.hook.ts).
+  // since have been redeployed, and Settings would offer a reload into it (src/app/ui/hooks/version.hook.ts).
   if (url.pathname === "/api/health") return;
   // Whether a session still stands is only worth what the server says now.
   if (url.pathname.startsWith("/api/session")) return;

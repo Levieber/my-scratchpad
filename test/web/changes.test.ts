@@ -1,7 +1,7 @@
-// History's Changes: what a revision changed, as runs of the note's lines (src/web/lib/changes.ts).
+// History's Changes: what a revision changed, as runs of the note's lines (src/modules/editor/ui/helpers/changes.ts).
 import { describe, expect, test } from "bun:test";
 
-import { markChanges } from "@/web/lib/changes";
+import { markChanges } from "@/modules/editor/ui/helpers/changes";
 
 const text = (...rows: string[]) => rows.join("\n");
 

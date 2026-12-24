@@ -1,11 +1,11 @@
-// Indenting and unindenting lines (src/web/lib/text-edit.ts) as laws, on bodies and selections of
+// Indenting and unindenting lines (src/modules/editor/ui/helpers/text-edit.ts) as laws, on bodies and selections of
 // every shape.
 import { expect } from "bun:test";
 
 import { law } from "@test/laws";
 import * as fc from "fast-check";
 
-import { indent, type TextSel, unindent } from "@/web/lib/text-edit";
+import { indent, type TextSel, unindent } from "@/modules/editor/ui/helpers/text-edit";
 
 const body = fc
   .array(
@@ -26,7 +26,7 @@ type State = "empty-first-line" | "ends-at-a-line-start";
 
 law<TextSel, never, State>("indent then unindent", {
   statement: "indenting then unindenting gives back the same text and selection",
-  authority: "src/web/lib/text-edit.ts: unindent takes away what indent added",
+  authority: "src/modules/editor/ui/helpers/text-edit.ts: unindent takes away what indent added",
   limits:
     "Not the other order: unindenting loses how a line was indented (a tab, one space). Bodies with numbered items have a law of their own.",
   inputs: selection.filter((s) => !/^\s*\d+[.)]\s/m.test(s.value)),
@@ -74,7 +74,8 @@ const listSelection: fc.Arbitrary<TextSel> = fc
 
 law<TextSel, never, never>("indent then unindent, numbered", {
   statement: "indenting items of a numbered list then unindenting gives the list back",
-  authority: "src/web/lib/text-edit.ts: both renumber to follow the list they land in",
+  authority:
+    "src/modules/editor/ui/helpers/text-edit.ts: both renumber to follow the list they land in",
   limits: "Flat lists numbered in order; a cursor in a number isn't kept.",
   inputs: listSelection,
   check: (input) => {

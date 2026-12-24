@@ -9,11 +9,11 @@ Frame/busy patterns: `docs/design-system.md`. Controls: `design-components`. Aud
 
 ## Boundaries (`test/web/styles.test.ts`)
 
-1. `src/web/index.css` — sole stylesheet (palette, radius, type, focus, scrollbar, column utilities).
-2. `src/web/components/ui/` — library adapters (only `ui/` imports `@base-ui/react`).
-3. `src/web/components/shell/` — sole component folder screens import (`pad-*` slots).
+1. `src/shared/ui/styles/index.css` — sole stylesheet (palette, radius, type, focus, scrollbar, column utilities).
+2. `src/shared/ui/primitives/` — library adapters (only `primitives/` imports `@base-ui/react`).
+3. `src/shared/ui/components/` — sole component folder screens import (`pad-*` slots).
 
-Never use hex colors, Tailwind palette colors (`bg-gray-100`), `rounded-[…]`, fixed `text-[…]`, custom `focus-visible:outline-*`, `underline`, or library state selectors outside `ui/`.
+Never use hex colors, Tailwind palette colors (`bg-gray-100`), `rounded-[…]`, fixed `text-[…]`, custom `focus-visible:outline-*`, `underline`, or library state selectors outside `primitives/`.
 
 ## Warm Notebook tokens
 
@@ -45,20 +45,20 @@ Sheets sit on `card` (`border-border`) over `background`; rail on `rail`; intera
 ## Radius, type, focus & phone-first
 
 - **Radius:** `rounded-sm` (6 px, inline code/menu item), `rounded-md` (8 px, buttons/fields/toggles), `rounded-lg` (10 px, rows/cards/sheets/columns), `rounded-xl` (14 px, dialogs), `rounded-full` (chips/pills/dots).
-- **Type:** system `font-sans`/`font-mono`, `rem` sizes (`text-title`, `text-caption`, `text-label` in `index.css` + `src/web/lib/utils.ts`); `h-4` badges use `leading-none`.
+- **Type:** system `font-sans`/`font-mono`, `rem` sizes (`text-title`, `text-caption`, `text-label` in `index.css` + `src/shared/ui/helpers/utils.ts`); `h-4` badges use `leading-none`.
 - **Focus & icons:** `focus-ring`/`focus-ring-inset`/`focus-ring-cover`. `lucide-react` only (no text glyphs); icon-only buttons need `aria-label` + `Hint`; decorative icons `aria-hidden`.
 - **Phone-first:** design at **320 px**, breakpoint `wide:` (721 px)/`max-wide:`, hover behind `desktop-mouse:`. Zero sideways scroll at 320/390/1280 (`min-w-0`, `minmax(0, 1fr)`). Targets ≥ 24×24 px; inputs ≥ `1rem` (no iOS zoom). Widths: workspace `Page width="wide"` (≤2560 px), `/s/:token` `reading` (960 px), compact lists `list` (840 px).
 
 ## Limits
 
-| What                | Limit                                     | Source                                         |
-| ------------------- | ----------------------------------------- | ---------------------------------------------- |
-| Pinned notes        | 8 (`pinLimit` on 9th)                     | `MAX_PINS`, `src/modules/notes/domain/pins.ts` |
-| List page size      | 50 + 50 on scroll                         | `PAGE`, `hooks/search.hook.tsx`                |
-| Tag chips           | 8 wide, 2 phone (1 line) + selected       | `components/notes/tag-chips.tsx`               |
-| Space track         | 4 wide, 2 phone, else `FilterSelect`      | `components/notes/space-track.tsx`             |
-| Home Views / Spaces | 8 wide, 4 phone, then `ShowAll`           | `hooks/show-all.hook.ts`                       |
-| Links under a note  | 8 wide, 4 phone, then `ShowAll` (`30dvh`) | `hooks/show-all.hook.ts`                       |
-| Rail tree children  | 10 (sub-pages first + open note)          | `RAIL_CHILDREN`, `lib/rail-tree.ts`            |
-| Link picker         | 50 ranked from 100                        | `LINK_CHOICE_LIMIT`, `lib/link-picker.ts`      |
-| Embedded view       | `limit` (default 10)                      | `src/modules/blocks/domain/embeds.ts`          |
+| What                | Limit                                     | Source                                                  |
+| ------------------- | ----------------------------------------- | ------------------------------------------------------- |
+| Pinned notes        | 8 (`pinLimit` on 9th)                     | `MAX_PINS`, `src/modules/notes/domain/pins.ts`          |
+| List page size      | 50 + 50 on scroll                         | `PAGE`, `search/ui/hooks/search.hook.ts`                |
+| Tag chips           | 8 wide, 2 phone (1 line) + selected       | `properties/ui/components/tag-chips.tsx`                |
+| Space track         | 4 wide, 2 phone, else `FilterSelect`      | `notes/ui/components/space-track.tsx`                   |
+| Home Views / Spaces | 8 wide, 4 phone, then `ShowAll`           | `shared/ui/hooks/show-all.hook.ts`                      |
+| Links under a note  | 8 wide, 4 phone, then `ShowAll` (`30dvh`) | `shared/ui/hooks/show-all.hook.ts`                      |
+| Rail tree children  | 10 (sub-pages first + open note)          | `RAIL_CHILDREN`, `notes/ui/helpers/rail-tree.ts`        |
+| Link picker         | 50 ranked from 100                        | `LINK_CHOICE_LIMIT`, `editor/ui/helpers/link-picker.ts` |
+| Embedded view       | `limit` (default 10)                      | `src/modules/blocks/domain/embeds.ts`                   |

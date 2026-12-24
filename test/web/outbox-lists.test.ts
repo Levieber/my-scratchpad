@@ -3,8 +3,8 @@ import { describe, expect, test } from "bun:test";
 
 import { fields, memoryStorage } from "@test/web/fake-server";
 
-import { Outbox } from "@/web/lib/outbox";
-import { adoptLeft, holdList, listKey } from "@/web/lib/outbox-lists";
+import { Outbox } from "@/modules/offline/ui/helpers/outbox";
+import { adoptLeft, holdList, listKey } from "@/modules/offline/ui/helpers/outbox-lists";
 
 /** Web Locks as far as the lists use them, with a way to close the tab that holds one. */
 function fakeLocks() {

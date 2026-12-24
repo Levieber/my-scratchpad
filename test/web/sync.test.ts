@@ -2,10 +2,10 @@ import { describe, expect, spyOn, test } from "bun:test";
 
 import { fakeServer, fields, memoryStorage, serverNote } from "@test/web/fake-server";
 
-import { ApiError } from "@/web/lib/api-error";
-import { t } from "@/web/lib/lang";
-import { baseOf, type Fields, fieldsOf, Outbox } from "@/web/lib/outbox";
-import { mergeFields, type Outcome, Syncer } from "@/web/lib/sync";
+import { baseOf, type Fields, fieldsOf, Outbox } from "@/modules/offline/ui/helpers/outbox";
+import { mergeFields, type Outcome, Syncer } from "@/modules/offline/ui/helpers/sync";
+import { ApiError } from "@/shared/ui/helpers/api-error";
+import { t } from "@/shared/ui/helpers/lang";
 
 function setup() {
   const server = fakeServer();

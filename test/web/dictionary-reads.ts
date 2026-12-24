@@ -1,5 +1,5 @@
 // Follows what the code reads from the PWA's texts and the activity log's, through the syntax tree:
-// `t.section.key` from the `t` of src/web/lib/lang, `dictionary.web.…` or `dictionary.activity.…`,
+// `t.section.key` from the `t` of src/shared/ui/helpers/lang.ts, `dictionary.web.…` or `dictionary.activity.…`,
 // and the activity words where src/modules/activity/domain/activity.ts reads them.
 import { parseSync } from "oxc-parser";
 
@@ -11,7 +11,7 @@ type Roots = Record<string, string[]>;
 /** The names a file imports the dictionary by, and what each stands for. */
 function imported(body: Node[]): Roots {
   const at: Record<string, Roots> = {
-    "@/web/lib/lang": { t: ["web"], dictionary: [] },
+    "@/shared/ui/helpers/lang": { t: ["web"], dictionary: [] },
     "@/shared/i18n/en/activity": { activity: ["activity"] },
   };
   const roots: Roots = {};

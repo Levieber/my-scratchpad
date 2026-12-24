@@ -5,7 +5,7 @@ import {
   plainTagsText,
   propertyRows,
   setPropertyTag,
-} from "@/web/lib/note-properties";
+} from "@/modules/properties/ui/helpers/note-properties";
 
 describe("a note's tag text, split into plain tags and properties", () => {
   test("the tag field shows the plain tags, typed spacing kept", () => {

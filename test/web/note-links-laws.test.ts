@@ -5,14 +5,14 @@ import { describe, expect, test } from "bun:test";
 import { law } from "@test/laws";
 import * as fc from "fast-check";
 
-import { insertNoteLink, linkQuery, pickLink } from "@/web/lib/link-edit";
+import { insertNoteLink, linkQuery, pickLink } from "@/modules/editor/ui/helpers/link-edit";
 import {
   buildNoteLinkQuery,
   CARET_PAGE_STEP,
   noteLinkContext,
   rankLinkChoices,
   stepCaretIndex,
-} from "@/web/lib/link-picker";
+} from "@/modules/editor/ui/helpers/link-picker";
 
 type StubNote = { id: string; title: string };
 
@@ -38,7 +38,7 @@ const noteListArb = fc
 law("note-links: rankLinkChoices orders exact > prefix > substring > other stably without self", {
   statement:
     "For any list of notes, query, optional excludeId, and optional limit, rankLinkChoices excludes excludeId, never exceeds limit, sorts by exact title then prefix then substring then other (case-insensitively, trimmed), and preserves input order within each tier.",
-  authority: "src/web/lib/link-picker.ts",
+  authority: "src/modules/editor/ui/helpers/link-picker.ts",
   limits: "Lists up to 30 notes with unique ids.",
   inputs: fc.record({
     notes: noteListArb,
@@ -156,7 +156,7 @@ law(
   {
     statement:
       "When the cursor is inside an open [[query on a line, linkQuery locates its exact start and query; replacing with pickLink or insertNoteLink substitutes [[query (and an immediate closing ]]) with the picked link, preserves surrounding text, puts the cursor immediately after the link, and leaves no open linkQuery.",
-    authority: "src/web/lib/text-edit.ts",
+    authority: "src/modules/editor/ui/helpers/text-edit.ts",
     limits: "Queries contain no brackets, pipe, or newline.",
     inputs: fc.record({
       before: fc.string({ maxLength: 30 }),
@@ -210,7 +210,7 @@ law(
 law("note-links: stepCaretIndex keeps active index in bounds and ArrowDown/ArrowUp invert", {
   statement:
     "For any item count, optional footer, active index, and ArrowDown/ArrowUp/PageDown/PageUp key, stepCaretIndex stays in [0, total - 1] (or 0 when empty), ArrowDown and ArrowUp invert each other, and PageDown/PageUp move monotonically within bounds.",
-  authority: "src/web/lib/link-picker.ts",
+  authority: "src/modules/editor/ui/helpers/link-picker.ts",
   limits: "Item counts 0..60.",
   inputs: fc.record({
     itemCount: fc.integer({ min: 0, max: 60 }),

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import type { Note } from "@/web/lib/api";
-import { pinState, withPin } from "@/web/lib/pins";
+import type { Note } from "@/app/ui/helpers/api";
+import { pinState, withPin } from "@/modules/notes/ui/helpers/pins";
 
 describe("pinState", () => {
   const pinned = new Set(["a", "b"]);

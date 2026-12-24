@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 
 import { COMPONENT_DOCS } from "@/modules/blocks/domain/components";
 import { docsPages } from "@/modules/docs/server/manual/pages";
+import { draftOf, inputOf, isUntitled } from "@/modules/docs/ui/helpers/playground-draft";
 import { PLAYGROUND } from "@/shared/domain/pages";
-import { draftOf, inputOf, isUntitled } from "@/web/lib/playground-draft";
 
 describe("the playground's draft", () => {
   test("a documented example keeps its sample notes through the inputs they are edited in", () => {

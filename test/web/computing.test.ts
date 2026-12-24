@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { noteOnlyNames } from "@/web/lib/computing";
+import { noteOnlyNames } from "@/modules/blocks/ui/helpers/computing";
 
 const properties = new Set(["amount", "due"]);
 

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { deviceOf } from "@/web/lib/device";
+import { deviceOf } from "@/shared/ui/helpers/device";
 
 test.each([
   [

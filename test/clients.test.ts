@@ -12,8 +12,8 @@ import {
   describeError,
 } from "@integrations/apps/raycast/src/client";
 import { isPadCommand, subcommands } from "@test/pad-commands";
+import { pwaFiles } from "@test/pwa-files";
 import { ROOT } from "@test/support";
-import { Glob } from "bun";
 import type * as Command from "effect/cli/Command";
 import * as Effect from "effect/Effect";
 
@@ -38,7 +38,7 @@ import {
   REQUEST_ID_HEADER,
 } from "@/shared/domain/operations";
 import { isAppAddress } from "@/shared/domain/pages";
-import { answerOf, explain } from "@/web/lib/api-error";
+import { answerOf, explain } from "@/shared/ui/helpers/api-error";
 
 const doc = readFileSync(join(ROOT, "docs/clients.md"), "utf8");
 const raycastApiSource = readFileSync(join(ROOT, "integrations/apps/raycast/src/api.ts"), "utf8");
@@ -72,7 +72,11 @@ function pwaEndpoints(): Set<string> {
       .replace(/^\/api\/invites\/\$\{[^}]+\}\/accept$/, "/api/invites/{token}/accept")
       .replace(/\/\$\{[^}]+\}/g, "/{id}");
 
-  for (const rel of ["api.ts", "api-access.ts", "api-docs.ts"].map((f) => `src/web/lib/${f}`)) {
+  for (const rel of [
+    "src/app/ui/helpers/api.ts",
+    "src/app/ui/helpers/api-access.ts",
+    "src/modules/docs/ui/helpers/api-docs.ts",
+  ]) {
     const src = readFileSync(join(ROOT, rel), "utf8");
     for (const m of src.matchAll(
       /req<[^>]*>\(\s*"([A-Z]+)"\s*,\s*(?:[^,\n]*?`(\/api\/[^`]+)`|"(\/api\/[^"]+)")/g,
@@ -88,11 +92,14 @@ function pwaEndpoints(): Set<string> {
       if (src.includes(helper)) found.add(endpoint);
     }
   }
-  const sharedSrc = readFileSync(join(ROOT, "src/web/lib/shared-note.ts"), "utf8");
+  const sharedSrc = readFileSync(
+    join(ROOT, "src/modules/sharing/ui/helpers/shared-note.ts"),
+    "utf8",
+  );
   for (const m of sharedSrc.matchAll(/fetch\(\s*`(\/api\/[^`]+)`/g))
     found.add(`GET ${normalize(m[1]!)}`);
   const backupsSrc = readFileSync(
-    join(ROOT, "src/web/components/settings/backups-section.tsx"),
+    join(ROOT, "src/modules/data/ui/components/backups-section.tsx"),
     "utf8",
   );
   for (const m of backupsSrc.matchAll(/href=\{`(\/api\/[^`]+)`\}/g))
@@ -282,7 +289,7 @@ describe("docs/clients.md: API parity", () => {
     expect([...documented].toSorted()).toEqual([...raycast.keys()].toSorted());
   });
 
-  test("PWA cells match real app routes and API calls in src/web/", () => {
+  test("PWA cells match real app routes and API calls", () => {
     const live = pwaEndpoints();
     expect(live.size).toBeGreaterThan(0);
     for (const { heading, row } of rows) {
@@ -321,14 +328,14 @@ describe("docs/clients.md: API parity", () => {
   });
 
   test("every PWA api/accessApi method is referenced outside api.ts and api-access.ts", () => {
-    const apiFiles = ["src/web/lib/api.ts", "src/web/lib/api-access.ts"];
+    const apiFiles = ["src/app/ui/helpers/api.ts", "src/app/ui/helpers/api-access.ts"];
     const methods = apiFiles.flatMap((rel) =>
       [
         ...readFileSync(join(ROOT, rel), "utf8").matchAll(/^  ([a-zA-Z]\w*):\s*(?:async\s*)?\(/gm),
       ].map((m) => m[1]!),
     );
     expect(methods.length).toBeGreaterThan(0);
-    const corpus = [...new Glob("src/web/**/*.{ts,tsx}").scanSync({ cwd: ROOT })]
+    const corpus = pwaFiles()
       .filter((rel) => !apiFiles.includes(rel))
       .map((rel) => readFileSync(join(ROOT, rel), "utf8"))
       .join("\n");

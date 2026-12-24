@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { suggest, tokenAt } from "@/web/lib/suggest";
+import { suggest, tokenAt } from "@/modules/editor/ui/helpers/suggest";
 
 const tags = [
   { tag: "status:todo", count: 5 },

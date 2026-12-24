@@ -6,7 +6,7 @@ import {
 } from "@/modules/access/domain/users";
 import type { ImportPart } from "@/modules/data/domain/import-parts";
 import type { Layout } from "@/modules/views/domain/layouts";
-// The PWA's own texts (src/web/). What a person wrote (titles, tags), search operators and the
+// The PWA's own texts (every ui/ folder). What a person wrote (titles, tags), search operators and the
 // API's names stay as they are in every language.
 import { counter } from "@/shared/i18n/count";
 

@@ -45,7 +45,7 @@ export const buildInfo = (
   repo: repoUrl(String(repository)),
 });
 
-// NODE_ENV: React, and the PWA's own check for Query's devtools (web/app.tsx), read it to drop
+// NODE_ENV: React, and the PWA's own check for Query's devtools (app/ui/app.tsx), read it to drop
 // their development builds; the server's own config reads it at run time, where it is set anyway.
 // PAD_BUILD: what the build is, for the server's health and the PWA's footer and Settings.
 const production = (build: Build) => ({
@@ -56,7 +56,7 @@ const production = (build: Build) => ({
 /** The PWA alone, in chunks: what each `React.lazy` boundary loads is fetched when it is needed. */
 export const web = (outdir: string, build = buildInfo()) =>
   ({
-    entrypoints: ["src/web/index.html"],
+    entrypoints: ["src/app/ui/index.html"],
     outdir,
     // Absolute, so a page's address never changes where its files are looked for.
     publicPath: "/",

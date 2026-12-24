@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { insertBlock } from "@/web/lib/block-edit";
+import { insertBlock } from "@/modules/editor/ui/helpers/block-edit";
 
 describe("insertBlock", () => {
   test("sits on lines of its own, with a blank line either side", () => {

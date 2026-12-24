@@ -1,16 +1,17 @@
 import { describe, expect, setSystemTime, spyOn, test } from "bun:test";
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 
 import { QueryCache, QueryClient, QueryObserver, skipToken } from "@tanstack/react-query";
+import { pwaFiles } from "@test/pwa-files";
 import { freshHour } from "@test/web/fresh-hour";
 
 globalThis.location ??= { origin: "http://pad.test" } as Location;
 
-const { ApiError, Offline, reportableId, Unauthorized } = await import("@/web/lib/api-error");
+const { ApiError, Offline, reportableId, Unauthorized } =
+  await import("@/shared/ui/helpers/api-error");
 const { failedReads, firstFailure, forgetRead, readAnswered, readFailed, watchReads } =
-  await import("@/web/lib/failed-reads");
-const { keys } = await import("@/web/lib/queries");
+  await import("@/shared/ui/helpers/failed-reads");
+const { keys } = await import("@/app/ui/helpers/queries");
 
 type Keys = typeof keys;
 type KeyFnName = {
@@ -19,7 +20,7 @@ type KeyFnName = {
 type KeyPair = readonly [skipped: readonly unknown[], active: readonly unknown[]];
 
 /**
- * Exhaustive map of every function key builder in `src/web/lib/queries.ts`.
+ * Exhaustive map of every function key builder in `src/app/ui/helpers/queries.ts`.
  * Adding a new key function to `keys` fails TypeScript until it is classified here:
  * - `[skipped, active]` proves a `null` skipped key never collides with an active key.
  * - `null` marks a key builder that is never called with `skipToken` (always has valid args).
@@ -50,18 +51,6 @@ const KEY_CASES: Record<KeyFnName, KeyPair | null> = {
   componentPreviews: null,
   playground: null,
 };
-
-const WEB_DIR = join(import.meta.dir, "../../src/web");
-
-function webFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const name of readdirSync(dir)) {
-    const full = join(dir, name);
-    if (statSync(full).isDirectory()) out.push(...webFiles(full));
-    else if (/\.(ts|tsx)$/.test(name)) out.push(full);
-  }
-  return out;
-}
 
 /**
  * Flags `useQuery({ ... })` / `queryOptions({ ... })` blocks that pass `skipToken` alongside a
@@ -129,12 +118,11 @@ describe("skipToken query key isolation", () => {
     }
   });
 
-  test("no src/web hook uses skipToken with a sentinel fallback or bare static key", () => {
+  test("no hook uses skipToken with a sentinel fallback or bare static key", () => {
     const violations: string[] = [];
-    for (const file of webFiles(WEB_DIR)) {
+    for (const file of pwaFiles()) {
       const problems = findUnsafeSkipTokens(readFileSync(file, "utf8"));
-      for (const problem of problems)
-        violations.push(`${file.slice(WEB_DIR.length + 1)}: ${problem}`);
+      for (const problem of problems) violations.push(`${file}: ${problem}`);
     }
     expect(violations).toEqual([]);
   });
