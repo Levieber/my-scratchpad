@@ -3,24 +3,28 @@
 import { renewHeld, revoke, type SignInStore } from "@/client/oauth";
 import type {
   AnsweredNote,
+  FullRevision,
   ListedNote,
+  NewNote,
   Note,
   NoteInput,
+  Revision,
   Share,
   ShareResult,
   Tag,
+  Template,
   View,
 } from "@/shared/domain";
 import { readError } from "@/shared/errors";
 import type { StoredOAuth } from "@/shared/oauth";
 import { REQUEST_ID_HEADER, withRequestId } from "@/shared/operations";
-import { notePath } from "@/shared/pages";
+import { notePath, PAGES } from "@/shared/pages";
 import { type Problem, problemText } from "@/shared/problems";
 import { queryProblems } from "@/shared/query-problems";
 import type { Scope } from "@/shared/scopes";
 import { ifMatchHeader } from "@/shared/versions";
 
-export type { Note, View };
+export type { Note, Revision, Template, View };
 
 /** Where a scratchpad runs unless the person names another: their own machine's. */
 export const DEFAULT_URL = "http://127.0.0.1:7777";
@@ -151,6 +155,15 @@ export function connect(url: string, auth: Auth) {
 
 export type Connection = ReturnType<typeof connect>;
 
+/** How many a list asks for at a time: the next ones come as the person scrolls. */
+export const PAGE_SIZE = 50;
+
+/** One page of a list as Raycast's hooks take it: a full page may have another after it. */
+export const pageOf = <T>(data: T[]) => ({ data, hasMore: data.length === PAGE_SIZE });
+
+const paged = (page: number) =>
+  new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(page * PAGE_SIZE) });
+
 const at = (id: string) => `/api/notes/${encodeURIComponent(id)}`;
 
 /** Every call the commands and the widget make. Writes send the version read, in If-Match. */
@@ -159,13 +172,16 @@ export function createApi({ url, request }: Pick<Connection, "url" | "request">)
     noteUrl: (id: string) => `${url}${notePath(id)}`,
     viewUrl: (view: View) => `${url}/notes?view=${encodeURIComponent(view.name)}`,
 
-    listNotes: (q: string, limit = 100) => {
-      const params = new URLSearchParams({ limit: String(limit) });
+    /** Recently deleted, in the app: what is there is restored or purged from it. */
+    trashUrl: () => `${url}${PAGES.trash}`,
+
+    listNotes: (q: string, limit = PAGE_SIZE, offset = 0) => {
+      const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
       if (q.trim()) params.set("q", q.trim());
       return request<ListedNote[]>(`/api/notes?${params}`);
     },
     getNote: (id: string) => request<Note>(at(id)),
-    createNote: (input: NoteInput) =>
+    createNote: (input: NewNote) =>
       request<AnsweredNote>("/api/notes", { method: "POST", body: JSON.stringify(input) }),
     updateNote: (note: Note, patch: NoteInput) =>
       request<AnsweredNote>(at(note.id), {
@@ -173,6 +189,9 @@ export function createApi({ url, request }: Pick<Connection, "url" | "request">)
         headers: { "if-match": ifMatchHeader(note.updated_at) },
         body: JSON.stringify(patch),
       }),
+    /** At the end of the note as it is now: nothing is overwritten, so it needs no version. */
+    appendNote: (id: string, text: string) =>
+      request<AnsweredNote>(`${at(id)}/append`, { method: "POST", body: JSON.stringify({ text }) }),
     deleteNote: (note: Note) =>
       request<void>(at(note.id), {
         method: "DELETE",
@@ -197,6 +216,13 @@ export function createApi({ url, request }: Pick<Connection, "url" | "request">)
       request<void>(`/api/pins/${encodeURIComponent(id)}`, { method: "PUT" }),
     unpinNote: (id: string) =>
       request<void>(`/api/pins/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+    listTemplates: () => request<Template[]>("/api/templates"),
+
+    /** A page of a note's history, the latest first. */
+    listRevisions: (id: string, page = 0) =>
+      request<Revision[]>(`${at(id)}/revisions?${paged(page)}`),
+    getRevision: (id: string, rev: number) => request<FullRevision>(`${at(id)}/revisions/${rev}`),
 
     listTags: () => request<Tag[]>("/api/tags"),
     listViews: () => request<View[]>("/api/views"),

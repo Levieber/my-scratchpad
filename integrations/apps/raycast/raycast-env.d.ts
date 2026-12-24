@@ -20,6 +20,12 @@ declare namespace Preferences {
   export type SearchNotes = ExtensionPreferences & {}
   /** Preferences accessible in the `create-note` command */
   export type CreateNote = ExtensionPreferences & {}
+  /** Preferences accessible in the `create-from-template` command */
+  export type CreateFromTemplate = ExtensionPreferences & {}
+  /** Preferences accessible in the `save-selection` command */
+  export type SaveSelection = ExtensionPreferences & {}
+  /** Preferences accessible in the `save-clipboard` command */
+  export type SaveClipboard = ExtensionPreferences & {}
   /** Preferences accessible in the `saved-searches` command */
   export type SavedSearches = ExtensionPreferences & {}
   /** Preferences accessible in the `quick-add` command */
@@ -44,6 +50,12 @@ declare namespace Arguments {
   export type SearchNotes = {}
   /** Arguments passed to the `create-note` command */
   export type CreateNote = {}
+  /** Arguments passed to the `create-from-template` command */
+  export type CreateFromTemplate = {}
+  /** Arguments passed to the `save-selection` command */
+  export type SaveSelection = {}
+  /** Arguments passed to the `save-clipboard` command */
+  export type SaveClipboard = {}
   /** Arguments passed to the `saved-searches` command */
   export type SavedSearches = {}
   /** Arguments passed to the `quick-add` command */

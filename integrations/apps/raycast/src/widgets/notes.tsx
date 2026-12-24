@@ -1,4 +1,5 @@
 import {
+  account,
   describeError,
   Note,
   notePreview,
@@ -26,7 +27,13 @@ type Source = "recent" | "pinned" | "tag";
 // Lowercase and without the #, as the scratchpad keeps tags.
 const cleanTag = (tag: string | undefined) => (tag ?? "").trim().replace(/^#+/, "").toLowerCase();
 
-async function loadNotes(source: Source, tag: string, count: number): Promise<Note[]> {
+// `_account` is there for the cache: what it keeps is told apart by these arguments.
+async function loadNotes(
+  _account: string,
+  source: Source,
+  tag: string,
+  count: number,
+): Promise<Note[]> {
   if (source === "pinned") return (await listPins()).slice(0, count);
   if (source === "tag") return tag ? listNotes(`#${tag}`, count) : [];
   return listNotes("", count);
@@ -120,10 +127,15 @@ export default function Notes() {
   const count = Number(prefs.count) || 3;
 
   // A widget can't show a toast during a refresh: errors go to the empty state instead.
-  const { data, isLoading, error, mutate } = useCachedPromise(loadNotes, [source, tag, count], {
-    onError: () => {},
-  });
-  const notes = data ?? [];
+  const { data, isLoading, error, mutate } = useCachedPromise(
+    loadNotes,
+    [account(), source, tag, count],
+    {
+      onError: () => {},
+    },
+  );
+  // Signed out, the notes kept from before are no longer this person's to see.
+  const notes = needsToken(error) ? [] : (data ?? []);
 
   // The note leaves the card at once, and comes back if the server refuses; the refetch brings the next pin in.
   async function unpin(note: Note) {

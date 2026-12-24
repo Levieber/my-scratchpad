@@ -26,7 +26,7 @@
     {
       "name": "search-notes",
       "title": "Search Notes",
-      "description": "List and search notes; open, edit, rename, pin, share, or delete them.",
+      "description": "List and search notes; open, edit, append to, rename, pin, share, or delete them, and see their history.",
       "mode": "view"
     },
     {
@@ -34,6 +34,24 @@
       "title": "Create Note",
       "description": "Create a note with a title, body, and tags.",
       "mode": "view"
+    },
+    {
+      "name": "create-from-template",
+      "title": "Create Note from Template",
+      "description": "Create a note from one of your templates.",
+      "mode": "view"
+    },
+    {
+      "name": "save-selection",
+      "title": "Save Selected Text",
+      "description": "Create a note from the text selected in the app you are using.",
+      "mode": "no-view"
+    },
+    {
+      "name": "save-clipboard",
+      "title": "Save Clipboard",
+      "description": "Create a note from the text you last copied.",
+      "mode": "no-view"
     },
     {
       "name": "saved-searches",

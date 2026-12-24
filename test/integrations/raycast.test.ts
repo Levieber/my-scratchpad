@@ -14,6 +14,8 @@ import {
   createApi,
   DEFAULT_URL,
   describeError,
+  PAGE_SIZE,
+  pageOf,
   ScratchpadError,
   SCOPES,
   serverUrl,
@@ -218,6 +220,81 @@ describe("with every scope it asks for, every command works", () => {
     expect(Array.isArray(await api.listViews())).toBe(true);
     expect((await api.listTags()).map((t) => t.tag)).toContain("raycast");
     expect(api.noteUrl(renamed.id)).toBe(`${url}/notes/${renamed.id}`);
+  });
+
+  test("a list goes on past its first page, each note once, and says when there is no more", async () => {
+    const { api } = signedIn();
+    const ids: string[] = [];
+    for (let n = 0; n <= PAGE_SIZE; n++)
+      ids.push((await api.createNote({ title: `Paged ${n}`, tags: ["paged"] })).id);
+
+    const first = pageOf(await api.listNotes("#paged"));
+    const second = pageOf(await api.listNotes("#paged", PAGE_SIZE, PAGE_SIZE));
+    expect([first.data.length, first.hasMore, second.data.length, second.hasMore]).toEqual([
+      PAGE_SIZE,
+      true,
+      1,
+      false,
+    ]);
+    expect(new Set([...first.data, ...second.data].map((n) => n.id))).toEqual(new Set(ids));
+  });
+
+  test("appending adds to the note as it is now, even when the list shows an older one", async () => {
+    const { api } = signedIn();
+    const seen = await api.createNote({ title: "Log", body: "one" });
+    await api.updateNote(seen, { body: "one\ntwo" });
+    expect((await api.appendNote(seen.id, "three")).body).toMatch(/^one\ntwo\n+three$/);
+  });
+
+  test("a note made from a template takes its text and the person's day, and a title if given", async () => {
+    const { api } = signedIn();
+    const made = await api.createNote({
+      title: "Daily {{date}}",
+      body: "Plan for {{title}}",
+      tags: ["kind:template", "daily"],
+    });
+    const template = (await api.listTemplates()).find((t) => t.id === made.id)!;
+    expect(template.body).toBe("Plan for {{title}}");
+
+    // Still the 1st where the person is, though the 2nd in UTC.
+    const now = "2026-03-01T23:30:00-03:00";
+    const note = await api.createNote({ template: template.id, now });
+    expect([note.title, note.body, note.tags]).toEqual([
+      "Daily 2026-03-01",
+      "Plan for Daily 2026-03-01",
+      ["daily"],
+    ]);
+    expect((await api.createNote({ template: template.id, now, title: "Mine" })).title).toBe(
+      "Mine",
+    );
+  });
+
+  test("a text saved on its own is titled by its first line", async () => {
+    const { api } = signedIn();
+    expect((await api.createNote({ body: "Call Ana\nabout the trip" })).title).toBe("Call Ana");
+  });
+
+  test("a note's history lists its versions, the latest first, and opens each one's text", async () => {
+    const { api } = signedIn();
+    // Two authors, so their saves aren't one version.
+    const note = (await (
+      await fetch(new URL("/api/notes", server.url), {
+        method: "POST",
+        headers: {
+          authorization: "Bearer raycast-test-token",
+          "content-type": "application/json",
+          "x-pad-author": "codex",
+        },
+        body: JSON.stringify({ title: "Versions", body: "before" }),
+      })
+    ).json()) as { id: string };
+    await api.updateNote(await api.getNote(note.id), { body: "after" });
+
+    const revisions = await api.listRevisions(note.id);
+    const bodies = await Promise.all(revisions.map((r) => api.getRevision(note.id, r.id)));
+    expect(bodies.map((r) => r.body)).toEqual(["after", "before"]);
+    expect(await api.listRevisions(note.id, 1)).toEqual([]);
+    expect(api.trashUrl()).toBe(`${url}/trash`);
   });
 
   test("a write sends the version it read: one made since is refused, not overwritten", async () => {

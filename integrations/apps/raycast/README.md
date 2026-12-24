@@ -16,6 +16,10 @@ There is no token to copy. To disconnect, use the **Sign out** action in **Searc
 
 **Search Notes** takes the same searches as the app, such as `#ideas`, `author:agent` or `in:page`. A search you save in the app appears in **Saved Searches**.
 
+## Save from anywhere
+
+**Save Selected Text** and **Save Clipboard** each make a note from the app you are using, titled by its first line. Give them a hotkey in Raycast's settings to use them without opening Raycast.
+
 ## Privacy
 
 The extension only talks to the server you set. Raycast keeps your sign-in in its encrypted storage.
