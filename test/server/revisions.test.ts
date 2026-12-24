@@ -54,13 +54,19 @@ describe("revisions", () => {
     ]);
   });
 
-  test("an edit typed and undone within the window leaves no revision", async () => {
+  test("restoring an earlier version keeps what was written just before it", async () => {
     const { store, advance } = await clockedStore();
     const n = await store((s) => s.create({ body: "a" }));
     await advance(REVISION_WINDOW_MS);
-    await store((s) => s.update(n.id, { body: "a!" }));
+    await store((s) => s.update(n.id, { body: "a long text" }));
     await store((s) => s.update(n.id, { body: "a" }));
-    expect(await store((s) => s.revisions(n.id))).toHaveLength(1);
+    // What follows the restore folds into it, as after any edit.
+    await store((s) => s.update(n.id, { body: "a and more" }));
+    const kept = await store((s) => s.revisions(n.id));
+    const bodies = await Promise.all(
+      kept.map(async (r) => (await store((s) => s.revision(n.id, r.id))).body),
+    );
+    expect(bodies).toEqual(["a and more", "a long text", "a"]);
   });
 
   test("revisions record title and tags; a folded revision recounts against the one before", async () => {

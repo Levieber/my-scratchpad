@@ -19,7 +19,7 @@ type Op =
   | { do: "move"; by: Author; to: "page" | "top" }
   | { do: "wait"; ms: number };
 
-type State = "folded" | "new-author" | "after-window" | "dropped" | "no-change" | "moved";
+type State = "folded" | "new-author" | "after-window" | "went-back" | "no-change" | "moved";
 
 const by = fc.constantFrom<Author>("human", "human", "claude-code", "codex");
 const op: fc.Arbitrary<Op> = fc.oneof(
@@ -56,13 +56,13 @@ type Kept = { author: string; body: string; at: number };
 
 law<Op[], void, State>("history: what a run of saves keeps", {
   statement:
-    "One author's saves less than five minutes apart are one revision, holding the last; any other save starts a new one, so what one author wrote is never folded into another's. A run that ends where it began leaves no revision. The latest revision is the note as it is, and each revision has one entry in the activity log, by the same author at the same time.",
+    "One author's saves less than five minutes apart are one revision, holding the last; any other save starts a new one, so what one author wrote is never folded into another's. So does a save that goes back to a text the history holds, so restoring one loses nothing. The latest revision is the note as it is, and each revision has one entry in the activity log, by the same author at the same time.",
   authority: "src/server/storage/revisions.ts; docs/architecture.md, History & revert",
   limits:
     "Every save comes from the same client: one from elsewhere also starts a revision (test/server/origin.test.ts).",
   inputs: fc.array(op, { minLength: 3, maxLength: 16 }),
   runs: 10,
-  states: ["folded", "new-author", "after-window", "dropped", "no-change", "moved"],
+  states: ["folded", "new-author", "after-window", "went-back", "no-change", "moved"],
   constructed: [
     {
       name: "quick saves fold, and another author's doesn't",
@@ -87,8 +87,8 @@ law<Op[], void, State>("history: what a run of saves keeps", {
       ],
     },
     {
-      name: "text typed and undone leaves the revision before it, and a move made meanwhile stays",
-      enters: ["dropped", "moved"],
+      name: "going back to an earlier text keeps the text it left, and a move made meanwhile stays",
+      enters: ["went-back", "moved"],
       input: [
         wait(6 * MINUTE),
         save("human", "one"),
@@ -132,13 +132,11 @@ law<Op[], void, State>("history: what a run of saves keeps", {
             version = Math.max(clock, version + 1);
             const last = kept.at(-1)!;
             const soon = version - last.at < WINDOW;
+            const back = kept.some((k) => k.body === step.text);
             if (last.author === step.by && soon) {
-              kept.pop();
-              if (kept.at(-1)?.body === step.text) reach("dropped");
-              else {
-                kept.push({ author: step.by, body: step.text, at: version });
-                reach("folded");
-              }
+              if (!back) kept.pop();
+              kept.push({ author: step.by, body: step.text, at: version });
+              reach(back ? "went-back" : "folded");
             } else {
               kept.push({ author: step.by, body: step.text, at: version });
               reach(last.author === step.by ? "after-window" : "new-author");

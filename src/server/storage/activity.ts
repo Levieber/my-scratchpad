@@ -166,45 +166,6 @@ export const makeActivity = (
     yield* touch();
   });
 
-  /**
-   * Drops a folded edit's activity entry when `revisions.record` drops the folded revision (an edit
-   * typed and undone within the window), keeping any parent-page move if one happened in that edit.
-   */
-  const dropRevision = Effect.fnUntraced(function* (
-    target: string,
-    revisionId: number,
-    updatedAt: string,
-    author: string,
-    previousParentId?: string | null,
-  ) {
-    const existing = yield* findByRevision(target, revisionId);
-    // Null is a page too (the top), so it isn't what is missing.
-    const logged = existing?.detail?.previous_parent_id;
-    const parent = logged === undefined ? previousParentId : logged;
-    if (existing) {
-      if (parent !== undefined) {
-        yield* sql`UPDATE activity SET ${sql.update({
-          created_at: updatedAt,
-          detail: serializeDetail({ previous_parent_id: parent }),
-          reviewed_at: null,
-        })} WHERE id = ${existing.id} AND ${mine}`;
-      } else {
-        yield* sql`DELETE FROM activity WHERE id = ${existing.id} AND ${mine}`;
-      }
-      yield* touch();
-      return;
-    }
-    if (previousParentId !== undefined) {
-      yield* append({
-        created_at: updatedAt,
-        author,
-        action: "note.edit",
-        target,
-        detail: { previous_parent_id: previousParentId },
-      });
-    }
-  });
-
   const filterOf = ({ author, since, target, reviewed, ...origin }: ActivityQuery) => {
     const where = [mine];
     if (author)
@@ -368,7 +329,6 @@ export const makeActivity = (
   return {
     append,
     foldRevision,
-    dropRevision,
     allActivity,
     importActivities,
     entriesOf,

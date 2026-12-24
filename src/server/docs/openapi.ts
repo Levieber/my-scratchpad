@@ -215,7 +215,7 @@ const Revision = {
     removed: { type: "integer", description: "Lines removed since the previous revision" },
   }),
   description:
-    "A note's content as of updated_at. Saves by one author from one client, caller and model within 5 minutes are one revision.",
+    "A note's content as of updated_at. Saves by one author from one client, caller and model within 5 minutes are one revision, except one that goes back to an earlier revision, which is its own.",
 };
 
 const FullRevision = {

@@ -37,8 +37,9 @@ export const makeRevisions = (sql: SqlClient.SqlClient, userId: string) => {
   /**
    * Adds `note`'s content to its history, or folds it into the latest revision when the same
    * author saved within the window from the same origin: a revision never says it came from one
-   * place and holds what was written from another. A folded revision that ends up equal to the one
-   * before it (an edit typed and then undone) is dropped.
+   * place and holds what was written from another. Going back to what an earlier revision holds
+   * never folds: a client restoring one sends its content like any edit, and folding it would take
+   * what was just written out of the history too.
    */
   const record = Effect.fnUntraced(function* (
     note: Note,
@@ -49,20 +50,22 @@ export const makeRevisions = (sql: SqlClient.SqlClient, userId: string) => {
     const rows =
       yield* sql`SELECT * FROM note_revisions WHERE note_id = ${note.id} AND ${ownsNote(note.id)} ORDER BY id DESC LIMIT 2`;
     const [last, before] = yield* Effect.forEach(rows, decodeRevision);
-    const fold =
+    const soon =
       options.fold !== false &&
       last?.author === author &&
       sameOrigin(last, origin) &&
       Date.parse(note.updated_at) - Date.parse(last.updated_at) < REVISION_WINDOW_MS;
+    const tags = JSON.stringify(note.tags);
+    const wentBack =
+      soon &&
+      (yield* sql`SELECT 1 FROM note_revisions WHERE note_id = ${note.id} AND ${ownsNote(note.id)}
+        AND title = ${note.title} AND body = ${note.body} AND tags = ${tags} LIMIT 1`).length > 0;
+    const fold = soon && !wentBack;
     const previous = fold ? before : last;
-    if (fold && previous && sameContent(previous, note)) {
-      yield* sql`DELETE FROM note_revisions WHERE id = ${last.id}`;
-      return { kind: "dropped", id: last.id };
-    }
     const content = {
       title: note.title,
       body: note.body,
-      tags: JSON.stringify(note.tags),
+      tags,
       kind: kindOf(note.tags),
       updated_at: note.updated_at,
       ...diffStats(previous?.body ?? "", note.body),
