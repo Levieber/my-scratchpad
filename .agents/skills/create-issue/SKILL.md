@@ -8,7 +8,7 @@ description: Write a GitHub issue for bugs needing investigation or agreed imple
 Open only for **bugs needing investigation** or **agreed implementation plans** (multi-step, cross-session, series, or handed-off work). Skip for small/direct PRs, undecided ideas (notes), or minor deferred friction (PR note).
 
 1. **Check context:** run `gh issue list --state all --search "<words>"` and read the touched files.
-2. **Settle choices:** ask about open behavior, data shape, or scope decisions first; mark unanswered items `needs-decision` (not `ready`).
+2. **Settle choices:** ask about open behavior, data shape, or scope decisions first (for several, offer [grill](../grill/SKILL.md)); mark unanswered items `needs-decision` (not `ready`).
 3. **Draft outside repo** (e.g. `/tmp/issue-draft.md`), one issue = one PR:
    - **Title:** plain-language outcome (no `feat:`/`fix:`).
    - **Sections:** `## Objective` (1–2 sentences), `## Context` (paths/repro), `## Done when` (testable `- [ ]`; bugs start with failing test; new capabilities list API + clients), `## Decisions` (settled choices, deferred scope linked to existing issues, all-account migration/risk notes).
