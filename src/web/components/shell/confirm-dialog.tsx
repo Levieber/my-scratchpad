@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
+import { Button } from "@/web/components/shell/button";
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -22,8 +22,15 @@ export type ConfirmDialogProps = {
   destructive?: boolean | undefined;
   size?: "sm" | "default" | undefined;
   children?: ReactNode;
-  onConfirm: () => void;
-};
+  pending?: boolean | undefined;
+} & (
+  | { onConfirm: () => void; form?: undefined }
+  /**
+   * The id of a form in `children` that confirming submits. It may be refused, which the dialog has
+   * to show, so it stays open until the caller closes it.
+   */
+  | { form: string; onConfirm?: undefined }
+);
 
 /** A modal confirmation (`role="alertdialog"`), asking before a destructive or irreversible step. */
 export function ConfirmDialog({
@@ -36,6 +43,8 @@ export function ConfirmDialog({
   destructive = false,
   size,
   children,
+  pending = false,
+  form,
   onConfirm,
 }: ConfirmDialogProps) {
   return (
@@ -48,15 +57,21 @@ export function ConfirmDialog({
         {children}
         <AlertDialogFooter>
           <AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
-          <AlertDialogAction
-            variant={destructive ? "destructive" : "default"}
-            onClick={() => {
-              onConfirm();
-              onOpenChange(false);
-            }}
+          <Button
+            data-slot="pad-confirm-dialog-action"
+            destructive={destructive}
+            pending={pending}
+            {...(form === undefined
+              ? {
+                  onClick: () => {
+                    onConfirm();
+                    onOpenChange(false);
+                  },
+                }
+              : { type: "submit", form })}
           >
             {confirmLabel}
-          </AlertDialogAction>
+          </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

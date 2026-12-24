@@ -4,7 +4,13 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 
-import { memoryBucket, ownerSessionCookies, testServer, type TestServer } from "@test/support";
+import {
+  memoryBucket,
+  ownerSessionCookies,
+  TEST_OWNER,
+  testServer,
+  type TestServer,
+} from "@test/support";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -113,7 +119,10 @@ describe("user exit and admin removal", () => {
     }[];
     const ownerId = ownerList[0]!.id;
 
-    const selfExit = await asCookie(ownerCookie, "/api/account", { method: "DELETE" });
+    const selfExit = await asCookie(ownerCookie, "/api/account", {
+      method: "DELETE",
+      body: { current_password: TEST_OWNER.password },
+    });
     expect([selfExit.status, (await selfExit.json()).error]).toEqual([409, "lastAdmin"]);
 
     const adminDelete = await asCookie(ownerCookie, `/api/users/${ownerId}`, {
@@ -153,7 +162,10 @@ describe("user exit and admin removal", () => {
     });
     expect(fromOAuth.status).toBe(403);
 
-    const exited = await asCookie(alice.cookie, "/api/account", { method: "DELETE" });
+    const exited = await asCookie(alice.cookie, "/api/account", {
+      method: "DELETE",
+      body: { current_password: "correct-horse-battery" },
+    });
     expect(exited.status).toBe(204);
 
     // Session, OAuth token, sign-in, and public share are all gone right away.
@@ -192,7 +204,7 @@ describe("user exit and admin removal", () => {
     const users = (await (await asCookie(ownerCookie, "/api/users")).json()) as { id: string }[];
     expect(users.some((u) => u.id === alice.userId)).toBe(false);
     expect(users.some((u) => u.id === bob.userId)).toBe(true);
-  });
+  }, 30_000);
 
   test("admin removal with purge=true erases DB rows immediately and releases username", async () => {
     const carol = await inviteAndJoin("carol_purge");

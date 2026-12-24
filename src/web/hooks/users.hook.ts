@@ -74,11 +74,11 @@ export function useLeaveAccount() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const leave = async (purge: boolean) => {
+  const leave = async (password: string, purge: boolean) => {
     setBusy(true);
     setError(null);
     try {
-      await api.leaveAccount(purge);
+      await api.leaveAccount(password, purge);
       queryClient.clear();
       return true;
     } catch (e) {
@@ -89,7 +89,7 @@ export function useLeaveAccount() {
     }
   };
 
-  return { leave, busy, error };
+  return { leave, busy, error, clear: () => setError(null) };
 }
 
 export function useInvites() {

@@ -1,18 +1,21 @@
 // Account exit (self-removal) and admin removal: immediate revocation of sessions, OAuth grants,
 // and share links, early deletion of per-user backups, and 30-day soft-delete (or immediate purge).
 import * as Effect from "effect/Effect";
+import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as Option from "effect/Option";
 
 import { type Bucket, deleteUserBackups } from "@/server/backups";
 import { type Store, UserStore } from "@/server/storage/store";
+import { isObject } from "@/shared/layouts";
 import { ruled } from "@/shared/rules";
 import { outranks } from "@/shared/scopes";
 
-import { noContent, readFlag, refuse, routeId, searchParams } from "./http";
+import { noContent, readFlag, readJson, refuse, routeId, searchParams } from "./http";
 import type { resourceWith } from "./resource";
 import { withoutSessionCookie } from "./session";
+import { confirmPassword, MAX_AUTH_BODY } from "./sessions";
 
 const removeWithBackups = (
   store: Store["Service"],
@@ -51,6 +54,13 @@ export const accountRoutes = (
         const req = yield* request;
         const userStore = yield* UserStore;
         const purge = yield* readFlag(searchParams(req), "purge", false);
+        const body = yield* readJson(req).pipe(
+          Effect.provideService(HttpIncomingMessage.MaxBodySize, MAX_AUTH_BODY),
+        );
+        const given = isObject(body) ? body["current_password"] : undefined;
+        if (typeof given !== "string")
+          return yield* refuse("invalidBody", 400, ruled("notText", "current_password"));
+        yield* confirmPassword(store, userStore.userId, given);
         yield* removeWithBackups(store, bucket, userStore.userId, purge);
         return withoutSessionCookie(noContent, req, publicUrl);
       }),

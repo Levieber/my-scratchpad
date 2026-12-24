@@ -42,7 +42,7 @@ const describe = (row: SessionRow, currentId: string | undefined): Session => ({
 const NO_STORE = { "cache-control": "no-store" };
 
 // Auth payloads are read before anyone is known, so they take no more than credentials need.
-const MAX_AUTH_BODY = ByteSize.kibibytes(16);
+export const MAX_AUTH_BODY = ByteSize.kibibytes(16);
 
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
 
@@ -61,6 +61,34 @@ export const readCredentials = (body: unknown) => {
       : undefined;
   return { ok: true as const, username, password: rawPassword, ...(name && { name }) };
 };
+
+// Not a 401, which tells a client that its own sign-in ended.
+const wrongPassword = refuse("forbidden", 403, ruled("wrongPassword"));
+
+/**
+ * The signed-in person's password as hashed, once `given` is found to be it: what is asked before a
+ * step that a browser left open or a leaked token must not take. Every such step counts wrong
+ * guesses together.
+ */
+export const confirmPassword = (store: Store["Service"], userId: string, given: string) =>
+  Effect.gen(function* () {
+    const attempts = `password:user:${userId}`;
+    const retryAfter = yield* store.rateLimitHit([{ key: attempts, max: 10 }], FIFTEEN_MINUTES);
+    if (retryAfter !== undefined)
+      return yield* refuse("tooManyRequests", 429, undefined, {
+        "retry-after": String(retryAfter),
+      });
+    const stored = Effect.map(
+      store.getUser(userId),
+      (user) => Option.getOrUndefined(user)?.password_hash,
+    );
+    const hash = yield* stored;
+    const right = hash && (yield* Effect.promise(() => verifyPassword(given, hash)));
+    // Read again: checking takes long enough for another change to land meanwhile.
+    if (!right || (yield* stored) !== hash) return yield* wrongPassword;
+    yield* store.rateLimitReset(attempts);
+    return hash;
+  });
 
 export const sessionRoutes = (
   resource: ReturnType<typeof resourceWith>,
@@ -224,7 +252,6 @@ export const sessionRoutes = (
       },
     ),
 
-    // Asks for the current password, so a browser left open or a leaked token isn't enough.
     resource("/api/account/password", "sessions:manage:self", {
       PUT: Effect.gen(function* () {
         const { userId } = yield* UserStore;
@@ -237,22 +264,11 @@ export const sessionRoutes = (
           return yield* refuse("invalidBody", 400, ruled("passwordsType"));
         if (!isValidPassword(next))
           return yield* refuse("invalidBody", 400, ruled("passwordLength"));
-        const attempts = `password:user:${userId}`;
-        const retryAfter = yield* store.rateLimitHit([{ key: attempts, max: 10 }], FIFTEEN_MINUTES);
-        if (retryAfter !== undefined)
-          return yield* refuse("tooManyRequests", 429, undefined, {
-            "retry-after": String(retryAfter),
-          });
-        const from = Option.getOrUndefined(yield* store.getUser(userId))?.password_hash;
-        // Not a 401, which tells a client that its own sign-in ended.
-        const wrong = refuse("forbidden", 403, ruled("wrongPassword"));
-        if (!from || !(yield* Effect.promise(() => verifyPassword(given, from))))
-          return yield* wrong;
+        const from = yield* confirmPassword(store, userId, given);
         const to = yield* Effect.promise(() => hashPassword(next));
         const keep = (yield* current)?.id;
         const changed = yield* store.changePassword({ userId, from, to, ...(keep && { keep }) });
-        if (!changed) return yield* wrong;
-        yield* store.rateLimitReset(attempts);
+        if (!changed) return yield* wrongPassword;
         return noContent;
       }),
     }),

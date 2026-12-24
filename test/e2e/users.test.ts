@@ -159,6 +159,22 @@ describeE2E("account and access", () => {
     expect(await current.inputValue()).toBe("");
     const other = await fetch(new URL("/api/session", app.server.url), { headers: { cookie } });
     expect(other.status).toBe(401);
+
+    // Leaving asks for it as well, and says a wrong one in the dialog, which stays open.
+    await page.getByRole("button", { name: "Leave instance" }).click();
+    const dialog = page.getByRole("alertdialog");
+    const confirm = dialog.getByRole("button", { name: "Delete my account" });
+    const password = dialog.getByLabel("Current password");
+    await confirm.click();
+    expect(await password.evaluate((el) => el === document.activeElement)).toBe(true);
+    await password.fill("not-the-password");
+    await confirm.click();
+    await dialog.getByText("The current password is wrong").waitFor();
+    expect(await violations(page)).toEqual([]);
+    if (process.env["SHOT"]) await page.screenshot({ path: process.env["SHOT"] });
+    await password.fill(NEXT);
+    await password.press("Enter");
+    await signInScreen(page).waitFor();
   }, 30_000);
 
   test("account hub stays usable on a 320px phone", async () => {

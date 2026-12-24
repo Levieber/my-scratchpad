@@ -48,7 +48,8 @@ export const accessApi = (req: Send) => ({
   users: () => req<UserSummary[]>("GET", "/api/users"),
   removeUser: (id: string, purge = false) =>
     req<void>("DELETE", `/api/users/${encodeURIComponent(id)}${purge ? "?purge=true" : ""}`),
-  leaveAccount: (purge = false) => req<void>("DELETE", `/api/account${purge ? "?purge=true" : ""}`),
+  leaveAccount: (current_password: string, purge = false) =>
+    req<void>("DELETE", `/api/account${purge ? "?purge=true" : ""}`, { current_password }),
   changePassword: (current_password: string, new_password: string) =>
     req<void>("PUT", "/api/account/password", { current_password, new_password }),
   roles: () => req<RoleSummary[]>("GET", "/api/roles"),
