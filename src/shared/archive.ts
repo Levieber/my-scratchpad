@@ -3,6 +3,7 @@
 // specified in docs/export-format.md; the version moves only when an older reader would misread it.
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as SchemaTransformation from "effect/SchemaTransformation";
 
 import { ActivityAction, LegacyKind, type Note, NoteId, type View, ViewSnapshot } from "./domain";
 import type { ErrorCode } from "./errors";
@@ -17,8 +18,20 @@ export const ARCHIVE_VERSION = 2;
 /** What a server accepts in one import unless its operator says otherwise: generous, not unbounded. */
 export const DEFAULT_MAX_IMPORT_BYTES = 64 * 1024 * 1024;
 
+/**
+ * Any date a hand-written file may use, read as `toISOString()` writes it: the database compares
+ * dates as text, so one in another form or time zone would list, or leave the trash, at the wrong
+ * time.
+ */
 const Timestamp = Schema.String.pipe(
   Schema.check(Schema.makeFilter((s) => !Number.isNaN(Date.parse(s)) || "not a date")),
+  Schema.decodeTo(
+    Schema.String,
+    SchemaTransformation.transform({
+      decode: (s) => new Date(s).toISOString(),
+      encode: (s) => s,
+    }),
+  ),
 );
 const NonEmpty = Schema.String.pipe(
   Schema.check(Schema.makeFilter((s) => s.trim() !== "" || "must not be empty")),

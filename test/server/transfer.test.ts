@@ -477,6 +477,37 @@ describe("POST /api/import", () => {
     expect((await call("GET", "/api/pins")).data.map((n: Note) => n.id)).toEqual([pin.note_id]);
   });
 
+  test("dates in any form or time zone order notes, and the trash, by when they were", async () => {
+    const { call } = await boot();
+    const yesterday = new Date(Date.now() - 86_400_000);
+    await call("POST", "/api/import", [
+      { id: "date-note-0001", body: "earlier", updated_at: "2026-12-10T08:00:00+09:00" },
+      { id: "date-note-0002", body: "later", updated_at: "2026-12-10T01:00:00Z" },
+      // Such as "23 Dec 2026 …", which as text comes before every date of the server's.
+      { id: "date-note-0003", body: "binned", deleted_at: yesterday.toUTCString().slice(5) },
+    ]);
+    const listed = (await call("GET", "/api/notes")).data as Note[];
+    expect(listed.map((n) => [n.id, n.updated_at])).toEqual([
+      ["date-note-0002", "2026-12-10T01:00:00.000Z"],
+      ["date-note-0001", "2026-12-09T23:00:00.000Z"],
+    ]);
+    const [binned] = (await call("GET", "/api/trash")).data.notes;
+    expect(binned.deleted_at).toBe(`${yesterday.toISOString().slice(0, 19)}.000Z`);
+  });
+
+  test("a note whose history stops short of its text keeps that text when it is edited", async () => {
+    const { call } = await boot();
+    const id = "short-note-0001";
+    const first = { title: "Plan", tags: [], author: "human", updated_at: "2026-01-01T00:00:00Z" };
+    await call("POST", "/api/import", {
+      format: "pad-export",
+      version: ARCHIVE_VERSION,
+      notes: [{ id, title: "Plan", body: "by hand", revisions: [{ ...first, body: "first" }] }],
+    });
+    await call("PATCH", `/api/notes/${id}`, { body: "next" }, { "x-pad-author": "claude" });
+    expect((await history(call, id)).map((r) => r.body)).toEqual(["next", "by hand", "first"]);
+  });
+
   test("a note that exists is left as it is, and nothing is pinned for it", async () => {
     const { call } = await boot();
     await call("POST", "/api/notes", { id: "archive-note-0002", body: "mine, edited here" });
