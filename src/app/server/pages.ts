@@ -20,10 +20,12 @@ import { AUTH_META, type AuthHint } from "@/modules/access/domain/sessions";
 import {
   DEV_PAGES,
   DOCS_PAGE,
-  LINK_PAGES,
+  INVITE_PAGE,
   NOTE_PAGE,
   PAGES,
   SHARE_PAGE,
+  shareTokenOf,
+  STANDARD_SHARE_PAGE,
 } from "@/shared/domain/pages";
 
 import { securityHeaders } from "./security-headers";
@@ -90,14 +92,40 @@ const hinted = (html: string, { token }: Auth, more = "", { title, robots }: Met
   );
 };
 
+/** What a chat app shows of a shared note's link (sharing/server/shares.ts). */
+type LinkPreview = { title: string; description: string };
+
+/** The preview of the link with this secret; null for one that has none, whatever the reason. */
+type PreviewOf = (token: string) => Promise<LinkPreview | null>;
+
+/**
+ * A shared note's page naming the note, for what reads a page without running it. Its words are
+ * anyone's: put in by a function, as `$'` in a replacement's text would copy in the page around it.
+ */
+function withPreview(html: string, { title, description }: LinkPreview) {
+  const name = escaped(title || "Shared note");
+  const tags = [
+    `<meta property="og:type" content="article">`,
+    `<meta property="og:site_name" content="Scratchpad">`,
+    `<meta property="og:title" content="${name}">`,
+    `<meta name="twitter:card" content="summary">`,
+    ...(description
+      ? ['name="description"', 'property="og:description"'].map(
+          (key) => `<meta ${key} content="${escaped(description)}">`,
+        )
+      : []),
+  ].join("");
+  return html
+    .replace(/<title>[^<]*<\/title>/, () => `<title>${name}</title>`)
+    .replace("</head>", () => `${tags}</head>`);
+}
+
 /**
  * A share link's page, without what stands for the app until its code has run (#boot, index.html):
  * a visitor opens a note, whose own first render is the sheet it will be on.
  */
 const bootless = (html: string) =>
   new HTMLRewriter().on("#boot", { element: (el) => void el.remove() }).transform(html);
-
-const isSharePage = (path: string) => path === SHARE_PAGE || path.startsWith(`${SHARE_PAGE}/`);
 
 /** The page of an address that is none: not to be listed, and named for what it says. */
 const MISSING: Metadata = { title: "Page not found · Scratchpad", robots: "noindex" };
@@ -151,7 +179,6 @@ function builtRoutes(dir: string, html: string, csp: string, auth: Auth) {
   const { served, lazy } = builtFiles(dir, html);
   const prefetch = lazy.map((name) => `<link rel="prefetch" crossorigin href="/${name}">`).join("");
   const body = hinted(html, auth, prefetch);
-  const shareBody = bootless(body);
   const missingBody = hinted(html, auth, prefetch, MISSING);
   const page =
     (extra: Record<string, string> = {}, text = body) =>
@@ -182,10 +209,9 @@ function builtRoutes(dir: string, html: string, csp: string, auth: Auth) {
       ...Object.fromEntries(Object.values(PAGES).map((path) => [path, page()])),
       [NOTE_PAGE]: page(),
       [DOCS_PAGE]: page(),
-      ...Object.fromEntries(
-        LINK_PAGES.map((path) => [path, page(SHARED, isSharePage(path) ? shareBody : body)]),
-      ),
+      [INVITE_PAGE]: page(SHARED),
     },
+    share: page(SHARED, bootless(body)),
     missing: async () => notFound(page({}, missingBody)()),
   };
 }
@@ -196,7 +222,30 @@ function builtRoutes(dir: string, html: string, csp: string, auth: Auth) {
  * it carries; otherwise the bundle at its own address, and each page's address serving it with
  * the policy. A shared note's page (shared/domain/pages.ts) is the same document, which shows only it.
  */
-export function pagesOf(development: boolean, prebuilt: string | undefined, auth: Auth) {
+export function pagesOf(
+  development: boolean,
+  prebuilt: string | undefined,
+  auth: Auth,
+  previewOf: PreviewOf = async () => null,
+) {
+  const { routes, share, missing } = appPagesOf(development, prebuilt, auth);
+  /** With its secret in the path, the server knows which note a link is of before the page runs. */
+  const standard = async (req: Request, server: Pick<Server<unknown>, "url">) => {
+    const page = await share(req, server);
+    const preview = await previewOf(
+      shareTokenOf({ pathname: new URL(req.url).pathname, hash: "" }) ?? "",
+    );
+    if (!preview) return page;
+    const headers = new Headers(page.headers);
+    // Kept nowhere, so nothing names the note once its link is revoked.
+    headers.set("cache-control", "no-store");
+    return new Response(withPreview(await page.text(), preview), { headers });
+  };
+  return { routes: { ...routes, [SHARE_PAGE]: share, [STANDARD_SHARE_PAGE]: standard }, missing };
+}
+
+/** Every page that is the same for whoever opens it, and what all share links' pages start as. */
+function appPagesOf(development: boolean, prebuilt: string | undefined, auth: Auth) {
   const csp = contentSecurityPolicy(development);
   if (prebuilt)
     return builtRoutes(prebuilt, readFileSync(join(prebuilt, "index.html"), "utf8"), csp, auth);
@@ -235,10 +284,9 @@ export function pagesOf(development: boolean, prebuilt: string | undefined, auth
       [NOTE_PAGE]: page(),
       [DOCS_PAGE]: page(),
       ...devRoutes,
-      ...Object.fromEntries(
-        LINK_PAGES.map((path) => [path, page(SHARED, undefined, !isSharePage(path))]),
-      ),
+      [INVITE_PAGE]: page(SHARED),
     },
+    share: page(SHARED, undefined, false),
     missing: async (origin: string) =>
       notFound(await page({}, MISSING)(undefined, { url: new URL(origin) })),
   };

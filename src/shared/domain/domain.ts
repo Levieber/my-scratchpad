@@ -6,6 +6,7 @@ import { ACTIVITY_ACTIONS } from "@/modules/activity/domain/activity";
 import type { ChartKind } from "@/modules/blocks/domain/chart";
 import type { FormulaResult, TotalsAnswer } from "@/modules/formulas/domain/formula";
 import { LEGACY_KINDS } from "@/modules/notes/domain/reference";
+import type { ShareAddress } from "@/modules/sharing/domain/share-address";
 import {
   HIGHLIGHT_ICONS,
   HIGHLIGHT_STYLES,
@@ -326,8 +327,17 @@ export type Share = {
   token: string;
   path: string;
   url: string;
+  /** Null for a link made before there was a choice: its secret is in the path, with no preview. */
+  address: ShareAddress | null;
   created_at: string;
   via: string | null;
+};
+
+/** What `POST /api/notes/:id/share` may be asked, besides the link. */
+export type ShareInput = {
+  embeds?: boolean | undefined;
+  links?: boolean | undefined;
+  address?: ShareAddress | undefined;
 };
 
 /**
@@ -434,6 +444,7 @@ export const ActivityDetail = Schema.Struct({
   previous: Schema.optionalKey(ViewSnapshot),
   via: Schema.optionalKey(Schema.String),
   renewed: Schema.optionalKey(Schema.Boolean),
+  address: Schema.optionalKey(Schema.Literal("standard")),
 });
 
 export const ActivityEntry = Schema.Struct({

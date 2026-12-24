@@ -24,6 +24,7 @@ import type { ListQuery } from "@/modules/notes/storage/note-search";
 import { dayIn, isTimeZone, readSort } from "@/modules/properties/domain/properties";
 import { isDayRelative, parseQuery } from "@/modules/search/domain/query";
 import { queryProblems } from "@/modules/search/domain/query-problems";
+import { SHARE_ADDRESSES } from "@/modules/sharing/domain/share-address";
 import { isObject } from "@/modules/views/domain/layouts";
 import {
   type AnsweredNote,
@@ -51,6 +52,7 @@ import type {
   NoteTooLarge,
   PinLimit,
   RevisionNotFound,
+  ShareExposed,
   ShareNotFound,
   AmbiguousTemplate,
   TemplateNotFound,
@@ -109,6 +111,7 @@ export type Failure =
   | InvalidParent
   | InvalidViewOptions
   | PinLimit
+  | ShareExposed
   | ShareNotFound
   | SessionNotFound
   | GrantNotFound
@@ -470,6 +473,13 @@ export const readOptionalObject = (req: Request) =>
  * `POST /api/notes/:id/share`: nothing, or `embeds: true` to share what its views show and
  * `links: true` the notes it links to.
  */
+const shareAddress = ({ address }: Record<string, unknown>) => {
+  const named = SHARE_ADDRESSES.find((a) => a === address);
+  return named || address === undefined
+    ? Effect.succeed(named)
+    : Effect.fail(refuse("invalidBody", 400, ruled("shareAddress")));
+};
+
 export const readShareInput = (req: Request) =>
   Effect.gen(function* () {
     const body = yield* readOptionalObject(req);
@@ -479,8 +489,16 @@ export const readShareInput = (req: Request) =>
         ? Effect.succeed(value)
         : Effect.fail(refuse("invalidBody", 400, ruled("notBoolean", name)));
     };
-    return yield* together({ embeds: flag("embeds"), links: flag("links") });
+    return yield* together({
+      embeds: flag("embeds"),
+      links: flag("links"),
+      address: shareAddress(body),
+    });
   });
+
+/** The address asked for in renewing a link: undefined, the one it has. */
+export const readShareAddress = (req: Request) =>
+  Effect.flatMap(readOptionalObject(req), shareAddress);
 
 // The tags of an If-Match or If-None-Match header, as bare strings: weak ones compare by their
 // value, which is all a proxy that compresses a response leaves intact.

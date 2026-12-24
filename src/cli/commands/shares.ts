@@ -8,12 +8,14 @@ import { id, tz } from "@/cli/flags";
 import { out, reported, usage } from "@/cli/root";
 import { Client } from "@/client/client";
 import { deviceTimeZone } from "@/modules/properties/domain/properties";
+import { SHARE_ADDRESSES } from "@/modules/sharing/domain/share-address";
 import type { Share, ShareCandidate, SharePreview } from "@/shared/domain/domain";
-import { hasLoggedSecret } from "@/shared/domain/pages";
 
 const shareLine = (s: Share) =>
   `${s.url}  ${s.title}${s.via ? `  (with ${s.via})` : ""}` +
-  (hasLoggedSecret(s.path) ? `  (older link: pad share ${s.note_id} --renew)` : "");
+  (s.address === null
+    ? `  (older link: pad share ${s.note_id} --renew, or --address standard to keep it)`
+    : "");
 
 const candidateLines = (label: string, items: readonly ShareCandidate[]) =>
   items.map(
@@ -48,6 +50,12 @@ export const share = Command.make(
       Flag.withDescription("Also share the notes it links to with [[…]]"),
       Flag.withDefault(false),
     ),
+    address: Flag.Literals("address", SHARE_ADDRESSES).pipe(
+      Flag.withDescription(
+        "private (the default): hosts never see the link's secret; standard: chat apps show the note's title and first line, and hosts may log the link",
+      ),
+      Flag.optional,
+    ),
     tz,
     preview: Flag.Boolean("preview").pipe(
       Flag.withDescription(
@@ -56,25 +64,32 @@ export const share = Command.make(
       Flag.withDefault(false),
     ),
     renew: Flag.Boolean("renew").pipe(
-      Flag.withDescription("Give the link it has a new secret; the old link stops working"),
+      Flag.withDescription(
+        "Give the link it has a new secret, at --address or the one it has; the old link stops working",
+      ),
       Flag.withDefault(false),
     ),
   },
   Effect.fn(function* (a) {
     const client = yield* Client;
+    const address = Option.getOrUndefined(a.address);
     if (a.renew) {
       if (a.preview || a.embeds || a.links) {
         yield* usage(
-          "--renew goes alone: it changes the link the note has, and shares nothing more.",
+          "--renew goes alone or with --address: it changes the link the note has, and shares nothing more.",
         );
         return;
       }
-      const renewed = yield* client.renewShare(a.id);
+      const renewed = yield* client.renewShare(a.id, address);
       yield* out(renewed, () => renewed.url);
       return;
     }
     const zone = Option.getOrUndefined(a.tz) || deviceTimeZone();
     if (a.preview) {
+      if (address) {
+        yield* usage("--preview shares nothing, so it takes no --address.");
+        return;
+      }
       const p = yield* client.sharePreview(a.id, zone);
       yield* out(p, () => previewLines(p));
       return;
@@ -82,6 +97,7 @@ export const share = Command.make(
     const result = yield* client.share(a.id, {
       embeds: a.embeds,
       links: a.links,
+      address,
       tz: zone,
     });
     // A note both linked and shown by a view is listed once.

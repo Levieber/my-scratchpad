@@ -686,7 +686,15 @@ export const web = {
     copyLinkOf: (title: string) => `Copy link for "${title}"`,
     older: "Older link",
     olderExplained:
-      "Older links work, but web hosts can record them in their logs. Renew one to replace it with a safer link.",
+      "Older links work, but web hosts can record them in their logs. Renew one to replace it with a safer link, or keep it: the link stays the same, and chat apps show the note's title and first line.",
+    keep: "Keep link",
+    keepOf: (title: string) => `Keep the link of "${title}"`,
+    previews: "Link previews",
+    previewsExplained:
+      "Chat apps show the note's title and first line. Web hosts may record the link in their logs.",
+    previewsOn: (title: string) => `Link previews are on for "${title}"`,
+    previewsOffTitle: (title: string) => `Turn off link previews for "${title}"?`,
+    previewsOff: "Turn off",
     renew: "Renew",
     renewOf: (title: string) => `Renew the link of "${title}"`,
     renewTitle: (title: string) => `Renew the link of "${title}"?`,

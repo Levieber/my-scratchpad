@@ -51,6 +51,8 @@ const errors: Dictionary["errors"] = {
   invalidViewOptions: "As opções de uma visualização têm o formato errado",
   pinLimit: `No máximo ${MAX_PINS} notas podem ser fixadas; desafixe uma antes`,
   shareNotFound: "Nada é compartilhado neste link: ele foi revogado, ou a nota foi excluída",
+  shareExposed:
+    "Servidores podem ter registrado o segredo deste link, então ele não pode virar privado: renove o link",
   invalidImport: "O arquivo não é uma exportação, ou uma parte dele tem o formato errado",
   invalidFormula: "Uma fórmula não pôde ser lida ou calculada",
   unsupportedFormat: "O arquivo é de uma versão mais nova que a que este servidor lê",

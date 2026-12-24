@@ -58,6 +58,11 @@ describe("service worker", () => {
     expect(takes("/api/shares")).toBe(true);
   });
 
+  test("leaves a shared note's page to the network: kept, it would name that note as the app offline", () => {
+    expect([takes("/s"), takes(`/s/${"a".repeat(43)}`)]).toEqual([false, false]);
+    expect(takes("/shared")).toBe(true);
+  });
+
   test("leaves an invite's preview to the network: its address is the same for every invite", () => {
     expect(takes("/api/invites/preview")).toBe(false);
   });

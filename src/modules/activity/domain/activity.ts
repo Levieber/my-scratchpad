@@ -48,6 +48,8 @@ export type ActivityDetail = {
   via?: string;
   /** For `note.share`: the note was shared already, and its link got a new secret. */
   renewed?: boolean;
+  /** For `note.share`: the note was shared already, and its link got a standard address. */
+  address?: "standard";
 };
 
 /** One entry of the activity log (`GET /api/activity`). */
@@ -90,6 +92,7 @@ export type RevertReason =
   | "inTrash"
   | "noEarlierVersion"
   | "linkGone"
+  | "linkExposed"
   | "pageGone"
   | "pinLimit"
   | "nameTaken";
@@ -186,7 +189,12 @@ export function changeWords(
     entry.detail?.previous_parent_id !== undefined;
   const renewed = entry.action === "note.share" && entry.detail?.renewed === true;
   const named = entry.title === null ? null : entry.title || t.untitled;
-  return { verb: moved ? t.moved : renewed ? t.renewed : verb, named, how };
+  const readdressed = entry.action === "note.share" && entry.detail?.address !== undefined;
+  return {
+    verb: moved ? t.moved : renewed ? t.renewed : readdressed ? t.readdressed : verb,
+    named,
+    how,
+  };
 }
 
 /** A change in words: `Edited "Plan"`. */

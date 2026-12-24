@@ -96,6 +96,7 @@ const Entry = Schema.Struct({
       previous: maybe(ViewSnapshot),
       via: maybe(Text),
       renewed: maybe(Flag),
+      address: maybe(Text),
     }),
   ),
   reviewed_at: orNull(Text),
@@ -107,6 +108,8 @@ const share = {
   token: Text,
   path: Text,
   url: Text,
+  // A server from before the choice doesn't say.
+  address: maybe(orNull(Text)),
   created_at: Text,
   via: orNull(Text),
 };

@@ -661,6 +661,40 @@ describeE2E("share links", () => {
     await visitor.getByRole("heading", { name: "Long shared" }).waitFor();
   }, 25_000);
 
+  test("the owner keeps an older link as it is, and turns link previews off for a new one", async () => {
+    const note = await app.api.create({ title: "Kept link", body: "# Kept link" });
+    const { share: s } = await share(note.id);
+    await app.server.run(
+      Effect.flatMap(
+        SqlClient.SqlClient,
+        (sql) => sql`UPDATE shares SET options = '{}' WHERE note_id = ${note.id}`,
+      ),
+    );
+    const page = await app.open(320, "/shared");
+    const row = page.getByRole("listitem").filter({ hasText: "Kept link" });
+    await row.getByRole("button", { name: 'Keep the link of "Kept link"' }).click();
+    await row.getByText("Link previews", { exact: true }).waitFor();
+    expect(await row.getByRole("button", { name: /^(Keep|Renew)/ }).count()).toBe(0);
+    expect(await row.getByRole("link").getAttribute("href")).toBe(`/s/${s.token}`);
+    expect(await violations(page)).toEqual([]);
+
+    await page.goto(`/notes/${note.id}`);
+    await page.getByRole("button", { name: "More actions" }).first().click();
+    await page.getByRole("menuitem", { name: /^Share/ }).click();
+    const dialog = page.getByRole("dialog", { name: 'Share "Kept link"' });
+    const previews = dialog.getByRole("switch", { name: /^Link previews/ });
+    await eventually(async () => expect(await previews.isChecked()).toBe(true));
+    expect(await violations(page)).toEqual([]);
+    await previews.click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Turn off" }).click();
+    await eventually(async () => expect(await previews.isChecked()).toBe(false));
+    expect(await dialog.getByRole("textbox", { name: "Link" }).inputValue()).toMatch(/\/s#/);
+
+    const visitor = await (await app.context()).newPage();
+    await visitor.goto(`/s/${s.token}`);
+    await visitor.getByRole("heading", { name: "This link doesn't work" }).waitFor();
+  }, 25_000);
+
   test("the public shared page renders a Warm Notebook card sheet without the workspace rail across sizes", async () => {
     const note = await app.api.create({
       title: "Sheet note",
