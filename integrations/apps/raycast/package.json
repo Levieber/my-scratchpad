@@ -2,12 +2,12 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "scratchy",
   "private": true,
-  "description": "Search, write and edit your scratchpad's notes from Raycast.",
+  "description": "Search, create, edit, pin and share the Markdown notes in your self-hosted Scratchy scratchpad.",
   "categories": [
     "Productivity"
   ],
   "license": "MIT",
-  "author": "arthurresendec",
+  "author": "levieber",
   "scripts": {
     "manifest": "bun manifest.ts",
     "dev": "bun manifest.ts && ray develop",
@@ -18,6 +18,7 @@
     "@raycast/utils": "2.3.3"
   },
   "devDependencies": {
+    "@raycast/eslint-plugin": "2.2.0",
     "typescript": "7.1.2"
   },
   "icon": "extension-icon.png",
@@ -66,6 +67,7 @@
       "description": "Where your scratchpad server responds, such as https://pad.example.com",
       "type": "textfield",
       "required": true,
+      "placeholder": "https://pad.example.com",
       "default": "http://127.0.0.1:7777"
     }
   ],
@@ -104,7 +106,8 @@
           "title": "Tag",
           "description": "The tag to show when Show is Tagged, without the #",
           "type": "textfield",
-          "required": false
+          "required": false,
+          "placeholder": "ideas"
         },
         {
           "name": "count",

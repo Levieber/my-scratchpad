@@ -163,7 +163,7 @@ export function NotesList({
             <ActionPanel>
               {/* Signed out, trying again opens the consent screen. */}
               <Action
-                title={unauthorized ? "Sign In" : "Try Again"}
+                title={unauthorized ? "Sign in" : "Try Again"}
                 icon={unauthorized ? Icon.Person : Icon.ArrowClockwise}
                 onAction={reload}
               />
@@ -175,7 +175,7 @@ export function NotesList({
             </ActionPanel>
           }
         />
-      ) : (
+      ) : isLoading || isLoadingFocused ? null : (
         <List.EmptyView
           title={search ? "No results" : "No notes yet"}
           description={mistakes}
@@ -244,7 +244,7 @@ export function NotesList({
                     onAction={() => void share(note)}
                   />
                   <ActionPanel.Submenu
-                    title="Copy ID or Title"
+                    title="Copy ID or Title…"
                     icon={Icon.Clipboard}
                     shortcut={{
                       macOS: { modifiers: ["cmd", "shift"], key: "i" },
@@ -292,7 +292,7 @@ export function NotesList({
                     shortcut={Keyboard.Shortcut.Common.Refresh}
                     onAction={reload}
                   />
-                  <Action title="Sign Out" icon={Icon.Logout} onAction={() => void leave(reload)} />
+                  <Action title="Sign out" icon={Icon.Logout} onAction={() => void leave(reload)} />
                 </ActionPanel.Section>
               </ActionPanel>
             }
@@ -331,7 +331,7 @@ async function leave(then: () => void) {
     title: "Sign out of the scratchpad?",
     message:
       "Raycast leaves Account & access › Connected apps; signing in again asks for approval.",
-    primaryAction: { title: "Sign Out", style: Alert.ActionStyle.Destructive },
+    primaryAction: { title: "Sign out", style: Alert.ActionStyle.Destructive },
   });
   if (!confirmed) return;
   await signOut();
@@ -374,7 +374,7 @@ function RenameForm({ note, onRenamed }: { note: Note; onRenamed: () => void }) 
         </ActionPanel>
       }
     >
-      <Form.TextField id="title" title="Title" defaultValue={note.title} />
+      <Form.TextField id="title" title="Title" placeholder="Note title" defaultValue={note.title} />
     </Form>
   );
 }

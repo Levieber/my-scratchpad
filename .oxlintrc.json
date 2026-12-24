@@ -56,6 +56,20 @@
       }
     },
     {
+      "files": ["integrations/apps/raycast/src/**"],
+      "jsPlugins": [
+        "./integrations/apps/raycast/node_modules/@raycast/eslint-plugin/dist/index.js"
+      ],
+      "rules": {
+        "@raycast/no-ambiguous-platform-shortcut": "error",
+        "@raycast/no-reserved-shortcut": "error",
+        "@raycast/prefer-common-shortcut": "error",
+        "@raycast/prefer-ellipsis": "error",
+        "@raycast/prefer-placeholders": "error",
+        "@raycast/prefer-title-case": "error"
+      }
+    },
+    {
       "files": ["integrations/apps/raycast/src/widgets/**"],
       "rules": {
         "typescript/no-misused-promises": ["error", { "checksVoidReturn": { "attributes": false } }]

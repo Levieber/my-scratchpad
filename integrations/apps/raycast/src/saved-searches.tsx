@@ -11,13 +11,15 @@ export default function Command() {
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Filter saved searches…">
-      <List.EmptyView
-        icon={error ? Icon.Warning : Icon.MagnifyingGlass}
-        title={error ? describeError(error).title : "No saved searches"}
-        description={
-          error ? describeError(error).message : "Save a search in the app to see it here"
-        }
-      />
+      {!isLoading && (
+        <List.EmptyView
+          icon={error ? Icon.Warning : Icon.MagnifyingGlass}
+          title={error ? describeError(error).title : "No saved searches"}
+          description={
+            error ? describeError(error).message : "Save a search in the app to see it here"
+          }
+        />
+      )}
       {data?.map((view) => (
         <List.Item
           key={view.id}

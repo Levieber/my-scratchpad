@@ -16,6 +16,7 @@
     "build:icons": "bun scripts/build-icons.ts",
     "build:screenshots": "bun scripts/readme-screenshots.ts",
     "build:pad": "bun scripts/build.ts pad",
+    "build:raycast": "bun scripts/raycast-store.ts",
     "mcp": "bun src/mcp.ts",
     "pad": "bun scripts/pad.ts",
     "pr:artifact": "bun scripts/pr-artifact.ts",

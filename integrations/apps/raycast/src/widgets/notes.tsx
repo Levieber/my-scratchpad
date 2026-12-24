@@ -142,7 +142,7 @@ export default function Notes() {
     <ActionPanel>
       {needsToken(error) && (
         <Action
-          title="Sign In"
+          title="Sign in"
           icon={Icon.Person}
           onAction={() => launchCommand({ name: "search-notes", type: LaunchType.UserInitiated })}
         />
