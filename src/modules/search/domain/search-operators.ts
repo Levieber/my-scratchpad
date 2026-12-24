@@ -1,5 +1,5 @@
 // The search operators, as documentation shows them: each with an example the parser reads.
-// test/shared/search-operators.test.ts holds the list to what `parseQuery` answers, both ways.
+// test/modules/search/domain/search-operators.test.ts holds the list to what `parseQuery` answers, both ways.
 import { RANGES } from "@/modules/properties/domain/properties";
 
 import type { ParsedQuery } from "./query";

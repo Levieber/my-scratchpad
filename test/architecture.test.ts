@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { PWA_GLOBS } from "@test/pwa-files";
 import { Glob } from "bun";
@@ -449,4 +449,14 @@ test("browser tests take `test` from test/e2e/support", () => {
     ),
   );
   expect(own).toEqual([]);
+});
+
+test("a test sits where the code it covers does, so neither is moved without the other", () => {
+  const folders = new Set(
+    [...new Glob("test/{app,modules,shared}/**/*.test.{ts,tsx}").scanSync({ cwd: ROOT })].map(
+      (file) => dirname(file).replace(/^test\//, "src/"),
+    ),
+  );
+  expect(folders.size).toBeGreaterThan(20);
+  expect([...folders].filter((folder) => !existsSync(join(ROOT, folder)))).toEqual([]);
 });

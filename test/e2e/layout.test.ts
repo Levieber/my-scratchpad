@@ -1,5 +1,5 @@
 // The rules a phone and its owner's settings need, measured on the rendered page rather than
-// approximated from the CSS (test/web/styles.test.ts holds what the CSS alone can prove).
+// approximated from the CSS (test/shared/ui/styles.test.ts holds what the CSS alone can prove).
 import { expect } from "bun:test";
 
 import { openSession } from "@test/e2e/steps";

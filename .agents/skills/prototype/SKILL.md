@@ -10,7 +10,7 @@ Build interactive sketches under `/_dev/prototypes/<slug>` with real `src/shared
 1. **Reuse primitives:** check [design](../design/SKILL.md), [design-components](../design-components/SKILL.md), or `/_dev/components` under `bun run dev`.
 2. **Create component:** copy `src/app/ui/components/dev/prototypes/starter.tsx` to `src/app/ui/components/dev/prototypes/<slug>.tsx`. Accept `{ bare = false }: PrototypeProps` and omit `RailToggle` when `bare` is true (`?bare=1` clean shots). Use made-up sample data + local `useState` covering key states (default, empty, error/warning, long text, agent note). Checks inside `/dev/`: `hardcoded-text.test.ts` skips it (plain English OK); `styles.test.ts`, `architecture.test.ts`, and `lint` apply (canonical Tailwind, tokens, `shared/ui/components/`-only, ≤200 LOC/file).
 3. **Register:** add `{ slug, title, description, Component }` to `PROTOTYPES` in `src/app/ui/components/dev/prototypes/registry.ts` (default `frame: "page"` renders rail + `ThemeSwitcher`; set `frame: "fullscreen"` only if rendering own `<Workspace>`).
-4. **Fast check:** `bun test test/web/styles.test.ts test/web/dev-workbench.test.tsx test/architecture.test.ts && bun run lint`
+4. **Fast check:** `bun test test/shared/ui/styles.test.ts test/app/ui/dev-workbench.test.tsx test/architecture.test.ts && bun run lint`
 5. **Inspect & capture:** view live at `/_dev/prototypes/<slug>` (toggle Light/Dark). Shoot headless with [screenshots](../screenshots/SKILL.md) (no `seed` needed) across sizes in [design-audit](../design-audit/SKILL.md):
    ```ts
    export default {
@@ -33,4 +33,4 @@ Build interactive sketches under `/_dev/prototypes/<slug>` with real `src/shared
 6. **Share:**
    - Issue ([create-issue](../create-issue/SKILL.md)): show draft + PNGs first; after approval run `bun run upload:images --issue <n> <png>...` (for a new issue, create it first, then add the images) and place under `## Prototype` starting with `"A sketch with sample data, not the final design."` + italic captions. Keep temp files off `main`.
    - Draft PR awaiting sign-off ([ship-change](../ship-change/SKILL.md)): may stay committed on the feature branch with `/_dev/prototypes/<slug>` + a screenshots artifact (`bun run pr:artifact`).
-7. **Clean up before merge:** delete temporary files under `src/app/ui/components/dev/prototypes/` (keep `starter.tsx`) and their `registry.ts` entries, then run `bun test test/web/dev-workbench.test.tsx test/web/bundle.test.ts`.
+7. **Clean up before merge:** delete temporary files under `src/app/ui/components/dev/prototypes/` (keep `starter.tsx`) and their `registry.ts` entries, then run `bun test test/app/ui/dev-workbench.test.tsx test/app/ui/bundle.test.ts`.

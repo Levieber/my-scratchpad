@@ -1,7 +1,7 @@
 // The registries' English texts in Portuguese: components, search operators, special tags and
 // formula functions. Names,
 // values and examples aren't translated. `REVIEWED` holds the hash of the English each group was
-// last compared with, so a changed text fails test/server/manual.test.ts until it is read again.
+// last compared with, so a changed text fails test/modules/docs/server/manual.test.ts until it is read again.
 import type { ComponentName } from "@/modules/blocks/domain/components";
 import type { FunctionName } from "@/modules/formulas/domain/formula";
 import { RANGES } from "@/modules/properties/domain/properties";
