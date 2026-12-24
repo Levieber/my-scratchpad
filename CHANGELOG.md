@@ -1,5 +1,60 @@
 # Changelog
 
+## [0.12.0](https://github.com/Levieber/my-scratchpad/compare/v0.11.0...v0.12.0) (2026-12-24)
+
+
+### ⚠ BREAKING CHANGES
+
+* **server:** `DELETE /api/account` needs a JSON body with `current_password`.
+* the MCP tools that answered a list answer an object holding it: `scratchpad_history` (`revisions`), `scratchpad_property_history` (`changes`), `scratchpad_activity` (`sessions`), `scratchpad_tags` (`tags`), `scratchpad_properties` (`properties`), `scratchpad_spaces` (`spaces`), `scratchpad_templates` (`templates`), `scratchpad_recurring` (`recurring`), `scratchpad_pins` (`notes`), `scratchpad_views` (`views`), `scratchpad_shares` (`shares`) and `scratchpad_docs` without a page (`pages`).
+* a `limit` or `offset` that isn't a whole number (`limit=abc`, `offset=-3`), and a `links` other than `id`, are refused with 400 instead of ignored. The MCP tool `scratchpad_search` answers `{ notes, problems }` instead of a list.
+* `GET /api/recurring` answers `problems` (a list) in place of `problem`, says whether each one `runs`, and also lists templates whose schedule can't be read, with `cycle` or `next` null.
+* The agent skill now looks features up in the documentation the server serves, so update the server first, then `pad`, then run `pad agent add <name>` for each agent and restart it. Repeat any `--scope` you had given it, since adding an agent again returns it to the default access. This also lets agents with an allowlist use more reading tools without asking; whatever deletes, shares or changes a view still asks. If you copied the skill by hand, copy it again. `/llms.txt` is now a short index: a script or prompt that read the component, formula or search reference from it reads `GET /api/docs/{name}`, `GET /api/components/{name}` or `/openapi.json` instead.
+
+### Features
+
+* a playground in the documentation ([#462](https://github.com/Levieber/my-scratchpad/issues/462)) ([5710f18](https://github.com/Levieber/my-scratchpad/commit/5710f188f05b4e7672a3dc3def29c82db9bcb5e2))
+* change your own password ([#484](https://github.com/Levieber/my-scratchpad/issues/484)) ([1d3d30d](https://github.com/Levieber/my-scratchpad/commit/1d3d30d3c77c7d5613e5c8995c5f7f231c702df1))
+* give agents a short index and a skill that looks things up ([3823e04](https://github.com/Levieber/my-scratchpad/commit/3823e04cceb82417926393ee467e5c955ac31eb8))
+* keep every detail of an error in pad, MCP and Raycast ([a9c32c3](https://github.com/Levieber/my-scratchpad/commit/a9c32c34cd8db5bb0c7636d3117d8be883f41667))
+* look up one component's rules, fields and examples by name ([#452](https://github.com/Levieber/my-scratchpad/issues/452)) ([63701ea](https://github.com/Levieber/my-scratchpad/commit/63701eab243b0c129e2bfb34688df096c381cde2))
+* name what a goal counts, such as books ([#485](https://github.com/Levieber/my-scratchpad/issues/485)) ([108d747](https://github.com/Levieber/my-scratchpad/commit/108d747e7207587775090276498071e1f78a0f3d))
+* **raycast:** append, use templates, save a selection and see a note's history ([#482](https://github.com/Levieber/my-scratchpad/issues/482)) ([c37726a](https://github.com/Levieber/my-scratchpad/commit/c37726a15d9f6f3d03825abac1cb1dc86c6bf852))
+* **raycast:** export a copy of the extension that its Store can take ([#481](https://github.com/Levieber/my-scratchpad/issues/481)) ([a4220a7](https://github.com/Levieber/my-scratchpad/commit/a4220a798643f09209d94845b206abca084bc8e3))
+* read how to use the scratchpad from the API, pad and MCP ([#453](https://github.com/Levieber/my-scratchpad/issues/453)) ([614917d](https://github.com/Levieber/my-scratchpad/commit/614917dffb2d3acdfdbb689d023ce017a04bbf34))
+* say View and Trash everywhere, in the app, pad, MCP and Raycast ([#502](https://github.com/Levieber/my-scratchpad/issues/502)) ([966059a](https://github.com/Levieber/my-scratchpad/commit/966059aba12ef3cf1cbcf7610a458b44a66731a8))
+* say what is wrong in a note when it is read or saved ([505eb0a](https://github.com/Levieber/my-scratchpad/commit/505eb0aa5a7a8145c3208c0461815012e41f99c9))
+* say what is wrong in a search or a request ([deb8202](https://github.com/Levieber/my-scratchpad/commit/deb8202f9431247b29cdace5079ceef115b651c3))
+* **server:** ask for the password before deleting your own account ([3346ffe](https://github.com/Levieber/my-scratchpad/commit/3346ffe6127e604e9ddf80f135558fb8f06bafc6))
+* start a new account with notes to try things in ([#471](https://github.com/Levieber/my-scratchpad/issues/471)) ([afd906e](https://github.com/Levieber/my-scratchpad/commit/afd906e87e8b9384690a89b42aa125f16b540969))
+* tell every mistake in a note's blocks, with its line ([#464](https://github.com/Levieber/my-scratchpad/issues/464)) ([d29fde4](https://github.com/Levieber/my-scratchpad/commit/d29fde40a0e828d361862826ff439df7eb2713e1))
+* tick off a new account's checklist as its person uses it ([#474](https://github.com/Levieber/my-scratchpad/issues/474)) ([10798c0](https://github.com/Levieber/my-scratchpad/commit/10798c058256340f843527af86618587827e1cc9))
+* try blocks, formulas and searches on sample notes ([#461](https://github.com/Levieber/my-scratchpad/issues/461)) ([7988b2e](https://github.com/Levieber/my-scratchpad/commit/7988b2e4546c7b0f797b34362a8bb5a586f19460))
+* **web:** guide a new account through its first steps on Home ([#476](https://github.com/Levieber/my-scratchpad/issues/476)) ([f35fe3b](https://github.com/Levieber/my-scratchpad/commit/f35fe3b71c31b2b17bab53e5ec1593d89b7a8a85))
+* **web:** read and search the documentation in the app ([#458](https://github.com/Levieber/my-scratchpad/issues/458)) ([3944127](https://github.com/Levieber/my-scratchpad/commit/394412775c484d8f3b27bc3e5b9f2e8839b29122))
+* **web:** show each component's examples live in its documentation ([#459](https://github.com/Levieber/my-scratchpad/issues/459)) ([fa89677](https://github.com/Levieber/my-scratchpad/commit/fa89677489834bbb6593c1e9d2acc49005b72ced))
+* **web:** show every authoring error as the same alert card ([#469](https://github.com/Levieber/my-scratchpad/issues/469)) ([be8f094](https://github.com/Levieber/my-scratchpad/commit/be8f09440022d43d9cb61efa7f6eb76ad3eb25d5))
+
+
+### Bug Fixes
+
+* keep the playground's sample notes out of the server's database ([#472](https://github.com/Levieber/my-scratchpad/issues/472)) ([7197261](https://github.com/Levieber/my-scratchpad/commit/7197261dd75a64c5649f5ec8344f8e3f5dc6e3b1))
+* **pad:** keep the settings Codex adds beside the scratchpad's ([#500](https://github.com/Levieber/my-scratchpad/issues/500)) ([0b7ae87](https://github.com/Levieber/my-scratchpad/commit/0b7ae8741c7f7e31314845e2b2adfc4fc3b0eaf7))
+* **pad:** keep the text of a refused edit when the note is edited again ([#499](https://github.com/Levieber/my-scratchpad/issues/499)) ([aa0e5fb](https://github.com/Levieber/my-scratchpad/commit/aa0e5fb6efa6b83ae031efb51bf294dd22b57392))
+* **server:** import a repeated pin, and the same file again, without a crash or copies ([#489](https://github.com/Levieber/my-scratchpad/issues/489)) ([34653b2](https://github.com/Levieber/my-scratchpad/commit/34653b2f09e3048294ff81e1efc9ef3e3b888a71))
+* **server:** keep a note within the size limit when an edit, a template or a rename writes it ([#501](https://github.com/Levieber/my-scratchpad/issues/501)) ([36b533a](https://github.com/Levieber/my-scratchpad/commit/36b533aa70773ad4bfbdb21b8195f84b1b68e83d))
+* **server:** keep links brought in by a brought-in note when undoing a revoked share ([#479](https://github.com/Levieber/my-scratchpad/issues/479)) ([64db14e](https://github.com/Levieber/my-scratchpad/commit/64db14ed81e19fcd13a8031f70898e76ff0b5f39))
+* **server:** keep what was just written when an earlier version is restored ([#495](https://github.com/Levieber/my-scratchpad/issues/495)) ([769450f](https://github.com/Levieber/my-scratchpad/commit/769450f49ad961ef5fed64f7ed7e14cacc3ddf84))
+* **server:** order imported notes by when they were written, and keep their current text ([#493](https://github.com/Levieber/my-scratchpad/issues/493)) ([ec09fcd](https://github.com/Levieber/my-scratchpad/commit/ec09fcdb86f8ff4126e0620e4cff10027ba82bb3))
+* **server:** point searches, forms and recurring notes at an imported note's new id ([#496](https://github.com/Levieber/my-scratchpad/issues/496)) ([0f06b6a](https://github.com/Levieber/my-scratchpad/commit/0f06b6abc63d823901291640ff74c2867068a602))
+* **server:** tell a client when a note's page or subpages change ([#494](https://github.com/Levieber/my-scratchpad/issues/494)) ([cd15adc](https://github.com/Levieber/my-scratchpad/commit/cd15adc5fc1f9adb78efaaac3a8a670a19dd6df0))
+* **server:** tie a new session to the password it was checked with ([#490](https://github.com/Levieber/my-scratchpad/issues/490)) ([7ba0c0c](https://github.com/Levieber/my-scratchpad/commit/7ba0c0c8003941c0007618a2c79fbd7547437d65))
+* **server:** try again soon for each account whose backup failed ([#498](https://github.com/Levieber/my-scratchpad/issues/498)) ([fecba54](https://github.com/Levieber/my-scratchpad/commit/fecba5462750f6756a19d2e549735c4b8612dad0))
+* tell mistakes in quoted blocks and nested fields, and cover new ones by test ([#470](https://github.com/Levieber/my-scratchpad/issues/470)) ([0191c67](https://github.com/Levieber/my-scratchpad/commit/0191c673216b3447aa757649da87a545aad529dd))
+* **web:** keep each account's unsent edits apart, and send those of every tab ([#497](https://github.com/Levieber/my-scratchpad/issues/497)) ([2c68685](https://github.com/Levieber/my-scratchpad/commit/2c686858f88910216a4c50cd2859f94c5dddd552))
+* **web:** keep recording and retrying failures when the clock is set back ([#450](https://github.com/Levieber/my-scratchpad/issues/450)) ([babc1f7](https://github.com/Levieber/my-scratchpad/commit/babc1f76ba337ce5de34f8130ffa34546602e657))
+* **web:** show the documentation's examples whole, in a wider page ([#473](https://github.com/Levieber/my-scratchpad/issues/473)) ([66703ac](https://github.com/Levieber/my-scratchpad/commit/66703ac27ca429c3caff9cd163441c5eaf6d8aed))
+
 ## [0.11.0](https://github.com/Levieber/my-scratchpad/compare/v0.10.1...v0.11.0) (2026-12-23)
 
 
