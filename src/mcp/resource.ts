@@ -15,7 +15,7 @@ import type { Scope } from "@/shared/scopes";
 
 /**
  * What the tools need between them, asked for by the challenge so a client requests no more:
- * notes, their trash, saved searches, share links and the activity feed. Not import, export,
+ * notes, their trash, views, share links and the activity feed. Not import, export,
  * backups or reverting.
  */
 export const MCP_SCOPES: readonly Scope[] = [

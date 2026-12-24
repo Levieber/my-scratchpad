@@ -321,10 +321,10 @@ export const rm = Command.make(
     yield* out(
       { deleted: a.id, trash: true },
       () =>
-        `moved ${a.id} to Recently deleted for ${TRASH_DAYS} days (pad trash restore ${a.id} brings it back)`,
+        `moved ${a.id} to the trash for ${TRASH_DAYS} days (pad trash restore ${a.id} brings it back)`,
     );
   }, reported),
 ).pipe(
   Command.withAlias("delete"),
-  Command.withDescription(`Delete a note: to Recently deleted for ${TRASH_DAYS} days (pad trash)`),
+  Command.withDescription(`Delete a note: to the trash for ${TRASH_DAYS} days (pad trash)`),
 );

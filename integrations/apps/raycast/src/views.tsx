@@ -6,15 +6,15 @@ import { NotesList } from "./search-notes";
 
 export default function Command() {
   const { data, isLoading, error } = usePromise(listViews, [], {
-    failureToastOptions: { title: "Could not list saved searches" },
+    failureToastOptions: { title: "Could not list views" },
   });
 
   return (
-    <List isLoading={isLoading} searchBarPlaceholder="Filter saved searches…">
+    <List isLoading={isLoading} searchBarPlaceholder="Filter views…">
       {!isLoading && (
         <List.EmptyView
           icon={error ? Icon.Warning : Icon.MagnifyingGlass}
-          title={error ? describeError(error).title : "No saved searches"}
+          title={error ? describeError(error).title : "No views"}
           description={
             error ? describeError(error).message : "Save a search in the app to see it here"
           }

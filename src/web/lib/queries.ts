@@ -118,7 +118,7 @@ export const keys = {
   onboarding: [server, "onboarding"] as const,
   recurring: [server, "recurring"] as const,
   shares: [server, "shares"] as const,
-  /** Recently deleted. */
+  /** The trash. */
   trash: [server, "trash"] as const,
   docs: (q: string) => [server, "docs", "list", q] as const,
   componentPreviews: (name: string) => [server, "components", name, "previews"] as const,

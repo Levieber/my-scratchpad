@@ -540,7 +540,7 @@ describe("MCP server", () => {
     );
   });
 
-  test("deletes go to Recently deleted, are restored from there, and are marked destructive", async () => {
+  test("deletes go to the trash, are restored from there, and are marked destructive", async () => {
     const note = await call("scratchpad_create", { body: "# MCP trash\nbye" });
     expect((await call("scratchpad_delete", { id: note.data.id })).data).toEqual({
       deleted: note.data.id,
@@ -552,10 +552,7 @@ describe("MCP server", () => {
       "MCP gone",
     );
     const taken = await call("scratchpad_save_view", { name: "MCP gone", query: "x" });
-    expect([taken.isError, taken.text]).toEqual([
-      true,
-      expect.stringContaining("Recently deleted"),
-    ]);
+    expect([taken.isError, taken.text]).toEqual([true, expect.stringContaining("the trash")]);
 
     const trash = (await call("scratchpad_trash", {})).data;
     expect(trash.notes.map((n: { id: string }) => n.id)).toContain(note.data.id);

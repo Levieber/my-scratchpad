@@ -32,7 +32,7 @@ export const activity: typeof en = {
     changedSince: "Foi alterada de novo desde então: desfaça esta manualmente",
     deletedForGood:
       "Foi excluída permanentemente, o que não dá para reverter: só um backup ainda a tem (docs/backups.md)",
-    inTrash: "Está em Excluídas recentemente: restaure-a primeiro",
+    inTrash: "Está na lixeira: restaure-a primeiro",
     noEarlierVersion: "O scratchpad não tem uma versão anterior a esta alteração",
     linkGone: "O link que a trouxe não existe mais: compartilhe esta manualmente",
     pageGone: "A página em que ela estava não existe mais, ou agora está dentro dela",

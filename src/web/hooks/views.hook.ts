@@ -24,7 +24,7 @@ export const deletingView = new Store<View | null>(null);
 /** Whether the search in force is being named, to save it as a view (name-view.tsx). */
 export const namingView = new Store(false);
 
-/** Why a name can't be had: another view has it, or one in Recently deleted does. */
+/** Why a name can't be had: another view has it, or one in the trash does. */
 export type NameRefusal = "taken" | "inTrash";
 
 const refusalOf = (e: unknown): NameRefusal | null =>
@@ -163,7 +163,7 @@ export function useViewMutations() {
         return "failed" as const;
       }
     },
-    /** To Recently deleted, with Undo offered for a few seconds. */
+    /** To the trash, with Undo offered for a few seconds. */
     remove: (view: View) =>
       offerUndo(t.views.deleted(view.name), remove.mutateAsync(view), () =>
         api.restoreView(view.id),

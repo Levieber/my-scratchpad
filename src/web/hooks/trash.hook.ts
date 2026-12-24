@@ -13,7 +13,7 @@ import { session } from "@/web/lib/session";
 const UNDO_MS = 10_000;
 const UNDOING = "undoing";
 
-/** Recently deleted: polled, as an agent or the CLI may delete or restore too. */
+/** The trash: polled, as an agent or the CLI may delete or restore too. */
 export const useTrash = () =>
   useQuery({ queryKey: keys.trash, queryFn: api.trash, refetchInterval: POLL_MS }).data;
 
@@ -84,7 +84,7 @@ export function deleteNote(note: Note) {
   });
 }
 
-/** What Recently deleted is doing: one item, or everything. */
+/** What the trash is doing: one item, or everything. */
 export type TrashWork =
   | { op: "restore" | "purge"; kind: "note" | "view"; id: string; name: string }
   | { op: "empty"; trash: Trash };
@@ -113,7 +113,7 @@ const act = async (work: TrashWork) => {
   else await (note ? api.purge(work.id) : api.purgeView(work.id));
 };
 
-/** Restoring and ending what is in Recently deleted: never optimistic, the server decides. */
+/** Restoring and ending what is in the trash: never optimistic, the server decides. */
 export function useTrashActions() {
   const { mutate, isPending, variables } = useMutation({
     mutationFn: act,

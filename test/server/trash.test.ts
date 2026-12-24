@@ -1,4 +1,4 @@
-// The trash ("Recently deleted"): a delete moves a note or a view there for 30 days, from which
+// The trash: a delete moves a note or a view there for 30 days, from which
 // it is restored or deleted for good.
 import { afterEach, describe, expect, test } from "bun:test";
 

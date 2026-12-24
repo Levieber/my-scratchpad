@@ -11,7 +11,7 @@ import { polledUser, type Resource } from "./resource";
 const request = HttpServerRequest.HttpServerRequest;
 
 export const trashRoutes = (resource: Resource) => [
-  // "Recently deleted": what a delete moved there, and the only way to delete for good.
+  // "Trash": what a delete moved there, and the only way to delete for good.
   resource("/api/trash", "trash:read:self", {
     GET: polledUser((store) =>
       Effect.gen(function* () {

@@ -76,7 +76,7 @@ describeE2E("first paint", () => {
     await holder.waitFor();
     expect(await holder.locator("[data-slot=pad-page-header]").count()).toBe(1);
     release();
-    await page.getByRole("heading", { name: "Recently deleted" }).waitFor();
+    await page.getByRole("heading", { name: "Trash" }).waitFor();
     await holder.waitFor({ state: "detached" });
   });
 });

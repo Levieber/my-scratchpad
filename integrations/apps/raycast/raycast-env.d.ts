@@ -26,8 +26,8 @@ declare namespace Preferences {
   export type SaveSelection = ExtensionPreferences & {}
   /** Preferences accessible in the `save-clipboard` command */
   export type SaveClipboard = ExtensionPreferences & {}
-  /** Preferences accessible in the `saved-searches` command */
-  export type SavedSearches = ExtensionPreferences & {}
+  /** Preferences accessible in the `views` command */
+  export type Views = ExtensionPreferences & {}
   /** Preferences accessible in the `quick-add` command */
   export type QuickAdd = ExtensionPreferences & {}
 }
@@ -56,8 +56,8 @@ declare namespace Arguments {
   export type SaveSelection = {}
   /** Arguments passed to the `save-clipboard` command */
   export type SaveClipboard = {}
-  /** Arguments passed to the `saved-searches` command */
-  export type SavedSearches = {}
+  /** Arguments passed to the `views` command */
+  export type Views = {}
   /** Arguments passed to the `quick-add` command */
   export type QuickAdd = {
   /** Note text */

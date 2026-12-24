@@ -1,4 +1,4 @@
-// What the view endpoints read: a saved search's name and query, and how it is shown.
+// What the view endpoints read: a view's name and query, and how it is shown.
 import * as Effect from "effect/Effect";
 
 import type { NewView, ViewPatch } from "@/shared/domain";

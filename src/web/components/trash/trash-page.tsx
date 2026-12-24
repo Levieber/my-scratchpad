@@ -18,7 +18,7 @@ import { keys } from "@/web/lib/queries";
 import { type TrashItem, TrashRow } from "./trash-row";
 
 /**
- * Recently deleted: every note and view deleted in the last 30 days, to restore or to delete
+ * Trash: every note and view deleted in the last 30 days, to restore or to delete
  * forever, which asks first and says the backups still have it.
  */
 export function TrashPage() {
@@ -87,9 +87,7 @@ export function TrashPage() {
     >
       <PageSection
         id="trash"
-        title={
-          items.length > 0 ? t.trash.recentlyDeletedCount(items.length) : t.trash.recentlyDeleted
-        }
+        title={items.length > 0 ? t.trash.itemsCount(items.length) : t.trash.items}
         description={t.trash.description(days)}
       >
         {!online && (

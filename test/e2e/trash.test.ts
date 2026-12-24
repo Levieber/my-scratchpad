@@ -1,5 +1,5 @@
 // Deleting in the app: a view's delete asks first and lives in its menu, every delete offers
-// Undo, and Settings › Recently deleted restores or ends what was deleted.
+// Undo, and Settings › Trash restores or ends what was deleted.
 import { expect } from "bun:test";
 
 import {
@@ -18,7 +18,7 @@ import type { Page } from "playwright-core";
 import type { View } from "@/shared/domain";
 import type { Trash } from "@/shared/trash";
 
-describeE2E("recently deleted", () => {
+describeE2E("trash", () => {
   const app = useApp();
 
   const api = async <T>(method: string, path: string, body?: unknown) => {
@@ -90,7 +90,7 @@ describeE2E("recently deleted", () => {
     await page.getByText("A view with this name already exists").waitFor();
     await field.fill("Someday");
     await page.getByRole("button", { name: "Rename", exact: true }).click();
-    await page.getByText("A view in Recently deleted has this name").waitFor();
+    await page.getByText("A view in the trash has this name").waitFor();
     await field.fill("Mail");
     await page.getByRole("button", { name: "Rename", exact: true }).click();
     await viewsGroup(page).getByRole("link", { name: "Mail", exact: true }).waitFor();
@@ -101,7 +101,7 @@ describeE2E("recently deleted", () => {
     await saveViewDialog(page);
     await page.getByRole("textbox", { name: "View name" }).fill("someday");
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await page.getByText("A view in Recently deleted has this name").waitFor();
+    await page.getByText("A view in the trash has this name").waitFor();
   }, 20_000);
 
   test("Duplicate saves the view again under a free name", async () => {
@@ -154,13 +154,13 @@ describeE2E("recently deleted", () => {
     await page.locator("nav[aria-label=Notes][data-layout=list]").waitFor();
   });
 
-  test("a deleted note goes to Recently deleted, and Undo brings it back open", async () => {
+  test("a deleted note goes to the trash, and Undo brings it back open", async () => {
     await app.api.create({ title: "Undo me", body: "kept" });
     const page = await app.open(1280);
     await openNote(page, "Undo me");
     await page.getByRole("button", { name: "Delete", exact: true }).click();
     const dialog = page.getByRole("alertdialog");
-    expect(await dialog.textContent()).toContain("Recently deleted");
+    expect(await dialog.textContent()).toContain("the trash");
     await dialog.getByRole("button", { name: "Delete" }).click();
     await row(page, "Undo me").waitFor({ state: "detached" });
     await page.getByText('Deleted "Undo me"').waitFor();
@@ -182,7 +182,7 @@ describeE2E("recently deleted", () => {
 
     // Trash is its own page, /trash.
     const page = await app.open(320, "/trash");
-    const section = page.getByRole("region", { name: /^Recently deleted/ });
+    const section = page.getByRole("region", { name: /^Notes and views/ });
     await section.getByText("Restore me").waitFor();
     await section.getByText("End me").waitFor();
     await section

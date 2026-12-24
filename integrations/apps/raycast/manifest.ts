@@ -42,9 +42,9 @@ export const manifest = {
       mode: "no-view",
     },
     {
-      name: "saved-searches",
-      title: "Saved Searches",
-      description: "Open the scratchpad's saved searches (views).",
+      name: "views",
+      title: "Views",
+      description: "Open the scratchpad's views.",
       mode: "view",
     },
     {

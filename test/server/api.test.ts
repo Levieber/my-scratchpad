@@ -733,7 +733,7 @@ describe("notes API", () => {
     ]);
     expect(copy.data.id).not.toBe(plans.id);
 
-    // A name in Recently deleted is taken too, so the next free one is chosen.
+    // A name in the trash is taken too, so the next free one is chosen.
     await call("DELETE", `/api/views/${copy.data.id}`);
     expect((await call("POST", `/api/views/${plans.id}/copy`)).data.name).toBe("Plans copy 2");
 

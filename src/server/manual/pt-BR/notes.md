@@ -1,7 +1,7 @@
 ---
 title: Escrevendo notas
 summary: Escreva, formate e ligue notas, marque tarefas e volte a uma versão anterior.
-english: 2b86a635f4ca
+english: 01ea04b135c0
 ---
 
 <<ui:shell.newNote>> abre uma nota vazia, que é salva enquanto você digita, mesmo sem conexão. <<ui:editor.write>> é onde você digita, e <<ui:editor.read>> mostra o resultado.
@@ -10,7 +10,7 @@ english: 2b86a635f4ca
 - **Ligue** a outra nota com <<ui:write.linkToNote>>. A outra nota mostra isso em <<ui:editor.linkedFrom>>.
 - **Marque tarefas** em <<ui:editor.read>>: clique na caixa de uma tarefa.
 - **Volte atrás** com <<ui:editor.history>>: escolha uma versão e depois <<ui:history.restoreThis>>.
-- **Apague** com <<ui:common.delete>>. A nota fica em <<ui:trash.recentlyDeleted>> por <<trash-days>> dias, e de lá você pode restaurá-la.
+- **Apague** com <<ui:common.delete>>. A nota fica na <<ui:shell.trash>> por <<trash-days>> dias, e de lá você pode restaurá-la.
 
 <!-- advanced -->
 

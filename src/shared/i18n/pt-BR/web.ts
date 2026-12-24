@@ -8,7 +8,7 @@ const count = counter("pt-BR");
 // What an import's parts are called, and whether the noun is feminine.
 const nouns = {
   note: { one: "nota", many: "notas", fem: true },
-  view: { one: "busca salva", many: "buscas salvas", fem: true },
+  view: { one: "visualização", many: "visualizações", fem: true },
   pin: { one: "fixação", many: "fixações", fem: true },
   activity: { one: "registro de atividade", many: "registros de atividade", fem: false },
 };
@@ -88,12 +88,12 @@ export const web: typeof en = {
     scopes: {
       "notes:read:self": "Ler suas notas, etiquetas, fixações e buscas",
       "notes:write:self": "Criar e editar notas",
-      "notes:delete:self": "Mover notas para Excluídas recentemente",
-      "trash:read:self": "Ver o que está em Excluídas recentemente",
-      "trash:restore:self": "Restaurar notas e buscas salvas excluídas",
+      "notes:delete:self": "Mover notas para a lixeira",
+      "trash:read:self": "Ver o que está na lixeira",
+      "trash:restore:self": "Restaurar notas e visualizações excluídas",
       "trash:purge:self": "Excluir notas para sempre",
-      "views:read:self": "Ler buscas salvas",
-      "views:write:self": "Criar e alterar buscas salvas",
+      "views:read:self": "Ler visualizações",
+      "views:write:self": "Criar e alterar visualizações",
       "shares:read:self": "Ver links compartilhados",
       "shares:write:self": "Compartilhar notas e parar de compartilhar",
       "activity:read:self": "Ler o registro de atividade",
@@ -120,7 +120,7 @@ export const web: typeof en = {
       `Ver ${n} ${n === 1 ? "permissão" : "permissões"} de ${name}`,
     groups: {
       notes: "Notas",
-      trash: "Excluídas recentemente",
+      trash: "Lixeira",
       views: "Visualizações salvas",
       shares: "Links compartilhados",
       activity: "Atividade",
@@ -245,7 +245,7 @@ export const web: typeof en = {
     noTimeZone: "Nenhum fuso horário se chama",
     data: "Dados",
     dataDescription:
-      "Suas notas são suas. Exporte todas, com histórico, buscas salvas e fixadas, para guardar um backup ou mudar de servidor; importar um arquivo acrescenta o que ele tem e nunca altera uma nota que já está aqui.",
+      "Suas notas são suas. Exporte todas, com histórico, visualizações e fixações, para guardar um backup ou mudar de servidor; importar um arquivo acrescenta o que ele tem e nunca altera uma nota que já está aqui.",
     dataOffline: "Exportar e importar precisam do servidor.",
     exportAll: "Exportar tudo",
     exported: "Exportação salva",
@@ -253,7 +253,7 @@ export const web: typeof en = {
     signingOut: (device) => `Desconectando ${device}…`,
     exportThese: "Exportar estas",
     includeHistory: "Incluir histórico",
-    includeDeleted: "Incluir excluídas recentemente",
+    includeDeleted: "Incluir a lixeira",
     import: "Importar…",
     importFile: "Importar arquivo",
     importHint: (mb) => `Um arquivo feito por Exportar (ou \`pad export\`), de até ${mb} MB.`,
@@ -624,7 +624,7 @@ export const web: typeof en = {
     ofTheView: (layout) => `${layout} (o da visualização)`,
     theViews: (layout) => `O da visualização: ${layout}`,
     nameInTrash:
-      "Uma visualização em Excluídas recentemente tem este nome: restaure-a, ou exclua-a permanentemente nas Configurações",
+      "Uma visualização na lixeira tem este nome: restaure-a, ou exclua-a permanentemente nas Configurações",
     saveSearch: "Salvar esta busca",
     viewName: "Nome da visualização",
     namePlaceholder: "Dê um nome a esta visualização",
@@ -765,8 +765,8 @@ export const web: typeof en = {
   },
   trash: {
     emptyTrash: "Esvaziar a lixeira",
-    recentlyDeleted: "Excluídas recentemente",
-    recentlyDeletedCount: (n) => `Excluídas recentemente · ${n}`,
+    items: "Notas e visualizações",
+    itemsCount: (n) => `Notas e visualizações · ${n}`,
     description: (days) =>
       `Notas e visualizações excluídas nos últimos ${days} dias. Restaure uma como era, com o histórico; depois de ${days} dias ela é excluída permanentemente.`,
     offline: "Restaurar precisa do servidor.",
@@ -794,9 +794,9 @@ export const web: typeof en = {
   editor: {
     deleteTitle: (title) => `Excluir "${title ?? ""}"?`,
     deleteDescription:
-      "Ela vai para Excluídas recentemente com o histórico, onde dá para restaurar por 30 dias.",
+      "Ela vai para a lixeira com o histórico, onde dá para restaurar por 30 dias.",
     deleteRecords: (n) =>
-      `Ela guarda ${n} ${n === 1 ? "registro" : "registros"}, que voltam a aparecer nas suas listas (e saem das visualizações desta página) até você restaurá-la. Ela vai para Excluídas recentemente com o histórico, onde dá para restaurar por 30 dias.`,
+      `Ela guarda ${n} ${n === 1 ? "registro" : "registros"}, que voltam a aparecer nas suas listas (e saem das visualizações desta página) até você restaurá-la. Ela vai para a lixeira com o histórico, onde dá para restaurar por 30 dias.`,
     history: "Histórico",
     backToList: "Voltar à lista",
     linkOnceSynced: "Dá para criar um link depois que a nota sincronizar",
