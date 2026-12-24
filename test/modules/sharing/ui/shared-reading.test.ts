@@ -1,10 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import {
-  minutesToRead,
-  needsRoom,
-  startsWithHeading,
-} from "@/modules/sharing/ui/helpers/shared-reading";
+import { deriveTitle } from "@/modules/notes/domain/title";
+import { minutesToRead, needsRoom, needsTitle } from "@/modules/sharing/ui/helpers/shared-reading";
 import type { SharedNote } from "@/shared/domain/domain";
 
 const note = (body: string, more: Partial<SharedNote> = {}): SharedNote => ({
@@ -17,12 +14,29 @@ const note = (body: string, more: Partial<SharedNote> = {}): SharedNote => ({
   ...more,
 });
 
-describe("whether a body brings its own title", () => {
-  test("only a first-level heading on its first written line does, so the page never shows two or none", () => {
-    expect(startsWithHeading("# Lisbon\n\nText")).toBe(true);
-    expect(startsWithHeading("\n\n# Lisbon")).toBe(true);
-    for (const body of ["", "Text\n\n# Later", "## Second level", "#tag", "#"])
-      expect([body, startsWithHeading(body)]).toEqual([body, false]);
+describe("whether the page writes the note's title", () => {
+  test("not above a body that opens with a first-level heading, whatever it says", () => {
+    for (const body of ["# Lisbon\n\nText", "\n\n# Lisbon"])
+      expect([body, needsTitle(note(body))]).toEqual([body, false]);
+  });
+
+  test("not when it only repeats the first line, as a title taken from the body does", () => {
+    const long = "A first line longer than a title is ever cut to, which goes on for a while more.";
+    for (const body of [
+      "Buy milk\n\nAnd eggs.",
+      "\n## Buy milk",
+      "- [ ] Buy milk",
+      long,
+      `${long} More.`,
+    ])
+      expect([body, needsTitle(note(body, { title: deriveTitle(body) }))]).toEqual([body, false]);
+  });
+
+  test("above any other body, an empty one too", () => {
+    for (const body of ["", "Text\n\n# Later", "## Second level", "#tag"])
+      expect([body, needsTitle(note(body))]).toEqual([body, true]);
+    expect(needsTitle(note("", { title: "Untitled" }))).toBe(true);
+    expect(needsTitle(note("Text", { title: "" }))).toBe(false);
   });
 });
 

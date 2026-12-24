@@ -20,9 +20,11 @@ import { theme, THEMES } from "@/shared/ui/helpers/theme";
 import { cn } from "@/shared/ui/helpers/utils";
 import { useStore } from "@/shared/ui/hooks/store.hook";
 
-/** Whether the note's title has gone up behind the bar. */
+/** Whether the note's title, or the first line that stands for it, has gone up behind the bar. */
 function titlePassed() {
-  const title = document.querySelector("[data-slot=pad-shared-sheet] h1");
+  const title =
+    document.querySelector("[data-slot=pad-shared-sheet] h1") ??
+    document.querySelector("[data-slot=pad-shared-body] > :first-child");
   const bar = document.querySelector("[data-slot=pad-shared-bar]");
   if (!title || !bar) return false;
   return title.getBoundingClientRect().bottom <= bar.getBoundingClientRect().bottom;

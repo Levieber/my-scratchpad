@@ -8,7 +8,7 @@ import { SharedFrame, SharedLoading, SHEET } from "@/modules/sharing/ui/componen
 import { SharedMeta } from "@/modules/sharing/ui/components/shared-meta";
 import { SharedProblem } from "@/modules/sharing/ui/components/shared-problem";
 import { leavesOut, linkPaths } from "@/modules/sharing/ui/helpers/shared-note";
-import { needsRoom, startsWithHeading } from "@/modules/sharing/ui/helpers/shared-reading";
+import { needsRoom, needsTitle } from "@/modules/sharing/ui/helpers/shared-reading";
 import { overflows, toTop, usePageScroll } from "@/modules/sharing/ui/hooks/page-scroll.hook";
 import { useSharedNote } from "@/modules/sharing/ui/hooks/shares.hook";
 import type { SharedNote } from "@/shared/domain/domain";
@@ -36,10 +36,8 @@ function Sheet({ note, room }: { note: SharedNote; room: boolean }) {
   return (
     <article data-slot="pad-shared-sheet" className={SHEET}>
       <SharedMeta note={note} />
-      {note.title && !startsWithHeading(note.body) && (
-        <h1 className="mb-2 text-2xl font-bold wrap-anywhere">{note.title}</h1>
-      )}
-      <div className={cn("min-w-0 text-base/relaxed", room && MEASURE)}>
+      {needsTitle(note) && <h1 className="mb-2 text-2xl font-bold wrap-anywhere">{note.title}</h1>}
+      <div data-slot="pad-shared-body" className={cn("min-w-0 text-base/relaxed", room && MEASURE)}>
         <Suspense fallback={<Loading shape="lines" code />}>
           <NoteMarkdown
             body={note.body}

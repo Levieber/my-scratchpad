@@ -124,6 +124,17 @@ describeE2E("share links", () => {
     }
   });
 
+  test("a note titled by its own first line says it once, and in the bar once it is out of sight", async () => {
+    const { share: s } = await share(
+      (await app.api.create({ body: `Buy milk\n\n${paragraphs}` })).id,
+    );
+    const visitor = await visit(s.path, 1280, 700);
+    await visitor.getByText("A line of the note.").first().waitFor();
+    expect(await visitor.getByText("Buy milk").count()).toBe(1);
+    await visitor.evaluate(() => scrollTo(0, 600));
+    await visitor.getByRole("button", { name: "Buy milk" }).waitFor();
+  });
+
   test("above the note: how long it takes to read and how far its tasks are", async () => {
     const { share: s } = await share(
       (await app.api.create({ title: "Counted", body: "# Counted\n\n- [x] One\n- [ ] Two" })).id,

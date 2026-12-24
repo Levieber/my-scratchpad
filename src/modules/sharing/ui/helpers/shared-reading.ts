@@ -2,10 +2,16 @@
 // how long it takes to read, and how wide its sheet is. Nothing here is asked of the server.
 import { SHARED_FENCE } from "@/modules/blocks/domain/shared-placeholders";
 import { inFences } from "@/modules/notes/domain/checklist";
+import { sameTitle } from "@/modules/notes/domain/links";
+import { deriveTitle } from "@/modules/notes/domain/title";
 import type { SharedNote } from "@/shared/domain/domain";
 
-/** Whether the body opens with its title, so the page doesn't write the note's above it. */
-export const startsWithHeading = (body: string) => /^\s*# +\S/.test(body);
+/**
+ * Whether the page writes the note's title above its body: not when the body opens with a heading
+ * of its own, nor when the title only repeats its first line, as one nobody chose does.
+ */
+export const needsTitle = ({ title, body }: SharedNote) =>
+  title !== "" && !/^\s*# +\S/.test(body) && !(body.trim() && sameTitle(title, deriveTitle(body)));
 
 const WORDS_A_MINUTE = 200;
 const PLACEHOLDER = new RegExp(`^\\s*\`\`\`${SHARED_FENCE}\\n[\\s\\S]*?^\\s*\`\`\`\\s*$`, "gm");
