@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import { api } from "@/app/ui/helpers/api";
 import { refusal } from "@/app/ui/helpers/failures";
-import type { CreatedToken, CreateTokenInput, TokenSummary } from "@/modules/access/domain/tokens";
+import type { CreateTokenInput, CreatedToken, TokenSummary } from "@/modules/access/domain/schemas";
 import { authHint } from "@/modules/access/ui/helpers/auth-hint";
 
 const TOKENS_KEY = ["tokens"] as const;

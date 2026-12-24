@@ -4,19 +4,17 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type * as SqlClient from "effect/sql/SqlClient";
 
-import type { InviteStatus, InviteSummary, UserSummary } from "@/modules/access/domain/users";
+import type { InviteId, InviteSummary } from "@/modules/access/domain/schemas";
+import { inviteStatus, type UserSummary } from "@/modules/access/domain/users";
 import { newId } from "@/shared/domain/ids";
 import { InviteExpired, InviteNotFound, UsernameTaken } from "@/shared/storage/errors";
 import { nowIso, run } from "@/shared/storage/sql";
 
 type RawInviteRow = Omit<InviteSummary, "status">;
 
-const statusOf = (row: RawInviteRow, nowIsoString: string): InviteStatus =>
-  row.used_at !== null ? "used" : row.expires_at <= nowIsoString ? "expired" : "valid";
-
 const toSummary = (row: RawInviteRow, nowIsoString: string): InviteSummary => ({
   ...row,
-  status: statusOf(row, nowIsoString),
+  status: inviteStatus(row, nowIsoString),
 });
 
 const INVITE_SELECT = `
@@ -38,26 +36,14 @@ export const makeInvites = (sql: SqlClient.SqlClient) => {
   const currentIso = Effect.map(Clock.currentTimeMillis, (ms) => new Date(ms).toISOString());
 
   return {
-    createInvite: (input: {
-      tokenHash: string;
-      roleId: string;
-      createdBy: string;
-      expiresAt: string;
-    }) =>
+    createInvite: (
+      input: Pick<InviteSummary, "role_id" | "created_by" | "expires_at"> & { token_hash: string },
+    ) =>
       run(
         Effect.gen(function* () {
           const id = newId();
           const created_at = yield* nowIso;
-          yield* sql`INSERT INTO invites ${sql.insert({
-            id,
-            token_hash: input.tokenHash,
-            role_id: input.roleId,
-            created_by: input.createdBy,
-            expires_at: input.expiresAt,
-            used_at: null,
-            used_by: null,
-            created_at,
-          })}`;
+          yield* sql`INSERT INTO invites ${sql.insert({ ...input, id, created_at })}`;
           const [row] = yield* sql<RawInviteRow>`
             ${sql.literal(INVITE_SELECT)} WHERE i.id = ${id}`;
           return toSummary(row!, created_at);
@@ -73,7 +59,7 @@ export const makeInvites = (sql: SqlClient.SqlClient) => {
       }),
     ),
 
-    getInvite: (id: string) =>
+    getInvite: (id: InviteId) =>
       run(
         Effect.gen(function* () {
           const now = yield* currentIso;
@@ -93,7 +79,7 @@ export const makeInvites = (sql: SqlClient.SqlClient) => {
         }),
       ),
 
-    revokeInvite: (id: string) =>
+    revokeInvite: (id: InviteId) =>
       run(
         Effect.gen(function* () {
           const removed = yield* sql`

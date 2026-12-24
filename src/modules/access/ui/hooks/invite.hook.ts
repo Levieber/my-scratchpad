@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import { api, Offline, TimedOut } from "@/app/ui/helpers/api";
 import { refusal } from "@/app/ui/helpers/failures";
-import type { InvitePreview } from "@/modules/access/domain/users";
+import type { InvitePreview } from "@/modules/access/domain/schemas";
 import { PAGES } from "@/shared/domain/pages";
 import { t } from "@/shared/ui/helpers/lang";
 

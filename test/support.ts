@@ -250,14 +250,14 @@ export async function testServer({
           const existing = yield* store.usePersonalToken(tokenHash);
           if (existing._tag === "Some") return;
           yield* store.createToken({
-            ownerId: DEFAULT_OWNER_ID,
+            owner_id: DEFAULT_OWNER_ID,
             name: "Test token",
-            tokenHash,
+            token_hash: tokenHash,
             scopes: ADMIN_SCOPES,
             author: null,
             caller: null,
-            allowedClients: [],
-            expiresAt: null,
+            allowed_clients: [],
+            expires_at: null,
           });
         }),
       ),

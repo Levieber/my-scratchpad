@@ -4,6 +4,7 @@ import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlError from "effect/sql/SqlError";
 
+import type { TokenId } from "@/modules/access/domain/schemas";
 import type { UserSummary } from "@/modules/access/domain/users";
 import { makeInvites } from "@/modules/access/storage/invites";
 import { makeOAuth } from "@/modules/access/storage/oauth";
@@ -72,7 +73,7 @@ const makeForUser = (
     addRedirect: (redirectUri: string) => oauth.addRedirectFor(userId, redirectUri),
     removeRedirect: (id: string) => oauth.removeRedirectFor(userId, id),
     tokens: tokens.tokensFor(userId),
-    revokeToken: (id: string) => tokens.revokeTokenFor(userId, id),
+    revokeToken: (id: TokenId) => tokens.revokeTokenFor(userId, id),
     version: users.userVersion(userId),
   };
 };

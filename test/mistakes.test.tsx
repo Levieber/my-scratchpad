@@ -23,7 +23,7 @@ import {
 } from "@test/mistakes";
 import { ROOT, spawnEnv, type TestServer, testServer } from "@test/support";
 
-import type { CreatedToken } from "@/modules/access/domain/tokens";
+import type { CreatedToken } from "@/modules/access/domain/schemas";
 import type { PlaygroundResult } from "@/modules/docs/domain/playground";
 import type { AnsweredNote, RecurringRule } from "@/shared/domain/domain";
 import type { ErrorBody, ErrorDetails } from "@/shared/domain/errors";

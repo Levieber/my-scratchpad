@@ -1,11 +1,8 @@
 import { useState } from "react";
 
+import type { CreateTokenInput } from "@/modules/access/domain/schemas";
 import type { Scope } from "@/modules/access/domain/scopes";
-import type {
-  CreateTokenInput,
-  TokenAuthorMode,
-  TokenExpiry,
-} from "@/modules/access/domain/tokens";
+import type { TokenExpiry } from "@/modules/access/domain/tokens";
 import { PermissionsPicker } from "@/modules/access/ui/components/permissions";
 import { Button } from "@/shared/ui/components/controls/button";
 import { FormField } from "@/shared/ui/components/controls/form-field";
@@ -27,7 +24,7 @@ export function TokensCreateForm({
   const [name, setName] = useState("");
   const [scopes, setScopes] = useState<Scope[]>(["notes:read:self"]);
   const [expiresIn, setExpiresIn] = useState<TokenExpiry>("30d");
-  const [author, setAuthor] = useState<TokenAuthorMode>("token");
+  const [author, setAuthor] = useState<"human" | "token">("token");
   const [client, setClient] = useState("");
   const [caller, setCaller] = useState("");
 
@@ -84,7 +81,7 @@ export function TokensCreateForm({
             <Select
               label={t.settings.tokenAuthor}
               value={author}
-              onValueChange={(v) => setAuthor(v as TokenAuthorMode)}
+              onValueChange={(v) => setAuthor(v as typeof author)}
               options={[
                 { value: "token", label: t.settings.tokenAuthorToken },
                 { value: "human", label: t.settings.tokenAuthorHuman },

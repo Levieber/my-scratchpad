@@ -14,7 +14,7 @@ import * as Schema from "effect/Schema";
 import { ClientConfig } from "@/config/client";
 import { normalizeModel } from "@/modules/access/domain/author";
 import type { AGENT_CLIENTS } from "@/modules/access/domain/oauth";
-import type { CreatedToken, CreateTokenInput, TokenSummary } from "@/modules/access/domain/tokens";
+import type { CreateTokenInput, CreatedToken, TokenSummary } from "@/modules/access/domain/schemas";
 import type {
   ActivityChange,
   ActivityEntry,

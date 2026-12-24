@@ -1,8 +1,9 @@
 import { CopyIcon } from "lucide-react";
 import { useState } from "react";
 
+import type { InviteSummary } from "@/modules/access/domain/schemas";
 import { outranks } from "@/modules/access/domain/scopes";
-import type { InviteSummary, SessionUser } from "@/modules/access/domain/users";
+import type { SessionUser } from "@/modules/access/domain/users";
 import { useInvites } from "@/modules/access/ui/hooks/users.hook";
 import { dateTime } from "@/modules/notes/ui/helpers/listing";
 import { useOnline } from "@/modules/offline/ui/hooks/online.hook";
