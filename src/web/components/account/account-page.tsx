@@ -84,8 +84,8 @@ export function AccountPageView({ active }: { active: AccountPage }) {
         <div className="flex min-w-0 max-w-3xl flex-1 flex-col gap-6">
           {current === "account" && (
             <>
-              <PasswordSection />
               <AccountSection />
+              <PasswordSection />
             </>
           )}
           {current === "devices" && <DevicesSection />}
