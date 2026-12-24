@@ -181,7 +181,7 @@ export function NotesList({
                 onAction={reload}
               />
               <Action
-                title="Open Preferences"
+                title="Change Server…"
                 icon={Icon.Gear}
                 onAction={() => void openExtensionPreferences()}
               />
@@ -327,6 +327,12 @@ export function NotesList({
                     title="Open Recently Deleted"
                     icon={Icon.Trash}
                     url={trashUrl()}
+                  />
+                  {/* Signing out keeps the address, so Raycast doesn't ask for it again. */}
+                  <Action
+                    title="Change Server…"
+                    icon={Icon.Gear}
+                    onAction={() => void openExtensionPreferences()}
                   />
                   <Action title="Sign out" icon={Icon.Logout} onAction={() => void leave(reload)} />
                 </ActionPanel.Section>
