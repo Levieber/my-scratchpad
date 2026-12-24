@@ -7,7 +7,7 @@ import { ownerStore, testStore } from "@test/support";
 import * as Effect from "effect/Effect";
 import * as fc from "fast-check";
 
-import type { UserStoreShape } from "@/server/storage/store";
+import type { UserStoreShape } from "@/app/storage/store";
 
 const PERSON = "human";
 const AGENT = "claude-code";
@@ -164,7 +164,7 @@ type Undone = "edit" | "move" | "pin" | "share" | "trash" | "create" | "view" | 
 law<{ before: Op[]; session: Op[] }, void, Undone>("revert: an agent's whole session", {
   statement:
     "Undoing everything an agent did since the person's last change puts every note and view back as it was, with nothing left to do by hand, and sends what the agent made to the trash. Only a link that a trip to the trash revoked stays revoked.",
-  authority: "src/server/storage/revert.ts; docs/architecture.md, History & revert",
+  authority: "src/modules/activity/storage/revert.ts; docs/architecture.md, History & revert",
   limits:
     "Three notes, one view and two pages that stay out of the trash. Links that bring other notes in, renamed views, the pin limit and purges are test/server/revert.test.ts.",
   inputs: fc.record({
@@ -268,7 +268,7 @@ type Kept =
 law<{ steps: Step[]; pick: number[] }, void, Kept>("revert: what the person did since", {
   statement:
     "Undoing any of an agent's changes never changes what the person was the last to choose about a note or view: its text, page, pin, link, settings, or whether it is in the trash; nor does it send to the trash what they have written in since it was made or restored. Each entry asked for is either undone or answered with why not, and asking again for what was undone changes nothing.",
-  authority: "src/server/storage/revert.ts; docs/architecture.md, History & revert",
+  authority: "src/modules/activity/storage/revert.ts; docs/architecture.md, History & revert",
   limits:
     "A place the person chose that an agent had also put the note in: it reads the same as undoing the agent's later moves one by one, so the agent's first move can still be undone. The person never writes a text the agent also wrote. The rest as in the law above.",
   inputs: fc.record({

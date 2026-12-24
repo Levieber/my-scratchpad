@@ -10,14 +10,14 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as fc from "fast-check";
 
+import { Store } from "@/app/storage/store";
 import {
   ADMIN_SCOPES,
   intersectScopes,
   outranks,
   type Scope,
 } from "@/modules/access/domain/scopes";
-import { Store } from "@/server/storage/store";
-import { ADMIN_ROLE_ID, DEFAULT_OWNER_ID, MEMBER_ROLE_ID } from "@/server/storage/users";
+import { ADMIN_ROLE_ID, DEFAULT_OWNER_ID, MEMBER_ROLE_ID } from "@/modules/access/storage/users";
 
 type RoleKind = "admin" | "member" | "helper";
 type InviteSlot = "inv-1" | "inv-2" | "inv-3";
@@ -110,7 +110,7 @@ law<Op[], void, AccessState>("access: invite lifecycle, rank, last-admin, and sc
   statement:
     "An invite is issued/revoked only by a strictly higher rank and accepted at most once before expiry; usernames stay reserved case-insensitively across soft deletes; the last active admin cannot be removed; soft-deleted users lose role lookup; and issued token scopes never exceed their owner's current role scopes.",
   authority:
-    "src/server/users.ts, src/server/account.ts, src/server/storage/invites.ts, src/server/storage/users.ts, src/modules/access/domain/scopes.ts",
+    "src/modules/access/server/users.ts, src/modules/access/server/account.ts, src/modules/access/storage/invites.ts, src/modules/access/storage/users.ts, src/modules/access/domain/scopes.ts",
   limits:
     "Single-process SQLite store via testStore(); exercises the same outranks/intersectScopes guards used by routes, not HTTP rate limiting or concurrent connections.",
   inputs: fc.array(opArb, { maxLength: 14 }),

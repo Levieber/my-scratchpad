@@ -7,7 +7,7 @@ import { ownerStore, testStore } from "@test/support";
 import * as Effect from "effect/Effect";
 import * as fc from "fast-check";
 
-import type { UserStoreShape } from "@/server/storage/store";
+import type { UserStoreShape } from "@/app/storage/store";
 
 const MINUTE = 60 * 1000;
 const WINDOW = 5 * MINUTE;
@@ -57,7 +57,7 @@ type Kept = { author: string; body: string; at: number };
 law<Op[], void, State>("history: what a run of saves keeps", {
   statement:
     "One author's saves less than five minutes apart are one revision, holding the last; any other save starts a new one, so what one author wrote is never folded into another's. So does a save that goes back to a text the history holds, so restoring one loses nothing. The latest revision is the note as it is, and each revision has one entry in the activity log, by the same author at the same time.",
-  authority: "src/server/storage/revisions.ts; docs/architecture.md, History & revert",
+  authority: "src/modules/notes/storage/revisions.ts; docs/architecture.md, History & revert",
   limits:
     "Every save comes from the same client: one from elsewhere also starts a revision (test/server/origin.test.ts).",
   inputs: fc.array(op, { minLength: 3, maxLength: 16 }),

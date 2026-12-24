@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { checkCoverage, COVERAGE_FLOOR, parseLcov } from "@scripts/check-coverage";
 
 const SAMPLE_LCOV = `TN:
-SF:src/server/routes.ts
+SF:src/app/server/routes.ts
 FNF:10
 FNH:9
 LF:100

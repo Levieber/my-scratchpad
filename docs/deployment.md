@@ -34,12 +34,12 @@ Clients use `pad login <url>` (OAuth + PKCE, stored `0600` in `~/.config/scratch
 
 ### Security headers
 
-`src/server/security-headers.ts` applies baseline headers across API routes, errors, HTML pages, and static assets (toggle any header individually in `SECURITY_POLICY`):
+`src/app/server/security-headers.ts` applies baseline headers across API routes, errors, HTML pages, and static assets (toggle any header individually in `SECURITY_POLICY`):
 
 - `Strict-Transport-Security: max-age=31536000` (non-loopback HTTPS only; omits `includeSubDomains` and `preload` so sibling subdomains stay unaffected).
 - `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()`.
 - `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin` (`/.well-known/*` exempted as `cross-origin` for OAuth metadata), `Origin-Agent-Cluster: ?1`, `X-Frame-Options: DENY`, `X-Permitted-Cross-Domain-Policies: none`, `X-DNS-Prefetch-Control: off`, `X-XSS-Protection: 0`.
-- `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` on API/non-HTML responses (HTML shells keep their own policy in `src/server/pages.ts`).
+- `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` on API/non-HTML responses (HTML shells keep their own policy in `src/app/server/pages.ts`).
 - `Server` and `X-Powered-By` are stripped. Authenticated `/api/*` responses default to `Cache-Control: private, no-store` when no explicit `Cache-Control` is already set.
 - `Cross-Origin-Embedder-Policy`, `X-Download-Options`, and `Expect-CT`/HPKP are intentionally not adopted.
 

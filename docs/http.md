@@ -30,11 +30,11 @@ The HTTP API follows RFC standards so generic clients, caches, proxies, and agen
 | `422`  | Valid archive from a newer export format (`unsupportedFormat`)                                                                                                                                       | RFC 9110 §15.5.21                |
 | `5xx`  | `500` `internal`, `502` `backupsUnavailable`, `503` `backupsDisabled` / `unavailable`                                                                                                                | RFC 9110 §15.6                   |
 
-A `400` lists every field or parameter that is wrong in `problems`; `message` is the first one's (`together`, `src/server/http.ts`).
+A `400` lists every field or parameter that is wrong in `problems`; `message` is the first one's (`together`, `src/app/server/http.ts`).
 
 ## What is accepted all the same
 
-A misspelled parameter or field, or a search with a condition or an operator that can't be read, is answered as usual with `X-Pad-Problems`: a JSON list of `Problem`, in ASCII, cut to fit a proxy's header limit. A header, since the lists are arrays with no place for it, and since a `304` carries it too. A saved note or view has them in its body as well. The names an endpoint knows are those of its operation in `src/server/docs/openapi.ts` (`src/server/request-problems.ts`), so one missing from there is told as unknown; only the first level of a body is checked.
+A misspelled parameter or field, or a search with a condition or an operator that can't be read, is answered as usual with `X-Pad-Problems`: a JSON list of `Problem`, in ASCII, cut to fit a proxy's header limit. A header, since the lists are arrays with no place for it, and since a `304` carries it too. A saved note or view has them in its body as well. The names an endpoint knows are those of its operation in `src/modules/docs/server/api/openapi.ts` (`src/app/server/request-problems.ts`), so one missing from there is told as unknown; only the first level of a body is checked.
 
 ## Authentication
 
@@ -44,7 +44,7 @@ All routes except `/api/health`, public shares, invites, first-run setup, and si
 - **OAuth access token (`Authorization: Bearer padat_…`):** OAuth-approved app/agent; scoped (capped by role), bound author, 1 h lifetime with rotating refresh token.
 - **Session cookie (`pad_session`):** PWA (`POST /api/session` → `204`, host-only `HttpOnly`, `SameSite=Strict`, `Path=/`, `Secure` off loopback). Idle expiry 30 days (`GET /api/session`), cleared on `DELETE /api/session` or **Account & access › Devices** (`DELETE /api/sessions/{id}`). Paired with non-`HttpOnly` `pad_signed_in` (`<hash>.<account id>`) so the PWA detects auth state, stale `401`s and a change of account without probing.
 
-`Authorization` is authoritative when present. Cookie writes (and browser-originated public auth writes) pass `checkCsrf` (`src/server/session.ts` via `src/server/resource.ts`): if `Sec-Fetch-Site` is present, only `same-origin`/`none` pass; else `Origin` must match `PAD_PUBLIC_URL` or `Host` exactly. Safe methods, bearer requests, and OAuth client endpoints skip CSRF. Body limits default to `2 MiB` (`DEFAULT_MAX_BODY_BYTES`, `src/server/http.ts`; `16 KiB` auth/token; `PAD_MAX_IMPORT_BYTES`, default `64 MiB`, import). Cookies/tokens are stored SHA-256 hashed and omitted from exports.
+`Authorization` is authoritative when present. Cookie writes (and browser-originated public auth writes) pass `checkCsrf` (`src/modules/access/server/session.ts` via `src/app/server/resource.ts`): if `Sec-Fetch-Site` is present, only `same-origin`/`none` pass; else `Origin` must match `PAD_PUBLIC_URL` or `Host` exactly. Safe methods, bearer requests, and OAuth client endpoints skip CSRF. Body limits default to `2 MiB` (`DEFAULT_MAX_BODY_BYTES`, `src/app/server/http.ts`; `16 KiB` auth/token; `PAD_MAX_IMPORT_BYTES`, default `64 MiB`, import). Cookies/tokens are stored SHA-256 hashed and omitted from exports.
 
 ### Who and where from
 
@@ -84,7 +84,7 @@ Rules:
 
 ## Scopes
 
-Format: `<resource>:<action>:<modifier>` (`src/modules/access/domain/scopes.ts` is the source of truth; each route declares its scope per method, in `src/server/routes.ts` or a module it assembles, and emits `x-pad-scope` in `GET /openapi.json`).
+Format: `<resource>:<action>:<modifier>` (`src/modules/access/domain/scopes.ts` is the source of truth; each route declares its scope per method, in `src/app/server/routes.ts` or a module it assembles, and emits `x-pad-scope` in `GET /openapi.json`).
 
 - `:self` = own data; `:all` = instance-wide (`backups:write:all` returns aggregate totals only; `users:*:all`/`invites:*:all` are admin-only); `:public` = anonymous principal.
 - Scopes match **exactly** (`:all` never grants `:self`). `MEMBER_SCOPES`, `ADMIN_SCOPES`, `PUBLIC_SCOPES` (`src/modules/access/domain/scopes.ts`), and `GRANTABLE_SCOPES` (`src/modules/access/domain/oauth.ts`) define role/app boundaries.

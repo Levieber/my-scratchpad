@@ -39,7 +39,7 @@ const inCurrency = (value: ReturnType<typeof evaluateFormula>, currency: string)
 describe("running_sum laws", () => {
   law("each note's balance is the start plus its currency's values so far", {
     statement: "a note's running sum is the start plus sum() of the same currency up to it",
-    authority: "src/server/manual/en/formulas.md, A balance",
+    authority: "src/modules/docs/server/manual/en/formulas.md, A balance",
     limits: "dated money entries already in order; the server's ordering has its own tests",
     inputs: entries,
     check: (list) => {
@@ -62,7 +62,7 @@ describe("running_sum laws", () => {
 
   law("the last month's balance is the current balance", {
     statement: "grouped by month, the latest group equals the ungrouped running sum",
-    authority: "src/server/manual/en/formulas.md, A balance",
+    authority: "src/modules/docs/server/manual/en/formulas.md, A balance",
     limits: "dated entries; a note without a date is left out of a grouped figure",
     inputs: entries,
     check: (list) => {

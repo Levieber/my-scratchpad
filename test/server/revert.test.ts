@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { apiOn, ownerStore, type TestServer, testServer, testStore } from "@test/support";
 import * as Effect from "effect/Effect";
 
+import type { UserStoreShape } from "@/app/storage/store";
 import {
   type ActivityChange,
   type ActivityEntry,
@@ -12,7 +13,6 @@ import {
   type RevertResult,
 } from "@/modules/activity/domain/activity";
 import { MAX_PINS } from "@/modules/notes/domain/pins";
-import type { UserStoreShape } from "@/server/storage/store";
 import type { Note, Share, ShareResult, View } from "@/shared/domain/domain";
 
 const AGENT = "claude-code";

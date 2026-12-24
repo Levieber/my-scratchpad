@@ -26,7 +26,7 @@ import {
 import * as Effect from "effect/Effect";
 
 import type { ActivitySession } from "@/modules/activity/domain/activity";
-import { backupName, PREFIX } from "@/server/backups";
+import { backupName, PREFIX } from "@/modules/data/server/backups";
 import { shortCommit } from "@/shared/domain/build";
 import type { Note } from "@/shared/domain/domain";
 import { VERSION } from "@/shared/domain/version";

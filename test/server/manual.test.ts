@@ -21,16 +21,16 @@ import {
 } from "@/modules/blocks/domain/components";
 import { parseArchive } from "@/modules/data/domain/archive";
 import { DOCS_LANGS } from "@/modules/docs/domain/docs";
+import { docsPages, searchDocs } from "@/modules/docs/server/manual/pages";
+import * as ptBR from "@/modules/docs/server/manual/pt-BR/registries";
+import { readSource } from "@/modules/docs/server/manual/render";
 import { FUNCTION_DOCS } from "@/modules/formulas/domain/formula-functions";
 import { renderTemplate } from "@/modules/notes/domain/templates";
 import { SPECIAL_TAGS } from "@/modules/properties/domain/special-tags";
 import { parseQuery } from "@/modules/search/domain/query";
 import { SEARCH_OPERATORS } from "@/modules/search/domain/search-operators";
-import { docsPages, searchDocs } from "@/server/manual/pages";
-import * as ptBR from "@/server/manual/pt-BR/registries";
-import { readSource } from "@/server/manual/render";
 
-const MANUAL = join(ROOT, "src/server/manual");
+const MANUAL = join(ROOT, "src/modules/docs/server/manual");
 const fileOf = (lang: string, name: string) => join(MANUAL, lang, `${name}.md`);
 const read = (lang: string, name: string) =>
   readFileSync(fileOf(lang, name), "utf8").replaceAll("\r\n", "\n");
@@ -64,7 +64,7 @@ describe("the documentation pages", () => {
 
   test.each(NAMES)("%s: its Portuguese was reviewed against the English there is", (name) => {
     const reviewed = readSource(read("pt-BR", name)).fields["english"];
-    // Read src/server/manual/pt-BR/<name>.md against the English, then set `english:` to this.
+    // Read src/modules/docs/server/manual/pt-BR/<name>.md against the English, then set `english:` to this.
     expect(reviewed).toBe(hash(read("en", name)));
   });
 
@@ -202,7 +202,7 @@ describe("the registries in Portuguese", () => {
   };
 
   test("each was reviewed against the English there is", () => {
-    // Read the group in src/server/manual/pt-BR/registries.ts, then set its hash in `REVIEWED`.
+    // Read the group in src/modules/docs/server/manual/pt-BR/registries.ts, then set its hash in `REVIEWED`.
     expect(ptBR.REVIEWED).toEqual(
       Object.fromEntries(
         Object.entries(ENGLISH).map(([name, text]) => [name, hash(JSON.stringify(text))]),

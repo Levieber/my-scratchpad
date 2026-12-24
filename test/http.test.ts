@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 import { ROOT } from "@test/support";
 
-import { openapi } from "@/server/docs/openapi";
+import { openapi } from "@/modules/docs/server/api/openapi";
 
 const METHODS = ["get", "post", "put", "patch", "delete"] as const;
 

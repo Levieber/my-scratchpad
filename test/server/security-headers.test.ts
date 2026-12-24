@@ -2,8 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { ensureTestOwner, ownerSessionCookies, testServer, type TestServer } from "@test/support";
 
-import { openapi } from "@/server/docs/openapi";
-import { API_CSP, securityHeaders } from "@/server/security-headers";
+import { API_CSP, securityHeaders } from "@/app/server/security-headers";
+import { openapi } from "@/modules/docs/server/api/openapi";
 
 const TOKEN = "headers-test-token";
 

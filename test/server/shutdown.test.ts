@@ -7,7 +7,7 @@ import { ROOT, spawnEnv } from "@test/support";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 
-import { teardown } from "@/server/serve";
+import { teardown } from "@/app/server/serve";
 
 const dir = mkdtempSync(join(tmpdir(), "pad-shutdown-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));

@@ -4,7 +4,7 @@
  * PWA, `pad` and MCP. It is a safe language, not scripts: no names but properties, the view's
  * inputs, its other formulas and the functions below, nothing that reaches the network or the
  * DOM, and no clock of its own: the day is handed in (`Context.today`), so it may run on a shared
- * page and a test can fix it. What it reads: src/server/manual/en/formulas.md.
+ * page and a test can fix it. What it reads: src/modules/docs/server/manual/en/formulas.md.
  *
  * Money is counted in whole minor units of its currency (BigInt, the exponent of ISO 4217), so a
  * sum never drifts the way floats do, and currencies never convert: adding two is an error.

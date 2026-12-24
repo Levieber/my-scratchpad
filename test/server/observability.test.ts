@@ -4,11 +4,11 @@ import { type TestServer, testServer } from "@test/support";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import { hashOpaqueToken } from "@/server/auth";
-import { requestIdOf } from "@/server/observability";
-import { DEFAULT_OWNER_ID } from "@/server/storage/users";
+import { hashOpaqueToken } from "@/modules/access/server/auth";
+import { DEFAULT_OWNER_ID } from "@/modules/access/storage/users";
 import { LINK_HEADER } from "@/shared/domain/pages";
 import { isRuleName } from "@/shared/domain/rules";
+import { requestIdOf } from "@/shared/server/observability";
 
 let server: TestServer | undefined;
 

@@ -14,8 +14,8 @@ import {
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import { drainBackupDeletions, takeBackup } from "@/server/backups";
-import { Store } from "@/server/storage/store";
+import { Store } from "@/app/storage/store";
+import { drainBackupDeletions, takeBackup } from "@/modules/data/server/backups";
 
 const TOKEN = "removal-test-token";
 const LOOPBACK = "http://127.0.0.1:43210/callback";

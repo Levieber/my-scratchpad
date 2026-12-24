@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { ownerSessionCookies, testServer, type TestServer, testStore } from "@test/support";
 import * as Effect from "effect/Effect";
 
-import { Store } from "@/server/storage/store";
+import { Store } from "@/app/storage/store";
 
 const TOKEN = "password-test-token";
 const FIRST = "correct-horse-battery";

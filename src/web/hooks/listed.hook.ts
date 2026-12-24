@@ -68,7 +68,7 @@ const nothing = () => {};
 
 /**
  * What an embedded view shows: the first `limit` notes of its search, nothing pinned first, and
- * not the note it is in (the one open), as a shared note's page leaves it out too (server/shares.ts).
+ * not the note it is in (the one open), as a shared note's page leaves it out too (sharing/server/shares.ts).
  */
 export function useEmbedListed(
   query: string,

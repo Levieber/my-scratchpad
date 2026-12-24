@@ -165,7 +165,7 @@ export const serve = Command.make(
   {},
   Effect.fn(function* () {
     // Loaded only for this command: the rest of the CLI never needs the server's modules.
-    const { main } = yield* Effect.promise(() => import("@/server/serve"));
+    const { main } = yield* Effect.promise(() => import("@/app/server/serve"));
     return yield* Effect.mapError(main, (e) => usage(e.message));
   }, reported),
 ).pipe(Command.withDescription("Run the API + PWA server"));

@@ -7,8 +7,8 @@ import { join } from "node:path";
 import { ensureTestOwner, TEST_OWNER, testServer, testStore, type TestServer } from "@test/support";
 import * as Effect from "effect/Effect";
 
-import { Store } from "@/server/storage/store";
-import { DEFAULT_OWNER_ID } from "@/server/storage/users";
+import { Store } from "@/app/storage/store";
+import { DEFAULT_OWNER_ID } from "@/modules/access/storage/users";
 
 const TOKEN = "s3cret-token-for-tests";
 let server: TestServer;

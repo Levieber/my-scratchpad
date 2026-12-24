@@ -1,4 +1,4 @@
-// The PWA under its Content-Security-Policy (server/pages.ts), with the service worker running as
+// The PWA under its Content-Security-Policy (app/server/pages.ts), with the service worker running as
 // it does for real: nothing the app needs is refused.
 import { expect } from "bun:test";
 

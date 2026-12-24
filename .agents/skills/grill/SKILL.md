@@ -14,7 +14,7 @@ It starts when the user asks. When a change has several open decisions that only
 3. **Ask in rounds:** all the questions that can be asked now, at most four (Claude Code's question dialog holds four), those that settle most first. Each has a recommended answer and its cost, worded so that "yes" accepts it. A question that depends on another in the same round waits for the next.
 4. **Wait for the answers,** then redraw the tree: an answer can close branches or open new ones.
 5. **Push where it is soft:**
-   - **Words:** a term used in two senses, or against the name the code or the user's documentation (`src/server/manual/en/`) gives it. Propose one name.
+   - **Words:** a term used in two senses, or against the name the code or the user's documentation (`src/modules/docs/server/manual/en/`) gives it. Propose one name.
    - **Cases:** invent one at each edge: nothing, many, offline, two devices at once, another account, an agent instead of the person, a note in the trash, undoing it.
    - **Claims:** when the user says how something works and the code disagrees, show the line and ask which is right.
    - **Scope:** what is left out, and which client goes without it.

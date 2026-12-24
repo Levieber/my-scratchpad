@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Logger from "effect/Logger";
 
-import { job } from "@/server/jobs";
+import { job } from "@/shared/server/jobs";
 
 /** What running `work` logs, as `[level, job, ok]`. */
 const logged = async (work: Effect.Effect<unknown, unknown>) => {

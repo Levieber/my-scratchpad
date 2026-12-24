@@ -3,8 +3,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { ownerStore, testStore } from "@test/support";
 import * as Effect from "effect/Effect";
 
-import { MAX_CATCH_UP } from "@/server/storage/recurring";
-import type { UserStoreShape } from "@/server/storage/store";
+import type { UserStoreShape } from "@/app/storage/store";
+import { MAX_CATCH_UP } from "@/modules/notes/storage/recurring";
 
 let fixture: Awaited<ReturnType<typeof testStore>> | undefined;
 

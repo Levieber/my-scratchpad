@@ -8,17 +8,23 @@ import * as Effect from "effect/Effect";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
+import type { HttpError } from "@/app/server/http";
+import {
+  ANONYMOUS,
+  type Credential,
+  missingScope,
+  resourceWith,
+  runAs,
+} from "@/app/server/resource";
 import { type Scope, SCOPES } from "@/modules/access/domain/scopes";
-import type { HttpError } from "@/server/http";
-import { ANONYMOUS, type Credential, missingScope, resourceWith, runAs } from "@/server/resource";
 
 const TOKEN = "s3cret-token-for-tests";
 
 describe("every route declares its scope", () => {
   const SCOPE = /^[a-z]+:[a-z]+:(self|others|all|public)$/;
-  const files = [...new Glob("src/server/**/*.ts").scanSync(".")].filter(
-    (f) => !f.endsWith("resource.ts") && !f.endsWith("storage/migrations.ts"),
-  );
+  const files = ["src/modules/*/server/**/*.ts", "src/{app,shared}/server/**/*.ts"]
+    .flatMap((glob) => [...new Glob(glob).scanSync(".")])
+    .filter((f) => !f.endsWith("resource.ts") && !f.endsWith("storage/migrations.ts"));
   const calls = files.flatMap((file) =>
     [...readFileSync(file, "utf8").matchAll(/\bresource\(\s*("[^"]+"),\s*(\S+)/g)].map(
       (m) => [file, m[1]!, m[2]!] as const,

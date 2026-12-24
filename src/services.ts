@@ -8,10 +8,10 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
+import { runServer, serve } from "@/app/server/serve";
 import { port, publicOrigin } from "@/config/env";
 import { oauthRedirects } from "@/config/oauth";
 import { mcpRoutes } from "@/mcp/http";
-import { runServer, serve } from "@/server/serve";
 
 const both = Effect.gen(function* () {
   const apiPort = yield* port;

@@ -8,7 +8,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as fc from "fast-check";
 
-import { Store, type UserStoreShape } from "@/server/storage/store";
+import { Store, type UserStoreShape } from "@/app/storage/store";
 
 type Slot = 0 | 1 | 2 | 3;
 type Op =
@@ -54,7 +54,7 @@ type Link = { token: string; via: Slot | null };
 law<Op[], void, State>("shares: which links open which notes", {
   statement:
     "A link opens its own note, and only while that note is shared and out of the trash. Revoking a link, or putting its note in the trash, ends every link it brought in, theirs included; renewing one ends its old secret alone. A secret that ended never opens anything again, and every link revoked by hand is in the activity log.",
-  authority: "src/server/storage/shares.ts; docs/architecture.md, Security & access",
+  authority: "src/modules/sharing/storage/shares.ts; docs/architecture.md, Security & access",
   limits:
     "What the public page shows of a note, and links made with the secret in the path, are test/server/shares.test.ts.",
   inputs: fc.array(op, { minLength: 2, maxLength: 12 }),

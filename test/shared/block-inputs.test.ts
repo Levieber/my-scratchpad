@@ -79,7 +79,7 @@ const wordy = fc.string({
 law("a rewritten input reads back, and nothing else of the note moves", {
   statement:
     "After setInputValue the declared input has the new value (trimmed) and every other line of the note is as it was, whether the input is a block of its own or an item of a row.",
-  authority: "src/server/manual/en/formulas.md (pad-input)",
+  authority: "src/modules/docs/server/manual/en/formulas.md (pad-input)",
   limits:
     "Text inputs; values of up to 20 characters from a small alphabet that includes quotes, backslash and `|`.",
   inputs: fc.record({ value: wordy, where: fc.constantFrom("block", "row") }),

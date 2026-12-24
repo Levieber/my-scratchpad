@@ -23,7 +23,7 @@ import { reporting } from "@/mcp/calls";
 import { Notes } from "@/mcp/tools";
 import { parseComponentBlock } from "@/modules/blocks/domain/components";
 import { embedOptions, readEmbed } from "@/modules/blocks/domain/embeds";
-import { openapi } from "@/server/docs/openapi";
+import { openapi } from "@/modules/docs/server/api/openapi";
 import {
   GROUP_BY_SHAPES,
   GroupRulesOption,
