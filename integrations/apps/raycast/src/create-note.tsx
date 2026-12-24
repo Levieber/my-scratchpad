@@ -17,7 +17,7 @@ type Values = { title: string; body: string; tags: string[] };
 // `onCreated` when pushed from the list: it goes back there instead of closing Raycast.
 export function CreateNoteForm({ onCreated }: { onCreated?: (note: Note) => void }) {
   const { pop } = useNavigation();
-  const { data: tags = [] } = usePromise(listTags, [], {
+  const { data: tags = [], isLoading } = usePromise(listTags, [], {
     failureToastOptions: { title: "Could not load tags" },
   });
 
@@ -61,7 +61,9 @@ export function CreateNoteForm({ onCreated }: { onCreated?: (note: Note) => void
 
   return (
     <Form
-      navigationTitle="New Note"
+      isLoading={isLoading}
+      // Opened as the command itself, Raycast names the screen after it.
+      navigationTitle={onCreated && "New Note"}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Create Note" onSubmit={handleSubmit} />
@@ -70,7 +72,7 @@ export function CreateNoteForm({ onCreated }: { onCreated?: (note: Note) => void
     >
       <Form.TextField title="Title" placeholder="Note title" {...itemProps.title} />
       <Form.TextArea title="Body" placeholder="Markdown" enableMarkdown {...itemProps.body} />
-      <Form.TagPicker title="Tags" {...itemProps.tags}>
+      <Form.TagPicker title="Tags" placeholder="Choose tags" {...itemProps.tags}>
         {tags.map(({ tag }) => (
           <Form.TagPicker.Item key={tag} value={tag} title={tag} />
         ))}

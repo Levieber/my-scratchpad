@@ -5,10 +5,10 @@ import { IMPORT_PARTS } from "@/shared/import-parts";
 import { isUserRule, type Ruled, sayRule } from "@/shared/rules";
 
 import { type Dictionary, en } from "./en";
+import type { Lang } from "./lang";
 import { ptBR } from "./pt-BR";
 
-export type Lang = Dictionary["lang"];
-export { type Dictionary, en, ptBR };
+export { type Dictionary, en, type Lang, ptBR };
 
 export const DICTIONARIES: Record<Lang, Dictionary> = { en, "pt-BR": ptBR };
 

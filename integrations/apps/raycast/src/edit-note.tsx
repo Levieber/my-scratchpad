@@ -52,7 +52,7 @@ type Values = { title: string; body: string; tags: string[] };
 
 export function EditNoteForm({ note, onSaved }: { note: Note; onSaved: () => void }) {
   const { pop } = useNavigation();
-  const { data: tags = [] } = usePromise(listTags, []);
+  const { data: tags = [], isLoading } = usePromise(listTags, []);
   // Keep the note's own tags pickable even before the list arrives.
   const choices = [...new Set([...note.tags, ...tags.map((t) => t.tag)])];
 
@@ -87,6 +87,7 @@ export function EditNoteForm({ note, onSaved }: { note: Note; onSaved: () => voi
 
   return (
     <Form
+      isLoading={isLoading}
       navigationTitle="Edit Note"
       actions={
         <ActionPanel>
@@ -94,9 +95,9 @@ export function EditNoteForm({ note, onSaved }: { note: Note; onSaved: () => voi
         </ActionPanel>
       }
     >
-      <Form.TextField title="Title" {...itemProps.title} />
-      <Form.TextArea title="Body" enableMarkdown {...itemProps.body} />
-      <Form.TagPicker title="Tags" {...itemProps.tags}>
+      <Form.TextField title="Title" placeholder="Note title" {...itemProps.title} />
+      <Form.TextArea title="Body" placeholder="Markdown" enableMarkdown {...itemProps.body} />
+      <Form.TagPicker title="Tags" placeholder="Choose tags" {...itemProps.tags}>
         {choices.map((tag) => (
           <Form.TagPicker.Item key={tag} value={tag} title={tag} />
         ))}

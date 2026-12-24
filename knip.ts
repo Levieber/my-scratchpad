@@ -18,7 +18,11 @@ const knipConfig = {
     },
     // Raycast runs each command and the widget by its name in the extension's package.json.
     // A project of its own, with its own lockfile.
-    "integrations/apps/raycast": { entry: ["src/*.{ts,tsx}", "src/widgets/*.tsx"] },
+    "integrations/apps/raycast": {
+      entry: ["src/*.{ts,tsx}", "src/widgets/*.tsx"],
+      // Loaded by the extension's .oxlintrc.json, where knip doesn't look.
+      ignoreDependencies: ["@raycast/eslint-plugin"],
+    },
   },
   // A module's own vocabulary is exported for readers; only what nothing at all uses is dead.
   ignoreExportsUsedInFile: true,

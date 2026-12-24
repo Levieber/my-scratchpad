@@ -1,0 +1,12 @@
+{
+  "jsPlugins": ["@raycast/eslint-plugin"],
+  "categories": { "correctness": "off" },
+  "rules": {
+    "@raycast/no-ambiguous-platform-shortcut": "error",
+    "@raycast/no-reserved-shortcut": "error",
+    "@raycast/prefer-common-shortcut": "error",
+    "@raycast/prefer-ellipsis": "error",
+    "@raycast/prefer-placeholders": "error",
+    "@raycast/prefer-title-case": "error"
+  }
+}

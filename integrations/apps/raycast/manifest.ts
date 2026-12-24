@@ -64,6 +64,7 @@ export const manifest = {
           description: "The tag to show when Show is Tagged, without the #",
           type: "textfield",
           required: false,
+          placeholder: "ideas",
         },
         {
           name: "count",
@@ -89,6 +90,7 @@ export const manifest = {
       description: "Where your scratchpad server responds, such as https://pad.example.com",
       type: "textfield",
       required: true,
+      placeholder: "https://pad.example.com",
       default: DEFAULT_URL,
     },
   ],

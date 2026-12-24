@@ -20,6 +20,7 @@ bun run lint:actions # the GitHub workflows: actionlint + zizmor      (tools fro
 bun run pad <args>   # the CLI from source against `bun run dev`, in a home of its own (.dev-home/); --built first: compiled
 bun run setup --agent <name>  # wire a real coding agent to this checkout (docs/agents.md)
 bun run build:pad    # compile dist/pad; nothing puts it on the PATH (link it yourself to use it as your `pad`)
+bun run build:raycast # the Raycast extension as its Store takes it, in dist/raycast-store/ (docs/clients.md); needs Node
 bun run measure [<path>...]  # time API reads on a busy workspace and size the PWA, to compare with `main`
 bun run logs:summary --since=<7d>  # slow and failing routes, tools and jobs in production's log (docs/deployment.md)
 bun run vendor:effect  # refresh repos/effect/, the copy of Effect's guides and source to read, after changing an Effect package
