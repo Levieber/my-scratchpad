@@ -138,6 +138,7 @@ describe("PWA pages", () => {
       expect(res.headers.get("referrer-policy")).toBe("no-referrer");
       expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow");
     }
+    expect((await get(`/invite/${"a".repeat(43)}`)).status).toBe(404);
     expect((await get("/")).headers.get("referrer-policy")).toBe("no-referrer");
     expect((await get("/")).headers.get("x-robots-tag")).toBeNull();
   });

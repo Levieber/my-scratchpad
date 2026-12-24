@@ -1,4 +1,4 @@
-// End-to-end flow for `/account` hub and `/invite/:token`: admin invites a member from
+// End-to-end flow for `/account` hub and `/invite#<token>`: admin invites a member from
 // `/account/invites`, member accepts on the standalone invite page, lands signed in, and cannot see
 // or call admin user/invite routes.
 import { expect } from "bun:test";

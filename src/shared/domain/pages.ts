@@ -125,7 +125,8 @@ export const INVITE_PAGE = "/invite";
 
 export const invitePath = (token: string) => `${INVITE_PAGE}#${token}`;
 
-export const inviteTokenOf = (address: Address) => secretIn(INVITE_PAGE, address);
+export const inviteTokenOf = ({ pathname, hash }: Address) =>
+  pathname.replace(/\/+$/, "") === INVITE_PAGE ? hash.slice(1) : null;
 
 /**
  * A shared note's page, for anyone holding the link: not one of the app's pages, since it shows
@@ -133,8 +134,8 @@ export const inviteTokenOf = (address: Address) => secretIn(INVITE_PAGE, address
  */
 export const SHARE_PAGE = "/s";
 
-/** Both pages, and their addresses with the secret in the path, which older links have. */
-export const LINK_PAGES = [SHARE_PAGE, INVITE_PAGE].flatMap((page) => [page, `${page}/:token`]);
+/** Both pages, plus older `/s/<token>` share links whose secret is in the path. */
+export const LINK_PAGES = [SHARE_PAGE, `${SHARE_PAGE}/:token`, INVITE_PAGE];
 
 /** `inPath`: as older links have it. */
 export const sharePath = (token: string, { inPath = false } = {}) =>
