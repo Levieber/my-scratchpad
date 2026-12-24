@@ -33,10 +33,22 @@ export const makeSessions = (sql: SqlClient.SqlClient) => {
   const ended = ago(SESSION_DAYS * 24 * 60 * 60 * 1000);
 
   return {
-    /** Also forgets the sessions that have ended, so they don't pile up. */
-    createSession: (tokenHash: string, userAgent: string, ownerId: string) =>
+    /**
+     * Also forgets the sessions that have ended, so they don't pile up. False, opening none, when
+     * the password that was checked, given by its hash, is no longer the account's: checking takes
+     * long enough for a change to land meanwhile, which signs out every session there is by then.
+     */
+    createSession: (
+      tokenHash: string,
+      userAgent: string,
+      ownerId: string,
+      checkedPassword: string,
+    ) =>
       run(
         Effect.gen(function* () {
+          const same = yield* sql`SELECT 1 FROM users
+            WHERE id = ${ownerId} AND password_hash = ${checkedPassword} AND deleted_at IS NULL`;
+          if (!same.length) return false;
           yield* sql`DELETE FROM sessions WHERE last_used_at <= ${yield* ended}`;
           const now = yield* nowIso;
           yield* sql`INSERT INTO sessions ${sql.insert({
@@ -47,6 +59,7 @@ export const makeSessions = (sql: SqlClient.SqlClient) => {
             created_at: now,
             last_used_at: now,
           })}`;
+          return true;
         }).pipe(sql.withTransaction),
       ),
 

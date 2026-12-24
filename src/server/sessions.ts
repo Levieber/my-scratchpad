@@ -129,6 +129,7 @@ export const sessionRoutes = (
           hashOpaqueToken(value),
           (req.headers["user-agent"] ?? "").slice(0, 300),
           owner.id,
+          passwordHash,
         );
         return withSessionCookie(response, req, value, publicUrl);
       }),
@@ -199,18 +200,19 @@ export const sessionRoutes = (
             yield* Effect.promise(() => dummyVerify(rawPassword));
             return yield* refuse("unauthorized", 401);
           }
-          const valid = yield* Effect.promise(() =>
-            verifyPassword(rawPassword, user.password_hash!),
-          );
+          const checked = user.password_hash;
+          const valid = yield* Effect.promise(() => verifyPassword(rawPassword, checked));
           if (!valid) return yield* refuse("unauthorized", 401);
-          yield* store.rateLimitRefund(ipKey);
-          yield* store.rateLimitReset(userKey);
           const value = mintSession();
-          yield* store.createSession(
+          const opened = yield* store.createSession(
             hashOpaqueToken(value),
             (req.headers["user-agent"] ?? "").slice(0, 300),
             user.id,
+            checked,
           );
+          if (!opened) return yield* refuse("unauthorized", 401);
+          yield* store.rateLimitRefund(ipKey);
+          yield* store.rateLimitReset(userKey);
           return withSessionCookie(noContent, req, value, publicUrl);
         }),
         DELETE: Effect.gen(function* () {
