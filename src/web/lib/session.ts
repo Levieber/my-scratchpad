@@ -8,7 +8,7 @@ import { refusal } from "@/web/lib/failures";
 import { t } from "@/web/lib/lang";
 import { queryClient, refetchNotes, settle } from "@/web/lib/queries";
 import { authState } from "@/web/lib/session-gate";
-import { outbox, syncer } from "@/web/lib/storage";
+import { adoptEdits, outbox, syncer } from "@/web/lib/storage";
 
 syncer.onSettled(settle);
 
@@ -21,6 +21,9 @@ export const session = new EditorSession({
     if (result.status === "done" || result.status === "error") void refetchNotes();
   },
 });
+
+/** Takes over what this account's closed tabs left unsent, but not over the open note's form. */
+export const adoptLeftEdits = () => adoptEdits(() => session.getSnapshot().current?.id ?? null);
 
 /**
  * Hands the editor what a field saves only on being left (a `pad-input` block), which unmounting

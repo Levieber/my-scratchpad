@@ -1592,7 +1592,7 @@ export const openapi = {
         responses: {
           204: {
             description:
-              "Signed in: Set-Cookie pad_session (HttpOnly, SameSite=Strict, Secure except over http on loopback), and beside it pad_signed_in, readable by the page, another for each sign-in and proof of nothing",
+              "Signed in: Set-Cookie pad_session (HttpOnly, SameSite=Strict, Secure except over http on loopback), and beside it pad_signed_in, readable by the page: another for each sign-in, then the account's id, and proof of nothing",
           },
           400: error(
             "username or password is missing, or the body is over 16 KiB (invalidBody, invalidJson)",

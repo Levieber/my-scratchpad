@@ -15,6 +15,12 @@ export const marker = () =>
     .find((c) => c.startsWith(`${SIGNED_IN_COOKIE}=`))
     ?.slice(SIGNED_IN_COOKIE.length + 1);
 
+/**
+ * The account a marker names; undefined when signed out, on a server that asks for no sign-in, or
+ * in a marker set before they named one, which the server's next answer replaces.
+ */
+export const accountOf = (mark: string | undefined) => mark?.split(".")[1];
+
 export function clearMarker() {
   document.cookie = `${SIGNED_IN_COOKIE}=; Max-Age=0; Path=/; SameSite=Strict`;
 }

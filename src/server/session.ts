@@ -96,29 +96,41 @@ const options = (
 const LASTS = { maxAge: `${SESSION_DAYS} days` } as const;
 const ENDED = { maxAge: 0, expires: new Date(0) } as const;
 
+/** A session's cookie value, and the account it signs in. */
+type Signed = { value: string; owner: string };
+
 /**
  * The marker's value: another for each sign-in and the same while it lasts, so the page can tell a
- * sign-in happened since it sent a request. A one-way hash, which opens nothing.
+ * sign-in happened since it sent a request. A one-way hash, which opens nothing, and the account.
  */
-const markerOf = (session: string) =>
-  createHash("sha256").update(session).digest("base64url").slice(0, 16);
+const markerOf = ({ value, owner }: Signed) =>
+  `${createHash("sha256").update(value).digest("base64url").slice(0, 16)}.${owner}`;
+
+/** Whether the browser's marker is one that doesn't name its account, so it is set again. */
+export const markerOutdated = (req: Request, signed: Signed) => {
+  const sent = req.cookies[SIGNED_IN_COOKIE];
+  return sent !== undefined && sent !== markerOf(signed);
+};
 
 /** The session's cookie and, beside it, the marker the page reads (shared/sessions.ts). */
 const withCookies = (
   res: HttpServerResponse.HttpServerResponse,
   req: Request,
   publicUrl: string | undefined,
-  /** The session's cookie; empty takes both away. */
-  value: string,
+  /** Null takes both away. */
+  signed: Signed | null,
 ) => {
   const attributes = {
     ...options(req.headers["origin"], req.headers["host"], publicUrl),
-    ...(value ? LASTS : ENDED),
+    ...(signed ? LASTS : ENDED),
   };
   return HttpServerResponse.setCookieUnsafe(
-    HttpServerResponse.setCookieUnsafe(res, COOKIE, value, { ...attributes, httpOnly: true }),
+    HttpServerResponse.setCookieUnsafe(res, COOKIE, signed?.value ?? "", {
+      ...attributes,
+      httpOnly: true,
+    }),
     SIGNED_IN_COOKIE,
-    value ? markerOf(value) : "",
+    signed ? markerOf(signed) : "",
     attributes,
   );
 };
@@ -126,12 +138,12 @@ const withCookies = (
 export const withSessionCookie = (
   res: HttpServerResponse.HttpServerResponse,
   req: Request,
-  value: string,
+  signed: Signed,
   publicUrl: string | undefined,
-) => withCookies(res, req, publicUrl, value);
+) => withCookies(res, req, publicUrl, signed);
 
 export const withoutSessionCookie = (
   res: HttpServerResponse.HttpServerResponse,
   req: Request,
   publicUrl: string | undefined,
-) => withCookies(res, req, publicUrl, "");
+) => withCookies(res, req, publicUrl, null);

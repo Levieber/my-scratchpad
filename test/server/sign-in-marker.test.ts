@@ -80,9 +80,21 @@ describe("the marker cookie", () => {
   test("is another for each sign-in, and tells nothing of the session's", async () => {
     const [one, two] = [await signIn(), await signIn()];
     const value = (cookie: string) => cookie.split(";")[0]!.split("=")[1]!;
-    expect(value(marker(one.cookies)!)).toMatch(/^[\w-]{16}$/);
+    expect(value(marker(one.cookies)!)).toMatch(/^[\w-]{16}\.owner$/);
     expect(value(marker(one.cookies)!)).not.toBe(value(marker(two.cookies)!));
     expect(one.session).not.toContain(value(marker(one.cookies)!));
+  });
+
+  // A browser signed in before the marker named its account learns it without signing in again.
+  test("is set again when the one sent doesn't name the account, and only then", async () => {
+    const { session, cookies } = await signIn();
+    const whole = marker(cookies)!.split(";")[0]!;
+    const asked = async (cookie: string) =>
+      (await at(server, "/api/notes", { headers: { cookie } })).headers.getSetCookie();
+    const again = await asked(`${session}; ${whole.split(".")[0]!}`);
+    expect(marker(again)!.split(";")[0]).toBe(whole);
+    expect(await asked(`${session}; ${whole}`)).toEqual([]);
+    expect(await asked(session)).toEqual([]);
   });
 
   test("goes with the session on sign out", async () => {

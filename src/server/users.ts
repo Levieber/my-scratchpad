@@ -91,7 +91,12 @@ export const userRoutes = (
         created.id,
         passwordHash,
       );
-      return withSessionCookie(response, req, sessionValue, publicUrl);
+      return withSessionCookie(
+        response,
+        req,
+        { value: sessionValue, owner: created.id },
+        publicUrl,
+      );
     });
 
   const preview = (rawToken: string) =>

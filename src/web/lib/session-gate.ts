@@ -2,7 +2,7 @@
 // for while it isn't, so a signed-out page sends nothing to be refused and doesn't poll.
 import { inviteTokenOf, shareTokenOf } from "@/shared/pages";
 import { Unauthorized } from "@/web/lib/api-error";
-import { authHint, clearMarker, marker } from "@/web/lib/auth-hint";
+import { accountOf, authHint, clearMarker, marker } from "@/web/lib/auth-hint";
 import { forgetCached } from "@/web/lib/offline-cache";
 import { Store } from "@/web/lib/store";
 
@@ -70,6 +70,7 @@ export function startAuth() {
   // A shared note's page is a visitor's: the layouts it borrows from the app ask for nothing that
   // takes a session, and the owner's cache is left alone when they read their own link.
   if (shareTokenOf(location) !== null || inviteTokenOf(location) !== null) return;
+  opened = marker();
   // A page that says nothing is taken for one that asks for a token.
   if (authHint() !== "none" && marker() === undefined) {
     gate.signedOut();
@@ -77,6 +78,32 @@ export function startAuth() {
   }
   gate.start(true);
   authState.set("in");
+}
+
+/** The sign-in this page was opened for, or the first one made in it; undefined before that. */
+let opened: string | undefined;
+
+const sameAccount = (a: string, b: string) =>
+  a.split(".")[0] === b.split(".")[0] ||
+  (accountOf(a) !== undefined && accountOf(a) === accountOf(b));
+
+/** The account of what this page holds, which the browser may have left since (`startedOver`). */
+export const pageAccount = () => accountOf(opened);
+
+/**
+ * Whether this browser signs in another account by now than the page holds the notes of, which any
+ * tab may do. The page then starts over: leaving puts what was typed in the outbox of the account
+ * that typed it.
+ */
+export function startedOver() {
+  const now = marker();
+  if (now === undefined) return false;
+  if (opened !== undefined && !sameAccount(opened, now)) {
+    location.reload();
+    return true;
+  }
+  opened = now;
+  return false;
 }
 
 // What anyone may ask: these go whether or not this browser is signed in.
@@ -92,4 +119,10 @@ const OPEN_TO_ALL = new Set([
 export const throughGate = <T extends { status: number }>(
   path: string,
   request: () => Promise<T>,
-) => (OPEN_TO_ALL.has(path.split("?")[0]!) ? request() : gate.send(request));
+) =>
+  OPEN_TO_ALL.has(path.split("?")[0]!)
+    ? request()
+    : gate.send(() => {
+        if (startedOver()) throw new Unauthorized();
+        return request();
+      });

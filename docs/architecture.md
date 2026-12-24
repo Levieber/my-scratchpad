@@ -17,14 +17,14 @@ Decisions and invariants that are not obvious from reading the code. Everything 
 - **The checklist ticks itself off** (`src/server/storage/steps.ts`): a write to a note finishes the steps it shows (`stepsIn`, `src/shared/onboarding.ts`), in the write's transaction and only when its author is the person. Read from the write rather than the activity log, which folds quick edits together and loses what it held once a note is deleted for good. Following a link and searching write nothing, so the app reports those two. A finished step stays finished; the last one closes the checklist. An account without an `onboarding` row reads as closed.
 - **Note bodies are markdown byte-for-byte.** Nothing rewrites markdown on save; syntax extensions (`shared/markdown.ts`, `shared/components.ts`) are additive and degrade to plain text/code blocks when unknown. Raw HTML is escaped, `javascript:` links are dropped, and images render as links (never fetched).
 - **UI library isolation.** Feature screens import only `src/web/components/shell/`; only `components/ui/` imports `@base-ui/react`. Library state quirks stay inside `ui/`/`shell/` behind `pad-*` slots and our state attributes so swapping the primitive library leaves screens untouched.
-- **PWA state choices.** TanStack Query is used because it drops stale out-of-order answers; note writes go only through the offline outbox (`lib/outbox.ts`) and merge three-way on `412`; the open note uses synchronous `EditorSession.commit()` so `beforeunload` never drops typing. Smaller built-in helpers beat adding Router, Form, Virtual, Hotkeys, or Store libraries.
+- **PWA state choices.** TanStack Query is used because it drops stale out-of-order answers; note writes go only through the offline outbox (`lib/outbox.ts`; one list per account and tab, `lib/outbox-lists.ts`) and merge three-way on `412`; the open note uses synchronous `EditorSession.commit()` so `beforeunload` never drops typing. Smaller built-in helpers beat adding Router, Form, Virtual, Hotkeys, or Store libraries.
 
 ## Security & access
 
 What each part must hold, how to attack it, and its test: [`.agents/skills/security/SKILL.md`](../.agents/skills/security/SKILL.md).
 
 - **Share links** rely solely on a 256-bit token, so a link is the whole credential.
-- **Sessions.** The browser's cookie is `HttpOnly` and stored as a SHA-256 hash. A non-secret `pad_signed_in` marker lets `session-gate.ts` show the sign-in screen before making any request.
+- **Sessions.** The browser's cookie is `HttpOnly` and stored as a SHA-256 hash. A non-secret `pad_signed_in` marker lets `session-gate.ts` show the sign-in screen before making any request, and start the page over when another account signs in.
 - **Observability.** Every response carries `x-request-id` and logs one JSON line in production, with the route's pattern, the client and the time spent in the database ([deployment.md](deployment.md#logs--builds)). `GET /api/health` is public, runs `Store.ping`, and returns `200` with commit SHA or `503 unavailable`.
 
 ## Storage and migrations

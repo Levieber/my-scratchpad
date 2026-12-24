@@ -15,7 +15,7 @@ import { handle } from "@/web/lib/failures";
 import { missingNote } from "@/web/lib/missing-note";
 import { localNote } from "@/web/lib/pending";
 import { keys, POLL_MS, queryClient } from "@/web/lib/queries";
-import { session } from "@/web/lib/session";
+import { adoptLeftEdits, session } from "@/web/lib/session";
 import { outbox } from "@/web/lib/storage";
 import { Store } from "@/web/lib/store";
 
@@ -27,6 +27,8 @@ export const loadNote = (id: string) => {
   setOpeningNote(id);
   return session
     .open(async () => {
+      // An edit a closed tab left to this note is what it opens on.
+      await adoptLeftEdits();
       try {
         return await queryClient.query({
           queryKey: keys.note(id),
